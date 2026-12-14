@@ -24,13 +24,15 @@ import "std/mem.asm" as mem
 const COMP_NORMAL: u32 = 0
 const COMP_RETURN: u32 = 1
 const COMP_THROW:  u32 = 2
+const COMP_JUMP:   u32 = 3
 
 // ---- Internal Generator / Async Native IDs (600..609) ----
-const NAT_GEN_NEXT:      u32 = 600
-const NAT_GEN_RETURN:    u32 = 601
-const NAT_GEN_THROW:     u32 = 602
-const NAT_ASYNC_FULFILL: u32 = 603
-const NAT_ASYNC_REJECT:  u32 = 604
+const NAT_GEN_NEXT:        u32 = 600
+const NAT_GEN_RETURN:      u32 = 601
+const NAT_GEN_THROW:       u32 = 602
+const NAT_ASYNC_FULFILL:   u32 = 603
+const NAT_ASYNC_REJECT:    u32 = 604
+const NAT_ASYNC_GEN_ITER:  u32 = 605
 
 // ---- Frame Flags ----
 const FR_IS_CTOR:     u32 = 1
@@ -444,6 +446,8 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		if argc > 0 then arg0 = argv[0] end
 		local gobj = fd.native_aux as *core.JsObject
 		return _async_step(vm, gobj, arg0, nid == NAT_ASYNC_REJECT)
+	elseif nid == NAT_ASYNC_GEN_ITER then
+		return this_val
 	end
 	return core.VAL_UNDEFINED
 end
@@ -505,6 +509,40 @@ function _gen_resume(vm: *core.VmState, gen_val: u64, send_val: u64, mode: u32):
 		return obj.throw_type_error(vm, "Generator method called on incompatible receiver")
 	end
 	local gd = gobj.aux_ptr as *core.JsGeneratorData
+	if gobj.gc.aux == core.CLS_ASYNC_GEN then
+		local mark_a = core.gc_root_mark(vm)
+		core.gc_root_push(vm, gen_val)
+		core.gc_root_push(vm, send_val)
+		local rprom = bcoll.promise_new(vm)
+		core.gc_root_push_obj(vm, rprom)
+		if gd.state == 3 then
+			if mode == 2 then
+				bcoll.promise_reject_obj(vm, rprom, send_val)
+			elseif mode == 1 then
+				bcoll.promise_resolve_obj(vm, rprom, _make_iter_result(vm, send_val, true))
+			else
+				bcoll.promise_resolve_obj(vm, rprom, _make_iter_result(vm, core.VAL_UNDEFINED, true))
+			end
+			core.gc_root_restore(vm, mark_a)
+			return core.val_from_obj(rprom)
+		end
+		if gd.state == 0 and mode == 1 then
+			gd.state = 3
+			bcoll.promise_resolve_obj(vm, rprom, _make_iter_result(vm, send_val, true))
+			core.gc_root_restore(vm, mark_a)
+			return core.val_from_obj(rprom)
+		end
+		if gd.state == 0 and mode == 2 then
+			gd.state = 3
+			bcoll.promise_reject_obj(vm, rprom, send_val)
+			core.gc_root_restore(vm, mark_a)
+			return core.val_from_obj(rprom)
+		end
+		gd.async_prom = rprom
+		_async_step(vm, gobj, send_val, mode == 2)
+		core.gc_root_restore(vm, mark_a)
+		return core.val_from_obj(rprom)
+	end
 	if gd.state == 2 then
 		return obj.throw_type_error(vm, "Generator is already running")
 	end
@@ -671,7 +709,15 @@ function _async_step(vm: *core.VmState, gobj: *core.JsObject, val: u64, is_rejec
 	end
 
 	local rval, rtag = _vm_run(vm, base_depth)
-	if rtag == RUN_AWAITED then
+	if rtag == RUN_YIELDED then
+		local top_fr = &vm.frames[(vm.frame_top - 1) as u64]
+		_gen_save_state(vm, gd, top_fr)
+		gd.state = 1
+		local step_v = _make_iter_result(vm, rval, false)
+		bcoll.promise_resolve_obj(vm, gd.async_prom, step_v)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_UNDEFINED
+	elseif rtag == RUN_AWAITED then
 		local top_fr = &vm.frames[(vm.frame_top - 1) as u64]
 		_gen_save_state(vm, gd, top_fr)
 		gd.state = 1
@@ -705,7 +751,11 @@ function _async_step(vm: *core.VmState, gobj: *core.JsObject, val: u64, is_rejec
 		return core.VAL_UNDEFINED
 	end
 	gd.state = 3
-	bcoll.promise_resolve_obj(vm, gd.async_prom, rval)
+	if gobj.gc.aux == core.CLS_ASYNC_GEN then
+		bcoll.promise_resolve_obj(vm, gd.async_prom, _make_iter_result(vm, rval, true))
+	else
+		bcoll.promise_resolve_obj(vm, gd.async_prom, rval)
+	end
 	core.gc_root_restore(vm, mark)
 	return core.VAL_UNDEFINED
 end
@@ -723,8 +773,13 @@ function _vm_try_return_finally(vm: *core.VmState, fr: *core.JsCallFrame, ret_va
 	for i in 0 ..< (pr.handler_len as u64) do
 		local h = &pr.handlers[i]
 		if cur_pc >= h.try_start and cur_pc < h.try_end and h.finally_pc ~= 0 then
-			if best < 0 or h.try_start >= pr.handlers[best as u64].try_start then
+			if best < 0 then
 				best = i as i32
+			else
+				local bh = &pr.handlers[best as u64]
+				if h.try_start > bh.try_start or (h.try_start == bh.try_start and h.try_end < bh.try_end) then
+					best = i as i32
+				end
 			end
 		end
 	end
@@ -743,6 +798,42 @@ function _vm_try_return_finally(vm: *core.VmState, fr: *core.JsCallFrame, ret_va
 	return true
 end
 
+function _vm_try_jump_finally(vm: *core.VmState, fr: *core.JsCallFrame, dest_pc: u32): bool
+	local pr = fr.proto
+	local cur_pc = fr.pc
+	if cur_pc > 0 then cur_pc -= 1 end
+	local best: i32 = -1
+	for i in 0 ..< (pr.handler_len as u64) do
+		local h = &pr.handlers[i]
+		// Only intercept if cur_pc is inside [try_start, try_end) AND dest_pc leaves [try_start, try_end)
+		if cur_pc >= h.try_start and cur_pc < h.try_end and h.finally_pc ~= 0 then
+			if dest_pc < h.try_start or dest_pc >= h.try_end then
+				if best < 0 then
+					best = i as i32
+				else
+					local bh = &pr.handlers[best as u64]
+					if h.try_start > bh.try_start or (h.try_start == bh.try_start and h.try_end < bh.try_end) then
+						best = i as i32
+					end
+				end
+			end
+		end
+	end
+	if best < 0 then
+		return false
+	end
+	if not core.vm_ensure_comp(vm, vm.comp_top + 1) then
+		return false
+	end
+	local c = &vm.comp_stack[vm.comp_top as u64]
+	c.kind = COMP_JUMP
+	c.target_pc = dest_pc
+	c.val = core.VAL_UNDEFINED
+	vm.comp_top += 1
+	fr.pc = pr.handlers[best as u64].finally_pc
+	return true
+end
+
 function _vm_unwind_exception(vm: *core.VmState, stop_depth: u32): bool
 	local exc = vm.exception
 	while vm.frame_top > stop_depth do
@@ -755,8 +846,13 @@ function _vm_unwind_exception(vm: *core.VmState, stop_depth: u32): bool
 			local h = &pr.handlers[i]
 			if cur_pc >= h.try_start and cur_pc < h.try_end then
 				if h.catch_pc ~= 0 or h.finally_pc ~= 0 then
-					if best < 0 or h.try_start >= pr.handlers[best as u64].try_start then
+					if best < 0 then
 						best = i as i32
+					else
+						local bh = &pr.handlers[best as u64]
+						if h.try_start > bh.try_start or (h.try_start == bh.try_start and h.try_end < bh.try_end) then
+							best = i as i32
+						end
 					end
 				end
 			end
@@ -993,9 +1089,12 @@ export function vm_call_trampoline(vm: *core.VmState, desc: *core.CallDesc): u64
 	if (pr.flags & core.PROTO_GENERATOR) ~= 0 then
 		local gproto_v = obj.obj_get(vm, fn_obj, core.val_from_str(core.str_intern_cstr(vm, "prototype")), callee)
 		local gproto = vm.gen_proto
-		if core.val_is_obj(gproto_v) then gproto = core.val_as_obj(gproto_v) end
 		local gcls: u32 = core.CLS_GENERATOR
-		if (pr.flags & core.PROTO_ASYNC) ~= 0 then gcls = core.CLS_ASYNC_GEN end
+		if (pr.flags & core.PROTO_ASYNC) ~= 0 then
+			gcls = core.CLS_ASYNC_GEN
+			gproto = vm.async_gen_proto
+		end
+		if core.val_is_obj(gproto_v) then gproto = core.val_as_obj(gproto_v) end
 		local gobj = core.obj_alloc(vm, gproto, gcls, 0)
 		core.gc_root_push_obj(vm, gobj)
 		local gd = core.gc_alloc(vm, sizeof(core.JsGeneratorData) as u64, core.GC_GENERATOR, 0, 0) as *core.JsGeneratorData
@@ -1084,6 +1183,12 @@ export function vm_call_trampoline(vm: *core.VmState, desc: *core.CallDesc): u64
 	// Bind `arguments` on non-arrow functions
 	if (pr.flags & core.PROTO_ARROW) == 0 then
 		local aobj = _build_arguments_obj(vm, arg_base, argc)
+		if (aobj as u64) ~= 0 and (pr.flags & core.PROTO_STRICT) == 0 and pr.param_count > 0 and argc > 0 then
+			local mapped = argc
+			if pr.param_count < mapped then mapped = pr.param_count end
+			aobj.aux_ptr = fenv as *u8
+			aobj.priv_aux = mapped
+		end
 		fr = &vm.frames[(vm.frame_top - 1) as u64]
 		fr.args_obj = aobj
 		_env_init(vm, fenv, core.str_intern_cstr(vm, "arguments"), core.val_from_obj(aobj))
@@ -1356,6 +1461,18 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 					core.gc_root_restore(vm, mark)
 				end
 			end
+		elseif op == comp.OP_OBJ_SET_PROTO then
+			local pv = _pop(vm)
+			local o = core.val_as_obj(_peek(vm))
+			if pv == core.VAL_NULL then
+				o.proto = 0 as *core.JsObject
+			elseif core.val_is_obj(pv) then
+				o.proto = core.val_as_obj(pv)
+			end
+		elseif op == comp.OP_TO_STRING then
+			local v = _pop(vm)
+			local s = obj.val_to_string(vm, v)
+			if (s as u64) == 0 then exc_hit = true else _push(vm, core.val_from_str(s)) end
 		elseif op == comp.OP_OBJ_DEF_PROP or op == comp.OP_OBJ_DEF_GET or op == comp.OP_OBJ_DEF_SET then
 			local v = _pop(vm)
 			local kv = _pop(vm)
@@ -1820,11 +1937,19 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 				c.val = core.VAL_UNDEFINED
 				vm.comp_top += 1
 			end
+		elseif op == comp.OP_JMP_FINALLY then
+			local off = _read_u32(code, fr.pc) as i32
+			fr.pc += 4
+			local dest = ((fr.pc as i64) + (off as i64)) as u32
+			if not _vm_try_jump_finally(vm, fr, dest) then
+				fr.pc = dest
+			end
 		elseif op == comp.OP_FINALLY_END then
 			if vm.comp_top > fr.completion_sp then
 				vm.comp_top -= 1
 				local cp = &vm.comp_stack[vm.comp_top as u64]
 				local c_kind = cp.kind
+				local c_target = cp.target_pc
 				local c_val = cp.val
 				if c_kind == COMP_RETURN then
 					if not _vm_try_return_finally(vm, fr, c_val) then
@@ -1839,6 +1964,10 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 				elseif c_kind == COMP_THROW then
 					core.vm_throw_val(vm, c_val)
 					exc_hit = true
+				elseif c_kind == COMP_JUMP then
+					if not _vm_try_jump_finally(vm, fr, c_target) then
+						fr.pc = c_target
+					end
 				end
 			end
 
@@ -1896,6 +2025,26 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			else
 				local it = _call_js(vm, ifn, itbl, 0 as *u64, 0)
 				if it == core.VAL_EXCEPTION then exc_hit = true else _push(vm, it) end
+			end
+		elseif op == comp.OP_ITER_NEXT_RAW then
+			local it = _peek(vm)
+			local nfn = obj.val_get_prop(vm, it, core.val_from_str(core.str_intern_cstr(vm, "next")))
+			if nfn == core.VAL_EXCEPTION then exc_hit = true else
+				local step = _call_js(vm, nfn, it, 0 as *u64, 0)
+				if step == core.VAL_EXCEPTION then exc_hit = true else _push(vm, step) end
+			end
+		elseif op == comp.OP_ITER_STEP_UNPACK then
+			local step = _pop(vm)
+			if not core.val_is_obj(step) then
+				obj.throw_type_error(vm, "Iterator result is not an object")
+				exc_hit = true
+			else
+				local done = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "done")), step)
+				local val = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "value")), step)
+				if done == core.VAL_EXCEPTION or val == core.VAL_EXCEPTION then exc_hit = true else
+					_push(vm, val)
+					_push(vm, core.val_from_bool(obj.val_to_boolean(done)))
+				end
 			end
 		elseif op == comp.OP_ITER_NEXT then
 			local it = _peek(vm)
@@ -2042,13 +2191,18 @@ export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_
 	vm.call_fn = call_fn
 	vm.eval_fn = eval_fn
 
-	// Install Generator.prototype methods (next, return, throw, @@iterator)
+	// Install Generator.prototype & AsyncGenerator.prototype methods (next, return, throw, @@asyncIterator)
 	local gn = obj.fn_new_native(vm, NAT_GEN_NEXT, "next", 1, false)
 	local gr = obj.fn_new_native(vm, NAT_GEN_RETURN, "return", 1, false)
 	local gt = obj.fn_new_native(vm, NAT_GEN_THROW, "throw", 1, false)
+	local gai = obj.fn_new_native(vm, NAT_ASYNC_GEN_ITER, "[Symbol.asyncIterator]", 0, false)
 	obj.obj_define_cstr(vm, vm.gen_proto, "next", core.val_from_obj(gn), core.ATTR_WC)
 	obj.obj_define_cstr(vm, vm.gen_proto, "return", core.val_from_obj(gr), core.ATTR_WC)
 	obj.obj_define_cstr(vm, vm.gen_proto, "throw", core.val_from_obj(gt), core.ATTR_WC)
+	obj.obj_define_cstr(vm, vm.async_gen_proto, "next", core.val_from_obj(gn), core.ATTR_WC)
+	obj.obj_define_cstr(vm, vm.async_gen_proto, "return", core.val_from_obj(gr), core.ATTR_WC)
+	obj.obj_define_cstr(vm, vm.async_gen_proto, "throw", core.val_from_obj(gt), core.ATTR_WC)
+	obj.obj_define_data(vm, vm.async_gen_proto, core.val_from_sym(vm.wks[core.WKS_ASYNC_ITERATOR as u64]), core.val_from_obj(gai), core.ATTR_WC)
 
 	// Install all 6 ECMAScript built-in standard library modules!
 	bcore.init_builtin_core(vm)

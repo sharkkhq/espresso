@@ -770,6 +770,116 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		core.raw_free(vm, keys as *u8)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(res)
+	elseif nid == NAT_OBJ_FROM_ENTRIES then
+		local itbl = _arg(argv, argc, 0)
+		if itbl == core.VAL_UNDEFINED or itbl == core.VAL_NULL then
+			return obj.throw_type_error(vm, "Object.fromEntries requires an iterable")
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, itbl)
+		local res = obj.obj_new(vm, vm.obj_proto)
+		if (res as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, res)
+		local ifn = obj.val_get_prop(vm, itbl, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
+		if ifn == core.VAL_EXCEPTION or not obj.val_is_callable(ifn) then
+			if ifn ~= core.VAL_EXCEPTION then obj.throw_type_error(vm, "Value is not iterable") end
+			core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+		end
+		local iter = core.vm_call(vm, ifn, itbl, 0 as *u64, 0)
+		if iter == core.VAL_EXCEPTION or not core.val_is_obj(iter) then
+			core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+		end
+		core.gc_root_push(vm, iter)
+		local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
+		local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
+		local k_val  = core.val_from_str(core.str_intern_cstr(vm, "value"))
+		local k_0    = core.val_from_str(core.str_intern_cstr(vm, "0"))
+		local k_1    = core.val_from_str(core.str_intern_cstr(vm, "1"))
+		while true do
+			local nfn = obj.val_get_prop(vm, iter, k_next)
+			if nfn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local step = core.vm_call(vm, nfn, iter, 0 as *u64, 0)
+			if step == core.VAL_EXCEPTION or not core.val_is_obj(step) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local done = obj.obj_get(vm, core.val_as_obj(step), k_done, step)
+			if done == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if obj.val_to_boolean(done) then break end
+			local entry = obj.obj_get(vm, core.val_as_obj(step), k_val, step)
+			if entry == core.VAL_EXCEPTION or not core.val_is_obj(entry) then
+				if entry ~= core.VAL_EXCEPTION then obj.throw_type_error(vm, "Iterator value is not an entry object") end
+				core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+			end
+			local ek_raw = obj.obj_get(vm, core.val_as_obj(entry), k_0, entry)
+			if ek_raw == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local ev = obj.obj_get(vm, core.val_as_obj(entry), k_1, entry)
+			if ev == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local ek = obj.val_to_prop_key(vm, ek_raw)
+			if ek == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			obj.obj_define_data(vm, res, ek, ev, core.ATTR_WEC)
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(res)
+	elseif nid == NAT_OBJ_GROUP_BY then
+		local itbl = _arg(argv, argc, 0)
+		local cb = _arg(argv, argc, 1)
+		if itbl == core.VAL_UNDEFINED or itbl == core.VAL_NULL then
+			return obj.throw_type_error(vm, "Object.groupBy requires an iterable")
+		end
+		if not obj.val_is_callable(cb) then
+			return obj.throw_type_error(vm, "Object.groupBy callback is not a function")
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, itbl)
+		core.gc_root_push(vm, cb)
+		// ES2024: result has null prototype!
+		local res = obj.obj_new(vm, 0 as *core.JsObject)
+		if (res as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, res)
+		local ifn = obj.val_get_prop(vm, itbl, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
+		if ifn == core.VAL_EXCEPTION or not obj.val_is_callable(ifn) then
+			if ifn ~= core.VAL_EXCEPTION then obj.throw_type_error(vm, "Value is not iterable") end
+			core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+		end
+		local iter = core.vm_call(vm, ifn, itbl, 0 as *u64, 0)
+		if iter == core.VAL_EXCEPTION or not core.val_is_obj(iter) then
+			core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+		end
+		core.gc_root_push(vm, iter)
+		local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
+		local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
+		local k_val  = core.val_from_str(core.str_intern_cstr(vm, "value"))
+		local idx: i64 = 0
+		while true do
+			local nfn = obj.val_get_prop(vm, iter, k_next)
+			if nfn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local step = core.vm_call(vm, nfn, iter, 0 as *u64, 0)
+			if step == core.VAL_EXCEPTION or not core.val_is_obj(step) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local done = obj.obj_get(vm, core.val_as_obj(step), k_done, step)
+			if done == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if obj.val_to_boolean(done) then break end
+			local item = obj.obj_get(vm, core.val_as_obj(step), k_val, step)
+			if item == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local cargs: [2]u64
+			cargs[0] = item
+			cargs[1] = core.val_from_i64(idx)
+			local gk_raw = core.vm_call(vm, cb, core.VAL_UNDEFINED, &cargs[0], 2)
+			if gk_raw == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local gk = obj.val_to_prop_key(vm, gk_raw)
+			if gk == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local existing = obj.obj_get(vm, res, gk, core.val_from_obj(res))
+			local grp = 0 as *core.JsObject
+			if core.val_is_obj(existing) then
+				grp = core.val_as_obj(existing)
+			else
+				grp = obj.arr_new(vm, 0)
+				if (grp as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				obj.obj_define_data(vm, res, gk, core.val_from_obj(grp), core.ATTR_WEC)
+			end
+			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, grp.array_length as i32)))
+			obj.obj_define_data(vm, grp, ik, item, core.ATTR_WEC)
+			idx += 1
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(res)
 	elseif nid == NAT_OBJ_ASSIGN then
 		local tgt = obj.val_to_object(vm, _arg(argv, argc, 0))
 		if (tgt as u64) == 0 then return core.VAL_EXCEPTION end
@@ -1000,7 +1110,62 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		if not ok then return core.VAL_EXCEPTION end
 		return core.val_from_bool(found and (pe.attrs & core.ATTR_ENUMERABLE) ~= 0)
 
-	// ---- Function.prototype ----
+	// ---- Function constructor & Function.prototype ----
+	elseif nid == NAT_FN_CTOR then
+		local mark = core.gc_root_mark(vm)
+		local src = core.str_intern_cstr(vm, "(function anonymous(")
+		core.gc_root_push_str(vm, src)
+		local body_s = core.str_intern_cstr(vm, "")
+		if argc > 0 then
+			local pi: u32 = 0
+			while pi + 1 < argc do
+				if pi > 0 then
+					src = jstr.str_concat(vm, src, core.str_intern_cstr(vm, ","))
+					core.gc_root_push_str(vm, src)
+				end
+				local ps = obj.val_to_string(vm, argv[pi as u64])
+				if (ps as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				src = jstr.str_concat(vm, src, ps)
+				core.gc_root_push_str(vm, src)
+				pi += 1
+			end
+			body_s = obj.val_to_string(vm, argv[(argc - 1) as u64])
+			if (body_s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		end
+		src = jstr.str_concat(vm, src, core.str_intern_cstr(vm, "\n) {\n"))
+		core.gc_root_push_str(vm, src)
+		src = jstr.str_concat(vm, src, body_s)
+		core.gc_root_push_str(vm, src)
+		src = jstr.str_concat(vm, src, core.str_intern_cstr(vm, "\n})"))
+		core.gc_root_push_str(vm, src)
+		local fn_res = core.VAL_UNDEFINED
+		if (src.gc.flags & core.STR_FLAG_UTF16) == 0 then
+			fn_res = core.vm_eval_source(vm, src.data as *const u8, src.len as u64, vm.global_env, core.val_from_obj(vm.global_obj), 0)
+		else
+			local u8_cap = (src.len as u64) * 3 + 4
+			local u8_buf = core.raw_alloc(vm, u8_cap)
+			if (u8_buf as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local u8_len: u64 = 0
+			for i in 0 ..< (src.len as u64) do
+				local cu = core.str_code_unit(src, i as u32) as u32
+				if cu < 0x80 then
+					u8_buf[u8_len] = cu as u8; u8_len += 1
+				elseif cu < 0x800 then
+					u8_buf[u8_len] = (0xC0 | (cu >> 6)) as u8
+					u8_buf[u8_len + 1] = (0x80 | (cu & 0x3F)) as u8
+					u8_len += 2
+				else
+					u8_buf[u8_len] = (0xE0 | (cu >> 12)) as u8
+					u8_buf[u8_len + 1] = (0x80 | ((cu >> 6) & 0x3F)) as u8
+					u8_buf[u8_len + 2] = (0x80 | (cu & 0x3F)) as u8
+					u8_len += 3
+				end
+			end
+			fn_res = core.vm_eval_source(vm, u8_buf as *const u8, u8_len, vm.global_env, core.val_from_obj(vm.global_obj), 0)
+			core.raw_free(vm, u8_buf)
+		end
+		core.gc_root_restore(vm, mark)
+		return fn_res
 	elseif nid == NAT_FN_P_CALL then
 		if not obj.val_is_callable(this_val) then
 			return obj.throw_type_error(vm, "Function.prototype.call called on non-callable")
@@ -1169,9 +1334,25 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		local eobj = obj.make_error_str(vm, ekind, msg)
 		if (eobj as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, eobj)
 		if nid == NAT_ERR_AGG_CTOR and argc > 0 then
 			obj.obj_define_cstr(vm, eobj, "errors", argv[0], core.ATTR_WC)
 		end
+		// ES2022 InstallErrorCause(O, options)
+		local opt_idx = msg_idx + 1
+		if argc > opt_idx and core.val_is_obj(argv[opt_idx as u64]) then
+			local opts = core.val_as_obj(argv[opt_idx as u64])
+			local k_cause = core.val_from_str(core.str_intern_cstr(vm, "cause"))
+			local has_c, ok_c = obj.obj_has_prop(vm, opts, k_cause)
+			if not ok_c then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if has_c then
+				local cv = obj.obj_get(vm, opts, k_cause, argv[opt_idx as u64])
+				if cv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				obj.obj_define_data(vm, eobj, k_cause, cv, core.ATTR_WC)
+			end
+		end
+		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(eobj)
 	elseif nid == NAT_ERR_P_TO_STR then
 		if not core.val_is_obj(this_val) then

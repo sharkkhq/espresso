@@ -353,6 +353,382 @@ console.log(Math.imul(0xffffffff, 5), Math.clz32(1), Math.trunc(-3.9), Math.sign
 console.log(Math.min(), Math.max(), Object.is(Math.min(-0, 0), -0), Math.pow(1, NaN), Math.pow(NaN, 0));
 console.log(Math.hypot(3, 4), Math.cbrt(27), Math.log2(1024), Math.log10(1000));
 """),
+
+    # ---- Deep & Adversarial ES1..ES2025 Coverage ----
+    ("deep_try_finally_control_flow", r"""
+const log = [];
+function breakInTry() {
+  for (let i = 0; i < 3; i++) {
+    try {
+      log.push("t" + i);
+      if (i === 1) break;
+      if (i === 0) continue;
+    } finally {
+      log.push("f" + i);
+    }
+    log.push("after" + i);
+  }
+}
+breakInTry();
+function finallyOverridesReturn() {
+  try { return "try"; } finally { return "fin"; }
+}
+function finallyOverridesThrow() {
+  try { throw new Error("ignored"); } finally { return "saved"; }
+}
+function nestedTry() {
+  try {
+    try { throw "inner"; }
+    finally { log.push("inner_fin"); }
+  } catch (e) {
+    log.push("caught:" + e);
+  } finally {
+    log.push("outer_fin");
+  }
+}
+nestedTry();
+console.log(finallyOverridesReturn(), finallyOverridesThrow(), log.join("|"));
+"""),
+    ("deep_closures_and_block_scopes", r"""
+const f1 = [];
+for (const x of [10, 20, 30]) f1.push(() => x);
+const f2 = [];
+for (let k in { a: 1, b: 2 }) f2.push(() => k);
+console.log(f1.map(f => f()).join(","), f2.map(f => f()).join(","));
+function makeCounter(start) {
+  let n = start;
+  return {
+    inc() { return ++n; },
+    dec() { return --n; },
+    get() { return n; }
+  };
+}
+const c = makeCounter(5);
+console.log(c.inc(), c.inc(), c.dec(), c.get());
+// Mutual recursion & catch block scope
+function isEven(n) { return n === 0 ? true : isOdd(n - 1); }
+function isOdd(n) { return n === 0 ? false : isEven(n - 1); }
+let e = "outer";
+try { throw "inner"; } catch (e) { console.log("in_catch:" + e); }
+console.log("after_catch:" + e, isEven(10), isOdd(11));
+"""),
+    ("deep_strict_sloppy_arguments", r"""
+function sloppy(a, b) {
+  a = 100;
+  return [arguments[0], arguments[1], arguments.length, [...arguments].join("-")].join("|");
+}
+function strictFn(a, b) {
+  "use strict";
+  a = 100;
+  return [arguments[0], arguments[1], arguments.length].join("|");
+}
+console.log(sloppy(1, 2, 3));
+console.log(strictFn(1, 2, 3));
+"""),
+    ("deep_object_key_order_and_methods", r"""
+const sym = Symbol("s");
+const o = { b: 1, "10": 2, a: 3, "2": 4, [sym]: 5, "0": 6 };
+console.log(Object.keys(o).join(","));
+console.log(Reflect.ownKeys(o).map(k => typeof k === "symbol" ? "SYM" : k).join(","));
+console.log(Object.values({ x: 1, y: 2 }).join(","), Object.entries({ x: 1, y: 2 }).map(e => e.join(":")).join(","));
+const from = Object.fromEntries([["p", 10], ["q", 20]]);
+console.log(from.p, from.q);
+const dst = Object.assign({ a: 1 }, { b: 2 }, { a: 9, c: 3 });
+console.log(dst.a, dst.b, dst.c);
+console.log(Object.is(NaN, NaN), Object.is(+0, -0), Object.is(-0, -0));
+const grp = Object.groupBy([1, 2, 3, 4, 5], x => x % 2 === 0 ? "even" : "odd");
+console.log(grp.odd.join(","), grp.even.join(","));
+const s = Object.seal({ k: 1 });
+s.k = 2;
+let delOk = delete s.k;
+console.log(s.k, delOk, Object.isSealed(s), Object.isFrozen(s));
+"""),
+    ("deep_prototype_getters_and_super", r"""
+const proto = {
+  _x: 1,
+  get x() { return this._x * 10; },
+  set x(v) { this._x = v + 2; }
+};
+const inst = Object.create(proto);
+inst._x = 5;
+console.log(inst.x);
+inst.x = 7;
+console.log(inst._x, proto._x, inst.x);
+const custom = { [Symbol.hasInstance](v) { return typeof v === "number" && v > 10; } };
+console.log(15 instanceof custom, 5 instanceof custom);
+const lit = { __proto__: { inherited: 42 }, own: 7 };
+console.log(lit.inherited, lit.own, Object.getPrototypeOf(lit).inherited);
+"""),
+    ("deep_classes_private_static_newtarget", r"""
+class Box {
+  #val = 0;
+  static #count = 0;
+  static initLog = [];
+  static {
+    Box.initLog.push("static_block");
+  }
+  constructor(v) {
+    this.#val = v;
+    Box.#count++;
+    this.nt = new.target.name;
+  }
+  #double() { return this.#val * 2; }
+  get() { return this.#double(); }
+  static hasVal(o) { return #val in o; }
+  static getCount() { return Box.#count; }
+}
+class SubBox extends Box {
+  constructor(v) { super(v + 1); }
+}
+const b1 = new Box(5);
+const b2 = new SubBox(10);
+console.log(b1.get(), b2.get(), b1.nt, b2.nt, Box.hasVal(b1), Box.hasVal({}), Box.getCount(), Box.initLog.join(","));
+"""),
+    ("deep_generators_throw_and_async_iter", r"""
+function* catcher() {
+  try {
+    yield "a";
+    yield "b";
+  } catch (e) {
+    yield "caught:" + e;
+  }
+}
+const g = catcher();
+console.log(g.next().value, g.throw("boom").value, g.next().done);
+function* sub() {
+  const x = yield 10;
+  return x * 3;
+}
+function* deleg() {
+  const r = yield* sub();
+  yield r + 1;
+}
+const dg = deleg();
+console.log(dg.next().value, dg.next(7).value, dg.next().done);
+async function* agen() {
+  yield await Promise.resolve(1);
+  yield await Promise.resolve(2);
+  yield await Promise.resolve(3);
+}
+(async () => {
+  const vals = [];
+  for await (const v of agen()) vals.push(v);
+  console.log("async_gen:" + vals.join(","));
+})();
+"""),
+    ("deep_promises_combinators_and_thenables", r"""
+const out = [];
+Promise.all([Promise.resolve(1), 2, { then(res) { res(3); } }]).then(v => out.push("all:" + v.join(",")));
+Promise.race([Promise.resolve("fast"), Promise.reject("late")]).then(v => out.push("race:" + v));
+Promise.allSettled([Promise.resolve("ok"), Promise.reject("bad")]).then(rs => {
+  out.push("settled:" + rs.map(r => r.status + ":" + (r.value ?? r.reason)).join(";"));
+});
+Promise.any([Promise.reject("e1"), Promise.resolve("win")]).then(v => out.push("any:" + v));
+Promise.any([Promise.reject("x"), Promise.reject("y")]).catch(e => {
+  out.push("anyErr:" + (e instanceof AggregateError) + ":" + e.errors.join(","));
+});
+Promise.reject("fail")
+  .finally(() => out.push("fin"))
+  .catch(e => "recovered:" + e)
+  .then(v => {
+    out.push(v);
+    console.log(out.join("|"));
+  });
+"""),
+    ("deep_proxy_all_traps", r"""
+const log = [];
+const tgt = { a: 1, b: 2 };
+const px = new Proxy(tgt, {
+  get(t, k, r) { log.push("get:" + String(k)); return Reflect.get(t, k, r); },
+  set(t, k, v, r) { log.push("set:" + String(k)); return Reflect.set(t, k, v, r); },
+  deleteProperty(t, k) { log.push("del:" + String(k)); return Reflect.deleteProperty(t, k); },
+  ownKeys(t) { log.push("keys"); return Reflect.ownKeys(t); },
+  getOwnPropertyDescriptor(t, k) { return Reflect.getOwnPropertyDescriptor(t, k); }
+});
+px.c = 3;
+const v = px.a;
+delete px.b;
+const ks = Object.keys(px);
+console.log(v, ks.join(","), log.join("|"));
+const fnPx = new Proxy(function(x, y) { return x + y; }, {
+  apply(t, thisArg, args) { return t.apply(thisArg, args) * 10; }
+});
+console.log(fnPx(2, 3));
+const rev = Proxy.revocable({ k: 9 }, {});
+console.log(rev.proxy.k);
+rev.revoke();
+let revThrew = false;
+try { void rev.proxy.k; } catch (e) { revThrew = e instanceof TypeError; }
+console.log(revThrew);
+"""),
+    ("deep_regexp_lookaround_named_sticky", r"""
+// Positive & negative lookahead
+console.log("foo1 foo2 bar3".match(/foo(?=\d)/g).join(","));
+console.log("foo1 foox".match(/foo(?!\d)/g).join(","));
+// ES2018 positive & negative lookbehind
+console.log("$10 €20 $30".match(/(?<=\$)\d+/g).join(","));
+console.log("$10 20 €30".match(/(?<!\$)\b\d+/g).join(","));
+// Named capture groups + backreference
+const m = /(?<yr>\d{4})-(?<mo>\d{2})-\k<mo>/.exec("date: 2026-12-12");
+console.log(m[0], m.groups.yr, m.groups.mo);
+// Sticky /y flag
+const sy = /\d+/y;
+sy.lastIndex = 2;
+const sm1 = sy.exec("ab123cd456");
+console.log(sm1[0], sy.lastIndex, sy.exec("ab123cd456"));
+// DotAll /s and multiline /m
+console.log(/^b/m.test("a\nb"), /a.b/s.test("a\nb"), /a.b/.test("a\nb"));
+// Lazy quantifier & zero-length loop guard
+console.log("<a1><b2>".match(/<.*?>/g).join("|"));
+console.log(/(?:a*)*/.exec("aaa")[0]);
+"""),
+    ("deep_string_methods", r"""
+console.log("abcdef".slice(1, -1), "abcdef".substring(4, 1));
+console.log("a,b,,c".split(",").join("|"), "a1b2c".split(/(\d)/).join("|"), "a,b,c".split(",", 2).join("|"));
+console.log("hello world".replace(/(\w+)/g, (m, g1) => g1.toUpperCase()));
+console.log("abc".replace("b", "$&-$`-$'-$$"));
+console.log("  \t\nhi \r ".trim(), "  hi  ".trimStart().length, "  hi  ".trimEnd().length);
+console.log("ab".repeat(3), "hello".startsWith("ell", 1), "hello".endsWith("ell", 4), "hello".includes("ll"));
+console.log("7".padStart(4, "0"), "7".padEnd(4, "."));
+console.log("hello".search(/l+/), [...("a1b2".matchAll(/([a-z])(\d)/g))].map(m => m[1] + ":" + m[2]).join(","));
+const s = String.fromCodePoint(0x1F600);
+console.log(s.length, s.codePointAt(0).toString(16), "abc".at(-1));
+"""),
+    ("deep_array_methods", r"""
+const a = [1, 2, 3];
+console.log(a.push(4, 5), a.pop(), a.shift(), a.unshift(0), a.join(","));
+const b = [10, 20, 30, 40, 50];
+const removed = b.splice(1, 2, 21, 22, 23);
+console.log(removed.join(","), b.join(","));
+console.log([1, 2, 3, 4, 5].copyWithin(0, 3).join(","), [1, 2, 3, 4].fill(9, 1, 3).join(","));
+console.log([1, NaN, 3].includes(NaN), [1, 2, 3, 2].indexOf(2), [1, 2, 3, 2].lastIndexOf(2));
+console.log([1, 2, 3].flatMap(x => [x, x * 10]).join(","));
+console.log(Array.from("abc", (c, i) => c + i).join(","), Array.of(7).length, Array.isArray([]));
+const c = [10, 2, 1, undefined, 20];
+c.sort();
+console.log(c.map(x => String(x)).join(","));
+console.log([1, 2, 3, 4].toSpliced(1, 2, 99).join(","));
+"""),
+    ("deep_number_formatting_and_toPrimitive", r"""
+console.log(Number.isInteger(4.0), Number.isInteger(4.5), Number.isSafeInteger(9007199254740991), Number.isSafeInteger(9007199254740992));
+console.log((3.14159).toFixed(2), (1234.5).toExponential(2), (123.456).toPrecision(4));
+console.log((255).toString(16), (-42).toString(2), (1295).toString(36));
+console.log(String(0.1 + 0.2), String(-0), String(1e21), String(1e-7));
+const custom = {
+  [Symbol.toPrimitive](hint) {
+    if (hint === "number") return 42;
+    if (hint === "string") return "str42";
+    return 100;
+  }
+};
+console.log(+custom, `${custom}`, custom + 1);
+"""),
+    ("deep_json_reviver_replacer_cycles", r"""
+const parsed = JSON.parse('{"a":1,"b":2,"c":3}', (k, v) => k === "b" ? undefined : (typeof v === "number" ? v * 10 : v));
+console.log(parsed.a, "b" in parsed, parsed.c);
+console.log(JSON.stringify({ a: 1, b: 2, c: 3 }, ["c", "a"]));
+console.log(JSON.stringify({ a: 1, b: 2 }, (k, v) => typeof v === "number" ? v + 5 : v));
+console.log(JSON.stringify({ a: 1 }, null, 2));
+const withToJson = { x: 1, toJSON() { return { ok: true }; } };
+console.log(JSON.stringify(withToJson));
+const cyc = {}; cyc.self = cyc;
+let cycErr = false;
+try { JSON.stringify(cyc); } catch (e) { cycErr = e instanceof TypeError; }
+let biErr = false;
+try { JSON.stringify(10n); } catch (e) { biErr = e instanceof TypeError; }
+console.log(cycErr, biErr);
+"""),
+    ("deep_typedarrays_dataview_resize_transfer", r"""
+const ab = new ArrayBuffer(16);
+const dv = new DataView(ab);
+dv.setInt16(0, -1234, true);
+dv.setInt16(2, -1234, false);
+dv.setFloat32(4, 1.5, true);
+dv.setBigInt64(8, -0x0102030405060708n, false);
+console.log(dv.getInt16(0, true), dv.getInt16(2, false), dv.getFloat32(4, true), dv.getBigInt64(8, false).toString(16));
+const i32 = new Int32Array([30, -10, 20, 0]);
+i32.sort();
+console.log([...i32].join(","), [...i32.subarray(1, 3)].join(","));
+const bi = new BigUint64Array([1n, (1n << 64n) - 1n]);
+console.log(bi[0].toString(), bi[1].toString(16));
+// Resizable ArrayBuffer & transfer
+const rab = new ArrayBuffer(8, { maxByteLength: 32 });
+const u8 = new Uint8Array(rab);
+u8[0] = 77;
+rab.resize(16);
+console.log(rab.byteLength, u8[0]);
+const ab2 = rab.transfer(12);
+console.log(ab2.byteLength, rab.detached, rab.byteLength, new Uint8Array(ab2)[0]);
+let detErr = false;
+try { u8.slice(0); } catch (e) { detErr = e instanceof TypeError; }
+console.log(detErr);
+"""),
+    ("deep_date_calendar_and_setters", r"""
+const d = new Date(Date.UTC(2024, 1, 29, 23, 59, 59, 999));
+console.log(d.toISOString(), d.getUTCDay());
+d.setUTCMilliseconds(1000);
+console.log(d.toISOString());
+const pre = new Date(Date.UTC(1969, 11, 31, 23, 59, 59, 0));
+console.log(pre.getTime(), pre.toISOString());
+const inv = new Date(NaN);
+console.log(Number.isNaN(inv.getTime()), inv.toJSON());
+console.log(Date.UTC(1900, 2, 1) - Date.UTC(1900, 1, 28) === 86400000);
+console.log(Date.UTC(2000, 2, 1) - Date.UTC(2000, 1, 28) === 2 * 86400000);
+"""),
+    ("deep_map_set_mutation_and_weak", r"""
+const s = new Set([1, 2, 3]);
+const visited = [];
+for (const v of s) {
+  visited.push(v);
+  if (v === 1) { s.delete(2); s.add(4); }
+}
+console.log(visited.join(","));
+const mg = Map.groupBy([1, 2, 3, 4], x => x > 2);
+console.log(mg.get(false).join(","), mg.get(true).join(","));
+// ES2023 Symbol keys in WeakMap/WeakSet/WeakRef
+const symKey = Symbol("unregistered");
+const wm = new WeakMap();
+wm.set(symKey, 123);
+const ws = new WeakSet([symKey]);
+const wr = new WeakRef(symKey);
+let regSymErr = false;
+try { wm.set(Symbol.for("registered"), 1); } catch (e) { regSymErr = e instanceof TypeError; }
+console.log(wm.get(symKey), ws.has(symKey), wr.deref() === symKey, regSymErr);
+"""),
+    ("deep_function_ctor_bind_new_and_errors", r"""
+const add = new Function("a", "b", "return a + b;");
+console.log(add(17, 25), add.length);
+function Pair(a, b) { this.a = a; this.b = b; }
+const BoundPair = Pair.bind({ ignored: true }, 10);
+const p = new BoundPair(20);
+console.log(p.a, p.b, p instanceof Pair, p.ignored);
+const tagged = { [Symbol.toStringTag]: "EspressoObj" };
+console.log(Object.prototype.toString.call(tagged), Object.prototype.toString.call([]));
+const err = new Error("top", { cause: new RangeError("root") });
+console.log(err.name, err.message, err.cause.name, err.cause.message);
+"""),
+    ("deep_gc_stress_and_heap_growth", r"""
+// Allocate >3 MiB of transient objects, strings, arrays, RegExps, Maps, BigInts across GC cycles
+let checksum = 0;
+const wm = new WeakMap();
+const liveKey = { id: "survivor" };
+wm.set(liveKey, { payload: "alive!" });
+for (let i = 0; i < 400; i++) {
+  const arr = [];
+  for (let j = 0; j < 25; j++) {
+    arr.push("item_" + i + "_" + j + "_padding_string_data");
+  }
+  const re = new RegExp("(?<tag>item_" + i + ")_(\\d+)", "g");
+  const m = re.exec(arr[5]);
+  if (m && m.groups.tag === "item_" + i) checksum += Number(m[2]);
+  // Ephemeron garbage
+  wm.set({ tmp: i }, arr);
+  // Re-entrant HOF under allocation pressure
+  const mapped = [1, 2, 3, 4].map(x => ({ v: x + i, s: "x".repeat(64) }));
+  checksum += mapped[3].v;
+}
+console.log(checksum, wm.get(liveKey).payload);
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):
@@ -389,6 +765,24 @@ def main():
             failed += 1
         else:
             passed += 1
+
+    # CLI-specific tests (fuel cutoff on infinite loop, -e eval flag, --version)
+    if not args.filter or "cli" in args.filter:
+        base_cmd = ([args.qemu] if args.qemu else []) + [args.bin]
+        # 1. --fuel cutoff stops infinite loop cleanly
+        frc, fout, ferr = run_cmd(base_cmd + ["--fuel", "5000", "-e", "while (true) {}"], "")
+        if frc != 0 and "Fuel" in ferr:
+            passed += 1
+        else:
+            print(f"FAIL [cli_fuel_cutoff]: rc={frc} out={fout!r} err={ferr!r}")
+            failed += 1
+        # 2. -e evaluates expression and prints console.log
+        erc, eout, eerr = run_cmd(base_cmd + ["-e", "console.log(6 * 7);"], "")
+        if erc == 0 and eout == "42\n":
+            passed += 1
+        else:
+            print(f"FAIL [cli_eval_flag]: rc={erc} out={eout!r} err={eerr!r}")
+            failed += 1
 
     print(f"CONFORMANCE SUMMARY: {passed}/{passed + failed} passed ({failed} failed)")
     return 0 if failed == 0 else 1

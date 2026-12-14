@@ -765,6 +765,12 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 		if aidx ~= jstr.ARRAY_IDX_NONE and aidx < obj.elem_len then
 			local ev = obj.elems[aidx as u64]
 			if ev ~= core.VAL_HOLE then
+				if obj.gc.aux == core.CLS_ARGUMENTS and (obj.aux_ptr as u64) ~= 0 and aidx < obj.priv_aux then
+					local aenv = obj.aux_ptr as *core.JsEnv
+					if (aidx + 1) < aenv.slot_count then
+						ev = aenv.slots[(aidx + 1) as u64]
+					end
+				end
 				out.key = key
 				out.val = ev
 				out.setter = core.VAL_UNDEFINED
@@ -820,6 +826,49 @@ export function obj_define_own_prop(vm: *core.VmState, obj: *core.JsObject, key_
 		core.gc_root_push(vm, setter)
 		key = core.val_from_str(core.str_intern(vm, core.val_as_str(key)))
 		core.gc_root_restore(vm, mark0)
+	end
+
+	// Proxy defineProperty trap
+	if obj.gc.aux == core.CLS_PROXY then
+		local pd = _proxy_check(vm, obj)
+		if (pd as u64) == 0 then
+			return false, false
+		end
+		local mark_p = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, obj)
+		core.gc_root_push(vm, key)
+		core.gc_root_push(vm, val)
+		core.gc_root_push(vm, setter)
+		local tkey = core.val_from_str(core.str_intern_cstr(vm, "defineProperty"))
+		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		if trap == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark_p)
+			return false, false
+		end
+		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+			local ptgt = pd.target
+			core.gc_root_restore(vm, mark_p)
+			local r1, r2 = obj_define_own_prop(vm, ptgt, key, val, setter, attrs_and_mask)
+			return r1, r2
+		end
+		local dobj = obj_new(vm, vm.obj_proto)
+		core.gc_root_push_obj(vm, dobj)
+		if (mask & DESC_HAS_VALUE) ~= 0 then obj_define_cstr(vm, dobj, "value", val, core.ATTR_WEC) end
+		if (mask & DESC_HAS_WRITABLE) ~= 0 then obj_define_cstr(vm, dobj, "writable", core.val_from_bool((attrs & core.ATTR_WRITABLE) ~= 0), core.ATTR_WEC) end
+		if (mask & DESC_HAS_GET) ~= 0 then obj_define_cstr(vm, dobj, "get", val, core.ATTR_WEC) end
+		if (mask & DESC_HAS_SET) ~= 0 then obj_define_cstr(vm, dobj, "set", setter, core.ATTR_WEC) end
+		if (mask & DESC_HAS_ENUMERABLE) ~= 0 then obj_define_cstr(vm, dobj, "enumerable", core.val_from_bool((attrs & core.ATTR_ENUMERABLE) ~= 0), core.ATTR_WEC) end
+		if (mask & DESC_HAS_CONFIGURABLE) ~= 0 then obj_define_cstr(vm, dobj, "configurable", core.val_from_bool((attrs & core.ATTR_CONFIGURABLE) ~= 0), core.ATTR_WEC) end
+		local pargs: [3]u64
+		pargs[0] = core.val_from_obj(pd.target)
+		pargs[1] = key
+		pargs[2] = core.val_from_obj(dobj)
+		local pres = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &pargs[0], 3)
+		core.gc_root_restore(vm, mark_p)
+		if pres == core.VAL_EXCEPTION then
+			return false, false
+		end
+		return val_to_boolean(pres), true
 	end
 
 	// Array exotic `length` handling
@@ -893,6 +942,12 @@ export function obj_define_own_prop(vm: *core.VmState, obj: *core.JsObject, key_
 				else
 					if (mask & DESC_HAS_VALUE) ~= 0 then
 						obj.elems[aidx as u64] = val
+						if obj.gc.aux == core.CLS_ARGUMENTS and (obj.aux_ptr as u64) ~= 0 and aidx < obj.priv_aux then
+							local aenv = obj.aux_ptr as *core.JsEnv
+							if (aidx + 1) < aenv.slot_count then
+								aenv.slots[(aidx + 1) as u64] = val
+							end
+						end
 					end
 					if (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and aidx >= obj.array_length then
 						obj.array_length = aidx + 1
@@ -1364,6 +1419,80 @@ end
 //   3. Symbol keys in ascending chronological insertion order
 // Caller frees returned *u64 buffer with core.raw_free(vm, keys as *u8).
 export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: bool, include_syms: bool, out_len: *u32): *u64
+	// Proxy ownKeys trap
+	if obj.gc.aux == core.CLS_PROXY then
+		local pd = _proxy_check(vm, obj)
+		if (pd as u64) == 0 then
+			out_len.* = 0
+			return 0 as *u64
+		end
+		local mark_p = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, obj)
+		local tkey = core.val_from_str(core.str_intern_cstr(vm, "ownKeys"))
+		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		if trap == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark_p)
+			out_len.* = 0
+			return 0 as *u64
+		end
+		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+			local ptgt = pd.target
+			core.gc_root_restore(vm, mark_p)
+			return obj_own_keys(vm, ptgt, enum_only, include_syms, out_len)
+		end
+		local targ = core.val_from_obj(pd.target)
+		local kres = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &targ, 1)
+		if kres == core.VAL_EXCEPTION or not core.val_is_obj(kres) then
+			if kres ~= core.VAL_EXCEPTION then
+				throw_type_error(vm, "Proxy ownKeys trap returned non-object")
+			end
+			core.gc_root_restore(vm, mark_p)
+			out_len.* = 0
+			return 0 as *u64
+		end
+		local kobj = core.val_as_obj(kres)
+		core.gc_root_push_obj(vm, kobj)
+		local lv = obj_get(vm, kobj, core.val_from_str(core.str_intern_cstr(vm, "length")), kres)
+		local n: u64 = 0
+		if core.val_is_int32(lv) then
+			local iv = core.val_as_i32(lv)
+			if iv > 0 then n = iv as u64 end
+		elseif core.val_is_f64(lv) then
+			local iv = rt.f64_to_i64(lv)
+			if iv > 0 then n = iv as u64 end
+		end
+		local buf = core.raw_alloc(vm, ((n + 1) as u64) * 8) as *u64
+		local cnt: u32 = 0
+		if (buf as u64) ~= 0 then
+			for i in 0 ..< n do
+				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+				local kv = obj_get(vm, kobj, ik, kres)
+				if kv == core.VAL_EXCEPTION then break end
+				if not core.val_is_str(kv) and not core.val_is_sym(kv) then
+					throw_type_error(vm, "Proxy ownKeys trap returned non-string/symbol key")
+					break
+				end
+				if include_syms or core.val_is_str(kv) then
+					local keep = true
+					if enum_only then
+						local d: core.PropEntry
+						local f, ok = obj_get_own_prop(vm, obj, kv, &d)
+						if not ok or not f or (d.attrs & core.ATTR_ENUMERABLE) == 0 then
+							keep = false
+						end
+					end
+					if keep then
+						buf[cnt as u64] = kv
+						cnt += 1
+					end
+				end
+			end
+		end
+		out_len.* = cnt
+		core.gc_root_restore(vm, mark_p)
+		return buf
+	end
+
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, obj)
 
