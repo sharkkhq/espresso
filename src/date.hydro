@@ -1,0 +1,513 @@
+// src/date.hydro — Complete ECMA-262 Date Calendar Math, ISO-8601 / RFC-2822 Parsing & Formatting
+// Freestanding, OS-agnostic (UTC calendar + optional timezone offset).
+
+module_version 1, 0, 0
+
+import "espresso/core.asm" as core
+import "espresso/rt.asm" as rt
+import "espresso/str.asm" as jstr
+
+export const MS_PER_SECOND: i64 = 1000
+export const MS_PER_MINUTE: i64 = 60000
+export const MS_PER_HOUR:   i64 = 3600000
+export const MS_PER_DAY:    i64 = 86400000
+export const MAX_TIME_MS:   i64 = 8640000000000000 // 8.64e15
+
+export struct DateFields
+	year:  i32
+	month: i32  // 0..11
+	day:   i32  // 1..31
+	wday:  i32  // 0=Sun..6=Sat
+	hour:  i32  // 0..23
+	min:   i32  // 0..59
+	sec:   i32  // 0..59
+	ms:    i32  // 0..999
+end
+const assert(sizeof(DateFields) == 32)
+
+region text
+
+// ============================================================================
+// 1. ECMA-262 Calendar Math (Proleptic Gregorian)
+// ============================================================================
+
+function _floor_div(a: i64, b: i64): i64
+	local q = a / b
+	local r = a - q * b
+	if r < 0 then
+		q -= 1
+	end
+	return q
+end
+
+function _floor_mod(a: i64, b: i64): i64
+	local r = a - _floor_div(a, b) * b
+	return r
+end
+
+export function is_leap_year(y: i64): bool
+	if _floor_mod(y, 4) ~= 0 then
+		return false
+	end
+	if _floor_mod(y, 100) ~= 0 then
+		return true
+	end
+	return _floor_mod(y, 400) == 0
+end
+
+export function day_from_year(y: i64): i64
+	return 365 * (y - 1970) + _floor_div(y - 1969, 4) - _floor_div(y - 1901, 100) + _floor_div(y - 1601, 400)
+end
+
+export function days_in_month(y: i64, m: i32): i32
+	if m == 0 or m == 2 or m == 4 or m == 6 or m == 7 or m == 9 or m == 11 then
+		return 31
+	end
+	if m == 3 or m == 5 or m == 8 or m == 10 then
+		return 30
+	end
+	if is_leap_year(y) then
+		return 29
+	end
+	return 28
+end
+
+export function time_clip(bits: u64): u64
+	local c = core.val_from_f64_bits(bits)
+	if c == core.VAL_NAN or c == core.VAL_POS_INF or c == core.VAL_NEG_INF then
+		return core.VAL_NAN
+	end
+	local abs_b = c & 0x7FFFFFFFFFFFFFFF
+	// 8.64e15 = 0x433EB208C2DC0000
+	if rt.f64_cmp_gt(abs_b, 0x433EB208C2DC0000) then
+		return core.VAL_NAN
+	end
+	local tr = rt.f64_trunc(c)
+	// TimeClip converts -0 to +0
+	if (tr & 0x7FFFFFFFFFFFFFFF) == 0 then
+		return core.VAL_POS_ZERO
+	end
+	return core.val_from_f64_bits(tr)
+end
+
+export function make_day(year_f: u64, month_f: u64, date_f: u64): u64
+	local yf = core.val_from_f64_bits(year_f)
+	local mf = core.val_from_f64_bits(month_f)
+	local df = core.val_from_f64_bits(date_f)
+	if yf == core.VAL_NAN or yf == core.VAL_POS_INF or yf == core.VAL_NEG_INF then
+		return core.VAL_NAN
+	end
+	if mf == core.VAL_NAN or mf == core.VAL_POS_INF or mf == core.VAL_NEG_INF then
+		return core.VAL_NAN
+	end
+	if df == core.VAL_NAN or df == core.VAL_POS_INF or df == core.VAL_NEG_INF then
+		return core.VAL_NAN
+	end
+	local y = rt.f64_to_i64(rt.f64_trunc(yf))
+	local m = rt.f64_to_i64(rt.f64_trunc(mf))
+	local dt = rt.f64_to_i64(rt.f64_trunc(df))
+
+	local ym = y + _floor_div(m, 12)
+	local mn = _floor_mod(m, 12) as i32
+	// Guard against extreme overflow before day_from_year
+	if ym < -1000000 or ym > 1000000 then
+		return core.VAL_NAN
+	end
+	local days = day_from_year(ym)
+	local mi: i32 = 0
+	while mi < mn do
+		days += days_in_month(ym, mi) as i64
+		mi += 1
+	end
+	days += dt - 1
+	return rt.f64_from_i64(days)
+end
+
+export function make_time(hour_f: u64, min_f: u64, sec_f: u64, ms_f: u64): u64
+	local hf = core.val_from_f64_bits(hour_f)
+	local mf = core.val_from_f64_bits(min_f)
+	local sf = core.val_from_f64_bits(sec_f)
+	local msf = core.val_from_f64_bits(ms_f)
+	if hf == core.VAL_NAN or hf == core.VAL_POS_INF or hf == core.VAL_NEG_INF then
+		return core.VAL_NAN
+	end
+	if mf == core.VAL_NAN or mf == core.VAL_POS_INF or mf == core.VAL_NEG_INF then
+		return core.VAL_NAN
+	end
+	if sf == core.VAL_NAN or sf == core.VAL_POS_INF or sf == core.VAL_NEG_INF then
+		return core.VAL_NAN
+	end
+	if msf == core.VAL_NAN or msf == core.VAL_POS_INF or msf == core.VAL_NEG_INF then
+		return core.VAL_NAN
+	end
+	local h = rt.f64_trunc(hf)
+	local m = rt.f64_trunc(mf)
+	local s = rt.f64_trunc(sf)
+	local ms = rt.f64_trunc(msf)
+	local t1 = rt.f64_mul(h, rt.f64_from_i64(MS_PER_HOUR))
+	local t2 = rt.f64_mul(m, rt.f64_from_i64(MS_PER_MINUTE))
+	local t3 = rt.f64_mul(s, rt.f64_from_i64(MS_PER_SECOND))
+	return core.val_from_f64_bits(rt.f64_add(rt.f64_add(t1, t2), rt.f64_add(t3, ms)))
+end
+
+export function make_date(day_f: u64, time_f: u64): u64
+	local df = core.val_from_f64_bits(day_f)
+	local tf = core.val_from_f64_bits(time_f)
+	if df == core.VAL_NAN or df == core.VAL_POS_INF or df == core.VAL_NEG_INF then
+		return core.VAL_NAN
+	end
+	if tf == core.VAL_NAN or tf == core.VAL_POS_INF or tf == core.VAL_NEG_INF then
+		return core.VAL_NAN
+	end
+	return core.val_from_f64_bits(rt.f64_add(rt.f64_mul(df, rt.f64_from_i64(MS_PER_DAY)), tf))
+end
+
+export function date_decompose(time_bits: u64, out: *DateFields): bool
+	local tc = time_clip(time_bits)
+	if tc == core.VAL_NAN then
+		return false
+	end
+	local t = rt.f64_to_i64(tc)
+	local day = _floor_div(t, MS_PER_DAY)
+	local tod = t - day * MS_PER_DAY
+
+	out.ms = _floor_mod(tod, 1000) as i32
+	local secs = tod / 1000
+	out.sec = (secs % 60) as i32
+	local mins = secs / 60
+	out.min = (mins % 60) as i32
+	out.hour = (mins / 60) as i32
+	out.wday = _floor_mod(day + 4, 7) as i32 // 1970-01-01 was Thursday (4)
+
+	// Binary search / estimate year from day
+	local y = 1970 + _floor_div(day * 400, 146097)
+	while day_from_year(y + 1) <= day do
+		y += 1
+	end
+	while day_from_year(y) > day do
+		y -= 1
+	end
+	out.year = y as i32
+
+	local doy = (day - day_from_year(y)) as i32
+	local m: i32 = 0
+	while m < 11 do
+		local dim = days_in_month(y, m)
+		if doy < dim then
+			break
+		end
+		doy -= dim
+		m += 1
+	end
+	out.month = m
+	out.day = doy + 1
+	return true
+end
+
+// ============================================================================
+// 2. ISO-8601 Formatting (`toISOString`, `toUTCString`)
+// ============================================================================
+
+function _write_pad(dst: *u8, pos: u32, val: i32, width: u32): u32
+	local v = val
+	local i = width
+	while i > 0 do
+		i -= 1
+		dst[(pos + i) as u64] = (0x30 + (v % 10)) as u8
+		v /= 10
+	end
+	return pos + width
+end
+
+export function date_to_iso_string(vm: *core.VmState, time_bits: u64): *core.JsString
+	local f: DateFields
+	if not date_decompose(time_bits, &f) then
+		return 0 as *core.JsString
+	end
+	local buf: [36]u8
+	local p: u32 = 0
+	if f.year < 0 then
+		buf[p as u64] = 0x2D
+		p += 1
+		p = _write_pad(&buf[0], p, 0 - f.year, 6)
+	elseif f.year > 9999 then
+		buf[p as u64] = 0x2B
+		p += 1
+		p = _write_pad(&buf[0], p, f.year, 6)
+	else
+		p = _write_pad(&buf[0], p, f.year, 4)
+	end
+	buf[p as u64] = 0x2D
+	p += 1
+	p = _write_pad(&buf[0], p, f.month + 1, 2)
+	buf[p as u64] = 0x2D
+	p += 1
+	p = _write_pad(&buf[0], p, f.day, 2)
+	buf[p as u64] = 0x54 // 'T'
+	p += 1
+	p = _write_pad(&buf[0], p, f.hour, 2)
+	buf[p as u64] = 0x3A
+	p += 1
+	p = _write_pad(&buf[0], p, f.min, 2)
+	buf[p as u64] = 0x3A
+	p += 1
+	p = _write_pad(&buf[0], p, f.sec, 2)
+	buf[p as u64] = 0x2E
+	p += 1
+	p = _write_pad(&buf[0], p, f.ms, 3)
+	buf[p as u64] = 0x5A // 'Z'
+	p += 1
+	return core.str_new_latin1(vm, &buf[0] as *const u8, p)
+end
+
+function _write_3ch(dst: *u8, pos: u32, s: *const u8): u32
+	dst[pos as u64] = s[0]
+	dst[(pos + 1) as u64] = s[1]
+	dst[(pos + 2) as u64] = s[2]
+	return pos + 3
+end
+
+function _wday_str(w: i32): *const u8
+	if w == 0 then return "Sun"
+	elseif w == 1 then return "Mon"
+	elseif w == 2 then return "Tue"
+	elseif w == 3 then return "Wed"
+	elseif w == 4 then return "Thu"
+	elseif w == 5 then return "Fri"
+	end
+	return "Sat"
+end
+
+function _mon_str(m: i32): *const u8
+	if m == 0 then return "Jan"
+	elseif m == 1 then return "Feb"
+	elseif m == 2 then return "Mar"
+	elseif m == 3 then return "Apr"
+	elseif m == 4 then return "May"
+	elseif m == 5 then return "Jun"
+	elseif m == 6 then return "Jul"
+	elseif m == 7 then return "Aug"
+	elseif m == 8 then return "Sep"
+	elseif m == 9 then return "Oct"
+	elseif m == 10 then return "Nov"
+	end
+	return "Dec"
+end
+
+export function date_to_utc_string(vm: *core.VmState, time_bits: u64): *core.JsString
+	local f: DateFields
+	if not date_decompose(time_bits, &f) then
+		return core.str_intern_cstr(vm, "Invalid Date")
+	end
+	local buf: [48]u8
+	local p: u32 = 0
+	p = _write_3ch(&buf[0], p, _wday_str(f.wday))
+	buf[p as u64] = 0x2C // ','
+	buf[(p + 1) as u64] = 0x20
+	p += 2
+	p = _write_pad(&buf[0], p, f.day, 2)
+	buf[p as u64] = 0x20
+	p += 1
+	p = _write_3ch(&buf[0], p, _mon_str(f.month))
+	buf[p as u64] = 0x20
+	p += 1
+	if f.year < 0 then
+		buf[p as u64] = 0x2D
+		p += 1
+		p = _write_pad(&buf[0], p, 0 - f.year, 4)
+	else
+		p = _write_pad(&buf[0], p, f.year, 4)
+	end
+	buf[p as u64] = 0x20
+	p += 1
+	p = _write_pad(&buf[0], p, f.hour, 2)
+	buf[p as u64] = 0x3A
+	p += 1
+	p = _write_pad(&buf[0], p, f.min, 2)
+	buf[p as u64] = 0x3A
+	p += 1
+	p = _write_pad(&buf[0], p, f.sec, 2)
+	buf[p as u64] = 0x20
+	buf[(p + 1) as u64] = 0x47 // 'G'
+	buf[(p + 2) as u64] = 0x4D // 'M'
+	buf[(p + 3) as u64] = 0x54 // 'T'
+	p += 4
+	return core.str_new_latin1(vm, &buf[0] as *const u8, p)
+end
+
+// ============================================================================
+// 3. ISO-8601 Date.parse
+// ============================================================================
+
+function _read_ndig(s: *core.JsString, pos: u32, n: u32): (i32, bool)
+	if pos + n > s.len then
+		return 0, false
+	end
+	local acc: i32 = 0
+	for i in 0 ..< (n as u64) do
+		local c = core.str_code_unit(s, pos + (i as u32))
+		if c < 0x30 or c > 0x39 then
+			return 0, false
+		end
+		acc = acc * 10 + ((c - 0x30) as i32)
+	end
+	return acc, true
+end
+
+export function date_parse(s: *core.JsString): u64
+	local st: u32 = 0
+	local en: u32 = s.len
+	while st < en and jstr.is_js_whitespace(core.str_code_unit(s, st)) do
+		st += 1
+	end
+	while en > st and jstr.is_js_whitespace(core.str_code_unit(s, en - 1)) do
+		en -= 1
+	end
+	if st >= en then
+		return core.VAL_NAN
+	end
+
+	// ISO-8601: [+-]YYYYYY or YYYY, optional -MM, -DD, T HH:mm[:ss[.sss]] [Z | +-HH:mm]
+	local p = st
+	local year: i32 = 0
+	local c0 = core.str_code_unit(s, p)
+	if c0 == 0x2B or c0 == 0x2D then
+		p += 1
+		local y6, ok6 = _read_ndig(s, p, 6)
+		if not ok6 then
+			return core.VAL_NAN
+		end
+		p += 6
+		if c0 == 0x2D then
+			if y6 == 0 then
+				return core.VAL_NAN // -000000 is invalid per ECMA-262
+			end
+			year = 0 - y6
+		else
+			year = y6
+		end
+	else
+		local y4, ok4 = _read_ndig(s, p, 4)
+		if not ok4 then
+			return core.VAL_NAN
+		end
+		p += 4
+		year = y4
+	end
+
+	local month: i32 = 1
+	local day: i32 = 1
+	local hour: i32 = 0
+	local min: i32 = 0
+	local sec: i32 = 0
+	local ms: i32 = 0
+	local tz_min: i32 = 0
+
+	if p < en and core.str_code_unit(s, p) == 0x2D then
+		p += 1
+		local m2, okm = _read_ndig(s, p, 2)
+		if not okm or m2 < 1 or m2 > 12 then
+			return core.VAL_NAN
+		end
+		month = m2
+		p += 2
+		if p < en and core.str_code_unit(s, p) == 0x2D then
+			p += 1
+			local d2, okd = _read_ndig(s, p, 2)
+			if not okd or d2 < 1 or d2 > 31 then
+				return core.VAL_NAN
+			end
+			day = d2
+			p += 2
+		end
+	end
+
+	if p < en and (core.str_code_unit(s, p) == 0x54 or core.str_code_unit(s, p) == 0x20) then
+		p += 1
+		local h2, okh = _read_ndig(s, p, 2)
+		if not okh or h2 > 24 then
+			return core.VAL_NAN
+		end
+		hour = h2
+		p += 2
+		if p >= en or core.str_code_unit(s, p) ~= 0x3A then
+			return core.VAL_NAN
+		end
+		p += 1
+		local mi2, okmi = _read_ndig(s, p, 2)
+		if not okmi or mi2 > 59 then
+			return core.VAL_NAN
+		end
+		min = mi2
+		p += 2
+		if p < en and core.str_code_unit(s, p) == 0x3A then
+			p += 1
+			local s2, oks = _read_ndig(s, p, 2)
+			if not oks or s2 > 59 then
+				return core.VAL_NAN
+			end
+			sec = s2
+			p += 2
+			if p < en and core.str_code_unit(s, p) == 0x2E then
+				p += 1
+				local mult: i32 = 100
+				local fdig = false
+				while p < en do
+					local fc = core.str_code_unit(s, p)
+					if fc < 0x30 or fc > 0x39 then
+						break
+					end
+					fdig = true
+					if mult > 0 then
+						ms += ((fc - 0x30) as i32) * mult
+						mult /= 10
+					end
+					p += 1
+				end
+				if not fdig then
+					return core.VAL_NAN
+				end
+			end
+		end
+		if hour == 24 and (min ~= 0 or sec ~= 0 or ms ~= 0) then
+			return core.VAL_NAN
+		end
+		if p < en then
+			local tz = core.str_code_unit(s, p)
+			if tz == 0x5A or tz == 0x7A then
+				p += 1
+			elseif tz == 0x2B or tz == 0x2D then
+				p += 1
+				local tzh, oktzh = _read_ndig(s, p, 2)
+				if not oktzh or tzh > 23 then
+					return core.VAL_NAN
+				end
+				p += 2
+				if p < en and core.str_code_unit(s, p) == 0x3A then
+					p += 1
+				end
+				local tzm, oktzm = _read_ndig(s, p, 2)
+				if not oktzm or tzm > 59 then
+					return core.VAL_NAN
+				end
+				p += 2
+				tz_min = tzh * 60 + tzm
+				if tz == 0x2D then
+					tz_min = 0 - tz_min
+				end
+			else
+				return core.VAL_NAN
+			end
+		end
+	end
+
+	if p ~= en then
+		return core.VAL_NAN
+	end
+
+	local df = make_day(rt.f64_from_i64(year as i64), rt.f64_from_i64((month - 1) as i64), rt.f64_from_i64(day as i64))
+	local tf = make_time(rt.f64_from_i64(hour as i64), rt.f64_from_i64((min - tz_min) as i64), rt.f64_from_i64(sec as i64), rt.f64_from_i64(ms as i64))
+	return time_clip(make_date(df, tf))
+end
+
+end

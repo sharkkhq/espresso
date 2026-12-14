@@ -29,6 +29,7 @@ run_m0_tests:
             movi @a2, 65536
             invoke core.core_init
             t0 := r0
+            t0 = sext32(t0)
             mem64[stack + frame.l5] = t0
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
@@ -102,6 +103,7 @@ run_m0_tests:
             a0 = mem64[stack + frame.l10]
             invoke core.val_as_i32
             t0 := r0
+            t0 = sext32(t0)
             if t0 == 0 then
                 goto .L2
             end
@@ -132,6 +134,7 @@ run_m0_tests:
             a0 = mem64[stack + frame.l11]
             invoke core.val_as_i32
             t0 := r0
+            t0 = sext32(t0)
             mem64[stack + frame.e0] = t0
             movi @t0, 123456
             t0 = -t0
@@ -183,6 +186,7 @@ run_m0_tests:
             a0 := r_s0
             invoke core.gc_root_mark
             t0 := r0
+            t0:32 := t0:32
             mem64[stack + frame.l12] = t0
             a0 := r_s0
             addr.near @t0, _hstr_188
@@ -254,6 +258,7 @@ run_m0_tests:
             a1 = 0
             invoke core.str_code_unit
             t0 := r0
+            t0 = zext16(t0)
             if t0 == 233 then
                 goto .L12
             end
@@ -336,6 +341,7 @@ run_m0_tests:
             a1 = 0
             invoke core.str_code_unit
             t0 := r0
+            t0 = zext16(t0)
             t1 = 55357
             if t0 ~= t1 then
                 goto .L17
@@ -344,6 +350,7 @@ run_m0_tests:
             a1 = 1
             invoke core.str_code_unit
             t0 := r0
+            t0 = zext16(t0)
             t1 = 56832
             if t0 == t1 then
                 goto .L16
@@ -531,8 +538,8 @@ _hstr_388:
     byte "hello", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=03d16d56f752a94ac3e667839ddc764cde0469899fb548f1ce3c39d4ce1e3eef target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=c9435df5d95ccbd1bc2db96d8bd3be5599e5064b4016476f6c0726a30e305fdb
+// @hydro-tool ver=0.1.0 commit=dev blake3=b9cb463b9bf910de4fea64e7dc4ca423a353a55e4db6589c3c92c4154d1f1902 target=portable
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=c7e5387cb094d1e88eb77fdedafe0c2a0e2bfd85e4d1c11a4b37182e3598341a
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=ca5105f6129690fe4c28112afd6815663cbb49605562e7d1ba3b513e50e2ae3d
 // @hydro-input kind=hydro path=m0_core_test.hydro ver=1.0.0 blake3=22d933c76db485de2d4f14aa95bc25ff64b5f45e4382b0eab3a04f6489c96287
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7d521e20e6a69bafb511a4ee0144b5799754d7e40ef4604a4abb6d6881132bba

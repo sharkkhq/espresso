@@ -1,0 +1,1003 @@
+// src/str.hydro — ECMAScript String Operations, Exact Number <-> String Conversion
+// (ECMA-262 Number::toString via std/fmt_float.asm Ryū + radix 2..36, StringToNumber,
+//  parseInt, parseFloat, array index parsing, concat, slice, indexOf, trim, case folding)
+
+module_version 1, 0, 0
+
+import "espresso/core.asm" as core
+import "espresso/rt.asm" as rt
+import "std/mem.asm" as mem
+import "std/fmt_float.asm" as fmtf
+
+export const ARRAY_IDX_NONE: u32 = 0xFFFFFFFF
+
+region text
+
+// ============================================================================
+// 1. String Construction, Concatenation, Substring & Search
+// ============================================================================
+
+export function str_empty(vm: *core.VmState): *core.JsString
+	return core.str_intern_cstr(vm, "")
+end
+
+export function str_from_char(vm: *core.VmState, cu: u16): *core.JsString
+	if cu <= 0xFF then
+		local b: u8 = cu as u8
+		return core.str_new_latin1(vm, &b as *const u8, 1)
+	end
+	local u: u16 = cu
+	return core.str_new_utf16(vm, &u as *const u16, 1)
+end
+
+export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsString): *core.JsString
+	if a.len == 0 then
+		return b
+	end
+	if b.len == 0 then
+		return a
+	end
+	local total = (a.len as u64) + (b.len as u64)
+	if total > 0x7FFFFFFF then
+		vm.oom_flag = 1
+		return 0 as *core.JsString
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_str(vm, a)
+	core.gc_root_push_str(vm, b)
+
+	local a16 = (a.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local b16 = (b.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	if not a16 and not b16 then
+		local buf = core.raw_alloc(vm, total)
+		if (buf as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsString
+		end
+		mem.copy(buf, a.data as *const u8, a.len as usize)
+		mem.copy(((buf as u64) + (a.len as u64)) as *u8, b.data as *const u8, b.len as usize)
+		vm.gc_disabled += 1
+		local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, 0, 0) as *core.JsString
+		vm.gc_disabled -= 1
+		core.gc_root_restore(vm, mark)
+		if (res as u64) == 0 then
+			core.raw_free(vm, buf)
+			return 0 as *core.JsString
+		end
+		res.len = total as u32
+		res.data = buf
+		res.hash = core.hash_latin1(buf as *const u8, res.len)
+		return res
+	end
+
+	local buf = core.raw_alloc(vm, total * 2)
+	if (buf as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsString
+	end
+	local dst = buf as *u16
+	if a16 then
+		mem.copy(buf, a.data as *const u8, ((a.len as u64) * 2) as usize)
+	else
+		for i in 0 ..< (a.len as u64) do
+			dst[i] = a.data[i] as u16
+		end
+	end
+	local off = a.len as u64
+	if b16 then
+		mem.copy(((buf as u64) + off * 2) as *u8, b.data as *const u8, ((b.len as u64) * 2) as usize)
+	else
+		for i in 0 ..< (b.len as u64) do
+			dst[off + i] = b.data[i] as u16
+		end
+	end
+	vm.gc_disabled += 1
+	local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, core.STR_FLAG_UTF16, 0) as *core.JsString
+	vm.gc_disabled -= 1
+	core.gc_root_restore(vm, mark)
+	if (res as u64) == 0 then
+		core.raw_free(vm, buf)
+		return 0 as *core.JsString
+	end
+	res.len = total as u32
+	res.data = buf
+	res.hash = core.hash_utf16(dst as *const u16, res.len)
+	return res
+end
+
+export function str_substr(vm: *core.VmState, s: *core.JsString, start: u32, end_idx: u32): *core.JsString
+	local st = start
+	local en = end_idx
+	if st > s.len then
+		st = s.len
+	end
+	if en > s.len then
+		en = s.len
+	end
+	if en <= st then
+		return str_empty(vm)
+	end
+	if st == 0 and en == s.len then
+		return s
+	end
+	local n = en - st
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_str(vm, s)
+	local res = 0 as *core.JsString
+	if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		res = core.str_new_latin1(vm, ((s.data as u64) + (st as u64)) as *const u8, n)
+	else
+		res = core.str_new_utf16(vm, ((s.data as u64) + (st as u64) * 2) as *const u16, n)
+	end
+	core.gc_root_restore(vm, mark)
+	return res
+end
+
+export function str_index_of(hay: *core.JsString, needle: *core.JsString, from: u32): i32
+	local f = from
+	if f > hay.len then
+		f = hay.len
+	end
+	if needle.len == 0 then
+		return f as i32
+	end
+	if needle.len > hay.len or f + needle.len > hay.len then
+		return -1
+	end
+	local limit = hay.len - needle.len
+	local first = core.str_code_unit(needle, 0)
+	local i = f
+	while i <= limit do
+		if core.str_code_unit(hay, i) == first then
+			local ok = true
+			local j: u32 = 1
+			while j < needle.len do
+				if core.str_code_unit(hay, i + j) ~= core.str_code_unit(needle, j) then
+					ok = false
+					break
+				end
+				j += 1
+			end
+			if ok then
+				return i as i32
+			end
+		end
+		i += 1
+	end
+	return -1
+end
+
+export function str_last_index_of(hay: *core.JsString, needle: *core.JsString, from: u32): i32
+	if needle.len > hay.len then
+		return -1
+	end
+	local max_start = hay.len - needle.len
+	local f = from
+	if f > max_start then
+		f = max_start
+	end
+	if needle.len == 0 then
+		return f as i32
+	end
+	local first = core.str_code_unit(needle, 0)
+	local i: i64 = f as i64
+	while i >= 0 do
+		if core.str_code_unit(hay, i as u32) == first then
+			local ok = true
+			local j: u32 = 1
+			while j < needle.len do
+				if core.str_code_unit(hay, (i as u32) + j) ~= core.str_code_unit(needle, j) then
+					ok = false
+					break
+				end
+				j += 1
+			end
+			if ok then
+				return i as i32
+			end
+		end
+		i -= 1
+	end
+	return -1
+end
+
+export function is_js_whitespace(cu: u16): bool
+	if cu == 0x20 or cu == 0x09 or cu == 0x0A or cu == 0x0D or cu == 0x0B or cu == 0x0C then
+		return true
+	end
+	if cu == 0xA0 or cu == 0xFEFF or cu == 0x1680 or cu == 0x2028 or cu == 0x2029 then
+		return true
+	end
+	if cu >= 0x2000 and cu <= 0x200A then
+		return true
+	end
+	if cu == 0x202F or cu == 0x205F or cu == 0x3000 then
+		return true
+	end
+	return false
+end
+
+export function str_trim(vm: *core.VmState, s: *core.JsString, trim_left: bool, trim_right: bool): *core.JsString
+	local st: u32 = 0
+	local en: u32 = s.len
+	if trim_left then
+		while st < en and is_js_whitespace(core.str_code_unit(s, st)) do
+			st += 1
+		end
+	end
+	if trim_right then
+		while en > st and is_js_whitespace(core.str_code_unit(s, en - 1)) do
+			en -= 1
+		end
+	end
+	return str_substr(vm, s, st, en)
+end
+
+export function str_to_case(vm: *core.VmState, s: *core.JsString, upper: bool): *core.JsString
+	if s.len == 0 then
+		return s
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_str(vm, s)
+	local buf = core.raw_alloc(vm, (s.len as u64) * 2) as *u16
+	if (buf as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsString
+	end
+	for i in 0 ..< (s.len as u64) do
+		local cu = core.str_code_unit(s, i as u32)
+		if upper then
+			if cu >= 0x61 and cu <= 0x7A then
+				cu -= 32
+			elseif (cu >= 0xE0 and cu <= 0xF6) or (cu >= 0xF8 and cu <= 0xFE) then
+				cu -= 32
+			end
+		else
+			if cu >= 0x41 and cu <= 0x5A then
+				cu += 32
+			elseif (cu >= 0xC0 and cu <= 0xD6) or (cu >= 0xD8 and cu <= 0xDE) then
+				cu += 32
+			end
+		end
+		buf[i] = cu
+	end
+	local res = core.str_new_utf16(vm, buf as *const u16, s.len)
+	core.raw_free(vm, buf as *u8)
+	core.gc_root_restore(vm, mark)
+	return res
+end
+
+// ============================================================================
+// 2. Canonical Array Index Detection (0 <= idx <= 2^32 - 2 = 0xFFFFFFFE)
+// ============================================================================
+// Returns index (0..0xFFFFFFFE) or ARRAY_IDX_NONE (0xFFFFFFFF) if NOT a canonical array index.
+
+export function str_to_array_index(s: *core.JsString): u32
+	if s.len == 0 or s.len > 10 then
+		return ARRAY_IDX_NONE
+	end
+	local c0 = core.str_code_unit(s, 0)
+	if c0 == 0x30 then
+		if s.len == 1 then
+			return 0
+		end
+		return ARRAY_IDX_NONE
+	end
+	if c0 < 0x31 or c0 > 0x39 then
+		return ARRAY_IDX_NONE
+	end
+	local acc: u64 = (c0 - 0x30) as u64
+	local i: u32 = 1
+	while i < s.len do
+		local c = core.str_code_unit(s, i)
+		if c < 0x30 or c > 0x39 then
+			return ARRAY_IDX_NONE
+		end
+		acc = acc * 10 + ((c - 0x30) as u64)
+		if acc >= 0xFFFFFFFF then
+			return ARRAY_IDX_NONE
+		end
+		i += 1
+	end
+	return acc as u32
+end
+
+// ============================================================================
+// 3. ECMA-262 Number::toString (Exact Ryū for radix 10 + exact radix 2..36)
+// ============================================================================
+
+export function i64_to_buf(v: i64, dst: *u8): u32
+	local neg = false
+	local u: u64 = 0
+	if v < 0 then
+		neg = true
+		u = (0 - v) as u64
+	else
+		u = v as u64
+	end
+	local tmp: [24]u8
+	local n: u32 = 0
+	if u == 0 then
+		dst[0] = 0x30
+		return 1
+	end
+	while u > 0 do
+		local q = u / 10
+		local r = u - q * 10
+		tmp[n as u64] = (0x30 + r) as u8
+		n += 1
+		u = q
+	end
+	local pos: u32 = 0
+	if neg then
+		dst[0] = 0x2D
+		pos = 1
+	end
+	while n > 0 do
+		n -= 1
+		dst[pos as u64] = tmp[n as u64]
+		pos += 1
+	end
+	return pos
+end
+
+export function i32_to_str(vm: *core.VmState, v: i32): *core.JsString
+	local buf: [24]u8
+	local n = i64_to_buf(v as i64, &buf[0])
+	return core.str_new_latin1(vm, &buf[0] as *const u8, n)
+end
+
+// Format IEEE-754 f64 per ECMA-262 Number::toString (radix 10)
+// Uses std/fmt_float.asm Ryū `write_f64_shortest` and adjusts scientific formatting
+// to match ECMA-262 exact thresholds (10^-6 <= |x| < 10^21 fixed, else e+N/e-N without leading 0).
+export function f64_to_str_base10(vm: *core.VmState, bits_in: u64): *core.JsString
+	local bits = core.val_from_f64_bits(bits_in)
+	if bits == core.VAL_NAN then
+		return core.str_intern_cstr(vm, "NaN")
+	end
+	if bits == core.VAL_POS_INF then
+		return core.str_intern_cstr(vm, "Infinity")
+	end
+	if bits == core.VAL_NEG_INF then
+		return core.str_intern_cstr(vm, "-Infinity")
+	end
+	local abs_bits = bits & 0x7FFFFFFFFFFFFFFF
+	if abs_bits == 0 then
+		// Both +0 and -0 format as "0" per ECMA-262
+		return core.str_intern_cstr(vm, "0")
+	end
+
+	// Fast path for exact safe integers up to 2^53 - 1
+	if rt.f64_cmp_lt(abs_bits, 0x4340000000000000) then
+		local iv = rt.f64_to_i64(bits)
+		if rt.f64_from_i64(iv) == bits then
+			local ibuf: [24]u8
+			local n = i64_to_buf(iv, &ibuf[0])
+			return core.str_new_latin1(vm, &ibuf[0] as *const u8, n)
+		end
+	end
+
+	// Run Ryū shortest round-trip formatter from std/fmt_float.asm
+	local raw: [64]u8
+	local rlen, ok = fmtf.write_f64_shortest(bits, &raw[0], 64)
+	if not ok or rlen == 0 then
+		return core.str_intern_cstr(vm, "0")
+	end
+
+	// Parse Ryū output into: sign, digits[0..ndig), decimal exponent `exp10`
+	// where value = (-1)^sign * 0.d0d1... * 10^(exp10 + 1)  (i.e. d0.d1... * 10^exp10)
+	local neg = false
+	local p: u64 = 0
+	if raw[0] == 0x2D then
+		neg = true
+		p = 1
+	end
+	local digs: [32]u8
+	local ndig: u32 = 0
+	local seen_dot = false
+	local digits_before_dot: i32 = 0
+	local exp_val: i32 = 0
+	local has_exp = false
+	while p < (rlen as u64) do
+		local c = raw[p]
+		if c == 0x2E then
+			seen_dot = true
+			p += 1
+		elseif c == 0x65 or c == 0x45 then
+			has_exp = true
+			p += 1
+			local eneg = false
+			if p < (rlen as u64) and raw[p] == 0x2D then
+				eneg = true
+				p += 1
+			elseif p < (rlen as u64) and raw[p] == 0x2B then
+				p += 1
+			end
+			while p < (rlen as u64) and raw[p] >= 0x30 and raw[p] <= 0x39 do
+				exp_val = exp_val * 10 + ((raw[p] - 0x30) as i32)
+				p += 1
+			end
+			if eneg then
+				exp_val = 0 - exp_val
+			end
+			break
+		elseif c >= 0x30 and c <= 0x39 then
+			if ndig < 32 then
+				digs[ndig as u64] = c
+				ndig += 1
+			end
+			if not seen_dot then
+				digits_before_dot += 1
+			end
+			p += 1
+		else
+			p += 1
+		end
+	end
+
+	// Strip leading zeros and compute ECMA-262 `n` (where value = s * 10^(n - k), k = sig digits)
+	local first_nz: u32 = 0
+	while first_nz < ndig and digs[first_nz as u64] == 0x30 do
+		first_nz += 1
+	end
+	if first_nz == ndig then
+		return core.str_intern_cstr(vm, "0")
+	end
+	local last_nz = ndig
+	while last_nz > first_nz and digs[(last_nz - 1) as u64] == 0x30 do
+		last_nz -= 1
+	end
+	local k: i32 = (last_nz - first_nz) as i32
+	local n_exp: i32 = digits_before_dot - (first_nz as i32)
+	if has_exp then
+		n_exp += exp_val
+	end
+
+	// Format according to ECMA-262 6.1.6.1.20 Number::toString(x, 10):
+	local out: [64]u8
+	local o: u32 = 0
+	if neg then
+		out[0] = 0x2D
+		o = 1
+	end
+	if k <= n_exp and n_exp <= 21 then
+		// Case 5: k <= n <= 21 -> digits followed by (n - k) zeros
+		for j in 0 ..< (k as u64) do
+			out[o as u64] = digs[(first_nz as u64) + j]
+			o += 1
+		end
+		local z = n_exp - k
+		while z > 0 do
+			out[o as u64] = 0x30
+			o += 1
+			z -= 1
+		end
+	elseif 0 < n_exp and n_exp <= 21 then
+		// Case 6: 0 < n <= 21 -> n digits, '.', remaining (k - n) digits
+		for j in 0 ..< (n_exp as u64) do
+			out[o as u64] = digs[(first_nz as u64) + j]
+			o += 1
+		end
+		out[o as u64] = 0x2E
+		o += 1
+		for j in (n_exp as u64) ..< (k as u64) do
+			out[o as u64] = digs[(first_nz as u64) + j]
+			o += 1
+		end
+	elseif -6 < n_exp and n_exp <= 0 then
+		// Case 7: -6 < n <= 0 -> "0." + (-n) zeros + k digits
+		out[o as u64] = 0x30
+		o += 1
+		out[o as u64] = 0x2E
+		o += 1
+		local z = 0 - n_exp
+		while z > 0 do
+			out[o as u64] = 0x30
+			o += 1
+			z -= 1
+		end
+		for j in 0 ..< (k as u64) do
+			out[o as u64] = digs[(first_nz as u64) + j]
+			o += 1
+		end
+	else
+		// Case 8/9: scientific notation d0 [. d1..dk-1] 'e' ('+'|'-') |n - 1|
+		out[o as u64] = digs[first_nz as u64]
+		o += 1
+		if k > 1 then
+			out[o as u64] = 0x2E
+			o += 1
+			for j in 1 ..< (k as u64) do
+				out[o as u64] = digs[(first_nz as u64) + j]
+				o += 1
+			end
+		end
+		out[o as u64] = 0x65
+		o += 1
+		local e = n_exp - 1
+		if e >= 0 then
+			out[o as u64] = 0x2B
+			o += 1
+		else
+			out[o as u64] = 0x2D
+			o += 1
+			e = 0 - e
+		end
+		local elen = i64_to_buf(e as i64, (&out[0] as u64 + (o as u64)) as *u8)
+		o += elen
+	end
+	return core.str_new_latin1(vm, &out[0] as *const u8, o)
+end
+
+// Format IEEE-754 f64 in arbitrary radix 2..36
+export function f64_to_str_radix(vm: *core.VmState, bits_in: u64, radix: u32): *core.JsString
+	if radix == 10 then
+		return f64_to_str_base10(vm, bits_in)
+	end
+	local bits = core.val_from_f64_bits(bits_in)
+	if bits == core.VAL_NAN then
+		return core.str_intern_cstr(vm, "NaN")
+	end
+	if bits == core.VAL_POS_INF then
+		return core.str_intern_cstr(vm, "Infinity")
+	end
+	if bits == core.VAL_NEG_INF then
+		return core.str_intern_cstr(vm, "-Infinity")
+	end
+	local abs_bits = bits & 0x7FFFFFFFFFFFFFFF
+	if abs_bits == 0 then
+		return core.str_intern_cstr(vm, "0")
+	end
+	local neg = (bits & 0x8000000000000000) ~= 0
+	local rad_f = rt.f64_from_u64(radix as u64)
+
+	// Integer part via repeated division by radix
+	local int_f = rt.f64_floor(abs_bits)
+	local frac_f = rt.f64_sub(abs_bits, int_f)
+	local rev: [1100]u8
+	local rlen: u32 = 0
+	if int_f == 0 then
+		rev[0] = 0x30
+		rlen = 1
+	else
+		local cur = int_f
+		while rt.f64_cmp_gt(cur, 0) and rlen < 1090 do
+			local q = rt.f64_floor(rt.f64_div(cur, rad_f))
+			local rem_f = rt.f64_sub(cur, rt.f64_mul(q, rad_f))
+			local d = rt.f64_to_i64(rem_f)
+			if d < 0 then
+				d = 0
+			elseif d >= (radix as i64) then
+				d = (radix as i64) - 1
+			end
+			if d < 10 then
+				rev[rlen as u64] = (0x30 + (d as u64)) as u8
+			else
+				rev[rlen as u64] = (0x61 + ((d - 10) as u64)) as u8
+			end
+			rlen += 1
+			cur = q
+		end
+	end
+
+	local out_cap: u64 = (rlen as u64) + 80
+	local out = core.raw_alloc(vm, out_cap)
+	if (out as u64) == 0 then
+		return 0 as *core.JsString
+	end
+	local o: u32 = 0
+	if neg then
+		out[0] = 0x2D
+		o = 1
+	end
+	local k = rlen
+	while k > 0 do
+		k -= 1
+		out[o as u64] = rev[k as u64]
+		o += 1
+	end
+
+	if rt.f64_cmp_gt(frac_f, 0) then
+		out[o as u64] = 0x2E
+		o += 1
+		// Emit fractional digits up to IEEE-754 precision (~53 bits / log2(radix))
+		local max_frac: u32 = 54
+		local cur = frac_f
+		local fcnt: u32 = 0
+		while rt.f64_cmp_gt(cur, 0) and fcnt < max_frac do
+			cur = rt.f64_mul(cur, rad_f)
+			local d = rt.f64_to_i64(rt.f64_floor(cur))
+			if d < 0 then
+				d = 0
+			elseif d >= (radix as i64) then
+				d = (radix as i64) - 1
+			end
+			cur = rt.f64_sub(cur, rt.f64_from_i64(d))
+			if d < 10 then
+				out[o as u64] = (0x30 + (d as u64)) as u8
+			else
+				out[o as u64] = (0x61 + ((d - 10) as u64)) as u8
+			end
+			o += 1
+			fcnt += 1
+		end
+	end
+
+	local res = core.str_new_latin1(vm, out as *const u8, o)
+	core.raw_free(vm, out)
+	return res
+end
+
+export function num_val_to_str(vm: *core.VmState, v: u64): *core.JsString
+	if core.val_is_int32(v) then
+		return i32_to_str(vm, core.val_as_i32(v))
+	end
+	return f64_to_str_base10(vm, v)
+end
+
+// ============================================================================
+// 4. ECMA-262 StringToNumber, parseFloat, parseInt
+// ============================================================================
+
+function _pow10_f64(exp: i32): u64
+	if exp == 0 then
+		return core.VAL_ONE_F64
+	end
+	local neg = false
+	local e = exp
+	if e < 0 then
+		neg = true
+		e = 0 - e
+	end
+	if e > 340 then
+		if neg then
+			return core.VAL_POS_ZERO
+		end
+		return core.VAL_POS_INF
+	end
+	local res = core.VAL_ONE_F64
+	local base: u64 = 0x4024000000000000 // 10.0
+	local n = e as u32
+	while n > 0 do
+		if (n & 1) ~= 0 then
+			res = rt.f64_mul(res, base)
+		end
+		n >>= 1
+		if n > 0 then
+			base = rt.f64_mul(base, base)
+		end
+	end
+	if neg then
+		return rt.f64_div(core.VAL_ONE_F64, res)
+	end
+	return res
+end
+
+// Parse decimal floating point from ASCII buffer [ptr..ptr+len).
+// Writes end offset to out_consumed (if non-null) and returns (f64_bits, valid).
+export function parse_decimal_f64(ptr: *const u8, len: u64, allow_inf: bool, out_consumed: *u64): (u64, bool)
+	local p: u64 = 0
+	local neg = false
+	if p < len and ptr[p] == 0x2D then
+		neg = true
+		p += 1
+	elseif p < len and ptr[p] == 0x2B then
+		p += 1
+	end
+	if allow_inf and p + 8 <= len then
+		if ptr[p] == 0x49 and ptr[p + 1] == 0x6E and ptr[p + 2] == 0x66 and ptr[p + 3] == 0x69 and ptr[p + 4] == 0x6E and ptr[p + 5] == 0x69 and ptr[p + 6] == 0x74 and ptr[p + 7] == 0x79 then
+			if (out_consumed as u64) ~= 0 then
+				out_consumed.* = p + 8
+			end
+			if neg then
+				return core.VAL_NEG_INF, true
+			end
+			return core.VAL_POS_INF, true
+		end
+	end
+
+	local mant: u64 = 0
+	local sig_digits: u32 = 0
+	local any_digit = false
+	local exp_adj: i32 = 0
+
+	// Integer part
+	while p < len and ptr[p] >= 0x30 and ptr[p] <= 0x39 do
+		any_digit = true
+		local d = (ptr[p] - 0x30) as u64
+		if sig_digits == 0 and d == 0 then
+			// leading zero
+		elseif sig_digits < 19 then
+			mant = mant * 10 + d
+			sig_digits += 1
+		else
+			exp_adj += 1
+		end
+		p += 1
+	end
+
+	// Fractional part
+	if p < len and ptr[p] == 0x2E then
+		p += 1
+		while p < len and ptr[p] >= 0x30 and ptr[p] <= 0x39 do
+			any_digit = true
+			local d = (ptr[p] - 0x30) as u64
+			if sig_digits == 0 and d == 0 then
+				exp_adj -= 1
+			elseif sig_digits < 19 then
+				mant = mant * 10 + d
+				sig_digits += 1
+				exp_adj -= 1
+			end
+			p += 1
+		end
+	end
+
+	if not any_digit then
+		if (out_consumed as u64) ~= 0 then
+			out_consumed.* = 0
+		end
+		return core.VAL_NAN, false
+	end
+
+	// Optional exponent
+	local saved_p = p
+	local exp_val: i32 = 0
+	if p < len and (ptr[p] == 0x65 or ptr[p] == 0x45) then
+		p += 1
+		local eneg = false
+		if p < len and ptr[p] == 0x2D then
+			eneg = true
+			p += 1
+		elseif p < len and ptr[p] == 0x2B then
+			p += 1
+		end
+		local edig = false
+		while p < len and ptr[p] >= 0x30 and ptr[p] <= 0x39 do
+			edig = true
+			if exp_val < 100000 then
+				exp_val = exp_val * 10 + ((ptr[p] - 0x30) as i32)
+			end
+			p += 1
+		end
+		if not edig then
+			p = saved_p
+		elseif eneg then
+			exp_val = 0 - exp_val
+		end
+	end
+
+	if (out_consumed as u64) ~= 0 then
+		out_consumed.* = p
+	end
+
+	if mant == 0 then
+		if neg then
+			return core.VAL_NEG_ZERO, true
+		end
+		return core.VAL_POS_ZERO, true
+	end
+
+	local total_exp = exp_val + exp_adj
+	local val = rt.f64_from_u64(mant)
+	if total_exp > 0 then
+		if total_exp > 325 then
+			val = core.VAL_POS_INF
+		else
+			// Split large exponents so pow10 never overflows prematurely
+			if total_exp > 22 then
+				val = rt.f64_mul(val, _pow10_f64(22))
+				val = rt.f64_mul(val, _pow10_f64(total_exp - 22))
+			else
+				val = rt.f64_mul(val, _pow10_f64(total_exp))
+			end
+		end
+	elseif total_exp < 0 then
+		local ne = 0 - total_exp
+		if ne > 340 then
+			val = core.VAL_POS_ZERO
+		elseif ne > 300 then
+			val = rt.f64_div(val, _pow10_f64(300))
+			val = rt.f64_div(val, _pow10_f64(ne - 300))
+		else
+			val = rt.f64_div(val, _pow10_f64(ne))
+		end
+	end
+
+	val = core.val_from_f64_bits(val)
+	if neg then
+		val = val | 0x8000000000000000
+	end
+	return val, true
+end
+
+function _digit_val(c: u16): i32
+	if c >= 0x30 and c <= 0x39 then
+		return (c - 0x30) as i32
+	end
+	if c >= 0x41 and c <= 0x5A then
+		return (c - 0x41 + 10) as i32
+	end
+	if c >= 0x61 and c <= 0x7A then
+		return (c - 0x61 + 10) as i32
+	end
+	return -1
+end
+
+// ECMA-262 StringToNumber(s) -> canonicalized f64 bits
+export function str_to_number_bits(s: *core.JsString): u64
+	local st: u32 = 0
+	local en: u32 = s.len
+	while st < en and is_js_whitespace(core.str_code_unit(s, st)) do
+		st += 1
+	end
+	while en > st and is_js_whitespace(core.str_code_unit(s, en - 1)) do
+		en -= 1
+	end
+	if st == en then
+		return core.VAL_POS_ZERO
+	end
+	local n = en - st
+
+	// Check 0x / 0b / 0o prefixes (no sign allowed before prefix per ECMA-262!)
+	if n >= 2 and core.str_code_unit(s, st) == 0x30 then
+		local c1 = core.str_code_unit(s, st + 1)
+		local rad: u32 = 0
+		if c1 == 0x78 or c1 == 0x58 then
+			rad = 16
+		elseif c1 == 0x62 or c1 == 0x42 then
+			rad = 2
+		elseif c1 == 0x6F or c1 == 0x4F then
+			rad = 8
+		end
+		if rad ~= 0 then
+			if n == 2 then
+				return core.VAL_NAN
+			end
+			local acc = core.VAL_POS_ZERO
+			local rf = rt.f64_from_u64(rad as u64)
+			local i = st + 2
+			while i < en do
+				local d = _digit_val(core.str_code_unit(s, i))
+				if d < 0 or d >= (rad as i32) then
+					return core.VAL_NAN
+				end
+				acc = rt.f64_add(rt.f64_mul(acc, rf), rt.f64_from_i64(d as i64))
+				i += 1
+			end
+			return core.val_from_f64_bits(acc)
+		end
+	end
+
+	// Copy trimmed ASCII chars to stack/temp buffer for decimal parser (non-ASCII => NaN)
+	local stack_buf: [128]u8
+	local buf: *u8 = &stack_buf[0]
+	if n > 128 then
+		// Any valid decimal number >128 chars can be truncated safely only if zeros, or scan directly:
+		// Check ASCII first
+		for i in 0 ..< (n as u64) do
+			if core.str_code_unit(s, st + (i as u32)) > 0x7F then
+				return core.VAL_NAN
+			end
+		end
+		if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+			local consumed: u64 = 0
+			local bits, ok = parse_decimal_f64(((s.data as u64) + (st as u64)) as *const u8, n as u64, true, &consumed)
+			if not ok or consumed ~= (n as u64) then
+				return core.VAL_NAN
+			end
+			return bits
+		end
+		return core.VAL_NAN
+	end
+	for i in 0 ..< (n as u64) do
+		local cu = core.str_code_unit(s, st + (i as u32))
+		if cu > 0x7F then
+			return core.VAL_NAN
+		end
+		buf[i] = cu as u8
+	end
+	local consumed: u64 = 0
+	local bits, ok = parse_decimal_f64(buf as *const u8, n as u64, true, &consumed)
+	if not ok or consumed ~= (n as u64) then
+		return core.VAL_NAN
+	end
+	return bits
+end
+
+// ECMA-262 parseFloat(string)
+export function js_parse_float(s: *core.JsString): u64
+	local st: u32 = 0
+	local en: u32 = s.len
+	while st < en and is_js_whitespace(core.str_code_unit(s, st)) do
+		st += 1
+	end
+	if st == en then
+		return core.VAL_NAN
+	end
+	local n = en - st
+	if n > 128 then
+		n = 128
+	end
+	local buf: [128]u8
+	local alen: u64 = 0
+	while alen < (n as u64) do
+		local cu = core.str_code_unit(s, st + (alen as u32))
+		if cu > 0x7F then
+			break
+		end
+		buf[alen] = cu as u8
+		alen += 1
+	end
+	local bits, ok = parse_decimal_f64(&buf[0] as *const u8, alen, true, 0 as *u64)
+	if not ok then
+		return core.VAL_NAN
+	end
+	return bits
+end
+
+// ECMA-262 parseInt(string, radix)
+export function js_parse_int(s: *core.JsString, radix_in: i32): u64
+	local st: u32 = 0
+	local en: u32 = s.len
+	while st < en and is_js_whitespace(core.str_code_unit(s, st)) do
+		st += 1
+	end
+	if st == en then
+		return core.VAL_NAN
+	end
+	local neg = false
+	local c0 = core.str_code_unit(s, st)
+	if c0 == 0x2D then
+		neg = true
+		st += 1
+	elseif c0 == 0x2B then
+		st += 1
+	end
+	local rad = radix_in
+	local strip_prefix = true
+	if rad ~= 0 then
+		if rad < 2 or rad > 36 then
+			return core.VAL_NAN
+		end
+		if rad ~= 16 then
+			strip_prefix = false
+		end
+	else
+		rad = 10
+	end
+	if strip_prefix and st + 2 <= en then
+		if core.str_code_unit(s, st) == 0x30 then
+			local c1 = core.str_code_unit(s, st + 1)
+			if c1 == 0x78 or c1 == 0x58 then
+				st += 2
+				rad = 16
+			end
+		end
+	end
+	local acc = core.VAL_POS_ZERO
+	local rf = rt.f64_from_i64(rad as i64)
+	local any = false
+	while st < en do
+		local d = _digit_val(core.str_code_unit(s, st))
+		if d < 0 or d >= rad then
+			break
+		end
+		any = true
+		acc = rt.f64_add(rt.f64_mul(acc, rf), rt.f64_from_i64(d as i64))
+		st += 1
+	end
+	if not any then
+		return core.VAL_NAN
+	end
+	acc = core.val_from_f64_bits(acc)
+	if neg then
+		if acc == core.VAL_POS_ZERO then
+			return core.VAL_NEG_ZERO
+		end
+		return acc | 0x8000000000000000
+	end
+	return acc
+end
+
+end

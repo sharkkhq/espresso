@@ -1,0 +1,2277 @@
+// src/lexer.hydro — Parser-Coupled ECMAScript (ES1..ES2025) Lexer for Espresso
+// Handles UTF-8 BOM, hashbang, Annex B HTML comments, ASI line terminators
+// (LF/CR/CRLF/LS/PS), Unicode whitespace, Unicode/escaped identifiers, private
+// identifiers, strings (with lone surrogates & legacy octal), tagged/untagged
+// template literals (raw + cooked + invalid_cooked), parser-coupled RegExp
+// literals, and numeric/BigInt literals with ES2021 numeric separators.
+
+module_version 1, 0, 0
+
+import "espresso/core.asm" as core
+import "espresso/rt.asm" as rt
+import "std/mem.asm" as mem
+
+// ============================================================================
+// 1. Token Kinds & Flags
+// ============================================================================
+
+export const TOK_EOF:             u32 = 0
+export const TOK_ERROR:           u32 = 1
+export const TOK_IDENT:           u32 = 2
+export const TOK_PRIVATE_IDENT:   u32 = 3
+export const TOK_NUMBER:          u32 = 4
+export const TOK_BIGINT:          u32 = 5
+export const TOK_STRING:          u32 = 6
+export const TOK_TEMPLATE_NO_SUB: u32 = 7
+export const TOK_TEMPLATE_HEAD:   u32 = 8
+export const TOK_TEMPLATE_MID:    u32 = 9
+export const TOK_TEMPLATE_TAIL:   u32 = 10
+export const TOK_REGEXP:          u32 = 11
+
+// Unconditionally reserved ECMAScript keywords (20..55)
+// Contextual keywords (let, static, yield, await, async, of, get, set,
+// from, as, target, meta, using, etc.) are emitted as TOK_IDENT so the
+// parser handles sloppy/strict/async/generator/module context cleanly.
+export const TOK_KW_BREAK:        u32 = 20
+export const TOK_KW_CASE:         u32 = 21
+export const TOK_KW_CATCH:        u32 = 22
+export const TOK_KW_CLASS:        u32 = 23
+export const TOK_KW_CONST:        u32 = 24
+export const TOK_KW_CONTINUE:     u32 = 25
+export const TOK_KW_DEBUGGER:     u32 = 26
+export const TOK_KW_DEFAULT:      u32 = 27
+export const TOK_KW_DELETE:       u32 = 28
+export const TOK_KW_DO:           u32 = 29
+export const TOK_KW_ELSE:         u32 = 30
+export const TOK_KW_ENUM:         u32 = 31
+export const TOK_KW_EXPORT:       u32 = 32
+export const TOK_KW_EXTENDS:      u32 = 33
+export const TOK_KW_FALSE:        u32 = 34
+export const TOK_KW_FINALLY:      u32 = 35
+export const TOK_KW_FOR:          u32 = 36
+export const TOK_KW_FUNCTION:     u32 = 37
+export const TOK_KW_IF:           u32 = 38
+export const TOK_KW_IMPORT:       u32 = 39
+export const TOK_KW_IN:           u32 = 40
+export const TOK_KW_INSTANCEOF:   u32 = 41
+export const TOK_KW_NEW:          u32 = 42
+export const TOK_KW_NULL:         u32 = 43
+export const TOK_KW_RETURN:       u32 = 44
+export const TOK_KW_SUPER:        u32 = 45
+export const TOK_KW_SWITCH:       u32 = 46
+export const TOK_KW_THIS:         u32 = 47
+export const TOK_KW_THROW:        u32 = 48
+export const TOK_KW_TRUE:         u32 = 49
+export const TOK_KW_TRY:          u32 = 50
+export const TOK_KW_TYPEOF:       u32 = 51
+export const TOK_KW_VAR:          u32 = 52
+export const TOK_KW_VOID:         u32 = 53
+export const TOK_KW_WHILE:        u32 = 54
+export const TOK_KW_WITH:         u32 = 55
+
+// Punctuators (60..116)
+export const TOK_LPAREN:           u32 = 60  // (
+export const TOK_RPAREN:           u32 = 61  // )
+export const TOK_LBRACE:           u32 = 62  // {
+export const TOK_RBRACE:           u32 = 63  // }
+export const TOK_LBRACKET:         u32 = 64  // [
+export const TOK_RBRACKET:         u32 = 65  // ]
+export const TOK_DOT:              u32 = 66  // .
+export const TOK_ELLIPSIS:         u32 = 67  // ...
+export const TOK_SEMI:             u32 = 68  // ;
+export const TOK_COMMA:            u32 = 69  // ,
+export const TOK_LT:               u32 = 70  // <
+export const TOK_GT:               u32 = 71  // >
+export const TOK_LE:               u32 = 72  // <=
+export const TOK_GE:               u32 = 73  // >=
+export const TOK_EQ:               u32 = 74  // ==
+export const TOK_NE:               u32 = 75  // !=
+export const TOK_EQ_STRICT:        u32 = 76  // ===
+export const TOK_NE_STRICT:        u32 = 77  // !==
+export const TOK_PLUS:             u32 = 78  // +
+export const TOK_MINUS:            u32 = 79  // -
+export const TOK_STAR:             u32 = 80  // *
+export const TOK_SLASH:            u32 = 81  // /
+export const TOK_PERCENT:          u32 = 82  // %
+export const TOK_STAR_STAR:        u32 = 83  // **
+export const TOK_PLUS_PLUS:        u32 = 84  // ++
+export const TOK_MINUS_MINUS:      u32 = 85  // --
+export const TOK_SHL:              u32 = 86  // <<
+export const TOK_SHR:              u32 = 87  // >>
+export const TOK_USHR:             u32 = 88  // >>>
+export const TOK_AMP:              u32 = 89  // &
+export const TOK_PIPE:             u32 = 90  // |
+export const TOK_CARET:            u32 = 91  // ^
+export const TOK_BANG:             u32 = 92  // !
+export const TOK_TILDE:            u32 = 93  // ~
+export const TOK_AND:              u32 = 94  // &&
+export const TOK_OR:               u32 = 95  // ||
+export const TOK_NULLISH:          u32 = 96  // ??
+export const TOK_QUESTION:         u32 = 97  // ?
+export const TOK_OPT_CHAIN:        u32 = 98  // ?.
+export const TOK_COLON:            u32 = 99  // :
+export const TOK_ASSIGN:           u32 = 100 // =
+export const TOK_PLUS_ASSIGN:      u32 = 101 // +=
+export const TOK_MINUS_ASSIGN:     u32 = 102 // -=
+export const TOK_STAR_ASSIGN:      u32 = 103 // *=
+export const TOK_SLASH_ASSIGN:     u32 = 104 // /=
+export const TOK_PERCENT_ASSIGN:   u32 = 105 // %=
+export const TOK_STAR_STAR_ASSIGN: u32 = 106 // **=
+export const TOK_SHL_ASSIGN:       u32 = 107 // <<=
+export const TOK_SHR_ASSIGN:       u32 = 108 // >>=
+export const TOK_USHR_ASSIGN:      u32 = 109 // >>>=
+export const TOK_AMP_ASSIGN:       u32 = 110 // &=
+export const TOK_PIPE_ASSIGN:      u32 = 111 // |=
+export const TOK_CARET_ASSIGN:     u32 = 112 // ^=
+export const TOK_AND_ASSIGN:       u32 = 113 // &&=
+export const TOK_OR_ASSIGN:        u32 = 114 // ||=
+export const TOK_NULLISH_ASSIGN:   u32 = 115 // ??=
+export const TOK_ARROW:            u32 = 116 // =>
+
+// Token Flags
+export const TOK_FLAG_LEGACY_OCTAL:  u32 = 1
+export const TOK_FLAG_NON_OCTAL_DEC: u32 = 2
+export const TOK_FLAG_HAS_SEP:       u32 = 4
+export const TOK_FLAG_FLOAT:         u32 = 8
+export const TOK_FLAG_HEX:           u32 = 16
+export const TOK_FLAG_BINARY:        u32 = 32
+export const TOK_FLAG_OCTAL:         u32 = 64
+
+// ============================================================================
+// 2. Public & Private Structs
+// ============================================================================
+
+export struct Token
+	kind:           u32
+	start:          u32
+	end_pos:        u32
+	line:           u32
+	col:            u32
+	had_newline:    u32
+	flags:          u32
+	had_escape:     u32
+	str_val:        *core.JsString
+	raw_val:        *core.JsString
+	num_bits:       u64
+	invalid_cooked: u32
+	pad0:           u32
+end
+const assert(sizeof(Token) == 64)
+
+export struct Lexer
+	vm:         *core.VmState
+	src:        *const u8
+	len:        u64
+	pos:        u64
+	line:       u32
+	strict:     u32
+	line_start: u64
+	is_module:  u32
+	error:      u32
+	err_msg:    *const u8
+end
+const assert(sizeof(Lexer) == 64)
+
+struct U16Buf
+	data: *u16
+	len:  u32
+	cap:  u32
+end
+
+struct U8Buf
+	data: *u8
+	len:  u32
+	cap:  u32
+end
+
+region text
+
+// ============================================================================
+// 3. Token Classification Helpers
+// ============================================================================
+
+export function tok_is_keyword(kind: u32): bool
+	return kind >= TOK_KW_BREAK and kind <= TOK_KW_WITH
+end
+
+export function tok_is_ident_name(kind: u32): bool
+	return kind == TOK_IDENT or (kind >= TOK_KW_BREAK and kind <= TOK_KW_WITH)
+end
+
+// ============================================================================
+// 4. Growable Uncapped Buffers (U16Buf & U8Buf)
+// ============================================================================
+
+function _u16buf_init(buf: *U16Buf)
+	buf.data = 0 as *u16
+	buf.len = 0
+	buf.cap = 0
+end
+
+function _u16buf_free(vm: *core.VmState, buf: *U16Buf)
+	if (buf.data as u64) ~= 0 then
+		core.raw_free(vm, buf.data as *u8)
+		buf.data = 0 as *u16
+	end
+	buf.len = 0
+	buf.cap = 0
+end
+
+function _u16buf_push(vm: *core.VmState, buf: *U16Buf, cu: u16): bool
+	if buf.len >= buf.cap then
+		local new_cap: u32 = 32
+		if buf.cap > 0 then
+			new_cap = buf.cap * 2
+		end
+		local np = core.raw_realloc(vm, buf.data as *u8, (buf.cap as u64) * 2, (new_cap as u64) * 2)
+		if (np as u64) == 0 then
+			return false
+		end
+		buf.data = np as *u16
+		buf.cap = new_cap
+	end
+	buf.data[buf.len as u64] = cu
+	buf.len += 1
+	return true
+end
+
+function _u16buf_push_cp(vm: *core.VmState, buf: *U16Buf, cp: u32): bool
+	if cp <= 0xFFFF then
+		return _u16buf_push(vm, buf, cp as u16)
+	end
+	local adj = cp - 0x10000
+	local hi = (0xD800 | (adj >> 10)) as u16
+	local lo = (0xDC00 | (adj & 0x3FF)) as u16
+	if not _u16buf_push(vm, buf, hi) then
+		return false
+	end
+	return _u16buf_push(vm, buf, lo)
+end
+
+function _u16buf_finish(vm: *core.VmState, buf: *U16Buf): *core.JsString
+	local s = core.str_new_utf16(vm, buf.data as *const u16, buf.len)
+	_u16buf_free(vm, buf)
+	return s
+end
+
+function _u8buf_init(buf: *U8Buf)
+	buf.data = 0 as *u8
+	buf.len = 0
+	buf.cap = 0
+end
+
+function _u8buf_free(vm: *core.VmState, buf: *U8Buf)
+	if (buf.data as u64) ~= 0 then
+		core.raw_free(vm, buf.data)
+		buf.data = 0 as *u8
+	end
+	buf.len = 0
+	buf.cap = 0
+end
+
+function _u8buf_push(vm: *core.VmState, buf: *U8Buf, byte_val: u8): bool
+	if buf.len >= buf.cap then
+		local new_cap: u32 = 32
+		if buf.cap > 0 then
+			new_cap = buf.cap * 2
+		end
+		local np = core.raw_realloc(vm, buf.data, buf.cap as u64, new_cap as u64)
+		if (np as u64) == 0 then
+			return false
+		end
+		buf.data = np
+		buf.cap = new_cap
+	end
+	buf.data[buf.len as u64] = byte_val
+	buf.len += 1
+	return true
+end
+
+function _u8buf_finish(vm: *core.VmState, buf: *U8Buf): *core.JsString
+	local s = core.str_new_latin1(vm, buf.data as *const u8, buf.len)
+	_u8buf_free(vm, buf)
+	return s
+end
+
+// ============================================================================
+// 5. Character & UTF-8 Classification Helpers
+// ============================================================================
+
+function _is_ascii_digit(c: u8): bool
+	local ok = c >= 48 and c <= 57
+	return ok
+end
+
+function _is_hex_digit(c: u8): bool
+	if c >= 48 and c <= 57 then
+		return true
+	end
+	if c >= 65 and c <= 70 then
+		return true
+	end
+	return c >= 97 and c <= 102
+end
+
+function _hex_val(c: u8): u32
+	if c >= 48 and c <= 57 then
+		return (c - 48) as u32
+	end
+	if c >= 65 and c <= 70 then
+		return (c - 55) as u32
+	end
+	if c >= 97 and c <= 102 then
+		return (c - 87) as u32
+	end
+	return 255
+end
+
+function _is_ascii_ident_start(c: u8): bool
+	if c >= 97 and c <= 122 then
+		return true
+	end
+	if c >= 65 and c <= 90 then
+		return true
+	end
+	return c == 95 or c == 36 // '_' or '$'
+end
+
+function _is_ascii_ident_part(c: u8): bool
+	if _is_ascii_ident_start(c) then
+		return true
+	end
+	return c >= 48 and c <= 57
+end
+
+function _is_unicode_ident_start(cp: u32): bool
+	if cp < 0x80 then
+		return _is_ascii_ident_start(cp as u8)
+	end
+	// Reject Unicode whitespace, line terminators, BOM, and surrogate code points
+	if cp == 0x00A0 or cp == 0xFEFF or cp == 0x1680 or cp == 0x2028 or cp == 0x2029 then
+		return false
+	end
+	if cp == 0x202F or cp == 0x205F or cp == 0x3000 then
+		return false
+	end
+	if cp >= 0x2000 and cp <= 0x200A then
+		return false
+	end
+	if cp >= 0xD800 and cp <= 0xDFFF then
+		return false
+	end
+	return cp <= 0x10FFFF
+end
+
+function _is_unicode_ident_part(cp: u32): bool
+	if cp < 0x80 then
+		return _is_ascii_ident_part(cp as u8)
+	end
+	if cp == 0x200C or cp == 0x200D then
+		return true // ZWNJ / ZWJ allowed in IdentifierPart
+	end
+	return _is_unicode_ident_start(cp)
+end
+
+// Decode one UTF-8 code point starting at lex.pos; advances lex.pos.
+function _decode_utf8(lex: *Lexer): u32
+	local p = lex.pos
+	local n = lex.len
+	local s = lex.src
+	local c0 = s[p] as u32
+	if c0 < 0x80 then
+		lex.pos = p + 1
+		return c0
+	end
+	if (c0 & 0xE0) == 0xC0 and p + 1 < n then
+		local c1 = s[p + 1] as u32
+		if (c1 & 0xC0) == 0x80 then
+			lex.pos = p + 2
+			return ((c0 & 0x1F) << 6) | (c1 & 0x3F)
+		end
+	elseif (c0 & 0xF0) == 0xE0 and p + 2 < n then
+		local c1 = s[p + 1] as u32
+		local c2 = s[p + 2] as u32
+		if (c1 & 0xC0) == 0x80 and (c2 & 0xC0) == 0x80 then
+			lex.pos = p + 3
+			return ((c0 & 0x0F) << 12) | ((c1 & 0x3F) << 6) | (c2 & 0x3F)
+		end
+	elseif (c0 & 0xF8) == 0xF0 and p + 3 < n then
+		local c1 = s[p + 1] as u32
+		local c2 = s[p + 2] as u32
+		local c3 = s[p + 3] as u32
+		if (c1 & 0xC0) == 0x80 and (c2 & 0xC0) == 0x80 and (c3 & 0xC0) == 0x80 then
+			lex.pos = p + 4
+			return ((c0 & 0x07) << 18) | ((c1 & 0x3F) << 12) | ((c2 & 0x3F) << 6) | (c3 & 0x3F)
+		end
+	end
+	lex.pos = p + 1
+	return 0xFFFD
+end
+
+// Check if lex.pos is at a line terminator (LF, CR, U+2028, U+2029) without advancing
+function _at_line_term(lex: *Lexer): bool
+	local p = lex.pos
+	if p >= lex.len then
+		return false
+	end
+	local c = lex.src[p]
+	if c == 10 or c == 13 then
+		return true
+	end
+	if c == 0xE2 and p + 2 < lex.len then
+		if lex.src[p + 1] == 0x80 then
+			local c2 = lex.src[p + 2]
+			if c2 == 0xA8 or c2 == 0xA9 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+// Consume a line terminator at lex.pos (assumes _at_line_term(lex) is true)
+function _consume_line_term(lex: *Lexer)
+	local c = lex.src[lex.pos]
+	if c == 10 then
+		lex.pos += 1
+	elseif c == 13 then
+		lex.pos += 1
+		if lex.pos < lex.len and lex.src[lex.pos] == 10 then
+			lex.pos += 1
+		end
+	else
+		// U+2028 or U+2029 (3 bytes)
+		lex.pos += 3
+	end
+	lex.line += 1
+	lex.line_start = lex.pos
+end
+
+// Check and consume Unicode whitespace at lex.pos; returns true if consumed
+function _try_consume_ws(lex: *Lexer): bool
+	local p = lex.pos
+	local n = lex.len
+	if p >= n then
+		return false
+	end
+	local s = lex.src
+	local c = s[p]
+	if c == 32 or c == 9 or c == 11 or c == 12 then
+		lex.pos = p + 1
+		return true
+	end
+	if c == 0xC2 and p + 1 < n and s[p + 1] == 0xA0 then
+		lex.pos = p + 2
+		return true // U+00A0 NBSP
+	end
+	if p + 2 < n then
+		if c == 0xEF and s[p + 1] == 0xBB and s[p + 2] == 0xBF then
+			lex.pos = p + 3
+			return true // U+FEFF BOM / ZWNBSP
+		end
+		if c == 0xE1 and s[p + 1] == 0x9A and s[p + 2] == 0x80 then
+			lex.pos = p + 3
+			return true // U+1680 Ogham Space Mark
+		end
+		if c == 0xE2 then
+			local c1 = s[p + 1]
+			local c2 = s[p + 2]
+			if c1 == 0x80 and ((c2 >= 0x80 and c2 <= 0x8A) or c2 == 0xAF) then
+				lex.pos = p + 3
+				return true // U+2000..U+200A, U+202F
+			end
+			if c1 == 0x81 and c2 == 0x9F then
+				lex.pos = p + 3
+				return true // U+205F
+			end
+		end
+		if c == 0xE3 and s[p + 1] == 0x80 and s[p + 2] == 0x80 then
+			lex.pos = p + 3
+			return true // U+3000 Ideographic Space
+		end
+	end
+	return false
+end
+
+function _set_error(lex: *Lexer, tok: *Token, msg: *const u8)
+	lex.error = 1
+	lex.err_msg = msg
+	tok.kind = TOK_ERROR
+	tok.end_pos = lex.pos as u32
+end
+
+// ============================================================================
+// 6. Keyword Lookup
+// ============================================================================
+
+function _lookup_keyword(s: *core.JsString): u32
+	if (s as u64) == 0 then
+		return TOK_IDENT
+	end
+	local n = s.len
+	if n < 2 or n > 10 then
+		return TOK_IDENT
+	end
+	local c0 = core.str_code_unit(s, 0)
+	if c0 == 98 then // 'b'
+		if core.str_eq_ascii(s, "break", 5) then return TOK_KW_BREAK end
+	elseif c0 == 99 then // 'c'
+		if core.str_eq_ascii(s, "case", 4) then return TOK_KW_CASE end
+		if core.str_eq_ascii(s, "catch", 5) then return TOK_KW_CATCH end
+		if core.str_eq_ascii(s, "class", 5) then return TOK_KW_CLASS end
+		if core.str_eq_ascii(s, "const", 5) then return TOK_KW_CONST end
+		if core.str_eq_ascii(s, "continue", 8) then return TOK_KW_CONTINUE end
+	elseif c0 == 100 then // 'd'
+		if core.str_eq_ascii(s, "debugger", 8) then return TOK_KW_DEBUGGER end
+		if core.str_eq_ascii(s, "default", 7) then return TOK_KW_DEFAULT end
+		if core.str_eq_ascii(s, "delete", 6) then return TOK_KW_DELETE end
+		if core.str_eq_ascii(s, "do", 2) then return TOK_KW_DO end
+	elseif c0 == 101 then // 'e'
+		if core.str_eq_ascii(s, "else", 4) then return TOK_KW_ELSE end
+		if core.str_eq_ascii(s, "enum", 4) then return TOK_KW_ENUM end
+		if core.str_eq_ascii(s, "export", 6) then return TOK_KW_EXPORT end
+		if core.str_eq_ascii(s, "extends", 7) then return TOK_KW_EXTENDS end
+	elseif c0 == 102 then // 'f'
+		if core.str_eq_ascii(s, "false", 5) then return TOK_KW_FALSE end
+		if core.str_eq_ascii(s, "finally", 7) then return TOK_KW_FINALLY end
+		if core.str_eq_ascii(s, "for", 3) then return TOK_KW_FOR end
+		if core.str_eq_ascii(s, "function", 8) then return TOK_KW_FUNCTION end
+	elseif c0 == 105 then // 'i'
+		if core.str_eq_ascii(s, "if", 2) then return TOK_KW_IF end
+		if core.str_eq_ascii(s, "import", 6) then return TOK_KW_IMPORT end
+		if core.str_eq_ascii(s, "in", 2) then return TOK_KW_IN end
+		if core.str_eq_ascii(s, "instanceof", 10) then return TOK_KW_INSTANCEOF end
+	elseif c0 == 110 then // 'n'
+		if core.str_eq_ascii(s, "new", 3) then return TOK_KW_NEW end
+		if core.str_eq_ascii(s, "null", 4) then return TOK_KW_NULL end
+	elseif c0 == 114 then // 'r'
+		if core.str_eq_ascii(s, "return", 6) then return TOK_KW_RETURN end
+	elseif c0 == 115 then // 's'
+		if core.str_eq_ascii(s, "super", 5) then return TOK_KW_SUPER end
+		if core.str_eq_ascii(s, "switch", 6) then return TOK_KW_SWITCH end
+	elseif c0 == 116 then // 't'
+		if core.str_eq_ascii(s, "this", 4) then return TOK_KW_THIS end
+		if core.str_eq_ascii(s, "throw", 5) then return TOK_KW_THROW end
+		if core.str_eq_ascii(s, "true", 4) then return TOK_KW_TRUE end
+		if core.str_eq_ascii(s, "try", 3) then return TOK_KW_TRY end
+		if core.str_eq_ascii(s, "typeof", 6) then return TOK_KW_TYPEOF end
+	elseif c0 == 118 then // 'v'
+		if core.str_eq_ascii(s, "var", 3) then return TOK_KW_VAR end
+		if core.str_eq_ascii(s, "void", 4) then return TOK_KW_VOID end
+	elseif c0 == 119 then // 'w'
+		if core.str_eq_ascii(s, "while", 5) then return TOK_KW_WHILE end
+		if core.str_eq_ascii(s, "with", 4) then return TOK_KW_WITH end
+	end
+	return TOK_IDENT
+end
+
+// ============================================================================
+// 7. Lexer Initialization & Lookahead Save/Restore
+// ============================================================================
+
+export function lexer_init(lex: *Lexer, vm: *core.VmState, src: *const u8, len: u64, strict: u32, is_module: u32)
+	lex.vm = vm
+	lex.src = src
+	lex.len = len
+	lex.pos = 0
+	lex.line = 1
+	lex.line_start = 0
+	lex.strict = strict
+	lex.is_module = is_module
+	lex.error = 0
+	lex.err_msg = 0 as *const u8
+
+	// Skip optional UTF-8 BOM at offset 0
+	if len >= 3 and src[0] == 0xEF and src[1] == 0xBB and src[2] == 0xBF then
+		lex.pos = 3
+		lex.line_start = 3
+	end
+
+	// Skip optional ES2023 Hashbang (#!...) at start of input
+	if lex.pos + 1 < len and src[lex.pos] == 35 and src[lex.pos + 1] == 33 then
+		lex.pos += 2
+		while lex.pos < len and not _at_line_term(lex) do
+			lex.pos += 1
+		end
+	end
+end
+
+export function lexer_save(lex: *Lexer): u64
+	return lex.pos
+end
+
+export function lexer_restore(lex: *Lexer, pos: u64, line: u32, line_start: u64)
+	lex.pos = pos
+	lex.line = line
+	lex.line_start = line_start
+	lex.error = 0
+	lex.err_msg = 0 as *const u8
+end
+
+// ============================================================================
+// 8. Whitespace & Comment Skipping (returns 1 if a line terminator was crossed)
+// ============================================================================
+
+function _skip_line_comment(lex: *Lexer)
+	while lex.pos < lex.len and not _at_line_term(lex) do
+		lex.pos += 1
+	end
+end
+
+// Returns: 0 = ok (no newline), 1 = ok (crossed newline), 2 = unterminated comment error
+function _skip_ws_and_comments(lex: *Lexer): u32
+	local had_nl: u32 = 0
+	local at_bol = lex.pos == lex.line_start
+	while lex.pos < lex.len do
+		if _try_consume_ws(lex) then
+			// stay at_bol if we were already at_bol
+		elseif _at_line_term(lex) then
+			_consume_line_term(lex)
+			had_nl = 1
+			at_bol = true
+		else
+			local p = lex.pos
+			local n = lex.len
+			local s = lex.src
+			local c = s[p]
+			if c == 47 and p + 1 < n then // '/'
+				local c1 = s[p + 1]
+				if c1 == 47 then // '//'
+					lex.pos = p + 2
+					_skip_line_comment(lex)
+				elseif c1 == 42 then // '/*'
+					lex.pos = p + 2
+					local closed = false
+					while lex.pos < n do
+						if _at_line_term(lex) then
+							_consume_line_term(lex)
+							had_nl = 1
+							at_bol = true
+						elseif s[lex.pos] == 42 and lex.pos + 1 < n and s[lex.pos + 1] == 47 then
+							lex.pos += 2
+							closed = true
+							break
+						else
+							lex.pos += 1
+						end
+					end
+					if not closed then
+						return 2
+					end
+				else
+					break
+				end
+			elseif lex.is_module == 0 and c == 60 and p + 3 < n and s[p + 1] == 33 and s[p + 2] == 45 and s[p + 3] == 45 then
+				// Annex B HTML open comment '<!--'
+				lex.pos = p + 4
+				_skip_line_comment(lex)
+			elseif lex.is_module == 0 and at_bol and c == 45 and p + 2 < n and s[p + 1] == 45 and s[p + 2] == 62 then
+				// Annex B HTML close comment '-->' at start of line
+				lex.pos = p + 3
+				_skip_line_comment(lex)
+			else
+				break
+			end
+		end
+	end
+	return had_nl
+end
+
+// ============================================================================
+// 9. Unicode Escape Decoder (\uXXXX and \u{H...})
+// ============================================================================
+
+// Assumes lex.pos points right AFTER '\u'.
+// Returns (codepoint, valid). On failure, leaves lex.pos at the failing char.
+function _scan_unicode_escape(lex: *Lexer): (u32, bool)
+	local n = lex.len
+	local s = lex.src
+	if lex.pos >= n then
+		return 0, false
+	end
+	if s[lex.pos] == 123 then // '{'
+		lex.pos += 1
+		if lex.pos >= n or not _is_hex_digit(s[lex.pos]) then
+			return 0, false
+		end
+		local cp: u32 = 0
+		local overflow = false
+		while lex.pos < n and s[lex.pos] ~= 125 do // '}'
+			local c = s[lex.pos]
+			if not _is_hex_digit(c) then
+				return 0, false
+			end
+			local hv = _hex_val(c)
+			if cp > 0x10FFFF then
+				overflow = true
+			else
+				cp = (cp << 4) | hv
+				if cp > 0x10FFFF then
+					overflow = true
+				end
+			end
+			lex.pos += 1
+		end
+		if lex.pos >= n or s[lex.pos] ~= 125 then
+			return 0, false
+		end
+		lex.pos += 1 // consume '}'
+		if overflow then
+			return 0, false
+		end
+		return cp, true
+	end
+	// Exactly 4 hex digits
+	if lex.pos + 4 > n then
+		return 0, false
+	end
+	local cp: u32 = 0
+	for i in 0 ..< 4 do
+		local c = s[lex.pos + (i as u64)]
+		if not _is_hex_digit(c) then
+			return 0, false
+		end
+		cp = (cp << 4) | _hex_val(c)
+	end
+	lex.pos += 4
+	return cp, true
+end
+
+// ============================================================================
+// 10. Identifiers & Private Identifiers
+// ============================================================================
+
+function _scan_ident(lex: *Lexer, tok: *Token, is_private: bool)
+	local s = lex.src
+	local n = lex.len
+	local vm = lex.vm
+
+	// Fast path: pure ASCII identifier with no escapes and no non-ASCII bytes
+	local start_p = lex.pos
+	if not is_private and start_p < n and _is_ascii_ident_start(s[start_p]) then
+		local p = start_p + 1
+		while p < n and _is_ascii_ident_part(s[p]) do
+			p += 1
+		end
+		if p >= n or (s[p] < 0x80 and s[p] ~= 92) then // no non-ASCII and no '\'
+			lex.pos = p
+			local slen = (p - start_p) as u32
+			local js_str = core.str_new_latin1(vm, ((s as u64) + start_p) as *const u8, slen)
+			if (js_str as u64) == 0 then
+				_set_error(lex, tok, "Out of memory")
+				return
+			end
+			js_str = core.str_intern(vm, js_str)
+			tok.str_val = js_str
+			tok.kind = _lookup_keyword(js_str)
+			tok.end_pos = lex.pos as u32
+			return
+		end
+	end
+
+	// General path: Unicode and/or \u escapes (and private #ident)
+	local buf: U16Buf
+	_u16buf_init(&buf)
+	if is_private then
+		if not _u16buf_push(vm, &buf, 35) then // '#'
+			_u16buf_free(vm, &buf)
+			_set_error(lex, tok, "Out of memory")
+			return
+		end
+	end
+
+	local first = true
+	while lex.pos < n do
+		local c = s[lex.pos]
+		if c == 92 then // '\'
+			if lex.pos + 1 >= n or s[lex.pos + 1] ~= 117 then // 'u'
+				if first then
+					_u16buf_free(vm, &buf)
+					_set_error(lex, tok, "Invalid Unicode escape sequence in identifier")
+					return
+				end
+				break
+			end
+			lex.pos += 2
+			local cp, ok = _scan_unicode_escape(lex)
+			if not ok then
+				_u16buf_free(vm, &buf)
+				_set_error(lex, tok, "Invalid Unicode escape sequence in identifier")
+				return
+			end
+			if first then
+				if not _is_unicode_ident_start(cp) then
+					_u16buf_free(vm, &buf)
+					_set_error(lex, tok, "Invalid escaped identifier start character")
+					return
+				end
+			else
+				if not _is_unicode_ident_part(cp) then
+					_u16buf_free(vm, &buf)
+					_set_error(lex, tok, "Invalid escaped identifier part character")
+					return
+				end
+			end
+			tok.had_escape = 1
+			if not _u16buf_push_cp(vm, &buf, cp) then
+				_u16buf_free(vm, &buf)
+				_set_error(lex, tok, "Out of memory")
+				return
+			end
+			first = false
+		elseif c < 0x80 then
+			if first then
+				if not _is_ascii_ident_start(c) then
+					_u16buf_free(vm, &buf)
+					_set_error(lex, tok, "Expected identifier after '#'")
+					return
+				end
+			else
+				if not _is_ascii_ident_part(c) then
+					break
+				end
+			end
+			lex.pos += 1
+			if not _u16buf_push(vm, &buf, c as u16) then
+				_u16buf_free(vm, &buf)
+				_set_error(lex, tok, "Out of memory")
+				return
+			end
+			first = false
+		else
+			local save_p = lex.pos
+			local cp = _decode_utf8(lex)
+			if first then
+				if not _is_unicode_ident_start(cp) then
+					lex.pos = save_p
+					_u16buf_free(vm, &buf)
+					_set_error(lex, tok, "Unexpected Unicode character")
+					return
+				end
+			else
+				if not _is_unicode_ident_part(cp) then
+					lex.pos = save_p
+					break
+				end
+			end
+			if not _u16buf_push_cp(vm, &buf, cp) then
+				_u16buf_free(vm, &buf)
+				_set_error(lex, tok, "Out of memory")
+				return
+			end
+			first = false
+		end
+	end
+
+	if first then
+		_u16buf_free(vm, &buf)
+		_set_error(lex, tok, "Expected identifier")
+		return
+	end
+
+	local js_str = _u16buf_finish(vm, &buf)
+	if (js_str as u64) == 0 then
+		_set_error(lex, tok, "Out of memory")
+		return
+	end
+	js_str = core.str_intern(vm, js_str)
+	tok.str_val = js_str
+	if is_private then
+		tok.kind = TOK_PRIVATE_IDENT
+	else
+		tok.kind = _lookup_keyword(js_str)
+	end
+	tok.end_pos = lex.pos as u32
+end
+
+// ============================================================================
+// 11. String Literals ('...' and "...")
+// ============================================================================
+
+function _scan_string(lex: *Lexer, tok: *Token, quote: u8)
+	local s = lex.src
+	local n = lex.len
+	local vm = lex.vm
+	lex.pos += 1 // consume opening quote
+
+	// Fast path: pure ASCII string with no escapes and no line terminators
+	local content_start = lex.pos
+	local p = content_start
+	local fast = true
+	while p < n do
+		local c = s[p]
+		if c == quote then
+			break
+		end
+		if c == 92 or c == 10 or c == 13 or c >= 0x80 then
+			fast = false
+			break
+		end
+		p += 1
+	end
+	if fast and p < n and s[p] == quote then
+		local slen = (p - content_start) as u32
+		lex.pos = p + 1
+		local js_str = core.str_new_latin1(vm, ((s as u64) + content_start) as *const u8, slen)
+		if (js_str as u64) == 0 then
+			_set_error(lex, tok, "Out of memory")
+			return
+		end
+		tok.kind = TOK_STRING
+		tok.str_val = js_str
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// General path with UTF-16 buffer
+	local buf: U16Buf
+	_u16buf_init(&buf)
+
+	while lex.pos < n do
+		local c = s[lex.pos]
+		if c == quote then
+			lex.pos += 1
+			local js_str = _u16buf_finish(vm, &buf)
+			if (js_str as u64) == 0 then
+				_set_error(lex, tok, "Out of memory")
+				return
+			end
+			tok.kind = TOK_STRING
+			tok.str_val = js_str
+			tok.end_pos = lex.pos as u32
+			return
+		end
+		if c == 10 or c == 13 then
+			_u16buf_free(vm, &buf)
+			_set_error(lex, tok, "Unterminated string literal")
+			return
+		end
+		if c == 92 then // '\'
+			lex.pos += 1
+			if lex.pos >= n then
+				_u16buf_free(vm, &buf)
+				_set_error(lex, tok, "Unterminated string escape")
+				return
+			end
+			if _at_line_term(lex) then
+				// Line continuation: consumes line terminator, emits nothing
+				_consume_line_term(lex)
+			else
+				local ec = s[lex.pos]
+				lex.pos += 1
+				if ec == 110 then // 'n'
+					if not _u16buf_push(vm, &buf, 10) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				elseif ec == 114 then // 'r'
+					if not _u16buf_push(vm, &buf, 13) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				elseif ec == 116 then // 't'
+					if not _u16buf_push(vm, &buf, 9) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				elseif ec == 98 then // 'b'
+					if not _u16buf_push(vm, &buf, 8) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				elseif ec == 102 then // 'f'
+					if not _u16buf_push(vm, &buf, 12) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				elseif ec == 118 then // 'v'
+					if not _u16buf_push(vm, &buf, 11) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				elseif ec == 39 or ec == 34 or ec == 92 then // ', ", \
+					if not _u16buf_push(vm, &buf, ec as u16) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				elseif ec == 120 then // 'x'
+					if lex.pos + 2 > n or not _is_hex_digit(s[lex.pos]) or not _is_hex_digit(s[lex.pos + 1]) then
+						_u16buf_free(vm, &buf)
+						_set_error(lex, tok, "Invalid hex escape sequence")
+						return
+					end
+					local hv = (_hex_val(s[lex.pos]) << 4) | _hex_val(s[lex.pos + 1])
+					lex.pos += 2
+					if not _u16buf_push(vm, &buf, hv as u16) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				elseif ec == 117 then // 'u'
+					local cp, ok = _scan_unicode_escape(lex)
+					if not ok then
+						_u16buf_free(vm, &buf)
+						_set_error(lex, tok, "Invalid Unicode escape sequence")
+						return
+					end
+					if not _u16buf_push_cp(vm, &buf, cp) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				elseif ec >= 48 and ec <= 55 then // '0'..'7'
+					if ec == 48 and (lex.pos >= n or not _is_ascii_digit(s[lex.pos])) then
+						// Standard '\0' (NUL)
+						if not _u16buf_push(vm, &buf, 0) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+					else
+						// Legacy octal escape
+						tok.flags = tok.flags | TOK_FLAG_LEGACY_OCTAL
+						if lex.strict ~= 0 then
+							_u16buf_free(vm, &buf)
+							_set_error(lex, tok, "Octal escape sequences are not allowed in strict mode")
+							return
+						end
+						local ov: u32 = (ec - 48) as u32
+						if lex.pos < n and s[lex.pos] >= 48 and s[lex.pos] <= 55 then
+							ov = (ov << 3) | ((s[lex.pos] - 48) as u32)
+							lex.pos += 1
+							if ov <= 31 and lex.pos < n and s[lex.pos] >= 48 and s[lex.pos] <= 55 then
+								ov = (ov << 3) | ((s[lex.pos] - 48) as u32)
+								lex.pos += 1
+							end
+						end
+						if not _u16buf_push(vm, &buf, ov as u16) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+					end
+				elseif ec == 56 or ec == 57 then // '8' or '9'
+					tok.flags = tok.flags | TOK_FLAG_NON_OCTAL_DEC
+					if lex.strict ~= 0 then
+						_u16buf_free(vm, &buf)
+						_set_error(lex, tok, "Non-octal decimal escape is not allowed in strict mode")
+						return
+					end
+					if not _u16buf_push(vm, &buf, ec as u16) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				elseif ec < 0x80 then
+					// Identity escape
+					if not _u16buf_push(vm, &buf, ec as u16) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				else
+					// Non-ASCII identity escape: back up 1 byte to decode full UTF-8 code point
+					lex.pos -= 1
+					local cp = _decode_utf8(lex)
+					if not _u16buf_push_cp(vm, &buf, cp) then _u16buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				end
+			end
+		elseif c < 0x80 then
+			lex.pos += 1
+			if not _u16buf_push(vm, &buf, c as u16) then
+				_u16buf_free(vm, &buf)
+				_set_error(lex, tok, "Out of memory")
+				return
+			end
+		else
+			// Non-ASCII UTF-8 (Note: ES2019 allows unescaped U+2028/U+2029 in strings)
+			local cp = _decode_utf8(lex)
+			if cp == 0x2028 or cp == 0x2029 then
+				lex.line += 1
+				lex.line_start = lex.pos
+			end
+			if not _u16buf_push_cp(vm, &buf, cp) then
+				_u16buf_free(vm, &buf)
+				_set_error(lex, tok, "Out of memory")
+				return
+			end
+		end
+	end
+
+	_u16buf_free(vm, &buf)
+	_set_error(lex, tok, "Unterminated string literal")
+end
+
+// ============================================================================
+// 12. Template Literals (`...`, `...${, }...${, }...`)
+// ============================================================================
+
+function _scan_template_body(lex: *Lexer, tok: *Token, is_head: bool)
+	local s = lex.src
+	local n = lex.len
+	local vm = lex.vm
+
+	local cooked: U16Buf
+	local raw: U16Buf
+	_u16buf_init(&cooked)
+	_u16buf_init(&raw)
+	local cooked_ok = true
+
+	while lex.pos < n do
+		local c = s[lex.pos]
+		if c == 96 then // '`'
+			lex.pos += 1
+			local raw_str = _u16buf_finish(vm, &raw)
+			if (raw_str as u64) == 0 then
+				_u16buf_free(vm, &cooked)
+				_set_error(lex, tok, "Out of memory")
+				return
+			end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_str(vm, raw_str)
+			local cooked_str = 0 as *core.JsString
+			if cooked_ok then
+				cooked_str = _u16buf_finish(vm, &cooked)
+				if (cooked_str as u64) == 0 then
+					core.gc_root_restore(vm, mark)
+					_set_error(lex, tok, "Out of memory")
+					return
+				end
+			else
+				_u16buf_free(vm, &cooked)
+				tok.invalid_cooked = 1
+			end
+			core.gc_root_restore(vm, mark)
+			tok.raw_val = raw_str
+			tok.str_val = cooked_str
+			if is_head then
+				tok.kind = TOK_TEMPLATE_NO_SUB
+			else
+				tok.kind = TOK_TEMPLATE_TAIL
+			end
+			tok.end_pos = lex.pos as u32
+			return
+		end
+		if c == 36 and lex.pos + 1 < n and s[lex.pos + 1] == 123 then // '${'
+			lex.pos += 2
+			local raw_str = _u16buf_finish(vm, &raw)
+			if (raw_str as u64) == 0 then
+				_u16buf_free(vm, &cooked)
+				_set_error(lex, tok, "Out of memory")
+				return
+			end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_str(vm, raw_str)
+			local cooked_str = 0 as *core.JsString
+			if cooked_ok then
+				cooked_str = _u16buf_finish(vm, &cooked)
+				if (cooked_str as u64) == 0 then
+					core.gc_root_restore(vm, mark)
+					_set_error(lex, tok, "Out of memory")
+					return
+				end
+			else
+				_u16buf_free(vm, &cooked)
+				tok.invalid_cooked = 1
+			end
+			core.gc_root_restore(vm, mark)
+			tok.raw_val = raw_str
+			tok.str_val = cooked_str
+			if is_head then
+				tok.kind = TOK_TEMPLATE_HEAD
+			else
+				tok.kind = TOK_TEMPLATE_MID
+			end
+			tok.end_pos = lex.pos as u32
+			return
+		end
+		if c == 13 then // '\r' -> normalize CR and CRLF to LF in both raw & cooked
+			lex.pos += 1
+			if lex.pos < n and s[lex.pos] == 10 then
+				lex.pos += 1
+			end
+			lex.line += 1
+			lex.line_start = lex.pos
+			if not _u16buf_push(vm, &raw, 10) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+			if cooked_ok then
+				if not _u16buf_push(vm, &cooked, 10) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+			end
+		elseif c == 10 then // '\n'
+			lex.pos += 1
+			lex.line += 1
+			lex.line_start = lex.pos
+			if not _u16buf_push(vm, &raw, 10) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+			if cooked_ok then
+				if not _u16buf_push(vm, &cooked, 10) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+			end
+		elseif c == 92 then // '\'
+			lex.pos += 1
+			if lex.pos >= n then
+				_u16buf_free(vm, &raw)
+				_u16buf_free(vm, &cooked)
+				_set_error(lex, tok, "Unterminated template literal")
+				return
+			end
+			if not _u16buf_push(vm, &raw, 92) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+			if _at_line_term(lex) then
+				// Line continuation: raw gets normalized LF (or LS/PS), cooked gets nothing
+				local ltc = s[lex.pos]
+				if ltc == 10 or ltc == 13 then
+					_consume_line_term(lex)
+					if not _u16buf_push(vm, &raw, 10) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+				else
+					local cp = _decode_utf8(lex)
+					lex.line += 1
+					lex.line_start = lex.pos
+					if not _u16buf_push(vm, &raw, cp as u16) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+				end
+			else
+				local ec = s[lex.pos]
+				lex.pos += 1
+				if ec < 0x80 then
+					if not _u16buf_push(vm, &raw, ec as u16) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+				else
+					lex.pos -= 1
+					local cp = _decode_utf8(lex)
+					if not _u16buf_push_cp(vm, &raw, cp) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+					if cooked_ok then
+						if not _u16buf_push_cp(vm, &cooked, cp) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+					end
+					ec = 0 // already handled
+				end
+				if ec ~= 0 then
+					if ec == 110 then // 'n'
+						if cooked_ok then if not _u16buf_push(vm, &cooked, 10) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end end
+					elseif ec == 114 then // 'r'
+						if cooked_ok then if not _u16buf_push(vm, &cooked, 13) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end end
+					elseif ec == 116 then // 't'
+						if cooked_ok then if not _u16buf_push(vm, &cooked, 9) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end end
+					elseif ec == 98 then // 'b'
+						if cooked_ok then if not _u16buf_push(vm, &cooked, 8) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end end
+					elseif ec == 102 then // 'f'
+						if cooked_ok then if not _u16buf_push(vm, &cooked, 12) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end end
+					elseif ec == 118 then // 'v'
+						if cooked_ok then if not _u16buf_push(vm, &cooked, 11) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end end
+					elseif ec == 120 then // 'x'
+						if lex.pos + 2 <= n and _is_hex_digit(s[lex.pos]) and _is_hex_digit(s[lex.pos + 1]) then
+							local h0 = s[lex.pos]
+							local h1 = s[lex.pos + 1]
+							lex.pos += 2
+							if not _u16buf_push(vm, &raw, h0 as u16) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+							if not _u16buf_push(vm, &raw, h1 as u16) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+							if cooked_ok then
+								local hv = (_hex_val(h0) << 4) | _hex_val(h1)
+								if not _u16buf_push(vm, &cooked, hv as u16) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+							end
+						else
+							cooked_ok = false
+							tok.invalid_cooked = 1
+						end
+					elseif ec == 117 then // 'u'
+						local esc_start = lex.pos
+						local cp, ok = _scan_unicode_escape(lex)
+						if ok then
+							for k in esc_start ..< lex.pos do
+								if not _u16buf_push(vm, &raw, s[k] as u16) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+							end
+							if cooked_ok then
+								if not _u16buf_push_cp(vm, &cooked, cp) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+							end
+						else
+							// Rewind to esc_start so main loop still sees closing ` or ${
+							lex.pos = esc_start
+							cooked_ok = false
+							tok.invalid_cooked = 1
+						end
+					elseif ec == 48 then // '0'
+						if lex.pos < n and _is_ascii_digit(s[lex.pos]) then
+							cooked_ok = false
+							tok.invalid_cooked = 1
+						else
+							if cooked_ok then if not _u16buf_push(vm, &cooked, 0) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end end
+						end
+					elseif ec >= 49 and ec <= 57 then // '1'..'9'
+						cooked_ok = false
+						tok.invalid_cooked = 1
+					else
+						if cooked_ok then if not _u16buf_push(vm, &cooked, ec as u16) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end end
+					end
+				end
+			end
+		elseif c < 0x80 then
+			lex.pos += 1
+			if not _u16buf_push(vm, &raw, c as u16) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+			if cooked_ok then
+				if not _u16buf_push(vm, &cooked, c as u16) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+			end
+		else
+			local cp = _decode_utf8(lex)
+			if cp == 0x2028 or cp == 0x2029 then
+				lex.line += 1
+				lex.line_start = lex.pos
+			end
+			if not _u16buf_push_cp(vm, &raw, cp) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+			if cooked_ok then
+				if not _u16buf_push_cp(vm, &cooked, cp) then _u16buf_free(vm, &raw) _u16buf_free(vm, &cooked) _set_error(lex, tok, "Out of memory") return end
+			end
+		end
+	end
+
+	_u16buf_free(vm, &raw)
+	_u16buf_free(vm, &cooked)
+	_set_error(lex, tok, "Unterminated template literal")
+end
+
+// Called by parser immediately after '}' inside a template substitution
+export function lexer_next_template(lex: *Lexer, tok: *Token)
+	mem.zero(tok as *u8, sizeof(Token))
+	tok.start = lex.pos as u32
+	tok.line = lex.line
+	tok.col = ((lex.pos - lex.line_start) + 1) as u32
+	_scan_template_body(lex, tok, false)
+end
+
+// ============================================================================
+// 13. RegExp Literals (/pattern/flags)
+// ============================================================================
+
+function _scan_regexp(lex: *Lexer, tok: *Token)
+	local s = lex.src
+	local n = lex.len
+	local vm = lex.vm
+	lex.pos += 1 // consume opening '/'
+
+	local pat: U16Buf
+	_u16buf_init(&pat)
+	local in_class = false
+
+	while lex.pos < n do
+		if _at_line_term(lex) then
+			_u16buf_free(vm, &pat)
+			_set_error(lex, tok, "Unterminated regular expression literal")
+			return
+		end
+		local c = s[lex.pos]
+		if c == 92 then // '\'
+			lex.pos += 1
+			if lex.pos >= n or _at_line_term(lex) then
+				_u16buf_free(vm, &pat)
+				_set_error(lex, tok, "Unterminated regular expression escape")
+				return
+			end
+			if not _u16buf_push(vm, &pat, 92) then _u16buf_free(vm, &pat) _set_error(lex, tok, "Out of memory") return end
+			local cp = _decode_utf8(lex)
+			if not _u16buf_push_cp(vm, &pat, cp) then _u16buf_free(vm, &pat) _set_error(lex, tok, "Out of memory") return end
+		elseif c == 91 then // '['
+			in_class = true
+			lex.pos += 1
+			if not _u16buf_push(vm, &pat, 91) then _u16buf_free(vm, &pat) _set_error(lex, tok, "Out of memory") return end
+		elseif c == 93 then // ']'
+			in_class = false
+			lex.pos += 1
+			if not _u16buf_push(vm, &pat, 93) then _u16buf_free(vm, &pat) _set_error(lex, tok, "Out of memory") return end
+		elseif c == 47 and not in_class then // closing '/'
+			lex.pos += 1
+			// Scan flags
+			local flg_start = lex.pos
+			while lex.pos < n and _is_ascii_ident_part(s[lex.pos]) do
+				lex.pos += 1
+			end
+			local flg_len = (lex.pos - flg_start) as u32
+			local pat_str = _u16buf_finish(vm, &pat)
+			if (pat_str as u64) == 0 then
+				_set_error(lex, tok, "Out of memory")
+				return
+			end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_str(vm, pat_str)
+			local flg_str = core.str_new_latin1(vm, ((s as u64) + flg_start) as *const u8, flg_len)
+			core.gc_root_restore(vm, mark)
+			if (flg_str as u64) == 0 then
+				_set_error(lex, tok, "Out of memory")
+				return
+			end
+			tok.kind = TOK_REGEXP
+			tok.str_val = pat_str
+			tok.raw_val = flg_str
+			tok.end_pos = lex.pos as u32
+			return
+		elseif c < 0x80 then
+			lex.pos += 1
+			if not _u16buf_push(vm, &pat, c as u16) then _u16buf_free(vm, &pat) _set_error(lex, tok, "Out of memory") return end
+		else
+			local cp = _decode_utf8(lex)
+			if not _u16buf_push_cp(vm, &pat, cp) then _u16buf_free(vm, &pat) _set_error(lex, tok, "Out of memory") return end
+		end
+	end
+
+	_u16buf_free(vm, &pat)
+	_set_error(lex, tok, "Unterminated regular expression literal")
+end
+
+// ============================================================================
+// 14. Numeric & BigInt Literals
+// ============================================================================
+
+function _is_radix_digit(c: u8, base: u32): bool
+	if base == 16 then
+		return _is_hex_digit(c)
+	end
+	if base == 8 then
+		return c >= 48 and c <= 55
+	end
+	return c == 48 or c == 49
+end
+
+// Parse clean ASCII decimal float/int buffer into IEEE-754 f64 bits (via rt.f64_*)
+function _parse_decimal_f64_bits(ptr: *const u8, len: u32): u64
+	local i: u32 = 0
+	// Fast exact integer path when no '.' and no 'e'/'E' and <= 15 digits
+	local has_dot_exp = false
+	for k in 0 ..< (len as u64) do
+		local c = ptr[k]
+		if c == 46 or c == 101 or c == 69 then
+			has_dot_exp = true
+			break
+		end
+	end
+	if not has_dot_exp and len <= 15 then
+		local acc: u64 = 0
+		for k in 0 ..< (len as u64) do
+			acc = acc * 10 + ((ptr[k] - 48) as u64)
+		end
+		return rt.f64_from_u64(acc)
+	end
+
+	local ten = rt.f64_from_u64(10)
+	local val = core.VAL_POS_ZERO
+	local sig_digits: u32 = 0
+	local exp10: i32 = 0
+
+	// Skip leading zeros
+	while i < len and ptr[i as u64] == 48 do
+		i += 1
+	end
+	// Integer part
+	while i < len and _is_ascii_digit(ptr[i as u64]) do
+		local d = (ptr[i as u64] - 48) as u64
+		if sig_digits < 19 then
+			val = rt.f64_add(rt.f64_mul(val, ten), rt.f64_from_u64(d))
+			sig_digits += 1
+		else
+			exp10 += 1
+		end
+		i += 1
+	end
+	// Fractional part
+	if i < len and ptr[i as u64] == 46 then
+		i += 1
+		while i < len and _is_ascii_digit(ptr[i as u64]) do
+			local d = (ptr[i as u64] - 48) as u64
+			if sig_digits == 0 and d == 0 then
+				exp10 -= 1
+			elseif sig_digits < 19 then
+				val = rt.f64_add(rt.f64_mul(val, ten), rt.f64_from_u64(d))
+				sig_digits += 1
+				exp10 -= 1
+			end
+			i += 1
+		end
+	end
+	// Exponent part
+	if i < len and (ptr[i as u64] == 101 or ptr[i as u64] == 69) then
+		i += 1
+		local neg_exp = false
+		if i < len and (ptr[i as u64] == 45 or ptr[i as u64] == 43) then
+			if ptr[i as u64] == 45 then
+				neg_exp = true
+			end
+			i += 1
+		end
+		local ev: i32 = 0
+		while i < len and _is_ascii_digit(ptr[i as u64]) do
+			if ev < 100000 then
+				ev = ev * 10 + ((ptr[i as u64] - 48) as i32)
+			end
+			i += 1
+		end
+		if neg_exp then
+			exp10 -= ev
+		else
+			exp10 += ev
+		end
+	end
+
+	if val == core.VAL_POS_ZERO then
+		return core.VAL_POS_ZERO
+	end
+	if exp10 > 325 then
+		return core.VAL_POS_INF
+	end
+	if exp10 < -340 then
+		return core.VAL_POS_ZERO
+	end
+
+	// Scale by 10^exp10 using binary exponentiation
+	local abs_e: i32 = exp10
+	if abs_e < 0 then
+		abs_e = -abs_e
+	end
+	// Split large negative exponents (>300) into two steps to avoid subnormal/inf overflow in 10^abs_e
+	if exp10 < 0 and abs_e > 300 then
+		local p300 = rt.f64_pow(ten, rt.f64_from_i64(300))
+		val = rt.f64_div(val, p300)
+		abs_e -= 300
+	end
+	if abs_e > 0 then
+		local scale = core.VAL_ONE_F64
+		local base10 = ten
+		local rem = abs_e as u32
+		while rem > 0 do
+			if (rem & 1) ~= 0 then
+				scale = rt.f64_mul(scale, base10)
+			end
+			rem >>= 1
+			if rem > 0 then
+				base10 = rt.f64_mul(base10, base10)
+			end
+		end
+		if exp10 > 0 then
+			val = rt.f64_mul(val, scale)
+		else
+			val = rt.f64_div(val, scale)
+		end
+	end
+	return core.val_from_f64_bits(val)
+end
+
+// Check that a numeric literal is not immediately followed by an IdentifierStart or DecimalDigit
+function _check_num_boundary(lex: *Lexer, tok: *Token): bool
+	if lex.pos >= lex.len then
+		return true
+	end
+	local c = lex.src[lex.pos]
+	if _is_ascii_ident_part(c) or c == 92 then
+		_set_error(lex, tok, "Identifier directly after number")
+		return false
+	end
+	if c >= 0x80 then
+		local save_p = lex.pos
+		local cp = _decode_utf8(lex)
+		lex.pos = save_p
+		if _is_unicode_ident_start(cp) then
+			_set_error(lex, tok, "Identifier directly after number")
+			return false
+		end
+	end
+	return true
+end
+
+function _scan_radix_number(lex: *Lexer, tok: *Token, base: u32, prefix_char: u8, flag_bit: u32)
+	local s = lex.src
+	local n = lex.len
+	local vm = lex.vm
+	lex.pos += 2 // consume 0x / 0b / 0o
+	tok.flags = tok.flags | flag_bit
+
+	local buf: U8Buf
+	_u8buf_init(&buf)
+	if not _u8buf_push(vm, &buf, 48) or not _u8buf_push(vm, &buf, prefix_char) then
+		_u8buf_free(vm, &buf)
+		_set_error(lex, tok, "Out of memory")
+		return
+	end
+
+	local digit_count: u32 = 0
+	local prev_sep = false
+	local acc_u64: u64 = 0
+	local use_f64 = false
+	local acc_f64 = core.VAL_POS_ZERO
+	local base_f64 = rt.f64_from_u64(base as u64)
+
+	while lex.pos < n do
+		local c = s[lex.pos]
+		if c == 95 then // '_'
+			if digit_count == 0 or prev_sep then
+				_u8buf_free(vm, &buf)
+				_set_error(lex, tok, "Invalid numeric separator")
+				return
+			end
+			prev_sep = true
+			tok.flags = tok.flags | TOK_FLAG_HAS_SEP
+			lex.pos += 1
+		elseif _is_radix_digit(c, base) then
+			prev_sep = false
+			digit_count += 1
+			if not _u8buf_push(vm, &buf, c) then
+				_u8buf_free(vm, &buf)
+				_set_error(lex, tok, "Out of memory")
+				return
+			end
+			local dv = _hex_val(c) as u64
+			if not use_f64 then
+				if acc_u64 > 0x001FFFFFFFFFFFFF then
+					use_f64 = true
+					acc_f64 = rt.f64_add(rt.f64_mul(rt.f64_from_u64(acc_u64), base_f64), rt.f64_from_u64(dv))
+				else
+					acc_u64 = acc_u64 * (base as u64) + dv
+				end
+			else
+				acc_f64 = rt.f64_add(rt.f64_mul(acc_f64, base_f64), rt.f64_from_u64(dv))
+			end
+			lex.pos += 1
+		else
+			break
+		end
+	end
+
+	if digit_count == 0 or prev_sep then
+		_u8buf_free(vm, &buf)
+		_set_error(lex, tok, "Invalid numeric literal")
+		return
+	end
+
+	// Check for BigInt suffix 'n'
+	if lex.pos < n and s[lex.pos] == 110 then
+		lex.pos += 1
+		if not _check_num_boundary(lex, tok) then
+			_u8buf_free(vm, &buf)
+			return
+		end
+		local str_v = _u8buf_finish(vm, &buf)
+		if (str_v as u64) == 0 then
+			_set_error(lex, tok, "Out of memory")
+			return
+		end
+		tok.kind = TOK_BIGINT
+		tok.str_val = str_v
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	if not _check_num_boundary(lex, tok) then
+		_u8buf_free(vm, &buf)
+		return
+	end
+
+	local str_v = _u8buf_finish(vm, &buf)
+	if (str_v as u64) == 0 then
+		_set_error(lex, tok, "Out of memory")
+		return
+	end
+	tok.kind = TOK_NUMBER
+	tok.str_val = str_v
+	if use_f64 then
+		tok.num_bits = core.val_from_f64_bits(acc_f64)
+	else
+		tok.num_bits = rt.f64_from_u64(acc_u64)
+	end
+	tok.end_pos = lex.pos as u32
+end
+
+function _scan_number(lex: *Lexer, tok: *Token)
+	local s = lex.src
+	local n = lex.len
+	local vm = lex.vm
+	local p = lex.pos
+
+	// Check for 0x/0X, 0b/0B, 0o/0O
+	if s[p] == 48 and p + 1 < n then
+		local c1 = s[p + 1]
+		if c1 == 120 or c1 == 88 then
+			_scan_radix_number(lex, tok, 16, 120, TOK_FLAG_HEX)
+			return
+		elseif c1 == 98 or c1 == 66 then
+			_scan_radix_number(lex, tok, 2, 98, TOK_FLAG_BINARY)
+			return
+		elseif c1 == 111 or c1 == 79 then
+			_scan_radix_number(lex, tok, 8, 111, TOK_FLAG_OCTAL)
+			return
+		end
+	end
+
+	local buf: U8Buf
+	_u8buf_init(&buf)
+	local is_float = false
+	local leading_zero_digits = false
+	local all_octal = true
+
+	// Integer part
+	if s[lex.pos] == 48 then
+		if not _u8buf_push(vm, &buf, 48) then _u8buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+		lex.pos += 1
+		if lex.pos < n and s[lex.pos] == 95 then
+			// 0_1 is forbidden in ECMAScript!
+			_u8buf_free(vm, &buf)
+			_set_error(lex, tok, "Numeric separator cannot follow leading zero")
+			return
+		end
+		if lex.pos < n and _is_ascii_digit(s[lex.pos]) then
+			leading_zero_digits = true
+			while lex.pos < n and _is_ascii_digit(s[lex.pos]) do
+				local d = s[lex.pos]
+				if d == 56 or d == 57 then
+					all_octal = false
+				end
+				if not _u8buf_push(vm, &buf, d) then _u8buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				lex.pos += 1
+			end
+			if lex.pos < n and s[lex.pos] == 95 then
+				_u8buf_free(vm, &buf)
+				_set_error(lex, tok, "Numeric separator not allowed in legacy octal/decimal literal")
+				return
+			end
+		end
+	elseif _is_ascii_digit(s[lex.pos]) then
+		local prev_sep = false
+		while lex.pos < n do
+			local c = s[lex.pos]
+			if c == 95 then
+				if prev_sep then
+					_u8buf_free(vm, &buf)
+					_set_error(lex, tok, "Consecutive numeric separators are not allowed")
+					return
+				end
+				prev_sep = true
+				tok.flags = tok.flags | TOK_FLAG_HAS_SEP
+				lex.pos += 1
+			elseif _is_ascii_digit(c) then
+				prev_sep = false
+				if not _u8buf_push(vm, &buf, c) then _u8buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				lex.pos += 1
+			else
+				break
+			end
+		end
+		if prev_sep then
+			_u8buf_free(vm, &buf)
+			_set_error(lex, tok, "Trailing numeric separator is not allowed")
+			return
+		end
+	end
+
+	// Legacy octal integer literal (e.g. 0777)
+	if leading_zero_digits and all_octal then
+		tok.flags = tok.flags | TOK_FLAG_LEGACY_OCTAL
+		if lex.strict ~= 0 then
+			_u8buf_free(vm, &buf)
+			_set_error(lex, tok, "Legacy octal literals are not allowed in strict mode")
+			return
+		end
+		if not _check_num_boundary(lex, tok) then
+			_u8buf_free(vm, &buf)
+			return
+		end
+		// Compute octal value
+		local acc_u64: u64 = 0
+		local use_f64 = false
+		local acc_f64 = core.VAL_POS_ZERO
+		local eight_f64 = rt.f64_from_u64(8)
+		for k in 0 ..< (buf.len as u64) do
+			local dv = (buf.data[k] - 48) as u64
+			if not use_f64 then
+				if acc_u64 > 0x001FFFFFFFFFFFFF then
+					use_f64 = true
+					acc_f64 = rt.f64_add(rt.f64_mul(rt.f64_from_u64(acc_u64), eight_f64), rt.f64_from_u64(dv))
+				else
+					acc_u64 = acc_u64 * 8 + dv
+				end
+			else
+				acc_f64 = rt.f64_add(rt.f64_mul(acc_f64, eight_f64), rt.f64_from_u64(dv))
+			end
+		end
+		local str_v = _u8buf_finish(vm, &buf)
+		if (str_v as u64) == 0 then
+			_set_error(lex, tok, "Out of memory")
+			return
+		end
+		tok.kind = TOK_NUMBER
+		tok.str_val = str_v
+		if use_f64 then
+			tok.num_bits = core.val_from_f64_bits(acc_f64)
+		else
+			tok.num_bits = rt.f64_from_u64(acc_u64)
+		end
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	if leading_zero_digits and not all_octal then
+		tok.flags = tok.flags | TOK_FLAG_NON_OCTAL_DEC
+		if lex.strict ~= 0 then
+			_u8buf_free(vm, &buf)
+			_set_error(lex, tok, "Decimals with leading zeros are not allowed in strict mode")
+			return
+		end
+	end
+
+	// Fractional part '.'
+	if lex.pos < n and s[lex.pos] == 46 then
+		is_float = true
+		tok.flags = tok.flags | TOK_FLAG_FLOAT
+		if not _u8buf_push(vm, &buf, 46) then _u8buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+		lex.pos += 1
+		if lex.pos < n and s[lex.pos] == 95 then
+			_u8buf_free(vm, &buf)
+			_set_error(lex, tok, "Numeric separator cannot immediately follow decimal point")
+			return
+		end
+		local prev_sep = false
+		while lex.pos < n do
+			local c = s[lex.pos]
+			if c == 95 then
+				if prev_sep then
+					_u8buf_free(vm, &buf)
+					_set_error(lex, tok, "Consecutive numeric separators are not allowed")
+					return
+				end
+				prev_sep = true
+				tok.flags = tok.flags | TOK_FLAG_HAS_SEP
+				lex.pos += 1
+			elseif _is_ascii_digit(c) then
+				prev_sep = false
+				if not _u8buf_push(vm, &buf, c) then _u8buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				lex.pos += 1
+			else
+				break
+			end
+		end
+		if prev_sep then
+			_u8buf_free(vm, &buf)
+			_set_error(lex, tok, "Trailing numeric separator is not allowed")
+			return
+		end
+	end
+
+	// Exponent part 'e'/'E'
+	if lex.pos < n and (s[lex.pos] == 101 or s[lex.pos] == 69) then
+		is_float = true
+		tok.flags = tok.flags | TOK_FLAG_FLOAT
+		if not _u8buf_push(vm, &buf, 101) then _u8buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+		lex.pos += 1
+		if lex.pos < n and (s[lex.pos] == 43 or s[lex.pos] == 45) then
+			if not _u8buf_push(vm, &buf, s[lex.pos]) then _u8buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+			lex.pos += 1
+		end
+		local exp_digits: u32 = 0
+		local prev_sep = false
+		while lex.pos < n do
+			local c = s[lex.pos]
+			if c == 95 then
+				if exp_digits == 0 or prev_sep then
+					_u8buf_free(vm, &buf)
+					_set_error(lex, tok, "Invalid numeric separator in exponent")
+					return
+				end
+				prev_sep = true
+				tok.flags = tok.flags | TOK_FLAG_HAS_SEP
+				lex.pos += 1
+			elseif _is_ascii_digit(c) then
+				prev_sep = false
+				exp_digits += 1
+				if not _u8buf_push(vm, &buf, c) then _u8buf_free(vm, &buf) _set_error(lex, tok, "Out of memory") return end
+				lex.pos += 1
+			else
+				break
+			end
+		end
+		if exp_digits == 0 or prev_sep then
+			_u8buf_free(vm, &buf)
+			_set_error(lex, tok, "Invalid exponent in numeric literal")
+			return
+		end
+	end
+
+	// BigInt suffix 'n' (only allowed on decimal integers without leading zero digits)
+	if lex.pos < n and s[lex.pos] == 110 then
+		if is_float or leading_zero_digits then
+			_u8buf_free(vm, &buf)
+			_set_error(lex, tok, "Invalid BigInt literal")
+			return
+		end
+		lex.pos += 1
+		if not _check_num_boundary(lex, tok) then
+			_u8buf_free(vm, &buf)
+			return
+		end
+		local str_v = _u8buf_finish(vm, &buf)
+		if (str_v as u64) == 0 then
+			_set_error(lex, tok, "Out of memory")
+			return
+		end
+		tok.kind = TOK_BIGINT
+		tok.str_val = str_v
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	if not _check_num_boundary(lex, tok) then
+		_u8buf_free(vm, &buf)
+		return
+	end
+
+	local bits = _parse_decimal_f64_bits(buf.data as *const u8, buf.len)
+	local str_v = _u8buf_finish(vm, &buf)
+	if (str_v as u64) == 0 then
+		_set_error(lex, tok, "Out of memory")
+		return
+	end
+	tok.kind = TOK_NUMBER
+	tok.str_val = str_v
+	tok.num_bits = bits
+	tok.end_pos = lex.pos as u32
+end
+
+// ============================================================================
+// 15. Main Parser-Coupled Entry Point: lexer_next
+// ============================================================================
+
+export function lexer_next(lex: *Lexer, tok: *Token, allow_regexp: bool)
+	mem.zero(tok as *u8, sizeof(Token))
+
+	local nl = _skip_ws_and_comments(lex)
+	if nl == 2 then
+		tok.start = lex.pos as u32
+		tok.line = lex.line
+		tok.col = ((lex.pos - lex.line_start) + 1) as u32
+		_set_error(lex, tok, "Unterminated multi-line comment")
+		return
+	end
+	tok.had_newline = nl
+	tok.start = lex.pos as u32
+	tok.line = lex.line
+	tok.col = ((lex.pos - lex.line_start) + 1) as u32
+
+	if lex.pos >= lex.len then
+		tok.kind = TOK_EOF
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	local s = lex.src
+	local n = lex.len
+	local p = lex.pos
+	local c = s[p]
+
+	// Identifiers & keywords
+	if _is_ascii_ident_start(c) or c == 92 or c >= 0x80 then
+		_scan_ident(lex, tok, false)
+		return
+	end
+
+	// Private identifiers (#ident)
+	if c == 35 then // '#'
+		lex.pos += 1
+		_scan_ident(lex, tok, true)
+		return
+	end
+
+	// Numeric literals (starting with '0'..'9', or '.' followed by digit)
+	if _is_ascii_digit(c) then
+		_scan_number(lex, tok)
+		return
+	end
+
+	// String literals
+	if c == 34 or c == 39 then // '"' or '\''
+		_scan_string(lex, tok, c)
+		return
+	end
+
+	// Template literals
+	if c == 96 then // '`'
+		lex.pos += 1
+		_scan_template_body(lex, tok, true)
+		return
+	end
+
+	// Single-character punctuators
+	if c == 40 then lex.pos += 1 tok.kind = TOK_LPAREN tok.end_pos = lex.pos as u32 return end
+	if c == 41 then lex.pos += 1 tok.kind = TOK_RPAREN tok.end_pos = lex.pos as u32 return end
+	if c == 123 then lex.pos += 1 tok.kind = TOK_LBRACE tok.end_pos = lex.pos as u32 return end
+	if c == 125 then lex.pos += 1 tok.kind = TOK_RBRACE tok.end_pos = lex.pos as u32 return end
+	if c == 91 then lex.pos += 1 tok.kind = TOK_LBRACKET tok.end_pos = lex.pos as u32 return end
+	if c == 93 then lex.pos += 1 tok.kind = TOK_RBRACKET tok.end_pos = lex.pos as u32 return end
+	if c == 59 then lex.pos += 1 tok.kind = TOK_SEMI tok.end_pos = lex.pos as u32 return end
+	if c == 44 then lex.pos += 1 tok.kind = TOK_COMMA tok.end_pos = lex.pos as u32 return end
+	if c == 58 then lex.pos += 1 tok.kind = TOK_COLON tok.end_pos = lex.pos as u32 return end
+	if c == 126 then lex.pos += 1 tok.kind = TOK_TILDE tok.end_pos = lex.pos as u32 return end
+
+	// '.' | '...' | '.5'
+	if c == 46 then
+		if p + 1 < n and _is_ascii_digit(s[p + 1]) then
+			_scan_number(lex, tok)
+			return
+		end
+		if p + 2 < n and s[p + 1] == 46 and s[p + 2] == 46 then
+			lex.pos = p + 3
+			tok.kind = TOK_ELLIPSIS
+		else
+			lex.pos = p + 1
+			tok.kind = TOK_DOT
+		end
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '/' | '/=' | RegExp
+	if c == 47 then
+		if allow_regexp then
+			_scan_regexp(lex, tok)
+			return
+		end
+		if p + 1 < n and s[p + 1] == 61 then
+			lex.pos = p + 2
+			tok.kind = TOK_SLASH_ASSIGN
+		else
+			lex.pos = p + 1
+			tok.kind = TOK_SLASH
+		end
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '+' | '++' | '+='
+	if c == 43 then
+		if p + 1 < n then
+			local c1 = s[p + 1]
+			if c1 == 43 then lex.pos = p + 2 tok.kind = TOK_PLUS_PLUS tok.end_pos = lex.pos as u32 return end
+			if c1 == 61 then lex.pos = p + 2 tok.kind = TOK_PLUS_ASSIGN tok.end_pos = lex.pos as u32 return end
+		end
+		lex.pos = p + 1
+		tok.kind = TOK_PLUS
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '-' | '--' | '-='
+	if c == 45 then
+		if p + 1 < n then
+			local c1 = s[p + 1]
+			if c1 == 45 then lex.pos = p + 2 tok.kind = TOK_MINUS_MINUS tok.end_pos = lex.pos as u32 return end
+			if c1 == 61 then lex.pos = p + 2 tok.kind = TOK_MINUS_ASSIGN tok.end_pos = lex.pos as u32 return end
+		end
+		lex.pos = p + 1
+		tok.kind = TOK_MINUS
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '*' | '**' | '**=' | '*='
+	if c == 42 then
+		if p + 1 < n then
+			local c1 = s[p + 1]
+			if c1 == 42 then
+				if p + 2 < n and s[p + 2] == 61 then
+					lex.pos = p + 3
+					tok.kind = TOK_STAR_STAR_ASSIGN
+				else
+					lex.pos = p + 2
+					tok.kind = TOK_STAR_STAR
+				end
+				tok.end_pos = lex.pos as u32
+				return
+			end
+			if c1 == 61 then
+				lex.pos = p + 2
+				tok.kind = TOK_STAR_ASSIGN
+				tok.end_pos = lex.pos as u32
+				return
+			end
+		end
+		lex.pos = p + 1
+		tok.kind = TOK_STAR
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '%' | '%='
+	if c == 37 then
+		if p + 1 < n and s[p + 1] == 61 then
+			lex.pos = p + 2
+			tok.kind = TOK_PERCENT_ASSIGN
+		else
+			lex.pos = p + 1
+			tok.kind = TOK_PERCENT
+		end
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '=' | '==' | '===' | '=>'
+	if c == 61 then
+		if p + 1 < n then
+			local c1 = s[p + 1]
+			if c1 == 61 then
+				if p + 2 < n and s[p + 2] == 61 then
+					lex.pos = p + 3
+					tok.kind = TOK_EQ_STRICT
+				else
+					lex.pos = p + 2
+					tok.kind = TOK_EQ
+				end
+				tok.end_pos = lex.pos as u32
+				return
+			end
+			if c1 == 62 then
+				lex.pos = p + 2
+				tok.kind = TOK_ARROW
+				tok.end_pos = lex.pos as u32
+				return
+			end
+		end
+		lex.pos = p + 1
+		tok.kind = TOK_ASSIGN
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '!' | '!=' | '!=='
+	if c == 33 then
+		if p + 1 < n and s[p + 1] == 61 then
+			if p + 2 < n and s[p + 2] == 61 then
+				lex.pos = p + 3
+				tok.kind = TOK_NE_STRICT
+			else
+				lex.pos = p + 2
+				tok.kind = TOK_NE
+			end
+		else
+			lex.pos = p + 1
+			tok.kind = TOK_BANG
+		end
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '<' | '<=' | '<<' | '<<='
+	if c == 60 then
+		if p + 1 < n then
+			local c1 = s[p + 1]
+			if c1 == 61 then
+				lex.pos = p + 2
+				tok.kind = TOK_LE
+				tok.end_pos = lex.pos as u32
+				return
+			end
+			if c1 == 60 then
+				if p + 2 < n and s[p + 2] == 61 then
+					lex.pos = p + 3
+					tok.kind = TOK_SHL_ASSIGN
+				else
+					lex.pos = p + 2
+					tok.kind = TOK_SHL
+				end
+				tok.end_pos = lex.pos as u32
+				return
+			end
+		end
+		lex.pos = p + 1
+		tok.kind = TOK_LT
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '>' | '>=' | '>>' | '>>=' | '>>>' | '>>>='
+	if c == 62 then
+		if p + 1 < n then
+			local c1 = s[p + 1]
+			if c1 == 61 then
+				lex.pos = p + 2
+				tok.kind = TOK_GE
+				tok.end_pos = lex.pos as u32
+				return
+			end
+			if c1 == 62 then
+				if p + 2 < n then
+					local c2 = s[p + 2]
+					if c2 == 62 then
+						if p + 3 < n and s[p + 3] == 61 then
+							lex.pos = p + 4
+							tok.kind = TOK_USHR_ASSIGN
+						else
+							lex.pos = p + 3
+							tok.kind = TOK_USHR
+						end
+						tok.end_pos = lex.pos as u32
+						return
+					end
+					if c2 == 61 then
+						lex.pos = p + 3
+						tok.kind = TOK_SHR_ASSIGN
+						tok.end_pos = lex.pos as u32
+						return
+					end
+				end
+				lex.pos = p + 2
+				tok.kind = TOK_SHR
+				tok.end_pos = lex.pos as u32
+				return
+			end
+		end
+		lex.pos = p + 1
+		tok.kind = TOK_GT
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '&' | '&&' | '&&=' | '&='
+	if c == 38 then
+		if p + 1 < n then
+			local c1 = s[p + 1]
+			if c1 == 38 then
+				if p + 2 < n and s[p + 2] == 61 then
+					lex.pos = p + 3
+					tok.kind = TOK_AND_ASSIGN
+				else
+					lex.pos = p + 2
+					tok.kind = TOK_AND
+				end
+				tok.end_pos = lex.pos as u32
+				return
+			end
+			if c1 == 61 then
+				lex.pos = p + 2
+				tok.kind = TOK_AMP_ASSIGN
+				tok.end_pos = lex.pos as u32
+				return
+			end
+		end
+		lex.pos = p + 1
+		tok.kind = TOK_AMP
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '|' | '||' | '||=' | '|='
+	if c == 124 then
+		if p + 1 < n then
+			local c1 = s[p + 1]
+			if c1 == 124 then
+				if p + 2 < n and s[p + 2] == 61 then
+					lex.pos = p + 3
+					tok.kind = TOK_OR_ASSIGN
+				else
+					lex.pos = p + 2
+					tok.kind = TOK_OR
+				end
+				tok.end_pos = lex.pos as u32
+				return
+			end
+			if c1 == 61 then
+				lex.pos = p + 2
+				tok.kind = TOK_PIPE_ASSIGN
+				tok.end_pos = lex.pos as u32
+				return
+			end
+		end
+		lex.pos = p + 1
+		tok.kind = TOK_PIPE
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '^' | '^='
+	if c == 94 then
+		if p + 1 < n and s[p + 1] == 61 then
+			lex.pos = p + 2
+			tok.kind = TOK_CARET_ASSIGN
+		else
+			lex.pos = p + 1
+			tok.kind = TOK_CARET
+		end
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// '?' | '??' | '??=' | '?.' (not followed by decimal digit!)
+	if c == 63 then
+		if p + 1 < n then
+			local c1 = s[p + 1]
+			if c1 == 63 then
+				if p + 2 < n and s[p + 2] == 61 then
+					lex.pos = p + 3
+					tok.kind = TOK_NULLISH_ASSIGN
+				else
+					lex.pos = p + 2
+					tok.kind = TOK_NULLISH
+				end
+				tok.end_pos = lex.pos as u32
+				return
+			end
+			if c1 == 46 then
+				if p + 2 >= n or not _is_ascii_digit(s[p + 2]) then
+					lex.pos = p + 2
+					tok.kind = TOK_OPT_CHAIN
+					tok.end_pos = lex.pos as u32
+					return
+				end
+			end
+		end
+		lex.pos = p + 1
+		tok.kind = TOK_QUESTION
+		tok.end_pos = lex.pos as u32
+		return
+	end
+
+	// Unexpected character
+	lex.pos += 1
+	_set_error(lex, tok, "Unexpected character")
+end
+
+end

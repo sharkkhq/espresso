@@ -1,0 +1,3400 @@
+// src/builtin_str.hydro — String & String.prototype, RegExp & RegExp.prototype,
+// and JSON (JSON.parse + JSON.stringify) for Espresso (ES1..ES2025).
+// Native IDs 200..299.
+
+module_version 1, 0, 0
+
+import "espresso/core.asm" as core
+import "espresso/rt.asm" as rt
+import "espresso/str.asm" as jstr
+import "espresso/obj.asm" as obj
+import "espresso/regex.asm" as regex
+import "std/mem.asm" as mem
+
+// ---- Native IDs 200..299 ----
+export const NAT_STR_CTOR:            u32 = 200
+export const NAT_STR_FROM_CC:         u32 = 201
+export const NAT_STR_FROM_CP:         u32 = 202
+export const NAT_STR_RAW:             u32 = 203
+export const NAT_STR_P_TO_STR:        u32 = 204
+export const NAT_STR_P_VAL_OF:        u32 = 205
+export const NAT_STR_P_CHAR_AT:       u32 = 206
+export const NAT_STR_P_CHAR_CODE_AT:  u32 = 207
+export const NAT_STR_P_CODE_POINT_AT: u32 = 208
+export const NAT_STR_P_AT:            u32 = 209
+export const NAT_STR_P_CONCAT:        u32 = 210
+export const NAT_STR_P_INCLUDES:      u32 = 211
+export const NAT_STR_P_STARTS_WITH:   u32 = 212
+export const NAT_STR_P_ENDS_WITH:     u32 = 213
+export const NAT_STR_P_INDEX_OF:      u32 = 214
+export const NAT_STR_P_LAST_INDEX_OF: u32 = 215
+export const NAT_STR_P_SLICE:         u32 = 216
+export const NAT_STR_P_SUBSTRING:     u32 = 217
+export const NAT_STR_P_SUBSTR:        u32 = 218
+export const NAT_STR_P_SPLIT:         u32 = 219
+export const NAT_STR_P_TO_LOWER:      u32 = 220
+export const NAT_STR_P_TO_UPPER:      u32 = 221
+export const NAT_STR_P_TRIM:          u32 = 222
+export const NAT_STR_P_TRIM_START:    u32 = 223
+export const NAT_STR_P_TRIM_END:      u32 = 224
+export const NAT_STR_P_PAD_START:     u32 = 225
+export const NAT_STR_P_PAD_END:       u32 = 226
+export const NAT_STR_P_REPEAT:        u32 = 227
+export const NAT_STR_P_REPLACE:       u32 = 228
+export const NAT_STR_P_REPLACE_ALL:   u32 = 229
+export const NAT_STR_P_MATCH:         u32 = 230
+export const NAT_STR_P_MATCH_ALL:     u32 = 231
+export const NAT_STR_P_SEARCH:        u32 = 232
+export const NAT_STR_P_IS_WELL_FORM:  u32 = 233
+export const NAT_STR_P_TO_WELL_FORM:  u32 = 234
+export const NAT_STR_P_LOCALE_CMP:    u32 = 235
+export const NAT_STR_P_ITERATOR:      u32 = 236
+export const NAT_STR_ITER_NEXT:       u32 = 237
+export const NAT_MATCH_ALL_NEXT:      u32 = 238
+export const NAT_ITER_SELF:           u32 = 239
+
+export const NAT_RE_CTOR:             u32 = 250
+export const NAT_RE_P_EXEC:           u32 = 251
+export const NAT_RE_P_TEST:           u32 = 252
+export const NAT_RE_P_TO_STR:         u32 = 253
+export const NAT_RE_G_SOURCE:         u32 = 254
+export const NAT_RE_G_FLAGS:          u32 = 255
+export const NAT_RE_G_GLOBAL:         u32 = 256
+export const NAT_RE_G_IGNORECASE:     u32 = 257
+export const NAT_RE_G_MULTILINE:      u32 = 258
+export const NAT_RE_G_DOTALL:         u32 = 259
+export const NAT_RE_G_UNICODE:        u32 = 260
+export const NAT_RE_G_UNICODE_SETS:   u32 = 261
+export const NAT_RE_G_STICKY:         u32 = 262
+export const NAT_RE_G_HAS_INDICES:    u32 = 263
+
+export const NAT_JSON_PARSE:          u32 = 280
+export const NAT_JSON_STRINGIFY:      u32 = 281
+
+const INT_POS_INF: i64 = 0x3FFFFFFFFFFFFFFF
+const INT_NEG_INF: i64 = -0x3FFFFFFFFFFFFFFF
+
+// ============================================================================
+// Internal Helper Structs
+// ============================================================================
+
+struct U16Buf
+	vm:   *core.VmState
+	data: *u16
+	len:  u32
+	cap:  u32
+	oom:  u32
+	pad0: u32
+end
+
+struct JsonParser
+	vm:   *core.VmState
+	src:  *core.JsString
+	pos:  u32
+	err:  u32
+end
+
+struct JsonStrState
+	vm:          *core.VmState
+	buf:         U16Buf
+	replacer_fn: u64
+	prop_list:   *u64
+	prop_len:    u32
+	prop_cap:    u32
+	gap:         *core.JsString
+	stack:       **core.JsObject
+	stack_len:   u32
+	stack_cap:   u32
+	err:         u32
+	pad0:        u32
+end
+
+struct SubstCtx
+	matched:    *core.JsString
+	whole:      *core.JsString
+	rep_str:    *core.JsString
+	re_data:    *regex.JsRegExpData
+	caps:       *i32
+	pos:        u32
+	num_groups: u32
+end
+
+region text
+
+// ============================================================================
+// 1. Common Helpers & Growable UTF-16 Buffer (No Caps)
+// ============================================================================
+
+function _arg(argv: *u64, argc: u32, idx: u32): u64
+	if idx < argc then
+		local v = argv[idx as u64]
+		return v
+	end
+	return core.VAL_UNDEFINED
+end
+
+function _add_method(vm: *core.VmState, target: *core.JsObject, name: *const u8, nid: u32, arity: i32)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, target)
+	local fn_o = obj.fn_new_native(vm, nid, name, arity, false)
+	if (fn_o as u64) ~= 0 then
+		obj.obj_define_cstr(vm, target, name, core.val_from_obj(fn_o), core.ATTR_WC)
+	end
+	core.gc_root_restore(vm, mark)
+end
+
+function _add_getter(vm: *core.VmState, target: *core.JsObject, prop_name: *const u8, fn_name: *const u8, nid: u32)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, target)
+	local getter = obj.fn_new_native(vm, nid, fn_name, 0, false)
+	if (getter as u64) ~= 0 then
+		core.gc_root_push_obj(vm, getter)
+		local pkey = core.val_from_str(core.str_intern_cstr(vm, prop_name))
+		local packed: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+		local ok, _ = obj.obj_define_own_prop(vm, target, pkey, core.val_from_obj(getter), core.VAL_UNDEFINED, packed)
+		if not ok then
+			// ignore
+		end
+	end
+	core.gc_root_restore(vm, mark)
+end
+
+function _u16b_init(ub: *U16Buf, vm: *core.VmState)
+	ub.vm = vm
+	ub.data = 0 as *u16
+	ub.len = 0
+	ub.cap = 0
+	ub.oom = 0
+	ub.pad0 = 0
+end
+
+function _u16b_free(ub: *U16Buf)
+	if (ub.data as u64) ~= 0 then
+		core.raw_free(ub.vm, ub.data as *u8)
+		ub.data = 0 as *u16
+	end
+	ub.len = 0
+	ub.cap = 0
+end
+
+function _u16b_reserve(ub: *U16Buf, extra: u32): bool
+	if ub.oom ~= 0 then
+		return false
+	end
+	local need64 = (ub.len as u64) + (extra as u64)
+	if need64 > 0x7FFFFFFF then
+		ub.oom = 1
+		ub.vm.oom_flag = 1
+		return false
+	end
+	local need = need64 as u32
+	if need <= ub.cap then
+		return true
+	end
+	local ncap: u32 = 32
+	if ub.cap > 0 then
+		ncap = ub.cap * 2
+	end
+	while ncap < need do
+		if ncap >= 0x40000000 then
+			ncap = 0x7FFFFFFF
+			break
+		end
+		ncap *= 2
+	end
+	local np = core.raw_realloc(ub.vm, ub.data as *u8, (ub.cap as u64) * 2, (ncap as u64) * 2) as *u16
+	if (np as u64) == 0 then
+		ub.oom = 1
+		return false
+	end
+	ub.data = np
+	ub.cap = ncap
+	return true
+end
+
+function _u16b_push(ub: *U16Buf, cu: u16)
+	if not _u16b_reserve(ub, 1) then
+		return
+	end
+	ub.data[ub.len as u64] = cu
+	ub.len += 1
+end
+
+function _u16b_push_ascii(ub: *U16Buf, ptr: *const u8, n: u32)
+	if n == 0 then
+		return
+	end
+	if not _u16b_reserve(ub, n) then
+		return
+	end
+	local base = ub.len as u64
+	for i in 0 ..< (n as u64) do
+		ub.data[base + i] = ptr[i] as u16
+	end
+	ub.len += n
+end
+
+function _u16b_push_cstr(ub: *U16Buf, cstr: *const u8)
+	local n: u32 = 0
+	while cstr[n as u64] ~= 0 do
+		n += 1
+	end
+	_u16b_push_ascii(ub, cstr, n)
+end
+
+function _u16b_push_substr(ub: *U16Buf, src: *core.JsString, start: u32, end_idx: u32)
+	if end_idx <= start or start >= src.len then
+		return
+	end
+	local en = end_idx
+	if en > src.len then
+		en = src.len
+	end
+	local n = en - start
+	if not _u16b_reserve(ub, n) then
+		return
+	end
+	local base = ub.len as u64
+	if (src.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		for i in 0 ..< (n as u64) do
+			ub.data[base + i] = src.data[(start as u64) + i] as u16
+		end
+	else
+		local dst = ((ub.data as u64) + base * 2) as *u8
+		local src_ptr = ((src.data as u64) + (start as u64) * 2) as *const u8
+		mem.copy(dst, src_ptr, ((n as u64) * 2) as usize)
+	end
+	ub.len += n
+end
+
+function _u16b_push_str(ub: *U16Buf, src: *core.JsString)
+	if (src as u64) == 0 or src.len == 0 then
+		return
+	end
+	_u16b_push_substr(ub, src, 0, src.len)
+end
+
+function _u16b_finish(ub: *U16Buf): *core.JsString
+	if ub.oom ~= 0 then
+		_u16b_free(ub)
+		return 0 as *core.JsString
+	end
+	local res = 0 as *core.JsString
+	if ub.len == 0 then
+		res = jstr.str_empty(ub.vm)
+	else
+		res = core.str_new_utf16(ub.vm, ub.data as *const u16, ub.len)
+	end
+	_u16b_free(ub)
+	return res
+end
+
+// ECMA-262 ToIntegerOrInfinity
+function _to_int_or_inf(vm: *core.VmState, v: u64): (i64, bool)
+	if v == core.VAL_UNDEFINED then
+		return 0, true
+	end
+	if core.val_is_int32(v) then
+		return core.val_as_i32(v) as i64, true
+	end
+	local bits, ok = obj.val_to_number_bits(vm, v)
+	if not ok then
+		return 0, false
+	end
+	if bits == core.VAL_NAN or (bits & 0x7FFFFFFFFFFFFFFF) == 0 then
+		return 0, true
+	end
+	if bits == core.VAL_POS_INF then
+		return INT_POS_INF, true
+	end
+	if bits == core.VAL_NEG_INF then
+		return INT_NEG_INF, true
+	end
+	local tr = rt.f64_trunc(bits)
+	local abs_tr = tr & 0x7FFFFFFFFFFFFFFF
+	if not rt.f64_cmp_lt(abs_tr, 0x4340000000000000) then
+		if (tr & 0x8000000000000000) ~= 0 then
+			return -0x20000000000000, true
+		end
+		return 0x20000000000000, true
+	end
+	return rt.f64_to_i64(tr), true
+end
+
+function _clamp_u32(v: i64, hi: u32): u32
+	if v <= 0 then
+		return 0
+	end
+	if v >= (hi as i64) then
+		return hi
+	end
+	return v as u32
+end
+
+function _require_this_str(vm: *core.VmState, this_val: u64): *core.JsString
+	if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
+		obj.throw_type_error(vm, "String.prototype method called on null or undefined")
+		return 0 as *core.JsString
+	end
+	return obj.val_to_string(vm, this_val)
+end
+
+function _this_string_value(vm: *core.VmState, this_val: u64): *core.JsString
+	if core.val_is_str(this_val) then
+		return core.val_as_str(this_val)
+	end
+	if core.val_is_obj(this_val) then
+		local o = core.val_as_obj(this_val)
+		if o.gc.aux == core.CLS_STRING and core.val_is_str(o.aux_val) then
+			return core.val_as_str(o.aux_val)
+		end
+	end
+	obj.throw_type_error(vm, "String.prototype.toString/valueOf requires a String")
+	return 0 as *core.JsString
+end
+
+function _is_regexp(vm: *core.VmState, v: u64): (bool, bool)
+	if not core.val_is_obj(v) then
+		return false, true
+	end
+	local o = core.val_as_obj(v)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, o)
+	local mkey = core.val_from_sym(vm.wks[core.WKS_MATCH as u64])
+	local mv = obj.obj_get(vm, o, mkey, v)
+	core.gc_root_restore(vm, mark)
+	if mv == core.VAL_EXCEPTION then
+		return false, false
+	end
+	if mv ~= core.VAL_UNDEFINED then
+		return obj.val_to_boolean(mv), true
+	end
+	return o.gc.aux == core.CLS_REGEXP, true
+end
+
+function _symbol_descriptive_str(vm: *core.VmState, sym: *core.JsSymbol): *core.JsString
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, core.val_from_sym(sym))
+	local prefix = core.str_intern_cstr(vm, "Symbol(")
+	if (sym.desc as u64) ~= 0 then
+		prefix = jstr.str_concat(vm, prefix, sym.desc)
+		core.gc_root_push_str(vm, prefix)
+	end
+	local out = jstr.str_concat(vm, prefix, core.str_intern_cstr(vm, ")"))
+	core.gc_root_restore(vm, mark)
+	return out
+end
+
+function _hex_lower(n: u32): u16
+	if n < 10 then
+		return (0x30 + n) as u16
+	end
+	return (0x61 + (n - 10)) as u16
+end
+
+function _hex_val(cu: u16): i32
+	if cu >= 0x30 and cu <= 0x39 then
+		return (cu - 0x30) as i32
+	end
+	if cu >= 0x41 and cu <= 0x46 then
+		return (cu - 0x41 + 10) as i32
+	end
+	if cu >= 0x61 and cu <= 0x66 then
+		return (cu - 0x61 + 10) as i32
+	end
+	return -1
+end
+
+function _arr_push_elem(vm: *core.VmState, arr: *core.JsObject, idx: u32, val: u64): bool
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, arr)
+	core.gc_root_push(vm, val)
+	local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
+	local ok = obj.obj_define_data(vm, arr, ik, val, core.ATTR_WEC)
+	core.gc_root_restore(vm, mark)
+	return ok
+end
+
+function _make_iter_result(vm: *core.VmState, val: u64, done: bool): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, val)
+	local res = obj.obj_new(vm, vm.obj_proto)
+	if (res as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, res)
+	obj.obj_define_cstr(vm, res, "value", val, core.ATTR_WEC)
+	obj.obj_define_cstr(vm, res, "done", core.val_from_bool(done), core.ATTR_WEC)
+	core.gc_root_restore(vm, mark)
+	return core.val_from_obj(res)
+end
+
+// ============================================================================
+// 2. RegExp Core Helpers (Construction, Exec, Match Array, Cloning)
+// ============================================================================
+
+function _re_new_obj(vm: *core.VmState, pat: *core.JsString, flags_str: *core.JsString): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_str(vm, pat)
+	core.gc_root_push_str(vm, flags_str)
+	local re_data, ok = regex.regex_compile(vm, pat, flags_str)
+	if not ok or (re_data as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		obj.throw_syntax_error(vm, "Invalid regular expression")
+		return 0 as *core.JsObject
+	end
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((re_data as u64) & core.PTR_MASK))
+	local ro = core.obj_alloc(vm, vm.regexp_proto, core.CLS_REGEXP, 0)
+	if (ro as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	ro.aux_ptr = re_data as *u8
+	core.gc_root_push_obj(vm, ro)
+	// ECMA-262: lastIndex is writable: true, enumerable: false, configurable: false
+	obj.obj_define_cstr(vm, ro, "lastIndex", core.val_from_i32(0), core.ATTR_WRITABLE)
+	core.gc_root_restore(vm, mark)
+	return ro
+end
+
+function _re_has_named_groups(re: *regex.JsRegExpData): bool
+	if (re.group_names as u64) == 0 or re.num_groups == 0 then
+		return false
+	end
+	local lim = re.num_groups + 1
+	if lim > re.group_names_cap then
+		lim = re.group_names_cap
+	end
+	for g in 1 ..< (lim as u64) do
+		if (re.group_names[g] as u64) ~= 0 then
+			return true
+		end
+	end
+	return false
+end
+
+function _re_build_groups_obj(vm: *core.VmState, re: *regex.JsRegExpData, src: *core.JsString, caps: *i32): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_str(vm, src)
+	local grp_obj = obj.obj_new(vm, 0 as *core.JsObject)
+	if (grp_obj as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	core.gc_root_push_obj(vm, grp_obj)
+	local lim = re.num_groups + 1
+	if lim > re.group_names_cap then
+		lim = re.group_names_cap
+	end
+	for g in 1 ..< (lim as u64) do
+		local gname = re.group_names[g]
+		if (gname as u64) ~= 0 then
+			local g_start = caps[g * 2]
+			local g_end = caps[g * 2 + 1]
+			local gv = core.VAL_UNDEFINED
+			if g_start >= 0 and g_end >= g_start then
+				local sub = jstr.str_substr(vm, src, g_start as u32, g_end as u32)
+				if (sub as u64) ~= 0 then
+					gv = core.val_from_str(sub)
+				end
+			end
+			obj.obj_define_data(vm, grp_obj, core.val_from_str(gname), gv, core.ATTR_WEC)
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	return grp_obj
+end
+
+function _re_advance_idx(src: *core.JsString, idx: u32, is_unicode: bool): u32
+	if not is_unicode or idx + 1 >= src.len then
+		return idx + 1
+	end
+	local cu0 = core.str_code_unit(src, idx)
+	if cu0 >= 0xD800 and cu0 <= 0xDBFF then
+		local cu1 = core.str_code_unit(src, idx + 1)
+		if cu1 >= 0xDC00 and cu1 <= 0xDFFF then
+			return idx + 2
+		end
+	end
+	return idx + 1
+end
+
+function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core.JsString): u64
+	if re_obj.gc.aux ~= core.CLS_REGEXP or (re_obj.aux_ptr as u64) == 0 then
+		return obj.throw_type_error(vm, "Method RegExp.prototype.exec called on incompatible receiver")
+	end
+	local re = re_obj.aux_ptr as *regex.JsRegExpData
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, re_obj)
+	core.gc_root_push_str(vm, src)
+
+	local is_g = (re.flags & regex.RE_FLAG_G) ~= 0
+	local is_y = (re.flags & regex.RE_FLAG_Y) ~= 0
+	local li_key = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
+	local li_val = obj.obj_get(vm, re_obj, li_key, core.val_from_obj(re_obj))
+	if li_val == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	local last_i64, ok_li = _to_int_or_inf(vm, li_val)
+	if not ok_li then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	local start_idx: u32 = 0
+	if is_g or is_y then
+		if last_i64 < 0 or last_i64 > (src.len as i64) then
+			if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			core.gc_root_restore(vm, mark)
+			return core.VAL_NULL
+		end
+		start_idx = last_i64 as u32
+	end
+
+	local ncaps = (re.num_groups + 1) * 2
+	local caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
+	if (caps as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	local matched = regex.regex_exec(vm, re, src, start_idx, caps)
+	if not matched then
+		core.raw_free(vm, caps as *u8)
+		if is_g or is_y then
+			if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_NULL
+	end
+
+	local m_start = caps[0] as u32
+	local m_end = caps[1] as u32
+	if is_g or is_y then
+		if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(m_end as i32), core.val_from_obj(re_obj), true) then
+			core.raw_free(vm, caps as *u8)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+	end
+
+	local arr = obj.arr_new(vm, re.num_groups + 1)
+	if (arr as u64) == 0 then
+		core.raw_free(vm, caps as *u8)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, arr)
+
+	for g in 0 ..< ((re.num_groups + 1) as u64) do
+		local g_start = caps[g * 2]
+		local g_end = caps[g * 2 + 1]
+		local gv = core.VAL_UNDEFINED
+		if g_start >= 0 and g_end >= g_start then
+			local sub = jstr.str_substr(vm, src, g_start as u32, g_end as u32)
+			if (sub as u64) ~= 0 then
+				gv = core.val_from_str(sub)
+			end
+		end
+		_arr_push_elem(vm, arr, g as u32, gv)
+	end
+
+	obj.obj_define_cstr(vm, arr, "index", core.val_from_i32(m_start as i32), core.ATTR_WEC)
+	obj.obj_define_cstr(vm, arr, "input", core.val_from_str(src), core.ATTR_WEC)
+
+	local has_named = _re_has_named_groups(re)
+	if has_named then
+		local grp_obj = _re_build_groups_obj(vm, re, src, caps)
+		if (grp_obj as u64) ~= 0 then
+			obj.obj_define_cstr(vm, arr, "groups", core.val_from_obj(grp_obj), core.ATTR_WEC)
+		end
+	else
+		obj.obj_define_cstr(vm, arr, "groups", core.VAL_UNDEFINED, core.ATTR_WEC)
+	end
+
+	// /d flag (hasIndices): attach .indices array (+ .indices.groups)
+	if (re.flags & regex.RE_FLAG_D) ~= 0 then
+		local ind_arr = obj.arr_new(vm, re.num_groups + 1)
+		if (ind_arr as u64) ~= 0 then
+			core.gc_root_push_obj(vm, ind_arr)
+			for g in 0 ..< ((re.num_groups + 1) as u64) do
+				local g_start = caps[g * 2]
+				local g_end = caps[g * 2 + 1]
+				if g_start >= 0 and g_end >= g_start then
+					local pair = obj.arr_new(vm, 2)
+					if (pair as u64) ~= 0 then
+						_arr_push_elem(vm, pair, 0, core.val_from_i32(g_start))
+						_arr_push_elem(vm, pair, 1, core.val_from_i32(g_end))
+						_arr_push_elem(vm, ind_arr, g as u32, core.val_from_obj(pair))
+					end
+				else
+					_arr_push_elem(vm, ind_arr, g as u32, core.VAL_UNDEFINED)
+				end
+			end
+			if has_named then
+				local ig = obj.obj_new(vm, 0 as *core.JsObject)
+				if (ig as u64) ~= 0 then
+					core.gc_root_push_obj(vm, ig)
+					for g in 1 ..< ((re.num_groups + 1) as u64) do
+						local gname = re.group_names[g]
+						if (gname as u64) ~= 0 then
+							local g_start = caps[g * 2]
+							local g_end = caps[g * 2 + 1]
+							if g_start >= 0 and g_end >= g_start then
+								local pair = obj.arr_new(vm, 2)
+								if (pair as u64) ~= 0 then
+									_arr_push_elem(vm, pair, 0, core.val_from_i32(g_start))
+									_arr_push_elem(vm, pair, 1, core.val_from_i32(g_end))
+									obj.obj_define_data(vm, ig, core.val_from_str(gname), core.val_from_obj(pair), core.ATTR_WEC)
+								end
+							else
+								obj.obj_define_data(vm, ig, core.val_from_str(gname), core.VAL_UNDEFINED, core.ATTR_WEC)
+							end
+						end
+					end
+					obj.obj_define_cstr(vm, ind_arr, "groups", core.val_from_obj(ig), core.ATTR_WEC)
+				end
+			else
+				obj.obj_define_cstr(vm, ind_arr, "groups", core.VAL_UNDEFINED, core.ATTR_WEC)
+			end
+			obj.obj_define_cstr(vm, arr, "indices", core.val_from_obj(ind_arr), core.ATTR_WEC)
+		end
+	end
+
+	core.raw_free(vm, caps as *u8)
+	core.gc_root_restore(vm, mark)
+	return core.val_from_obj(arr)
+end
+
+// ============================================================================
+// 3. String Replacement Substitution ($$, $&, $`, $', $1..$99, $<name>)
+// ============================================================================
+
+function _apply_substitution(vm: *core.VmState, ub: *U16Buf, ctx: *SubstCtx)
+	local rep = ctx.rep_str
+	local rlen = rep.len
+	local i: u32 = 0
+	while i < rlen do
+		local cu = core.str_code_unit(rep, i)
+		if cu == 0x24 and i + 1 < rlen then // '$'
+			local nc = core.str_code_unit(rep, i + 1)
+			if nc == 0x24 then // '$$'
+				_u16b_push(ub, 0x24)
+				i += 2
+				continue
+			elseif nc == 0x26 then // '$&'
+				_u16b_push_str(ub, ctx.matched)
+				i += 2
+				continue
+			elseif nc == 0x60 then // '$`'
+				_u16b_push_substr(ub, ctx.whole, 0, ctx.pos)
+				i += 2
+				continue
+			elseif nc == 0x27 then // "$'"
+				local tail = ctx.pos + ctx.matched.len
+				_u16b_push_substr(ub, ctx.whole, tail, ctx.whole.len)
+				i += 2
+				continue
+			elseif nc >= 0x30 and nc <= 0x39 and ctx.num_groups > 0 then
+				// $n or $nn
+				local dig1 = (nc - 0x30) as u32
+				local gnum: u32 = 0
+				local adv: u32 = 0
+				if i + 2 < rlen then
+					local nc2 = core.str_code_unit(rep, i + 2)
+					if nc2 >= 0x30 and nc2 <= 0x39 then
+						local dig2 = (nc2 - 0x30) as u32
+						local two = dig1 * 10 + dig2
+						if two >= 1 and two <= ctx.num_groups then
+							gnum = two
+							adv = 3
+						end
+					end
+				end
+				if adv == 0 and dig1 >= 1 and dig1 <= ctx.num_groups then
+					gnum = dig1
+					adv = 2
+				end
+				if adv > 0 then
+					local g_start = ctx.caps[(gnum * 2) as u64]
+					local g_end = ctx.caps[(gnum * 2 + 1) as u64]
+					if g_start >= 0 and g_end >= g_start then
+						_u16b_push_substr(ub, ctx.whole, g_start as u32, g_end as u32)
+					end
+					i += adv
+					continue
+				end
+			elseif nc == 0x3C and (ctx.re_data as u64) ~= 0 and _re_has_named_groups(ctx.re_data) then
+				// '$<name>'
+				local close_i = i + 2
+				while close_i < rlen and core.str_code_unit(rep, close_i) ~= 0x3E do
+					close_i += 1
+				end
+				if close_i < rlen then
+					local gname = jstr.str_substr(vm, rep, i + 2, close_i)
+					if (gname as u64) ~= 0 then
+						for g in 1 ..< ((ctx.re_data.num_groups + 1) as u64) do
+							local gn = ctx.re_data.group_names[g]
+							if (gn as u64) ~= 0 and core.str_eq(gn, gname) then
+								local g_start = ctx.caps[g * 2]
+								local g_end = ctx.caps[g * 2 + 1]
+								if g_start >= 0 and g_end >= g_start then
+									_u16b_push_substr(ub, ctx.whole, g_start as u32, g_end as u32)
+								end
+								break
+							end
+						end
+					end
+					i = close_i + 1
+					continue
+				end
+			end
+		end
+		_u16b_push(ub, cu)
+		i += 1
+	end
+end
+
+function _call_replacer_fn(vm: *core.VmState, rep_fn: u64, ctx: *SubstCtx): (*core.JsString, bool)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, rep_fn)
+	core.gc_root_push_str(vm, ctx.matched)
+	core.gc_root_push_str(vm, ctx.whole)
+
+	local has_named = (ctx.re_data as u64) ~= 0 and _re_has_named_groups(ctx.re_data)
+	local argc: u32 = 1 + ctx.num_groups + 2
+	if has_named then
+		argc += 1
+	end
+	local args = core.raw_alloc(vm, (argc as u64) * 8) as *u64
+	if (args as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsString, false
+	end
+	args[0] = core.val_from_str(ctx.matched)
+	for g in 1 ..< ((ctx.num_groups + 1) as u64) do
+		local g_start = ctx.caps[g * 2]
+		local g_end = ctx.caps[g * 2 + 1]
+		local gv = core.VAL_UNDEFINED
+		if g_start >= 0 and g_end >= g_start then
+			local sub = jstr.str_substr(vm, ctx.whole, g_start as u32, g_end as u32)
+			if (sub as u64) ~= 0 then
+				gv = core.val_from_str(sub)
+				core.gc_root_push(vm, gv)
+			end
+		end
+		args[g] = gv
+	end
+	local idx_off = (1 + ctx.num_groups) as u64
+	args[idx_off] = core.val_from_i32(ctx.pos as i32)
+	args[idx_off + 1] = core.val_from_str(ctx.whole)
+	if has_named then
+		local grp_obj = _re_build_groups_obj(vm, ctx.re_data, ctx.whole, ctx.caps)
+		if (grp_obj as u64) == 0 then
+			core.raw_free(vm, args as *u8)
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsString, false
+		end
+		local gv = core.val_from_obj(grp_obj)
+		core.gc_root_push(vm, gv)
+		args[idx_off + 2] = gv
+	end
+
+	local res = core.vm_call(vm, rep_fn, core.VAL_UNDEFINED, args, argc)
+	core.raw_free(vm, args as *u8)
+	if res == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsString, false
+	end
+	core.gc_root_push(vm, res)
+	local rs = obj.val_to_string(vm, res)
+	core.gc_root_restore(vm, mark)
+	if (rs as u64) == 0 then
+		return 0 as *core.JsString, false
+	end
+	return rs, true
+end
+
+function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64, rep_v: u64, replace_all: bool): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_str(vm, src)
+	core.gc_root_push(vm, search_v)
+	core.gc_root_push(vm, rep_v)
+
+	local is_re = core.val_is_obj(search_v) and core.val_as_obj(search_v).gc.aux == core.CLS_REGEXP
+	if replace_all then
+		local check_re, ok_cr = _is_regexp(vm, search_v)
+		if not ok_cr then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if check_re then
+			local flg_v = obj.val_get_prop(vm, search_v, core.val_from_str(core.str_intern_cstr(vm, "flags")))
+			if flg_v == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local flg_s = obj.val_to_string(vm, flg_v)
+			if (flg_s as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local has_g = false
+			for i in 0 ..< (flg_s.len as u64) do
+				if core.str_code_unit(flg_s, i as u32) == 0x67 then
+					has_g = true
+					break
+				end
+			end
+			if not has_g then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "String.prototype.replaceAll called with a non-global RegExp argument")
+			end
+		end
+	end
+
+	local is_fn = obj.val_is_callable(rep_v)
+	local rep_str = 0 as *core.JsString
+	if not is_fn then
+		rep_str = obj.val_to_string(vm, rep_v)
+		if (rep_str as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_str(vm, rep_str)
+	end
+
+	local ub: U16Buf
+	_u16b_init(&ub, vm)
+
+	if is_re then
+		local re_obj = core.val_as_obj(search_v)
+		local re = re_obj.aux_ptr as *regex.JsRegExpData
+		if (re as u64) == 0 then
+			_u16b_free(&ub)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_str(src)
+		end
+		local is_g = (re.flags & regex.RE_FLAG_G) ~= 0 or replace_all
+		local is_u = (re.flags & (regex.RE_FLAG_U | regex.RE_FLAG_V)) ~= 0
+		if is_g then
+			local li_k = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
+			obj.obj_set(vm, re_obj, li_k, core.val_from_i32(0), search_v, true)
+		end
+		local ncaps = (re.num_groups + 1) * 2
+		local caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
+		if (caps as u64) == 0 then
+			_u16b_free(&ub)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local last_end: u32 = 0
+		local search_pos: u32 = 0
+		while search_pos <= src.len do
+			if not regex.regex_exec(vm, re, src, search_pos, caps) then
+				break
+			end
+			local m_start = caps[0] as u32
+			local m_end = caps[1] as u32
+			_u16b_push_substr(&ub, src, last_end, m_start)
+			local matched = jstr.str_substr(vm, src, m_start, m_end)
+			if (matched as u64) == 0 then
+				core.raw_free(vm, caps as *u8)
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local ctx: SubstCtx
+			ctx.matched = matched
+			ctx.whole = src
+			ctx.rep_str = rep_str
+			ctx.re_data = re
+			ctx.caps = caps
+			ctx.pos = m_start
+			ctx.num_groups = re.num_groups
+			if is_fn then
+				local rsub, rok = _call_replacer_fn(vm, rep_v, &ctx)
+				if not rok then
+					core.raw_free(vm, caps as *u8)
+					_u16b_free(&ub)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				_u16b_push_str(&ub, rsub)
+			else
+				_apply_substitution(vm, &ub, &ctx)
+			end
+			last_end = m_end
+			if not is_g then
+				break
+			end
+			if m_end == m_start then
+				search_pos = _re_advance_idx(src, m_end, is_u)
+			else
+				search_pos = m_end
+			end
+		end
+		_u16b_push_substr(&ub, src, last_end, src.len)
+		core.raw_free(vm, caps as *u8)
+		local out = _u16b_finish(&ub)
+		core.gc_root_restore(vm, mark)
+		if (out as u64) == 0 then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_str(out)
+	end
+
+	// String search
+	local search_s = obj.val_to_string(vm, search_v)
+	if (search_s as u64) == 0 then
+		_u16b_free(&ub)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_str(vm, search_s)
+
+	local last_end: u32 = 0
+	local search_pos: u32 = 0
+	while search_pos <= src.len do
+		local found = jstr.str_index_of(src, search_s, search_pos)
+		if found < 0 then
+			break
+		end
+		local m_start = found as u32
+		local m_end = m_start + search_s.len
+		_u16b_push_substr(&ub, src, last_end, m_start)
+		local ctx: SubstCtx
+		ctx.matched = search_s
+		ctx.whole = src
+		ctx.rep_str = rep_str
+		ctx.re_data = 0 as *regex.JsRegExpData
+		ctx.caps = 0 as *i32
+		ctx.pos = m_start
+		ctx.num_groups = 0
+		if is_fn then
+			local rsub, rok = _call_replacer_fn(vm, rep_v, &ctx)
+			if not rok then
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			_u16b_push_str(&ub, rsub)
+		else
+			_apply_substitution(vm, &ub, &ctx)
+		end
+		last_end = m_end
+		if not replace_all then
+			break
+		end
+		if search_s.len == 0 then
+			if search_pos == src.len then
+				break
+			end
+			search_pos += 1
+		else
+			search_pos = m_end
+		end
+	end
+	_u16b_push_substr(&ub, src, last_end, src.len)
+	local out = _u16b_finish(&ub)
+	core.gc_root_restore(vm, mark)
+	if (out as u64) == 0 then
+		return core.VAL_EXCEPTION
+	end
+	return core.val_from_str(out)
+end
+
+// ============================================================================
+// 4. String.prototype.split (String or RegExp)
+// ============================================================================
+
+function _str_split_impl(vm: *core.VmState, src: *core.JsString, sep_v: u64, lim_v: u64): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_str(vm, src)
+	core.gc_root_push(vm, sep_v)
+	core.gc_root_push(vm, lim_v)
+
+	local lim: u32 = 0xFFFFFFFF
+	if lim_v ~= core.VAL_UNDEFINED then
+		local lv, ok_l = obj.val_to_uint32(vm, lim_v)
+		if not ok_l then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		lim = lv
+	end
+
+	local arr = obj.arr_new(vm, 0)
+	if (arr as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, arr)
+
+	if lim == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(arr)
+	end
+	if sep_v == core.VAL_UNDEFINED then
+		_arr_push_elem(vm, arr, 0, core.val_from_str(src))
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(arr)
+	end
+
+	local out_len: u32 = 0
+
+	// RegExp separator
+	if core.val_is_obj(sep_v) and core.val_as_obj(sep_v).gc.aux == core.CLS_REGEXP then
+		local re = core.val_as_obj(sep_v).aux_ptr as *regex.JsRegExpData
+		if (re as u64) == 0 then
+			_arr_push_elem(vm, arr, 0, core.val_from_str(src))
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(arr)
+		end
+		local is_u = (re.flags & (regex.RE_FLAG_U | regex.RE_FLAG_V)) ~= 0
+		local ncaps = (re.num_groups + 1) * 2
+		local caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
+		if (caps as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if src.len == 0 then
+			if not regex.regex_exec(vm, re, src, 0, caps) then
+				_arr_push_elem(vm, arr, 0, core.val_from_str(src))
+			end
+			core.raw_free(vm, caps as *u8)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(arr)
+		end
+		local p_idx: u32 = 0
+		local q_idx: u32 = 0
+		local is_y = (re.flags & regex.RE_FLAG_Y) ~= 0
+		while q_idx < src.len do
+			if not regex.regex_exec(vm, re, src, q_idx, caps) then
+				if is_y then
+					q_idx = _re_advance_idx(src, q_idx, is_u)
+					continue
+				end
+				break
+			end
+			local m_start = caps[0] as u32
+			local m_end = caps[1] as u32
+			if m_end == p_idx then
+				q_idx = _re_advance_idx(src, q_idx, is_u)
+				continue
+			end
+			local part = jstr.str_substr(vm, src, p_idx, m_start)
+			_arr_push_elem(vm, arr, out_len, core.val_from_str(part))
+			out_len += 1
+			if out_len >= lim then
+				core.raw_free(vm, caps as *u8)
+				core.gc_root_restore(vm, mark)
+				return core.val_from_obj(arr)
+			end
+			// Push capturing group results
+			for g in 1 ..< ((re.num_groups + 1) as u64) do
+				local g_start = caps[g * 2]
+				local g_end = caps[g * 2 + 1]
+				local gv = core.VAL_UNDEFINED
+				if g_start >= 0 and g_end >= g_start then
+					local sub = jstr.str_substr(vm, src, g_start as u32, g_end as u32)
+					if (sub as u64) ~= 0 then
+						gv = core.val_from_str(sub)
+					end
+				end
+				_arr_push_elem(vm, arr, out_len, gv)
+				out_len += 1
+				if out_len >= lim then
+					core.raw_free(vm, caps as *u8)
+					core.gc_root_restore(vm, mark)
+					return core.val_from_obj(arr)
+				end
+			end
+			p_idx = m_end
+			q_idx = m_end
+		end
+		local tail = jstr.str_substr(vm, src, p_idx, src.len)
+		_arr_push_elem(vm, arr, out_len, core.val_from_str(tail))
+		core.raw_free(vm, caps as *u8)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(arr)
+	end
+
+	// String separator
+	local sep = obj.val_to_string(vm, sep_v)
+	if (sep as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_str(vm, sep)
+
+	if sep.len == 0 then
+		local i: u32 = 0
+		while i < src.len and out_len < lim do
+			local one = jstr.str_from_char(vm, core.str_code_unit(src, i))
+			_arr_push_elem(vm, arr, out_len, core.val_from_str(one))
+			out_len += 1
+			i += 1
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(arr)
+	end
+
+	local pos: u32 = 0
+	while out_len < lim do
+		local found = jstr.str_index_of(src, sep, pos)
+		if found < 0 then
+			local tail = jstr.str_substr(vm, src, pos, src.len)
+			_arr_push_elem(vm, arr, out_len, core.val_from_str(tail))
+			break
+		end
+		local part = jstr.str_substr(vm, src, pos, found as u32)
+		_arr_push_elem(vm, arr, out_len, core.val_from_str(part))
+		out_len += 1
+		pos = (found as u32) + sep.len
+	end
+	core.gc_root_restore(vm, mark)
+	return core.val_from_obj(arr)
+end
+
+// ============================================================================
+// 5. JSON.parse (Strict RFC 8259 / ECMA-262 + Reviver)
+// ============================================================================
+
+function _jp_skip_ws(jp: *JsonParser)
+	local src = jp.src
+	local slen = src.len
+	while jp.pos < slen do
+		local cu = core.str_code_unit(src, jp.pos)
+		if cu == 0x20 or cu == 0x09 or cu == 0x0A or cu == 0x0D then
+			jp.pos += 1
+		else
+			break
+		end
+	end
+end
+
+function _jp_parse_string(jp: *JsonParser): *core.JsString
+	local src = jp.src
+	local slen = src.len
+	if jp.pos >= slen or core.str_code_unit(src, jp.pos) ~= 0x22 then
+		jp.err = 1
+		return 0 as *core.JsString
+	end
+	jp.pos += 1
+	local ub: U16Buf
+	_u16b_init(&ub, jp.vm)
+	while jp.pos < slen do
+		local cu = core.str_code_unit(src, jp.pos)
+		if cu == 0x22 then // '"'
+			jp.pos += 1
+			local res = _u16b_finish(&ub)
+			if (res as u64) == 0 then
+				jp.err = 1
+			end
+			return res
+		elseif cu < 0x20 then
+			// RFC 8259: unescaped control characters < 0x20 are forbidden
+			_u16b_free(&ub)
+			jp.err = 1
+			return 0 as *core.JsString
+		elseif cu == 0x5C then // '\'
+			jp.pos += 1
+			if jp.pos >= slen then
+				_u16b_free(&ub)
+				jp.err = 1
+				return 0 as *core.JsString
+			end
+			local esc = core.str_code_unit(src, jp.pos)
+			jp.pos += 1
+			if esc == 0x22 then _u16b_push(&ub, 0x22)
+			elseif esc == 0x5C then _u16b_push(&ub, 0x5C)
+			elseif esc == 0x2F then _u16b_push(&ub, 0x2F)
+			elseif esc == 0x62 then _u16b_push(&ub, 0x08)
+			elseif esc == 0x66 then _u16b_push(&ub, 0x0C)
+			elseif esc == 0x6E then _u16b_push(&ub, 0x0A)
+			elseif esc == 0x72 then _u16b_push(&ub, 0x0D)
+			elseif esc == 0x74 then _u16b_push(&ub, 0x09)
+			elseif esc == 0x75 then
+				if jp.pos + 4 > slen then
+					_u16b_free(&ub)
+					jp.err = 1
+					return 0 as *core.JsString
+				end
+				local h0 = _hex_val(core.str_code_unit(src, jp.pos))
+				local h1 = _hex_val(core.str_code_unit(src, jp.pos + 1))
+				local h2 = _hex_val(core.str_code_unit(src, jp.pos + 2))
+				local h3 = _hex_val(core.str_code_unit(src, jp.pos + 3))
+				if h0 < 0 or h1 < 0 or h2 < 0 or h3 < 0 then
+					_u16b_free(&ub)
+					jp.err = 1
+					return 0 as *core.JsString
+				end
+				jp.pos += 4
+				local uval = ((h0 << 12) | (h1 << 8) | (h2 << 4) | h3) as u16
+				_u16b_push(&ub, uval)
+			else
+				_u16b_free(&ub)
+				jp.err = 1
+				return 0 as *core.JsString
+			end
+		else
+			_u16b_push(&ub, cu)
+			jp.pos += 1
+		end
+	end
+	_u16b_free(&ub)
+	jp.err = 1
+	return 0 as *core.JsString
+end
+
+function _jp_parse_number(jp: *JsonParser): u64
+	local src = jp.src
+	local slen = src.len
+	local start = jp.pos
+	if jp.pos < slen and core.str_code_unit(src, jp.pos) == 0x2D then // '-'
+		jp.pos += 1
+	end
+	if jp.pos >= slen then
+		jp.err = 1
+		return core.VAL_UNDEFINED
+	end
+	local c0 = core.str_code_unit(src, jp.pos)
+	if c0 == 0x30 then // '0' — no leading zeros allowed!
+		jp.pos += 1
+		if jp.pos < slen then
+			local nc = core.str_code_unit(src, jp.pos)
+			if nc >= 0x30 and nc <= 0x39 then
+				jp.err = 1
+				return core.VAL_UNDEFINED
+			end
+		end
+	elseif c0 >= 0x31 and c0 <= 0x39 then
+		jp.pos += 1
+		while jp.pos < slen do
+			local nc = core.str_code_unit(src, jp.pos)
+			if nc >= 0x30 and nc <= 0x39 then
+				jp.pos += 1
+			else
+				break
+			end
+		end
+	else
+		jp.err = 1
+		return core.VAL_UNDEFINED
+	end
+	// Optional fraction
+	if jp.pos < slen and core.str_code_unit(src, jp.pos) == 0x2E then
+		jp.pos += 1
+		if jp.pos >= slen then
+			jp.err = 1
+			return core.VAL_UNDEFINED
+		end
+		local fc = core.str_code_unit(src, jp.pos)
+		if fc < 0x30 or fc > 0x39 then
+			jp.err = 1
+			return core.VAL_UNDEFINED
+		end
+		while jp.pos < slen do
+			local nc = core.str_code_unit(src, jp.pos)
+			if nc >= 0x30 and nc <= 0x39 then
+				jp.pos += 1
+			else
+				break
+			end
+		end
+	end
+	// Optional exponent
+	if jp.pos < slen then
+		local ec = core.str_code_unit(src, jp.pos)
+		if ec == 0x65 or ec == 0x45 then
+			jp.pos += 1
+			if jp.pos < slen then
+				local sc = core.str_code_unit(src, jp.pos)
+				if sc == 0x2B or sc == 0x2D then
+					jp.pos += 1
+				end
+			end
+			if jp.pos >= slen then
+				jp.err = 1
+				return core.VAL_UNDEFINED
+			end
+			local ed = core.str_code_unit(src, jp.pos)
+			if ed < 0x30 or ed > 0x39 then
+				jp.err = 1
+				return core.VAL_UNDEFINED
+			end
+			while jp.pos < slen do
+				local nc = core.str_code_unit(src, jp.pos)
+				if nc >= 0x30 and nc <= 0x39 then
+					jp.pos += 1
+				else
+					break
+				end
+			end
+		end
+	end
+
+	local nlen = jp.pos - start
+	local stack_buf: [128]u8
+	local buf: *u8 = &stack_buf[0]
+	local heap_buf = 0 as *u8
+	if nlen > 128 then
+		heap_buf = core.raw_alloc(jp.vm, nlen as u64)
+		if (heap_buf as u64) == 0 then
+			jp.err = 1
+			return core.VAL_UNDEFINED
+		end
+		buf = heap_buf
+	end
+	for i in 0 ..< (nlen as u64) do
+		buf[i] = core.str_code_unit(src, start + (i as u32)) as u8
+	end
+	local consumed: u64 = 0
+	local bits, ok = jstr.parse_decimal_f64(buf as *const u8, nlen as u64, false, &consumed)
+	if (heap_buf as u64) ~= 0 then
+		core.raw_free(jp.vm, heap_buf)
+	end
+	if not ok or consumed ~= (nlen as u64) then
+		jp.err = 1
+		return core.VAL_UNDEFINED
+	end
+	return core.val_from_number_bits(bits)
+end
+
+function _jp_match_ascii(jp: *JsonParser, lit: *const u8, len: u32): bool
+	if jp.pos + len > jp.src.len then
+		return false
+	end
+	for i in 0 ..< (len as u64) do
+		if core.str_code_unit(jp.src, jp.pos + (i as u32)) ~= (lit[i] as u16) then
+			return false
+		end
+	end
+	jp.pos += len
+	return true
+end
+
+function _jp_parse_value(jp: *JsonParser): u64
+	_jp_skip_ws(jp)
+	if jp.pos >= jp.src.len then
+		jp.err = 1
+		return core.VAL_UNDEFINED
+	end
+	local cu = core.str_code_unit(jp.src, jp.pos)
+	if cu == 0x22 then // '"'
+		local s = _jp_parse_string(jp)
+		if jp.err ~= 0 or (s as u64) == 0 then
+			return core.VAL_UNDEFINED
+		end
+		return core.val_from_str(s)
+	elseif cu == 0x7B then // '{'
+		jp.pos += 1
+		local mark = core.gc_root_mark(jp.vm)
+		local o = obj.obj_new(jp.vm, jp.vm.obj_proto)
+		if (o as u64) == 0 then
+			jp.err = 1
+			core.gc_root_restore(jp.vm, mark)
+			return core.VAL_UNDEFINED
+		end
+		core.gc_root_push_obj(jp.vm, o)
+		_jp_skip_ws(jp)
+		if jp.pos < jp.src.len and core.str_code_unit(jp.src, jp.pos) == 0x7D then
+			jp.pos += 1
+			core.gc_root_restore(jp.vm, mark)
+			return core.val_from_obj(o)
+		end
+		while true do
+			_jp_skip_ws(jp)
+			local ks = _jp_parse_string(jp)
+			if jp.err ~= 0 or (ks as u64) == 0 then
+				core.gc_root_restore(jp.vm, mark)
+				return core.VAL_UNDEFINED
+			end
+			local kmark = core.gc_root_mark(jp.vm)
+			core.gc_root_push_str(jp.vm, ks)
+			_jp_skip_ws(jp)
+			if jp.pos >= jp.src.len or core.str_code_unit(jp.src, jp.pos) ~= 0x3A then // ':'
+				jp.err = 1
+				core.gc_root_restore(jp.vm, mark)
+				return core.VAL_UNDEFINED
+			end
+			jp.pos += 1
+			local val = _jp_parse_value(jp)
+			if jp.err ~= 0 then
+				core.gc_root_restore(jp.vm, mark)
+				return core.VAL_UNDEFINED
+			end
+			core.gc_root_push(jp.vm, val)
+			obj.obj_define_data(jp.vm, o, core.val_from_str(ks), val, core.ATTR_WEC)
+			core.gc_root_restore(jp.vm, kmark)
+			_jp_skip_ws(jp)
+			if jp.pos >= jp.src.len then
+				jp.err = 1
+				core.gc_root_restore(jp.vm, mark)
+				return core.VAL_UNDEFINED
+			end
+			local sep = core.str_code_unit(jp.src, jp.pos)
+			if sep == 0x7D then // '}'
+				jp.pos += 1
+				core.gc_root_restore(jp.vm, mark)
+				return core.val_from_obj(o)
+			elseif sep == 0x2C then // ','
+				jp.pos += 1
+			else
+				jp.err = 1
+				core.gc_root_restore(jp.vm, mark)
+				return core.VAL_UNDEFINED
+			end
+		end
+		core.gc_root_restore(jp.vm, mark)
+		return core.VAL_UNDEFINED
+	elseif cu == 0x5B then // '['
+		jp.pos += 1
+		local mark = core.gc_root_mark(jp.vm)
+		local arr = obj.arr_new(jp.vm, 0)
+		if (arr as u64) == 0 then
+			jp.err = 1
+			core.gc_root_restore(jp.vm, mark)
+			return core.VAL_UNDEFINED
+		end
+		core.gc_root_push_obj(jp.vm, arr)
+		_jp_skip_ws(jp)
+		if jp.pos < jp.src.len and core.str_code_unit(jp.src, jp.pos) == 0x5D then
+			jp.pos += 1
+			core.gc_root_restore(jp.vm, mark)
+			return core.val_from_obj(arr)
+		end
+		local idx: u32 = 0
+		while true do
+			local val = _jp_parse_value(jp)
+			if jp.err ~= 0 then
+				core.gc_root_restore(jp.vm, mark)
+				return core.VAL_UNDEFINED
+			end
+			_arr_push_elem(jp.vm, arr, idx, val)
+			idx += 1
+			_jp_skip_ws(jp)
+			if jp.pos >= jp.src.len then
+				jp.err = 1
+				core.gc_root_restore(jp.vm, mark)
+				return core.VAL_UNDEFINED
+			end
+			local sep = core.str_code_unit(jp.src, jp.pos)
+			if sep == 0x5D then // ']'
+				jp.pos += 1
+				core.gc_root_restore(jp.vm, mark)
+				return core.val_from_obj(arr)
+			elseif sep == 0x2C then // ','
+				jp.pos += 1
+			else
+				jp.err = 1
+				core.gc_root_restore(jp.vm, mark)
+				return core.VAL_UNDEFINED
+			end
+		end
+		core.gc_root_restore(jp.vm, mark)
+		return core.VAL_UNDEFINED
+	elseif cu == 0x74 then // 'true'
+		if _jp_match_ascii(jp, "true", 4) then
+			return core.VAL_TRUE
+		end
+		jp.err = 1
+		return core.VAL_UNDEFINED
+	elseif cu == 0x66 then // 'false'
+		if _jp_match_ascii(jp, "false", 5) then
+			return core.VAL_FALSE
+		end
+		jp.err = 1
+		return core.VAL_UNDEFINED
+	elseif cu == 0x6E then // 'null'
+		if _jp_match_ascii(jp, "null", 4) then
+			return core.VAL_NULL
+		end
+		jp.err = 1
+		return core.VAL_UNDEFINED
+	elseif cu == 0x2D or (cu >= 0x30 and cu <= 0x39) then
+		return _jp_parse_number(jp)
+	end
+	jp.err = 1
+	return core.VAL_UNDEFINED
+end
+
+// ECMA-262 InternalizeJSONProperty(holder, name, reviver)
+function _json_revive(vm: *core.VmState, holder: *core.JsObject, key: u64, reviver: u64): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, holder)
+	core.gc_root_push(vm, key)
+	core.gc_root_push(vm, reviver)
+
+	local val = obj.obj_get(vm, holder, key, core.val_from_obj(holder))
+	if val == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push(vm, val)
+
+	if core.val_is_obj(val) then
+		local vo = core.val_as_obj(val)
+		if (vo.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 then
+			local len_v = obj.obj_get(vm, vo, core.val_from_str(core.str_intern_cstr(vm, "length")), val)
+			if len_v == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local alen_i64, ok_l = _to_int_or_inf(vm, len_v)
+			if not ok_l then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local alen = _clamp_u32(alen_i64, 0x7FFFFFFF)
+			for i in 0 ..< (alen as u64) do
+				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+				local new_el = _json_revive(vm, vo, ik, reviver)
+				if new_el == core.VAL_EXCEPTION then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if new_el == core.VAL_UNDEFINED then
+					local _, dok = obj.obj_delete(vm, vo, ik, false)
+					if not dok then
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
+				else
+					obj.obj_define_data(vm, vo, ik, new_el, core.ATTR_WEC)
+				end
+			end
+		else
+			local klen: u32 = 0
+			local keys = obj.obj_own_keys(vm, vo, true, false, &klen)
+			for i in 0 ..< (klen as u64) do
+				core.gc_root_push(vm, keys[i])
+			end
+			for i in 0 ..< (klen as u64) do
+				local pk = keys[i]
+				local new_el = _json_revive(vm, vo, pk, reviver)
+				if new_el == core.VAL_EXCEPTION then
+					core.raw_free(vm, keys as *u8)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if new_el == core.VAL_UNDEFINED then
+					local _, dok = obj.obj_delete(vm, vo, pk, false)
+					if not dok then
+						core.raw_free(vm, keys as *u8)
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
+				else
+					obj.obj_define_data(vm, vo, pk, new_el, core.ATTR_WEC)
+				end
+			end
+			core.raw_free(vm, keys as *u8)
+		end
+	end
+
+	local args: [2]u64
+	args[0] = key
+	args[1] = val
+	local res = core.vm_call(vm, reviver, core.val_from_obj(holder), &args[0], 2)
+	core.gc_root_restore(vm, mark)
+	return res
+end
+
+// ============================================================================
+// 6. JSON.stringify (ES2019 Well-Formed, Replacer, Space, toJSON, Cycles)
+// ============================================================================
+
+function _js_push_stack(st: *JsonStrState, o: *core.JsObject): bool
+	for i in 0 ..< (st.stack_len as u64) do
+		if st.stack[i] == o then
+			obj.throw_type_error(st.vm, "Converting circular structure to JSON")
+			st.err = 1
+			return false
+		end
+	end
+	if st.stack_len >= st.stack_cap then
+		local ncap: u32 = 16
+		if st.stack_cap > 0 then
+			ncap = st.stack_cap * 2
+		end
+		local np = core.raw_realloc(st.vm, st.stack as *u8, (st.stack_cap as u64) * 8, (ncap as u64) * 8) as **core.JsObject
+		if (np as u64) == 0 then
+			st.err = 1
+			return false
+		end
+		st.stack = np
+		st.stack_cap = ncap
+	end
+	st.stack[st.stack_len as u64] = o
+	st.stack_len += 1
+	return true
+end
+
+function _js_pop_stack(st: *JsonStrState)
+	if st.stack_len > 0 then
+		st.stack_len -= 1
+	end
+end
+
+function _js_emit_indent(st: *JsonStrState, depth: u32)
+	if (st.gap as u64) == 0 or st.gap.len == 0 then
+		return
+	end
+	_u16b_push(&st.buf, 0x0A)
+	for _d in 0 ..< (depth as u64) do
+		_u16b_push_str(&st.buf, st.gap)
+	end
+end
+
+function _js_emit_u_escape(ub: *U16Buf, cu: u16)
+	_u16b_push(ub, 0x5C) // '\'
+	_u16b_push(ub, 0x75) // 'u'
+	_u16b_push(ub, _hex_lower(((cu >> 12) & 0xF) as u32))
+	_u16b_push(ub, _hex_lower(((cu >> 8) & 0xF) as u32))
+	_u16b_push(ub, _hex_lower(((cu >> 4) & 0xF) as u32))
+	_u16b_push(ub, _hex_lower((cu & 0xF) as u32))
+end
+
+// ES2019 QuoteJSONString: escapes quotes, backslashes, control chars < 0x20,
+// and lone surrogates (0xD800..0xDFFF) as \ud800..\udfff.
+function _js_emit_quoted_str(ub: *U16Buf, s: *core.JsString)
+	_u16b_push(ub, 0x22)
+	local i: u32 = 0
+	while i < s.len do
+		local cu = core.str_code_unit(s, i)
+		if cu == 0x22 then
+			_u16b_push(ub, 0x5C)
+			_u16b_push(ub, 0x22)
+			i += 1
+		elseif cu == 0x5C then
+			_u16b_push(ub, 0x5C)
+			_u16b_push(ub, 0x5C)
+			i += 1
+		elseif cu == 0x08 then
+			_u16b_push(ub, 0x5C)
+			_u16b_push(ub, 0x62)
+			i += 1
+		elseif cu == 0x0C then
+			_u16b_push(ub, 0x5C)
+			_u16b_push(ub, 0x66)
+			i += 1
+		elseif cu == 0x0A then
+			_u16b_push(ub, 0x5C)
+			_u16b_push(ub, 0x6E)
+			i += 1
+		elseif cu == 0x0D then
+			_u16b_push(ub, 0x5C)
+			_u16b_push(ub, 0x72)
+			i += 1
+		elseif cu == 0x09 then
+			_u16b_push(ub, 0x5C)
+			_u16b_push(ub, 0x74)
+			i += 1
+		elseif cu < 0x20 then
+			_js_emit_u_escape(ub, cu)
+			i += 1
+		elseif cu >= 0xD800 and cu <= 0xDBFF then
+			// High surrogate: keep raw if paired with low surrogate, else escape!
+			if i + 1 < s.len then
+				local cu2 = core.str_code_unit(s, i + 1)
+				if cu2 >= 0xDC00 and cu2 <= 0xDFFF then
+					_u16b_push(ub, cu)
+					_u16b_push(ub, cu2)
+					i += 2
+					continue
+				end
+			end
+			_js_emit_u_escape(ub, cu)
+			i += 1
+		elseif cu >= 0xDC00 and cu <= 0xDFFF then
+			// Unpaired low surrogate -> escape!
+			_js_emit_u_escape(ub, cu)
+			i += 1
+		else
+			_u16b_push(ub, cu)
+			i += 1
+		end
+	end
+	_u16b_push(ub, 0x22)
+end
+
+// Returns true if a JSON value was emitted, false if omitted (or error: check st.err).
+function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: u64, val_in: u64, depth: u32): bool
+	local vm = st.vm
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, holder)
+	core.gc_root_push(vm, key_val)
+	core.gc_root_push(vm, val_in)
+
+	local val = val_in
+	// 1. toJSON() hook (objects and BigInt)
+	if core.val_is_obj(val) or core.val_is_bigint(val) then
+		local tj_key = core.val_from_str(core.str_intern_cstr(vm, "toJSON"))
+		local tj = obj.val_get_prop(vm, val, tj_key)
+		if tj == core.VAL_EXCEPTION then
+			st.err = 1
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		if obj.val_is_callable(tj) then
+			local ka = key_val
+			val = core.vm_call(vm, tj, val, &ka, 1)
+			if val == core.VAL_EXCEPTION then
+				st.err = 1
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			core.gc_root_push(vm, val)
+		end
+	end
+
+	// 2. Replacer function
+	if st.replacer_fn ~= core.VAL_UNDEFINED then
+		local args: [2]u64
+		args[0] = key_val
+		args[1] = val
+		val = core.vm_call(vm, st.replacer_fn, core.val_from_obj(holder), &args[0], 2)
+		if val == core.VAL_EXCEPTION then
+			st.err = 1
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		core.gc_root_push(vm, val)
+	end
+
+	// 3. Unbox wrapper objects (Number, String, Boolean, BigInt)
+	if core.val_is_obj(val) then
+		local vo = core.val_as_obj(val)
+		if vo.gc.aux == core.CLS_NUMBER then
+			local nb, ok_n = obj.val_to_number_bits(vm, val)
+			if not ok_n then
+				st.err = 1
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			val = core.val_from_number_bits(nb)
+		elseif vo.gc.aux == core.CLS_STRING then
+			local sv = obj.val_to_string(vm, val)
+			if (sv as u64) == 0 then
+				st.err = 1
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			val = core.val_from_str(sv)
+			core.gc_root_push(vm, val)
+		elseif vo.gc.aux == core.CLS_BOOLEAN then
+			val = vo.aux_val
+		elseif vo.gc.aux == core.CLS_BIGINT then
+			val = vo.aux_val
+		end
+	end
+
+	// 4. Primitives
+	if val == core.VAL_NULL then
+		_u16b_push_cstr(&st.buf, "null")
+		core.gc_root_restore(vm, mark)
+		return true
+	end
+	if val == core.VAL_TRUE then
+		_u16b_push_cstr(&st.buf, "true")
+		core.gc_root_restore(vm, mark)
+		return true
+	end
+	if val == core.VAL_FALSE then
+		_u16b_push_cstr(&st.buf, "false")
+		core.gc_root_restore(vm, mark)
+		return true
+	end
+	if core.val_is_str(val) then
+		_js_emit_quoted_str(&st.buf, core.val_as_str(val))
+		core.gc_root_restore(vm, mark)
+		return true
+	end
+	if core.val_is_number(val) then
+		if core.val_is_f64(val) then
+			if val == core.VAL_NAN or val == core.VAL_POS_INF or val == core.VAL_NEG_INF then
+				_u16b_push_cstr(&st.buf, "null")
+				core.gc_root_restore(vm, mark)
+				return true
+			end
+		end
+		local ns = jstr.num_val_to_str(vm, val)
+		if (ns as u64) == 0 then
+			st.err = 1
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		_u16b_push_str(&st.buf, ns)
+		core.gc_root_restore(vm, mark)
+		return true
+	end
+	if core.val_is_bigint(val) then
+		obj.throw_type_error(vm, "Do not know how to serialize a BigInt")
+		st.err = 1
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+
+	// 5. Objects & Arrays (non-callable)
+	if core.val_is_obj(val) and not obj.val_is_callable(val) then
+		local vo = core.val_as_obj(val)
+		if not _js_push_stack(st, vo) then
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		local has_gap = (st.gap as u64) ~= 0 and st.gap.len > 0
+
+		if (vo.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 then
+			local len_v = obj.obj_get(vm, vo, core.val_from_str(core.str_intern_cstr(vm, "length")), val)
+			if len_v == core.VAL_EXCEPTION then
+				_js_pop_stack(st)
+				st.err = 1
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			local alen_i64, ok_l = _to_int_or_inf(vm, len_v)
+			if not ok_l then
+				_js_pop_stack(st)
+				st.err = 1
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			local alen = _clamp_u32(alen_i64, 0x7FFFFFFF)
+			if alen == 0 then
+				_u16b_push_cstr(&st.buf, "[]")
+				_js_pop_stack(st)
+				core.gc_root_restore(vm, mark)
+				return true
+			end
+			_u16b_push(&st.buf, 0x5B) // '['
+			for i in 0 ..< (alen as u64) do
+				if i > 0 then
+					_u16b_push(&st.buf, 0x2C) // ','
+				end
+				if has_gap then
+					_js_emit_indent(st, depth + 1)
+				end
+				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+				local ev = obj.obj_get(vm, vo, ik, val)
+				if ev == core.VAL_EXCEPTION then
+					_js_pop_stack(st)
+					st.err = 1
+					core.gc_root_restore(vm, mark)
+					return false
+				end
+				local emitted = _js_serialize_prop(st, vo, ik, ev, depth + 1)
+				if st.err ~= 0 then
+					_js_pop_stack(st)
+					core.gc_root_restore(vm, mark)
+					return false
+				end
+				if not emitted then
+					_u16b_push_cstr(&st.buf, "null")
+				end
+			end
+			if has_gap then
+				_js_emit_indent(st, depth)
+			end
+			_u16b_push(&st.buf, 0x5D) // ']'
+			_js_pop_stack(st)
+			core.gc_root_restore(vm, mark)
+			return true
+		end
+
+		// Plain object
+		local keys = st.prop_list
+		local klen = st.prop_len
+		local free_keys = false
+		if (keys as u64) == 0 then
+			keys = obj.obj_own_keys(vm, vo, true, false, &klen)
+			free_keys = true
+			for i in 0 ..< (klen as u64) do
+				core.gc_root_push(vm, keys[i])
+			end
+		end
+
+		local open_pos = st.buf.len
+		_u16b_push(&st.buf, 0x7B) // '{'
+		local count: u32 = 0
+		for i in 0 ..< (klen as u64) do
+			local pk = keys[i]
+			local pv = obj.obj_get(vm, vo, pk, val)
+			if pv == core.VAL_EXCEPTION then
+				if free_keys then core.raw_free(vm, keys as *u8) end
+				_js_pop_stack(st)
+				st.err = 1
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			// Save buffer length so we can roll back if property is omitted!
+			local before_prop = st.buf.len
+			if count > 0 then
+				_u16b_push(&st.buf, 0x2C) // ','
+			end
+			if has_gap then
+				_js_emit_indent(st, depth + 1)
+			end
+			_js_emit_quoted_str(&st.buf, core.val_as_str(pk))
+			_u16b_push(&st.buf, 0x3A) // ':'
+			if has_gap then
+				_u16b_push(&st.buf, 0x20) // ' '
+			end
+			local emitted = _js_serialize_prop(st, vo, pk, pv, depth + 1)
+			if st.err ~= 0 then
+				if free_keys then core.raw_free(vm, keys as *u8) end
+				_js_pop_stack(st)
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			if emitted then
+				count += 1
+			else
+				// Roll back omitted property!
+				st.buf.len = before_prop
+			end
+		end
+		if free_keys then
+			core.raw_free(vm, keys as *u8)
+		end
+		if count == 0 then
+			st.buf.len = open_pos
+			_u16b_push_cstr(&st.buf, "{}")
+		else
+			if has_gap then
+				_js_emit_indent(st, depth)
+			end
+			_u16b_push(&st.buf, 0x7D) // '}'
+		end
+		_js_pop_stack(st)
+		core.gc_root_restore(vm, mark)
+		return true
+	end
+
+	core.gc_root_restore(vm, mark)
+	return false
+end
+
+// ============================================================================
+// 7. Initialization: Install String, RegExp, and JSON Built-ins
+// ============================================================================
+
+export function init_builtin_str(vm: *core.VmState)
+	local mark = core.gc_root_mark(vm)
+	local g = vm.global_obj
+
+	// Ensure vm.iter_proto has @@iterator returning `this`
+	local iter_self = obj.fn_new_native(vm, NAT_ITER_SELF, "[Symbol.iterator]", 0, false)
+	if (iter_self as u64) ~= 0 then
+		obj.obj_define_data(vm, vm.iter_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]), core.val_from_obj(iter_self), core.ATTR_WC)
+	end
+
+	// ---- String & String.prototype ----
+	vm.str_proto.aux_val = core.val_from_str(jstr.str_empty(vm))
+	local str_ctor = obj.fn_new_native(vm, NAT_STR_CTOR, "String", 1, true)
+	core.gc_root_push_obj(vm, str_ctor)
+	obj.obj_define_cstr(vm, str_ctor, "prototype", core.val_from_obj(vm.str_proto), 0)
+	obj.obj_define_cstr(vm, vm.str_proto, "constructor", core.val_from_obj(str_ctor), core.ATTR_WC)
+
+	_add_method(vm, str_ctor, "fromCharCode", NAT_STR_FROM_CC, 1)
+	_add_method(vm, str_ctor, "fromCodePoint", NAT_STR_FROM_CP, 1)
+	_add_method(vm, str_ctor, "raw", NAT_STR_RAW, 1)
+
+	local sp_o = vm.str_proto
+	_add_method(vm, sp_o, "toString", NAT_STR_P_TO_STR, 0)
+	_add_method(vm, sp_o, "valueOf", NAT_STR_P_VAL_OF, 0)
+	_add_method(vm, sp_o, "charAt", NAT_STR_P_CHAR_AT, 1)
+	_add_method(vm, sp_o, "charCodeAt", NAT_STR_P_CHAR_CODE_AT, 1)
+	_add_method(vm, sp_o, "codePointAt", NAT_STR_P_CODE_POINT_AT, 1)
+	_add_method(vm, sp_o, "at", NAT_STR_P_AT, 1)
+	_add_method(vm, sp_o, "concat", NAT_STR_P_CONCAT, 1)
+	_add_method(vm, sp_o, "includes", NAT_STR_P_INCLUDES, 1)
+	_add_method(vm, sp_o, "startsWith", NAT_STR_P_STARTS_WITH, 1)
+	_add_method(vm, sp_o, "endsWith", NAT_STR_P_ENDS_WITH, 1)
+	_add_method(vm, sp_o, "indexOf", NAT_STR_P_INDEX_OF, 1)
+	_add_method(vm, sp_o, "lastIndexOf", NAT_STR_P_LAST_INDEX_OF, 1)
+	_add_method(vm, sp_o, "slice", NAT_STR_P_SLICE, 2)
+	_add_method(vm, sp_o, "substring", NAT_STR_P_SUBSTRING, 2)
+	_add_method(vm, sp_o, "substr", NAT_STR_P_SUBSTR, 2)
+	_add_method(vm, sp_o, "split", NAT_STR_P_SPLIT, 2)
+	_add_method(vm, sp_o, "toLowerCase", NAT_STR_P_TO_LOWER, 0)
+	_add_method(vm, sp_o, "toLocaleLowerCase", NAT_STR_P_TO_LOWER, 0)
+	_add_method(vm, sp_o, "toUpperCase", NAT_STR_P_TO_UPPER, 0)
+	_add_method(vm, sp_o, "toLocaleUpperCase", NAT_STR_P_TO_UPPER, 0)
+	_add_method(vm, sp_o, "trim", NAT_STR_P_TRIM, 0)
+	_add_method(vm, sp_o, "trimStart", NAT_STR_P_TRIM_START, 0)
+	_add_method(vm, sp_o, "trimLeft", NAT_STR_P_TRIM_START, 0)
+	_add_method(vm, sp_o, "trimEnd", NAT_STR_P_TRIM_END, 0)
+	_add_method(vm, sp_o, "trimRight", NAT_STR_P_TRIM_END, 0)
+	_add_method(vm, sp_o, "padStart", NAT_STR_P_PAD_START, 1)
+	_add_method(vm, sp_o, "padEnd", NAT_STR_P_PAD_END, 1)
+	_add_method(vm, sp_o, "repeat", NAT_STR_P_REPEAT, 1)
+	_add_method(vm, sp_o, "replace", NAT_STR_P_REPLACE, 2)
+	_add_method(vm, sp_o, "replaceAll", NAT_STR_P_REPLACE_ALL, 2)
+	_add_method(vm, sp_o, "match", NAT_STR_P_MATCH, 1)
+	_add_method(vm, sp_o, "matchAll", NAT_STR_P_MATCH_ALL, 1)
+	_add_method(vm, sp_o, "search", NAT_STR_P_SEARCH, 1)
+	_add_method(vm, sp_o, "isWellFormed", NAT_STR_P_IS_WELL_FORM, 0)
+	_add_method(vm, sp_o, "toWellFormed", NAT_STR_P_TO_WELL_FORM, 0)
+	_add_method(vm, sp_o, "localeCompare", NAT_STR_P_LOCALE_CMP, 1)
+
+	local str_iter_fn = obj.fn_new_native(vm, NAT_STR_P_ITERATOR, "[Symbol.iterator]", 0, false)
+	if (str_iter_fn as u64) ~= 0 then
+		obj.obj_define_data(vm, sp_o, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]), core.val_from_obj(str_iter_fn), core.ATTR_WC)
+	end
+	obj.obj_define_cstr(vm, g, "String", core.val_from_obj(str_ctor), core.ATTR_WC)
+
+	// ---- RegExp & RegExp.prototype ----
+	local re_ctor = obj.fn_new_native(vm, NAT_RE_CTOR, "RegExp", 2, true)
+	core.gc_root_push_obj(vm, re_ctor)
+	obj.obj_define_cstr(vm, re_ctor, "prototype", core.val_from_obj(vm.regexp_proto), 0)
+	obj.obj_define_cstr(vm, vm.regexp_proto, "constructor", core.val_from_obj(re_ctor), core.ATTR_WC)
+
+	local rp_o = vm.regexp_proto
+	_add_method(vm, rp_o, "exec", NAT_RE_P_EXEC, 1)
+	_add_method(vm, rp_o, "test", NAT_RE_P_TEST, 1)
+	_add_method(vm, rp_o, "toString", NAT_RE_P_TO_STR, 0)
+
+	_add_getter(vm, rp_o, "source", "get source", NAT_RE_G_SOURCE)
+	_add_getter(vm, rp_o, "flags", "get flags", NAT_RE_G_FLAGS)
+	_add_getter(vm, rp_o, "global", "get global", NAT_RE_G_GLOBAL)
+	_add_getter(vm, rp_o, "ignoreCase", "get ignoreCase", NAT_RE_G_IGNORECASE)
+	_add_getter(vm, rp_o, "multiline", "get multiline", NAT_RE_G_MULTILINE)
+	_add_getter(vm, rp_o, "dotAll", "get dotAll", NAT_RE_G_DOTALL)
+	_add_getter(vm, rp_o, "unicode", "get unicode", NAT_RE_G_UNICODE)
+	_add_getter(vm, rp_o, "unicodeSets", "get unicodeSets", NAT_RE_G_UNICODE_SETS)
+	_add_getter(vm, rp_o, "sticky", "get sticky", NAT_RE_G_STICKY)
+	_add_getter(vm, rp_o, "hasIndices", "get hasIndices", NAT_RE_G_HAS_INDICES)
+
+	obj.obj_define_cstr(vm, g, "RegExp", core.val_from_obj(re_ctor), core.ATTR_WC)
+
+	// ---- JSON ----
+	local json_obj = obj.obj_new(vm, vm.obj_proto)
+	core.gc_root_push_obj(vm, json_obj)
+	_add_method(vm, json_obj, "parse", NAT_JSON_PARSE, 2)
+	_add_method(vm, json_obj, "stringify", NAT_JSON_STRINGIFY, 3)
+	obj.obj_define_data(vm, json_obj, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "JSON")), core.ATTR_C)
+	obj.obj_define_cstr(vm, g, "JSON", core.val_from_obj(json_obj), core.ATTR_WC)
+
+	core.gc_root_restore(vm, mark)
+end
+
+// ============================================================================
+// 8. Native Dispatch (IDs 200..299)
+// ============================================================================
+
+export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
+	local nid = native_id
+
+	if nid == NAT_ITER_SELF then
+		return this_val
+
+	// ---- String Constructor & Static Methods ----
+	elseif nid == NAT_STR_CTOR then
+		local res_s = jstr.str_empty(vm)
+		if argc > 0 then
+			local a0 = argv[0]
+			if is_ctor == 0 and core.val_is_sym(a0) then
+				res_s = _symbol_descriptive_str(vm, core.val_as_sym(a0))
+			else
+				res_s = obj.val_to_string(vm, a0)
+			end
+			if (res_s as u64) == 0 then
+				return core.VAL_EXCEPTION
+			end
+		end
+		if is_ctor ~= 0 then
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_str(vm, res_s)
+			local so = core.obj_alloc(vm, vm.str_proto, core.CLS_STRING, 0)
+			core.gc_root_restore(vm, mark)
+			if (so as u64) == 0 then
+				return core.VAL_EXCEPTION
+			end
+			so.aux_val = core.val_from_str(res_s)
+			return core.val_from_obj(so)
+		end
+		return core.val_from_str(res_s)
+
+	elseif nid == NAT_STR_FROM_CC then
+		local ub: U16Buf
+		_u16b_init(&ub, vm)
+		for i in 0 ..< (argc as u64) do
+			local u32v, ok_u = obj.val_to_uint32(vm, argv[i])
+			if not ok_u then
+				_u16b_free(&ub)
+				return core.VAL_EXCEPTION
+			end
+			_u16b_push(&ub, (u32v & 0xFFFF) as u16)
+		end
+		local out = _u16b_finish(&ub)
+		if (out as u64) == 0 then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_str(out)
+
+	elseif nid == NAT_STR_FROM_CP then
+		local ub: U16Buf
+		_u16b_init(&ub, vm)
+		for i in 0 ..< (argc as u64) do
+			local bits, ok_n = obj.val_to_number_bits(vm, argv[i])
+			if not ok_n then
+				_u16b_free(&ub)
+				return core.VAL_EXCEPTION
+			end
+			if bits == core.VAL_NAN or bits == core.VAL_POS_INF or bits == core.VAL_NEG_INF then
+				_u16b_free(&ub)
+				return obj.throw_range_error(vm, "Invalid code point")
+			end
+			if not rt.f64_cmp_eq(rt.f64_trunc(bits), bits) then
+				_u16b_free(&ub)
+				return obj.throw_range_error(vm, "Invalid code point")
+			end
+			if rt.f64_cmp_lt(bits, 0) or rt.f64_cmp_gt(bits, 0x4130FFFF00000000) then
+				_u16b_free(&ub)
+				return obj.throw_range_error(vm, "Invalid code point")
+			end
+			local cp = rt.f64_to_i64(bits) as u32
+			if cp <= 0xFFFF then
+				_u16b_push(&ub, cp as u16)
+			else
+				local adj = cp - 0x10000
+				_u16b_push(&ub, (0xD800 | (adj >> 10)) as u16)
+				_u16b_push(&ub, (0xDC00 | (adj & 0x3FF)) as u16)
+			end
+		end
+		local out = _u16b_finish(&ub)
+		if (out as u64) == 0 then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_str(out)
+
+	elseif nid == NAT_STR_RAW then
+		local mark = core.gc_root_mark(vm)
+		local cooked = obj.val_to_object(vm, _arg(argv, argc, 0))
+		if (cooked as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_obj(vm, cooked)
+		local raw_v = obj.obj_get(vm, cooked, core.val_from_str(core.str_intern_cstr(vm, "raw")), core.val_from_obj(cooked))
+		if raw_v == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local raw_o = obj.val_to_object(vm, raw_v)
+		if (raw_o as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_obj(vm, raw_o)
+		local len_v = obj.obj_get(vm, raw_o, core.val_from_str(core.str_intern_cstr(vm, "length")), core.val_from_obj(raw_o))
+		if len_v == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local lit_i64, ok_l = _to_int_or_inf(vm, len_v)
+		if not ok_l then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local lit_len = _clamp_u32(lit_i64, 0x7FFFFFFF)
+		if lit_len == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.val_from_str(jstr.str_empty(vm))
+		end
+		local ub: U16Buf
+		_u16b_init(&ub, vm)
+		for i in 0 ..< (lit_len as u64) do
+			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+			local seg_v = obj.obj_get(vm, raw_o, ik, core.val_from_obj(raw_o))
+			if seg_v == core.VAL_EXCEPTION then
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local seg_s = obj.val_to_string(vm, seg_v)
+			if (seg_s as u64) == 0 then
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			_u16b_push_str(&ub, seg_s)
+			if (i + 1) < (lit_len as u64) and (i + 1) < (argc as u64) then
+				local sub_s = obj.val_to_string(vm, argv[i + 1])
+				if (sub_s as u64) == 0 then
+					_u16b_free(&ub)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				_u16b_push_str(&ub, sub_s)
+			end
+		end
+		local out = _u16b_finish(&ub)
+		core.gc_root_restore(vm, mark)
+		if (out as u64) == 0 then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_str(out)
+
+	// ---- String.prototype Methods ----
+	elseif nid == NAT_STR_P_TO_STR or nid == NAT_STR_P_VAL_OF then
+		local s = _this_string_value(vm, this_val)
+		if (s as u64) == 0 then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_str(s)
+
+	elseif nid == NAT_STR_P_CHAR_AT then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local idx, ok_i = _to_int_or_inf(vm, _arg(argv, argc, 0))
+		if not ok_i then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if idx < 0 or idx >= (s.len as i64) then
+			core.gc_root_restore(vm, mark)
+			return core.val_from_str(jstr.str_empty(vm))
+		end
+		local res = jstr.str_from_char(vm, core.str_code_unit(s, idx as u32))
+		core.gc_root_restore(vm, mark)
+		return core.val_from_str(res)
+
+	elseif nid == NAT_STR_P_CHAR_CODE_AT then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local idx, ok_i = _to_int_or_inf(vm, _arg(argv, argc, 0))
+		core.gc_root_restore(vm, mark)
+		if not ok_i then return core.VAL_EXCEPTION end
+		if idx < 0 or idx >= (s.len as i64) then
+			return core.VAL_NAN
+		end
+		return core.val_from_i32(core.str_code_unit(s, idx as u32) as i32)
+
+	elseif nid == NAT_STR_P_CODE_POINT_AT then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local idx, ok_i = _to_int_or_inf(vm, _arg(argv, argc, 0))
+		core.gc_root_restore(vm, mark)
+		if not ok_i then return core.VAL_EXCEPTION end
+		if idx < 0 or idx >= (s.len as i64) then
+			return core.VAL_UNDEFINED
+		end
+		local pos = idx as u32
+		local cu0 = core.str_code_unit(s, pos) as u32
+		if cu0 >= 0xD800 and cu0 <= 0xDBFF and pos + 1 < s.len then
+			local cu1 = core.str_code_unit(s, pos + 1) as u32
+			if cu1 >= 0xDC00 and cu1 <= 0xDFFF then
+				local cp = 0x10000 + (((cu0 - 0xD800) << 10) | (cu1 - 0xDC00))
+				return core.val_from_i32(cp as i32)
+			end
+		end
+		return core.val_from_i32(cu0 as i32)
+
+	elseif nid == NAT_STR_P_AT then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local rel, ok_i = _to_int_or_inf(vm, _arg(argv, argc, 0))
+		if not ok_i then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local k = rel
+		if k < 0 then
+			k = (s.len as i64) + rel
+		end
+		if k < 0 or k >= (s.len as i64) then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_UNDEFINED
+		end
+		local res = jstr.str_from_char(vm, core.str_code_unit(s, k as u32))
+		core.gc_root_restore(vm, mark)
+		return core.val_from_str(res)
+
+	elseif nid == NAT_STR_P_CONCAT then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local ub: U16Buf
+		_u16b_init(&ub, vm)
+		_u16b_push_str(&ub, s)
+		for i in 0 ..< (argc as u64) do
+			local ps = obj.val_to_string(vm, argv[i])
+			if (ps as u64) == 0 then
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			_u16b_push_str(&ub, ps)
+		end
+		local out = _u16b_finish(&ub)
+		core.gc_root_restore(vm, mark)
+		if (out as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(out)
+
+	elseif nid == NAT_STR_P_INCLUDES or nid == NAT_STR_P_STARTS_WITH or nid == NAT_STR_P_ENDS_WITH then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local a0 = _arg(argv, argc, 0)
+		local is_re, ok_re = _is_regexp(vm, a0)
+		if not ok_re then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if is_re then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "First argument to String.prototype.includes/startsWith/endsWith must not be a RegExp")
+		end
+		local needle = obj.val_to_string(vm, a0)
+		if (needle as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_str(vm, needle)
+		local a1 = _arg(argv, argc, 1)
+		if nid == NAT_STR_P_ENDS_WITH then
+			local end_i: i64 = s.len as i64
+			if a1 ~= core.VAL_UNDEFINED then
+				local ev, ok_e = _to_int_or_inf(vm, a1)
+				if not ok_e then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				end_i = ev
+			end
+			local en = _clamp_u32(end_i, s.len)
+			core.gc_root_restore(vm, mark)
+			if needle.len > en then
+				return core.VAL_FALSE
+			end
+			local st = en - needle.len
+			for i in 0 ..< (needle.len as u64) do
+				if core.str_code_unit(s, st + (i as u32)) ~= core.str_code_unit(needle, i as u32) then
+					return core.VAL_FALSE
+				end
+			end
+			return core.VAL_TRUE
+		end
+		local pos_i, ok_p = _to_int_or_inf(vm, a1)
+		if not ok_p then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local pos = _clamp_u32(pos_i, s.len)
+		core.gc_root_restore(vm, mark)
+		if nid == NAT_STR_P_INCLUDES then
+			return core.val_from_bool(jstr.str_index_of(s, needle, pos) >= 0)
+		end
+		// startsWith
+		if pos + needle.len > s.len then
+			return core.VAL_FALSE
+		end
+		for i in 0 ..< (needle.len as u64) do
+			if core.str_code_unit(s, pos + (i as u32)) ~= core.str_code_unit(needle, i as u32) then
+				return core.VAL_FALSE
+			end
+		end
+		return core.VAL_TRUE
+
+	elseif nid == NAT_STR_P_INDEX_OF or nid == NAT_STR_P_LAST_INDEX_OF then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local needle = obj.val_to_string(vm, _arg(argv, argc, 0))
+		if (needle as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_str(vm, needle)
+		local a1 = _arg(argv, argc, 1)
+		if nid == NAT_STR_P_INDEX_OF then
+			local pi, ok_p = _to_int_or_inf(vm, a1)
+			core.gc_root_restore(vm, mark)
+			if not ok_p then return core.VAL_EXCEPTION end
+			local pos = _clamp_u32(pi, s.len)
+			return core.val_from_i32(jstr.str_index_of(s, needle, pos))
+		end
+		// lastIndexOf: NaN or undefined -> +Infinity (clamped to s.len)
+		local pos = s.len
+		if a1 ~= core.VAL_UNDEFINED then
+			local nb, ok_n = obj.val_to_number_bits(vm, a1)
+			if not ok_n then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if nb ~= core.VAL_NAN then
+				local pi, ok_p = _to_int_or_inf(vm, core.val_from_number_bits(nb))
+				if not ok_p then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				pos = _clamp_u32(pi, s.len)
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_i32(jstr.str_last_index_of(s, needle, pos))
+
+	elseif nid == NAT_STR_P_SLICE then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local slen = s.len as i64
+		local st_i, ok1 = _to_int_or_inf(vm, _arg(argv, argc, 0))
+		if not ok1 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local en_i = slen
+		if argc > 1 and argv[1] ~= core.VAL_UNDEFINED then
+			local ev, ok2 = _to_int_or_inf(vm, argv[1])
+			if not ok2 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			en_i = ev
+		end
+		if st_i < 0 then st_i = slen + st_i end
+		if en_i < 0 then en_i = slen + en_i end
+		local st = _clamp_u32(st_i, s.len)
+		local en = _clamp_u32(en_i, s.len)
+		local res = jstr.str_substr(vm, s, st, en)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_str(res)
+
+	elseif nid == NAT_STR_P_SUBSTRING then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local st_i, ok1 = _to_int_or_inf(vm, _arg(argv, argc, 0))
+		if not ok1 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local en_i: i64 = s.len as i64
+		if argc > 1 and argv[1] ~= core.VAL_UNDEFINED then
+			local ev, ok2 = _to_int_or_inf(vm, argv[1])
+			if not ok2 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			en_i = ev
+		end
+		local st = _clamp_u32(st_i, s.len)
+		local en = _clamp_u32(en_i, s.len)
+		if st > en then
+			local tmp = st
+			st = en
+			en = tmp
+		end
+		local res = jstr.str_substr(vm, s, st, en)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_str(res)
+
+	elseif nid == NAT_STR_P_SUBSTR then
+		// Annex B String.prototype.substr(start, length)
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local slen = s.len as i64
+		local st_i, ok1 = _to_int_or_inf(vm, _arg(argv, argc, 0))
+		if not ok1 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local len_i = slen
+		if argc > 1 and argv[1] ~= core.VAL_UNDEFINED then
+			local lv, ok2 = _to_int_or_inf(vm, argv[1])
+			if not ok2 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			len_i = lv
+		end
+		if st_i < 0 then
+			st_i = slen + st_i
+			if st_i < 0 then st_i = 0 end
+		end
+		if len_i <= 0 or st_i >= slen then
+			core.gc_root_restore(vm, mark)
+			return core.val_from_str(jstr.str_empty(vm))
+		end
+		local st = st_i as u32
+		local rem = s.len - st
+		local take = _clamp_u32(len_i, rem)
+		local res = jstr.str_substr(vm, s, st, st + take)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_str(res)
+
+	elseif nid == NAT_STR_P_SPLIT then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		return _str_split_impl(vm, s, _arg(argv, argc, 0), _arg(argv, argc, 1))
+
+	elseif nid == NAT_STR_P_TO_LOWER or nid == NAT_STR_P_TO_UPPER then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local res = jstr.str_to_case(vm, s, nid == NAT_STR_P_TO_UPPER)
+		if (res as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(res)
+
+	elseif nid == NAT_STR_P_TRIM or nid == NAT_STR_P_TRIM_START or nid == NAT_STR_P_TRIM_END then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local tl = nid == NAT_STR_P_TRIM or nid == NAT_STR_P_TRIM_START
+		local tr = nid == NAT_STR_P_TRIM or nid == NAT_STR_P_TRIM_END
+		local res = jstr.str_trim(vm, s, tl, tr)
+		if (res as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(res)
+
+	elseif nid == NAT_STR_P_PAD_START or nid == NAT_STR_P_PAD_END then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local max_i, ok_m = _to_int_or_inf(vm, _arg(argv, argc, 0))
+		if not ok_m then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if max_i <= (s.len as i64) then
+			core.gc_root_restore(vm, mark)
+			return core.val_from_str(s)
+		end
+		if max_i > 0x7FFFFFFF then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_range_error(vm, "Invalid string length")
+		end
+		local max_len = max_i as u32
+		local fill = core.str_intern_cstr(vm, " ")
+		if argc > 1 and argv[1] ~= core.VAL_UNDEFINED then
+			fill = obj.val_to_string(vm, argv[1])
+			if (fill as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+		end
+		if fill.len == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.val_from_str(s)
+		end
+		core.gc_root_push_str(vm, fill)
+		local pad_len = max_len - s.len
+		local ub: U16Buf
+		_u16b_init(&ub, vm)
+		if nid == NAT_STR_P_PAD_END then
+			_u16b_push_str(&ub, s)
+		end
+		local rem = pad_len
+		while rem > 0 do
+			if rem >= fill.len then
+				_u16b_push_str(&ub, fill)
+				rem -= fill.len
+			else
+				_u16b_push_substr(&ub, fill, 0, rem)
+				rem = 0
+			end
+		end
+		if nid == NAT_STR_P_PAD_START then
+			_u16b_push_str(&ub, s)
+		end
+		local out = _u16b_finish(&ub)
+		core.gc_root_restore(vm, mark)
+		if (out as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(out)
+
+	elseif nid == NAT_STR_P_REPEAT then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local cnt_i, ok_c = _to_int_or_inf(vm, _arg(argv, argc, 0))
+		if not ok_c then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if cnt_i < 0 or cnt_i == INT_POS_INF then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_range_error(vm, "Invalid count value for String.prototype.repeat")
+		end
+		if cnt_i == 0 or s.len == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.val_from_str(jstr.str_empty(vm))
+		end
+		local total64 = (s.len as u64) * (cnt_i as u64)
+		if total64 > 0x7FFFFFFF then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_range_error(vm, "Invalid string length")
+		end
+		local ub: U16Buf
+		_u16b_init(&ub, vm)
+		_u16b_reserve(&ub, total64 as u32)
+		local r: i64 = 0
+		while r < cnt_i and ub.oom == 0 do
+			_u16b_push_str(&ub, s)
+			r += 1
+		end
+		local out = _u16b_finish(&ub)
+		core.gc_root_restore(vm, mark)
+		if (out as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(out)
+
+	elseif nid == NAT_STR_P_REPLACE or nid == NAT_STR_P_REPLACE_ALL then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		return _str_replace_impl(vm, s, _arg(argv, argc, 0), _arg(argv, argc, 1), nid == NAT_STR_P_REPLACE_ALL)
+
+	elseif nid == NAT_STR_P_MATCH then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local a0 = _arg(argv, argc, 0)
+		local re_obj = 0 as *core.JsObject
+		if core.val_is_obj(a0) and core.val_as_obj(a0).gc.aux == core.CLS_REGEXP then
+			re_obj = core.val_as_obj(a0)
+		else
+			local pat = jstr.str_empty(vm)
+			if a0 ~= core.VAL_UNDEFINED then
+				pat = obj.val_to_string(vm, a0)
+				if (pat as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
+			re_obj = _re_new_obj(vm, pat, jstr.str_empty(vm))
+			if (re_obj as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		end
+		core.gc_root_push_obj(vm, re_obj)
+		local re = re_obj.aux_ptr as *regex.JsRegExpData
+		if (re as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_NULL
+		end
+		if (re.flags & regex.RE_FLAG_G) == 0 then
+			local r = _re_exec_internal(vm, re_obj, s)
+			core.gc_root_restore(vm, mark)
+			return r
+		end
+		// Global match: collect all matched substrings
+		local is_u = (re.flags & (regex.RE_FLAG_U | regex.RE_FLAG_V)) ~= 0
+		local li_k = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
+		obj.obj_set(vm, re_obj, li_k, core.val_from_i32(0), core.val_from_obj(re_obj), true)
+		local arr = obj.arr_new(vm, 0)
+		core.gc_root_push_obj(vm, arr)
+		local count: u32 = 0
+		while true do
+			local m = _re_exec_internal(vm, re_obj, s)
+			if m == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if m == core.VAL_NULL then
+				break
+			end
+			local mo = core.val_as_obj(m)
+			local m0 = obj.obj_get(vm, mo, core.val_from_str(core.str_intern_cstr(vm, "0")), m)
+			_arr_push_elem(vm, arr, count, m0)
+			count += 1
+			if core.val_is_str(m0) and core.val_as_str(m0).len == 0 then
+				local li_v = obj.obj_get(vm, re_obj, li_k, core.val_from_obj(re_obj))
+				local li_i, _ = _to_int_or_inf(vm, li_v)
+				local nxt = _re_advance_idx(s, _clamp_u32(li_i, s.len), is_u)
+				obj.obj_set(vm, re_obj, li_k, core.val_from_i32(nxt as i32), core.val_from_obj(re_obj), true)
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		if count == 0 then
+			return core.VAL_NULL
+		end
+		return core.val_from_obj(arr)
+
+	elseif nid == NAT_STR_P_MATCH_ALL then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local a0 = _arg(argv, argc, 0)
+		local clone_re = 0 as *core.JsObject
+		if core.val_is_obj(a0) and core.val_as_obj(a0).gc.aux == core.CLS_REGEXP then
+			local src_re_obj = core.val_as_obj(a0)
+			local src_re = src_re_obj.aux_ptr as *regex.JsRegExpData
+			if (src_re as u64) == 0 or (src_re.flags & regex.RE_FLAG_G) == 0 then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "String.prototype.matchAll called with a non-global RegExp argument")
+			end
+			clone_re = _re_new_obj(vm, src_re.pattern, src_re.flags_str)
+			if (clone_re as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_obj(vm, clone_re)
+			local li_k = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
+			local li_v = obj.obj_get(vm, src_re_obj, li_k, a0)
+			if li_v == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			obj.obj_set(vm, clone_re, li_k, li_v, core.val_from_obj(clone_re), true)
+		else
+			local pat = jstr.str_empty(vm)
+			if a0 ~= core.VAL_UNDEFINED then
+				pat = obj.val_to_string(vm, a0)
+				if (pat as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
+			clone_re = _re_new_obj(vm, pat, core.str_intern_cstr(vm, "g"))
+			if (clone_re as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_obj(vm, clone_re)
+		end
+		// Store [clone_re, s] in a GC-traced state array attached to iter.aux_val
+		local state_arr = obj.arr_new(vm, 2)
+		core.gc_root_push_obj(vm, state_arr)
+		_arr_push_elem(vm, state_arr, 0, core.val_from_obj(clone_re))
+		_arr_push_elem(vm, state_arr, 1, core.val_from_str(s))
+		local iter = core.obj_alloc(vm, vm.iter_proto, core.CLS_ITERATOR, 0)
+		if (iter as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		iter.aux_val = core.val_from_obj(state_arr)
+		iter.priv_aux = 0
+		core.gc_root_push_obj(vm, iter)
+		_add_method(vm, iter, "next", NAT_MATCH_ALL_NEXT, 0)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(iter)
+
+	elseif nid == NAT_MATCH_ALL_NEXT then
+		if not core.val_is_obj(this_val) then
+			return obj.throw_type_error(vm, "RegExpStringIterator.prototype.next requires an object")
+		end
+		local iter = core.val_as_obj(this_val)
+		if iter.priv_aux ~= 0 or not core.val_is_obj(iter.aux_val) then
+			return _make_iter_result(vm, core.VAL_UNDEFINED, true)
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, iter)
+		local state_arr = core.val_as_obj(iter.aux_val)
+		local re_v = state_arr.elems[0]
+		local s_v = state_arr.elems[1]
+		local re_obj = core.val_as_obj(re_v)
+		local s = core.val_as_str(s_v)
+		local m = _re_exec_internal(vm, re_obj, s)
+		if m == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if m == core.VAL_NULL then
+			iter.priv_aux = 1
+			core.gc_root_restore(vm, mark)
+			return _make_iter_result(vm, core.VAL_UNDEFINED, true)
+		end
+		local re = re_obj.aux_ptr as *regex.JsRegExpData
+		local is_u = (re.flags & (regex.RE_FLAG_U | regex.RE_FLAG_V)) ~= 0
+		local m0 = obj.obj_get(vm, core.val_as_obj(m), core.val_from_str(core.str_intern_cstr(vm, "0")), m)
+		if core.val_is_str(m0) and core.val_as_str(m0).len == 0 then
+			local li_k = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
+			local li_v = obj.obj_get(vm, re_obj, li_k, re_v)
+			local li_i, _ = _to_int_or_inf(vm, li_v)
+			local nxt = _re_advance_idx(s, _clamp_u32(li_i, s.len), is_u)
+			obj.obj_set(vm, re_obj, li_k, core.val_from_i32(nxt as i32), re_v, true)
+		end
+		local res = _make_iter_result(vm, m, false)
+		core.gc_root_restore(vm, mark)
+		return res
+
+	elseif nid == NAT_STR_P_SEARCH then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local a0 = _arg(argv, argc, 0)
+		local re_obj = 0 as *core.JsObject
+		if core.val_is_obj(a0) and core.val_as_obj(a0).gc.aux == core.CLS_REGEXP then
+			re_obj = core.val_as_obj(a0)
+		else
+			local pat = jstr.str_empty(vm)
+			if a0 ~= core.VAL_UNDEFINED then
+				pat = obj.val_to_string(vm, a0)
+				if (pat as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
+			re_obj = _re_new_obj(vm, pat, jstr.str_empty(vm))
+			if (re_obj as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		end
+		core.gc_root_push_obj(vm, re_obj)
+		local re = re_obj.aux_ptr as *regex.JsRegExpData
+		if (re as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.val_from_i32(-1)
+		end
+		local ncaps = (re.num_groups + 1) * 2
+		local caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
+		if (caps as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local ok_m = regex.regex_exec(vm, re, s, 0, caps)
+		local idx: i32 = -1
+		if ok_m then
+			idx = caps[0]
+		end
+		core.raw_free(vm, caps as *u8)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_i32(idx)
+
+	elseif nid == NAT_STR_P_IS_WELL_FORM then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+			return core.VAL_TRUE
+		end
+		local i: u32 = 0
+		while i < s.len do
+			local cu = core.str_code_unit(s, i)
+			if cu >= 0xD800 and cu <= 0xDBFF then
+				if i + 1 >= s.len then
+					return core.VAL_FALSE
+				end
+				local cu2 = core.str_code_unit(s, i + 1)
+				if cu2 < 0xDC00 or cu2 > 0xDFFF then
+					return core.VAL_FALSE
+				end
+				i += 2
+			elseif cu >= 0xDC00 and cu <= 0xDFFF then
+				return core.VAL_FALSE
+			else
+				i += 1
+			end
+		end
+		return core.VAL_TRUE
+
+	elseif nid == NAT_STR_P_TO_WELL_FORM then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+			return core.val_from_str(s)
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local ub: U16Buf
+		_u16b_init(&ub, vm)
+		local i: u32 = 0
+		while i < s.len do
+			local cu = core.str_code_unit(s, i)
+			if cu >= 0xD800 and cu <= 0xDBFF then
+				if i + 1 < s.len then
+					local cu2 = core.str_code_unit(s, i + 1)
+					if cu2 >= 0xDC00 and cu2 <= 0xDFFF then
+						_u16b_push(&ub, cu)
+						_u16b_push(&ub, cu2)
+						i += 2
+						continue
+					end
+				end
+				_u16b_push(&ub, 0xFFFD)
+				i += 1
+			elseif cu >= 0xDC00 and cu <= 0xDFFF then
+				_u16b_push(&ub, 0xFFFD)
+				i += 1
+			else
+				_u16b_push(&ub, cu)
+				i += 1
+			end
+		end
+		local out = _u16b_finish(&ub)
+		core.gc_root_restore(vm, mark)
+		if (out as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(out)
+
+	elseif nid == NAT_STR_P_LOCALE_CMP then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local other = obj.val_to_string(vm, _arg(argv, argc, 0))
+		core.gc_root_restore(vm, mark)
+		if (other as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_i32(core.str_cmp(s, other))
+
+	elseif nid == NAT_STR_P_ITERATOR then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local iter = core.obj_alloc(vm, vm.iter_proto, core.CLS_ITERATOR, 0)
+		if (iter as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		iter.aux_val = core.val_from_str(s)
+		iter.priv_aux = 0
+		core.gc_root_push_obj(vm, iter)
+		_add_method(vm, iter, "next", NAT_STR_ITER_NEXT, 0)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(iter)
+
+	elseif nid == NAT_STR_ITER_NEXT then
+		if not core.val_is_obj(this_val) then
+			return obj.throw_type_error(vm, "StringIterator.prototype.next requires an object")
+		end
+		local iter = core.val_as_obj(this_val)
+		if not core.val_is_str(iter.aux_val) then
+			return _make_iter_result(vm, core.VAL_UNDEFINED, true)
+		end
+		local s = core.val_as_str(iter.aux_val)
+		local idx = iter.priv_aux
+		if idx >= s.len then
+			return _make_iter_result(vm, core.VAL_UNDEFINED, true)
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, iter)
+		local step: u32 = 1
+		local cu0 = core.str_code_unit(s, idx)
+		if cu0 >= 0xD800 and cu0 <= 0xDBFF and idx + 1 < s.len then
+			local cu1 = core.str_code_unit(s, idx + 1)
+			if cu1 >= 0xDC00 and cu1 <= 0xDFFF then
+				step = 2
+			end
+		end
+		local sub = jstr.str_substr(vm, s, idx, idx + step)
+		iter.priv_aux = idx + step
+		local res = _make_iter_result(vm, core.val_from_str(sub), false)
+		core.gc_root_restore(vm, mark)
+		return res
+
+	// ---- RegExp Constructor & Prototype ----
+	elseif nid == NAT_RE_CTOR then
+		local pat_v = _arg(argv, argc, 0)
+		local flg_v = _arg(argv, argc, 1)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, pat_v)
+		core.gc_root_push(vm, flg_v)
+
+		if core.val_is_obj(pat_v) and core.val_as_obj(pat_v).gc.aux == core.CLS_REGEXP then
+			local src_ro = core.val_as_obj(pat_v)
+			if is_ctor == 0 and flg_v == core.VAL_UNDEFINED then
+				core.gc_root_restore(vm, mark)
+				return pat_v
+			end
+			local src_re = src_ro.aux_ptr as *regex.JsRegExpData
+			local ps = jstr.str_empty(vm)
+			local fs_str = jstr.str_empty(vm)
+			if (src_re as u64) ~= 0 then
+				ps = src_re.pattern
+				fs_str = src_re.flags_str
+			end
+			if flg_v ~= core.VAL_UNDEFINED then
+				fs_str = obj.val_to_string(vm, flg_v)
+				if (fs_str as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
+			local ro = _re_new_obj(vm, ps, fs_str)
+			core.gc_root_restore(vm, mark)
+			if (ro as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_obj(ro)
+		end
+
+		local ps = jstr.str_empty(vm)
+		if pat_v ~= core.VAL_UNDEFINED then
+			ps = obj.val_to_string(vm, pat_v)
+			if (ps as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		end
+		core.gc_root_push_str(vm, ps)
+		local fs_str = jstr.str_empty(vm)
+		if flg_v ~= core.VAL_UNDEFINED then
+			fs_str = obj.val_to_string(vm, flg_v)
+			if (fs_str as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		end
+		local ro = _re_new_obj(vm, ps, fs_str)
+		core.gc_root_restore(vm, mark)
+		if (ro as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(ro)
+
+	elseif nid == NAT_RE_P_EXEC then
+		if not core.val_is_obj(this_val) then
+			return obj.throw_type_error(vm, "Method RegExp.prototype.exec called on incompatible receiver")
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, this_val)
+		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
+		if (s as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local res = _re_exec_internal(vm, core.val_as_obj(this_val), s)
+		core.gc_root_restore(vm, mark)
+		return res
+
+	elseif nid == NAT_RE_P_TEST then
+		if not core.val_is_obj(this_val) then
+			return obj.throw_type_error(vm, "Method RegExp.prototype.test called on incompatible receiver")
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, this_val)
+		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
+		if (s as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_str(vm, s)
+		local ro = core.val_as_obj(this_val)
+		local exec_fn = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "exec")), this_val)
+		if exec_fn == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local res = core.VAL_NULL
+		if obj.val_is_callable(exec_fn) then
+			local arg0 = core.val_from_str(s)
+			res = core.vm_call(vm, exec_fn, this_val, &arg0, 1)
+		else
+			res = _re_exec_internal(vm, ro, s)
+		end
+		core.gc_root_restore(vm, mark)
+		if res == core.VAL_EXCEPTION then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_bool(res ~= core.VAL_NULL)
+
+	elseif nid == NAT_RE_P_TO_STR then
+		if not core.val_is_obj(this_val) then
+			return obj.throw_type_error(vm, "RegExp.prototype.toString requires an object")
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, this_val)
+		local ro = core.val_as_obj(this_val)
+		local sv = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "source")), this_val)
+		if sv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local src_s = obj.val_to_string(vm, sv)
+		if (src_s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_str(vm, src_s)
+		local fv = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "flags")), this_val)
+		if fv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local fs_s = obj.val_to_string(vm, fv)
+		if (fs_s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_str(vm, fs_s)
+		local ub: U16Buf
+		_u16b_init(&ub, vm)
+		_u16b_push(&ub, 0x2F) // '/'
+		_u16b_push_str(&ub, src_s)
+		_u16b_push(&ub, 0x2F) // '/'
+		_u16b_push_str(&ub, fs_s)
+		local out = _u16b_finish(&ub)
+		core.gc_root_restore(vm, mark)
+		if (out as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(out)
+
+	elseif nid == NAT_RE_G_SOURCE then
+		if not core.val_is_obj(this_val) then
+			return obj.throw_type_error(vm, "get RegExp.prototype.source called on non-object")
+		end
+		local ro = core.val_as_obj(this_val)
+		if ro == vm.regexp_proto then
+			return core.val_from_str(core.str_intern_cstr(vm, "(?:)"))
+		end
+		if ro.gc.aux ~= core.CLS_REGEXP or (ro.aux_ptr as u64) == 0 then
+			return obj.throw_type_error(vm, "get RegExp.prototype.source called on incompatible receiver")
+		end
+		local re = ro.aux_ptr as *regex.JsRegExpData
+		if re.pattern.len == 0 then
+			return core.val_from_str(core.str_intern_cstr(vm, "(?:)"))
+		end
+		// Escape unescaped '/' and line terminators per EscapeRegExpPattern
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, ro)
+		local ub: U16Buf
+		_u16b_init(&ub, vm)
+		local pat = re.pattern
+		local escaped = false
+		for i in 0 ..< (pat.len as u64) do
+			local cu = core.str_code_unit(pat, i as u32)
+			if cu == 0x2F and not escaped then
+				_u16b_push(&ub, 0x5C)
+				_u16b_push(&ub, 0x2F)
+			elseif cu == 0x0A then
+				_u16b_push(&ub, 0x5C)
+				_u16b_push(&ub, 0x6E)
+				escaped = false
+			elseif cu == 0x0D then
+				_u16b_push(&ub, 0x5C)
+				_u16b_push(&ub, 0x72)
+				escaped = false
+			else
+				_u16b_push(&ub, cu)
+				if cu == 0x5C then
+					escaped = not escaped
+				else
+					escaped = false
+				end
+			end
+		end
+		local out = _u16b_finish(&ub)
+		core.gc_root_restore(vm, mark)
+		if (out as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(out)
+
+	elseif nid == NAT_RE_G_FLAGS then
+		if not core.val_is_obj(this_val) then
+			return obj.throw_type_error(vm, "get RegExp.prototype.flags called on non-object")
+		end
+		local ro = core.val_as_obj(this_val)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, ro)
+		local fbuf: [16]u8
+		local flen: u32 = 0
+		// Canonical alphabetical order: d, g, i, m, s, u, v, y
+		local v_d = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "hasIndices")), this_val)
+		if v_d == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if obj.val_to_boolean(v_d) then fbuf[flen as u64] = 0x64; flen += 1 end
+
+		local v_g = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "global")), this_val)
+		if v_g == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if obj.val_to_boolean(v_g) then fbuf[flen as u64] = 0x67; flen += 1 end
+
+		local v_i = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "ignoreCase")), this_val)
+		if v_i == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if obj.val_to_boolean(v_i) then fbuf[flen as u64] = 0x69; flen += 1 end
+
+		local v_m = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "multiline")), this_val)
+		if v_m == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if obj.val_to_boolean(v_m) then fbuf[flen as u64] = 0x6D; flen += 1 end
+
+		local v_s = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "dotAll")), this_val)
+		if v_s == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if obj.val_to_boolean(v_s) then fbuf[flen as u64] = 0x73; flen += 1 end
+
+		local v_u = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "unicode")), this_val)
+		if v_u == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if obj.val_to_boolean(v_u) then fbuf[flen as u64] = 0x75; flen += 1 end
+
+		local v_v = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "unicodeSets")), this_val)
+		if v_v == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if obj.val_to_boolean(v_v) then fbuf[flen as u64] = 0x76; flen += 1 end
+
+		local v_y = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "sticky")), this_val)
+		if v_y == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if obj.val_to_boolean(v_y) then fbuf[flen as u64] = 0x79; flen += 1 end
+
+		local out = core.str_new_latin1(vm, &fbuf[0] as *const u8, flen)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_str(out)
+
+	elseif nid >= NAT_RE_G_GLOBAL and nid <= NAT_RE_G_HAS_INDICES then
+		if not core.val_is_obj(this_val) then
+			return obj.throw_type_error(vm, "RegExp.prototype flag getter called on non-object")
+		end
+		local ro = core.val_as_obj(this_val)
+		if ro == vm.regexp_proto then
+			return core.VAL_UNDEFINED
+		end
+		if ro.gc.aux ~= core.CLS_REGEXP or (ro.aux_ptr as u64) == 0 then
+			return obj.throw_type_error(vm, "RegExp.prototype flag getter called on incompatible receiver")
+		end
+		local re = ro.aux_ptr as *regex.JsRegExpData
+		local bit: u32 = 0
+		if nid == NAT_RE_G_GLOBAL then bit = regex.RE_FLAG_G
+		elseif nid == NAT_RE_G_IGNORECASE then bit = regex.RE_FLAG_I
+		elseif nid == NAT_RE_G_MULTILINE then bit = regex.RE_FLAG_M
+		elseif nid == NAT_RE_G_DOTALL then bit = regex.RE_FLAG_S
+		elseif nid == NAT_RE_G_UNICODE then bit = regex.RE_FLAG_U
+		elseif nid == NAT_RE_G_UNICODE_SETS then bit = regex.RE_FLAG_V
+		elseif nid == NAT_RE_G_STICKY then bit = regex.RE_FLAG_Y
+		elseif nid == NAT_RE_G_HAS_INDICES then bit = regex.RE_FLAG_D
+		end
+		return core.val_from_bool((re.flags & bit) ~= 0)
+
+	// ---- JSON.parse & JSON.stringify ----
+	elseif nid == NAT_JSON_PARSE then
+		local mark = core.gc_root_mark(vm)
+		local txt = obj.val_to_string(vm, _arg(argv, argc, 0))
+		if (txt as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_str(vm, txt)
+		local reviver = _arg(argv, argc, 1)
+		core.gc_root_push(vm, reviver)
+
+		local jp: JsonParser
+		jp.vm = vm
+		jp.src = txt
+		jp.pos = 0
+		jp.err = 0
+		local parsed = _jp_parse_value(&jp)
+		if jp.err == 0 then
+			_jp_skip_ws(&jp)
+			if jp.pos ~= txt.len then
+				jp.err = 1
+			end
+		end
+		if jp.err ~= 0 then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_syntax_error(vm, "Unexpected token in JSON")
+		end
+		if obj.val_is_callable(reviver) then
+			core.gc_root_push(vm, parsed)
+			local root = obj.obj_new(vm, vm.obj_proto)
+			if (root as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			core.gc_root_push_obj(vm, root)
+			local empty_k = core.val_from_str(jstr.str_empty(vm))
+			obj.obj_define_data(vm, root, empty_k, parsed, core.ATTR_WEC)
+			local revived = _json_revive(vm, root, empty_k, reviver)
+			core.gc_root_restore(vm, mark)
+			return revived
+		end
+		core.gc_root_restore(vm, mark)
+		return parsed
+
+	elseif nid == NAT_JSON_STRINGIFY then
+		local mark = core.gc_root_mark(vm)
+		local val = _arg(argv, argc, 0)
+		local rep = _arg(argv, argc, 1)
+		local sp_arg = _arg(argv, argc, 2)
+		core.gc_root_push(vm, val)
+		core.gc_root_push(vm, rep)
+		core.gc_root_push(vm, sp_arg)
+
+		local st: JsonStrState
+		st.vm = vm
+		_u16b_init(&st.buf, vm)
+		st.replacer_fn = core.VAL_UNDEFINED
+		st.prop_list = 0 as *u64
+		st.prop_len = 0
+		st.prop_cap = 0
+		st.gap = jstr.str_empty(vm)
+		st.stack = 0 as **core.JsObject
+		st.stack_len = 0
+		st.stack_cap = 0
+		st.err = 0
+		st.pad0 = 0
+
+		// Process replacer (callable or property allowlist Array)
+		if obj.val_is_callable(rep) then
+			st.replacer_fn = rep
+		elseif core.val_is_obj(rep) and (core.val_as_obj(rep).gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 then
+			local ro = core.val_as_obj(rep)
+			local len_v = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "length")), rep)
+			if len_v == core.VAL_EXCEPTION then
+				_u16b_free(&st.buf)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local alen_i, ok_l = _to_int_or_inf(vm, len_v)
+			if not ok_l then
+				_u16b_free(&st.buf)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local alen = _clamp_u32(alen_i, 0x7FFFFFFF)
+			local cap: u32 = alen
+			if cap < 4 then cap = 4 end
+			st.prop_list = core.raw_alloc(vm, (cap as u64) * 8) as *u64
+			if (st.prop_list as u64) == 0 then
+				_u16b_free(&st.buf)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			st.prop_cap = cap
+			for i in 0 ..< (alen as u64) do
+				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+				local item = obj.obj_get(vm, ro, ik, rep)
+				if item == core.VAL_EXCEPTION then
+					core.raw_free(vm, st.prop_list as *u8)
+					_u16b_free(&st.buf)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				local ks = 0 as *core.JsString
+				if core.val_is_str(item) then
+					ks = core.val_as_str(item)
+				elseif core.val_is_number(item) then
+					ks = jstr.num_val_to_str(vm, item)
+				elseif core.val_is_obj(item) then
+					local io = core.val_as_obj(item)
+					if io.gc.aux == core.CLS_STRING or io.gc.aux == core.CLS_NUMBER then
+						ks = obj.val_to_string(vm, item)
+						if (ks as u64) == 0 then
+							core.raw_free(vm, st.prop_list as *u8)
+							_u16b_free(&st.buf)
+							core.gc_root_restore(vm, mark)
+							return core.VAL_EXCEPTION
+						end
+					end
+				end
+				if (ks as u64) ~= 0 then
+					local kv = core.val_from_str(core.str_intern(vm, ks))
+					local dup = false
+					for j in 0 ..< (st.prop_len as u64) do
+						if obj.key_eq(st.prop_list[j], kv) then
+							dup = true
+							break
+						end
+					end
+					if not dup then
+						core.gc_root_push(vm, kv)
+						st.prop_list[st.prop_len as u64] = kv
+						st.prop_len += 1
+					end
+				end
+			end
+		end
+
+		// Process space (number 0..10 or string up to 10 code units)
+		local sp_v = sp_arg
+		if core.val_is_obj(sp_v) then
+			local so = core.val_as_obj(sp_v)
+			if so.gc.aux == core.CLS_NUMBER then
+				local nb, ok_n = obj.val_to_number_bits(vm, sp_v)
+				if not ok_n then
+					core.raw_free(vm, st.prop_list as *u8)
+					_u16b_free(&st.buf)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				sp_v = core.val_from_number_bits(nb)
+			elseif so.gc.aux == core.CLS_STRING then
+				local sp_str = obj.val_to_string(vm, sp_v)
+				if (sp_str as u64) == 0 then
+					core.raw_free(vm, st.prop_list as *u8)
+					_u16b_free(&st.buf)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				sp_v = core.val_from_str(sp_str)
+			end
+		end
+		if core.val_is_number(sp_v) then
+			local n_i, _ = _to_int_or_inf(vm, sp_v)
+			local n = _clamp_u32(n_i, 10)
+			if n > 0 then
+				local spaces: [10]u8
+				for i in 0 ..< (n as u64) do
+					spaces[i] = 0x20
+				end
+				st.gap = core.str_new_latin1(vm, &spaces[0] as *const u8, n)
+			end
+		elseif core.val_is_str(sp_v) then
+			local sp_str = core.val_as_str(sp_v)
+			local gl = sp_str.len
+			if gl > 10 then gl = 10 end
+			st.gap = jstr.str_substr(vm, sp_str, 0, gl)
+		end
+		core.gc_root_push_str(vm, st.gap)
+
+		local wrapper = obj.obj_new(vm, vm.obj_proto)
+		if (wrapper as u64) == 0 then
+			core.raw_free(vm, st.prop_list as *u8)
+			_u16b_free(&st.buf)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_obj(vm, wrapper)
+		local empty_k = core.val_from_str(jstr.str_empty(vm))
+		obj.obj_define_data(vm, wrapper, empty_k, val, core.ATTR_WEC)
+
+		local emitted = _js_serialize_prop(&st, wrapper, empty_k, val, 0)
+		core.raw_free(vm, st.prop_list as *u8)
+		core.raw_free(vm, st.stack as *u8)
+		if st.err ~= 0 then
+			_u16b_free(&st.buf)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if not emitted then
+			_u16b_free(&st.buf)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_UNDEFINED
+		end
+		local out = _u16b_finish(&st.buf)
+		core.gc_root_restore(vm, mark)
+		if (out as u64) == 0 then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_str(out)
+	end
+
+	return core.VAL_UNDEFINED
+end
+
+end

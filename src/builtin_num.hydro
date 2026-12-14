@@ -1,0 +1,2079 @@
+// src/builtin_num.hydro — ECMAScript Number, BigInt & Math Built-ins (Native IDs 100..199)
+// Full ES1..ES2025 coverage including:
+//   - Number, Number.prototype (exact toFixed/toExponential/toPrecision via BigInt, toString radix 2..36)
+//   - BigInt, BigInt.prototype, BigInt.asIntN, BigInt.asUintN
+//   - Math constants, @@toStringTag, and all ES1..ES2025 Math.* methods (including f16round & sumPrecise)
+
+module_version 1, 0, 0
+
+import "espresso/core.asm" as core
+import "espresso/rt.asm" as rt
+import "espresso/str.asm" as jstr
+import "espresso/bigint.asm" as bi
+import "espresso/obj.asm" as obj
+import "std/mem.asm" as mem
+import "std/fmt_float.asm" as fmtf
+import "std/math_f16.asm" as mf16
+
+// ---- Native IDs 100..199 ----
+
+// Number (100..119)
+export const NAT_NUM_CTOR:        u32 = 100
+export const NAT_NUM_IS_NAN:      u32 = 101
+export const NAT_NUM_IS_FINITE:   u32 = 102
+export const NAT_NUM_IS_INTEGER:  u32 = 103
+export const NAT_NUM_IS_SAFE_INT: u32 = 104
+export const NAT_NUM_PARSE_INT:   u32 = 105
+export const NAT_NUM_PARSE_FLOAT: u32 = 106
+export const NAT_NUM_P_TO_STR:    u32 = 110
+export const NAT_NUM_P_VAL_OF:    u32 = 111
+export const NAT_NUM_P_TO_FIXED:  u32 = 112
+export const NAT_NUM_P_TO_EXP:    u32 = 113
+export const NAT_NUM_P_TO_PREC:   u32 = 114
+export const NAT_NUM_P_TO_LOCALE: u32 = 115
+
+// BigInt (120..129)
+export const NAT_BIGINT_CTOR:     u32 = 120
+export const NAT_BIGINT_AS_INT_N: u32 = 121
+export const NAT_BIGINT_AS_UINT_N: u32 = 122
+export const NAT_BIGINT_P_TO_STR: u32 = 125
+export const NAT_BIGINT_P_VAL_OF: u32 = 126
+export const NAT_BIGINT_P_TO_LOCALE: u32 = 127
+
+// Math (130..169)
+export const NAT_MATH_ABS:        u32 = 130
+export const NAT_MATH_ACOS:       u32 = 131
+export const NAT_MATH_ACOSH:      u32 = 132
+export const NAT_MATH_ASIN:       u32 = 133
+export const NAT_MATH_ASINH:      u32 = 134
+export const NAT_MATH_ATAN:       u32 = 135
+export const NAT_MATH_ATANH:      u32 = 136
+export const NAT_MATH_ATAN2:      u32 = 137
+export const NAT_MATH_CBRT:       u32 = 138
+export const NAT_MATH_CEIL:       u32 = 139
+export const NAT_MATH_CLZ32:      u32 = 140
+export const NAT_MATH_COS:        u32 = 141
+export const NAT_MATH_COSH:       u32 = 142
+export const NAT_MATH_EXP:        u32 = 143
+export const NAT_MATH_EXPM1:      u32 = 144
+export const NAT_MATH_FLOOR:      u32 = 145
+export const NAT_MATH_FROUND:     u32 = 146
+export const NAT_MATH_F16ROUND:   u32 = 147
+export const NAT_MATH_HYPOT:      u32 = 148
+export const NAT_MATH_IMUL:       u32 = 149
+export const NAT_MATH_LOG:        u32 = 150
+export const NAT_MATH_LOG1P:      u32 = 151
+export const NAT_MATH_LOG10:      u32 = 152
+export const NAT_MATH_LOG2:       u32 = 153
+export const NAT_MATH_MAX:        u32 = 154
+export const NAT_MATH_MIN:        u32 = 155
+export const NAT_MATH_POW:        u32 = 156
+export const NAT_MATH_RANDOM:     u32 = 157
+export const NAT_MATH_ROUND:      u32 = 158
+export const NAT_MATH_SIGN:       u32 = 159
+export const NAT_MATH_SIN:        u32 = 160
+export const NAT_MATH_SINH:       u32 = 161
+export const NAT_MATH_SQRT:       u32 = 162
+export const NAT_MATH_TAN:        u32 = 163
+export const NAT_MATH_TANH:       u32 = 164
+export const NAT_MATH_TRUNC:      u32 = 165
+export const NAT_MATH_SUM_PRECISE: u32 = 166
+
+// ---- IEEE-754 f64 Bit Constants ----
+const F64_ABS_MASK:        u64 = 0x7FFFFFFFFFFFFFFF
+const F64_SIGN_BIT:        u64 = 0x8000000000000000
+const F64_EXP_MASK:        u64 = 0x7FF0000000000000
+
+const F64_EPSILON:         u64 = 0x3CB0000000000000 // 2^-52
+const F64_MAX_SAFE_INT:    u64 = 0x433FFFFFFFFFFFFF // 2^53 - 1
+const F64_MIN_SAFE_INT:    u64 = 0xC33FFFFFFFFFFFFF // -(2^53 - 1)
+const F64_MAX_VALUE:       u64 = 0x7FEFFFFFFFFFFFFF // 1.7976931348623157e+308
+const F64_MIN_VALUE:       u64 = 0x0000000000000001 // 5e-324
+
+const F64_MATH_E:          u64 = 0x4005BF0A8B145769 // 2.718281828459045
+const F64_MATH_LN10:       u64 = 0x40026BB1BBB55516 // 2.302585092994046
+const F64_MATH_LN2:        u64 = 0x3FE62E42FEFA39EF // 0.6931471805599453
+const F64_MATH_LOG2E:      u64 = 0x3FF71547652B82FE // 1.4426950408889634
+const F64_MATH_LOG10E:     u64 = 0x3FDBCB7B1526E50E // 0.4342944819032518
+const F64_MATH_PI:         u64 = 0x400921FB54442D18 // 3.141592653589793
+const F64_MATH_SQRT1_2:    u64 = 0x3FE6A09E667F3BCD // 0.7071067811865476
+const F64_MATH_SQRT2:      u64 = 0x3FF6A09E667F3BCD // 1.4142135623730951
+
+const F64_HALF:            u64 = 0x3FE0000000000000 // 0.5
+const F64_NEG_ONE:         u64 = 0xBFF0000000000000 // -1.0
+const F64_TWO:             u64 = 0x4000000000000000 // 2.0
+const F64_HALF_PI:         u64 = 0x3FF921FB54442D18 // pi / 2
+const F64_QUARTER_PI:      u64 = 0x3FE921FB54442D18 // pi / 4
+const F64_THREE_QUARTER_PI: u64 = 0x4002D97C7F3321D2 // 3 * pi / 4
+const F64_TWO_POW_52:      u64 = 0x4330000000000000 // 2^52
+const F64_1E21:            u64 = 0x444B1AE4D6E2EF50 // 1e21
+
+region text
+
+// ============================================================================
+// 1. Common Argument, Registration & Unbox Helpers
+// ============================================================================
+
+function _arg(argv: *u64, argc: u32, idx: u32): u64
+	if idx < argc then
+		return argv[idx as u64]
+	end
+	return core.VAL_UNDEFINED
+end
+
+function _add_method(vm: *core.VmState, target: *core.JsObject, name: *const u8, nid: u32, arity: i32)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, target)
+	local fn_o = obj.fn_new_native(vm, nid, name, arity, false)
+	if (fn_o as u64) ~= 0 then
+		obj.obj_define_cstr(vm, target, name, core.val_from_obj(fn_o), core.ATTR_WC)
+	end
+	core.gc_root_restore(vm, mark)
+end
+
+function _f64_is_nan(bits: u64): bool
+	local abs_b = bits & F64_ABS_MASK
+	return abs_b > F64_EXP_MASK
+end
+
+function _f64_is_finite(bits: u64): bool
+	local abs_b = bits & F64_ABS_MASK
+	return abs_b < F64_EXP_MASK
+end
+
+function _f64_is_zero(bits: u64): bool
+	local abs_b = bits & F64_ABS_MASK
+	return abs_b == 0
+end
+
+function _f64_neg(bits: u64): u64
+	if _f64_is_nan(bits) then
+		return core.VAL_NAN
+	end
+	return bits ^ F64_SIGN_BIT
+end
+
+// Unbox thisNumberValue(this_val) per ECMA-262 21.1.3
+function _this_number_bits(vm: *core.VmState, this_val: u64): (u64, bool)
+	if core.val_is_number(this_val) then
+		return core.val_as_f64_bits(this_val), true
+	end
+	if core.val_is_obj(this_val) then
+		local o = core.val_as_obj(this_val)
+		if o.gc.aux == core.CLS_NUMBER and core.val_is_number(o.aux_val) then
+			return core.val_as_f64_bits(o.aux_val), true
+		end
+	end
+	obj.throw_type_error(vm, "Number.prototype method called on non-number")
+	return core.VAL_NAN, false
+end
+
+// Unbox thisBigIntValue(this_val) per ECMA-262 21.2.3
+function _this_bigint(vm: *core.VmState, this_val: u64): (*core.JsBigInt, bool)
+	if core.val_is_bigint(this_val) then
+		return core.val_as_bigint(this_val), true
+	end
+	if core.val_is_obj(this_val) then
+		local o = core.val_as_obj(this_val)
+		if o.gc.aux == core.CLS_BIGINT and core.val_is_bigint(o.aux_val) then
+			return core.val_as_bigint(o.aux_val), true
+		end
+	end
+	obj.throw_type_error(vm, "BigInt.prototype method called on non-BigInt")
+	return 0 as *core.JsBigInt, false
+end
+
+// ECMA-262 ToIntegerOrInfinity -> returns (clamped_i64, ok_no_exc)
+// Clamps +Inf to 0x7FFF_FFFF_FFFF_FFFF and -Inf to -0x7FFF_FFFF_FFFF_FFFF
+function _to_int_or_inf(vm: *core.VmState, v: u64): (i64, bool)
+	local bits, ok = obj.val_to_number_bits(vm, v)
+	if not ok then
+		return 0, false
+	end
+	if _f64_is_nan(bits) or _f64_is_zero(bits) then
+		return 0, true
+	end
+	if bits == core.VAL_POS_INF then
+		return 0x7FFFFFFFFFFFFFFF, true
+	end
+	if bits == core.VAL_NEG_INF then
+		return -0x7FFFFFFFFFFFFFFF, true
+	end
+	local tr = rt.f64_trunc(bits)
+	local abs_tr = tr & F64_ABS_MASK
+	// 2^62 = 0x43D0000000000000
+	if rt.f64_cmp_ge(abs_tr, 0x43D0000000000000) then
+		if (tr & F64_SIGN_BIT) ~= 0 then
+			return -0x7FFFFFFFFFFFFFFF, true
+		end
+		return 0x7FFFFFFFFFFFFFFF, true
+	end
+	return rt.f64_to_i64(tr), true
+end
+
+// ============================================================================
+// 2. Exact Decimal Formatting (toFixed, toExponential, toPrecision) via BigInt
+// ============================================================================
+
+// Compute 10^k as a JsBigInt (k >= 0)
+function _bi_pow10(vm: *core.VmState, k: u32): *core.JsBigInt
+	if k == 0 then
+		return bi.bigint_from_u64(vm, 1)
+	end
+	local mark = core.gc_root_mark(vm)
+	local base = bi.bigint_from_u64(vm, 10)
+	local res = bi.bigint_from_u64(vm, 1)
+	local exp = k
+	while exp > 0 do
+		local imark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, core.val_from_bigint(base))
+		core.gc_root_push(vm, core.val_from_bigint(res))
+		if (exp & 1) ~= 0 then
+			res = bi.bigint_mul(vm, res, base)
+			if (res as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return 0 as *core.JsBigInt
+			end
+			core.gc_root_push(vm, core.val_from_bigint(res))
+		end
+		exp >>= 1
+		if exp > 0 then
+			base = bi.bigint_mul(vm, base, base)
+			if (base as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return 0 as *core.JsBigInt
+			end
+		end
+		core.gc_root_restore(vm, imark)
+	end
+	core.gc_root_restore(vm, mark)
+	return res
+end
+
+// Exact round(|x| * 10^scale) with round-half-up (ECMA-262 tie-breaking: pick larger n).
+// Requires finite |x| > 0.
+function _f64_round_scaled_bi(vm: *core.VmState, abs_bits: u64, scale: i32): *core.JsBigInt
+	local exp_bits = (abs_bits >> 52) & 0x7FF
+	local frac = abs_bits & 0x000FFFFFFFFFFFFF
+	local mant: u64 = 0
+	local e2: i32 = 0
+	if exp_bits == 0 then
+		mant = frac
+		e2 = -1074
+	else
+		mant = frac | 0x0010000000000000
+		e2 = (exp_bits as i32) - 1075
+	end
+
+	local mark = core.gc_root_mark(vm)
+	local num = bi.bigint_from_u64(vm, mant)
+	local den = bi.bigint_from_u64(vm, 1)
+	core.gc_root_push(vm, core.val_from_bigint(num))
+	core.gc_root_push(vm, core.val_from_bigint(den))
+
+	// Apply * 2^e2
+	if e2 > 0 then
+		local sh = bi.bigint_from_u64(vm, e2 as u64)
+		core.gc_root_push(vm, core.val_from_bigint(sh))
+		num = bi.bigint_shl(vm, num, sh)
+		core.gc_root_push(vm, core.val_from_bigint(num))
+	elseif e2 < 0 then
+		local sh = bi.bigint_from_u64(vm, (0 - e2) as u64)
+		core.gc_root_push(vm, core.val_from_bigint(sh))
+		den = bi.bigint_shl(vm, den, sh)
+		core.gc_root_push(vm, core.val_from_bigint(den))
+	end
+
+	// Apply * 10^scale
+	if scale > 0 then
+		local p10 = _bi_pow10(vm, scale as u32)
+		core.gc_root_push(vm, core.val_from_bigint(p10))
+		num = bi.bigint_mul(vm, num, p10)
+		core.gc_root_push(vm, core.val_from_bigint(num))
+	elseif scale < 0 then
+		local p10 = _bi_pow10(vm, (0 - scale) as u32)
+		core.gc_root_push(vm, core.val_from_bigint(p10))
+		den = bi.bigint_mul(vm, den, p10)
+		core.gc_root_push(vm, core.val_from_bigint(den))
+	end
+
+	// Exact integer quotient and remainder; if 2 * rem >= den, increment quotient
+	local q, rem = bi.bigint_div_rem(vm, num, den)
+	core.gc_root_push(vm, core.val_from_bigint(q))
+	core.gc_root_push(vm, core.val_from_bigint(rem))
+	if not bi.bigint_is_zero(rem) then
+		local two_rem = bi.bigint_add(vm, rem, rem)
+		if bi.bigint_cmp(two_rem, den) >= 0 then
+			q = bi.bigint_inc(vm, q)
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	return q
+end
+
+// Compute floor(log10(|x|)) for finite |x| > 0 using Ryū shortest representation
+function _f64_floor_log10(abs_bits: u64): i32
+	local raw: [64]u8
+	local rlen, ok = fmtf.write_f64_shortest(abs_bits, &raw[0], 64)
+	if not ok or rlen == 0 then
+		return 0
+	end
+	local p: u64 = 0
+	local seen_dot = false
+	local first_nz_pos: i32 = -1
+	local dot_pos: i32 = -1
+	local dig_idx: i32 = 0
+	local exp_val: i32 = 0
+	local has_exp = false
+	while p < (rlen as u64) do
+		local c = raw[p]
+		if c == 0x2E then
+			seen_dot = true
+			dot_pos = dig_idx
+			p += 1
+		elseif c == 0x65 or c == 0x45 then
+			has_exp = true
+			p += 1
+			local eneg = false
+			if p < (rlen as u64) and raw[p] == 0x2D then
+				eneg = true
+				p += 1
+			elseif p < (rlen as u64) and raw[p] == 0x2B then
+				p += 1
+			end
+			while p < (rlen as u64) and raw[p] >= 0x30 and raw[p] <= 0x39 do
+				exp_val = exp_val * 10 + ((raw[p] - 0x30) as i32)
+				p += 1
+			end
+			if eneg then
+				exp_val = 0 - exp_val
+			end
+			break
+		elseif c >= 0x30 and c <= 0x39 then
+			if first_nz_pos < 0 and c ~= 0x30 then
+				first_nz_pos = dig_idx
+			end
+			dig_idx += 1
+			p += 1
+		else
+			p += 1
+		end
+	end
+	if not seen_dot then
+		dot_pos = dig_idx
+	end
+	if first_nz_pos < 0 then
+		return 0
+	end
+	local e10 = dot_pos - first_nz_pos - 1
+	if has_exp then
+		e10 += exp_val
+	end
+	return e10
+end
+
+// Compute exact `sig_count` significant decimal digits of finite |x| > 0,
+// returning (digits_str, exp10) where |x| ≈ d0.d1... * 10^exp10.
+function _f64_sig_digits(vm: *core.VmState, abs_bits: u64, sig_count: u32): (*core.JsString, i32)
+	local e10 = _f64_floor_log10(abs_bits)
+	local scale = ((sig_count as i32) - 1) - e10
+	local mark = core.gc_root_mark(vm)
+	local q = _f64_round_scaled_bi(vm, abs_bits, scale)
+	core.gc_root_push(vm, core.val_from_bigint(q))
+	local ds = bi.bigint_to_string(vm, q, 10)
+	core.gc_root_push_str(vm, ds)
+
+	// Handle carry overflow (e.g. 9.999 rounded to 3 digits -> 1000 -> 100, e10 += 1)
+	if ds.len > sig_count then
+		e10 += 1
+		ds = jstr.str_substr(vm, ds, 0, sig_count)
+	elseif ds.len < sig_count then
+		// Recompute if e10 estimate was 1 too high
+		e10 -= 1
+		scale = ((sig_count as i32) - 1) - e10
+		q = _f64_round_scaled_bi(vm, abs_bits, scale)
+		core.gc_root_push(vm, core.val_from_bigint(q))
+		ds = bi.bigint_to_string(vm, q, 10)
+		if ds.len > sig_count then
+			e10 += 1
+			ds = jstr.str_substr(vm, ds, 0, sig_count)
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	return ds, e10
+end
+
+// Format exponential notation from significant digits `ds` (len >= 1) and exponent `e10`
+function _format_exp_from_digits(vm: *core.VmState, neg: bool, ds: *core.JsString, e10: i32): *core.JsString
+	local out: [160]u8
+	local o: u32 = 0
+	if neg then
+		out[0] = 0x2D
+		o = 1
+	end
+	out[o as u64] = core.str_code_unit(ds, 0) as u8
+	o += 1
+	if ds.len > 1 then
+		out[o as u64] = 0x2E
+		o += 1
+		for i in 1 ..< (ds.len as u64) do
+			out[o as u64] = core.str_code_unit(ds, i as u32) as u8
+			o += 1
+		end
+	end
+	out[o as u64] = 0x65 // 'e'
+	o += 1
+	local ev = e10
+	if ev >= 0 then
+		out[o as u64] = 0x2B // '+'
+		o += 1
+	else
+		out[o as u64] = 0x2D // '-'
+		o += 1
+		ev = 0 - ev
+	end
+	local elen = jstr.i64_to_buf(ev as i64, ((&out[0] as u64) + (o as u64)) as *u8)
+	o += elen
+	return core.str_new_latin1(vm, &out[0] as *const u8, o)
+end
+
+// Number.prototype.toFixed(fractionDigits)
+function _num_to_fixed(vm: *core.VmState, x: u64, f: u32): u64
+	if not _f64_is_finite(x) then
+		return core.val_from_str(jstr.f64_to_str_base10(vm, x))
+	end
+	local abs_x = x & F64_ABS_MASK
+	if rt.f64_cmp_ge(abs_x, F64_1E21) then
+		return core.val_from_str(jstr.f64_to_str_base10(vm, x))
+	end
+	// Per ECMA-262 21.1.3.3: sign is "-" iff x < 0 (note: -0 < 0 is false!)
+	local neg = rt.f64_cmp_lt(x, core.VAL_POS_ZERO)
+	local out: [160]u8
+	local o: u32 = 0
+	if neg then
+		out[0] = 0x2D
+		o = 1
+	end
+	if abs_x == 0 then
+		out[o as u64] = 0x30
+		o += 1
+		if f > 0 then
+			out[o as u64] = 0x2E
+			o += 1
+			for _ in 0 ..< (f as u64) do
+				out[o as u64] = 0x30
+				o += 1
+			end
+		end
+		return core.val_from_str(core.str_new_latin1(vm, &out[0] as *const u8, o))
+	end
+
+	local mark = core.gc_root_mark(vm)
+	local q = _f64_round_scaled_bi(vm, abs_x, f as i32)
+	core.gc_root_push(vm, core.val_from_bigint(q))
+	local ds = bi.bigint_to_string(vm, q, 10)
+	core.gc_root_restore(vm, mark)
+
+	if f == 0 then
+		for i in 0 ..< (ds.len as u64) do
+			out[o as u64] = core.str_code_unit(ds, i as u32) as u8
+			o += 1
+		end
+	elseif ds.len <= f then
+		out[o as u64] = 0x30
+		o += 1
+		out[o as u64] = 0x2E
+		o += 1
+		local lz = f - ds.len
+		for _ in 0 ..< (lz as u64) do
+			out[o as u64] = 0x30
+			o += 1
+		end
+		for i in 0 ..< (ds.len as u64) do
+			out[o as u64] = core.str_code_unit(ds, i as u32) as u8
+			o += 1
+		end
+	else
+		local int_len = ds.len - f
+		for i in 0 ..< (int_len as u64) do
+			out[o as u64] = core.str_code_unit(ds, i as u32) as u8
+			o += 1
+		end
+		out[o as u64] = 0x2E
+		o += 1
+		for i in (int_len as u64) ..< (ds.len as u64) do
+			out[o as u64] = core.str_code_unit(ds, i as u32) as u8
+			o += 1
+		end
+	end
+	return core.val_from_str(core.str_new_latin1(vm, &out[0] as *const u8, o))
+end
+
+// Number.prototype.toExponential(fractionDigits)
+function _num_to_exp(vm: *core.VmState, x: u64, has_f: bool, f: u32): u64
+	local abs_x = x & F64_ABS_MASK
+	local neg = rt.f64_cmp_lt(x, core.VAL_POS_ZERO)
+	if abs_x == 0 then
+		local out: [128]u8
+		local o: u32 = 0
+		out[0] = 0x30
+		o = 1
+		if has_f and f > 0 then
+			out[1] = 0x2E
+			o = 2
+			for _ in 0 ..< (f as u64) do
+				out[o as u64] = 0x30
+				o += 1
+			end
+		end
+		out[o as u64] = 0x65
+		out[(o + 1) as u64] = 0x2B
+		out[(o + 2) as u64] = 0x30
+		o += 3
+		return core.val_from_str(core.str_new_latin1(vm, &out[0] as *const u8, o))
+	end
+
+	if not has_f then
+		// Shortest representation via Ryū
+		local raw: [64]u8
+		local rlen, ok = fmtf.write_f64_shortest(abs_x, &raw[0], 64)
+		if not ok or rlen == 0 then
+			return core.val_from_str(core.str_intern_cstr(vm, "0e+0"))
+		end
+		local digs: [32]u8
+		local ndig: u32 = 0
+		local p: u64 = 0
+		while p < (rlen as u64) do
+			local c = raw[p]
+			if c == 0x65 or c == 0x45 then
+				break
+			elseif c >= 0x30 and c <= 0x39 then
+				if ndig < 32 then
+					digs[ndig as u64] = c
+					ndig += 1
+				end
+			end
+			p += 1
+		end
+		local first_nz: u32 = 0
+		while first_nz < ndig and digs[first_nz as u64] == 0x30 do
+			first_nz += 1
+		end
+		local last_nz = ndig
+		while last_nz > first_nz and digs[(last_nz - 1) as u64] == 0x30 do
+			last_nz -= 1
+		end
+		local e10 = _f64_floor_log10(abs_x)
+		local mark0 = core.gc_root_mark(vm)
+		local ds = core.str_new_latin1(vm, ((&digs[0] as u64) + (first_nz as u64)) as *const u8, last_nz - first_nz)
+		core.gc_root_push_str(vm, ds)
+		local out_s = _format_exp_from_digits(vm, neg, ds, e10)
+		core.gc_root_restore(vm, mark0)
+		return core.val_from_str(out_s)
+	end
+
+	local mark = core.gc_root_mark(vm)
+	local ds, e10 = _f64_sig_digits(vm, abs_x, f + 1)
+	core.gc_root_push_str(vm, ds)
+	local res = _format_exp_from_digits(vm, neg, ds, e10)
+	core.gc_root_restore(vm, mark)
+	return core.val_from_str(res)
+end
+
+// Number.prototype.toPrecision(precision)
+function _num_to_prec(vm: *core.VmState, x: u64, prec: u32): u64
+	local abs_x = x & F64_ABS_MASK
+	local neg = rt.f64_cmp_lt(x, core.VAL_POS_ZERO)
+	if abs_x == 0 then
+		local out: [128]u8
+		local o: u32 = 0
+		out[0] = 0x30
+		o = 1
+		if prec > 1 then
+			out[1] = 0x2E
+			o = 2
+			for _ in 1 ..< (prec as u64) do
+				out[o as u64] = 0x30
+				o += 1
+			end
+		end
+		return core.val_from_str(core.str_new_latin1(vm, &out[0] as *const u8, o))
+	end
+
+	local mark = core.gc_root_mark(vm)
+	local ds, e10 = _f64_sig_digits(vm, abs_x, prec)
+	core.gc_root_push_str(vm, ds)
+
+	if e10 < -6 or e10 >= (prec as i32) then
+		local res = _format_exp_from_digits(vm, neg, ds, e10)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_str(res)
+	end
+
+	local out: [160]u8
+	local o: u32 = 0
+	if neg then
+		out[0] = 0x2D
+		o = 1
+	end
+	if e10 == (prec as i32) - 1 then
+		for i in 0 ..< (ds.len as u64) do
+			out[o as u64] = core.str_code_unit(ds, i as u32) as u8
+			o += 1
+		end
+	elseif e10 >= 0 then
+		local int_digs = (e10 + 1) as u32
+		for i in 0 ..< (int_digs as u64) do
+			out[o as u64] = core.str_code_unit(ds, i as u32) as u8
+			o += 1
+		end
+		out[o as u64] = 0x2E
+		o += 1
+		for i in (int_digs as u64) ..< (ds.len as u64) do
+			out[o as u64] = core.str_code_unit(ds, i as u32) as u8
+			o += 1
+		end
+	else
+		out[o as u64] = 0x30
+		o += 1
+		out[o as u64] = 0x2E
+		o += 1
+		local lz = (0 - e10) - 1
+		for _ in 0 ..< (lz as u64) do
+			out[o as u64] = 0x30
+			o += 1
+		end
+		for i in 0 ..< (ds.len as u64) do
+			out[o as u64] = core.str_code_unit(ds, i as u32) as u8
+			o += 1
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	return core.val_from_str(core.str_new_latin1(vm, &out[0] as *const u8, o))
+end
+
+// ============================================================================
+// 3. BigInt String Parsing & Conversion Helpers (ECMA-262 StringToBigInt / ToBigInt)
+// ============================================================================
+
+function _string_to_bigint(vm: *core.VmState, s: *core.JsString): (*core.JsBigInt, bool)
+	local st: u32 = 0
+	local en: u32 = s.len
+	while st < en and jstr.is_js_whitespace(core.str_code_unit(s, st)) do
+		st += 1
+	end
+	while en > st and jstr.is_js_whitespace(core.str_code_unit(s, en - 1)) do
+		en -= 1
+	end
+	if st == en then
+		return bi.bigint_zero(vm), true
+	end
+	local n = en - st
+	// ECMA-262: sign is NOT allowed before 0x / 0o / 0b!
+	local c0 = core.str_code_unit(s, st)
+	if (c0 == 0x2B or c0 == 0x2D) and n >= 3 then
+		if core.str_code_unit(s, st + 1) == 0x30 then
+			local c2 = core.str_code_unit(s, st + 2)
+			if c2 == 0x78 or c2 == 0x58 or c2 == 0x6F or c2 == 0x4F or c2 == 0x62 or c2 == 0x42 then
+				return 0 as *core.JsBigInt, false
+			end
+		end
+	end
+
+	// Fast path: Latin-1 string with all ASCII bytes
+	if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		for i in 0 ..< (n as u64) do
+			if s.data[(st as u64) + i] > 0x7F then
+				return 0 as *core.JsBigInt, false
+			end
+		end
+		local b, ok = bi.bigint_parse(vm, ((s.data as u64) + (st as u64)) as *const u8, n as u64, 0)
+		return b, ok
+	end
+
+	// UTF-16 string: verify all code units are ASCII and copy to temp buffer
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_str(vm, s)
+	local buf = core.raw_alloc(vm, n as u64)
+	if (buf as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsBigInt, true
+	end
+	for i in 0 ..< (n as u64) do
+		local cu = core.str_code_unit(s, st + (i as u32))
+		if cu > 0x7F then
+			core.raw_free(vm, buf)
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsBigInt, false
+		end
+		buf[i] = cu as u8
+	end
+	local b, ok = bi.bigint_parse(vm, buf as *const u8, n as u64, 0)
+	core.raw_free(vm, buf)
+	core.gc_root_restore(vm, mark)
+	return b, ok
+end
+
+// ECMA-262 ToBigInt(argument) (throws TypeError for Number/undefined/null/Symbol, SyntaxError for bad string)
+function _val_to_bigint(vm: *core.VmState, v: u64): (*core.JsBigInt, bool)
+	local prim = obj.val_to_primitive(vm, v, obj.HINT_NUMBER)
+	if prim == core.VAL_EXCEPTION then
+		return 0 as *core.JsBigInt, false
+	end
+	if core.val_is_bigint(prim) then
+		return core.val_as_bigint(prim), true
+	end
+	if prim == core.VAL_TRUE then
+		return bi.bigint_from_u64(vm, 1), true
+	end
+	if prim == core.VAL_FALSE then
+		return bi.bigint_zero(vm), true
+	end
+	if core.val_is_str(prim) then
+		local b, ok = _string_to_bigint(vm, core.val_as_str(prim))
+		if not ok then
+			obj.throw_syntax_error(vm, "Cannot convert string to a BigInt")
+			return 0 as *core.JsBigInt, false
+		end
+		if (b as u64) == 0 then
+			return 0 as *core.JsBigInt, false
+		end
+		return b, true
+	end
+	obj.throw_type_error(vm, "Cannot convert value to a BigInt")
+	return 0 as *core.JsBigInt, false
+end
+
+// ECMA-262 ToIndex(value) for BigInt.asIntN / BigInt.asUintN
+function _val_to_index(vm: *core.VmState, v: u64): (u64, bool)
+	if v == core.VAL_UNDEFINED then
+		return 0, true
+	end
+	local iv, ok = _to_int_or_inf(vm, v)
+	if not ok then
+		return 0, false
+	end
+	// Max safe integer = 9007199254740991 (2^53 - 1)
+	if iv < 0 or iv > 9007199254740991 then
+		obj.throw_range_error(vm, "Invalid bit width index")
+		return 0, false
+	end
+	return iv as u64, true
+end
+
+// ============================================================================
+// 4. Math Helpers (Exact ECMA-262 Edge Cases & Extended Transcendentals)
+// ============================================================================
+
+// Check if finite f64 `bits` is an odd integer
+function _f64_is_odd_int(bits: u64): bool
+	if not _f64_is_finite(bits) then
+		return false
+	end
+	local tr = rt.f64_trunc(bits)
+	if not rt.f64_cmp_eq(tr, bits) then
+		return false
+	end
+	local abs_b = bits & F64_ABS_MASK
+	// Any f64 >= 2^53 is necessarily even (LSB has weight >= 2)
+	if rt.f64_cmp_ge(abs_b, 0x4340000000000000) then
+		return false
+	end
+	local iv = rt.f64_to_u64(abs_b)
+	return (iv & 1) ~= 0
+end
+
+// High-accuracy exp(x) - 1 (Kahan formula + Taylor for tiny |x|)
+function _math_expm1_bits(x: u64): u64
+	if _f64_is_nan(x) or _f64_is_zero(x) or x == core.VAL_POS_INF then
+		return x
+	end
+	if x == core.VAL_NEG_INF then
+		return F64_NEG_ONE
+	end
+	local ax = x & F64_ABS_MASK
+	// |x| < 1e-5 (0x3EE4F8B588E368F1) -> 4-term Taylor series
+	if rt.f64_cmp_lt(ax, 0x3EE4F8B588E368F1) then
+		local x2 = rt.f64_mul(x, x)
+		local x3 = rt.f64_mul(x2, x)
+		// x + x^2/2 + x^3/6
+		local t2 = rt.f64_mul(x2, F64_HALF)
+		local t3 = rt.f64_div(x3, 0x4018000000000000) // / 6.0
+		return rt.f64_add(x, rt.f64_add(t2, t3))
+	end
+	local u = rt.f64_exp(x)
+	if rt.f64_cmp_lt(ax, F64_HALF) then
+		if rt.f64_cmp_eq(u, core.VAL_ONE_F64) then
+			return x
+		end
+		local um1 = rt.f64_sub(u, core.VAL_ONE_F64)
+		return rt.f64_div(rt.f64_mul(um1, x), rt.f64_log(u))
+	end
+	return rt.f64_sub(u, core.VAL_ONE_F64)
+end
+
+// High-accuracy log(1 + x) (Kahan formula)
+function _math_log1p_bits(x: u64): u64
+	if _f64_is_nan(x) or _f64_is_zero(x) or x == core.VAL_POS_INF then
+		return x
+	end
+	if rt.f64_cmp_lt(x, F64_NEG_ONE) then
+		return core.VAL_NAN
+	end
+	if rt.f64_cmp_eq(x, F64_NEG_ONE) then
+		return core.VAL_NEG_INF
+	end
+	local ax = x & F64_ABS_MASK
+	if rt.f64_cmp_lt(ax, 0x3E45798EE2308C3A) then // |x| < 1e-8
+		local half_x2 = rt.f64_mul(F64_HALF, rt.f64_mul(x, x))
+		return rt.f64_sub(x, half_x2)
+	end
+	local u = rt.f64_add(core.VAL_ONE_F64, x)
+	if rt.f64_cmp_eq(u, core.VAL_ONE_F64) then
+		return x
+	end
+	local um1 = rt.f64_sub(u, core.VAL_ONE_F64)
+	return rt.f64_mul(rt.f64_log(u), rt.f64_div(x, um1))
+end
+
+// ECMA-262 Math.round(x)
+function _math_round_bits(x: u64): u64
+	if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
+		return x
+	end
+	local ax = x & F64_ABS_MASK
+	if rt.f64_cmp_ge(ax, F64_TWO_POW_52) then
+		return x
+	end
+	local neg = (x & F64_SIGN_BIT) ~= 0
+	local fl = rt.f64_floor(x)
+	local diff = rt.f64_sub(x, fl)
+	if rt.f64_cmp_ge(diff, F64_HALF) then
+		local res = rt.f64_add(fl, core.VAL_ONE_F64)
+		if _f64_is_zero(res) and neg then
+			return core.VAL_NEG_ZERO
+		end
+		return res
+	end
+	if _f64_is_zero(fl) and neg then
+		return core.VAL_NEG_ZERO
+	end
+	return fl
+end
+
+// ECMA-262 Math.pow(base, exp) with all special cases exact
+function _math_pow_bits(base: u64, exp: u64): u64
+	if _f64_is_nan(exp) then
+		return core.VAL_NAN
+	end
+	if _f64_is_zero(exp) then
+		return core.VAL_ONE_F64
+	end
+	if _f64_is_nan(base) then
+		return core.VAL_NAN
+	end
+	local abase = base & F64_ABS_MASK
+	local bneg = (base & F64_SIGN_BIT) ~= 0
+	local eneg = (exp & F64_SIGN_BIT) ~= 0
+
+	if exp == core.VAL_POS_INF or exp == core.VAL_NEG_INF then
+		if rt.f64_cmp_eq(abase, core.VAL_ONE_F64) then
+			return core.VAL_NAN
+		end
+		local gt1 = rt.f64_cmp_gt(abase, core.VAL_ONE_F64)
+		if exp == core.VAL_POS_INF then
+			if gt1 then return core.VAL_POS_INF end
+			return core.VAL_POS_ZERO
+		else
+			if gt1 then return core.VAL_POS_ZERO end
+			return core.VAL_POS_INF
+		end
+	end
+
+	if base == core.VAL_POS_INF then
+		if eneg then return core.VAL_POS_ZERO end
+		return core.VAL_POS_INF
+	end
+	if base == core.VAL_NEG_INF then
+		local odd = _f64_is_odd_int(exp)
+		if eneg then
+			if odd then return core.VAL_NEG_ZERO end
+			return core.VAL_POS_ZERO
+		else
+			if odd then return core.VAL_NEG_INF end
+			return core.VAL_POS_INF
+		end
+	end
+
+	if _f64_is_zero(base) then
+		local odd = _f64_is_odd_int(exp)
+		if not bneg then
+			if eneg then return core.VAL_POS_INF end
+			return core.VAL_POS_ZERO
+		else
+			if eneg then
+				if odd then return core.VAL_NEG_INF end
+				return core.VAL_POS_INF
+			else
+				if odd then return core.VAL_NEG_ZERO end
+				return core.VAL_POS_ZERO
+			end
+		end
+	end
+
+	if bneg then
+		local tr = rt.f64_trunc(exp)
+		if not rt.f64_cmp_eq(tr, exp) then
+			return core.VAL_NAN
+		end
+		local mag = rt.f64_pow(abase, exp)
+		if _f64_is_odd_int(exp) then
+			return _f64_neg(mag)
+		end
+		return mag
+	end
+
+	return rt.f64_pow(base, exp)
+end
+
+// ECMA-262 Math.atan2(y, x) with all signed-zero & infinity edge cases
+function _math_atan2_bits(y: u64, x: u64): u64
+	if _f64_is_nan(y) or _f64_is_nan(x) then
+		return core.VAL_NAN
+	end
+	local yneg = (y & F64_SIGN_BIT) ~= 0
+	local xneg = (x & F64_SIGN_BIT) ~= 0
+	if _f64_is_zero(y) then
+		if xneg then
+			if yneg then return _f64_neg(F64_MATH_PI) end
+			return F64_MATH_PI
+		end
+		return y
+	end
+	if y == core.VAL_POS_INF or y == core.VAL_NEG_INF then
+		if x == core.VAL_POS_INF then
+			if yneg then return _f64_neg(F64_QUARTER_PI) end
+			return F64_QUARTER_PI
+		elseif x == core.VAL_NEG_INF then
+			if yneg then return _f64_neg(F64_THREE_QUARTER_PI) end
+			return F64_THREE_QUARTER_PI
+		else
+			if yneg then return _f64_neg(F64_HALF_PI) end
+			return F64_HALF_PI
+		end
+	end
+	if x == core.VAL_POS_INF then
+		if yneg then return core.VAL_NEG_ZERO end
+		return core.VAL_POS_ZERO
+	end
+	if x == core.VAL_NEG_INF then
+		if yneg then return _f64_neg(F64_MATH_PI) end
+		return F64_MATH_PI
+	end
+	if _f64_is_zero(x) then
+		if yneg then return _f64_neg(F64_HALF_PI) end
+		return F64_HALF_PI
+	end
+	return rt.f64_atan2(y, x)
+end
+
+// ECMA-262 Math.f16round(x) using std/math_f16.asm (exact RNE without double-rounding)
+function _math_f16round_bits(x: u64): u64
+	if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
+		return x
+	end
+	local f32b = rt.f64_to_f32_bits(x)
+	// Prevent f64 -> f32 -> f16 double rounding on exact f16 halfway points
+	local abs_f32 = f32b & 0x7FFFFFFF
+	if abs_f32 > 0 and abs_f32 < 0x7F800000 then
+		local back = rt.f64_from_f32_bits(f32b)
+		if back ~= x then
+			local abs_back = back & F64_ABS_MASK
+			local abs_x = x & F64_ABS_MASK
+			if rt.f64_cmp_lt(abs_back, abs_x) then
+				// Rounded down in f32: set sticky LSB so f32_to_f16 sees > halfway
+				f32b = f32b | 1
+			elseif (f32b & 1) == 0 then
+				// Rounded up to an even f32 value (possibly exact f16 halfway): nudge down 1 f32 ULP
+				f32b -= 1
+			end
+		end
+	end
+	local h16 = mf16.f32_to_f16_bits(f32b)
+	local out32 = mf16.f16_to_f32_bits(h16)
+	return rt.f64_from_f32_bits(out32)
+end
+
+// ES2025 Math.sumPrecise(items) — Shewchuk exact adaptive floating-point expansion
+function _math_sum_precise(vm: *core.VmState, items: u64): u64
+	if items == core.VAL_UNDEFINED or items == core.VAL_NULL then
+		return obj.throw_type_error(vm, "Math.sumPrecise requires an iterable")
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, items)
+
+	local sym_it = core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64])
+	local iter_fn = obj.val_get_prop(vm, items, sym_it)
+	if iter_fn == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if not obj.val_is_callable(iter_fn) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Math.sumPrecise argument is not iterable")
+	end
+	local iter = core.vm_call(vm, iter_fn, items, 0 as *u64, 0)
+	if iter == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if not core.val_is_obj(iter) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Iterator result is not an object")
+	end
+	local iter_obj = core.val_as_obj(iter)
+	core.gc_root_push_obj(vm, iter_obj)
+	local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
+	local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
+	local k_val = core.val_from_str(core.str_intern_cstr(vm, "value"))
+	local next_fn = obj.obj_get(vm, iter_obj, k_next, iter)
+	if next_fn == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if not obj.val_is_callable(next_fn) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Iterator next is not callable")
+	end
+	core.gc_root_push(vm, next_fn)
+
+	// Growable Shewchuk partial sums array
+	local pcap: u32 = 32
+	local plen: u32 = 0
+	local partials = core.raw_alloc(vm, (pcap as u64) * 8) as *u64
+	if (partials as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+
+	local has_nan = false
+	local has_pos_inf = false
+	local has_neg_inf = false
+	local has_pos_zero = false
+
+	while true do
+		local imark = core.gc_root_mark(vm)
+		local step = core.vm_call(vm, next_fn, iter, 0 as *u64, 0)
+		if step == core.VAL_EXCEPTION then
+			core.raw_free(vm, partials as *u8)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if not core.val_is_obj(step) then
+			core.raw_free(vm, partials as *u8)
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "Iterator step is not an object")
+		end
+		core.gc_root_push(vm, step)
+		local so = core.val_as_obj(step)
+		local dv = obj.obj_get(vm, so, k_done, step)
+		if dv == core.VAL_EXCEPTION then
+			core.raw_free(vm, partials as *u8)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if obj.val_to_boolean(dv) then
+			core.gc_root_restore(vm, imark)
+			break
+		end
+		local elem = obj.obj_get(vm, so, k_val, step)
+		core.gc_root_restore(vm, imark)
+		if elem == core.VAL_EXCEPTION then
+			core.raw_free(vm, partials as *u8)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if not core.val_is_number(elem) then
+			core.raw_free(vm, partials as *u8)
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "Math.sumPrecise requires all elements to be numbers")
+		end
+		local x = core.val_as_f64_bits(elem)
+		if _f64_is_nan(x) then
+			has_nan = true
+		elseif x == core.VAL_POS_INF then
+			has_pos_inf = true
+		elseif x == core.VAL_NEG_INF then
+			has_neg_inf = true
+		elseif x == core.VAL_POS_ZERO then
+			has_pos_zero = true
+		elseif x == core.VAL_NEG_ZERO then
+			// -0 contributes nothing to finite sum and leaves sign -0 if all -0
+		elseif not has_nan and not has_pos_inf and not has_neg_inf then
+			// TwoSum insertion into non-overlapping partials
+			local cur = x
+			local w: u32 = 0
+			for i in 0 ..< (plen as u64) do
+				local y = partials[i]
+				local a = cur
+				local b = y
+				if rt.f64_cmp_lt(a & F64_ABS_MASK, b & F64_ABS_MASK) then
+					a = y
+					b = cur
+				end
+				local hi = rt.f64_add(a, b)
+				local lo = rt.f64_sub(b, rt.f64_sub(hi, a))
+				if not _f64_is_zero(lo) then
+					partials[w as u64] = lo
+					w += 1
+				end
+				cur = hi
+			end
+			if w >= pcap then
+				local ncap = pcap * 2
+				local np = core.raw_realloc(vm, partials as *u8, (pcap as u64) * 8, (ncap as u64) * 8) as *u64
+				if (np as u64) == 0 then
+					core.raw_free(vm, partials as *u8)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				partials = np
+				pcap = ncap
+			end
+			if not _f64_is_zero(cur) then
+				partials[w as u64] = cur
+				w += 1
+			else
+				has_pos_zero = true
+			end
+			plen = w
+		end
+	end
+
+	local res: u64 = core.VAL_NEG_ZERO
+	if has_nan or (has_pos_inf and has_neg_inf) then
+		res = core.VAL_NAN
+	elseif has_pos_inf then
+		res = core.VAL_POS_INF
+	elseif has_neg_inf then
+		res = core.VAL_NEG_INF
+	elseif plen == 0 then
+		if has_pos_zero then
+			res = core.VAL_POS_ZERO
+		else
+			res = core.VAL_NEG_ZERO
+		end
+	else
+		// Sum partials from largest to smallest (Shewchuk exact rounding)
+		local n = plen
+		local hi = partials[(n - 1) as u64]
+		local lo: u64 = core.VAL_POS_ZERO
+		local k = n - 1
+		while k > 0 do
+			k -= 1
+			local y = partials[k as u64]
+			local s = rt.f64_add(hi, y)
+			lo = rt.f64_sub(y, rt.f64_sub(s, hi))
+			hi = s
+			if not _f64_is_zero(lo) then
+				if k > 0 then
+					local prev = partials[(k - 1) as u64]
+					// Tie-breaking check when lo is exact half-ULP
+					if (rt.f64_cmp_lt(lo, core.VAL_POS_ZERO) and rt.f64_cmp_lt(prev, core.VAL_POS_ZERO)) or (rt.f64_cmp_gt(lo, core.VAL_POS_ZERO) and rt.f64_cmp_gt(prev, core.VAL_POS_ZERO)) then
+						local adj = rt.f64_mul(lo, F64_TWO)
+						local s2 = rt.f64_add(hi, adj)
+						if rt.f64_cmp_eq(rt.f64_sub(s2, hi), adj) then
+							hi = s2
+						end
+					end
+				end
+				break
+			end
+		end
+		res = hi
+	end
+
+	core.raw_free(vm, partials as *u8)
+	core.gc_root_restore(vm, mark)
+	return core.val_from_number_bits(res)
+end
+
+// ============================================================================
+// 5. Init Number, BigInt & Math Built-ins on Global Object
+// ============================================================================
+
+export function init_builtin_num(vm: *core.VmState)
+	local g = vm.global_obj
+	local mark = core.gc_root_mark(vm)
+
+	// ---- Number & Number.prototype ----
+	vm.num_proto.aux_val = core.val_from_i32(0)
+	local num_ctor = obj.fn_new_native(vm, NAT_NUM_CTOR, "Number", 1, true)
+	core.gc_root_push_obj(vm, num_ctor)
+	obj.obj_define_cstr(vm, num_ctor, "prototype", core.val_from_obj(vm.num_proto), 0)
+	obj.obj_define_cstr(vm, vm.num_proto, "constructor", core.val_from_obj(num_ctor), core.ATTR_WC)
+
+	// Number static constants (all non-writable, non-enumerable, non-configurable)
+	obj.obj_define_cstr(vm, num_ctor, "EPSILON", core.val_from_f64_bits(F64_EPSILON), 0)
+	obj.obj_define_cstr(vm, num_ctor, "MAX_SAFE_INTEGER", core.val_from_f64_bits(F64_MAX_SAFE_INT), 0)
+	obj.obj_define_cstr(vm, num_ctor, "MIN_SAFE_INTEGER", core.val_from_f64_bits(F64_MIN_SAFE_INT), 0)
+	obj.obj_define_cstr(vm, num_ctor, "MAX_VALUE", core.val_from_f64_bits(F64_MAX_VALUE), 0)
+	obj.obj_define_cstr(vm, num_ctor, "MIN_VALUE", core.val_from_f64_bits(F64_MIN_VALUE), 0)
+	obj.obj_define_cstr(vm, num_ctor, "NaN", core.VAL_NAN, 0)
+	obj.obj_define_cstr(vm, num_ctor, "POSITIVE_INFINITY", core.VAL_POS_INF, 0)
+	obj.obj_define_cstr(vm, num_ctor, "NEGATIVE_INFINITY", core.VAL_NEG_INF, 0)
+
+	// Number static methods
+	_add_method(vm, num_ctor, "isNaN", NAT_NUM_IS_NAN, 1)
+	_add_method(vm, num_ctor, "isFinite", NAT_NUM_IS_FINITE, 1)
+	_add_method(vm, num_ctor, "isInteger", NAT_NUM_IS_INTEGER, 1)
+	_add_method(vm, num_ctor, "isSafeInteger", NAT_NUM_IS_SAFE_INT, 1)
+	_add_method(vm, num_ctor, "parseInt", NAT_NUM_PARSE_INT, 2)
+	_add_method(vm, num_ctor, "parseFloat", NAT_NUM_PARSE_FLOAT, 1)
+
+	// Number.prototype methods
+	_add_method(vm, vm.num_proto, "toString", NAT_NUM_P_TO_STR, 1)
+	_add_method(vm, vm.num_proto, "valueOf", NAT_NUM_P_VAL_OF, 0)
+	_add_method(vm, vm.num_proto, "toFixed", NAT_NUM_P_TO_FIXED, 1)
+	_add_method(vm, vm.num_proto, "toExponential", NAT_NUM_P_TO_EXP, 1)
+	_add_method(vm, vm.num_proto, "toPrecision", NAT_NUM_P_TO_PREC, 1)
+	_add_method(vm, vm.num_proto, "toLocaleString", NAT_NUM_P_TO_LOCALE, 0)
+
+	obj.obj_define_cstr(vm, g, "Number", core.val_from_obj(num_ctor), core.ATTR_WC)
+
+	// ---- BigInt & BigInt.prototype ----
+	local bi_ctor = obj.fn_new_native(vm, NAT_BIGINT_CTOR, "BigInt", 1, false)
+	core.gc_root_push_obj(vm, bi_ctor)
+	obj.obj_define_cstr(vm, bi_ctor, "prototype", core.val_from_obj(vm.bigint_proto), 0)
+	obj.obj_define_cstr(vm, vm.bigint_proto, "constructor", core.val_from_obj(bi_ctor), core.ATTR_WC)
+	_add_method(vm, bi_ctor, "asIntN", NAT_BIGINT_AS_INT_N, 2)
+	_add_method(vm, bi_ctor, "asUintN", NAT_BIGINT_AS_UINT_N, 2)
+	_add_method(vm, vm.bigint_proto, "toString", NAT_BIGINT_P_TO_STR, 0)
+	_add_method(vm, vm.bigint_proto, "valueOf", NAT_BIGINT_P_VAL_OF, 0)
+	_add_method(vm, vm.bigint_proto, "toLocaleString", NAT_BIGINT_P_TO_LOCALE, 0)
+	local sym_tag = core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64])
+	obj.obj_define_data(vm, vm.bigint_proto, sym_tag, core.val_from_str(core.str_intern_cstr(vm, "BigInt")), core.ATTR_C)
+
+	obj.obj_define_cstr(vm, g, "BigInt", core.val_from_obj(bi_ctor), core.ATTR_WC)
+
+	// ---- Math Object ----
+	local math_obj = obj.obj_new(vm, vm.obj_proto)
+	core.gc_root_push_obj(vm, math_obj)
+
+	// Math constants (non-writable, non-enumerable, non-configurable)
+	obj.obj_define_cstr(vm, math_obj, "E", core.val_from_f64_bits(F64_MATH_E), 0)
+	obj.obj_define_cstr(vm, math_obj, "LN10", core.val_from_f64_bits(F64_MATH_LN10), 0)
+	obj.obj_define_cstr(vm, math_obj, "LN2", core.val_from_f64_bits(F64_MATH_LN2), 0)
+	obj.obj_define_cstr(vm, math_obj, "LOG2E", core.val_from_f64_bits(F64_MATH_LOG2E), 0)
+	obj.obj_define_cstr(vm, math_obj, "LOG10E", core.val_from_f64_bits(F64_MATH_LOG10E), 0)
+	obj.obj_define_cstr(vm, math_obj, "PI", core.val_from_f64_bits(F64_MATH_PI), 0)
+	obj.obj_define_cstr(vm, math_obj, "SQRT1_2", core.val_from_f64_bits(F64_MATH_SQRT1_2), 0)
+	obj.obj_define_cstr(vm, math_obj, "SQRT2", core.val_from_f64_bits(F64_MATH_SQRT2), 0)
+	obj.obj_define_data(vm, math_obj, sym_tag, core.val_from_str(core.str_intern_cstr(vm, "Math")), core.ATTR_C)
+
+	// All ES1..ES2025 Math methods
+	_add_method(vm, math_obj, "abs", NAT_MATH_ABS, 1)
+	_add_method(vm, math_obj, "acos", NAT_MATH_ACOS, 1)
+	_add_method(vm, math_obj, "acosh", NAT_MATH_ACOSH, 1)
+	_add_method(vm, math_obj, "asin", NAT_MATH_ASIN, 1)
+	_add_method(vm, math_obj, "asinh", NAT_MATH_ASINH, 1)
+	_add_method(vm, math_obj, "atan", NAT_MATH_ATAN, 1)
+	_add_method(vm, math_obj, "atanh", NAT_MATH_ATANH, 1)
+	_add_method(vm, math_obj, "atan2", NAT_MATH_ATAN2, 2)
+	_add_method(vm, math_obj, "cbrt", NAT_MATH_CBRT, 1)
+	_add_method(vm, math_obj, "ceil", NAT_MATH_CEIL, 1)
+	_add_method(vm, math_obj, "clz32", NAT_MATH_CLZ32, 1)
+	_add_method(vm, math_obj, "cos", NAT_MATH_COS, 1)
+	_add_method(vm, math_obj, "cosh", NAT_MATH_COSH, 1)
+	_add_method(vm, math_obj, "exp", NAT_MATH_EXP, 1)
+	_add_method(vm, math_obj, "expm1", NAT_MATH_EXPM1, 1)
+	_add_method(vm, math_obj, "floor", NAT_MATH_FLOOR, 1)
+	_add_method(vm, math_obj, "fround", NAT_MATH_FROUND, 1)
+	_add_method(vm, math_obj, "f16round", NAT_MATH_F16ROUND, 1)
+	_add_method(vm, math_obj, "hypot", NAT_MATH_HYPOT, 2)
+	_add_method(vm, math_obj, "imul", NAT_MATH_IMUL, 2)
+	_add_method(vm, math_obj, "log", NAT_MATH_LOG, 1)
+	_add_method(vm, math_obj, "log1p", NAT_MATH_LOG1P, 1)
+	_add_method(vm, math_obj, "log10", NAT_MATH_LOG10, 1)
+	_add_method(vm, math_obj, "log2", NAT_MATH_LOG2, 1)
+	_add_method(vm, math_obj, "max", NAT_MATH_MAX, 2)
+	_add_method(vm, math_obj, "min", NAT_MATH_MIN, 2)
+	_add_method(vm, math_obj, "pow", NAT_MATH_POW, 2)
+	_add_method(vm, math_obj, "random", NAT_MATH_RANDOM, 0)
+	_add_method(vm, math_obj, "round", NAT_MATH_ROUND, 1)
+	_add_method(vm, math_obj, "sign", NAT_MATH_SIGN, 1)
+	_add_method(vm, math_obj, "sin", NAT_MATH_SIN, 1)
+	_add_method(vm, math_obj, "sinh", NAT_MATH_SINH, 1)
+	_add_method(vm, math_obj, "sqrt", NAT_MATH_SQRT, 1)
+	_add_method(vm, math_obj, "tan", NAT_MATH_TAN, 1)
+	_add_method(vm, math_obj, "tanh", NAT_MATH_TANH, 1)
+	_add_method(vm, math_obj, "trunc", NAT_MATH_TRUNC, 1)
+	_add_method(vm, math_obj, "sumPrecise", NAT_MATH_SUM_PRECISE, 1)
+
+	obj.obj_define_cstr(vm, g, "Math", core.val_from_obj(math_obj), core.ATTR_WC)
+
+	core.gc_root_restore(vm, mark)
+end
+
+// ============================================================================
+// 6. Native Dispatch (IDs 100..199)
+// ============================================================================
+
+export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
+	local nid = native_id
+
+	// ========================================================================
+	// Number Constructor & Static Methods (100..109)
+	// ========================================================================
+	if nid == NAT_NUM_CTOR then
+		local nv: u64 = core.val_from_i32(0)
+		if argc > 0 then
+			local prim = obj.val_to_numeric(vm, argv[0])
+			if prim == core.VAL_EXCEPTION then
+				return core.VAL_EXCEPTION
+			end
+			if core.val_is_bigint(prim) then
+				nv = core.val_from_number_bits(bi.bigint_to_f64_bits(core.val_as_bigint(prim)))
+			else
+				nv = prim
+			end
+		end
+		if is_ctor ~= 0 then
+			local no = core.obj_alloc(vm, vm.num_proto, core.CLS_NUMBER, 0)
+			if (no as u64) == 0 then
+				return core.VAL_EXCEPTION
+			end
+			no.aux_val = nv
+			return core.val_from_obj(no)
+		end
+		return nv
+
+	elseif nid == NAT_NUM_IS_NAN then
+		local v = _arg(argv, argc, 0)
+		return core.val_from_bool(core.val_is_f64(v) and _f64_is_nan(v))
+
+	elseif nid == NAT_NUM_IS_FINITE then
+		local v = _arg(argv, argc, 0)
+		if core.val_is_int32(v) then
+			return core.VAL_TRUE
+		end
+		if core.val_is_f64(v) then
+			return core.val_from_bool(_f64_is_finite(v))
+		end
+		return core.VAL_FALSE
+
+	elseif nid == NAT_NUM_IS_INTEGER then
+		local v = _arg(argv, argc, 0)
+		if core.val_is_int32(v) then
+			return core.VAL_TRUE
+		end
+		if not core.val_is_f64(v) or not _f64_is_finite(v) then
+			return core.VAL_FALSE
+		end
+		return core.val_from_bool(rt.f64_cmp_eq(rt.f64_trunc(v), v))
+
+	elseif nid == NAT_NUM_IS_SAFE_INT then
+		local v = _arg(argv, argc, 0)
+		if core.val_is_int32(v) then
+			return core.VAL_TRUE
+		end
+		if not core.val_is_f64(v) or not _f64_is_finite(v) then
+			return core.VAL_FALSE
+		end
+		if not rt.f64_cmp_eq(rt.f64_trunc(v), v) then
+			return core.VAL_FALSE
+		end
+		return core.val_from_bool(rt.f64_cmp_le(v & F64_ABS_MASK, F64_MAX_SAFE_INT))
+
+	elseif nid == NAT_NUM_PARSE_INT then
+		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
+		if (s as u64) == 0 then
+			return core.VAL_EXCEPTION
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local rad: i32 = 0
+		if argc > 1 and argv[1] ~= core.VAL_UNDEFINED then
+			local r, ok = obj.val_to_int32(vm, argv[1])
+			if not ok then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			rad = r
+		end
+		local bits = jstr.js_parse_int(s, rad)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_number_bits(bits)
+
+	elseif nid == NAT_NUM_PARSE_FLOAT then
+		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
+		if (s as u64) == 0 then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_number_bits(jstr.js_parse_float(s))
+
+	// ========================================================================
+	// Number.prototype Methods (110..119)
+	// ========================================================================
+	elseif nid == NAT_NUM_P_VAL_OF then
+		local x, ok = _this_number_bits(vm, this_val)
+		if not ok then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_number_bits(x)
+
+	elseif nid == NAT_NUM_P_TO_STR or nid == NAT_NUM_P_TO_LOCALE then
+		local x, ok = _this_number_bits(vm, this_val)
+		if not ok then
+			return core.VAL_EXCEPTION
+		end
+		local rad: u32 = 10
+		if nid == NAT_NUM_P_TO_STR and argc > 0 and argv[0] ~= core.VAL_UNDEFINED then
+			local rv, rok = _to_int_or_inf(vm, argv[0])
+			if not rok then
+				return core.VAL_EXCEPTION
+			end
+			if rv < 2 or rv > 36 then
+				return obj.throw_range_error(vm, "toString() radix must be between 2 and 36")
+			end
+			rad = rv as u32
+		end
+		local s = jstr.f64_to_str_radix(vm, x, rad)
+		if (s as u64) == 0 then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_str(s)
+
+	elseif nid == NAT_NUM_P_TO_FIXED then
+		local x, ok = _this_number_bits(vm, this_val)
+		if not ok then
+			return core.VAL_EXCEPTION
+		end
+		local f: i64 = 0
+		if argc > 0 and argv[0] ~= core.VAL_UNDEFINED then
+			local fv, fok = _to_int_or_inf(vm, argv[0])
+			if not fok then
+				return core.VAL_EXCEPTION
+			end
+			f = fv
+		end
+		if f < 0 or f > 100 then
+			return obj.throw_range_error(vm, "toFixed() digits argument must be between 0 and 100")
+		end
+		return _num_to_fixed(vm, x, f as u32)
+
+	elseif nid == NAT_NUM_P_TO_EXP then
+		local x, ok = _this_number_bits(vm, this_val)
+		if not ok then
+			return core.VAL_EXCEPTION
+		end
+		local has_f = argc > 0 and argv[0] ~= core.VAL_UNDEFINED
+		local f: i64 = 0
+		if has_f then
+			local fv, fok = _to_int_or_inf(vm, argv[0])
+			if not fok then
+				return core.VAL_EXCEPTION
+			end
+			f = fv
+		end
+		if not _f64_is_finite(x) then
+			return core.val_from_str(jstr.f64_to_str_base10(vm, x))
+		end
+		if f < 0 or f > 100 then
+			return obj.throw_range_error(vm, "toExponential() digits argument must be between 0 and 100")
+		end
+		return _num_to_exp(vm, x, has_f, f as u32)
+
+	elseif nid == NAT_NUM_P_TO_PREC then
+		local x, ok = _this_number_bits(vm, this_val)
+		if not ok then
+			return core.VAL_EXCEPTION
+		end
+		if argc == 0 or argv[0] == core.VAL_UNDEFINED then
+			return core.val_from_str(jstr.f64_to_str_base10(vm, x))
+		end
+		local pv, pok = _to_int_or_inf(vm, argv[0])
+		if not pok then
+			return core.VAL_EXCEPTION
+		end
+		if not _f64_is_finite(x) then
+			return core.val_from_str(jstr.f64_to_str_base10(vm, x))
+		end
+		if pv < 1 or pv > 100 then
+			return obj.throw_range_error(vm, "toPrecision() argument must be between 1 and 100")
+		end
+		return _num_to_prec(vm, x, pv as u32)
+
+	// ========================================================================
+	// BigInt Constructor, Static & Prototype Methods (120..129)
+	// ========================================================================
+	elseif nid == NAT_BIGINT_CTOR then
+		if is_ctor ~= 0 then
+			return obj.throw_type_error(vm, "BigInt is not a constructor")
+		end
+		local prim = obj.val_to_primitive(vm, _arg(argv, argc, 0), obj.HINT_NUMBER)
+		if prim == core.VAL_EXCEPTION then
+			return core.VAL_EXCEPTION
+		end
+		if core.val_is_bigint(prim) then
+			return prim
+		end
+		if core.val_is_number(prim) then
+			local bits = core.val_as_f64_bits(prim)
+			local b, ok = bi.bigint_from_f64_bits(vm, bits)
+			if not ok then
+				return obj.throw_range_error(vm, "The number cannot be converted to a BigInt because it is not an integer")
+			end
+			if (b as u64) == 0 then
+				return core.VAL_EXCEPTION
+			end
+			return core.val_from_bigint(b)
+		end
+		if prim == core.VAL_TRUE then
+			local b = bi.bigint_from_u64(vm, 1)
+			if (b as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_bigint(b)
+		end
+		if prim == core.VAL_FALSE then
+			local b = bi.bigint_zero(vm)
+			if (b as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_bigint(b)
+		end
+		if core.val_is_str(prim) then
+			local b, ok = _string_to_bigint(vm, core.val_as_str(prim))
+			if not ok then
+				return obj.throw_syntax_error(vm, "Cannot convert string to a BigInt")
+			end
+			if (b as u64) == 0 then
+				return core.VAL_EXCEPTION
+			end
+			return core.val_from_bigint(b)
+		end
+		return obj.throw_type_error(vm, "Cannot convert value to a BigInt")
+
+	elseif nid == NAT_BIGINT_AS_INT_N or nid == NAT_BIGINT_AS_UINT_N then
+		local bits, ok_idx = _val_to_index(vm, _arg(argv, argc, 0))
+		if not ok_idx then
+			return core.VAL_EXCEPTION
+		end
+		local b, ok_bi = _val_to_bigint(vm, _arg(argv, argc, 1))
+		if not ok_bi then
+			return core.VAL_EXCEPTION
+		end
+		local res = 0 as *core.JsBigInt
+		if nid == NAT_BIGINT_AS_INT_N then
+			res = bi.bigint_as_int_n(vm, bits, b)
+		else
+			res = bi.bigint_as_uint_n(vm, bits, b)
+		end
+		if (res as u64) == 0 then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_bigint(res)
+
+	elseif nid == NAT_BIGINT_P_VAL_OF then
+		local b, ok = _this_bigint(vm, this_val)
+		if not ok then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_bigint(b)
+
+	elseif nid == NAT_BIGINT_P_TO_STR or nid == NAT_BIGINT_P_TO_LOCALE then
+		local b, ok = _this_bigint(vm, this_val)
+		if not ok then
+			return core.VAL_EXCEPTION
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, core.val_from_bigint(b))
+		local rad: u32 = 10
+		if nid == NAT_BIGINT_P_TO_STR and argc > 0 and argv[0] ~= core.VAL_UNDEFINED then
+			local rv, rok = _to_int_or_inf(vm, argv[0])
+			if not rok then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if rv < 2 or rv > 36 then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_range_error(vm, "toString() radix must be between 2 and 36")
+			end
+			rad = rv as u32
+		end
+		local s = bi.bigint_to_string(vm, b, rad)
+		core.gc_root_restore(vm, mark)
+		if (s as u64) == 0 then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_str(s)
+
+	// ========================================================================
+	// Math Methods (130..169)
+	// ========================================================================
+	elseif nid == NAT_MATH_RANDOM then
+		return core.val_from_number_bits(core.vm_random_f64_bits(vm))
+
+	elseif nid == NAT_MATH_IMUL then
+		local a, ok_a = obj.val_to_uint32(vm, _arg(argv, argc, 0))
+		if not ok_a then return core.VAL_EXCEPTION end
+		local b, ok_b = obj.val_to_uint32(vm, _arg(argv, argc, 1))
+		if not ok_b then return core.VAL_EXCEPTION end
+		return core.val_from_i32((a * b) as i32)
+
+	elseif nid == NAT_MATH_CLZ32 then
+		local n, ok_n = obj.val_to_uint32(vm, _arg(argv, argc, 0))
+		if not ok_n then return core.VAL_EXCEPTION end
+		if n == 0 then
+			return core.val_from_i32(32)
+		end
+		local cnt: i32 = 0
+		local v = n
+		if (v & 0xFFFF0000) == 0 then cnt += 16; v <<= 16 end
+		if (v & 0xFF000000) == 0 then cnt += 8; v <<= 8 end
+		if (v & 0xF0000000) == 0 then cnt += 4; v <<= 4 end
+		if (v & 0xC0000000) == 0 then cnt += 2; v <<= 2 end
+		if (v & 0x80000000) == 0 then cnt += 1 end
+		return core.val_from_i32(cnt)
+
+	elseif nid == NAT_MATH_MIN then
+		if argc == 0 then
+			return core.VAL_POS_INF
+		end
+		local best = core.VAL_POS_INF
+		local any_nan = false
+		for i in 0 ..< (argc as u64) do
+			local x, ok = obj.val_to_number_bits(vm, argv[i])
+			if not ok then
+				return core.VAL_EXCEPTION
+			end
+			if _f64_is_nan(x) then
+				any_nan = true
+			elseif not any_nan then
+				if rt.f64_cmp_lt(x, best) then
+					best = x
+				elseif x == core.VAL_NEG_ZERO and best == core.VAL_POS_ZERO then
+					best = core.VAL_NEG_ZERO
+				end
+			end
+		end
+		if any_nan then
+			return core.VAL_NAN
+		end
+		return core.val_from_number_bits(best)
+
+	elseif nid == NAT_MATH_MAX then
+		if argc == 0 then
+			return core.VAL_NEG_INF
+		end
+		local best = core.VAL_NEG_INF
+		local any_nan = false
+		for i in 0 ..< (argc as u64) do
+			local x, ok = obj.val_to_number_bits(vm, argv[i])
+			if not ok then
+				return core.VAL_EXCEPTION
+			end
+			if _f64_is_nan(x) then
+				any_nan = true
+			elseif not any_nan then
+				if rt.f64_cmp_gt(x, best) then
+					best = x
+				elseif x == core.VAL_POS_ZERO and best == core.VAL_NEG_ZERO then
+					best = core.VAL_POS_ZERO
+				end
+			end
+		end
+		if any_nan then
+			return core.VAL_NAN
+		end
+		return core.val_from_number_bits(best)
+
+	elseif nid == NAT_MATH_HYPOT then
+		if argc == 0 then
+			return core.val_from_i32(0)
+		end
+		// Coerce all args first; Infinity overrides NaN per ECMA-262!
+		local has_inf = false
+		local has_nan = false
+		local max_abs = core.VAL_POS_ZERO
+		local stack_vals: [16]u64
+		local vals: *u64 = &stack_vals[0]
+		local heap_vals = false
+		if argc > 16 then
+			vals = core.raw_alloc(vm, (argc as u64) * 8) as *u64
+			if (vals as u64) == 0 then
+				return core.VAL_EXCEPTION
+			end
+			heap_vals = true
+		end
+		for i in 0 ..< (argc as u64) do
+			local x, ok = obj.val_to_number_bits(vm, argv[i])
+			if not ok then
+				if heap_vals then core.raw_free(vm, vals as *u8) end
+				return core.VAL_EXCEPTION
+			end
+			if x == core.VAL_POS_INF or x == core.VAL_NEG_INF then
+				has_inf = true
+				vals[i] = core.VAL_POS_INF
+			elseif _f64_is_nan(x) then
+				has_nan = true
+				vals[i] = core.VAL_NAN
+			else
+				local ax = x & F64_ABS_MASK
+				vals[i] = ax
+				if rt.f64_cmp_gt(ax, max_abs) then
+					max_abs = ax
+				end
+			end
+		end
+		local res = core.VAL_POS_ZERO
+		if has_inf then
+			res = core.VAL_POS_INF
+		elseif has_nan then
+			res = core.VAL_NAN
+		elseif not _f64_is_zero(max_abs) then
+			if argc == 2 then
+				res = rt.f64_hypot(vals[0], vals[1])
+			else
+				// Overflow/underflow-safe scaled sum of squares with Kahan compensation
+				local sum = core.VAL_POS_ZERO
+				local comp = core.VAL_POS_ZERO
+				for i in 0 ..< (argc as u64) do
+					local q = rt.f64_div(vals[i], max_abs)
+					local sq = rt.f64_mul(q, q)
+					local y = rt.f64_sub(sq, comp)
+					local t = rt.f64_add(sum, y)
+					comp = rt.f64_sub(rt.f64_sub(t, sum), y)
+					sum = t
+				end
+				res = rt.f64_mul(max_abs, rt.f64_sqrt(sum))
+			end
+		end
+		if heap_vals then
+			core.raw_free(vm, vals as *u8)
+		end
+		return core.val_from_number_bits(res)
+
+	elseif nid == NAT_MATH_POW then
+		local bx, ok_b = obj.val_to_number_bits(vm, _arg(argv, argc, 0))
+		if not ok_b then return core.VAL_EXCEPTION end
+		local ex, ok_e = obj.val_to_number_bits(vm, _arg(argv, argc, 1))
+		if not ok_e then return core.VAL_EXCEPTION end
+		return core.val_from_number_bits(_math_pow_bits(bx, ex))
+
+	elseif nid == NAT_MATH_ATAN2 then
+		local y, ok_y = obj.val_to_number_bits(vm, _arg(argv, argc, 0))
+		if not ok_y then return core.VAL_EXCEPTION end
+		local x, ok_x = obj.val_to_number_bits(vm, _arg(argv, argc, 1))
+		if not ok_x then return core.VAL_EXCEPTION end
+		return core.val_from_number_bits(_math_atan2_bits(y, x))
+
+	elseif nid == NAT_MATH_SUM_PRECISE then
+		return _math_sum_precise(vm, _arg(argv, argc, 0))
+
+	elseif nid >= NAT_MATH_ABS and nid <= NAT_MATH_TRUNC then
+		// Single-argument Math.* methods
+		local x, ok = obj.val_to_number_bits(vm, _arg(argv, argc, 0))
+		if not ok then
+			return core.VAL_EXCEPTION
+		end
+		local res = core.VAL_NAN
+
+		if nid == NAT_MATH_ABS then
+			if _f64_is_nan(x) then
+				res = core.VAL_NAN
+			else
+				res = x & F64_ABS_MASK
+			end
+		elseif nid == NAT_MATH_SIGN then
+			if _f64_is_nan(x) or _f64_is_zero(x) then
+				res = x
+			elseif (x & F64_SIGN_BIT) ~= 0 then
+				res = F64_NEG_ONE
+			else
+				res = core.VAL_ONE_F64
+			end
+		elseif nid == NAT_MATH_FLOOR then
+			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
+				res = x
+			else
+				res = rt.f64_floor(x)
+			end
+		elseif nid == NAT_MATH_CEIL then
+			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
+				res = x
+			else
+				res = rt.f64_ceil(x)
+				if _f64_is_zero(res) and (x & F64_SIGN_BIT) ~= 0 then
+					res = core.VAL_NEG_ZERO
+				end
+			end
+		elseif nid == NAT_MATH_TRUNC then
+			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
+				res = x
+			else
+				res = rt.f64_trunc(x)
+				if _f64_is_zero(res) and (x & F64_SIGN_BIT) ~= 0 then
+					res = core.VAL_NEG_ZERO
+				end
+			end
+		elseif nid == NAT_MATH_ROUND then
+			res = _math_round_bits(x)
+		elseif nid == NAT_MATH_SQRT then
+			if _f64_is_nan(x) or _f64_is_zero(x) or x == core.VAL_POS_INF then
+				res = x
+			elseif (x & F64_SIGN_BIT) ~= 0 then
+				res = core.VAL_NAN
+			else
+				res = rt.f64_sqrt(x)
+			end
+		elseif nid == NAT_MATH_CBRT then
+			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
+				res = x
+			else
+				res = rt.f64_cbrt(x)
+			end
+		elseif nid == NAT_MATH_FROUND then
+			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
+				res = x
+			else
+				res = rt.f64_from_f32_bits(rt.f64_to_f32_bits(x))
+			end
+		elseif nid == NAT_MATH_F16ROUND then
+			res = _math_f16round_bits(x)
+		elseif nid == NAT_MATH_SIN then
+			if _f64_is_nan(x) or not _f64_is_finite(x) then
+				res = core.VAL_NAN
+			elseif _f64_is_zero(x) then
+				res = x
+			else
+				res = rt.f64_sin(x)
+			end
+		elseif nid == NAT_MATH_COS then
+			if _f64_is_nan(x) or not _f64_is_finite(x) then
+				res = core.VAL_NAN
+			elseif _f64_is_zero(x) then
+				res = core.VAL_ONE_F64
+			else
+				res = rt.f64_cos(x)
+			end
+		elseif nid == NAT_MATH_TAN then
+			if _f64_is_nan(x) or not _f64_is_finite(x) then
+				res = core.VAL_NAN
+			elseif _f64_is_zero(x) then
+				res = x
+			else
+				res = rt.f64_tan(x)
+			end
+		elseif nid == NAT_MATH_ASIN then
+			if _f64_is_nan(x) or rt.f64_cmp_gt(x & F64_ABS_MASK, core.VAL_ONE_F64) then
+				res = core.VAL_NAN
+			elseif _f64_is_zero(x) then
+				res = x
+			else
+				res = rt.f64_asin(x)
+			end
+		elseif nid == NAT_MATH_ACOS then
+			if _f64_is_nan(x) or rt.f64_cmp_gt(x & F64_ABS_MASK, core.VAL_ONE_F64) then
+				res = core.VAL_NAN
+			elseif rt.f64_cmp_eq(x, core.VAL_ONE_F64) then
+				res = core.VAL_POS_ZERO
+			else
+				res = rt.f64_acos(x)
+			end
+		elseif nid == NAT_MATH_ATAN then
+			if _f64_is_nan(x) or _f64_is_zero(x) then
+				res = x
+			elseif x == core.VAL_POS_INF then
+				res = F64_HALF_PI
+			elseif x == core.VAL_NEG_INF then
+				res = _f64_neg(F64_HALF_PI)
+			else
+				res = rt.f64_atan(x)
+			end
+		elseif nid == NAT_MATH_EXP then
+			if _f64_is_nan(x) or x == core.VAL_POS_INF then
+				res = x
+			elseif x == core.VAL_NEG_INF then
+				res = core.VAL_POS_ZERO
+			elseif _f64_is_zero(x) then
+				res = core.VAL_ONE_F64
+			else
+				res = rt.f64_exp(x)
+			end
+		elseif nid == NAT_MATH_EXPM1 then
+			res = _math_expm1_bits(x)
+		elseif nid == NAT_MATH_LOG then
+			if _f64_is_nan(x) or x == core.VAL_POS_INF then
+				res = x
+			elseif _f64_is_zero(x) then
+				res = core.VAL_NEG_INF
+			elseif (x & F64_SIGN_BIT) ~= 0 then
+				res = core.VAL_NAN
+			elseif rt.f64_cmp_eq(x, core.VAL_ONE_F64) then
+				res = core.VAL_POS_ZERO
+			else
+				res = rt.f64_log(x)
+			end
+		elseif nid == NAT_MATH_LOG1P then
+			res = _math_log1p_bits(x)
+		elseif nid == NAT_MATH_LOG10 then
+			if _f64_is_nan(x) or x == core.VAL_POS_INF then
+				res = x
+			elseif _f64_is_zero(x) then
+				res = core.VAL_NEG_INF
+			elseif (x & F64_SIGN_BIT) ~= 0 then
+				res = core.VAL_NAN
+			elseif rt.f64_cmp_eq(x, core.VAL_ONE_F64) then
+				res = core.VAL_POS_ZERO
+			else
+				// Check exact IEEE-754 integer powers of 10 (10^1 .. 10^22) for bit-exact results
+				local p10 = 0x4024000000000000 // 10.0
+				local matched_p10 = false
+				local k10: i64 = 1
+				while k10 <= 22 do
+					if rt.f64_cmp_eq(x, p10) then
+						res = rt.f64_from_i64(k10)
+						matched_p10 = true
+						break
+					end
+					p10 = rt.f64_mul(p10, 0x4024000000000000)
+					k10 += 1
+				end
+				if not matched_p10 then
+					res = rt.f64_div(rt.f64_log(x), F64_MATH_LN10)
+				end
+			end
+		elseif nid == NAT_MATH_LOG2 then
+			if _f64_is_nan(x) or x == core.VAL_POS_INF then
+				res = x
+			elseif _f64_is_zero(x) then
+				res = core.VAL_NEG_INF
+			elseif (x & F64_SIGN_BIT) ~= 0 then
+				res = core.VAL_NAN
+			elseif rt.f64_cmp_eq(x, core.VAL_ONE_F64) then
+				res = core.VAL_POS_ZERO
+			else
+				res = rt.f64_log2(x)
+			end
+		elseif nid == NAT_MATH_SINH then
+			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
+				res = x
+			else
+				local ax = x & F64_ABS_MASK
+				local mag = core.VAL_POS_ZERO
+				if rt.f64_cmp_lt(ax, core.VAL_ONE_F64) then
+					local t = _math_expm1_bits(ax)
+					mag = rt.f64_mul(F64_HALF, rt.f64_add(t, rt.f64_div(t, rt.f64_add(t, core.VAL_ONE_F64))))
+				elseif rt.f64_cmp_gt(ax, 0x408633CE8FB9F87E) then // > 710.47586...
+					mag = core.VAL_POS_INF
+				elseif rt.f64_cmp_gt(ax, 0x4036000000000000) then // > 22.0
+					mag = rt.f64_exp(rt.f64_sub(ax, F64_MATH_LN2))
+				else
+					local ep = rt.f64_exp(ax)
+					local em = rt.f64_div(core.VAL_ONE_F64, ep)
+					mag = rt.f64_mul(F64_HALF, rt.f64_sub(ep, em))
+				end
+				if (x & F64_SIGN_BIT) ~= 0 then
+					res = _f64_neg(mag)
+				else
+					res = mag
+				end
+			end
+		elseif nid == NAT_MATH_COSH then
+			if _f64_is_nan(x) then
+				res = core.VAL_NAN
+			elseif _f64_is_zero(x) then
+				res = core.VAL_ONE_F64
+			elseif not _f64_is_finite(x) then
+				res = core.VAL_POS_INF
+			else
+				local ax = x & F64_ABS_MASK
+				if rt.f64_cmp_gt(ax, 0x408633CE8FB9F87E) then // > 710.47586...
+					res = core.VAL_POS_INF
+				elseif rt.f64_cmp_gt(ax, 0x4036000000000000) then // > 22.0
+					res = rt.f64_exp(rt.f64_sub(ax, F64_MATH_LN2))
+				else
+					local ep = rt.f64_exp(ax)
+					local em = rt.f64_div(core.VAL_ONE_F64, ep)
+					res = rt.f64_mul(F64_HALF, rt.f64_add(ep, em))
+				end
+			end
+		elseif nid == NAT_MATH_TANH then
+			if _f64_is_nan(x) or _f64_is_zero(x) then
+				res = x
+			elseif x == core.VAL_POS_INF then
+				res = core.VAL_ONE_F64
+			elseif x == core.VAL_NEG_INF then
+				res = F64_NEG_ONE
+			else
+				res = rt.f64_tanh(x)
+			end
+		elseif nid == NAT_MATH_ASINH then
+			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
+				res = x
+			else
+				local ax = x & F64_ABS_MASK
+				local mag = core.VAL_POS_ZERO
+				if rt.f64_cmp_gt(ax, 0x4197D78400000000) then // > 1e8
+					mag = rt.f64_add(rt.f64_log(ax), F64_MATH_LN2)
+				elseif rt.f64_cmp_lt(ax, 0x3F1A36E2EB1C432D) then // < 1e-4
+					local ax2 = rt.f64_mul(ax, ax)
+					local denom = rt.f64_add(core.VAL_ONE_F64, rt.f64_sqrt(rt.f64_add(core.VAL_ONE_F64, ax2)))
+					mag = _math_log1p_bits(rt.f64_add(ax, rt.f64_div(ax2, denom)))
+				else
+					local sq = rt.f64_sqrt(rt.f64_add(rt.f64_mul(ax, ax), core.VAL_ONE_F64))
+					mag = rt.f64_log(rt.f64_add(ax, sq))
+				end
+				if (x & F64_SIGN_BIT) ~= 0 then
+					res = _f64_neg(mag)
+				else
+					res = mag
+				end
+			end
+		elseif nid == NAT_MATH_ACOSH then
+			if _f64_is_nan(x) or rt.f64_cmp_lt(x, core.VAL_ONE_F64) then
+				res = core.VAL_NAN
+			elseif rt.f64_cmp_eq(x, core.VAL_ONE_F64) then
+				res = core.VAL_POS_ZERO
+			elseif x == core.VAL_POS_INF then
+				res = core.VAL_POS_INF
+			elseif rt.f64_cmp_gt(x, 0x4197D78400000000) then // > 1e8
+				res = rt.f64_add(rt.f64_log(x), F64_MATH_LN2)
+			elseif rt.f64_cmp_lt(x, F64_TWO) then
+				local t = rt.f64_sub(x, core.VAL_ONE_F64)
+				local inner = rt.f64_add(rt.f64_mul(F64_TWO, t), rt.f64_mul(t, t))
+				res = _math_log1p_bits(rt.f64_add(t, rt.f64_sqrt(inner)))
+			else
+				local sq = rt.f64_sqrt(rt.f64_sub(rt.f64_mul(x, x), core.VAL_ONE_F64))
+				res = rt.f64_log(rt.f64_add(x, sq))
+			end
+		elseif nid == NAT_MATH_ATANH then
+			if _f64_is_nan(x) or _f64_is_zero(x) then
+				res = x
+			else
+				local ax = x & F64_ABS_MASK
+				if rt.f64_cmp_gt(ax, core.VAL_ONE_F64) then
+					res = core.VAL_NAN
+				elseif rt.f64_cmp_eq(ax, core.VAL_ONE_F64) then
+					if (x & F64_SIGN_BIT) ~= 0 then
+						res = core.VAL_NEG_INF
+					else
+						res = core.VAL_POS_INF
+					end
+				else
+					local frac = rt.f64_div(rt.f64_mul(F64_TWO, ax), rt.f64_sub(core.VAL_ONE_F64, ax))
+					local mag = rt.f64_mul(F64_HALF, _math_log1p_bits(frac))
+					if (x & F64_SIGN_BIT) ~= 0 then
+						res = _f64_neg(mag)
+					else
+						res = mag
+					end
+				end
+			end
+		end
+
+		return core.val_from_number_bits(res)
+	end
+
+	return core.VAL_UNDEFINED
+end
+
+end

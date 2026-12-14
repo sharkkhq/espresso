@@ -21,28 +21,102 @@ else
   CODESIGN = @true
 endif
 
-CORE_ASM := espresso/core.asm
+ESPRESSO_ASM := \
+	espresso/core.asm \
+	espresso/str.asm \
+	espresso/bigint.asm \
+	espresso/lexer.asm \
+	espresso/parser.asm \
+	espresso/regex.asm \
+	espresso/date.asm \
+	espresso/obj.asm \
+	espresso/comp.asm \
+	espresso/builtin_core.asm \
+	espresso/builtin_num.asm \
+	espresso/builtin_str.asm \
+	espresso/builtin_arr.asm \
+	espresso/builtin_coll.asm \
+	espresso/builtin_bin.asm \
+	espresso/vm.asm
 
-.PHONY: all hydro check test test-m0 test-m0-arm64 exe clean
+ESPRESSO_DEPS := espresso/lib.asm espresso/rt.asm $(ESPRESSO_ASM)
 
-all: hydro check test exe
+.PHONY: all hydro cli check test test-m0 test-m0-arm64 test-conformance test-conformance-arm64 exe clean
+
+all: hydro check cli test exe
 
 $(BUILD_DIR):
 	@mkdir -p $(BUILD_DIR)
 
-hydro: $(CORE_ASM) tests/m0_core_test.asm
+hydro: $(ESPRESSO_ASM) tests/m0_core_test.asm
 
 espresso/core.asm: src/core.hydro espresso/rt.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/str.asm: src/str.hydro espresso/core.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/bigint.asm: src/bigint.hydro espresso/core.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/lexer.asm: src/lexer.hydro espresso/core.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/parser.asm: src/parser.hydro espresso/core.asm espresso/lexer.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/regex.asm: src/regex.hydro espresso/core.asm espresso/str.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/date.asm: src/date.hydro espresso/core.asm espresso/str.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/obj.asm: src/obj.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/comp.asm: src/comp.hydro espresso/core.asm espresso/lexer.asm espresso/parser.asm espresso/bigint.asm espresso/str.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/builtin_core.asm: src/builtin_core.hydro espresso/core.asm espresso/str.asm espresso/obj.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/builtin_num.asm: src/builtin_num.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/obj.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/builtin_str.asm: src/builtin_str.hydro espresso/core.asm espresso/str.asm espresso/regex.asm espresso/obj.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/builtin_arr.asm: src/builtin_arr.hydro espresso/core.asm espresso/str.asm espresso/obj.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/builtin_coll.asm: src/builtin_coll.hydro espresso/core.asm espresso/str.asm espresso/obj.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/builtin_bin.asm: src/builtin_bin.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/vm.asm: src/vm.hydro $(filter-out espresso/vm.asm,$(ESPRESSO_ASM))
 	$(HYDRO) compile -t portable $< -o $@
 
 tests/m0_core_test.asm: tests/m0_core_test.hydro espresso/core.asm
 	$(HYDRO) compile -t portable $< -o $@
 
-$(BUILD_DIR)/smoke_test_x64: tests/smoke_test.asm espresso/lib.asm espresso/rt.asm $(CORE_ASM) tests/m0_core_test.asm | $(BUILD_DIR)
+# Standalone cross-OS CLI binaries
+cli: $(BUILD_DIR)/espresso_x64 $(BUILD_DIR)/espresso_a64
+
+$(BUILD_DIR)/espresso_x64: cli/espresso.asm $(ESPRESSO_DEPS) | $(BUILD_DIR)
+	$(SAPPHIRE) build --target sysv_x64 -o $@ cli/espresso.asm
+	@chmod +x $@
+
+$(BUILD_DIR)/espresso_a64: cli/espresso.asm $(ESPRESSO_DEPS) | $(BUILD_DIR)
+	$(SAPPHIRE) build --target aapcs64 -o $@ cli/espresso.asm
+	@chmod +x $@
+
+$(BUILD_DIR)/smoke_test_x64: tests/smoke_test.asm $(ESPRESSO_DEPS) tests/m0_core_test.asm | $(BUILD_DIR)
 	$(SAPPHIRE) build --target sysv_x64 -o $@ tests/smoke_test.asm
 	@chmod +x $@
 
-$(BUILD_DIR)/smoke_test_a64: tests/smoke_test.asm espresso/lib.asm espresso/rt.asm $(CORE_ASM) tests/m0_core_test.asm | $(BUILD_DIR)
+$(BUILD_DIR)/smoke_test_a64: tests/smoke_test.asm $(ESPRESSO_DEPS) tests/m0_core_test.asm | $(BUILD_DIR)
 	$(SAPPHIRE) build --target aapcs64 -o $@ tests/smoke_test.asm
 	@chmod +x $@
 
@@ -52,19 +126,25 @@ test-m0: $(BUILD_DIR)/smoke_test_x64
 test-m0-arm64: $(BUILD_DIR)/smoke_test_a64
 	$(QEMU_A64) ./$(BUILD_DIR)/smoke_test_a64
 
+test-conformance: $(BUILD_DIR)/espresso_x64
+	python3 tests/run_conformance.py --bin ./$(BUILD_DIR)/espresso_x64
+
+test-conformance-arm64: $(BUILD_DIR)/espresso_a64
+	python3 tests/run_conformance.py --bin ./$(BUILD_DIR)/espresso_a64 --qemu $(QEMU_A64)
+
 ifeq ($(HOST_ABI),sysv_x64)
-test: test-m0 test-m0-arm64
+test: test-m0 test-m0-arm64 test-conformance test-conformance-arm64
 else
-test: test-m0-arm64
+test: test-m0-arm64 test-conformance-arm64
 endif
 
-exe: espresso/lib.asm espresso/rt.asm $(CORE_ASM) tests/exe_smoke.asm | $(BUILD_DIR)
+exe: $(ESPRESSO_DEPS) tests/exe_smoke.asm | $(BUILD_DIR)
 	$(SAPPHIRE) build --emit exe --target sysv_x64 --prune -o $(BUILD_DIR)/espresso_smoke_x64.exe tests/exe_smoke.asm
 	$(SAPPHIRE) build --emit exe --target aapcs64  --prune -o $(BUILD_DIR)/espresso_smoke_a64.exe tests/exe_smoke.asm
 
 check: hydro
 	$(SAPPHIRE) check --emit exe --prune --target sysv_x64,aapcs64,darwin_a64 --contracts tests/exe_smoke.asm
-	$(SAPPHIRE) check --target sysv_x64,aapcs64,darwin_a64 --contracts tests/smoke_test.asm
+	$(SAPPHIRE) check --target sysv_x64,aapcs64,darwin_a64 --contracts cli/espresso.asm
 
 clean:
 	rm -rf $(BUILD_DIR)

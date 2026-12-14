@@ -1,0 +1,2230 @@
+// src/obj.hydro — ECMAScript Object Model, Property Descriptors, Dense/Sparse Arrays,
+// Proxy Trap Dispatch, Error Construction & Full ECMA-262 Abstract Operations (ES1..ES2025).
+
+module_version 1, 0, 0
+
+import "espresso/core.asm" as core
+import "espresso/rt.asm" as rt
+import "espresso/str.asm" as jstr
+import "espresso/bigint.asm" as bi
+import "std/mem.asm" as mem
+
+// ---- ToPrimitive Hints ----
+export const HINT_DEFAULT: u32 = 0
+export const HINT_NUMBER:  u32 = 1
+export const HINT_STRING:  u32 = 2
+
+// ---- DefineOwnProperty Presence Masks ----
+export const DESC_HAS_VALUE:        u32 = 1
+export const DESC_HAS_WRITABLE:     u32 = 2
+export const DESC_HAS_GET:          u32 = 4
+export const DESC_HAS_SET:          u32 = 8
+export const DESC_HAS_ENUMERABLE:   u32 = 16
+export const DESC_HAS_CONFIGURABLE: u32 = 32
+export const DESC_FULL_DATA:        u32 = 51 // VALUE | WRITABLE | ENUMERABLE | CONFIGURABLE
+
+// Maximum dense array backing capacity before spilling sparse indices to props
+const DENSE_MAX_GAP: u32 = 1024
+const DENSE_MAX_LEN: u32 = 65536
+
+region text
+
+// ============================================================================
+// 1. Key Helpers & Object / Function / Proxy Constructors
+// ============================================================================
+
+export function key_hash(key: u64): u32
+	if core.val_is_str(key) then
+		local s = core.val_as_str(key)
+		return s.hash
+	end
+	if core.val_is_sym(key) then
+		local sym = core.val_as_sym(key)
+		return ((sym.id * 2654435761) >> 16) as u32
+	end
+	return (key ^ (key >> 32)) as u32
+end
+
+export function key_eq(a: u64, b: u64): bool
+	if a == b then
+		return true
+	end
+	if core.val_is_str(a) and core.val_is_str(b) then
+		return core.str_eq(core.val_as_str(a), core.val_as_str(b))
+	end
+	return false
+end
+
+export function obj_new(vm: *core.VmState, proto: *core.JsObject): *core.JsObject
+	return core.obj_alloc(vm, proto, core.CLS_ORDINARY, 0)
+end
+
+export function arr_new(vm: *core.VmState, init_len: u32): *core.JsObject
+	local arr = core.obj_alloc(vm, vm.arr_proto, core.CLS_ARRAY, core.OBJ_FLAG_IS_ARRAY)
+	if (arr as u64) == 0 then
+		return arr
+	end
+	arr.array_length = init_len
+	if init_len > 0 and init_len <= DENSE_MAX_LEN then
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, arr)
+		local cap = init_len
+		if cap < 4 then
+			cap = 4
+		end
+		local el = core.raw_alloc(vm, (cap as u64) * 8) as *u64
+		core.gc_root_restore(vm, mark)
+		if (el as u64) == 0 then
+			return 0 as *core.JsObject
+		end
+		for i in 0 ..< (cap as u64) do
+			el[i] = core.VAL_HOLE
+		end
+		arr.elems = el
+		arr.elem_len = init_len
+		arr.elem_cap = cap
+	end
+	return arr
+end
+
+export function fn_new_native(vm: *core.VmState, native_id: u32, name_cstr: *const u8, arity: i32, is_ctor: bool): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	local flg: u16 = core.OBJ_FLAG_CALLABLE
+	if is_ctor then
+		flg = flg | core.OBJ_FLAG_CONSTRUCT
+	end
+	local fn_obj = core.obj_alloc(vm, vm.fn_proto, core.CLS_NATIVE_FN, flg)
+	if (fn_obj as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return fn_obj
+	end
+	core.gc_root_push_obj(vm, fn_obj)
+	local fd = core.gc_alloc(vm, sizeof(core.JsFuncData) as u64, core.GC_FUNC_DATA, 0, 0) as *core.JsFuncData
+	if (fd as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	fd.native_id = native_id
+	fd.bound_this = core.VAL_UNDEFINED
+	fn_obj.aux_ptr = fd as *u8
+
+	if (name_cstr as u64) ~= 0 then
+		local nstr = core.str_intern_cstr(vm, name_cstr)
+		obj_define_cstr(vm, fn_obj, "name", core.val_from_str(nstr), core.ATTR_C)
+	end
+	obj_define_cstr(vm, fn_obj, "length", core.val_from_i32(arity), core.ATTR_C)
+	core.gc_root_restore(vm, mark)
+	return fn_obj
+end
+
+export function fn_new_closure(vm: *core.VmState, proto: *core.JsProto, env: *core.JsEnv): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((proto as u64) & core.PTR_MASK))
+	if (env as u64) ~= 0 then
+		core.gc_root_push(vm, core.TAG_INTERNAL | ((env as u64) & core.PTR_MASK))
+	end
+	local flg: u16 = core.OBJ_FLAG_CALLABLE
+	if (proto.flags & core.PROTO_CONSTRUCTOR) ~= 0 then
+		flg = flg | core.OBJ_FLAG_CONSTRUCT
+	end
+	local fn_obj = core.obj_alloc(vm, vm.fn_proto, core.CLS_FUNCTION, flg)
+	if (fn_obj as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return fn_obj
+	end
+	core.gc_root_push_obj(vm, fn_obj)
+	local fd = core.gc_alloc(vm, sizeof(core.JsFuncData) as u64, core.GC_FUNC_DATA, 0, 0) as *core.JsFuncData
+	if (fd as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	fd.proto = proto
+	fd.env = env
+	fd.bound_this = core.VAL_UNDEFINED
+	fn_obj.aux_ptr = fd as *u8
+
+	local nval = core.val_from_str(core.str_intern_cstr(vm, ""))
+	if (proto.name as u64) ~= 0 then
+		nval = core.val_from_str(proto.name)
+	end
+	obj_define_cstr(vm, fn_obj, "name", nval, core.ATTR_C)
+	obj_define_cstr(vm, fn_obj, "length", core.val_from_i32(proto.param_count as i32), core.ATTR_C)
+
+	// Non-arrow, non-async functions get a `.prototype` object (generators get gen_proto)
+	if (proto.flags & core.PROTO_ARROW) == 0 then
+		if (proto.flags & core.PROTO_GENERATOR) ~= 0 then
+			local gproto = obj_new(vm, vm.gen_proto)
+			if (proto.flags & core.PROTO_ASYNC) ~= 0 then
+				gproto = obj_new(vm, vm.async_gen_proto)
+			end
+			obj_define_cstr(vm, fn_obj, "prototype", core.val_from_obj(gproto), core.ATTR_WRITABLE)
+		elseif (proto.flags & core.PROTO_CONSTRUCTOR) ~= 0 then
+			local fproto = obj_new(vm, vm.obj_proto)
+			if (fproto as u64) ~= 0 then
+				core.gc_root_push_obj(vm, fproto)
+				obj_define_cstr(vm, fproto, "constructor", core.val_from_obj(fn_obj), core.ATTR_WC)
+				obj_define_cstr(vm, fn_obj, "prototype", core.val_from_obj(fproto), core.ATTR_WRITABLE)
+			end
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	return fn_obj
+end
+
+export function fn_new_bound(vm: *core.VmState, target: *core.JsObject, bound_this: u64, argv: *u64, argc: u32): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, target)
+	core.gc_root_push(vm, bound_this)
+	for i in 0 ..< (argc as u64) do
+		core.gc_root_push(vm, argv[i])
+	end
+	local flg: u16 = core.OBJ_FLAG_CALLABLE
+	if (target.gc.flags & core.OBJ_FLAG_CONSTRUCT) ~= 0 then
+		flg = flg | core.OBJ_FLAG_CONSTRUCT
+	end
+	local fn_obj = core.obj_alloc(vm, target.proto, core.CLS_BOUND_FN, flg)
+	if (fn_obj as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return fn_obj
+	end
+	core.gc_root_push_obj(vm, fn_obj)
+	local fd = core.gc_alloc(vm, sizeof(core.JsFuncData) as u64, core.GC_FUNC_DATA, 0, 0) as *core.JsFuncData
+	if (fd as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	fd.bound_fn = target
+	fd.bound_this = bound_this
+	fd.bound_argc = argc
+	if argc > 0 then
+		local copy = core.raw_alloc(vm, (argc as u64) * 8) as *u64
+		if (copy as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsObject
+		end
+		mem.copy(copy as *u8, argv as *const u8, ((argc as u64) * 8) as usize)
+		fd.bound_args = copy
+	end
+	fn_obj.aux_ptr = fd as *u8
+	core.gc_root_restore(vm, mark)
+	return fn_obj
+end
+
+export function proxy_new(vm: *core.VmState, target: *core.JsObject, handler: *core.JsObject): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, target)
+	core.gc_root_push_obj(vm, handler)
+	local flg: u16 = 0
+	if (target.gc.flags & core.OBJ_FLAG_CALLABLE) ~= 0 then
+		flg = flg | core.OBJ_FLAG_CALLABLE
+	end
+	if (target.gc.flags & core.OBJ_FLAG_CONSTRUCT) ~= 0 then
+		flg = flg | core.OBJ_FLAG_CONSTRUCT
+	end
+	local px_obj = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_PROXY, flg)
+	if (px_obj as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return px_obj
+	end
+	core.gc_root_push_obj(vm, px_obj)
+	local pd = core.gc_alloc(vm, sizeof(core.JsProxyData) as u64, core.GC_PROXY, 0, 0) as *core.JsProxyData
+	if (pd as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	pd.target = target
+	pd.handler = handler
+	pd.revoked = 0
+	px_obj.aux_ptr = pd as *u8
+	core.gc_root_restore(vm, mark)
+	return px_obj
+end
+
+export function val_is_callable(v: u64): bool
+	if not core.val_is_obj(v) then
+		return false
+	end
+	local o = core.val_as_obj(v)
+	return (o.gc.flags & core.OBJ_FLAG_CALLABLE) ~= 0
+end
+
+export function val_is_constructor(v: u64): bool
+	if not core.val_is_obj(v) then
+		return false
+	end
+	local o = core.val_as_obj(v)
+	return (o.gc.flags & core.OBJ_FLAG_CONSTRUCT) ~= 0
+end
+
+// ============================================================================
+// 2. Error Construction & Throwing
+// ============================================================================
+
+export function make_error_str(vm: *core.VmState, kind: u32, msg: *core.JsString): *core.JsObject
+	local proto = vm.err_proto
+	local name_c: *const u8 = "Error"
+	if kind == core.ERR_TYPE then
+		proto = vm.type_err_proto
+		name_c = "TypeError"
+	elseif kind == core.ERR_REFERENCE then
+		proto = vm.ref_err_proto
+		name_c = "ReferenceError"
+	elseif kind == core.ERR_RANGE then
+		proto = vm.rng_err_proto
+		name_c = "RangeError"
+	elseif kind == core.ERR_SYNTAX then
+		proto = vm.syn_err_proto
+		name_c = "SyntaxError"
+	elseif kind == core.ERR_URI then
+		proto = vm.uri_err_proto
+		name_c = "URIError"
+	elseif kind == core.ERR_EVAL then
+		proto = vm.eval_err_proto
+		name_c = "EvalError"
+	elseif kind == core.ERR_AGGREGATE then
+		proto = vm.agg_err_proto
+		name_c = "AggregateError"
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_str(vm, msg)
+	local err = core.obj_alloc(vm, proto, core.CLS_ERROR, 0)
+	if (err as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return err
+	end
+	core.gc_root_push_obj(vm, err)
+	obj_define_cstr(vm, err, "name", core.val_from_str(core.str_intern_cstr(vm, name_c)), core.ATTR_WC)
+	if (msg as u64) ~= 0 then
+		obj_define_cstr(vm, err, "message", core.val_from_str(msg), core.ATTR_WC)
+	end
+	core.gc_root_restore(vm, mark)
+	return err
+end
+
+export function throw_error_str(vm: *core.VmState, kind: u32, msg: *core.JsString): u64
+	local e = make_error_str(vm, kind, msg)
+	if (e as u64) == 0 then
+		return core.vm_throw_val(vm, core.VAL_UNDEFINED)
+	end
+	return core.vm_throw_val(vm, core.val_from_obj(e))
+end
+
+export function throw_error(vm: *core.VmState, kind: u32, msg_cstr: *const u8): u64
+	local s = core.str_new_cstr(vm, msg_cstr)
+	return throw_error_str(vm, kind, s)
+end
+
+export function throw_type_error(vm: *core.VmState, msg_cstr: *const u8): u64
+	return throw_error(vm, core.ERR_TYPE, msg_cstr)
+end
+
+export function throw_ref_error(vm: *core.VmState, msg_cstr: *const u8): u64
+	return throw_error(vm, core.ERR_REFERENCE, msg_cstr)
+end
+
+export function throw_range_error(vm: *core.VmState, msg_cstr: *const u8): u64
+	return throw_error(vm, core.ERR_RANGE, msg_cstr)
+end
+
+export function throw_syntax_error(vm: *core.VmState, msg_cstr: *const u8): u64
+	return throw_error(vm, core.ERR_SYNTAX, msg_cstr)
+end
+
+// ============================================================================
+// 3. Property Table (Insertion-Ordered + Open-Addressing Hash Index)
+// ============================================================================
+
+function _prop_rebuild_index(vm: *core.VmState, obj: *core.JsObject): bool
+	local cap: u32 = 16
+	while cap < obj.prop_len * 2 do
+		cap *= 2
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, obj)
+	local idx = core.raw_alloc(vm, (cap as u64) * 4) as *u32
+	core.gc_root_restore(vm, mark)
+	if (idx as u64) == 0 then
+		return false
+	end
+	mem.zero(idx as *u8, ((cap as u64) * 4) as usize)
+	local mask = (cap - 1) as u64
+	for i in 0 ..< (obj.prop_len as u64) do
+		local pe = &obj.props[i]
+		if (pe.attrs & core.ATTR_DELETED) == 0 then
+			local slot = (pe.hash as u64) & mask
+			while idx[slot] ~= 0 do
+				slot = (slot + 1) & mask
+			end
+			idx[slot] = (i as u32) + 1
+		end
+	end
+	core.raw_free(vm, obj.prop_index as *u8)
+	obj.prop_index = idx
+	obj.prop_index_cap = cap
+	return true
+end
+
+export function obj_find_own_prop(obj: *core.JsObject, key: u64): i32
+	if obj.prop_live == 0 or (obj.props as u64) == 0 then
+		return -1
+	end
+	local h = key_hash(key)
+	if (obj.prop_index as u64) ~= 0 and obj.prop_index_cap > 0 then
+		local mask = (obj.prop_index_cap - 1) as u64
+		local slot = (h as u64) & mask
+		while true do
+			local ent = obj.prop_index[slot]
+			if ent == 0 then
+				return -1
+			end
+			if ent ~= 0xFFFFFFFF then
+				local idx = ent - 1
+				local pe = &obj.props[idx as u64]
+				if (pe.attrs & core.ATTR_DELETED) == 0 and pe.hash == h and key_eq(pe.key, key) then
+					return idx as i32
+				end
+			end
+			slot = (slot + 1) & mask
+		end
+		return -1
+	end
+	// Small object fast path (<= 8 props): linear scan
+	for i in 0 ..< (obj.prop_len as u64) do
+		local pe = &obj.props[i]
+		if (pe.attrs & core.ATTR_DELETED) == 0 and pe.hash == h and key_eq(pe.key, key) then
+			return i as i32
+		end
+	end
+	return -1
+end
+
+function _prop_append(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64, setter: u64, attrs: u32): bool
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, obj)
+	core.gc_root_push(vm, key)
+	core.gc_root_push(vm, val)
+	core.gc_root_push(vm, setter)
+
+	if obj.prop_len >= obj.prop_cap then
+		// If many deleted entries exist, compact in-place first!
+		if obj.prop_cap >= 8 and obj.prop_live * 2 <= obj.prop_len then
+			local w: u32 = 0
+			for i in 0 ..< (obj.prop_len as u64) do
+				if (obj.props[i].attrs & core.ATTR_DELETED) == 0 then
+					if (w as u64) ~= i then
+						mem.copy((&obj.props[w as u64]) as *u8, (&obj.props[i]) as *const u8, sizeof(core.PropEntry))
+					end
+					w += 1
+				end
+			end
+			obj.prop_len = w
+			if (obj.prop_index as u64) ~= 0 then
+				_prop_rebuild_index(vm, obj)
+			end
+		else
+			local ncap: u32 = 4
+			if obj.prop_cap > 0 then
+				ncap = obj.prop_cap * 2
+			end
+			local np = core.raw_realloc(vm, obj.props as *u8, (obj.prop_cap as u64) * (sizeof(core.PropEntry) as u64), (ncap as u64) * (sizeof(core.PropEntry) as u64))
+			if (np as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			obj.props = np as *core.PropEntry
+			obj.prop_cap = ncap
+		end
+	end
+
+	local h = key_hash(key)
+	local idx = obj.prop_len
+	obj.props[idx as u64].key = key
+	obj.props[idx as u64].val = val
+	obj.props[idx as u64].setter = setter
+	obj.props[idx as u64].attrs = attrs & (~core.ATTR_DELETED)
+	obj.props[idx as u64].hash = h
+	obj.prop_len += 1
+	obj.prop_live += 1
+
+	if obj.prop_len > 8 then
+		if obj.prop_index_cap == 0 or (obj.prop_len * 4) >= (obj.prop_index_cap * 3) then
+			_prop_rebuild_index(vm, obj)
+		else
+			local mask = (obj.prop_index_cap - 1) as u64
+			local slot = (h as u64) & mask
+			while obj.prop_index[slot] ~= 0 and obj.prop_index[slot] ~= 0xFFFFFFFF do
+				slot = (slot + 1) & mask
+			end
+			obj.prop_index[slot] = idx + 1
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	return true
+end
+
+// ============================================================================
+// 4. Dense Array Element Storage + ArraySetLength Invariants
+// ============================================================================
+
+function _elem_ensure(vm: *core.VmState, obj: *core.JsObject, idx: u32): bool
+	if idx < obj.elem_cap then
+		return true
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, obj)
+	local ncap: u32 = 8
+	if obj.elem_cap > 0 then
+		ncap = obj.elem_cap * 2
+	end
+	while ncap <= idx do
+		ncap *= 2
+	end
+	local np = core.raw_realloc(vm, obj.elems as *u8, (obj.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+	core.gc_root_restore(vm, mark)
+	if (np as u64) == 0 then
+		return false
+	end
+	for i in (obj.elem_cap as u64) ..< (ncap as u64) do
+		np[i] = core.VAL_HOLE
+	end
+	obj.elems = np
+	obj.elem_cap = ncap
+	return true
+end
+
+// Migrate a dense element to props (needed when non-default descriptor or getter/setter is defined on it)
+function _elem_promote_to_prop(vm: *core.VmState, obj: *core.JsObject, idx: u32): bool
+	if idx >= obj.elem_len then
+		return true
+	end
+	local ev = obj.elems[idx as u64]
+	if ev == core.VAL_HOLE then
+		return true
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, obj)
+	core.gc_root_push(vm, ev)
+	local kstr = core.str_intern(vm, jstr.i32_to_str(vm, idx as i32))
+	local key = core.val_from_str(kstr)
+	obj.elems[idx as u64] = core.VAL_HOLE
+	local ok = _prop_append(vm, obj, key, ev, core.VAL_UNDEFINED, core.ATTR_WEC)
+	core.gc_root_restore(vm, mark)
+	return ok
+end
+
+// ECMA-262 ArraySetLength (respects non-configurable elements!)
+export function arr_set_length(vm: *core.VmState, arr: *core.JsObject, new_len: u32): bool
+	local old_len = arr.array_length
+	if new_len >= old_len then
+		arr.array_length = new_len
+		return true
+	end
+	// Truncate dense elements [new_len..elem_len)
+	if arr.elem_len > new_len then
+		for i in (new_len as u64) ..< (arr.elem_len as u64) do
+			arr.elems[i] = core.VAL_HOLE
+		end
+		arr.elem_len = new_len
+	end
+	// Delete sparse array-index properties >= new_len, stopping if any is non-configurable!
+	local blocked = false
+	local max_kept: u32 = new_len
+	if (arr.props as u64) ~= 0 then
+		// First check for any non-configurable index >= new_len to find highest surviving index
+		for i in 0 ..< (arr.prop_len as u64) do
+			local pe = &arr.props[i]
+			if (pe.attrs & core.ATTR_DELETED) == 0 and core.val_is_str(pe.key) then
+				local aidx = jstr.str_to_array_index(core.val_as_str(pe.key))
+				if aidx ~= jstr.ARRAY_IDX_NONE and aidx >= new_len then
+					if (pe.attrs & core.ATTR_CONFIGURABLE) == 0 then
+						blocked = true
+						if aidx + 1 > max_kept then
+							max_kept = aidx + 1
+						end
+					end
+				end
+			end
+		end
+		// Delete all configurable indices >= max_kept
+		local deleted_any = false
+		for i in 0 ..< (arr.prop_len as u64) do
+			local pe = &arr.props[i]
+			if (pe.attrs & core.ATTR_DELETED) == 0 and core.val_is_str(pe.key) then
+				local aidx = jstr.str_to_array_index(core.val_as_str(pe.key))
+				if aidx ~= jstr.ARRAY_IDX_NONE and aidx >= max_kept then
+					pe.attrs = pe.attrs | core.ATTR_DELETED
+					pe.val = core.VAL_UNDEFINED
+					pe.setter = core.VAL_UNDEFINED
+					if arr.prop_live > 0 then
+						arr.prop_live -= 1
+					end
+					deleted_any = true
+				end
+			end
+		end
+		if deleted_any and (arr.prop_index as u64) ~= 0 then
+			_prop_rebuild_index(vm, arr)
+		end
+	end
+	arr.array_length = max_kept
+	return not blocked
+end
+
+// ============================================================================
+// 5. Proxy Helpers & Internal Methods ([[Get]], [[Set]], [[DefineOwnProperty]], ...)
+// ============================================================================
+
+function _proxy_check(vm: *core.VmState, px: *core.JsObject): *core.JsProxyData
+	local pd = px.aux_ptr as *core.JsProxyData
+	if (pd as u64) == 0 or pd.revoked ~= 0 then
+		throw_type_error(vm, "Cannot perform operation on a Proxy that has been revoked")
+		return 0 as *core.JsProxyData
+	end
+	return pd
+end
+
+export function obj_get_proto(vm: *core.VmState, obj: *core.JsObject): (*core.JsObject, bool)
+	if obj.gc.aux == core.CLS_PROXY then
+		local pd = _proxy_check(vm, obj)
+		if (pd as u64) == 0 then
+			return 0 as *core.JsObject, false
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, obj)
+		local tkey = core.val_from_str(core.str_intern_cstr(vm, "getPrototypeOf"))
+		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		if trap == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsObject, false
+		end
+		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+			core.gc_root_restore(vm, mark)
+			local rp, rok = obj_get_proto(vm, pd.target)
+			return rp, rok
+		end
+		if not val_is_callable(trap) then
+			throw_type_error(vm, "Proxy trap is not callable")
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsObject, false
+		end
+		local arg0 = core.val_from_obj(pd.target)
+		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &arg0, 1)
+		core.gc_root_restore(vm, mark)
+		if res == core.VAL_EXCEPTION then
+			return 0 as *core.JsObject, false
+		end
+		if res == core.VAL_NULL then
+			return 0 as *core.JsObject, true
+		end
+		if core.val_is_obj(res) then
+			return core.val_as_obj(res), true
+		end
+		throw_type_error(vm, "Proxy getPrototypeOf trap returned non-object")
+		return 0 as *core.JsObject, false
+	end
+	return obj.proto, true
+end
+
+export function obj_set_proto(vm: *core.VmState, obj: *core.JsObject, new_proto: *core.JsObject): (bool, bool)
+	if obj.gc.aux == core.CLS_PROXY then
+		local pd = _proxy_check(vm, obj)
+		if (pd as u64) == 0 then
+			return false, false
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, obj)
+		core.gc_root_push_obj(vm, new_proto)
+		local tkey = core.val_from_str(core.str_intern_cstr(vm, "setPrototypeOf"))
+		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		if trap == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+			core.gc_root_restore(vm, mark)
+			local r1, r2 = obj_set_proto(vm, pd.target, new_proto)
+			return r1, r2
+		end
+		if not val_is_callable(trap) then
+			throw_type_error(vm, "Proxy trap is not callable")
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		local args: [2]u64
+		args[0] = core.val_from_obj(pd.target)
+		if (new_proto as u64) == 0 then
+			args[1] = core.VAL_NULL
+		else
+			args[1] = core.val_from_obj(new_proto)
+		end
+		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &args[0], 2)
+		core.gc_root_restore(vm, mark)
+		if res == core.VAL_EXCEPTION then
+			return false, false
+		end
+		return val_to_boolean(res), true
+	end
+	if obj.proto == new_proto then
+		return true, true
+	end
+	if (obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 then
+		return false, true
+	end
+	// Prototype cycle detection
+	local p = new_proto
+	while (p as u64) ~= 0 do
+		if p == obj then
+			return false, true
+		end
+		if p.gc.aux == core.CLS_PROXY then
+			break
+		end
+		p = p.proto
+	end
+	obj.proto = new_proto
+	return true, true
+end
+
+// Retrieve own property descriptor into `out`. Returns (found, ok_no_exception).
+export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u64, out: *core.PropEntry): (bool, bool)
+	if obj.gc.aux == core.CLS_PROXY then
+		local pd = _proxy_check(vm, obj)
+		if (pd as u64) == 0 then
+			return false, false
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, obj)
+		core.gc_root_push(vm, key)
+		local tkey = core.val_from_str(core.str_intern_cstr(vm, "getOwnPropertyDescriptor"))
+		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		if trap == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+			core.gc_root_restore(vm, mark)
+			local r1, r2 = obj_get_own_prop(vm, pd.target, key, out)
+			return r1, r2
+		end
+		local args: [2]u64
+		args[0] = core.val_from_obj(pd.target)
+		args[1] = key
+		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &args[0], 2)
+		if res == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		if res == core.VAL_UNDEFINED then
+			core.gc_root_restore(vm, mark)
+			return false, true
+		end
+		if not core.val_is_obj(res) then
+			throw_type_error(vm, "Proxy getOwnPropertyDescriptor trap returned non-object")
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		local dobj = core.val_as_obj(res)
+		core.gc_root_push_obj(vm, dobj)
+		out.key = key
+		out.val = obj_get(vm, dobj, core.val_from_str(core.str_intern_cstr(vm, "value")), res)
+		out.setter = core.VAL_UNDEFINED
+		local attrs: u32 = 0
+		local w = obj_get(vm, dobj, core.val_from_str(core.str_intern_cstr(vm, "writable")), res)
+		local e = obj_get(vm, dobj, core.val_from_str(core.str_intern_cstr(vm, "enumerable")), res)
+		local c = obj_get(vm, dobj, core.val_from_str(core.str_intern_cstr(vm, "configurable")), res)
+		if val_to_boolean(w) then attrs |= core.ATTR_WRITABLE end
+		if val_to_boolean(e) then attrs |= core.ATTR_ENUMERABLE end
+		if val_to_boolean(c) then attrs |= core.ATTR_CONFIGURABLE end
+		out.attrs = attrs
+		out.hash = key_hash(key)
+		core.gc_root_restore(vm, mark)
+		return true, true
+	end
+
+	// Array exotic `length` property
+	if (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and core.val_is_str(key) then
+		local ks = core.val_as_str(key)
+		if core.str_eq_ascii(ks, "length", 6) then
+			out.key = key
+			out.val = core.val_from_i64(obj.array_length as i64)
+			out.setter = core.VAL_UNDEFINED
+			// Writable unless frozen (priv_aux bit 1 = length non-writable)
+			if (obj.priv_aux & 1) == 0 then
+				out.attrs = core.ATTR_WRITABLE
+			else
+				out.attrs = 0
+			end
+			out.hash = ks.hash
+			return true, true
+		end
+	end
+
+	// Dense elements fast lookup
+	if core.val_is_str(key) and obj.elem_len > 0 then
+		local aidx = jstr.str_to_array_index(core.val_as_str(key))
+		if aidx ~= jstr.ARRAY_IDX_NONE and aidx < obj.elem_len then
+			local ev = obj.elems[aidx as u64]
+			if ev ~= core.VAL_HOLE then
+				out.key = key
+				out.val = ev
+				out.setter = core.VAL_UNDEFINED
+				out.attrs = core.ATTR_WEC
+				out.hash = core.val_as_str(key).hash
+				return true, true
+			end
+		end
+	end
+
+	// String exotic object character indices & length
+	if obj.gc.aux == core.CLS_STRING and core.val_is_str(obj.aux_val) and core.val_is_str(key) then
+		local prim = core.val_as_str(obj.aux_val)
+		local ks = core.val_as_str(key)
+		if core.str_eq_ascii(ks, "length", 6) then
+			out.key = key
+			out.val = core.val_from_i32(prim.len as i32)
+			out.setter = core.VAL_UNDEFINED
+			out.attrs = 0
+			out.hash = ks.hash
+			return true, true
+		end
+		local sidx = jstr.str_to_array_index(ks)
+		if sidx ~= jstr.ARRAY_IDX_NONE and sidx < prim.len then
+			out.key = key
+			out.val = core.val_from_str(jstr.str_from_char(vm, core.str_code_unit(prim, sidx)))
+			out.setter = core.VAL_UNDEFINED
+			out.attrs = core.ATTR_ENUMERABLE
+			out.hash = ks.hash
+			return true, true
+		end
+	end
+
+	local idx = obj_find_own_prop(obj, key)
+	if idx < 0 then
+		return false, true
+	end
+	mem.copy(out as *u8, (&obj.props[idx as u64]) as *const u8, sizeof(core.PropEntry))
+	return true, true
+end
+
+// ECMA-262 ValidateAndApplyPropertyDescriptor / [[DefineOwnProperty]]
+// Returns (success, ok_no_exception).
+export function obj_define_own_prop(vm: *core.VmState, obj: *core.JsObject, key_in: u64, val: u64, setter: u64, attrs_and_mask: u64): (bool, bool)
+	// Pack attrs in low 32 bits, has_mask in high 32 bits (fits 6-arg Hydro limit!)
+	local attrs = (attrs_and_mask & 0xFFFFFFFF) as u32
+	local mask = (attrs_and_mask >> 32) as u32
+	local key = key_in
+	if core.val_is_str(key) then
+		local mark0 = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, obj)
+		core.gc_root_push(vm, val)
+		core.gc_root_push(vm, setter)
+		key = core.val_from_str(core.str_intern(vm, core.val_as_str(key)))
+		core.gc_root_restore(vm, mark0)
+	end
+
+	// Array exotic `length` handling
+	if (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and core.val_is_str(key) then
+		local ks = core.val_as_str(key)
+		if core.str_eq_ascii(ks, "length", 6) then
+			if (mask & (DESC_HAS_GET | DESC_HAS_SET)) ~= 0 then
+				return false, true
+			end
+			if (mask & DESC_HAS_CONFIGURABLE) ~= 0 and (attrs & core.ATTR_CONFIGURABLE) ~= 0 then
+				return false, true
+			end
+			if (mask & DESC_HAS_ENUMERABLE) ~= 0 and (attrs & core.ATTR_ENUMERABLE) ~= 0 then
+				return false, true
+			end
+			local len_writable = (obj.priv_aux & 1) == 0
+			if (mask & DESC_HAS_VALUE) ~= 0 then
+				local new_u32, ok_u = val_to_uint32(vm, val)
+				if not ok_u then
+					return false, false
+				end
+				local num_bits, ok_n = val_to_number_bits(vm, val)
+				if not ok_n then
+					return false, false
+				end
+				if not rt.f64_cmp_eq(rt.f64_from_u64(new_u32 as u64), num_bits) then
+					throw_range_error(vm, "Invalid array length")
+					return false, false
+				end
+				if not len_writable then
+					if new_u32 ~= obj.array_length then
+						return false, true
+					end
+				else
+					local ok_len = arr_set_length(vm, obj, new_u32)
+					if (mask & DESC_HAS_WRITABLE) ~= 0 and (attrs & core.ATTR_WRITABLE) == 0 then
+						obj.priv_aux = obj.priv_aux | 1
+					end
+					return ok_len, true
+				end
+			end
+			if (mask & DESC_HAS_WRITABLE) ~= 0 then
+				if (attrs & core.ATTR_WRITABLE) ~= 0 and not len_writable then
+					return false, true
+				end
+				if (attrs & core.ATTR_WRITABLE) == 0 then
+					obj.priv_aux = obj.priv_aux | 1
+				end
+			end
+			return true, true
+		end
+	end
+
+	local is_accessor_desc = (mask & (DESC_HAS_GET | DESC_HAS_SET)) ~= 0 or (attrs & core.ATTR_ACCESSOR) ~= 0
+
+	// Check dense array element fast path for standard WEC data properties
+	if core.val_is_str(key) then
+		local aidx = jstr.str_to_array_index(core.val_as_str(key))
+		if aidx ~= jstr.ARRAY_IDX_NONE then
+			if (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 then
+				if aidx >= obj.array_length and (obj.priv_aux & 1) ~= 0 then
+					return false, true
+				end
+			end
+			// If currently dense and being redefined with custom attrs/accessor, promote to props!
+			if aidx < obj.elem_len and obj.elems[aidx as u64] ~= core.VAL_HOLE then
+				if is_accessor_desc or (mask & (DESC_HAS_WRITABLE | DESC_HAS_ENUMERABLE | DESC_HAS_CONFIGURABLE)) ~= 0 and (attrs & core.ATTR_WEC) ~= core.ATTR_WEC then
+					if not _elem_promote_to_prop(vm, obj, aidx) then
+						return false, false
+					end
+				else
+					if (mask & DESC_HAS_VALUE) ~= 0 then
+						obj.elems[aidx as u64] = val
+					end
+					if (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and aidx >= obj.array_length then
+						obj.array_length = aidx + 1
+					end
+					return true, true
+				end
+			elseif not is_accessor_desc and (attrs & core.ATTR_WEC) == core.ATTR_WEC and (mask & DESC_HAS_VALUE) ~= 0 then
+				// Store densely if within dense bounds & no existing sparse prop
+				if aidx < DENSE_MAX_LEN and aidx <= obj.elem_len + DENSE_MAX_GAP and obj_find_own_prop(obj, key) < 0 then
+					if (obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 then
+						return false, true
+					end
+					if not _elem_ensure(vm, obj, aidx) then
+						return false, false
+					end
+					obj.elems[aidx as u64] = val
+					if aidx >= obj.elem_len then
+						obj.elem_len = aidx + 1
+					end
+					if (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and aidx >= obj.array_length then
+						obj.array_length = aidx + 1
+					end
+					return true, true
+				end
+			end
+		end
+	end
+
+	local existing = obj_find_own_prop(obj, key)
+	if existing < 0 then
+		if (obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 then
+			return false, true
+		end
+		local na: u32 = 0
+		if (mask & DESC_HAS_ENUMERABLE) ~= 0 and (attrs & core.ATTR_ENUMERABLE) ~= 0 then na |= core.ATTR_ENUMERABLE end
+		if (mask & DESC_HAS_CONFIGURABLE) ~= 0 and (attrs & core.ATTR_CONFIGURABLE) ~= 0 then na |= core.ATTR_CONFIGURABLE end
+		local nv = core.VAL_UNDEFINED
+		local ns = core.VAL_UNDEFINED
+		if is_accessor_desc then
+			na |= core.ATTR_ACCESSOR
+			if (mask & DESC_HAS_GET) ~= 0 then nv = val end
+			if (mask & DESC_HAS_SET) ~= 0 then ns = setter end
+		else
+			if (mask & DESC_HAS_WRITABLE) ~= 0 and (attrs & core.ATTR_WRITABLE) ~= 0 then na |= core.ATTR_WRITABLE end
+			if (mask & DESC_HAS_VALUE) ~= 0 then nv = val end
+		end
+		if not _prop_append(vm, obj, key, nv, ns, na) then
+			return false, false
+		end
+		if (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and core.val_is_str(key) then
+			local aidx = jstr.str_to_array_index(core.val_as_str(key))
+			if aidx ~= jstr.ARRAY_IDX_NONE and aidx >= obj.array_length then
+				obj.array_length = aidx + 1
+			end
+		end
+		return true, true
+	end
+
+	// Update existing property per ECMA-262 10.1.6.3 ValidateAndApplyPropertyDescriptor
+	local pe = &obj.props[existing as u64]
+	local cur_cfg = (pe.attrs & core.ATTR_CONFIGURABLE) ~= 0
+	local cur_acc = (pe.attrs & core.ATTR_ACCESSOR) ~= 0
+
+	if not cur_cfg then
+		if (mask & DESC_HAS_CONFIGURABLE) ~= 0 and (attrs & core.ATTR_CONFIGURABLE) ~= 0 then
+			return false, true
+		end
+		if (mask & DESC_HAS_ENUMERABLE) ~= 0 then
+			local want_e = (attrs & core.ATTR_ENUMERABLE) ~= 0
+			local cur_e = (pe.attrs & core.ATTR_ENUMERABLE) ~= 0
+			if want_e ~= cur_e then
+				return false, true
+			end
+		end
+		if is_accessor_desc and not cur_acc then
+			return false, true
+		end
+		if not is_accessor_desc and (mask & (DESC_HAS_VALUE | DESC_HAS_WRITABLE)) ~= 0 and cur_acc then
+			return false, true
+		end
+		if not cur_acc then
+			local cur_w = (pe.attrs & core.ATTR_WRITABLE) ~= 0
+			if not cur_w then
+				if (mask & DESC_HAS_WRITABLE) ~= 0 and (attrs & core.ATTR_WRITABLE) ~= 0 then
+					return false, true
+				end
+				if (mask & DESC_HAS_VALUE) ~= 0 and not val_same_value(val, pe.val) then
+					return false, true
+				end
+				return true, true
+			end
+		else
+			if (mask & DESC_HAS_GET) ~= 0 and not val_same_value(val, pe.val) then
+				return false, true
+			end
+			if (mask & DESC_HAS_SET) ~= 0 and not val_same_value(setter, pe.setter) then
+				return false, true
+			end
+			return true, true
+		end
+	end
+
+	// Apply changes
+	if (mask & DESC_HAS_ENUMERABLE) ~= 0 then
+		if (attrs & core.ATTR_ENUMERABLE) ~= 0 then pe.attrs |= core.ATTR_ENUMERABLE else pe.attrs &= (~core.ATTR_ENUMERABLE) end
+	end
+	if (mask & DESC_HAS_CONFIGURABLE) ~= 0 then
+		if (attrs & core.ATTR_CONFIGURABLE) ~= 0 then pe.attrs |= core.ATTR_CONFIGURABLE else pe.attrs &= (~core.ATTR_CONFIGURABLE) end
+	end
+	if is_accessor_desc then
+		if not cur_acc then
+			pe.attrs = (pe.attrs & (~core.ATTR_WRITABLE)) | core.ATTR_ACCESSOR
+			pe.val = core.VAL_UNDEFINED
+			pe.setter = core.VAL_UNDEFINED
+		end
+		if (mask & DESC_HAS_GET) ~= 0 then pe.val = val end
+		if (mask & DESC_HAS_SET) ~= 0 then pe.setter = setter end
+	elseif (mask & (DESC_HAS_VALUE | DESC_HAS_WRITABLE)) ~= 0 then
+		if cur_acc then
+			pe.attrs = pe.attrs & (~core.ATTR_ACCESSOR)
+			pe.val = core.VAL_UNDEFINED
+			pe.setter = core.VAL_UNDEFINED
+		end
+		if (mask & DESC_HAS_WRITABLE) ~= 0 then
+			if (attrs & core.ATTR_WRITABLE) ~= 0 then pe.attrs |= core.ATTR_WRITABLE else pe.attrs &= (~core.ATTR_WRITABLE) end
+		end
+		if (mask & DESC_HAS_VALUE) ~= 0 then pe.val = val end
+	end
+	return true, true
+end
+
+export function obj_define_data(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64, attrs: u32): bool
+	local packed: u64 = ((DESC_FULL_DATA as u64) << 32) | (attrs as u64)
+	local ok, _ = obj_define_own_prop(vm, obj, key, val, core.VAL_UNDEFINED, packed)
+	return ok
+end
+
+export function obj_define_cstr(vm: *core.VmState, obj: *core.JsObject, name_cstr: *const u8, val: u64, attrs: u32): bool
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, obj)
+	core.gc_root_push(vm, val)
+	local ks = core.str_intern_cstr(vm, name_cstr)
+	local ok = obj_define_data(vm, obj, core.val_from_str(ks), val, attrs)
+	core.gc_root_restore(vm, mark)
+	return ok
+end
+
+export function obj_has_prop(vm: *core.VmState, obj: *core.JsObject, key: u64): (bool, bool)
+	local cur = obj
+	local desc: core.PropEntry
+	while (cur as u64) ~= 0 do
+		if cur.gc.aux == core.CLS_PROXY then
+			local pd = _proxy_check(vm, cur)
+			if (pd as u64) == 0 then
+				return false, false
+			end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, cur)
+			core.gc_root_push(vm, key)
+			local tkey = core.val_from_str(core.str_intern_cstr(vm, "has"))
+			local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+			if trap == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+			if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+				core.gc_root_restore(vm, mark)
+				local r1, r2 = obj_has_prop(vm, pd.target, key)
+				return r1, r2
+			end
+			local args: [2]u64
+			args[0] = core.val_from_obj(pd.target)
+			args[1] = key
+			local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &args[0], 2)
+			core.gc_root_restore(vm, mark)
+			if res == core.VAL_EXCEPTION then
+				return false, false
+			end
+			return val_to_boolean(res), true
+		end
+		local found, ok = obj_get_own_prop(vm, cur, key, &desc)
+		if not ok then
+			return false, false
+		end
+		if found then
+			return true, true
+		end
+		cur = cur.proto
+	end
+	return false, true
+end
+
+// ECMA-262 [[Get]](P, Receiver)
+export function obj_get(vm: *core.VmState, obj: *core.JsObject, key: u64, receiver: u64): u64
+	local cur = obj
+	local desc: core.PropEntry
+	while (cur as u64) ~= 0 do
+		if cur.gc.aux == core.CLS_PROXY then
+			local pd = _proxy_check(vm, cur)
+			if (pd as u64) == 0 then
+				return core.VAL_EXCEPTION
+			end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, cur)
+			core.gc_root_push(vm, key)
+			core.gc_root_push(vm, receiver)
+			local tkey = core.val_from_str(core.str_intern_cstr(vm, "get"))
+			local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+			if trap == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+				local tgt = pd.target
+				core.gc_root_restore(vm, mark)
+				return obj_get(vm, tgt, key, receiver)
+			end
+			if not val_is_callable(trap) then
+				core.gc_root_restore(vm, mark)
+				return throw_type_error(vm, "Proxy get trap is not callable")
+			end
+			local args: [3]u64
+			args[0] = core.val_from_obj(pd.target)
+			args[1] = key
+			args[2] = receiver
+			local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &args[0], 3)
+			core.gc_root_restore(vm, mark)
+			return res
+		end
+		local found, ok = obj_get_own_prop(vm, cur, key, &desc)
+		if not ok then
+			return core.VAL_EXCEPTION
+		end
+		if found then
+			if (desc.attrs & core.ATTR_ACCESSOR) ~= 0 then
+				if desc.val == core.VAL_UNDEFINED or not val_is_callable(desc.val) then
+					return core.VAL_UNDEFINED
+				end
+				return core.vm_call(vm, desc.val, receiver, 0 as *u64, 0)
+			end
+			return desc.val
+		end
+		cur = cur.proto
+	end
+	return core.VAL_UNDEFINED
+end
+
+// ECMA-262 [[Set]](P, V, Receiver) — returns true on no-exception (strict throws TypeError on failure)
+export function obj_set(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64, receiver: u64, strict: bool): bool
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, obj)
+	core.gc_root_push(vm, key)
+	core.gc_root_push(vm, val)
+	core.gc_root_push(vm, receiver)
+
+	// Walk prototype chain for Proxy or inherited accessor / non-writable property
+	local cur = obj
+	local desc: core.PropEntry
+	local found = false
+	while (cur as u64) ~= 0 do
+		if cur.gc.aux == core.CLS_PROXY then
+			local pd = _proxy_check(vm, cur)
+			if (pd as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			local tkey = core.val_from_str(core.str_intern_cstr(vm, "set"))
+			local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+			if trap == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+				local tgt = pd.target
+				core.gc_root_restore(vm, mark)
+				return obj_set(vm, tgt, key, val, receiver, strict)
+			end
+			local args: [4]u64
+			args[0] = core.val_from_obj(pd.target)
+			args[1] = key
+			args[2] = val
+			args[3] = receiver
+			local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &args[0], 4)
+			core.gc_root_restore(vm, mark)
+			if res == core.VAL_EXCEPTION then
+				return false
+			end
+			if not val_to_boolean(res) and strict then
+				throw_type_error(vm, "Proxy set trap returned falsy")
+				return false
+			end
+			return true
+		end
+		local f, ok = obj_get_own_prop(vm, cur, key, &desc)
+		if not ok then
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		if f then
+			found = true
+			break
+		end
+		cur = cur.proto
+	end
+
+	if found then
+		if (desc.attrs & core.ATTR_ACCESSOR) ~= 0 then
+			if desc.setter == core.VAL_UNDEFINED or not val_is_callable(desc.setter) then
+				core.gc_root_restore(vm, mark)
+				if strict then
+					throw_type_error(vm, "Cannot set property with only a getter")
+					return false
+				end
+				return true
+			end
+			local a = val
+			local r = core.vm_call(vm, desc.setter, receiver, &a, 1)
+			core.gc_root_restore(vm, mark)
+			return r ~= core.VAL_EXCEPTION
+		end
+		if (desc.attrs & core.ATTR_WRITABLE) == 0 then
+			core.gc_root_restore(vm, mark)
+			if strict then
+				throw_type_error(vm, "Cannot assign to read-only property")
+				return false
+			end
+			return true
+		end
+	end
+
+	// OrdinarySetWithOwnDescriptor on Receiver
+	if not core.val_is_obj(receiver) then
+		core.gc_root_restore(vm, mark)
+		if strict then
+			throw_type_error(vm, "Cannot create property on primitive")
+			return false
+		end
+		return true
+	end
+	local robj = core.val_as_obj(receiver)
+	local rdesc: core.PropEntry
+	local rfound, rok = obj_get_own_prop(vm, robj, key, &rdesc)
+	if not rok then
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	if rfound then
+		if (rdesc.attrs & core.ATTR_ACCESSOR) ~= 0 or (rdesc.attrs & core.ATTR_WRITABLE) == 0 then
+			core.gc_root_restore(vm, mark)
+			if strict then
+				throw_type_error(vm, "Cannot assign to read-only property")
+				return false
+			end
+			return true
+		end
+		local packed: u64 = ((DESC_HAS_VALUE as u64) << 32)
+		local def_ok, no_exc = obj_define_own_prop(vm, robj, key, val, core.VAL_UNDEFINED, packed)
+		core.gc_root_restore(vm, mark)
+		if not no_exc then
+			return false
+		end
+		if not def_ok and strict then
+			throw_type_error(vm, "Failed to assign property")
+			return false
+		end
+		return true
+	end
+
+	// Create new own data property on Receiver
+	local packed_new: u64 = ((DESC_FULL_DATA as u64) << 32) | (core.ATTR_WEC as u64)
+	local def_ok, no_exc = obj_define_own_prop(vm, robj, key, val, core.VAL_UNDEFINED, packed_new)
+	core.gc_root_restore(vm, mark)
+	if not no_exc then
+		return false
+	end
+	if not def_ok and strict then
+		throw_type_error(vm, "Cannot add property to non-extensible object")
+		return false
+	end
+	return true
+end
+
+// ECMA-262 [[Delete]](P) -> (deleted, ok_no_exception)
+export function obj_delete(vm: *core.VmState, obj: *core.JsObject, key: u64, strict: bool): (bool, bool)
+	if obj.gc.aux == core.CLS_PROXY then
+		local pd = _proxy_check(vm, obj)
+		if (pd as u64) == 0 then
+			return false, false
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, obj)
+		core.gc_root_push(vm, key)
+		local tkey = core.val_from_str(core.str_intern_cstr(vm, "deleteProperty"))
+		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		if trap == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+			core.gc_root_restore(vm, mark)
+			local r1, r2 = obj_delete(vm, pd.target, key, strict)
+			return r1, r2
+		end
+		local args: [2]u64
+		args[0] = core.val_from_obj(pd.target)
+		args[1] = key
+		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &args[0], 2)
+		core.gc_root_restore(vm, mark)
+		if res == core.VAL_EXCEPTION then
+			return false, false
+		end
+		local b = val_to_boolean(res)
+		if not b and strict then
+			throw_type_error(vm, "Proxy deleteProperty trap returned falsy")
+			return false, false
+		end
+		return b, true
+	end
+
+	// Array `length` is non-configurable
+	if (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and core.val_is_str(key) then
+		if core.str_eq_ascii(core.val_as_str(key), "length", 6) then
+			if strict then
+				throw_type_error(vm, "Cannot delete property 'length'")
+				return false, false
+			end
+			return false, true
+		end
+	end
+
+	// Dense element deletion -> replace with VAL_HOLE
+	if core.val_is_str(key) and obj.elem_len > 0 then
+		local aidx = jstr.str_to_array_index(core.val_as_str(key))
+		if aidx ~= jstr.ARRAY_IDX_NONE and aidx < obj.elem_len then
+			if obj.elems[aidx as u64] ~= core.VAL_HOLE then
+				obj.elems[aidx as u64] = core.VAL_HOLE
+				return true, true
+			end
+		end
+	end
+
+	local idx = obj_find_own_prop(obj, key)
+	if idx < 0 then
+		return true, true
+	end
+	local pe = &obj.props[idx as u64]
+	if (pe.attrs & core.ATTR_CONFIGURABLE) == 0 then
+		if strict then
+			throw_type_error(vm, "Cannot delete non-configurable property")
+			return false, false
+		end
+		return false, true
+	end
+	pe.attrs = pe.attrs | core.ATTR_DELETED
+	pe.val = core.VAL_UNDEFINED
+	pe.setter = core.VAL_UNDEFINED
+	if obj.prop_live > 0 then
+		obj.prop_live -= 1
+	end
+	if (obj.prop_index as u64) ~= 0 then
+		_prop_rebuild_index(vm, obj)
+	end
+	return true, true
+end
+
+// ECMA-262 OrdinaryOwnPropertyKeys:
+//   1. Array indices in ascending numeric order
+//   2. Other String keys in ascending chronological insertion order
+//   3. Symbol keys in ascending chronological insertion order
+// Caller frees returned *u64 buffer with core.raw_free(vm, keys as *u8).
+export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: bool, include_syms: bool, out_len: *u32): *u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, obj)
+
+	// Collect array indices (u32) first, sort ascending, then strings, then symbols
+	local idx_cap: u32 = 16
+	local idx_len: u32 = 0
+	local idx_arr = core.raw_alloc(vm, (idx_cap as u64) * 4) as *u32
+	if (idx_arr as u64) == 0 then
+		out_len.* = 0
+		core.gc_root_restore(vm, mark)
+		return 0 as *u64
+	end
+
+	// Dense elements
+	for i in 0 ..< (obj.elem_len as u64) do
+		if obj.elems[i] ~= core.VAL_HOLE then
+			if idx_len >= idx_cap then
+				local nc = idx_cap * 2
+				local np = core.raw_realloc(vm, idx_arr as *u8, (idx_cap as u64) * 4, (nc as u64) * 4) as *u32
+				if (np as u64) == 0 then break end
+				idx_arr = np
+				idx_cap = nc
+			end
+			idx_arr[idx_len as u64] = i as u32
+			idx_len += 1
+		end
+	end
+
+	// String exotic characters
+	if obj.gc.aux == core.CLS_STRING and core.val_is_str(obj.aux_val) then
+		local prim = core.val_as_str(obj.aux_val)
+		for i in 0 ..< (prim.len as u64) do
+			if idx_len >= idx_cap then
+				local nc = idx_cap * 2
+				local np = core.raw_realloc(vm, idx_arr as *u8, (idx_cap as u64) * 4, (nc as u64) * 4) as *u32
+				if (np as u64) == 0 then break end
+				idx_arr = np
+				idx_cap = nc
+			end
+			idx_arr[idx_len as u64] = i as u32
+			idx_len += 1
+		end
+	end
+
+	// Sparse array indices from props
+	for i in 0 ..< (obj.prop_len as u64) do
+		local pe = &obj.props[i]
+		if (pe.attrs & core.ATTR_DELETED) == 0 then
+			if (not enum_only or (pe.attrs & core.ATTR_ENUMERABLE) ~= 0) and core.val_is_str(pe.key) then
+				local aidx = jstr.str_to_array_index(core.val_as_str(pe.key))
+				if aidx ~= jstr.ARRAY_IDX_NONE then
+					if idx_len >= idx_cap then
+						local nc = idx_cap * 2
+						local np = core.raw_realloc(vm, idx_arr as *u8, (idx_cap as u64) * 4, (nc as u64) * 4) as *u32
+						if (np as u64) == 0 then break end
+						idx_arr = np
+						idx_cap = nc
+					end
+					idx_arr[idx_len as u64] = aidx
+					idx_len += 1
+				end
+			end
+		end
+	end
+
+	// Insertion sort array indices ascending (fast for mostly-sorted dense + few sparse)
+	local si: u32 = 1
+	while si < idx_len do
+		local cur_v = idx_arr[si as u64]
+		local sj = si
+		while sj > 0 and idx_arr[(sj - 1) as u64] > cur_v do
+			idx_arr[sj as u64] = idx_arr[(sj - 1) as u64]
+			sj -= 1
+		end
+		idx_arr[sj as u64] = cur_v
+		si += 1
+	end
+
+	// Allocate output key array
+	local max_out = idx_len + obj.prop_live + 2
+	local out = core.raw_alloc(vm, (max_out as u64) * 8) as *u64
+	if (out as u64) == 0 then
+		core.raw_free(vm, idx_arr as *u8)
+		out_len.* = 0
+		core.gc_root_restore(vm, mark)
+		return 0 as *u64
+	end
+	local n: u32 = 0
+
+	// 1. Array indices as strings
+	for i in 0 ..< (idx_len as u64) do
+		local ks = core.str_intern(vm, jstr.i32_to_str(vm, idx_arr[i] as i32))
+		local kv = core.val_from_str(ks)
+		core.gc_root_push(vm, kv)
+		out[n as u64] = kv
+		n += 1
+	end
+	core.raw_free(vm, idx_arr as *u8)
+
+	// Array/String non-enumerable `length` when !enum_only
+	if not enum_only then
+		if (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 or obj.gc.aux == core.CLS_STRING then
+			local lkv = core.val_from_str(core.str_intern_cstr(vm, "length"))
+			out[n as u64] = lkv
+			n += 1
+		end
+	end
+
+	// 2. Non-index string keys in insertion order
+	for i in 0 ..< (obj.prop_len as u64) do
+		local pe = &obj.props[i]
+		if (pe.attrs & core.ATTR_DELETED) == 0 and core.val_is_str(pe.key) then
+			if not enum_only or (pe.attrs & core.ATTR_ENUMERABLE) ~= 0 then
+				if jstr.str_to_array_index(core.val_as_str(pe.key)) == jstr.ARRAY_IDX_NONE then
+					out[n as u64] = pe.key
+					n += 1
+				end
+			end
+		end
+	end
+
+	// 3. Symbol keys in insertion order
+	if include_syms then
+		for i in 0 ..< (obj.prop_len as u64) do
+			local pe = &obj.props[i]
+			if (pe.attrs & core.ATTR_DELETED) == 0 and core.val_is_sym(pe.key) then
+				if not enum_only or (pe.attrs & core.ATTR_ENUMERABLE) ~= 0 then
+					out[n as u64] = pe.key
+					n += 1
+				end
+			end
+		end
+	end
+
+	out_len.* = n
+	core.gc_root_restore(vm, mark)
+	return out
+end
+
+// Freeze / Seal / PreventExtensions
+export function obj_prevent_extensions(obj: *core.JsObject)
+	obj.gc.flags = obj.gc.flags & (~core.OBJ_FLAG_EXTENSIBLE)
+end
+
+export function obj_seal_or_freeze(vm: *core.VmState, obj: *core.JsObject, freeze: bool)
+	obj_prevent_extensions(obj)
+	// Promote dense elements to props so we can clear configurable (and writable for freeze)
+	local elen = obj.elem_len
+	for i in 0 ..< (elen as u64) do
+		if obj.elems[i] ~= core.VAL_HOLE then
+			_elem_promote_to_prop(vm, obj, i as u32)
+		end
+	end
+	obj.elem_len = 0
+	if freeze and (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 then
+		obj.priv_aux = obj.priv_aux | 1 // length non-writable
+	end
+	for i in 0 ..< (obj.prop_len as u64) do
+		local pe = &obj.props[i]
+		if (pe.attrs & core.ATTR_DELETED) == 0 then
+			pe.attrs = pe.attrs & (~core.ATTR_CONFIGURABLE)
+			if freeze and (pe.attrs & core.ATTR_ACCESSOR) == 0 then
+				pe.attrs = pe.attrs & (~core.ATTR_WRITABLE)
+			end
+		end
+	end
+end
+
+// ============================================================================
+// 6. ECMAScript Abstract Operations (ES1..ES2025)
+// ============================================================================
+
+export function val_to_boolean(v: u64): bool
+	if v == core.VAL_UNDEFINED or v == core.VAL_NULL or v == core.VAL_FALSE or v == core.VAL_HOLE then
+		return false
+	end
+	if v == core.VAL_TRUE then
+		return true
+	end
+	if core.val_is_int32(v) then
+		return core.val_as_i32(v) ~= 0
+	end
+	if core.val_is_f64(v) then
+		if v == core.VAL_NAN or (v & 0x7FFFFFFFFFFFFFFF) == 0 then
+			return false
+		end
+		return true
+	end
+	if core.val_is_str(v) then
+		return core.val_as_str(v).len ~= 0
+	end
+	if core.val_is_bigint(v) then
+		return not bi.bigint_is_zero(core.val_as_bigint(v))
+	end
+	return true // Symbol and Object are always truthy
+end
+
+export function val_to_primitive(vm: *core.VmState, v: u64, hint: u32): u64
+	if not core.val_is_obj(v) then
+		return v
+	end
+	local obj = core.val_as_obj(v)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, v)
+
+	// 1. Check @@toPrimitive exotic method
+	local sym_tp = core.val_from_sym(vm.wks[core.WKS_TO_PRIMITIVE as u64])
+	local exotic = obj_get(vm, obj, sym_tp, v)
+	if exotic == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if exotic ~= core.VAL_UNDEFINED and exotic ~= core.VAL_NULL then
+		if not val_is_callable(exotic) then
+			core.gc_root_restore(vm, mark)
+			return throw_type_error(vm, "@@toPrimitive is not callable")
+		end
+		local hstr: *const u8 = "default"
+		if hint == HINT_NUMBER then hstr = "number"
+		elseif hint == HINT_STRING then hstr = "string"
+		end
+		local harg = core.val_from_str(core.str_intern_cstr(vm, hstr))
+		local res = core.vm_call(vm, exotic, v, &harg, 1)
+		core.gc_root_restore(vm, mark)
+		if res == core.VAL_EXCEPTION then
+			return core.VAL_EXCEPTION
+		end
+		if core.val_is_obj(res) then
+			return throw_type_error(vm, "@@toPrimitive returned an object")
+		end
+		return res
+	end
+
+	// 2. OrdinaryToPrimitive
+	local eff_hint = hint
+	if eff_hint == HINT_DEFAULT then
+		if obj.gc.aux == core.CLS_DATE then
+			eff_hint = HINT_STRING
+		else
+			eff_hint = HINT_NUMBER
+		end
+	end
+	local first_m: *const u8 = "valueOf"
+	local second_m: *const u8 = "toString"
+	if eff_hint == HINT_STRING then
+		first_m = "toString"
+		second_m = "valueOf"
+	end
+
+	local m1 = obj_get(vm, obj, core.val_from_str(core.str_intern_cstr(vm, first_m)), v)
+	if m1 == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if val_is_callable(m1) then
+		local r1 = core.vm_call(vm, m1, v, 0 as *u64, 0)
+		if r1 == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if not core.val_is_obj(r1) then
+			core.gc_root_restore(vm, mark)
+			return r1
+		end
+	end
+
+	local m2 = obj_get(vm, obj, core.val_from_str(core.str_intern_cstr(vm, second_m)), v)
+	if m2 == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if val_is_callable(m2) then
+		local r2 = core.vm_call(vm, m2, v, 0 as *u64, 0)
+		if r2 == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if not core.val_is_obj(r2) then
+			core.gc_root_restore(vm, mark)
+			return r2
+		end
+	end
+
+	core.gc_root_restore(vm, mark)
+	return throw_type_error(vm, "Cannot convert object to primitive value")
+end
+
+export function val_to_number_bits(vm: *core.VmState, v: u64): (u64, bool)
+	if core.val_is_int32(v) then
+		return rt.f64_from_i64(core.val_as_i32(v) as i64), true
+	end
+	if core.val_is_f64(v) then
+		return v, true
+	end
+	if v == core.VAL_UNDEFINED then
+		return core.VAL_NAN, true
+	end
+	if v == core.VAL_NULL or v == core.VAL_FALSE then
+		return core.VAL_POS_ZERO, true
+	end
+	if v == core.VAL_TRUE then
+		return core.VAL_ONE_F64, true
+	end
+	if core.val_is_str(v) then
+		return jstr.str_to_number_bits(core.val_as_str(v)), true
+	end
+	if core.val_is_sym(v) then
+		throw_type_error(vm, "Cannot convert a Symbol value to a number")
+		return core.VAL_NAN, false
+	end
+	if core.val_is_bigint(v) then
+		throw_type_error(vm, "Cannot convert a BigInt value to a number")
+		return core.VAL_NAN, false
+	end
+	if core.val_is_obj(v) then
+		local prim = val_to_primitive(vm, v, HINT_NUMBER)
+		if prim == core.VAL_EXCEPTION then
+			return core.VAL_NAN, false
+		end
+		local nb, nok = val_to_number_bits(vm, prim)
+		return nb, nok
+	end
+	return core.VAL_NAN, true
+end
+
+export function val_to_numeric(vm: *core.VmState, v: u64): u64
+	local prim = v
+	if core.val_is_obj(v) then
+		prim = val_to_primitive(vm, v, HINT_NUMBER)
+		if prim == core.VAL_EXCEPTION then
+			return core.VAL_EXCEPTION
+		end
+	end
+	if core.val_is_bigint(prim) then
+		return prim
+	end
+	local bits, ok = val_to_number_bits(vm, prim)
+	if not ok then
+		return core.VAL_EXCEPTION
+	end
+	return core.val_from_number_bits(bits)
+end
+
+// ECMA-262 ToInt32 / ToUint32 (exact modulo 2^32 even for huge doubles!)
+export function f64_to_uint32(bits: u64): u32
+	local c = core.val_from_f64_bits(bits)
+	if c == core.VAL_NAN or c == core.VAL_POS_INF or c == core.VAL_NEG_INF or (c & 0x7FFFFFFFFFFFFFFF) == 0 then
+		return 0
+	end
+	local tr = rt.f64_trunc(c)
+	// Fast path if within i64 safe range [-2^53, 2^53]
+	local abs_tr = tr & 0x7FFFFFFFFFFFFFFF
+	if rt.f64_cmp_lt(abs_tr, 0x4340000000000000) then
+		local iv = rt.f64_to_i64(tr)
+		return (iv as u64) as u32
+	end
+	// fmod(tr, 2^32) where 2^32 = 0x41F0000000000000
+	local rem = rt.f64_fmod(tr, 0x41F0000000000000)
+	if rt.f64_cmp_lt(rem, 0) then
+		rem = rt.f64_add(rem, 0x41F0000000000000)
+	end
+	return rt.f64_to_u64(rem) as u32
+end
+
+export function val_to_uint32(vm: *core.VmState, v: u64): (u32, bool)
+	if core.val_is_int32(v) then
+		return (core.val_as_i32(v) as u32), true
+	end
+	local bits, ok = val_to_number_bits(vm, v)
+	if not ok then
+		return 0, false
+	end
+	return f64_to_uint32(bits), true
+end
+
+export function val_to_int32(vm: *core.VmState, v: u64): (i32, bool)
+	local u, ok = val_to_uint32(vm, v)
+	return u as i32, ok
+end
+
+export function val_to_string(vm: *core.VmState, v: u64): *core.JsString
+	if core.val_is_str(v) then
+		return core.val_as_str(v)
+	end
+	if v == core.VAL_UNDEFINED then
+		return core.str_intern_cstr(vm, "undefined")
+	end
+	if v == core.VAL_NULL then
+		return core.str_intern_cstr(vm, "null")
+	end
+	if v == core.VAL_TRUE then
+		return core.str_intern_cstr(vm, "true")
+	end
+	if v == core.VAL_FALSE then
+		return core.str_intern_cstr(vm, "false")
+	end
+	if core.val_is_number(v) then
+		return jstr.num_val_to_str(vm, v)
+	end
+	if core.val_is_bigint(v) then
+		return bi.bigint_to_string(vm, core.val_as_bigint(v), 10)
+	end
+	if core.val_is_sym(v) then
+		throw_type_error(vm, "Cannot convert a Symbol value to a string")
+		return 0 as *core.JsString
+	end
+	if core.val_is_obj(v) then
+		local prim = val_to_primitive(vm, v, HINT_STRING)
+		if prim == core.VAL_EXCEPTION then
+			return 0 as *core.JsString
+		end
+		return val_to_string(vm, prim)
+	end
+	return core.str_intern_cstr(vm, "")
+end
+
+export function val_to_prop_key(vm: *core.VmState, v: u64): u64
+	if core.val_is_sym(v) then
+		return v
+	end
+	if core.val_is_str(v) then
+		return core.val_from_str(core.str_intern(vm, core.val_as_str(v)))
+	end
+	local prim = v
+	if core.val_is_obj(v) then
+		prim = val_to_primitive(vm, v, HINT_STRING)
+		if prim == core.VAL_EXCEPTION then
+			return core.VAL_EXCEPTION
+		end
+		if core.val_is_sym(prim) then
+			return prim
+		end
+	end
+	local s = val_to_string(vm, prim)
+	if (s as u64) == 0 then
+		return core.VAL_EXCEPTION
+	end
+	return core.val_from_str(core.str_intern(vm, s))
+end
+
+export function val_to_object(vm: *core.VmState, v: u64): *core.JsObject
+	if core.val_is_obj(v) then
+		return core.val_as_obj(v)
+	end
+	if v == core.VAL_UNDEFINED or v == core.VAL_NULL then
+		throw_type_error(vm, "Cannot convert undefined or null to object")
+		return 0 as *core.JsObject
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, v)
+	local o = 0 as *core.JsObject
+	if core.val_is_bool(v) then
+		o = core.obj_alloc(vm, vm.bool_proto, core.CLS_BOOLEAN, 0)
+	elseif core.val_is_number(v) then
+		o = core.obj_alloc(vm, vm.num_proto, core.CLS_NUMBER, 0)
+	elseif core.val_is_str(v) then
+		o = core.obj_alloc(vm, vm.str_proto, core.CLS_STRING, 0)
+	elseif core.val_is_sym(v) then
+		o = core.obj_alloc(vm, vm.sym_proto, core.CLS_SYMBOL, 0)
+	elseif core.val_is_bigint(v) then
+		o = core.obj_alloc(vm, vm.bigint_proto, core.CLS_BIGINT, 0)
+	end
+	if (o as u64) ~= 0 then
+		o.aux_val = v
+	end
+	core.gc_root_restore(vm, mark)
+	return o
+end
+
+// Fast property get on any Value (handles primitive prototype lookup without boxing!)
+export function val_get_prop(vm: *core.VmState, base: u64, key: u64): u64
+	if core.val_is_obj(base) then
+		return obj_get(vm, core.val_as_obj(base), key, base)
+	end
+	if base == core.VAL_UNDEFINED or base == core.VAL_NULL then
+		return throw_type_error(vm, "Cannot read properties of null or undefined")
+	end
+	if core.val_is_str(base) and core.val_is_str(key) then
+		local bs = core.val_as_str(base)
+		local ks = core.val_as_str(key)
+		if core.str_eq_ascii(ks, "length", 6) then
+			return core.val_from_i32(bs.len as i32)
+		end
+		local sidx = jstr.str_to_array_index(ks)
+		if sidx ~= jstr.ARRAY_IDX_NONE and sidx < bs.len then
+			return core.val_from_str(jstr.str_from_char(vm, core.str_code_unit(bs, sidx)))
+		end
+	end
+	local proto = vm.obj_proto
+	if core.val_is_str(base) then proto = vm.str_proto
+	elseif core.val_is_number(base) then proto = vm.num_proto
+	elseif core.val_is_bool(base) then proto = vm.bool_proto
+	elseif core.val_is_sym(base) then proto = vm.sym_proto
+	elseif core.val_is_bigint(base) then proto = vm.bigint_proto
+	end
+	return obj_get(vm, proto, key, base)
+end
+
+// ============================================================================
+// 7. Equality, Relational Comparison, typeof, instanceof
+// ============================================================================
+
+export function val_same_value(a: u64, b: u64): bool
+	if a == b then
+		return true
+	end
+	if core.val_is_number(a) and core.val_is_number(b) then
+		local fa = core.val_as_f64_bits(a)
+		local fb = core.val_as_f64_bits(b)
+		// NaN === NaN (both canonicalized to VAL_NAN), +0 !== -0 (bit-exact!)
+		return fa == fb
+	end
+	if core.val_is_str(a) and core.val_is_str(b) then
+		return core.str_eq(core.val_as_str(a), core.val_as_str(b))
+	end
+	if core.val_is_bigint(a) and core.val_is_bigint(b) then
+		return bi.bigint_eq(core.val_as_bigint(a), core.val_as_bigint(b))
+	end
+	return false
+end
+
+export function val_same_value_zero(a: u64, b: u64): bool
+	if a == b then
+		return true
+	end
+	if core.val_is_number(a) and core.val_is_number(b) then
+		local fa = core.val_as_f64_bits(a)
+		local fb = core.val_as_f64_bits(b)
+		if fa == core.VAL_NAN and fb == core.VAL_NAN then
+			return true
+		end
+		return rt.f64_cmp_eq(fa, fb)
+	end
+	if core.val_is_str(a) and core.val_is_str(b) then
+		return core.str_eq(core.val_as_str(a), core.val_as_str(b))
+	end
+	if core.val_is_bigint(a) and core.val_is_bigint(b) then
+		return bi.bigint_eq(core.val_as_bigint(a), core.val_as_bigint(b))
+	end
+	return false
+end
+
+export function val_strict_eq(a: u64, b: u64): bool
+	if core.val_is_number(a) and core.val_is_number(b) then
+		if core.val_is_int32(a) and core.val_is_int32(b) then
+			return core.val_as_i32(a) == core.val_as_i32(b)
+		end
+		return rt.f64_cmp_eq(core.val_as_f64_bits(a), core.val_as_f64_bits(b))
+	end
+	if a == b then
+		return true
+	end
+	if core.val_is_str(a) and core.val_is_str(b) then
+		return core.str_eq(core.val_as_str(a), core.val_as_str(b))
+	end
+	if core.val_is_bigint(a) and core.val_is_bigint(b) then
+		return bi.bigint_eq(core.val_as_bigint(a), core.val_as_bigint(b))
+	end
+	return false
+end
+
+function _bigint_eq_f64(vm: *core.VmState, b: *core.JsBigInt, fbits: u64): bool
+	local c = core.val_from_f64_bits(fbits)
+	if c == core.VAL_NAN or c == core.VAL_POS_INF or c == core.VAL_NEG_INF then
+		return false
+	end
+	local bf, ok = bi.bigint_from_f64_bits(vm, c)
+	if not ok then
+		return false
+	end
+	return bi.bigint_eq(b, bf)
+end
+
+// ECMA-262 IsLooselyEqual (==) -> (result, ok_no_exception)
+export function val_loose_eq(vm: *core.VmState, a_in: u64, b_in: u64): (bool, bool)
+	local a = a_in
+	local b = b_in
+	local mark = core.gc_root_mark(vm)
+	while true do
+		// Same type -> StrictEqual
+		if (core.val_is_number(a) and core.val_is_number(b)) or (core.val_is_str(a) and core.val_is_str(b)) or (core.val_is_bool(a) and core.val_is_bool(b)) or (core.val_is_sym(a) and core.val_is_sym(b)) or (core.val_is_bigint(a) and core.val_is_bigint(b)) or (core.val_is_obj(a) and core.val_is_obj(b)) or (a == b) then
+			core.gc_root_restore(vm, mark)
+			return val_strict_eq(a, b), true
+		end
+		if (a == core.VAL_NULL and b == core.VAL_UNDEFINED) or (a == core.VAL_UNDEFINED and b == core.VAL_NULL) then
+			core.gc_root_restore(vm, mark)
+			return true, true
+		end
+		if core.val_is_number(a) and core.val_is_str(b) then
+			local nb = jstr.str_to_number_bits(core.val_as_str(b))
+			core.gc_root_restore(vm, mark)
+			return rt.f64_cmp_eq(core.val_as_f64_bits(a), nb), true
+		end
+		if core.val_is_str(a) and core.val_is_number(b) then
+			local na = jstr.str_to_number_bits(core.val_as_str(a))
+			core.gc_root_restore(vm, mark)
+			return rt.f64_cmp_eq(na, core.val_as_f64_bits(b)), true
+		end
+		if core.val_is_bigint(a) and core.val_is_str(b) then
+			local bs = core.val_as_str(b)
+			if (bs.gc.flags & core.STR_FLAG_UTF16) ~= 0 then
+				core.gc_root_restore(vm, mark)
+				return false, true
+			end
+			local parsed, ok = bi.bigint_parse(vm, bs.data as *const u8, bs.len as u64, 0)
+			core.gc_root_restore(vm, mark)
+			if not ok then
+				return false, true
+			end
+			return bi.bigint_eq(core.val_as_bigint(a), parsed), true
+		end
+		if core.val_is_str(a) and core.val_is_bigint(b) then
+			local tmp = a
+			a = b
+			b = tmp
+			continue
+		end
+		if core.val_is_bool(a) then
+			local fa, _ = val_to_number_bits(vm, a)
+			a = core.val_from_number_bits(fa)
+			continue
+		end
+		if core.val_is_bool(b) then
+			local fb, _ = val_to_number_bits(vm, b)
+			b = core.val_from_number_bits(fb)
+			continue
+		end
+		if core.val_is_obj(a) and (core.val_is_str(b) or core.val_is_number(b) or core.val_is_bigint(b) or core.val_is_sym(b)) then
+			core.gc_root_push(vm, b)
+			a = val_to_primitive(vm, a, HINT_DEFAULT)
+			if a == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+			core.gc_root_push(vm, a)
+			continue
+		end
+		if core.val_is_obj(b) and (core.val_is_str(a) or core.val_is_number(a) or core.val_is_bigint(a) or core.val_is_sym(a)) then
+			core.gc_root_push(vm, a)
+			b = val_to_primitive(vm, b, HINT_DEFAULT)
+			if b == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+			core.gc_root_push(vm, b)
+			continue
+		end
+		if core.val_is_bigint(a) and core.val_is_number(b) then
+			local r = _bigint_eq_f64(vm, core.val_as_bigint(a), core.val_as_f64_bits(b))
+			core.gc_root_restore(vm, mark)
+			return r, true
+		end
+		if core.val_is_number(a) and core.val_is_bigint(b) then
+			local r = _bigint_eq_f64(vm, core.val_as_bigint(b), core.val_as_f64_bits(a))
+			core.gc_root_restore(vm, mark)
+			return r, true
+		end
+		core.gc_root_restore(vm, mark)
+		return false, true
+	end
+	core.gc_root_restore(vm, mark)
+	return false, true
+end
+
+// ECMA-262 IsLessThan(x, y, LeftFirst) -> (res: 1=true, -1=false, 0=undefined/NaN; ok_no_exc)
+export function val_rel_lt(vm: *core.VmState, a_in: u64, b_in: u64, left_first: bool): (i32, bool)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, a_in)
+	core.gc_root_push(vm, b_in)
+	local px: u64 = 0
+	local py: u64 = 0
+	if left_first then
+		px = val_to_primitive(vm, a_in, HINT_NUMBER)
+		if px == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0, false end
+		core.gc_root_push(vm, px)
+		py = val_to_primitive(vm, b_in, HINT_NUMBER)
+		if py == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0, false end
+	else
+		py = val_to_primitive(vm, b_in, HINT_NUMBER)
+		if py == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0, false end
+		core.gc_root_push(vm, py)
+		px = val_to_primitive(vm, a_in, HINT_NUMBER)
+		if px == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0, false end
+	end
+	core.gc_root_push(vm, px)
+	core.gc_root_push(vm, py)
+
+	// Both Strings -> lexicographical UTF-16 code unit compare
+	if core.val_is_str(px) and core.val_is_str(py) then
+		local c = core.str_cmp(core.val_as_str(px), core.val_as_str(py))
+		core.gc_root_restore(vm, mark)
+		if c < 0 then return 1, true end
+		return -1, true
+	end
+
+	// BigInt vs String
+	if core.val_is_bigint(px) and core.val_is_str(py) then
+		local sy = core.val_as_str(py)
+		if (sy.gc.flags & core.STR_FLAG_UTF16) ~= 0 then
+			core.gc_root_restore(vm, mark)
+			return 0, true
+		end
+		local by, ok = bi.bigint_parse(vm, sy.data as *const u8, sy.len as u64, 0)
+		core.gc_root_restore(vm, mark)
+		if not ok then return 0, true end
+		if bi.bigint_cmp(core.val_as_bigint(px), by) < 0 then return 1, true end
+		return -1, true
+	end
+	if core.val_is_str(px) and core.val_is_bigint(py) then
+		local sx = core.val_as_str(px)
+		if (sx.gc.flags & core.STR_FLAG_UTF16) ~= 0 then
+			core.gc_root_restore(vm, mark)
+			return 0, true
+		end
+		local bx, ok = bi.bigint_parse(vm, sx.data as *const u8, sx.len as u64, 0)
+		core.gc_root_restore(vm, mark)
+		if not ok then return 0, true end
+		if bi.bigint_cmp(bx, core.val_as_bigint(py)) < 0 then return 1, true end
+		return -1, true
+	end
+
+	local nx = val_to_numeric(vm, px)
+	if nx == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0, false end
+	core.gc_root_push(vm, nx)
+	local ny = val_to_numeric(vm, py)
+	if ny == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0, false end
+
+	// Both Number
+	if core.val_is_number(nx) and core.val_is_number(ny) then
+		local fx = core.val_as_f64_bits(nx)
+		local fy = core.val_as_f64_bits(ny)
+		core.gc_root_restore(vm, mark)
+		if fx == core.VAL_NAN or fy == core.VAL_NAN then
+			return 0, true
+		end
+		if rt.f64_cmp_lt(fx, fy) then return 1, true end
+		return -1, true
+	end
+
+	// Both BigInt
+	if core.val_is_bigint(nx) and core.val_is_bigint(ny) then
+		local c = bi.bigint_cmp(core.val_as_bigint(nx), core.val_as_bigint(ny))
+		core.gc_root_restore(vm, mark)
+		if c < 0 then return 1, true end
+		return -1, true
+	end
+
+	// Mixed BigInt vs Number
+	if core.val_is_bigint(nx) and core.val_is_number(ny) then
+		local fy = core.val_as_f64_bits(ny)
+		if fy == core.VAL_NAN then core.gc_root_restore(vm, mark); return 0, true end
+		if fy == core.VAL_POS_INF then core.gc_root_restore(vm, mark); return 1, true end
+		if fy == core.VAL_NEG_INF then core.gc_root_restore(vm, mark); return -1, true end
+		local fl = rt.f64_floor(fy)
+		local by, _ = bi.bigint_from_f64_bits(vm, fl)
+		local c = bi.bigint_cmp(core.val_as_bigint(nx), by)
+		core.gc_root_restore(vm, mark)
+		if c < 0 then return 1, true end
+		if c == 0 and rt.f64_cmp_lt(fl, fy) then return 1, true end
+		return -1, true
+	end
+	if core.val_is_number(nx) and core.val_is_bigint(ny) then
+		local fx = core.val_as_f64_bits(nx)
+		if fx == core.VAL_NAN then core.gc_root_restore(vm, mark); return 0, true end
+		if fx == core.VAL_NEG_INF then core.gc_root_restore(vm, mark); return 1, true end
+		if fx == core.VAL_POS_INF then core.gc_root_restore(vm, mark); return -1, true end
+		local cl = rt.f64_ceil(fx)
+		local bx, _ = bi.bigint_from_f64_bits(vm, cl)
+		local c = bi.bigint_cmp(bx, core.val_as_bigint(ny))
+		core.gc_root_restore(vm, mark)
+		if c < 0 then return 1, true end
+		if c == 0 and rt.f64_cmp_lt(fx, cl) then return 1, true end
+		return -1, true
+	end
+
+	core.gc_root_restore(vm, mark)
+	return 0, true
+end
+
+export function val_typeof(vm: *core.VmState, v: u64): *core.JsString
+	if v == core.VAL_UNDEFINED then return core.str_intern_cstr(vm, "undefined") end
+	if v == core.VAL_NULL then return core.str_intern_cstr(vm, "object") end
+	if core.val_is_bool(v) then return core.str_intern_cstr(vm, "boolean") end
+	if core.val_is_number(v) then return core.str_intern_cstr(vm, "number") end
+	if core.val_is_bigint(v) then return core.str_intern_cstr(vm, "bigint") end
+	if core.val_is_str(v) then return core.str_intern_cstr(vm, "string") end
+	if core.val_is_sym(v) then return core.str_intern_cstr(vm, "symbol") end
+	if val_is_callable(v) then return core.str_intern_cstr(vm, "function") end
+	return core.str_intern_cstr(vm, "object")
+end
+
+export function val_instanceof(vm: *core.VmState, lhs: u64, rhs: u64): (bool, bool)
+	if not core.val_is_obj(rhs) then
+		throw_type_error(vm, "Right-hand side of 'instanceof' is not an object")
+		return false, false
+	end
+	local robj = core.val_as_obj(rhs)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, lhs)
+	core.gc_root_push(vm, rhs)
+
+	// Check @@hasInstance
+	local sym_hi = core.val_from_sym(vm.wks[core.WKS_HAS_INSTANCE as u64])
+	local inst_fn = obj_get(vm, robj, sym_hi, rhs)
+	if inst_fn == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return false, false
+	end
+	if inst_fn ~= core.VAL_UNDEFINED and inst_fn ~= core.VAL_NULL then
+		if not val_is_callable(inst_fn) then
+			throw_type_error(vm, "@@hasInstance is not callable")
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		local a = lhs
+		local r = core.vm_call(vm, inst_fn, rhs, &a, 1)
+		core.gc_root_restore(vm, mark)
+		if r == core.VAL_EXCEPTION then
+			return false, false
+		end
+		return val_to_boolean(r), true
+	end
+
+	if not val_is_callable(rhs) then
+		throw_type_error(vm, "Right-hand side of 'instanceof' is not callable")
+		core.gc_root_restore(vm, mark)
+		return false, false
+	end
+	// Unwrap bound function target
+	local target_fn = robj
+	while target_fn.gc.aux == core.CLS_BOUND_FN do
+		local fd = target_fn.aux_ptr as *core.JsFuncData
+		target_fn = fd.bound_fn
+	end
+	if not core.val_is_obj(lhs) then
+		core.gc_root_restore(vm, mark)
+		return false, true
+	end
+	local fproto = obj_get(vm, target_fn, core.val_from_str(core.str_intern_cstr(vm, "prototype")), core.val_from_obj(target_fn))
+	if fproto == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return false, false
+	end
+	if not core.val_is_obj(fproto) then
+		throw_type_error(vm, "Function has non-object prototype in instanceof check")
+		core.gc_root_restore(vm, mark)
+		return false, false
+	end
+	local want = core.val_as_obj(fproto)
+	local cur, ok = obj_get_proto(vm, core.val_as_obj(lhs))
+	while ok and (cur as u64) ~= 0 do
+		if cur == want then
+			core.gc_root_restore(vm, mark)
+			return true, true
+		end
+		local nx, nok = obj_get_proto(vm, cur)
+		cur = nx
+		ok = nok
+	end
+	core.gc_root_restore(vm, mark)
+	return false, ok
+end
+
+end

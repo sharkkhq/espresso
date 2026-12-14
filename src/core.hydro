@@ -1010,6 +1010,35 @@ export function gc_root_push_str(vm: *VmState, s: *JsString)
 	gc_root_push(vm, val_from_str(s))
 end
 
+// Mirror of regex.CharClass & regex.JsRegExpData for GC tracing/freeing without circular import
+struct _ReCharClass
+	ranges:  *u8
+	len:     u32
+	cap:     u32
+	negated: u8
+	pad0:    u8
+	pad1:    u16
+end
+const assert(sizeof(_ReCharClass) == 24)
+
+struct _ReData
+	gc:              GcHeader
+	pattern:         *JsString
+	flags_str:       *JsString
+	code:            *u8
+	cclasses:        *_ReCharClass
+	group_names:     **JsString
+	code_len:        u32
+	code_cap:        u32
+	cclass_len:      u32
+	cclass_cap:      u32
+	num_groups:      u32
+	num_loops:       u32
+	flags:           u32
+	group_names_cap: u32
+end
+const assert(sizeof(_ReData) == 88)
+
 function _gc_mark_obj(vm: *VmState, hdr: *GcHeader)
 	if (hdr as u64) == 0 then
 		return
@@ -1019,7 +1048,7 @@ function _gc_mark_obj(vm: *VmState, hdr: *GcHeader)
 	end
 	hdr.mark = GC_GRAY
 	// Leaf objects don't need gray stack entries
-	if hdr.kind == GC_STRING or hdr.kind == GC_BIGINT or hdr.kind == GC_ARRAYBUF or hdr.kind == GC_REGEXP then
+	if hdr.kind == GC_STRING or hdr.kind == GC_BIGINT or hdr.kind == GC_ARRAYBUF then
 		hdr.mark = GC_BLACK
 		return
 	end
@@ -1195,6 +1224,17 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		if (gd.saved_comp as u64) ~= 0 then
 			for i in 0 ..< (gd.saved_comp_n as u64) do
 				_gc_mark_val(vm, gd.saved_comp[i].val)
+			end
+		end
+		return
+	end
+	if kind == GC_REGEXP then
+		local re = hdr as *_ReData
+		_gc_mark_obj(vm, re.pattern as *GcHeader)
+		_gc_mark_obj(vm, re.flags_str as *GcHeader)
+		if (re.group_names as u64) ~= 0 then
+			for i in 0 ..< (re.group_names_cap as u64) do
+				_gc_mark_obj(vm, re.group_names[i] as *GcHeader)
 			end
 		end
 		return
@@ -1399,6 +1439,16 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		local gd = hdr as *JsGeneratorData
 		raw_free(vm, gd.saved_stack as *u8)
 		raw_free(vm, gd.saved_comp as *u8)
+	elseif kind == GC_REGEXP then
+		local re = hdr as *_ReData
+		raw_free(vm, re.code)
+		if (re.cclasses as u64) ~= 0 then
+			for i in 0 ..< (re.cclass_len as u64) do
+				raw_free(vm, re.cclasses[i].ranges)
+			end
+			raw_free(vm, re.cclasses as *u8)
+		end
+		raw_free(vm, re.group_names as *u8)
 	end
 	raw_free(vm, hdr as *u8)
 end

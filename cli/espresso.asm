@@ -1,0 +1,597 @@
+// cli/espresso.asm — Cross-Platform Standalone Espresso ECMAScript CLI
+// Targets: sysv_x64, aapcs64 (Linux ELF64), darwin_a64, darwin_x64 (macOS Mach-O),
+//          win64_x64, win64_a64 (Windows PE32+).
+//
+// Usage:
+//   espresso -e <code>       Evaluate JavaScript string
+//   espresso -               Read and evaluate JavaScript from stdin
+//   espresso <file.js>       Read and evaluate JavaScript file
+//   Options: --strict, --module, --fuel <N>, --version
+
+import "std/host_exe.asm" as host
+if_abi darwin
+	import "std/os/darwin.asm" as osio
+else
+	import "std/os/io.asm" as osio
+end
+import "std/os/time.asm" as ostime
+import "std/os/fs.asm" as osfs
+import "std/os/vm.asm" as osvm
+import "std/crypto/random.asm" as osrand
+import "espresso/lib.asm" as espresso
+
+STDIN_FD        = 0
+STDOUT_FD       = 1
+STDERR_FD       = 2
+INIT_HEAP_BYTES = 1048576  // 1 MiB initial arena (grows dynamically via osvm.alloc_rw!)
+
+org host.ORG_BASE
+
+emit host.header_wx(entry=host._start, text_end=text_end, mem_end=mem_end)
+emit host.start_main(entry_fn=main)
+
+contract host_alloc_pages
+	inputs    abi.arg0, abi.arg1
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract host_free_pages
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract host_write_stdout
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract host_now_ms
+	inputs    abi.arg0
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract host_random_u64
+	inputs    abi.arg0
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract cstr_len
+	inputs    abi.arg0
+	outputs   abi.ret0
+	clobbers  abi.arg0, abi.t0, abi.t1, flags
+	stack_max 0
+	stack_net 0
+end
+
+contract cstr_eq
+	inputs    abi.arg0, abi.arg1
+	outputs   abi.ret0
+	clobbers  abi.arg0, abi.arg1, abi.t0, abi.t1, flags
+	stack_max 0
+	stack_net 0
+end
+
+contract parse_u64
+	inputs    abi.arg0
+	outputs   abi.ret0
+	clobbers  abi.arg0, abi.arg1, abi.t0, abi.t1, flags
+	stack_max 0
+	stack_net 0
+end
+
+contract read_all_fd
+	inputs    abi.arg0
+	outputs   abi.ret0, abi.ret1
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract _write_fd
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract main
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+// ---- Host OS Callbacks (OS-agnostic core <-> std/os/*) ----
+
+align 4
+host_alloc_pages:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1
+		frame save abi.lr, align 16
+			a0 := a1
+			invoke osvm.alloc_rw
+		end
+		ret
+	end
+
+align 4
+host_free_pages:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+		frame save abi.lr, align 16
+			a0 := a1
+			a1 := a2
+			invoke osvm.free
+		end
+		ret
+	end
+
+align 4
+_write_fd:
+	do
+		frame save abi.lr, align 16
+			invoke osio.write_all
+		end
+		ret
+	end
+
+align 4
+host_write_stdout:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+		frame save abi.lr, align 16
+			// (ctx, ptr, len) -> write_all(STDOUT_FD, ptr, len)
+			movi @a0, STDOUT_FD
+			invoke osio.write_all
+		end
+		ret
+	end
+
+align 4
+host_now_ms:
+	do
+		let r0 @ abi.ret0, t0 @ abi.t0
+		frame save abi.lr, align 16
+			invoke ostime.clock_realtime_ns
+			movi @t0, 1000000
+			if_arch x86
+				xor edx, edx
+				div @t0
+			elseif_arch aarch64
+				udiv @r0, @r0, @t0
+			end
+		end
+		ret
+	end
+
+align 4
+host_random_u64:
+	do
+		frame save abi.lr, align 16
+			invoke osrand.u64
+		end
+		ret
+	end
+
+// ---- CLI String & I/O Helpers ----
+
+align 4
+cstr_len:
+	do
+		let p @ abi.arg0, n @ abi.t0, c @ abi.t1, r0 @ abi.ret0
+		n = 0
+		repeat
+			c = mem8[p + n]
+			if c == 0 then
+				break
+			end
+			n += 1
+		until c == 0
+		r0 := n
+		ret
+	end
+
+align 4
+cstr_eq:
+	do
+		let a @ abi.arg0, b @ abi.arg1, ca @ abi.t0, cb @ abi.t1, r0 @ abi.ret0
+		repeat
+			ca = mem8[a]
+			cb = mem8[b]
+			if ca ~= cb then
+				r0 = 0
+				ret
+			end
+			if ca == 0 then
+				r0 = 1
+				ret
+			end
+			a += 1
+			b += 1
+		until ca == 0
+		r0 = 1
+		ret
+	end
+
+align 4
+parse_u64:
+	do
+		let p @ abi.arg0, ten @ abi.arg1, acc @ abi.t0, c @ abi.t1, r0 @ abi.ret0
+		acc = 0
+		ten = 10
+		repeat
+			c = mem8[p]
+			if c <u 0x30 then
+				break
+			end
+			if c >u 0x39 then
+				break
+			end
+			acc *= ten
+			c -= 0x30
+			acc += c
+			p += 1
+		until c == 0
+		r0 := acc
+		ret
+	end
+
+// Dynamically reads all bytes from fd (uncapped, grows via osvm.remap!) -> (ptr, len)
+align 4
+read_all_fd:
+	do
+		let fd @ abi.s0, buf @ abi.s1, cap @ abi.s2, len @ abi.s3, ncap @ abi.s4
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+		let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+			fd := a0
+			movi @cap, 65536
+			len = 0
+			a0 := cap
+			invoke osvm.alloc_rw
+			buf := r0
+			if buf == 0 then
+				r0 = 0
+				r1 = 0
+				goto .done
+			end
+			repeat
+				t0 := cap
+				t0 -= len
+				if t0 <u 2048 then
+					ncap := cap
+					ncap <<= 1
+					a0 := buf
+					a1 := cap
+					a2 := ncap
+					invoke osvm.remap
+					if r0 == 0 then
+						r0 := buf
+						r1 := len
+						goto .done
+					end
+					buf := r0
+					cap := ncap
+					t0 := cap
+					t0 -= len
+				end
+				a0 := fd
+				a1 := buf
+				a1 += len
+				a2 := t0
+				invoke osio.read
+				if r0 <=s 0 then
+					break
+				end
+				len += r0
+			until r0 <=s 0
+			r0 := buf
+			r1 := len
+		.done:
+		end
+		ret
+	end
+
+// ---- Main Entry ----
+
+align 4
+main:
+	do
+		let argc @ abi.s0, argv @ abi.s1, arg_i @ abi.s2
+		let src_ptr @ abi.s3, src_len @ abi.s4
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
+		let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(strict: u64, is_mod: u64, fuel: u64, from_stdin: u64, file_path: u64, heap_ptr: u64), align 16
+			argc := a0
+			argv := a1
+			t0 = 0
+			mem64[stack + frame.strict] = t0
+			mem64[stack + frame.is_mod] = t0
+			mem64[stack + frame.fuel] = t0
+			mem64[stack + frame.from_stdin] = t0
+			mem64[stack + frame.file_path] = t0
+			src_ptr = 0
+			src_len = 0
+
+			arg_i = 1
+			while arg_i <u argc do
+				t0 := arg_i
+				t0 <<= 3
+				a0 = mem64[argv + t0]
+				// Check --version
+				addr @a1, s_flag_ver
+				invoke cstr_eq
+				if r0 ~= 0 then
+					movi @a0, STDOUT_FD
+					addr @a1, msg_version
+					movi @a2, 15
+					invoke _write_fd
+					r0 = 0
+					goto .exit
+				end
+				// Check --strict
+				t0 := arg_i
+				t0 <<= 3
+				a0 = mem64[argv + t0]
+				addr @a1, s_flag_strict
+				invoke cstr_eq
+				if r0 ~= 0 then
+					t0 = 1
+					mem64[stack + frame.strict] = t0
+					arg_i += 1
+					continue
+				end
+				// Check --module
+				t0 := arg_i
+				t0 <<= 3
+				a0 = mem64[argv + t0]
+				addr @a1, s_flag_module
+				invoke cstr_eq
+				if r0 ~= 0 then
+					t0 = 1
+					mem64[stack + frame.is_mod] = t0
+					arg_i += 1
+					continue
+				end
+				// Check --fuel <N>
+				t0 := arg_i
+				t0 <<= 3
+				a0 = mem64[argv + t0]
+				addr @a1, s_flag_fuel
+				invoke cstr_eq
+				if r0 ~= 0 then
+					arg_i += 1
+					if arg_i <u argc then
+						t0 := arg_i
+						t0 <<= 3
+						a0 = mem64[argv + t0]
+						invoke parse_u64
+						mem64[stack + frame.fuel] = r0
+					end
+					arg_i += 1
+					continue
+				end
+				// Check -e <code>
+				t0 := arg_i
+				t0 <<= 3
+				a0 = mem64[argv + t0]
+				addr @a1, s_flag_e
+				invoke cstr_eq
+				if r0 ~= 0 then
+					arg_i += 1
+					if arg_i <u argc then
+						t0 := arg_i
+						t0 <<= 3
+						src_ptr = mem64[argv + t0]
+						a0 := src_ptr
+						invoke cstr_len
+						src_len := r0
+					end
+					arg_i += 1
+					continue
+				end
+				// Check - (stdin)
+				t0 := arg_i
+				t0 <<= 3
+				a0 = mem64[argv + t0]
+				addr @a1, s_flag_dash
+				invoke cstr_eq
+				if r0 ~= 0 then
+					t0 = 1
+					mem64[stack + frame.from_stdin] = t0
+					arg_i += 1
+					continue
+				end
+				// Otherwise treat as script file path
+				t0 := arg_i
+				t0 <<= 3
+				t1 = mem64[argv + t0]
+				mem64[stack + frame.file_path] = t1
+				arg_i += 1
+			end
+
+			// Load source from stdin or file if not provided via -e
+			if src_ptr == 0 then
+				t0 = mem64[stack + frame.from_stdin]
+				t1 = mem64[stack + frame.file_path]
+				if t0 ~= 0 then
+					movi @a0, STDIN_FD
+					invoke read_all_fd
+					src_ptr := r0
+					src_len := r1
+				elseif t1 ~= 0 then
+					a0 := t1
+					invoke osfs.open_ro
+					if r0 <s 0 then
+						movi @a0, STDERR_FD
+						addr @a1, msg_open_err
+						movi @a2, 26
+						invoke _write_fd
+						r0 = 1
+						goto .exit
+					end
+					t0 := r0
+					a0 := t0
+					invoke read_all_fd
+					src_ptr := r0
+					src_len := r1
+				else
+					// Default: read stdin
+					movi @a0, STDIN_FD
+					invoke read_all_fd
+					src_ptr := r0
+					src_len := r1
+				end
+			end
+
+			// Allocate initial 1 MiB heap via OS VM (grows dynamically with zero cap!)
+			movi @a0, INIT_HEAP_BYTES
+			invoke osvm.alloc_rw
+			if r0 == 0 then
+				r0 = 4
+				goto .exit
+			end
+			mem64[stack + frame.heap_ptr] = r0
+
+			// Initialize Espresso VM
+			a1 := r0
+			addr @a0, cli_vm
+			movi @a2, INIT_HEAP_BYTES
+			invoke espresso.espresso_init
+			if r0 ~= 0 then
+				r0 = 4
+				goto .exit
+			end
+
+			// Wire OS hooks (dynamic pages, stdout, realtime clock, CSPRNG)
+			addr @a0, cli_vm
+			addr @a1, host_alloc_pages
+			addr @a2, host_free_pages
+			invoke espresso.espresso_set_page_hooks
+
+			addr @a0, cli_vm
+			addr @a1, host_write_stdout
+			invoke espresso.espresso_set_write_hook
+
+			addr @a0, cli_vm
+			addr @a1, host_now_ms
+			invoke espresso.espresso_set_time_hook
+
+			addr @a0, cli_vm
+			addr @a1, host_random_u64
+			invoke espresso.espresso_set_random_hook
+
+			t0 = mem64[stack + frame.fuel]
+			if t0 ~= 0 then
+				addr @a0, cli_vm
+				a1 := t0
+				invoke espresso.espresso_set_fuel
+			end
+
+			// Evaluate JavaScript source!
+			addr @a0, cli_vm
+			a1 := src_ptr
+			a2 := src_len
+			a3 = mem64[stack + frame.strict]
+			a4 = mem64[stack + frame.is_mod]
+			invoke espresso.espresso_eval
+			// r1 = status code (0=OK, 1=SyntaxError, 2=RuntimeError, 3=Fuel, 4=OOM)
+			arg_i := r1
+
+			if arg_i == 1 then
+				movi @a0, STDERR_FD
+				addr @a1, msg_syn_err
+				movi @a2, 12
+				invoke _write_fd
+			elseif arg_i == 2 then
+				movi @a0, STDERR_FD
+				addr @a1, msg_rt_err
+				movi @a2, 10
+				invoke _write_fd
+				addr @a0, cli_vm
+				addr @a1, err_buf
+				movi @a2, 510
+				invoke espresso.espresso_format_exception
+				if r0 >u 0 then
+					a2 := r0
+					movi @a0, STDERR_FD
+					addr @a1, err_buf
+					invoke _write_fd
+				end
+				movi @a0, STDERR_FD
+				addr @a1, msg_nl
+				movi @a2, 1
+				invoke _write_fd
+			elseif arg_i == 3 then
+				movi @a0, STDERR_FD
+				addr @a1, msg_fuel_err
+				movi @a2, 15
+				invoke _write_fd
+			elseif arg_i == 4 then
+				movi @a0, STDERR_FD
+				addr @a1, msg_oom_err
+				movi @a2, 14
+				invoke _write_fd
+			end
+
+			// Clean up host segments & initial arena
+			addr @a0, cli_vm
+			invoke espresso.espresso_destroy
+
+			a0 = mem64[stack + frame.heap_ptr]
+			movi @a1, INIT_HEAP_BYTES
+			invoke osvm.free
+
+			r0 := arg_i
+		.exit:
+		end
+		ret
+	end
+
+emit espresso.text
+if_abi darwin
+	// On Darwin, ostime.text already emits std/os/darwin.asm (which provides osio.read/write_all)
+else
+	emit osio.text
+end
+emit osfs.text
+emit osvm.text
+emit ostime.text
+emit osrand.text
+
+align 8
+s_flag_ver:    byte "--version", 0
+s_flag_strict: byte "--strict", 0
+s_flag_module: byte "--module", 0
+s_flag_fuel:   byte "--fuel", 0
+s_flag_e:      byte "-e", 0
+s_flag_dash:   byte "-", 0
+msg_version:   byte "espresso 0.1.0\n", 0
+msg_open_err:  byte "espresso: cannot open file\n", 0
+msg_syn_err:   byte "SyntaxError\n", 0
+msg_rt_err:    byte "Uncaught: ", 0
+msg_nl:        byte "\n", 0
+msg_fuel_err:  byte "Fuel exhausted\n", 0
+msg_oom_err:   byte "Out of memory\n", 0
+emit espresso.rodata
+
+align host.PAGE_SIZE
+text_end:
+emit host.footer
+
+region bss, nobits
+	align 16
+	cli_vm:  reserve u8[espresso.ESPRESSO_VM_SIZE]
+	err_buf: reserve u8[512]
+mem_end:
+end
+emit bss

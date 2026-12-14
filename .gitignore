@@ -3,3 +3,5 @@ build/
 *.lst
 *.map
 *.bin
+*.core
+__pycache__/

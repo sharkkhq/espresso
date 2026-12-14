@@ -1,0 +1,3054 @@
+// src/builtin_coll.hydro — Collections, Weak Collections, Promise & Microtasks,
+// Proxy & Reflect Built-ins for Espresso (Native IDs 400..499, ES6..ES2025).
+
+module_version 1, 0, 0
+
+import "espresso/core.asm" as core
+import "espresso/rt.asm" as rt
+import "espresso/str.asm" as jstr
+import "espresso/obj.asm" as obj
+import "std/mem.asm" as mem
+
+// ---- Native IDs 400..499 ----
+// Map (400..414)
+export const NAT_MAP_CTOR:             u32 = 400
+export const NAT_MAP_GET:              u32 = 401
+export const NAT_MAP_SET:              u32 = 402
+export const NAT_MAP_HAS:              u32 = 403
+export const NAT_MAP_DELETE:           u32 = 404
+export const NAT_MAP_CLEAR:            u32 = 405
+export const NAT_MAP_FOREACH:          u32 = 406
+export const NAT_MAP_KEYS:             u32 = 407
+export const NAT_MAP_VALUES:           u32 = 408
+export const NAT_MAP_ENTRIES:          u32 = 409
+export const NAT_MAP_SIZE:             u32 = 410
+export const NAT_MAP_GROUP_BY:         u32 = 411
+export const NAT_MAP_ITER_NEXT:        u32 = 412
+export const NAT_ITER_SELF:            u32 = 413
+
+// Set (415..434)
+export const NAT_SET_CTOR:             u32 = 415
+export const NAT_SET_ADD:              u32 = 416
+export const NAT_SET_HAS:              u32 = 417
+export const NAT_SET_DELETE:           u32 = 418
+export const NAT_SET_CLEAR:            u32 = 419
+export const NAT_SET_FOREACH:          u32 = 420
+export const NAT_SET_VALUES:           u32 = 421
+export const NAT_SET_ENTRIES:          u32 = 422
+export const NAT_SET_SIZE:             u32 = 423
+export const NAT_SET_ITER_NEXT:        u32 = 424
+export const NAT_SET_UNION:            u32 = 425
+export const NAT_SET_INTERSECTION:     u32 = 426
+export const NAT_SET_DIFFERENCE:       u32 = 427
+export const NAT_SET_SYM_DIFF:         u32 = 428
+export const NAT_SET_IS_SUBSET:        u32 = 429
+export const NAT_SET_IS_SUPERSET:      u32 = 430
+export const NAT_SET_IS_DISJOINT:      u32 = 431
+
+// WeakMap / WeakSet / WeakRef (435..445)
+export const NAT_WMAP_CTOR:            u32 = 435
+export const NAT_WMAP_GET:             u32 = 436
+export const NAT_WMAP_SET:             u32 = 437
+export const NAT_WMAP_HAS:             u32 = 438
+export const NAT_WMAP_DELETE:          u32 = 439
+export const NAT_WSET_CTOR:            u32 = 440
+export const NAT_WSET_ADD:             u32 = 441
+export const NAT_WSET_HAS:             u32 = 442
+export const NAT_WSET_DELETE:          u32 = 443
+export const NAT_WREF_CTOR:            u32 = 444
+export const NAT_WREF_DEREF:           u32 = 445
+
+// Promise & Microtask Helpers (450..474)
+export const NAT_PROM_CTOR:            u32 = 450
+export const NAT_PROM_THEN:            u32 = 451
+export const NAT_PROM_CATCH:           u32 = 452
+export const NAT_PROM_FINALLY:         u32 = 453
+export const NAT_PROM_RESOLVE:         u32 = 454
+export const NAT_PROM_REJECT:          u32 = 455
+export const NAT_PROM_ALL:             u32 = 456
+export const NAT_PROM_ALL_SETTLED:     u32 = 457
+export const NAT_PROM_ANY:             u32 = 458
+export const NAT_PROM_RACE:            u32 = 459
+export const NAT_PROM_WITH_RESOLVERS:  u32 = 460
+export const NAT_PROM_TRY:             u32 = 461
+export const NAT_PROM_RESOLVE_FN:      u32 = 462
+export const NAT_PROM_REJECT_FN:       u32 = 463
+export const NAT_PROM_REACTION_FULF:   u32 = 464
+export const NAT_PROM_REACTION_REJ:    u32 = 465
+export const NAT_PROM_THENABLE_JOB:    u32 = 466
+export const NAT_PROM_FINALLY_THEN:    u32 = 467
+export const NAT_PROM_FINALLY_CATCH:   u32 = 468
+export const NAT_PROM_FINALLY_RET:     u32 = 469
+export const NAT_PROM_FINALLY_THROW:   u32 = 470
+export const NAT_PROM_COMB_FULF:       u32 = 471
+export const NAT_PROM_COMB_REJ:        u32 = 472
+
+// Proxy (475..477)
+export const NAT_PROXY_CTOR:           u32 = 475
+export const NAT_PROXY_REVOCABLE:      u32 = 476
+export const NAT_PROXY_REVOKE_FN:      u32 = 477
+
+// Reflect (480..492)
+export const NAT_REFLECT_GET:          u32 = 480
+export const NAT_REFLECT_SET:          u32 = 481
+export const NAT_REFLECT_HAS:          u32 = 482
+export const NAT_REFLECT_DELETE:       u32 = 483
+export const NAT_REFLECT_APPLY:        u32 = 484
+export const NAT_REFLECT_CONSTRUCT:    u32 = 485
+export const NAT_REFLECT_DEF_PROP:     u32 = 486
+export const NAT_REFLECT_GET_OPD:      u32 = 487
+export const NAT_REFLECT_GET_PROTO:    u32 = 488
+export const NAT_REFLECT_SET_PROTO:    u32 = 489
+export const NAT_REFLECT_IS_EXT:       u32 = 490
+export const NAT_REFLECT_PREVENT_EXT:  u32 = 491
+export const NAT_REFLECT_OWN_KEYS:     u32 = 492
+
+region text
+
+// ============================================================================
+// 1. Common Helpers
+// ============================================================================
+
+function _arg(argv: *u64, argc: u32, idx: u32): u64
+	if idx < argc then
+		return argv[idx as u64]
+	end
+	return core.VAL_UNDEFINED
+end
+
+function _add_method(vm: *core.VmState, target: *core.JsObject, name: *const u8, nid: u32, arity: i32)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, target)
+	local fn_o = obj.fn_new_native(vm, nid, name, arity, false)
+	if (fn_o as u64) ~= 0 then
+		obj.obj_define_cstr(vm, target, name, core.val_from_obj(fn_o), core.ATTR_WC)
+	end
+	core.gc_root_restore(vm, mark)
+end
+
+function _add_getter(vm: *core.VmState, target: *core.JsObject, name: *const u8, getter_name: *const u8, nid: u32)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, target)
+	local gfn = obj.fn_new_native(vm, nid, getter_name, 0, false)
+	if (gfn as u64) ~= 0 then
+		core.gc_root_push_obj(vm, gfn)
+		local gkey = core.val_from_str(core.str_intern_cstr(vm, name))
+		local gpack: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+		local ok_def, _ = obj.obj_define_own_prop(vm, target, gkey, core.val_from_obj(gfn), core.VAL_UNDEFINED, gpack)
+		if not ok_def then
+			core.gc_root_restore(vm, mark)
+			return
+		end
+	end
+	core.gc_root_restore(vm, mark)
+end
+
+function _set_to_string_tag(vm: *core.VmState, target: *core.JsObject, tag_cstr: *const u8)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, target)
+	local sym = core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64])
+	local tstr = core.val_from_str(core.str_intern_cstr(vm, tag_cstr))
+	obj.obj_define_data(vm, target, sym, tstr, core.ATTR_C)
+	core.gc_root_restore(vm, mark)
+end
+
+function _current_callee_fd(vm: *core.VmState): *core.JsFuncData
+	if vm.frame_top == 0 or (vm.frames as u64) == 0 then
+		return 0 as *core.JsFuncData
+	end
+	local fn_o = vm.frames[(vm.frame_top - 1) as u64].func
+	if (fn_o as u64) == 0 or fn_o.gc.aux ~= core.CLS_NATIVE_FN then
+		return 0 as *core.JsFuncData
+	end
+	return fn_o.aux_ptr as *core.JsFuncData
+end
+
+function _make_iter_result(vm: *core.VmState, val: u64, done: bool): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, val)
+	local res = obj.obj_new(vm, vm.obj_proto)
+	if (res as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, res)
+	obj.obj_define_cstr(vm, res, "value", val, core.ATTR_WEC)
+	obj.obj_define_cstr(vm, res, "done", core.val_from_bool(done), core.ATTR_WEC)
+	core.gc_root_restore(vm, mark)
+	return core.val_from_obj(res)
+end
+
+// ---- Iteration Protocol Helpers ----
+
+function _iter_open(vm: *core.VmState, iterable: u64): (u64, u64)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, iterable)
+	local sym_it = core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64])
+	local method = obj.val_get_prop(vm, iterable, sym_it)
+	if method == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.VAL_UNDEFINED
+	end
+	if not obj.val_is_callable(method) then
+		obj.throw_type_error(vm, "Value is not iterable")
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.VAL_UNDEFINED
+	end
+	core.gc_root_push(vm, method)
+	local iter = core.vm_call(vm, method, iterable, 0 as *u64, 0)
+	if iter == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.VAL_UNDEFINED
+	end
+	if not core.val_is_obj(iter) then
+		obj.throw_type_error(vm, "Iterator must be an object")
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.VAL_UNDEFINED
+	end
+	core.gc_root_push(vm, iter)
+	local nkey = core.val_from_str(core.str_intern_cstr(vm, "next"))
+	local next_fn = obj.obj_get(vm, core.val_as_obj(iter), nkey, iter)
+	core.gc_root_restore(vm, mark)
+	if next_fn == core.VAL_EXCEPTION then
+		return core.VAL_EXCEPTION, core.VAL_UNDEFINED
+	end
+	return iter, next_fn
+end
+
+// Returns (value, status): status 0 = yielded value, 1 = done, -1 = exception
+function _iter_step(vm: *core.VmState, iter: u64, next_fn: u64): (u64, i32)
+	if not obj.val_is_callable(next_fn) then
+		obj.throw_type_error(vm, "Iterator next is not a function")
+		return core.VAL_EXCEPTION, -1
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, iter)
+	core.gc_root_push(vm, next_fn)
+	local res = core.vm_call(vm, next_fn, iter, 0 as *u64, 0)
+	if res == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, -1
+	end
+	if not core.val_is_obj(res) then
+		obj.throw_type_error(vm, "Iterator result is not an object")
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, -1
+	end
+	core.gc_root_push(vm, res)
+	local robj = core.val_as_obj(res)
+	local dkey = core.val_from_str(core.str_intern_cstr(vm, "done"))
+	local dv = obj.obj_get(vm, robj, dkey, res)
+	if dv == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, -1
+	end
+	if obj.val_to_boolean(dv) then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_UNDEFINED, 1
+	end
+	local vkey = core.val_from_str(core.str_intern_cstr(vm, "value"))
+	local vv = obj.obj_get(vm, robj, vkey, res)
+	core.gc_root_restore(vm, mark)
+	if vv == core.VAL_EXCEPTION then
+		return core.VAL_EXCEPTION, -1
+	end
+	return vv, 0
+end
+
+// Close iterator on abrupt completion, preserving any pending exception
+function _iter_close_abrupt(vm: *core.VmState, iter: u64)
+	if not core.val_is_obj(iter) then
+		return
+	end
+	local saved_exc = vm.exception
+	local saved_has = vm.has_exception
+	vm.exception = core.VAL_UNDEFINED
+	vm.has_exception = 0
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, saved_exc)
+	core.gc_root_push(vm, iter)
+	local rkey = core.val_from_str(core.str_intern_cstr(vm, "return"))
+	local rfn = obj.obj_get(vm, core.val_as_obj(iter), rkey, iter)
+	if rfn ~= core.VAL_EXCEPTION and obj.val_is_callable(rfn) then
+		local r_res = core.vm_call(vm, rfn, iter, 0 as *u64, 0)
+		if r_res == core.VAL_EXCEPTION then
+			vm.has_exception = 0
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	vm.exception = saved_exc
+	vm.has_exception = saved_has
+end
+
+// Close iterator on normal early exit (propagates any error from return())
+function _iter_close_normal(vm: *core.VmState, iter: u64): bool
+	if not core.val_is_obj(iter) then
+		return true
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, iter)
+	local rkey = core.val_from_str(core.str_intern_cstr(vm, "return"))
+	local rfn = obj.obj_get(vm, core.val_as_obj(iter), rkey, iter)
+	if rfn == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	if rfn == core.VAL_UNDEFINED or rfn == core.VAL_NULL then
+		core.gc_root_restore(vm, mark)
+		return true
+	end
+	if not obj.val_is_callable(rfn) then
+		obj.throw_type_error(vm, "Iterator return is not a function")
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	local res = core.vm_call(vm, rfn, iter, 0 as *u64, 0)
+	core.gc_root_restore(vm, mark)
+	if res == core.VAL_EXCEPTION then
+		return false
+	end
+	if not core.val_is_obj(res) then
+		obj.throw_type_error(vm, "Iterator return result is not an object")
+		return false
+	end
+	return true
+end
+
+// ============================================================================
+// 2. SameValueZero Hash Table Core (Shared by Map, Set, WeakMap, WeakSet)
+// ============================================================================
+
+function _canon_svz_key(k: u64): u64
+	if k == core.VAL_NEG_ZERO or k == core.VAL_POS_ZERO then
+		return core.val_from_i32(0)
+	end
+	if core.val_is_f64(k) then
+		return core.val_from_number_bits(k)
+	end
+	return k
+end
+
+function _hash_svz(v: u64): u32
+	if v == core.VAL_NEG_ZERO or v == core.VAL_POS_ZERO then
+		return 0
+	end
+	if core.val_is_number(v) then
+		local fb = core.val_as_f64_bits(v)
+		if fb == core.VAL_NEG_ZERO then
+			fb = core.VAL_POS_ZERO
+		end
+		return (((fb ^ (fb >> 32)) * 2654435761) & 0xFFFFFFFF) as u32
+	end
+	if core.val_is_str(v) then
+		local str_p = core.val_as_str(v)
+		return str_p.hash
+	end
+	if core.val_is_sym(v) then
+		local sym = core.val_as_sym(v)
+		return ((sym.id * 2654435761) >> 16) as u32
+	end
+	if core.val_is_bigint(v) then
+		local bi_p = core.val_as_bigint(v)
+		local h: u32 = (bi_p.len * 16777619) ^ (bi_p.neg as u32)
+		if bi_p.len > 0 and (bi_p.limbs as u64) ~= 0 then
+			h = (h ^ bi_p.limbs[0]) * 16777619
+		end
+		return h
+	end
+	return (((v ^ (v >> 32)) * 2654435761) & 0xFFFFFFFF) as u32
+end
+
+function _can_be_held_weakly(v: u64): bool
+	if core.val_is_obj(v) then
+		return true
+	end
+	if core.val_is_sym(v) then
+		local sym = core.val_as_sym(v)
+		return (sym.gc.flags & core.SYM_FLAG_REGISTERED) == 0
+	end
+	return false
+end
+
+function _mapdata_alloc(vm: *core.VmState, gc_kind: u8): *core.JsMapData
+	local md = core.gc_alloc(vm, sizeof(core.JsMapData) as u64, gc_kind, 0, 0) as *core.JsMapData
+	if (md as u64) == 0 then
+		return 0 as *core.JsMapData
+	end
+	return md
+end
+
+function _mapdata_rebuild_index(vm: *core.VmState, owner: *core.JsObject, md: *core.JsMapData): bool
+	local ncap: u32 = 16
+	while ncap < md.len * 2 do
+		ncap *= 2
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, owner)
+	local idx = core.raw_alloc(vm, (ncap as u64) * 4) as *u32
+	core.gc_root_restore(vm, mark)
+	if (idx as u64) == 0 then
+		return false
+	end
+	mem.zero(idx as *u8, ((ncap as u64) * 4) as usize)
+	local mask = (ncap - 1) as u64
+	for i in 0 ..< (md.len as u64) do
+		local me = &md.entries[i]
+		if me.alive ~= 0 then
+			local slot = (me.hash as u64) & mask
+			while idx[slot] ~= 0 do
+				slot = (slot + 1) & mask
+			end
+			idx[slot] = (i as u32) + 1
+		end
+	end
+	core.raw_free(vm, md.index as *u8)
+	md.index = idx
+	md.idx_cap = ncap
+	return true
+end
+
+function _mapdata_find(md: *core.JsMapData, key_in: u64): i32
+	if md.live == 0 or (md.entries as u64) == 0 then
+		return -1
+	end
+	local key = _canon_svz_key(key_in)
+	local h = _hash_svz(key)
+	if (md.index as u64) ~= 0 and md.idx_cap > 0 then
+		local mask = (md.idx_cap - 1) as u64
+		local slot = (h as u64) & mask
+		while true do
+			local ent = md.index[slot]
+			if ent == 0 then
+				return -1
+			end
+			if ent ~= 0xFFFFFFFF then
+				local idx = ent - 1
+				if idx < md.len then
+					local me = &md.entries[idx as u64]
+					if me.alive == 0 then
+						// Lazily mark ephemeron-cleared entry as tombstone
+						md.index[slot] = 0xFFFFFFFF
+					elseif me.hash == h and obj.val_same_value_zero(me.key, key) then
+						return idx as i32
+					end
+				end
+			end
+			slot = (slot + 1) & mask
+		end
+		return -1
+	end
+	for i in 0 ..< (md.len as u64) do
+		local me = &md.entries[i]
+		if me.alive ~= 0 and me.hash == h and obj.val_same_value_zero(me.key, key) then
+			return i as i32
+		end
+	end
+	return -1
+end
+
+function _mapdata_set(vm: *core.VmState, owner: *core.JsObject, md: *core.JsMapData, key_in: u64, val: u64): bool
+	local key = _canon_svz_key(key_in)
+	local existing = _mapdata_find(md, key)
+	if existing >= 0 then
+		md.entries[existing as u64].val = val
+		return true
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, owner)
+	core.gc_root_push(vm, key)
+	core.gc_root_push(vm, val)
+
+	if md.len >= md.cap then
+		// If all entries are dead, reset len to 0 before growing
+		if md.live == 0 and md.len > 0 then
+			md.len = 0
+			if (md.index as u64) ~= 0 and md.idx_cap > 0 then
+				mem.zero(md.index as *u8, ((md.idx_cap as u64) * 4) as usize)
+			end
+		else
+			local ncap: u32 = 8
+			if md.cap > 0 then
+				ncap = md.cap * 2
+			end
+			local np = core.raw_realloc(vm, md.entries as *u8, (md.cap as u64) * (sizeof(core.MapEntry) as u64), (ncap as u64) * (sizeof(core.MapEntry) as u64))
+			if (np as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			md.entries = np as *core.MapEntry
+			md.cap = ncap
+		end
+	end
+
+	local h = _hash_svz(key)
+	local idx = md.len
+	md.entries[idx as u64].key = key
+	md.entries[idx as u64].val = val
+	md.entries[idx as u64].alive = 1
+	md.entries[idx as u64].hash = h
+	md.len += 1
+	md.live += 1
+
+	if md.len > 8 then
+		if md.idx_cap == 0 or (md.len * 4) >= (md.idx_cap * 3) then
+			_mapdata_rebuild_index(vm, owner, md)
+		else
+			local mask = (md.idx_cap - 1) as u64
+			local slot = (h as u64) & mask
+			while md.index[slot] ~= 0 and md.index[slot] ~= 0xFFFFFFFF do
+				slot = (slot + 1) & mask
+			end
+			md.index[slot] = idx + 1
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	return true
+end
+
+function _mapdata_delete(md: *core.JsMapData, key_in: u64): bool
+	local idx = _mapdata_find(md, key_in)
+	if idx < 0 then
+		return false
+	end
+	local me = &md.entries[idx as u64]
+	local h = me.hash
+	me.alive = 0
+	me.key = core.VAL_UNDEFINED
+	me.val = core.VAL_UNDEFINED
+	if md.live > 0 then
+		md.live -= 1
+	end
+	if (md.index as u64) ~= 0 and md.idx_cap > 0 then
+		local mask = (md.idx_cap - 1) as u64
+		local slot = (h as u64) & mask
+		local target = (idx as u32) + 1
+		while md.index[slot] ~= 0 do
+			if md.index[slot] == target then
+				md.index[slot] = 0xFFFFFFFF
+				break
+			end
+			slot = (slot + 1) & mask
+		end
+	end
+	return true
+end
+
+function _mapdata_clear(md: *core.JsMapData)
+	if (md.entries as u64) ~= 0 then
+		for i in 0 ..< (md.len as u64) do
+			md.entries[i].alive = 0
+			md.entries[i].key = core.VAL_UNDEFINED
+			md.entries[i].val = core.VAL_UNDEFINED
+		end
+	end
+	md.len = 0
+	md.live = 0
+	if (md.index as u64) ~= 0 and md.idx_cap > 0 then
+		mem.zero(md.index as *u8, ((md.idx_cap as u64) * 4) as usize)
+	end
+end
+
+function _check_coll(vm: *core.VmState, this_val: u64, cls_id: u32, err_msg: *const u8): (*core.JsObject, *core.JsMapData)
+	if not core.val_is_obj(this_val) then
+		obj.throw_type_error(vm, err_msg)
+		return 0 as *core.JsObject, 0 as *core.JsMapData
+	end
+	local o = core.val_as_obj(this_val)
+	if o.gc.aux ~= cls_id or (o.aux_ptr as u64) == 0 then
+		obj.throw_type_error(vm, err_msg)
+		return 0 as *core.JsObject, 0 as *core.JsMapData
+	end
+	return o, o.aux_ptr as *core.JsMapData
+end
+
+function _make_coll_iter(vm: *core.VmState, coll: *core.JsObject, kind: u32, next_nid: u32): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, coll)
+	local it = core.obj_alloc(vm, vm.iter_proto, core.CLS_ITERATOR, 0)
+	if (it as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, it)
+	it.aux_val = core.val_from_obj(coll)
+	it.array_length = 0
+	it.priv_aux = kind
+	_add_method(vm, it, "next", next_nid, 0)
+	core.gc_root_restore(vm, mark)
+	return core.val_from_obj(it)
+end
+
+// ============================================================================
+// 3. ES2025 Set Record & Set Operations
+// ============================================================================
+
+struct SetRecord
+	other:    u64
+	size_u64: u64
+	is_inf:   u32
+	pad0:     u32
+	has_fn:   u64
+	keys_fn:  u64
+end
+
+function _get_set_record(vm: *core.VmState, other: u64, out: *SetRecord): bool
+	if not core.val_is_obj(other) then
+		obj.throw_type_error(vm, "Set operation argument must be an object")
+		return false
+	end
+	local o = core.val_as_obj(other)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, other)
+
+	local raw_sz = obj.obj_get(vm, o, core.val_from_str(core.str_intern_cstr(vm, "size")), other)
+	if raw_sz == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	local num_sz, ok_n = obj.val_to_number_bits(vm, raw_sz)
+	if not ok_n then
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	if num_sz == core.VAL_NAN then
+		obj.throw_type_error(vm, "Set-like object size is NaN")
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	if num_sz == core.VAL_NEG_INF or rt.f64_cmp_lt(num_sz, core.VAL_POS_ZERO) then
+		obj.throw_range_error(vm, "Set-like object size must be non-negative")
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	local is_inf: u32 = 0
+	local sz_u64: u64 = 0
+	if num_sz == core.VAL_POS_INF then
+		is_inf = 1
+		sz_u64 = 0xFFFFFFFFFFFFFFFF
+	else
+		local tr = rt.f64_trunc(num_sz)
+		if rt.f64_cmp_lt(tr, 0x43F0000000000000) then
+			sz_u64 = rt.f64_to_u64(tr)
+		else
+			is_inf = 1
+			sz_u64 = 0xFFFFFFFFFFFFFFFF
+		end
+	end
+
+	local has_fn = obj.obj_get(vm, o, core.val_from_str(core.str_intern_cstr(vm, "has")), other)
+	if has_fn == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	if not obj.val_is_callable(has_fn) then
+		obj.throw_type_error(vm, "Set-like object 'has' is not callable")
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	core.gc_root_push(vm, has_fn)
+
+	local keys_fn = obj.obj_get(vm, o, core.val_from_str(core.str_intern_cstr(vm, "keys")), other)
+	if keys_fn == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	if not obj.val_is_callable(keys_fn) then
+		obj.throw_type_error(vm, "Set-like object 'keys' is not callable")
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+
+	out.other = other
+	out.size_u64 = sz_u64
+	out.is_inf = is_inf
+	out.pad0 = 0
+	out.has_fn = has_fn
+	out.keys_fn = keys_fn
+	core.gc_root_restore(vm, mark)
+	return true
+end
+
+function _set_record_open_keys(vm: *core.VmState, rec: *SetRecord): (u64, u64)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, rec.other)
+	core.gc_root_push(vm, rec.keys_fn)
+	local iter = core.vm_call(vm, rec.keys_fn, rec.other, 0 as *u64, 0)
+	if iter == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.VAL_UNDEFINED
+	end
+	if not core.val_is_obj(iter) then
+		obj.throw_type_error(vm, "Set-like keys() did not return an object")
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.VAL_UNDEFINED
+	end
+	core.gc_root_push(vm, iter)
+	local next_fn = obj.obj_get(vm, core.val_as_obj(iter), core.val_from_str(core.str_intern_cstr(vm, "next")), iter)
+	core.gc_root_restore(vm, mark)
+	if next_fn == core.VAL_EXCEPTION then
+		return core.VAL_EXCEPTION, core.VAL_UNDEFINED
+	end
+	return iter, next_fn
+end
+
+function _set_new_empty(vm: *core.VmState): (*core.JsObject, *core.JsMapData)
+	local mark = core.gc_root_mark(vm)
+	local so = core.obj_alloc(vm, vm.set_proto, core.CLS_SET, 0)
+	if (so as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject, 0 as *core.JsMapData
+	end
+	core.gc_root_push_obj(vm, so)
+	local md = _mapdata_alloc(vm, core.GC_SET)
+	core.gc_root_restore(vm, mark)
+	if (md as u64) == 0 then
+		return 0 as *core.JsObject, 0 as *core.JsMapData
+	end
+	so.aux_ptr = md as *u8
+	return so, md
+end
+
+function _set_clone(vm: *core.VmState, src_obj: *core.JsObject, src_md: *core.JsMapData): (*core.JsObject, *core.JsMapData)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, src_obj)
+	local dst_obj, dst_md = _set_new_empty(vm)
+	if (dst_obj as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject, 0 as *core.JsMapData
+	end
+	core.gc_root_push_obj(vm, dst_obj)
+	for i in 0 ..< (src_md.len as u64) do
+		local me = &src_md.entries[i]
+		if me.alive ~= 0 then
+			if not _mapdata_set(vm, dst_obj, dst_md, me.key, me.key) then
+				core.gc_root_restore(vm, mark)
+				return 0 as *core.JsObject, 0 as *core.JsMapData
+			end
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	return dst_obj, dst_md
+end
+
+// ============================================================================
+// 4. Promise Core & Microtask Queue (Exported for vm.hydro async/await!)
+// ============================================================================
+
+export function promise_new(vm: *core.VmState): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	local prom = core.obj_alloc(vm, vm.prom_proto, core.CLS_PROMISE, 0)
+	if (prom as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	core.gc_root_push_obj(vm, prom)
+	local pd = core.gc_alloc(vm, sizeof(core.JsPromiseData) as u64, core.GC_PROMISE, 0, 0) as *core.JsPromiseData
+	core.gc_root_restore(vm, mark)
+	if (pd as u64) == 0 then
+		return 0 as *core.JsObject
+	end
+	pd.state = 0
+	pd.handled = 0
+	pd.result = core.VAL_UNDEFINED
+	pd.reactions = 0 as *core.JsPromiseReaction
+	prom.aux_ptr = pd as *u8
+	return prom
+end
+
+function _prom_make_resolving_pair(vm: *core.VmState, prom: *core.JsObject): (*core.JsObject, *core.JsObject)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, prom)
+
+	local guard = obj.obj_new(vm, 0 as *core.JsObject)
+	if (guard as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject, 0 as *core.JsObject
+	end
+	guard.aux_val = core.VAL_FALSE
+	core.gc_root_push_obj(vm, guard)
+
+	local res_fn = obj.fn_new_native(vm, NAT_PROM_RESOLVE_FN, "", 1, false)
+	if (res_fn as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject, 0 as *core.JsObject
+	end
+	core.gc_root_push_obj(vm, res_fn)
+	local rfd = res_fn.aux_ptr as *core.JsFuncData
+	rfd.native_aux = prom as u64
+	rfd.home_obj = prom
+	rfd.bound_this = core.val_from_obj(guard)
+
+	local rej_fn = obj.fn_new_native(vm, NAT_PROM_REJECT_FN, "", 1, false)
+	if (rej_fn as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject, 0 as *core.JsObject
+	end
+	local jfd = rej_fn.aux_ptr as *core.JsFuncData
+	jfd.native_aux = prom as u64
+	jfd.home_obj = prom
+	jfd.bound_this = core.val_from_obj(guard)
+
+	core.gc_root_restore(vm, mark)
+	return res_fn, rej_fn
+end
+
+function _prom_enqueue_reaction(vm: *core.VmState, state: u32, child: *core.JsObject, on_fulf: u64, on_rej: u64, result: u64)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, child)
+	core.gc_root_push(vm, on_fulf)
+	core.gc_root_push(vm, on_rej)
+	core.gc_root_push(vm, result)
+
+	local nid = NAT_PROM_REACTION_FULF
+	local handler = on_fulf
+	if state == 2 then
+		nid = NAT_PROM_REACTION_REJ
+		handler = on_rej
+	end
+	local job_fn = obj.fn_new_native(vm, nid, "", 2, false)
+	if (job_fn as u64) ~= 0 then
+		core.vm_enqueue_job(vm, core.val_from_obj(job_fn), core.val_from_obj(child), handler, result)
+	end
+	core.gc_root_restore(vm, mark)
+end
+
+function _prom_trigger_reactions(vm: *core.VmState, pd: *core.JsPromiseData, state: u32, result: u64)
+	local r = pd.reactions
+	pd.reactions = 0 as *core.JsPromiseReaction
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, result)
+	while (r as u64) ~= 0 do
+		local nx = r.next
+		local ch_prom = r.child_prom
+		local on_f = r.on_fulfill
+		local on_r = r.on_reject
+		core.raw_free(vm, r as *u8)
+		_prom_enqueue_reaction(vm, state, ch_prom, on_f, on_r, result)
+		r = nx
+	end
+	core.gc_root_restore(vm, mark)
+end
+
+export function promise_reject_obj(vm: *core.VmState, prom: *core.JsObject, reason: u64)
+	if (prom as u64) == 0 or prom.gc.aux ~= core.CLS_PROMISE or (prom.aux_ptr as u64) == 0 then
+		return
+	end
+	local pd = prom.aux_ptr as *core.JsPromiseData
+	if pd.state ~= 0 then
+		return
+	end
+	pd.state = 2
+	pd.result = reason
+	_prom_trigger_reactions(vm, pd, 2, reason)
+end
+
+export function promise_resolve_obj(vm: *core.VmState, prom: *core.JsObject, val: u64)
+	if (prom as u64) == 0 or prom.gc.aux ~= core.CLS_PROMISE or (prom.aux_ptr as u64) == 0 then
+		return
+	end
+	local pd = prom.aux_ptr as *core.JsPromiseData
+	if pd.state ~= 0 then
+		return
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, prom)
+	core.gc_root_push(vm, val)
+
+	// Self-resolution check
+	if core.val_is_obj(val) and core.val_as_obj(val) == prom then
+		local err = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "Chaining cycle detected for promise"))
+		core.gc_root_restore(vm, mark)
+		promise_reject_obj(vm, prom, core.val_from_obj(err))
+		return
+	end
+
+	// Thenable unwrapping
+	if core.val_is_obj(val) then
+		local tkey = core.val_from_str(core.str_intern_cstr(vm, "then"))
+		local then_v = obj.obj_get(vm, core.val_as_obj(val), tkey, val)
+		if then_v == core.VAL_EXCEPTION then
+			local exc = core.vm_clear_exception(vm)
+			core.gc_root_restore(vm, mark)
+			promise_reject_obj(vm, prom, exc)
+			return
+		end
+		if obj.val_is_callable(then_v) then
+			core.gc_root_push(vm, then_v)
+			local tjob = obj.fn_new_native(vm, NAT_PROM_THENABLE_JOB, "", 2, false)
+			if (tjob as u64) ~= 0 then
+				core.vm_enqueue_job(vm, core.val_from_obj(tjob), core.val_from_obj(prom), val, then_v)
+			end
+			core.gc_root_restore(vm, mark)
+			return
+		end
+	end
+
+	// Direct fulfillment
+	if pd.state == 0 then
+		pd.state = 1
+		pd.result = val
+		_prom_trigger_reactions(vm, pd, 1, val)
+	end
+	core.gc_root_restore(vm, mark)
+end
+
+export function promise_then_internal(vm: *core.VmState, prom: *core.JsObject, on_fulfill: u64, on_reject: u64): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, prom)
+	core.gc_root_push(vm, on_fulfill)
+	core.gc_root_push(vm, on_reject)
+
+	local child = promise_new(vm)
+	if (child as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	core.gc_root_push_obj(vm, child)
+
+	local pd = prom.aux_ptr as *core.JsPromiseData
+	pd.handled = 1
+	if pd.state == 0 then
+		local rec = core.raw_alloc(vm, sizeof(core.JsPromiseReaction) as u64) as *core.JsPromiseReaction
+		if (rec as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsObject
+		end
+		rec.next = 0 as *core.JsPromiseReaction
+		rec.on_fulfill = on_fulfill
+		rec.on_reject = on_reject
+		rec.child_prom = child
+		// Append to tail for FIFO execution order
+		if (pd.reactions as u64) == 0 then
+			pd.reactions = rec
+		else
+			local tail = pd.reactions
+			while (tail.next as u64) ~= 0 do
+				tail = tail.next
+			end
+			tail.next = rec
+		end
+	else
+		_prom_enqueue_reaction(vm, pd.state, child, on_fulfill, on_reject, pd.result)
+	end
+	core.gc_root_restore(vm, mark)
+	return child
+end
+
+function _prom_resolve_static(vm: *core.VmState, val: u64): *core.JsObject
+	if core.val_is_obj(val) and core.val_as_obj(val).gc.aux == core.CLS_PROMISE then
+		return core.val_as_obj(val)
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, val)
+	local p = promise_new(vm)
+	if (p as u64) ~= 0 then
+		core.gc_root_push_obj(vm, p)
+		promise_resolve_obj(vm, p, val)
+	end
+	core.gc_root_restore(vm, mark)
+	return p
+end
+
+// Shared combinator runner: mode 0=all, 1=allSettled, 2=any, 3=race
+function _prom_combinator(vm: *core.VmState, iterable: u64, mode: u32): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, iterable)
+
+	local out_prom = promise_new(vm)
+	if (out_prom as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, out_prom)
+
+	local iter, next_fn = _iter_open(vm, iterable)
+	if iter == core.VAL_EXCEPTION then
+		local exc = core.vm_clear_exception(vm)
+		promise_reject_obj(vm, out_prom, exc)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(out_prom)
+	end
+	core.gc_root_push(vm, iter)
+	core.gc_root_push(vm, next_fn)
+
+	// Shared state object for all/allSettled/any
+	local res_arr = obj.arr_new(vm, 0)
+	if (res_arr as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, res_arr)
+
+	local st = obj.obj_new(vm, 0 as *core.JsObject)
+	if (st as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, st)
+	st.aux_val = core.val_from_obj(out_prom)
+	st.proto = res_arr
+	st.array_length = 1 // remaining count (starts at 1 for iteration itself)
+	st.priv_aux = mode
+
+	local res_fn, rej_fn = _prom_make_resolving_pair(vm, out_prom)
+	if (res_fn as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, res_fn)
+	core.gc_root_push_obj(vm, rej_fn)
+
+	local idx: u32 = 0
+	while true do
+		local item, status = _iter_step(vm, iter, next_fn)
+		if status < 0 then
+			local exc = core.vm_clear_exception(vm)
+			promise_reject_obj(vm, out_prom, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(out_prom)
+		end
+		if status > 0 then
+			break
+		end
+		local step_mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, item)
+		local p = _prom_resolve_static(vm, item)
+		if (p as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_obj(vm, p)
+
+		if mode == 3 then
+			// Promise.race: first settled wins
+			promise_then_internal(vm, p, core.val_from_obj(res_fn), core.val_from_obj(rej_fn))
+		else
+			// Pre-slot res_arr[idx] = undefined
+			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
+			obj.obj_define_data(vm, res_arr, ik, core.VAL_UNDEFINED, core.ATTR_WEC)
+			st.array_length += 1
+
+			local on_f = core.VAL_UNDEFINED
+			local on_r = core.VAL_UNDEFINED
+
+			if mode == 0 then
+				// Promise.all: custom fulfill, shared reject
+				local cf = obj.fn_new_native(vm, NAT_PROM_COMB_FULF, "", 1, false)
+				if (cf as u64) ~= 0 then
+					local cfd = cf.aux_ptr as *core.JsFuncData
+					cfd.home_obj = st
+					cfd.native_aux = idx as u64
+					cfd.bound_this = core.VAL_FALSE
+					on_f = core.val_from_obj(cf)
+				end
+				on_r = core.val_from_obj(rej_fn)
+			elseif mode == 1 then
+				// Promise.allSettled: custom fulfill + custom reject (sharing already-called guard)
+				local g = obj.obj_new(vm, 0 as *core.JsObject)
+				if (g as u64) ~= 0 then
+					g.aux_val = core.VAL_FALSE
+					core.gc_root_push_obj(vm, g)
+					local cf = obj.fn_new_native(vm, NAT_PROM_COMB_FULF, "", 1, false)
+					local cr = obj.fn_new_native(vm, NAT_PROM_COMB_REJ, "", 1, false)
+					if (cf as u64) ~= 0 and (cr as u64) ~= 0 then
+						local cfd = cf.aux_ptr as *core.JsFuncData
+						cfd.home_obj = st
+						cfd.native_aux = idx as u64
+						cfd.bound_this = core.val_from_obj(g)
+						local crd = cr.aux_ptr as *core.JsFuncData
+						crd.home_obj = st
+						crd.native_aux = idx as u64
+						crd.bound_this = core.val_from_obj(g)
+						on_f = core.val_from_obj(cf)
+						on_r = core.val_from_obj(cr)
+					end
+				end
+			else
+				// Promise.any: shared fulfill, custom reject
+				on_f = core.val_from_obj(res_fn)
+				local cr = obj.fn_new_native(vm, NAT_PROM_COMB_REJ, "", 1, false)
+				if (cr as u64) ~= 0 then
+					local crd = cr.aux_ptr as *core.JsFuncData
+					crd.home_obj = st
+					crd.native_aux = idx as u64
+					crd.bound_this = core.VAL_FALSE
+					on_r = core.val_from_obj(cr)
+				end
+			end
+			promise_then_internal(vm, p, on_f, on_r)
+		end
+		idx += 1
+		core.gc_root_restore(vm, step_mark)
+	end
+
+	if mode ~= 3 then
+		st.array_length -= 1
+		if st.array_length == 0 then
+			if mode == 2 then
+				local agg = obj.make_error_str(vm, core.ERR_AGGREGATE, core.str_new_cstr(vm, "All promises were rejected"))
+				if (agg as u64) ~= 0 then
+					obj.obj_define_cstr(vm, agg, "errors", core.val_from_obj(res_arr), core.ATTR_WC)
+					promise_reject_obj(vm, out_prom, core.val_from_obj(agg))
+				end
+			else
+				promise_resolve_obj(vm, out_prom, core.val_from_obj(res_arr))
+			end
+		end
+	end
+
+	core.gc_root_restore(vm, mark)
+	return core.val_from_obj(out_prom)
+end
+
+// ============================================================================
+// 5. Reflect Descriptor & Array-Like Helpers
+// ============================================================================
+
+function _prop_entry_to_desc(vm: *core.VmState, pe: *core.PropEntry): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, pe.val)
+	core.gc_root_push(vm, pe.setter)
+	local d = obj.obj_new(vm, vm.obj_proto)
+	if (d as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return d
+	end
+	core.gc_root_push_obj(vm, d)
+	if (pe.attrs & core.ATTR_ACCESSOR) ~= 0 then
+		obj.obj_define_cstr(vm, d, "get", pe.val, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, d, "set", pe.setter, core.ATTR_WEC)
+	else
+		obj.obj_define_cstr(vm, d, "value", pe.val, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, d, "writable", core.val_from_bool((pe.attrs & core.ATTR_WRITABLE) ~= 0), core.ATTR_WEC)
+	end
+	obj.obj_define_cstr(vm, d, "enumerable", core.val_from_bool((pe.attrs & core.ATTR_ENUMERABLE) ~= 0), core.ATTR_WEC)
+	obj.obj_define_cstr(vm, d, "configurable", core.val_from_bool((pe.attrs & core.ATTR_CONFIGURABLE) ~= 0), core.ATTR_WEC)
+	core.gc_root_restore(vm, mark)
+	return d
+end
+
+// Returns (defined_ok, no_exception)
+function _reflect_define_prop(vm: *core.VmState, target: *core.JsObject, key: u64, desc_val: u64): (bool, bool)
+	if not core.val_is_obj(desc_val) then
+		obj.throw_type_error(vm, "Property description must be an object")
+		return false, false
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, target)
+	core.gc_root_push(vm, key)
+	core.gc_root_push(vm, desc_val)
+
+	// Proxy defineProperty trap
+	if target.gc.aux == core.CLS_PROXY then
+		local pd = target.aux_ptr as *core.JsProxyData
+		if (pd as u64) == 0 or pd.revoked ~= 0 then
+			obj.throw_type_error(vm, "Cannot perform 'defineProperty' on a proxy that has been revoked")
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		local tkey = core.val_from_str(core.str_intern_cstr(vm, "defineProperty"))
+		local trap = obj.obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		if trap == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+			local ptgt = pd.target
+			core.gc_root_restore(vm, mark)
+			local r1, r2 = _reflect_define_prop(vm, ptgt, key, desc_val)
+			return r1, r2
+		end
+		if not obj.val_is_callable(trap) then
+			obj.throw_type_error(vm, "Proxy defineProperty trap is not callable")
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		local pargs: [3]u64
+		pargs[0] = core.val_from_obj(pd.target)
+		pargs[1] = key
+		pargs[2] = desc_val
+		local pres = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &pargs[0], 3)
+		core.gc_root_restore(vm, mark)
+		if pres == core.VAL_EXCEPTION then
+			return false, false
+		end
+		return obj.val_to_boolean(pres), true
+	end
+
+	local dobj = core.val_as_obj(desc_val)
+	local attrs: u32 = 0
+	local mask: u32 = 0
+	local val = core.VAL_UNDEFINED
+	local setter = core.VAL_UNDEFINED
+
+	local k_enum = core.val_from_str(core.str_intern_cstr(vm, "enumerable"))
+	local has_e, ok_e = obj.obj_has_prop(vm, dobj, k_enum)
+	if not ok_e then core.gc_root_restore(vm, mark); return false, false end
+	if has_e then
+		mask |= obj.DESC_HAS_ENUMERABLE
+		local ev = obj.obj_get(vm, dobj, k_enum, desc_val)
+		if ev == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false, false end
+		if obj.val_to_boolean(ev) then attrs |= core.ATTR_ENUMERABLE end
+	end
+
+	local k_cfg = core.val_from_str(core.str_intern_cstr(vm, "configurable"))
+	local has_c, ok_c = obj.obj_has_prop(vm, dobj, k_cfg)
+	if not ok_c then core.gc_root_restore(vm, mark); return false, false end
+	if has_c then
+		mask |= obj.DESC_HAS_CONFIGURABLE
+		local cv = obj.obj_get(vm, dobj, k_cfg, desc_val)
+		if cv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false, false end
+		if obj.val_to_boolean(cv) then attrs |= core.ATTR_CONFIGURABLE end
+	end
+
+	local k_val = core.val_from_str(core.str_intern_cstr(vm, "value"))
+	local has_v, ok_v = obj.obj_has_prop(vm, dobj, k_val)
+	if not ok_v then core.gc_root_restore(vm, mark); return false, false end
+	if has_v then
+		mask |= obj.DESC_HAS_VALUE
+		val = obj.obj_get(vm, dobj, k_val, desc_val)
+		if val == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false, false end
+		core.gc_root_push(vm, val)
+	end
+
+	local k_wr = core.val_from_str(core.str_intern_cstr(vm, "writable"))
+	local has_w, ok_w = obj.obj_has_prop(vm, dobj, k_wr)
+	if not ok_w then core.gc_root_restore(vm, mark); return false, false end
+	if has_w then
+		mask |= obj.DESC_HAS_WRITABLE
+		local wv = obj.obj_get(vm, dobj, k_wr, desc_val)
+		if wv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false, false end
+		if obj.val_to_boolean(wv) then attrs |= core.ATTR_WRITABLE end
+	end
+
+	local k_get = core.val_from_str(core.str_intern_cstr(vm, "get"))
+	local has_g, ok_g = obj.obj_has_prop(vm, dobj, k_get)
+	if not ok_g then core.gc_root_restore(vm, mark); return false, false end
+	if has_g then
+		mask |= obj.DESC_HAS_GET
+		val = obj.obj_get(vm, dobj, k_get, desc_val)
+		if val == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false, false end
+		if val ~= core.VAL_UNDEFINED and not obj.val_is_callable(val) then
+			obj.throw_type_error(vm, "Getter must be a function")
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		core.gc_root_push(vm, val)
+	end
+
+	local k_set = core.val_from_str(core.str_intern_cstr(vm, "set"))
+	local has_s, ok_s = obj.obj_has_prop(vm, dobj, k_set)
+	if not ok_s then core.gc_root_restore(vm, mark); return false, false end
+	if has_s then
+		mask |= obj.DESC_HAS_SET
+		setter = obj.obj_get(vm, dobj, k_set, desc_val)
+		if setter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false, false end
+		if setter ~= core.VAL_UNDEFINED and not obj.val_is_callable(setter) then
+			obj.throw_type_error(vm, "Setter must be a function")
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		core.gc_root_push(vm, setter)
+	end
+
+	if (has_g or has_s) and (has_v or has_w) then
+		obj.throw_type_error(vm, "Invalid property descriptor: cannot specify both accessors and value/writable")
+		core.gc_root_restore(vm, mark)
+		return false, false
+	end
+
+	local packed: u64 = ((mask as u64) << 32) | (attrs as u64)
+	local def_ok, no_exc = obj.obj_define_own_prop(vm, target, key, val, setter, packed)
+	core.gc_root_restore(vm, mark)
+	return def_ok, no_exc
+end
+
+// Reflect.set returns (succeeded, no_exception)
+function _reflect_set(vm: *core.VmState, target: *core.JsObject, key: u64, val: u64, receiver: u64): (bool, bool)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, target)
+	core.gc_root_push(vm, key)
+	core.gc_root_push(vm, val)
+	core.gc_root_push(vm, receiver)
+
+	local cur = target
+	local desc: core.PropEntry
+	local found = false
+	while (cur as u64) ~= 0 do
+		if cur.gc.aux == core.CLS_PROXY then
+			local pd = cur.aux_ptr as *core.JsProxyData
+			if (pd as u64) == 0 or pd.revoked ~= 0 then
+				obj.throw_type_error(vm, "Cannot perform 'set' on a proxy that has been revoked")
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+			local tkey = core.val_from_str(core.str_intern_cstr(vm, "set"))
+			local trap = obj.obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+			if trap == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+			if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+				local ptgt = pd.target
+				core.gc_root_restore(vm, mark)
+				local r1, r2 = _reflect_set(vm, ptgt, key, val, receiver)
+				return r1, r2
+			end
+			if not obj.val_is_callable(trap) then
+				obj.throw_type_error(vm, "Proxy set trap is not callable")
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+			local pargs: [4]u64
+			pargs[0] = core.val_from_obj(pd.target)
+			pargs[1] = key
+			pargs[2] = val
+			pargs[3] = receiver
+			local pres = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &pargs[0], 4)
+			core.gc_root_restore(vm, mark)
+			if pres == core.VAL_EXCEPTION then
+				return false, false
+			end
+			return obj.val_to_boolean(pres), true
+		end
+		local f, ok = obj.obj_get_own_prop(vm, cur, key, &desc)
+		if not ok then
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		if f then
+			found = true
+			break
+		end
+		cur = cur.proto
+	end
+
+	if found then
+		if (desc.attrs & core.ATTR_ACCESSOR) ~= 0 then
+			if desc.setter == core.VAL_UNDEFINED or not obj.val_is_callable(desc.setter) then
+				core.gc_root_restore(vm, mark)
+				return false, true
+			end
+			local a = val
+			local r = core.vm_call(vm, desc.setter, receiver, &a, 1)
+			core.gc_root_restore(vm, mark)
+			if r == core.VAL_EXCEPTION then
+				return false, false
+			end
+			return true, true
+		end
+		if (desc.attrs & core.ATTR_WRITABLE) == 0 then
+			core.gc_root_restore(vm, mark)
+			return false, true
+		end
+	end
+
+	if not core.val_is_obj(receiver) then
+		core.gc_root_restore(vm, mark)
+		return false, true
+	end
+	local robj = core.val_as_obj(receiver)
+	local rdesc: core.PropEntry
+	local rfound, rok = obj.obj_get_own_prop(vm, robj, key, &rdesc)
+	if not rok then
+		core.gc_root_restore(vm, mark)
+		return false, false
+	end
+	if rfound then
+		if (rdesc.attrs & core.ATTR_ACCESSOR) ~= 0 or (rdesc.attrs & core.ATTR_WRITABLE) == 0 then
+			core.gc_root_restore(vm, mark)
+			return false, true
+		end
+		local packed: u64 = ((obj.DESC_HAS_VALUE as u64) << 32)
+		local def_ok, no_exc = obj.obj_define_own_prop(vm, robj, key, val, core.VAL_UNDEFINED, packed)
+		core.gc_root_restore(vm, mark)
+		return def_ok, no_exc
+	end
+	local packed_new: u64 = ((obj.DESC_FULL_DATA as u64) << 32) | (core.ATTR_WEC as u64)
+	local def_ok, no_exc = obj.obj_define_own_prop(vm, robj, key, val, core.VAL_UNDEFINED, packed_new)
+	core.gc_root_restore(vm, mark)
+	return def_ok, no_exc
+end
+
+function _extract_array_like(vm: *core.VmState, list_val: u64, out_len: *u32): (*u64, bool)
+	if not core.val_is_obj(list_val) then
+		obj.throw_type_error(vm, "CreateListFromArrayLike called on non-object")
+		out_len.* = 0
+		return 0 as *u64, false
+	end
+	local ao = core.val_as_obj(list_val)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, ao)
+	local lv = obj.obj_get(vm, ao, core.val_from_str(core.str_intern_cstr(vm, "length")), list_val)
+	if lv == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		out_len.* = 0
+		return 0 as *u64, false
+	end
+	local len32, ok_l = obj.val_to_uint32(vm, lv)
+	if not ok_l then
+		core.gc_root_restore(vm, mark)
+		out_len.* = 0
+		return 0 as *u64, false
+	end
+	local buf = 0 as *u64
+	if len32 > 0 then
+		buf = core.raw_alloc(vm, (len32 as u64) * 8) as *u64
+		if (buf as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			out_len.* = 0
+			return 0 as *u64, false
+		end
+		for i in 0 ..< (len32 as u64) do
+			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+			local ev = obj.obj_get(vm, ao, ik, list_val)
+			if ev == core.VAL_EXCEPTION then
+				core.raw_free(vm, buf as *u8)
+				core.gc_root_restore(vm, mark)
+				out_len.* = 0
+				return 0 as *u64, false
+			end
+			core.gc_root_push(vm, ev)
+			buf[i] = ev
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	out_len.* = len32
+	return buf, true
+end
+
+// ============================================================================
+// 6. Init Collections, Promise, Proxy & Reflect on Global Object
+// ============================================================================
+
+export function init_builtin_coll(vm: *core.VmState)
+	local g = vm.global_obj
+	local mark = core.gc_root_mark(vm)
+
+	// ---- %IteratorPrototype%[Symbol.iterator]() { return this; } ----
+	local iter_self = obj.fn_new_native(vm, NAT_ITER_SELF, "[Symbol.iterator]", 0, false)
+	if (iter_self as u64) ~= 0 then
+		obj.obj_define_data(vm, vm.iter_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]), core.val_from_obj(iter_self), core.ATTR_WC)
+	end
+
+	// ---- Map & Map.prototype ----
+	local map_ctor = obj.fn_new_native(vm, NAT_MAP_CTOR, "Map", 0, true)
+	core.gc_root_push_obj(vm, map_ctor)
+	obj.obj_define_cstr(vm, map_ctor, "prototype", core.val_from_obj(vm.map_proto), 0)
+	obj.obj_define_cstr(vm, vm.map_proto, "constructor", core.val_from_obj(map_ctor), core.ATTR_WC)
+	_add_method(vm, map_ctor, "groupBy", NAT_MAP_GROUP_BY, 2)
+	_add_method(vm, vm.map_proto, "get", NAT_MAP_GET, 1)
+	_add_method(vm, vm.map_proto, "set", NAT_MAP_SET, 2)
+	_add_method(vm, vm.map_proto, "has", NAT_MAP_HAS, 1)
+	_add_method(vm, vm.map_proto, "delete", NAT_MAP_DELETE, 1)
+	_add_method(vm, vm.map_proto, "clear", NAT_MAP_CLEAR, 0)
+	_add_method(vm, vm.map_proto, "forEach", NAT_MAP_FOREACH, 1)
+	_add_method(vm, vm.map_proto, "keys", NAT_MAP_KEYS, 0)
+	_add_method(vm, vm.map_proto, "values", NAT_MAP_VALUES, 0)
+	local map_entries_fn = obj.fn_new_native(vm, NAT_MAP_ENTRIES, "entries", 0, false)
+	if (map_entries_fn as u64) ~= 0 then
+		core.gc_root_push_obj(vm, map_entries_fn)
+		obj.obj_define_cstr(vm, vm.map_proto, "entries", core.val_from_obj(map_entries_fn), core.ATTR_WC)
+		obj.obj_define_data(vm, vm.map_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]), core.val_from_obj(map_entries_fn), core.ATTR_WC)
+	end
+	_add_getter(vm, vm.map_proto, "size", "get size", NAT_MAP_SIZE)
+	_set_to_string_tag(vm, vm.map_proto, "Map")
+	obj.obj_define_cstr(vm, g, "Map", core.val_from_obj(map_ctor), core.ATTR_WC)
+
+	// ---- Set & Set.prototype (incl. ES2025 Set methods) ----
+	local set_ctor = obj.fn_new_native(vm, NAT_SET_CTOR, "Set", 0, true)
+	core.gc_root_push_obj(vm, set_ctor)
+	obj.obj_define_cstr(vm, set_ctor, "prototype", core.val_from_obj(vm.set_proto), 0)
+	obj.obj_define_cstr(vm, vm.set_proto, "constructor", core.val_from_obj(set_ctor), core.ATTR_WC)
+	_add_method(vm, vm.set_proto, "add", NAT_SET_ADD, 1)
+	_add_method(vm, vm.set_proto, "has", NAT_SET_HAS, 1)
+	_add_method(vm, vm.set_proto, "delete", NAT_SET_DELETE, 1)
+	_add_method(vm, vm.set_proto, "clear", NAT_SET_CLEAR, 0)
+	_add_method(vm, vm.set_proto, "forEach", NAT_SET_FOREACH, 1)
+	local set_values_fn = obj.fn_new_native(vm, NAT_SET_VALUES, "values", 0, false)
+	if (set_values_fn as u64) ~= 0 then
+		core.gc_root_push_obj(vm, set_values_fn)
+		obj.obj_define_cstr(vm, vm.set_proto, "values", core.val_from_obj(set_values_fn), core.ATTR_WC)
+		obj.obj_define_cstr(vm, vm.set_proto, "keys", core.val_from_obj(set_values_fn), core.ATTR_WC)
+		obj.obj_define_data(vm, vm.set_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]), core.val_from_obj(set_values_fn), core.ATTR_WC)
+	end
+	_add_method(vm, vm.set_proto, "entries", NAT_SET_ENTRIES, 0)
+	_add_getter(vm, vm.set_proto, "size", "get size", NAT_SET_SIZE)
+	_add_method(vm, vm.set_proto, "union", NAT_SET_UNION, 1)
+	_add_method(vm, vm.set_proto, "intersection", NAT_SET_INTERSECTION, 1)
+	_add_method(vm, vm.set_proto, "difference", NAT_SET_DIFFERENCE, 1)
+	_add_method(vm, vm.set_proto, "symmetricDifference", NAT_SET_SYM_DIFF, 1)
+	_add_method(vm, vm.set_proto, "isSubsetOf", NAT_SET_IS_SUBSET, 1)
+	_add_method(vm, vm.set_proto, "isSupersetOf", NAT_SET_IS_SUPERSET, 1)
+	_add_method(vm, vm.set_proto, "isDisjointFrom", NAT_SET_IS_DISJOINT, 1)
+	_set_to_string_tag(vm, vm.set_proto, "Set")
+	obj.obj_define_cstr(vm, g, "Set", core.val_from_obj(set_ctor), core.ATTR_WC)
+
+	// ---- WeakMap & WeakMap.prototype ----
+	local wmap_ctor = obj.fn_new_native(vm, NAT_WMAP_CTOR, "WeakMap", 0, true)
+	core.gc_root_push_obj(vm, wmap_ctor)
+	obj.obj_define_cstr(vm, wmap_ctor, "prototype", core.val_from_obj(vm.weakmap_proto), 0)
+	obj.obj_define_cstr(vm, vm.weakmap_proto, "constructor", core.val_from_obj(wmap_ctor), core.ATTR_WC)
+	_add_method(vm, vm.weakmap_proto, "get", NAT_WMAP_GET, 1)
+	_add_method(vm, vm.weakmap_proto, "set", NAT_WMAP_SET, 2)
+	_add_method(vm, vm.weakmap_proto, "has", NAT_WMAP_HAS, 1)
+	_add_method(vm, vm.weakmap_proto, "delete", NAT_WMAP_DELETE, 1)
+	_set_to_string_tag(vm, vm.weakmap_proto, "WeakMap")
+	obj.obj_define_cstr(vm, g, "WeakMap", core.val_from_obj(wmap_ctor), core.ATTR_WC)
+
+	// ---- WeakSet & WeakSet.prototype ----
+	local wset_ctor = obj.fn_new_native(vm, NAT_WSET_CTOR, "WeakSet", 0, true)
+	core.gc_root_push_obj(vm, wset_ctor)
+	obj.obj_define_cstr(vm, wset_ctor, "prototype", core.val_from_obj(vm.weakset_proto), 0)
+	obj.obj_define_cstr(vm, vm.weakset_proto, "constructor", core.val_from_obj(wset_ctor), core.ATTR_WC)
+	_add_method(vm, vm.weakset_proto, "add", NAT_WSET_ADD, 1)
+	_add_method(vm, vm.weakset_proto, "has", NAT_WSET_HAS, 1)
+	_add_method(vm, vm.weakset_proto, "delete", NAT_WSET_DELETE, 1)
+	_set_to_string_tag(vm, vm.weakset_proto, "WeakSet")
+	obj.obj_define_cstr(vm, g, "WeakSet", core.val_from_obj(wset_ctor), core.ATTR_WC)
+
+	// ---- WeakRef & WeakRef.prototype ----
+	local wref_ctor = obj.fn_new_native(vm, NAT_WREF_CTOR, "WeakRef", 1, true)
+	core.gc_root_push_obj(vm, wref_ctor)
+	obj.obj_define_cstr(vm, wref_ctor, "prototype", core.val_from_obj(vm.weakref_proto), 0)
+	obj.obj_define_cstr(vm, vm.weakref_proto, "constructor", core.val_from_obj(wref_ctor), core.ATTR_WC)
+	_add_method(vm, vm.weakref_proto, "deref", NAT_WREF_DEREF, 0)
+	_set_to_string_tag(vm, vm.weakref_proto, "WeakRef")
+	obj.obj_define_cstr(vm, g, "WeakRef", core.val_from_obj(wref_ctor), core.ATTR_WC)
+
+	// ---- Promise & Promise.prototype ----
+	local prom_ctor = obj.fn_new_native(vm, NAT_PROM_CTOR, "Promise", 1, true)
+	core.gc_root_push_obj(vm, prom_ctor)
+	obj.obj_define_cstr(vm, prom_ctor, "prototype", core.val_from_obj(vm.prom_proto), 0)
+	obj.obj_define_cstr(vm, vm.prom_proto, "constructor", core.val_from_obj(prom_ctor), core.ATTR_WC)
+	_add_method(vm, prom_ctor, "resolve", NAT_PROM_RESOLVE, 1)
+	_add_method(vm, prom_ctor, "reject", NAT_PROM_REJECT, 1)
+	_add_method(vm, prom_ctor, "all", NAT_PROM_ALL, 1)
+	_add_method(vm, prom_ctor, "allSettled", NAT_PROM_ALL_SETTLED, 1)
+	_add_method(vm, prom_ctor, "any", NAT_PROM_ANY, 1)
+	_add_method(vm, prom_ctor, "race", NAT_PROM_RACE, 1)
+	_add_method(vm, prom_ctor, "withResolvers", NAT_PROM_WITH_RESOLVERS, 0)
+	_add_method(vm, prom_ctor, "try", NAT_PROM_TRY, 1)
+	_add_method(vm, vm.prom_proto, "then", NAT_PROM_THEN, 2)
+	_add_method(vm, vm.prom_proto, "catch", NAT_PROM_CATCH, 1)
+	_add_method(vm, vm.prom_proto, "finally", NAT_PROM_FINALLY, 1)
+	_set_to_string_tag(vm, vm.prom_proto, "Promise")
+	obj.obj_define_cstr(vm, g, "Promise", core.val_from_obj(prom_ctor), core.ATTR_WC)
+
+	// ---- Proxy ----
+	local px_ctor = obj.fn_new_native(vm, NAT_PROXY_CTOR, "Proxy", 2, true)
+	core.gc_root_push_obj(vm, px_ctor)
+	_add_method(vm, px_ctor, "revocable", NAT_PROXY_REVOCABLE, 2)
+	obj.obj_define_cstr(vm, g, "Proxy", core.val_from_obj(px_ctor), core.ATTR_WC)
+
+	// ---- Reflect ----
+	local refl = obj.obj_new(vm, vm.obj_proto)
+	core.gc_root_push_obj(vm, refl)
+	_add_method(vm, refl, "get", NAT_REFLECT_GET, 2)
+	_add_method(vm, refl, "set", NAT_REFLECT_SET, 3)
+	_add_method(vm, refl, "has", NAT_REFLECT_HAS, 2)
+	_add_method(vm, refl, "deleteProperty", NAT_REFLECT_DELETE, 2)
+	_add_method(vm, refl, "apply", NAT_REFLECT_APPLY, 3)
+	_add_method(vm, refl, "construct", NAT_REFLECT_CONSTRUCT, 2)
+	_add_method(vm, refl, "defineProperty", NAT_REFLECT_DEF_PROP, 3)
+	_add_method(vm, refl, "getOwnPropertyDescriptor", NAT_REFLECT_GET_OPD, 2)
+	_add_method(vm, refl, "getPrototypeOf", NAT_REFLECT_GET_PROTO, 1)
+	_add_method(vm, refl, "setPrototypeOf", NAT_REFLECT_SET_PROTO, 2)
+	_add_method(vm, refl, "isExtensible", NAT_REFLECT_IS_EXT, 1)
+	_add_method(vm, refl, "preventExtensions", NAT_REFLECT_PREVENT_EXT, 1)
+	_add_method(vm, refl, "ownKeys", NAT_REFLECT_OWN_KEYS, 1)
+	_set_to_string_tag(vm, refl, "Reflect")
+	obj.obj_define_cstr(vm, g, "Reflect", core.val_from_obj(refl), core.ATTR_WC)
+
+	core.gc_root_restore(vm, mark)
+end
+
+// ============================================================================
+// 7. Native Dispatch (IDs 400..499)
+// ============================================================================
+
+export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
+	if native_id == NAT_ITER_SELF then
+		return this_val
+
+	// ====================================================================
+	// Map (400..412)
+	// ====================================================================
+	elseif native_id == NAT_MAP_CTOR then
+		if is_ctor == 0 then
+			return obj.throw_type_error(vm, "Constructor Map requires 'new'")
+		end
+		local mark = core.gc_root_mark(vm)
+		local mo = core.obj_alloc(vm, vm.map_proto, core.CLS_MAP, 0)
+		if (mo as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, mo)
+		local md = _mapdata_alloc(vm, core.GC_MAP)
+		if (md as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		mo.aux_ptr = md as *u8
+
+		local a0 = _arg(argv, argc, 0)
+		if a0 ~= core.VAL_UNDEFINED and a0 ~= core.VAL_NULL then
+			local set_fn = obj.obj_get(vm, mo, core.val_from_str(core.str_intern_cstr(vm, "set")), core.val_from_obj(mo))
+			if set_fn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if not obj.val_is_callable(set_fn) then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "Map.prototype.set is not callable")
+			end
+			core.gc_root_push(vm, set_fn)
+			local iter, next_fn = _iter_open(vm, a0)
+			if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, iter)
+			core.gc_root_push(vm, next_fn)
+			local k0 = core.val_from_str(core.str_intern_cstr(vm, "0"))
+			local k1 = core.val_from_str(core.str_intern_cstr(vm, "1"))
+			while true do
+				local item, status = _iter_step(vm, iter, next_fn)
+				if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				if status > 0 then break end
+				if not core.val_is_obj(item) then
+					obj.throw_type_error(vm, "Iterator value is not an entry object")
+					_iter_close_abrupt(vm, iter)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				local smark = core.gc_root_mark(vm)
+				core.gc_root_push(vm, item)
+				local io = core.val_as_obj(item)
+				local ek = obj.obj_get(vm, io, k0, item)
+				if ek == core.VAL_EXCEPTION then
+					_iter_close_abrupt(vm, iter); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+				end
+				core.gc_root_push(vm, ek)
+				local ev = obj.obj_get(vm, io, k1, item)
+				if ev == core.VAL_EXCEPTION then
+					_iter_close_abrupt(vm, iter); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+				end
+				local sargs: [2]u64
+				sargs[0] = ek
+				sargs[1] = ev
+				local sr = core.vm_call(vm, set_fn, core.val_from_obj(mo), &sargs[0], 2)
+				core.gc_root_restore(vm, smark)
+				if sr == core.VAL_EXCEPTION then
+					_iter_close_abrupt(vm, iter); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+				end
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(mo)
+
+	elseif native_id == NAT_MAP_GET then
+		local _, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.get requires a Map")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local idx = _mapdata_find(md, _arg(argv, argc, 0))
+		if idx < 0 then return core.VAL_UNDEFINED end
+		return md.entries[idx as u64].val
+
+	elseif native_id == NAT_MAP_SET then
+		local mo, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.set requires a Map")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		if not _mapdata_set(vm, mo, md, _arg(argv, argc, 0), _arg(argv, argc, 1)) then
+			return core.VAL_EXCEPTION
+		end
+		return this_val
+
+	elseif native_id == NAT_MAP_HAS then
+		local _, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.has requires a Map")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_bool(_mapdata_find(md, _arg(argv, argc, 0)) >= 0)
+
+	elseif native_id == NAT_MAP_DELETE then
+		local _, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.delete requires a Map")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_bool(_mapdata_delete(md, _arg(argv, argc, 0)))
+
+	elseif native_id == NAT_MAP_CLEAR then
+		local _, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.clear requires a Map")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		_mapdata_clear(md)
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_MAP_SIZE then
+		local _, md = _check_coll(vm, this_val, core.CLS_MAP, "get Map.prototype.size requires a Map")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_i64(md.live as i64)
+
+	elseif native_id == NAT_MAP_FOREACH then
+		local mo, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.forEach requires a Map")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local cb = _arg(argv, argc, 0)
+		if not obj.val_is_callable(cb) then
+			return obj.throw_type_error(vm, "Map.prototype.forEach callback is not a function")
+		end
+		local this_arg = _arg(argv, argc, 1)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, mo)
+		core.gc_root_push(vm, cb)
+		core.gc_root_push(vm, this_arg)
+		local i: u32 = 0
+		while i < md.len do
+			if md.entries[i as u64].alive ~= 0 then
+				local cargs: [3]u64
+				cargs[0] = md.entries[i as u64].val
+				cargs[1] = md.entries[i as u64].key
+				cargs[2] = this_val
+				local r = core.vm_call(vm, cb, this_arg, &cargs[0], 3)
+				if r == core.VAL_EXCEPTION then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+			end
+			i += 1
+		end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_MAP_KEYS or native_id == NAT_MAP_VALUES or native_id == NAT_MAP_ENTRIES then
+		local mo, md = _check_coll(vm, this_val, core.CLS_MAP, "Map iterator method requires a Map")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local kind: u32 = 0
+		if native_id == NAT_MAP_VALUES then kind = 1
+		elseif native_id == NAT_MAP_ENTRIES then kind = 2
+		end
+		return _make_coll_iter(vm, mo, kind, NAT_MAP_ITER_NEXT)
+
+	elseif native_id == NAT_MAP_ITER_NEXT then
+		if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_ITERATOR then
+			return obj.throw_type_error(vm, "Map Iterator.prototype.next requires a Map Iterator")
+		end
+		local it = core.val_as_obj(this_val)
+		if it.array_length == 0xFFFFFFFF or not core.val_is_obj(it.aux_val) then
+			return _make_iter_result(vm, core.VAL_UNDEFINED, true)
+		end
+		local mo = core.val_as_obj(it.aux_val)
+		local md = mo.aux_ptr as *core.JsMapData
+		local idx = it.array_length
+		while idx < md.len do
+			if md.entries[idx as u64].alive ~= 0 then
+				it.array_length = idx + 1
+				local ek = md.entries[idx as u64].key
+				local ev = md.entries[idx as u64].val
+				if it.priv_aux == 0 then
+					return _make_iter_result(vm, ek, false)
+				elseif it.priv_aux == 1 then
+					return _make_iter_result(vm, ev, false)
+				else
+					local mark = core.gc_root_mark(vm)
+					core.gc_root_push(vm, ek)
+					core.gc_root_push(vm, ev)
+					local pair = obj.arr_new(vm, 2)
+					if (pair as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+					pair.elems[0] = ek
+					pair.elems[1] = ev
+					local res = _make_iter_result(vm, core.val_from_obj(pair), false)
+					core.gc_root_restore(vm, mark)
+					return res
+				end
+			end
+			idx += 1
+		end
+		it.array_length = 0xFFFFFFFF
+		it.aux_val = core.VAL_UNDEFINED
+		return _make_iter_result(vm, core.VAL_UNDEFINED, true)
+
+	elseif native_id == NAT_MAP_GROUP_BY then
+		local items = _arg(argv, argc, 0)
+		local cb = _arg(argv, argc, 1)
+		if not obj.val_is_callable(cb) then
+			return obj.throw_type_error(vm, "Map.groupBy callback is not a function")
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, items)
+		core.gc_root_push(vm, cb)
+		local mo = core.obj_alloc(vm, vm.map_proto, core.CLS_MAP, 0)
+		if (mo as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, mo)
+		local md = _mapdata_alloc(vm, core.GC_MAP)
+		if (md as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		mo.aux_ptr = md as *u8
+
+		local iter, next_fn = _iter_open(vm, items)
+		if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push(vm, iter)
+		core.gc_root_push(vm, next_fn)
+		local k_idx: i64 = 0
+		while true do
+			local item, status = _iter_step(vm, iter, next_fn)
+			if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if status > 0 then break end
+			local smark = core.gc_root_mark(vm)
+			core.gc_root_push(vm, item)
+			local cargs: [2]u64
+			cargs[0] = item
+			cargs[1] = core.val_from_i64(k_idx)
+			local gk = core.vm_call(vm, cb, core.VAL_UNDEFINED, &cargs[0], 2)
+			if gk == core.VAL_EXCEPTION then
+				_iter_close_abrupt(vm, iter); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+			end
+			core.gc_root_push(vm, gk)
+			local eidx = _mapdata_find(md, gk)
+			local grp = 0 as *core.JsObject
+			if eidx < 0 then
+				grp = obj.arr_new(vm, 0)
+				if (grp as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				core.gc_root_push_obj(vm, grp)
+				if not _mapdata_set(vm, mo, md, gk, core.val_from_obj(grp)) then
+					core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+				end
+			else
+				grp = core.val_as_obj(md.entries[eidx as u64].val)
+			end
+			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, grp.array_length as i32)))
+			obj.obj_define_data(vm, grp, ik, item, core.ATTR_WEC)
+			k_idx += 1
+			core.gc_root_restore(vm, smark)
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(mo)
+
+	// ====================================================================
+	// Set & ES2025 Set Methods (415..431)
+	// ====================================================================
+	elseif native_id == NAT_SET_CTOR then
+		if is_ctor == 0 then
+			return obj.throw_type_error(vm, "Constructor Set requires 'new'")
+		end
+		local mark = core.gc_root_mark(vm)
+		local so, md = _set_new_empty(vm)
+		if (so as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, so)
+
+		local a0 = _arg(argv, argc, 0)
+		if a0 ~= core.VAL_UNDEFINED and a0 ~= core.VAL_NULL then
+			local add_fn = obj.obj_get(vm, so, core.val_from_str(core.str_intern_cstr(vm, "add")), core.val_from_obj(so))
+			if add_fn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if not obj.val_is_callable(add_fn) then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "Set.prototype.add is not callable")
+			end
+			core.gc_root_push(vm, add_fn)
+			local iter, next_fn = _iter_open(vm, a0)
+			if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, iter)
+			core.gc_root_push(vm, next_fn)
+			while true do
+				local item, status = _iter_step(vm, iter, next_fn)
+				if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				if status > 0 then break end
+				local ar = core.vm_call(vm, add_fn, core.val_from_obj(so), &item, 1)
+				if ar == core.VAL_EXCEPTION then
+					_iter_close_abrupt(vm, iter); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+				end
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(so)
+
+	elseif native_id == NAT_SET_ADD then
+		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.add requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local v = _canon_svz_key(_arg(argv, argc, 0))
+		if not _mapdata_set(vm, so, md, v, v) then return core.VAL_EXCEPTION end
+		return this_val
+
+	elseif native_id == NAT_SET_HAS then
+		local _, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.has requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_bool(_mapdata_find(md, _arg(argv, argc, 0)) >= 0)
+
+	elseif native_id == NAT_SET_DELETE then
+		local _, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.delete requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_bool(_mapdata_delete(md, _arg(argv, argc, 0)))
+
+	elseif native_id == NAT_SET_CLEAR then
+		local _, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.clear requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		_mapdata_clear(md)
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_SET_SIZE then
+		local _, md = _check_coll(vm, this_val, core.CLS_SET, "get Set.prototype.size requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_i64(md.live as i64)
+
+	elseif native_id == NAT_SET_FOREACH then
+		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.forEach requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local cb = _arg(argv, argc, 0)
+		if not obj.val_is_callable(cb) then
+			return obj.throw_type_error(vm, "Set.prototype.forEach callback is not a function")
+		end
+		local this_arg = _arg(argv, argc, 1)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, so)
+		core.gc_root_push(vm, cb)
+		core.gc_root_push(vm, this_arg)
+		local i: u32 = 0
+		while i < md.len do
+			if md.entries[i as u64].alive ~= 0 then
+				local cargs: [3]u64
+				cargs[0] = md.entries[i as u64].key
+				cargs[1] = md.entries[i as u64].key
+				cargs[2] = this_val
+				local r = core.vm_call(vm, cb, this_arg, &cargs[0], 3)
+				if r == core.VAL_EXCEPTION then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+			end
+			i += 1
+		end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_SET_VALUES or native_id == NAT_SET_ENTRIES then
+		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set iterator method requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local kind: u32 = 1
+		if native_id == NAT_SET_ENTRIES then kind = 2 end
+		return _make_coll_iter(vm, so, kind, NAT_SET_ITER_NEXT)
+
+	elseif native_id == NAT_SET_ITER_NEXT then
+		if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_ITERATOR then
+			return obj.throw_type_error(vm, "Set Iterator.prototype.next requires a Set Iterator")
+		end
+		local it = core.val_as_obj(this_val)
+		if it.array_length == 0xFFFFFFFF or not core.val_is_obj(it.aux_val) then
+			return _make_iter_result(vm, core.VAL_UNDEFINED, true)
+		end
+		local so = core.val_as_obj(it.aux_val)
+		local md = so.aux_ptr as *core.JsMapData
+		local idx = it.array_length
+		while idx < md.len do
+			if md.entries[idx as u64].alive ~= 0 then
+				it.array_length = idx + 1
+				local ek = md.entries[idx as u64].key
+				if it.priv_aux == 1 then
+					return _make_iter_result(vm, ek, false)
+				else
+					local mark = core.gc_root_mark(vm)
+					core.gc_root_push(vm, ek)
+					local pair = obj.arr_new(vm, 2)
+					if (pair as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+					pair.elems[0] = ek
+					pair.elems[1] = ek
+					local res = _make_iter_result(vm, core.val_from_obj(pair), false)
+					core.gc_root_restore(vm, mark)
+					return res
+				end
+			end
+			idx += 1
+		end
+		it.array_length = 0xFFFFFFFF
+		it.aux_val = core.VAL_UNDEFINED
+		return _make_iter_result(vm, core.VAL_UNDEFINED, true)
+
+	// ---- ES2025 Set Methods ----
+	elseif native_id == NAT_SET_UNION then
+		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.union requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local rec: SetRecord
+		if not _get_set_record(vm, _arg(argv, argc, 0), &rec) then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, so)
+		core.gc_root_push(vm, rec.other)
+		core.gc_root_push(vm, rec.keys_fn)
+		local iter, next_fn = _set_record_open_keys(vm, &rec)
+		if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push(vm, iter)
+		core.gc_root_push(vm, next_fn)
+		local res_o, res_md = _set_clone(vm, so, md)
+		if (res_o as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, res_o)
+		while true do
+			local item, status = _iter_step(vm, iter, next_fn)
+			if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if status > 0 then break end
+			local cv = _canon_svz_key(item)
+			if not _mapdata_set(vm, res_o, res_md, cv, cv) then
+				core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(res_o)
+
+	elseif native_id == NAT_SET_INTERSECTION then
+		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.intersection requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local rec: SetRecord
+		if not _get_set_record(vm, _arg(argv, argc, 0), &rec) then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, so)
+		core.gc_root_push(vm, rec.other)
+		core.gc_root_push(vm, rec.has_fn)
+		core.gc_root_push(vm, rec.keys_fn)
+		local res_o, res_md = _set_new_empty(vm)
+		if (res_o as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, res_o)
+		if rec.is_inf ~= 0 or (md.live as u64) <= rec.size_u64 then
+			local i: u32 = 0
+			while i < md.len do
+				if md.entries[i as u64].alive ~= 0 then
+					local ev = md.entries[i as u64].key
+					local hv = core.vm_call(vm, rec.has_fn, rec.other, &ev, 1)
+					if hv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+					if obj.val_to_boolean(hv) and _mapdata_find(md, ev) >= 0 then
+						if not _mapdata_set(vm, res_o, res_md, ev, ev) then
+							core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+						end
+					end
+				end
+				i += 1
+			end
+		else
+			local iter, next_fn = _set_record_open_keys(vm, &rec)
+			if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, iter)
+			core.gc_root_push(vm, next_fn)
+			while true do
+				local item, status = _iter_step(vm, iter, next_fn)
+				if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				if status > 0 then break end
+				local cv = _canon_svz_key(item)
+				if _mapdata_find(md, cv) >= 0 then
+					if not _mapdata_set(vm, res_o, res_md, cv, cv) then
+						core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+					end
+				end
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(res_o)
+
+	elseif native_id == NAT_SET_DIFFERENCE then
+		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.difference requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local rec: SetRecord
+		if not _get_set_record(vm, _arg(argv, argc, 0), &rec) then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, so)
+		core.gc_root_push(vm, rec.other)
+		core.gc_root_push(vm, rec.has_fn)
+		core.gc_root_push(vm, rec.keys_fn)
+		local res_o, res_md = _set_clone(vm, so, md)
+		if (res_o as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, res_o)
+		if rec.is_inf ~= 0 or (md.live as u64) <= rec.size_u64 then
+			local i: u32 = 0
+			while i < res_md.len do
+				if res_md.entries[i as u64].alive ~= 0 then
+					local ev = res_md.entries[i as u64].key
+					local hv = core.vm_call(vm, rec.has_fn, rec.other, &ev, 1)
+					if hv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+					if obj.val_to_boolean(hv) then
+						_mapdata_delete(res_md, ev)
+					end
+				end
+				i += 1
+			end
+		else
+			local iter, next_fn = _set_record_open_keys(vm, &rec)
+			if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, iter)
+			core.gc_root_push(vm, next_fn)
+			while true do
+				local item, status = _iter_step(vm, iter, next_fn)
+				if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				if status > 0 then break end
+				_mapdata_delete(res_md, item)
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(res_o)
+
+	elseif native_id == NAT_SET_SYM_DIFF then
+		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.symmetricDifference requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local rec: SetRecord
+		if not _get_set_record(vm, _arg(argv, argc, 0), &rec) then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, so)
+		core.gc_root_push(vm, rec.other)
+		core.gc_root_push(vm, rec.keys_fn)
+		local iter, next_fn = _set_record_open_keys(vm, &rec)
+		if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push(vm, iter)
+		core.gc_root_push(vm, next_fn)
+		local res_o, res_md = _set_clone(vm, so, md)
+		if (res_o as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, res_o)
+		while true do
+			local item, status = _iter_step(vm, iter, next_fn)
+			if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if status > 0 then break end
+			local cv = _canon_svz_key(item)
+			local in_res = _mapdata_find(res_md, cv) >= 0
+			if _mapdata_find(md, cv) >= 0 then
+				if in_res then
+					_mapdata_delete(res_md, cv)
+				end
+			else
+				if not in_res then
+					if not _mapdata_set(vm, res_o, res_md, cv, cv) then
+						core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+					end
+				end
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(res_o)
+
+	elseif native_id == NAT_SET_IS_SUBSET then
+		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.isSubsetOf requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local rec: SetRecord
+		if not _get_set_record(vm, _arg(argv, argc, 0), &rec) then return core.VAL_EXCEPTION end
+		if rec.is_inf == 0 and (md.live as u64) > rec.size_u64 then
+			return core.VAL_FALSE
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, so)
+		core.gc_root_push(vm, rec.other)
+		core.gc_root_push(vm, rec.has_fn)
+		local i: u32 = 0
+		while i < md.len do
+			if md.entries[i as u64].alive ~= 0 then
+				local ev = md.entries[i as u64].key
+				local hv = core.vm_call(vm, rec.has_fn, rec.other, &ev, 1)
+				if hv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				if not obj.val_to_boolean(hv) then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_FALSE
+				end
+			end
+			i += 1
+		end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_TRUE
+
+	elseif native_id == NAT_SET_IS_SUPERSET then
+		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.isSupersetOf requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local rec: SetRecord
+		if not _get_set_record(vm, _arg(argv, argc, 0), &rec) then return core.VAL_EXCEPTION end
+		if rec.is_inf ~= 0 or (md.live as u64) < rec.size_u64 then
+			return core.VAL_FALSE
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, so)
+		core.gc_root_push(vm, rec.other)
+		core.gc_root_push(vm, rec.keys_fn)
+		local iter, next_fn = _set_record_open_keys(vm, &rec)
+		if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push(vm, iter)
+		core.gc_root_push(vm, next_fn)
+		while true do
+			local item, status = _iter_step(vm, iter, next_fn)
+			if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if status > 0 then break end
+			if _mapdata_find(md, item) < 0 then
+				if not _iter_close_normal(vm, iter) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				core.gc_root_restore(vm, mark)
+				return core.VAL_FALSE
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_TRUE
+
+	elseif native_id == NAT_SET_IS_DISJOINT then
+		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.isDisjointFrom requires a Set")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local rec: SetRecord
+		if not _get_set_record(vm, _arg(argv, argc, 0), &rec) then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, so)
+		core.gc_root_push(vm, rec.other)
+		core.gc_root_push(vm, rec.has_fn)
+		core.gc_root_push(vm, rec.keys_fn)
+		if rec.is_inf ~= 0 or (md.live as u64) <= rec.size_u64 then
+			local i: u32 = 0
+			while i < md.len do
+				if md.entries[i as u64].alive ~= 0 then
+					local ev = md.entries[i as u64].key
+					local hv = core.vm_call(vm, rec.has_fn, rec.other, &ev, 1)
+					if hv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+					if obj.val_to_boolean(hv) then
+						core.gc_root_restore(vm, mark)
+						return core.VAL_FALSE
+					end
+				end
+				i += 1
+			end
+		else
+			local iter, next_fn = _set_record_open_keys(vm, &rec)
+			if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, iter)
+			core.gc_root_push(vm, next_fn)
+			while true do
+				local item, status = _iter_step(vm, iter, next_fn)
+				if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				if status > 0 then break end
+				if _mapdata_find(md, item) >= 0 then
+					if not _iter_close_normal(vm, iter) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+					core.gc_root_restore(vm, mark)
+					return core.VAL_FALSE
+				end
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_TRUE
+
+	// ====================================================================
+	// WeakMap / WeakSet / WeakRef (435..445, ES2023 Weak Symbols!)
+	// ====================================================================
+	elseif native_id == NAT_WMAP_CTOR then
+		if is_ctor == 0 then
+			return obj.throw_type_error(vm, "Constructor WeakMap requires 'new'")
+		end
+		local mark = core.gc_root_mark(vm)
+		local wm = core.obj_alloc(vm, vm.weakmap_proto, core.CLS_WEAKMAP, 0)
+		if (wm as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, wm)
+		local md = _mapdata_alloc(vm, core.GC_WEAKMAP)
+		if (md as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		wm.aux_ptr = md as *u8
+
+		local a0 = _arg(argv, argc, 0)
+		if a0 ~= core.VAL_UNDEFINED and a0 ~= core.VAL_NULL then
+			local set_fn = obj.obj_get(vm, wm, core.val_from_str(core.str_intern_cstr(vm, "set")), core.val_from_obj(wm))
+			if set_fn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if not obj.val_is_callable(set_fn) then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "WeakMap.prototype.set is not callable")
+			end
+			core.gc_root_push(vm, set_fn)
+			local iter, next_fn = _iter_open(vm, a0)
+			if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, iter)
+			core.gc_root_push(vm, next_fn)
+			local k0 = core.val_from_str(core.str_intern_cstr(vm, "0"))
+			local k1 = core.val_from_str(core.str_intern_cstr(vm, "1"))
+			while true do
+				local item, status = _iter_step(vm, iter, next_fn)
+				if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				if status > 0 then break end
+				if not core.val_is_obj(item) then
+					obj.throw_type_error(vm, "Iterator value is not an entry object")
+					_iter_close_abrupt(vm, iter); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+				end
+				local smark = core.gc_root_mark(vm)
+				core.gc_root_push(vm, item)
+				local io = core.val_as_obj(item)
+				local ek = obj.obj_get(vm, io, k0, item)
+				if ek == core.VAL_EXCEPTION then
+					_iter_close_abrupt(vm, iter); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+				end
+				core.gc_root_push(vm, ek)
+				local ev = obj.obj_get(vm, io, k1, item)
+				if ev == core.VAL_EXCEPTION then
+					_iter_close_abrupt(vm, iter); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+				end
+				local sargs: [2]u64
+				sargs[0] = ek
+				sargs[1] = ev
+				local sr = core.vm_call(vm, set_fn, core.val_from_obj(wm), &sargs[0], 2)
+				core.gc_root_restore(vm, smark)
+				if sr == core.VAL_EXCEPTION then
+					_iter_close_abrupt(vm, iter); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+				end
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(wm)
+
+	elseif native_id == NAT_WMAP_GET then
+		local _, md = _check_coll(vm, this_val, core.CLS_WEAKMAP, "WeakMap.prototype.get requires a WeakMap")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local k = _arg(argv, argc, 0)
+		if not _can_be_held_weakly(k) then return core.VAL_UNDEFINED end
+		local idx = _mapdata_find(md, k)
+		if idx < 0 then return core.VAL_UNDEFINED end
+		return md.entries[idx as u64].val
+
+	elseif native_id == NAT_WMAP_SET then
+		local wm, md = _check_coll(vm, this_val, core.CLS_WEAKMAP, "WeakMap.prototype.set requires a WeakMap")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local k = _arg(argv, argc, 0)
+		if not _can_be_held_weakly(k) then
+			return obj.throw_type_error(vm, "Invalid value used as weak map key")
+		end
+		if not _mapdata_set(vm, wm, md, k, _arg(argv, argc, 1)) then return core.VAL_EXCEPTION end
+		return this_val
+
+	elseif native_id == NAT_WMAP_HAS then
+		local _, md = _check_coll(vm, this_val, core.CLS_WEAKMAP, "WeakMap.prototype.has requires a WeakMap")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local k = _arg(argv, argc, 0)
+		if not _can_be_held_weakly(k) then return core.VAL_FALSE end
+		return core.val_from_bool(_mapdata_find(md, k) >= 0)
+
+	elseif native_id == NAT_WMAP_DELETE then
+		local _, md = _check_coll(vm, this_val, core.CLS_WEAKMAP, "WeakMap.prototype.delete requires a WeakMap")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local k = _arg(argv, argc, 0)
+		if not _can_be_held_weakly(k) then return core.VAL_FALSE end
+		return core.val_from_bool(_mapdata_delete(md, k))
+
+	elseif native_id == NAT_WSET_CTOR then
+		if is_ctor == 0 then
+			return obj.throw_type_error(vm, "Constructor WeakSet requires 'new'")
+		end
+		local mark = core.gc_root_mark(vm)
+		local ws = core.obj_alloc(vm, vm.weakset_proto, core.CLS_WEAKSET, 0)
+		if (ws as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, ws)
+		local md = _mapdata_alloc(vm, core.GC_WEAKSET)
+		if (md as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		ws.aux_ptr = md as *u8
+
+		local a0 = _arg(argv, argc, 0)
+		if a0 ~= core.VAL_UNDEFINED and a0 ~= core.VAL_NULL then
+			local add_fn = obj.obj_get(vm, ws, core.val_from_str(core.str_intern_cstr(vm, "add")), core.val_from_obj(ws))
+			if add_fn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if not obj.val_is_callable(add_fn) then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "WeakSet.prototype.add is not callable")
+			end
+			core.gc_root_push(vm, add_fn)
+			local iter, next_fn = _iter_open(vm, a0)
+			if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, iter)
+			core.gc_root_push(vm, next_fn)
+			while true do
+				local item, status = _iter_step(vm, iter, next_fn)
+				if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				if status > 0 then break end
+				local ar = core.vm_call(vm, add_fn, core.val_from_obj(ws), &item, 1)
+				if ar == core.VAL_EXCEPTION then
+					_iter_close_abrupt(vm, iter); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+				end
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(ws)
+
+	elseif native_id == NAT_WSET_ADD then
+		local ws, md = _check_coll(vm, this_val, core.CLS_WEAKSET, "WeakSet.prototype.add requires a WeakSet")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local k = _arg(argv, argc, 0)
+		if not _can_be_held_weakly(k) then
+			return obj.throw_type_error(vm, "Invalid value used in weak set")
+		end
+		if not _mapdata_set(vm, ws, md, k, core.VAL_TRUE) then return core.VAL_EXCEPTION end
+		return this_val
+
+	elseif native_id == NAT_WSET_HAS then
+		local _, md = _check_coll(vm, this_val, core.CLS_WEAKSET, "WeakSet.prototype.has requires a WeakSet")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local k = _arg(argv, argc, 0)
+		if not _can_be_held_weakly(k) then return core.VAL_FALSE end
+		return core.val_from_bool(_mapdata_find(md, k) >= 0)
+
+	elseif native_id == NAT_WSET_DELETE then
+		local _, md = _check_coll(vm, this_val, core.CLS_WEAKSET, "WeakSet.prototype.delete requires a WeakSet")
+		if (md as u64) == 0 then return core.VAL_EXCEPTION end
+		local k = _arg(argv, argc, 0)
+		if not _can_be_held_weakly(k) then return core.VAL_FALSE end
+		return core.val_from_bool(_mapdata_delete(md, k))
+
+	elseif native_id == NAT_WREF_CTOR then
+		if is_ctor == 0 then
+			return obj.throw_type_error(vm, "Constructor WeakRef requires 'new'")
+		end
+		local tgt = _arg(argv, argc, 0)
+		if not _can_be_held_weakly(tgt) then
+			return obj.throw_type_error(vm, "WeakRef: target must be an object or unregistered symbol")
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, tgt)
+		local wr_obj = core.obj_alloc(vm, vm.weakref_proto, core.CLS_WEAKREF, 0)
+		if (wr_obj as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, wr_obj)
+		local wr = core.gc_alloc(vm, sizeof(core.JsWeakRefData) as u64, core.GC_WEAKREF, 0, 0) as *core.JsWeakRefData
+		core.gc_root_restore(vm, mark)
+		if (wr as u64) == 0 then return core.VAL_EXCEPTION end
+		wr.target = tgt
+		wr_obj.aux_ptr = wr as *u8
+		return core.val_from_obj(wr_obj)
+
+	elseif native_id == NAT_WREF_DEREF then
+		if not core.val_is_obj(this_val) then
+			return obj.throw_type_error(vm, "WeakRef.prototype.deref requires a WeakRef")
+		end
+		local o = core.val_as_obj(this_val)
+		if o.gc.aux ~= core.CLS_WEAKREF or (o.aux_ptr as u64) == 0 then
+			return obj.throw_type_error(vm, "WeakRef.prototype.deref requires a WeakRef")
+		end
+		local wr = o.aux_ptr as *core.JsWeakRefData
+		return wr.target
+
+	// ====================================================================
+	// Promise & Microtask Handlers (450..472)
+	// ====================================================================
+	elseif native_id == NAT_PROM_CTOR then
+		if is_ctor == 0 then
+			return obj.throw_type_error(vm, "Promise constructor cannot be invoked without 'new'")
+		end
+		local exec = _arg(argv, argc, 0)
+		if not obj.val_is_callable(exec) then
+			return obj.throw_type_error(vm, "Promise resolver is not a function")
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, exec)
+		local prom = promise_new(vm)
+		if (prom as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, prom)
+		local res_fn, rej_fn = _prom_make_resolving_pair(vm, prom)
+		if (res_fn as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, res_fn)
+		core.gc_root_push_obj(vm, rej_fn)
+
+		local eargs: [2]u64
+		eargs[0] = core.val_from_obj(res_fn)
+		eargs[1] = core.val_from_obj(rej_fn)
+		local er = core.vm_call(vm, exec, core.VAL_UNDEFINED, &eargs[0], 2)
+		if er == core.VAL_EXCEPTION then
+			local exc = core.vm_clear_exception(vm)
+			core.vm_call(vm, core.val_from_obj(rej_fn), core.VAL_UNDEFINED, &exc, 1)
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(prom)
+
+	elseif native_id == NAT_PROM_RESOLVE_FN or native_id == NAT_PROM_REJECT_FN then
+		local fd = _current_callee_fd(vm)
+		if (fd as u64) == 0 or fd.native_aux == 0 then
+			return core.VAL_UNDEFINED
+		end
+		if core.val_is_obj(fd.bound_this) then
+			local guard = core.val_as_obj(fd.bound_this)
+			if guard.aux_val == core.VAL_TRUE then
+				return core.VAL_UNDEFINED
+			end
+			guard.aux_val = core.VAL_TRUE
+		end
+		local prom = fd.native_aux as *core.JsObject
+		if native_id == NAT_PROM_RESOLVE_FN then
+			promise_resolve_obj(vm, prom, _arg(argv, argc, 0))
+		else
+			promise_reject_obj(vm, prom, _arg(argv, argc, 0))
+		end
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_PROM_REACTION_FULF or native_id == NAT_PROM_REACTION_REJ then
+		if not core.val_is_obj(this_val) then
+			return core.VAL_UNDEFINED
+		end
+		local child = core.val_as_obj(this_val)
+		local handler = _arg(argv, argc, 0)
+		local arg_v = _arg(argv, argc, 1)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, child)
+		core.gc_root_push(vm, handler)
+		core.gc_root_push(vm, arg_v)
+		if not obj.val_is_callable(handler) then
+			if native_id == NAT_PROM_REACTION_FULF then
+				promise_resolve_obj(vm, child, arg_v)
+			else
+				promise_reject_obj(vm, child, arg_v)
+			end
+		else
+			local res = core.vm_call(vm, handler, core.VAL_UNDEFINED, &arg_v, 1)
+			if res == core.VAL_EXCEPTION then
+				local exc = core.vm_clear_exception(vm)
+				promise_reject_obj(vm, child, exc)
+			else
+				promise_resolve_obj(vm, child, res)
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_PROM_THENABLE_JOB then
+		if not core.val_is_obj(this_val) then
+			return core.VAL_UNDEFINED
+		end
+		local prom = core.val_as_obj(this_val)
+		local thenable = _arg(argv, argc, 0)
+		local then_fn = _arg(argv, argc, 1)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, prom)
+		core.gc_root_push(vm, thenable)
+		core.gc_root_push(vm, then_fn)
+		local res_fn, rej_fn = _prom_make_resolving_pair(vm, prom)
+		if (res_fn as u64) ~= 0 then
+			core.gc_root_push_obj(vm, res_fn)
+			core.gc_root_push_obj(vm, rej_fn)
+			local targs: [2]u64
+			targs[0] = core.val_from_obj(res_fn)
+			targs[1] = core.val_from_obj(rej_fn)
+			local tr = core.vm_call(vm, then_fn, thenable, &targs[0], 2)
+			if tr == core.VAL_EXCEPTION then
+				local exc = core.vm_clear_exception(vm)
+				core.vm_call(vm, core.val_from_obj(rej_fn), core.VAL_UNDEFINED, &exc, 1)
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_PROM_THEN then
+		if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_PROMISE then
+			return obj.throw_type_error(vm, "Promise.prototype.then requires a Promise")
+		end
+		local child = promise_then_internal(vm, core.val_as_obj(this_val), _arg(argv, argc, 0), _arg(argv, argc, 1))
+		if (child as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(child)
+
+	elseif native_id == NAT_PROM_CATCH then
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, this_val)
+		local on_rej = _arg(argv, argc, 0)
+		core.gc_root_push(vm, on_rej)
+		local then_m = obj.val_get_prop(vm, this_val, core.val_from_str(core.str_intern_cstr(vm, "then")))
+		if then_m == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local targs: [2]u64
+		targs[0] = core.VAL_UNDEFINED
+		targs[1] = on_rej
+		local res = core.vm_call(vm, then_m, this_val, &targs[0], 2)
+		core.gc_root_restore(vm, mark)
+		return res
+
+	elseif native_id == NAT_PROM_FINALLY then
+		if not core.val_is_obj(this_val) then
+			return obj.throw_type_error(vm, "Promise.prototype.finally called on non-object")
+		end
+		local on_fin = _arg(argv, argc, 0)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, this_val)
+		core.gc_root_push(vm, on_fin)
+		local tf = on_fin
+		local cf = on_fin
+		if obj.val_is_callable(on_fin) then
+			local f1 = obj.fn_new_native(vm, NAT_PROM_FINALLY_THEN, "", 1, false)
+			local f2 = obj.fn_new_native(vm, NAT_PROM_FINALLY_CATCH, "", 1, false)
+			if (f1 as u64) == 0 or (f2 as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local fd1 = f1.aux_ptr as *core.JsFuncData
+			fd1.bound_this = on_fin
+			local fd2 = f2.aux_ptr as *core.JsFuncData
+			fd2.bound_this = on_fin
+			tf = core.val_from_obj(f1)
+			cf = core.val_from_obj(f2)
+			core.gc_root_push(vm, tf)
+			core.gc_root_push(vm, cf)
+		end
+		local then_m = obj.obj_get(vm, core.val_as_obj(this_val), core.val_from_str(core.str_intern_cstr(vm, "then")), this_val)
+		if then_m == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local targs: [2]u64
+		targs[0] = tf
+		targs[1] = cf
+		local res = core.vm_call(vm, then_m, this_val, &targs[0], 2)
+		core.gc_root_restore(vm, mark)
+		return res
+
+	elseif native_id == NAT_PROM_FINALLY_THEN or native_id == NAT_PROM_FINALLY_CATCH then
+		local fd = _current_callee_fd(vm)
+		if (fd as u64) == 0 then return core.VAL_UNDEFINED end
+		local on_fin = fd.bound_this
+		local arg_v = _arg(argv, argc, 0)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, on_fin)
+		core.gc_root_push(vm, arg_v)
+		local r = core.vm_call(vm, on_fin, core.VAL_UNDEFINED, 0 as *u64, 0)
+		if r == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push(vm, r)
+		local p = _prom_resolve_static(vm, r)
+		if (p as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, p)
+		local ret_nid = NAT_PROM_FINALLY_RET
+		if native_id == NAT_PROM_FINALLY_CATCH then ret_nid = NAT_PROM_FINALLY_THROW end
+		local thunk = obj.fn_new_native(vm, ret_nid, "", 0, false)
+		if (thunk as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local tfd = thunk.aux_ptr as *core.JsFuncData
+		tfd.bound_this = arg_v
+		local child = promise_then_internal(vm, p, core.val_from_obj(thunk), core.VAL_UNDEFINED)
+		core.gc_root_restore(vm, mark)
+		if (child as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(child)
+
+	elseif native_id == NAT_PROM_FINALLY_RET then
+		local fd = _current_callee_fd(vm)
+		if (fd as u64) == 0 then return core.VAL_UNDEFINED end
+		return fd.bound_this
+
+	elseif native_id == NAT_PROM_FINALLY_THROW then
+		local fd = _current_callee_fd(vm)
+		if (fd as u64) == 0 then return core.vm_throw_val(vm, core.VAL_UNDEFINED) end
+		return core.vm_throw_val(vm, fd.bound_this)
+
+	elseif native_id == NAT_PROM_RESOLVE then
+		local p = _prom_resolve_static(vm, _arg(argv, argc, 0))
+		if (p as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(p)
+
+	elseif native_id == NAT_PROM_REJECT then
+		local mark = core.gc_root_mark(vm)
+		local r = _arg(argv, argc, 0)
+		core.gc_root_push(vm, r)
+		local p = promise_new(vm)
+		if (p as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, p)
+		promise_reject_obj(vm, p, r)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(p)
+
+	elseif native_id == NAT_PROM_ALL then
+		return _prom_combinator(vm, _arg(argv, argc, 0), 0)
+	elseif native_id == NAT_PROM_ALL_SETTLED then
+		return _prom_combinator(vm, _arg(argv, argc, 0), 1)
+	elseif native_id == NAT_PROM_ANY then
+		return _prom_combinator(vm, _arg(argv, argc, 0), 2)
+	elseif native_id == NAT_PROM_RACE then
+		return _prom_combinator(vm, _arg(argv, argc, 0), 3)
+
+	elseif native_id == NAT_PROM_COMB_FULF or native_id == NAT_PROM_COMB_REJ then
+		local fd = _current_callee_fd(vm)
+		if (fd as u64) == 0 or (fd.home_obj as u64) == 0 then
+			return core.VAL_UNDEFINED
+		end
+		// Already-called guard
+		if core.val_is_obj(fd.bound_this) then
+			local g = core.val_as_obj(fd.bound_this)
+			if g.aux_val == core.VAL_TRUE then return core.VAL_UNDEFINED end
+			g.aux_val = core.VAL_TRUE
+		else
+			if fd.bound_this == core.VAL_TRUE then return core.VAL_UNDEFINED end
+			fd.bound_this = core.VAL_TRUE
+		end
+
+		local st = fd.home_obj
+		local idx = fd.native_aux as u32
+		local out_prom = core.val_as_obj(st.aux_val)
+		local res_arr = st.proto
+		local mode = st.priv_aux
+		local val = _arg(argv, argc, 0)
+
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, st)
+		core.gc_root_push(vm, val)
+		local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
+
+		if mode == 1 then
+			// allSettled: { status: "fulfilled", value } or { status: "rejected", reason }
+			local entry = obj.obj_new(vm, vm.obj_proto)
+			if (entry as u64) ~= 0 then
+				core.gc_root_push_obj(vm, entry)
+				if native_id == NAT_PROM_COMB_FULF then
+					obj.obj_define_cstr(vm, entry, "status", core.val_from_str(core.str_intern_cstr(vm, "fulfilled")), core.ATTR_WEC)
+					obj.obj_define_cstr(vm, entry, "value", val, core.ATTR_WEC)
+				else
+					obj.obj_define_cstr(vm, entry, "status", core.val_from_str(core.str_intern_cstr(vm, "rejected")), core.ATTR_WEC)
+					obj.obj_define_cstr(vm, entry, "reason", val, core.ATTR_WEC)
+				end
+				obj.obj_define_data(vm, res_arr, ik, core.val_from_obj(entry), core.ATTR_WEC)
+			end
+		else
+			obj.obj_define_data(vm, res_arr, ik, val, core.ATTR_WEC)
+		end
+
+		if st.array_length > 0 then
+			st.array_length -= 1
+		end
+		if st.array_length == 0 then
+			if mode == 2 then
+				local agg = obj.make_error_str(vm, core.ERR_AGGREGATE, core.str_new_cstr(vm, "All promises were rejected"))
+				if (agg as u64) ~= 0 then
+					obj.obj_define_cstr(vm, agg, "errors", core.val_from_obj(res_arr), core.ATTR_WC)
+					promise_reject_obj(vm, out_prom, core.val_from_obj(agg))
+				end
+			else
+				promise_resolve_obj(vm, out_prom, core.val_from_obj(res_arr))
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_PROM_WITH_RESOLVERS then
+		local mark = core.gc_root_mark(vm)
+		local prom = promise_new(vm)
+		if (prom as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, prom)
+		local res_fn, rej_fn = _prom_make_resolving_pair(vm, prom)
+		if (res_fn as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, res_fn)
+		core.gc_root_push_obj(vm, rej_fn)
+		local out = obj.obj_new(vm, vm.obj_proto)
+		if (out as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, out)
+		obj.obj_define_cstr(vm, out, "promise", core.val_from_obj(prom), core.ATTR_WEC)
+		obj.obj_define_cstr(vm, out, "resolve", core.val_from_obj(res_fn), core.ATTR_WEC)
+		obj.obj_define_cstr(vm, out, "reject", core.val_from_obj(rej_fn), core.ATTR_WEC)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(out)
+
+	elseif native_id == NAT_PROM_TRY then
+		local cb = _arg(argv, argc, 0)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, cb)
+		local prom = promise_new(vm)
+		if (prom as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, prom)
+		if not obj.val_is_callable(cb) then
+			local err = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "Promise.try callback is not a function"))
+			promise_reject_obj(vm, prom, core.val_from_obj(err))
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		local call_argc: u32 = 0
+		local call_argv = 0 as *u64
+		if argc > 1 then
+			call_argc = argc - 1
+			call_argv = ((argv as u64) + 8) as *u64
+		end
+		local r = core.vm_call(vm, cb, core.VAL_UNDEFINED, call_argv, call_argc)
+		if r == core.VAL_EXCEPTION then
+			local exc = core.vm_clear_exception(vm)
+			promise_reject_obj(vm, prom, exc)
+		else
+			promise_resolve_obj(vm, prom, r)
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(prom)
+
+	// ====================================================================
+	// Proxy (475..477)
+	// ====================================================================
+	elseif native_id == NAT_PROXY_CTOR then
+		if is_ctor == 0 then
+			return obj.throw_type_error(vm, "Constructor Proxy requires 'new'")
+		end
+		local tgt = _arg(argv, argc, 0)
+		local hdl = _arg(argv, argc, 1)
+		if not core.val_is_obj(tgt) or not core.val_is_obj(hdl) then
+			return obj.throw_type_error(vm, "Cannot create proxy with a non-object as target or handler")
+		end
+		local px = obj.proxy_new(vm, core.val_as_obj(tgt), core.val_as_obj(hdl))
+		if (px as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(px)
+
+	elseif native_id == NAT_PROXY_REVOCABLE then
+		local tgt = _arg(argv, argc, 0)
+		local hdl = _arg(argv, argc, 1)
+		if not core.val_is_obj(tgt) or not core.val_is_obj(hdl) then
+			return obj.throw_type_error(vm, "Cannot create proxy with a non-object as target or handler")
+		end
+		local mark = core.gc_root_mark(vm)
+		local px = obj.proxy_new(vm, core.val_as_obj(tgt), core.val_as_obj(hdl))
+		if (px as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, px)
+		local rev_fn = obj.fn_new_native(vm, NAT_PROXY_REVOKE_FN, "", 0, false)
+		if (rev_fn as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, rev_fn)
+		local rfd = rev_fn.aux_ptr as *core.JsFuncData
+		rfd.native_aux = px as u64
+		rfd.home_obj = px
+		local out = obj.obj_new(vm, vm.obj_proto)
+		if (out as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, out)
+		obj.obj_define_cstr(vm, out, "proxy", core.val_from_obj(px), core.ATTR_WEC)
+		obj.obj_define_cstr(vm, out, "revoke", core.val_from_obj(rev_fn), core.ATTR_WEC)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(out)
+
+	elseif native_id == NAT_PROXY_REVOKE_FN then
+		local fd = _current_callee_fd(vm)
+		if (fd as u64) ~= 0 and fd.native_aux ~= 0 then
+			local px = fd.native_aux as *core.JsObject
+			local pd = px.aux_ptr as *core.JsProxyData
+			if (pd as u64) ~= 0 then
+				pd.revoked = 1
+				pd.target = 0 as *core.JsObject
+				pd.handler = 0 as *core.JsObject
+			end
+			fd.native_aux = 0
+			fd.home_obj = 0 as *core.JsObject
+		end
+		return core.VAL_UNDEFINED
+
+	// ====================================================================
+	// Reflect (480..492)
+	// ====================================================================
+	elseif native_id == NAT_REFLECT_GET then
+		local t = _arg(argv, argc, 0)
+		if not core.val_is_obj(t) then
+			return obj.throw_type_error(vm, "Reflect.get called on non-object")
+		end
+		local key = obj.val_to_prop_key(vm, _arg(argv, argc, 1))
+		if key == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local recv = t
+		if argc >= 3 then recv = argv[2] end
+		return obj.obj_get(vm, core.val_as_obj(t), key, recv)
+
+	elseif native_id == NAT_REFLECT_SET then
+		local t = _arg(argv, argc, 0)
+		if not core.val_is_obj(t) then
+			return obj.throw_type_error(vm, "Reflect.set called on non-object")
+		end
+		local key = obj.val_to_prop_key(vm, _arg(argv, argc, 1))
+		if key == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local val = _arg(argv, argc, 2)
+		local recv = t
+		if argc >= 4 then recv = argv[3] end
+		local ok_set, no_exc = _reflect_set(vm, core.val_as_obj(t), key, val, recv)
+		if not no_exc then return core.VAL_EXCEPTION end
+		return core.val_from_bool(ok_set)
+
+	elseif native_id == NAT_REFLECT_HAS then
+		local t = _arg(argv, argc, 0)
+		if not core.val_is_obj(t) then
+			return obj.throw_type_error(vm, "Reflect.has called on non-object")
+		end
+		local key = obj.val_to_prop_key(vm, _arg(argv, argc, 1))
+		if key == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local found, no_exc = obj.obj_has_prop(vm, core.val_as_obj(t), key)
+		if not no_exc then return core.VAL_EXCEPTION end
+		return core.val_from_bool(found)
+
+	elseif native_id == NAT_REFLECT_DELETE then
+		local t = _arg(argv, argc, 0)
+		if not core.val_is_obj(t) then
+			return obj.throw_type_error(vm, "Reflect.deleteProperty called on non-object")
+		end
+		local key = obj.val_to_prop_key(vm, _arg(argv, argc, 1))
+		if key == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local del_ok, no_exc = obj.obj_delete(vm, core.val_as_obj(t), key, false)
+		if not no_exc then return core.VAL_EXCEPTION end
+		return core.val_from_bool(del_ok)
+
+	elseif native_id == NAT_REFLECT_APPLY then
+		local target = _arg(argv, argc, 0)
+		if not obj.val_is_callable(target) then
+			return obj.throw_type_error(vm, "Reflect.apply target is not callable")
+		end
+		local this_arg = _arg(argv, argc, 1)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, target)
+		core.gc_root_push(vm, this_arg)
+		local n_args: u32 = 0
+		local abuf, ok_a = _extract_array_like(vm, _arg(argv, argc, 2), &n_args)
+		if not ok_a then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		for i in 0 ..< (n_args as u64) do
+			core.gc_root_push(vm, abuf[i])
+		end
+		local r = core.vm_call(vm, target, this_arg, abuf, n_args)
+		core.raw_free(vm, abuf as *u8)
+		core.gc_root_restore(vm, mark)
+		return r
+
+	elseif native_id == NAT_REFLECT_CONSTRUCT then
+		local target = _arg(argv, argc, 0)
+		if not obj.val_is_constructor(target) then
+			return obj.throw_type_error(vm, "Reflect.construct target is not a constructor")
+		end
+		local new_tgt = target
+		if argc >= 3 then
+			new_tgt = argv[2]
+			if not obj.val_is_constructor(new_tgt) then
+				return obj.throw_type_error(vm, "Reflect.construct newTarget is not a constructor")
+			end
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, target)
+		core.gc_root_push(vm, new_tgt)
+		local n_args: u32 = 0
+		local abuf, ok_a = _extract_array_like(vm, _arg(argv, argc, 1), &n_args)
+		if not ok_a then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		for i in 0 ..< (n_args as u64) do
+			core.gc_root_push(vm, abuf[i])
+		end
+		local r = core.vm_construct(vm, target, new_tgt, abuf, n_args)
+		core.raw_free(vm, abuf as *u8)
+		core.gc_root_restore(vm, mark)
+		return r
+
+	elseif native_id == NAT_REFLECT_DEF_PROP then
+		local t = _arg(argv, argc, 0)
+		if not core.val_is_obj(t) then
+			return obj.throw_type_error(vm, "Reflect.defineProperty called on non-object")
+		end
+		local key = obj.val_to_prop_key(vm, _arg(argv, argc, 1))
+		if key == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local def_ok, no_exc = _reflect_define_prop(vm, core.val_as_obj(t), key, _arg(argv, argc, 2))
+		if not no_exc then return core.VAL_EXCEPTION end
+		return core.val_from_bool(def_ok)
+
+	elseif native_id == NAT_REFLECT_GET_OPD then
+		local t = _arg(argv, argc, 0)
+		if not core.val_is_obj(t) then
+			return obj.throw_type_error(vm, "Reflect.getOwnPropertyDescriptor called on non-object")
+		end
+		local key = obj.val_to_prop_key(vm, _arg(argv, argc, 1))
+		if key == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local pe: core.PropEntry
+		local found, ok = obj.obj_get_own_prop(vm, core.val_as_obj(t), key, &pe)
+		if not ok then return core.VAL_EXCEPTION end
+		if not found then return core.VAL_UNDEFINED end
+		return core.val_from_obj(_prop_entry_to_desc(vm, &pe))
+
+	elseif native_id == NAT_REFLECT_GET_PROTO then
+		local t = _arg(argv, argc, 0)
+		if not core.val_is_obj(t) then
+			return obj.throw_type_error(vm, "Reflect.getPrototypeOf called on non-object")
+		end
+		local p, ok = obj.obj_get_proto(vm, core.val_as_obj(t))
+		if not ok then return core.VAL_EXCEPTION end
+		if (p as u64) == 0 then return core.VAL_NULL end
+		return core.val_from_obj(p)
+
+	elseif native_id == NAT_REFLECT_SET_PROTO then
+		local t = _arg(argv, argc, 0)
+		if not core.val_is_obj(t) then
+			return obj.throw_type_error(vm, "Reflect.setPrototypeOf called on non-object")
+		end
+		local pv = _arg(argv, argc, 1)
+		local np = 0 as *core.JsObject
+		if pv == core.VAL_NULL then
+			np = 0 as *core.JsObject
+		elseif core.val_is_obj(pv) then
+			np = core.val_as_obj(pv)
+		else
+			return obj.throw_type_error(vm, "Object prototype may only be an Object or null")
+		end
+		local set_ok, no_exc = obj.obj_set_proto(vm, core.val_as_obj(t), np)
+		if not no_exc then return core.VAL_EXCEPTION end
+		return core.val_from_bool(set_ok)
+
+	elseif native_id == NAT_REFLECT_IS_EXT then
+		local t = _arg(argv, argc, 0)
+		if not core.val_is_obj(t) then
+			return obj.throw_type_error(vm, "Reflect.isExtensible called on non-object")
+		end
+		local to = core.val_as_obj(t)
+		if to.gc.aux == core.CLS_PROXY then
+			local pd = to.aux_ptr as *core.JsProxyData
+			if (pd as u64) == 0 or pd.revoked ~= 0 then
+				return obj.throw_type_error(vm, "Cannot perform 'isExtensible' on a proxy that has been revoked")
+			end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, to)
+			local tkey = core.val_from_str(core.str_intern_cstr(vm, "isExtensible"))
+			local trap = obj.obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+			if trap == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+				local ext = (pd.target.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0
+				core.gc_root_restore(vm, mark)
+				return core.val_from_bool(ext)
+			end
+			if not obj.val_is_callable(trap) then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "Proxy isExtensible trap is not callable")
+			end
+			local arg0 = core.val_from_obj(pd.target)
+			local pres = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &arg0, 1)
+			core.gc_root_restore(vm, mark)
+			if pres == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+			return core.val_from_bool(obj.val_to_boolean(pres))
+		end
+		return core.val_from_bool((to.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0)
+
+	elseif native_id == NAT_REFLECT_PREVENT_EXT then
+		local t = _arg(argv, argc, 0)
+		if not core.val_is_obj(t) then
+			return obj.throw_type_error(vm, "Reflect.preventExtensions called on non-object")
+		end
+		local to = core.val_as_obj(t)
+		if to.gc.aux == core.CLS_PROXY then
+			local pd = to.aux_ptr as *core.JsProxyData
+			if (pd as u64) == 0 or pd.revoked ~= 0 then
+				return obj.throw_type_error(vm, "Cannot perform 'preventExtensions' on a proxy that has been revoked")
+			end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, to)
+			local tkey = core.val_from_str(core.str_intern_cstr(vm, "preventExtensions"))
+			local trap = obj.obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+			if trap == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+				obj.obj_prevent_extensions(pd.target)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_TRUE
+			end
+			if not obj.val_is_callable(trap) then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "Proxy preventExtensions trap is not callable")
+			end
+			local arg0 = core.val_from_obj(pd.target)
+			local pres = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &arg0, 1)
+			core.gc_root_restore(vm, mark)
+			if pres == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+			return core.val_from_bool(obj.val_to_boolean(pres))
+		end
+		obj.obj_prevent_extensions(to)
+		return core.VAL_TRUE
+
+	elseif native_id == NAT_REFLECT_OWN_KEYS then
+		local t = _arg(argv, argc, 0)
+		if not core.val_is_obj(t) then
+			return obj.throw_type_error(vm, "Reflect.ownKeys called on non-object")
+		end
+		local to = core.val_as_obj(t)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, to)
+		if to.gc.aux == core.CLS_PROXY then
+			local pd = to.aux_ptr as *core.JsProxyData
+			if (pd as u64) == 0 or pd.revoked ~= 0 then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "Cannot perform 'ownKeys' on a proxy that has been revoked")
+			end
+			local tkey = core.val_from_str(core.str_intern_cstr(vm, "ownKeys"))
+			local trap = obj.obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+			if trap == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if trap ~= core.VAL_UNDEFINED and trap ~= core.VAL_NULL then
+				if not obj.val_is_callable(trap) then
+					core.gc_root_restore(vm, mark)
+					return obj.throw_type_error(vm, "Proxy ownKeys trap is not callable")
+				end
+				local arg0 = core.val_from_obj(pd.target)
+				local trap_res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &arg0, 1)
+				if trap_res == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				core.gc_root_push(vm, trap_res)
+				local kn: u32 = 0
+				local kbuf, ok_k = _extract_array_like(vm, trap_res, &kn)
+				if not ok_k then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				local out_arr = obj.arr_new(vm, 0)
+				core.gc_root_push_obj(vm, out_arr)
+				for i in 0 ..< (kn as u64) do
+					local kv = kbuf[i]
+					if not core.val_is_str(kv) and not core.val_is_sym(kv) then
+						core.raw_free(vm, kbuf as *u8)
+						core.gc_root_restore(vm, mark)
+						return obj.throw_type_error(vm, "Proxy ownKeys trap returned non-string/symbol key")
+					end
+					local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+					obj.obj_define_data(vm, out_arr, ik, kv, core.ATTR_WEC)
+				end
+				core.raw_free(vm, kbuf as *u8)
+				core.gc_root_restore(vm, mark)
+				return core.val_from_obj(out_arr)
+			end
+			to = pd.target
+		end
+		local klen: u32 = 0
+		local keys = obj.obj_own_keys(vm, to, false, true, &klen)
+		local res = obj.arr_new(vm, 0)
+		core.gc_root_push_obj(vm, res)
+		for i in 0 ..< (klen as u64) do
+			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+			obj.obj_define_data(vm, res, ik, keys[i], core.ATTR_WEC)
+		end
+		core.raw_free(vm, keys as *u8)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(res)
+	end
+
+	return core.VAL_UNDEFINED
+end
+
+end
