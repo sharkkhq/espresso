@@ -174,8 +174,10 @@ struct Parser, layout=c
     scratch: u64 // hydro: *u32
     scratch_len: u32
     scratch_cap: u32
+    no_arrow_before: u32
+    depth: u32
 end
-assert Parser.SIZE == 192
+assert Parser.SIZE == 200
 assert Parser.arena == 0
 assert Parser.lx == 8
 assert Parser.cur == 72
@@ -191,6 +193,8 @@ assert Parser.allow_in == 168
 assert Parser.scratch == 176
 assert Parser.scratch_len == 184
 assert Parser.scratch_cap == 188
+assert Parser.no_arrow_before == 192
+assert Parser.depth == 196
 
 struct ParserMark, layout=c
     pos: u64
@@ -428,6 +432,12 @@ contract _parse_primary
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+contract _parse_primary_inner
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
 contract _parse_arg_list
     inputs    abi.arg0
     outputs   abi.ret0, abi.ret1
@@ -482,6 +492,12 @@ contract _parse_arrow_body
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+contract _can_be_arrow_parens
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
 contract _try_parse_arrow_parens
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0, abi.ret1
@@ -495,6 +511,12 @@ contract _parse_assign
     stack_net 0
 end
 contract _parse_expr
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+contract _parse_expr_inner
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
@@ -585,6 +607,12 @@ contract _parse_export_decl
     stack_net 0
 end
 contract _parse_stmt_or_decl
+    inputs    abi.arg0
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+contract _parse_stmt_or_decl_inner
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
@@ -883,7 +911,7 @@ _alloc_node:
             t0 := r_s4
             if t0 == 0 then
             a0 := r_s3
-            addr.near @t0, _hstr_816
+            addr.near @t0, _hstr_820
             a1 := t0
             invoke _err
             t0 = 0
@@ -978,7 +1006,7 @@ _scratch_push:
             t0 := r_s2
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_940
+            addr.near @t0, _hstr_944
             a1 := t0
             invoke _err
             goto .ret
@@ -1091,7 +1119,7 @@ _flush_scratch:
             t0 := r_s4
             mem32[r_s2 + 184] = t0
             a0 := r_s2
-            addr.near @t0, _hstr_1079
+            addr.near @t0, _hstr_1083
             a1 := t0
             invoke _err
             t0 = 0
@@ -1218,7 +1246,7 @@ _next:
             invoke _err
             else
             a0 := r_s0
-            addr.near @t0, _hstr_1237
+            addr.near @t0, _hstr_1241
             a1 := t0
             invoke _err
             end
@@ -1262,7 +1290,7 @@ _next_template:
             invoke _err
             else
             a0 := r_s0
-            addr.near @t0, _hstr_1286
+            addr.near @t0, _hstr_1290
             a1 := t0
             invoke _err
             end
@@ -1383,7 +1411,7 @@ _expect:
             t0 = mem32[t0]
             if t0 ~= r_s1 then
             a0 := r_s0
-            addr.near @t0, _hstr_1431
+            addr.near @t0, _hstr_1435
             a1 := t0
             invoke _err
             t0 = 0
@@ -1510,7 +1538,7 @@ _is_binding_ident:
                 goto .L5
             end
             a0 := r_s1
-            addr.near @t0, _hstr_1537
+            addr.near @t0, _hstr_1541
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
@@ -1529,7 +1557,7 @@ _is_binding_ident:
                 goto .L6
             end
             a0 := r_s1
-            addr.near @t0, _hstr_1550
+            addr.near @t0, _hstr_1554
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
@@ -1548,7 +1576,7 @@ _is_binding_ident:
             t0 = mem64[t0 + 32]
             r_s0 := t0
             a0 := r_s0
-            addr.near @t0, _hstr_1570
+            addr.near @t0, _hstr_1574
             a1 := t0
             a2 = 3
             invoke core.str_eq_ascii
@@ -1557,7 +1585,7 @@ _is_binding_ident:
                 goto .L8
             end
             a0 := r_s0
-            addr.near @t0, _hstr_1576
+            addr.near @t0, _hstr_1580
             a1 := t0
             a2 = 5
             invoke core.str_eq_ascii
@@ -1566,7 +1594,7 @@ _is_binding_ident:
                 goto .L8
             end
             a0 := r_s0
-            addr.near @t0, _hstr_1583
+            addr.near @t0, _hstr_1587
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -1580,7 +1608,7 @@ _is_binding_ident:
             goto .ret
             .L7:
             a0 := r_s0
-            addr.near @t0, _hstr_1594
+            addr.near @t0, _hstr_1598
             a1 := t0
             a2 = 10
             invoke core.str_eq_ascii
@@ -1589,7 +1617,7 @@ _is_binding_ident:
                 goto .L10
             end
             a0 := r_s0
-            addr.near @t0, _hstr_1600
+            addr.near @t0, _hstr_1604
             a1 := t0
             a2 = 9
             invoke core.str_eq_ascii
@@ -1598,7 +1626,7 @@ _is_binding_ident:
                 goto .L10
             end
             a0 := r_s0
-            addr.near @t0, _hstr_1607
+            addr.near @t0, _hstr_1611
             a1 := t0
             a2 = 7
             invoke core.str_eq_ascii
@@ -1612,7 +1640,7 @@ _is_binding_ident:
             goto .ret
             .L9:
             a0 := r_s0
-            addr.near @t0, _hstr_1618
+            addr.near @t0, _hstr_1622
             a1 := t0
             a2 = 7
             invoke core.str_eq_ascii
@@ -1621,7 +1649,7 @@ _is_binding_ident:
                 goto .L12
             end
             a0 := r_s0
-            addr.near @t0, _hstr_1624
+            addr.near @t0, _hstr_1628
             a1 := t0
             a2 = 9
             invoke core.str_eq_ascii
@@ -1630,7 +1658,7 @@ _is_binding_ident:
                 goto .L12
             end
             a0 := r_s0
-            addr.near @t0, _hstr_1631
+            addr.near @t0, _hstr_1635
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -1695,7 +1723,7 @@ _eat_semi:
             goto .ret
             .L13:
             a0 := r_s0
-            addr.near @t0, _hstr_1688
+            addr.near @t0, _hstr_1692
             a1 := t0
             invoke _err
             t0 = 0
@@ -2318,7 +2346,7 @@ _parse_prop_key:
             goto .ret
             end
             a0 := r_s0
-            addr.near @t0, _hstr_2321
+            addr.near @t0, _hstr_2325
             a1 := t0
             invoke _err
             t0 = 0
@@ -2429,7 +2457,7 @@ _parse_binding_pattern:
             t0 = mem32[t0]
             if t0 == 69 then
             a0 := r_s0
-            addr.near @t0, _hstr_2448
+            addr.near @t0, _hstr_2452
             a1 := t0
             invoke _err
             end
@@ -2585,7 +2613,7 @@ _parse_binding_pattern:
             t0 = mem32[t0]
             if t0 == 69 then
             a0 := r_s0
-            addr.near @t0, _hstr_2618
+            addr.near @t0, _hstr_2622
             a1 := t0
             invoke _err
             end
@@ -2647,7 +2675,7 @@ _parse_binding_pattern:
             end
             .L48:
             a0 := r_s0
-            addr.near @t0, _hstr_2683
+            addr.near @t0, _hstr_2687
             a1 := t0
             invoke _err
             goto .L46
@@ -2866,7 +2894,7 @@ _parse_binding_pattern:
             goto .ret
             end
             a0 := r_s0
-            addr.near @t0, _hstr_2915
+            addr.near @t0, _hstr_2919
             a1 := t0
             invoke _err
             t0 = 0
@@ -3039,7 +3067,7 @@ _parse_formal_params:
             t0 = mem32[t0]
             if t0 == 69 then
             a0 := r_s0
-            addr.near @t0, _hstr_3091
+            addr.near @t0, _hstr_3095
             a1 := t0
             invoke _err
             end
@@ -3250,7 +3278,7 @@ _parse_func_body:
                 goto .L57
             end
             a0 := r_s4
-            addr.near @t0, _hstr_3314
+            addr.near @t0, _hstr_3318
             a1 := t0
             a2 = 10
             invoke core.str_eq_ascii
@@ -3446,7 +3474,7 @@ _parse_function:
                 goto .L61
             end
             a0 := r_s0
-            addr.near @t0, _hstr_3522
+            addr.near @t0, _hstr_3526
             a1 := t0
             invoke _err
             t0 = 0
@@ -3839,7 +3867,7 @@ _parse_class:
             t0 = mem64[stack + frame.l5]
             mem32[r_s0 + 164] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_3936
+            addr.near @t0, _hstr_3940
             a1 := t0
             invoke _err
             t0 = 0
@@ -3904,7 +3932,7 @@ _parse_class:
             t0 = 0
             mem64[stack + frame.l13] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_4024
+            addr.near @t0, _hstr_4028
             a1 := t0
             a2 = 6
             invoke _is_ctx_kw
@@ -3995,7 +4023,7 @@ _parse_class:
             end
             end
             a0 := r_s0
-            addr.near @t0, _hstr_4118
+            addr.near @t0, _hstr_4122
             a1 := t0
             a2 = 8
             invoke _is_ctx_kw
@@ -4031,7 +4059,7 @@ _parse_class:
             .L71:
             end
             a0 := r_s0
-            addr.near @t0, _hstr_4157
+            addr.near @t0, _hstr_4161
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
@@ -4086,7 +4114,7 @@ _parse_class:
                 goto .L75
             end
             a0 := r_s0
-            addr.near @t0, _hstr_4225
+            addr.near @t0, _hstr_4229
             a1 := t0
             a2 = 3
             invoke _is_ctx_kw
@@ -4118,7 +4146,7 @@ _parse_class:
             .L77:
             else
             a0 := r_s0
-            addr.near @t0, _hstr_4262
+            addr.near @t0, _hstr_4266
             a1 := t0
             a2 = 3
             invoke _is_ctx_kw
@@ -4221,7 +4249,7 @@ _parse_class:
             end
             .L81:
             a0 := r_s0
-            addr.near @t0, _hstr_4394
+            addr.near @t0, _hstr_4398
             a1 := t0
             invoke _err
             goto .L68
@@ -4397,7 +4425,7 @@ _parse_template:
                 goto .L82
             end
             a0 := r_s0
-            addr.near @t0, _hstr_4582
+            addr.near @t0, _hstr_4586
             a1 := t0
             invoke _err
             t0 = 0
@@ -4517,7 +4545,7 @@ _parse_template:
                 goto .L83
             end
             a0 := r_s0
-            addr.near @t0, _hstr_4697
+            addr.near @t0, _hstr_4701
             a1 := t0
             invoke _err
             t0 = 0
@@ -4598,7 +4626,7 @@ _parse_template:
             t0 = mem32[t0]
             if t0 ~= 63 then
             a0 := r_s0
-            addr.near @t0, _hstr_4788
+            addr.near @t0, _hstr_4792
             a1 := t0
             invoke _err
             goto .L85
@@ -4620,7 +4648,7 @@ _parse_template:
                 goto .L86
             end
             a0 := r_s0
-            addr.near @t0, _hstr_4817
+            addr.near @t0, _hstr_4821
             a1 := t0
             invoke _err
             goto .L85
@@ -4680,7 +4708,7 @@ _parse_template:
             invoke _next
             else
             a0 := r_s0
-            addr.near @t0, _hstr_4899
+            addr.near @t0, _hstr_4903
             a1 := t0
             invoke _err
             goto .L85
@@ -5100,7 +5128,7 @@ _parse_obj_expr:
             r_s3 = 0
             r_s4 = 0
             a0 := r_s0
-            addr.near @t0, _hstr_5308
+            addr.near @t0, _hstr_5312
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
@@ -5153,7 +5181,7 @@ _parse_obj_expr:
                 goto .L97
             end
             a0 := r_s0
-            addr.near @t0, _hstr_5376
+            addr.near @t0, _hstr_5380
             a1 := t0
             a2 = 3
             invoke _is_ctx_kw
@@ -5185,7 +5213,7 @@ _parse_obj_expr:
             .L99:
             else
             a0 := r_s0
-            addr.near @t0, _hstr_5413
+            addr.near @t0, _hstr_5417
             a1 := t0
             a2 = 3
             invoke _is_ctx_kw
@@ -5284,7 +5312,7 @@ _parse_obj_expr:
             end
             .L103:
             a0 := r_s0
-            addr.near @t0, _hstr_5525
+            addr.near @t0, _hstr_5529
             a1 := t0
             invoke _err
             goto .L94
@@ -5317,7 +5345,7 @@ _parse_obj_expr:
             end
             .L105:
             a0 := r_s0
-            addr.near @t0, _hstr_5560
+            addr.near @t0, _hstr_5564
             a1 := t0
             invoke _err
             goto .L94
@@ -5535,6 +5563,53 @@ _parse_primary:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1
+        frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
+            r_s0 := a0
+            t0 = mem32[r_s0 + 196]
+            if t0 >=u 512 then
+            a0 := r_s0
+            addr.near @t0, _hstr_5777
+            a1 := t0
+            invoke _err
+            t0 = 0
+            r0 := t0
+            goto .ret
+            end
+            t0 := r_s0
+            t0 += 196
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            a0 := r_s0
+            invoke _parse_primary_inner
+            t0 := r0
+            t0:32 := t0:32
+            r_s1 := t0
+            t0 := r_s0
+            t0 += 196
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            t0 := r_s1
+            r0 := t0
+        .ret:
+        end
+        ret
+    end
+
+align 4
+_parse_primary_inner:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u8[104], l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, e0: u64), align 16
             r_s0 := a0
@@ -5548,7 +5623,7 @@ _parse_primary:
             r_s2 := t0
             if r_s1 == 2 then
             a0 := r_s0
-            addr.near @t0, _hstr_5781
+            addr.near @t0, _hstr_5818
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
@@ -5976,7 +6051,7 @@ _parse_primary:
             a1 = 0
             invoke _next
             a0 := r_s0
-            addr.near @t0, _hstr_6296
+            addr.near @t0, _hstr_6333
             a1 := t0
             a2 = 4
             invoke _is_ctx_kw
@@ -6013,7 +6088,7 @@ _parse_primary:
             goto .ret
             end
             a0 := r_s0
-            addr.near @t0, _hstr_6331
+            addr.near @t0, _hstr_6368
             a1 := t0
             invoke _err
             t0 = 0
@@ -6111,7 +6186,7 @@ _parse_primary:
             goto .ret
             end
             a0 := r_s0
-            addr.near @t0, _hstr_6449
+            addr.near @t0, _hstr_6486
             a1 := t0
             invoke _err
             t0 = 0
@@ -6119,7 +6194,7 @@ _parse_primary:
             goto .ret
             end
             a0 := r_s0
-            addr.near @t0, _hstr_6457
+            addr.near @t0, _hstr_6494
             a1 := t0
             invoke _err
             t0 = 0
@@ -6386,7 +6461,7 @@ _parse_member_suffix:
             r_s1 = mem64[stack + frame.l10]
             else
             a0 := r_s0
-            addr.near @t0, _hstr_6736
+            addr.near @t0, _hstr_6773
             a1 := t0
             invoke _err
             goto .L112
@@ -6673,7 +6748,7 @@ _parse_member_suffix:
             r_s1 = mem64[stack + frame.l28]
             else
             a0 := r_s0
-            addr.near @t0, _hstr_7053
+            addr.near @t0, _hstr_7090
             a1 := t0
             invoke _err
             goto .L112
@@ -6793,7 +6868,7 @@ _parse_new_expr:
             a1 = 0
             invoke _next
             a0 := r_s0
-            addr.near @t0, _hstr_7165
+            addr.near @t0, _hstr_7202
             a1 := t0
             a2 = 6
             invoke _is_ctx_kw
@@ -6831,7 +6906,7 @@ _parse_new_expr:
             goto .ret
             end
             a0 := r_s0
-            addr.near @t0, _hstr_7204
+            addr.near @t0, _hstr_7241
             a1 := t0
             invoke _err
             t0 = 0
@@ -7178,7 +7253,7 @@ _parse_unary:
                 goto .L125
             end
             a0 := r_s0
-            addr.near @t0, _hstr_7566
+            addr.near @t0, _hstr_7603
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
@@ -7568,6 +7643,204 @@ _parse_arrow_body:
     end
 
 align 4
+_can_be_arrow_parens:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u8[64], l2: u8[64], l5: u64, e0: u64), align 16
+            r_s4 := a0
+            t0 := r_s4
+            t0 += 72
+            t0 = mem32[t0 + 4]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s4 + 192]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 <u t1 then
+            t0 = 0
+            r0 := t0
+            goto .ret
+            end
+            addr_stack @t0, frame.l1
+            a0 := t0
+            t0 := r_s4
+            t0 += 8
+            a1 := t0
+            a2 = 64
+            invoke mem.copy
+            t0 := r0
+            r_s2 = 1
+            r_s1 = 1
+            t0 = 0
+            mem64[stack + frame.l5] = t0
+            t0 := r_s4
+            t0 += 72
+            t0 = mem32[t0 + 8]
+            r_s3 := t0
+            .L132:
+            if r_s2 <=u 0 then
+                goto .L133
+            end
+            addr_stack @t0, frame.l1
+            a0 := t0
+            addr_stack @t0, frame.l2
+            a1 := t0
+            a2 := r_s1
+            invoke lex.lexer_next
+            addr_stack @t0, frame.l2
+            t0 = mem32[t0]
+            r_s0 := t0
+            if r_s0 == 0 then
+                goto .L135
+            end
+            if r_s0 ~= 1 then
+                goto .L134
+            end
+            .L135:
+            addr_stack @t0, frame.l2
+            t0 = mem32[t0 + 8]
+            r_s3 := t0
+            t0 = mem64[stack + frame.l5]
+            if t0 ~= 0 then
+                goto .L136
+            end
+            t0 = mem32[r_s4 + 192]
+            if r_s3 <=u t0 then
+                goto .L136
+            end
+            t0 := r_s3
+            mem32[r_s4 + 192] = t0
+            .L136:
+            t0 = 0
+            r0 := t0
+            goto .ret
+            .L134:
+            if r_s0 == 8 then
+            t0 = 1
+            r0 := t0
+            goto .ret
+            end
+            if r_s0 == 60 then
+            r_s2 += 1
+            r_s2:32 := r_s2:32
+            r_s1 = 1
+            else
+            if r_s0 == 61 then
+            r_s2 -= 1
+            r_s2:32 := r_s2:32
+            addr_stack @t0, frame.l2
+            t0 = mem32[t0 + 8]
+            r_s3 := t0
+            r_s1 = 0
+            else
+            if r_s0 == 116 then
+            t0 = 1
+            mem64[stack + frame.l5] = t0
+            r_s1 = 1
+            else
+            if r_s0 == 2 then
+                goto .L138
+            end
+            if r_s0 == 3 then
+                goto .L138
+            end
+            if r_s0 == 4 then
+                goto .L138
+            end
+            if r_s0 == 5 then
+                goto .L138
+            end
+            if r_s0 == 6 then
+                goto .L138
+            end
+            if r_s0 == 11 then
+                goto .L138
+            end
+            if r_s0 == 7 then
+                goto .L138
+            end
+            if r_s0 == 10 then
+                goto .L138
+            end
+            if r_s0 == 65 then
+                goto .L138
+            end
+            if r_s0 == 63 then
+                goto .L138
+            end
+            if r_s0 == 47 then
+                goto .L138
+            end
+            if r_s0 == 45 then
+                goto .L138
+            end
+            if r_s0 == 49 then
+                goto .L138
+            end
+            if r_s0 == 34 then
+                goto .L138
+            end
+            if r_s0 == 43 then
+                goto .L138
+            end
+            if r_s0 == 84 then
+                goto .L138
+            end
+            if r_s0 ~= 85 then
+                goto .L137
+            end
+            .L138:
+            r_s1 = 0
+            goto .L139
+            .L137:
+            r_s1 = 1
+            .L139:
+            end
+            end
+            end
+            goto .L132
+            .L133:
+            addr_stack @t0, frame.l1
+            a0 := t0
+            addr_stack @t0, frame.l2
+            a1 := t0
+            a2 = 0
+            invoke lex.lexer_next
+            addr_stack @t0, frame.l2
+            t0 = mem32[t0]
+            if t0 ~= 116 then
+                goto .L140
+            end
+            addr_stack @t0, frame.l2
+            t0 = mem32[t0 + 20]
+            if t0 ~= 0 then
+                goto .L140
+            end
+            t0 = 1
+            r0 := t0
+            goto .ret
+            .L140:
+            t0 = mem64[stack + frame.l5]
+            if t0 ~= 0 then
+                goto .L141
+            end
+            t0 = mem32[r_s4 + 192]
+            if r_s3 <=u t0 then
+                goto .L141
+            end
+            t0 := r_s3
+            mem32[r_s4 + 192] = t0
+            .L141:
+            t0 = 0
+            r0 := t0
+        .ret:
+        end
+        ret
+    end
+
+align 4
 _try_parse_arrow_parens:
     do
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
@@ -7580,6 +7853,19 @@ _try_parse_arrow_parens:
             r_s1:32 := r_s1:32
             r_s2 := a2
             r_s2:32 := r_s2:32
+            a0 := r_s0
+            invoke _can_be_arrow_parens
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L142
+            end
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            .L142:
             t0 = mem32[r_s0 + 144]
             r_s3 := t0
             t0 = mem32[r_s0 + 148]
@@ -7610,21 +7896,21 @@ _try_parse_arrow_parens:
             t0 = mem64[r_s0]
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
-                goto .L133
+                goto .L144
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 116 then
-                goto .L133
+                goto .L144
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0 + 20]
             if t0 == 0 then
-                goto .L132
+                goto .L143
             end
-            .L133:
+            .L144:
             t0 = mem64[r_s0]
             t0 += 40
             mem64[stack + frame.e0] = t0
@@ -7649,7 +7935,7 @@ _try_parse_arrow_parens:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L132:
+            .L143:
             a0 := r_s0
             a1 = 1
             invoke _next
@@ -7687,16 +7973,16 @@ _parse_assign:
             r_s1 := t0
             t0 = mem32[r_s0 + 148]
             if t0 == 0 then
-                goto .L134
+                goto .L145
             end
             a0 := r_s0
-            addr.near @t0, _hstr_8110
+            addr.near @t0, _hstr_8434
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
             t0 := r0
             if t0 == 0 then
-                goto .L134
+                goto .L145
             end
             a0 := r_s0
             a1 = 1
@@ -7727,50 +8013,50 @@ _parse_assign:
             t0 += 72
             t0 = mem32[t0]
             if t0 == 68 then
-                goto .L135
+                goto .L146
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 63 then
-                goto .L135
+                goto .L146
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 61 then
-                goto .L135
+                goto .L146
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 65 then
-                goto .L135
+                goto .L146
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 69 then
-                goto .L135
+                goto .L146
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 99 then
-                goto .L135
+                goto .L146
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 0 then
-                goto .L135
+                goto .L146
             end
             a0 := r_s0
             invoke _parse_assign
             t0 := r0
             t0:32 := t0:32
             r_s3 := t0
-            .L135:
+            .L146:
             end
             end
             a0 := r_s0
@@ -7811,13 +8097,13 @@ _parse_assign:
             t0 := r_s2
             r0 := t0
             goto .ret
-            .L134:
+            .L145:
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 2 then
             a0 := r_s0
-            addr.near @t0, _hstr_8252
+            addr.near @t0, _hstr_8576
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
@@ -7872,13 +8158,13 @@ _parse_assign:
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 116 then
-                goto .L136
+                goto .L147
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0 + 20]
             if t0 ~= 0 then
-                goto .L136
+                goto .L147
             end
             a0 := r_s0
             a1 = 1
@@ -7926,7 +8212,7 @@ _parse_assign:
             a4 := r_s1
             invoke _parse_arrow_body
             goto .ret
-            .L136:
+            .L147:
             end
             end
             end
@@ -7950,13 +8236,13 @@ _parse_assign:
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 116 then
-                goto .L137
+                goto .L148
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0 + 20]
             if t0 ~= 0 then
-                goto .L137
+                goto .L148
             end
             a0 := r_s0
             a1 = 1
@@ -8005,7 +8291,7 @@ _parse_assign:
             a4 := r_s1
             invoke _parse_arrow_body
             goto .ret
-            .L137:
+            .L148:
             a0 := r_s0
             addr_stack @t0, frame.l14
             a1 := t0
@@ -8066,16 +8352,16 @@ _parse_assign:
             invoke _expr_to_pattern
             t0 := r0
             if t0 ~= 0 then
-                goto .L138
+                goto .L149
             end
             a0 := r_s0
-            addr.near @t0, _hstr_8537
+            addr.near @t0, _hstr_8861
             a1 := t0
             invoke _err
             t0 = 0
             r0 := t0
             goto .ret
-            .L138:
+            .L149:
             end
             a0 := r_s0
             a1 = 1
@@ -8139,6 +8425,53 @@ _parse_expr:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1
+        frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
+            r_s0 := a0
+            t0 = mem32[r_s0 + 196]
+            if t0 >=u 512 then
+            a0 := r_s0
+            addr.near @t0, _hstr_8927
+            a1 := t0
+            invoke _err
+            t0 = 0
+            r0 := t0
+            goto .ret
+            end
+            t0 := r_s0
+            t0 += 196
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            a0 := r_s0
+            invoke _parse_expr_inner
+            t0 := r0
+            t0:32 := t0:32
+            r_s1 := t0
+            t0 := r_s0
+            t0 += 196
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            t0 := r_s1
+            r0 := t0
+        .ret:
+        end
+        ret
+    end
+
+align 4
+_parse_expr_inner:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l5: u64, l6: u64, e0: u64), align 16
             r_s0 := a0
@@ -8164,17 +8497,17 @@ _parse_expr:
             a0 := r_s0
             a1 := r_s3
             invoke _scratch_push
-            .L139:
+            .L150:
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 69 then
-                goto .L140
+                goto .L151
             end
             t0 = mem64[r_s0]
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
-                goto .L140
+                goto .L151
             end
             a0 := r_s0
             a1 = 1
@@ -8187,8 +8520,8 @@ _parse_expr:
             a0 := r_s0
             a1 := r_s1
             invoke _scratch_push
-            goto .L139
-            .L140:
+            goto .L150
+            .L151:
             a0 := r_s0
             a1 = mem64[stack + frame.l3]
             invoke _flush_scratch
@@ -8272,11 +8605,11 @@ _parse_var_decl:
             end
             t0 = mem32[r_s0 + 184]
             mem64[stack + frame.l4] = t0
-            .L141:
+            .L152:
             t0 = mem64[r_s0]
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
-                goto .L142
+                goto .L153
             end
             t0 := r_s0
             t0 += 72
@@ -8347,10 +8680,10 @@ _parse_var_decl:
             a1 = 1
             invoke _next
             else
-            goto .L142
+            goto .L153
             end
-            goto .L141
-            .L142:
+            goto .L152
+            .L153:
             t0 = mem64[stack + frame.l2]
             if t0 ~= 0 then
             a0 := r_s0
@@ -8420,18 +8753,18 @@ _is_let_decl_start:
         frame save abi.lr, abi.s0, abi.s1, locals(l1: u8[104]), align 16
             r_s0 := a0
             a0 := r_s0
-            addr.near @t0, _hstr_8869
+            addr.near @t0, _hstr_9226
             a1 := t0
             a2 = 3
             invoke _is_ctx_kw
             t0 := r0
             if t0 ~= 0 then
-                goto .L143
+                goto .L154
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L143:
+            .L154:
             a0 := r_s0
             addr_stack @t0, frame.l1
             a1 := t0
@@ -8444,18 +8777,18 @@ _is_let_decl_start:
             t0 += 72
             t0 = mem32[t0]
             if t0 == 64 then
-                goto .L145
+                goto .L156
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 62 then
-                goto .L144
+                goto .L155
             end
-            .L145:
+            .L156:
             r_s1 = 1
-            goto .L146
-            .L144:
+            goto .L157
+            .L155:
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
@@ -8464,17 +8797,17 @@ _is_let_decl_start:
             t0 += 72
             t0 = mem32[t0 + 20]
             if t0 == 0 then
-                goto .L148
+                goto .L159
             end
             t0 = mem32[r_s0 + 136]
             if t0 == 0 then
-                goto .L147
+                goto .L158
             end
-            .L148:
+            .L159:
             r_s1 = 1
-            .L147:
+            .L158:
             end
-            .L146:
+            .L157:
             a0 := r_s0
             addr_stack @t0, frame.l1
             a1 := t0
@@ -8496,18 +8829,18 @@ _is_using_decl_start:
         frame save abi.lr, abi.s0, abi.s1, locals(l1: u8[104]), align 16
             r_s0 := a0
             a0 := r_s0
-            addr.near @t0, _hstr_8949
+            addr.near @t0, _hstr_9306
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
             t0 := r0
             if t0 ~= 0 then
-                goto .L149
+                goto .L160
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L149:
+            .L160:
             a0 := r_s0
             addr_stack @t0, frame.l1
             a1 := t0
@@ -8525,12 +8858,12 @@ _is_using_decl_start:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L150
+                goto .L161
             end
             a0 := r_s0
             invoke _is_binding_ident
             t0 := r0
-            .L150:
+            .L161:
             r_s1 := t0
             a0 := r_s0
             addr_stack @t0, frame.l1
@@ -8553,18 +8886,18 @@ _is_await_using_decl_start:
         frame save abi.lr, abi.s0, abi.s1, locals(l1: u8[104]), align 16
             r_s0 := a0
             a0 := r_s0
-            addr.near @t0, _hstr_8996
+            addr.near @t0, _hstr_9353
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
             t0 := r0
             if t0 ~= 0 then
-                goto .L151
+                goto .L162
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L151:
+            .L162:
             a0 := r_s0
             addr_stack @t0, frame.l1
             a1 := t0
@@ -8577,16 +8910,16 @@ _is_await_using_decl_start:
             t0 += 72
             t0 = mem32[t0 + 20]
             if t0 ~= 0 then
-                goto .L152
+                goto .L163
             end
             a0 := r_s0
-            addr.near @t0, _hstr_9026
+            addr.near @t0, _hstr_9383
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
             t0 := r0
             if t0 == 0 then
-                goto .L152
+                goto .L163
             end
             a0 := r_s0
             a1 = 1
@@ -8595,17 +8928,17 @@ _is_await_using_decl_start:
             t0 += 72
             t0 = mem32[t0 + 20]
             if t0 ~= 0 then
-                goto .L153
+                goto .L164
             end
             a0 := r_s0
             invoke _is_binding_ident
             t0 := r0
             if t0 == 0 then
-                goto .L153
+                goto .L164
             end
             r_s1 = 1
-            .L153:
-            .L152:
+            .L164:
+            .L163:
             a0 := r_s0
             addr_stack @t0, frame.l1
             a1 := t0
@@ -8637,23 +8970,23 @@ _parse_block:
             t0 := r0
             t0 = mem32[r_s0 + 184]
             r_s4 := t0
-            .L154:
+            .L165:
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 63 then
-                goto .L155
+                goto .L166
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 0 then
-                goto .L155
+                goto .L166
             end
             t0 = mem64[r_s0]
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
-                goto .L155
+                goto .L166
             end
             a0 := r_s0
             invoke _parse_stmt_or_decl
@@ -8665,8 +8998,8 @@ _parse_block:
             a1 := r_s1
             invoke _scratch_push
             end
-            goto .L154
-            .L155:
+            goto .L165
+            .L166:
             a0 := r_s0
             a1 = 63
             a2 = 1
@@ -9023,7 +9356,7 @@ _parse_for:
             invoke _next
             r_s4 = 0
             a0 := r_s0
-            addr.near @t0, _hstr_9447
+            addr.near @t0, _hstr_9804
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
@@ -9045,7 +9378,7 @@ _parse_for:
             if t0 == 68 then
             if r_s4 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9478
+            addr.near @t0, _hstr_9835
             a1 := t0
             invoke _err
             t0 = 0
@@ -9226,7 +9559,7 @@ _parse_for:
             if t0 == 40 then
             if r_s4 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9693
+            addr.near @t0, _hstr_10050
             a1 := t0
             invoke _err
             t0 = 0
@@ -9234,24 +9567,24 @@ _parse_for:
             goto .ret
             end
             if r_s1 ~= 0 then
-                goto .L156
+                goto .L167
             end
             a0 := r_s0
             a1 := r_s2
             invoke _expr_to_pattern
             t0 := r0
             if t0 ~= 0 then
-                goto .L157
+                goto .L168
             end
             a0 := r_s0
-            addr.near @t0, _hstr_9710
+            addr.near @t0, _hstr_10067
             a1 := t0
             invoke _err
             t0 = 0
             r0 := t0
             goto .ret
-            .L157:
-            .L156:
+            .L168:
+            .L167:
             a0 := r_s0
             a1 = 1
             invoke _next
@@ -9328,31 +9661,31 @@ _parse_for:
             goto .ret
             end
             a0 := r_s0
-            addr.near @t0, _hstr_9782
+            addr.near @t0, _hstr_10139
             a1 := t0
             a2 = 2
             invoke _is_ctx_kw
             t0 := r0
             if t0 ~= 0 then
             if r_s1 ~= 0 then
-                goto .L158
+                goto .L169
             end
             a0 := r_s0
             a1 := r_s2
             invoke _expr_to_pattern
             t0 := r0
             if t0 ~= 0 then
-                goto .L159
+                goto .L170
             end
             a0 := r_s0
-            addr.near @t0, _hstr_9797
+            addr.near @t0, _hstr_10154
             a1 := t0
             invoke _err
             t0 = 0
             r0 := t0
             goto .ret
-            .L159:
-            .L158:
+            .L170:
+            .L169:
             a0 := r_s0
             a1 = 1
             invoke _next
@@ -9438,7 +9771,7 @@ _parse_for:
             end
             if r_s4 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9878
+            addr.near @t0, _hstr_10235
             a1 := t0
             invoke _err
             t0 = 0
@@ -9601,23 +9934,23 @@ _parse_switch:
             mem32[t1] = t0
             t0 = mem32[r_s0 + 184]
             mem64[stack + frame.l3] = t0
-            .L160:
+            .L171:
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 63 then
-                goto .L161
+                goto .L172
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 0 then
-                goto .L161
+                goto .L172
             end
             t0 = mem64[r_s0]
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
-                goto .L161
+                goto .L172
             end
             t0 := r_s0
             t0 += 72
@@ -9656,43 +9989,43 @@ _parse_switch:
             t0 := r0
             else
             a0 := r_s0
-            addr.near @t0, _hstr_10107
+            addr.near @t0, _hstr_10464
             a1 := t0
             invoke _err
-            goto .L161
+            goto .L172
             end
             end
             t0 = mem32[r_s0 + 184]
             mem64[stack + frame.l6] = t0
-            .L162:
+            .L173:
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 21 then
-                goto .L163
+                goto .L174
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 27 then
-                goto .L163
+                goto .L174
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 63 then
-                goto .L163
+                goto .L174
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 0 then
-                goto .L163
+                goto .L174
             end
             t0 = mem64[r_s0]
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
-                goto .L163
+                goto .L174
             end
             a0 := r_s0
             invoke _parse_stmt_or_decl
@@ -9704,8 +10037,8 @@ _parse_switch:
             a1 := r_s1
             invoke _scratch_push
             end
-            goto .L162
-            .L163:
+            goto .L173
+            .L174:
             a0 := r_s0
             a1 = mem64[stack + frame.l6]
             invoke _flush_scratch
@@ -9742,8 +10075,8 @@ _parse_switch:
             a0 := r_s0
             a1 := r_s2
             invoke _scratch_push
-            goto .L160
-            .L161:
+            goto .L171
+            .L172:
             t0 := r_s0
             t0 += 160
             mem64[stack + frame.e0] = t0
@@ -9883,19 +10216,19 @@ _parse_try:
             r_s3 := t0
             end
             if r_s2 ~= 0 then
-                goto .L164
+                goto .L175
             end
             if r_s3 ~= 0 then
-                goto .L164
+                goto .L175
             end
             a0 := r_s0
-            addr.near @t0, _hstr_10365
+            addr.near @t0, _hstr_10722
             a1 := t0
             invoke _err
             t0 = 0
             r0 := t0
             goto .ret
-            .L164:
+            .L175:
             a0 := r_s0
             a1 = 15
             a2 = mem64[stack + frame.l1]
@@ -9954,23 +10287,23 @@ _skip_import_attributes:
             a0 := r_s0
             a1 = 1
             invoke _next
-            .L165:
+            .L176:
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 63 then
-                goto .L166
+                goto .L177
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 0 then
-                goto .L166
+                goto .L177
             end
             t0 = mem64[r_s0]
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
-                goto .L166
+                goto .L177
             end
             t0 := r_s0
             t0 += 72
@@ -9979,15 +10312,15 @@ _skip_import_attributes:
             invoke lex.tok_is_ident_name
             t0 := r0
             if t0 ~= 0 then
-                goto .L168
+                goto .L179
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 6 then
-                goto .L167
+                goto .L178
             end
-            .L168:
+            .L179:
             a0 := r_s0
             a1 = 0
             invoke _next
@@ -10005,10 +10338,10 @@ _skip_import_attributes:
             invoke _next
             else
             a0 := r_s0
-            addr.near @t0, _hstr_10503
+            addr.near @t0, _hstr_10860
             a1 := t0
             invoke _err
-            goto .L166
+            goto .L177
             end
             t0 := r_s0
             t0 += 72
@@ -10018,14 +10351,14 @@ _skip_import_attributes:
             a1 = 1
             invoke _next
             else
-            goto .L166
+            goto .L177
             end
-            goto .L169
-            .L167:
-            goto .L166
-            .L169:
-            goto .L165
-            .L166:
+            goto .L180
+            .L178:
+            goto .L177
+            .L180:
+            goto .L176
+            .L177:
             a0 := r_s0
             a1 = 63
             a2 = 0
@@ -10171,22 +10504,22 @@ _parse_import_decl:
             a1 = 0
             invoke _next
             a0 := r_s0
-            addr.near @t0, _hstr_10683
+            addr.near @t0, _hstr_11040
             a1 := t0
             a2 = 2
             invoke _is_ctx_kw
             t0 := r0
             if t0 ~= 0 then
-                goto .L170
+                goto .L181
             end
             a0 := r_s0
-            addr.near @t0, _hstr_10690
+            addr.near @t0, _hstr_11047
             a1 := t0
             invoke _err
             t0 = 0
             r0 := t0
             goto .ret
-            .L170:
+            .L181:
             a0 := r_s0
             a1 = 1
             invoke _next
@@ -10194,16 +10527,16 @@ _parse_import_decl:
             invoke _is_binding_ident
             t0 := r0
             if t0 ~= 0 then
-                goto .L171
+                goto .L182
             end
             a0 := r_s0
-            addr.near @t0, _hstr_10708
+            addr.near @t0, _hstr_11065
             a1 := t0
             invoke _err
             t0 = 0
             r0 := t0
             goto .ret
-            .L171:
+            .L182:
             a0 := r_s0
             a1 = 41
             a2 = mem64[stack + frame.l6]
@@ -10256,23 +10589,23 @@ _parse_import_decl:
             a0 := r_s0
             a1 = 1
             invoke _next
-            .L172:
+            .L183:
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 63 then
-                goto .L173
+                goto .L184
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 0 then
-                goto .L173
+                goto .L184
             end
             t0 = mem64[r_s0]
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
-                goto .L173
+                goto .L184
             end
             t0 := r_s0
             t0 += 72
@@ -10289,15 +10622,15 @@ _parse_import_decl:
             invoke lex.tok_is_ident_name
             t0 := r0
             if t0 ~= 0 then
-                goto .L175
+                goto .L186
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 6 then
-                goto .L174
+                goto .L185
             end
-            .L175:
+            .L186:
             t0 := r_s0
             t0 += 72
             t0 = mem64[t0 + 32]
@@ -10307,7 +10640,7 @@ _parse_import_decl:
             a1 = 0
             invoke _next
             a0 := r_s0
-            addr.near @t0, _hstr_10834
+            addr.near @t0, _hstr_11191
             a1 := t0
             a2 = 2
             invoke _is_ctx_kw
@@ -10320,14 +10653,14 @@ _parse_import_decl:
             invoke _is_binding_ident
             t0 := r0
             if t0 ~= 0 then
-                goto .L176
+                goto .L187
             end
             a0 := r_s0
-            addr.near @t0, _hstr_10850
+            addr.near @t0, _hstr_11207
             a1 := t0
             invoke _err
-            goto .L173
-            .L176:
+            goto .L184
+            .L187:
             t0 := r_s0
             t0 += 72
             t0 = mem64[t0 + 32]
@@ -10336,14 +10669,14 @@ _parse_import_decl:
             a1 = 0
             invoke _next
             end
-            goto .L177
-            .L174:
+            goto .L188
+            .L185:
             a0 := r_s0
-            addr.near @t0, _hstr_10869
+            addr.near @t0, _hstr_11226
             a1 := t0
             invoke _err
-            goto .L173
-            .L177:
+            goto .L184
+            .L188:
             a0 := r_s0
             a1 = 41
             a2 = mem64[stack + frame.l8]
@@ -10379,10 +10712,10 @@ _parse_import_decl:
             a1 = 1
             invoke _next
             else
-            goto .L173
+            goto .L184
             end
-            goto .L172
-            .L173:
+            goto .L183
+            .L184:
             a0 := r_s0
             a1 = 63
             a2 = 0
@@ -10391,22 +10724,22 @@ _parse_import_decl:
             end
             end
             a0 := r_s0
-            addr.near @t0, _hstr_10940
+            addr.near @t0, _hstr_11297
             a1 := t0
             a2 = 4
             invoke _is_ctx_kw
             t0 := r0
             if t0 ~= 0 then
-                goto .L178
+                goto .L189
             end
             a0 := r_s0
-            addr.near @t0, _hstr_10947
+            addr.near @t0, _hstr_11304
             a1 := t0
             invoke _err
             t0 = 0
             r0 := t0
             goto .ret
-            .L178:
+            .L189:
             a0 := r_s0
             a1 = 1
             invoke _next
@@ -10415,7 +10748,7 @@ _parse_import_decl:
             t0 = mem32[t0]
             if t0 ~= 6 then
             a0 := r_s0
-            addr.near @t0, _hstr_10967
+            addr.near @t0, _hstr_11324
             a1 := t0
             invoke _err
             t0 = 0
@@ -10538,7 +10871,7 @@ _parse_export_decl:
             mem64[stack + frame.l2] = t0
             else
             a0 := r_s0
-            addr.near @t0, _hstr_11091
+            addr.near @t0, _hstr_11448
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
@@ -10555,13 +10888,13 @@ _parse_export_decl:
             t0 += 72
             t0 = mem32[t0 + 20]
             if t0 ~= 0 then
-                goto .L179
+                goto .L190
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 37 then
-                goto .L179
+                goto .L190
             end
             a0 := r_s0
             a1 = 30
@@ -10571,8 +10904,8 @@ _parse_export_decl:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
-            goto .L180
-            .L179:
+            goto .L191
+            .L190:
             a0 := r_s0
             addr_stack @t0, frame.l3
             a1 := t0
@@ -10585,7 +10918,7 @@ _parse_export_decl:
             a0 := r_s0
             invoke _eat_semi
             t0 := r0
-            .L180:
+            .L191:
             else
             a0 := r_s0
             invoke _parse_assign
@@ -10652,7 +10985,7 @@ _parse_export_decl:
             t0 = 0
             mem64[stack + frame.l7] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_11216
+            addr.near @t0, _hstr_11573
             a1 := t0
             a2 = 2
             invoke _is_ctx_kw
@@ -10668,15 +11001,15 @@ _parse_export_decl:
             invoke lex.tok_is_ident_name
             t0 := r0
             if t0 ~= 0 then
-                goto .L182
+                goto .L193
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 6 then
-                goto .L181
+                goto .L192
             end
-            .L182:
+            .L193:
             t0 = mem32[r_s0 + 184]
             mem64[stack + frame.l8] = t0
             a0 := r_s0
@@ -10726,34 +11059,34 @@ _parse_export_decl:
             a0 := r_s0
             a1 = 0
             invoke _next
-            goto .L183
-            .L181:
+            goto .L194
+            .L192:
             a0 := r_s0
-            addr.near @t0, _hstr_11295
+            addr.near @t0, _hstr_11652
             a1 := t0
             invoke _err
             t0 = 0
             r0 := t0
             goto .ret
-            .L183:
+            .L194:
             end
             a0 := r_s0
-            addr.near @t0, _hstr_11304
+            addr.near @t0, _hstr_11661
             a1 := t0
             a2 = 4
             invoke _is_ctx_kw
             t0 := r0
             if t0 ~= 0 then
-                goto .L184
+                goto .L195
             end
             a0 := r_s0
-            addr.near @t0, _hstr_11311
+            addr.near @t0, _hstr_11668
             a1 := t0
             invoke _err
             t0 = 0
             r0 := t0
             goto .ret
-            .L184:
+            .L195:
             a0 := r_s0
             a1 = 1
             invoke _next
@@ -10762,7 +11095,7 @@ _parse_export_decl:
             t0 = mem32[t0]
             if t0 ~= 6 then
             a0 := r_s0
-            addr.near @t0, _hstr_11331
+            addr.near @t0, _hstr_11688
             a1 := t0
             invoke _err
             t0 = 0
@@ -10837,23 +11170,23 @@ _parse_export_decl:
             invoke _next
             t0 = mem32[r_s0 + 184]
             mem64[stack + frame.l14] = t0
-            .L185:
+            .L196:
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 63 then
-                goto .L186
+                goto .L197
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 0 then
-                goto .L186
+                goto .L197
             end
             t0 = mem64[r_s0]
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
-                goto .L186
+                goto .L197
             end
             t0 := r_s0
             t0 += 72
@@ -10866,15 +11199,15 @@ _parse_export_decl:
             invoke lex.tok_is_ident_name
             t0 := r0
             if t0 ~= 0 then
-                goto .L188
+                goto .L199
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 6 then
-                goto .L187
+                goto .L198
             end
-            .L188:
+            .L199:
             t0 := r_s0
             t0 += 72
             t0 = mem64[t0 + 32]
@@ -10884,7 +11217,7 @@ _parse_export_decl:
             a1 = 0
             invoke _next
             a0 := r_s0
-            addr.near @t0, _hstr_11459
+            addr.near @t0, _hstr_11816
             a1 := t0
             a2 = 2
             invoke _is_ctx_kw
@@ -10900,15 +11233,15 @@ _parse_export_decl:
             invoke lex.tok_is_ident_name
             t0 := r0
             if t0 ~= 0 then
-                goto .L190
+                goto .L201
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 6 then
-                goto .L189
+                goto .L200
             end
-            .L190:
+            .L201:
             t0 := r_s0
             t0 += 72
             t0 = mem64[t0 + 32]
@@ -10916,14 +11249,14 @@ _parse_export_decl:
             a0 := r_s0
             a1 = 0
             invoke _next
-            goto .L191
-            .L189:
+            goto .L202
+            .L200:
             a0 := r_s0
-            addr.near @t0, _hstr_11495
+            addr.near @t0, _hstr_11852
             a1 := t0
             invoke _err
-            goto .L186
-            .L191:
+            goto .L197
+            .L202:
             end
             a0 := r_s0
             a1 = 43
@@ -10963,14 +11296,14 @@ _parse_export_decl:
             a0 := r_s0
             a1 := r_s1
             invoke _scratch_push
-            goto .L192
-            .L187:
+            goto .L203
+            .L198:
             a0 := r_s0
-            addr.near @t0, _hstr_11542
+            addr.near @t0, _hstr_11899
             a1 := t0
             invoke _err
-            goto .L186
-            .L192:
+            goto .L197
+            .L203:
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
@@ -10979,10 +11312,10 @@ _parse_export_decl:
             a1 = 1
             invoke _next
             else
-            goto .L186
+            goto .L197
             end
-            goto .L185
-            .L186:
+            goto .L196
+            .L197:
             a0 := r_s0
             a1 = 63
             a2 = 0
@@ -10991,7 +11324,7 @@ _parse_export_decl:
             t0 = 0
             mem64[stack + frame.l19] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_11578
+            addr.near @t0, _hstr_11935
             a1 := t0
             a2 = 4
             invoke _is_ctx_kw
@@ -11005,7 +11338,7 @@ _parse_export_decl:
             t0 = mem32[t0]
             if t0 ~= 6 then
             a0 := r_s0
-            addr.near @t0, _hstr_11596
+            addr.near @t0, _hstr_11953
             a1 := t0
             invoke _err
             t0 = 0
@@ -11135,6 +11468,53 @@ _parse_stmt_or_decl:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1
+        frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
+            r_s0 := a0
+            t0 = mem32[r_s0 + 196]
+            if t0 >=u 512 then
+            a0 := r_s0
+            addr.near @t0, _hstr_12073
+            a1 := t0
+            invoke _err
+            t0 = 0
+            r0 := t0
+            goto .ret
+            end
+            t0 := r_s0
+            t0 += 196
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            a0 := r_s0
+            invoke _parse_stmt_or_decl_inner
+            t0 := r0
+            t0:32 := t0:32
+            r_s1 := t0
+            t0 := r_s0
+            t0 += 196
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            t0 := r_s1
+            r0 := t0
+        .ret:
+        end
+        ret
+    end
+
+align 4
+_parse_stmt_or_decl_inner:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l14: u8[104], l15: u64, l16: u8[104], l17: u8[104], l18: u64, l19: u64, l21: u64, l22: u64, e0: u64), align 16
             r_s0 := a0
@@ -11229,7 +11609,7 @@ _parse_stmt_or_decl:
             t0 = mem32[t0 + 20]
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_11871
+            addr.near @t0, _hstr_12261
             a1 := t0
             invoke _err
             t0 = 0
@@ -11281,32 +11661,32 @@ _parse_stmt_or_decl:
             t0 += 72
             t0 = mem32[t0 + 20]
             if t0 ~= 0 then
-                goto .L193
+                goto .L204
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 68 then
-                goto .L193
+                goto .L204
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 63 then
-                goto .L193
+                goto .L204
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 == 0 then
-                goto .L193
+                goto .L204
             end
             a0 := r_s0
             invoke _parse_expr
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
-            .L193:
+            .L204:
             a0 := r_s0
             invoke _eat_semi
             t0 := r0
@@ -11347,13 +11727,13 @@ _parse_stmt_or_decl:
             t0 += 72
             t0 = mem32[t0 + 20]
             if t0 ~= 0 then
-                goto .L194
+                goto .L205
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 2 then
-                goto .L194
+                goto .L205
             end
             t0 := r_s0
             t0 += 72
@@ -11362,7 +11742,7 @@ _parse_stmt_or_decl:
             a0 := r_s0
             a1 = 0
             invoke _next
-            .L194:
+            .L205:
             a0 := r_s0
             invoke _eat_semi
             t0 := r0
@@ -11403,13 +11783,13 @@ _parse_stmt_or_decl:
             t0 += 72
             t0 = mem32[t0 + 20]
             if t0 ~= 0 then
-                goto .L195
+                goto .L206
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 2 then
-                goto .L195
+                goto .L206
             end
             t0 := r_s0
             t0 += 72
@@ -11418,7 +11798,7 @@ _parse_stmt_or_decl:
             a0 := r_s0
             a1 = 0
             invoke _next
-            .L195:
+            .L206:
             a0 := r_s0
             invoke _eat_semi
             t0 := r0
@@ -11453,7 +11833,7 @@ _parse_stmt_or_decl:
             t0 = mem32[r_s0 + 136]
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_12131
+            addr.near @t0, _hstr_12521
             a1 := t0
             invoke _err
             t0 = 0
@@ -11553,7 +11933,7 @@ _parse_stmt_or_decl:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L196
+                goto .L207
             end
             t0 := r_s0
             t0 += 72
@@ -11564,7 +11944,7 @@ _parse_stmt_or_decl:
             else
                 t0 = 0
             end
-            .L196:
+            .L207:
             mem64[stack + frame.l15] = t0
             a0 := r_s0
             addr_stack @t0, frame.l14
@@ -11572,12 +11952,12 @@ _parse_stmt_or_decl:
             invoke _restore
             t0 = mem64[stack + frame.l15]
             if t0 ~= 0 then
-                goto .L197
+                goto .L208
             end
             a0 := r_s0
             invoke _parse_import_decl
             goto .ret
-            .L197:
+            .L208:
             end
             if r_s1 == 32 then
             a0 := r_s0
@@ -11586,7 +11966,7 @@ _parse_stmt_or_decl:
             end
             if r_s1 == 2 then
             a0 := r_s0
-            addr.near @t0, _hstr_12283
+            addr.near @t0, _hstr_12673
             a1 := t0
             a2 = 5
             invoke _is_ctx_kw
@@ -11603,13 +11983,13 @@ _parse_stmt_or_decl:
             t0 += 72
             t0 = mem32[t0 + 20]
             if t0 ~= 0 then
-                goto .L198
+                goto .L209
             end
             t0 := r_s0
             t0 += 72
             t0 = mem32[t0]
             if t0 ~= 37 then
-                goto .L198
+                goto .L209
             end
             a0 := r_s0
             a1 = 30
@@ -11617,7 +11997,7 @@ _parse_stmt_or_decl:
             a3 = 0
             invoke _parse_function
             goto .ret
-            .L198:
+            .L209:
             a0 := r_s0
             addr_stack @t0, frame.l16
             a1 := t0
@@ -11765,7 +12145,7 @@ parse_program:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u8[192], l7: u64, l8: u64, l10: u64, l14: u64, l15: u64, l16: u64, l17: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u8[200], l7: u64, l8: u64, l10: u64, l14: u64, l15: u64, l16: u64, l17: u64, e0: u64), align 16
             r_s0 := a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
@@ -11783,24 +12163,24 @@ parse_program:
             mem64[r_s0 + 48] = t0
             t0 = mem64[r_s0 + 8]
             if t0 == 0 then
-                goto .L200
+                goto .L211
             end
             t0 = mem32[r_s0 + 20]
             if t0 ~= 0 then
-                goto .L199
+                goto .L210
             end
-            .L200:
+            .L211:
             a0 := r_s0
             t0 = mem64[r_s0]
             a1 := t0
             invoke ast_init
             t0 := r0
             if t0 ~= 0 then
-                goto .L201
+                goto .L212
             end
             t0 = 1
             mem32[r_s0 + 40] = t0
-            addr.near @t0, _hstr_12522
+            addr.near @t0, _hstr_12912
             mem64[r_s0 + 48] = t0
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -11808,9 +12188,9 @@ parse_program:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L201:
-            goto .L202
-            .L199:
+            .L212:
+            goto .L213
+            .L210:
             t0 = mem64[r_s0 + 8]
             a0 := t0
             a1 = 48
@@ -11820,7 +12200,7 @@ parse_program:
             mem32[r_s0 + 16] = t0
             t0 = 0
             mem32[r_s0 + 32] = t0
-            .L202:
+            .L213:
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.l5] = t0
             t0 = mem64[stack + frame.l4]
@@ -11830,7 +12210,7 @@ parse_program:
             end
             addr_stack @t0, frame.l6
             a0 := t0
-            a1 = 192
+            a1 = 200
             invoke mem.zero
             t0 := r0
             addr_stack @t0, frame.l6
@@ -11882,20 +12262,20 @@ parse_program:
             t0 = mem32[t0 + 184]
             mem64[stack + frame.l8] = t0
             r_s1 = 1
-            .L203:
+            .L214:
             addr_stack @t0, frame.l6
             t0 += 72
             t0 = mem32[t0]
             if t0 == 0 then
-                goto .L204
+                goto .L215
             end
             t0 = mem32[r_s0 + 40]
             if t0 ~= 0 then
-                goto .L204
+                goto .L215
             end
             t0 := r_s1
             if t0 == 0 then
-                goto .L206
+                goto .L217
             end
             addr_stack @t0, frame.l6
             t0 += 72
@@ -11906,9 +12286,9 @@ parse_program:
             else
                 t0 = 0
             end
-            .L206:
+            .L217:
             if t0 == 0 then
-                goto .L205
+                goto .L216
             end
             addr_stack @t0, frame.l6
             t0 += 72
@@ -11919,7 +12299,7 @@ parse_program:
             else
                 t0 = 0
             end
-            .L205:
+            .L216:
             mem64[stack + frame.l10] = t0
             addr_stack @t0, frame.l6
             t0 += 72
@@ -11948,11 +12328,11 @@ parse_program:
             r_s3 := t0
             t0 = mem32[r_s3]
             if t0 ~= 4 then
-                goto .L207
+                goto .L218
             end
             t0 = mem32[r_s3 + 16]
             if t0 == 0 then
-                goto .L207
+                goto .L218
             end
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
@@ -11965,14 +12345,14 @@ parse_program:
             t0 = mem64[stack + frame.l14]
             t0 = mem32[t0]
             if t0 ~= 58 then
-                goto .L208
+                goto .L219
             end
             t0 := r_s4
             if t0 == 0 then
-                goto .L208
+                goto .L219
             end
             a0 := r_s4
-            addr.near @t0, _hstr_12709
+            addr.near @t0, _hstr_13099
             a1 := t0
             a2 = 10
             invoke core.str_eq_ascii
@@ -11992,20 +12372,20 @@ parse_program:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-            goto .L209
-            .L208:
+            goto .L220
+            .L219:
             r_s1 = 0
-            .L209:
-            goto .L210
-            .L207:
+            .L220:
+            goto .L221
+            .L218:
             r_s1 = 0
-            .L210:
+            .L221:
             else
             r_s1 = 0
             end
             end
-            goto .L203
-            .L204:
+            goto .L214
+            .L215:
             addr_stack @t0, frame.l6
             a0 := t0
             a1 = mem64[stack + frame.l8]
@@ -12090,203 +12470,209 @@ parse_program:
 end
 
 region rodata
-_hstr_816:
+_hstr_820:
     byte "Out of memory allocating AST node", 0
-_hstr_940:
+_hstr_944:
     byte "Out of memory growing parser scratch buffer", 0
-_hstr_1079:
+_hstr_1083:
     byte "Out of memory growing AST item list", 0
-_hstr_1237:
+_hstr_1241:
     byte "Lexical error", 0
-_hstr_1286:
+_hstr_1290:
     byte "Unterminated template literal", 0
-_hstr_1431:
+_hstr_1435:
     byte "Unexpected token", 0
-_hstr_1537:
+_hstr_1541:
     byte "yield", 0
-_hstr_1550:
+_hstr_1554:
     byte "await", 0
-_hstr_1570:
+_hstr_1574:
     byte "let", 0
-_hstr_1576:
+_hstr_1580:
     byte "yield", 0
-_hstr_1583:
+_hstr_1587:
     byte "static", 0
-_hstr_1594:
+_hstr_1598:
     byte "implements", 0
-_hstr_1600:
+_hstr_1604:
     byte "interface", 0
-_hstr_1607:
+_hstr_1611:
     byte "package", 0
-_hstr_1618:
+_hstr_1622:
     byte "private", 0
-_hstr_1624:
+_hstr_1628:
     byte "protected", 0
-_hstr_1631:
+_hstr_1635:
     byte "public", 0
-_hstr_1688:
+_hstr_1692:
     byte "Expected ';'", 0
-_hstr_2321:
+_hstr_2325:
     byte "Expected property name", 0
-_hstr_2448:
+_hstr_2452:
     byte "Rest element must be last element", 0
-_hstr_2618:
+_hstr_2622:
     byte "Rest element must be last property", 0
-_hstr_2683:
+_hstr_2687:
     byte "Expected ':' in object binding pattern", 0
-_hstr_2915:
+_hstr_2919:
     byte "Expected binding identifier or pattern", 0
-_hstr_3091:
+_hstr_3095:
     byte "Rest parameter must be last formal parameter", 0
-_hstr_3314:
+_hstr_3318:
     byte "use strict", 0
-_hstr_3522:
+_hstr_3526:
     byte "Function declaration requires a name", 0
-_hstr_3936:
+_hstr_3940:
     byte "Class declaration requires a name", 0
-_hstr_4024:
+_hstr_4028:
     byte "static", 0
-_hstr_4118:
+_hstr_4122:
     byte "accessor", 0
-_hstr_4157:
+_hstr_4161:
     byte "async", 0
-_hstr_4225:
+_hstr_4229:
     byte "get", 0
-_hstr_4262:
+_hstr_4266:
     byte "set", 0
-_hstr_4394:
+_hstr_4398:
     byte "Expected '(' for class method", 0
-_hstr_4582:
+_hstr_4586:
     byte "Invalid escape sequence in template literal", 0
-_hstr_4697:
+_hstr_4701:
     byte "Invalid escape sequence in template literal", 0
-_hstr_4788:
+_hstr_4792:
     byte "Expected '}' in template literal", 0
-_hstr_4817:
+_hstr_4821:
     byte "Invalid escape sequence in template literal", 0
-_hstr_4899:
+_hstr_4903:
     byte "Unterminated template literal", 0
-_hstr_5308:
+_hstr_5312:
     byte "async", 0
-_hstr_5376:
+_hstr_5380:
     byte "get", 0
-_hstr_5413:
+_hstr_5417:
     byte "set", 0
-_hstr_5525:
+_hstr_5529:
     byte "Expected '(' for object method", 0
-_hstr_5560:
+_hstr_5564:
     byte "Expected ':' or '(' in object literal", 0
-_hstr_5781:
+_hstr_5777:
+    byte "Maximum nesting depth exceeded", 0
+_hstr_5818:
     byte "async", 0
-_hstr_6296:
+_hstr_6333:
     byte "meta", 0
-_hstr_6331:
+_hstr_6368:
     byte "Expected 'meta' after 'import.'", 0
-_hstr_6449:
+_hstr_6486:
     byte "Unexpected 'import'", 0
-_hstr_6457:
+_hstr_6494:
     byte "Unexpected token in expression", 0
-_hstr_6736:
+_hstr_6773:
     byte "Expected property name after '.'", 0
-_hstr_7053:
+_hstr_7090:
     byte "Expected property or '(' after '?.'", 0
-_hstr_7165:
+_hstr_7202:
     byte "target", 0
-_hstr_7204:
+_hstr_7241:
     byte "Expected 'target' after 'new.'", 0
-_hstr_7566:
+_hstr_7603:
     byte "await", 0
-_hstr_8110:
+_hstr_8434:
     byte "yield", 0
-_hstr_8252:
+_hstr_8576:
     byte "async", 0
-_hstr_8537:
+_hstr_8861:
     byte "Invalid left-hand side in assignment", 0
-_hstr_8869:
+_hstr_8927:
+    byte "Maximum nesting depth exceeded", 0
+_hstr_9226:
     byte "let", 0
-_hstr_8949:
+_hstr_9306:
     byte "using", 0
-_hstr_8996:
+_hstr_9353:
     byte "await", 0
-_hstr_9026:
+_hstr_9383:
     byte "using", 0
-_hstr_9447:
+_hstr_9804:
     byte "await", 0
-_hstr_9478:
+_hstr_9835:
     byte "'for await' must be a for-of loop", 0
-_hstr_9693:
+_hstr_10050:
     byte "'for await' cannot be used with 'in'", 0
-_hstr_9710:
+_hstr_10067:
     byte "Invalid left-hand side in for-in", 0
-_hstr_9782:
+_hstr_10139:
     byte "of", 0
-_hstr_9797:
+_hstr_10154:
     byte "Invalid left-hand side in for-of", 0
-_hstr_9878:
+_hstr_10235:
     byte "Expected 'of' in 'for await' loop", 0
-_hstr_10107:
+_hstr_10464:
     byte "Expected 'case' or 'default' in switch", 0
-_hstr_10365:
+_hstr_10722:
     byte "Missing catch or finally after try", 0
-_hstr_10503:
+_hstr_10860:
     byte "Expected string literal in import attributes", 0
-_hstr_10683:
+_hstr_11040:
     byte "as", 0
-_hstr_10690:
+_hstr_11047:
     byte "Expected 'as' after '*'", 0
-_hstr_10708:
+_hstr_11065:
     byte "Expected namespace binding identifier", 0
-_hstr_10834:
+_hstr_11191:
     byte "as", 0
-_hstr_10850:
+_hstr_11207:
     byte "Expected local identifier after 'as'", 0
-_hstr_10869:
+_hstr_11226:
     byte "Expected import specifier", 0
-_hstr_10940:
+_hstr_11297:
     byte "from", 0
-_hstr_10947:
-    byte "Expected 'from' in import declaration", 0
-_hstr_10967:
-    byte "Expected module specifier string", 0
-_hstr_11091:
-    byte "async", 0
-_hstr_11216:
-    byte "as", 0
-_hstr_11295:
-    byte "Expected export namespace name", 0
 _hstr_11304:
-    byte "from", 0
-_hstr_11311:
-    byte "Expected 'from' in export * declaration", 0
-_hstr_11331:
+    byte "Expected 'from' in import declaration", 0
+_hstr_11324:
     byte "Expected module specifier string", 0
-_hstr_11459:
-    byte "as", 0
-_hstr_11495:
-    byte "Expected export name after 'as'", 0
-_hstr_11542:
-    byte "Expected export specifier", 0
-_hstr_11578:
-    byte "from", 0
-_hstr_11596:
-    byte "Expected module specifier string", 0
-_hstr_11871:
-    byte "Illegal newline after throw", 0
-_hstr_12131:
-    byte "Strict mode code may not include a with statement", 0
-_hstr_12283:
+_hstr_11448:
     byte "async", 0
-_hstr_12522:
+_hstr_11573:
+    byte "as", 0
+_hstr_11652:
+    byte "Expected export namespace name", 0
+_hstr_11661:
+    byte "from", 0
+_hstr_11668:
+    byte "Expected 'from' in export * declaration", 0
+_hstr_11688:
+    byte "Expected module specifier string", 0
+_hstr_11816:
+    byte "as", 0
+_hstr_11852:
+    byte "Expected export name after 'as'", 0
+_hstr_11899:
+    byte "Expected export specifier", 0
+_hstr_11935:
+    byte "from", 0
+_hstr_11953:
+    byte "Expected module specifier string", 0
+_hstr_12073:
+    byte "Maximum nesting depth exceeded", 0
+_hstr_12261:
+    byte "Illegal newline after throw", 0
+_hstr_12521:
+    byte "Strict mode code may not include a with statement", 0
+_hstr_12673:
+    byte "async", 0
+_hstr_12912:
     byte "Out of memory initializing AST arena", 0
-_hstr_12709:
+_hstr_13099:
     byte "use strict", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=b9cb463b9bf910de4fea64e7dc4ca423a353a55e4db6589c3c92c4154d1f1902 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=c7e5387cb094d1e88eb77fdedafe0c2a0e2bfd85e4d1c11a4b37182e3598341a
-// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=63f9f97426e39139bb6c061fc97568834a235b777ddecd906c1aa3da5b7cd1ff
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=5fa40c6e6c1e88612fc263bc0505dbd064c1d66994a090796e731f481124627a
+// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=b4176ed41ebbaebcad8459a155c3becb4f572235d0295dcd7318512286519364
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=ca5105f6129690fe4c28112afd6815663cbb49605562e7d1ba3b513e50e2ae3d
-// @hydro-input kind=hydro path=parser.hydro ver=1.0.0 blake3=852198f8681f41b0d69e2b651c845e8ced1036d08d949bdc936dcc347bca27be
+// @hydro-input kind=hydro path=parser.hydro ver=1.0.0 blake3=d744e6731e0cfb0a2d7315e4eabd7442b51c00e291ec53440900e523ac0e45e1
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7d521e20e6a69bafb511a4ee0144b5799754d7e40ef4604a4abb6d6881132bba
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
 // @hydro-provenance-end

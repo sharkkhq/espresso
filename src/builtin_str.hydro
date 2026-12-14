@@ -88,10 +88,12 @@ struct U16Buf
 end
 
 struct JsonParser
-	vm:   *core.VmState
-	src:  *core.JsString
-	pos:  u32
-	err:  u32
+	vm:    *core.VmState
+	src:   *core.JsString
+	pos:   u32
+	err:   u32
+	depth: u32
+	pad0:  u32
 end
 
 struct JsonStrState
@@ -561,8 +563,13 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
-	local matched = regex.regex_exec(vm, re, src, start_idx, caps)
-	if not matched then
+	local match_st = regex.regex_exec(vm, re, src, start_idx, caps)
+	if match_st == regex.RE_ABORT then
+		core.raw_free(vm, caps as *u8)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if match_st == regex.RE_NO_MATCH then
 		core.raw_free(vm, caps as *u8)
 		if is_g or is_y then
 			if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
@@ -641,7 +648,9 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 				local ig = obj.obj_new(vm, 0 as *core.JsObject)
 				if (ig as u64) ~= 0 then
 					core.gc_root_push_obj(vm, ig)
-					for g in 1 ..< ((re.num_groups + 1) as u64) do
+					local lim = re.num_groups + 1
+					if lim > re.group_names_cap then lim = re.group_names_cap end
+					for g in 1 ..< (lim as u64) do
 						local gname = re.group_names[g]
 						if (gname as u64) ~= 0 then
 							local g_start = caps[g * 2]
@@ -739,7 +748,9 @@ function _apply_substitution(vm: *core.VmState, ub: *U16Buf, ctx: *SubstCtx)
 				if close_i < rlen then
 					local gname = jstr.str_substr(vm, rep, i + 2, close_i)
 					if (gname as u64) ~= 0 then
-						for g in 1 ..< ((ctx.re_data.num_groups + 1) as u64) do
+						local lim = ctx.re_data.num_groups + 1
+						if lim > ctx.re_data.group_names_cap then lim = ctx.re_data.group_names_cap end
+						for g in 1 ..< (lim as u64) do
 							local gn = ctx.re_data.group_names[g]
 							if (gn as u64) ~= 0 and core.str_eq(gn, gname) then
 								local g_start = ctx.caps[g * 2]
@@ -897,7 +908,14 @@ function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64
 		local last_end: u32 = 0
 		local search_pos: u32 = 0
 		while search_pos <= src.len do
-			if not regex.regex_exec(vm, re, src, search_pos, caps) then
+			local r_st = regex.regex_exec(vm, re, src, search_pos, caps)
+			if r_st == regex.RE_ABORT then
+				core.raw_free(vm, caps as *u8)
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if r_st == regex.RE_NO_MATCH then
 				break
 			end
 			local m_start = caps[0] as u32
@@ -1065,7 +1083,13 @@ function _str_split_impl(vm: *core.VmState, src: *core.JsString, sep_v: u64, lim
 			return core.VAL_EXCEPTION
 		end
 		if src.len == 0 then
-			if not regex.regex_exec(vm, re, src, 0, caps) then
+			local z_st = regex.regex_exec(vm, re, src, 0, caps)
+			if z_st == regex.RE_ABORT then
+				core.raw_free(vm, caps as *u8)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if z_st == regex.RE_NO_MATCH then
 				_arr_push_elem(vm, arr, 0, core.val_from_str(src))
 			end
 			core.raw_free(vm, caps as *u8)
@@ -1076,7 +1100,13 @@ function _str_split_impl(vm: *core.VmState, src: *core.JsString, sep_v: u64, lim
 		local q_idx: u32 = 0
 		local is_y = (re.flags & regex.RE_FLAG_Y) ~= 0
 		while q_idx < src.len do
-			if not regex.regex_exec(vm, re, src, q_idx, caps) then
+			local s_st = regex.regex_exec(vm, re, src, q_idx, caps)
+			if s_st == regex.RE_ABORT then
+				core.raw_free(vm, caps as *u8)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if s_st == regex.RE_NO_MATCH then
 				if is_y then
 					q_idx = _re_advance_idx(src, q_idx, is_u)
 					continue
@@ -1382,6 +1412,24 @@ function _jp_match_ascii(jp: *JsonParser, lit: *const u8, len: u32): bool
 end
 
 function _jp_parse_value(jp: *JsonParser): u64
+	if jp.vm.fuel_limit ~= 0 then
+		jp.vm.fuel_used += 1
+		if jp.vm.fuel_used > jp.vm.fuel_limit then
+			jp.err = 3
+			return core.VAL_UNDEFINED
+		end
+	end
+	if jp.depth >= 512 then
+		jp.err = 2
+		return core.VAL_UNDEFINED
+	end
+	jp.depth += 1
+	local res = _jp_parse_value_inner(jp)
+	jp.depth -= 1
+	return res
+end
+
+function _jp_parse_value_inner(jp: *JsonParser): u64
 	_jp_skip_ws(jp)
 	if jp.pos >= jp.src.len then
 		jp.err = 1
@@ -1527,7 +1575,16 @@ function _jp_parse_value(jp: *JsonParser): u64
 end
 
 // ECMA-262 InternalizeJSONProperty(holder, name, reviver)
-function _json_revive(vm: *core.VmState, holder: *core.JsObject, key: u64, reviver: u64): u64
+function _json_revive(vm: *core.VmState, holder: *core.JsObject, key: u64, reviver: u64, depth: u32): u64
+	if vm.fuel_limit ~= 0 then
+		vm.fuel_used += 1
+		if vm.fuel_used > vm.fuel_limit then
+			return core.VAL_EXCEPTION
+		end
+	end
+	if depth > 512 then
+		return obj.throw_range_error(vm, "Maximum JSON nesting depth exceeded")
+	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, holder)
 	core.gc_root_push(vm, key)
@@ -1556,7 +1613,7 @@ function _json_revive(vm: *core.VmState, holder: *core.JsObject, key: u64, reviv
 			local alen = _clamp_u32(alen_i64, 0x7FFFFFFF)
 			for i in 0 ..< (alen as u64) do
 				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
-				local new_el = _json_revive(vm, vo, ik, reviver)
+				local new_el = _json_revive(vm, vo, ik, reviver, depth + 1)
 				if new_el == core.VAL_EXCEPTION then
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
@@ -1579,7 +1636,7 @@ function _json_revive(vm: *core.VmState, holder: *core.JsObject, key: u64, reviv
 			end
 			for i in 0 ..< (klen as u64) do
 				local pk = keys[i]
-				local new_el = _json_revive(vm, vo, pk, reviver)
+				local new_el = _json_revive(vm, vo, pk, reviver, depth + 1)
 				if new_el == core.VAL_EXCEPTION then
 					core.raw_free(vm, keys as *u8)
 					core.gc_root_restore(vm, mark)
@@ -1729,6 +1786,18 @@ end
 // Returns true if a JSON value was emitted, false if omitted (or error: check st.err).
 function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: u64, val_in: u64, depth: u32): bool
 	local vm = st.vm
+	if vm.fuel_limit ~= 0 then
+		vm.fuel_used += 1
+		if vm.fuel_used > vm.fuel_limit then
+			st.err = 1
+			return false
+		end
+	end
+	if depth > 512 then
+		obj.throw_range_error(vm, "Maximum JSON nesting depth exceeded")
+		st.err = 1
+		return false
+	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, holder)
 	core.gc_root_push(vm, key_val)
@@ -2816,8 +2885,13 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 			return core.VAL_EXCEPTION
 		end
 		local ok_m = regex.regex_exec(vm, re, s, 0, caps)
+		if ok_m == regex.RE_ABORT then
+			core.raw_free(vm, caps as *u8)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
 		local idx: i32 = -1
-		if ok_m then
+		if ok_m == regex.RE_MATCH then
 			idx = caps[0]
 		end
 		core.raw_free(vm, caps as *u8)
@@ -3198,6 +3272,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		jp.src = txt
 		jp.pos = 0
 		jp.err = 0
+		jp.depth = 0
 		local parsed = _jp_parse_value(&jp)
 		if jp.err == 0 then
 			_jp_skip_ws(&jp)
@@ -3207,6 +3282,11 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		if jp.err ~= 0 then
 			core.gc_root_restore(vm, mark)
+			if jp.err == 3 then
+				return core.VAL_EXCEPTION
+			elseif jp.err == 2 then
+				return obj.throw_range_error(vm, "Maximum JSON nesting depth exceeded")
+			end
 			return obj.throw_syntax_error(vm, "Unexpected token in JSON")
 		end
 		if obj.val_is_callable(reviver) then
@@ -3219,7 +3299,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 			core.gc_root_push_obj(vm, root)
 			local empty_k = core.val_from_str(jstr.str_empty(vm))
 			obj.obj_define_data(vm, root, empty_k, parsed, core.ATTR_WEC)
-			local revived = _json_revive(vm, root, empty_k, reviver)
+			local revived = _json_revive(vm, root, empty_k, reviver, 0)
 			core.gc_root_restore(vm, mark)
 			return revived
 		end

@@ -206,9 +206,11 @@ struct Parser
 	in_switch:   u32
 	in_class:    u32
 	allow_in:    u32
-	scratch:     *u32
-	scratch_len: u32
-	scratch_cap: u32
+	scratch:         *u32
+	scratch_len:     u32
+	scratch_cap:     u32
+	no_arrow_before: u32
+	depth:           u32
 end
 
 struct ParserMark
@@ -1490,6 +1492,17 @@ function _parse_obj_expr(p: *Parser): u32
 end
 
 function _parse_primary(p: *Parser): u32
+	if p.depth >= 512 then
+		_err(p, "Maximum nesting depth exceeded")
+		return 0
+	end
+	p.depth += 1
+	local res = _parse_primary_inner(p)
+	p.depth -= 1
+	return res
+end
+
+function _parse_primary_inner(p: *Parser): u32
 	local k = p.cur.kind
 	local line = p.cur.line
 
@@ -2026,7 +2039,60 @@ function _parse_arrow_body(p: *Parser, pstart: u32, plen: u32, is_async: u32, li
 	return fn_id
 end
 
+function _can_be_arrow_parens(p: *Parser): bool
+	if p.cur.start < p.no_arrow_before then
+		return false
+	end
+	local slx: lex.Lexer
+	mem.copy((&slx) as *u8, (&p.lx) as *const u8, sizeof(lex.Lexer))
+	local tok: lex.Token
+	local depth: u32 = 1
+	local allow_re = true
+	local saw_arrow = false
+	local end_pos: u32 = p.cur.end_pos
+	while depth > 0 do
+		lex.lexer_next(&slx, &tok, allow_re)
+		local k = tok.kind
+		if k == lex.TOK_EOF or k == lex.TOK_ERROR then
+			end_pos = tok.end_pos
+			if not saw_arrow and end_pos > p.no_arrow_before then
+				p.no_arrow_before = end_pos
+			end
+			return false
+		end
+		if k == lex.TOK_TEMPLATE_HEAD then
+			return true
+		end
+		if k == lex.TOK_LPAREN then
+			depth += 1
+			allow_re = true
+		elseif k == lex.TOK_RPAREN then
+			depth -= 1
+			end_pos = tok.end_pos
+			allow_re = false
+		elseif k == lex.TOK_ARROW then
+			saw_arrow = true
+			allow_re = true
+		elseif k == lex.TOK_IDENT or k == lex.TOK_PRIVATE_IDENT or k == lex.TOK_NUMBER or k == lex.TOK_BIGINT or k == lex.TOK_STRING or k == lex.TOK_REGEXP or k == lex.TOK_TEMPLATE_NO_SUB or k == lex.TOK_TEMPLATE_TAIL or k == lex.TOK_RBRACKET or k == lex.TOK_RBRACE or k == lex.TOK_KW_THIS or k == lex.TOK_KW_SUPER or k == lex.TOK_KW_TRUE or k == lex.TOK_KW_FALSE or k == lex.TOK_KW_NULL or k == lex.TOK_PLUS_PLUS or k == lex.TOK_MINUS_MINUS then
+			allow_re = false
+		else
+			allow_re = true
+		end
+	end
+	lex.lexer_next(&slx, &tok, false)
+	if tok.kind == lex.TOK_ARROW and tok.had_newline == 0 then
+		return true
+	end
+	if not saw_arrow and end_pos > p.no_arrow_before then
+		p.no_arrow_before = end_pos
+	end
+	return false
+end
+
 function _try_parse_arrow_parens(p: *Parser, is_async: u32, line: u32): (u32, bool)
+	if not _can_be_arrow_parens(p) then
+		return 0, false
+	end
 	local old_async = p.in_async
 	local old_gen = p.in_gen
 	local old_in = p.allow_in
@@ -2160,6 +2226,17 @@ function _parse_assign(p: *Parser): u32
 end
 
 function _parse_expr(p: *Parser): u32
+	if p.depth >= 512 then
+		_err(p, "Maximum nesting depth exceeded")
+		return 0
+	end
+	p.depth += 1
+	local res = _parse_expr_inner(p)
+	p.depth -= 1
+	return res
+end
+
+function _parse_expr_inner(p: *Parser): u32
 	local first = _parse_assign(p)
 	if p.cur.kind ~= lex.TOK_COMMA then
 		return first
@@ -2924,6 +3001,17 @@ end
 // ============================================================================
 
 function _parse_stmt_or_decl(p: *Parser): u32
+	if p.depth >= 512 then
+		_err(p, "Maximum nesting depth exceeded")
+		return 0
+	end
+	p.depth += 1
+	local res = _parse_stmt_or_decl_inner(p)
+	p.depth -= 1
+	return res
+end
+
+function _parse_stmt_or_decl_inner(p: *Parser): u32
 	local k = p.cur.kind
 	local line = p.cur.line
 

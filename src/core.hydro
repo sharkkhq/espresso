@@ -408,8 +408,10 @@ export struct JsCallFrame
 	argc:          u32
 	flags:         u32
 	completion_sp: u32
+	call_base:     u32
+	pad0:          u32
 end
-const assert(sizeof(JsCallFrame) == 72)
+const assert(sizeof(JsCallFrame) == 80)
 
 export struct CompletionRec
 	kind:       u32  // 0=normal, 1=return, 2=throw, 3=break, 4=continue
@@ -432,7 +434,7 @@ export struct JsGeneratorData
 	is_async:      u32
 	pad0:          u32
 end
-const assert(sizeof(JsGeneratorData) == 144)
+const assert(sizeof(JsGeneratorData) == 152)
 
 // Descriptor passed through rt.call2(vm.call_fn, vm, &desc) for re-entrant JS calls
 export struct CallDesc
@@ -566,8 +568,13 @@ export struct VmState
 	rng3:           u64
 
 	// ---- Module Cache & Misc ----
-	modules:        *JsObject
-	last_result:    u64
+	modules:          *JsObject
+	last_result:      u64
+	pending_root:     u64
+	max_call_depth:   u32           // 0 = unlimited
+	native_depth:     u32
+	max_native_depth: u32           // 0 = unlimited
+	pad_depth:        u32
 end
 const assert(sizeof(VmState) <= 768)
 
@@ -982,7 +989,10 @@ export function gc_root_push(vm: *VmState, v: u64)
 		if vm.root_cap > 0 then
 			new_cap = vm.root_cap * 2
 		end
-		local np = raw_realloc_no_gc(vm, vm.roots as *u8, (vm.root_cap as u64) * 8, (new_cap as u64) * 8)
+		local prev = vm.pending_root
+		vm.pending_root = v
+		local np = raw_realloc(vm, vm.roots as *u8, (vm.root_cap as u64) * 8, (new_cap as u64) * 8)
+		vm.pending_root = prev
 		if (np as u64) == 0 then
 			vm.oom_flag = 1
 			return
@@ -1467,6 +1477,7 @@ export function gc_collect(vm: *VmState)
 	_gc_mark_obj(vm, vm.modules as *GcHeader)
 	_gc_mark_val(vm, vm.exception)
 	_gc_mark_val(vm, vm.last_result)
+	_gc_mark_val(vm, vm.pending_root)
 
 	// Intrinsics
 	_gc_mark_obj(vm, vm.obj_proto as *GcHeader)
@@ -2357,6 +2368,10 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	mem.zero(vm as *u8, sizeof(VmState))
 	vm.exception = VAL_UNDEFINED
 	vm.last_result = VAL_UNDEFINED
+	vm.pending_root = VAL_UNDEFINED
+	vm.max_call_depth = 16384
+	vm.native_depth = 0
+	vm.max_native_depth = 256
 	vm.gc_threshold = 65536
 	// Default non-zero xoshiro256** seed (can be overridden via random_fn)
 	vm.rng0 = 0x243F6A8885A308D3

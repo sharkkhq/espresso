@@ -86,6 +86,10 @@ export struct JsRegExpData
 end
 const assert(sizeof(JsRegExpData) == 88)
 
+export const RE_NO_MATCH: i32 = 0
+export const RE_MATCH:    i32 = 1
+export const RE_ABORT:    i32 = -1
+
 struct ReCompiler
 	vm:          *core.VmState
 	re:          *JsRegExpData
@@ -95,6 +99,8 @@ struct ReCompiler
 	flags:       u32
 	group_cap:   u32
 	total_grps:  u32
+	depth:       u32
+	pad0:        u32
 end
 
 struct BtFrame
@@ -656,6 +662,16 @@ function _insert_gap(rc: *ReCompiler, start: u32, delta: u32): bool
 end
 
 function _compile_disjunction(rc: *ReCompiler)
+	if rc.depth >= 256 then
+		rc.err = 1
+		return
+	end
+	rc.depth += 1
+	_compile_disjunction_inner(rc)
+	rc.depth -= 1
+end
+
+function _compile_disjunction_inner(rc: *ReCompiler)
 	// Parse `alt ('|' alt)*` with dynamically growable jump patch list (no cap)
 	local jmp_cap: u32 = 0
 	local jmp_count: u32 = 0
@@ -909,6 +925,20 @@ function _compile_alt(rc: *ReCompiler)
 			local grp_end_idx = rc.re.num_groups + 1
 			// Save single atom bytecode copy for unrolling {n,m}
 			local atom_len = atom_end - atom_start
+			// Prevent quantifier unroll OOM bomb when qmin/qmax would explode bytecode size
+			local copies: u64 = qmin as u64
+			if qmax ~= 0xFFFFFFFF and qmax > qmin then
+				copies += (qmax - qmin) as u64
+			end
+			if copies > 100000 then
+				rc.err = 1
+				return
+			end
+			local add_bytes = copies * ((atom_len as u64) + 14)
+			if add_bytes > 1048576 or (rc.re.code_len as u64) + add_bytes > 4194304 then
+				rc.err = 1
+				return
+			end
 			local atom_copy = core.raw_alloc(rc.vm, atom_len as u64)
 			if (atom_copy as u64) == 0 then
 				rc.err = 1
@@ -1042,6 +1072,7 @@ export function regex_compile(vm: *core.VmState, pattern: *core.JsString, flags_
 	rc.flags = flg
 	rc.group_cap = 0
 	rc.total_grps = 0
+	rc.depth = 0
 
 	_emit_u8(&rc, ROP_SAVE_START)
 	_emit_u32(&rc, 0)
@@ -1097,14 +1128,24 @@ function _cclass_matches(cc: *CharClass, cu: u16, ci: bool): bool
 	return hit
 end
 
-function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_pc: u32, start_pos: u32, caps: *i32): bool
+function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_pc: u32, start_pos: u32, caps: *i32): i32
+	if vm.max_native_depth ~= 0 and vm.native_depth >= vm.max_native_depth then
+		return RE_ABORT
+	end
+	vm.native_depth += 1
+	local res = _exec_at_impl(vm, re, input, start_pc, start_pos, caps)
+	vm.native_depth -= 1
+	return res
+end
+
+function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_pc: u32, start_pos: u32, caps: *i32): i32
 	local ncaps = (re.num_groups + 1) * 2
 	local nloops = re.num_loops
 	local loop_arr = 0 as *i32
 	if nloops > 0 then
 		loop_arr = core.raw_alloc(vm, (nloops as u64) * 4) as *i32
 		if (loop_arr as u64) == 0 then
-			return false
+			return RE_ABORT
 		end
 		for i in 0 ..< (nloops as u64) do
 			loop_arr[i] = -1
@@ -1116,7 +1157,7 @@ function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, s
 	local bt = core.raw_alloc(vm, (bt_cap as u64) * (sizeof(BtFrame) as u64)) as *BtFrame
 	if (bt as u64) == 0 then
 		core.raw_free(vm, loop_arr as *u8)
-		return false
+		return RE_ABORT
 	end
 
 	local pc = start_pc
@@ -1125,8 +1166,16 @@ function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, s
 	local ci = (re.flags & RE_FLAG_I) ~= 0
 	local ml = (re.flags & RE_FLAG_M) ~= 0
 	local matched = false
+	local aborted = false
 
 	while true do
+		if vm.fuel_limit ~= 0 then
+			vm.fuel_used += 1
+			if vm.fuel_used > vm.fuel_limit then
+				aborted = true
+				break
+			end
+		end
 		local op = code[pc as u64]
 		local fail = false
 
@@ -1281,6 +1330,7 @@ function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, s
 				local ncap = bt_cap * 2
 				local np = core.raw_realloc(vm, bt as *u8, (bt_cap as u64) * (sizeof(BtFrame) as u64), (ncap as u64) * (sizeof(BtFrame) as u64))
 				if (np as u64) == 0 then
+					aborted = true
 					break
 				end
 				bt = np as *BtFrame
@@ -1288,6 +1338,7 @@ function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, s
 			end
 			local csnap = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
 			if (csnap as u64) == 0 then
+				aborted = true
 				break
 			end
 			mem.copy(csnap as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
@@ -1296,6 +1347,7 @@ function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, s
 				lsnap = core.raw_alloc(vm, (nloops as u64) * 4) as *i32
 				if (lsnap as u64) == 0 then
 					core.raw_free(vm, csnap as *u8)
+					aborted = true
 					break
 				end
 				mem.copy(lsnap as *u8, loop_arr as *const u8, ((nloops as u64) * 4) as usize)
@@ -1355,10 +1407,17 @@ function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, s
 			local sub_pc = pc + 5
 			local sub_caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
 			if (sub_caps as u64) == 0 then
-				fail = true
+				aborted = true
+				break
 			else
 				mem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
-				local ok = _exec_at(vm, re, input, sub_pc, spos, sub_caps)
+				local st = _exec_at(vm, re, input, sub_pc, spos, sub_caps)
+				if st == RE_ABORT then
+					core.raw_free(vm, sub_caps as *u8)
+					aborted = true
+					break
+				end
+				local ok = (st == RE_MATCH)
 				if op == ROP_LOOKAHEAD then
 					if ok then
 						mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
@@ -1380,7 +1439,8 @@ function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, s
 			local sub_pc = pc + 5
 			local sub_caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
 			if (sub_caps as u64) == 0 then
-				fail = true
+				aborted = true
+				break
 			else
 				local found_lb = false
 				local lb_mark = core.gc_root_mark(vm)
@@ -1390,7 +1450,12 @@ function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, s
 					local try_i: i64 = spos as i64
 					while try_i >= 0 do
 						mem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
-						if _exec_at(vm, re, prefix, sub_pc, try_i as u32, sub_caps) then
+						local st = _exec_at(vm, re, prefix, sub_pc, try_i as u32, sub_caps)
+						if st == RE_ABORT then
+							aborted = true
+							break
+						end
+						if st == RE_MATCH then
 							found_lb = true
 							break
 						end
@@ -1398,6 +1463,10 @@ function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, s
 					end
 				end
 				core.gc_root_restore(vm, lb_mark)
+				if aborted then
+					core.raw_free(vm, sub_caps as *u8)
+					break
+				end
 				if op == ROP_LOOKBEHIND then
 					if found_lb then
 						mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
@@ -1442,29 +1511,44 @@ function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, s
 	end
 	core.raw_free(vm, bt as *u8)
 	core.raw_free(vm, loop_arr as *u8)
-	return matched
+	if aborted then
+		return RE_ABORT
+	end
+	if matched then
+		return RE_MATCH
+	end
+	return RE_NO_MATCH
 end
 
-export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_caps: *i32): bool
+export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_caps: *i32): i32
 	local ncaps = (re.num_groups + 1) * 2
 	local sticky = (re.flags & RE_FLAG_Y) ~= 0
 	local pos = start_idx
 	if pos > input.len then
-		return false
+		return RE_NO_MATCH
 	end
 	while pos <= input.len do
+		if vm.fuel_limit ~= 0 then
+			vm.fuel_used += 1
+			if vm.fuel_used > vm.fuel_limit then
+				return RE_ABORT
+			end
+		end
 		for i in 0 ..< (ncaps as u64) do
 			out_caps[i] = -1
 		end
-		if _exec_at(vm, re, input, 0, pos, out_caps) then
-			return true
+		local st = _exec_at(vm, re, input, 0, pos, out_caps)
+		if st == RE_MATCH then
+			return RE_MATCH
+		elseif st == RE_ABORT then
+			return RE_ABORT
 		end
 		if sticky then
-			return false
+			return RE_NO_MATCH
 		end
 		pos += 1
 	end
-	return false
+	return RE_NO_MATCH
 end
 
 end

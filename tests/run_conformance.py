@@ -729,6 +729,50 @@ for (let i = 0; i < 400; i++) {
 }
 console.log(checksum, wm.get(liveKey).payload);
 """),
+
+    # ---- Milestone P0: Memory Safety, Crash Elimination & Sandboxing ----
+    ("deep_js_recursion", r"""
+function f() { return f() + 1; }
+try { f(); } catch (e) { console.log(e.name); }
+"""),
+    ("parser_nested_parens_no_exponential_hang", r"""
+let a = 0;
+const x = (a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=(a=1))))))))))))))))))))))))))))))))))))))));
+console.log(x, a);
+"""),
+    ("arrow_regex_inside_params", r"""
+const f = (a = /foo\)/) => a.test("foo)");
+console.log(f());
+"""),
+    ("super_prop_set_and_eval_super", r"""
+class Base {
+  set x(v) { this._x = v * 2; }
+  get x() { return this._x; }
+}
+class Sub extends Base {
+  test() {
+    super.x = 21;
+    super["y"] = 99;
+    return [this._x, this.y];
+  }
+}
+const s = new Sub();
+console.log(s.test().join(","));
+let evalErr = false;
+try { eval("super()"); } catch (e) { evalErr = (e instanceof SyntaxError) || (e instanceof ReferenceError); }
+console.log(evalErr);
+"""),
+    ("cyclic_array_flat_throws_rangeerror", r"""
+const a = [];
+a.push(a);
+try { a.flat(Infinity); } catch (e) { console.log(e.name); }
+"""),
+    ("named_group_gt16_indices_and_replace", r"""
+const re = /(?<a>x)(b)(b)(b)(b)(b)(b)(b)(b)(b)(b)(b)(b)(b)(b)(b)(b)/d;
+const s = "x" + "b".repeat(16);
+const m = re.exec(s);
+console.log(m.groups.a, m.indices.groups.a.join(","), s.replace(re, "$<a>!"));
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):
@@ -782,6 +826,20 @@ def main():
             passed += 1
         else:
             print(f"FAIL [cli_eval_flag]: rc={erc} out={eout!r} err={eerr!r}")
+            failed += 1
+        # 3. try/catch cannot swallow fuel exhaustion
+        trc, tout, terr = run_cmd(base_cmd + ["--fuel", "5000", "-e", "try { while (true) {} } catch (e) { console.log('SWALLOWED'); }"], "")
+        if trc != 0 and "SWALLOWED" not in tout:
+            passed += 1
+        else:
+            print(f"FAIL [try_catch_cannot_swallow_fuel]: rc={trc} out={tout!r} err={terr!r}")
+            failed += 1
+        # 4. ReDoS fuel cutoff aborts catastrophic backtracking quickly
+        rrc, rout, rerr = run_cmd(base_cmd + ["--fuel", "10000", "-e", "/(a+)+$/.test('a'.repeat(28) + '!')"], "", timeout=5.0)
+        if rrc != 0:
+            passed += 1
+        else:
+            print(f"FAIL [redos_fuel_cutoff]: rc={rrc} out={rout!r} err={rerr!r}")
             failed += 1
 
     print(f"CONFORMANCE SUMMARY: {passed}/{passed + failed} passed ({failed} failed)")

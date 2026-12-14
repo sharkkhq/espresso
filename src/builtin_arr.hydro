@@ -1749,7 +1749,11 @@ function _arr_p_at(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
 	return res
 end
 
-function _flatten_into(vm: *core.VmState, target: *core.JsObject, src: *core.JsObject, start_idx: i64, depth: i64): (i64, bool)
+function _flatten_into(vm: *core.VmState, target: *core.JsObject, src: *core.JsObject, start_idx: i64, depth: i64, rec_depth: u32): (i64, bool)
+	if rec_depth > 512 then
+		obj.throw_range_error(vm, "Maximum call stack size exceeded")
+		return 0, false
+	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, target)
 	core.gc_root_push_obj(vm, src)
@@ -1759,12 +1763,21 @@ function _flatten_into(vm: *core.VmState, target: *core.JsObject, src: *core.JsO
 	local tidx = start_idx
 	local k: i64 = 0
 	while k < slen do
+		if vm.fuel_limit ~= 0 then
+			vm.fuel_used += 1
+			if vm.fuel_used > vm.fuel_limit then
+				core.gc_root_restore(vm, mark)
+				return 0, false
+			end
+		end
 		local fk = _idx_key(vm, k)
 		local has, hok = obj.obj_has_prop(vm, src, fk)
 		if not hok then core.gc_root_restore(vm, mark); return 0, false end
 		if has then
 			local elem = obj.obj_get(vm, src, fk, sv)
 			if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0, false end
+			local m2 = core.gc_root_mark(vm)
+			core.gc_root_push(vm, elem)
 			local should_flat = false
 			if depth > 0 then
 				local is_a, aok = _is_array(vm, elem)
@@ -1776,7 +1789,7 @@ function _flatten_into(vm: *core.VmState, target: *core.JsObject, src: *core.JsO
 				if next_depth < INF_SENTINEL then
 					next_depth = depth - 1
 				end
-				local nt, fok = _flatten_into(vm, target, core.val_as_obj(elem), tidx, next_depth)
+				local nt, fok = _flatten_into(vm, target, core.val_as_obj(elem), tidx, next_depth, rec_depth + 1)
 				if not fok then core.gc_root_restore(vm, mark); return 0, false end
 				tidx = nt
 			else
@@ -1791,6 +1804,7 @@ function _flatten_into(vm: *core.VmState, target: *core.JsObject, src: *core.JsO
 				end
 				tidx += 1
 			end
+			core.gc_root_restore(vm, m2)
 		end
 		k += 1
 	end
@@ -1814,7 +1828,7 @@ function _arr_p_flat(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u
 	local out_arr = obj.arr_new(vm, 0)
 	if (out_arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_push_obj(vm, out_arr)
-	local final_len, fok = _flatten_into(vm, out_arr, o, 0, depth)
+	local final_len, fok = _flatten_into(vm, out_arr, o, 0, depth, 0)
 	if not fok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	if not _set_length(vm, out_arr, final_len) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_restore(vm, mark)
@@ -1858,7 +1872,7 @@ function _arr_p_flat_map(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32
 			local is_a, aok = _is_array(vm, mapped)
 			if not aok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			if is_a then
-				local nt, fok = _flatten_into(vm, out_arr, core.val_as_obj(mapped), tidx, 0)
+				local nt, fok = _flatten_into(vm, out_arr, core.val_as_obj(mapped), tidx, 0, 0)
 				if not fok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 				tidx = nt
 			else
@@ -1907,11 +1921,14 @@ function _arr_p_for_each(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32
 		if has then
 			local elem = obj.obj_get(vm, o, fk, ov)
 			if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local m2 = core.gc_root_mark(vm)
+			core.gc_root_push(vm, elem)
 			local cargs: [3]u64
 			cargs[0] = elem
 			cargs[1] = core.val_from_i64(k)
 			cargs[2] = ov
 			local r = core.vm_call(vm, fn_v, this_arg, &cargs[0], 3)
+			core.gc_root_restore(vm, m2)
 			if r == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		end
 		k += 1
@@ -1946,13 +1963,17 @@ function _arr_p_map(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u6
 		if has then
 			local elem = obj.obj_get(vm, o, fk, ov)
 			if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local m2 = core.gc_root_mark(vm)
+			core.gc_root_push(vm, elem)
 			local cargs: [3]u64
 			cargs[0] = elem
 			cargs[1] = core.val_from_i64(k)
 			cargs[2] = ov
 			local mv = core.vm_call(vm, fn_v, this_arg, &cargs[0], 3)
 			if mv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, mv)
 			if not _create_data_prop(vm, out_arr, k, mv) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_restore(vm, m2)
 		end
 		k += 1
 	end
@@ -2068,12 +2089,15 @@ function _arr_p_reduce_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 		if has then
 			local elem = obj.obj_get(vm, o, fk, ov)
 			if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local m2 = core.gc_root_mark(vm)
+			core.gc_root_push(vm, elem)
 			local cargs: [4]u64
 			cargs[0] = acc
 			cargs[1] = elem
 			cargs[2] = core.val_from_i64(k)
 			cargs[3] = ov
 			acc = core.vm_call(vm, fn_v, core.VAL_UNDEFINED, &cargs[0], 4)
+			core.gc_root_restore(vm, m2)
 			if acc == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			vm.roots[acc_slot] = acc
 		end
@@ -2106,11 +2130,14 @@ function _arr_p_every_or_some(vm: *core.VmState, this_val: u64, argv: *u64, argc
 		if has then
 			local elem = obj.obj_get(vm, o, fk, ov)
 			if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local m2 = core.gc_root_mark(vm)
+			core.gc_root_push(vm, elem)
 			local cargs: [3]u64
 			cargs[0] = elem
 			cargs[1] = core.val_from_i64(k)
 			cargs[2] = ov
 			local r = core.vm_call(vm, fn_v, this_arg, &cargs[0], 3)
+			core.gc_root_restore(vm, m2)
 			if r == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			local truth = obj.val_to_boolean(r)
 			if is_every and not truth then

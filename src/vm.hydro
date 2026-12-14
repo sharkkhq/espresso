@@ -35,9 +35,11 @@ const NAT_ASYNC_REJECT:    u32 = 604
 const NAT_ASYNC_GEN_ITER:  u32 = 605
 
 // ---- Frame Flags ----
-const FR_IS_CTOR:     u32 = 1
-const FR_IS_GEN:      u32 = 2
-const FR_IS_ASYNC:    u32 = 4
+const FR_IS_CTOR:       u32 = 1
+const FR_IS_GEN:        u32 = 2
+const FR_IS_ASYNC:      u32 = 4
+// bit 8 is reserved for yield* delegation
+const FR_IS_SUPER_CALL: u32 = 16
 
 // ---- Run Loop Return Tags ----
 const RUN_OK:       u32 = 0
@@ -83,6 +85,17 @@ function _read_u32(code: *u8, pc: u32): u32
 	local b2 = code[(pc + 2) as u64] as u32
 	local b3 = code[(pc + 3) as u64] as u32
 	return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+end
+
+function _fuel_exceeded(vm: *core.VmState): bool
+	if vm.fuel_limit == 0 then
+		return false
+	end
+	vm.fuel_used += 1
+	if vm.fuel_used > vm.fuel_limit then
+		return true
+	end
+	return false
 end
 
 // ============================================================================
@@ -566,6 +579,10 @@ function _gen_resume(vm: *core.VmState, gen_val: u64, send_val: u64, mode: u32):
 
 	// Restore frame, args, operand stack & completion stack onto VM
 	local base_depth = vm.frame_top
+	if vm.max_call_depth ~= 0 and vm.frame_top >= vm.max_call_depth then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_range_error(vm, "Maximum call stack size exceeded")
+	end
 	if not core.vm_ensure_frames(vm, vm.frame_top + 1) then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
@@ -595,6 +612,7 @@ function _gen_resume(vm: *core.VmState, gen_val: u64, send_val: u64, mode: u32):
 	local fr = &vm.frames[vm.frame_top as u64]
 	mem.copy(fr as *u8, (&gd.frame) as *const u8, sizeof(core.JsCallFrame))
 	fr.arg_base = arg_base
+	fr.call_base = arg_base
 	if gd.state == 0 then
 		fr.stack_base = arg_base + fr.argc
 	else
@@ -615,7 +633,7 @@ function _gen_resume(vm: *core.VmState, gen_val: u64, send_val: u64, mode: u32):
 			// Generator.return(val): unwind enclosing `finally` blocks!
 			local handled = _vm_try_return_finally(vm, fr, send_val)
 			if not handled then
-				vm.stack_top = fr.arg_base
+				vm.stack_top = fr.call_base
 				vm.comp_top = fr.completion_sp
 				vm.frame_top -= 1
 				gd.state = 3
@@ -656,6 +674,10 @@ function _async_step(vm: *core.VmState, gobj: *core.JsObject, val: u64, is_rejec
 	core.gc_root_push(vm, val)
 
 	local base_depth = vm.frame_top
+	if vm.max_call_depth ~= 0 and vm.frame_top >= vm.max_call_depth then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_range_error(vm, "Maximum call stack size exceeded")
+	end
 	if not core.vm_ensure_frames(vm, vm.frame_top + 1) then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
@@ -682,6 +704,7 @@ function _async_step(vm: *core.VmState, gobj: *core.JsObject, val: u64, is_rejec
 	local fr = &vm.frames[vm.frame_top as u64]
 	mem.copy(fr as *u8, (&gd.frame) as *const u8, sizeof(core.JsCallFrame))
 	fr.arg_base = arg_base
+	fr.call_base = arg_base
 	if gd.state == 0 then
 		fr.stack_base = arg_base + fr.argc
 	else
@@ -835,6 +858,9 @@ function _vm_try_jump_finally(vm: *core.VmState, fr: *core.JsCallFrame, dest_pc:
 end
 
 function _vm_unwind_exception(vm: *core.VmState, stop_depth: u32): bool
+	if vm.oom_flag ~= 0 or (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) then
+		return false
+	end
 	local exc = vm.exception
 	while vm.frame_top > stop_depth do
 		local fr = &vm.frames[(vm.frame_top - 1) as u64]
@@ -878,7 +904,7 @@ function _vm_unwind_exception(vm: *core.VmState, stop_depth: u32): bool
 			end
 		end
 		// Pop frame and propagate exception to caller
-		vm.stack_top = fr.arg_base
+		vm.stack_top = fr.call_base
 		vm.comp_top = fr.completion_sp
 		vm.frame_top -= 1
 	end
@@ -929,6 +955,16 @@ function _construct_js(vm: *core.VmState, callee: u64, new_target: u64, argv: *u
 end
 
 export function vm_call_trampoline(vm: *core.VmState, desc: *core.CallDesc): u64
+	if vm.max_native_depth ~= 0 and vm.native_depth >= vm.max_native_depth then
+		return obj.throw_range_error(vm, "Maximum call stack size exceeded")
+	end
+	vm.native_depth += 1
+	local r = _vm_call_trampoline_impl(vm, desc)
+	vm.native_depth -= 1
+	return r
+end
+
+function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 	local callee = desc.callee
 	local this_val = desc.this_val
 	local new_target = desc.new_target
@@ -1020,6 +1056,9 @@ export function vm_call_trampoline(vm: *core.VmState, desc: *core.CallDesc): u64
 
 	// Native built-in function (push lightweight CallFrame so native closures can read fd.native_aux via active frame!)
 	if cid == core.CLS_NATIVE_FN then
+		if vm.max_call_depth ~= 0 and vm.frame_top >= vm.max_call_depth then
+			return obj.throw_range_error(vm, "Maximum call stack size exceeded")
+		end
 		if not core.vm_ensure_frames(vm, vm.frame_top + 1) then
 			return core.VAL_EXCEPTION
 		end
@@ -1032,6 +1071,7 @@ export function vm_call_trampoline(vm: *core.VmState, desc: *core.CallDesc): u64
 		nfr.args_obj = 0 as *core.JsObject
 		nfr.pc = 0
 		nfr.arg_base = vm.stack_top
+		nfr.call_base = vm.stack_top
 		nfr.stack_base = vm.stack_top
 		nfr.argc = argc
 		nfr.completion_sp = vm.comp_top
@@ -1150,6 +1190,10 @@ export function vm_call_trampoline(vm: *core.VmState, desc: *core.CallDesc): u64
 
 	// Synchronous JS function call
 	local base_depth = vm.frame_top
+	if vm.max_call_depth ~= 0 and vm.frame_top >= vm.max_call_depth then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_range_error(vm, "Maximum call stack size exceeded")
+	end
 	if not core.vm_ensure_frames(vm, vm.frame_top + 1) then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
@@ -1173,6 +1217,7 @@ export function vm_call_trampoline(vm: *core.VmState, desc: *core.CallDesc): u64
 	fr.args_obj = 0 as *core.JsObject
 	fr.pc = 0
 	fr.arg_base = arg_base
+	fr.call_base = arg_base
 	fr.stack_base = arg_base + argc
 	fr.argc = argc
 	fr.completion_sp = vm.comp_top
@@ -1215,6 +1260,16 @@ end
 
 // Trampoline callback registered into vm.eval_fn
 export function vm_eval_trampoline(vm: *core.VmState, desc: *core.EvalDesc): u64
+	if vm.max_native_depth ~= 0 and vm.native_depth >= vm.max_native_depth then
+		return obj.throw_range_error(vm, "Maximum call stack size exceeded")
+	end
+	vm.native_depth += 1
+	local r = _vm_eval_trampoline_impl(vm, desc)
+	vm.native_depth -= 1
+	return r
+end
+
+function _vm_eval_trampoline_impl(vm: *core.VmState, desc: *core.EvalDesc): u64
 	local proto, ok = comp.compile_source(vm, desc.src_ptr, desc.src_len, desc.strict, desc.is_mod)
 	if not ok then
 		return obj.throw_syntax_error(vm, "SyntaxError in eval")
@@ -1224,6 +1279,10 @@ export function vm_eval_trampoline(vm: *core.VmState, desc: *core.EvalDesc): u64
 	local env = desc.env
 	if (env as u64) == 0 then env = vm.global_env end
 	local base_depth = vm.frame_top
+	if vm.max_call_depth ~= 0 and vm.frame_top >= vm.max_call_depth then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_range_error(vm, "Maximum call stack size exceeded")
+	end
 	if not core.vm_ensure_frames(vm, vm.frame_top + 1) then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
@@ -1237,6 +1296,7 @@ export function vm_eval_trampoline(vm: *core.VmState, desc: *core.EvalDesc): u64
 	fr.args_obj = 0 as *core.JsObject
 	fr.pc = 0
 	fr.arg_base = vm.stack_top
+	fr.call_base = vm.stack_top
 	fr.stack_base = vm.stack_top
 	fr.argc = 0
 	fr.completion_sp = vm.comp_top
@@ -1246,6 +1306,93 @@ export function vm_eval_trampoline(vm: *core.VmState, desc: *core.EvalDesc): u64
 	core.gc_root_restore(vm, mark)
 	if rtag == RUN_EXC then return core.VAL_EXCEPTION end
 	return rval
+end
+
+// Push a synchronous JS function frame directly onto vm.frames (iterative, zero native recursion & zero abuf!)
+// bases = arg_base | (call_base << 32), argc_flags = argc | (flags << 32)
+function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_target: u64, bases: u64, argc_flags: u64): bool
+	local arg_base = (bases & 0xFFFFFFFF) as u32
+	local call_base = (bases >> 32) as u32
+	local argc = (argc_flags & 0xFFFFFFFF) as u32
+	local flags = (argc_flags >> 32) as u32
+	if vm.max_call_depth ~= 0 and vm.frame_top >= vm.max_call_depth then
+		obj.throw_range_error(vm, "Maximum call stack size exceeded")
+		return false
+	end
+	if not core.vm_ensure_frames(vm, vm.frame_top + 1) then
+		return false
+	end
+	local fn_obj = core.val_as_obj(callee)
+	local fd = fn_obj.aux_ptr as *core.JsFuncData
+	local pr = fd.proto
+	local is_ctor = (flags & FR_IS_CTOR) ~= 0
+	local eff_this = this_val
+	local mark = core.gc_root_mark(vm)
+	if is_ctor then
+		if (pr.flags & core.PROTO_DERIVED_CTOR) == 0 then
+			local nt_obj = fn_obj
+			if core.val_is_obj(new_target) then nt_obj = core.val_as_obj(new_target) end
+			local pv = obj.obj_get(vm, nt_obj, core.val_from_str(core.str_intern_cstr(vm, "prototype")), core.val_from_obj(nt_obj))
+			if pv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false end
+			local inst_proto = vm.obj_proto
+			if core.val_is_obj(pv) then inst_proto = core.val_as_obj(pv) end
+			local ctor_obj = obj.obj_new(vm, inst_proto)
+			if (ctor_obj as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+			eff_this = core.val_from_obj(ctor_obj)
+			core.gc_root_push(vm, eff_this)
+		else
+			eff_this = core.VAL_UNINIT
+		end
+	elseif (pr.flags & core.PROTO_ARROW) ~= 0 then
+		eff_this = fd.bound_this
+	elseif (pr.flags & core.PROTO_STRICT) == 0 then
+		if eff_this == core.VAL_UNDEFINED or eff_this == core.VAL_NULL then
+			eff_this = core.val_from_obj(vm.global_obj)
+		elseif not core.val_is_obj(eff_this) then
+			local boxed = obj.val_to_object(vm, eff_this)
+			if (boxed as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+			eff_this = core.val_from_obj(boxed)
+			core.gc_root_push(vm, eff_this)
+		end
+	end
+
+	local fenv = core.env_alloc(vm, fd.env, 0)
+	if (fenv as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+
+	local fr = &vm.frames[vm.frame_top as u64]
+	fr.func = fn_obj
+	fr.proto = pr
+	fr.env = fenv
+	fr.this_val = eff_this
+	fr.new_target = new_target
+	fr.args_obj = 0 as *core.JsObject
+	fr.pc = 0
+	fr.arg_base = arg_base
+	fr.call_base = call_base
+	fr.stack_base = arg_base + argc
+	fr.argc = argc
+	fr.completion_sp = vm.comp_top
+	fr.flags = flags
+	vm.frame_top += 1
+	core.gc_root_restore(vm, mark)
+
+	if (pr.flags & core.PROTO_ARROW) == 0 then
+		local aobj = _build_arguments_obj(vm, arg_base, argc)
+		if (aobj as u64) == 0 then
+			vm.frame_top -= 1
+			return false
+		end
+		if (pr.flags & core.PROTO_STRICT) == 0 and pr.param_count > 0 and argc > 0 then
+			local mapped = argc
+			if pr.param_count < mapped then mapped = pr.param_count end
+			aobj.aux_ptr = fenv as *u8
+			aobj.priv_aux = mapped
+		end
+		fr = &vm.frames[(vm.frame_top - 1) as u64]
+		fr.args_obj = aobj
+		_env_init(vm, fenv, core.str_intern_cstr(vm, "arguments"), core.val_from_obj(aobj))
+	end
+	return true
 end
 
 // ============================================================================
@@ -1408,10 +1555,11 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			local rarr = obj.arr_new(vm, cnt)
 			if (rarr as u64) == 0 then exc_hit = true else
 				for i in 0 ..< (cnt as u64) do
+					if _fuel_exceeded(vm) then exc_hit = true; break end
 					local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
 					obj.obj_define_data(vm, rarr, ik, vm.stack[(fr.arg_base + start_i) as u64 + i], core.ATTR_WEC)
 				end
-				_push(vm, core.val_from_obj(rarr))
+				if not exc_hit then _push(vm, core.val_from_obj(rarr)) end
 			end
 
 		// ---- Objects, Arrays, Properties, Classes, Closures, RegExp ----
@@ -1446,6 +1594,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 					local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
 					local k_val  = core.val_from_str(core.str_intern_cstr(vm, "value"))
 					while true do
+						if _fuel_exceeded(vm) then exc_hit = true; break end
 						local nfn = obj.obj_get(vm, core.val_as_obj(iter), k_next, iter)
 						if nfn == core.VAL_EXCEPTION then exc_hit = true; break end
 						local step = _call_js(vm, nfn, iter, 0 as *u64, 0)
@@ -1498,6 +1647,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 					local klen: u32 = 0
 					local keys = obj.obj_own_keys(vm, src, true, true, &klen)
 					for i in 0 ..< (klen as u64) do
+						if _fuel_exceeded(vm) then exc_hit = true; break end
 						local pv = obj.obj_get(vm, src, keys[i], core.val_from_obj(src))
 						if pv == core.VAL_EXCEPTION then exc_hit = true; break end
 						obj.obj_define_data(vm, dst, keys[i], pv, core.ATTR_WEC)
@@ -1515,6 +1665,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 				local klen: u32 = 0
 				local keys = obj.obj_own_keys(vm, src, true, true, &klen)
 				for i in 0 ..< (klen as u64) do
+					if _fuel_exceeded(vm) then exc_hit = true; break end
 					local k = keys[i]
 					local skip = false
 					for j in 0 ..< (excl_n as u64) do
@@ -1675,6 +1826,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 				key = pr.consts[kc as u64]
 			else
 				key = obj.val_to_prop_key(vm, _pop(vm))
+				fr = &vm.frames[(vm.frame_top - 1) as u64]
 			end
 			if key == core.VAL_EXCEPTION then exc_hit = true else
 				// Lookup on Object.getPrototypeOf(Object.getPrototypeOf(this))!
@@ -1688,39 +1840,125 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 				local r = obj.obj_get(vm, sup_base, key, fr.this_val)
 				if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 			end
-		elseif op == comp.OP_SUPER_CALL or op == comp.OP_SUPER_CALL_SPREAD then
-			local argc: u32 = 0
-			local argv = 0 as *u64
-			local spread_buf = 0 as *u64
-			if op == comp.OP_SUPER_CALL then
-				argc = _read_u32(code, fr.pc); fr.pc += 4
-				vm.stack_top -= argc
-				argv = &vm.stack[vm.stack_top as u64]
+		elseif op == comp.OP_SET_SUPER_PROP or op == comp.OP_SET_SUPER_ELEM then
+			local key: u64 = 0
+			local st = false
+			local val: u64 = 0
+			if op == comp.OP_SET_SUPER_PROP then
+				local kc = _read_u32(code, fr.pc); fr.pc += 4
+				st = code[fr.pc as u64] ~= 0; fr.pc += 1
+				val = _pop(vm)
+				key = pr.consts[kc as u64]
 			else
-				local sarr = core.val_as_obj(_pop(vm))
-				argc = sarr.array_length
-				if argc > 0 then
-					spread_buf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
-					for i in 0 ..< (argc as u64) do
-						local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
-						spread_buf[i] = obj.obj_get(vm, sarr, ik, core.val_from_obj(sarr))
+				st = code[fr.pc as u64] ~= 0; fr.pc += 1
+				val = _pop(vm)
+				local kv = _pop(vm)
+				local mark_s = core.gc_root_mark(vm)
+				core.gc_root_push(vm, val)
+				key = obj.val_to_prop_key(vm, kv)
+				core.gc_root_restore(vm, mark_s)
+				fr = &vm.frames[(vm.frame_top - 1) as u64]
+			end
+			if key == core.VAL_EXCEPTION then exc_hit = true else
+				local sup_base = vm.obj_proto
+				if core.val_is_obj(fr.this_val) then
+					local p1 = core.val_as_obj(fr.this_val).proto
+					if (p1 as u64) ~= 0 and (p1.proto as u64) ~= 0 then
+						sup_base = p1.proto
 					end
-					argv = spread_buf
+				end
+				if not obj.obj_set(vm, sup_base, key, val, fr.this_val, st) then
+					exc_hit = true
+				else
+					_push(vm, val)
 				end
 			end
-			local sup_ctor = fr.func.proto
-			if (sup_ctor as u64) == 0 or not obj.val_is_constructor(core.val_from_obj(sup_ctor)) then
-				core.raw_free(vm, spread_buf as *u8)
-				obj.throw_type_error(vm, "Super constructor is not a constructor")
+		elseif op == comp.OP_SUPER_CALL then
+			local argc = _read_u32(code, fr.pc); fr.pc += 4
+			local base = vm.stack_top - argc
+			if (fr.func as u64) == 0 then
+				obj.throw_ref_error(vm, "super() not allowed here")
 				exc_hit = true
 			else
-				local nt = fr.new_target
-				if nt == core.VAL_UNDEFINED then nt = core.val_from_obj(fr.func) end
-				local res = _construct_js(vm, core.val_from_obj(sup_ctor), nt, argv, argc)
+				local sup_ctor = fr.func.proto
+				if (sup_ctor as u64) == 0 or not obj.val_is_constructor(core.val_from_obj(sup_ctor)) then
+					obj.throw_type_error(vm, "Super constructor is not a constructor")
+					exc_hit = true
+				else
+					local nt = fr.new_target
+					if nt == core.VAL_UNDEFINED then nt = core.val_from_obj(fr.func) end
+					local sup_v = core.val_from_obj(sup_ctor)
+					local fast_ok = false
+					if sup_ctor.gc.aux == core.CLS_FUNCTION then
+						local sfd = sup_ctor.aux_ptr as *core.JsFuncData
+						if (sfd.proto.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC)) == 0 then
+							fast_ok = true
+						end
+					end
+					if fast_ok then
+						local p_bases: u64 = (base as u64) | ((base as u64) << 32)
+						local p_af: u64 = (argc as u64) | (((FR_IS_CTOR | FR_IS_SUPER_CALL) as u64) << 32)
+						if not _push_js_call_frame(vm, sup_v, core.VAL_UNDEFINED, nt, p_bases, p_af) then
+							exc_hit = true
+						end
+					else
+						local abuf = 0 as *u64
+						if argc > 0 then
+							abuf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
+							if (abuf as u64) == 0 then exc_hit = true else
+								mem.copy(abuf as *u8, (&vm.stack[base as u64]) as *const u8, ((argc as u64) * 8) as usize)
+							end
+						end
+						if not exc_hit then
+							vm.stack_top = base
+							local res = _construct_js(vm, sup_v, nt, abuf, argc)
+							core.raw_free(vm, abuf as *u8)
+							if res == core.VAL_EXCEPTION then exc_hit = true else
+								vm.frames[(vm.frame_top - 1) as u64].this_val = res
+								_push(vm, res)
+							end
+						end
+					end
+				end
+			end
+		elseif op == comp.OP_SUPER_CALL_SPREAD then
+			local sarr = core.val_as_obj(_pop(vm))
+			local argc = sarr.array_length
+			local spread_buf = 0 as *u64
+			if argc > 0 then
+				spread_buf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
+				if (spread_buf as u64) == 0 then exc_hit = true else
+					for i in 0 ..< (argc as u64) do
+						if _fuel_exceeded(vm) then exc_hit = true; break end
+						local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+						local av = obj.obj_get(vm, sarr, ik, core.val_from_obj(sarr))
+						if av == core.VAL_EXCEPTION then exc_hit = true; break end
+						spread_buf[i] = av
+					end
+				end
+			end
+			fr = &vm.frames[(vm.frame_top - 1) as u64]
+			if exc_hit then
 				core.raw_free(vm, spread_buf as *u8)
-				if res == core.VAL_EXCEPTION then exc_hit = true else
-					vm.frames[(vm.frame_top - 1) as u64].this_val = res
-					_push(vm, res)
+			elseif (fr.func as u64) == 0 then
+				core.raw_free(vm, spread_buf as *u8)
+				obj.throw_ref_error(vm, "super() not allowed here")
+				exc_hit = true
+			else
+				local sup_ctor = fr.func.proto
+				if (sup_ctor as u64) == 0 or not obj.val_is_constructor(core.val_from_obj(sup_ctor)) then
+					core.raw_free(vm, spread_buf as *u8)
+					obj.throw_type_error(vm, "Super constructor is not a constructor")
+					exc_hit = true
+				else
+					local nt = fr.new_target
+					if nt == core.VAL_UNDEFINED then nt = core.val_from_obj(fr.func) end
+					local res = _construct_js(vm, core.val_from_obj(sup_ctor), nt, spread_buf, argc)
+					core.raw_free(vm, spread_buf as *u8)
+					if res == core.VAL_EXCEPTION then exc_hit = true else
+						vm.frames[(vm.frame_top - 1) as u64].this_val = res
+						_push(vm, res)
+					end
 				end
 			end
 
@@ -1858,26 +2096,45 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			local base = vm.stack_top - argc
 			local callee = vm.stack[(base - 1) as u64]
 			local tval = vm.stack[(base - 2) as u64]
-			// Copy args safely before call in case stack grows!
-			local abuf = 0 as *u64
-			if argc > 0 then
-				abuf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
-				mem.copy(abuf as *u8, (&vm.stack[base as u64]) as *const u8, ((argc as u64) * 8) as usize)
+			local is_direct_eval = (op == comp.OP_DIRECT_EVAL and core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_NATIVE_FN and (core.val_as_obj(callee).aux_ptr as *core.JsFuncData).native_id == bcore.NAT_GLOBAL_EVAL)
+			local fast_js = false
+			if not is_direct_eval and obj.val_is_callable(callee) and core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_FUNCTION then
+				local cfd = core.val_as_obj(callee).aux_ptr as *core.JsFuncData
+				if (cfd.proto.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC)) == 0 then
+					fast_js = true
+				end
 			end
-			vm.stack_top = base - 2
-			local r: u64 = 0
-			if op == comp.OP_DIRECT_EVAL and core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_NATIVE_FN and (core.val_as_obj(callee).aux_ptr as *core.JsFuncData).native_id == bcore.NAT_GLOBAL_EVAL then
-				if argc == 0 then r = core.VAL_UNDEFINED
-				elseif not core.val_is_str(abuf[0]) then r = abuf[0]
-				else
-					local es = core.val_as_str(abuf[0])
-					r = core.vm_eval_source(vm, es.data as *const u8, es.len as u64, fr.env, fr.this_val, eval_strict)
+			if fast_js then
+				local p_bases: u64 = (base as u64) | (((base - 2) as u64) << 32)
+				if not _push_js_call_frame(vm, callee, tval, core.VAL_UNDEFINED, p_bases, argc as u64) then
+					exc_hit = true
 				end
 			else
-				r = _call_js(vm, callee, tval, abuf, argc)
+				// Copy args safely before call in case stack grows!
+				local abuf = 0 as *u64
+				if argc > 0 then
+					abuf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
+					if (abuf as u64) == 0 then exc_hit = true else
+						mem.copy(abuf as *u8, (&vm.stack[base as u64]) as *const u8, ((argc as u64) * 8) as usize)
+					end
+				end
+				if not exc_hit then
+					vm.stack_top = base - 2
+					local r: u64 = 0
+					if is_direct_eval then
+						if argc == 0 then r = core.VAL_UNDEFINED
+						elseif not core.val_is_str(abuf[0]) then r = abuf[0]
+						else
+							local es = core.val_as_str(abuf[0])
+							r = core.vm_eval_source(vm, es.data as *const u8, es.len as u64, fr.env, fr.this_val, eval_strict)
+						end
+					else
+						r = _call_js(vm, callee, tval, abuf, argc)
+					end
+					core.raw_free(vm, abuf as *u8)
+					if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
+				end
 			end
-			core.raw_free(vm, abuf as *u8)
-			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 		elseif op == comp.OP_CALL_SPREAD or op == comp.OP_NEW_SPREAD then
 			local sarr = core.val_as_obj(_pop(vm))
 			local callee = _pop(vm)
@@ -1887,42 +2144,78 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			local abuf = 0 as *u64
 			if argc > 0 then
 				abuf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
-				for i in 0 ..< (argc as u64) do
-					local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
-					abuf[i] = obj.obj_get(vm, sarr, ik, core.val_from_obj(sarr))
+				if (abuf as u64) == 0 then exc_hit = true else
+					for i in 0 ..< (argc as u64) do
+						if _fuel_exceeded(vm) then exc_hit = true; break end
+						local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+						local av = obj.obj_get(vm, sarr, ik, core.val_from_obj(sarr))
+						if av == core.VAL_EXCEPTION then exc_hit = true; break end
+						abuf[i] = av
+					end
 				end
 			end
-			local r: u64 = 0
-			if op == comp.OP_NEW_SPREAD then
-				r = _construct_js(vm, callee, callee, abuf, argc)
+			if exc_hit then
+				core.raw_free(vm, abuf as *u8)
 			else
-				r = _call_js(vm, callee, tval, abuf, argc)
+				local r: u64 = 0
+				if op == comp.OP_NEW_SPREAD then
+					r = _construct_js(vm, callee, callee, abuf, argc)
+				else
+					r = _call_js(vm, callee, tval, abuf, argc)
+				end
+				core.raw_free(vm, abuf as *u8)
+				if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 			end
-			core.raw_free(vm, abuf as *u8)
-			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 		elseif op == comp.OP_NEW then
 			local argc = _read_u32(code, fr.pc); fr.pc += 4
 			local base = vm.stack_top - argc
 			local callee = vm.stack[(base - 1) as u64]
-			local abuf = 0 as *u64
-			if argc > 0 then
-				abuf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
-				mem.copy(abuf as *u8, (&vm.stack[base as u64]) as *const u8, ((argc as u64) * 8) as usize)
+			local fast_new = false
+			if obj.val_is_constructor(callee) and core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_FUNCTION then
+				local cfd = core.val_as_obj(callee).aux_ptr as *core.JsFuncData
+				if (cfd.proto.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC)) == 0 then
+					fast_new = true
+				end
 			end
-			vm.stack_top = base - 1
-			local r = _construct_js(vm, callee, callee, abuf, argc)
-			core.raw_free(vm, abuf as *u8)
-			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
+			if fast_new then
+				local p_bases: u64 = (base as u64) | (((base - 1) as u64) << 32)
+				local p_af: u64 = (argc as u64) | ((FR_IS_CTOR as u64) << 32)
+				if not _push_js_call_frame(vm, callee, core.VAL_UNDEFINED, callee, p_bases, p_af) then
+					exc_hit = true
+				end
+			else
+				local abuf = 0 as *u64
+				if argc > 0 then
+					abuf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
+					if (abuf as u64) == 0 then exc_hit = true else
+						mem.copy(abuf as *u8, (&vm.stack[base as u64]) as *const u8, ((argc as u64) * 8) as usize)
+					end
+				end
+				if not exc_hit then
+					vm.stack_top = base - 1
+					local r = _construct_js(vm, callee, callee, abuf, argc)
+					core.raw_free(vm, abuf as *u8)
+					if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
+				end
+			end
 		elseif op == comp.OP_RETURN then
 			local rval = _pop(vm)
 			if _vm_try_return_finally(vm, fr, rval) then
 				// jumped into finally with COMP_RETURN saved!
 			else
-				vm.stack_top = fr.arg_base
+				local fr_flags = fr.flags
+				local fr_this = fr.this_val
+				vm.stack_top = fr.call_base
 				vm.comp_top = fr.completion_sp
 				vm.frame_top -= 1
 				if vm.frame_top == stop_depth then
 					return rval, RUN_OK
+				end
+				if (fr_flags & FR_IS_CTOR) ~= 0 and not core.val_is_obj(rval) then
+					rval = fr_this
+				end
+				if (fr_flags & FR_IS_SUPER_CALL) ~= 0 then
+					vm.frames[(vm.frame_top - 1) as u64].this_val = rval
 				end
 				_push(vm, rval)
 			end
@@ -1953,11 +2246,19 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 				local c_val = cp.val
 				if c_kind == COMP_RETURN then
 					if not _vm_try_return_finally(vm, fr, c_val) then
-						vm.stack_top = fr.arg_base
+						local fr_flags = fr.flags
+						local fr_this = fr.this_val
+						vm.stack_top = fr.call_base
 						vm.comp_top = fr.completion_sp
 						vm.frame_top -= 1
 						if vm.frame_top == stop_depth then
 							return c_val, RUN_OK
+						end
+						if (fr_flags & FR_IS_CTOR) ~= 0 and not core.val_is_obj(c_val) then
+							c_val = fr_this
+						end
+						if (fr_flags & FR_IS_SUPER_CALL) ~= 0 then
+							vm.frames[(vm.frame_top - 1) as u64].this_val = c_val
 						end
 						_push(vm, c_val)
 					end
@@ -1979,9 +2280,11 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			if o_v ~= core.VAL_UNDEFINED and o_v ~= core.VAL_NULL then
 				local cur = obj.val_to_object(vm, o_v)
 				while (cur as u64) ~= 0 do
+					if _fuel_exceeded(vm) then exc_hit = true; break end
 					local klen: u32 = 0
 					local keys = obj.obj_own_keys(vm, cur, true, false, &klen)
 					for i in 0 ..< (klen as u64) do
+						if _fuel_exceeded(vm) then exc_hit = true; break end
 						// Deduplicate shadowed keys
 						local dup = false
 						for j in 0 ..< (karr.elem_len as u64) do
@@ -1993,10 +2296,11 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 						end
 					end
 					core.raw_free(vm, keys as *u8)
+					if exc_hit then break end
 					cur = cur.proto
 				end
 			end
-			_push(vm, core.val_from_obj(karr))
+			if not exc_hit then _push(vm, core.val_from_obj(karr)) end
 		elseif op == comp.OP_FOR_IN_NEXT then
 			local karr = core.val_as_obj(_peek(vm))
 			if karr.priv_aux < karr.array_length then
@@ -2069,6 +2373,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
 			local k_val  = core.val_from_str(core.str_intern_cstr(vm, "value"))
 			while true do
+				if _fuel_exceeded(vm) then exc_hit = true; break end
 				local nfn = obj.val_get_prop(vm, it, k_next)
 				if nfn == core.VAL_EXCEPTION then exc_hit = true; break end
 				local step = _call_js(vm, nfn, it, 0 as *u64, 0)
@@ -2159,8 +2464,22 @@ end
 // 9. Microtask Job Queue Drain & Public VM API
 // ============================================================================
 
+function _drain_jobs(vm: *core.VmState)
+	local job = vm.job_head
+	while (job as u64) ~= 0 do
+		local nx = job.next
+		core.raw_free(vm, job as *u8)
+		job = nx
+	end
+	vm.job_head = 0 as *core.JsJob
+	vm.job_tail = 0 as *core.JsJob
+end
+
 export function vm_run_jobs(vm: *core.VmState): i32
 	while (vm.job_head as u64) ~= 0 do
+		if _fuel_exceeded(vm) then
+			return core.STATUS_FUEL
+		end
 		local job = vm.job_head
 		vm.job_head = job.next
 		if (vm.job_head as u64) == 0 then
@@ -2245,6 +2564,7 @@ export function vm_eval(vm: *core.VmState, src_ptr: *const u8, src_len: u64, str
 	fr.args_obj = 0 as *core.JsObject
 	fr.pc = 0
 	fr.arg_base = base_sp
+	fr.call_base = base_sp
 	fr.stack_base = base_sp
 	fr.argc = 0
 	fr.completion_sp = base_cp
@@ -2258,6 +2578,7 @@ export function vm_eval(vm: *core.VmState, src_ptr: *const u8, src_len: u64, str
 		vm.frame_top = base_depth
 		vm.stack_top = base_sp
 		vm.comp_top = base_cp
+		_drain_jobs(vm)
 		if vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit then
 			vm.has_exception = 0
 			vm.exception = core.VAL_UNDEFINED
@@ -2273,6 +2594,7 @@ export function vm_eval(vm: *core.VmState, src_ptr: *const u8, src_len: u64, str
 		vm.frame_top = base_depth
 		vm.stack_top = base_sp
 		vm.comp_top = base_cp
+		_drain_jobs(vm)
 		return core.VAL_EXCEPTION, jrc
 	end
 	vm.last_result = rval

@@ -1383,12 +1383,18 @@ function _ta_set_impl(vm: *core.VmState, ta: *core.JsObject, argv: *u64, argc: u
 			if (tmp as u64) == 0 then
 				return core.VAL_EXCEPTION
 			end
+			local tmark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, ta)
+			core.gc_root_push_obj(vm, src_ta)
 			for i in 0 ..< slen do
-				tmp[i] = typed_array_get_elem(vm, src_ta, i as u32)
+				local ev = typed_array_get_elem(vm, src_ta, i as u32)
+				tmp[i] = ev
+				core.gc_root_push(vm, ev)
 			end
 			for i in 0 ..< slen do
 				typed_array_set_elem(vm, ta, (off + i) as u32, tmp[i])
 			end
+			core.gc_root_restore(vm, tmark)
 			core.raw_free(vm, tmp as *u8)
 			return core.VAL_UNDEFINED
 		end

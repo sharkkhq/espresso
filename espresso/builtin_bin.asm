@@ -5268,7 +5268,7 @@ _ta_set_impl:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, e0: u64, e1: u64, e2: u64, e3: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l18: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, e0: u64, e1: u64, e2: u64, e3: u64), align 16
             r_s0 := a0
             r_s1 := a1
             mem64[stack + frame.l2] = a2
@@ -5457,6 +5457,17 @@ _ta_set_impl:
             r0 := t0
             goto .ret
             end
+            a0 := r_s0
+            invoke core.gc_root_mark
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l16] = t0
+            a0 := r_s0
+            a1 := r_s1
+            invoke core.gc_root_push_obj
+            a0 := r_s0
+            a1 = mem64[stack + frame.l9]
+            invoke core.gc_root_push_obj
             t0 = 0
             r_s3 := t0
             t0 = mem64[stack + frame.l11]
@@ -5473,8 +5484,13 @@ _ta_set_impl:
             a2 := t0
             invoke typed_array_get_elem
             t0 := r0
+            mem64[stack + frame.l18] = t0
+            t0 = mem64[stack + frame.l18]
             t1 = mem64[stack + frame.l15]
             mem64[t1 + r_s3 * 8] = t0
+            a0 := r_s0
+            a1 = mem64[stack + frame.l18]
+            invoke core.gc_root_push
             .L125:
             r_s3 += 1
             goto .L124
@@ -5504,6 +5520,9 @@ _ta_set_impl:
             goto .L127
             .L129:
             a0 := r_s0
+            a1 = mem64[stack + frame.l16]
+            invoke core.gc_root_restore
+            a0 := r_s0
             t0 = mem64[stack + frame.l15]
             a1 := t0
             invoke core.raw_free
@@ -5512,31 +5531,31 @@ _ta_set_impl:
             goto .ret
             end
             t0 = 0
-            mem64[stack + frame.l18] = t0
+            mem64[stack + frame.l20] = t0
             t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e0] = t0
             .L130:
             t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l18]
+            t0 = mem64[stack + frame.l20]
             if t0 >=u t1 then
                 goto .L132
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l9]
-            t0 = mem64[stack + frame.l18]
+            t0 = mem64[stack + frame.l20]
             t0:32 := t0:32
             a2 := t0
             invoke typed_array_get_elem
             t0 := r0
-            mem64[stack + frame.l19] = t0
+            mem64[stack + frame.l21] = t0
             a0 := r_s0
             a1 := r_s1
             t0 := r_s2
-            t1 = mem64[stack + frame.l18]
+            t1 = mem64[stack + frame.l20]
             t0 += t1
             t0:32 := t0:32
             a2 := t0
-            a3 = mem64[stack + frame.l19]
+            a3 = mem64[stack + frame.l21]
             invoke typed_array_set_elem
             t0 := r0
             if t0 ~= 0 then
@@ -5547,9 +5566,9 @@ _ta_set_impl:
             goto .ret
             .L133:
             .L131:
-            t0 = mem64[stack + frame.l18]
+            t0 = mem64[stack + frame.l20]
             t0 += 1
-            mem64[stack + frame.l18] = t0
+            mem64[stack + frame.l20] = t0
             goto .L130
             .L132:
             movi @t0, 18444773748872577024
@@ -5560,8 +5579,8 @@ _ta_set_impl:
             a1 = mem64[stack + frame.l8]
             invoke obj.val_to_object
             t0 := r0
-            mem64[stack + frame.l20] = t0
-            t0 = mem64[stack + frame.l20]
+            mem64[stack + frame.l22] = t0
+            t0 = mem64[stack + frame.l22]
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
@@ -5571,19 +5590,19 @@ _ta_set_impl:
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l21] = t0
+            mem64[stack + frame.l23] = t0
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_push_obj
             a0 := r_s0
-            a1 = mem64[stack + frame.l20]
+            a1 = mem64[stack + frame.l22]
             invoke core.gc_root_push_obj
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l20]
+            t0 = mem64[stack + frame.l22]
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_6328
+            addr.near @t0, _hstr_6359
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -5591,7 +5610,7 @@ _ta_set_impl:
             invoke core.val_from_str
             t0 := r0
             mem64[stack + frame.e2] = t0
-            a0 = mem64[stack + frame.l20]
+            a0 = mem64[stack + frame.l22]
             invoke core.val_from_obj
             t0 := r0
             a3 := t0
@@ -5600,42 +5619,42 @@ _ta_set_impl:
             a2 = mem64[stack + frame.e2]
             invoke obj.obj_get
             t0 := r0
-            mem64[stack + frame.l22] = t0
-            t0 = mem64[stack + frame.l22]
+            mem64[stack + frame.l24] = t0
+            t0 = mem64[stack + frame.l24]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
-            a1 = mem64[stack + frame.l21]
+            a1 = mem64[stack + frame.l23]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             end
             a0 := r_s0
-            a1 = mem64[stack + frame.l22]
+            a1 = mem64[stack + frame.l24]
             invoke _to_int_or_inf
-            mem64[stack + frame.l23] = r0
-            mem64[stack + frame.l24] = r1
-            t0 = mem64[stack + frame.l24]
+            mem64[stack + frame.l25] = r0
+            mem64[stack + frame.l26] = r1
+            t0 = mem64[stack + frame.l26]
             if t0 ~= 0 then
                 goto .L134
             end
             a0 := r_s0
-            a1 = mem64[stack + frame.l21]
+            a1 = mem64[stack + frame.l23]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             .L134:
-            t0 = mem64[stack + frame.l23]
+            t0 = mem64[stack + frame.l25]
             if t0 <s 0 then
             t0 = 0
-            mem64[stack + frame.l23] = t0
-            end
-            t0 = mem64[stack + frame.l23]
             mem64[stack + frame.l25] = t0
+            end
+            t0 = mem64[stack + frame.l25]
+            mem64[stack + frame.l27] = t0
             t0 := r_s2
-            t1 = mem64[stack + frame.l25]
+            t1 = mem64[stack + frame.l27]
             t0 += t1
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 88]
@@ -5643,28 +5662,28 @@ _ta_set_impl:
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
             a0 := r_s0
-            a1 = mem64[stack + frame.l21]
+            a1 = mem64[stack + frame.l23]
             invoke core.gc_root_restore
             a0 := r_s0
-            addr.near @t0, _hstr_6401
+            addr.near @t0, _hstr_6432
             a1 := t0
             invoke obj.throw_range_error
             goto .ret
             end
             t0 = 0
-            mem64[stack + frame.l26] = t0
-            t0 = mem64[stack + frame.l25]
+            mem64[stack + frame.l28] = t0
+            t0 = mem64[stack + frame.l27]
             mem64[stack + frame.e0] = t0
             .L135:
             t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l26]
+            t0 = mem64[stack + frame.l28]
             if t0 >=u t1 then
                 goto .L137
             end
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            t0 = mem64[stack + frame.l26]
+            t0 = mem64[stack + frame.l28]
             t0 = sext32(t0)
             a1 := t0
             invoke jstr.i32_to_str
@@ -5673,16 +5692,16 @@ _ta_set_impl:
             a0 = mem64[stack + frame.e1]
             invoke core.str_intern
             t0 := r0
-            mem64[stack + frame.l27] = t0
+            mem64[stack + frame.l29] = t0
             t0 := r_s0
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l20]
+            t0 = mem64[stack + frame.l22]
             mem64[stack + frame.e2] = t0
-            a0 = mem64[stack + frame.l27]
+            a0 = mem64[stack + frame.l29]
             invoke core.val_from_str
             t0 := r0
             mem64[stack + frame.e3] = t0
-            a0 = mem64[stack + frame.l20]
+            a0 = mem64[stack + frame.l22]
             invoke core.val_from_obj
             t0 := r0
             a3 := t0
@@ -5691,12 +5710,12 @@ _ta_set_impl:
             a2 = mem64[stack + frame.e3]
             invoke obj.obj_get
             t0 := r0
-            mem64[stack + frame.l28] = t0
-            t0 = mem64[stack + frame.l28]
+            mem64[stack + frame.l30] = t0
+            t0 = mem64[stack + frame.l30]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
-            a1 = mem64[stack + frame.l21]
+            a1 = mem64[stack + frame.l23]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
@@ -5705,31 +5724,31 @@ _ta_set_impl:
             a0 := r_s0
             a1 := r_s1
             t0 := r_s2
-            t1 = mem64[stack + frame.l26]
+            t1 = mem64[stack + frame.l28]
             t0 += t1
             t0:32 := t0:32
             a2 := t0
-            a3 = mem64[stack + frame.l28]
+            a3 = mem64[stack + frame.l30]
             invoke typed_array_set_elem
             t0 := r0
             if t0 ~= 0 then
                 goto .L138
             end
             a0 := r_s0
-            a1 = mem64[stack + frame.l21]
+            a1 = mem64[stack + frame.l23]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             .L138:
             .L136:
-            t0 = mem64[stack + frame.l26]
+            t0 = mem64[stack + frame.l28]
             t0 += 1
-            mem64[stack + frame.l26] = t0
+            mem64[stack + frame.l28] = t0
             goto .L135
             .L137:
             a0 := r_s0
-            a1 = mem64[stack + frame.l21]
+            a1 = mem64[stack + frame.l23]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577024
             r0 := t0
@@ -5755,7 +5774,7 @@ _get_date:
                 goto .L139
             end
             a0 := r_s0
-            addr.near @t0, _hstr_6501
+            addr.near @t0, _hstr_6532
             a1 := t0
             invoke obj.throw_type_error
             t0 := r0
@@ -5771,7 +5790,7 @@ _get_date:
             t0 = mem32[t0 + 12]
             if t0 ~= 12 then
             a0 := r_s0
-            addr.near @t0, _hstr_6526
+            addr.near @t0, _hstr_6557
             a1 := t0
             invoke obj.throw_type_error
             t0 := r0
@@ -6391,7 +6410,7 @@ _init_one_ta:
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7281
+            addr.near @t0, _hstr_7312
             mem64[stack + frame.e2] = t0
             a0 := r_s1
             invoke core.val_from_obj
@@ -6408,7 +6427,7 @@ _init_one_ta:
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7293
+            addr.near @t0, _hstr_7324
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l5]
             invoke core.val_from_i32
@@ -6425,7 +6444,7 @@ _init_one_ta:
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7305
+            addr.near @t0, _hstr_7336
             mem64[stack + frame.e2] = t0
             a0 := r_s2
             invoke core.val_from_obj
@@ -6442,7 +6461,7 @@ _init_one_ta:
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7318
+            addr.near @t0, _hstr_7349
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l5]
             invoke core.val_from_i32
@@ -6528,7 +6547,7 @@ init_builtin_bin:
             mem64[stack + frame.l2] = t0
             a0 := r_s0
             a1 = 500
-            addr.near @t0, _hstr_7389
+            addr.near @t0, _hstr_7420
             a2 := t0
             a3 = 1
             a4 = 1
@@ -6542,7 +6561,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7404
+            addr.near @t0, _hstr_7435
             mem64[stack + frame.e2] = t0
             t0 = mem64[r_s0 + 464]
             a0 := t0
@@ -6560,7 +6579,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 464]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7418
+            addr.near @t0, _hstr_7449
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l3]
             invoke core.val_from_obj
@@ -6575,7 +6594,7 @@ init_builtin_bin:
             t0 := r0
             a0 := r_s0
             a1 = mem64[stack + frame.l3]
-            addr.near @t0, _hstr_7430
+            addr.near @t0, _hstr_7461
             a2 := t0
             a3 = 502
             a4 = 1
@@ -6583,35 +6602,35 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 464]
             a1 := t0
-            addr.near @t0, _hstr_7439
+            addr.near @t0, _hstr_7470
             a2 := t0
             a3 = 503
             invoke _add_getter
             a0 := r_s0
             t0 = mem64[r_s0 + 464]
             a1 := t0
-            addr.near @t0, _hstr_7447
+            addr.near @t0, _hstr_7478
             a2 := t0
             a3 = 504
             invoke _add_getter
             a0 := r_s0
             t0 = mem64[r_s0 + 464]
             a1 := t0
-            addr.near @t0, _hstr_7455
+            addr.near @t0, _hstr_7486
             a2 := t0
             a3 = 505
             invoke _add_getter
             a0 := r_s0
             t0 = mem64[r_s0 + 464]
             a1 := t0
-            addr.near @t0, _hstr_7463
+            addr.near @t0, _hstr_7494
             a2 := t0
             a3 = 506
             invoke _add_getter
             a0 := r_s0
             t0 = mem64[r_s0 + 464]
             a1 := t0
-            addr.near @t0, _hstr_7471
+            addr.near @t0, _hstr_7502
             a2 := t0
             a3 = 507
             a4 = 2
@@ -6619,7 +6638,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 464]
             a1 := t0
-            addr.near @t0, _hstr_7480
+            addr.near @t0, _hstr_7511
             a2 := t0
             a3 = 508
             a4 = 1
@@ -6627,7 +6646,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 464]
             a1 := t0
-            addr.near @t0, _hstr_7489
+            addr.near @t0, _hstr_7520
             a2 := t0
             a3 = 509
             a4 = 0
@@ -6635,7 +6654,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 464]
             a1 := t0
-            addr.near @t0, _hstr_7498
+            addr.near @t0, _hstr_7529
             a2 := t0
             a3 = 510
             a4 = 0
@@ -6656,7 +6675,7 @@ init_builtin_bin:
             t0 := r0
             mem64[stack + frame.e2] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_7523
+            addr.near @t0, _hstr_7554
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -6675,7 +6694,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 := r_s3
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7534
+            addr.near @t0, _hstr_7565
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l3]
             invoke core.val_from_obj
@@ -6699,7 +6718,7 @@ init_builtin_bin:
             invoke core.gc_root_push_obj
             a0 := r_s0
             a1 = 501
-            addr.near @t0, _hstr_7560
+            addr.near @t0, _hstr_7591
             a2 := t0
             a3 = 1
             a4 = 1
@@ -6713,7 +6732,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7575
+            addr.near @t0, _hstr_7606
             mem64[stack + frame.e2] = t0
             a0 := r_s2
             invoke core.val_from_obj
@@ -6730,7 +6749,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7587
+            addr.near @t0, _hstr_7618
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l5]
             invoke core.val_from_obj
@@ -6745,32 +6764,32 @@ init_builtin_bin:
             t0 := r0
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_7599
+            addr.near @t0, _hstr_7630
             a2 := t0
             a3 = 503
             invoke _add_getter
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_7606
+            addr.near @t0, _hstr_7637
             a2 := t0
             a3 = 504
             invoke _add_getter
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_7613
+            addr.near @t0, _hstr_7644
             a2 := t0
             a3 = 505
             invoke _add_getter
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_7620
+            addr.near @t0, _hstr_7651
             a2 := t0
             a3 = 507
             a4 = 2
             invoke _add_method
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_7628
+            addr.near @t0, _hstr_7659
             a2 := t0
             a3 = 508
             a4 = 1
@@ -6791,7 +6810,7 @@ init_builtin_bin:
             t0 := r0
             mem64[stack + frame.e2] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_7652
+            addr.near @t0, _hstr_7683
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -6810,7 +6829,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 := r_s3
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7663
+            addr.near @t0, _hstr_7694
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l5]
             invoke core.val_from_obj
@@ -6825,7 +6844,7 @@ init_builtin_bin:
             t0 := r0
             a0 := r_s0
             a1 = 511
-            addr.near @t0, _hstr_7676
+            addr.near @t0, _hstr_7707
             a2 := t0
             a3 = 1
             a4 = 1
@@ -6839,7 +6858,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7691
+            addr.near @t0, _hstr_7722
             mem64[stack + frame.e2] = t0
             t0 = mem64[r_s0 + 472]
             a0 := t0
@@ -6857,7 +6876,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 472]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7705
+            addr.near @t0, _hstr_7736
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l6]
             invoke core.val_from_obj
@@ -6873,28 +6892,28 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7718
+            addr.near @t0, _hstr_7749
             a2 := t0
             a3 = 512
             invoke _add_getter
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7726
+            addr.near @t0, _hstr_7757
             a2 := t0
             a3 = 513
             invoke _add_getter
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7734
+            addr.near @t0, _hstr_7765
             a2 := t0
             a3 = 514
             invoke _add_getter
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7742
+            addr.near @t0, _hstr_7773
             a2 := t0
             a3 = 515
             a4 = 1
@@ -6902,7 +6921,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7751
+            addr.near @t0, _hstr_7782
             a2 := t0
             a3 = 516
             a4 = 1
@@ -6910,7 +6929,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7760
+            addr.near @t0, _hstr_7791
             a2 := t0
             a3 = 517
             a4 = 1
@@ -6918,7 +6937,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7769
+            addr.near @t0, _hstr_7800
             a2 := t0
             a3 = 518
             a4 = 1
@@ -6926,7 +6945,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7778
+            addr.near @t0, _hstr_7809
             a2 := t0
             a3 = 519
             a4 = 1
@@ -6934,7 +6953,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7787
+            addr.near @t0, _hstr_7818
             a2 := t0
             a3 = 520
             a4 = 1
@@ -6942,7 +6961,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7796
+            addr.near @t0, _hstr_7827
             a2 := t0
             a3 = 521
             a4 = 1
@@ -6950,7 +6969,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7805
+            addr.near @t0, _hstr_7836
             a2 := t0
             a3 = 522
             a4 = 1
@@ -6958,7 +6977,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7814
+            addr.near @t0, _hstr_7845
             a2 := t0
             a3 = 523
             a4 = 1
@@ -6966,7 +6985,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7823
+            addr.near @t0, _hstr_7854
             a2 := t0
             a3 = 524
             a4 = 1
@@ -6974,7 +6993,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7832
+            addr.near @t0, _hstr_7863
             a2 := t0
             a3 = 525
             a4 = 1
@@ -6982,7 +7001,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7841
+            addr.near @t0, _hstr_7872
             a2 := t0
             a3 = 526
             a4 = 2
@@ -6990,7 +7009,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7850
+            addr.near @t0, _hstr_7881
             a2 := t0
             a3 = 527
             a4 = 2
@@ -6998,7 +7017,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7859
+            addr.near @t0, _hstr_7890
             a2 := t0
             a3 = 528
             a4 = 2
@@ -7006,7 +7025,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7868
+            addr.near @t0, _hstr_7899
             a2 := t0
             a3 = 529
             a4 = 2
@@ -7014,7 +7033,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7877
+            addr.near @t0, _hstr_7908
             a2 := t0
             a3 = 530
             a4 = 2
@@ -7022,7 +7041,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7886
+            addr.near @t0, _hstr_7917
             a2 := t0
             a3 = 531
             a4 = 2
@@ -7030,7 +7049,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7895
+            addr.near @t0, _hstr_7926
             a2 := t0
             a3 = 532
             a4 = 2
@@ -7038,7 +7057,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7904
+            addr.near @t0, _hstr_7935
             a2 := t0
             a3 = 533
             a4 = 2
@@ -7046,7 +7065,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7913
+            addr.near @t0, _hstr_7944
             a2 := t0
             a3 = 534
             a4 = 2
@@ -7054,7 +7073,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7922
+            addr.near @t0, _hstr_7953
             a2 := t0
             a3 = 535
             a4 = 2
@@ -7062,7 +7081,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 472]
             a1 := t0
-            addr.near @t0, _hstr_7931
+            addr.near @t0, _hstr_7962
             a2 := t0
             a3 = 536
             a4 = 2
@@ -7083,7 +7102,7 @@ init_builtin_bin:
             t0 := r0
             mem64[stack + frame.e2] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_7956
+            addr.near @t0, _hstr_7987
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -7102,7 +7121,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 := r_s3
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7967
+            addr.near @t0, _hstr_7998
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l6]
             invoke core.val_from_obj
@@ -7118,35 +7137,35 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_7980
+            addr.near @t0, _hstr_8011
             a2 := t0
             a3 = 549
             invoke _add_getter
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_7988
+            addr.near @t0, _hstr_8019
             a2 := t0
             a3 = 550
             invoke _add_getter
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_7996
+            addr.near @t0, _hstr_8027
             a2 := t0
             a3 = 551
             invoke _add_getter
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8004
+            addr.near @t0, _hstr_8035
             a2 := t0
             a3 = 552
             invoke _add_getter
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8012
+            addr.near @t0, _hstr_8043
             a2 := t0
             a3 = 553
             a4 = 2
@@ -7154,7 +7173,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8021
+            addr.near @t0, _hstr_8052
             a2 := t0
             a3 = 554
             a4 = 1
@@ -7162,7 +7181,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8030
+            addr.near @t0, _hstr_8061
             a2 := t0
             a3 = 555
             a4 = 2
@@ -7170,7 +7189,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8039
+            addr.near @t0, _hstr_8070
             a2 := t0
             a3 = 556
             a4 = 1
@@ -7178,7 +7197,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8048
+            addr.near @t0, _hstr_8079
             a2 := t0
             a3 = 557
             a4 = 1
@@ -7186,7 +7205,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8057
+            addr.near @t0, _hstr_8088
             a2 := t0
             a3 = 558
             a4 = 1
@@ -7194,7 +7213,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8066
+            addr.near @t0, _hstr_8097
             a2 := t0
             a3 = 559
             a4 = 1
@@ -7202,7 +7221,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8075
+            addr.near @t0, _hstr_8106
             a2 := t0
             a3 = 560
             a4 = 1
@@ -7210,7 +7229,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8084
+            addr.near @t0, _hstr_8115
             a2 := t0
             a3 = 561
             a4 = 1
@@ -7218,7 +7237,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8093
+            addr.near @t0, _hstr_8124
             a2 := t0
             a3 = 562
             a4 = 1
@@ -7226,7 +7245,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8102
+            addr.near @t0, _hstr_8133
             a2 := t0
             a3 = 563
             a4 = 1
@@ -7234,7 +7253,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8111
+            addr.near @t0, _hstr_8142
             a2 := t0
             a3 = 564
             a4 = 1
@@ -7242,7 +7261,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8120
+            addr.near @t0, _hstr_8151
             a2 := t0
             a3 = 565
             a4 = 1
@@ -7250,7 +7269,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8129
+            addr.near @t0, _hstr_8160
             a2 := t0
             a3 = 565
             a4 = 0
@@ -7258,7 +7277,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8138
+            addr.near @t0, _hstr_8169
             a2 := t0
             a3 = 566
             a4 = 0
@@ -7266,7 +7285,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8147
+            addr.near @t0, _hstr_8178
             a2 := t0
             a3 = 567
             a4 = 1
@@ -7274,7 +7293,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8156
+            addr.near @t0, _hstr_8187
             a2 := t0
             a3 = 568
             a4 = 0
@@ -7282,7 +7301,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8165
+            addr.near @t0, _hstr_8196
             a2 := t0
             a3 = 569
             a4 = 1
@@ -7290,14 +7309,14 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 480]
             a1 := t0
-            addr.near @t0, _hstr_8174
+            addr.near @t0, _hstr_8205
             a2 := t0
             a3 = 570
             a4 = 2
             invoke _add_method
             a0 := r_s0
             a1 = 571
-            addr.near @t0, _hstr_8183
+            addr.near @t0, _hstr_8214
             a2 := t0
             a3 = 0
             a4 = 0
@@ -7311,7 +7330,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 480]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_8199
+            addr.near @t0, _hstr_8230
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l7]
             invoke core.val_from_obj
@@ -7371,7 +7390,7 @@ init_builtin_bin:
             .L163:
             a0 := r_s0
             a1 = 573
-            addr.near @t0, _hstr_8249
+            addr.near @t0, _hstr_8280
             a2 := t0
             a3 = 7
             a4 = 1
@@ -7385,7 +7404,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_8264
+            addr.near @t0, _hstr_8295
             mem64[stack + frame.e2] = t0
             t0 = mem64[r_s0 + 400]
             a0 := t0
@@ -7403,7 +7422,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 400]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_8278
+            addr.near @t0, _hstr_8309
             mem64[stack + frame.e2] = t0
             a0 := r_s4
             invoke core.val_from_obj
@@ -7424,21 +7443,21 @@ init_builtin_bin:
             mem64[t1] = t0
             a0 := r_s0
             a1 := r_s4
-            addr.near @t0, _hstr_8296
+            addr.near @t0, _hstr_8327
             a2 := t0
             a3 = 574
             a4 = 0
             invoke _add_method
             a0 := r_s0
             a1 := r_s4
-            addr.near @t0, _hstr_8304
+            addr.near @t0, _hstr_8335
             a2 := t0
             a3 = 575
             a4 = 1
             invoke _add_method
             a0 := r_s0
             a1 := r_s4
-            addr.near @t0, _hstr_8312
+            addr.near @t0, _hstr_8343
             a2 := t0
             a3 = 576
             a4 = 7
@@ -7446,7 +7465,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8321
+            addr.near @t0, _hstr_8352
             a2 := t0
             a3 = 577
             a4 = 0
@@ -7454,7 +7473,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8330
+            addr.near @t0, _hstr_8361
             a2 := t0
             a3 = 577
             a4 = 0
@@ -7462,7 +7481,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8339
+            addr.near @t0, _hstr_8370
             a2 := t0
             a3 = 578
             a4 = 1
@@ -7470,7 +7489,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8348
+            addr.near @t0, _hstr_8379
             a2 := t0
             a3 = 579
             a4 = 0
@@ -7478,7 +7497,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8357
+            addr.near @t0, _hstr_8388
             a2 := t0
             a3 = 579
             a4 = 0
@@ -7486,7 +7505,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8366
+            addr.near @t0, _hstr_8397
             a2 := t0
             a3 = 580
             a4 = 0
@@ -7494,7 +7513,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8375
+            addr.near @t0, _hstr_8406
             a2 := t0
             a3 = 580
             a4 = 0
@@ -7502,7 +7521,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8384
+            addr.near @t0, _hstr_8415
             a2 := t0
             a3 = 581
             a4 = 0
@@ -7510,7 +7529,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8393
+            addr.near @t0, _hstr_8424
             a2 := t0
             a3 = 581
             a4 = 0
@@ -7518,7 +7537,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8402
+            addr.near @t0, _hstr_8433
             a2 := t0
             a3 = 582
             a4 = 0
@@ -7526,7 +7545,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8411
+            addr.near @t0, _hstr_8442
             a2 := t0
             a3 = 582
             a4 = 0
@@ -7534,7 +7553,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8420
+            addr.near @t0, _hstr_8451
             a2 := t0
             a3 = 583
             a4 = 0
@@ -7542,7 +7561,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8429
+            addr.near @t0, _hstr_8460
             a2 := t0
             a3 = 583
             a4 = 0
@@ -7550,7 +7569,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8438
+            addr.near @t0, _hstr_8469
             a2 := t0
             a3 = 584
             a4 = 0
@@ -7558,7 +7577,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8447
+            addr.near @t0, _hstr_8478
             a2 := t0
             a3 = 584
             a4 = 0
@@ -7566,7 +7585,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8456
+            addr.near @t0, _hstr_8487
             a2 := t0
             a3 = 585
             a4 = 0
@@ -7574,7 +7593,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8465
+            addr.near @t0, _hstr_8496
             a2 := t0
             a3 = 585
             a4 = 0
@@ -7582,7 +7601,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8474
+            addr.near @t0, _hstr_8505
             a2 := t0
             a3 = 586
             a4 = 0
@@ -7590,7 +7609,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8483
+            addr.near @t0, _hstr_8514
             a2 := t0
             a3 = 586
             a4 = 0
@@ -7598,7 +7617,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8492
+            addr.near @t0, _hstr_8523
             a2 := t0
             a3 = 587
             a4 = 0
@@ -7606,7 +7625,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8501
+            addr.near @t0, _hstr_8532
             a2 := t0
             a3 = 588
             a4 = 3
@@ -7614,7 +7633,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8510
+            addr.near @t0, _hstr_8541
             a2 := t0
             a3 = 588
             a4 = 3
@@ -7622,7 +7641,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8519
+            addr.near @t0, _hstr_8550
             a2 := t0
             a3 = 589
             a4 = 2
@@ -7630,7 +7649,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8528
+            addr.near @t0, _hstr_8559
             a2 := t0
             a3 = 589
             a4 = 2
@@ -7638,7 +7657,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8537
+            addr.near @t0, _hstr_8568
             a2 := t0
             a3 = 590
             a4 = 1
@@ -7646,7 +7665,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8546
+            addr.near @t0, _hstr_8577
             a2 := t0
             a3 = 590
             a4 = 1
@@ -7654,7 +7673,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8555
+            addr.near @t0, _hstr_8586
             a2 := t0
             a3 = 591
             a4 = 4
@@ -7662,7 +7681,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8564
+            addr.near @t0, _hstr_8595
             a2 := t0
             a3 = 591
             a4 = 4
@@ -7670,7 +7689,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8573
+            addr.near @t0, _hstr_8604
             a2 := t0
             a3 = 592
             a4 = 3
@@ -7678,7 +7697,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8582
+            addr.near @t0, _hstr_8613
             a2 := t0
             a3 = 592
             a4 = 3
@@ -7686,7 +7705,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8591
+            addr.near @t0, _hstr_8622
             a2 := t0
             a3 = 593
             a4 = 2
@@ -7694,7 +7713,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8600
+            addr.near @t0, _hstr_8631
             a2 := t0
             a3 = 593
             a4 = 2
@@ -7702,7 +7721,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8609
+            addr.near @t0, _hstr_8640
             a2 := t0
             a3 = 594
             a4 = 1
@@ -7710,7 +7729,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8618
+            addr.near @t0, _hstr_8649
             a2 := t0
             a3 = 594
             a4 = 1
@@ -7718,7 +7737,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8627
+            addr.near @t0, _hstr_8658
             a2 := t0
             a3 = 595
             a4 = 0
@@ -7726,7 +7745,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8636
+            addr.near @t0, _hstr_8667
             a2 := t0
             a3 = 596
             a4 = 0
@@ -7734,7 +7753,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8645
+            addr.near @t0, _hstr_8676
             a2 := t0
             a3 = 596
             a4 = 0
@@ -7742,7 +7761,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8654
+            addr.near @t0, _hstr_8685
             a2 := t0
             a3 = 597
             a4 = 1
@@ -7750,7 +7769,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8663
+            addr.near @t0, _hstr_8694
             a2 := t0
             a3 = 598
             a4 = 0
@@ -7758,7 +7777,7 @@ init_builtin_bin:
             a0 := r_s0
             t0 = mem64[r_s0 + 400]
             a1 := t0
-            addr.near @t0, _hstr_8672
+            addr.near @t0, _hstr_8703
             a2 := t0
             a3 = 599
             a4 = 1
@@ -7767,7 +7786,7 @@ init_builtin_bin:
             mem64[stack + frame.e0] = t0
             t0 := r_s3
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_8681
+            addr.near @t0, _hstr_8712
             mem64[stack + frame.e2] = t0
             a0 := r_s4
             invoke core.val_from_obj
@@ -7979,7 +7998,7 @@ dispatch_builtin_bin:
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_8950
+            addr.near @t0, _hstr_8981
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8056,7 +8075,7 @@ dispatch_builtin_bin:
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9033
+            addr.near @t0, _hstr_9064
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8091,7 +8110,7 @@ dispatch_builtin_bin:
             t0 = mem64[stack + frame.l23]
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9074
+            addr.near @t0, _hstr_9105
             a1 := t0
             invoke obj.throw_range_error
             goto .ret
@@ -8137,7 +8156,7 @@ dispatch_builtin_bin:
             t0 &= t1
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9145
+            addr.near @t0, _hstr_9176
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8166,7 +8185,7 @@ dispatch_builtin_bin:
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9174
+            addr.near @t0, _hstr_9205
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8186,7 +8205,7 @@ dispatch_builtin_bin:
                 goto .L169
             end
             a0 := r_s0
-            addr.near @t0, _hstr_9191
+            addr.near @t0, _hstr_9222
             a1 := t0
             invoke obj.throw_range_error
             goto .ret
@@ -8199,7 +8218,7 @@ dispatch_builtin_bin:
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
             a0 := r_s0
-            addr.near @t0, _hstr_9203
+            addr.near @t0, _hstr_9234
             a1 := t0
             invoke obj.throw_range_error
             goto .ret
@@ -8236,7 +8255,7 @@ dispatch_builtin_bin:
             t0 = mem64[stack + frame.l29]
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9251
+            addr.near @t0, _hstr_9282
             a1 := t0
             invoke obj.throw_range_error
             goto .ret
@@ -8295,7 +8314,7 @@ dispatch_builtin_bin:
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9328
+            addr.near @t0, _hstr_9359
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8342,7 +8361,7 @@ dispatch_builtin_bin:
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9379
+            addr.near @t0, _hstr_9410
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8355,7 +8374,7 @@ dispatch_builtin_bin:
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
             a0 := r_s0
-            addr.near @t0, _hstr_9391
+            addr.near @t0, _hstr_9422
             a1 := t0
             invoke obj.throw_range_error
             goto .ret
@@ -8397,7 +8416,7 @@ dispatch_builtin_bin:
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
             a0 := r_s0
-            addr.near @t0, _hstr_9434
+            addr.near @t0, _hstr_9465
             a1 := t0
             invoke obj.throw_range_error
             goto .ret
@@ -8500,7 +8519,7 @@ dispatch_builtin_bin:
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9583
+            addr.near @t0, _hstr_9614
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8531,7 +8550,7 @@ dispatch_builtin_bin:
             t0 = mem32[t0 + 40]
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9635
+            addr.near @t0, _hstr_9666
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8962,7 +8981,7 @@ dispatch_builtin_bin:
             t0 = mem64[stack + frame.l77]
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_10198
+            addr.near @t0, _hstr_10229
             a1 := t0
             invoke obj.throw_range_error
             goto .ret
@@ -9164,7 +9183,7 @@ dispatch_builtin_bin:
             a1 = mem64[stack + frame.l88]
             invoke core.gc_root_restore
             a0 := r_s0
-            addr.near @t0, _hstr_10456
+            addr.near @t0, _hstr_10487
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -9323,7 +9342,7 @@ dispatch_builtin_bin:
                 goto .L189
             end
             a0 := r_s0
-            addr.near @t0, _hstr_10631
+            addr.near @t0, _hstr_10662
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -9474,7 +9493,7 @@ dispatch_builtin_bin:
                 goto .L193
             end
             a0 := r_s0
-            addr.near @t0, _hstr_10789
+            addr.near @t0, _hstr_10820
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -9516,7 +9535,7 @@ dispatch_builtin_bin:
             a1 = mem64[stack + frame.l118]
             invoke core.gc_root_restore
             a0 := r_s0
-            addr.near @t0, _hstr_10847
+            addr.near @t0, _hstr_10878
             a1 := t0
             invoke obj.throw_range_error
             goto .ret
@@ -9665,7 +9684,7 @@ dispatch_builtin_bin:
                 goto .L198
             end
             a0 := r_s0
-            addr.near @t0, _hstr_11001
+            addr.near @t0, _hstr_11032
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -9847,7 +9866,7 @@ dispatch_builtin_bin:
             a1 = mem64[stack + frame.l128]
             invoke core.gc_root_restore
             a0 := r_s0
-            addr.near @t0, _hstr_11213
+            addr.near @t0, _hstr_11244
             a1 := t0
             invoke obj.throw_range_error
             goto .ret
@@ -9926,7 +9945,7 @@ dispatch_builtin_bin:
                 goto .L205
             end
             a0 := r_s0
-            addr.near @t0, _hstr_11304
+            addr.near @t0, _hstr_11335
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -9942,7 +9961,7 @@ dispatch_builtin_bin:
                 goto .L206
             end
             a0 := r_s0
-            addr.near @t0, _hstr_11322
+            addr.near @t0, _hstr_11353
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -10119,7 +10138,7 @@ dispatch_builtin_bin:
                 goto .L210
             end
             a0 := r_s0
-            addr.near @t0, _hstr_11517
+            addr.near @t0, _hstr_11548
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -10415,7 +10434,7 @@ dispatch_builtin_bin:
             a1 = mem64[stack + frame.l168]
             invoke core.gc_root_push_obj
             a0 := r_s0
-            addr.near @t0, _hstr_11833
+            addr.near @t0, _hstr_11864
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -10597,7 +10616,7 @@ dispatch_builtin_bin:
                 goto .L223
             end
             a0 := r_s0
-            addr.near @t0, _hstr_12071
+            addr.near @t0, _hstr_12102
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -10678,7 +10697,7 @@ dispatch_builtin_bin:
                 goto .L225
             end
             a0 := r_s0
-            addr.near @t0, _hstr_12173
+            addr.near @t0, _hstr_12204
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -10824,7 +10843,7 @@ dispatch_builtin_bin:
             end
             .L230:
             a0 := r_s0
-            addr.near @t0, _hstr_12344
+            addr.near @t0, _hstr_12375
             a1 := t0
             invoke obj.throw_range_error
             goto .ret
@@ -10937,7 +10956,7 @@ dispatch_builtin_bin:
             mem32[t1] = t0
             a0 := r_s0
             a1 = mem64[stack + frame.l204]
-            addr.near @t0, _hstr_12491
+            addr.near @t0, _hstr_12522
             a2 := t0
             a3 = 572
             a4 = 0
@@ -10957,7 +10976,7 @@ dispatch_builtin_bin:
                 goto .L232
             end
             a0 := r_s0
-            addr.near @t0, _hstr_12521
+            addr.near @t0, _hstr_12552
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -11002,7 +11021,7 @@ dispatch_builtin_bin:
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l207]
-            addr.near @t0, _hstr_12581
+            addr.near @t0, _hstr_12612
             a2 := t0
             movi @a3, 18444773748872577024
             a4 = 7
@@ -11010,7 +11029,7 @@ dispatch_builtin_bin:
             t0 := r0
             a0 := r_s0
             a1 = mem64[stack + frame.l207]
-            addr.near @t0, _hstr_12592
+            addr.near @t0, _hstr_12623
             a2 := t0
             movi @a3, 18444773748872577027
             a4 = 7
@@ -11047,7 +11066,7 @@ dispatch_builtin_bin:
             mem64[t1] = t0
             a0 := r_s0
             a1 = mem64[stack + frame.l207]
-            addr.near @t0, _hstr_12634
+            addr.near @t0, _hstr_12665
             a2 := t0
             movi @a3, 18444773748872577024
             a4 = 7
@@ -11055,7 +11074,7 @@ dispatch_builtin_bin:
             t0 := r0
             a0 := r_s0
             a1 = mem64[stack + frame.l207]
-            addr.near @t0, _hstr_12645
+            addr.near @t0, _hstr_12676
             a2 := t0
             movi @a3, 18444773748872577027
             a4 = 7
@@ -11084,7 +11103,7 @@ dispatch_builtin_bin:
             mem32[t1] = t0
             a0 := r_s0
             a1 = mem64[stack + frame.l207]
-            addr.near @t0, _hstr_12680
+            addr.near @t0, _hstr_12711
             a2 := t0
             a3 = mem64[stack + frame.l210]
             a4 = 7
@@ -11092,7 +11111,7 @@ dispatch_builtin_bin:
             t0 := r0
             a0 := r_s0
             a1 = mem64[stack + frame.l207]
-            addr.near @t0, _hstr_12690
+            addr.near @t0, _hstr_12721
             a2 := t0
             movi @a3, 18444773748872577026
             a4 = 7
@@ -11535,7 +11554,7 @@ dispatch_builtin_bin:
             t0 = mem64[stack + frame.l233]
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_13273
+            addr.near @t0, _hstr_13304
             a1 := t0
             invoke obj.throw_range_error
             goto .ret
@@ -11643,7 +11662,7 @@ dispatch_builtin_bin:
             t0 = mem64[stack + frame.l235]
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_13417
+            addr.near @t0, _hstr_13448
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -11679,7 +11698,7 @@ dispatch_builtin_bin:
             a1 = mem64[stack + frame.l236]
             invoke core.gc_root_restore
             a0 := r_s0
-            addr.near @t0, _hstr_13453
+            addr.near @t0, _hstr_13484
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -12026,362 +12045,362 @@ _hstr_6093:
     byte "Cannot mix BigInt and Number TypedArrays", 0
 _hstr_6114:
     byte "Source is too large", 0
-_hstr_6328:
+_hstr_6359:
     byte "length", 0
-_hstr_6401:
+_hstr_6432:
     byte "Source is too large", 0
-_hstr_6501:
+_hstr_6532:
     byte "this is not a Date object", 0
-_hstr_6526:
+_hstr_6557:
     byte "this is not a Date object", 0
-_hstr_7281:
+_hstr_7312:
     byte "prototype", 0
-_hstr_7293:
+_hstr_7324:
     byte "BYTES_PER_ELEMENT", 0
-_hstr_7305:
+_hstr_7336:
     byte "constructor", 0
-_hstr_7318:
+_hstr_7349:
     byte "BYTES_PER_ELEMENT", 0
-_hstr_7389:
+_hstr_7420:
     byte "ArrayBuffer", 0
-_hstr_7404:
+_hstr_7435:
     byte "prototype", 0
-_hstr_7418:
+_hstr_7449:
     byte "constructor", 0
-_hstr_7430:
+_hstr_7461:
     byte "isView", 0
-_hstr_7439:
+_hstr_7470:
     byte "byteLength", 0
-_hstr_7447:
+_hstr_7478:
     byte "maxByteLength", 0
-_hstr_7455:
+_hstr_7486:
     byte "resizable", 0
-_hstr_7463:
+_hstr_7494:
     byte "detached", 0
-_hstr_7471:
+_hstr_7502:
     byte "slice", 0
-_hstr_7480:
+_hstr_7511:
     byte "resize", 0
-_hstr_7489:
+_hstr_7520:
     byte "transfer", 0
-_hstr_7498:
+_hstr_7529:
     byte "transferToFixedLength", 0
-_hstr_7523:
+_hstr_7554:
     byte "ArrayBuffer", 0
-_hstr_7534:
+_hstr_7565:
     byte "ArrayBuffer", 0
-_hstr_7560:
+_hstr_7591:
     byte "SharedArrayBuffer", 0
-_hstr_7575:
-    byte "prototype", 0
-_hstr_7587:
-    byte "constructor", 0
-_hstr_7599:
-    byte "byteLength", 0
 _hstr_7606:
+    byte "prototype", 0
+_hstr_7618:
+    byte "constructor", 0
+_hstr_7630:
+    byte "byteLength", 0
+_hstr_7637:
     byte "maxByteLength", 0
-_hstr_7613:
+_hstr_7644:
     byte "growable", 0
-_hstr_7620:
+_hstr_7651:
     byte "slice", 0
-_hstr_7628:
+_hstr_7659:
     byte "grow", 0
-_hstr_7652:
+_hstr_7683:
     byte "SharedArrayBuffer", 0
-_hstr_7663:
+_hstr_7694:
     byte "SharedArrayBuffer", 0
-_hstr_7676:
+_hstr_7707:
     byte "DataView", 0
-_hstr_7691:
+_hstr_7722:
     byte "prototype", 0
-_hstr_7705:
+_hstr_7736:
     byte "constructor", 0
-_hstr_7718:
+_hstr_7749:
     byte "buffer", 0
-_hstr_7726:
+_hstr_7757:
     byte "byteLength", 0
-_hstr_7734:
+_hstr_7765:
     byte "byteOffset", 0
-_hstr_7742:
+_hstr_7773:
     byte "getInt8", 0
-_hstr_7751:
+_hstr_7782:
     byte "getUint8", 0
-_hstr_7760:
+_hstr_7791:
     byte "getInt16", 0
-_hstr_7769:
+_hstr_7800:
     byte "getUint16", 0
-_hstr_7778:
+_hstr_7809:
     byte "getInt32", 0
-_hstr_7787:
+_hstr_7818:
     byte "getUint32", 0
-_hstr_7796:
+_hstr_7827:
     byte "getFloat16", 0
-_hstr_7805:
+_hstr_7836:
     byte "getFloat32", 0
-_hstr_7814:
+_hstr_7845:
     byte "getFloat64", 0
-_hstr_7823:
+_hstr_7854:
     byte "getBigInt64", 0
-_hstr_7832:
+_hstr_7863:
     byte "getBigUint64", 0
-_hstr_7841:
+_hstr_7872:
     byte "setInt8", 0
-_hstr_7850:
+_hstr_7881:
     byte "setUint8", 0
-_hstr_7859:
+_hstr_7890:
     byte "setInt16", 0
-_hstr_7868:
+_hstr_7899:
     byte "setUint16", 0
-_hstr_7877:
+_hstr_7908:
     byte "setInt32", 0
-_hstr_7886:
+_hstr_7917:
     byte "setUint32", 0
-_hstr_7895:
+_hstr_7926:
     byte "setFloat16", 0
-_hstr_7904:
+_hstr_7935:
     byte "setFloat32", 0
-_hstr_7913:
+_hstr_7944:
     byte "setFloat64", 0
-_hstr_7922:
+_hstr_7953:
     byte "setBigInt64", 0
-_hstr_7931:
+_hstr_7962:
     byte "setBigUint64", 0
-_hstr_7956:
+_hstr_7987:
     byte "DataView", 0
-_hstr_7967:
+_hstr_7998:
     byte "DataView", 0
-_hstr_7980:
+_hstr_8011:
     byte "buffer", 0
-_hstr_7988:
+_hstr_8019:
     byte "byteLength", 0
-_hstr_7996:
+_hstr_8027:
     byte "byteOffset", 0
-_hstr_8004:
+_hstr_8035:
     byte "length", 0
-_hstr_8012:
+_hstr_8043:
     byte "subarray", 0
-_hstr_8021:
+_hstr_8052:
     byte "set", 0
-_hstr_8030:
+_hstr_8061:
     byte "slice", 0
-_hstr_8039:
+_hstr_8070:
     byte "fill", 0
-_hstr_8048:
+_hstr_8079:
     byte "at", 0
-_hstr_8057:
+_hstr_8088:
     byte "forEach", 0
-_hstr_8066:
+_hstr_8097:
     byte "map", 0
-_hstr_8075:
+_hstr_8106:
     byte "filter", 0
-_hstr_8084:
+_hstr_8115:
     byte "reduce", 0
-_hstr_8093:
+_hstr_8124:
     byte "find", 0
-_hstr_8102:
+_hstr_8133:
     byte "indexOf", 0
-_hstr_8111:
+_hstr_8142:
     byte "includes", 0
-_hstr_8120:
+_hstr_8151:
     byte "join", 0
-_hstr_8129:
+_hstr_8160:
     byte "toString", 0
-_hstr_8138:
+_hstr_8169:
     byte "reverse", 0
-_hstr_8147:
+_hstr_8178:
     byte "sort", 0
-_hstr_8156:
+_hstr_8187:
     byte "toReversed", 0
-_hstr_8165:
+_hstr_8196:
     byte "toSorted", 0
-_hstr_8174:
+_hstr_8205:
     byte "with", 0
-_hstr_8183:
+_hstr_8214:
     byte "values", 0
-_hstr_8199:
+_hstr_8230:
     byte "values", 0
-_hstr_8249:
+_hstr_8280:
     byte "Date", 0
-_hstr_8264:
+_hstr_8295:
     byte "prototype", 0
-_hstr_8278:
+_hstr_8309:
     byte "constructor", 0
-_hstr_8296:
+_hstr_8327:
     byte "now", 0
-_hstr_8304:
+_hstr_8335:
     byte "parse", 0
-_hstr_8312:
+_hstr_8343:
     byte "UTC", 0
-_hstr_8321:
+_hstr_8352:
     byte "getTime", 0
-_hstr_8330:
+_hstr_8361:
     byte "valueOf", 0
-_hstr_8339:
+_hstr_8370:
     byte "setTime", 0
-_hstr_8348:
+_hstr_8379:
     byte "getFullYear", 0
-_hstr_8357:
+_hstr_8388:
     byte "getUTCFullYear", 0
-_hstr_8366:
+_hstr_8397:
     byte "getMonth", 0
-_hstr_8375:
+_hstr_8406:
     byte "getUTCMonth", 0
-_hstr_8384:
+_hstr_8415:
     byte "getDate", 0
-_hstr_8393:
+_hstr_8424:
     byte "getUTCDate", 0
-_hstr_8402:
+_hstr_8433:
     byte "getDay", 0
-_hstr_8411:
+_hstr_8442:
     byte "getUTCDay", 0
-_hstr_8420:
+_hstr_8451:
     byte "getHours", 0
-_hstr_8429:
+_hstr_8460:
     byte "getUTCHours", 0
-_hstr_8438:
+_hstr_8469:
     byte "getMinutes", 0
-_hstr_8447:
+_hstr_8478:
     byte "getUTCMinutes", 0
-_hstr_8456:
+_hstr_8487:
     byte "getSeconds", 0
-_hstr_8465:
+_hstr_8496:
     byte "getUTCSeconds", 0
-_hstr_8474:
+_hstr_8505:
     byte "getMilliseconds", 0
-_hstr_8483:
+_hstr_8514:
     byte "getUTCMilliseconds", 0
-_hstr_8492:
+_hstr_8523:
     byte "getTimezoneOffset", 0
-_hstr_8501:
+_hstr_8532:
     byte "setFullYear", 0
-_hstr_8510:
+_hstr_8541:
     byte "setUTCFullYear", 0
-_hstr_8519:
+_hstr_8550:
     byte "setMonth", 0
-_hstr_8528:
+_hstr_8559:
     byte "setUTCMonth", 0
-_hstr_8537:
+_hstr_8568:
     byte "setDate", 0
-_hstr_8546:
+_hstr_8577:
     byte "setUTCDate", 0
-_hstr_8555:
+_hstr_8586:
     byte "setHours", 0
-_hstr_8564:
+_hstr_8595:
     byte "setUTCHours", 0
-_hstr_8573:
+_hstr_8604:
     byte "setMinutes", 0
-_hstr_8582:
+_hstr_8613:
     byte "setUTCMinutes", 0
-_hstr_8591:
+_hstr_8622:
     byte "setSeconds", 0
-_hstr_8600:
+_hstr_8631:
     byte "setUTCSeconds", 0
-_hstr_8609:
+_hstr_8640:
     byte "setMilliseconds", 0
-_hstr_8618:
+_hstr_8649:
     byte "setUTCMilliseconds", 0
-_hstr_8627:
+_hstr_8658:
     byte "toISOString", 0
-_hstr_8636:
+_hstr_8667:
     byte "toUTCString", 0
-_hstr_8645:
+_hstr_8676:
     byte "toString", 0
-_hstr_8654:
+_hstr_8685:
     byte "toJSON", 0
-_hstr_8663:
+_hstr_8694:
     byte "getYear", 0
-_hstr_8672:
+_hstr_8703:
     byte "setYear", 0
-_hstr_8681:
+_hstr_8712:
     byte "Date", 0
-_hstr_8950:
+_hstr_8981:
     byte "Cannot slice a detached ArrayBuffer", 0
-_hstr_9033:
+_hstr_9064:
     byte "Cannot slice a detached ArrayBuffer", 0
-_hstr_9074:
+_hstr_9105:
     byte "ArrayBuffer allocation failed", 0
-_hstr_9145:
+_hstr_9176:
     byte "ArrayBuffer is not resizable", 0
-_hstr_9174:
+_hstr_9205:
     byte "Cannot resize a detached ArrayBuffer", 0
-_hstr_9191:
+_hstr_9222:
     byte "SharedArrayBuffer cannot shrink", 0
-_hstr_9203:
+_hstr_9234:
     byte "New byteLength exceeds maxByteLength", 0
-_hstr_9251:
+_hstr_9282:
     byte "ArrayBuffer resize failed", 0
-_hstr_9328:
+_hstr_9359:
     byte "Constructor DataView requires 'new'", 0
-_hstr_9379:
+_hstr_9410:
     byte "Cannot construct DataView on detached ArrayBuffer", 0
-_hstr_9391:
+_hstr_9422:
     byte "Start offset is outside the bounds of the buffer", 0
-_hstr_9434:
+_hstr_9465:
     byte "Invalid DataView length", 0
-_hstr_9583:
+_hstr_9614:
     byte "Cannot read byteLength of detached DataView", 0
-_hstr_9635:
+_hstr_9666:
     byte "Cannot read byteOffset of detached DataView", 0
-_hstr_10198:
+_hstr_10229:
     byte "TypedArray allocation failed", 0
-_hstr_10456:
+_hstr_10487:
     byte "Cannot perform operation on a detached ArrayBuffer", 0
-_hstr_10631:
+_hstr_10662:
     byte "Callback is not a function", 0
-_hstr_10789:
+_hstr_10820:
     byte "Callback is not a function", 0
-_hstr_10847:
+_hstr_10878:
     byte "TypedArray allocation failed", 0
-_hstr_11001:
+_hstr_11032:
     byte "Callback is not a function", 0
-_hstr_11213:
+_hstr_11244:
     byte "TypedArray allocation failed", 0
-_hstr_11304:
+_hstr_11335:
     byte "Callback is not a function", 0
-_hstr_11322:
+_hstr_11353:
     byte "Reduce of empty TypedArray with no initial value", 0
-_hstr_11517:
+_hstr_11548:
     byte "Callback is not a function", 0
-_hstr_11833:
+_hstr_11864:
     byte ",", 0
-_hstr_12071:
+_hstr_12102:
     byte "The comparison function must be a function or undefined", 0
-_hstr_12173:
+_hstr_12204:
     byte "The comparison function must be a function or undefined", 0
-_hstr_12344:
+_hstr_12375:
     byte "Invalid index", 0
-_hstr_12491:
+_hstr_12522:
     byte "next", 0
-_hstr_12521:
+_hstr_12552:
     byte "Expected an iterator object", 0
-_hstr_12581:
+_hstr_12612:
     byte "value", 0
-_hstr_12592:
+_hstr_12623:
     byte "done", 0
-_hstr_12634:
+_hstr_12665:
     byte "value", 0
-_hstr_12645:
+_hstr_12676:
     byte "done", 0
-_hstr_12680:
+_hstr_12711:
     byte "value", 0
-_hstr_12690:
+_hstr_12721:
     byte "done", 0
-_hstr_13273:
+_hstr_13304:
     byte "Invalid time value", 0
-_hstr_13417:
+_hstr_13448:
     byte "toISOString", 0
-_hstr_13453:
+_hstr_13484:
     byte "toISOString is not a function", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=b9cb463b9bf910de4fea64e7dc4ca423a353a55e4db6589c3c92c4154d1f1902 target=portable
-// @hydro-input kind=hydro path=builtin_bin.hydro ver=1.0.0 blake3=9101ff0310def70a1222c7385288ab6383c638e86d42e02c8402c925a540f957
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=bb17a42063dace5b1cb4372ffbf13d6ae7344acfdba363c2cd220311841ff2b0
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=c7e5387cb094d1e88eb77fdedafe0c2a0e2bfd85e4d1c11a4b37182e3598341a
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=13aaed28d78ab73dc16f6185735f8c99245bde9ab00cb07e38de088d03529904
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=105763c61a5bb547fec46472213698c48afba229edaa2963e7a011c4acbb060d
+// @hydro-input kind=hydro path=builtin_bin.hydro ver=1.0.0 blake3=030e6dbbf5b09b247fcad4ddbcd2e585e85767f1a0ba8479a74d6d8781b082fa
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=0979fe0b79b05dfc66794256ce5870a45b22718f4d59abfb4075483fd98372c4
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=5fa40c6e6c1e88612fc263bc0505dbd064c1d66994a090796e731f481124627a
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=ac0ccd23b3adca24b635d2045186fcfc75988744b268046790c51ccb299049ee
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=9a1879a95ca17caea0c1abe14983e395c1a898d6bc92ad98c2a69d20464ec0da
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=ca5105f6129690fe4c28112afd6815663cbb49605562e7d1ba3b513e50e2ae3d
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=d03598256afe98ea9cf6d736496abc2bb67c332341a11c3b90de72e8cdc60ca1
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=ec8f8c7962e7889d640c44d07db58f8b21ed405cac73df33e2f2bb43a9b9dfcc
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7d521e20e6a69bafb511a4ee0144b5799754d7e40ef4604a4abb6d6881132bba
