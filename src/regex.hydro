@@ -959,7 +959,7 @@ function _compile_alt(rc: *ReCompiler)
 				rc.err = 1
 				return
 			end
-			local add_bytes = copies * ((atom_len as u64) + 14)
+			local add_bytes = copies * ((atom_len as u64) + 24)
 			if add_bytes > 1048576 or (rc.re.code_len as u64) + add_bytes > 4194304 then
 				rc.err = 1
 				return
@@ -1014,7 +1014,9 @@ function _compile_alt(rc: *ReCompiler)
 				local back_rel: i32 = (split_pos as i32) - ((jmp_pos + 5) as i32)
 				_patch_u32(rc.re, jmp_pos + 1, back_rel as u32)
 			elseif qmax > qmin then
-				// Bounded optional copies: (qmax - qmin) times
+				// Bounded optional copies: (qmax - qmin) times with ECMA-262 empty-match rejection
+				local loop_id = rc.re.num_loops
+				rc.re.num_loops += 1
 				local opt_n = qmax - qmin
 				local k: u32 = 0
 				while k < opt_n do
@@ -1025,6 +1027,8 @@ function _compile_alt(rc: *ReCompiler)
 						_emit_u8(rc, ROP_SPLIT_FIRST)
 					end
 					_emit_u32(rc, 0)
+					_emit_u8(rc, ROP_BEGIN_LOOP)
+					_emit_u32(rc, loop_id)
 					if grp_end_idx > grp_start_idx then
 						_emit_u8(rc, ROP_CLEAR_CAPS)
 						_emit_u32(rc, grp_start_idx)
@@ -1033,6 +1037,8 @@ function _compile_alt(rc: *ReCompiler)
 					for bi in 0 ..< (atom_len as u64) do
 						_emit_u8(rc, atom_copy[bi])
 					end
+					_emit_u8(rc, ROP_CHECK_EMPTY)
+					_emit_u32(rc, loop_id)
 					local after_pos = rc.re.code_len
 					_patch_u32(rc.re, split_pos + 1, after_pos - (split_pos + 5))
 					k += 1
@@ -1074,40 +1080,34 @@ end
 // Gates out backreferences (\1..\9, \k<), lookaround ((?=, (?!, (?<=, (?<!), JS-only []/[^],
 // /u or /v modes, and nullable-quantified capture groups (handled by Espresso's fallback VM).
 function _is_std_regex_eligible(pat: *core.JsString, flags: u32, num_groups: u32, num_loops: u32): bool
+	local _ = num_loops
 	if (pat.gc.flags & core.STR_FLAG_UTF16) ~= 0 then
 		return false
 	end
 	if (flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 then
 		return false
 	end
-	// Only gate out ECMA-262 nullable-capture-inside-zero-length-loop edge case (e.g. /(?:(a)|)*/):
-	// requires a capturing group AND a '*' or '{0,' quantifier AND an optional/empty alternative inside!
-	if num_groups > 0 and num_loops > 0 then
-		local has_zero_q = false
-		local has_alt_or_opt = false
-		for j in 0 ..< (pat.len as u64) do
-			local ch = pat.data[j]
-			if ch == 0x2A then has_zero_q = true end // '*'
-			if ch == 0x3F or ch == 0x7C then has_alt_or_opt = true end // '?' or '|'
-		end
-		if has_zero_q and has_alt_or_opt then
-			return false
-		end
-	end
 	local i: u32 = 0
 	local n = pat.len
 	local in_cls = false
+	local has_alt = false
+	local has_brace_range = false
 	while i < n do
 		local c = pat.data[i as u64]
 		if c == 0x5C then // '\'
 			if i + 1 >= n then return false end
 			local nx = pat.data[(i + 1) as u64]
-			// Reject backreferences \1..\9, \k<, and JS-specific \cX
+			// Reject backreferences \1..\9, \k<, JS-specific \cX, and \u > 0xFF
 			if not in_cls then
 				if nx >= 0x31 and nx <= 0x39 then return false end
 				if nx == 0x6B then return false end
 			end
 			if nx == 0x63 then return false end
+			if nx == 0x75 then
+				if i + 5 >= n or pat.data[(i + 2) as u64] ~= 0x30 or pat.data[(i + 3) as u64] ~= 0x30 then
+					return false
+				end
+			end
 			i += 2
 			continue
 		end
@@ -1132,8 +1132,35 @@ function _is_std_regex_eligible(pat: *core.JsString, flags: u32, num_groups: u32
 				local n3 = pat.data[(i + 3) as u64]
 				if n3 == 0x3D or n3 == 0x21 then return false end
 			end
+			i += 2
+			continue
+		end
+		if num_groups > 0 then
+			// Conservatively route nullable/optional quantifiers with capture groups to ECMA-262 fallback VM
+			if c == 0x2A or c == 0x3F then // '*' or '?'
+				return false
+			end
+			if c == 0x7C then // '|'
+				has_alt = true
+			end
+			if c == 0x7B then // '{'
+				if i + 2 < n and pat.data[(i + 1) as u64] == 0x30 and pat.data[(i + 2) as u64] == 0x2C then
+					return false // '{0,'
+				end
+				local k = i + 1
+				while k < n and pat.data[k as u64] ~= 0x7D do
+					if pat.data[k as u64] == 0x2C then
+						has_brace_range = true
+						break
+					end
+					k += 1
+				end
+			end
 		end
 		i += 1
+	end
+	if num_groups > 0 and has_brace_range and has_alt then
+		return false
 	end
 	return true
 end
@@ -1724,7 +1751,9 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 			elseif st == 0 then
 				return RE_NO_MATCH
 			else
-				if vm.fuel_limit ~= 0 and st == -3 then
+				if st == -2 then
+					vm.oom_flag = 1
+				elseif vm.fuel_limit ~= 0 and st == -3 then
 					vm.fuel_used = vm.fuel_limit + 1
 				end
 				return RE_ABORT

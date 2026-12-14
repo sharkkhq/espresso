@@ -56,9 +56,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 		end
 		mem.copy(buf, a.data as *const u8, a.len as usize)
 		mem.copy(((buf as u64) + (a.len as u64)) as *u8, b.data as *const u8, b.len as usize)
-		vm.gc_disabled += 1
 		local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, 0, 0) as *core.JsString
-		vm.gc_disabled -= 1
 		core.gc_root_restore(vm, mark)
 		if (res as u64) == 0 then
 			core.raw_free(vm, buf)
@@ -91,9 +89,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 			dst[off + i] = b.data[i] as u16
 		end
 	end
-	vm.gc_disabled += 1
 	local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, core.STR_FLAG_UTF16, 0) as *core.JsString
-	vm.gc_disabled -= 1
 	core.gc_root_restore(vm, mark)
 	if (res as u64) == 0 then
 		core.raw_free(vm, buf)

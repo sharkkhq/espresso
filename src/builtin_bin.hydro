@@ -399,9 +399,7 @@ function _ab_alloc(vm: *core.VmState, byte_len: u64, max_len: u64, resizable: bo
 	if resizable then
 		flg = AB_FLAG_RESIZABLE
 	end
-	vm.gc_disabled += 1
 	local abd = core.gc_alloc(vm, sizeof(core.JsArrayBufData) as u64, core.GC_ARRAYBUF, flg, 0) as *core.JsArrayBufData
-	vm.gc_disabled -= 1
 	if (abd as u64) == 0 then
 		core.raw_free(vm, raw)
 		core.gc_root_restore(vm, mark)

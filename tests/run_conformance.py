@@ -792,6 +792,144 @@ for (let i = 0; i < 150; i++) {
 }
 console.log(hits);
 """),
+    ("p0_gc_op_new_regexp_uaf", r"""
+let matched = 0;
+for (let i = 0; i < 200; i++) {
+  const arr = [
+    /foo0|bar0/, /foo1|bar1/, /foo2|bar2/, /foo3|bar3/, /foo4|bar4/,
+    /foo5|bar5/, /foo6|bar6/, /foo7|bar7/, /foo8|bar8/, /foo9|bar9/
+  ];
+  if (arr[i % 10].test("bar" + (i % 10))) matched++;
+}
+console.log(matched);
+"""),
+    ("p0_gc_super_call_proxy_uaf", r"""
+function churn() {
+  for (let i = 0; i < 600; i++) {
+    const tmp = { a: i, b: "str_" + i };
+  }
+}
+class Base {
+  constructor() { this.ok = 1; }
+}
+class Derived extends Base {
+  constructor() { super(); this.d = 2; }
+}
+let ntProto = { tag: "custom" };
+const nt = new Proxy(function() {}, {
+  get(t, p, r) {
+    if (p === "prototype") {
+      churn();
+      return ntProto;
+    }
+    return Reflect.get(t, p, r);
+  }
+});
+let sum = 0;
+for (let i = 0; i < 20; i++) {
+  const inst = Reflect.construct(Derived, [], nt);
+  if (inst.ok === 1 && inst.d === 2 && inst.tag === "custom") sum++;
+}
+console.log(sum);
+"""),
+    ("p0_gc_native_abuf_uaf", r"""
+function churn() {
+  for (let i = 0; i < 800; i++) {
+    const tmp = [i, "gc_" + i];
+  }
+}
+const gcValueOfObj = {
+  valueOf() {
+    churn();
+    return 10;
+  }
+};
+let total = 0;
+for (let i = 0; i < 15; i++) {
+  total += Math.max(gcValueOfObj, { valueOf() { return 42; } });
+}
+console.log(total);
+"""),
+    ("p0_gc_elem_and_in_uaf", r"""
+function churn() {
+  for (let i = 0; i < 800; i++) {
+    const tmp = { k: "v_" + i };
+  }
+}
+const gcKey0 = { toString() { churn(); return "0"; } };
+const gcKeyX = { toString() { churn(); return "x"; } };
+let ok = 0;
+for (let i = 0; i < 15; i++) {
+  if (["hello"][gcKey0] === "hello") ok++;
+  if (gcKeyX in { x: 1 }) ok++;
+  const obj = { [gcKeyX]: 7 };
+  if (obj.x === 7) ok++;
+  obj[gcKeyX] = 9;
+  if (obj.x === 9) ok++;
+}
+console.log(ok);
+"""),
+    ("p0_derived_ctor_without_super", r"""
+class B {}
+class D extends B {
+  constructor() {}
+}
+class DPrim extends B {
+  constructor() { return 42; }
+}
+class DFin extends B {
+  constructor() {
+    try { return; } finally {}
+  }
+}
+const ctors = [D, DPrim, DFin];
+for (let i = 0; i < ctors.length; i++) {
+  try {
+    new ctors[i]();
+    console.log("NO_THROW");
+  } catch (e) {
+    console.log(e.name);
+  }
+}
+"""),
+    ("p0_regex_nullable_captures", r"""
+const cases = [
+  [/(a?){0,2}/, "a"],
+  [/(a?){0,2}/, ""],
+  [/(a|){1,2}/, "a"],
+  [/(a|){1,2}/, ""],
+  [/(?:(a)|){0,2}/, "a"],
+  [/(?:(a)|){0,2}/, ""],
+  [/(a*){1,2}/, "aa"],
+  [/(a*){1,2}/, ""],
+  [/(a?)?/, "a"],
+  [/(a?)?/, ""],
+];
+for (const [re, s] of cases) {
+  const m = re.exec(s);
+  console.log(m ? m.map(x => x === undefined ? "U" : JSON.stringify(x)).join(",") : "null");
+}
+"""),
+    ("p0_std_regex_js_edge_semantics", r"""
+console.log(
+  /\s/.test("\u00A0"),
+  /\S/.test("\u00A0"),
+  /^b/m.test("a\rb"),
+  /a$/m.test("a\r\nb"),
+  /\u0141/.test("A"),
+  /[\u0100-\u0200]/.test("\xff"),
+  /[\b]/.test("\x08"),
+  /[\b]/.test("b"),
+  /[a-\d]/.test("5"),
+  /[a-\d]/.test("b")
+);
+const re = /.*(?:a.{5}|b.{5}|c.{5}|d.{5}|e.{5}|f.{5}|g.{5}|h.{5}|i.{5}|j.{5}|k.{5}|l.{5}|m.{5}|n.{5}|o.{5}|p.{5}|q.{5}|r.{5}|s.{5}|t.{5}|u.{5}|v.{5}|w.{5}|x.{5})Z/;
+let s = "";
+for (let i = 0; i < 64; i++)
+  for (let bit = 0; bit < 6; bit++) s += (i & (1 << bit)) ? "a" : "b";
+s += "____a12345Z";
+console.log(re.test(s));
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

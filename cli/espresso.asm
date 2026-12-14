@@ -9,11 +9,7 @@
 //   Options: --strict, --module, --fuel <N>, --version
 
 import "std/host_exe.asm" as host
-if_abi darwin
-	import "std/os/darwin.asm" as osio
-else
-	import "std/os/io.asm" as osio
-end
+import "std/os/io.asm" as osio
 import "std/os/time.asm" as ostime
 import "std/os/fs.asm" as osfs
 import "std/os/vm.asm" as osvm
@@ -558,11 +554,7 @@ main:
 	end
 
 emit espresso.text
-if_abi darwin
-	// On Darwin, ostime.text already emits std/os/darwin.asm (which provides osio.read/write_all)
-else
-	emit osio.text
-end
+emit osio.text
 emit osfs.text
 emit osvm.text
 emit ostime.text

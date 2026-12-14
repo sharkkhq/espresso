@@ -673,14 +673,13 @@ struct VmState, layout=c
     rng3: u64
     modules: u64 // hydro: *JsObject
     last_result: u64
-    pending_root: u64
     max_call_depth: u32
     native_depth: u32
     max_native_depth: u32
     pad_depth: u32
     re_cfg: u64 // hydro: *u8
 end
-assert VmState.SIZE == 680
+assert VmState.SIZE == 672
 assert VmState.segments == 0
 assert VmState.bins == 8
 assert VmState.bytes_used == 16
@@ -770,12 +769,11 @@ assert VmState.rng2 == 616
 assert VmState.rng3 == 624
 assert VmState.modules == 632
 assert VmState.last_result == 640
-assert VmState.pending_root == 648
-assert VmState.max_call_depth == 656
-assert VmState.native_depth == 660
-assert VmState.max_native_depth == 664
-assert VmState.pad_depth == 668
-assert VmState.re_cfg == 672
+assert VmState.max_call_depth == 648
+assert VmState.native_depth == 652
+assert VmState.max_native_depth == 656
+assert VmState.pad_depth == 660
+assert VmState.re_cfg == 664
 
 ESPRESSO_VM_SIZE = 768
 // hydro: function val_from_f64_bits(bits: u64): u64
@@ -3054,17 +3052,17 @@ gc_root_push:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s0 := a0
-            r_s2 := a1
+            r_s3 := a1
             t0 = mem32[r_s0 + 104]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 108]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-            r_s1 = 128
+            r_s1 = 256
             t0 = mem32[r_s0 + 108]
             if t0 >u 0 then
             t0 = mem32[r_s0 + 108]
@@ -3072,10 +3070,6 @@ gc_root_push:
             t0:32 := t0:32
             r_s1 := t0
             end
-            t0 = mem64[r_s0 + 648]
-            r_s4 := t0
-            t0 := r_s2
-            mem64[r_s0 + 648] = t0
             a0 := r_s0
             t0 = mem64[r_s0 + 96]
             a1 := t0
@@ -3085,18 +3079,16 @@ gc_root_push:
             t0 := r_s1
             t0 <<= 3
             a3 := t0
-            invoke raw_realloc
+            invoke raw_realloc_no_gc
             t0 := r0
-            r_s3 := t0
-            t0 := r_s4
-            mem64[r_s0 + 648] = t0
-            t0 := r_s3
+            r_s2 := t0
+            t0 := r_s2
             if t0 == 0 then
             t0 = 1
             mem32[r_s0 + 92] = t0
             goto .ret
             end
-            t0 := r_s3
+            t0 := r_s2
             mem64[r_s0 + 96] = t0
             t0 := r_s1
             mem32[r_s0 + 108] = t0
@@ -3108,7 +3100,7 @@ gc_root_push:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 := r_s2
+            t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 := r_s0
@@ -4946,10 +4938,6 @@ gc_collect:
             a1 := t0
             invoke _gc_mark_val
             a0 := r_s0
-            t0 = mem64[r_s0 + 648]
-            a1 := t0
-            invoke _gc_mark_val
-            a0 := r_s0
             t0 = mem64[r_s0 + 264]
             a1 := t0
             invoke _gc_mark_obj
@@ -5987,8 +5975,8 @@ str_new_utf16:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l5: u64, l7: u64, l8: u64, l9: u64, e0: u64), align 16
-            r_s4 := a0
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l3: u64, l7: u64, l8: u64, l9: u64, e0: u64), align 16
+            mem64[stack + frame.l0] = a0
             r_s2 := a1
             r_s1 := a2
             r_s1:32 := r_s1:32
@@ -6024,15 +6012,15 @@ str_new_utf16:
                 goto .L170
             end
             t0 = 0
-            mem64[stack + frame.l5] = t0
+            r_s4 := t0
             if r_s1 >u 0 then
-            a0 := r_s4
+            a0 = mem64[stack + frame.l0]
             t0 := r_s1
             a1 := t0
             invoke raw_alloc
             t0 := r0
-            mem64[stack + frame.l5] = t0
-            t0 = mem64[stack + frame.l5]
+            r_s4 := t0
+            t0 := r_s4
             if t0 == 0 then
             t0 = 0
             r0 := t0
@@ -6049,22 +6037,13 @@ str_new_utf16:
             end
             t0 = mem16[r_s2 + r_s0 * 2]
             t0 = zext8(t0)
-            t1 = mem64[stack + frame.l5]
-            mem8[t1 + r_s0] = t0
+            mem8[r_s4 + r_s0] = t0
             .L172:
             r_s0 += 1
             goto .L171
             .L173:
             end
-            t0 := r_s4
-            t0 += 88
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            a0 := r_s4
+            a0 = mem64[stack + frame.l0]
             t0 = 32
             a1 := t0
             a2 = 1
@@ -6073,18 +6052,10 @@ str_new_utf16:
             invoke gc_alloc
             t0 := r0
             mem64[stack + frame.l7] = t0
-            t0 := r_s4
-            t0 += 88
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
-            a0 := r_s4
-            a1 = mem64[stack + frame.l5]
+            a0 = mem64[stack + frame.l0]
+            a1 := r_s4
             invoke raw_free
             t0 = 0
             r0 := t0
@@ -6099,14 +6070,14 @@ str_new_utf16:
             t0 = mem64[stack + frame.l7]
             t0 += 24
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l5]
+            t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             if r_s1 >u 0 then
             t0 = mem64[stack + frame.l7]
             t0 += 20
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l5]
+            t0 := r_s4
             a0 := t0
             a1 := r_s1
             invoke hash_latin1
@@ -6126,7 +6097,7 @@ str_new_utf16:
             r0 := t0
             goto .ret
             .L170:
-            a0 := r_s4
+            a0 = mem64[stack + frame.l0]
             t0 := r_s1
             t0 <<= 1
             a1 := t0
@@ -6155,15 +6126,7 @@ str_new_utf16:
             invoke mem.copy
             t0 := r0
             .L174:
-            t0 := r_s4
-            t0 += 88
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            a0 := r_s4
+            a0 = mem64[stack + frame.l0]
             t0 = 32
             a1 := t0
             a2 = 1
@@ -6172,17 +6135,9 @@ str_new_utf16:
             invoke gc_alloc
             t0 := r0
             mem64[stack + frame.l9] = t0
-            t0 := r_s4
-            t0 += 88
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
             t0 = mem64[stack + frame.l9]
             if t0 == 0 then
-            a0 := r_s4
+            a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l8]
             invoke raw_free
             t0 = 0
@@ -6442,14 +6397,6 @@ str_new_utf8:
             end
             goto .L186
             .L187:
-            t0 = mem64[stack + frame.l0]
-            t0 += 88
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
             a0 = mem64[stack + frame.l0]
             t0 = 32
             a1 := t0
@@ -6459,14 +6406,6 @@ str_new_utf8:
             invoke gc_alloc
             t0 := r0
             mem64[stack + frame.l15] = t0
-            t0 = mem64[stack + frame.l0]
-            t0 += 88
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
             t0 = mem64[stack + frame.l15]
             if t0 == 0 then
             a0 = mem64[stack + frame.l0]
@@ -6726,14 +6665,6 @@ str_new_utf8:
             end
             goto .L188
             .L189:
-            t0 = mem64[stack + frame.l0]
-            t0 += 88
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
             a0 = mem64[stack + frame.l0]
             t0 = 32
             a1 := t0
@@ -6743,14 +6674,6 @@ str_new_utf8:
             invoke gc_alloc
             t0 := r0
             mem64[stack + frame.l28] = t0
-            t0 = mem64[stack + frame.l0]
-            t0 += 88
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
             t0 = mem64[stack + frame.l28]
             if t0 == 0 then
             a0 = mem64[stack + frame.l0]
@@ -8412,7 +8335,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8728
+            addr.near @t0, _hstr_8677
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8434,7 +8357,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8742
+            addr.near @t0, _hstr_8691
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8456,7 +8379,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8756
+            addr.near @t0, _hstr_8705
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8478,7 +8401,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8770
+            addr.near @t0, _hstr_8719
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8500,7 +8423,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8784
+            addr.near @t0, _hstr_8733
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8522,7 +8445,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8798
+            addr.near @t0, _hstr_8747
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8544,7 +8467,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8812
+            addr.near @t0, _hstr_8761
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8566,7 +8489,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8826
+            addr.near @t0, _hstr_8775
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8588,7 +8511,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8840
+            addr.near @t0, _hstr_8789
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8610,7 +8533,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8854
+            addr.near @t0, _hstr_8803
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8632,7 +8555,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8868
+            addr.near @t0, _hstr_8817
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8654,7 +8577,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8882
+            addr.near @t0, _hstr_8831
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8676,7 +8599,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8896
+            addr.near @t0, _hstr_8845
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8698,7 +8621,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8910
+            addr.near @t0, _hstr_8859
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8720,7 +8643,7 @@ _init_well_known_symbols:
             t0 := r_s0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8924
+            addr.near @t0, _hstr_8873
             a1 := t0
             invoke str_intern_cstr
             t0 := r0
@@ -8758,21 +8681,19 @@ core_init:
             r_s3 := a2
             t0 := r_s0
             a0 := t0
-            a1 = 680
+            a1 = 672
             invoke mem.zero
             t0 := r0
             movi @t0, 18444773748872577024
             mem64[r_s0 + 216] = t0
             movi @t0, 18444773748872577024
             mem64[r_s0 + 640] = t0
-            movi @t0, 18444773748872577024
-            mem64[r_s0 + 648] = t0
             t0 = 16384
-            mem32[r_s0 + 656] = t0
+            mem32[r_s0 + 648] = t0
             t0 = 0
-            mem32[r_s0 + 660] = t0
+            mem32[r_s0 + 652] = t0
             t0 = 256
-            mem32[r_s0 + 664] = t0
+            mem32[r_s0 + 656] = t0
             movi @t0, 65536
             mem64[r_s0 + 32] = t0
             movi @t0, 2611923443488327891
@@ -8860,6 +8781,15 @@ core_init:
             invoke raw_alloc_no_gc
             t0 := r0
             mem64[r_s0 + 200] = t0
+            t0 = 256
+            mem32[r_s0 + 108] = t0
+            a0 := r_s0
+            t0 = mem32[r_s0 + 108]
+            t0 <<= 3
+            a1 := t0
+            invoke raw_alloc_no_gc
+            t0 := r0
+            mem64[r_s0 + 96] = t0
             t0 = mem64[r_s0 + 168]
             if t0 == 0 then
                 goto .L230
@@ -8869,6 +8799,10 @@ core_init:
                 goto .L230
             end
             t0 = mem64[r_s0 + 200]
+            if t0 == 0 then
+                goto .L230
+            end
+            t0 = mem64[r_s0 + 96]
             if t0 ~= 0 then
                 goto .L229
             end
@@ -9183,7 +9117,15 @@ core_init:
             a1 = 80
             invoke raw_alloc_no_gc
             t0 := r0
-            mem64[r_s0 + 672] = t0
+            mem64[r_s0 + 664] = t0
+            t0 = mem64[r_s0 + 664]
+            if t0 ~= 0 then
+            t0 = mem64[r_s0 + 664]
+            a0 := t0
+            a1 = 80
+            invoke mem.zero
+            t0 := r0
+            end
             t0 = 0
             mem32[r_s0 + 88] = t0
             t0 = mem32[r_s0 + 92]
@@ -9227,7 +9169,7 @@ core_get_re_cfg:
         let r_s0 @ abi.s0
         frame save abi.s0, align 16
             r_s0 := a0
-            t0 = mem64[r_s0 + 672]
+            t0 = mem64[r_s0 + 664]
             r0 := t0
         .ret:
         end
@@ -9637,46 +9579,46 @@ vm_ensure_comp:
 end
 
 region rodata
-_hstr_8728:
+_hstr_8677:
     byte "Symbol.iterator", 0
-_hstr_8742:
+_hstr_8691:
     byte "Symbol.asyncIterator", 0
-_hstr_8756:
+_hstr_8705:
     byte "Symbol.toPrimitive", 0
-_hstr_8770:
+_hstr_8719:
     byte "Symbol.toStringTag", 0
-_hstr_8784:
+_hstr_8733:
     byte "Symbol.hasInstance", 0
-_hstr_8798:
+_hstr_8747:
     byte "Symbol.isConcatSpreadable", 0
-_hstr_8812:
+_hstr_8761:
     byte "Symbol.species", 0
-_hstr_8826:
+_hstr_8775:
     byte "Symbol.match", 0
-_hstr_8840:
+_hstr_8789:
     byte "Symbol.matchAll", 0
-_hstr_8854:
+_hstr_8803:
     byte "Symbol.replace", 0
-_hstr_8868:
+_hstr_8817:
     byte "Symbol.search", 0
-_hstr_8882:
+_hstr_8831:
     byte "Symbol.split", 0
-_hstr_8896:
+_hstr_8845:
     byte "Symbol.unscopables", 0
-_hstr_8910:
+_hstr_8859:
     byte "Symbol.dispose", 0
-_hstr_8924:
+_hstr_8873:
     byte "Symbol.asyncDispose", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=b9cb463b9bf910de4fea64e7dc4ca423a353a55e4db6589c3c92c4154d1f1902 target=portable
-// @hydro-input kind=hydro path=core.hydro ver=1.0.0 blake3=5e4748fb873e23407549b715b718ea8fc5d875ff4519f0a391f38d3fb41f3cce
+// @hydro-tool ver=0.1.0 commit=dev blake3=45a017bd0603e800f146b9c6170423da863959fc0b9df90770bb87f3f770a6eb target=portable
+// @hydro-input kind=hydro path=core.hydro ver=1.0.0 blake3=3065c6e606216f944e90f1421c3d8ec9523bbccb38a6d69626270da924897a1f
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=ca5105f6129690fe4c28112afd6815663cbb49605562e7d1ba3b513e50e2ae3d
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
 // @hydro-input kind=asm path=std/regex.asm ver=1.0.0 blake3=33c4ddbbf7b00f471f819476bc1a73042769b4cda3f7503702f68ca55c27d053
-// @hydro-input kind=asm path=std/regex/compile.asm ver=1.0.0 blake3=d4d6e8072d6c3ceb45c20666eeb1c65952ec47d64baa175762b214bb0d4f682f
-// @hydro-input kind=asm path=std/regex/exec.asm ver=1.0.0 blake3=d394fe013350a96a52da6ebde0be7e6a899e19e90f42312cedbfae16d3509a38
+// @hydro-input kind=asm path=std/regex/compile.asm ver=1.0.0 blake3=ddce719957df5026d5c0eee31b8da8dc3acc1dc06d782f75d6555df1441ea0ef
+// @hydro-input kind=asm path=std/regex/exec.asm ver=1.0.0 blake3=27e0ffe543088b2094f9901398be3ffb70e5942ecc16429245e9b782df65e2bb
 // @hydro-input kind=asm path=std/regex/types.asm ver=1.0.0 blake3=093684183e50a197db5bec6fbdb4b4ad5b820b7e439eab17639b12e50464e499
 // @hydro-input kind=asm path=std/simd/scan.asm ver=1.0.0 blake3=47c3ae68bb1f88c017d8a48ecf4cb9e055e699d33dd6757fa235555b341bdcca
 // @hydro-provenance-end
