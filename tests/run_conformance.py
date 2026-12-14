@@ -773,6 +773,25 @@ const s = "x" + "b".repeat(16);
 const m = re.exec(s);
 console.log(m.groups.a, m.indices.groups.a.join(","), s.replace(re, "$<a>!"));
 """),
+    ("std_regex_reentrant_and_gc_stress", r"""
+// 1. Reentrant RegExp execution on same instance inside replace callback (std_in_use guard)
+const re = /([a-z]+)/g;
+const res = "foo bar baz".replace(re, m => {
+  const inner = /([a-z]+)/.exec(m.toUpperCase().toLowerCase());
+  const saved = re.lastIndex;
+  const selfCheck = re.test("qux");
+  re.lastIndex = saved;
+  return m + ":" + inner[1] + ":" + selfCheck;
+});
+console.log(res);
+// 2. GC sweep cleanup of 150 compiled std/regex DFA caches
+let hits = 0;
+for (let i = 0; i < 150; i++) {
+  const r = new RegExp("key_" + i + "|alt_" + i + "|other_" + i);
+  if (r.test("prefix alt_" + i + " suffix")) hits++;
+}
+console.log(hits);
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):
@@ -834,12 +853,19 @@ def main():
         else:
             print(f"FAIL [try_catch_cannot_swallow_fuel]: rc={trc} out={tout!r} err={terr!r}")
             failed += 1
-        # 4. ReDoS fuel cutoff aborts catastrophic backtracking quickly
-        rrc, rout, rerr = run_cmd(base_cmd + ["--fuel", "10000", "-e", "/(a+)+$/.test('a'.repeat(28) + '!')"], "", timeout=5.0)
-        if rrc != 0:
+        # 4. Pure-regular ReDoS solved in linear time (<50ms) by Sapphire std/regex Lazy DFA (no fuel exhaustion!)
+        lrc, lout, lerr = run_cmd(base_cmd + ["-e", "console.log(/(a+)+$/.test('a'.repeat(50) + '!'));"], "", timeout=2.0)
+        if lrc == 0 and lout == "false\n":
             passed += 1
         else:
-            print(f"FAIL [redos_fuel_cutoff]: rc={rrc} out={rout!r} err={rerr!r}")
+            print(f"FAIL [redos_linear_time_immunity]: rc={lrc} out={lout!r} err={lerr!r}")
+            failed += 1
+        # 5. Backreference ReDoS fuel cutoff aborts fallback backtracker cleanly
+        rrc, rout, rerr = run_cmd(base_cmd + ["--fuel", "10000", "-e", r"/(a+)+\1$/.test('a'.repeat(28) + '!')"], "", timeout=5.0)
+        if rrc != 0 and "Fuel" in rerr:
+            passed += 1
+        else:
+            print(f"FAIL [redos_backref_fuel_cutoff]: rc={rrc} out={rout!r} err={rerr!r}")
             failed += 1
 
     print(f"CONFORMANCE SUMMARY: {passed}/{passed + failed} passed ({failed} failed)")

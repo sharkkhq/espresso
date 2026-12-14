@@ -240,7 +240,7 @@ parse_u64:
 			c -= 0x30
 			acc += c
 			p += 1
-		until c == 0
+		until p == 0
 		r0 := acc
 		ret
 	end

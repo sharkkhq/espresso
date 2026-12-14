@@ -32,6 +32,9 @@ module_version 1, 0, 0
 import "std/mem.asm" as mem
 import "std/fmt_float.asm" as fmtf
 import "std/math_f16.asm" as mf16
+import "std/simd/cpu.asm" as cpu
+import "std/simd/scan.asm" as scan
+import "std/regex.asm" as stdre
 import "espresso/rt.asm" as rt
 import "espresso/core.asm" as core
 import "espresso/str.asm" as jstr
@@ -81,6 +84,13 @@ contract espresso_init
 	stack_net 0
 end
 
+contract _wire_regex_simd
+	inputs    abi.arg0
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
 region rodata
 	emit vm.rodata
 	emit bbin.rodata
@@ -97,18 +107,110 @@ region rodata
 	emit jstr.rodata
 	emit core.rodata
 	emit rt.rodata
+	emit stdre.rodata
+	emit scan.rodata
 end
 
 region text
 
+// Runtime-guarded SIMD prefilter wiring for std/regex (AVX2 / SSE4.1 / SSE2 / NEON)
+align 4
+if_arch x86_64
+_wire_regex_simd:
+	do
+		let cfg @ abi.s0, feats @ abi.s1
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, t0 @ abi.t0
+		frame save abi.lr, abi.s0, abi.s1, align 16
+			cfg := a0
+			invoke cpu.features
+			feats := r0
+			t0 := feats
+			t0 &= cpu.FEAT_AVX2
+			if t0 ~= 0 then
+				a0 := cfg
+				addr @a1, scan.find_byte_avx2
+				addr @a2, scan.find_byte2_avx2
+				addr @a3, scan.find_byte3_avx2
+				invoke stdre.config_set_find_bytes
+				a0 := cfg
+				addr @a1, scan.find_mem_avx2
+				addr @a2, scan.teddy_1mask_avx2
+				addr @a3, scan.teddy_2mask_avx2
+				invoke stdre.config_set_find_multi
+			else
+				a0 := cfg
+				addr @a1, scan.find_byte
+				addr @a2, scan.find_byte2
+				addr @a3, scan.find_byte3
+				invoke stdre.config_set_find_bytes
+				a0 := cfg
+				addr @a1, scan.find_mem
+				a2 = 0
+				a3 = 0
+				t0 := feats
+				t0 &= cpu.FEAT_SSE41
+				if t0 ~= 0 then
+					addr @a2, scan.teddy_1mask_sse41
+					addr @a3, scan.teddy_2mask_sse41
+				end
+				invoke stdre.config_set_find_multi
+			end
+		end
+		ret
+	end
+elseif_arch aarch64
+_wire_regex_simd:
+	do
+		let cfg @ abi.s0
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		frame save abi.lr, abi.s0, align 16
+			cfg := a0
+			a0 := cfg
+			addr @a1, scan.find_byte
+			addr @a2, scan.find_byte2
+			addr @a3, scan.find_byte3
+			invoke stdre.config_set_find_bytes
+			a0 := cfg
+			addr @a1, scan.find_mem
+			addr @a2, scan.teddy_1mask
+			addr @a3, scan.teddy_2mask
+			invoke stdre.config_set_find_multi
+		end
+		ret
+	end
+end
+
 align 4
 espresso_init:
 	do
+		let vm_p @ abi.s0, rc @ abi.s1, cfg_p @ abi.s2
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
-		frame save abi.lr, align 16
+		let r0 @ abi.ret0
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+			vm_p := a0
 			addr @a3, vm.vm_call_trampoline
 			addr @a4, vm.vm_eval_trampoline
 			invoke vm.vm_init
+			rc := r0
+			if rc == ESPRESSO_STATUS_OK then
+				a0 := vm_p
+				invoke core.core_get_re_cfg
+				cfg_p := r0
+				if cfg_p ~= 0 then
+					a0 := cfg_p
+					a1 := vm_p
+					addr @a2, core.raw_alloc_no_gc
+					addr @a3, core.raw_free_sized
+					invoke stdre.config_init
+					a0 := cfg_p
+					addr @a1, core.raw_realloc_no_gc
+					invoke stdre.config_set_realloc
+					a0 := cfg_p
+					invoke _wire_regex_simd
+				end
+			end
+			r0 := rc
 		end
 		ret
 	end
@@ -130,6 +232,14 @@ espresso_init:
 	emit jstr.text
 	emit core.text
 	emit rt.text
+	emit stdre.text
+	emit cpu.text
+	emit scan.text
+	emit scan.text_simd
+	if_arch x86_64
+		emit scan.text_sse41
+		emit scan.text_avx2
+	end
 	emit mf16.text
 	emit fmtf.text
 	emit mem.text
