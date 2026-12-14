@@ -1,0 +1,2501 @@
+// src/core.hydro — Espresso Core: NaN-Boxed Value, Growable Segmented Heap,
+// Tri-Color Mark-Sweep GC (with Shadow Root Stack & Fixed-Point Ephemerons),
+// Latin-1/UTF-16 Interned Strings, Symbols, Core Object/Env/Frame/VmState Types.
+
+module_version 1, 0, 0
+
+import "espresso/rt.asm" as rt
+import "std/mem.asm" as mem
+
+// ============================================================================
+// 1. 8-Byte NaN-Boxed Value Encoding
+// ============================================================================
+// Canonical quiet NaN is 0x7FF8_0000_0000_0000 (+qNaN).
+// Any Value < TAG_BASE (0xFFF9_0000_0000_0000) is an IEEE-754 binary64 number.
+// Tags 0xFFF9..0xFFFF (7 x 48-bit payloads) are disjoint from all valid IEEE-754
+// floats and both x86 (-qNaN 0xFFF8) and AArch64 (+qNaN 0x7FF8) hardware NaNs.
+// EVERY f64 -> Value boundary MUST canonicalize NaN via val_from_f64_bits().
+
+export const VAL_NAN:       u64 = 0x7FF8000000000000
+export const VAL_POS_INF:   u64 = 0x7FF0000000000000
+export const VAL_NEG_INF:   u64 = 0xFFF0000000000000
+export const VAL_POS_ZERO:  u64 = 0x0000000000000000
+export const VAL_NEG_ZERO:  u64 = 0x8000000000000000
+export const VAL_ONE_F64:   u64 = 0x3FF0000000000000
+
+export const TAG_BASE:      u64 = 0xFFF9000000000000
+export const TAG_MASK:      u64 = 0xFFFF000000000000
+export const PTR_MASK:      u64 = 0x0000FFFFFFFFFFFF
+
+export const TAG_SPECIAL:   u64 = 0xFFF9000000000000
+export const TAG_INT32:     u64 = 0xFFFA000000000000
+export const TAG_STRING:    u64 = 0xFFFB000000000000
+export const TAG_SYMBOL:    u64 = 0xFFFC000000000000
+export const TAG_BIGINT:    u64 = 0xFFFD000000000000
+export const TAG_OBJECT:    u64 = 0xFFFE000000000000
+export const TAG_INTERNAL:  u64 = 0xFFFF000000000000
+
+export const VAL_UNDEFINED: u64 = 0xFFF9000000000000
+export const VAL_NULL:      u64 = 0xFFF9000000000001
+export const VAL_FALSE:     u64 = 0xFFF9000000000002
+export const VAL_TRUE:      u64 = 0xFFF9000000000003
+export const VAL_UNINIT:    u64 = 0xFFF9000000000004
+export const VAL_HOLE:      u64 = 0xFFF9000000000005
+export const VAL_EXCEPTION: u64 = 0xFFF9000000000006
+
+// ---- Status / Error Codes ----
+export const STATUS_OK:         i32 = 0
+export const STATUS_SYNTAX_ERR: i32 = 1
+export const STATUS_RUNTIME_ERR: i32 = 2
+export const STATUS_FUEL:       i32 = 3
+export const STATUS_OOM:        i32 = 4
+
+// ---- GC Object Kinds ----
+export const GC_STRING:    u8 = 1
+export const GC_SYMBOL:    u8 = 2
+export const GC_BIGINT:    u8 = 3
+export const GC_OBJECT:    u8 = 4
+export const GC_ENV:       u8 = 5
+export const GC_PROTO:     u8 = 6
+export const GC_PROMISE:   u8 = 7
+export const GC_REGEXP:    u8 = 8
+export const GC_ARRAYBUF:  u8 = 9
+export const GC_MAP:       u8 = 10
+export const GC_SET:       u8 = 11
+export const GC_WEAKMAP:   u8 = 12
+export const GC_WEAKSET:   u8 = 13
+export const GC_WEAKREF:   u8 = 14
+export const GC_FINREG:    u8 = 15
+export const GC_GENERATOR: u8 = 16
+export const GC_MODULE:    u8 = 17
+export const GC_FUNC_DATA: u8 = 18
+export const GC_PROXY:     u8 = 19
+
+// ---- GC Mark States ----
+export const GC_WHITE: u8 = 0
+export const GC_GRAY:  u8 = 1
+export const GC_BLACK: u8 = 2
+
+// ---- String Flags (GcHeader.flags) ----
+export const STR_FLAG_UTF16:    u16 = 1
+export const STR_FLAG_INTERNED: u16 = 2
+export const STR_FLAG_EXTERNAL: u16 = 4
+
+// ---- Symbol Flags (GcHeader.flags) ----
+export const SYM_FLAG_REGISTERED: u16 = 1
+
+// ---- Object Flags (GcHeader.flags) ----
+export const OBJ_FLAG_EXTENSIBLE: u16 = 1
+export const OBJ_FLAG_IS_ARRAY:   u16 = 2
+export const OBJ_FLAG_CALLABLE:   u16 = 4
+export const OBJ_FLAG_CONSTRUCT:  u16 = 8
+
+// ---- Object Class IDs (GcHeader.aux) ----
+export const CLS_ORDINARY:     u32 = 0
+export const CLS_ARRAY:        u32 = 1
+export const CLS_FUNCTION:     u32 = 2
+export const CLS_NATIVE_FN:    u32 = 3
+export const CLS_BOUND_FN:     u32 = 4
+export const CLS_STRING:       u32 = 5
+export const CLS_NUMBER:       u32 = 6
+export const CLS_BOOLEAN:      u32 = 7
+export const CLS_SYMBOL:       u32 = 8
+export const CLS_BIGINT:       u32 = 9
+export const CLS_ERROR:        u32 = 10
+export const CLS_REGEXP:       u32 = 11
+export const CLS_DATE:         u32 = 12
+export const CLS_PROMISE:      u32 = 13
+export const CLS_MAP:          u32 = 14
+export const CLS_SET:          u32 = 15
+export const CLS_WEAKMAP:      u32 = 16
+export const CLS_WEAKSET:      u32 = 17
+export const CLS_WEAKREF:      u32 = 18
+export const CLS_FINREG:       u32 = 19
+export const CLS_ARRAYBUF:     u32 = 20
+export const CLS_SHARED_AB:    u32 = 21
+export const CLS_DATAVIEW:     u32 = 22
+export const CLS_TYPEDARRAY:   u32 = 23
+export const CLS_PROXY:        u32 = 24
+export const CLS_GENERATOR:    u32 = 25
+export const CLS_ASYNC_GEN:    u32 = 26
+export const CLS_ARGUMENTS:    u32 = 27
+export const CLS_ITERATOR:     u32 = 28
+export const CLS_MODULE_NS:    u32 = 29
+
+// ---- Property Descriptor Attributes ----
+export const ATTR_WRITABLE:     u32 = 1
+export const ATTR_ENUMERABLE:   u32 = 2
+export const ATTR_CONFIGURABLE: u32 = 4
+export const ATTR_ACCESSOR:     u32 = 8
+export const ATTR_DELETED:      u32 = 16
+export const ATTR_WEC:          u32 = 7  // writable | enumerable | configurable
+export const ATTR_WC:           u32 = 5  // writable | configurable (methods/builtins)
+export const ATTR_C:            u32 = 4  // configurable only
+
+// ---- Error Kinds (for throw_error) ----
+export const ERR_ERROR:     u32 = 0
+export const ERR_TYPE:      u32 = 1
+export const ERR_REFERENCE: u32 = 2
+export const ERR_RANGE:     u32 = 3
+export const ERR_SYNTAX:    u32 = 4
+export const ERR_URI:       u32 = 5
+export const ERR_EVAL:      u32 = 6
+export const ERR_AGGREGATE: u32 = 7
+
+// ---- Well-Known Symbol Indices ----
+export const WKS_ITERATOR:           u32 = 0
+export const WKS_ASYNC_ITERATOR:     u32 = 1
+export const WKS_TO_PRIMITIVE:       u32 = 2
+export const WKS_TO_STRING_TAG:      u32 = 3
+export const WKS_HAS_INSTANCE:       u32 = 4
+export const WKS_IS_CONCAT_SPREAD:   u32 = 5
+export const WKS_SPECIES:            u32 = 6
+export const WKS_MATCH:              u32 = 7
+export const WKS_MATCH_ALL:          u32 = 8
+export const WKS_REPLACE:            u32 = 9
+export const WKS_SEARCH:             u32 = 10
+export const WKS_SPLIT:              u32 = 11
+export const WKS_UNSCOPABLES:        u32 = 12
+export const WKS_DISPOSE:            u32 = 13
+export const WKS_ASYNC_DISPOSE:      u32 = 14
+export const WKS_COUNT:              u32 = 15
+
+// ---- Proto Flags ----
+export const PROTO_STRICT:       u32 = 1
+export const PROTO_ARROW:        u32 = 2
+export const PROTO_GENERATOR:    u32 = 4
+export const PROTO_ASYNC:        u32 = 8
+export const PROTO_CONSTRUCTOR:  u32 = 16
+export const PROTO_DERIVED_CTOR: u32 = 32
+export const PROTO_HAS_EVAL:     u32 = 64
+export const PROTO_MODULE:       u32 = 128
+
+// ---- Allocator Constants ----
+const BLK_USED:      u64 = 1
+const BLK_PREV_USED: u64 = 2
+const BLK_SIZE_MASK: u64 = 0xFFFFFFFFFFFFFFF0
+const BLK_MIN_SIZE:  u64 = 32
+const NUM_BINS:      u32 = 32
+
+// ============================================================================
+// 2. Core Struct Layouts (all layout=c, compile-time size verified)
+// ============================================================================
+
+export struct BlockHeader
+	size_flags: u64
+	prev_size:  u64
+end
+const assert(sizeof(BlockHeader) == 16)
+
+struct FreeNode
+	next_free: *BlockHeader
+	prev_free: *BlockHeader
+end
+const assert(sizeof(FreeNode) == 16)
+
+export struct HeapSegment
+	next:      *HeapSegment
+	base:      *u8
+	size:      u64
+	from_host: u32
+	pad0:      u32
+end
+const assert(sizeof(HeapSegment) == 32)
+
+export struct GcHeader
+	next:  *GcHeader
+	kind:  u8
+	mark:  u8
+	flags: u16
+	aux:   u32
+end
+const assert(sizeof(GcHeader) == 16)
+
+export struct JsString
+	gc:   GcHeader
+	len:  u32
+	hash: u32
+	data: *u8
+end
+const assert(sizeof(JsString) == 32)
+
+export struct JsSymbol
+	gc:   GcHeader
+	desc: *JsString
+	id:   u64
+end
+const assert(sizeof(JsSymbol) == 32)
+
+export struct JsBigInt
+	gc:    GcHeader
+	limbs: *u32
+	len:   u32
+	cap:   u32
+	neg:   u8
+	pad0:  u8
+	pad1:  u16
+	pad2:  u32
+end
+const assert(sizeof(JsBigInt) == 40)
+
+export struct PropEntry
+	key:    u64
+	val:    u64
+	setter: u64
+	attrs:  u32
+	hash:   u32
+end
+const assert(sizeof(PropEntry) == 32)
+
+export struct JsObject
+	gc:             GcHeader
+	proto:          *JsObject
+	props:          *PropEntry
+	prop_index:     *u32
+	elems:          *u64
+	aux_ptr:        *u8
+	aux_val:        u64
+	prop_len:       u32
+	prop_cap:       u32
+	prop_live:      u32
+	prop_index_cap: u32
+	elem_len:       u32
+	elem_cap:       u32
+	array_length:   u32
+	priv_aux:       u32
+end
+const assert(sizeof(JsObject) == 96)
+
+export struct JsEnv
+	gc:         GcHeader
+	parent:     *JsEnv
+	slots:      *u64
+	names:      **JsString
+	with_obj:   *JsObject
+	slot_count: u32
+	slot_cap:   u32
+	flags:      u32
+	pad0:       u32
+end
+const assert(sizeof(JsEnv) == 64)
+
+export struct TryHandler
+	try_start:   u32
+	try_end:     u32
+	catch_pc:    u32
+	finally_pc:  u32
+	stack_depth: u32
+	env_depth:   u32
+end
+const assert(sizeof(TryHandler) == 24)
+
+export struct JsProto
+	gc:             GcHeader
+	code:           *u8
+	consts:         *u64
+	handlers:       *TryHandler
+	var_names:      **JsString
+	line_table:     *u32
+	name:           *JsString
+	source:         *JsString
+	code_len:       u32
+	code_cap:       u32
+	const_len:      u32
+	const_cap:      u32
+	handler_len:    u32
+	handler_cap:    u32
+	param_count:    u32
+	local_count:    u32
+	env_slot_count: u32
+	flags:          u32
+end
+const assert(sizeof(JsProto) == 112)
+
+export struct JsFuncData
+	gc:          GcHeader
+	proto:       *JsProto
+	env:         *JsEnv
+	home_obj:    *JsObject
+	bound_this:  u64
+	bound_args:  *u64
+	bound_argc:  u32
+	native_id:   u32
+	native_aux:  u64
+	bound_fn:    *JsObject
+end
+const assert(sizeof(JsFuncData) == 80)
+
+export struct JsProxyData
+	gc:      GcHeader
+	target:  *JsObject
+	handler: *JsObject
+	revoked: u32
+	pad0:    u32
+end
+const assert(sizeof(JsProxyData) == 40)
+
+export struct MapEntry
+	key:   u64
+	val:   u64
+	alive: u32
+	hash:  u32
+end
+const assert(sizeof(MapEntry) == 24)
+
+export struct JsMapData
+	gc:      GcHeader
+	entries: *MapEntry
+	index:   *u32
+	len:     u32
+	cap:     u32
+	live:    u32
+	idx_cap: u32
+end
+const assert(sizeof(JsMapData) == 48)
+
+export struct JsWeakRefData
+	gc:     GcHeader
+	target: u64
+end
+const assert(sizeof(JsWeakRefData) == 24)
+
+export struct JsArrayBufData
+	gc:       GcHeader
+	bytes:    *u8
+	byte_len: u64
+	max_len:  u64
+	detached: u32
+	shared:   u32
+end
+const assert(sizeof(JsArrayBufData) == 48)
+
+export struct JsPromiseReaction
+	next:        *JsPromiseReaction
+	on_fulfill:  u64
+	on_reject:   u64
+	child_prom:  *JsObject
+end
+const assert(sizeof(JsPromiseReaction) == 32)
+
+export struct JsPromiseData
+	gc:        GcHeader
+	state:     u32  // 0=pending, 1=fulfilled, 2=rejected
+	handled:   u32
+	result:    u64
+	reactions: *JsPromiseReaction
+end
+const assert(sizeof(JsPromiseData) == 40)
+
+export struct JsJob
+	next:     *JsJob
+	callback: u64
+	arg0:     u64
+	arg1:     u64
+	this_val: u64
+end
+const assert(sizeof(JsJob) == 40)
+
+export struct JsCallFrame
+	func:          *JsObject
+	proto:         *JsProto
+	env:           *JsEnv
+	this_val:      u64
+	new_target:    u64
+	args_obj:      *JsObject
+	pc:            u32
+	stack_base:    u32
+	arg_base:      u32
+	argc:          u32
+	flags:         u32
+	completion_sp: u32
+end
+const assert(sizeof(JsCallFrame) == 72)
+
+export struct CompletionRec
+	kind:       u32  // 0=normal, 1=return, 2=throw, 3=break, 4=continue
+	target_pc:  u32
+	val:        u64
+end
+const assert(sizeof(CompletionRec) == 16)
+
+export struct JsGeneratorData
+	gc:            GcHeader
+	frame:         JsCallFrame
+	saved_stack:   *u64
+	saved_sp:      u32
+	saved_cap:     u32
+	saved_comp:    *CompletionRec
+	saved_comp_n:  u32
+	state:         u32  // 0=suspendedStart, 1=suspendedYield, 2=executing, 3=completed
+	delegate_iter: u64
+	async_prom:    *JsObject
+	is_async:      u32
+	pad0:          u32
+end
+const assert(sizeof(JsGeneratorData) == 144)
+
+// Descriptor passed through rt.call2(vm.call_fn, vm, &desc) for re-entrant JS calls
+export struct CallDesc
+	callee:     u64
+	this_val:   u64
+	new_target: u64
+	argv:       *u64
+	argc:       u32
+	is_ctor:    u32
+end
+const assert(sizeof(CallDesc) == 40)
+
+// Descriptor passed through rt.call2(vm.eval_fn, vm, &desc) for direct/indirect eval
+export struct EvalDesc
+	src_ptr:  *const u8
+	src_len:  u64
+	env:      *JsEnv
+	this_val: u64
+	strict:   u32
+	is_mod:   u32
+end
+const assert(sizeof(EvalDesc) == 40)
+
+// Embedder-owned VM root structure (caller reserves ESPRESSO_VM_SIZE = 768 bytes)
+export struct VmState
+	// ---- Allocator & Heap Segments ----
+	segments:       *HeapSegment
+	bins:           *u64          // array of 32 *BlockHeader pointers (allocated in initial seg)
+	bytes_used:     u64
+	bytes_total:    u64
+	gc_threshold:   u64
+	max_memory:     u64           // 0 = unlimited
+	alloc_pages_fn: u64           // fn(ctx: u64, bytes: u64) -> ptr
+	free_pages_fn:  u64           // fn(ctx: u64, ptr: u64, bytes: u64) -> u64
+	host_ctx:       u64
+
+	// ---- GC State ----
+	gc_objects:     *GcHeader
+	gc_count:       u64
+	gc_disabled:    u32
+	oom_flag:       u32
+	roots:          *u64
+	root_len:       u32
+	root_cap:       u32
+	gray:           **GcHeader
+	gray_len:       u32
+	gray_cap:       u32
+
+	// ---- Interned Strings & Symbols ----
+	intern_buckets: **JsString
+	intern_cap:     u32
+	intern_len:     u32
+	next_sym_id:    u64
+	sym_registry:   *JsObject     // Symbol.for() global registry
+	wks:            **JsSymbol    // array of WKS_COUNT well-known symbols
+
+	// ---- Execution State ----
+	stack:          *u64
+	stack_top:      u32
+	stack_cap:      u32
+	frames:         *JsCallFrame
+	frame_top:      u32
+	frame_cap:      u32
+	comp_stack:     *CompletionRec
+	comp_top:       u32
+	comp_cap:       u32
+
+	// ---- Exception & Fuel ----
+	exception:      u64
+	has_exception:  u32
+	strict_default: u32
+	fuel_limit:     u64           // 0 = unlimited
+	fuel_used:      u64
+
+	// ---- Global Realm & Intrinsic Prototypes ----
+	global_obj:     *JsObject
+	global_env:     *JsEnv
+	obj_proto:      *JsObject
+	fn_proto:       *JsObject
+	arr_proto:      *JsObject
+	str_proto:      *JsObject
+	num_proto:      *JsObject
+	bool_proto:     *JsObject
+	sym_proto:      *JsObject
+	bigint_proto:   *JsObject
+	err_proto:      *JsObject
+	type_err_proto: *JsObject
+	ref_err_proto:  *JsObject
+	rng_err_proto:  *JsObject
+	syn_err_proto:  *JsObject
+	uri_err_proto:  *JsObject
+	eval_err_proto: *JsObject
+	agg_err_proto:  *JsObject
+	regexp_proto:   *JsObject
+	date_proto:     *JsObject
+	prom_proto:     *JsObject
+	map_proto:      *JsObject
+	set_proto:      *JsObject
+	weakmap_proto:  *JsObject
+	weakset_proto:  *JsObject
+	weakref_proto:  *JsObject
+	finreg_proto:   *JsObject
+	ab_proto:       *JsObject
+	dv_proto:       *JsObject
+	ta_proto:       *JsObject
+	gen_proto:      *JsObject
+	async_gen_proto: *JsObject
+	iter_proto:     *JsObject
+
+	// ---- Microtask Job Queue ----
+	job_head:       *JsJob
+	job_tail:       *JsJob
+
+	// ---- Re-entrant VM Trampolines (breaks module DAG cycles) ----
+	call_fn:        u64           // fn(vm: *VmState, desc: *CallDesc) -> Value
+	eval_fn:        u64           // fn(vm: *VmState, desc: *EvalDesc) -> Value
+
+	// ---- Host Hooks & Output Capture ----
+	write_fn:       u64           // fn(ctx: u64, ptr: *const u8, len: u64) -> u64
+	now_ms_fn:      u64           // fn(ctx: u64) -> i64
+	random_fn:      u64           // fn(ctx: u64) -> u64
+	module_load_fn: u64           // fn(ctx: u64, spec_ptr: *const u8, spec_len: u64) -> u64
+	out_buf:        *u8
+	out_len:        u64
+	out_cap:        u64
+
+	// ---- PRNG State (xoshiro256**) ----
+	rng0:           u64
+	rng1:           u64
+	rng2:           u64
+	rng3:           u64
+
+	// ---- Module Cache & Misc ----
+	modules:        *JsObject
+	last_result:    u64
+end
+const assert(sizeof(VmState) <= 768)
+
+export const ESPRESSO_VM_SIZE: u64 = 768
+
+region text
+
+// ============================================================================
+// 3. Value Construction, Canonicalization & Predicates
+// ============================================================================
+
+export function val_from_f64_bits(bits: u64): u64
+	// Canonicalize EVERY NaN (quiet or signaling, pos or neg) to +qNaN (0x7FF8...)
+	// Prevents NaN-boxing type confusion & fneg bit-flip tag forgery.
+	if (bits & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000 then
+		return VAL_NAN
+	end
+	return bits
+end
+
+export function val_from_i32(x: i32): u64
+	return TAG_INT32 | ((x as u32) as u64)
+end
+
+export function val_from_i64(x: i64): u64
+	if x >= -2147483648 and x <= 2147483647 then
+		return val_from_i32(x as i32)
+	end
+	return val_from_f64_bits(rt.f64_from_i64(x))
+end
+
+export function val_from_number_bits(bits: u64): u64
+	local canon = val_from_f64_bits(bits)
+	if canon == VAL_NEG_ZERO then
+		return VAL_NEG_ZERO
+	end
+	if canon == VAL_NAN or canon == VAL_POS_INF or canon == VAL_NEG_INF then
+		return canon
+	end
+	local iv = rt.f64_to_i64(canon)
+	if iv >= -2147483648 and iv <= 2147483647 then
+		if rt.f64_from_i64(iv) == canon then
+			return val_from_i32(iv as i32)
+		end
+	end
+	return canon
+end
+
+export function val_from_bool(b: bool): u64
+	if b then
+		return VAL_TRUE
+	end
+	return VAL_FALSE
+end
+
+export function val_from_str(s: *JsString): u64
+	return TAG_STRING | ((s as u64) & PTR_MASK)
+end
+
+export function val_from_sym(s: *JsSymbol): u64
+	return TAG_SYMBOL | ((s as u64) & PTR_MASK)
+end
+
+export function val_from_bigint(b: *JsBigInt): u64
+	return TAG_BIGINT | ((b as u64) & PTR_MASK)
+end
+
+export function val_from_obj(o: *JsObject): u64
+	return TAG_OBJECT | ((o as u64) & PTR_MASK)
+end
+
+export function val_is_f64(v: u64): bool
+	return v < TAG_BASE
+end
+
+export function val_is_int32(v: u64): bool
+	return (v & TAG_MASK) == TAG_INT32
+end
+
+export function val_is_number(v: u64): bool
+	return v < TAG_BASE or (v & TAG_MASK) == TAG_INT32
+end
+
+export function val_is_bool(v: u64): bool
+	return v == VAL_FALSE or v == VAL_TRUE
+end
+
+export function val_is_str(v: u64): bool
+	return (v & TAG_MASK) == TAG_STRING
+end
+
+export function val_is_sym(v: u64): bool
+	return (v & TAG_MASK) == TAG_SYMBOL
+end
+
+export function val_is_bigint(v: u64): bool
+	return (v & TAG_MASK) == TAG_BIGINT
+end
+
+export function val_is_obj(v: u64): bool
+	return (v & TAG_MASK) == TAG_OBJECT
+end
+
+export function val_is_gc_ptr(v: u64): bool
+	local tag = v & TAG_MASK
+	return tag >= TAG_STRING
+end
+
+export function val_as_i32(v: u64): i32
+	return (v as u32) as i32
+end
+
+export function val_as_f64_bits(v: u64): u64
+	if (v & TAG_MASK) == TAG_INT32 then
+		return rt.f64_from_i64(((v as u32) as i32) as i64)
+	end
+	return v
+end
+
+export function val_as_str(v: u64): *JsString
+	return (v & PTR_MASK) as *JsString
+end
+
+export function val_as_sym(v: u64): *JsSymbol
+	return (v & PTR_MASK) as *JsSymbol
+end
+
+export function val_as_bigint(v: u64): *JsBigInt
+	return (v & PTR_MASK) as *JsBigInt
+end
+
+export function val_as_obj(v: u64): *JsObject
+	return (v & PTR_MASK) as *JsObject
+end
+
+export function val_as_gc(v: u64): *GcHeader
+	return (v & PTR_MASK) as *GcHeader
+end
+
+// ============================================================================
+// 4. Segmented Growable Boundary-Tag Allocator (No Artificial Cap)
+// ============================================================================
+
+function _align16(n: u64): u64
+	return (n + 15) & 0xFFFFFFFFFFFFFFF0
+end
+
+function _bin_index(size: u64): u32
+	if size <= 256 then
+		// Exact 16-byte bins for 32..256 (bins 0..14)
+		local idx = ((size - 32) >> 4) as u32
+		return idx
+	end
+	// Log2 bins 15..31
+	local b: u32 = 15
+	local cur = size >> 8
+	while cur > 1 and b < (NUM_BINS - 1) do
+		cur >>= 1
+		b += 1
+	end
+	return b
+end
+
+function _blk_next(hdr: *BlockHeader): *BlockHeader
+	local sz = hdr.size_flags & BLK_SIZE_MASK
+	return ((hdr as u64) + sz) as *BlockHeader
+end
+
+function _blk_free_node(hdr: *BlockHeader): *FreeNode
+	local p = (hdr as u64) + 16
+	return p as *FreeNode
+end
+
+function _bins_set(vm: *VmState, idx: u32, blk: *BlockHeader)
+	vm.bins[idx as u64] = blk as u64
+end
+
+function _free_list_push(vm: *VmState, blk: *BlockHeader)
+	local sz = blk.size_flags & BLK_SIZE_MASK
+	local idx = _bin_index(sz)
+	local head = vm.bins[idx as u64] as *BlockHeader
+	local node = _blk_free_node(blk)
+	node.next_free = head
+	node.prev_free = 0 as *BlockHeader
+	if (head as u64) ~= 0 then
+		local hnode = _blk_free_node(head)
+		hnode.prev_free = blk
+	end
+	_bins_set(vm, idx, blk)
+end
+
+function _free_list_remove(vm: *VmState, blk: *BlockHeader)
+	local sz = blk.size_flags & BLK_SIZE_MASK
+	local idx = _bin_index(sz)
+	local node = _blk_free_node(blk)
+	local prev = node.prev_free
+	local next = node.next_free
+	if (prev as u64) ~= 0 then
+		local pnode = _blk_free_node(prev)
+		pnode.next_free = next
+	else
+		_bins_set(vm, idx, next)
+	end
+	if (next as u64) ~= 0 then
+		local nnode = _blk_free_node(next)
+		nnode.prev_free = prev
+	end
+	node.next_free = 0 as *BlockHeader
+	node.prev_free = 0 as *BlockHeader
+end
+
+// Initialize a raw memory region as a HeapSegment and insert its usable block
+// into the allocator free lists. Reserves `skip_head` bytes after HeapSegment.
+function _add_segment(vm: *VmState, base: *u8, total_bytes: u64, from_host: u32, skip_head: u64): bool
+	// Ensure entire segment lies within 48-bit canonical pointer range for NaN-boxing
+	local end_addr = (base as u64) + total_bytes
+	if end_addr > PTR_MASK or end_addr < (base as u64) then
+		return false
+	end
+	local seg_hdr_sz = _align16((sizeof(HeapSegment) as u64) + skip_head)
+	// Need at least seg_hdr + 1 usable block (32B) + 1 end sentinel (16B)
+	if total_bytes < seg_hdr_sz + BLK_MIN_SIZE + 16 then
+		return false
+	end
+
+	local seg = base as *HeapSegment
+	seg.next = vm.segments
+	seg.base = base
+	seg.size = total_bytes
+	seg.from_host = from_host
+	seg.pad0 = 0
+	vm.segments = seg
+	vm.bytes_total += total_bytes
+
+	local usable = ((total_bytes - seg_hdr_sz - 16) & BLK_SIZE_MASK)
+	local first = ((base as u64) + seg_hdr_sz) as *BlockHeader
+	first.size_flags = usable | BLK_PREV_USED
+	first.prev_size = 0
+
+	// End sentinel: marked USED, size 0, prev_size = usable
+	local sent = ((first as u64) + usable) as *BlockHeader
+	sent.size_flags = BLK_USED
+	sent.prev_size = usable
+
+	_free_list_push(vm, first)
+	return true
+end
+
+function _try_grow_heap(vm: *VmState, min_block: u64): bool
+	if vm.alloc_pages_fn == 0 then
+		return false
+	end
+	local need = min_block + (sizeof(HeapSegment) as u64) + 64
+	local req = vm.bytes_total
+	if req < 262144 then
+		req = 262144
+	end
+	if req < need then
+		req = need
+	end
+	// Round up to 4096-byte page boundary
+	req = (req + 4095) & 0xFFFFFFFFFFFFF000
+	if vm.max_memory ~= 0 then
+		if vm.bytes_total >= vm.max_memory then
+			return false
+		end
+		if vm.bytes_total + req > vm.max_memory then
+			req = (vm.max_memory - vm.bytes_total) & 0xFFFFFFFFFFFFF000
+			if req < need then
+				return false
+			end
+		end
+	end
+	local raw = rt.call2(vm.alloc_pages_fn, vm.host_ctx, req)
+	if raw == 0 then
+		return false
+	end
+	if not _add_segment(vm, raw as *u8, req, 1, 0) then
+		if vm.free_pages_fn ~= 0 then
+			local _ = rt.call3(vm.free_pages_fn, vm.host_ctx, raw, req)
+		end
+		return false
+	end
+	return true
+end
+
+function _alloc_from_bins(vm: *VmState, need: u64): *u8
+	local start_bin = _bin_index(need)
+	local b = start_bin
+	while b < NUM_BINS do
+		local cur = vm.bins[b as u64] as *BlockHeader
+		while (cur as u64) ~= 0 do
+			local csz = cur.size_flags & BLK_SIZE_MASK
+			if csz >= need then
+				_free_list_remove(vm, cur)
+				local prev_used = cur.size_flags & BLK_PREV_USED
+				local rem = csz - need
+				if rem >= BLK_MIN_SIZE then
+					cur.size_flags = need | BLK_USED | prev_used
+					local split = ((cur as u64) + need) as *BlockHeader
+					split.size_flags = rem | BLK_PREV_USED
+					split.prev_size = 0
+					local after = _blk_next(split)
+					after.prev_size = rem
+					after.size_flags = after.size_flags & (~BLK_PREV_USED)
+					_free_list_push(vm, split)
+					vm.bytes_used += need
+				else
+					cur.size_flags = csz | BLK_USED | prev_used
+					local after = _blk_next(cur)
+					after.size_flags = after.size_flags | BLK_PREV_USED
+					vm.bytes_used += csz
+				end
+				return ((cur as u64) + 16) as *u8
+			end
+			cur = _blk_free_node(cur).next_free
+		end
+		b += 1
+	end
+	return 0 as *u8
+end
+
+export function raw_free(vm: *VmState, ptr: *u8)
+	if (ptr as u64) == 0 then
+		return
+	end
+	local blk = ((ptr as u64) - 16) as *BlockHeader
+	local sz = blk.size_flags & BLK_SIZE_MASK
+	if vm.bytes_used >= sz then
+		vm.bytes_used -= sz
+	else
+		vm.bytes_used = 0
+	end
+	local prev_used = blk.size_flags & BLK_PREV_USED
+
+	// Coalesce with previous physical block if free
+	if prev_used == 0 and blk.prev_size >= BLK_MIN_SIZE then
+		local prev_blk = ((blk as u64) - blk.prev_size) as *BlockHeader
+		_free_list_remove(vm, prev_blk)
+		sz += prev_blk.size_flags & BLK_SIZE_MASK
+		prev_used = prev_blk.size_flags & BLK_PREV_USED
+		blk = prev_blk
+	end
+
+	// Coalesce with next physical block if free (end sentinel has BLK_USED=1)
+	local next_blk = ((blk as u64) + sz) as *BlockHeader
+	if (next_blk.size_flags & BLK_USED) == 0 then
+		_free_list_remove(vm, next_blk)
+		sz += next_blk.size_flags & BLK_SIZE_MASK
+	end
+
+	blk.size_flags = sz | prev_used
+	local after = ((blk as u64) + sz) as *BlockHeader
+	after.prev_size = sz
+	after.size_flags = after.size_flags & (~BLK_PREV_USED)
+	_free_list_push(vm, blk)
+end
+
+// Forward declaration-free GC trigger via raw_alloc
+export function raw_alloc_no_gc(vm: *VmState, bytes: u64): *u8
+	local need = _align16(bytes + 16)
+	if need < BLK_MIN_SIZE then
+		need = BLK_MIN_SIZE
+	end
+	local p = _alloc_from_bins(vm, need)
+	if (p as u64) ~= 0 then
+		return p
+	end
+	if _try_grow_heap(vm, need) then
+		p = _alloc_from_bins(vm, need)
+		if (p as u64) ~= 0 then
+			return p
+		end
+	end
+	return 0 as *u8
+end
+
+export function raw_realloc_no_gc(vm: *VmState, ptr: *u8, old_bytes: u64, new_bytes: u64): *u8
+	if (ptr as u64) == 0 then
+		return raw_alloc_no_gc(vm, new_bytes)
+	end
+	local np = raw_alloc_no_gc(vm, new_bytes)
+	if (np as u64) == 0 then
+		return 0 as *u8
+	end
+	local copy_n = old_bytes
+	if new_bytes < copy_n then
+		copy_n = new_bytes
+	end
+	if copy_n > 0 then
+		mem.copy(np, ptr as *const u8, copy_n as usize)
+	end
+	raw_free(vm, ptr)
+	return np
+end
+
+// ============================================================================
+// 5. Shadow Root Stack & Tri-Color Mark-Sweep GC (with Fixed-Point Ephemerons)
+// ============================================================================
+
+export function gc_root_mark(vm: *VmState): u32
+	return vm.root_len
+end
+
+export function gc_root_restore(vm: *VmState, mark: u32)
+	vm.root_len = mark
+end
+
+export function gc_root_push(vm: *VmState, v: u64)
+	if vm.root_len >= vm.root_cap then
+		local new_cap: u32 = 128
+		if vm.root_cap > 0 then
+			new_cap = vm.root_cap * 2
+		end
+		local np = raw_realloc_no_gc(vm, vm.roots as *u8, (vm.root_cap as u64) * 8, (new_cap as u64) * 8)
+		if (np as u64) == 0 then
+			vm.oom_flag = 1
+			return
+		end
+		vm.roots = np as *u64
+		vm.root_cap = new_cap
+	end
+	vm.roots[vm.root_len as u64] = v
+	vm.root_len += 1
+end
+
+export function gc_root_push_obj(vm: *VmState, obj: *JsObject)
+	if (obj as u64) == 0 then
+		gc_root_push(vm, VAL_NULL)
+		return
+	end
+	gc_root_push(vm, val_from_obj(obj))
+end
+
+export function gc_root_push_str(vm: *VmState, s: *JsString)
+	if (s as u64) == 0 then
+		gc_root_push(vm, VAL_NULL)
+		return
+	end
+	gc_root_push(vm, val_from_str(s))
+end
+
+function _gc_mark_obj(vm: *VmState, hdr: *GcHeader)
+	if (hdr as u64) == 0 then
+		return
+	end
+	if hdr.mark ~= GC_WHITE then
+		return
+	end
+	hdr.mark = GC_GRAY
+	// Leaf objects don't need gray stack entries
+	if hdr.kind == GC_STRING or hdr.kind == GC_BIGINT or hdr.kind == GC_ARRAYBUF or hdr.kind == GC_REGEXP then
+		hdr.mark = GC_BLACK
+		return
+	end
+	if vm.gray_len >= vm.gray_cap then
+		local new_cap: u32 = 256
+		if vm.gray_cap > 0 then
+			new_cap = vm.gray_cap * 2
+		end
+		local np = raw_realloc_no_gc(vm, vm.gray as *u8, (vm.gray_cap as u64) * 8, (new_cap as u64) * 8)
+		if (np as u64) ~= 0 then
+			vm.gray = np as **GcHeader
+			vm.gray_cap = new_cap
+		else
+			// OOM fallback: leave hdr.mark == GC_GRAY; drain loop will scan gc_objects
+			return
+		end
+	end
+	vm.gray[vm.gray_len as u64] = hdr
+	vm.gray_len += 1
+end
+
+function _gc_mark_val(vm: *VmState, v: u64)
+	if val_is_gc_ptr(v) then
+		_gc_mark_obj(vm, val_as_gc(v))
+	end
+end
+
+function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
+	hdr.mark = GC_BLACK
+	local kind = hdr.kind
+	if kind == GC_SYMBOL then
+		local sym = hdr as *JsSymbol
+		_gc_mark_obj(vm, sym.desc as *GcHeader)
+		return
+	end
+	if kind == GC_OBJECT then
+		local obj = hdr as *JsObject
+		_gc_mark_obj(vm, obj.proto as *GcHeader)
+		_gc_mark_val(vm, obj.aux_val)
+		if (obj.props as u64) ~= 0 then
+			for i in 0 ..< (obj.prop_len as u64) do
+				local pe = &obj.props[i]
+				if (pe.attrs & ATTR_DELETED) == 0 then
+					_gc_mark_val(vm, pe.key)
+					_gc_mark_val(vm, pe.val)
+					if (pe.attrs & ATTR_ACCESSOR) ~= 0 then
+						_gc_mark_val(vm, pe.setter)
+					end
+				end
+			end
+		end
+		if (obj.elems as u64) ~= 0 then
+			for i in 0 ..< (obj.elem_len as u64) do
+				_gc_mark_val(vm, obj.elems[i])
+			end
+		end
+		// Class-specific GC payload in aux_ptr
+		local cid = hdr.aux
+		if (obj.aux_ptr as u64) ~= 0 then
+			if cid == CLS_FUNCTION or cid == CLS_NATIVE_FN or cid == CLS_BOUND_FN then
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+			elseif cid == CLS_PROXY or cid == CLS_PROMISE or cid == CLS_MAP or cid == CLS_SET then
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+			elseif cid == CLS_WEAKMAP or cid == CLS_WEAKSET or cid == CLS_WEAKREF or cid == CLS_FINREG then
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+			elseif cid == CLS_ARRAYBUF or cid == CLS_SHARED_AB or cid == CLS_REGEXP then
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+			elseif cid == CLS_GENERATOR or cid == CLS_ASYNC_GEN then
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+			elseif cid == CLS_TYPEDARRAY or cid == CLS_DATAVIEW then
+				// aux_ptr points directly to backing ArrayBuffer JsObject
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+			elseif cid == CLS_ARGUMENTS then
+				// aux_ptr may point to mapped JsEnv
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+			end
+		end
+		return
+	end
+	if kind == GC_ENV then
+		local env = hdr as *JsEnv
+		_gc_mark_obj(vm, env.parent as *GcHeader)
+		_gc_mark_obj(vm, env.with_obj as *GcHeader)
+		if (env.slots as u64) ~= 0 then
+			for i in 0 ..< (env.slot_count as u64) do
+				_gc_mark_val(vm, env.slots[i])
+			end
+		end
+		if (env.names as u64) ~= 0 then
+			for i in 0 ..< (env.slot_count as u64) do
+				_gc_mark_obj(vm, env.names[i] as *GcHeader)
+			end
+		end
+		return
+	end
+	if kind == GC_PROTO then
+		local pr = hdr as *JsProto
+		_gc_mark_obj(vm, pr.name as *GcHeader)
+		_gc_mark_obj(vm, pr.source as *GcHeader)
+		if (pr.consts as u64) ~= 0 then
+			for i in 0 ..< (pr.const_len as u64) do
+				_gc_mark_val(vm, pr.consts[i])
+			end
+		end
+		if (pr.var_names as u64) ~= 0 then
+			local nvars = (pr.local_count + pr.env_slot_count) as u64
+			for i in 0 ..< nvars do
+				_gc_mark_obj(vm, pr.var_names[i] as *GcHeader)
+			end
+		end
+		return
+	end
+	if kind == GC_FUNC_DATA then
+		local fd = hdr as *JsFuncData
+		_gc_mark_obj(vm, fd.proto as *GcHeader)
+		_gc_mark_obj(vm, fd.env as *GcHeader)
+		_gc_mark_obj(vm, fd.home_obj as *GcHeader)
+		_gc_mark_obj(vm, fd.bound_fn as *GcHeader)
+		_gc_mark_val(vm, fd.bound_this)
+		if (fd.bound_args as u64) ~= 0 then
+			for i in 0 ..< (fd.bound_argc as u64) do
+				_gc_mark_val(vm, fd.bound_args[i])
+			end
+		end
+		return
+	end
+	if kind == GC_PROXY then
+		local px = hdr as *JsProxyData
+		_gc_mark_obj(vm, px.target as *GcHeader)
+		_gc_mark_obj(vm, px.handler as *GcHeader)
+		return
+	end
+	if kind == GC_MAP or kind == GC_SET then
+		local md = hdr as *JsMapData
+		if (md.entries as u64) ~= 0 then
+			for i in 0 ..< (md.len as u64) do
+				local me = &md.entries[i]
+				if me.alive ~= 0 then
+					_gc_mark_val(vm, me.key)
+					_gc_mark_val(vm, me.val)
+				end
+			end
+		end
+		return
+	end
+	if kind == GC_PROMISE then
+		local pd = hdr as *JsPromiseData
+		_gc_mark_val(vm, pd.result)
+		local r = pd.reactions
+		while (r as u64) ~= 0 do
+			_gc_mark_val(vm, r.on_fulfill)
+			_gc_mark_val(vm, r.on_reject)
+			_gc_mark_obj(vm, r.child_prom as *GcHeader)
+			r = r.next
+		end
+		return
+	end
+	if kind == GC_GENERATOR then
+		local gd = hdr as *JsGeneratorData
+		_gc_mark_obj(vm, gd.frame.func as *GcHeader)
+		_gc_mark_obj(vm, gd.frame.proto as *GcHeader)
+		_gc_mark_obj(vm, gd.frame.env as *GcHeader)
+		_gc_mark_val(vm, gd.frame.this_val)
+		_gc_mark_val(vm, gd.frame.new_target)
+		_gc_mark_obj(vm, gd.frame.args_obj as *GcHeader)
+		_gc_mark_val(vm, gd.delegate_iter)
+		_gc_mark_obj(vm, gd.async_prom as *GcHeader)
+		if (gd.saved_stack as u64) ~= 0 then
+			for i in 0 ..< (gd.saved_sp as u64) do
+				_gc_mark_val(vm, gd.saved_stack[i])
+			end
+		end
+		if (gd.saved_comp as u64) ~= 0 then
+			for i in 0 ..< (gd.saved_comp_n as u64) do
+				_gc_mark_val(vm, gd.saved_comp[i].val)
+			end
+		end
+		return
+	end
+	// GC_WEAKMAP, GC_WEAKSET, GC_WEAKREF handled in fixed-point ephemeron phase!
+end
+
+function _gc_drain_gray(vm: *VmState)
+	while true do
+		while vm.gray_len > 0 do
+			vm.gray_len -= 1
+			local h = vm.gray[vm.gray_len as u64]
+			_gc_trace_one(vm, h)
+		end
+		// Check for any straggler gray objects (from OOM gray-stack fallback)
+		local found = false
+		local cur = vm.gc_objects
+		while (cur as u64) ~= 0 do
+			if cur.mark == GC_GRAY then
+				_gc_trace_one(vm, cur)
+				found = true
+			end
+			cur = cur.next
+		end
+		if not found and vm.gray_len == 0 then
+			break
+		end
+	end
+end
+
+function _gc_ephemeron_fixpoint(vm: *VmState)
+	// Fixed-point loop: for every marked WeakMap, if a live entry's key is marked
+	// (object or unregistered symbol) and its value is unmarked, mark the value
+	// and drain the gray stack. Repeat until no new objects become marked.
+	while true do
+		local changed = false
+		local cur = vm.gc_objects
+		while (cur as u64) ~= 0 do
+			if cur.mark == GC_BLACK and cur.kind == GC_WEAKMAP then
+				local md = cur as *JsMapData
+				if (md.entries as u64) ~= 0 then
+					for i in 0 ..< (md.len as u64) do
+						local me = &md.entries[i]
+						if me.alive ~= 0 and val_is_gc_ptr(me.key) then
+							local kh = val_as_gc(me.key)
+							if kh.mark ~= GC_WHITE then
+								if val_is_gc_ptr(me.val) then
+									local vh = val_as_gc(me.val)
+									if vh.mark == GC_WHITE then
+										_gc_mark_obj(vm, vh)
+										changed = true
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+			cur = cur.next
+		end
+		if not changed then
+			break
+		end
+		_gc_drain_gray(vm)
+	end
+
+	// Clear dead WeakMap/WeakSet/WeakRef entries before sweep
+	local cur = vm.gc_objects
+	while (cur as u64) ~= 0 do
+		if cur.mark == GC_BLACK then
+			if cur.kind == GC_WEAKMAP or cur.kind == GC_WEAKSET then
+				local md = cur as *JsMapData
+				if (md.entries as u64) ~= 0 then
+					for i in 0 ..< (md.len as u64) do
+						local me = &md.entries[i]
+						if me.alive ~= 0 and val_is_gc_ptr(me.key) then
+							if val_as_gc(me.key).mark == GC_WHITE then
+								me.alive = 0
+								me.key = VAL_UNDEFINED
+								me.val = VAL_UNDEFINED
+								if md.live > 0 then
+									md.live -= 1
+								end
+							end
+						end
+					end
+				end
+			elseif cur.kind == GC_WEAKREF then
+				local wr = cur as *JsWeakRefData
+				if val_is_gc_ptr(wr.target) and val_as_gc(wr.target).mark == GC_WHITE then
+					wr.target = VAL_UNDEFINED
+				end
+			end
+		end
+		cur = cur.next
+	end
+end
+
+function _intern_sweep(vm: *VmState)
+	if (vm.intern_buckets as u64) == 0 or vm.intern_cap == 0 then
+		return
+	end
+	// Rebuild/clear dead interned strings (linear probing requires re-inserting live entries
+	// or clearing unmarked slots — rebuild into a clean pass if any died).
+	local any_dead = false
+	for i in 0 ..< (vm.intern_cap as u64) do
+		local s = vm.intern_buckets[i]
+		if (s as u64) ~= 0 and s.gc.mark == GC_WHITE then
+			any_dead = true
+			break
+		end
+	end
+	if not any_dead then
+		return
+	end
+	// Compact by temporarily storing live strings in-place: rehash using open addressing.
+	// Safe simple approach: mark dead slots as 0, then re-probe subsequent cluster entries.
+	local mask = (vm.intern_cap - 1) as u64
+	for i in 0 ..< (vm.intern_cap as u64) do
+		local s = vm.intern_buckets[i]
+		if (s as u64) ~= 0 and s.gc.mark == GC_WHITE then
+			vm.intern_buckets[i] = 0 as *JsString
+			if vm.intern_len > 0 then
+				vm.intern_len -= 1
+			end
+		end
+	end
+	// Re-insert any displaced entries to maintain linear-probe invariant
+	local tmp = raw_alloc_no_gc(vm, (vm.intern_cap as u64) * 8) as **JsString
+	if (tmp as u64) ~= 0 then
+		mem.zero(tmp as *u8, ((vm.intern_cap as u64) * 8) as usize)
+		for i in 0 ..< (vm.intern_cap as u64) do
+			local s = vm.intern_buckets[i]
+			if (s as u64) ~= 0 then
+				local slot = (s.hash as u64) & mask
+				while (tmp[slot] as u64) ~= 0 do
+					slot = (slot + 1) & mask
+				end
+				tmp[slot] = s
+			end
+		end
+		raw_free(vm, vm.intern_buckets as *u8)
+		vm.intern_buckets = tmp
+	else
+		// OOM fallback: drop intern flags and clear table (strings remain valid GC objects!)
+		for i in 0 ..< (vm.intern_cap as u64) do
+			local s = vm.intern_buckets[i]
+			if (s as u64) ~= 0 then
+				s.gc.flags = s.gc.flags & (~STR_FLAG_INTERNED)
+				vm.intern_buckets[i] = 0 as *JsString
+			end
+		end
+		vm.intern_len = 0
+	end
+end
+
+function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
+	local kind = hdr.kind
+	if kind == GC_STRING then
+		local s = hdr as *JsString
+		if (s.gc.flags & STR_FLAG_EXTERNAL) == 0 and (s.data as u64) ~= 0 then
+			raw_free(vm, s.data)
+		end
+	elseif kind == GC_BIGINT then
+		local b = hdr as *JsBigInt
+		raw_free(vm, b.limbs as *u8)
+	elseif kind == GC_OBJECT then
+		local o = hdr as *JsObject
+		raw_free(vm, o.props as *u8)
+		raw_free(vm, o.prop_index as *u8)
+		raw_free(vm, o.elems as *u8)
+	elseif kind == GC_ENV then
+		local e = hdr as *JsEnv
+		raw_free(vm, e.slots as *u8)
+		raw_free(vm, e.names as *u8)
+	elseif kind == GC_PROTO then
+		local pr = hdr as *JsProto
+		raw_free(vm, pr.code)
+		raw_free(vm, pr.consts as *u8)
+		raw_free(vm, pr.handlers as *u8)
+		raw_free(vm, pr.var_names as *u8)
+		raw_free(vm, pr.line_table as *u8)
+	elseif kind == GC_FUNC_DATA then
+		local fd = hdr as *JsFuncData
+		raw_free(vm, fd.bound_args as *u8)
+	elseif kind == GC_MAP or kind == GC_SET or kind == GC_WEAKMAP or kind == GC_WEAKSET then
+		local md = hdr as *JsMapData
+		raw_free(vm, md.entries as *u8)
+		raw_free(vm, md.index as *u8)
+	elseif kind == GC_ARRAYBUF then
+		local ab = hdr as *JsArrayBufData
+		raw_free(vm, ab.bytes)
+	elseif kind == GC_PROMISE then
+		local pd = hdr as *JsPromiseData
+		local r = pd.reactions
+		while (r as u64) ~= 0 do
+			local nx = r.next
+			raw_free(vm, r as *u8)
+			r = nx
+		end
+	elseif kind == GC_GENERATOR then
+		local gd = hdr as *JsGeneratorData
+		raw_free(vm, gd.saved_stack as *u8)
+		raw_free(vm, gd.saved_comp as *u8)
+	end
+	raw_free(vm, hdr as *u8)
+end
+
+export function gc_collect(vm: *VmState)
+	if vm.gc_disabled ~= 0 then
+		return
+	end
+	vm.gc_count += 1
+	vm.gray_len = 0
+
+	// 1. Mark all roots
+	_gc_mark_obj(vm, vm.global_obj as *GcHeader)
+	_gc_mark_obj(vm, vm.global_env as *GcHeader)
+	_gc_mark_obj(vm, vm.sym_registry as *GcHeader)
+	_gc_mark_obj(vm, vm.modules as *GcHeader)
+	_gc_mark_val(vm, vm.exception)
+	_gc_mark_val(vm, vm.last_result)
+
+	// Intrinsics
+	_gc_mark_obj(vm, vm.obj_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.fn_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.arr_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.str_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.num_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.bool_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.sym_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.bigint_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.err_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.type_err_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.ref_err_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.rng_err_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.syn_err_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.uri_err_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.eval_err_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.agg_err_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.regexp_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.date_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.prom_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.map_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.set_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.weakmap_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.weakset_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.weakref_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.finreg_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.ab_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.dv_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.ta_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.gen_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.async_gen_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.iter_proto as *GcHeader)
+
+	// Well-known symbols
+	if (vm.wks as u64) ~= 0 then
+		for i in 0 ..< (WKS_COUNT as u64) do
+			_gc_mark_obj(vm, vm.wks[i] as *GcHeader)
+		end
+	end
+
+	// Explicit shadow root stack
+	if (vm.roots as u64) ~= 0 then
+		for i in 0 ..< (vm.root_len as u64) do
+			_gc_mark_val(vm, vm.roots[i])
+		end
+	end
+
+	// VM operand stack
+	if (vm.stack as u64) ~= 0 then
+		for i in 0 ..< (vm.stack_top as u64) do
+			_gc_mark_val(vm, vm.stack[i])
+		end
+	end
+
+	// VM call frames
+	if (vm.frames as u64) ~= 0 then
+		for i in 0 ..< (vm.frame_top as u64) do
+			local fr = &vm.frames[i]
+			_gc_mark_obj(vm, fr.func as *GcHeader)
+			_gc_mark_obj(vm, fr.proto as *GcHeader)
+			_gc_mark_obj(vm, fr.env as *GcHeader)
+			_gc_mark_val(vm, fr.this_val)
+			_gc_mark_val(vm, fr.new_target)
+			_gc_mark_obj(vm, fr.args_obj as *GcHeader)
+		end
+	end
+
+	// Completion stack
+	if (vm.comp_stack as u64) ~= 0 then
+		for i in 0 ..< (vm.comp_top as u64) do
+			_gc_mark_val(vm, vm.comp_stack[i].val)
+		end
+	end
+
+	// Pending microtask jobs
+	local job = vm.job_head
+	while (job as u64) ~= 0 do
+		_gc_mark_val(vm, job.callback)
+		_gc_mark_val(vm, job.arg0)
+		_gc_mark_val(vm, job.arg1)
+		_gc_mark_val(vm, job.this_val)
+		job = job.next
+	end
+
+	// 2. Drain gray worklist
+	_gc_drain_gray(vm)
+
+	// 3. Fixed-point ephemeron pass + weak clearing
+	_gc_ephemeron_fixpoint(vm)
+
+	// 4. Sweep weak string intern table BEFORE freeing unmarked strings
+	_intern_sweep(vm)
+
+	// 5. Sweep GC object list
+	local prev = 0 as *GcHeader
+	local cur = vm.gc_objects
+	while (cur as u64) ~= 0 do
+		local nx = cur.next
+		if cur.mark == GC_WHITE then
+			if (prev as u64) ~= 0 then
+				prev.next = nx
+			else
+				vm.gc_objects = nx
+			end
+			_gc_free_obj(vm, cur)
+		else
+			cur.mark = GC_WHITE
+			prev = cur
+		end
+		cur = nx
+	end
+
+	// Adaptive next GC threshold: max(64 KiB, 2 * bytes_used)
+	local next_thresh = vm.bytes_used * 2
+	if next_thresh < 65536 then
+		next_thresh = 65536
+	end
+	vm.gc_threshold = next_thresh
+end
+
+export function raw_alloc(vm: *VmState, bytes: u64): *u8
+	if vm.gc_disabled == 0 and vm.bytes_used >= vm.gc_threshold then
+		gc_collect(vm)
+	end
+	local p = raw_alloc_no_gc(vm, bytes)
+	if (p as u64) ~= 0 then
+		return p
+	end
+	if vm.gc_disabled == 0 then
+		gc_collect(vm)
+		p = raw_alloc_no_gc(vm, bytes)
+		if (p as u64) ~= 0 then
+			return p
+		end
+	end
+	vm.oom_flag = 1
+	return 0 as *u8
+end
+
+export function raw_realloc(vm: *VmState, ptr: *u8, old_bytes: u64, new_bytes: u64): *u8
+	if (ptr as u64) == 0 then
+		return raw_alloc(vm, new_bytes)
+	end
+	local np = raw_alloc(vm, new_bytes)
+	if (np as u64) == 0 then
+		return 0 as *u8
+	end
+	local copy_n = old_bytes
+	if new_bytes < copy_n then
+		copy_n = new_bytes
+	end
+	if copy_n > 0 then
+		mem.copy(np, ptr as *const u8, copy_n as usize)
+	end
+	raw_free(vm, ptr)
+	return np
+end
+
+export function gc_alloc(vm: *VmState, size: u64, kind: u8, flags: u16, aux: u32): *GcHeader
+	local p = raw_alloc(vm, size)
+	if (p as u64) == 0 then
+		return 0 as *GcHeader
+	end
+	mem.zero(p, size as usize)
+	local hdr = p as *GcHeader
+	hdr.next = vm.gc_objects
+	hdr.kind = kind
+	hdr.mark = GC_WHITE
+	hdr.flags = flags
+	hdr.aux = aux
+	vm.gc_objects = hdr
+	return hdr
+end
+
+// ============================================================================
+// 6. Latin-1 / UTF-16 Strings & Interning
+// ============================================================================
+
+export function str_code_unit(s: *JsString, idx: u32): u16
+	if (s.gc.flags & STR_FLAG_UTF16) == 0 then
+		return s.data[idx as u64] as u16
+	end
+	local u16p = s.data as *u16
+	return u16p[idx as u64]
+end
+
+export function hash_latin1(ptr: *const u8, len: u32): u32
+	local h: u32 = 2166136261
+	for i in 0 ..< (len as u64) do
+		h = (h ^ (ptr[i] as u32)) * 16777619
+	end
+	return h
+end
+
+export function hash_utf16(ptr: *const u16, len: u32): u32
+	local h: u32 = 2166136261
+	for i in 0 ..< (len as u64) do
+		h = (h ^ (ptr[i] as u32)) * 16777619
+	end
+	return h
+end
+
+export function str_eq(a: *JsString, b: *JsString): bool
+	if a == b then
+		return true
+	end
+	if a.len ~= b.len or a.hash ~= b.hash then
+		return false
+	end
+	local a16 = (a.gc.flags & STR_FLAG_UTF16) ~= 0
+	local b16 = (b.gc.flags & STR_FLAG_UTF16) ~= 0
+	if not a16 and not b16 then
+		return mem.eq(a.data as *const u8, b.data as *const u8, a.len as usize)
+	end
+	if a16 and b16 then
+		return mem.eq(a.data as *const u8, b.data as *const u8, ((a.len as u64) * 2) as usize)
+	end
+	for i in 0 ..< (a.len as u64) do
+		if str_code_unit(a, i as u32) ~= str_code_unit(b, i as u32) then
+			return false
+		end
+	end
+	return true
+end
+
+export function str_eq_ascii(s: *JsString, ptr: *const u8, len: u32): bool
+	if s.len ~= len then
+		return false
+	end
+	if (s.gc.flags & STR_FLAG_UTF16) == 0 then
+		return mem.eq(s.data as *const u8, ptr, len as usize)
+	end
+	local u16p = s.data as *u16
+	for i in 0 ..< (len as u64) do
+		if u16p[i] ~= (ptr[i] as u16) then
+			return false
+		end
+	end
+	return true
+end
+
+export function str_cmp(a: *JsString, b: *JsString): i32
+	local min_len = a.len
+	if b.len < min_len then
+		min_len = b.len
+	end
+	for i in 0 ..< (min_len as u64) do
+		local ca = str_code_unit(a, i as u32)
+		local cb = str_code_unit(b, i as u32)
+		if ca < cb then
+			return -1
+		elseif ca > cb then
+			return 1
+		end
+	end
+	if a.len < b.len then
+		return -1
+	elseif a.len > b.len then
+		return 1
+	end
+	return 0
+end
+
+export function str_new_latin1(vm: *VmState, ptr: *const u8, len: u32): *JsString
+	local buf = 0 as *u8
+	if len > 0 then
+		buf = raw_alloc(vm, len as u64)
+		if (buf as u64) == 0 then
+			return 0 as *JsString
+		end
+		if (ptr as u64) ~= 0 then
+			mem.copy(buf, ptr, len as usize)
+		end
+	end
+	vm.gc_disabled += 1
+	local s = gc_alloc(vm, sizeof(JsString) as u64, GC_STRING, 0, 0) as *JsString
+	vm.gc_disabled -= 1
+	if (s as u64) == 0 then
+		raw_free(vm, buf)
+		return 0 as *JsString
+	end
+	s.len = len
+	s.data = buf
+	if len > 0 then
+		s.hash = hash_latin1(buf as *const u8, len)
+	else
+		s.hash = 2166136261
+	end
+	return s
+end
+
+export function str_new_utf16(vm: *VmState, ptr: *const u16, len: u32): *JsString
+	// Auto-compact to Latin-1 if all code units <= 0xFF!
+	local need16 = false
+	if (ptr as u64) ~= 0 then
+		for i in 0 ..< (len as u64) do
+			if ptr[i] > 255 then
+				need16 = true
+				break
+			end
+		end
+	else
+		need16 = true
+	end
+	if not need16 then
+		local buf = 0 as *u8
+		if len > 0 then
+			buf = raw_alloc(vm, len as u64)
+			if (buf as u64) == 0 then
+				return 0 as *JsString
+			end
+			for i in 0 ..< (len as u64) do
+				buf[i] = ptr[i] as u8
+			end
+		end
+		vm.gc_disabled += 1
+		local s = gc_alloc(vm, sizeof(JsString) as u64, GC_STRING, 0, 0) as *JsString
+		vm.gc_disabled -= 1
+		if (s as u64) == 0 then
+			raw_free(vm, buf)
+			return 0 as *JsString
+		end
+		s.len = len
+		s.data = buf
+		if len > 0 then
+			s.hash = hash_latin1(buf as *const u8, len)
+		else
+			s.hash = 2166136261
+		end
+		return s
+	end
+
+	local buf = raw_alloc(vm, (len as u64) * 2)
+	if (buf as u64) == 0 then
+		return 0 as *JsString
+	end
+	if (ptr as u64) ~= 0 and len > 0 then
+		mem.copy(buf, ptr as *const u8, ((len as u64) * 2) as usize)
+	end
+	vm.gc_disabled += 1
+	local s = gc_alloc(vm, sizeof(JsString) as u64, GC_STRING, STR_FLAG_UTF16, 0) as *JsString
+	vm.gc_disabled -= 1
+	if (s as u64) == 0 then
+		raw_free(vm, buf)
+		return 0 as *JsString
+	end
+	s.len = len
+	s.data = buf
+	s.hash = hash_utf16(buf as *const u16, len)
+	return s
+end
+
+// Decode UTF-8 (or WTF-8) bytes into a JsString (Latin-1 if ASCII/Latin-1, else UTF-16)
+export function str_new_utf8(vm: *VmState, ptr: *const u8, byte_len: u64): *JsString
+	// Fast path: pure ASCII
+	local ascii = true
+	for i in 0 ..< byte_len do
+		if ptr[i] >= 0x80 then
+			ascii = false
+			break
+		end
+	end
+	if ascii then
+		return str_new_latin1(vm, ptr, byte_len as u32)
+	end
+
+	// Pass 1: count UTF-16 code units and check if all <= 0xFF
+	local u16_len: u32 = 0
+	local all_latin1 = true
+	local i: u64 = 0
+	while i < byte_len do
+		local c0 = ptr[i] as u32
+		if c0 < 0x80 then
+			u16_len += 1
+			i += 1
+		elseif (c0 & 0xE0) == 0xC0 and i + 1 < byte_len then
+			local c1 = ptr[i + 1] as u32
+			local cp = ((c0 & 0x1F) << 6) | (c1 & 0x3F)
+			if cp > 0xFF then
+				all_latin1 = false
+			end
+			u16_len += 1
+			i += 2
+		elseif (c0 & 0xF0) == 0xE0 and i + 2 < byte_len then
+			all_latin1 = false
+			u16_len += 1
+			i += 3
+		elseif (c0 & 0xF8) == 0xF0 and i + 3 < byte_len then
+			all_latin1 = false
+			u16_len += 2
+			i += 4
+		else
+			all_latin1 = false
+			u16_len += 1
+			i += 1
+		end
+	end
+
+	if all_latin1 then
+		local buf = raw_alloc(vm, u16_len as u64)
+		if (buf as u64) == 0 then
+			return 0 as *JsString
+		end
+		local out: u64 = 0
+		i = 0
+		while i < byte_len do
+			local c0 = ptr[i] as u32
+			if c0 < 0x80 then
+				buf[out] = c0 as u8
+				out += 1
+				i += 1
+			else
+				local c1 = ptr[i + 1] as u32
+				buf[out] = (((c0 & 0x1F) << 6) | (c1 & 0x3F)) as u8
+				out += 1
+				i += 2
+			end
+		end
+		vm.gc_disabled += 1
+		local s = gc_alloc(vm, sizeof(JsString) as u64, GC_STRING, 0, 0) as *JsString
+		vm.gc_disabled -= 1
+		if (s as u64) == 0 then
+			raw_free(vm, buf)
+			return 0 as *JsString
+		end
+		s.len = u16_len
+		s.data = buf
+		s.hash = hash_latin1(buf as *const u8, u16_len)
+		return s
+	end
+
+	local buf = raw_alloc(vm, (u16_len as u64) * 2)
+	if (buf as u64) == 0 then
+		return 0 as *JsString
+	end
+	local u16p = buf as *u16
+	local out: u64 = 0
+	i = 0
+	while i < byte_len do
+		local c0 = ptr[i] as u32
+		if c0 < 0x80 then
+			u16p[out] = c0 as u16
+			out += 1
+			i += 1
+		elseif (c0 & 0xE0) == 0xC0 and i + 1 < byte_len then
+			local c1 = ptr[i + 1] as u32
+			u16p[out] = (((c0 & 0x1F) << 6) | (c1 & 0x3F)) as u16
+			out += 1
+			i += 2
+		elseif (c0 & 0xF0) == 0xE0 and i + 2 < byte_len then
+			local c1 = ptr[i + 1] as u32
+			local c2 = ptr[i + 2] as u32
+			u16p[out] = (((c0 & 0x0F) << 12) | ((c1 & 0x3F) << 6) | (c2 & 0x3F)) as u16
+			out += 1
+			i += 3
+		elseif (c0 & 0xF8) == 0xF0 and i + 3 < byte_len then
+			local c1 = ptr[i + 1] as u32
+			local c2 = ptr[i + 2] as u32
+			local c3 = ptr[i + 3] as u32
+			local cp = ((c0 & 0x07) << 18) | ((c1 & 0x3F) << 12) | ((c2 & 0x3F) << 6) | (c3 & 0x3F)
+			local adj = cp - 0x10000
+			u16p[out] = (0xD800 | (adj >> 10)) as u16
+			u16p[out + 1] = (0xDC00 | (adj & 0x3FF)) as u16
+			out += 2
+			i += 4
+		else
+			u16p[out] = 0xFFFD
+			out += 1
+			i += 1
+		end
+	end
+	vm.gc_disabled += 1
+	local s = gc_alloc(vm, sizeof(JsString) as u64, GC_STRING, STR_FLAG_UTF16, 0) as *JsString
+	vm.gc_disabled -= 1
+	if (s as u64) == 0 then
+		raw_free(vm, buf)
+		return 0 as *JsString
+	end
+	s.len = u16_len
+	s.data = buf
+	s.hash = hash_utf16(u16p as *const u16, u16_len)
+	return s
+end
+
+export function str_new_cstr(vm: *VmState, cstr: *const u8): *JsString
+	local n: u64 = 0
+	while cstr[n] ~= 0 do
+		n += 1
+	end
+	return str_new_utf8(vm, cstr, n)
+end
+
+function _intern_grow(vm: *VmState): bool
+	local new_cap: u32 = 256
+	if vm.intern_cap > 0 then
+		new_cap = vm.intern_cap * 2
+	end
+	local nb = raw_alloc_no_gc(vm, (new_cap as u64) * 8) as **JsString
+	if (nb as u64) == 0 then
+		return false
+	end
+	mem.zero(nb as *u8, ((new_cap as u64) * 8) as usize)
+	local mask = (new_cap - 1) as u64
+	if (vm.intern_buckets as u64) ~= 0 then
+		for i in 0 ..< (vm.intern_cap as u64) do
+			local s = vm.intern_buckets[i]
+			if (s as u64) ~= 0 then
+				local slot = (s.hash as u64) & mask
+				while (nb[slot] as u64) ~= 0 do
+					slot = (slot + 1) & mask
+				end
+				nb[slot] = s
+			end
+		end
+		raw_free(vm, vm.intern_buckets as *u8)
+	end
+	vm.intern_buckets = nb
+	vm.intern_cap = new_cap
+	return true
+end
+
+export function str_intern(vm: *VmState, s: *JsString): *JsString
+	if (s as u64) == 0 then
+		return s
+	end
+	if (s.gc.flags & STR_FLAG_INTERNED) ~= 0 then
+		return s
+	end
+	if vm.intern_cap == 0 or (vm.intern_len + 1) * 4 >= vm.intern_cap * 3 then
+		if not _intern_grow(vm) then
+			return s
+		end
+	end
+	local mask = (vm.intern_cap - 1) as u64
+	local slot = (s.hash as u64) & mask
+	while true do
+		local cur = vm.intern_buckets[slot]
+		if (cur as u64) == 0 then
+			vm.intern_buckets[slot] = s
+			vm.intern_len += 1
+			s.gc.flags = s.gc.flags | STR_FLAG_INTERNED
+			return s
+		end
+		if str_eq(cur, s) then
+			return cur
+		end
+		slot = (slot + 1) & mask
+	end
+	return s
+end
+
+export function str_intern_cstr(vm: *VmState, cstr: *const u8): *JsString
+	local n: u32 = 0
+	while cstr[n as u64] ~= 0 do
+		n += 1
+	end
+	// Check intern table first without allocating!
+	if vm.intern_cap > 0 then
+		local h = hash_latin1(cstr, n)
+		local mask = (vm.intern_cap - 1) as u64
+		local slot = (h as u64) & mask
+		while true do
+			local cur = vm.intern_buckets[slot]
+			if (cur as u64) == 0 then
+				break
+			end
+			if cur.hash == h and str_eq_ascii(cur, cstr, n) then
+				return cur
+			end
+			slot = (slot + 1) & mask
+		end
+	end
+	local s = str_new_utf8(vm, cstr, n as u64)
+	if (s as u64) == 0 then
+		return s
+	end
+	return str_intern(vm, s)
+end
+
+// ============================================================================
+// 7. Symbols
+// ============================================================================
+
+export function sym_new(vm: *VmState, desc: *JsString, registered: bool): *JsSymbol
+	local mark = gc_root_mark(vm)
+	gc_root_push_str(vm, desc)
+	local flg: u16 = 0
+	if registered then
+		flg = SYM_FLAG_REGISTERED
+	end
+	local sym = gc_alloc(vm, sizeof(JsSymbol) as u64, GC_SYMBOL, flg, 0) as *JsSymbol
+	gc_root_restore(vm, mark)
+	if (sym as u64) == 0 then
+		return sym
+	end
+	sym.desc = desc
+	vm.next_sym_id += 1
+	sym.id = vm.next_sym_id
+	return sym
+end
+
+// ============================================================================
+// 8. Core Object Allocation & Basic Output / PRNG / Trampolines
+// ============================================================================
+
+export function obj_alloc(vm: *VmState, proto: *JsObject, class_id: u32, extra_flags: u16): *JsObject
+	local mark = gc_root_mark(vm)
+	gc_root_push_obj(vm, proto)
+	local flg = OBJ_FLAG_EXTENSIBLE | extra_flags
+	local obj = gc_alloc(vm, sizeof(JsObject) as u64, GC_OBJECT, flg, class_id) as *JsObject
+	gc_root_restore(vm, mark)
+	if (obj as u64) == 0 then
+		return obj
+	end
+	obj.proto = proto
+	obj.aux_val = VAL_UNDEFINED
+	return obj
+end
+
+export function env_alloc(vm: *VmState, parent: *JsEnv, slot_count: u32): *JsEnv
+	local mark = gc_root_mark(vm)
+	if (parent as u64) ~= 0 then
+		gc_root_push(vm, TAG_INTERNAL | ((parent as u64) & PTR_MASK))
+	end
+	local env = gc_alloc(vm, sizeof(JsEnv) as u64, GC_ENV, 0, 0) as *JsEnv
+	if (env as u64) == 0 then
+		gc_root_restore(vm, mark)
+		return env
+	end
+	env.parent = parent
+	if slot_count > 0 then
+		gc_root_push(vm, TAG_INTERNAL | ((env as u64) & PTR_MASK))
+		local slots = raw_alloc(vm, (slot_count as u64) * 8) as *u64
+		if (slots as u64) == 0 then
+			gc_root_restore(vm, mark)
+			return 0 as *JsEnv
+		end
+		for i in 0 ..< (slot_count as u64) do
+			slots[i] = VAL_UNDEFINED
+		end
+		env.slots = slots
+		env.slot_count = slot_count
+		env.slot_cap = slot_count
+	end
+	gc_root_restore(vm, mark)
+	return env
+end
+
+export function vm_write_out(vm: *VmState, ptr: *const u8, len: u64)
+	if len == 0 then
+		return
+	end
+	if vm.write_fn ~= 0 then
+		local _ = rt.call3(vm.write_fn, vm.host_ctx, ptr as u64, len)
+	end
+	if (vm.out_buf as u64) ~= 0 and vm.out_len < vm.out_cap then
+		local rem = vm.out_cap - vm.out_len
+		local n = len
+		if n > rem then
+			n = rem
+		end
+		local dst = ((vm.out_buf as u64) + vm.out_len) as *u8
+		mem.copy(dst, ptr, n as usize)
+		vm.out_len += n
+	end
+end
+
+// Write a JsString as UTF-8 to output
+export function vm_write_str(vm: *VmState, s: *JsString)
+	if (s as u64) == 0 or s.len == 0 then
+		return
+	end
+	if (s.gc.flags & STR_FLAG_UTF16) == 0 then
+		// Check if pure ASCII
+		local ascii = true
+		for i in 0 ..< (s.len as u64) do
+			if s.data[i] >= 0x80 then
+				ascii = false
+				break
+			end
+		end
+		if ascii then
+			vm_write_out(vm, s.data as *const u8, s.len as u64)
+			return
+		end
+	end
+	// Encode UTF-16 code units to UTF-8 chunk buffer
+	local chunk: [128]u8
+	local pos: u64 = 0
+	local i: u32 = 0
+	while i < s.len do
+		if pos >= 120 then
+			vm_write_out(vm, &chunk[0] as *const u8, pos)
+			pos = 0
+		end
+		local cu = str_code_unit(s, i) as u32
+		if cu < 0x80 then
+			chunk[pos] = cu as u8
+			pos += 1
+			i += 1
+		elseif cu < 0x800 then
+			chunk[pos] = (0xC0 | (cu >> 6)) as u8
+			chunk[pos + 1] = (0x80 | (cu & 0x3F)) as u8
+			pos += 2
+			i += 1
+		elseif cu >= 0xD800 and cu <= 0xDBFF and i + 1 < s.len then
+			local cu2 = str_code_unit(s, i + 1) as u32
+			if cu2 >= 0xDC00 and cu2 <= 0xDFFF then
+				local cp = 0x10000 + (((cu - 0xD800) << 10) | (cu2 - 0xDC00))
+				chunk[pos] = (0xF0 | (cp >> 18)) as u8
+				chunk[pos + 1] = (0x80 | ((cp >> 12) & 0x3F)) as u8
+				chunk[pos + 2] = (0x80 | ((cp >> 6) & 0x3F)) as u8
+				chunk[pos + 3] = (0x80 | (cp & 0x3F)) as u8
+				pos += 4
+				i += 2
+			else
+				chunk[pos] = (0xE0 | (cu >> 12)) as u8
+				chunk[pos + 1] = (0x80 | ((cu >> 6) & 0x3F)) as u8
+				chunk[pos + 2] = (0x80 | (cu & 0x3F)) as u8
+				pos += 3
+				i += 1
+			end
+		else
+			chunk[pos] = (0xE0 | (cu >> 12)) as u8
+			chunk[pos + 1] = (0x80 | ((cu >> 6) & 0x3F)) as u8
+			chunk[pos + 2] = (0x80 | (cu & 0x3F)) as u8
+			pos += 3
+			i += 1
+		end
+	end
+	if pos > 0 then
+		vm_write_out(vm, &chunk[0] as *const u8, pos)
+	end
+end
+
+// xoshiro256** freestanding PRNG (returns uniform u64)
+function _rotl64(x: u64, k: u64): u64
+	return (x << k) | (x >> (64 - k))
+end
+
+export function vm_random_u64(vm: *VmState): u64
+	if vm.random_fn ~= 0 then
+		return rt.call1(vm.random_fn, vm.host_ctx)
+	end
+	local res = _rotl64(vm.rng1 * 5, 7) * 9
+	local t = vm.rng1 << 17
+	vm.rng2 ^= vm.rng0
+	vm.rng3 ^= vm.rng1
+	vm.rng1 ^= vm.rng2
+	vm.rng0 ^= vm.rng3
+	vm.rng2 ^= t
+	vm.rng3 = _rotl64(vm.rng3, 45)
+	return res
+end
+
+export function vm_random_f64_bits(vm: *VmState): u64
+	// Uniform [0, 1) with full 53 bits of IEEE-754 significand
+	local r = vm_random_u64(vm) >> 11
+	local bits = rt.f64_from_u64(r)
+	// Multiply by 2^-53 (0x3CA0000000000000)
+	return rt.f64_mul(bits, 0x3CA0000000000000)
+end
+
+export function vm_now_ms(vm: *VmState): i64
+	if vm.now_ms_fn ~= 0 then
+		return rt.call1(vm.now_ms_fn, vm.host_ctx) as i64
+	end
+	return 0
+end
+
+// Re-entrant JS call trampoline (calls vm.call_fn installed by vm.hydro)
+export function vm_call(vm: *VmState, callee: u64, this_val: u64, argv: *u64, argc: u32): u64
+	if vm.call_fn == 0 then
+		return VAL_EXCEPTION
+	end
+	local desc: CallDesc
+	desc.callee = callee
+	desc.this_val = this_val
+	desc.new_target = VAL_UNDEFINED
+	desc.argv = argv
+	desc.argc = argc
+	desc.is_ctor = 0
+	return rt.call2(vm.call_fn, vm as u64, (&desc) as u64)
+end
+
+export function vm_construct(vm: *VmState, callee: u64, new_target: u64, argv: *u64, argc: u32): u64
+	if vm.call_fn == 0 then
+		return VAL_EXCEPTION
+	end
+	local desc: CallDesc
+	desc.callee = callee
+	desc.this_val = VAL_UNDEFINED
+	desc.new_target = new_target
+	desc.argv = argv
+	desc.argc = argc
+	desc.is_ctor = 1
+	return rt.call2(vm.call_fn, vm as u64, (&desc) as u64)
+end
+
+export function vm_eval_source(vm: *VmState, src_ptr: *const u8, src_len: u64, env: *JsEnv, this_val: u64, strict: u32): u64
+	if vm.eval_fn == 0 then
+		return VAL_EXCEPTION
+	end
+	local desc: EvalDesc
+	desc.src_ptr = src_ptr
+	desc.src_len = src_len
+	desc.env = env
+	desc.this_val = this_val
+	desc.strict = strict
+	desc.is_mod = 0
+	return rt.call2(vm.eval_fn, vm as u64, (&desc) as u64)
+end
+
+// ============================================================================
+// 9. Exception Helpers & Microtask Job Queue
+// ============================================================================
+
+export function vm_throw_val(vm: *VmState, val: u64): u64
+	vm.exception = val
+	vm.has_exception = 1
+	return VAL_EXCEPTION
+end
+
+export function vm_clear_exception(vm: *VmState): u64
+	local v = vm.exception
+	vm.exception = VAL_UNDEFINED
+	vm.has_exception = 0
+	return v
+end
+
+export function vm_enqueue_job(vm: *VmState, callback: u64, this_val: u64, arg0: u64, arg1: u64): bool
+	local mark = gc_root_mark(vm)
+	gc_root_push(vm, callback)
+	gc_root_push(vm, this_val)
+	gc_root_push(vm, arg0)
+	gc_root_push(vm, arg1)
+	local job = raw_alloc(vm, sizeof(JsJob) as u64) as *JsJob
+	gc_root_restore(vm, mark)
+	if (job as u64) == 0 then
+		return false
+	end
+	job.next = 0 as *JsJob
+	job.callback = callback
+	job.this_val = this_val
+	job.arg0 = arg0
+	job.arg1 = arg1
+	if (vm.job_tail as u64) ~= 0 then
+		vm.job_tail.next = job
+		vm.job_tail = job
+	else
+		vm.job_head = job
+		vm.job_tail = job
+	end
+	return true
+end
+
+// ============================================================================
+// 10. Runtime Initialization, Host Hooks & Teardown
+// ============================================================================
+
+function _init_well_known_symbols(vm: *VmState): bool
+	local wks = raw_alloc_no_gc(vm, (WKS_COUNT as u64) * 8) as **JsSymbol
+	if (wks as u64) == 0 then
+		return false
+	end
+	mem.zero(wks as *u8, ((WKS_COUNT as u64) * 8) as usize)
+	vm.wks = wks
+	wks[WKS_ITERATOR as u64]         = sym_new(vm, str_intern_cstr(vm, "Symbol.iterator"), false)
+	wks[WKS_ASYNC_ITERATOR as u64]   = sym_new(vm, str_intern_cstr(vm, "Symbol.asyncIterator"), false)
+	wks[WKS_TO_PRIMITIVE as u64]     = sym_new(vm, str_intern_cstr(vm, "Symbol.toPrimitive"), false)
+	wks[WKS_TO_STRING_TAG as u64]    = sym_new(vm, str_intern_cstr(vm, "Symbol.toStringTag"), false)
+	wks[WKS_HAS_INSTANCE as u64]     = sym_new(vm, str_intern_cstr(vm, "Symbol.hasInstance"), false)
+	wks[WKS_IS_CONCAT_SPREAD as u64] = sym_new(vm, str_intern_cstr(vm, "Symbol.isConcatSpreadable"), false)
+	wks[WKS_SPECIES as u64]          = sym_new(vm, str_intern_cstr(vm, "Symbol.species"), false)
+	wks[WKS_MATCH as u64]            = sym_new(vm, str_intern_cstr(vm, "Symbol.match"), false)
+	wks[WKS_MATCH_ALL as u64]        = sym_new(vm, str_intern_cstr(vm, "Symbol.matchAll"), false)
+	wks[WKS_REPLACE as u64]          = sym_new(vm, str_intern_cstr(vm, "Symbol.replace"), false)
+	wks[WKS_SEARCH as u64]           = sym_new(vm, str_intern_cstr(vm, "Symbol.search"), false)
+	wks[WKS_SPLIT as u64]            = sym_new(vm, str_intern_cstr(vm, "Symbol.split"), false)
+	wks[WKS_UNSCOPABLES as u64]      = sym_new(vm, str_intern_cstr(vm, "Symbol.unscopables"), false)
+	wks[WKS_DISPOSE as u64]          = sym_new(vm, str_intern_cstr(vm, "Symbol.dispose"), false)
+	wks[WKS_ASYNC_DISPOSE as u64]    = sym_new(vm, str_intern_cstr(vm, "Symbol.asyncDispose"), false)
+	return vm.oom_flag == 0
+end
+
+export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
+	mem.zero(vm as *u8, sizeof(VmState))
+	vm.exception = VAL_UNDEFINED
+	vm.last_result = VAL_UNDEFINED
+	vm.gc_threshold = 65536
+	// Default non-zero xoshiro256** seed (can be overridden via random_fn)
+	vm.rng0 = 0x243F6A8885A308D3
+	vm.rng1 = 0x13198A2E03707344
+	vm.rng2 = 0xA4093822299F31D0
+	vm.rng3 = 0x082EFA98EC4E6C89
+
+	// Reserve 256 bytes (32 * 8) right after HeapSegment header for bin heads
+	local bins_bytes: u64 = (NUM_BINS as u64) * 8
+	if heap_bytes < (sizeof(HeapSegment) as u64) + bins_bytes + 64 then
+		return STATUS_OOM
+	end
+	local bins_ptr = ((heap_ptr as u64) + (sizeof(HeapSegment) as u64)) as *u64
+	mem.zero(bins_ptr as *u8, bins_bytes as usize)
+	vm.bins = bins_ptr
+
+	if not _add_segment(vm, heap_ptr, heap_bytes, 0, bins_bytes) then
+		return STATUS_OOM
+	end
+
+	// Initial VM operand stack (256), call frame stack (64), completion stack (32)
+	vm.gc_disabled = 1
+	vm.stack_cap = 256
+	vm.stack = raw_alloc_no_gc(vm, (vm.stack_cap as u64) * 8) as *u64
+	vm.frame_cap = 64
+	vm.frames = raw_alloc_no_gc(vm, (vm.frame_cap as u64) * (sizeof(JsCallFrame) as u64)) as *JsCallFrame
+	vm.comp_cap = 32
+	vm.comp_stack = raw_alloc_no_gc(vm, (vm.comp_cap as u64) * (sizeof(CompletionRec) as u64)) as *CompletionRec
+	if (vm.stack as u64) == 0 or (vm.frames as u64) == 0 or (vm.comp_stack as u64) == 0 then
+		vm.gc_disabled = 0
+		return STATUS_OOM
+	end
+
+	// Core prototype chain & global object
+	vm.obj_proto       = obj_alloc(vm, 0 as *JsObject, CLS_ORDINARY, 0)
+	vm.fn_proto        = obj_alloc(vm, vm.obj_proto, CLS_NATIVE_FN, OBJ_FLAG_CALLABLE)
+	vm.arr_proto       = obj_alloc(vm, vm.obj_proto, CLS_ARRAY, OBJ_FLAG_IS_ARRAY)
+	vm.str_proto       = obj_alloc(vm, vm.obj_proto, CLS_STRING, 0)
+	vm.num_proto       = obj_alloc(vm, vm.obj_proto, CLS_NUMBER, 0)
+	vm.bool_proto      = obj_alloc(vm, vm.obj_proto, CLS_BOOLEAN, 0)
+	vm.sym_proto       = obj_alloc(vm, vm.obj_proto, CLS_SYMBOL, 0)
+	vm.bigint_proto    = obj_alloc(vm, vm.obj_proto, CLS_BIGINT, 0)
+	vm.err_proto       = obj_alloc(vm, vm.obj_proto, CLS_ERROR, 0)
+	vm.type_err_proto  = obj_alloc(vm, vm.err_proto, CLS_ERROR, 0)
+	vm.ref_err_proto   = obj_alloc(vm, vm.err_proto, CLS_ERROR, 0)
+	vm.rng_err_proto   = obj_alloc(vm, vm.err_proto, CLS_ERROR, 0)
+	vm.syn_err_proto   = obj_alloc(vm, vm.err_proto, CLS_ERROR, 0)
+	vm.uri_err_proto   = obj_alloc(vm, vm.err_proto, CLS_ERROR, 0)
+	vm.eval_err_proto  = obj_alloc(vm, vm.err_proto, CLS_ERROR, 0)
+	vm.agg_err_proto   = obj_alloc(vm, vm.err_proto, CLS_ERROR, 0)
+	vm.regexp_proto    = obj_alloc(vm, vm.obj_proto, CLS_REGEXP, 0)
+	vm.date_proto      = obj_alloc(vm, vm.obj_proto, CLS_DATE, 0)
+	vm.prom_proto      = obj_alloc(vm, vm.obj_proto, CLS_PROMISE, 0)
+	vm.map_proto       = obj_alloc(vm, vm.obj_proto, CLS_MAP, 0)
+	vm.set_proto       = obj_alloc(vm, vm.obj_proto, CLS_SET, 0)
+	vm.weakmap_proto   = obj_alloc(vm, vm.obj_proto, CLS_WEAKMAP, 0)
+	vm.weakset_proto   = obj_alloc(vm, vm.obj_proto, CLS_WEAKSET, 0)
+	vm.weakref_proto   = obj_alloc(vm, vm.obj_proto, CLS_WEAKREF, 0)
+	vm.finreg_proto    = obj_alloc(vm, vm.obj_proto, CLS_FINREG, 0)
+	vm.ab_proto        = obj_alloc(vm, vm.obj_proto, CLS_ARRAYBUF, 0)
+	vm.dv_proto        = obj_alloc(vm, vm.obj_proto, CLS_DATAVIEW, 0)
+	vm.ta_proto        = obj_alloc(vm, vm.obj_proto, CLS_TYPEDARRAY, 0)
+	vm.iter_proto      = obj_alloc(vm, vm.obj_proto, CLS_ITERATOR, 0)
+	vm.gen_proto       = obj_alloc(vm, vm.iter_proto, CLS_GENERATOR, 0)
+	vm.async_gen_proto = obj_alloc(vm, vm.obj_proto, CLS_ASYNC_GEN, 0)
+
+	vm.global_obj   = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
+	vm.global_env   = env_alloc(vm, 0 as *JsEnv, 0)
+	vm.sym_registry = obj_alloc(vm, 0 as *JsObject, CLS_ORDINARY, 0)
+	vm.modules      = obj_alloc(vm, 0 as *JsObject, CLS_ORDINARY, 0)
+	if (vm.global_env as u64) ~= 0 then
+		vm.global_env.with_obj = vm.global_obj
+	end
+
+	if not _init_well_known_symbols(vm) then
+		vm.gc_disabled = 0
+		return STATUS_OOM
+	end
+
+	vm.gc_disabled = 0
+	if vm.oom_flag ~= 0 then
+		return STATUS_OOM
+	end
+	return STATUS_OK
+end
+
+export function core_destroy(vm: *VmState)
+	// Free all host-allocated heap segments cleanly
+	local seg = vm.segments
+	while (seg as u64) ~= 0 do
+		local nx = seg.next
+		if seg.from_host ~= 0 and vm.free_pages_fn ~= 0 then
+			local _ = rt.call3(vm.free_pages_fn, vm.host_ctx, seg.base as u64, seg.size)
+		end
+		seg = nx
+	end
+	vm.segments = 0 as *HeapSegment
+end
+
+export function core_set_host_ctx(vm: *VmState, ctx: u64)
+	vm.host_ctx = ctx
+end
+
+export function core_set_page_hooks(vm: *VmState, alloc_fn: u64, free_fn: u64)
+	vm.alloc_pages_fn = alloc_fn
+	vm.free_pages_fn = free_fn
+end
+
+export function core_set_write_hook(vm: *VmState, write_fn: u64)
+	vm.write_fn = write_fn
+end
+
+export function core_set_time_hook(vm: *VmState, now_ms_fn: u64)
+	vm.now_ms_fn = now_ms_fn
+end
+
+export function core_set_random_hook(vm: *VmState, random_fn: u64)
+	vm.random_fn = random_fn
+end
+
+export function core_set_output(vm: *VmState, buf: *u8, cap: u64)
+	vm.out_buf = buf
+	vm.out_len = 0
+	vm.out_cap = cap
+end
+
+export function core_get_output_len(vm: *const VmState): u64
+	return vm.out_len
+end
+
+export function core_set_fuel(vm: *VmState, fuel_limit: u64)
+	vm.fuel_limit = fuel_limit
+	vm.fuel_used = 0
+end
+
+export function core_set_max_memory(vm: *VmState, max_bytes: u64)
+	vm.max_memory = max_bytes
+end
+
+// Grow VM operand stack to accommodate at least `needed` total slots
+export function vm_ensure_stack(vm: *VmState, needed: u32): bool
+	if needed <= vm.stack_cap then
+		return true
+	end
+	local new_cap = vm.stack_cap * 2
+	while new_cap < needed do
+		new_cap *= 2
+	end
+	local np = raw_realloc(vm, vm.stack as *u8, (vm.stack_cap as u64) * 8, (new_cap as u64) * 8)
+	if (np as u64) == 0 then
+		return false
+	end
+	vm.stack = np as *u64
+	vm.stack_cap = new_cap
+	return true
+end
+
+export function vm_ensure_frames(vm: *VmState, needed: u32): bool
+	if needed <= vm.frame_cap then
+		return true
+	end
+	local new_cap = vm.frame_cap * 2
+	while new_cap < needed do
+		new_cap *= 2
+	end
+	local np = raw_realloc(vm, vm.frames as *u8, (vm.frame_cap as u64) * (sizeof(JsCallFrame) as u64), (new_cap as u64) * (sizeof(JsCallFrame) as u64))
+	if (np as u64) == 0 then
+		return false
+	end
+	vm.frames = np as *JsCallFrame
+	vm.frame_cap = new_cap
+	return true
+end
+
+export function vm_ensure_comp(vm: *VmState, needed: u32): bool
+	if needed <= vm.comp_cap then
+		return true
+	end
+	local new_cap = vm.comp_cap * 2
+	while new_cap < needed do
+		new_cap *= 2
+	end
+	local np = raw_realloc(vm, vm.comp_stack as *u8, (vm.comp_cap as u64) * (sizeof(CompletionRec) as u64), (new_cap as u64) * (sizeof(CompletionRec) as u64))
+	if (np as u64) == 0 then
+		return false
+	end
+	vm.comp_stack = np as *CompletionRec
+	vm.comp_cap = new_cap
+	return true
+end
+
+end
