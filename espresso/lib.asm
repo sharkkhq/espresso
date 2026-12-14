@@ -8,6 +8,7 @@
 // hydro: const ESPRESSO_STATUS_RUNTIME_ERR: i32 = 2
 // hydro: const ESPRESSO_STATUS_FUEL: i32 = 3
 // hydro: const ESPRESSO_STATUS_OOM: i32 = 4
+// hydro: const ESPRESSO_VAL_UNDEFINED: u64 = 0xFFF9000000000000
 //
 // hydro: function espresso_init(vm: *u8, heap_ptr: *u8, heap_bytes: u64): i32
 // hydro: function espresso_eval(vm: *u8, src_ptr: *const u8, src_len: u64, strict: u32, is_module: u32): (u64, i32)
@@ -23,6 +24,7 @@
 // hydro: function espresso_set_fuel(vm: *u8, fuel_limit: u64)
 // hydro: function espresso_set_max_memory(vm: *u8, max_bytes: u64)
 // hydro: function espresso_gc_collect(vm: *u8)
+// hydro: function espresso_format_value(vm: *u8, val: u64, dst: *u8, cap: u64): u64
 // hydro: function espresso_format_exception(vm: *u8, dst: *u8, cap: u64): u64
 
 module_version 1, 0, 0
@@ -54,9 +56,11 @@ ESPRESSO_STATUS_SYNTAX_ERR  = 1
 ESPRESSO_STATUS_RUNTIME_ERR = 2
 ESPRESSO_STATUS_FUEL        = 3
 ESPRESSO_STATUS_OOM         = 4
+ESPRESSO_VAL_UNDEFINED      = 0xFFF9000000000000
 
 alias espresso_eval            = vm.vm_eval
 alias espresso_run_jobs        = vm.vm_run_jobs
+alias espresso_format_value    = vm.vm_format_value
 alias espresso_format_exception = vm.vm_format_exception
 alias espresso_destroy         = core.core_destroy
 alias espresso_set_host_ctx    = core.core_set_host_ctx

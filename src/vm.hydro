@@ -2230,6 +2230,8 @@ export function vm_eval(vm: *core.VmState, src_ptr: *const u8, src_len: u64, str
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((proto as u64) & core.PTR_MASK))
 	local base_depth = vm.frame_top
+	local base_sp = vm.stack_top
+	local base_cp = vm.comp_top
 	if not core.vm_ensure_frames(vm, vm.frame_top + 1) then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION, core.STATUS_OOM
@@ -2242,17 +2244,23 @@ export function vm_eval(vm: *core.VmState, src_ptr: *const u8, src_len: u64, str
 	fr.new_target = core.VAL_UNDEFINED
 	fr.args_obj = 0 as *core.JsObject
 	fr.pc = 0
-	fr.arg_base = vm.stack_top
-	fr.stack_base = vm.stack_top
+	fr.arg_base = base_sp
+	fr.stack_base = base_sp
 	fr.argc = 0
-	fr.completion_sp = vm.comp_top
+	fr.completion_sp = base_cp
 	fr.flags = 0
 	vm.frame_top += 1
 
 	local rval, rtag = _vm_run(vm, base_depth)
 	core.gc_root_restore(vm, mark)
 	if rtag == RUN_EXC then
+		// Always unwind VM state cleanly so interactive REPLs recover after fuel/OOM/errors!
+		vm.frame_top = base_depth
+		vm.stack_top = base_sp
+		vm.comp_top = base_cp
 		if vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit then
+			vm.has_exception = 0
+			vm.exception = core.VAL_UNDEFINED
 			return core.VAL_EXCEPTION, core.STATUS_FUEL
 		end
 		if vm.oom_flag ~= 0 then
@@ -2262,10 +2270,44 @@ export function vm_eval(vm: *core.VmState, src_ptr: *const u8, src_len: u64, str
 	end
 	local jrc = vm_run_jobs(vm)
 	if jrc ~= core.STATUS_OK then
+		vm.frame_top = base_depth
+		vm.stack_top = base_sp
+		vm.comp_top = base_cp
 		return core.VAL_EXCEPTION, jrc
 	end
 	vm.last_result = rval
 	return rval, core.STATUS_OK
+end
+
+export function vm_format_value(vm: *core.VmState, val: u64, dst: *u8, cap: u64): u64
+	if cap == 0 then
+		return 0
+	end
+	local s = obj.val_to_string(vm, val)
+	if (s as u64) == 0 or s.len == 0 then
+		return 0
+	end
+	local out: u64 = 0
+	for i in 0 ..< (s.len as u64) do
+		local cu = core.str_code_unit(s, i as u32) as u32
+		if cu < 0x80 then
+			if out + 1 > cap then break end
+			dst[out] = cu as u8
+			out += 1
+		elseif cu < 0x800 then
+			if out + 2 > cap then break end
+			dst[out] = (0xC0 | (cu >> 6)) as u8
+			dst[out + 1] = (0x80 | (cu & 0x3F)) as u8
+			out += 2
+		else
+			if out + 3 > cap then break end
+			dst[out] = (0xE0 | (cu >> 12)) as u8
+			dst[out + 1] = (0x80 | ((cu >> 6) & 0x3F)) as u8
+			dst[out + 2] = (0x80 | (cu & 0x3F)) as u8
+			out += 3
+		end
+	end
+	return out
 end
 
 export function vm_format_exception(vm: *core.VmState, dst: *u8, cap: u64): u64
@@ -2275,17 +2317,7 @@ export function vm_format_exception(vm: *core.VmState, dst: *u8, cap: u64): u64
 	local exc = vm.exception
 	vm.has_exception = 0
 	vm.exception = core.VAL_UNDEFINED
-	local s = obj.val_to_string(vm, exc)
-	if (s as u64) == 0 or s.len == 0 then
-		return 0
-	end
-	local n: u64 = s.len as u64
-	if n > cap then n = cap end
-	for i in 0 ..< n do
-		local cu = core.str_code_unit(s, i as u32)
-		if cu < 0x80 then dst[i] = cu as u8 else dst[i] = 0x3F end
-	end
-	return n
+	return vm_format_value(vm, exc, dst, cap)
 end
 
 end

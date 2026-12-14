@@ -211,6 +211,13 @@ contract vm_eval
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+// hydro: function vm_format_value(vm: *core.VmState, val: u64, dst: *u8, cap: u64): u64
+contract vm_format_value
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
 // hydro: function vm_format_exception(vm: *core.VmState, dst: *u8, cap: u64): u64
 contract vm_format_exception
     inputs    abi.arg0, abi.arg1, abi.arg2
@@ -12313,7 +12320,7 @@ vm_eval:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l6: u64, l8: u64, l11: u64, l12: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l12: u64, l13: u64, l14: u64, e0: u64), align 16
             r_s0 := a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
@@ -12335,7 +12342,7 @@ vm_eval:
             a3 = mem64[stack + frame.l3]
             a4 = mem64[stack + frame.l4]
             invoke comp.compile_source
-            r_s2 := r0
+            mem64[stack + frame.l5] = r0
             mem64[stack + frame.l6] = r1
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
@@ -12357,11 +12364,11 @@ vm_eval:
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
-            r_s3 := t0
+            mem64[stack + frame.l7] = t0
             a0 := r_s0
             movi @t0, 18446462598732840960
             mem64[stack + frame.e0] = t0
-            t0 := r_s2
+            t0 = mem64[stack + frame.l5]
             movi @t1, 281474976710655
             t0 &= t1
             t1 := t0
@@ -12370,7 +12377,11 @@ vm_eval:
             a1 := t0
             invoke core.gc_root_push
             t0 = mem32[r_s0 + 192]
-            mem64[stack + frame.l8] = t0
+            r_s3 := t0
+            t0 = mem32[r_s0 + 176]
+            r_s2 := t0
+            t0 = mem32[r_s0 + 208]
+            r_s4 := t0
             a0 := r_s0
             t0 = mem32[r_s0 + 192]
             t0 += 1
@@ -12382,7 +12393,7 @@ vm_eval:
                 goto .L306
             end
             a0 := r_s0
-            a1 := r_s3
+            a1 = mem64[stack + frame.l7]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             mem64[stack + frame.e0] = t0
@@ -12401,7 +12412,7 @@ vm_eval:
             r_s1 := t0
             t0 = 0
             mem64[r_s1] = t0
-            t0 := r_s2
+            t0 = mem64[stack + frame.l5]
             mem64[r_s1 + 8] = t0
             t0 = mem64[r_s0 + 256]
             mem64[r_s1 + 16] = t0
@@ -12416,13 +12427,13 @@ vm_eval:
             mem64[r_s1 + 40] = t0
             t0 = 0
             mem32[r_s1 + 48] = t0
-            t0 = mem32[r_s0 + 176]
+            t0 := r_s2
             mem32[r_s1 + 56] = t0
-            t0 = mem32[r_s0 + 176]
+            t0 := r_s2
             mem32[r_s1 + 52] = t0
             t0 = 0
             mem32[r_s1 + 60] = t0
-            t0 = mem32[r_s0 + 208]
+            t0 := r_s4
             mem32[r_s1 + 68] = t0
             t0 = 0
             mem32[r_s1 + 64] = t0
@@ -12435,17 +12446,23 @@ vm_eval:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             a0 := r_s0
-            a1 = mem64[stack + frame.l8]
+            a1 := r_s3
             invoke _vm_run
-            r_s4 := r0
+            mem64[stack + frame.l12] = r0
             t0 := r1
             t0:32 := t0:32
-            mem64[stack + frame.l11] = t0
+            mem64[stack + frame.l13] = t0
             a0 := r_s0
-            a1 := r_s3
+            a1 = mem64[stack + frame.l7]
             invoke core.gc_root_restore
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l13]
             if t0 == 1 then
+            t0 := r_s3
+            mem32[r_s0 + 192] = t0
+            t0 := r_s2
+            mem32[r_s0 + 176] = t0
+            t0 := r_s4
+            mem32[r_s0 + 208] = t0
             t0 = mem64[r_s0 + 232]
             if t0 == 0 then
                 goto .L307
@@ -12458,6 +12475,10 @@ vm_eval:
             if t0 <=u t1 then
                 goto .L307
             end
+            t0 = 0
+            mem32[r_s0 + 224] = t0
+            movi @t0, 18444773748872577024
+            mem64[r_s0 + 216] = t0
             movi @t0, 18444773748872577030
             mem64[stack + frame.e0] = t0
             t0 = 3
@@ -12485,23 +12506,196 @@ vm_eval:
             invoke vm_run_jobs
             t0 := r0
             t0 = sext32(t0)
-            mem64[stack + frame.l12] = t0
-            t0 = mem64[stack + frame.l12]
+            mem64[stack + frame.l14] = t0
+            t0 = mem64[stack + frame.l14]
             if t0 ~= 0 then
+            t0 := r_s3
+            mem32[r_s0 + 192] = t0
+            t0 := r_s2
+            mem32[r_s0 + 176] = t0
+            t0 := r_s4
+            mem32[r_s0 + 208] = t0
             movi @t0, 18444773748872577030
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l12]
+            t0 = mem64[stack + frame.l14]
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-            t0 := r_s4
+            t0 = mem64[stack + frame.l12]
             mem64[r_s0 + 640] = t0
-            t0 := r_s4
+            t0 = mem64[stack + frame.l12]
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
+        .ret:
+        end
+        ret
+    end
+
+align 4
+vm_format_value:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l4: u64, e0: u64, e1: u64, e2: u64), align 16
+            mem64[stack + frame.l0] = a0
+            mem64[stack + frame.l1] = a1
+            r_s2 := a2
+            r_s3 := a3
+            if r_s3 == 0 then
+            t0 = 0
+            r0 := t0
+            goto .ret
+            end
+            a0 = mem64[stack + frame.l0]
+            a1 = mem64[stack + frame.l1]
+            invoke obj.val_to_string
+            t0 := r0
+            mem64[stack + frame.l4] = t0
+            t0 = mem64[stack + frame.l4]
+            if t0 == 0 then
+                goto .L309
+            end
+            t0 = mem64[stack + frame.l4]
+            t0 = mem32[t0 + 16]
+            if t0 ~= 0 then
+                goto .L308
+            end
+            .L309:
+            t0 = 0
+            r0 := t0
+            goto .ret
+            .L308:
+            r_s0 = 0
+            t0 = 0
+            r_s4 := t0
+            t0 = mem64[stack + frame.l4]
+            t0 = mem32[t0 + 16]
+            mem64[stack + frame.e0] = t0
+            .L310:
+            t1 = mem64[stack + frame.e0]
+            if r_s4 >=u t1 then
+                goto .L312
+            end
+            a0 = mem64[stack + frame.l4]
+            t0 := r_s4
+            t0:32 := t0:32
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            t0:32 := t0:32
+            r_s1 := t0
+            if r_s1 <u 128 then
+            t0 := r_s0
+            t0 += 1
+            if t0 >u r_s3 then
+            goto .L312
+            end
+            t0 := r_s1
+            t0 = zext8(t0)
+            mem8[r_s2 + r_s0] = t0
+            r_s0 += 1
+            else
+            if r_s1 <u 2048 then
+            t0 := r_s0
+            t0 += 2
+            if t0 >u r_s3 then
+            goto .L312
+            end
+            t0 = 192
+            mem64[stack + frame.e1] = t0
+            t0 := r_s1
+            t0 >>= 6
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 |= t1
+            t0 = zext8(t0)
+            mem8[r_s2 + r_s0] = t0
+            t0 := r_s2
+            mem64[stack + frame.e1] = t0
+            t0 := r_s0
+            t0 += 1
+            t1 = mem64[stack + frame.e1]
+            t0 += t1
+            mem64[stack + frame.e1] = t0
+            t0 = 128
+            mem64[stack + frame.e2] = t0
+            t0 := r_s1
+            t1 = 63
+            t0 &= t1
+            t1 := t0
+            t0 = mem64[stack + frame.e2]
+            t0 |= t1
+            t0 = zext8(t0)
+            t1 = mem64[stack + frame.e1]
+            mem8[t1] = t0
+            r_s0 += 2
+            else
+            t0 := r_s0
+            t0 += 3
+            if t0 >u r_s3 then
+            goto .L312
+            end
+            t0 = 224
+            mem64[stack + frame.e1] = t0
+            t0 := r_s1
+            t0 >>= 12
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            t0 |= t1
+            t0 = zext8(t0)
+            mem8[r_s2 + r_s0] = t0
+            t0 := r_s2
+            mem64[stack + frame.e1] = t0
+            t0 := r_s0
+            t0 += 1
+            t1 = mem64[stack + frame.e1]
+            t0 += t1
+            mem64[stack + frame.e1] = t0
+            t0 = 128
+            mem64[stack + frame.e2] = t0
+            t0 := r_s1
+            t0 >>= 6
+            t1 = 63
+            t0 &= t1
+            t1 := t0
+            t0 = mem64[stack + frame.e2]
+            t0 |= t1
+            t0 = zext8(t0)
+            t1 = mem64[stack + frame.e1]
+            mem8[t1] = t0
+            t0 := r_s2
+            mem64[stack + frame.e1] = t0
+            t0 := r_s0
+            t0 += 2
+            t1 = mem64[stack + frame.e1]
+            t0 += t1
+            mem64[stack + frame.e1] = t0
+            t0 = 128
+            mem64[stack + frame.e2] = t0
+            t0 := r_s1
+            t1 = 63
+            t0 &= t1
+            t1 := t0
+            t0 = mem64[stack + frame.e2]
+            t0 |= t1
+            t0 = zext8(t0)
+            t1 = mem64[stack + frame.e1]
+            mem8[t1] = t0
+            r_s0 += 3
+            end
+            end
+            .L311:
+            r_s4 += 1
+            goto .L310
+            .L312:
+            t0 := r_s0
+            r0 := t0
         .ret:
         end
         ret
@@ -12513,80 +12707,27 @@ vm_format_exception:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l5: u64, e0: u64), align 16
-            r_s4 := a0
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
+            r_s0 := a0
             r_s2 := a1
-            mem64[stack + frame.l2] = a2
-            t0 = mem64[stack + frame.l2]
-            if t0 == 0 then
+            r_s1 := a2
+            if r_s1 == 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-            t0 = mem64[r_s4 + 216]
-            mem64[stack + frame.l3] = t0
-            t0 = 0
-            mem32[r_s4 + 224] = t0
-            movi @t0, 18444773748872577024
-            mem64[r_s4 + 216] = t0
-            a0 := r_s4
-            a1 = mem64[stack + frame.l3]
-            invoke obj.val_to_string
-            t0 := r0
+            t0 = mem64[r_s0 + 216]
             r_s3 := t0
-            t0 := r_s3
-            if t0 == 0 then
-                goto .L309
-            end
-            t0 = mem32[r_s3 + 16]
-            if t0 ~= 0 then
-                goto .L308
-            end
-            .L309:
             t0 = 0
-            r0 := t0
-            goto .ret
-            .L308:
-            t0 = mem32[r_s3 + 16]
-            mem64[stack + frame.l5] = t0
-            t0 = mem64[stack + frame.l5]
-            t1 = mem64[stack + frame.l2]
-            if t0 >u t1 then
-            t0 = mem64[stack + frame.l2]
-            mem64[stack + frame.l5] = t0
-            end
-            t0 = 0
-            r_s0 := t0
-            t0 = mem64[stack + frame.l5]
-            mem64[stack + frame.e0] = t0
-            .L310:
-            t1 = mem64[stack + frame.e0]
-            if r_s0 >=u t1 then
-                goto .L312
-            end
-            a0 := r_s3
-            t0 := r_s0
-            t0:32 := t0:32
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            r_s1 := t0
-            if r_s1 <u 128 then
-            t0 := r_s1
-            t0 = zext8(t0)
-            mem8[r_s2 + r_s0] = t0
-            else
-            t0 = 63
-            mem8[r_s2 + r_s0] = t0
-            end
-            .L311:
-            r_s0 += 1
-            goto .L310
-            .L312:
-            t0 = mem64[stack + frame.l5]
-            r0 := t0
+            mem32[r_s0 + 224] = t0
+            movi @t0, 18444773748872577024
+            mem64[r_s0 + 216] = t0
+            a0 := r_s0
+            a1 := r_s3
+            a2 := r_s2
+            a3 := r_s1
+            invoke vm_format_value
         .ret:
         end
         ret
@@ -12764,5 +12905,5 @@ end
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7d521e20e6a69bafb511a4ee0144b5799754d7e40ef4604a4abb6d6881132bba
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=hydro path=vm.hydro ver=1.0.0 blake3=6fd422db7047ec470c1ce607183839e01e968667155853d166bb79059e31e7a7
+// @hydro-input kind=hydro path=vm.hydro ver=1.0.0 blake3=6792e4d54b20052c222d3bf0f230db0ef1e1396178ac858d423b2b22dda7fd0f
 // @hydro-provenance-end
