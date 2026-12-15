@@ -85,6 +85,7 @@ export const NAT_CONSOLE_COUNT:          u32 = 759
 export const NAT_CONSOLE_COUNT_RESET:    u32 = 760
 export const NAT_CONSOLE_DIR:            u32 = 761
 export const NAT_CONSOLE_TRACE:          u32 = 762
+export const NAT_PERF_TIME_ORIGIN:       u32 = 763
 
 region text
 
@@ -355,6 +356,10 @@ end
 // ============================================================================
 
 function _schedule_timer(vm: *core.VmState, argv: *u64, argc: u32, is_interval: u32): u64
+	local ts = vm.timer_st
+	if (ts as u64) == 0 then
+		return core.val_from_i32(0)
+	end
 	local cb = _arg(argv, argc, 0)
 	if not obj.val_is_callable(cb) then
 		return obj.throw_type_error(vm, "Timer callback must be callable")
@@ -379,9 +384,10 @@ function _schedule_timer(vm: *core.VmState, argv: *u64, argc: u32, is_interval: 
 		end
 	end
 	// HTML5 §8.6 nesting clamp: when nesting >= 5 and delay < 4, clamp to 4ms
-	if vm.timer_nesting >= 5 and delay_ms < 4 then
+	if ts.timer_nesting >= 5 and delay_ms < 4 then
 		delay_ms = 4
 	end
+	local delay_ns: u64 = (delay_ms as u64) * 1000000
 
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, cb)
@@ -405,47 +411,47 @@ function _schedule_timer(vm: *core.VmState, argv: *u64, argc: u32, is_interval: 
 		end
 	end
 
-	// Find inactive slot or grow vm.timers
+	// Find inactive slot or grow ts.timers
 	local slot: i64 = -1
-	if (vm.timers as u64) ~= 0 then
-		for i in 0 ..< (vm.timers_len as u64) do
-			if vm.timers[i].active == 0 then
+	if (ts.timers as u64) ~= 0 then
+		for i in 0 ..< (ts.timers_len as u64) do
+			if ts.timers[i].active == 0 then
 				slot = i as i64
 				break
 			end
 		end
 	end
 	if slot < 0 then
-		if vm.timers_len >= vm.timers_cap then
-			local ncap = vm.timers_cap * 2
+		if ts.timers_len >= ts.timers_cap then
+			local ncap = ts.timers_cap * 2
 			if ncap < 16 then ncap = 16 end
-			local old_b = (vm.timers_cap as u64) * (sizeof(core.JsTimer) as u64)
+			local old_b = (ts.timers_cap as u64) * (sizeof(core.JsTimer) as u64)
 			local new_b = (ncap as u64) * (sizeof(core.JsTimer) as u64)
-			local nt = core.raw_realloc(vm, vm.timers as *u8, old_b, new_b) as *core.JsTimer
+			local nt = core.raw_realloc(vm, ts.timers as *u8, old_b, new_b) as *core.JsTimer
 			if (nt as u64) == 0 then
 				if (t_args as u64) ~= 0 then core.raw_free(vm, t_args as *u8) end
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
-			vm.timers = nt
-			vm.timers_cap = ncap
+			ts.timers = nt
+			ts.timers_cap = ncap
 		end
-		slot = vm.timers_len as i64
-		vm.timers_len += 1
+		slot = ts.timers_len as i64
+		ts.timers_len += 1
 	end
 
-	local tid = vm.next_timer_id
+	local tid = ts.next_timer_id
 	if tid == 0 then tid = 1 end
-	vm.next_timer_id = tid + 1
-	if vm.next_timer_id == 0 then vm.next_timer_id = 1 end
+	ts.next_timer_id = tid + 1
+	if ts.next_timer_id == 0 then ts.next_timer_id = 1 end
 
-	local tm = &vm.timers[slot as u64]
+	local tm = &ts.timers[slot as u64]
 	tm.id = tid
 	tm.active = 1
 	tm.is_interval = is_interval
 	tm.argc = extra_argc
-	tm.fire_at = core.vm_now_ms(vm) + delay_ms
-	tm.interval_ms = delay_ms
+	tm.fire_at_ns = core.vm_mono_ns(vm) + delay_ns
+	tm.interval_ns = delay_ns
 	tm.callback = cb
 	tm.args = t_args
 
@@ -461,12 +467,13 @@ function _clear_timer(vm: *core.VmState, argv: *u64, argc: u32): u64
 	if not ok then
 		return core.VAL_EXCEPTION
 	end
-	if iv <= 0 or (vm.timers as u64) == 0 then
+	local ts = vm.timer_st
+	if iv <= 0 or (ts as u64) == 0 or (ts.timers as u64) == 0 then
 		return core.VAL_UNDEFINED
 	end
 	local tid = iv as u32
-	for i in 0 ..< (vm.timers_len as u64) do
-		local tm = &vm.timers[i]
+	for i in 0 ..< (ts.timers_len as u64) do
+		local tm = &ts.timers[i]
 		if tm.active ~= 0 and tm.id == tid then
 			tm.active = 0
 			if (tm.args as u64) ~= 0 then
@@ -2691,6 +2698,7 @@ export function init_builtin_web(vm: *core.VmState)
 	local perf = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, perf)
 	_add_method(vm, perf, "now", NAT_PERF_NOW, 0)
+	_add_getter(vm, perf, "timeOrigin", NAT_PERF_TIME_ORIGIN, 0)
 	_set_to_string_tag(vm, perf, "Performance")
 	obj.obj_define_cstr(vm, g, "performance", core.val_from_obj(perf), core.ATTR_WC)
 
@@ -3591,15 +3599,30 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		return res
 	end
 
-	// ---- performance.now() ----
+	// ---- performance.now() / performance.timeOrigin ----
 	if nid == NAT_PERF_NOW then
-		local now = core.vm_now_ms(vm)
-		local delta = now - vm.perf_start_ms
-		if delta < vm.perf_last_ms then
-			delta = vm.perf_last_ms
+		local ts = vm.timer_st
+		if (ts as u64) == 0 then
+			return core.val_from_i32(0)
 		end
-		vm.perf_last_ms = delta
-		return core.val_from_i64(delta)
+		local now_ns = core.vm_mono_ns(vm)
+		local delta_ns: u64 = 0
+		if now_ns > ts.perf_start_ns then
+			delta_ns = now_ns - ts.perf_start_ns
+		end
+		if delta_ns < ts.perf_last_ns then
+			delta_ns = ts.perf_last_ns
+		end
+		ts.perf_last_ns = delta_ns
+		local ns_f = rt.f64_from_i64(delta_ns as i64)
+		local ms_f = rt.f64_div(ns_f, 0x412E848000000000)
+		return core.val_from_number_bits(ms_f)
+	elseif nid == NAT_PERF_TIME_ORIGIN then
+		local ts = vm.timer_st
+		if (ts as u64) == 0 then
+			return core.val_from_i32(0)
+		end
+		return core.val_from_i64(ts.perf_origin_ms)
 	end
 
 	// ---- crypto ----

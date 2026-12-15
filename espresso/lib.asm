@@ -18,7 +18,9 @@
 // hydro: function espresso_set_page_hooks(vm: *u8, alloc_fn: u64, free_fn: u64)
 // hydro: function espresso_set_write_hook(vm: *u8, write_fn: u64)
 // hydro: function espresso_set_time_hook(vm: *u8, now_ms_fn: u64)
+// hydro: function espresso_set_mono_clock_hook(vm: *u8, mono_ns_fn: u64)
 // hydro: function espresso_set_sleep_hook(vm: *u8, sleep_fn: u64)
+// hydro: function espresso_set_sleep_ns_hook(vm: *u8, sleep_ns_fn: u64)
 // hydro: function espresso_set_random_hook(vm: *u8, random_fn: u64)
 // hydro: function espresso_set_output(vm: *u8, buf: *u8, cap: u64)
 // hydro: function espresso_get_output_len(vm: *const u8): u64
@@ -75,8 +77,10 @@ alias espresso_destroy         = core.core_destroy
 alias espresso_set_host_ctx    = core.core_set_host_ctx
 alias espresso_set_page_hooks  = core.core_set_page_hooks
 alias espresso_set_write_hook  = core.core_set_write_hook
-alias espresso_set_time_hook   = core.core_set_time_hook
-alias espresso_set_sleep_hook  = core.core_set_sleep_hook
+alias espresso_set_time_hook       = core.core_set_time_hook
+alias espresso_set_mono_clock_hook = core.core_set_mono_clock_hook
+alias espresso_set_sleep_hook      = core.core_set_sleep_hook
+alias espresso_set_sleep_ns_hook   = core.core_set_sleep_ns_hook
 alias espresso_set_random_hook = core.core_set_random_hook
 alias espresso_set_output      = core.core_set_output
 alias espresso_get_output_len  = core.core_get_output_len

@@ -48,8 +48,8 @@ const VM_FUEL_USED:      i32 = 240
 const VM_GLOBAL_OBJ:     i32 = 248
 const VM_GLOBAL_ENV:     i32 = 256
 const VM_LAST_RESULT:    i32 = 648
-const VM_PROTO_EPOCH:    i32 = 740
-const VM_JIT:            i32 = 760
+const VM_PROTO_EPOCH:    i32 = 700
+const VM_JIT:            i32 = 720
 
 const JIT_FRAME_LIMIT:   i32 = 32
 const JIT_MIN_FRAME_TOP: i32 = 36

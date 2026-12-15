@@ -2678,6 +2678,47 @@ let hSum = 0;
 for (let i = 0; i < 100; i++) hSum += helperH(i);
 console.log("helper_h", hSum);
 """),
+    ("hr_perf_now_and_timers", r"""
+const t0 = performance.now();
+const origin = performance.timeOrigin;
+let prev = t0;
+let monotonic = true;
+let sawFrac = false;
+let sink = 0;
+for (let i = 0; i < 2000; i++) {
+  for (let j = 0; j < 200; j++) sink += (j ^ i) & 7;
+  const cur = performance.now();
+  if (cur < prev) monotonic = false;
+  if (Math.floor(cur) !== cur) sawFrac = true;
+  prev = cur;
+  if (sawFrac && i >= 20) break;
+}
+console.log(
+  typeof t0,
+  t0 >= 0,
+  prev >= t0,
+  monotonic,
+  typeof origin,
+  origin > 1500000000000,
+  sawFrac,
+  sink >= 0
+);
+
+const log = [];
+const cancelled = setTimeout(() => log.push("BAD"), 0);
+clearTimeout(cancelled);
+setTimeout((v) => log.push("t0:" + v), 0, "a");
+setTimeout((v) => log.push("t8:" + v), 8, "b");
+let ticks = 0;
+const iv = setInterval(() => {
+  ticks++;
+  log.push("iv:" + ticks);
+  if (ticks >= 2) {
+    clearInterval(iv);
+    console.log(log.join(","));
+  }
+}, 5);
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

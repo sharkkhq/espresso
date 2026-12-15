@@ -4183,9 +4183,10 @@ function _drain_jobs(vm: *core.VmState)
 	end
 	vm.job_head = 0 as *core.JsJob
 	vm.job_tail = 0 as *core.JsJob
-	if (vm.timers as u64) ~= 0 then
-		for i in 0 ..< (vm.timers_len as u64) do
-			local tm = &vm.timers[i]
+	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.timers as u64) ~= 0 then
+		local ts = vm.timer_st
+		for i in 0 ..< (ts.timers_len as u64) do
+			local tm = &ts.timers[i]
 			if tm.active ~= 0 then
 				tm.active = 0
 				if (tm.args as u64) ~= 0 then
@@ -4194,7 +4195,7 @@ function _drain_jobs(vm: *core.VmState)
 				end
 			end
 		end
-		vm.timers_len = 0
+		ts.timers_len = 0
 	end
 end
 
@@ -4247,16 +4248,17 @@ export function vm_run_jobs(vm: *core.VmState): i32
 			end
 		end
 
-		// 2. Find active timer with smallest fire_at
+		// 2. Find active timer with smallest fire_at_ns
 		local best_idx: i64 = -1
-		local min_fire: i64 = 0
-		if (vm.timers as u64) ~= 0 then
-			for i in 0 ..< (vm.timers_len as u64) do
-				local tm = &vm.timers[i]
+		local min_fire_ns: u64 = 0
+		local ts = vm.timer_st
+		if (ts as u64) ~= 0 and (ts.timers as u64) ~= 0 then
+			for i in 0 ..< (ts.timers_len as u64) do
+				local tm = &ts.timers[i]
 				if tm.active ~= 0 then
-					if best_idx < 0 or tm.fire_at < min_fire then
+					if best_idx < 0 or tm.fire_at_ns < min_fire_ns then
 						best_idx = i as i64
-						min_fire = tm.fire_at
+						min_fire_ns = tm.fire_at_ns
 					end
 				end
 			end
@@ -4273,21 +4275,22 @@ export function vm_run_jobs(vm: *core.VmState): i32
 		end
 
 		// 3. Check current time; sleep if earliest timer is in the future
-		local now = core.vm_now_ms(vm)
-		if min_fire > now then
-			if vm.sleep_ms_fn == 0 then
+		local now_ns = core.vm_mono_ns(vm)
+		if min_fire_ns > now_ns then
+			if ts.sleep_ns_fn == 0 and ts.sleep_ms_fn == 0 then
 				// Non-blocking host (e.g. interactive REPL without sleep hook)
 				return core.STATUS_OK
 			end
-			local wait_ms = min_fire - now
+			local wait_ns = min_fire_ns - now_ns
 			if vm.fuel_limit ~= 0 then
-				if wait_ms > 60000 then
+				if wait_ns > 60000000000 then
 					vm.frame_top = base_depth
 					vm.stack_top = base_sp
 					vm.comp_top = base_cp
 					return core.STATUS_FUEL
 				end
-				vm.fuel_used += (wait_ms as u64) * 1000
+				local wait_ms_fuel = (wait_ns + 999999) / 1000000
+				vm.fuel_used += wait_ms_fuel * 1000
 				if vm.fuel_used > vm.fuel_limit then
 					vm.frame_top = base_depth
 					vm.stack_top = base_sp
@@ -4295,17 +4298,22 @@ export function vm_run_jobs(vm: *core.VmState): i32
 					return core.STATUS_FUEL
 				end
 			end
-			local _ = rt.call2(vm.sleep_ms_fn, vm.host_ctx, wait_ms as u64)
+			if ts.sleep_ns_fn ~= 0 then
+				local _ = rt.call2(ts.sleep_ns_fn, vm.host_ctx, wait_ns)
+			else
+				local wait_ms = (wait_ns + 999999) / 1000000
+				local _ = rt.call2(ts.sleep_ms_fn, vm.host_ctx, wait_ms)
+			end
 			continue
 		end
 
 		// 4. Fire earliest ready timer (re-entrancy safe: copy & root BEFORE _call_js!)
-		local tm = &vm.timers[best_idx as u64]
+		local tm = &ts.timers[best_idx as u64]
 		local tid = tm.id
 		local t_cb = tm.callback
 		local t_argc = tm.argc
 		local t_is_int = tm.is_interval
-		local t_int_ms = tm.interval_ms
+		local t_int_ns = tm.interval_ns
 		local args_copy = 0 as *u64
 		if t_is_int == 0 then
 			// One-shot timer: deactivate and take ownership of args BEFORE calling JS
@@ -4334,10 +4342,10 @@ export function vm_run_jobs(vm: *core.VmState): i32
 			end
 		end
 
-		vm.timer_nesting += 1
+		ts.timer_nesting += 1
 		local r = _call_js(vm, t_cb, core.val_from_obj(vm.global_obj), args_copy, t_argc)
-		local nesting_now = vm.timer_nesting
-		vm.timer_nesting -= 1
+		local nesting_now = ts.timer_nesting
+		ts.timer_nesting -= 1
 
 		core.gc_root_restore(vm, tmark)
 		if (args_copy as u64) ~= 0 then
@@ -4358,15 +4366,15 @@ export function vm_run_jobs(vm: *core.VmState): i32
 		end
 
 		// Reschedule interval timer if still active (re-find by tid in case timers realloc'd!)
-		if t_is_int ~= 0 and (vm.timers as u64) ~= 0 then
-			for i in 0 ..< (vm.timers_len as u64) do
-				local itm = &vm.timers[i]
+		if t_is_int ~= 0 and (ts.timers as u64) ~= 0 then
+			for i in 0 ..< (ts.timers_len as u64) do
+				local itm = &ts.timers[i]
 				if itm.active ~= 0 and itm.id == tid then
-					local eff = t_int_ms
-					if nesting_now >= 5 and eff < 4 then
-						eff = 4
+					local eff_ns = t_int_ns
+					if nesting_now >= 5 and eff_ns < 4000000 then
+						eff_ns = 4000000
 					end
-					itm.fire_at = core.vm_now_ms(vm) + eff
+					itm.fire_at_ns = core.vm_mono_ns(vm) + eff_ns
 					break
 				end
 			end

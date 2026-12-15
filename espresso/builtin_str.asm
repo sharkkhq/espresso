@@ -12462,13 +12462,13 @@ _jp_skip_ws:
                 goto .L253
             end
             t0 = mem64[r_s1]
-            t0 = mem64[t0 + 752]
+            t0 = mem64[t0 + 712]
             if t0 == 0 then
                 goto .L253
             end
         // @loc builtin_str.hydro:2276
             t0 = mem64[r_s1]
-            t0 = mem64[t0 + 752]
+            t0 = mem64[t0 + 712]
             a0 := t0
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
@@ -12683,13 +12683,13 @@ _jp_parse_string:
                 goto .L266
             end
             t0 = mem64[r_s0]
-            t0 = mem64[t0 + 744]
+            t0 = mem64[t0 + 704]
             if t0 == 0 then
                 goto .L266
             end
         // @loc builtin_str.hydro:2318
             t0 = mem64[r_s0]
-            t0 = mem64[t0 + 744]
+            t0 = mem64[t0 + 704]
             a0 := t0
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
@@ -13264,13 +13264,13 @@ _jp_parse_string:
                 goto .L278
             end
             t0 = mem64[r_s0]
-            t0 = mem64[t0 + 744]
+            t0 = mem64[t0 + 704]
             if t0 == 0 then
                 goto .L278
             end
         // @loc builtin_str.hydro:2433
             t0 = mem64[r_s0]
-            t0 = mem64[t0 + 744]
+            t0 = mem64[t0 + 704]
             a0 := t0
             t0 = mem64[r_s0 + 16]
             mem64[stack + frame.e0] = t0
@@ -13483,13 +13483,13 @@ _jp_parse_key:
                 goto .L287
             end
             t0 = mem64[r_s1]
-            t0 = mem64[t0 + 744]
+            t0 = mem64[t0 + 704]
             if t0 == 0 then
                 goto .L287
             end
         // @loc builtin_str.hydro:2469
             t0 = mem64[r_s1]
-            t0 = mem64[t0 + 744]
+            t0 = mem64[t0 + 704]
             a0 := t0
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -15588,7 +15588,7 @@ _jp_parse_value_inner:
             else
         // @loc builtin_str.hydro:2915
             t0 = mem64[r_s0]
-            t0 = mem64[t0 + 728]
+            t0 = mem64[t0 + 688]
             if t0 == 0 then
                 goto .L372
             end
@@ -15599,7 +15599,7 @@ _jp_parse_value_inner:
             t0 = mem32[r_s1 + 96]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0]
-            t0 = mem64[t0 + 728]
+            t0 = mem64[t0 + 688]
             t0 = mem32[t0 + 24]
             t1 := t0
             t0 = mem64[stack + frame.e0]
@@ -15608,7 +15608,7 @@ _jp_parse_value_inner:
             end
         // @loc builtin_str.hydro:2916
             t0 = mem64[r_s0]
-            t0 = mem64[t0 + 728]
+            t0 = mem64[t0 + 688]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 96]
@@ -17556,7 +17556,7 @@ _js_emit_quoted_str:
             mem64[stack + frame.l3] = t0
         // @loc builtin_str.hydro:3283
             t0 = mem64[r_s0]
-            t0 = mem64[t0 + 744]
+            t0 = mem64[t0 + 704]
             mem64[stack + frame.l4] = t0
         // @loc builtin_str.hydro:3284
             r_s2 = 0
@@ -18774,7 +18774,7 @@ _js_serialize_prop:
         // @loc builtin_str.hydro:3528
             t0 = mem32[r_s0 + 112]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 740]
+            t0 = mem32[r_s1 + 700]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
@@ -18824,7 +18824,7 @@ _js_serialize_prop:
             mem32[r_s0 + 108] = t0
             .L440:
         // @loc builtin_str.hydro:3534
-            t0 = mem32[r_s1 + 740]
+            t0 = mem32[r_s1 + 700]
             mem32[r_s0 + 112] = t0
             end
         // @loc builtin_str.hydro:3536
@@ -19810,7 +19810,7 @@ _js_serialize_prop:
             t0 &= t1
             if t0 ~= 0 then
         // @loc builtin_str.hydro:3755
-            t0 = mem64[r_s1 + 728]
+            t0 = mem64[r_s1 + 688]
             mem64[stack + frame.l34] = t0
         // @loc builtin_str.hydro:3756
             t0 = mem32[r_s2 + 96]
@@ -30123,7 +30123,7 @@ dispatch_builtin_str:
             addr_stack @t0, frame.l315
             t0 += 112
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 740]
+            t0 = mem32[r_s0 + 700]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_str.hydro:5403
@@ -31405,12 +31405,12 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
 // @hydro-input kind=hydro path=builtin_str.hydro ver=1.0.0 blake3=6a3a43b1c6c3d08f0bf3982c963d564540d20556c462f3ea9eff6315124d39a8
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=d92fe1ac6acb26df29f5acd4a4a58653e7ab64b221590c6152271d304d74c771
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=989d9859b720b8b8ab71762c366260ef8ba1797df980b02146cc72a810d942c8
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=1f6442e8ab1eb7f444e0a75f624f58764a62c40da005b56b585028ebb730a767
-// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=6ef24612ee6ad636133714956ea2fbaa09658e27f924fe7469646f80a0fc498e
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=216752666b314f84edc3b1d7da699a3791e397de1c5d85ac8d9ad32da3043c25
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=43acc5b2460343ec73c5daca6fd8f53b1217a7f993e612c3b5da36f8b504dc53
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=4c0cba05ca249a8e4fe9e6919b74a7c7a8d03688e1109b91d54b8f182405b6c4
+// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=fca2aff2fd2e4a914aa74f7893736e91257b79c61d798c1dcfd733d21aedb549
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=fee68d17c26072aa698b2ef4b708e149e22d3440cb1e02bd4b09118b6fb6a9b4
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=7f5ab4000d6530067052104ec5c475700cb44b2ed4df780a09499aa80f95672e
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=a615e6d26ec938e2819442ef2eab1c13dd8d84add49f08bff15567228ea32191
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace

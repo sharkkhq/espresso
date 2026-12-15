@@ -69,7 +69,21 @@ contract host_now_ms
 	stack_net 0
 end
 
+contract host_mono_ns
+	inputs    abi.arg0
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
 contract host_sleep_ms
+	inputs    abi.arg0, abi.arg1
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract host_sleep_ns
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
 	clobbers  abi.volatile_gp, flags
@@ -275,6 +289,15 @@ host_now_ms:
 	end
 
 align 4
+host_mono_ns:
+	do
+		frame save abi.lr, align 16
+			invoke ostime.clock_monotonic_ns
+		end
+		ret
+	end
+
+align 4
 host_sleep_ms:
 	do
 		let ms @ abi.s0
@@ -291,6 +314,22 @@ host_sleep_ms:
 			a0 := r0
 			a0 += ms
 			invoke ostime.sleep_until_ns
+		.done:
+		end
+		ret
+	end
+
+align 4
+host_sleep_ns:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0
+		frame save abi.lr, align 16
+			if a1 == 0 then
+				r0 = 0
+				goto .done
+			end
+			a0 := a1
+			invoke ostime.sleep_ns
 		.done:
 		end
 		ret
@@ -623,8 +662,16 @@ main:
 			invoke espresso.espresso_set_time_hook
 
 			addr @a0, cli_vm
+			addr @a1, host_mono_ns
+			invoke espresso.espresso_set_mono_clock_hook
+
+			addr @a0, cli_vm
 			addr @a1, host_sleep_ms
 			invoke espresso.espresso_set_sleep_hook
+
+			addr @a0, cli_vm
+			addr @a1, host_sleep_ns
+			invoke espresso.espresso_set_sleep_ns_hook
 
 			addr @a0, cli_vm
 			addr @a1, host_random_u64
