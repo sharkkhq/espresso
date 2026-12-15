@@ -81,6 +81,7 @@ ABD_BYTE_LEN      = core.JsArrayBufData.byte_len
 ABD_DETACHED      = core.JsArrayBufData.detached
 
 // JsEnv / JsString field offsets
+ENV_SLOTS         = core.JsEnv.slots
 ENV_NAMES         = core.JsEnv.names
 ENV_SLOT_COUNT    = core.JsEnv.slot_count
 STR_LEN           = core.JsString.len
@@ -1264,63 +1265,80 @@ vm_fast_run:
 			if a1 ~= a2 then
 				goto .sync_slow
 			end
-			t0 = mem16[ip + 4]
-			a2 = 0xFFFF
-			if t0 == a2 then
-				goto .sync_slow
-			end
-			t1 = mem64[pr + PR_IC_SLOTS]
-			if t1 == 0 then
-				goto .sync_slow
-			end
-			t0 = mem16[t1 + t0 * 2]
-			if t0 == a2 then
-				goto .sync_slow
-			end
-			a3 = mem64[vm_p + VM_GLOBAL_OBJ]
-			if a3 == 0 then
-				goto .sync_slow
-			end
-			t1 = mem32[a3 + OBJ_PROP_LEN]
-			if t0 >=u t1 then
-				goto .sync_slow
-			end
-			t0 <<= 5
-			t1 = mem64[a3 + OBJ_PROPS]
-			t1 += t0
 			t0 = mem32[ip]
 			a3 = mem64[pr + PR_CONSTS]
 			a3 = mem64[a3 + t0 * 8]
+			// Check global_env lexical bindings first (handles top-level let/const directly!)
+			a2 = mem32[a1 + ENV_SLOT_COUNT]
+			if a2 ~= 0 then
+				t1 = a3
+				t1 <<= 16
+				t1 >>= 16
+				a0 = mem64[a1 + ENV_NAMES]
+				t0 = 0
+				while t0 <u a2 do
+					a3 = mem64[a0 + t0 * 8]
+					if a3 == t1 then
+						a0 = mem64[a1 + ENV_SLOTS]
+						t0 = mem64[a0 + t0 * 8]
+						movi @t1, core.VAL_UNINIT
+						if t0 == t1 then
+							goto .op_28_slow
+						end
+						mem64[stk] = t0
+						stk += 8
+						ip += 6
+						goto .dispatch
+					end
+					if a3 ~= 0 then
+						a3 = mem32[a3 + STR_HASH]
+						mem64[stack + frame.save_op] = t0
+						t0 = mem32[t1 + STR_HASH]
+						if a3 == t0 then
+							goto .op_28_slow
+						end
+						t0 = mem64[stack + frame.save_op]
+					end
+					t0 += 1
+				end
+				// Restore a3 = key_val (consts[kc])
+				t0 = mem32[ip]
+				a3 = mem64[pr + PR_CONSTS]
+				a3 = mem64[a3 + t0 * 8]
+			end
+			t0 = mem16[ip + 4]
+			a2 = 0xFFFF
+			if t0 == a2 then
+				goto .op_28_slow
+			end
+			t1 = mem64[pr + PR_IC_SLOTS]
+			if t1 == 0 then
+				goto .op_28_slow
+			end
+			t0 = mem16[t1 + t0 * 2]
+			if t0 == a2 then
+				goto .op_28_slow
+			end
+			a1 = mem64[vm_p + VM_GLOBAL_OBJ]
+			if a1 == 0 then
+				goto .op_28_slow
+			end
+			t1 = mem32[a1 + OBJ_PROP_LEN]
+			if t0 >=u t1 then
+				goto .op_28_slow
+			end
+			t0 <<= 5
+			t1 = mem64[a1 + OBJ_PROPS]
+			t1 += t0
 			t0 = mem64[t1 + PE_KEY]
 			if t0 ~= a3 then
-				goto .sync_slow
+				goto .op_28_slow
 			end
 			t0 = mem32[t1 + PE_ATTRS]
 			a2 = ATTR_GET_REJECT
 			t0 &= a2
 			if t0 ~= 0 then
-				goto .sync_slow
-			end
-			a2 = mem32[a1 + ENV_SLOT_COUNT]
-			if a2 ~= 0 then
-				a3 <<= 16
-				a3 >>= 16
-				a1 = mem64[a1 + ENV_NAMES]
-				t0 = mem32[a3 + STR_HASH]
-				while a2 ~= 0 do
-					a0 = mem64[a1]
-					if a0 ~= 0 then
-						if a0 == a3 then
-							goto .op_28_slow
-						end
-						a0 = mem32[a0 + STR_HASH]
-						if a0 == t0 then
-							goto .op_28_slow
-						end
-					end
-					a1 += 8
-					a2 -= 1
-				end
+				goto .op_28_slow
 			end
 			t0 = mem64[t1 + PE_VAL]
 			mem64[stk] = t0

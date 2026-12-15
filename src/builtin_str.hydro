@@ -1939,6 +1939,36 @@ function _jp_parse_string(jp: *JsonParser): *core.JsString
 		return 0 as *core.JsString
 	end
 	jp.pos += 1
+	// Fast Latin-1 unescaped string slice (avoids U16Buf alloc/copy/free)
+	if (src.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		local start = jp.pos
+		local i = start
+		local data = src.data
+		while i < slen do
+			local b = data[i as u64]
+			if b == 0x22 then
+				jp.pos = i + 1
+				local n = i - start
+				local res = 0 as *core.JsString
+				if n == 0 then
+					res = jstr.str_empty(jp.vm)
+				else
+					res = core.str_new_latin1(jp.vm, ((data as u64) + (start as u64)) as *const u8, n)
+				end
+				if (res as u64) == 0 then
+					jp.err = 1
+				end
+				return res
+			elseif b == 0x5C or b < 0x20 then
+				break
+			end
+			i += 1
+		end
+		if i >= slen then
+			jp.err = 1
+			return 0 as *core.JsString
+		end
+	end
 	local ub: U16Buf
 	_u16b_init(&ub, jp.vm)
 	while jp.pos < slen do
@@ -2444,6 +2474,61 @@ end
 // ES2019 QuoteJSONString: escapes quotes, backslashes, control chars < 0x20,
 // and lone surrogates (0xD800..0xDFFF) as \ud800..\udfff.
 function _js_emit_quoted_str(ub: *U16Buf, s: *core.JsString)
+	if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		local slen = s.len
+		if not _u16b_reserve(ub, slen + 2) then
+			return
+		end
+		local dst = ub.data
+		local out_len = ub.len
+		dst[out_len as u64] = 0x22
+		out_len += 1
+		local src = s.data
+		local i: u32 = 0
+		while i < slen do
+			local b = src[i as u64]
+			if b >= 0x20 and b ~= 0x22 and b ~= 0x5C then
+				dst[out_len as u64] = b as u16
+				out_len += 1
+				i += 1
+			else
+				ub.len = out_len
+				if b == 0x22 then
+					_u16b_push(ub, 0x5C)
+					_u16b_push(ub, 0x22)
+				elseif b == 0x5C then
+					_u16b_push(ub, 0x5C)
+					_u16b_push(ub, 0x5C)
+				elseif b == 0x08 then
+					_u16b_push(ub, 0x5C)
+					_u16b_push(ub, 0x62)
+				elseif b == 0x0C then
+					_u16b_push(ub, 0x5C)
+					_u16b_push(ub, 0x66)
+				elseif b == 0x0A then
+					_u16b_push(ub, 0x5C)
+					_u16b_push(ub, 0x6E)
+				elseif b == 0x0D then
+					_u16b_push(ub, 0x5C)
+					_u16b_push(ub, 0x72)
+				elseif b == 0x09 then
+					_u16b_push(ub, 0x5C)
+					_u16b_push(ub, 0x74)
+				else
+					_js_emit_u_escape(ub, b as u16)
+				end
+				i += 1
+				if not _u16b_reserve(ub, (slen - i) + 1) then
+					return
+				end
+				dst = ub.data
+				out_len = ub.len
+			end
+		end
+		dst[out_len as u64] = 0x22
+		ub.len = out_len + 1
+		return
+	end
 	_u16b_push(ub, 0x22)
 	local i: u32 = 0
 	while i < s.len do
@@ -2726,6 +2811,108 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 		end
 
 		// Plain object
+		// Fast path: ordinary object with no dense elements and no replacer prop_list
+		if vo.gc.aux == core.CLS_ORDINARY and vo.elem_len == 0 and (st.prop_list as u64) == 0 then
+			if vo.prop_len == 0 then
+				_u16b_push_cstr(&st.buf, "{}")
+				_js_pop_stack(st)
+				core.gc_root_restore(vm, mark)
+				return true
+			end
+			if (vo.props as u64) ~= 0 then
+				local fast_props = true
+				local snap_len = vo.prop_len
+				for i in 0 ..< (snap_len as u64) do
+					local pe = &vo.props[i]
+					if (pe.attrs & core.ATTR_DELETED) == 0 and (pe.attrs & core.ATTR_ENUMERABLE) ~= 0 and core.val_is_str(pe.key) then
+						local ks = core.val_as_str(pe.key)
+						if ks.len > 0 then
+							local b0: u16 = 0
+							if (ks.gc.flags & core.STR_FLAG_UTF16) == 0 then
+								b0 = ks.data[0] as u16
+							else
+								b0 = core.str_code_unit(ks, 0)
+							end
+							if b0 >= 0x30 and b0 <= 0x39 then
+								fast_props = false
+								break
+							end
+						end
+					end
+				end
+				if fast_props then
+					local open_pos = st.buf.len
+					_u16b_push(&st.buf, 0x7B) // '{'
+					local count: u32 = 0
+					for i in 0 ..< (snap_len as u64) do
+						if i >= (vo.prop_len as u64) or (vo.props as u64) == 0 then
+							break
+						end
+						local attrs = vo.props[i].attrs
+						if (attrs & core.ATTR_DELETED) ~= 0 or (attrs & core.ATTR_ENUMERABLE) == 0 then
+							continue
+						end
+						local pk = vo.props[i].key
+						if not core.val_is_str(pk) then
+							continue
+						end
+						local pmark = core.gc_root_mark(vm)
+						core.gc_root_push(vm, pk)
+						local pv: u64 = 0
+						if (attrs & core.ATTR_ACCESSOR) ~= 0 then
+							pv = obj.obj_get(vm, vo, pk, val)
+							if pv == core.VAL_EXCEPTION then
+								core.gc_root_restore(vm, pmark)
+								_js_pop_stack(st)
+								st.err = 1
+								core.gc_root_restore(vm, mark)
+								return false
+							end
+						else
+							pv = vo.props[i].val
+						end
+						core.gc_root_push(vm, pv)
+						local before_prop = st.buf.len
+						if count > 0 then
+							_u16b_push(&st.buf, 0x2C) // ','
+						end
+						if has_gap then
+							_js_emit_indent(st, depth + 1)
+						end
+						_js_emit_quoted_str(&st.buf, core.val_as_str(pk))
+						_u16b_push(&st.buf, 0x3A) // ':'
+						if has_gap then
+							_u16b_push(&st.buf, 0x20) // ' '
+						end
+						local emitted = _js_serialize_prop(st, vo, pk, pv, depth + 1)
+						core.gc_root_restore(vm, pmark)
+						if st.err ~= 0 then
+							_js_pop_stack(st)
+							core.gc_root_restore(vm, mark)
+							return false
+						end
+						if emitted then
+							count += 1
+						else
+							st.buf.len = before_prop
+						end
+					end
+					if count == 0 then
+						st.buf.len = open_pos
+						_u16b_push_cstr(&st.buf, "{}")
+					else
+						if has_gap then
+							_js_emit_indent(st, depth)
+						end
+						_u16b_push(&st.buf, 0x7D) // '}'
+					end
+					_js_pop_stack(st)
+					core.gc_root_restore(vm, mark)
+					return true
+				end
+			end
+		end
+
 		local keys = st.prop_list
 		local klen = st.prop_len
 		local free_keys = false

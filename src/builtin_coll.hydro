@@ -347,6 +347,12 @@ function _hash_svz(v: u64): u32
 	if v == core.VAL_NEG_ZERO or v == core.VAL_POS_ZERO then
 		return 0
 	end
+	if core.val_is_int32(v) then
+		local h = (v & 0xFFFFFFFF) as u32
+		h = (h ^ (h >> 16)) * 0x85EBCA6B
+		h = h ^ (h >> 13)
+		return h
+	end
 	if core.val_is_number(v) then
 		local fb = core.val_as_f64_bits(v)
 		if fb == core.VAL_NEG_ZERO then
@@ -432,12 +438,10 @@ function _mapdata_rebuild_index(vm: *core.VmState, owner: *core.JsObject, md: *c
 	return true
 end
 
-function _mapdata_find(md: *core.JsMapData, key_in: u64): i32
+function _mapdata_find_h(md: *core.JsMapData, key: u64, h: u32): i32
 	if md.live == 0 or (md.entries as u64) == 0 then
 		return -1
 	end
-	local key = _canon_svz_key(key_in)
-	local h = _hash_svz(key)
 	if (md.index as u64) ~= 0 and md.idx_cap > 0 then
 		local mask = (md.idx_cap - 1) as u64
 		local slot = (h as u64) & mask
@@ -453,8 +457,19 @@ function _mapdata_find(md: *core.JsMapData, key_in: u64): i32
 					if me.alive == 0 then
 						// Lazily mark ephemeron-cleared entry as tombstone
 						md.index[slot] = 0xFFFFFFFF
-					elseif me.hash == h and obj.val_same_value_zero(me.key, key) then
-						return idx as i32
+					elseif me.hash == h then
+						if me.key == key then
+							return idx as i32
+						end
+						if core.val_is_str(me.key) and core.val_is_str(key) then
+							if core.str_eq(core.val_as_str(me.key), core.val_as_str(key)) then
+								return idx as i32
+							end
+						elseif not core.val_is_str(me.key) and not core.val_is_str(key) then
+							if obj.val_same_value_zero(me.key, key) then
+								return idx as i32
+							end
+						end
 					end
 				end
 			end
@@ -464,16 +479,37 @@ function _mapdata_find(md: *core.JsMapData, key_in: u64): i32
 	end
 	for i in 0 ..< (md.len as u64) do
 		local me = &md.entries[i]
-		if me.alive ~= 0 and me.hash == h and obj.val_same_value_zero(me.key, key) then
-			return i as i32
+		if me.alive ~= 0 and me.hash == h then
+			if me.key == key then
+				return i as i32
+			end
+			if core.val_is_str(me.key) and core.val_is_str(key) then
+				if core.str_eq(core.val_as_str(me.key), core.val_as_str(key)) then
+					return i as i32
+				end
+			elseif not core.val_is_str(me.key) and not core.val_is_str(key) then
+				if obj.val_same_value_zero(me.key, key) then
+					return i as i32
+				end
+			end
 		end
 	end
 	return -1
 end
 
+function _mapdata_find(md: *core.JsMapData, key_in: u64): i32
+	if md.live == 0 or (md.entries as u64) == 0 then
+		return -1
+	end
+	local key = _canon_svz_key(key_in)
+	local h = _hash_svz(key)
+	return _mapdata_find_h(md, key, h)
+end
+
 function _mapdata_set(vm: *core.VmState, owner: *core.JsObject, md: *core.JsMapData, key_in: u64, val: u64): bool
 	local key = _canon_svz_key(key_in)
-	local existing = _mapdata_find(md, key)
+	local h = _hash_svz(key)
+	local existing = _mapdata_find_h(md, key, h)
 	if existing >= 0 then
 		md.entries[existing as u64].val = val
 		return true
@@ -505,7 +541,6 @@ function _mapdata_set(vm: *core.VmState, owner: *core.JsObject, md: *core.JsMapD
 		end
 	end
 
-	local h = _hash_svz(key)
 	local idx = md.len
 	md.entries[idx as u64].key = key
 	md.entries[idx as u64].val = val
@@ -817,6 +852,23 @@ function _prom_make_resolving_pair(vm: *core.VmState, prom: *core.JsObject): (*c
 	return res_fn, rej_fn
 end
 
+function _prom_get_job_fn(vm: *core.VmState, slot: u64, nid: u32): u64
+	if core.val_is_obj(vm.prom_proto.aux_val) then
+		local cache = core.val_as_obj(vm.prom_proto.aux_val)
+		if (cache.elems as u64) ~= 0 and slot < (cache.elem_len as u64) then
+			local fn_v = cache.elems[slot]
+			if core.val_is_obj(fn_v) then
+				return fn_v
+			end
+		end
+	end
+	local fn_o = obj.fn_new_native(vm, nid, "", 2, false)
+	if (fn_o as u64) == 0 then
+		return core.VAL_UNDEFINED
+	end
+	return core.val_from_obj(fn_o)
+end
+
 function _prom_enqueue_reaction(vm: *core.VmState, state: u32, child: *core.JsObject, on_fulf: u64, on_rej: u64, result: u64)
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, child)
@@ -825,14 +877,16 @@ function _prom_enqueue_reaction(vm: *core.VmState, state: u32, child: *core.JsOb
 	core.gc_root_push(vm, result)
 
 	local nid = NAT_PROM_REACTION_FULF
+	local slot: u64 = 0
 	local handler = on_fulf
 	if state == 2 then
 		nid = NAT_PROM_REACTION_REJ
+		slot = 1
 		handler = on_rej
 	end
-	local job_fn = obj.fn_new_native(vm, nid, "", 2, false)
-	if (job_fn as u64) ~= 0 then
-		core.vm_enqueue_job(vm, core.val_from_obj(job_fn), core.val_from_obj(child), handler, result, 2)
+	local job_v = _prom_get_job_fn(vm, slot, nid)
+	if job_v ~= core.VAL_UNDEFINED then
+		core.vm_enqueue_job(vm, job_v, core.val_from_obj(child), handler, result, 2)
 	end
 	core.gc_root_restore(vm, mark)
 end
@@ -899,9 +953,9 @@ export function promise_resolve_obj(vm: *core.VmState, prom: *core.JsObject, val
 		end
 		if obj.val_is_callable(then_v) then
 			core.gc_root_push(vm, then_v)
-			local tjob = obj.fn_new_native(vm, NAT_PROM_THENABLE_JOB, "", 2, false)
-			if (tjob as u64) ~= 0 then
-				core.vm_enqueue_job(vm, core.val_from_obj(tjob), core.val_from_obj(prom), val, then_v, 2)
+			local tjob_v = _prom_get_job_fn(vm, 2, NAT_PROM_THENABLE_JOB)
+			if tjob_v ~= core.VAL_UNDEFINED then
+				core.vm_enqueue_job(vm, tjob_v, core.val_from_obj(prom), val, then_v, 2)
 			end
 			core.gc_root_restore(vm, mark)
 			return
@@ -1725,6 +1779,28 @@ export function init_builtin_coll(vm: *core.VmState)
 	_add_method(vm, vm.prom_proto, "catch", NAT_PROM_CATCH, 1)
 	_add_method(vm, vm.prom_proto, "finally", NAT_PROM_FINALLY, 1)
 	_set_to_string_tag(vm, vm.prom_proto, "Promise")
+	// Cache internal Promise job callbacks on vm.prom_proto.aux_val (GC-traced)
+	// so every Promise.prototype.then reaction avoids allocating a native function object.
+	local job_cache = obj.arr_new(vm, 3)
+	if (job_cache as u64) ~= 0 then
+		core.gc_root_push_obj(vm, job_cache)
+		job_cache.elems[0] = core.VAL_UNDEFINED
+		job_cache.elems[1] = core.VAL_UNDEFINED
+		job_cache.elems[2] = core.VAL_UNDEFINED
+		local jf_fulf = obj.fn_new_native(vm, NAT_PROM_REACTION_FULF, "", 2, false)
+		if (jf_fulf as u64) ~= 0 then
+			job_cache.elems[0] = core.val_from_obj(jf_fulf)
+		end
+		local jf_rej = obj.fn_new_native(vm, NAT_PROM_REACTION_REJ, "", 2, false)
+		if (jf_rej as u64) ~= 0 then
+			job_cache.elems[1] = core.val_from_obj(jf_rej)
+		end
+		local jf_then = obj.fn_new_native(vm, NAT_PROM_THENABLE_JOB, "", 2, false)
+		if (jf_then as u64) ~= 0 then
+			job_cache.elems[2] = core.val_from_obj(jf_then)
+		end
+		vm.prom_proto.aux_val = core.val_from_obj(job_cache)
+	end
 	obj.obj_define_cstr(vm, g, "Promise", core.val_from_obj(prom_ctor), core.ATTR_WC)
 
 	// ---- Proxy ----

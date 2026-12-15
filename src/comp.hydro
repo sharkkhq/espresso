@@ -2911,6 +2911,7 @@ function _compile_stmt(cs: *CompState, id: u32)
 		end
 		local blk_env = false
 		if has_lex then
+			cs.scope_depth += 1
 			blk_env = _block_needs_env(cs, nd.a, nd.b)
 			if blk_env then
 				cs.proto.flags |= core.PROTO_NEEDS_ENV
@@ -2918,7 +2919,6 @@ function _compile_stmt(cs: *CompState, id: u32)
 				_emit_u32(cs, 0)
 				cs.env_depth += 1
 			end
-			cs.scope_depth += 1
 			_hoist_block_lexicals(cs, nd.a, nd.b, false)
 		end
 		for i in 0 ..< (nd.b as u64) do
@@ -2986,6 +2986,7 @@ function _compile_stmt(cs: *CompState, id: u32)
 		end
 		local for_needs_env = false
 		if has_lex_init then
+			cs.scope_depth += 1
 			for_needs_env = _vardecl_needs_env(cs, nd.a)
 			if for_needs_env then
 				cs.proto.flags |= core.PROTO_NEEDS_ENV
@@ -2993,7 +2994,6 @@ function _compile_stmt(cs: *CompState, id: u32)
 				_emit_u32(cs, 0)
 				cs.env_depth += 1
 			end
-			cs.scope_depth += 1
 			local ind = par.ast_node(cs.arena, nd.a)
 			local is_c: u8 = 0
 			local bf: u8 = BIND_TDZ
@@ -3106,6 +3106,7 @@ function _compile_stmt(cs: *CompState, id: u32)
 		local is_lex = (lhs_nd.kind == par.AST_VAR_DECL and lhs_nd.op ~= par.DECL_VAR)
 		local fio_needs_env = false
 		if is_lex then
+			cs.scope_depth += 1
 			fio_needs_env = _vardecl_needs_env(cs, nd.a)
 			if fio_needs_env then
 				cs.proto.flags |= core.PROTO_NEEDS_ENV
@@ -3113,7 +3114,6 @@ function _compile_stmt(cs: *CompState, id: u32)
 				_emit_u32(cs, 0)
 				cs.env_depth += 1
 			end
-			cs.scope_depth += 1
 			local dnd = par.ast_node(cs.arena, par.ast_item(cs.arena, lhs_nd.a))
 			local is_c: u8 = 0
 			local bf: u8 = BIND_TDZ

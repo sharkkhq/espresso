@@ -330,6 +330,12 @@ function _exec_add(vm: *core.VmState, a_in: u64, b_in: u64): u64
 		local sum: i64 = (core.val_as_i32(a_in) as i64) + (core.val_as_i32(b_in) as i64)
 		return core.val_from_i64(sum)
 	end
+	// Fast path: string + int32 (single-pass Latin-1 concat)
+	if core.val_is_str(a_in) and core.val_is_int32(b_in) then
+		local s = jstr.str_concat_i32(vm, core.val_as_str(a_in), core.val_as_i32(b_in))
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(s)
+	end
 	// Fast path: number + number
 	if core.val_is_number(a_in) and core.val_is_number(b_in) then
 		return core.val_from_number_bits(rt.f64_add(core.val_as_f64_bits(a_in), core.val_as_f64_bits(b_in)))
