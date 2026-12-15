@@ -94,6 +94,7 @@ export const OBJ_FLAG_CONSTRUCT:      u16 = 8
 export const OBJ_FLAG_HAS_INDEX_PROP: u16 = 16
 export const OBJ_FLAG_IS_PROTO:       u16 = 32
 export const OBJ_FLAG_LAZY_FN_PROPS:  u16 = 64
+export const OBJ_FLAG_INLINE_AUX:     u16 = 128
 
 // ---- Built-in Root Shape IDs ----
 export const SHAPE_EMPTY_OBJ:  u32 = 1
@@ -447,13 +448,17 @@ end
 const assert(sizeof(JsPromiseReaction) == 32)
 
 export struct JsPromiseData
-	gc:        GcHeader
-	state:     u32  // 0=pending, 1=fulfilled, 2=rejected
-	handled:   u32
-	result:    u64
-	reactions: *JsPromiseReaction
+	state:          u32  // 0=pending, 1=fulfilled, 2=rejected
+	handled:        u32
+	result:         u64
+	reactions:      *JsPromiseReaction
+	inline_rx:      JsPromiseReaction
+	inline_rx_used: u8
+	pad0:           u8
+	pad1:           u16
+	pad2:           u32
 end
-const assert(sizeof(JsPromiseData) == 40)
+const assert(sizeof(JsPromiseData) == 64)
 
 export struct JsJob
 	next:     *JsJob
@@ -1234,7 +1239,17 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		if (obj.aux_ptr as u64) ~= 0 then
 			if cid == CLS_FUNCTION or cid == CLS_NATIVE_FN or cid == CLS_BOUND_FN then
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
-			elseif cid == CLS_PROXY or cid == CLS_PROMISE or cid == CLS_MAP or cid == CLS_SET then
+			elseif cid == CLS_PROMISE then
+				local pd = obj.aux_ptr as *JsPromiseData
+				_gc_mark_val(vm, pd.result)
+				local r = pd.reactions
+				while (r as u64) ~= 0 do
+					_gc_mark_val(vm, r.on_fulfill)
+					_gc_mark_val(vm, r.on_reject)
+					_gc_mark_obj(vm, r.child_prom as *GcHeader)
+					r = r.next
+				end
+			elseif cid == CLS_PROXY or cid == CLS_MAP or cid == CLS_SET then
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
 			elseif cid == CLS_WEAKMAP or cid == CLS_WEAKSET or cid == CLS_WEAKREF or cid == CLS_FINREG then
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
@@ -1321,18 +1336,6 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 					_gc_mark_val(vm, me.val)
 				end
 			end
-		end
-		return
-	end
-	if kind == GC_PROMISE then
-		local pd = hdr as *JsPromiseData
-		_gc_mark_val(vm, pd.result)
-		local r = pd.reactions
-		while (r as u64) ~= 0 do
-			_gc_mark_val(vm, r.on_fulfill)
-			_gc_mark_val(vm, r.on_reject)
-			_gc_mark_obj(vm, r.child_prom as *GcHeader)
-			r = r.next
 		end
 		return
 	end
@@ -1686,6 +1689,18 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		raw_free(vm, b.limbs as *u8)
 	elseif kind == GC_OBJECT then
 		local o = hdr as *JsObject
+		if hdr.aux == CLS_PROMISE and (o.aux_ptr as u64) ~= 0 then
+			local pd = o.aux_ptr as *JsPromiseData
+			local inline_addr = (&pd.inline_rx) as u64
+			local r = pd.reactions
+			while (r as u64) ~= 0 do
+				local nx = r.next
+				if (r as u64) ~= inline_addr then
+					raw_free(vm, r as *u8)
+				end
+				r = nx
+			end
+		end
 		raw_free(vm, o.props as *u8)
 		raw_free(vm, o.prop_index as *u8)
 		raw_free(vm, o.elems as *u8)
@@ -1726,14 +1741,6 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 	elseif kind == GC_ARRAYBUF then
 		local ab = hdr as *JsArrayBufData
 		raw_free(vm, ab.bytes)
-	elseif kind == GC_PROMISE then
-		local pd = hdr as *JsPromiseData
-		local r = pd.reactions
-		while (r as u64) ~= 0 do
-			local nx = r.next
-			raw_free(vm, r as *u8)
-			r = nx
-		end
 	elseif kind == GC_GENERATOR then
 		local gd = hdr as *JsGeneratorData
 		raw_free(vm, gd.saved_stack as *u8)
@@ -1898,6 +1905,17 @@ export function gc_collect(vm: *VmState)
 			prev = cur
 		end
 		cur = nx
+	end
+
+	// 5b. Drain idle JsJob free list stored in vm.prom_proto.aux_ptr
+	if (vm.prom_proto as u64) ~= 0 and (vm.prom_proto.aux_ptr as u64) ~= 0 then
+		local fj = vm.prom_proto.aux_ptr as *JsJob
+		vm.prom_proto.aux_ptr = 0 as *u8
+		while (fj as u64) ~= 0 do
+			local nx = fj.next
+			raw_free(vm, fj as *u8)
+			fj = nx
+		end
 	end
 
 	// Adaptive next GC threshold: max(512 KiB, 2 * bytes_used), capped at max_memory
@@ -2488,6 +2506,54 @@ export function obj_alloc(vm: *VmState, proto: *JsObject, class_id: u32, extra_f
 	return obj
 end
 
+export function obj_alloc_inline_aux(vm: *VmState, proto: *JsObject, class_id: u32, extra_flags: u16, extra_bytes: u64): *JsObject
+	local mark = gc_root_mark(vm)
+	gc_root_push_obj(vm, proto)
+	local flg = OBJ_FLAG_EXTENSIBLE | OBJ_FLAG_INLINE_AUX | extra_flags
+	local obj = gc_alloc(vm, (sizeof(JsObject) as u64) + extra_bytes, GC_OBJECT, flg, class_id) as *JsObject
+	gc_root_restore(vm, mark)
+	if (obj as u64) == 0 then
+		return obj
+	end
+	obj.proto = proto
+	obj.aux_val = VAL_UNDEFINED
+	obj.aux_ptr = ((obj as u64) + (sizeof(JsObject) as u64)) as *u8
+	if (proto as u64) ~= 0 then
+		proto.gc.flags = proto.gc.flags | OBJ_FLAG_IS_PROTO
+		proto.shape_id = 0
+	end
+	if class_id == CLS_PROXY or class_id == CLS_ARGUMENTS or class_id == CLS_TYPEDARRAY or class_id == CLS_STRING then
+		obj.shape_id = 0
+	elseif class_id == CLS_ORDINARY then
+		if (proto as u64) == 0 then
+			obj.shape_id = SHAPE_EMPTY_NULL
+		elseif proto == vm.obj_proto then
+			obj.shape_id = SHAPE_EMPTY_OBJ
+		else
+			if proto.inst_shape == 0 then
+				if vm.next_shape_id ~= 0xFFFFFFFF then
+					proto.inst_shape = vm.next_shape_id
+					vm.next_shape_id += 1
+				end
+			end
+			obj.shape_id = proto.inst_shape
+		end
+	elseif class_id == CLS_ARRAY and proto == vm.arr_proto then
+		obj.shape_id = SHAPE_EMPTY_ARR
+	elseif class_id == CLS_MAP and proto == vm.map_proto then
+		obj.shape_id = SHAPE_EMPTY_MAP
+	elseif class_id == CLS_SET and proto == vm.set_proto then
+		obj.shape_id = SHAPE_EMPTY_SET
+	elseif class_id == CLS_PROMISE and proto == vm.prom_proto then
+		obj.shape_id = SHAPE_EMPTY_PROM
+	elseif class_id == CLS_FUNCTION and proto == vm.fn_proto then
+		obj.shape_id = SHAPE_EMPTY_FN
+	else
+		obj.shape_id = 0
+	end
+	return obj
+end
+
 export function env_alloc(vm: *VmState, parent: *JsEnv, slot_count: u32): *JsEnv
 	local mark = gc_root_mark(vm)
 	if (parent as u64) ~= 0 then
@@ -2700,15 +2766,21 @@ export function vm_clear_exception(vm: *VmState): u64
 end
 
 export function vm_enqueue_job(vm: *VmState, callback: u64, this_val: u64, arg0: u64, arg1: u64, argc: u32): bool
-	local mark = gc_root_mark(vm)
-	gc_root_push(vm, callback)
-	gc_root_push(vm, this_val)
-	gc_root_push(vm, arg0)
-	gc_root_push(vm, arg1)
-	local job = raw_alloc(vm, sizeof(JsJob) as u64) as *JsJob
-	gc_root_restore(vm, mark)
-	if (job as u64) == 0 then
-		return false
+	local job: *JsJob = 0 as *JsJob
+	if (vm.prom_proto as u64) ~= 0 and (vm.prom_proto.aux_ptr as u64) ~= 0 then
+		job = vm.prom_proto.aux_ptr as *JsJob
+		vm.prom_proto.aux_ptr = job.next as *u8
+	else
+		local mark = gc_root_mark(vm)
+		gc_root_push(vm, callback)
+		gc_root_push(vm, this_val)
+		gc_root_push(vm, arg0)
+		gc_root_push(vm, arg1)
+		job = raw_alloc(vm, sizeof(JsJob) as u64) as *JsJob
+		gc_root_restore(vm, mark)
+		if (job as u64) == 0 then
+			return false
+		end
 	end
 	job.next = 0 as *JsJob
 	job.callback = callback

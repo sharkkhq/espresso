@@ -293,24 +293,42 @@ align 4
 if_arch x86_64
 espresso_enable_jit:
 	do
+		let a0 @ abi.arg0
+		let a1 @ abi.arg1
 		let a4 @ abi.arg4
 		let a5 @ abi.arg5
-		frame save abi.lr, align 16
+		let vm_p @ abi.s0
+		frame save abi.lr, abi.s0, align 16
+			vm_p := a0
 			addr @a4, jit.jit_compile_x64
 			addr @a5, vm.vm_call_native_fast
 			invoke jit.jit_enable
+			a0 = mem64[vm_p + core.VmState.jit]
+			if a0 ~= 0 then
+				addr @a1, jtramp.jit_enter
+				mem64[a0 + jit.JitState.enter_fn] = a1
+			end
 		end
 		ret
 	end
 elseif_arch aarch64
 espresso_enable_jit:
 	do
+		let a0 @ abi.arg0
+		let a1 @ abi.arg1
 		let a4 @ abi.arg4
 		let a5 @ abi.arg5
-		frame save abi.lr, align 16
+		let vm_p @ abi.s0
+		frame save abi.lr, abi.s0, align 16
+			vm_p := a0
 			addr @a4, jit.jit_compile_a64
 			addr @a5, vm.vm_call_native_fast
 			invoke jit.jit_enable
+			a0 = mem64[vm_p + core.VmState.jit]
+			if a0 ~= 0 then
+				addr @a1, jtramp.jit_enter
+				mem64[a0 + jit.JitState.enter_fn] = a1
+			end
 		end
 		ret
 	end

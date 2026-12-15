@@ -828,23 +828,16 @@ end
 // ============================================================================
 
 export function promise_new(vm: *core.VmState): *core.JsObject
-	local mark = core.gc_root_mark(vm)
-	local prom = core.obj_alloc(vm, vm.prom_proto, core.CLS_PROMISE, 0)
+	local prom = core.obj_alloc_inline_aux(vm, vm.prom_proto, core.CLS_PROMISE, 0, sizeof(core.JsPromiseData) as u64)
 	if (prom as u64) == 0 then
-		core.gc_root_restore(vm, mark)
 		return 0 as *core.JsObject
 	end
-	core.gc_root_push_obj(vm, prom)
-	local pd = core.gc_alloc(vm, sizeof(core.JsPromiseData) as u64, core.GC_PROMISE, 0, 0) as *core.JsPromiseData
-	core.gc_root_restore(vm, mark)
-	if (pd as u64) == 0 then
-		return 0 as *core.JsObject
-	end
+	local pd = prom.aux_ptr as *core.JsPromiseData
 	pd.state = 0
 	pd.handled = 0
 	pd.result = core.VAL_UNDEFINED
 	pd.reactions = 0 as *core.JsPromiseReaction
-	prom.aux_ptr = pd as *u8
+	pd.inline_rx_used = 0
 	return prom
 end
 
@@ -927,6 +920,7 @@ end
 function _prom_trigger_reactions(vm: *core.VmState, pd: *core.JsPromiseData, state: u32, result: u64)
 	local r = pd.reactions
 	pd.reactions = 0 as *core.JsPromiseReaction
+	local inline_addr = (&pd.inline_rx) as u64
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, result)
 	while (r as u64) ~= 0 do
@@ -934,7 +928,9 @@ function _prom_trigger_reactions(vm: *core.VmState, pd: *core.JsPromiseData, sta
 		local ch_prom = r.child_prom
 		local on_f = r.on_fulfill
 		local on_r = r.on_reject
-		core.raw_free(vm, r as *u8)
+		if (r as u64) ~= inline_addr then
+			core.raw_free(vm, r as *u8)
+		end
 		_prom_enqueue_reaction(vm, state, ch_prom, on_f, on_r, result)
 		r = nx
 	end
@@ -1008,9 +1004,15 @@ function _promise_then_attach(vm: *core.VmState, prom: *core.JsObject, target_ob
 	local pd = prom.aux_ptr as *core.JsPromiseData
 	pd.handled = 1
 	if pd.state == 0 then
-		local rec = core.raw_alloc(vm, sizeof(core.JsPromiseReaction) as u64) as *core.JsPromiseReaction
-		if (rec as u64) == 0 then
-			return false
+		local rec: *core.JsPromiseReaction = 0 as *core.JsPromiseReaction
+		if pd.inline_rx_used == 0 then
+			pd.inline_rx_used = 1
+			rec = &pd.inline_rx
+		else
+			rec = core.raw_alloc(vm, sizeof(core.JsPromiseReaction) as u64) as *core.JsPromiseReaction
+			if (rec as u64) == 0 then
+				return false
+			end
 		end
 		rec.next = 0 as *core.JsPromiseReaction
 		rec.on_fulfill = on_fulfill

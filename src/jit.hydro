@@ -25,8 +25,9 @@ export struct JitState
 	enabled:           u32 // +40
 	threshold:         u32 // +44 (default 32)
 	native_call_fn:    u64 // +48 fn(vm, call_base, argc, stop_depth) -> (val, status)
+	enter_fn:          u64 // +56 fn(vm, jit_code, osr_target) -> (val, status)
 end
-const assert(sizeof(JitState) == 56)
+const assert(sizeof(JitState) == 64)
 
 export const JIT_RET_OK:    u64 = 0
 export const JIT_RET_DEOPT: u64 = 1

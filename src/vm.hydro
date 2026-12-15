@@ -1177,6 +1177,41 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 				ffr.flags = 0
 				ffr.env_depth = 0
 				vm.frame_top = fbase_depth + 1
+				if (fpr.jit_code as u64) ~= 0 and (vm.jit as u64) ~= 0 then
+					if vm.fuel_limit ~= 0 then
+						vm.fuel_used += 1
+						if vm.fuel_used > vm.fuel_limit then
+							vm.frame_top = fbase_depth
+							vm.stack_top = fbase_sp
+							vm.comp_top = fbase_cp
+							return core.VAL_EXCEPTION
+						end
+					end
+					local jt = vm.jit as *u64
+					local enter_fn = jt[7]
+					if enter_fn ~= 0 then
+						local jv, jst = rt.call3_ret2(enter_fn, vm as u64, fpr.jit_code as u64, 0)
+						if jst == 0 then
+							return jv
+						elseif jst == 2 then
+							if not _vm_unwind_exception(vm, fbase_depth) then
+								vm.frame_top = fbase_depth
+								vm.stack_top = fbase_sp
+								vm.comp_top = fbase_cp
+								return core.VAL_EXCEPTION
+							end
+						else
+							if vm.frame_top ~= 0 then
+								local top_pr = vm.frames[(vm.frame_top - 1) as u64].proto
+								top_pr.deopt_count += 1
+								if top_pr.deopt_count >= 48 then
+									top_pr.flags |= core.PROTO_JIT_SKIP
+									top_pr.jit_code = 0 as *u8
+								end
+							end
+						end
+					end
+				end
 				local frval, frtag = _vm_run(vm, fbase_depth)
 				if frtag == RUN_EXC then
 					vm.frame_top = fbase_depth
@@ -4156,7 +4191,16 @@ export function vm_run_jobs(vm: *core.VmState): i32
 			local args: [2]u64
 			args[0] = job.arg0
 			args[1] = job.arg1
-			core.raw_free(vm, job as *u8)
+			if (vm.prom_proto as u64) ~= 0 then
+				job.callback = 0
+				job.this_val = 0
+				job.arg0 = 0
+				job.arg1 = 0
+				job.next = vm.prom_proto.aux_ptr as *core.JsJob
+				vm.prom_proto.aux_ptr = job as *u8
+			else
+				core.raw_free(vm, job as *u8)
+			end
 			local r = _call_js(vm, cb, tv, &args[0], job_argc)
 			if r == core.VAL_EXCEPTION then
 				vm.frame_top = base_depth
