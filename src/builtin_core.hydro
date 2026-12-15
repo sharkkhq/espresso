@@ -663,7 +663,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		if not obj.val_is_callable(cb) then
 			return obj.throw_type_error(vm, "queueMicrotask callback must be callable")
 		end
-		core.vm_enqueue_job(vm, cb, core.VAL_UNDEFINED, core.VAL_UNDEFINED, core.VAL_UNDEFINED)
+		core.vm_enqueue_job(vm, cb, core.VAL_UNDEFINED, core.VAL_UNDEFINED, core.VAL_UNDEFINED, 0)
 		return core.VAL_UNDEFINED
 	elseif nid == NAT_CONSOLE_LOG then
 		local sp_b: u8 = 0x20

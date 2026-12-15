@@ -129,6 +129,7 @@ export const ATTR_ENUMERABLE:   u32 = 2
 export const ATTR_CONFIGURABLE: u32 = 4
 export const ATTR_ACCESSOR:     u32 = 8
 export const ATTR_DELETED:      u32 = 16
+export const ATTR_PRIVATE:      u32 = 32
 export const ATTR_WEC:          u32 = 7  // writable | enumerable | configurable
 export const ATTR_WC:           u32 = 5  // writable | configurable (methods/builtins)
 export const ATTR_C:            u32 = 4  // configurable only
@@ -170,6 +171,11 @@ export const PROTO_CONSTRUCTOR:  u32 = 16
 export const PROTO_DERIVED_CTOR: u32 = 32
 export const PROTO_HAS_EVAL:     u32 = 64
 export const PROTO_MODULE:       u32 = 128
+export const PROTO_NAMED_EXPR:   u32 = 256
+export const PROTO_CLASS_CTOR:   u32 = 512
+
+// ---- Env Kind Flags ----
+export const ENV_FLAG_NFE:       u32 = 1
 
 // ---- Allocator Constants ----
 const BLK_USED:      u64 = 1
@@ -276,9 +282,10 @@ export struct JsEnv
 	slot_count: u32
 	slot_cap:   u32
 	flags:      u32
-	pad0:       u32
+	env_kind:   u32
+	slot_flags: *u8
 end
-const assert(sizeof(JsEnv) == 64)
+const assert(sizeof(JsEnv) == 72)
 
 export struct TryHandler
 	try_start:   u32
@@ -323,8 +330,9 @@ export struct JsFuncData
 	native_id:   u32
 	native_aux:  u64
 	bound_fn:    *JsObject
+	fields_fn:   *JsObject
 end
-const assert(sizeof(JsFuncData) == 80)
+const assert(sizeof(JsFuncData) == 88)
 
 export struct JsProxyData
 	gc:      GcHeader
@@ -393,8 +401,10 @@ export struct JsJob
 	arg0:     u64
 	arg1:     u64
 	this_val: u64
+	argc:     u32
+	pad0:     u32
 end
-const assert(sizeof(JsJob) == 40)
+const assert(sizeof(JsJob) == 48)
 
 export struct JsCallFrame
 	func:          *JsObject
@@ -410,7 +420,7 @@ export struct JsCallFrame
 	flags:         u32
 	completion_sp: u32
 	call_base:     u32
-	pad0:          u32
+	env_depth:     u32
 end
 const assert(sizeof(JsCallFrame) == 80)
 
@@ -1181,6 +1191,7 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		_gc_mark_obj(vm, fd.env as *GcHeader)
 		_gc_mark_obj(vm, fd.home_obj as *GcHeader)
 		_gc_mark_obj(vm, fd.bound_fn as *GcHeader)
+		_gc_mark_obj(vm, fd.fields_fn as *GcHeader)
 		_gc_mark_val(vm, fd.bound_this)
 		if (fd.bound_args as u64) ~= 0 then
 			for i in 0 ..< (fd.bound_argc as u64) do
@@ -1424,6 +1435,7 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		local e = hdr as *JsEnv
 		raw_free(vm, e.slots as *u8)
 		raw_free(vm, e.names as *u8)
+		raw_free(vm, e.slot_flags)
 	elseif kind == GC_PROTO then
 		local pr = hdr as *JsProto
 		raw_free(vm, pr.code)
@@ -2308,7 +2320,7 @@ export function vm_clear_exception(vm: *VmState): u64
 	return v
 end
 
-export function vm_enqueue_job(vm: *VmState, callback: u64, this_val: u64, arg0: u64, arg1: u64): bool
+export function vm_enqueue_job(vm: *VmState, callback: u64, this_val: u64, arg0: u64, arg1: u64, argc: u32): bool
 	local mark = gc_root_mark(vm)
 	gc_root_push(vm, callback)
 	gc_root_push(vm, this_val)
@@ -2324,6 +2336,8 @@ export function vm_enqueue_job(vm: *VmState, callback: u64, this_val: u64, arg0:
 	job.this_val = this_val
 	job.arg0 = arg0
 	job.arg1 = arg1
+	job.argc = argc
+	job.pad0 = 0
 	if (vm.job_tail as u64) ~= 0 then
 		vm.job_tail.next = job
 		vm.job_tail = job

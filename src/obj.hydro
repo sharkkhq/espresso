@@ -380,7 +380,7 @@ export function obj_find_own_prop(obj: *core.JsObject, key: u64): i32
 			if ent ~= 0xFFFFFFFF then
 				local idx = ent - 1
 				local pe = &obj.props[idx as u64]
-				if (pe.attrs & core.ATTR_DELETED) == 0 and pe.hash == h and key_eq(pe.key, key) then
+				if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 and pe.hash == h and key_eq(pe.key, key) then
 					return idx as i32
 				end
 			end
@@ -391,7 +391,7 @@ export function obj_find_own_prop(obj: *core.JsObject, key: u64): i32
 	// Small object fast path (<= 8 props): linear scan
 	for i in 0 ..< (obj.prop_len as u64) do
 		local pe = &obj.props[i]
-		if (pe.attrs & core.ATTR_DELETED) == 0 and pe.hash == h and key_eq(pe.key, key) then
+		if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 and pe.hash == h and key_eq(pe.key, key) then
 			return i as i32
 		end
 	end
@@ -1567,7 +1567,7 @@ export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: 
 	// Sparse array indices from props
 	for i in 0 ..< (obj.prop_len as u64) do
 		local pe = &obj.props[i]
-		if (pe.attrs & core.ATTR_DELETED) == 0 then
+		if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
 			if (not enum_only or (pe.attrs & core.ATTR_ENUMERABLE) ~= 0) and core.val_is_str(pe.key) then
 				local aidx = jstr.str_to_array_index(core.val_as_str(pe.key))
 				if aidx ~= jstr.ARRAY_IDX_NONE then
@@ -1631,7 +1631,7 @@ export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: 
 	// 2. Non-index string keys in insertion order
 	for i in 0 ..< (obj.prop_len as u64) do
 		local pe = &obj.props[i]
-		if (pe.attrs & core.ATTR_DELETED) == 0 and core.val_is_str(pe.key) then
+		if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 and core.val_is_str(pe.key) then
 			if not enum_only or (pe.attrs & core.ATTR_ENUMERABLE) ~= 0 then
 				if jstr.str_to_array_index(core.val_as_str(pe.key)) == jstr.ARRAY_IDX_NONE then
 					out[n as u64] = pe.key
@@ -1645,7 +1645,7 @@ export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: 
 	if include_syms then
 		for i in 0 ..< (obj.prop_len as u64) do
 			local pe = &obj.props[i]
-			if (pe.attrs & core.ATTR_DELETED) == 0 and core.val_is_sym(pe.key) then
+			if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 and core.val_is_sym(pe.key) then
 				if not enum_only or (pe.attrs & core.ATTR_ENUMERABLE) ~= 0 then
 					out[n as u64] = pe.key
 					n += 1
@@ -1679,13 +1679,102 @@ export function obj_seal_or_freeze(vm: *core.VmState, obj: *core.JsObject, freez
 	end
 	for i in 0 ..< (obj.prop_len as u64) do
 		local pe = &obj.props[i]
-		if (pe.attrs & core.ATTR_DELETED) == 0 then
+		if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
 			pe.attrs = pe.attrs & (~core.ATTR_CONFIGURABLE)
 			if freeze and (pe.attrs & core.ATTR_ACCESSOR) == 0 then
 				pe.attrs = pe.attrs & (~core.ATTR_WRITABLE)
 			end
 		end
 	end
+end
+
+// ---- Private Brand Helpers (ECMA-262 PrivateElement, zero Proxy traps / proto walk) ----
+
+export function obj_priv_find(obj: *core.JsObject, sym_key: u64): i32
+	if obj.prop_live == 0 or (obj.props as u64) == 0 then
+		return -1
+	end
+	local h = key_hash(sym_key)
+	if (obj.prop_index as u64) ~= 0 and obj.prop_index_cap > 0 then
+		local mask = (obj.prop_index_cap - 1) as u64
+		local slot = (h as u64) & mask
+		while true do
+			local ent = obj.prop_index[slot]
+			if ent == 0 then
+				return -1
+			end
+			if ent ~= 0xFFFFFFFF then
+				local idx = ent - 1
+				local pe = &obj.props[idx as u64]
+				if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == core.ATTR_PRIVATE and pe.hash == h and key_eq(pe.key, sym_key) then
+					return idx as i32
+				end
+			end
+			slot = (slot + 1) & mask
+		end
+		return -1
+	end
+	for i in 0 ..< (obj.prop_len as u64) do
+		local pe = &obj.props[i]
+		if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == core.ATTR_PRIVATE and pe.hash == h and key_eq(pe.key, sym_key) then
+			return i as i32
+		end
+	end
+	return -1
+end
+
+export function obj_priv_def(vm: *core.VmState, obj: *core.JsObject, sym_key: u64, val: u64, setter: u64, attrs: u32): bool
+	local idx = obj_priv_find(obj, sym_key)
+	if idx >= 0 then
+		local pe = &obj.props[idx as u64]
+		if (attrs & core.ATTR_ACCESSOR) ~= 0 and (pe.attrs & core.ATTR_ACCESSOR) ~= 0 then
+			if val ~= core.VAL_UNDEFINED then pe.val = val end
+			if setter ~= core.VAL_UNDEFINED then pe.setter = setter end
+			return true
+		end
+		throw_type_error(vm, "Cannot initialize private field twice on the same object")
+		return false
+	end
+	return _prop_append(vm, obj, sym_key, val, setter, attrs | core.ATTR_PRIVATE)
+end
+
+export function obj_priv_get(vm: *core.VmState, obj: *core.JsObject, sym_key: u64): u64
+	local idx = obj_priv_find(obj, sym_key)
+	if idx < 0 then
+		return throw_type_error(vm, "Cannot read private member from an object whose class did not declare it")
+	end
+	local pe = &obj.props[idx as u64]
+	if (pe.attrs & core.ATTR_ACCESSOR) ~= 0 then
+		if pe.val == core.VAL_UNDEFINED then
+			return throw_type_error(vm, "Private field was defined without a getter")
+		end
+		return core.vm_call(vm, pe.val, core.val_from_obj(obj), 0 as *u64, 0)
+	end
+	return pe.val
+end
+
+export function obj_priv_set(vm: *core.VmState, obj: *core.JsObject, sym_key: u64, val: u64): bool
+	local idx = obj_priv_find(obj, sym_key)
+	if idx < 0 then
+		throw_type_error(vm, "Cannot write private member to an object whose class did not declare it")
+		return false
+	end
+	local pe = &obj.props[idx as u64]
+	if (pe.attrs & core.ATTR_ACCESSOR) ~= 0 then
+		if pe.setter == core.VAL_UNDEFINED then
+			throw_type_error(vm, "Private field was defined without a setter")
+			return false
+		end
+		local arg: u64 = val
+		local r = core.vm_call(vm, pe.setter, core.val_from_obj(obj), &arg, 1)
+		return r ~= core.VAL_EXCEPTION
+	end
+	if (pe.attrs & core.ATTR_WRITABLE) == 0 then
+		throw_type_error(vm, "Private method is not writable")
+		return false
+	end
+	pe.val = val
+	return true
 end
 
 // ============================================================================

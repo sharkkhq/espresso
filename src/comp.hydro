@@ -154,6 +154,15 @@ export const OP_OBJ_SET_PROTO:     u8 = 138 // obj, proto -> obj (Annex B __prot
 export const OP_JMP_FINALLY:       u8 = 139 // i32 rel (break/continue unwinding enclosing finally blocks)
 export const OP_ITER_NEXT_RAW:     u8 = 140 // iter -> iter, step_or_promise
 export const OP_ITER_STEP_UNPACK:  u8 = 141 // step -> val, done
+export const OP_ITER_CLOSE_ABRUPT: u8 = 142 // iter -> (pops & closes; swallows exc if COMP_THROW)
+export const OP_SET_HOME_OBJ:      u8 = 143 // u8 depth: sets fn(top).home_obj = stack[top - 1 - depth]
+export const OP_INIT_FIELDS:       u8 = 144 // calls fr.func.fields_fn with this = fr.this_val
+export const OP_CLASS_SET_FIELDS_FN: u8 = 145 // ctor, proto, fields_fn -> ctor, proto
+export const OP_NEW_PRIV_SYM:      u8 = 146 // u32 desc_const -> new unique unregistered JsSymbol
+export const OP_PRIV_DEF:          u8 = 147 // u8 kind (0=field,1=method,2=get,3=set): obj, sym, val -> obj
+export const OP_PRIV_GET:          u8 = 148 // obj, sym -> val
+export const OP_PRIV_SET:          u8 = 149 // obj, sym, val -> val
+export const OP_PRIV_IN:           u8 = 150 // sym, obj -> bool
 
 // ---- Variable Bind Flags ----
 export const BIND_CONST: u8 = 1
@@ -214,10 +223,18 @@ struct CompState
 	patch_len:   u32
 	patch_cap:   u32
 
-	svars:       *ScopeVar
-	svar_len:    u32
-	svar_cap:    u32
-	scope_depth: u32
+	svars:            *ScopeVar
+	svar_len:         u32
+	svar_cap:         u32
+	scope_depth:      u32
+	loop_stack_depth: u32
+	ctor_init_mode:   u32 // 0=normal, 1=base ctor, 2=derived ctor
+end
+
+struct OptChainCtx
+	jmps: *u32
+	len:  u32
+	cap:  u32
 end
 
 region text
@@ -338,7 +355,7 @@ function _add_handler(cs: *CompState, try_start: u32, try_end: u32, catch_pc: u3
 	h.try_end = try_end
 	h.catch_pc = catch_pc
 	h.finally_pc = fin_pc
-	h.stack_depth = 0
+	h.stack_depth = cs.loop_stack_depth
 	h.env_depth = env_depth
 	pr.handler_len += 1
 end
@@ -757,6 +774,11 @@ end
 // ============================================================================
 
 function _compile_func_node(cs: *CompState, fn_id: u32): *core.JsProto
+	local res = _compile_func_node_ex(cs, fn_id, 0)
+	return res
+end
+
+function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32): *core.JsProto
 	local nd = par.ast_node(cs.arena, fn_id)
 	local fproto = core.gc_alloc(cs.vm, sizeof(core.JsProto) as u64, core.GC_PROTO, 0, 0) as *core.JsProto
 	if (fproto as u64) == 0 then
@@ -781,6 +803,9 @@ function _compile_func_node(cs: *CompState, fn_id: u32): *core.JsProto
 	end
 	if (nd.flags & par.FN_ASYNC) ~= 0 then pflags |= core.PROTO_ASYNC end
 	if (nd.flags & par.FN_GEN) ~= 0 then pflags |= core.PROTO_GENERATOR end
+	if nd.kind == par.AST_FUNC_EXPR and (nd.str_val as u64) ~= 0 then
+		pflags |= core.PROTO_NAMED_EXPR
+	end
 	fproto.flags = pflags
 	fproto.name = nd.str_val
 
@@ -804,10 +829,11 @@ function _compile_func_node(cs: *CompState, fn_id: u32): *core.JsProto
 	sub.strict = fstrict
 	sub.is_script = 0
 	sub.is_module = 0
+	sub.ctor_init_mode = ctor_init_mode
 
-	// Named function expression binds its own immutable name in its function env
-	if nd.kind == par.AST_FUNC_EXPR and (nd.str_val as u64) ~= 0 then
-		// Note: VM initializes `arguments` and callee name if needed
+	// Base class constructor initializes per-instance fields before body
+	if ctor_init_mode == 1 then
+		_emit_u8(&sub, OP_INIT_FIELDS)
 	end
 
 	// Bind and initialize formal parameters
@@ -860,17 +886,70 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 	local saved_strict = cs.strict
 	cs.strict = 1 // Class bodies are ALWAYS strict mode!
 
-	local has_cls_scope = ((nd.str_val as u64) ~= 0)
+	// Pre-scan members for constructor, private brands, and per-instance fields
+	local ctor_member_id: u32 = 0
+	local has_priv = false
+	local has_inst_fields = false
+	for i in 0 ..< (nd.c as u64) do
+		local mid = par.ast_item(cs.arena, nd.b + (i as u32))
+		local mnd = par.ast_node(cs.arena, mid)
+		if (mnd.flags & par.CM_PRIVATE) ~= 0 then
+			has_priv = true
+			if (mnd.flags & par.CM_STATIC) == 0 then
+				has_inst_fields = true
+			end
+		end
+		if mnd.op == par.CM_FIELD and (mnd.flags & par.CM_STATIC) == 0 then
+			has_inst_fields = true
+		end
+		if ctor_member_id == 0 and mnd.op == par.CM_METHOD and (mnd.flags & par.CM_STATIC) == 0 and (mnd.flags & par.CM_COMPUTED) == 0 and (mnd.flags & par.CM_PRIVATE) == 0 and (mnd.str_val as u64) ~= 0 then
+			if core.str_eq_ascii(mnd.str_val, "constructor", 11) then
+				ctor_member_id = mnd.b
+			end
+		end
+	end
+
+	local has_cls_name = ((nd.str_val as u64) ~= 0)
+	local has_cls_scope = has_cls_name or has_priv
 	if has_cls_scope then
 		_emit_u8(cs, OP_PUSH_ENV)
 		_emit_u32(cs, 0)
 		cs.env_depth += 1
 		cs.scope_depth += 1
-		local kc_cls = _add_str_const(cs, nd.str_val)
-		_emit_u8(cs, OP_BIND_VAR)
-		_emit_u32(cs, kc_cls)
-		_emit_u8(cs, BIND_TDZ | BIND_CONST)
-		_svar_push(cs, nd.str_val, 1)
+		if has_cls_name then
+			local kc_cls = _add_str_const(cs, nd.str_val)
+			_emit_u8(cs, OP_BIND_VAR)
+			_emit_u32(cs, kc_cls)
+			_emit_u8(cs, BIND_TDZ | BIND_CONST)
+			_svar_push(cs, nd.str_val, 1)
+		end
+		// Bind a unique unregistered Symbol per #private member name in classScope
+		for i in 0 ..< (nd.c as u64) do
+			local mid = par.ast_item(cs.arena, nd.b + (i as u32))
+			local mnd = par.ast_node(cs.arena, mid)
+			if (mnd.flags & par.CM_PRIVATE) ~= 0 and (mnd.str_val as u64) ~= 0 then
+				local dup = false
+				for j in 0 ..< i do
+					local pid = par.ast_item(cs.arena, nd.b + (j as u32))
+					local pnd = par.ast_node(cs.arena, pid)
+					if (pnd.flags & par.CM_PRIVATE) ~= 0 and (pnd.str_val as u64) ~= 0 and core.str_eq(pnd.str_val, mnd.str_val) then
+						dup = true
+						break
+					end
+				end
+				if not dup then
+					local pkc = _add_str_const(cs, mnd.str_val)
+					_emit_u8(cs, OP_BIND_VAR)
+					_emit_u32(cs, pkc)
+					_emit_u8(cs, BIND_CONST)
+					_emit_u8(cs, OP_NEW_PRIV_SYM)
+					_emit_u32(cs, pkc)
+					_emit_u8(cs, OP_INIT_VAR)
+					_emit_u32(cs, pkc)
+					_svar_push(cs, mnd.str_val, 1)
+				end
+			end
+		end
 	end
 
 	local has_super: u8 = 0
@@ -879,28 +958,17 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 		_compile_expr(cs, nd.a)
 	end
 
-	// Find explicit constructor member if any
-	local ctor_member_id: u32 = 0
-	for i in 0 ..< (nd.c as u64) do
-		local mid = par.ast_item(cs.arena, nd.b + (i as u32))
-		local mnd = par.ast_node(cs.arena, mid)
-		if mnd.op == par.CM_METHOD and (mnd.flags & par.CM_STATIC) == 0 and (mnd.flags & par.CM_COMPUTED) == 0 and (mnd.str_val as u64) ~= 0 then
-			if core.str_eq_ascii(mnd.str_val, "constructor", 11) then
-				ctor_member_id = mnd.b
-				break
-			end
-		end
-	end
-
 	// Build constructor JsProto
 	local cproto = 0 as *core.JsProto
+	local ctor_mode: u32 = 1
+	if has_super ~= 0 then ctor_mode = 2 end
 	if ctor_member_id ~= 0 then
-		cproto = _compile_func_node(cs, ctor_member_id)
+		cproto = _compile_func_node_ex(cs, ctor_member_id, ctor_mode)
 	else
-		// Default constructor: derived calls super(...arguments), base returns undefined
+		// Default constructor: derived calls super(...arguments) + OP_INIT_FIELDS, base runs OP_INIT_FIELDS
 		cproto = core.gc_alloc(cs.vm, sizeof(core.JsProto) as u64, core.GC_PROTO, 0, 0) as *core.JsProto
 		if (cproto as u64) ~= 0 then
-			cproto.flags = core.PROTO_STRICT | core.PROTO_CONSTRUCTOR
+			cproto.flags = core.PROTO_STRICT | core.PROTO_CONSTRUCTOR | core.PROTO_CLASS_CTOR
 			cproto.name = nd.str_val
 			local sub: CompState
 			mem.zero(&sub as *u8, sizeof(CompState))
@@ -913,18 +981,21 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 				_emit_u8(&sub, OP_GET_REST_PARAMS)
 				_emit_u32(&sub, 0)
 				_emit_u8(&sub, OP_SUPER_CALL_SPREAD)
+				_emit_u8(&sub, OP_INIT_FIELDS)
 				_emit_u8(&sub, OP_RETURN)
 			else
+				_emit_u8(&sub, OP_INIT_FIELDS)
 				_emit_u8(&sub, OP_UNDEF)
 				_emit_u8(&sub, OP_RETURN)
 			end
 		end
 	end
 	if (cproto as u64) ~= 0 then
+		cproto.flags |= core.PROTO_CLASS_CTOR
 		if has_super ~= 0 then
 			cproto.flags |= core.PROTO_DERIVED_CTOR
 		end
-		if (nd.str_val as u64) ~= 0 then
+		if has_cls_name then
 			cproto.name = nd.str_val
 		end
 		local pc = _add_const(cs, core.TAG_INTERNAL | ((cproto as u64) & core.PTR_MASK))
@@ -938,7 +1009,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 	_emit_u8(cs, OP_CLASS_SETUP)
 	_emit_u8(cs, has_super)
 
-	if has_cls_scope then
+	if has_cls_name then
 		// Initialize inner class-name binding to ctor BEFORE static fields/blocks run!
 		_emit_u8(cs, OP_SWAP) // proto, ctor
 		_emit_u8(cs, OP_DUP)  // proto, ctor, ctor
@@ -948,19 +1019,97 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 		_emit_u8(cs, OP_SWAP) // ctor, proto
 	end
 
+	// Compile per-instance fields / private instance members initializer function
+	if has_inst_fields then
+		local fproto = core.gc_alloc(cs.vm, sizeof(core.JsProto) as u64, core.GC_PROTO, 0, 0) as *core.JsProto
+		if (fproto as u64) ~= 0 then
+			local fmark = core.gc_root_mark(cs.vm)
+			core.gc_root_push(cs.vm, core.TAG_INTERNAL | ((fproto as u64) & core.PTR_MASK))
+			fproto.flags = core.PROTO_STRICT
+			local fsub: CompState
+			mem.zero(&fsub as *u8, sizeof(CompState))
+			fsub.vm = cs.vm
+			fsub.arena = cs.arena
+			fsub.proto = fproto
+			fsub.strict = 1
+			for i in 0 ..< (nd.c as u64) do
+				local mid = par.ast_item(cs.arena, nd.b + (i as u32))
+				local mnd = par.ast_node(cs.arena, mid)
+				if (mnd.flags & par.CM_STATIC) ~= 0 then continue end
+				if (mnd.flags & par.CM_PRIVATE) ~= 0 then
+					_emit_u8(&fsub, OP_THIS)
+					local pkc = _add_str_const(&fsub, mnd.str_val)
+					_emit_u8(&fsub, OP_GET_VAR)
+					_emit_u32(&fsub, pkc)
+					if mnd.op == par.CM_FIELD then
+						if mnd.b ~= 0 then _compile_expr(&fsub, mnd.b) else _emit_u8(&fsub, OP_UNDEF) end
+						_emit_u8(&fsub, OP_PRIV_DEF)
+						_emit_u8(&fsub, 0)
+					else
+						local mp = _compile_func_node(&fsub, mnd.b)
+						if (mp as u64) ~= 0 then
+							mp.flags = mp.flags & (~core.PROTO_CONSTRUCTOR)
+							local mpc = _add_const(&fsub, core.TAG_INTERNAL | ((mp as u64) & core.PTR_MASK))
+							_emit_u8(&fsub, OP_CLOSURE)
+							_emit_u32(&fsub, mpc)
+						else
+							_emit_u8(&fsub, OP_UNDEF)
+						end
+						local pkind: u8 = 1
+						if mnd.op == par.CM_GET then pkind = 2
+						elseif mnd.op == par.CM_SET then pkind = 3
+						end
+						_emit_u8(&fsub, OP_PRIV_DEF)
+						_emit_u8(&fsub, pkind)
+					end
+					_emit_u8(&fsub, OP_POP)
+				elseif mnd.op == par.CM_FIELD then
+					_emit_u8(&fsub, OP_THIS)
+					if (mnd.flags & par.CM_COMPUTED) ~= 0 then
+						_compile_expr(&fsub, mnd.a)
+					else
+						local kc = _add_str_const(&fsub, mnd.str_val)
+						_emit_u8(&fsub, OP_CONST)
+						_emit_u32(&fsub, kc)
+					end
+					if mnd.b ~= 0 then _compile_expr(&fsub, mnd.b) else _emit_u8(&fsub, OP_UNDEF) end
+					_emit_u8(&fsub, OP_OBJ_DEF_PROP)
+					_emit_u8(&fsub, OP_POP)
+				end
+				if fsub.err ~= 0 then break end
+			end
+			_emit_u8(&fsub, OP_UNDEF)
+			_emit_u8(&fsub, OP_RETURN)
+			if fsub.err ~= 0 then
+				cs.err = fsub.err
+				cs.err_msg = fsub.err_msg
+			end
+			core.raw_free(cs.vm, fsub.loops as *u8)
+			core.raw_free(cs.vm, fsub.patches as *u8)
+			core.raw_free(cs.vm, fsub.svars as *u8)
+			local fpc = _add_const(cs, core.TAG_INTERNAL | ((fproto as u64) & core.PTR_MASK))
+			_emit_u8(cs, OP_CLOSURE)
+			_emit_u32(cs, fpc)
+			_emit_u8(cs, OP_CLASS_SET_FIELDS_FN)
+			core.gc_root_restore(cs.vm, fmark)
+		end
+	end
+
 	// Install methods, getters, setters, static fields, static blocks
 	for i in 0 ..< (nd.c as u64) do
 		local mid = par.ast_item(cs.arena, nd.b + (i as u32))
 		local mnd = par.ast_node(cs.arena, mid)
-		if mnd.op == par.CM_METHOD and (mnd.flags & par.CM_STATIC) == 0 and (mnd.flags & par.CM_COMPUTED) == 0 and (mnd.str_val as u64) ~= 0 then
+		if mnd.op == par.CM_METHOD and (mnd.flags & par.CM_STATIC) == 0 and (mnd.flags & par.CM_COMPUTED) == 0 and (mnd.flags & par.CM_PRIVATE) == 0 and (mnd.str_val as u64) ~= 0 then
 			if core.str_eq_ascii(mnd.str_val, "constructor", 11) then
 				continue
 			end
 		end
 		if mnd.op == par.CM_STATIC_BLOCK then
-			// Static initialization block: swap so ctor is on top? Execute with this = ctor!
+			// Static initialization block: execute with this = ctor, home_obj = ctor
 			local blk_proto = core.gc_alloc(cs.vm, sizeof(core.JsProto) as u64, core.GC_PROTO, 0, 0) as *core.JsProto
 			if (blk_proto as u64) ~= 0 then
+				local bmark = core.gc_root_mark(cs.vm)
+				core.gc_root_push(cs.vm, core.TAG_INTERNAL | ((blk_proto as u64) & core.PTR_MASK))
 				blk_proto.flags = core.PROTO_STRICT
 				local sub: CompState
 				mem.zero(&sub as *u8, sizeof(CompState))
@@ -971,53 +1120,101 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 				_compile_stmt(&sub, mnd.b)
 				_emit_u8(&sub, OP_UNDEF)
 				_emit_u8(&sub, OP_RETURN)
+				if sub.err ~= 0 then
+					cs.err = sub.err
+					cs.err_msg = sub.err_msg
+				end
+				core.raw_free(cs.vm, sub.loops as *u8)
+				core.raw_free(cs.vm, sub.patches as *u8)
+				core.raw_free(cs.vm, sub.svars as *u8)
 				// Stack: ctor, proto -> call blk with this = ctor
 				_emit_u8(cs, OP_SWAP) // proto, ctor
 				_emit_u8(cs, OP_DUP)  // proto, ctor, ctor (this)
 				local bc = _add_const(cs, core.TAG_INTERNAL | ((blk_proto as u64) & core.PTR_MASK))
 				_emit_u8(cs, OP_CLOSURE)
 				_emit_u32(cs, bc)
+				_emit_u8(cs, OP_SET_HOME_OBJ)
+				_emit_u8(cs, 1)
 				_emit_u8(cs, OP_CALL)
 				_emit_u32(cs, 0)
 				_emit_u8(cs, OP_POP)
 				_emit_u8(cs, OP_SWAP) // ctor, proto
+				core.gc_root_restore(cs.vm, bmark)
 			end
 			continue
 		end
 		local is_static = (mnd.flags & par.CM_STATIC) ~= 0
+		local is_priv = (mnd.flags & par.CM_PRIVATE) ~= 0
+		if not is_static and (mnd.op == par.CM_FIELD or is_priv) then
+			// Handled per-instance in init_fields_proto!
+			continue
+		end
 		if mnd.op == par.CM_FIELD then
-			if is_static then
-				// Stack: ctor, proto -> swap -> proto, ctor
-				_emit_u8(cs, OP_SWAP)
-				if (mnd.flags & par.CM_COMPUTED) ~= 0 then
-					_compile_expr(cs, mnd.a)
+			// Static field (public or private): run initializer inside thunk with this = ctor!
+			local sf_proto = core.gc_alloc(cs.vm, sizeof(core.JsProto) as u64, core.GC_PROTO, 0, 0) as *core.JsProto
+			if (sf_proto as u64) ~= 0 then
+				local smark = core.gc_root_mark(cs.vm)
+				core.gc_root_push(cs.vm, core.TAG_INTERNAL | ((sf_proto as u64) & core.PTR_MASK))
+				sf_proto.flags = core.PROTO_STRICT
+				local sub: CompState
+				mem.zero(&sub as *u8, sizeof(CompState))
+				sub.vm = cs.vm
+				sub.arena = cs.arena
+				sub.proto = sf_proto
+				sub.strict = 1
+				_emit_u8(&sub, OP_THIS)
+				if is_priv then
+					local pkc = _add_str_const(&sub, mnd.str_val)
+					_emit_u8(&sub, OP_GET_VAR)
+					_emit_u32(&sub, pkc)
+					if mnd.b ~= 0 then _compile_expr(&sub, mnd.b) else _emit_u8(&sub, OP_UNDEF) end
+					_emit_u8(&sub, OP_PRIV_DEF)
+					_emit_u8(&sub, 0)
 				else
-					local kc = _add_str_const(cs, mnd.str_val)
-					_emit_u8(cs, OP_CONST)
-					_emit_u32(cs, kc)
+					if (mnd.flags & par.CM_COMPUTED) ~= 0 then
+						_compile_expr(&sub, mnd.a)
+					else
+						local kc = _add_str_const(&sub, mnd.str_val)
+						_emit_u8(&sub, OP_CONST)
+						_emit_u32(&sub, kc)
+					end
+					if mnd.b ~= 0 then _compile_expr(&sub, mnd.b) else _emit_u8(&sub, OP_UNDEF) end
+					_emit_u8(&sub, OP_OBJ_DEF_PROP)
 				end
-				if mnd.b ~= 0 then _compile_expr(cs, mnd.b) else _emit_u8(cs, OP_UNDEF) end
-				_emit_u8(cs, OP_OBJ_DEF_PROP)
-				_emit_u8(cs, OP_SWAP)
-			else
-				// Instance field default on prototype (or initialized if constant/primitive)
-				if (mnd.flags & par.CM_COMPUTED) ~= 0 then
-					_compile_expr(cs, mnd.a)
-				else
-					local kc = _add_str_const(cs, mnd.str_val)
-					_emit_u8(cs, OP_CONST)
-					_emit_u32(cs, kc)
+				_emit_u8(&sub, OP_POP)
+				_emit_u8(&sub, OP_UNDEF)
+				_emit_u8(&sub, OP_RETURN)
+				if sub.err ~= 0 then
+					cs.err = sub.err
+					cs.err_msg = sub.err_msg
 				end
-				if mnd.b ~= 0 then _compile_expr(cs, mnd.b) else _emit_u8(cs, OP_UNDEF) end
-				_emit_u8(cs, OP_OBJ_DEF_PROP)
+				core.raw_free(cs.vm, sub.loops as *u8)
+				core.raw_free(cs.vm, sub.patches as *u8)
+				core.raw_free(cs.vm, sub.svars as *u8)
+				_emit_u8(cs, OP_SWAP) // proto, ctor
+				_emit_u8(cs, OP_DUP)  // proto, ctor, ctor (this)
+				local sc = _add_const(cs, core.TAG_INTERNAL | ((sf_proto as u64) & core.PTR_MASK))
+				_emit_u8(cs, OP_CLOSURE)
+				_emit_u32(cs, sc)
+				_emit_u8(cs, OP_SET_HOME_OBJ)
+				_emit_u8(cs, 1)
+				_emit_u8(cs, OP_CALL)
+				_emit_u32(cs, 0)
+				_emit_u8(cs, OP_POP)
+				_emit_u8(cs, OP_SWAP) // ctor, proto
+				core.gc_root_restore(cs.vm, smark)
 			end
 			continue
 		end
-		// Method / getter / setter
+		// Method / getter / setter (public static/instance, or private static)
 		if is_static then
 			_emit_u8(cs, OP_SWAP) // proto, ctor
 		end
-		if (mnd.flags & par.CM_COMPUTED) ~= 0 then
+		if is_priv then
+			local pkc = _add_str_const(cs, mnd.str_val)
+			_emit_u8(cs, OP_GET_VAR)
+			_emit_u32(cs, pkc)
+		elseif (mnd.flags & par.CM_COMPUTED) ~= 0 then
 			_compile_expr(cs, mnd.a)
 		else
 			local kc = _add_str_const(cs, mnd.str_val)
@@ -1030,10 +1227,19 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 			local mpc = _add_const(cs, core.TAG_INTERNAL | ((mp as u64) & core.PTR_MASK))
 			_emit_u8(cs, OP_CLOSURE)
 			_emit_u32(cs, mpc)
+			_emit_u8(cs, OP_SET_HOME_OBJ)
+			_emit_u8(cs, 2)
 		else
 			_emit_u8(cs, OP_UNDEF)
 		end
-		if mnd.op == par.CM_GET then
+		if is_priv then
+			local pkind: u8 = 1
+			if mnd.op == par.CM_GET then pkind = 2
+			elseif mnd.op == par.CM_SET then pkind = 3
+			end
+			_emit_u8(cs, OP_PRIV_DEF)
+			_emit_u8(cs, pkind)
+		elseif mnd.op == par.CM_GET then
 			_emit_u8(cs, OP_OBJ_DEF_GET)
 		elseif mnd.op == par.CM_SET then
 			_emit_u8(cs, OP_OBJ_DEF_SET)
@@ -1084,6 +1290,143 @@ function _emit_binary_op(cs: *CompState, op: u32)
 	elseif op == lex.TOK_KW_IN then _emit_u8(cs, OP_IN)
 	elseif op == lex.TOK_KW_INSTANCEOF then _emit_u8(cs, OP_INSTANCEOF)
 	end
+end
+
+function _is_opt_chain(arena: *par.AstArena, id: u32): bool
+	local cur = id
+	while cur ~= 0 do
+		local nd = par.ast_node(arena, cur)
+		if nd.kind == par.AST_MEMBER then
+			if (nd.flags & par.MEM_OPTIONAL) ~= 0 then
+				return true
+			end
+			cur = nd.a
+		elseif nd.kind == par.AST_CALL then
+			if (nd.flags & par.CALL_OPTIONAL) ~= 0 then
+				return true
+			end
+			cur = nd.a
+		else
+			return false
+		end
+	end
+	return false
+end
+
+function _opt_add_jmp(cs: *CompState, ctx: *OptChainCtx, j: u32)
+	if ctx.len >= ctx.cap then
+		local ncap: u32 = 8
+		if ctx.cap > 0 then ncap = ctx.cap * 2 end
+		local np = core.raw_realloc(cs.vm, ctx.jmps as *u8, (ctx.cap as u64) * 4, (ncap as u64) * 4)
+		if (np as u64) == 0 then
+			cs.err = 1
+			return
+		end
+		ctx.jmps = np as *u32
+		ctx.cap = ncap
+	end
+	ctx.jmps[ctx.len as u64] = j
+	ctx.len += 1
+end
+
+function _emit_member_get(cs: *CompState, mnd: *par.AstNode)
+	if (mnd.flags & par.MEM_PRIVATE) ~= 0 then
+		local kc = _add_str_const(cs, mnd.str_val)
+		_emit_u8(cs, OP_GET_VAR)
+		_emit_u32(cs, kc)
+		_emit_u8(cs, OP_PRIV_GET)
+	elseif (mnd.flags & par.MEM_COMPUTED) ~= 0 then
+		_compile_expr(cs, mnd.b)
+		_emit_u8(cs, OP_GET_ELEM)
+	else
+		local kc = _add_str_const(cs, mnd.str_val)
+		_emit_u8(cs, OP_GET_PROP)
+		_emit_u32(cs, kc)
+	end
+end
+
+function _compile_call_args_and_op(cs: *CompState, nd: *par.AstNode, is_direct_eval: bool)
+	local has_spread = false
+	for i in 0 ..< (nd.c as u64) do
+		local aid = par.ast_item(cs.arena, nd.b + (i as u32))
+		if par.ast_node(cs.arena, aid).kind == par.AST_SPREAD then
+			has_spread = true
+			break
+		end
+	end
+	if has_spread then
+		_emit_u8(cs, OP_NEW_ARR)
+		_emit_u32(cs, 0)
+		for i in 0 ..< (nd.c as u64) do
+			local aid = par.ast_item(cs.arena, nd.b + (i as u32))
+			local and_nd = par.ast_node(cs.arena, aid)
+			if and_nd.kind == par.AST_SPREAD then
+				_compile_expr(cs, and_nd.a); _emit_u8(cs, OP_ARR_SPREAD)
+			else
+				_compile_expr(cs, aid); _emit_u8(cs, OP_ARR_PUSH)
+			end
+		end
+		_emit_u8(cs, OP_CALL_SPREAD)
+	else
+		for i in 0 ..< (nd.c as u64) do
+			_compile_expr(cs, par.ast_item(cs.arena, nd.b + (i as u32)))
+		end
+		if is_direct_eval then
+			_emit_u8(cs, OP_DIRECT_EVAL)
+			_emit_u32(cs, nd.c)
+			_emit_u8(cs, cs.strict as u8)
+		else
+			_emit_u8(cs, OP_CALL)
+			_emit_u32(cs, nd.c)
+		end
+	end
+end
+
+// Compiles an optional-chaining expression.
+// Normal exit leaves 1 value on stack.
+// Every short-circuit jump recorded in ctx.jmps also arrives with 1 value on stack!
+function _compile_opt_chain(cs: *CompState, id: u32, ctx: *OptChainCtx)
+	if not _is_opt_chain(cs.arena, id) then
+		_compile_expr(cs, id)
+		return
+	end
+	local nd = par.ast_node(cs.arena, id)
+	if nd.kind == par.AST_MEMBER then
+		_compile_opt_chain(cs, nd.a, ctx)
+		if (nd.flags & par.MEM_OPTIONAL) ~= 0 then
+			_opt_add_jmp(cs, ctx, _emit_jmp(cs, OP_JMP_NULLISH))
+		end
+		_emit_member_get(cs, nd)
+		return
+	end
+	if nd.kind == par.AST_CALL then
+		local cal_nd = par.ast_node(cs.arena, nd.a)
+		if cal_nd.kind == par.AST_MEMBER then
+			_compile_opt_chain(cs, cal_nd.a, ctx)
+			if (cal_nd.flags & par.MEM_OPTIONAL) ~= 0 then
+				_opt_add_jmp(cs, ctx, _emit_jmp(cs, OP_JMP_NULLISH))
+			end
+			_emit_u8(cs, OP_DUP)
+			_emit_member_get(cs, cal_nd)
+		else
+			_compile_opt_chain(cs, nd.a, ctx)
+			_emit_u8(cs, OP_UNDEF)
+			_emit_u8(cs, OP_SWAP)
+		end
+		if (nd.flags & par.CALL_OPTIONAL) ~= 0 then
+			local j_null = _emit_jmp(cs, OP_JMP_NULLISH)
+			_compile_call_args_and_op(cs, nd, false)
+			local j_after = _emit_jmp(cs, OP_JMP)
+			_patch_jmp_here(cs, j_null)
+			_emit_u8(cs, OP_POP) // pop callee, leaving `this` (1 value) for nil_pad!
+			_opt_add_jmp(cs, ctx, _emit_jmp(cs, OP_JMP))
+			_patch_jmp_here(cs, j_after)
+		else
+			_compile_call_args_and_op(cs, nd, false)
+		end
+		return
+	end
+	_compile_expr(cs, id)
 end
 
 function _compile_expr(cs: *CompState, id: u32)
@@ -1182,6 +1525,10 @@ function _compile_expr(cs: *CompState, id: u32)
 						_emit_u32(cs, kc)
 					end
 					_compile_expr(cs, pnd.b)
+					if pnd.op == par.PROP_METHOD or pnd.op == par.PROP_GET or pnd.op == par.PROP_SET then
+						_emit_u8(cs, OP_SET_HOME_OBJ)
+						_emit_u8(cs, 2)
+					end
 					if pnd.op == par.PROP_GET then
 						_emit_u8(cs, OP_OBJ_DEF_GET)
 					elseif pnd.op == par.PROP_SET then
@@ -1199,14 +1546,7 @@ function _compile_expr(cs: *CompState, id: u32)
 			if tag_nd.kind == par.AST_MEMBER then
 				_compile_expr(cs, tag_nd.a)
 				_emit_u8(cs, OP_DUP)
-				if (tag_nd.flags & par.MEM_COMPUTED) ~= 0 then
-					_compile_expr(cs, tag_nd.b)
-					_emit_u8(cs, OP_GET_ELEM)
-				else
-					local tk = _add_str_const(cs, tag_nd.str_val)
-					_emit_u8(cs, OP_GET_PROP)
-					_emit_u32(cs, tk)
-				end
+				_emit_member_get(cs, tag_nd)
 			else
 				_emit_u8(cs, OP_UNDEF)
 				_compile_expr(cs, nd.c)
@@ -1293,11 +1633,27 @@ function _compile_expr(cs: *CompState, id: u32)
 		end
 	elseif k == par.AST_PRIVATE_IDENT then
 		local ci = _add_str_const(cs, nd.str_val)
-		_emit_u8(cs, OP_CONST)
+		_emit_u8(cs, OP_GET_VAR)
 		_emit_u32(cs, ci)
 	elseif k == par.AST_CLASS_EXPR then
 		_compile_class_expr(cs, id)
 	elseif k == par.AST_MEMBER then
+		if _is_opt_chain(cs.arena, id) then
+			local ctx: OptChainCtx
+			ctx.jmps = 0 as *u32
+			ctx.len = 0
+			ctx.cap = 0
+			_compile_opt_chain(cs, id, &ctx)
+			local done_j = _emit_jmp(cs, OP_JMP)
+			for i in 0 ..< (ctx.len as u64) do
+				_patch_jmp_here(cs, ctx.jmps[i])
+			end
+			_emit_u8(cs, OP_POP)
+			_emit_u8(cs, OP_UNDEF)
+			_patch_jmp_here(cs, done_j)
+			core.raw_free(cs.vm, ctx.jmps as *u8)
+			return
+		end
 		local base_nd = par.ast_node(cs.arena, nd.a)
 		if base_nd.kind == par.AST_SUPER then
 			if (nd.flags & par.MEM_COMPUTED) ~= 0 then
@@ -1311,26 +1667,24 @@ function _compile_expr(cs: *CompState, id: u32)
 			return
 		end
 		_compile_expr(cs, nd.a)
-		local opt_skip: u32 = 0
-		if (nd.flags & par.MEM_OPTIONAL) ~= 0 then
-			opt_skip = _emit_jmp(cs, OP_JMP_NULLISH)
-		end
-		if (nd.flags & par.MEM_COMPUTED) ~= 0 then
-			_compile_expr(cs, nd.b)
-			_emit_u8(cs, OP_GET_ELEM)
-		else
-			local kc = _add_str_const(cs, nd.str_val)
-			_emit_u8(cs, OP_GET_PROP)
-			_emit_u32(cs, kc)
-		end
-		if opt_skip ~= 0 then
+		_emit_member_get(cs, nd)
+	elseif k == par.AST_CALL then
+		if _is_opt_chain(cs.arena, id) then
+			local ctx: OptChainCtx
+			ctx.jmps = 0 as *u32
+			ctx.len = 0
+			ctx.cap = 0
+			_compile_opt_chain(cs, id, &ctx)
 			local done_j = _emit_jmp(cs, OP_JMP)
-			_patch_jmp_here(cs, opt_skip)
+			for i in 0 ..< (ctx.len as u64) do
+				_patch_jmp_here(cs, ctx.jmps[i])
+			end
 			_emit_u8(cs, OP_POP)
 			_emit_u8(cs, OP_UNDEF)
 			_patch_jmp_here(cs, done_j)
+			core.raw_free(cs.vm, ctx.jmps as *u8)
+			return
 		end
-	elseif k == par.AST_CALL then
 		local cal_nd = par.ast_node(cs.arena, nd.a)
 		local has_spread = false
 		for i in 0 ..< (nd.c as u64) do
@@ -1361,10 +1715,12 @@ function _compile_expr(cs: *CompState, id: u32)
 				_emit_u8(cs, OP_SUPER_CALL)
 				_emit_u32(cs, nd.c)
 			end
+			if cs.ctor_init_mode == 2 then
+				_emit_u8(cs, OP_INIT_FIELDS)
+			end
 			return
 		end
-		local is_direct_eval = (cal_nd.kind == par.AST_IDENT and (cal_nd.str_val as u64) ~= 0 and core.str_eq_ascii(cal_nd.str_val, "eval", 4) and (nd.flags & par.CALL_OPTIONAL) == 0)
-		local opt_skip: u32 = 0
+		local is_direct_eval = (cal_nd.kind == par.AST_IDENT and (cal_nd.str_val as u64) ~= 0 and core.str_eq_ascii(cal_nd.str_val, "eval", 4))
 		if cal_nd.kind == par.AST_MEMBER then
 			local mbase = par.ast_node(cs.arena, cal_nd.a)
 			if mbase.kind == par.AST_SUPER then
@@ -1379,79 +1735,14 @@ function _compile_expr(cs: *CompState, id: u32)
 				end
 			else
 				_compile_expr(cs, cal_nd.a)
-				if (cal_nd.flags & par.MEM_OPTIONAL) ~= 0 then
-					local mskip = _emit_jmp(cs, OP_JMP_NULLISH)
-					_emit_u8(cs, OP_DUP)
-					if (cal_nd.flags & par.MEM_COMPUTED) ~= 0 then
-						_compile_expr(cs, cal_nd.b)
-						_emit_u8(cs, OP_GET_ELEM)
-					else
-						local kc = _add_str_const(cs, cal_nd.str_val)
-						_emit_u8(cs, OP_GET_PROP)
-						_emit_u32(cs, kc)
-					end
-					local mdone = _emit_jmp(cs, OP_JMP)
-					_patch_jmp_here(cs, mskip)
-					_emit_u8(cs, OP_UNDEF) // push nullish callee so opt_skip catches it
-					_patch_jmp_here(cs, mdone)
-					opt_skip = _emit_jmp(cs, OP_JMP_NULLISH)
-				else
-					_emit_u8(cs, OP_DUP)
-					if (cal_nd.flags & par.MEM_COMPUTED) ~= 0 then
-						_compile_expr(cs, cal_nd.b)
-						_emit_u8(cs, OP_GET_ELEM)
-					else
-						local kc = _add_str_const(cs, cal_nd.str_val)
-						_emit_u8(cs, OP_GET_PROP)
-						_emit_u32(cs, kc)
-					end
-					if (nd.flags & par.CALL_OPTIONAL) ~= 0 then
-						opt_skip = _emit_jmp(cs, OP_JMP_NULLISH)
-					end
-				end
+				_emit_u8(cs, OP_DUP)
+				_emit_member_get(cs, cal_nd)
 			end
 		else
 			_emit_u8(cs, OP_UNDEF)
 			_compile_expr(cs, nd.a)
-			if (nd.flags & par.CALL_OPTIONAL) ~= 0 then
-				opt_skip = _emit_jmp(cs, OP_JMP_NULLISH)
-			end
 		end
-
-		if has_spread then
-			_emit_u8(cs, OP_NEW_ARR)
-			_emit_u32(cs, 0)
-			for i in 0 ..< (nd.c as u64) do
-				local aid = par.ast_item(cs.arena, nd.b + (i as u32))
-				local and_nd = par.ast_node(cs.arena, aid)
-				if and_nd.kind == par.AST_SPREAD then
-					_compile_expr(cs, and_nd.a); _emit_u8(cs, OP_ARR_SPREAD)
-				else
-					_compile_expr(cs, aid); _emit_u8(cs, OP_ARR_PUSH)
-				end
-			end
-			_emit_u8(cs, OP_CALL_SPREAD)
-		else
-			for i in 0 ..< (nd.c as u64) do
-				_compile_expr(cs, par.ast_item(cs.arena, nd.b + (i as u32)))
-			end
-			if is_direct_eval then
-				_emit_u8(cs, OP_DIRECT_EVAL)
-				_emit_u32(cs, nd.c)
-				_emit_u8(cs, cs.strict as u8)
-			else
-				_emit_u8(cs, OP_CALL)
-				_emit_u32(cs, nd.c)
-			end
-		end
-		if opt_skip ~= 0 then
-			local done_j = _emit_jmp(cs, OP_JMP)
-			_patch_jmp_here(cs, opt_skip)
-			_emit_u8(cs, OP_POP) // pop callee
-			_emit_u8(cs, OP_POP) // pop this
-			_emit_u8(cs, OP_UNDEF)
-			_patch_jmp_here(cs, done_j)
-		end
+		_compile_call_args_and_op(cs, nd, is_direct_eval)
 	elseif k == par.AST_NEW then
 		_compile_expr(cs, nd.a)
 		local has_spread = false
@@ -1497,16 +1788,45 @@ function _compile_expr(cs: *CompState, id: u32)
 		elseif op == lex.TOK_KW_DELETE then
 			local arg = par.ast_node(cs.arena, nd.a)
 			if arg.kind == par.AST_MEMBER then
-				_compile_expr(cs, arg.a)
-				if (arg.flags & par.MEM_COMPUTED) ~= 0 then
-					_compile_expr(cs, arg.b)
-					_emit_u8(cs, OP_DEL_ELEM)
-					_emit_u8(cs, cs.strict as u8)
+				if _is_opt_chain(cs.arena, nd.a) then
+					local ctx: OptChainCtx
+					ctx.jmps = 0 as *u32
+					ctx.len = 0
+					ctx.cap = 0
+					_compile_opt_chain(cs, arg.a, &ctx)
+					if (arg.flags & par.MEM_OPTIONAL) ~= 0 then
+						_opt_add_jmp(cs, &ctx, _emit_jmp(cs, OP_JMP_NULLISH))
+					end
+					if (arg.flags & par.MEM_COMPUTED) ~= 0 then
+						_compile_expr(cs, arg.b)
+						_emit_u8(cs, OP_DEL_ELEM)
+						_emit_u8(cs, cs.strict as u8)
+					else
+						local kc = _add_str_const(cs, arg.str_val)
+						_emit_u8(cs, OP_DEL_PROP)
+						_emit_u32(cs, kc)
+						_emit_u8(cs, cs.strict as u8)
+					end
+					local done_j = _emit_jmp(cs, OP_JMP)
+					for i in 0 ..< (ctx.len as u64) do
+						_patch_jmp_here(cs, ctx.jmps[i])
+					end
+					_emit_u8(cs, OP_POP)
+					_emit_u8(cs, OP_TRUE)
+					_patch_jmp_here(cs, done_j)
+					core.raw_free(cs.vm, ctx.jmps as *u8)
 				else
-					local kc = _add_str_const(cs, arg.str_val)
-					_emit_u8(cs, OP_DEL_PROP)
-					_emit_u32(cs, kc)
-					_emit_u8(cs, cs.strict as u8)
+					_compile_expr(cs, arg.a)
+					if (arg.flags & par.MEM_COMPUTED) ~= 0 then
+						_compile_expr(cs, arg.b)
+						_emit_u8(cs, OP_DEL_ELEM)
+						_emit_u8(cs, cs.strict as u8)
+					else
+						local kc = _add_str_const(cs, arg.str_val)
+						_emit_u8(cs, OP_DEL_PROP)
+						_emit_u32(cs, kc)
+						_emit_u8(cs, cs.strict as u8)
+					end
 				end
 			elseif arg.kind == par.AST_IDENT then
 				local kc = _add_str_const(cs, arg.str_val)
@@ -1553,7 +1873,24 @@ function _compile_expr(cs: *CompState, id: u32)
 			end
 		elseif arg.kind == par.AST_MEMBER then
 			_compile_expr(cs, arg.a)
-			if (arg.flags & par.MEM_COMPUTED) ~= 0 then
+			if (arg.flags & par.MEM_PRIVATE) ~= 0 then
+				local kc = _add_str_const(cs, arg.str_val)
+				_emit_u8(cs, OP_GET_VAR)
+				_emit_u32(cs, kc)         // obj, sym
+				_emit_u8(cs, OP_DUP2)     // obj, sym, obj, sym
+				_emit_u8(cs, OP_PRIV_GET) // obj, sym, old
+				if is_pre then
+					if is_inc then _emit_u8(cs, OP_INC) else _emit_u8(cs, OP_DEC) end
+					_emit_u8(cs, OP_PRIV_SET)
+				else
+					_emit_u8(cs, OP_POS)      // obj, sym, old
+					_emit_u8(cs, OP_ROT3)     // old, obj, sym
+					_emit_u8(cs, OP_OVER3)    // old, obj, sym, old
+					if is_inc then _emit_u8(cs, OP_INC) else _emit_u8(cs, OP_DEC) end
+					_emit_u8(cs, OP_PRIV_SET) // old, new
+					_emit_u8(cs, OP_POP)      // old
+				end
+			elseif (arg.flags & par.MEM_COMPUTED) ~= 0 then
 				_compile_expr(cs, arg.b) // obj, key
 				_emit_u8(cs, OP_DUP2)    // obj, key, obj, key
 				_emit_u8(cs, OP_GET_ELEM) // obj, key, old
@@ -1595,7 +1932,11 @@ function _compile_expr(cs: *CompState, id: u32)
 	elseif k == par.AST_BINARY then
 		_compile_expr(cs, nd.a)
 		_compile_expr(cs, nd.b)
-		_emit_binary_op(cs, nd.op)
+		if nd.op == lex.TOK_KW_IN and par.ast_node(cs.arena, nd.a).kind == par.AST_PRIVATE_IDENT then
+			_emit_u8(cs, OP_PRIV_IN)
+		else
+			_emit_binary_op(cs, nd.op)
+		end
 	elseif k == par.AST_LOGICAL then
 		_compile_expr(cs, nd.a)
 		if nd.op == lex.TOK_AND then
@@ -1653,6 +1994,13 @@ function _compile_expr(cs: *CompState, id: u32)
 						_emit_u32(cs, kc)
 						_emit_u8(cs, cs.strict as u8)
 					end
+				elseif (lhs.flags & par.MEM_PRIVATE) ~= 0 then
+					_compile_expr(cs, lhs.a)
+					local kc = _add_str_const(cs, lhs.str_val)
+					_emit_u8(cs, OP_GET_VAR)
+					_emit_u32(cs, kc)
+					_compile_expr(cs, nd.b)
+					_emit_u8(cs, OP_PRIV_SET)
 				elseif (lhs.flags & par.MEM_COMPUTED) ~= 0 then
 					_compile_expr(cs, lhs.a)
 					_compile_expr(cs, lhs.b)
@@ -1696,7 +2044,27 @@ function _compile_expr(cs: *CompState, id: u32)
 				_patch_jmp_here(cs, skip)
 			elseif lhs.kind == par.AST_MEMBER then
 				_compile_expr(cs, lhs.a)
-				if (lhs.flags & par.MEM_COMPUTED) ~= 0 then
+				if (lhs.flags & par.MEM_PRIVATE) ~= 0 then
+					local kc = _add_str_const(cs, lhs.str_val)
+					_emit_u8(cs, OP_GET_VAR)
+					_emit_u32(cs, kc)
+					_emit_u8(cs, OP_DUP2)
+					_emit_u8(cs, OP_PRIV_GET) // obj, sym, cur
+					local skip: u32 = 0
+					if op == lex.TOK_AND_ASSIGN then _emit_u8(cs, OP_DUP); skip = _emit_jmp(cs, OP_JMP_FALSE)
+					elseif op == lex.TOK_OR_ASSIGN then _emit_u8(cs, OP_DUP); skip = _emit_jmp(cs, OP_JMP_TRUE)
+					else skip = _emit_jmp(cs, OP_JMP_NOT_NULLISH)
+					end
+					_emit_u8(cs, OP_POP)
+					_compile_expr(cs, nd.b)
+					_emit_u8(cs, OP_PRIV_SET)
+					local done_j = _emit_jmp(cs, OP_JMP)
+					_patch_jmp_here(cs, skip)
+					_emit_u8(cs, OP_ROT3)
+					_emit_u8(cs, OP_POP)
+					_emit_u8(cs, OP_POP)
+					_patch_jmp_here(cs, done_j)
+				elseif (lhs.flags & par.MEM_COMPUTED) ~= 0 then
 					_compile_expr(cs, lhs.b)
 					_emit_u8(cs, OP_DUP2)
 					_emit_u8(cs, OP_GET_ELEM) // obj, key, cur
@@ -1755,7 +2123,16 @@ function _compile_expr(cs: *CompState, id: u32)
 				end
 			elseif lhs.kind == par.AST_MEMBER then
 				_compile_expr(cs, lhs.a)
-				if (lhs.flags & par.MEM_COMPUTED) ~= 0 then
+				if (lhs.flags & par.MEM_PRIVATE) ~= 0 then
+					local kc = _add_str_const(cs, lhs.str_val)
+					_emit_u8(cs, OP_GET_VAR)
+					_emit_u32(cs, kc)
+					_emit_u8(cs, OP_DUP2)
+					_emit_u8(cs, OP_PRIV_GET)
+					_compile_expr(cs, nd.b)
+					_emit_binary_op(cs, op)
+					_emit_u8(cs, OP_PRIV_SET)
+				elseif (lhs.flags & par.MEM_COMPUTED) ~= 0 then
 					_compile_expr(cs, lhs.b)
 					_emit_u8(cs, OP_DUP2)
 					_emit_u8(cs, OP_GET_ELEM)
@@ -2009,6 +2386,8 @@ function _compile_stmt(cs: *CompState, id: u32)
 			_emit_u8(cs, OP_GET_ITER)
 		end
 		local lidx = _loop_push(cs, lbl, 0, 1)
+		cs.loop_stack_depth += 1
+		cs.try_depth += 1
 		local cont_pc = cs.proto.code_len
 		local jexit: u32 = 0
 		if k == par.AST_FOR_IN then
@@ -2053,14 +2432,25 @@ function _compile_stmt(cs: *CompState, id: u32)
 		end
 		local jback = _emit_jmp(cs, OP_JMP)
 		_patch_jmp_to(cs, jback, cont_pc)
+		local loop_try_end = cs.proto.code_len
+		// Normal exit (done == true / no more keys): pop val + iter without calling it.return()
 		_patch_jmp_here(cs, jexit)
-		_emit_u8(cs, OP_POP) // pop unused key/val from final next
-		local break_pc = cs.proto.code_len
+		_emit_u8(cs, OP_POP)
+		_emit_u8(cs, OP_POP)
+		local j_done = _emit_jmp(cs, OP_JMP)
+		// Abrupt exit finally handler (break / break outer / continue outer / return / throw)
+		local fin_pc = cs.proto.code_len
 		if k == par.AST_FOR_IN then
 			_emit_u8(cs, OP_POP)
 		else
-			_emit_u8(cs, OP_ITER_CLOSE)
+			_emit_u8(cs, OP_ITER_CLOSE_ABRUPT)
 		end
+		_emit_u8(cs, OP_FINALLY_END)
+		local break_pc = cs.proto.code_len
+		_patch_jmp_here(cs, j_done)
+		_add_handler(cs, cont_pc, loop_try_end, 0, fin_pc, cs.env_depth)
+		cs.try_depth -= 1
+		cs.loop_stack_depth -= 1
 		_resolve_loop_patches(cs, lidx, cont_pc, break_pc)
 		cs.loop_len -= 1
 		return
@@ -2069,6 +2459,9 @@ function _compile_stmt(cs: *CompState, id: u32)
 		cs.cur_label = 0 as *core.JsString
 		_compile_expr(cs, nd.a) // discriminant on stack
 		local lidx = _loop_push(cs, lbl, 1, 0)
+		cs.loop_stack_depth += 1
+		cs.try_depth += 1
+		local sw_try_start = cs.proto.code_len
 		local ncases = nd.c
 		local case_jmps = core.raw_alloc(cs.vm, ((ncases + 1) as u64) * 4) as *u32
 		local def_idx: i32 = -1
@@ -2099,14 +2492,23 @@ function _compile_stmt(cs: *CompState, id: u32)
 				_compile_stmt(cs, par.ast_item(cs.arena, cnd.b + (j as u32)))
 			end
 		end
-		local end_pc = cs.proto.code_len
+		local sw_try_end = cs.proto.code_len
 		if def_idx >= 0 then
 			_patch_jmp_to(cs, j_def_or_end, def_pc)
 		else
-			_patch_jmp_to(cs, j_def_or_end, end_pc)
+			_patch_jmp_to(cs, j_def_or_end, sw_try_end)
 		end
-		_resolve_loop_patches(cs, lidx, end_pc, end_pc)
-		_emit_u8(cs, OP_POP) // pop discriminant
+		_emit_u8(cs, OP_POP) // normal exit pops discriminant
+		local j_sw_done = _emit_jmp(cs, OP_JMP)
+		local sw_fin_pc = cs.proto.code_len
+		_emit_u8(cs, OP_POP) // abrupt exit pops discriminant
+		_emit_u8(cs, OP_FINALLY_END)
+		local sw_break_pc = cs.proto.code_len
+		_patch_jmp_here(cs, j_sw_done)
+		_add_handler(cs, sw_try_start, sw_try_end, 0, sw_fin_pc, cs.env_depth)
+		cs.try_depth -= 1
+		cs.loop_stack_depth -= 1
+		_resolve_loop_patches(cs, lidx, sw_break_pc, sw_break_pc)
 		core.raw_free(cs.vm, case_jmps as *u8)
 		cs.loop_len -= 1
 		return
@@ -2114,9 +2516,9 @@ function _compile_stmt(cs: *CompState, id: u32)
 		local has_catch = (nd.flags & par.AST_FLAG_HAS_CATCH) ~= 0
 		local has_fin = (nd.d ~= 0)
 		local try_start = cs.proto.code_len
-		cs.try_depth += 1
+		if has_fin then cs.try_depth += 1 end
 		_compile_stmt(cs, nd.a)
-		cs.try_depth -= 1
+		if has_fin then cs.try_depth -= 1 end
 		local try_end = cs.proto.code_len
 		local j_after_try = _emit_jmp(cs, OP_JMP)
 
@@ -2124,6 +2526,7 @@ function _compile_stmt(cs: *CompState, id: u32)
 		local j_after_catch: u32 = 0
 		if has_catch then
 			catch_pc = cs.proto.code_len
+			if has_fin then cs.try_depth += 1 end
 			_emit_u8(cs, OP_PUSH_ENV)
 			_emit_u32(cs, 0)
 			cs.env_depth += 1
@@ -2142,6 +2545,7 @@ function _compile_stmt(cs: *CompState, id: u32)
 			cs.env_depth -= 1
 			_emit_u8(cs, OP_POP_ENV)
 			if has_fin then
+				cs.try_depth -= 1
 				j_after_catch = _emit_jmp(cs, OP_JMP)
 			end
 		end
@@ -2206,15 +2610,17 @@ function _compile_stmt(cs: *CompState, id: u32)
 			return
 		end
 		local tlc = &cs.loops[target as u64]
-		if cs.env_depth > tlc.env_depth then
-			_emit_pop_envs(cs, cs.env_depth - tlc.env_depth)
-		end
-		local jmp_op = OP_JMP
 		if cs.try_depth > tlc.try_depth then
-			jmp_op = OP_JMP_FINALLY
+			local jp = _emit_jmp(cs, OP_JMP_FINALLY)
+			_emit_u32(cs, tlc.env_depth)
+			_add_patch(cs, jp, target as u32, is_cont)
+		else
+			if cs.env_depth > tlc.env_depth then
+				_emit_pop_envs(cs, cs.env_depth - tlc.env_depth)
+			end
+			local jp = _emit_jmp(cs, OP_JMP)
+			_add_patch(cs, jp, target as u32, is_cont)
 		end
-		local jp = _emit_jmp(cs, jmp_op)
-		_add_patch(cs, jp, target as u32, is_cont)
 		return
 	elseif k == par.AST_WITH then
 		_compile_expr(cs, nd.a)

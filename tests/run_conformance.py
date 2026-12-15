@@ -930,6 +930,256 @@ for (let i = 0; i < 64; i++)
 s += "____a12345Z";
 console.log(re.test(s));
 """),
+    ("web_try_catch_in_for_of_and_iter_close", r"""
+// 1. try/catch inside for..of preserves live iterator & unwinds lexical env
+let seen = [];
+let x = "outer";
+for (const v of [1, 2, 3, 4]) {
+  try {
+    let x = "inner-" + v;
+    if (v === 2) throw new Error("boom-" + x);
+    seen.push(v + ":" + x);
+  } catch (e) {
+    seen.push(e.message + ":" + x);
+  }
+}
+console.log(seen.join("|"), x);
+
+// 2. break & continue inside catch still execute finally
+let log = [];
+for (let i = 0; i < 3; i++) {
+  try {
+    throw i;
+  } catch (e) {
+    log.push("c" + e);
+    if (e === 0) continue;
+    if (e === 1) break;
+  } finally {
+    log.push("f" + i);
+  }
+}
+console.log(log.join(","));
+
+// 3. IteratorClose (it.return()) on break, break outer, continue outer, return, throw, and NOT on normal exit
+function makeIter(vals, throwInReturn) {
+  let i = 0;
+  let closed = 0;
+  const it = {
+    [Symbol.iterator]() { return this; },
+    next() {
+      if (i < vals.length) return { value: vals[i++], done: false };
+      return { value: undefined, done: true };
+    },
+    return() {
+      closed++;
+      if (throwInReturn) throw new Error("return-err");
+      return { value: undefined, done: true };
+    },
+    get closed() { return closed; }
+  };
+  return it;
+}
+
+const itNorm = makeIter([1, 2], false);
+let sum = 0;
+for (const v of itNorm) sum += v;
+
+const itBrk = makeIter([1, 2, 3], false);
+for (const v of itBrk) { if (v === 2) break; }
+
+const itOut = makeIter([1, 2, 3], false);
+outer1: for (let k = 0; k < 2; k++) {
+  for (const v of itOut) { if (v === 1) break outer1; }
+}
+
+const itCont = makeIter([1, 2, 3], false);
+let contRuns = 0;
+outer2: for (let k = 0; k < 2; k++) {
+  contRuns++;
+  for (const v of itCont) { continue outer2; }
+}
+
+const itRet = makeIter([1, 2, 3], false);
+function testRet() {
+  for (const v of itRet) return v * 10;
+}
+const rv = testRet();
+
+const itThr = makeIter([1, 2, 3], true);
+let caught = "";
+try {
+  for (const v of itThr) { throw new Error("orig-err"); }
+} catch (e) {
+  caught = e.message;
+}
+console.log(sum, itNorm.closed, itBrk.closed, itOut.closed, contRuns, itCont.closed, rv, itRet.closed, caught, itThr.closed);
+
+// 4. break outer out of nested switch & for..in without stack leak
+let swRes = [];
+outerSw: for (let i = 0; i < 3; i++) {
+  switch (i) {
+    case 0: swRes.push("z"); break;
+    case 1: swRes.push("o"); break outerSw;
+  }
+  swRes.push("after-" + i);
+}
+console.log(swRes.join(","));
+"""),
+    ("web_classes_fields_super3_private_brands", r"""
+// 1. Per-instance fields & arrow field capturing this
+let order = [];
+class Base {
+  arr = [];
+  tag = (order.push("base-field"), "B");
+  onClick = () => this.tag + ":" + this.arr.length;
+  constructor() { order.push("base-ctor"); }
+}
+class Derived extends Base {
+  dtag = (order.push("derived-field"), this.tag + "D");
+  constructor() {
+    order.push("derived-pre");
+    super();
+    order.push("derived-post");
+  }
+}
+const d1 = new Derived();
+const d2 = new Derived();
+d1.arr.push(99);
+console.log(d1.arr.length, d2.arr.length, d1.onClick(), d2.onClick(), d1.dtag, order.join(","));
+
+// 2. Static field `this` binding
+class S {
+  static self = this;
+  static double = this.base * 2;
+}
+class S2 {
+  static base = 21;
+  static self = this;
+  static double = this.base * 2;
+}
+console.log(S.self === S, S2.self === S2, S2.double);
+
+// 3. 3-level super + static super + object literal super + arrow super
+class A {
+  m() { return "A:" + this.name; }
+  static sm() { return "sA:" + this.name; }
+  set p(v) { this._p = "A:" + v; }
+}
+class B extends A {
+  m() { return "B>" + super.m(); }
+  static sm() { return "sB>" + super.sm(); }
+  set p(v) { super.p = "B:" + v; }
+}
+class C extends B {
+  constructor(name) { super(); this.name = name; }
+  m() { return "C>" + super.m(); }
+  mArrow() { return (() => "arr>" + super.m())(); }
+  static sm() { return "sC>" + super.sm(); }
+  setP(v) { super.p = v; }
+}
+const c = new C("ok");
+c.setP(7);
+const protoObj = { m() { return "P:" + this.k; } };
+const litObj = { __proto__: protoObj, k: 42, m() { return "L>" + super.m(); } };
+console.log(c.m(), c.mArrow(), C.sm(), c._p, litObj.m());
+
+// 4. Real #private brands: isolation, methods/accessors, invisibility
+class Box1 {
+  #val = 10;
+  #double() { return this.#val * 2; }
+  get #g() { return this.#val + 1; }
+  set #g(v) { this.#val = v; }
+  read(o) { return o.#val; }
+  has(o) { return #val in o; }
+  bump() { this.#val += 5; return this.#double() + this.#g; }
+  setG(v) { this.#g = v; return this.#val; }
+}
+class Box2 {
+  #val = 20;
+  has(o) { return #val in o; }
+}
+const b1 = new Box1();
+const b2 = new Box2();
+let crossErr = false;
+try { b1.read(b2); } catch (e) { crossErr = e instanceof TypeError; }
+console.log(b1.has(b1), b1.has(b2), b2.has(b2), b2.has(b1), crossErr, b1.bump(), b1.setG(3));
+console.log(
+  Object.keys(b1).length,
+  Object.getOwnPropertyNames(b1).length,
+  Object.getOwnPropertySymbols(b1).length,
+  JSON.stringify(b1)
+);
+
+// 5. Class constructor without `new` throws TypeError
+let noNewErr = false;
+try { Base(); } catch (e) { noNewErr = e instanceof TypeError; }
+console.log(noNewErr);
+"""),
+    ("web_named_func_expr_and_optchain", r"""
+// 1. Named Function Expressions (sloppy & strict)
+var outerF = "outer";
+const fac = function f(n) {
+  f = 123; // sloppy mode: silently ignored!
+  return n <= 1 ? 1 : n * f(n - 1);
+};
+const strictNfe = (function() {
+  "use strict";
+  return function g() {
+    g = 999; // strict mode: TypeError!
+  };
+})();
+let strictErr = false;
+try { strictNfe(); } catch (e) { strictErr = e instanceof TypeError; }
+console.log(fac(5), typeof f, outerF, strictErr);
+
+// 2. Deep optional chaining short-circuiting & non-optional failure inside chain
+let sideCount = 0;
+function side() { sideCount++; return "k"; }
+const a = null;
+const r1 = a?.b.c[side()]()?.d;
+const obj = { b: { c: { k: () => ({ d: 77 }) } } };
+const r2 = obj?.b.c[side()]()?.d;
+
+let nonOptCallErr = false;
+try { ({ b: null })?.b(); } catch (e) { nonOptCallErr = e instanceof TypeError; }
+const r3 = ({ b: null })?.b?.();
+
+// 3. delete a?.b.c
+const delObj = { a: { b: 1, c: 2 } };
+const d1 = delete a?.b.c[side()];
+const d2 = delete delObj?.a.b;
+console.log(r1, r2, sideCount, nonOptCallErr, r3, d1, d2, "b" in delObj.a, "c" in delObj.a);
+"""),
+    ("web_gt32_const_and_async_gen_arguments", r"""
+// 1. >32 const bindings in a single JsEnv
+{
+  const c0=0,c1=1,c2=2,c3=3,c4=4,c5=5,c6=6,c7=7,c8=8,c9=9;
+  const c10=10,c11=11,c12=12,c13=13,c14=14,c15=15,c16=16,c17=17,c18=18,c19=19;
+  const c20=20,c21=21,c22=22,c23=23,c24=24,c25=25,c26=26,c27=27,c28=28,c29=29;
+  const c30=30,c31=31,c32=32,c33=33,c34=34,c35=35,c36=36,c37=37,c38=38,c39=39;
+  let c35Err = false;
+  try { eval("c35 = 999"); } catch (e) { c35Err = e instanceof TypeError; }
+  console.log(c0 + c35 + c39, c35Err);
+}
+
+// 2. arguments inside generator & async function + queueMicrotask argc === 0
+function* genArgs(a, b) {
+  yield arguments.length;
+  yield arguments[0] + arguments[2];
+}
+const g = genArgs(10, 20, 30);
+console.log(g.next().value, g.next().value);
+
+async function asyncArgs(x) {
+  await Promise.resolve();
+  return arguments.length + ":" + arguments[1];
+}
+asyncArgs("a", "b", "c").then(v => console.log("async", v));
+
+queueMicrotask(function() {
+  console.log("qm", arguments.length);
+});
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

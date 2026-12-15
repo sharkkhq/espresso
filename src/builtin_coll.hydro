@@ -807,7 +807,7 @@ function _prom_enqueue_reaction(vm: *core.VmState, state: u32, child: *core.JsOb
 	end
 	local job_fn = obj.fn_new_native(vm, nid, "", 2, false)
 	if (job_fn as u64) ~= 0 then
-		core.vm_enqueue_job(vm, core.val_from_obj(job_fn), core.val_from_obj(child), handler, result)
+		core.vm_enqueue_job(vm, core.val_from_obj(job_fn), core.val_from_obj(child), handler, result, 2)
 	end
 	core.gc_root_restore(vm, mark)
 end
@@ -876,7 +876,7 @@ export function promise_resolve_obj(vm: *core.VmState, prom: *core.JsObject, val
 			core.gc_root_push(vm, then_v)
 			local tjob = obj.fn_new_native(vm, NAT_PROM_THENABLE_JOB, "", 2, false)
 			if (tjob as u64) ~= 0 then
-				core.vm_enqueue_job(vm, core.val_from_obj(tjob), core.val_from_obj(prom), val, then_v)
+				core.vm_enqueue_job(vm, core.val_from_obj(tjob), core.val_from_obj(prom), val, then_v, 2)
 			end
 			core.gc_root_restore(vm, mark)
 			return
