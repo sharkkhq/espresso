@@ -1783,6 +1783,25 @@ function _js_emit_quoted_str(ub: *U16Buf, s: *core.JsString)
 	_u16b_push(ub, 0x22)
 end
 
+function _is_array_val(vm: *core.VmState, v: u64): (bool, bool)
+	if not core.val_is_obj(v) then
+		return false, true
+	end
+	local cur = core.val_as_obj(v)
+	while (cur as u64) ~= 0 and cur.gc.aux == core.CLS_PROXY do
+		local pd = cur.aux_ptr as *core.JsProxyData
+		if (pd as u64) == 0 or pd.revoked ~= 0 then
+			obj.throw_type_error(vm, "Cannot perform 'IsArray' on a proxy that has been revoked")
+			return false, false
+		end
+		cur = pd.target
+	end
+	if (cur as u64) == 0 then
+		return false, true
+	end
+	return (cur.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0, true
+end
+
 // Returns true if a JSON value was emitted, false if omitted (or error: check st.err).
 function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: u64, val_in: u64, depth: u32): bool
 	local vm = st.vm
@@ -1921,7 +1940,14 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 		end
 		local has_gap = (st.gap as u64) ~= 0 and st.gap.len > 0
 
-		if (vo.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 then
+		local is_arr, arr_ok = _is_array_val(vm, val)
+		if not arr_ok then
+			_js_pop_stack(st)
+			st.err = 1
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		if is_arr then
 			local len_v = obj.obj_get(vm, vo, core.val_from_str(core.str_intern_cstr(vm, "length")), val)
 			if len_v == core.VAL_EXCEPTION then
 				_js_pop_stack(st)
@@ -3332,8 +3358,15 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		// Process replacer (callable or property allowlist Array)
 		if obj.val_is_callable(rep) then
 			st.replacer_fn = rep
-		elseif core.val_is_obj(rep) and (core.val_as_obj(rep).gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 then
-			local ro = core.val_as_obj(rep)
+		elseif core.val_is_obj(rep) then
+			local rep_is_arr, rep_ok = _is_array_val(vm, rep)
+			if not rep_ok then
+				_u16b_free(&st.buf)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if rep_is_arr then
+				local ro = core.val_as_obj(rep)
 			local len_v = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "length")), rep)
 			if len_v == core.VAL_EXCEPTION then
 				_u16b_free(&st.buf)
@@ -3397,6 +3430,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 						st.prop_len += 1
 					end
 				end
+			end
 			end
 		end
 

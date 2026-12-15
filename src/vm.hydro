@@ -474,7 +474,7 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		return barr.dispatch_builtin_arr(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid >= 400 and nid < 500 then
 		return bcoll.dispatch_builtin_coll(vm, nid, this_val, argv, argc, is_ctor)
-	elseif nid >= 500 and nid < 600 then
+	elseif (nid >= 500 and nid < 600) or (nid >= 620 and nid < 700) then
 		return bbin.dispatch_builtin_bin(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid == NAT_GEN_NEXT or nid == NAT_GEN_RETURN or nid == NAT_GEN_THROW then
 		local arg0 = core.VAL_UNDEFINED
@@ -2517,7 +2517,13 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 							local es = core.val_as_str(abuf[0])
 							local emark = core.gc_root_mark(vm)
 							core.gc_root_push(vm, abuf[0])
-							r = core.vm_eval_source(vm, es.data as *const u8, es.len as u64, fr.env, fr.this_val, eval_strict)
+							local u8b, ulen = jstr.str_to_utf8_alloc(vm, es)
+							if (u8b as u64) == 0 then
+								r = core.VAL_EXCEPTION
+							else
+								r = core.vm_eval_source(vm, u8b as *const u8, ulen, fr.env, fr.this_val, eval_strict)
+								core.raw_free(vm, u8b)
+							end
 							core.gc_root_restore(vm, emark)
 						end
 					else

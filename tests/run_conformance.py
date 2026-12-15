@@ -1180,6 +1180,212 @@ queueMicrotask(function() {
   console.log("qm", arguments.length);
 });
 """),
+    ("web_b2_proto_error_stack_func_tostring", r"""
+// 1. Object.prototype.__proto__ accessor
+const pdesc = Object.getOwnPropertyDescriptor(Object.prototype, "__proto__");
+console.log(typeof pdesc.get, typeof pdesc.set, pdesc.enumerable, pdesc.configurable);
+const base = { x: 10 };
+const child = {};
+console.log(child.__proto__ === Object.prototype);
+child.__proto__ = base;
+console.log(child.__proto__ === base, child.x);
+child.__proto__ = null;
+console.log(Object.getPrototypeOf(child) === null);
+const o2 = {};
+o2.__proto__ = 123; // primitive ignored
+console.log(Object.getPrototypeOf(o2) === Object.prototype);
+let nullErr = false;
+try { pdesc.set.call(null, {}); } catch (e) { nullErr = e instanceof TypeError; }
+let cycErr = false;
+try { base.__proto__ = base; } catch (e) { cycErr = e instanceof TypeError; }
+console.log(nullErr, cycErr);
+
+// 2. Error.prototype.stack, Error.isError, Error.captureStackTrace
+function outerFn() {
+  function innerFn() {
+    return new TypeError("kaboom");
+  }
+  return innerFn();
+}
+const err = outerFn();
+console.log(
+  typeof err.stack === "string",
+  err.stack.includes("TypeError: kaboom"),
+  err.stack.includes("innerFn"),
+  err.stack.includes("outerFn"),
+  Object.getOwnPropertyDescriptor(err, "stack").enumerable
+);
+console.log(
+  Error.isError(err),
+  Error.isError(new Error("x")),
+  Error.isError({}),
+  Error.isError(null),
+  Error.isError(Object.create(Error.prototype))
+);
+const custom = { name: "CustomErr", message: "captured" };
+function capHelper() { Error.captureStackTrace(custom); }
+capHelper();
+console.log(
+  typeof custom.stack === "string",
+  custom.stack.includes("CustomErr: captured"),
+  custom.stack.includes("capHelper")
+);
+
+// 3. Function.prototype.toString() + bound .name/.length + property order
+function add(a, b, c) { return a + b + c; }
+const arrow = (x, y) => x * y;
+class Widget { constructor(v) { this.v = v; } }
+const bAdd = add.bind(null, 1);
+const bAdd2 = bAdd.bind(null, 2, 3, 4);
+console.log(add.toString());
+console.log(arrow.toString());
+console.log(Widget.toString());
+console.log(Math.max.toString());
+console.log(bAdd.toString());
+console.log(bAdd.name, bAdd.length, bAdd2.name, bAdd2.length);
+console.log(Object.getOwnPropertyNames(arrow).join(","));
+console.log(Object.getOwnPropertyNames(bAdd).join(","));
+console.log(Object.getOwnPropertyNames(Math.max).join(","));
+"""),
+    ("web_b2_proxy_accessors_json_object_traps", r"""
+// 1. Proxy getOwnPropertyDescriptor returning accessor descriptor (Vue 3 reactive pattern)
+const target = {};
+const accProxy = new Proxy(target, {
+  getOwnPropertyDescriptor(t, k) {
+    if (k === "computed") {
+      return {
+        get() { return 42; },
+        set(v) { t._v = v; },
+        enumerable: true,
+        configurable: true,
+      };
+    }
+    return Reflect.getOwnPropertyDescriptor(t, k);
+  },
+  ownKeys() { return ["computed"]; },
+});
+const gopd = Object.getOwnPropertyDescriptor(accProxy, "computed");
+console.log(typeof gopd.get, typeof gopd.set, gopd.get(), gopd.enumerable, gopd.configurable);
+const allDescs = Object.getOwnPropertyDescriptors(accProxy);
+console.log(typeof allDescs.computed.get, allDescs.computed.get());
+
+// 2. Object.getOwnPropertyDescriptors exception propagation
+const throwingProxy = new Proxy({ a: 1 }, {
+  getOwnPropertyDescriptor() { throw new RangeError("gopd-boom"); },
+});
+let gopdsErr = "";
+try { Object.getOwnPropertyDescriptors(throwingProxy); } catch (e) { gopdsErr = e.name + ":" + e.message; }
+console.log(gopdsErr);
+
+// 3. Proxy isExtensible / preventExtensions / seal / freeze traps + Object.isFrozen([])
+const log = [];
+const extTarget = { k: 1 };
+const extProxy = new Proxy(extTarget, {
+  isExtensible(t) { log.push("isExt"); return Reflect.isExtensible(t); },
+  preventExtensions(t) { log.push("prevExt"); return Reflect.preventExtensions(t); },
+});
+console.log(Object.isExtensible(extProxy));
+Object.freeze(extProxy);
+console.log(Object.isExtensible(extProxy), Object.isSealed(extProxy), Object.isFrozen(extProxy));
+console.log(log.join(","));
+
+const sealedArr = [1];
+Object.seal(sealedArr);
+console.log(Object.isSealed(sealedArr), Object.isFrozen(sealedArr));
+Object.freeze(sealedArr);
+console.log(Object.isFrozen(sealedArr));
+
+// 4. JSON.stringify on Proxy wrapping Array + Proxy replacer Array
+const arrProxy = new Proxy([1, 2, { a: 3, b: 4 }], {});
+const repProxy = new Proxy(["a"], {});
+console.log(JSON.stringify(arrProxy));
+console.log(JSON.stringify({ a: 1, b: 2, c: 3 }, repProxy));
+const rev = Proxy.revocable([1, 2], {});
+rev.revoke();
+let revErr = false;
+try { JSON.stringify(rev.proxy); } catch (e) { revErr = e instanceof TypeError; }
+console.log(revErr);
+"""),
+    ("web_b2_typedarray_exotic_and_methods", r"""
+// 1. Exotic integer-indexed access on TypedArray
+const u8 = new Uint8Array([10, 20, 30]);
+console.log(u8["0"], u8["2"], "0" in u8, "2" in u8, "3" in u8);
+console.log(Object.keys(u8).join(","));
+const fk = [];
+for (const k in u8) fk.push(k);
+console.log(fk.join(","));
+console.log(Reflect.get(u8, 1), JSON.stringify(u8));
+u8["1"] = 99;
+u8["5"] = 123; // out-of-bounds no-op
+console.log(u8[1], u8["5"], "5" in u8);
+
+// 2. Array.prototype.join on Uint8ClampedArray (PRIV_JOIN_ACTIVE collision fix)
+const u8c = new Uint8ClampedArray([1, 2, 3, 300, -5]);
+console.log(Array.prototype.join.call(u8c), Array.prototype.join.call(u8c, "-"));
+
+// 3. TypedArray.from & TypedArray.of
+const f1 = Int16Array.from([1, 2, 3], (x, i) => x * 10 + i);
+const f2 = Uint8Array.from({ length: 3, 0: 5, 1: 6, 2: 7 });
+const o1 = Float32Array.of(1.5, 2.5, 3.5);
+console.log(f1.join(","), f2.join(","), o1.join(","));
+
+// 4. Missing %TypedArray%.prototype methods & [Symbol.toStringTag]
+const a = new Int32Array([10, 20, 30, 20, 40]);
+console.log(Array.from(a.keys()).join(","));
+console.log(Array.from(a.entries()).map(p => p[0] + ":" + p[1]).join(","));
+console.log(a.every(x => x >= 10), a.every(x => x > 10));
+console.log(a.some(x => x === 30), a.some(x => x === 99));
+console.log(a.findIndex(x => x === 20), a.findLast(x => x < 35), a.findLastIndex(x => x === 20));
+console.log(a.lastIndexOf(20), a.lastIndexOf(20, 2), a.lastIndexOf(99));
+console.log(a.reduceRight((acc, v) => acc + "-" + v, "S"));
+const cw = new Uint8Array([1, 2, 3, 4, 5]);
+cw.copyWithin(2, 0, 3);
+console.log(cw.join(","));
+console.log(
+  Object.prototype.toString.call(u8),
+  Object.prototype.toString.call(u8c),
+  Object.prototype.toString.call(Uint8Array.prototype)
+);
+"""),
+    ("web_b2_utf16_eval_and_for_await_sync_promises", r"""
+// 1. Direct eval, indirect eval, and new Function with 4-byte UTF-16 surrogate pairs & Latin-1 non-ASCII
+const emoji = "\uD83D\uDE00"; // U+1F600 😀
+function testDirectEval(x) {
+  return eval("'" + emoji + ":' + x + ':é'");
+}
+const indirectEval = eval;
+const fn = new Function("x", "return '" + emoji + ":' + x + ':é'");
+const dRes = testDirectEval(1);
+const iRes = indirectEval("'" + emoji + ":2:é'");
+const fRes = fn(3);
+console.log(dRes, dRes.length, dRes.codePointAt(0).toString(16));
+console.log(iRes, iRes.length, iRes.codePointAt(0).toString(16));
+console.log(fRes, fRes.length, fRes.codePointAt(0).toString(16));
+
+// 2. for await over sync iterable yielding Promises (AsyncFromSyncIterator)
+async function runForAwait() {
+  const out = [];
+  const items = [Promise.resolve(10), 20, Promise.resolve(30)];
+  for await (const x of items) {
+    out.push(x);
+  }
+  console.log("for-await:", out.join(","));
+}
+runForAwait();
+"""),
+    ("web_b2_escape_unescape_and_u32_keys", r"""
+// 1. Annex B escape() and unescape()
+console.log(escape("abc123@*_+-./"));
+console.log(escape("hello world! %20"));
+console.log(escape("\u0100\u1234"));
+console.log(unescape("hello%20world%21%20%2520"));
+console.log(unescape("%u0100%u1234%ZZ%u12G4"));
+console.log(unescape(escape("café \u4E2D\u6587 100%")) === "café \u4E2D\u6587 100%");
+
+// 2. Object.keys with >= 2^31 array-index keys (u32 -> i64 string formatting)
+const bigIdx = { 3000000000: "a", 4294967294: "b", 1: "c", foo: "d" };
+console.log(Object.keys(bigIdx).join(","));
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

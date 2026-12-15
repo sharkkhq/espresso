@@ -55,6 +55,7 @@ export const NAT_OBJ_P_VAL_OF:        u32 = 45
 export const NAT_OBJ_P_HAS_OWN:       u32 = 46
 export const NAT_OBJ_P_IS_PROTO:      u32 = 47
 export const NAT_OBJ_P_PROP_ENUM:     u32 = 48
+export const NAT_OBJ_P_GET_PROTO:     u32 = 49
 
 export const NAT_FN_CTOR:             u32 = 50
 export const NAT_FN_P_CALL:           u32 = 51
@@ -65,6 +66,7 @@ export const NAT_FN_P_TO_STR:         u32 = 54
 export const NAT_BOOL_CTOR:           u32 = 55
 export const NAT_BOOL_P_TO_STR:       u32 = 56
 export const NAT_BOOL_P_VAL_OF:       u32 = 57
+export const NAT_OBJ_P_SET_PROTO:     u32 = 58
 
 export const NAT_SYM_CTOR:            u32 = 60
 export const NAT_SYM_FOR:             u32 = 61
@@ -82,6 +84,8 @@ export const NAT_ERR_URI_CTOR:        u32 = 75
 export const NAT_ERR_EVAL_CTOR:       u32 = 76
 export const NAT_ERR_AGG_CTOR:        u32 = 77
 export const NAT_ERR_P_TO_STR:        u32 = 78
+export const NAT_ERR_IS_ERROR:        u32 = 79
+export const NAT_ERR_CAPTURE_STACK:   u32 = 80
 
 region text
 
@@ -509,6 +513,15 @@ export function init_builtin_core(vm: *core.VmState)
 	_add_method(vm, vm.obj_proto, "hasOwnProperty", NAT_OBJ_P_HAS_OWN, 1)
 	_add_method(vm, vm.obj_proto, "isPrototypeOf", NAT_OBJ_P_IS_PROTO, 1)
 	_add_method(vm, vm.obj_proto, "propertyIsEnumerable", NAT_OBJ_P_PROP_ENUM, 1)
+	local pget = obj.fn_new_native(vm, NAT_OBJ_P_GET_PROTO, "get __proto__", 0, false)
+	local pset = obj.fn_new_native(vm, NAT_OBJ_P_SET_PROTO, "set __proto__", 1, false)
+	if (pget as u64) ~= 0 and (pset as u64) ~= 0 then
+		core.gc_root_push_obj(vm, pget)
+		core.gc_root_push_obj(vm, pset)
+		local pkey = core.val_from_str(core.str_intern_cstr(vm, "__proto__"))
+		local ppack: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_SET | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+		local _, _ = obj.obj_define_own_prop(vm, vm.obj_proto, pkey, core.val_from_obj(pget), core.val_from_obj(pset), ppack)
+	end
 	obj.obj_define_cstr(vm, g, "Object", core.val_from_obj(obj_ctor), core.ATTR_WC)
 
 	// ---- Function & Function.prototype ----
@@ -586,6 +599,10 @@ function _init_err_ctor(vm: *core.VmState, g: *core.JsObject, name: *const u8, p
 	obj.obj_define_cstr(vm, proto, "constructor", core.val_from_obj(ctor), core.ATTR_WC)
 	obj.obj_define_cstr(vm, proto, "name", core.val_from_str(core.str_intern_cstr(vm, name)), core.ATTR_WC)
 	obj.obj_define_cstr(vm, proto, "message", core.val_from_str(core.str_intern_cstr(vm, "")), core.ATTR_WC)
+	if nid == NAT_ERR_CTOR then
+		_add_method(vm, ctor, "isError", NAT_ERR_IS_ERROR, 1)
+		_add_method(vm, ctor, "captureStackTrace", NAT_ERR_CAPTURE_STACK, 2)
+	end
 	obj.obj_define_cstr(vm, g, name, core.val_from_obj(ctor), core.ATTR_WC)
 	core.gc_root_restore(vm, mark)
 end
@@ -601,32 +618,16 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			return a0
 		end
 		local s = core.val_as_str(a0)
-		// Indirect eval runs in global environment
-		if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
-			return core.vm_eval_source(vm, s.data as *const u8, s.len as u64, vm.global_env, core.val_from_obj(vm.global_obj), 0)
-		end
-		// Convert UTF-16 to UTF-8 temp buffer for eval
-		local cap = (s.len as u64) * 3 + 4
-		local u8b = core.raw_alloc(vm, cap)
-		if (u8b as u64) == 0 then return core.VAL_EXCEPTION end
-		local ulen: u64 = 0
-		for i in 0 ..< (s.len as u64) do
-			local cu = core.str_code_unit(s, i as u32) as u32
-			if cu < 0x80 then
-				u8b[ulen] = cu as u8; ulen += 1
-			elseif cu < 0x800 then
-				u8b[ulen] = (0xC0 | (cu >> 6)) as u8
-				u8b[ulen + 1] = (0x80 | (cu & 0x3F)) as u8
-				ulen += 2
-			else
-				u8b[ulen] = (0xE0 | (cu >> 12)) as u8
-				u8b[ulen + 1] = (0x80 | ((cu >> 6) & 0x3F)) as u8
-				u8b[ulen + 2] = (0x80 | (cu & 0x3F)) as u8
-				ulen += 3
-			end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local u8b, ulen = jstr.str_to_utf8_alloc(vm, s)
+		if (u8b as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
 		end
 		local r = core.vm_eval_source(vm, u8b as *const u8, ulen, vm.global_env, core.val_from_obj(vm.global_obj), 0)
 		core.raw_free(vm, u8b)
+		core.gc_root_restore(vm, mark)
 		return r
 	elseif nid == NAT_GLOBAL_IS_NAN then
 		local b, ok = obj.val_to_number_bits(vm, _arg(argv, argc, 0))
@@ -658,6 +659,97 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		return _uri_decode(vm, s, nid == NAT_GLOBAL_DEC_URI)
+	elseif nid == NAT_GLOBAL_ESCAPE then
+		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local cap = (s.len as u64) * 6 + 4
+		local buf = core.raw_alloc(vm, cap)
+		if (buf as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local o: u64 = 0
+		for i in 0 ..< (s.len as u64) do
+			local c = core.str_code_unit(s, i as u32) as u32
+			if (c >= 0x41 and c <= 0x5A) or (c >= 0x61 and c <= 0x7A) or (c >= 0x30 and c <= 0x39) or c == 0x40 or c == 0x2A or c == 0x5F or c == 0x2B or c == 0x2D or c == 0x2E or c == 0x2F then
+				buf[o] = c as u8
+				o += 1
+			elseif c < 0x100 then
+				buf[o] = 0x25 // '%'
+				buf[o + 1] = _hex_upper(c >> 4)
+				buf[o + 2] = _hex_upper(c & 0x0F)
+				o += 3
+			else
+				buf[o] = 0x25 // '%'
+				buf[o + 1] = 0x75 // 'u'
+				buf[o + 2] = _hex_upper((c >> 12) & 0x0F)
+				buf[o + 3] = _hex_upper((c >> 8) & 0x0F)
+				buf[o + 4] = _hex_upper((c >> 4) & 0x0F)
+				buf[o + 5] = _hex_upper(c & 0x0F)
+				o += 6
+			end
+		end
+		local res = core.str_new_latin1(vm, buf as *const u8, o as u32)
+		core.raw_free(vm, buf)
+		core.gc_root_restore(vm, mark)
+		if (res as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(res)
+	elseif nid == NAT_GLOBAL_UNESCAPE then
+		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local cap = (s.len as u64) * 2 + 4
+		local buf = core.raw_alloc(vm, cap) as *u16
+		if (buf as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local o: u32 = 0
+		local has_wide = false
+		local i: u32 = 0
+		while i < s.len do
+			local c = core.str_code_unit(s, i)
+			if c == 0x25 then // '%'
+				if i + 5 < s.len and core.str_code_unit(s, i + 1) == 0x75 then // 'u'
+					local h0 = _hex_val(core.str_code_unit(s, i + 2))
+					local h1 = _hex_val(core.str_code_unit(s, i + 3))
+					local h2 = _hex_val(core.str_code_unit(s, i + 4))
+					local h3 = _hex_val(core.str_code_unit(s, i + 5))
+					if h0 >= 0 and h1 >= 0 and h2 >= 0 and h3 >= 0 then
+						local v = ((h0 << 12) | (h1 << 8) | (h2 << 4) | h3) as u16
+						if v > 0xFF then has_wide = true end
+						buf[o as u64] = v
+						o += 1
+						i += 6
+						continue
+					end
+				elseif i + 2 < s.len then
+					local h0 = _hex_val(core.str_code_unit(s, i + 1))
+					local h1 = _hex_val(core.str_code_unit(s, i + 2))
+					if h0 >= 0 and h1 >= 0 then
+						buf[o as u64] = ((h0 << 4) | h1) as u16
+						o += 1
+						i += 3
+						continue
+					end
+				end
+			end
+			if c > 0xFF then has_wide = true end
+			buf[o as u64] = c
+			o += 1
+			i += 1
+		end
+		local res = 0 as *core.JsString
+		if has_wide then
+			res = core.str_new_utf16(vm, buf as *const u16, o)
+		else
+			local lbuf = buf as *u8
+			for j in 0 ..< (o as u64) do
+				lbuf[j] = buf[j] as u8
+			end
+			res = core.str_new_latin1(vm, lbuf as *const u8, o)
+		end
+		core.raw_free(vm, buf as *u8)
+		core.gc_root_restore(vm, mark)
+		if (res as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(res)
 	elseif nid == NAT_GLOBAL_QUEUE_MT then
 		local cb = _arg(argv, argc, 0)
 		if not obj.val_is_callable(cb) then
@@ -959,10 +1051,20 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		core.gc_root_push_obj(vm, out)
 		local klen: u32 = 0
 		local keys = obj.obj_own_keys(vm, o, false, true, &klen)
+		if vm.has_exception ~= 0 then
+			if (keys as u64) ~= 0 then core.raw_free(vm, keys as *u8) end
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
 		local pe: core.PropEntry
 		for i in 0 ..< (klen as u64) do
 			local found, ok = obj.obj_get_own_prop(vm, o, keys[i], &pe)
-			if ok and found then
+			if not ok then
+				core.raw_free(vm, keys as *u8)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if found then
 				local dobj = _prop_entry_to_desc_obj(vm, &pe)
 				obj.obj_define_data(vm, out, keys[i], core.val_from_obj(dobj), core.ATTR_WEC)
 			end
@@ -1013,21 +1115,67 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local a0 = _arg(argv, argc, 0)
 		if core.val_is_obj(a0) then
 			if nid == NAT_OBJ_PREVENT_EXT then
-				obj.obj_prevent_extensions(core.val_as_obj(a0))
+				local pok, eok = obj.obj_prevent_extensions(vm, core.val_as_obj(a0))
+				if not eok then return core.VAL_EXCEPTION end
+				if not pok then return obj.throw_type_error(vm, "Cannot prevent extensions") end
 			else
-				obj.obj_seal_or_freeze(vm, core.val_as_obj(a0), nid == NAT_OBJ_FREEZE)
+				if not obj.obj_seal_or_freeze(vm, core.val_as_obj(a0), nid == NAT_OBJ_FREEZE) then
+					return core.VAL_EXCEPTION
+				end
 			end
 		end
 		return a0
 	elseif nid == NAT_OBJ_IS_EXT then
 		local a0 = _arg(argv, argc, 0)
 		if not core.val_is_obj(a0) then return core.VAL_FALSE end
-		return core.val_from_bool((core.val_as_obj(a0).gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0)
+		local ext, ok = obj.obj_is_extensible(vm, core.val_as_obj(a0))
+		if not ok then return core.VAL_EXCEPTION end
+		return core.val_from_bool(ext)
 	elseif nid == NAT_OBJ_IS_SEALED or nid == NAT_OBJ_IS_FROZEN then
 		local a0 = _arg(argv, argc, 0)
 		if not core.val_is_obj(a0) then return core.VAL_TRUE end
 		local o = core.val_as_obj(a0)
-		if (o.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0 then return core.VAL_FALSE end
+		local ext, eok = obj.obj_is_extensible(vm, o)
+		if not eok then return core.VAL_EXCEPTION end
+		if ext then return core.VAL_FALSE end
+		if o.gc.aux == core.CLS_PROXY then
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, o)
+			local klen: u32 = 0
+			local keys = obj.obj_own_keys(vm, o, false, true, &klen)
+			if vm.has_exception ~= 0 then
+				if (keys as u64) ~= 0 then core.raw_free(vm, keys as *u8) end
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local pe: core.PropEntry
+			for i in 0 ..< (klen as u64) do
+				local found, ok = obj.obj_get_own_prop(vm, o, keys[i], &pe)
+				if not ok then
+					core.raw_free(vm, keys as *u8)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if found then
+					if (pe.attrs & core.ATTR_CONFIGURABLE) ~= 0 then
+						core.raw_free(vm, keys as *u8)
+						core.gc_root_restore(vm, mark)
+						return core.VAL_FALSE
+					end
+					if nid == NAT_OBJ_IS_FROZEN and (pe.attrs & core.ATTR_ACCESSOR) == 0 and (pe.attrs & core.ATTR_WRITABLE) ~= 0 then
+						core.raw_free(vm, keys as *u8)
+						core.gc_root_restore(vm, mark)
+						return core.VAL_FALSE
+					end
+				end
+			end
+			if (keys as u64) ~= 0 then core.raw_free(vm, keys as *u8) end
+			core.gc_root_restore(vm, mark)
+			return core.VAL_TRUE
+		end
+		if nid == NAT_OBJ_IS_FROZEN and (o.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and (o.priv_aux & 1) == 0 then
+			return core.VAL_FALSE
+		end
 		if o.elem_len > 0 then
 			for i in 0 ..< (o.elem_len as u64) do
 				if o.elems[i] ~= core.VAL_HOLE then return core.VAL_FALSE end
@@ -1035,7 +1183,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		for i in 0 ..< (o.prop_len as u64) do
 			local pe = &o.props[i]
-			if (pe.attrs & core.ATTR_DELETED) == 0 then
+			if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
 				if (pe.attrs & core.ATTR_CONFIGURABLE) ~= 0 then return core.VAL_FALSE end
 				if nid == NAT_OBJ_IS_FROZEN and (pe.attrs & core.ATTR_ACCESSOR) == 0 and (pe.attrs & core.ATTR_WRITABLE) ~= 0 then
 					return core.VAL_FALSE
@@ -1109,6 +1257,32 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local found, ok = obj.obj_get_own_prop(vm, o, k, &pe)
 		if not ok then return core.VAL_EXCEPTION end
 		return core.val_from_bool(found and (pe.attrs & core.ATTR_ENUMERABLE) ~= 0)
+	elseif nid == NAT_OBJ_P_GET_PROTO then
+		local o = obj.val_to_object(vm, this_val)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local p, ok = obj.obj_get_proto(vm, o)
+		if not ok then return core.VAL_EXCEPTION end
+		if (p as u64) == 0 then return core.VAL_NULL end
+		return core.val_from_obj(p)
+	elseif nid == NAT_OBJ_P_SET_PROTO then
+		if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
+			return obj.throw_type_error(vm, "Cannot convert undefined or null to object")
+		end
+		local pv = _arg(argv, argc, 0)
+		if pv ~= core.VAL_NULL and not core.val_is_obj(pv) then
+			return core.VAL_UNDEFINED
+		end
+		if not core.val_is_obj(this_val) then
+			return core.VAL_UNDEFINED
+		end
+		local np = 0 as *core.JsObject
+		if core.val_is_obj(pv) then
+			np = core.val_as_obj(pv)
+		end
+		local set_ok, no_exc = obj.obj_set_proto(vm, core.val_as_obj(this_val), np)
+		if not no_exc then return core.VAL_EXCEPTION end
+		if not set_ok then return obj.throw_type_error(vm, "Cyclic or non-extensible __proto__ value") end
+		return core.VAL_UNDEFINED
 
 	// ---- Function constructor & Function.prototype ----
 	elseif nid == NAT_FN_CTOR then
@@ -1138,32 +1312,10 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		core.gc_root_push_str(vm, src)
 		src = jstr.str_concat(vm, src, core.str_intern_cstr(vm, "\n})"))
 		core.gc_root_push_str(vm, src)
-		local fn_res = core.VAL_UNDEFINED
-		if (src.gc.flags & core.STR_FLAG_UTF16) == 0 then
-			fn_res = core.vm_eval_source(vm, src.data as *const u8, src.len as u64, vm.global_env, core.val_from_obj(vm.global_obj), 0)
-		else
-			local u8_cap = (src.len as u64) * 3 + 4
-			local u8_buf = core.raw_alloc(vm, u8_cap)
-			if (u8_buf as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-			local u8_len: u64 = 0
-			for i in 0 ..< (src.len as u64) do
-				local cu = core.str_code_unit(src, i as u32) as u32
-				if cu < 0x80 then
-					u8_buf[u8_len] = cu as u8; u8_len += 1
-				elseif cu < 0x800 then
-					u8_buf[u8_len] = (0xC0 | (cu >> 6)) as u8
-					u8_buf[u8_len + 1] = (0x80 | (cu & 0x3F)) as u8
-					u8_len += 2
-				else
-					u8_buf[u8_len] = (0xE0 | (cu >> 12)) as u8
-					u8_buf[u8_len + 1] = (0x80 | ((cu >> 6) & 0x3F)) as u8
-					u8_buf[u8_len + 2] = (0x80 | (cu & 0x3F)) as u8
-					u8_len += 3
-				end
-			end
-			fn_res = core.vm_eval_source(vm, u8_buf as *const u8, u8_len, vm.global_env, core.val_from_obj(vm.global_obj), 0)
-			core.raw_free(vm, u8_buf)
-		end
+		local u8_buf, u8_len = jstr.str_to_utf8_alloc(vm, src)
+		if (u8_buf as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local fn_res = core.vm_eval_source(vm, u8_buf as *const u8, u8_len, vm.global_env, core.val_from_obj(vm.global_obj), 0)
+		core.raw_free(vm, u8_buf)
 		core.gc_root_restore(vm, mark)
 		return fn_res
 	elseif nid == NAT_FN_P_CALL then
@@ -1234,6 +1386,45 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 	elseif nid == NAT_FN_P_TO_STR then
 		if not obj.val_is_callable(this_val) then
 			return obj.throw_type_error(vm, "Function.prototype.toString requires a Function")
+		end
+		local fo = core.val_as_obj(this_val)
+		if fo.gc.aux == core.CLS_FUNCTION then
+			local fd = fo.aux_ptr as *core.JsFuncData
+			if (fd as u64) ~= 0 and (fd.proto as u64) ~= 0 then
+				if (fd.proto.source as u64) ~= 0 then
+					return core.val_from_str(fd.proto.source)
+				end
+				local mark = core.gc_root_mark(vm)
+				core.gc_root_push_obj(vm, fo)
+				local nm = core.str_intern_cstr(vm, "")
+				if (fd.proto.name as u64) ~= 0 then nm = fd.proto.name end
+				core.gc_root_push_str(vm, nm)
+				local out_s = 0 as *core.JsString
+				if (fd.proto.flags & core.PROTO_CLASS_CTOR) ~= 0 then
+					local s1 = jstr.str_concat(vm, core.str_intern_cstr(vm, "class "), nm)
+					out_s = jstr.str_concat(vm, s1, core.str_intern_cstr(vm, " { }"))
+				else
+					local s1 = jstr.str_concat(vm, core.str_intern_cstr(vm, "function "), nm)
+					out_s = jstr.str_concat(vm, s1, core.str_intern_cstr(vm, "() { }"))
+				end
+				core.gc_root_restore(vm, mark)
+				return core.val_from_str(out_s)
+			end
+		elseif fo.gc.aux == core.CLS_NATIVE_FN then
+			local k_name = core.val_from_str(core.str_intern_cstr(vm, "name"))
+			local nidx = obj.obj_find_own_prop(fo, k_name)
+			if nidx >= 0 and core.val_is_str(fo.props[nidx as u64].val) then
+				local nm = core.val_as_str(fo.props[nidx as u64].val)
+				if nm.len > 0 then
+					local mark = core.gc_root_mark(vm)
+					core.gc_root_push_str(vm, nm)
+					local s1 = jstr.str_concat(vm, core.str_intern_cstr(vm, "function "), nm)
+					core.gc_root_push_str(vm, s1)
+					local s2 = jstr.str_concat(vm, s1, core.str_intern_cstr(vm, "() { [native code] }"))
+					core.gc_root_restore(vm, mark)
+					return core.val_from_str(s2)
+				end
+			end
 		end
 		return core.val_from_str(core.str_intern_cstr(vm, "function () { [native code] }"))
 
@@ -1386,6 +1577,47 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_str(out)
+	elseif nid == NAT_ERR_IS_ERROR then
+		local a0 = _arg(argv, argc, 0)
+		return core.val_from_bool(core.val_is_obj(a0) and core.val_as_obj(a0).gc.aux == core.CLS_ERROR)
+	elseif nid == NAT_ERR_CAPTURE_STACK then
+		local a0 = _arg(argv, argc, 0)
+		if not core.val_is_obj(a0) then
+			return obj.throw_type_error(vm, "Error.captureStackTrace target must be an object")
+		end
+		local tgt = core.val_as_obj(a0)
+		local skip_fn = 0 as *core.JsObject
+		if argc >= 2 and obj.val_is_callable(argv[1]) then
+			skip_fn = core.val_as_obj(argv[1])
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, tgt)
+		if (skip_fn as u64) ~= 0 then core.gc_root_push_obj(vm, skip_fn) end
+		local nv = obj.obj_get(vm, tgt, core.val_from_str(core.str_intern_cstr(vm, "name")), a0)
+		if nv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local ns = core.str_intern_cstr(vm, "Error")
+		if nv ~= core.VAL_UNDEFINED then
+			ns = obj.val_to_string(vm, nv)
+			if (ns as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		end
+		core.gc_root_push_str(vm, ns)
+		local mv = obj.obj_get(vm, tgt, core.val_from_str(core.str_intern_cstr(vm, "message")), a0)
+		if mv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local ms = 0 as *core.JsString
+		if mv ~= core.VAL_UNDEFINED then
+			ms = obj.val_to_string(vm, mv)
+			if (ms as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, ms)
+		end
+		local stack_s = obj.build_error_stack(vm, ns, ms, skip_fn)
+		if (stack_s as u64) ~= 0 then
+			local skey = core.val_from_str(core.str_intern_cstr(vm, "stack"))
+			local spack: u64 = (((obj.DESC_HAS_VALUE | obj.DESC_HAS_WRITABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | (core.ATTR_WC as u64)
+			local _, eok = obj.obj_define_own_prop(vm, tgt, skey, core.val_from_str(stack_s), core.VAL_UNDEFINED, spack)
+			if not eok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_UNDEFINED
 	end
 
 	return core.VAL_UNDEFINED

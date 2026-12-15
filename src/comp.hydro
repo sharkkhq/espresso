@@ -748,7 +748,7 @@ function _compile_pat_assign(cs: *CompState, pat_id: u32, is_init: bool)
 				local pid = par.ast_item(cs.arena, nd.a + (i as u32))
 				local pnd = par.ast_node(cs.arena, pid)
 				if pnd.kind ~= par.AST_REST_ELEM then
-					if (pnd.flags & par.PROP_COMPUTED) ~= 0 then
+					if (pnd.flags & par.PROP_COMPUTED) ~= 0 or (pnd.str_val as u64) == 0 then
 						_compile_expr(cs, pnd.a)
 					else
 						local kc = _add_str_const(cs, pnd.str_val)
@@ -808,6 +808,13 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 	end
 	fproto.flags = pflags
 	fproto.name = nd.str_val
+	if nd.num_val ~= 0 and (cs.arena.src as u64) ~= 0 then
+		local s0 = nd.num_val & 0xFFFFFFFF
+		local s1 = nd.num_val >> 32
+		if s1 > s0 and s1 <= cs.arena.src_len then
+			fproto.source = core.str_new_utf8(cs.vm, ((cs.arena.src as u64) + s0) as *const u8, s1 - s0)
+		end
+	end
 
 	// Count formal parameters (up to first default or rest per ECMA-262 Function.length)
 	local arity: u32 = 0
@@ -997,6 +1004,13 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 		end
 		if has_cls_name then
 			cproto.name = nd.str_val
+		end
+		if nd.num_val ~= 0 and (cs.arena.src as u64) ~= 0 then
+			local s0 = nd.num_val & 0xFFFFFFFF
+			local s1 = nd.num_val >> 32
+			if s1 > s0 and s1 <= cs.arena.src_len then
+				cproto.source = core.str_new_utf8(cs.vm, ((cs.arena.src as u64) + s0) as *const u8, s1 - s0)
+			end
 		end
 		local pc = _add_const(cs, core.TAG_INTERNAL | ((cproto as u64) & core.PTR_MASK))
 		_emit_u8(cs, OP_CLOSURE)
@@ -1517,7 +1531,7 @@ function _compile_expr(cs: *CompState, id: u32)
 					_compile_expr(cs, pnd.b)
 					_emit_u8(cs, OP_OBJ_SET_PROTO)
 				else
-					if (pnd.flags & par.PROP_COMPUTED) ~= 0 then
+					if (pnd.flags & par.PROP_COMPUTED) ~= 0 or (pnd.str_val as u64) == 0 then
 						_compile_expr(cs, pnd.a)
 					else
 						local kc = _add_str_const(cs, pnd.str_val)
@@ -2402,6 +2416,9 @@ function _compile_stmt(cs: *CompState, id: u32)
 				_emit_u8(cs, OP_ITER_NEXT) // iter, val, done
 			end
 			jexit = _emit_jmp(cs, OP_JMP_TRUE)
+			if (nd.flags & par.AST_FLAG_AWAIT) ~= 0 then
+				_emit_u8(cs, OP_AWAIT) // AsyncFromSyncIterator: await yielded value when done == false
+			end
 		end
 		// Bind LHS (fresh lexical env per iteration for let/const!)
 		local lhs_nd = par.ast_node(cs.arena, nd.a)

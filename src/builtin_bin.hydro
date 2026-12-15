@@ -129,6 +129,21 @@ export const NAT_DATE_TO_JSON:         u32 = 597
 export const NAT_DATE_GET_YEAR:        u32 = 598
 export const NAT_DATE_SET_YEAR:        u32 = 599
 
+// TypedArray Extended Methods & Statics (620..632)
+export const NAT_TA_FROM:              u32 = 620
+export const NAT_TA_OF:                u32 = 621
+export const NAT_TA_P_KEYS:            u32 = 622
+export const NAT_TA_P_ENTRIES:         u32 = 623
+export const NAT_TA_P_EVERY:           u32 = 624
+export const NAT_TA_P_SOME:            u32 = 625
+export const NAT_TA_P_FIND_INDEX:      u32 = 626
+export const NAT_TA_P_FIND_LAST:       u32 = 627
+export const NAT_TA_P_FIND_LAST_INDEX: u32 = 628
+export const NAT_TA_P_LAST_INDEX_OF:   u32 = 629
+export const NAT_TA_P_REDUCE_RIGHT:    u32 = 630
+export const NAT_TA_P_COPY_WITHIN:     u32 = 631
+export const NAT_TA_P_TO_STR_TAG:      u32 = 632
+
 region text
 
 // ============================================================================
@@ -1616,9 +1631,10 @@ function _init_one_ta(vm: *core.VmState, g: *core.JsObject, kind: u32)
 
 	obj.obj_define_cstr(vm, ctor, "prototype", core.val_from_obj(sub_proto), 0)
 	obj.obj_define_cstr(vm, ctor, "BYTES_PER_ELEMENT", core.val_from_i32(bpe), 0)
+	_add_method(vm, ctor, "from", NAT_TA_FROM, 1)
+	_add_method(vm, ctor, "of", NAT_TA_OF, 0)
 	obj.obj_define_cstr(vm, sub_proto, "constructor", core.val_from_obj(ctor), core.ATTR_WC)
 	obj.obj_define_cstr(vm, sub_proto, "BYTES_PER_ELEMENT", core.val_from_i32(bpe), 0)
-	obj.obj_define_data(vm, sub_proto, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, name)), core.ATTR_C)
 
 	obj.obj_define_cstr(vm, g, name, core.val_from_obj(ctor), core.ATTR_WC)
 	core.gc_root_restore(vm, mark)
@@ -1717,10 +1733,27 @@ export function init_builtin_bin(vm: *core.VmState)
 	_add_method(vm, vm.ta_proto, "toReversed", NAT_TA_P_TO_REVERSED, 0)
 	_add_method(vm, vm.ta_proto, "toSorted", NAT_TA_P_TO_SORTED, 1)
 	_add_method(vm, vm.ta_proto, "with", NAT_TA_P_WITH, 2)
+	_add_method(vm, vm.ta_proto, "keys", NAT_TA_P_KEYS, 0)
+	_add_method(vm, vm.ta_proto, "entries", NAT_TA_P_ENTRIES, 0)
+	_add_method(vm, vm.ta_proto, "every", NAT_TA_P_EVERY, 1)
+	_add_method(vm, vm.ta_proto, "some", NAT_TA_P_SOME, 1)
+	_add_method(vm, vm.ta_proto, "findIndex", NAT_TA_P_FIND_INDEX, 1)
+	_add_method(vm, vm.ta_proto, "findLast", NAT_TA_P_FIND_LAST, 1)
+	_add_method(vm, vm.ta_proto, "findLastIndex", NAT_TA_P_FIND_LAST_INDEX, 1)
+	_add_method(vm, vm.ta_proto, "lastIndexOf", NAT_TA_P_LAST_INDEX_OF, 1)
+	_add_method(vm, vm.ta_proto, "reduceRight", NAT_TA_P_REDUCE_RIGHT, 1)
+	_add_method(vm, vm.ta_proto, "copyWithin", NAT_TA_P_COPY_WITHIN, 2)
 	local ta_iter_fn = obj.fn_new_native(vm, NAT_TA_P_ITER, "values", 0, false)
 	core.gc_root_push_obj(vm, ta_iter_fn)
 	obj.obj_define_cstr(vm, vm.ta_proto, "values", core.val_from_obj(ta_iter_fn), core.ATTR_WC)
 	obj.obj_define_data(vm, vm.ta_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]), core.val_from_obj(ta_iter_fn), core.ATTR_WC)
+	local ta_tag_get = obj.fn_new_native(vm, NAT_TA_P_TO_STR_TAG, "get [Symbol.toStringTag]", 0, false)
+	if (ta_tag_get as u64) ~= 0 then
+		core.gc_root_push_obj(vm, ta_tag_get)
+		local tag_key = core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64])
+		local tag_pack: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+		local _, _ = obj.obj_define_own_prop(vm, vm.ta_proto, tag_key, core.val_from_obj(ta_tag_get), core.VAL_UNDEFINED, tag_pack)
+	end
 
 	for k in 0 ..< (TA_COUNT as u64) do
 		_init_one_ta(vm, g, k as u32)
@@ -2474,7 +2507,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_obj(nta)
 	end
-	if native_id == NAT_TA_P_ITER then
+	if native_id == NAT_TA_P_ITER or native_id == NAT_TA_P_KEYS or native_id == NAT_TA_P_ENTRIES then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -2487,9 +2520,16 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			return core.VAL_EXCEPTION
 		end
 		core.gc_root_push_obj(vm, it)
-		// Store ta in aux_val (always traced by GC!) and index in array_length
+		// Store ta in aux_val (always traced by GC!), index in array_length, mode in priv_aux (0=values, 1=keys, 2=entries)
 		it.aux_val = core.val_from_obj(ta)
 		it.array_length = 0
+		if native_id == NAT_TA_P_KEYS then
+			it.priv_aux = 1
+		elseif native_id == NAT_TA_P_ENTRIES then
+			it.priv_aux = 2
+		else
+			it.priv_aux = 0
+		end
 		_add_method(vm, it, "next", NAT_TA_ITER_NEXT, 0)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(it)
@@ -2522,12 +2562,413 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			core.gc_root_restore(vm, mark)
 			return core.val_from_obj(res_o)
 		end
-		local ev = typed_array_get_elem(vm, ta, idx)
+		local mode = it.priv_aux
+		local out_v = core.VAL_UNDEFINED
+		if mode == 1 then
+			out_v = core.val_from_i32(idx as i32)
+		elseif mode == 2 then
+			local ev = typed_array_get_elem(vm, ta, idx)
+			core.gc_root_push(vm, ev)
+			local pair = obj.arr_new(vm, 2)
+			if (pair as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_obj(vm, pair)
+			pair.elems[0] = core.val_from_i32(idx as i32)
+			pair.elems[1] = ev
+			out_v = core.val_from_obj(pair)
+		else
+			out_v = typed_array_get_elem(vm, ta, idx)
+		end
 		it.array_length = idx + 1
-		obj.obj_define_cstr(vm, res_o, "value", ev, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, res_o, "value", out_v, core.ATTR_WEC)
 		obj.obj_define_cstr(vm, res_o, "done", core.VAL_FALSE, core.ATTR_WEC)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(res_o)
+	end
+
+	// ---- TypedArray Extended Methods & Statics (620..632) ----
+	if native_id == NAT_TA_P_TO_STR_TAG then
+		if not core.val_is_obj(this_val) then return core.VAL_UNDEFINED end
+		local o = core.val_as_obj(this_val)
+		if o.gc.aux ~= core.CLS_TYPEDARRAY then return core.VAL_UNDEFINED end
+		return core.val_from_str(core.str_intern_cstr(vm, _ta_name(o.priv_aux)))
+	end
+	if native_id == NAT_TA_OF then
+		if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_NATIVE_FN then
+			return obj.throw_type_error(vm, "TypedArray.of requires a TypedArray constructor")
+		end
+		local cfd = core.val_as_obj(this_val).aux_ptr as *core.JsFuncData
+		if cfd.native_id < NAT_TA_CTOR_BASE or cfd.native_id >= NAT_TA_CTOR_BASE + TA_COUNT then
+			return obj.throw_type_error(vm, "TypedArray.of requires a TypedArray constructor")
+		end
+		local kind = cfd.native_id - NAT_TA_CTOR_BASE
+		local mark = core.gc_root_mark(vm)
+		local ta = _ta_alloc_new(vm, kind, argc)
+		if (ta as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, ta)
+		for i in 0 ..< (argc as u64) do
+			if not typed_array_set_elem(vm, ta, i as u32, argv[i]) then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(ta)
+	end
+	if native_id == NAT_TA_FROM then
+		if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_NATIVE_FN then
+			return obj.throw_type_error(vm, "TypedArray.from requires a TypedArray constructor")
+		end
+		local cfd = core.val_as_obj(this_val).aux_ptr as *core.JsFuncData
+		if cfd.native_id < NAT_TA_CTOR_BASE or cfd.native_id >= NAT_TA_CTOR_BASE + TA_COUNT then
+			return obj.throw_type_error(vm, "TypedArray.from requires a TypedArray constructor")
+		end
+		local kind = cfd.native_id - NAT_TA_CTOR_BASE
+		local src_v = _arg(argv, argc, 0)
+		local map_fn = _arg(argv, argc, 1)
+		local map_this = _arg(argv, argc, 2)
+		local has_map = (map_fn ~= core.VAL_UNDEFINED)
+		if has_map and not obj.val_is_callable(map_fn) then
+			return obj.throw_type_error(vm, "TypedArray.from mapfn is not callable")
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, src_v)
+		core.gc_root_push(vm, map_fn)
+		core.gc_root_push(vm, map_this)
+
+		local cap: u32 = 16
+		local cnt: u32 = 0
+		local tmp = core.raw_alloc(vm, (cap as u64) * 8) as *u64
+		if (tmp as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+
+		local iter_key = core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64])
+		local iter_fn = core.VAL_UNDEFINED
+		if src_v ~= core.VAL_UNDEFINED and src_v ~= core.VAL_NULL then
+			iter_fn = obj.val_get_prop(vm, src_v, iter_key)
+			if iter_fn == core.VAL_EXCEPTION then
+				core.raw_free(vm, tmp as *u8)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+		end
+
+		if iter_fn ~= core.VAL_UNDEFINED and iter_fn ~= core.VAL_NULL then
+			if not obj.val_is_callable(iter_fn) then
+				core.raw_free(vm, tmp as *u8)
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "Symbol.iterator is not callable")
+			end
+			local it = core.vm_call(vm, iter_fn, src_v, 0 as *u64, 0)
+			if it == core.VAL_EXCEPTION or not core.val_is_obj(it) then
+				core.raw_free(vm, tmp as *u8)
+				core.gc_root_restore(vm, mark)
+				if it == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+				return obj.throw_type_error(vm, "Iterator is not an object")
+			end
+			core.gc_root_push(vm, it)
+			local it_obj = core.val_as_obj(it)
+			local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
+			local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
+			local k_val = core.val_from_str(core.str_intern_cstr(vm, "value"))
+			local next_fn = obj.obj_get(vm, it_obj, k_next, it)
+			if next_fn == core.VAL_EXCEPTION or not obj.val_is_callable(next_fn) then
+				core.raw_free(vm, tmp as *u8)
+				core.gc_root_restore(vm, mark)
+				if next_fn == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+				return obj.throw_type_error(vm, "Iterator.next is not callable")
+			end
+			core.gc_root_push(vm, next_fn)
+			while true do
+				local step = core.vm_call(vm, next_fn, it, 0 as *u64, 0)
+				if step == core.VAL_EXCEPTION or not core.val_is_obj(step) then
+					core.raw_free(vm, tmp as *u8)
+					core.gc_root_restore(vm, mark)
+					if step == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+					return obj.throw_type_error(vm, "Iterator result is not an object")
+				end
+				local so = core.val_as_obj(step)
+				local dv = obj.obj_get(vm, so, k_done, step)
+				if dv == core.VAL_EXCEPTION then
+					core.raw_free(vm, tmp as *u8)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if obj.val_to_boolean(dv) then break end
+				local vv = obj.obj_get(vm, so, k_val, step)
+				if vv == core.VAL_EXCEPTION then
+					core.raw_free(vm, tmp as *u8)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if cnt >= cap then
+					local nc = cap * 2
+					local nt = core.raw_realloc(vm, tmp as *u8, (cap as u64) * 8, (nc as u64) * 8) as *u64
+					if (nt as u64) == 0 then
+						core.raw_free(vm, tmp as *u8)
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
+					tmp = nt
+					cap = nc
+				end
+				core.gc_root_push(vm, vv)
+				tmp[cnt as u64] = vv
+				cnt += 1
+			end
+		else
+			local al = obj.val_to_object(vm, src_v)
+			if (al as u64) == 0 then
+				core.raw_free(vm, tmp as *u8)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			core.gc_root_push_obj(vm, al)
+			local alv = core.val_from_obj(al)
+			local lv = obj.obj_get(vm, al, core.val_from_str(core.str_intern_cstr(vm, "length")), alv)
+			if lv == core.VAL_EXCEPTION then
+				core.raw_free(vm, tmp as *u8)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local alen_i, lok = _to_int_or_inf(vm, lv)
+			if not lok then
+				core.raw_free(vm, tmp as *u8)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if alen_i < 0 then alen_i = 0 end
+			local alen = alen_i as u32
+			if alen > cap then
+				local nt = core.raw_realloc(vm, tmp as *u8, (cap as u64) * 8, (alen as u64) * 8) as *u64
+				if (nt as u64) == 0 then
+					core.raw_free(vm, tmp as *u8)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				tmp = nt
+				cap = alen
+			end
+			for i in 0 ..< (alen as u64) do
+				local ik = core.val_from_str(core.str_intern(vm, jstr.i64_to_str(vm, i as i64)))
+				local ev = obj.obj_get(vm, al, ik, alv)
+				if ev == core.VAL_EXCEPTION then
+					core.raw_free(vm, tmp as *u8)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				core.gc_root_push(vm, ev)
+				tmp[i] = ev
+				cnt += 1
+			end
+		end
+
+		local ta = _ta_alloc_new(vm, kind, cnt)
+		if (ta as u64) == 0 then
+			core.raw_free(vm, tmp as *u8)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_obj(vm, ta)
+		for i in 0 ..< (cnt as u64) do
+			local v = tmp[i]
+			if has_map then
+				local margs: [2]u64
+				margs[0] = v
+				margs[1] = core.val_from_i32(i as i32)
+				v = core.vm_call(vm, map_fn, map_this, &margs[0], 2)
+				if v == core.VAL_EXCEPTION then
+					core.raw_free(vm, tmp as *u8)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+			end
+			if not typed_array_set_elem(vm, ta, i as u32, v) then
+				core.raw_free(vm, tmp as *u8)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+		end
+		core.raw_free(vm, tmp as *u8)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(ta)
+	end
+	if native_id == NAT_TA_P_EVERY or native_id == NAT_TA_P_SOME or native_id == NAT_TA_P_FIND_INDEX then
+		local ta = _get_ta(vm, this_val)
+		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
+		local abd = _ta_check_attached(vm, ta)
+		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
+		local cb = _arg(argv, argc, 0)
+		if not obj.val_is_callable(cb) then return obj.throw_type_error(vm, "Callback is not a function") end
+		local t_arg = _arg(argv, argc, 1)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, ta)
+		core.gc_root_push(vm, cb)
+		core.gc_root_push(vm, t_arg)
+		local len = ta.array_length
+		local cargs: [3]u64
+		cargs[2] = this_val
+		for i in 0 ..< (len as u64) do
+			cargs[0] = typed_array_get_elem(vm, ta, i as u32)
+			cargs[1] = core.val_from_i32(i as i32)
+			local r = core.vm_call(vm, cb, t_arg, &cargs[0], 3)
+			if r == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local b = obj.val_to_boolean(r)
+			if native_id == NAT_TA_P_EVERY and not b then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_FALSE
+			elseif native_id == NAT_TA_P_SOME and b then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_TRUE
+			elseif native_id == NAT_TA_P_FIND_INDEX and b then
+				core.gc_root_restore(vm, mark)
+				return core.val_from_i32(i as i32)
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		if native_id == NAT_TA_P_EVERY then return core.VAL_TRUE end
+		if native_id == NAT_TA_P_SOME then return core.VAL_FALSE end
+		return core.val_from_i32(-1)
+	end
+	if native_id == NAT_TA_P_FIND_LAST or native_id == NAT_TA_P_FIND_LAST_INDEX then
+		local ta = _get_ta(vm, this_val)
+		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
+		local abd = _ta_check_attached(vm, ta)
+		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
+		local cb = _arg(argv, argc, 0)
+		if not obj.val_is_callable(cb) then return obj.throw_type_error(vm, "Callback is not a function") end
+		local t_arg = _arg(argv, argc, 1)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, ta)
+		core.gc_root_push(vm, cb)
+		core.gc_root_push(vm, t_arg)
+		local i: i64 = (ta.array_length as i64) - 1
+		local cargs: [3]u64
+		cargs[2] = this_val
+		while i >= 0 do
+			local ev = typed_array_get_elem(vm, ta, i as u32)
+			cargs[0] = ev
+			cargs[1] = core.val_from_i32(i as i32)
+			local r = core.vm_call(vm, cb, t_arg, &cargs[0], 3)
+			if r == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if obj.val_to_boolean(r) then
+				core.gc_root_restore(vm, mark)
+				if native_id == NAT_TA_P_FIND_LAST then return ev end
+				return core.val_from_i32(i as i32)
+			end
+			i -= 1
+		end
+		core.gc_root_restore(vm, mark)
+		if native_id == NAT_TA_P_FIND_LAST then return core.VAL_UNDEFINED end
+		return core.val_from_i32(-1)
+	end
+	if native_id == NAT_TA_P_LAST_INDEX_OF then
+		local ta = _get_ta(vm, this_val)
+		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
+		local abd = _ta_check_attached(vm, ta)
+		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
+		local len = ta.array_length as i64
+		if len == 0 then return core.val_from_i32(-1) end
+		local search = _arg(argv, argc, 0)
+		local from_i: i64 = len - 1
+		if argc >= 2 then
+			local fi, ok = _to_int_or_inf(vm, argv[1])
+			if not ok then return core.VAL_EXCEPTION end
+			if fi >= 0 then
+				if fi < len - 1 then from_i = fi else from_i = len - 1 end
+			else
+				from_i = len + fi
+			end
+		end
+		while from_i >= 0 do
+			local ev = typed_array_get_elem(vm, ta, from_i as u32)
+			if obj.val_strict_eq(ev, search) then
+				return core.val_from_i32(from_i as i32)
+			end
+			from_i -= 1
+		end
+		return core.val_from_i32(-1)
+	end
+	if native_id == NAT_TA_P_REDUCE_RIGHT then
+		local ta = _get_ta(vm, this_val)
+		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
+		local abd = _ta_check_attached(vm, ta)
+		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
+		local cb = _arg(argv, argc, 0)
+		if not obj.val_is_callable(cb) then return obj.throw_type_error(vm, "Callback is not a function") end
+		local len = ta.array_length as i64
+		if len == 0 and argc < 2 then
+			return obj.throw_type_error(vm, "Reduce of empty TypedArray with no initial value")
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, ta)
+		core.gc_root_push(vm, cb)
+		local acc = core.VAL_UNDEFINED
+		local i = len - 1
+		if argc >= 2 then
+			acc = argv[1]
+		else
+			acc = typed_array_get_elem(vm, ta, i as u32)
+			i -= 1
+		end
+		core.gc_root_push(vm, acc)
+		local acc_slot = (vm.root_len - 1) as u64
+		local cargs: [4]u64
+		cargs[3] = this_val
+		while i >= 0 do
+			cargs[0] = acc
+			cargs[1] = typed_array_get_elem(vm, ta, i as u32)
+			cargs[2] = core.val_from_i32(i as i32)
+			acc = core.vm_call(vm, cb, core.VAL_UNDEFINED, &cargs[0], 4)
+			if acc == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			vm.roots[acc_slot] = acc
+			i -= 1
+		end
+		core.gc_root_restore(vm, mark)
+		return acc
+	end
+	if native_id == NAT_TA_P_COPY_WITHIN then
+		local ta = _get_ta(vm, this_val)
+		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
+		local abd = _ta_check_attached(vm, ta)
+		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
+		local len = ta.array_length as i64
+		local t_i, ok1 = _to_int_or_inf(vm, _arg(argv, argc, 0))
+		if not ok1 then return core.VAL_EXCEPTION end
+		local s_i, ok2 = _to_int_or_inf(vm, _arg(argv, argc, 1))
+		if not ok2 then return core.VAL_EXCEPTION end
+		local e_i: i64 = len
+		if argc >= 3 and argv[2] ~= core.VAL_UNDEFINED then
+			local ei, ok3 = _to_int_or_inf(vm, argv[2])
+			if not ok3 then return core.VAL_EXCEPTION end
+			e_i = ei
+		end
+		local to = _clamp_rel_index(t_i, len as u64) as i64
+		local from = _clamp_rel_index(s_i, len as u64) as i64
+		local fin = _clamp_rel_index(e_i, len as u64) as i64
+		local cnt = fin - from
+		if len - to < cnt then cnt = len - to end
+		if cnt > 0 then
+			local abd2 = _ta_check_attached(vm, ta)
+			if (abd2 as u64) == 0 then return core.VAL_EXCEPTION end
+			local bpe = _ta_bpe(ta.priv_aux) as u64
+			local dst_off = (ta.elem_cap as u64) + (to as u64) * bpe
+			local src_off = (ta.elem_cap as u64) + (from as u64) * bpe
+			local nbytes = (cnt as u64) * bpe
+			if dst_off + nbytes <= abd2.byte_len and src_off + nbytes <= abd2.byte_len then
+				local dst_p = ((abd2.bytes as u64) + dst_off) as *u8
+				local src_p = ((abd2.bytes as u64) + src_off) as *const u8
+				if to > from and to < from + cnt then
+					// Overlap backwards
+					local k = nbytes
+					while k > 0 do
+						k -= 1
+						dst_p[k] = src_p[k]
+					end
+				else
+					mem.copy(dst_p, src_p, nbytes as usize)
+				end
+			end
+		end
+		return this_val
 	end
 
 	// ---- Date (573..599) ----

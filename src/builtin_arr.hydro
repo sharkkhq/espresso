@@ -1472,7 +1472,8 @@ function _arr_p_concat(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 end
 
 function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, use_locale: bool): u64
-	if (o.priv_aux & PRIV_JOIN_ACTIVE) ~= 0 then
+	local is_arr_cls = (o.gc.aux == core.CLS_ARRAY)
+	if is_arr_cls and (o.priv_aux & PRIV_JOIN_ACTIVE) ~= 0 then
 		return core.val_from_str(jstr.str_empty(vm))
 	end
 	local mark = core.gc_root_mark(vm)
@@ -1496,7 +1497,7 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 		return core.val_from_str(jstr.str_empty(vm))
 	end
 
-	o.priv_aux = o.priv_aux | PRIV_JOIN_ACTIVE
+	if is_arr_cls then o.priv_aux = o.priv_aux | PRIV_JOIN_ACTIVE end
 	local ov = core.val_from_obj(o)
 	local acc = jstr.str_empty(vm)
 	core.gc_root_push_str(vm, acc)
@@ -1507,7 +1508,7 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 		if k > 0 and sep_s.len > 0 then
 			acc = jstr.str_concat(vm, acc, sep_s)
 			if (acc as u64) == 0 then
-				o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE)
+				if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
@@ -1515,7 +1516,7 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 		end
 		local elem = obj.obj_get(vm, o, _idx_key(vm, k), ov)
 		if elem == core.VAL_EXCEPTION then
-			o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE)
+			if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
@@ -1525,18 +1526,18 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 				local lkey = core.val_from_str(core.str_intern_cstr(vm, "toLocaleString"))
 				local lfn = obj.val_get_prop(vm, elem, lkey)
 				if lfn == core.VAL_EXCEPTION then
-					o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE)
+					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
 				end
 				if not obj.val_is_callable(lfn) then
-					o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE)
+					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 					core.gc_root_restore(vm, mark)
 					return obj.throw_type_error(vm, "toLocaleString is not callable")
 				end
 				local lr = core.vm_call(vm, lfn, elem, 0 as *u64, 0)
 				if lr == core.VAL_EXCEPTION then
-					o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE)
+					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
 				end
@@ -1545,14 +1546,14 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 				part = obj.val_to_string(vm, elem)
 			end
 			if (part as u64) == 0 then
-				o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE)
+				if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
 			if part.len > 0 then
 				acc = jstr.str_concat(vm, acc, part)
 				if (acc as u64) == 0 then
-					o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE)
+					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
 				end
@@ -1561,7 +1562,7 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 		end
 		k += 1
 	end
-	o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE)
+	if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 	core.gc_root_restore(vm, mark)
 	return core.val_from_str(acc)
 end

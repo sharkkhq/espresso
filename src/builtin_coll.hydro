@@ -2927,32 +2927,9 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			return obj.throw_type_error(vm, "Reflect.isExtensible called on non-object")
 		end
 		local to = core.val_as_obj(t)
-		if to.gc.aux == core.CLS_PROXY then
-			local pd = to.aux_ptr as *core.JsProxyData
-			if (pd as u64) == 0 or pd.revoked ~= 0 then
-				return obj.throw_type_error(vm, "Cannot perform 'isExtensible' on a proxy that has been revoked")
-			end
-			local mark = core.gc_root_mark(vm)
-			core.gc_root_push_obj(vm, to)
-			local tkey = core.val_from_str(core.str_intern_cstr(vm, "isExtensible"))
-			local trap = obj.obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
-			if trap == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-			if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
-				local ext = (pd.target.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0
-				core.gc_root_restore(vm, mark)
-				return core.val_from_bool(ext)
-			end
-			if not obj.val_is_callable(trap) then
-				core.gc_root_restore(vm, mark)
-				return obj.throw_type_error(vm, "Proxy isExtensible trap is not callable")
-			end
-			local arg0 = core.val_from_obj(pd.target)
-			local pres = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &arg0, 1)
-			core.gc_root_restore(vm, mark)
-			if pres == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
-			return core.val_from_bool(obj.val_to_boolean(pres))
-		end
-		return core.val_from_bool((to.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0)
+		local ext, ok = obj.obj_is_extensible(vm, to)
+		if not ok then return core.VAL_EXCEPTION end
+		return core.val_from_bool(ext)
 
 	elseif native_id == NAT_REFLECT_PREVENT_EXT then
 		local t = _arg(argv, argc, 0)
@@ -2960,33 +2937,9 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			return obj.throw_type_error(vm, "Reflect.preventExtensions called on non-object")
 		end
 		local to = core.val_as_obj(t)
-		if to.gc.aux == core.CLS_PROXY then
-			local pd = to.aux_ptr as *core.JsProxyData
-			if (pd as u64) == 0 or pd.revoked ~= 0 then
-				return obj.throw_type_error(vm, "Cannot perform 'preventExtensions' on a proxy that has been revoked")
-			end
-			local mark = core.gc_root_mark(vm)
-			core.gc_root_push_obj(vm, to)
-			local tkey = core.val_from_str(core.str_intern_cstr(vm, "preventExtensions"))
-			local trap = obj.obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
-			if trap == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-			if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
-				obj.obj_prevent_extensions(pd.target)
-				core.gc_root_restore(vm, mark)
-				return core.VAL_TRUE
-			end
-			if not obj.val_is_callable(trap) then
-				core.gc_root_restore(vm, mark)
-				return obj.throw_type_error(vm, "Proxy preventExtensions trap is not callable")
-			end
-			local arg0 = core.val_from_obj(pd.target)
-			local pres = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &arg0, 1)
-			core.gc_root_restore(vm, mark)
-			if pres == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
-			return core.val_from_bool(obj.val_to_boolean(pres))
-		end
-		obj.obj_prevent_extensions(to)
-		return core.VAL_TRUE
+		local res, ok = obj.obj_prevent_extensions(vm, to)
+		if not ok then return core.VAL_EXCEPTION end
+		return core.val_from_bool(res)
 
 	elseif native_id == NAT_REFLECT_OWN_KEYS then
 		local t = _arg(argv, argc, 0)

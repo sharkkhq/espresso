@@ -343,6 +343,61 @@ export function i32_to_str(vm: *core.VmState, v: i32): *core.JsString
 	return core.str_new_latin1(vm, &buf[0] as *const u8, n)
 end
 
+export function i64_to_str(vm: *core.VmState, v: i64): *core.JsString
+	local buf: [24]u8
+	local n = i64_to_buf(v, &buf[0])
+	return core.str_new_latin1(vm, &buf[0] as *const u8, n)
+end
+
+// Convert any JsString (Latin-1 or UTF-16, with proper 4-byte UTF-8 surrogate pairing)
+// into a newly raw_alloc'd UTF-8 byte buffer. Caller must core.raw_free(vm, ptr).
+export function str_to_utf8_alloc(vm: *core.VmState, s: *core.JsString): (*u8, u64)
+	local cap = (s.len as u64) * 3 + 4
+	local u8b = core.raw_alloc(vm, cap)
+	if (u8b as u64) == 0 then
+		return 0 as *u8, 0
+	end
+	local ulen: u64 = 0
+	local i: u32 = 0
+	while i < s.len do
+		local cu = core.str_code_unit(s, i) as u32
+		if cu < 0x80 then
+			u8b[ulen] = cu as u8
+			ulen += 1
+			i += 1
+		elseif cu < 0x800 then
+			u8b[ulen] = (0xC0 | (cu >> 6)) as u8
+			u8b[ulen + 1] = (0x80 | (cu & 0x3F)) as u8
+			ulen += 2
+			i += 1
+		elseif cu >= 0xD800 and cu <= 0xDBFF and (i + 1) < s.len then
+			local lo = core.str_code_unit(s, i + 1) as u32
+			if lo >= 0xDC00 and lo <= 0xDFFF then
+				local cp = 0x10000 + ((cu - 0xD800) << 10) + (lo - 0xDC00)
+				u8b[ulen] = (0xF0 | (cp >> 18)) as u8
+				u8b[ulen + 1] = (0x80 | ((cp >> 12) & 0x3F)) as u8
+				u8b[ulen + 2] = (0x80 | ((cp >> 6) & 0x3F)) as u8
+				u8b[ulen + 3] = (0x80 | (cp & 0x3F)) as u8
+				ulen += 4
+				i += 2
+			else
+				u8b[ulen] = (0xE0 | (cu >> 12)) as u8
+				u8b[ulen + 1] = (0x80 | ((cu >> 6) & 0x3F)) as u8
+				u8b[ulen + 2] = (0x80 | (cu & 0x3F)) as u8
+				ulen += 3
+				i += 1
+			end
+		else
+			u8b[ulen] = (0xE0 | (cu >> 12)) as u8
+			u8b[ulen + 1] = (0x80 | ((cu >> 6) & 0x3F)) as u8
+			u8b[ulen + 2] = (0x80 | (cu & 0x3F)) as u8
+			ulen += 3
+			i += 1
+		end
+	end
+	return u8b, ulen
+end
+
 // Format IEEE-754 f64 per ECMA-262 Number::toString (radix 10)
 // Uses std/fmt_float.asm Ryū `write_f64_shortest` and adjusts scientific formatting
 // to match ECMA-262 exact thresholds (10^-6 <= |x| < 10^21 fixed, else e+N/e-N without leading 0).
