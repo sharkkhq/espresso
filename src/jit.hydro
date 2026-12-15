@@ -302,6 +302,10 @@ end
 
 function _jb_grow(b: *JitBuf, need: u32): bool
 	if b.oom ~= 0 then return false end
+	if (b.len as u64) + (need as u64) > 0x7FFFFFFF then
+		b.oom = 1
+		return false
+	end
 	if b.len + need <= b.cap then return true end
 	local ncap = b.cap * 2
 	if ncap < 512 then ncap = 512 end
@@ -1237,6 +1241,7 @@ function _emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, pc: 
 end
 
 function _emit_call(b: *JitBuf, argc: u32, pc: u32)
+	_emit_fuel_check(b, pc)
 	// r8 = arg_ptr = r14 - argc * 8
 	local arg_bytes = -((argc as i32) * 8)
 	_lea_rm(b, X_R8, X_R14, arg_bytes)
@@ -2714,6 +2719,7 @@ function _a64_emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, 
 end
 
 function _a64_emit_call(b: *JitBuf, argc: u32, pc: u32)
+	_a64_emit_fuel_check(b, pc)
 	// x8 = arg_ptr = stk - argc * 8
 	local arg_bytes = argc * 8
 	if arg_bytes <= 4095 then

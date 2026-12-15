@@ -3535,6 +3535,7 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 			core.gc_root_restore(vm, mark)
 			return false
 		end
+		core.gc_root_push_str(vm, ns)
 		_jbuf_push_str(&st.buf, ns)
 		core.gc_root_restore(vm, mark)
 		return true

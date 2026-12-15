@@ -20929,12 +20929,12 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
 // @hydro-input kind=hydro path=comp.hydro ver=1.0.0 blake3=ffcf8575dfed762af8899b2485a730409190e925b989d05ffab7df687cd27dae
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=5c2a274401bfb1b7142f9207262772f6505183135950f56488ef20f27c02992b
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=fc28a92a2e228c0b36633dc81371641bc63d096ff4f666760c6a626dccc40a49
-// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=d18b07c52255b333e0c6dfd19292cdad11aba36fd77702a0f520f925bfb5a0a7
-// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=a50ce51849b00e1c9db68b8b89c7801a96c7bda52dc81160ccb9bdf05bfca313
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=82cce3cf8292ec9a1be9a64a29a09d4082a46e495e308da1cff907ec199bc398
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=4b83b8e430c379a0402c77701498344c728297e334593376494cc6a118754b59
+// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=2dfdcdf5c7a068aa4a6934018e041989ffa5b08b199d534716bfe924f3c68530
+// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=ff8d06f4dc587b711fad2e07a3a17ecc54de75ede6593b26166a9dc65dd43f1b
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=fee68d17c26072aa698b2ef4b708e149e22d3440cb1e02bd4b09118b6fb6a9b4
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=c78be7940d1e9b24a82d8a53c3a09a22e4e460a6323bac8a36d9a1d7aff540b3
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=7389c60d91eb78d45cd1936659851a3f8858b10a2aebe4d45e5c395f7fbb1689
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3

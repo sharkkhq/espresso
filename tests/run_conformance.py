@@ -2286,6 +2286,70 @@ try {
 } catch (e) { taErr2 = e.name; }
 console.log("f5_ta_set_detach", taErr1, taErr2);
 """),
+    ("audit_g6_hardening", r"""
+// 1. TypedArray.prototype.slice overlapping same-buffer view via [Symbol.species] returning subarray
+class OverlapU8 extends Uint8Array {
+  static get [Symbol.species]() {
+    return function(len) { return overlapView; };
+  }
+}
+const overlapAb = new ArrayBuffer(8);
+const overlapSrc = new OverlapU8(overlapAb, 2, 6);
+overlapSrc.set([1, 2, 3, 4, 5, 6]);
+const overlapView = new Uint8Array(overlapAb, 0, 6);
+const overlapRes = overlapSrc.slice(0, 6);
+console.log("g6_overlap", Array.from(overlapRes).join(","));
+
+// 2. Resizable ArrayBuffer shrunk to 0: TypedArray slice / toReversed throw TypeError; ab.slice resizing in valueOf
+let rErr1 = "", rErr2 = "", rErr3 = "";
+const rab1 = new ArrayBuffer(16, { maxByteLength: 32 });
+const rta1 = new Uint8Array(rab1, 4, 4);
+rab1.resize(0);
+try { rta1.slice(0, 4); } catch (e) { rErr1 = e.name; }
+try { rta1.toReversed(); } catch (e) { rErr2 = e.name; }
+const rab2 = new ArrayBuffer(16, { maxByteLength: 32 });
+try {
+  const sl = rab2.slice({ valueOf() { rab2.resize(0); return 0; } });
+  rErr3 = "len:" + sl.byteLength;
+} catch (e) { rErr3 = e.name; }
+console.log("g6_resize", rErr1, rErr2, rErr3);
+
+// 3. Iterator.prototype.chunks > 65536 (no SIGSEGV!)
+if (typeof Iterator !== "undefined" && typeof Iterator.prototype.chunks === "function") {
+  const ch = (function*() { for (let i = 0; i < 70000; i++) yield i; })().chunks(70000).next().value;
+  if (ch.length !== 70000 || ch[0] !== 0 || ch[69999] !== 69999) throw new Error("chunks_mismatch");
+}
+console.log("g6_chunks_ok");
+
+// 4. Promise.prototype.then custom [Symbol.species] getter called TWICE across two p.then() calls
+const origSpecies = Object.getOwnPropertyDescriptor(Promise, Symbol.species);
+let spCnt = 0;
+try {
+  Object.defineProperty(Promise, Symbol.species, {
+    get() { spCnt++; return Promise; },
+    configurable: true,
+  });
+  const p = Promise.resolve(1);
+  p.then(() => {});
+  p.then(() => {});
+} finally {
+  Object.defineProperty(Promise, Symbol.species, origSpecies);
+}
+console.log("g6_species_cnt", spCnt);
+
+// 5. Array.fromAsync GC stress ([100, 1000, 2500])
+(async () => {
+  const lens = [];
+  for (const n of [100, 1000, 2500]) {
+    async function* gen() {
+      for (let i = 0; i < n; i++) yield i;
+    }
+    const a = await Array.fromAsync(gen());
+    lens.push(a.length + ":" + a[a.length - 1]);
+  }
+  console.log("g6_from_async", lens.join(","));
+})();
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

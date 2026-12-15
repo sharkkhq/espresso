@@ -737,6 +737,9 @@ export function val_from_bool(b: bool): u64
 end
 
 export function val_from_str(s: *JsString): u64
+	if (s as u64) == 0 then
+		return VAL_UNDEFINED
+	end
 	return TAG_STRING | ((s as u64) & PTR_MASK)
 end
 

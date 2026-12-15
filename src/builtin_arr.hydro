@@ -3192,17 +3192,20 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 				return core.VAL_EXCEPTION
 			end
 		end
-		local arr = obj.arr_new(vm, buf.elem_len)
+		local arr = obj.arr_new(vm, 0)
 		if (arr as u64) == 0 then
 			st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
+		core.gc_root_push_obj(vm, arr)
 		for ci in 0 ..< (buf.elem_len as u64) do
-			arr.elems[ci] = buf.elems[ci]
+			if not _arr_fast_set_dense(vm, arr, ci as i64, buf.elems[ci]) then
+				st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
 		end
-		arr.elem_len = buf.elem_len
-		arr.array_length = buf.elem_len
 		st.priv_aux = st.priv_aux & (~IH_FLAG_EXEC)
 		local res = _iter_result(vm, core.val_from_obj(arr), false)
 		core.gc_root_restore(vm, mark)
@@ -3240,16 +3243,18 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 			if status == 0 then
 				st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
 				if allow_partial and buf.elem_len > 0 and (buf.elem_len as u64) < win_sz then
-					local arr = obj.arr_new(vm, buf.elem_len)
+					local arr = obj.arr_new(vm, 0)
 					if (arr as u64) == 0 then
 						core.gc_root_restore(vm, mark)
 						return core.VAL_EXCEPTION
 					end
+					core.gc_root_push_obj(vm, arr)
 					for wi in 0 ..< (buf.elem_len as u64) do
-						arr.elems[wi] = buf.elems[wi]
+						if not _arr_fast_set_dense(vm, arr, wi as i64, buf.elems[wi]) then
+							core.gc_root_restore(vm, mark)
+							return core.VAL_EXCEPTION
+						end
 					end
-					arr.elem_len = buf.elem_len
-					arr.array_length = buf.elem_len
 					local res = _iter_result(vm, core.val_from_obj(arr), false)
 					core.gc_root_restore(vm, mark)
 					return res
@@ -3271,17 +3276,20 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 				end
 			end
 			if (buf.elem_len as u64) == win_sz then
-				local arr = obj.arr_new(vm, buf.elem_len)
+				local arr = obj.arr_new(vm, 0)
 				if (arr as u64) == 0 then
 					st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
 				end
+				core.gc_root_push_obj(vm, arr)
 				for wi in 0 ..< (buf.elem_len as u64) do
-					arr.elems[wi] = buf.elems[wi]
+					if not _arr_fast_set_dense(vm, arr, wi as i64, buf.elems[wi]) then
+						st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
 				end
-				arr.elem_len = buf.elem_len
-				arr.array_length = buf.elem_len
 				st.priv_aux = st.priv_aux & (~IH_FLAG_EXEC)
 				local res = _iter_result(vm, core.val_from_obj(arr), false)
 				core.gc_root_restore(vm, mark)
