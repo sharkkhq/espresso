@@ -191,6 +191,7 @@ export const PROTO_CLASS_CTOR:   u32 = 512
 export const PROTO_USES_ARGS:    u32 = 1024
 export const PROTO_NEEDS_ENV:    u32 = 2048
 export const PROTO_FAST_PARAMS:  u32 = 4096
+export const PROTO_JIT_SKIP:     u32 = 8192
 
 // ---- Env Kind Flags ----
 export const ENV_FLAG_NFE:       u32 = 1
@@ -364,8 +365,17 @@ export struct JsProto
 	flags:          u32
 	ic_len:         u32
 	ic_cap:         u32
+	jit_base:       *u8
+	jit_code:       *u8
+	jit_map_sz:     u64
+	jit_osr_tbl:    *u32
+	jit_osr_len:    u32
+	hot_count:      u32
+	deopt_count:    u16
+	_jit_pad:       u16
+	_jit_pad2:      u32
 end
-const assert(sizeof(JsProto) == 128)
+const assert(sizeof(JsProto) == 176)
 
 export struct JsFuncData
 	gc:          GcHeader
@@ -668,6 +678,9 @@ export struct VmState
 	// ---- SIMD JSON Scanner Hooks (16 bytes) ----
 	json_scan_fn:     u64           // fn(ptr: *const u8, len: u64) -> u64
 	json_ws_fn:       u64           // fn(ptr: *const u8, len: u64) -> u64
+
+	// ---- Baseline JIT State (8 bytes) ----
+	jit:              *u8           // *JitState (first 24B: {publish_jit_fn, free_jit_fn, jit_ctx})
 end
 const assert(sizeof(VmState) <= 768)
 
@@ -1678,6 +1691,20 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		raw_free(vm, e.slot_flags)
 	elseif kind == GC_PROTO then
 		local pr = hdr as *JsProto
+		if (pr.jit_base as u64) ~= 0 then
+			if (vm.jit as u64) ~= 0 then
+				local jt = vm.jit as *u64
+				local free_fn = jt[1]
+				local jctx = jt[2]
+				if free_fn ~= 0 then
+					local _ = rt.call3(free_fn, jctx, pr.jit_base as u64, pr.jit_map_sz)
+				end
+			end
+			pr.jit_base = 0 as *u8
+			pr.jit_code = 0 as *u8
+			pr.jit_map_sz = 0
+		end
+		raw_free(vm, pr.jit_osr_tbl as *u8)
 		raw_free(vm, pr.code)
 		raw_free(vm, pr.consts as *u8)
 		raw_free(vm, pr.handlers as *u8)
@@ -2674,6 +2701,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	vm.exception = VAL_UNDEFINED
 	vm.last_result = VAL_UNDEFINED
 	vm.fast_run_fn = 0
+	vm.jit = 0 as *u8
 	vm.max_call_depth = 16384
 	vm.native_depth = 0
 	vm.max_native_depth = 256
@@ -2825,6 +2853,28 @@ export function core_get_re_cfg(vm: *VmState): *u8
 end
 
 export function core_destroy(vm: *VmState)
+	// Free all host-mapped RX JIT code pages BEFORE unmapping vm.segments!
+	if (vm.jit as u64) ~= 0 then
+		local jt = vm.jit as *u64
+		local free_fn = jt[1]
+		local jctx = jt[2]
+		if free_fn ~= 0 then
+			local hdr = vm.gc_objects
+			while (hdr as u64) ~= 0 do
+				if hdr.kind == GC_PROTO then
+					local pr = hdr as *JsProto
+					if (pr.jit_base as u64) ~= 0 then
+						local _ = rt.call3(free_fn, jctx, pr.jit_base as u64, pr.jit_map_sz)
+						pr.jit_base = 0 as *u8
+						pr.jit_code = 0 as *u8
+						pr.jit_map_sz = 0
+					end
+				end
+				hdr = hdr.next
+			end
+		end
+		vm.jit = 0 as *u8
+	end
 	// Free all host-allocated heap segments cleanly
 	local seg = vm.segments
 	while (seg as u64) ~= 0 do

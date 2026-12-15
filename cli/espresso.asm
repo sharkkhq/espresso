@@ -13,6 +13,7 @@ import "std/os/io.asm" as osio
 import "std/os/time.asm" as ostime
 import "std/os/fs.asm" as osfs
 import "std/os/vm.asm" as osvm
+import "std/mem.asm" as mem
 import "std/crypto/random.asm" as osrand
 import "espresso/lib.asm" as espresso
 
@@ -34,6 +35,20 @@ contract host_alloc_pages
 end
 
 contract host_free_pages
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract host_publish_jit
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0, abi.ret1
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract host_free_jit
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
 	clobbers  abi.volatile_gp, flags
@@ -134,6 +149,89 @@ host_free_pages:
 			a0 := a1
 			a1 := a2
 			invoke osvm.free
+		end
+		ret
+	end
+
+// Strict-W^X JIT publish hook: (ctx, src, len) -> (rx_ptr, mapped_sz)
+align 4
+if_abi linux
+host_publish_jit:
+	do
+		let src @ abi.s0, len @ abi.s1, msz @ abi.s2, rx @ abi.s3
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+			src := a1
+			len := a2
+			if len == 0 then
+				r0 = 0
+				r1 = 0
+				goto .done
+			end
+			msz := len
+			msz += 4095
+			msz &= -4096
+			a0 := msz
+			invoke osvm.jit_alloc
+			rx := r0
+			if rx == 0 then
+				r0 = 0
+				r1 = 0
+				goto .done
+			end
+			a0 := rx
+			a1 := msz
+			a2 = 0
+			invoke osvm.jit_write_begin
+			if r0 <s 0 then
+				a0 := rx
+				a1 := msz
+				invoke osvm.jit_free
+				r0 = 0
+				r1 = 0
+				goto .done
+			end
+			a0 := rx
+			a1 := src
+			a2 := len
+			invoke mem.copy
+			a0 := rx
+			a1 := msz
+			a2 = 0
+			invoke osvm.jit_seal
+			if r0 <s 0 then
+				a0 := rx
+				a1 := msz
+				invoke osvm.jit_free
+				r0 = 0
+				r1 = 0
+				goto .done
+			end
+			r0 := rx
+			r1 := msz
+		.done:
+		end
+		ret
+	end
+else
+host_publish_jit:
+	do
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		r0 = 0
+		r1 = 0
+		ret
+	end
+end
+
+align 4
+host_free_jit:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
+		frame save abi.lr, align 16
+			a0 := a1
+			a1 := a2
+			invoke osvm.jit_free
 		end
 		ret
 	end
@@ -335,7 +433,7 @@ main:
 		let src_ptr @ abi.s3, src_len @ abi.s4
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
 		let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(strict: u64, is_mod: u64, fuel: u64, from_stdin: u64, file_path: u64, heap_ptr: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(strict: u64, is_mod: u64, fuel: u64, from_stdin: u64, file_path: u64, heap_ptr: u64, no_jit: u64), align 16
 			argc := a0
 			argv := a1
 			t0 = 0
@@ -344,6 +442,7 @@ main:
 			mem64[stack + frame.fuel] = t0
 			mem64[stack + frame.from_stdin] = t0
 			mem64[stack + frame.file_path] = t0
+			mem64[stack + frame.no_jit] = t0
 			src_ptr = 0
 			src_len = 0
 
@@ -384,6 +483,18 @@ main:
 				if r0 ~= 0 then
 					t0 = 1
 					mem64[stack + frame.is_mod] = t0
+					arg_i += 1
+					continue
+				end
+				// Check --no-jit
+				t0 := arg_i
+				t0 <<= 3
+				a0 = mem64[argv + t0]
+				addr @a1, s_flag_nojit
+				invoke cstr_eq
+				if r0 ~= 0 then
+					t0 = 1
+					mem64[stack + frame.no_jit] = t0
 					arg_i += 1
 					continue
 				end
@@ -519,6 +630,15 @@ main:
 			addr @a1, host_random_u64
 			invoke espresso.espresso_set_random_hook
 
+			t0 = mem64[stack + frame.no_jit]
+			if t0 == 0 then
+				addr @a0, cli_vm
+				addr @a1, host_publish_jit
+				addr @a2, host_free_jit
+				a3 = 0
+				invoke espresso.espresso_enable_jit
+			end
+
 			t0 = mem64[stack + frame.fuel]
 			if t0 ~= 0 then
 				addr @a0, cli_vm
@@ -590,6 +710,7 @@ emit espresso.text
 emit osio.text
 emit osfs.text
 emit osvm.text
+emit osvm.text_jit
 emit ostime.text
 emit osrand.text
 
@@ -597,6 +718,7 @@ align 8
 s_flag_ver:    byte "--version", 0
 s_flag_strict: byte "--strict", 0
 s_flag_module: byte "--module", 0
+s_flag_nojit:  byte "--no-jit", 0
 s_flag_fuel:   byte "--fuel", 0
 s_flag_e:      byte "-e", 0
 s_flag_dash:   byte "-", 0

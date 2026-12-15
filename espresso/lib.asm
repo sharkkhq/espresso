@@ -27,6 +27,7 @@
 // hydro: function espresso_gc_collect(vm: *u8)
 // hydro: function espresso_format_value(vm: *u8, val: u64, dst: *u8, cap: u64): u64
 // hydro: function espresso_format_exception(vm: *u8, dst: *u8, cap: u64): u64
+// hydro: function espresso_enable_jit(vm: *u8, publish_fn: u64, free_fn: u64, ctx: u64)
 
 module_version 1, 0, 0
 
@@ -54,6 +55,8 @@ import "espresso/builtin_coll.asm" as bcoll
 import "espresso/builtin_bin.asm" as bbin
 import "espresso/builtin_web.asm" as bweb
 import "espresso/vm.asm" as vm
+import "espresso/jit.asm" as jit
+import "espresso/jit_tramp.asm" as jtramp
 import "espresso/vm_fast.asm" as vmf
 
 ESPRESSO_VM_SIZE            = 768
@@ -97,6 +100,13 @@ end
 
 contract _wire_json_simd
 	inputs    abi.arg0
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract espresso_enable_jit
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   none
 	clobbers  abi.volatile_gp, flags
 	stack_net 0
@@ -279,7 +289,32 @@ espresso_init:
 		ret
 	end
 
+align 4
+if_arch x86_64
+espresso_enable_jit:
+	do
+		let a4 @ abi.arg4
+		frame save abi.lr, align 16
+			addr @a4, jit.jit_compile_x64
+			invoke jit.jit_enable
+		end
+		ret
+	end
+elseif_arch aarch64
+espresso_enable_jit:
+	do
+		let a4 @ abi.arg4
+		frame save abi.lr, align 16
+			a4 = 0
+			invoke jit.jit_enable
+		end
+		ret
+	end
+end
+
 	emit vmf.text
+	emit jtramp.text
+	emit jit.text
 	emit vm.text
 	emit bweb.text
 	emit bbin.text

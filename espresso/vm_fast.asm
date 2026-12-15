@@ -7,6 +7,8 @@ import "espresso/core.asm" as core
 import "espresso/comp.asm" as comp
 import "espresso/builtin_bin.asm" as bbin
 import "espresso/vm.asm" as vm
+import "espresso/jit.asm" as jit
+import "espresso/jit_tramp.asm" as jtramp
 
 assert core.JsCallFrame.SIZE == 88
 assert core.PropEntry.SIZE == 32
@@ -74,6 +76,7 @@ VM_GLOBAL_OBJ     = core.VmState.global_obj
 VM_GLOBAL_ENV     = core.VmState.global_env
 VM_MAX_CALL_DEPTH = core.VmState.max_call_depth
 VM_PROTO_EPOCH    = core.VmState.proto_epoch
+VM_JIT            = core.VmState.jit
 
 // JsCallFrame field offsets
 FR_FUNC           = core.JsCallFrame.func
@@ -102,6 +105,11 @@ PR_PARAM_COUNT    = core.JsProto.param_count
 PR_LOCAL_COUNT    = core.JsProto.local_count
 PR_FLAGS          = core.JsProto.flags
 PR_IC_LEN         = core.JsProto.ic_len
+PR_JIT_BASE       = core.JsProto.jit_base
+PR_JIT_CODE       = core.JsProto.jit_code
+PR_HOT_COUNT      = core.JsProto.hot_count
+PR_DEOPT_COUNT    = core.JsProto.deopt_count
+JIT_THRESHOLD     = jit.JitState.threshold
 
 // JsFuncData field offsets
 FD_PROTO          = core.JsFuncData.proto
@@ -1007,6 +1015,12 @@ vm_fast_run:
 			t0 = smem32[ip]
 			ip += 4
 			ip += t0
+			if t0 <s 0 then
+				t1 = mem64[vm_p + VM_JIT]
+				if t1 ~= 0 then
+					goto vmf_try_osr
+				end
+			end
 			goto vmf_dispatch_fuel
 
 		// 17: OP_JMP_FALSE i32
@@ -1081,6 +1095,12 @@ vm_fast_run:
 			t0 = smem32[ip]
 			ip += 4
 			ip += t0
+			if t0 <s 0 then
+				t1 = mem64[vm_p + VM_JIT]
+				if t1 ~= 0 then
+					goto vmf_try_osr
+				end
+			end
 			goto vmf_dispatch_fuel
 		.op_18_skip:
 			stk -= 8
@@ -1378,6 +1398,47 @@ vm_fast_run:
 			end
 			ip = mem64[pr + PR_CODE]
 			mem64[stack + frame.code_base] = ip
+			// Baseline JIT direct call entry or hot-count compilation trigger
+			a1 = mem64[pr + PR_JIT_CODE]
+			if a1 ~= 0 then
+				t0 = mem64[stack + frame.stack_mem]
+				t1 = stk
+				t1 -= t0
+				t1 >>= 3
+				mem32[vm_p + VM_STACK_TOP] = t1
+				a0 := vm_p
+				a2 = 0
+				invoke jtramp.jit_enter
+				goto vmf_jit_handle_ret
+			end
+			t0 = mem64[vm_p + VM_JIT]
+			if t0 ~= 0 then
+				a2 = mem32[pr + PR_FLAGS]
+				a2 &= core.PROTO_JIT_SKIP
+				if a2 == 0 then
+					a3 = mem32[pr + PR_HOT_COUNT]
+					a3 += 1
+					mem32[pr + PR_HOT_COUNT] = a3
+					t1 = mem32[t0 + JIT_THRESHOLD]
+					if a3 >=u t1 then
+						t0 = mem64[stack + frame.stack_mem]
+						t1 = stk
+						t1 -= t0
+						t1 >>= 3
+						mem32[vm_p + VM_STACK_TOP] = t1
+						a0 := vm_p
+						a1 := pr
+						invoke jit.jit_try_compile
+						if r0 ~= 0 then
+							a1 := r0
+							a0 := vm_p
+							a2 = 0
+							invoke jtramp.jit_enter
+							goto vmf_jit_handle_ret
+						end
+					end
+				end
+			end
 			goto vmf_dispatch_fuel
 		.op_22_slow:
 			a0 = 22
@@ -2435,6 +2496,77 @@ vm_fast_run:
 			elseif_arch aarch64
 				br @t1  // advise:jumptable vmf_jt
 			end
+
+		vmf_try_osr:
+			a2 = mem32[pr + PR_FLAGS]
+			a2 &= core.PROTO_JIT_SKIP
+			if a2 ~= 0 then
+				goto vmf_dispatch_fuel
+			end
+			a3 = mem32[pr + PR_HOT_COUNT]
+			a3 += 1
+			mem32[pr + PR_HOT_COUNT] = a3
+			if a3 <u 64 then
+				goto vmf_dispatch_fuel
+			end
+			t0 = mem64[stack + frame.code_base]
+			a2 = ip
+			a2 -= t0
+			mem32[fr + FR_PC] = a2
+			t0 = mem64[stack + frame.stack_mem]
+			t1 = stk
+			t1 -= t0
+			t1 >>= 3
+			mem32[vm_p + VM_STACK_TOP] = t1
+			a0 := vm_p
+			a1 := pr
+			invoke jit.jit_try_osr
+			if r0 == 0 then
+				goto vmf_dispatch_fuel
+			end
+			a2 := r0
+			a1 = mem64[pr + PR_JIT_BASE]
+			a1 += 8
+			a0 := vm_p
+			invoke jtramp.jit_enter
+			goto vmf_jit_handle_ret
+
+		vmf_jit_handle_ret:
+			if r1 == 0 then
+				t0 = mem32[vm_p + VM_FRAME_TOP]
+				t1 = mem64[stack + frame.stop_depth]
+				if t0 <=u t1 then
+					r1 = 0
+					goto vmf_exit
+				end
+				t0 = mem64[vm_p + VM_STACK]
+				t1 = mem32[vm_p + VM_STACK_TOP]
+				mem64[t0 + t1 * 8] = r0
+				t1 += 1
+				mem32[vm_p + VM_STACK_TOP] = t1
+				goto vmf_reload
+			end
+			// JIT_RET_DEOPT: bump top frame proto deopt_count, blacklist if >= 48
+			t0 = mem32[vm_p + VM_FRAME_TOP]
+			if t0 ~= 0 then
+				t0 -= 1
+				t1 = 88
+				t0 *= t1
+				a0 = mem64[vm_p + VM_FRAMES]
+				a0 += t0
+				a1 = mem64[a0 + FR_PROTO]
+				t0 = mem16[a1 + PR_DEOPT_COUNT]
+				t0 += 1
+				mem16[a1 + PR_DEOPT_COUNT] = t0
+				if t0 >=u 48 then
+					t1 = 0
+					mem64[a1 + PR_JIT_CODE] = t1
+					t0 = mem32[a1 + PR_FLAGS]
+					t0 |= core.PROTO_JIT_SKIP
+					mem32[a1 + PR_FLAGS] = t0
+				end
+			end
+			goto vmf_reload
 
 		vmf_slow:
 			mem64[stack + frame.save_op] = a0

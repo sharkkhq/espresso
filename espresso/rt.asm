@@ -12,6 +12,7 @@ import "std/math_f64.asm" as mf
 // hydro: function call2(fn_ptr: u64, a: u64, b: u64): u64
 // hydro: function call2_ret2(fn_ptr: u64, a: u64, b: u64): (u64, u64)
 // hydro: function call3(fn_ptr: u64, a: u64, b: u64, c: u64): u64
+// hydro: function call3_ret2(fn_ptr: u64, a: u64, b: u64, c: u64): (u64, u64)
 // hydro: function call_simd_scan2(fn_ptr: u64, ptr: *const u8, len: u64): u64
 // hydro: function f64_add(a: u64, b: u64): u64
 // hydro: function f64_sub(a: u64, b: u64): u64
@@ -77,6 +78,14 @@ contract _cb3
 	callback
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
+contract _cb3_ret2
+	callback
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0, abi.ret1
 	clobbers  abi.volatile_gp, flags
 	stack_net 0
 end
@@ -162,6 +171,12 @@ end
 contract call3
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+contract call3_ret2
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   abi.ret0, abi.ret1
 	clobbers  abi.volatile_gp, flags
 	stack_net 0
 end
@@ -455,6 +470,25 @@ call3:
 			a1 := a2
 			a2 := a3
 			invoke_ind @fn // advise:contract _cb3
+		end
+		ret
+	end
+
+align 4
+call3_ret2:
+	do
+		let fn @ abi.t0, a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, r0 @ abi.ret0, r1 @ abi.ret1
+		if a0 == 0 then
+			r0 = 0
+			r1 = 0
+			ret
+		end
+		frame save abi.lr, align 16
+			fn := a0
+			a0 := a1
+			a1 := a2
+			a2 := a3
+			invoke_ind @fn // advise:contract _cb3_ret2
 		end
 		ret
 	end
