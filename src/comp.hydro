@@ -21,159 +21,168 @@ import "std/mem.asm" as mem
 // 1. Espresso Bytecode Opcodes
 // ============================================================================
 
-export const OP_NOP:              u8 = 0
-export const OP_CONST:            u8 = 1   // u32 const_idx
-export const OP_UNDEF:            u8 = 2
-export const OP_NULL:             u8 = 3
-export const OP_TRUE:             u8 = 4
-export const OP_FALSE:            u8 = 5
-export const OP_HOLE:             u8 = 6
-export const OP_I32:              u8 = 7   // i32 val
-export const OP_THIS:             u8 = 8
-export const OP_NEW_TARGET:       u8 = 9
-export const OP_ARGUMENTS:        u8 = 10
+// ---- Hot Opcodes (0..31 — contiguous jump table for vm_fast.asm) ----
+export const OP_GET_LOCAL_0:      u8 = 0   // -> local[0] (TDZ check)
+export const OP_GET_LOCAL_1:      u8 = 1   // -> local[1] (TDZ check)
+export const OP_GET_LOCAL_2:      u8 = 2   // -> local[2] (TDZ check)
+export const OP_GET_LOCAL_3:      u8 = 3   // -> local[3] (TDZ check)
+export const OP_GET_LOCAL:        u8 = 4   // u32 slot -> val (TDZ check)
+export const OP_SET_LOCAL:        u8 = 5   // u32 slot (peeks val, TDZ check)
+export const OP_INC_LOCAL:        u8 = 6   // u32 slot (in-place ++local[slot])
+export const OP_DEC_LOCAL:        u8 = 7   // u32 slot (in-place --local[slot])
+export const OP_I32:              u8 = 8   // i32 imm
+export const OP_ADD:              u8 = 9
+export const OP_SUB:              u8 = 10
+export const OP_MUL:              u8 = 11
+export const OP_BITAND:           u8 = 12
+export const OP_LT:               u8 = 13
+export const OP_LE:               u8 = 14
+export const OP_GT:               u8 = 15
+export const OP_JMP:              u8 = 16  // i32 rel
+export const OP_JMP_FALSE:        u8 = 17  // i32 rel (pops)
+export const OP_JMP_TRUE:         u8 = 18  // i32 rel (pops)
+export const OP_LT_LOCAL_I32_JF:  u8 = 19  // u32 slot, i32 imm, i32 rel
+export const OP_LE_LOCAL_I32_JF:  u8 = 20  // u32 slot, i32 imm, i32 rel
+export const OP_ADD_LOCAL_I32:    u8 = 21  // u32 slot, i32 imm -> local[slot] + imm
+export const OP_CALL:             u8 = 22  // u32 argc: this, callee, args... -> res
+export const OP_RETURN:           u8 = 23  // pops val
+export const OP_GET_ELEM:         u8 = 24  // obj, key -> val
+export const OP_SET_ELEM:         u8 = 25  // u8 strict: obj, key, val -> val
+export const OP_GET_PROP:         u8 = 26  // u32 key_const, u16 ic_idx: obj -> val
+export const OP_SET_PROP:         u8 = 27  // u32 key_const, u8 strict, u16 ic_idx: obj, val -> val
+export const OP_GET_VAR:          u8 = 28  // u32 name_const, u16 ic_idx
+export const OP_CONST:            u8 = 29  // u32 const_idx
+export const OP_POP:              u8 = 30
+export const OP_DUP:              u8 = 31
 
-// Stack ops
-export const OP_POP:              u8 = 11
-export const OP_DUP:              u8 = 12
-export const OP_DUP2:             u8 = 13
-export const OP_SWAP:             u8 = 14
-export const OP_ROT3:             u8 = 15  // a, b, c -> c, a, b
-export const OP_OVER3:            u8 = 16  // a, b, c -> a, b, c, a
+// ---- Cold Opcodes (32..147) ----
+// Literals & stack ops
+export const OP_NOP:              u8 = 32
+export const OP_UNDEF:            u8 = 33
+export const OP_NULL:             u8 = 34
+export const OP_TRUE:             u8 = 35
+export const OP_FALSE:            u8 = 36
+export const OP_HOLE:             u8 = 37
+export const OP_THIS:             u8 = 38
+export const OP_NEW_TARGET:       u8 = 39
+export const OP_ARGUMENTS:        u8 = 40
+export const OP_DUP2:             u8 = 41
+export const OP_SWAP:             u8 = 42
+export const OP_ROT3:             u8 = 43  // a, b, c -> c, a, b
+export const OP_OVER3:            u8 = 44  // a, b, c -> a, b, c, a
 
 // Lexical environments & variables
-export const OP_PUSH_ENV:         u8 = 20  // u32 slot_cap
-export const OP_POP_ENV:          u8 = 21
-export const OP_CLONE_ENV:        u8 = 22
-export const OP_PUSH_WITH:        u8 = 23
-export const OP_BIND_VAR:         u8 = 24  // u32 name_const, u8 flags (1=const, 2=tdz/uninit, 4=var)
-export const OP_INIT_VAR:         u8 = 25  // u32 name_const (pops val, initializes in current env)
-export const OP_GET_VAR:          u8 = 26  // u32 name_const, u16 ic_idx
-export const OP_GET_VAR_TYPEOF:   u8 = 27  // u32 name_const
-export const OP_SET_VAR:          u8 = 28  // u32 name_const, u8 strict (peeks val)
-export const OP_DEL_VAR:          u8 = 29  // u32 name_const, u8 strict
-export const OP_THROW_CONST:      u8 = 30  // throws TypeError("Assignment to constant variable")
+export const OP_PUSH_ENV:         u8 = 45  // u32 slot_cap
+export const OP_POP_ENV:          u8 = 46
+export const OP_CLONE_ENV:        u8 = 47
+export const OP_PUSH_WITH:        u8 = 48
+export const OP_BIND_VAR:         u8 = 49  // u32 name_const, u8 flags (1=const, 2=tdz/uninit, 4=var)
+export const OP_INIT_VAR:         u8 = 50  // u32 name_const (pops val, initializes in current env)
+export const OP_GET_VAR_TYPEOF:   u8 = 51  // u32 name_const
+export const OP_SET_VAR:          u8 = 52  // u32 name_const, u8 strict (peeks val)
+export const OP_DEL_VAR:          u8 = 53  // u32 name_const, u8 strict
+export const OP_THROW_CONST:      u8 = 54  // throws TypeError("Assignment to constant variable")
+export const OP_INIT_LOCAL:       u8 = 55  // u32 slot (pops val -> local[slot])
+export const OP_UNINIT_LOCAL:     u8 = 56  // u32 slot (local[slot] = VAL_UNINIT)
 
 // Objects, arrays, classes, closures, regex
-export const OP_NEW_OBJ:          u8 = 35
-export const OP_NEW_ARR:          u8 = 36  // u32 init_len
-export const OP_ARR_PUSH:         u8 = 37  // arr, val -> arr
-export const OP_ARR_HOLE:         u8 = 38  // arr -> arr (length += 1)
-export const OP_ARR_SPREAD:       u8 = 39  // arr, iterable -> arr
-export const OP_OBJ_DEF_PROP:     u8 = 40  // obj, key, val -> obj
-export const OP_OBJ_DEF_GET:      u8 = 41  // obj, key, fn -> obj
-export const OP_OBJ_DEF_SET:      u8 = 42  // obj, key, fn -> obj
-export const OP_OBJ_SPREAD:       u8 = 43  // obj, src -> obj
-export const OP_GET_PROP:         u8 = 44  // u32 key_const, u16 ic_idx: obj -> val
-export const OP_GET_ELEM:         u8 = 45  // obj, key -> val
-export const OP_SET_PROP:         u8 = 46  // u32 key_const, u8 strict, u16 ic_idx: obj, val -> val
-export const OP_SET_ELEM:         u8 = 47  // u8 strict: obj, key, val -> val
-export const OP_DEL_PROP:         u8 = 48  // u32 key_const, u8 strict: obj -> bool
-export const OP_DEL_ELEM:         u8 = 49  // u8 strict: obj, key -> bool
-export const OP_CLOSURE:          u8 = 50  // u32 proto_const -> fn_obj
-export const OP_NEW_REGEXP:       u8 = 51  // u32 pat_const, u32 flg_const -> regexp_obj
-export const OP_CLASS_SETUP:      u8 = 52  // u8 has_super: [super], ctor -> ctor, proto
-export const OP_GET_SUPER_PROP:   u8 = 53  // u32 key_const -> val
-export const OP_GET_SUPER_ELEM:   u8 = 54  // key -> val
-export const OP_SET_SUPER_PROP:   u8 = 55  // u32 key_const, u8 strict: val -> val
-export const OP_SET_SUPER_ELEM:   u8 = 56  // u8 strict: key, val -> val
-export const OP_OBJ_REST:         u8 = 57  // u32 excl_count: k0..kN-1, src -> new_obj
+export const OP_NEW_OBJ:          u8 = 57
+export const OP_NEW_ARR:          u8 = 58  // u32 init_len
+export const OP_ARR_PUSH:         u8 = 59  // arr, val -> arr
+export const OP_ARR_HOLE:         u8 = 60  // arr -> arr (length += 1)
+export const OP_ARR_SPREAD:       u8 = 61  // arr, iterable -> arr
+export const OP_OBJ_DEF_PROP:     u8 = 62  // obj, key, val -> obj
+export const OP_OBJ_DEF_GET:      u8 = 63  // obj, key, fn -> obj
+export const OP_OBJ_DEF_SET:      u8 = 64  // obj, key, fn -> obj
+export const OP_OBJ_SPREAD:       u8 = 65  // obj, src -> obj
+export const OP_DEL_PROP:         u8 = 66  // u32 key_const, u8 strict: obj -> bool
+export const OP_DEL_ELEM:         u8 = 67  // u8 strict: obj, key -> bool
+export const OP_CLOSURE:          u8 = 68  // u32 proto_const -> fn_obj
+export const OP_NEW_REGEXP:       u8 = 69  // u32 pat_const, u32 flg_const -> regexp_obj
+export const OP_CLASS_SETUP:      u8 = 70  // u8 has_super: [super], ctor -> ctor, proto
+export const OP_GET_SUPER_PROP:   u8 = 71  // u32 key_const -> val
+export const OP_GET_SUPER_ELEM:   u8 = 72  // key -> val
+export const OP_SET_SUPER_PROP:   u8 = 73  // u32 key_const, u8 strict: val -> val
+export const OP_SET_SUPER_ELEM:   u8 = 74  // u8 strict: key, val -> val
+export const OP_OBJ_REST:         u8 = 75  // u32 excl_count: k0..kN-1, src -> new_obj
 
 // Arithmetic, bitwise, comparison, unary
-export const OP_ADD:              u8 = 60
-export const OP_SUB:              u8 = 61
-export const OP_MUL:              u8 = 62
-export const OP_DIV:              u8 = 63
-export const OP_MOD:              u8 = 64
-export const OP_POW:              u8 = 65
-export const OP_NEG:              u8 = 66
-export const OP_POS:              u8 = 67
-export const OP_BITNOT:           u8 = 68
-export const OP_NOT:              u8 = 69
-export const OP_TYPEOF:           u8 = 70
-export const OP_VOID:             u8 = 71
-export const OP_BITAND:           u8 = 72
-export const OP_BITOR:            u8 = 73
-export const OP_BITXOR:           u8 = 74
-export const OP_SHL:              u8 = 75
-export const OP_SHR:              u8 = 76
-export const OP_USHR:             u8 = 77
-export const OP_EQ:               u8 = 78
-export const OP_NE:               u8 = 79
-export const OP_SEQ:              u8 = 80
-export const OP_SNE:              u8 = 81
-export const OP_LT:               u8 = 82
-export const OP_LE:               u8 = 83
-export const OP_GT:               u8 = 84
-export const OP_GE:               u8 = 85
-export const OP_IN:               u8 = 86
-export const OP_INSTANCEOF:       u8 = 87
-export const OP_INC:              u8 = 88
-export const OP_DEC:              u8 = 89
+export const OP_DIV:              u8 = 76
+export const OP_MOD:              u8 = 77
+export const OP_POW:              u8 = 78
+export const OP_NEG:              u8 = 79
+export const OP_POS:              u8 = 80
+export const OP_BITNOT:           u8 = 81
+export const OP_NOT:              u8 = 82
+export const OP_TYPEOF:           u8 = 83
+export const OP_VOID:             u8 = 84
+export const OP_BITOR:            u8 = 85
+export const OP_BITXOR:           u8 = 86
+export const OP_SHL:              u8 = 87
+export const OP_SHR:              u8 = 88
+export const OP_USHR:             u8 = 89
+export const OP_EQ:               u8 = 90
+export const OP_NE:               u8 = 91
+export const OP_SEQ:              u8 = 92
+export const OP_SNE:              u8 = 93
+export const OP_GE:               u8 = 94
+export const OP_IN:               u8 = 95
+export const OP_INSTANCEOF:       u8 = 96
+export const OP_INC:              u8 = 97
+export const OP_DEC:              u8 = 98
 
 // Control flow, calls, exceptions
-export const OP_JMP:              u8 = 95  // i32 rel
-export const OP_JMP_FALSE:        u8 = 96  // i32 rel (pops)
-export const OP_JMP_TRUE:         u8 = 97  // i32 rel (pops)
-export const OP_JMP_NULLISH:      u8 = 98  // i32 rel (peeks)
-export const OP_JMP_NOT_NULLISH:  u8 = 99  // i32 rel (peeks)
-export const OP_CALL:             u8 = 100 // u32 argc: this, callee, args... -> res
+export const OP_JMP_NULLISH:      u8 = 99  // i32 rel (peeks)
+export const OP_JMP_NOT_NULLISH:  u8 = 100 // i32 rel (peeks)
 export const OP_CALL_SPREAD:      u8 = 101 // this, callee, arg_arr -> res
 export const OP_NEW:              u8 = 102 // u32 argc: callee, args... -> res
 export const OP_NEW_SPREAD:       u8 = 103 // callee, arg_arr -> res
 export const OP_SUPER_CALL:       u8 = 104 // u32 argc: args... -> this
 export const OP_SUPER_CALL_SPREAD: u8 = 105 // arg_arr -> this
 export const OP_DIRECT_EVAL:      u8 = 106 // u32 argc, u8 strict: this, callee, args... -> res
-export const OP_RETURN:           u8 = 107 // pops val
-export const OP_THROW:            u8 = 108 // pops val
-export const OP_FINALLY_END:      u8 = 109 // completes pending completion after finally
-export const OP_ENTER_FINALLY:    u8 = 110 // pushes normal completion for fallthrough into finally
-export const OP_GOSUB_FINALLY:    u8 = 111 // i32 fin_rel, i32 target_rel (break/continue via finally)
-export const OP_DEBUGGER:         u8 = 112
+export const OP_THROW:            u8 = 107 // pops val
+export const OP_FINALLY_END:      u8 = 108 // completes pending completion after finally
+export const OP_ENTER_FINALLY:    u8 = 109 // pushes normal completion for fallthrough into finally
+export const OP_GOSUB_FINALLY:    u8 = 110 // i32 fin_rel, i32 target_rel (break/continue via finally)
+export const OP_DEBUGGER:         u8 = 111
 
-// Iteration, generators, async, modules
-export const OP_FOR_IN_INIT:      u8 = 120 // obj -> enum_obj
-export const OP_FOR_IN_NEXT:      u8 = 121 // enum_obj -> enum_obj, key, has_more
-export const OP_GET_ITER:         u8 = 122 // iterable -> iter_obj
-export const OP_GET_ASYNC_ITER:   u8 = 123 // iterable -> iter_obj
-export const OP_ITER_NEXT:        u8 = 124 // iter_obj -> iter_obj, val, done
-export const OP_ITER_REST:        u8 = 125 // iter_obj -> iter_obj, rest_arr
-export const OP_ITER_CLOSE:       u8 = 126 // iter_obj -> (pops & closes)
-export const OP_YIELD:            u8 = 127 // val -> resumed_val
-export const OP_YIELD_STAR:       u8 = 128 // iterable -> final_val
-export const OP_AWAIT:            u8 = 129 // val -> resolved_val
-export const OP_IMPORT_MOD:       u8 = 130 // u32 spec_const -> ns_obj
-export const OP_EXPORT_BIND:      u8 = 131 // u32 name_const (peeks val)
-export const OP_GET_PARAM:        u8 = 132 // u32 idx -> arg[idx] or undefined
-export const OP_GET_REST_PARAMS:  u8 = 133 // u32 start_idx -> arr of args[start_idx..]
-export const OP_SET_COMPLETION:   u8 = 134 // pops val -> sets script completion value (for eval/REPL!)
-export const OP_GET_COMPLETION:   u8 = 135 // pushes script completion value
-export const OP_CHECK_NOT_NULLISH: u8 = 136 // peeks val, throws TypeError if null/undefined (destructuring!)
-export const OP_TO_STRING:         u8 = 137 // val -> ToString(val) (template literal hint="string")
-export const OP_OBJ_SET_PROTO:     u8 = 138 // obj, proto -> obj (Annex B __proto__ in object literal)
-export const OP_JMP_FINALLY:       u8 = 139 // i32 rel (break/continue unwinding enclosing finally blocks)
-export const OP_ITER_NEXT_RAW:     u8 = 140 // iter -> iter, step_or_promise
-export const OP_ITER_STEP_UNPACK:  u8 = 141 // step -> val, done
-export const OP_ITER_CLOSE_ABRUPT: u8 = 142 // iter -> (pops & closes; swallows exc if COMP_THROW)
-export const OP_SET_HOME_OBJ:      u8 = 143 // u8 depth: sets fn(top).home_obj = stack[top - 1 - depth]
-export const OP_INIT_FIELDS:       u8 = 144 // calls fr.func.fields_fn with this = fr.this_val
-export const OP_CLASS_SET_FIELDS_FN: u8 = 145 // ctor, proto, fields_fn -> ctor, proto
-export const OP_NEW_PRIV_SYM:      u8 = 146 // u32 desc_const -> new unique unregistered JsSymbol
-export const OP_PRIV_DEF:          u8 = 147 // u8 kind (0=field,1=method,2=get,3=set): obj, sym, val -> obj
-export const OP_PRIV_GET:          u8 = 148 // obj, sym -> val
-export const OP_PRIV_SET:          u8 = 149 // obj, sym, val -> val
-export const OP_PRIV_IN:           u8 = 150 // sym, obj -> bool
-export const OP_POP_COMP:          u8 = 151 // pop 1 abandoned CompletionRec when abruptly exiting a finally body
-export const OP_CLASS_DEF_METHOD:  u8 = 152 // obj, key, val -> obj (ATTR_WC)
-export const OP_CLASS_DEF_GET:     u8 = 153 // obj, key, fn -> obj (ATTR_C)
-export const OP_CLASS_DEF_SET:     u8 = 154 // obj, key, fn -> obj (ATTR_C)
-export const OP_SET_FN_NAME:       u8 = 155 // u32 name_const: peeks fn, sets own "name" if empty
-export const OP_GET_LOCAL:         u8 = 156 // u32 slot -> val (TDZ check)
-export const OP_SET_LOCAL:         u8 = 157 // u32 slot (peeks val, TDZ check)
-export const OP_INIT_LOCAL:        u8 = 158 // u32 slot (pops val -> local[slot])
-export const OP_UNINIT_LOCAL:      u8 = 159 // u32 slot (local[slot] = VAL_UNINIT)
-export const OP_INC_LOCAL:         u8 = 160 // u32 slot (in-place ++local[slot])
-export const OP_DEC_LOCAL:         u8 = 161 // u32 slot (in-place --local[slot])
+// Iteration, generators, async, modules, classes
+export const OP_FOR_IN_INIT:      u8 = 112 // obj -> enum_obj
+export const OP_FOR_IN_NEXT:      u8 = 113 // enum_obj -> enum_obj, key, has_more
+export const OP_GET_ITER:         u8 = 114 // iterable -> iter_obj
+export const OP_GET_ASYNC_ITER:   u8 = 115 // iterable -> iter_obj
+export const OP_ITER_NEXT:        u8 = 116 // iter_obj -> iter_obj, val, done
+export const OP_ITER_REST:        u8 = 117 // iter_obj -> iter_obj, rest_arr
+export const OP_ITER_CLOSE:       u8 = 118 // iter_obj -> (pops & closes)
+export const OP_YIELD:            u8 = 119 // val -> resumed_val
+export const OP_YIELD_STAR:       u8 = 120 // iterable -> final_val
+export const OP_AWAIT:            u8 = 121 // val -> resolved_val
+export const OP_IMPORT_MOD:       u8 = 122 // u32 spec_const -> ns_obj
+export const OP_EXPORT_BIND:      u8 = 123 // u32 name_const (peeks val)
+export const OP_GET_PARAM:        u8 = 124 // u32 idx -> arg[idx] or undefined
+export const OP_GET_REST_PARAMS:  u8 = 125 // u32 start_idx -> arr of args[start_idx..]
+export const OP_SET_COMPLETION:   u8 = 126 // pops val -> sets script completion value (for eval/REPL!)
+export const OP_GET_COMPLETION:   u8 = 127 // pushes script completion value
+export const OP_CHECK_NOT_NULLISH: u8 = 128 // peeks val, throws TypeError if null/undefined (destructuring!)
+export const OP_TO_STRING:         u8 = 129 // val -> ToString(val) (template literal hint="string")
+export const OP_OBJ_SET_PROTO:     u8 = 130 // obj, proto -> obj (Annex B __proto__ in object literal)
+export const OP_JMP_FINALLY:       u8 = 131 // i32 rel (break/continue unwinding enclosing finally blocks)
+export const OP_ITER_NEXT_RAW:     u8 = 132 // iter -> iter, step_or_promise
+export const OP_ITER_STEP_UNPACK:  u8 = 133 // step -> val, done
+export const OP_ITER_CLOSE_ABRUPT: u8 = 134 // iter -> (pops & closes; swallows exc if COMP_THROW)
+export const OP_SET_HOME_OBJ:      u8 = 135 // u8 depth: sets fn(top).home_obj = stack[top - 1 - depth]
+export const OP_INIT_FIELDS:       u8 = 136 // calls fr.func.fields_fn with this = fr.this_val
+export const OP_CLASS_SET_FIELDS_FN: u8 = 137 // ctor, proto, fields_fn -> ctor, proto
+export const OP_NEW_PRIV_SYM:      u8 = 138 // u32 desc_const -> new unique unregistered JsSymbol
+export const OP_PRIV_DEF:          u8 = 139 // u8 kind (0=field,1=method,2=get,3=set): obj, sym, val -> obj
+export const OP_PRIV_GET:          u8 = 140 // obj, sym -> val
+export const OP_PRIV_SET:          u8 = 141 // obj, sym, val -> val
+export const OP_PRIV_IN:           u8 = 142 // sym, obj -> bool
+export const OP_POP_COMP:          u8 = 143 // pop 1 abandoned CompletionRec when abruptly exiting a finally body
+export const OP_CLASS_DEF_METHOD:  u8 = 144 // obj, key, val -> obj (ATTR_WC)
+export const OP_CLASS_DEF_GET:     u8 = 145 // obj, key, fn -> obj (ATTR_C)
+export const OP_CLASS_DEF_SET:     u8 = 146 // obj, key, fn -> obj (ATTR_C)
+export const OP_SET_FN_NAME:       u8 = 147 // u32 name_const: peeks fn, sets own "name" if empty
 
 // ---- Variable Bind Flags ----
 export const BIND_CONST: u8 = 1
@@ -348,6 +357,44 @@ function _emit_get_var_env(cs: *CompState, kc: u32)
 	_emit_u8(cs, OP_GET_VAR)
 	_emit_u32(cs, kc)
 	_emit_u16(cs, ic)
+end
+
+function _emit_get_local(cs: *CompState, slot: u32)
+	if slot <= 3 then
+		_emit_u8(cs, slot as u8)
+	else
+		_emit_u8(cs, OP_GET_LOCAL)
+		_emit_u32(cs, slot)
+	end
+end
+
+function _emit_cond_jmp_false(cs: *CompState, cond_id: u32): u32
+	local cnd = par.ast_node(cs.arena, cond_id)
+	if cnd.kind == par.AST_BINARY and (cnd.op == lex.TOK_LT or cnd.op == lex.TOK_LE) then
+		local lnd = par.ast_node(cs.arena, cnd.a)
+		local rnd = par.ast_node(cs.arena, cnd.b)
+		if lnd.kind == par.AST_IDENT and rnd.kind == par.AST_NUMBER then
+			local sl, _ic = _svar_find(cs, lnd.str_val)
+			if sl >= 0 then
+				local rv = core.val_from_number_bits(rnd.num_val)
+				if core.val_is_int32(rv) then
+					local imm = core.val_as_i32(rv)
+					if cnd.op == lex.TOK_LT then
+						_emit_u8(cs, OP_LT_LOCAL_I32_JF)
+					else
+						_emit_u8(cs, OP_LE_LOCAL_I32_JF)
+					end
+					_emit_u32(cs, sl as u32)
+					_emit_u32(cs, imm as u32)
+					local patch_off = cs.proto.code_len
+					_emit_u32(cs, 0)
+					return patch_off
+				end
+			end
+		end
+	end
+	_compile_expr(cs, cond_id)
+	return _emit_jmp(cs, OP_JMP_FALSE)
 end
 
 function _patch_i32(pr: *core.JsProto, off: u32, v: i32)
@@ -2005,8 +2052,7 @@ function _compile_expr(cs: *CompState, id: u32)
 	elseif k == par.AST_IDENT then
 		local sl, _ic = _svar_find(cs, nd.str_val)
 		if sl >= 0 then
-			_emit_u8(cs, OP_GET_LOCAL)
-			_emit_u32(cs, sl as u32)
+			_emit_get_local(cs, sl as u32)
 		else
 			local kc = _add_str_const(cs, nd.str_val)
 			_emit_get_var_env(cs, kc)
@@ -2314,8 +2360,7 @@ function _compile_expr(cs: *CompState, id: u32)
 			if arg.kind == par.AST_IDENT then
 				local sl, _ic = _svar_find(cs, arg.str_val)
 				if sl >= 0 then
-					_emit_u8(cs, OP_GET_LOCAL)
-					_emit_u32(cs, sl as u32)
+					_emit_get_local(cs, sl as u32)
 					_emit_u8(cs, OP_TYPEOF)
 				else
 					local kc = _add_str_const(cs, arg.str_val)
@@ -2406,8 +2451,7 @@ function _compile_expr(cs: *CompState, id: u32)
 				return
 			end
 			if sl >= 0 then
-				_emit_u8(cs, OP_GET_LOCAL)
-				_emit_u32(cs, sl as u32)
+				_emit_get_local(cs, sl as u32)
 				if not is_pre then
 					_emit_u8(cs, OP_POS)
 					_emit_u8(cs, OP_DUP)
@@ -2486,6 +2530,30 @@ function _compile_expr(cs: *CompState, id: u32)
 			end
 		end
 	elseif k == par.AST_BINARY then
+		if nd.op == lex.TOK_PLUS or nd.op == lex.TOK_MINUS then
+			local lnd = par.ast_node(cs.arena, nd.a)
+			local rnd = par.ast_node(cs.arena, nd.b)
+			if lnd.kind == par.AST_IDENT and rnd.kind == par.AST_NUMBER then
+				local sl, _ic = _svar_find(cs, lnd.str_val)
+				if sl >= 0 then
+					local rv = core.val_from_number_bits(rnd.num_val)
+					if core.val_is_int32(rv) then
+						local imm = core.val_as_i32(rv)
+						if nd.op == lex.TOK_PLUS and imm >= 0 then
+							_emit_u8(cs, OP_ADD_LOCAL_I32)
+							_emit_u32(cs, sl as u32)
+							_emit_u32(cs, imm as u32)
+							return
+						elseif nd.op == lex.TOK_MINUS and imm > 0 and imm <= 2147483647 then
+							_emit_u8(cs, OP_ADD_LOCAL_I32)
+							_emit_u32(cs, sl as u32)
+							_emit_u32(cs, (-imm) as u32)
+							return
+						end
+					end
+				end
+			end
+		end
 		_compile_expr(cs, nd.a)
 		_compile_expr(cs, nd.b)
 		if nd.op == lex.TOK_KW_IN and par.ast_node(cs.arena, nd.a).kind == par.AST_PRIVATE_IDENT then
@@ -2514,8 +2582,7 @@ function _compile_expr(cs: *CompState, id: u32)
 			_patch_jmp_here(cs, skip)
 		end
 	elseif k == par.AST_COND then
-		_compile_expr(cs, nd.a)
-		local jf = _emit_jmp(cs, OP_JMP_FALSE)
+		local jf = _emit_cond_jmp_false(cs, nd.a)
 		_compile_expr(cs, nd.b)
 		local je = _emit_jmp(cs, OP_JMP)
 		_patch_jmp_here(cs, jf)
@@ -2584,8 +2651,7 @@ function _compile_expr(cs: *CompState, id: u32)
 				local sl, ic = _svar_find(cs, lhs.str_val)
 				local kc: u32 = 0
 				if sl >= 0 then
-					_emit_u8(cs, OP_GET_LOCAL)
-					_emit_u32(cs, sl as u32)
+					_emit_get_local(cs, sl as u32)
 				else
 					kc = _add_str_const(cs, lhs.str_val)
 					_emit_get_var_env(cs, kc)
@@ -2674,8 +2740,7 @@ function _compile_expr(cs: *CompState, id: u32)
 				local sl, ic = _svar_find(cs, lhs.str_val)
 				local kc: u32 = 0
 				if sl >= 0 then
-					_emit_u8(cs, OP_GET_LOCAL)
-					_emit_u32(cs, sl as u32)
+					_emit_get_local(cs, sl as u32)
 				else
 					kc = _add_str_const(cs, lhs.str_val)
 					_emit_get_var_env(cs, kc)
@@ -2870,8 +2935,7 @@ function _compile_stmt(cs: *CompState, id: u32)
 		end
 		return
 	elseif k == par.AST_IF then
-		_compile_expr(cs, nd.a)
-		local jf = _emit_jmp(cs, OP_JMP_FALSE)
+		local jf = _emit_cond_jmp_false(cs, nd.a)
 		_compile_stmt(cs, nd.b)
 		if nd.c ~= 0 then
 			local je = _emit_jmp(cs, OP_JMP)
@@ -2887,8 +2951,7 @@ function _compile_stmt(cs: *CompState, id: u32)
 		cs.cur_label = 0 as *core.JsString
 		local lidx = _loop_push(cs, lbl, 0, 0)
 		local cont_pc = cs.proto.code_len
-		_compile_expr(cs, nd.a)
-		local jexit = _emit_jmp(cs, OP_JMP_FALSE)
+		local jexit = _emit_cond_jmp_false(cs, nd.a)
 		_compile_stmt(cs, nd.b)
 		local jback = _emit_jmp(cs, OP_JMP)
 		_patch_jmp_to(cs, jback, cont_pc)
@@ -2953,8 +3016,7 @@ function _compile_stmt(cs: *CompState, id: u32)
 		local test_pc = cs.proto.code_len
 		local jexit: u32 = 0
 		if nd.b ~= 0 then
-			_compile_expr(cs, nd.b)
-			jexit = _emit_jmp(cs, OP_JMP_FALSE)
+			jexit = _emit_cond_jmp_false(cs, nd.b)
 		end
 		_compile_stmt(cs, nd.d)
 		local cont_pc = cs.proto.code_len

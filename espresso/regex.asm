@@ -17041,7 +17041,7 @@ regex_compile:
             goto .ret
             .L375:
         // @loc regex.hydro:2650
-            t0 = mem64[r_s0 + 664]
+            t0 = mem64[r_s0 + 672]
             if t0 == 0 then
                 goto .L377
             end
@@ -17083,7 +17083,7 @@ regex_compile:
             r_s3 |= t0
             end
         // @loc regex.hydro:2655
-            t0 = mem64[r_s0 + 664]
+            t0 = mem64[r_s0 + 672]
             a0 := t0
             t0 = mem64[r_s2 + 24]
             a1 := t0
@@ -17317,13 +17317,13 @@ _exec_at:
             r_s3 := a3
             r_s3:32 := r_s3:32
         // @loc regex.hydro:2701
-            t0 = mem32[r_s0 + 656]
+            t0 = mem32[r_s0 + 664]
             if t0 == 0 then
                 goto .L389
             end
-            t0 = mem32[r_s0 + 652]
+            t0 = mem32[r_s0 + 660]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 656]
+            t0 = mem32[r_s0 + 664]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
@@ -17336,7 +17336,7 @@ _exec_at:
             .L389:
         // @loc regex.hydro:2704
             t0 := r_s0
-            t0 += 652
+            t0 += 660
             mem64[stack + frame.e0] = t0
             t0 = mem32[t0]
             t0 += 1
@@ -17370,7 +17370,7 @@ _exec_at:
             mem64[stack + frame.l6] = t0
         // @loc regex.hydro:2706
             t0 := r_s0
-            t0 += 652
+            t0 += 660
             mem64[stack + frame.e0] = t0
             t0 = mem32[t0]
             t0 -= 1
@@ -20832,9 +20832,9 @@ _hstr_2750:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=702470a316c5c4676ed0b07d088053cc210bb7a4cee25d6ba7bc04b3d2c888a2 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=7a1a8de142ce0e0d6558dfeba8a6ada2b97b5b5034b4676ebec5bc6c3b0b6cf2
-// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=ca5105f6129690fe4c28112afd6815663cbb49605562e7d1ba3b513e50e2ae3d
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=f48740c7623968a0ef187046e09e03d599dc192a5c71fdd4db50d94c8ec5d3ea
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=fe517d85b49e9b00e23529a7dfcec929e929afbb625eca77757bdd3aa493585e
+// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=a647084ca528e2d52253986beac02d478644eb5fd1110221a1d3e0c741f54e48
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=70324bfd11be15fa4086d349781a4dc7383a5ef526806783eb5a99832ddb3ed7
 // @hydro-input kind=hydro path=regex.hydro ver=1.0.0 blake3=89174af360689d1675b8e46ab4da97b79a6cb51ba06b679c372c710237f5efb4
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace

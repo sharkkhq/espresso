@@ -586,6 +586,7 @@ export struct VmState
 	// ---- Re-entrant VM Trampolines (breaks module DAG cycles) ----
 	call_fn:        u64           // fn(vm: *VmState, desc: *CallDesc) -> Value
 	eval_fn:        u64           // fn(vm: *VmState, desc: *EvalDesc) -> Value
+	fast_run_fn:    u64           // fn(vm: *VmState, stop_depth: u64) -> (Value, rtag)
 
 	// ---- Host Hooks & Output Capture ----
 	write_fn:       u64           // fn(ctx: u64, ptr: *const u8, len: u64) -> u64
@@ -2431,6 +2432,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	mem.zero(vm as *u8, sizeof(VmState))
 	vm.exception = VAL_UNDEFINED
 	vm.last_result = VAL_UNDEFINED
+	vm.fast_run_fn = 0
 	vm.max_call_depth = 16384
 	vm.native_depth = 0
 	vm.max_native_depth = 256

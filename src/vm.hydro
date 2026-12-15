@@ -1066,6 +1066,73 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 	local fn_obj = core.val_as_obj(callee)
 	local cid = fn_obj.gc.aux
 
+	// Zero-alloc fast entry for plain synchronous JS functions (e.g. Array.prototype.map/filter/reduce callbacks!)
+	if is_ctor == 0 and cid == core.CLS_FUNCTION and vm.frame_top < vm.frame_cap and (vm.max_call_depth == 0 or vm.frame_top < vm.max_call_depth) then
+		local ffd = fn_obj.aux_ptr as *core.JsFuncData
+		local fpr = ffd.proto
+		local fflags = fpr.flags
+		if (fflags & (core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS)) == 0 then
+			local feff_this = this_val
+			local need_box = false
+			if (fflags & core.PROTO_ARROW) ~= 0 then
+				feff_this = ffd.bound_this
+			elseif (fflags & core.PROTO_STRICT) == 0 then
+				if feff_this == core.VAL_UNDEFINED or feff_this == core.VAL_NULL then
+					feff_this = core.val_from_obj(vm.global_obj)
+				elseif not core.val_is_obj(feff_this) then
+					need_box = true
+				end
+			end
+			local fbase_sp = vm.stack_top
+			local flocal_base = fbase_sp + argc
+			local fstack_base = flocal_base + fpr.local_count
+			if not need_box and (fstack_base + 64) <= vm.stack_cap then
+				local fbase_depth = vm.frame_top
+				local fbase_cp = vm.comp_top
+				for i in 0 ..< (argc as u64) do
+					vm.stack[(fbase_sp as u64) + i] = argv[i]
+				end
+				for li in 0 ..< (fpr.local_count as u64) do
+					vm.stack[(flocal_base as u64) + li] = core.VAL_UNDEFINED
+				end
+				if (fflags & core.PROTO_FAST_PARAMS) ~= 0 then
+					local copy_n = argc
+					if fpr.param_count < copy_n then copy_n = fpr.param_count end
+					for pi in 0 ..< (copy_n as u64) do
+						vm.stack[(flocal_base as u64) + pi] = vm.stack[(fbase_sp as u64) + pi]
+					end
+				end
+				vm.stack_top = fstack_base
+				local ffr = &vm.frames[fbase_depth as u64]
+				ffr.func = fn_obj
+				ffr.proto = fpr
+				ffr.env = ffd.env
+				ffr.this_val = feff_this
+				ffr.new_target = new_target
+				ffr.args_obj = 0 as *core.JsObject
+				ffr.pc = 0
+				ffr.arg_base = fbase_sp
+				ffr.call_base = fbase_sp
+				ffr.local_base = flocal_base
+				ffr.pad_l = 0
+				ffr.stack_base = fstack_base
+				ffr.argc = argc
+				ffr.completion_sp = fbase_cp
+				ffr.flags = 0
+				ffr.env_depth = 0
+				vm.frame_top = fbase_depth + 1
+				local frval, frtag = _vm_run(vm, fbase_depth)
+				if frtag == RUN_EXC then
+					vm.frame_top = fbase_depth
+					vm.stack_top = fbase_sp
+					vm.comp_top = fbase_cp
+					return core.VAL_EXCEPTION
+				end
+				return frval
+			end
+		end
+	end
+
 	// Root callee, this_val, new_target, and all argv[0..argc) up-front for ALL call paths
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, callee)
@@ -2284,38 +2351,96 @@ function _exec_cold_iter_spread_op(vm: *core.VmState, op: u8): bool
 end
 
 // ============================================================================
-// 8. Main Bytecode Execution Loop
+// 8. Main Bytecode Execution Loop & Exported Slow-Step Handler
 // ============================================================================
 
-function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
-	local completion_val = core.VAL_UNDEFINED
-	while vm.frame_top > stop_depth do
-		// Optional instruction fuel check (0 = unlimited)
-		if vm.fuel_limit ~= 0 then
-			vm.fuel_used += 1
-			if vm.fuel_used > vm.fuel_limit then
-				return core.VAL_EXCEPTION, RUN_EXC
+export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (u64, u32)
+	local fr = &vm.frames[(vm.frame_top - 1) as u64]
+	local pr = fr.proto
+	local code = pr.code
+	local exc_hit = false
+
+	// ---- Hot Opcodes (Frequency-Ordered Fast Dispatch) ----
+	if op <= comp.OP_GET_LOCAL_3 then
+		local lv = vm.stack[(fr.local_base + (op as u32)) as u64]
+		if lv == core.VAL_UNINIT then
+			obj.throw_ref_error(vm, "Cannot access lexical variable before initialization")
+			exc_hit = true
+		else
+			_push(vm, lv)
+		end
+	elseif op == comp.OP_GET_LOCAL then
+		local slot = _read_u32(code, fr.pc); fr.pc += 4
+		local lv = vm.stack[(fr.local_base + slot) as u64]
+		if lv == core.VAL_UNINIT then
+			obj.throw_ref_error(vm, "Cannot access lexical variable before initialization")
+			exc_hit = true
+		else
+			_push(vm, lv)
+		end
+	elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+		local slot = _read_u32(code, fr.pc); fr.pc += 4
+		local imm = _read_u32(code, fr.pc) as i32; fr.pc += 4
+		local rel = _read_u32(code, fr.pc) as i32; fr.pc += 4
+		local lv = vm.stack[(fr.local_base + slot) as u64]
+		if core.val_is_int32(lv) then
+			local ia = core.val_as_i32(lv)
+			local take_jump = false
+			if op == comp.OP_LT_LOCAL_I32_JF then
+				take_jump = not (ia < imm)
+			else
+				take_jump = not (ia <= imm)
+			end
+			if take_jump then
+				fr.pc = ((fr.pc as i32) + rel) as u32
+			end
+		elseif lv == core.VAL_UNINIT then
+			obj.throw_ref_error(vm, "Cannot access lexical variable before initialization")
+			exc_hit = true
+		else
+			local bv = core.val_from_i32(imm)
+			local cmp = false
+			local ok = true
+			if op == comp.OP_LT_LOCAL_I32_JF then
+				local r1, ok1 = obj.val_rel_lt(vm, lv, bv, true)
+				ok = ok1
+				cmp = (r1 == 1)
+			else
+				local r2, ok2 = obj.val_rel_lt(vm, bv, lv, false)
+				ok = ok2
+				cmp = (r2 == -1)
+			end
+			if not ok then
+				exc_hit = true
+			elseif not cmp then
+				local cfr = &vm.frames[(vm.frame_top - 1) as u64]
+				cfr.pc = ((cfr.pc as i32) + rel) as u32
 			end
 		end
-
-		local fr = &vm.frames[(vm.frame_top - 1) as u64]
-		local pr = fr.proto
-		local code = pr.code
-		local op = code[fr.pc as u64]
-		fr.pc += 1
-		local exc_hit = false
-
-		// ---- Hot Opcodes (Frequency-Ordered Fast Dispatch) ----
-		if op == comp.OP_GET_LOCAL then
-			local slot = _read_u32(code, fr.pc); fr.pc += 4
-			local lv = vm.stack[(fr.local_base + slot) as u64]
-			if lv == core.VAL_UNINIT then
-				obj.throw_ref_error(vm, "Cannot access lexical variable before initialization")
-				exc_hit = true
+	elseif op == comp.OP_ADD_LOCAL_I32 then
+		local slot = _read_u32(code, fr.pc); fr.pc += 4
+		local imm = _read_u32(code, fr.pc) as i32; fr.pc += 4
+		local lv = vm.stack[(fr.local_base + slot) as u64]
+		if core.val_is_int32(lv) then
+			local s = (core.val_as_i32(lv) as i64) + (imm as i64)
+			if s >= -2147483648 and s <= 2147483647 then
+				_push(vm, core.val_from_i32(s as i32))
 			else
-				_push(vm, lv)
+				_push(vm, core.val_from_i64(s))
 			end
-		elseif op == comp.OP_I32 then
+		elseif lv == core.VAL_UNINIT then
+			obj.throw_ref_error(vm, "Cannot access lexical variable before initialization")
+			exc_hit = true
+		else
+			local r: u64 = 0
+			if imm >= 0 then
+				r = _exec_add(vm, lv, core.val_from_i32(imm))
+			else
+				r = _exec_numeric_binop(vm, comp.OP_SUB, lv, core.val_from_i32(-imm))
+			end
+			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
+		end
+	elseif op == comp.OP_I32 then
 			local iv = _read_u32(code, fr.pc) as i32; fr.pc += 4
 			_push(vm, core.val_from_i32(iv))
 		elseif op == comp.OP_INC_LOCAL then
@@ -2391,7 +2516,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 				local r = _exec_add(vm, a, b)
 				if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 			end
-		elseif op >= comp.OP_SUB and op <= comp.OP_POW or (op >= comp.OP_BITAND and op <= comp.OP_USHR) then
+		elseif op == comp.OP_SUB or op == comp.OP_MUL or op == comp.OP_BITAND or (op >= comp.OP_DIV and op <= comp.OP_POW) or (op >= comp.OP_BITOR and op <= comp.OP_USHR) then
 			local b = _pop(vm)
 			local a = _pop(vm)
 			if core.val_is_int32(a) and core.val_is_int32(b) then
@@ -2502,11 +2627,23 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 				end
 			else
 				// Copy args safely before call in case stack grows!
+				local fast_args: [8]u64
 				local abuf = 0 as *u64
+				local heap_abuf = false
 				if argc > 0 then
-					abuf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
-					if (abuf as u64) == 0 then exc_hit = true else
-						mem.copy(abuf as *u8, (&vm.stack[base as u64]) as *const u8, ((argc as u64) * 8) as usize)
+					if argc <= 8 then
+						abuf = &fast_args[0]
+						for ai in 0 ..< (argc as u64) do
+							fast_args[ai] = vm.stack[(base as u64) + ai]
+						end
+					else
+						abuf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
+						if (abuf as u64) == 0 then
+							exc_hit = true
+						else
+							heap_abuf = true
+							mem.copy(abuf as *u8, (&vm.stack[base as u64]) as *const u8, ((argc as u64) * 8) as usize)
+						end
 					end
 				end
 				if not exc_hit then
@@ -2531,7 +2668,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 					else
 						r = _call_js(vm, callee, tval, abuf, argc)
 					end
-					core.raw_free(vm, abuf as *u8)
+					if heap_abuf then core.raw_free(vm, abuf as *u8) end
 					if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 				end
 			end
@@ -2547,7 +2684,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 				vm.comp_top = fr.completion_sp
 				vm.frame_top -= 1
 				if vm.frame_top == stop_depth then
-					return rval, RUN_OK
+					return rval, RUN_OK + 1
 				end
 				if (fr_flags & FR_IS_CTOR) ~= 0 and not core.val_is_obj(rval) then
 					if (fr_proto_flags & core.PROTO_DERIVED_CTOR) ~= 0 and rval ~= core.VAL_UNDEFINED then
@@ -2884,10 +3021,9 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			local a = vm.stack[(vm.stack_top - 3) as u64]
 			_push(vm, a)
 		elseif op == comp.OP_SET_COMPLETION then
-			completion_val = _pop(vm)
-			vm.last_result = completion_val
+			vm.last_result = _pop(vm)
 		elseif op == comp.OP_GET_COMPLETION then
-			_push(vm, completion_val)
+			_push(vm, vm.last_result)
 		elseif op == comp.OP_CHECK_NOT_NULLISH then
 			local v = _peek(vm)
 			if v == core.VAL_UNDEFINED or v == core.VAL_NULL then
@@ -3370,7 +3506,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 						vm.comp_top = fr.completion_sp
 						vm.frame_top -= 1
 						if vm.frame_top == stop_depth then
-							return c_val, RUN_OK
+							return c_val, RUN_OK + 1
 						end
 						if (fr_flags & FR_IS_CTOR) ~= 0 and not core.val_is_obj(c_val) then
 							if (fr_proto_flags & core.PROTO_DERIVED_CTOR) ~= 0 and c_val ~= core.VAL_UNDEFINED then
@@ -3474,7 +3610,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			exc_hit = _exec_iter_close_abrupt(vm, fr)
 		elseif op == comp.OP_YIELD then
 			local yv = _pop(vm)
-			return yv, RUN_YIELDED
+			return yv, RUN_YIELDED + 1
 		elseif op == comp.OP_YIELD_STAR then
 			// Delegate yield*: pull from sub-iterator until done!
 			local ymark = core.gc_root_mark(vm)
@@ -3529,7 +3665,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 							core.gc_root_restore(vm, ymark)
 							vm.frames[(vm.frame_top - 1) as u64].pc -= 1
 							vm.frames[(vm.frame_top - 1) as u64].flags |= 8
-							return val, RUN_YIELDED
+							return val, RUN_YIELDED + 1
 						end
 					end
 				end
@@ -3537,7 +3673,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			core.gc_root_restore(vm, ymark)
 		elseif op == comp.OP_AWAIT then
 			local av = _pop(vm)
-			return av, RUN_AWAITED
+			return av, RUN_AWAITED + 1
 		elseif op == comp.OP_IMPORT_MOD then
 			local sc = _read_u32(code, fr.pc); fr.pc += 4
 			local spec = pr.consts[sc as u64]
@@ -3551,13 +3687,53 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			local _ = nc // module namespace binding hook
 		end
 
-		if exc_hit or vm.has_exception ~= 0 then
-			if not _vm_unwind_exception(vm, stop_depth) then
-				return core.VAL_EXCEPTION, RUN_EXC
+	if exc_hit or vm.has_exception ~= 0 then
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+	end
+	if vm.frame_top <= stop_depth then
+		return core.VAL_UNDEFINED, RUN_OK + 1
+	end
+	return 0, 0
+end
+
+function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
+	local saved_comp = vm.last_result
+	local rmark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, saved_comp)
+	vm.last_result = core.VAL_UNDEFINED
+	local rv: u64 = core.VAL_UNDEFINED
+	local rtag: u32 = RUN_OK
+	if vm.fast_run_fn ~= 0 then
+		local frv, frt = rt.call2_ret2(vm.fast_run_fn, vm as u64, stop_depth as u64)
+		rv = frv
+		rtag = frt as u32
+	else
+		while vm.frame_top > stop_depth do
+			// Optional instruction fuel check (0 = unlimited)
+			if vm.fuel_limit ~= 0 then
+				vm.fuel_used += 1
+				if vm.fuel_used > vm.fuel_limit then
+					rv = core.VAL_EXCEPTION
+					rtag = RUN_EXC
+					break
+				end
+			end
+			local fr = &vm.frames[(vm.frame_top - 1) as u64]
+			local op = fr.proto.code[fr.pc as u64]
+			fr.pc += 1
+			local sv, st = vm_exec_slow_step(vm, op, stop_depth)
+			if st ~= 0 then
+				rv = sv
+				rtag = st - 1
+				break
 			end
 		end
 	end
-	return core.VAL_UNDEFINED, RUN_OK
+	vm.last_result = saved_comp
+	core.gc_root_restore(vm, rmark)
+	return rv, rtag
 end
 
 // ============================================================================

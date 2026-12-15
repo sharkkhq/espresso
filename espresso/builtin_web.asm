@@ -2514,7 +2514,7 @@ _schedule_timer:
             .L30:
             .L26:
         // @loc builtin_web.hydro:382
-            t0 = mem32[r_s0 + 692]
+            t0 = mem32[r_s0 + 700]
             if t0 <u 5 then
                 goto .L31
             end
@@ -2621,12 +2621,12 @@ _schedule_timer:
             t0 = -t0
             mem64[stack + frame.l13] = t0
         // @loc builtin_web.hydro:410
-            t0 = mem64[r_s0 + 672]
+            t0 = mem64[r_s0 + 680]
             if t0 ~= 0 then
         // @loc builtin_web.hydro:411
             t0 = 0
             r_s2 := t0
-            t0 = mem32[r_s0 + 680]
+            t0 = mem32[r_s0 + 688]
             mem64[stack + frame.e0] = t0
             .L38:
             t1 = mem64[stack + frame.e0]
@@ -2634,7 +2634,7 @@ _schedule_timer:
                 goto .L40
             end
         // @loc builtin_web.hydro:412
-            t0 = mem64[r_s0 + 672]
+            t0 = mem64[r_s0 + 680]
             mem64[stack + frame.e1] = t0
             t0 := r_s2
             t1 = 48
@@ -2658,14 +2658,14 @@ _schedule_timer:
             t0 = mem64[stack + frame.l13]
             if t0 <s 0 then
         // @loc builtin_web.hydro:419
-            t0 = mem32[r_s0 + 680]
+            t0 = mem32[r_s0 + 688]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 684]
+            t0 = mem32[r_s0 + 692]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
         // @loc builtin_web.hydro:420
-            t0 = mem32[r_s0 + 684]
+            t0 = mem32[r_s0 + 692]
             t0 <<= 1
             t0:32 := t0:32
             mem64[stack + frame.l15] = t0
@@ -2676,7 +2676,7 @@ _schedule_timer:
             mem64[stack + frame.l15] = t0
             end
         // @loc builtin_web.hydro:422
-            t0 = mem32[r_s0 + 684]
+            t0 = mem32[r_s0 + 692]
             mem64[stack + frame.e0] = t0
             t0 = 48
             t1 := t0
@@ -2693,7 +2693,7 @@ _schedule_timer:
             mem64[stack + frame.l17] = t0
         // @loc builtin_web.hydro:424
             a0 := r_s0
-            t0 = mem64[r_s0 + 672]
+            t0 = mem64[r_s0 + 680]
             a1 := t0
             a2 = mem64[stack + frame.l16]
             a3 = mem64[stack + frame.l17]
@@ -2722,17 +2722,17 @@ _schedule_timer:
             end
         // @loc builtin_web.hydro:430
             t0 = mem64[stack + frame.l18]
-            mem64[r_s0 + 672] = t0
+            mem64[r_s0 + 680] = t0
         // @loc builtin_web.hydro:431
             t0 = mem64[stack + frame.l15]
-            mem32[r_s0 + 684] = t0
+            mem32[r_s0 + 692] = t0
             end
         // @loc builtin_web.hydro:433
-            t0 = mem32[r_s0 + 680]
+            t0 = mem32[r_s0 + 688]
             mem64[stack + frame.l13] = t0
         // @loc builtin_web.hydro:434
             t0 := r_s0
-            t0 += 680
+            t0 += 688
             mem64[stack + frame.e0] = t0
             t0 = mem32[t0]
             t0 += 1
@@ -2741,7 +2741,7 @@ _schedule_timer:
             mem32[t1] = t0
             end
         // @loc builtin_web.hydro:437
-            t0 = mem32[r_s0 + 688]
+            t0 = mem32[r_s0 + 696]
             mem64[stack + frame.l19] = t0
         // @loc builtin_web.hydro:438
             t0 = mem64[stack + frame.l19]
@@ -2753,15 +2753,15 @@ _schedule_timer:
             t0 = mem64[stack + frame.l19]
             t0 += 1
             t0:32 := t0:32
-            mem32[r_s0 + 688] = t0
+            mem32[r_s0 + 696] = t0
         // @loc builtin_web.hydro:440
-            t0 = mem32[r_s0 + 688]
+            t0 = mem32[r_s0 + 696]
             if t0 == 0 then
             t0 = 1
-            mem32[r_s0 + 688] = t0
+            mem32[r_s0 + 696] = t0
             end
         // @loc builtin_web.hydro:442
-            t0 = mem64[r_s0 + 672]
+            t0 = mem64[r_s0 + 680]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l13]
             t1 = 48
@@ -2908,7 +2908,7 @@ _clear_timer:
             if t0 <=s 0 then
                 goto .L45
             end
-            t0 = mem64[r_s1 + 672]
+            t0 = mem64[r_s1 + 680]
             if t0 ~= 0 then
                 goto .L44
             end
@@ -2925,7 +2925,7 @@ _clear_timer:
         // @loc builtin_web.hydro:468
             t0 = 0
             r_s2 := t0
-            t0 = mem32[r_s1 + 680]
+            t0 = mem32[r_s1 + 688]
             mem64[stack + frame.e0] = t0
             .L46:
             t1 = mem64[stack + frame.e0]
@@ -2933,7 +2933,7 @@ _clear_timer:
                 goto .L48
             end
         // @loc builtin_web.hydro:469
-            t0 = mem64[r_s1 + 672]
+            t0 = mem64[r_s1 + 680]
             mem64[stack + frame.e1] = t0
             t0 := r_s2
             t1 = 48
@@ -23275,7 +23275,7 @@ dispatch_builtin_web:
         // @loc builtin_web.hydro:3597
             t0 = mem64[stack + frame.l204]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 704]
+            t0 = mem64[r_s0 + 712]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 -= t1
@@ -23283,17 +23283,17 @@ dispatch_builtin_web:
         // @loc builtin_web.hydro:3598
             t0 = mem64[stack + frame.l205]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 712]
+            t0 = mem64[r_s0 + 720]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <s t1 then
         // @loc builtin_web.hydro:3599
-            t0 = mem64[r_s0 + 712]
+            t0 = mem64[r_s0 + 720]
             mem64[stack + frame.l205] = t0
             end
         // @loc builtin_web.hydro:3601
             t0 = mem64[stack + frame.l205]
-            mem64[r_s0 + 712] = t0
+            mem64[r_s0 + 720] = t0
         // @loc builtin_web.hydro:3602
             a0 = mem64[stack + frame.l205]
             invoke core.val_from_i64
@@ -24691,15 +24691,15 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=702470a316c5c4676ed0b07d088053cc210bb7a4cee25d6ba7bc04b3d2c888a2 target=portable
 // @hydro-input kind=hydro path=builtin_web.hydro ver=1.0.0 blake3=9873cff37bc3339b0e5eac81ef1632cd9a10c51d5985f075d7b62bf32f347a48
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=6fbff14b7d46d731e9bb3b7e9d10a295fe75f56d688dd89503486598e264f344
-// @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=168100612249fe686891480595e77f5d6fcf9e71e25eed0e82972c5b65b0c5d6
-// @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=12eecdb2caafb72250b86dd75cba0f98b6f6a24135f7784fdfe26845c1f128e6
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=7a1a8de142ce0e0d6558dfeba8a6ada2b97b5b5034b4676ebec5bc6c3b0b6cf2
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=b258d30664754ea1083a78af9cfd7528de4ee6013dc9ff196a2b9ee3f8401f07
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=beb6211f20a69682b2e15c7cd7e1fb171883c6a4e31ae203671a6553fd813865
-// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=aeac9e8fbf7761f17187be0da30523ab7ecead9c49fab8f0918accbba3c2f700
-// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=ca5105f6129690fe4c28112afd6815663cbb49605562e7d1ba3b513e50e2ae3d
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=f48740c7623968a0ef187046e09e03d599dc192a5c71fdd4db50d94c8ec5d3ea
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=5ec4240b6b0556200425a7ec606be978eb8b8bd5e12edd2d953a86ffea8274c6
+// @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=4de90acadd98e7e1f7bd1447fa115176eb7caa36025c02297eede92453f0d688
+// @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=4c4eb607664a8a4408ad5f8e5eb71e4e297032dbe3ad7fd11d0f194fa80299cb
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=fe517d85b49e9b00e23529a7dfcec929e929afbb625eca77757bdd3aa493585e
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=bdf2f1f881aaf21d7e6d135bfd4055043671c1e459ea2c56dd5879a5cab8a229
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=64103de0b53d1731e8208dacbf199054c826784d1c257a07a9a940303c96064d
+// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=d88e6cba2a0ae02a998e942811755cb8d5daad3294dfb7a837d5c418750a38f6
+// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=a647084ca528e2d52253986beac02d478644eb5fd1110221a1d3e0c741f54e48
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=70324bfd11be15fa4086d349781a4dc7383a5ef526806783eb5a99832ddb3ed7
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
