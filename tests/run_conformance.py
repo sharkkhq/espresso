@@ -2350,6 +2350,80 @@ console.log("g6_species_cnt", spCnt);
   console.log("g6_from_async", lens.join(","));
 })();
 """),
+
+    ("h1_inline_str_lazy_fn_json", r"""
+// 1. Inline short Latin-1 strings (len 0, 1, 48, 49, concat, UTF-8 Latin-1, GC stress)
+const s0 = "".slice(0);
+const s1 = "a" + "";
+const s48 = "a".repeat(24) + "b".repeat(24);
+const s49 = "a".repeat(24) + "b".repeat(25);
+const u48 = "\u00e9".repeat(48);
+const u49 = "\u00e9".repeat(49);
+let gcSum = 0;
+for (let i = 0; i < 4000; i++) {
+  const k = "k" + i;
+  const k48 = "x".repeat(44) + (i % 10000);
+  const k49 = "y".repeat(45) + (i % 10000);
+  gcSum += k.length + k48.length + k49.length;
+}
+console.log("h1_str", s0.length, s1, s48.length, s48[0], s48[47], s49.length, s49[48], u48.length, u48.charCodeAt(47), u49.length, gcSum);
+
+// 2. Lazy arrow/method .length & .name
+const arrOwnNames = Object.getOwnPropertyNames(() => {}).join(",");
+const peFn = Object.preventExtensions((a, b, c) => {});
+const namedArrow = (a, b) => {};
+const descLen = Object.getOwnPropertyDescriptor(x => x, "length");
+async function asyncFn(a, b, c) {}
+const fnList = [() => 1, (a) => a, (a, b) => a + b, (a, b, c) => a + b + c];
+let icLens = [];
+for (let i = 0; i < 20; i++) {
+  icLens.push(fnList[i % 4].length);
+}
+const delFn = (a, b) => {};
+const hasBefore = "length" in (() => {});
+const delOk = delete delFn.length;
+console.log("h1_fn",
+  arrOwnNames,
+  peFn.length, peFn.name, Object.isExtensible(peFn),
+  namedArrow.name, namedArrow.length,
+  descLen.value, descLen.writable, descLen.enumerable, descLen.configurable,
+  Object.getOwnPropertyNames(asyncFn).join(","), asyncFn.name, asyncFn.length,
+  hasBefore, delOk, delFn.length,
+  icLens.slice(0, 8).join(",")
+);
+
+// 3. JSON.parse duplicate keys, __proto__, >16 keys, dense arrays, stringify shape mutation
+const dup = JSON.parse('{"a":1,"b":2,"a":3,"b":4,"c":5}');
+const protoObj = JSON.parse('{"__proto__":{"polluted":1},"x":2}');
+const bigObj = {};
+for (let i = 0; i < 25; i++) bigObj["k" + i] = i * 2;
+const bigParsed = JSON.parse(JSON.stringify(bigObj));
+const bigArr = [];
+for (let i = 0; i < 120; i++) bigArr.push(i);
+const arrParsed = JSON.parse(JSON.stringify(bigArr));
+
+// Stringify child toJSON shape mutation (delete + redefine accessor + mutate value)
+const mutDel = {
+  a: { toJSON() { delete mutDel.b; mutDel.c = 99; return 1; } },
+  b: 2,
+  c: 3
+};
+const mutAcc = {
+  a: { toJSON() { Object.defineProperty(mutAcc, "b", { get() { return 42; }, enumerable: true, configurable: true }); return 10; } },
+  b: 20
+};
+console.log("h1_json",
+  JSON.stringify(dup),
+  Object.getPrototypeOf(protoObj) === Object.prototype,
+  Object.prototype.hasOwnProperty.call(protoObj, "__proto__"),
+  protoObj.__proto__.polluted,
+  protoObj.x,
+  Object.keys(bigParsed).length, bigParsed.k0, bigParsed.k24,
+  arrParsed.length, arrParsed[0], arrParsed[119],
+  JSON.stringify(mutDel),
+  JSON.stringify(mutAcc)
+);
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

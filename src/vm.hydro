@@ -2166,6 +2166,9 @@ function _exec_obj_spread_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core
 			local o = core.val_as_obj(v)
 			if o.gc.aux == core.CLS_FUNCTION then
 				local nmark = core.gc_root_mark(vm)
+				if (o.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
+					obj.fn_materialize_lazy_props(vm, o)
+				end
 				local name_key = core.val_from_str(core.str_intern_cstr(vm, "name"))
 				core.gc_root_push(vm, name_key)
 				local idx = obj.obj_find_own_prop(o, name_key)

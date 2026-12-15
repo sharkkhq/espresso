@@ -26,7 +26,7 @@ export const DESC_FULL_DATA:        u32 = 51 // VALUE | WRITABLE | ENUMERABLE | 
 
 // Maximum dense array backing capacity before spilling sparse indices to props
 const DENSE_MAX_GAP: u32 = 1024
-const DENSE_MAX_LEN: u32 = 65536
+export const DENSE_MAX_LEN: u32 = 65536
 
 region text
 
@@ -118,6 +118,29 @@ export function fn_new_native(vm: *core.VmState, native_id: u32, name_cstr: *con
 	return fn_obj
 end
 
+export function fn_materialize_lazy_props(vm: *core.VmState, o: *core.JsObject)
+	if (o.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) == 0 then
+		return
+	end
+	o.gc.flags = o.gc.flags & (~core.OBJ_FLAG_LAZY_FN_PROPS)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, o)
+	local fd = o.aux_ptr as *core.JsFuncData
+	if (fd as u64) ~= 0 and (fd.proto as u64) ~= 0 then
+		local proto = fd.proto
+		local nval: u64 = 0
+		if (proto.name as u64) ~= 0 then
+			nval = core.val_from_str(proto.name)
+		else
+			nval = core.val_from_str(core.str_intern_cstr(vm, ""))
+		end
+		core.gc_root_push(vm, nval)
+		obj_define_cstr(vm, o, "length", core.val_from_i32(proto.param_count as i32), core.ATTR_C)
+		obj_define_cstr(vm, o, "name", nval, core.ATTR_C)
+	end
+	core.gc_root_restore(vm, mark)
+end
+
 export function fn_new_closure(vm: *core.VmState, proto: *core.JsProto, env: *core.JsEnv): *core.JsObject
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((proto as u64) & core.PTR_MASK))
@@ -143,6 +166,14 @@ export function fn_new_closure(vm: *core.VmState, proto: *core.JsProto, env: *co
 	fd.env = env
 	fd.bound_this = core.VAL_UNDEFINED
 	fn_obj.aux_ptr = fd as *u8
+
+	local has_proto_prop = (proto.flags & core.PROTO_ARROW) == 0 and (proto.flags & (core.PROTO_GENERATOR | core.PROTO_CONSTRUCTOR)) ~= 0
+	if not has_proto_prop then
+		fn_obj.gc.flags = fn_obj.gc.flags | core.OBJ_FLAG_LAZY_FN_PROPS
+		fn_obj.shape_id = 0
+		core.gc_root_restore(vm, mark)
+		return fn_obj
+	end
 
 	local nval = core.val_from_str(core.str_intern_cstr(vm, ""))
 	if (proto.name as u64) ~= 0 then
@@ -937,6 +968,12 @@ end
 
 // Retrieve own property descriptor into `out`. Returns (found, ok_no_exception).
 export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u64, out: *core.PropEntry): (bool, bool)
+	if (obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
+		local lmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, key)
+		fn_materialize_lazy_props(vm, obj)
+		core.gc_root_restore(vm, lmark)
+	end
 	if obj.gc.aux == core.CLS_PROXY then
 		local pd = _proxy_check(vm, obj)
 		if (pd as u64) == 0 then
@@ -1150,6 +1187,9 @@ export function obj_define_own_prop(vm: *core.VmState, obj: *core.JsObject, key_
 end
 
 function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_in: u64, val: u64, setter: u64, attrs_and_mask: u64): (bool, bool)
+	if (obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
+		fn_materialize_lazy_props(vm, obj)
+	end
 	// Pack attrs in low 32 bits, has_mask in high 32 bits (fits 6-arg Hydro limit!)
 	local attrs = (attrs_and_mask & 0xFFFFFFFF) as u32
 	local mask = (attrs_and_mask >> 32) as u32
@@ -1506,6 +1546,12 @@ export function obj_define_cstr(vm: *core.VmState, obj: *core.JsObject, name_cst
 end
 
 export function obj_has_prop(vm: *core.VmState, obj: *core.JsObject, key: u64): (bool, bool)
+	if (obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
+		local lmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, key)
+		fn_materialize_lazy_props(vm, obj)
+		core.gc_root_restore(vm, lmark)
+	end
 	local cur = obj
 	local desc: core.PropEntry
 	while (cur as u64) ~= 0 do
@@ -1556,6 +1602,13 @@ end
 
 // ECMA-262 [[Get]](P, Receiver)
 export function obj_get(vm: *core.VmState, obj: *core.JsObject, key: u64, receiver: u64): u64
+	if (obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
+		local lmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, key)
+		core.gc_root_push(vm, receiver)
+		fn_materialize_lazy_props(vm, obj)
+		core.gc_root_restore(vm, lmark)
+	end
 	local cur = obj
 	local desc: core.PropEntry
 	while (cur as u64) ~= 0 do
@@ -1615,6 +1668,14 @@ end
 
 // ECMA-262 [[Set]](P, V, Receiver) — returns true on no-exception (strict throws TypeError on failure)
 export function obj_set(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64, receiver: u64, strict: bool): bool
+	if (obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
+		local lmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, key)
+		core.gc_root_push(vm, val)
+		core.gc_root_push(vm, receiver)
+		fn_materialize_lazy_props(vm, obj)
+		core.gc_root_restore(vm, lmark)
+	end
 	if obj.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
 		local tidx = jstr.str_to_array_index(core.val_as_str(key))
 		if tidx ~= jstr.ARRAY_IDX_NONE then
@@ -1760,6 +1821,12 @@ end
 
 // ECMA-262 [[Delete]](P) -> (deleted, ok_no_exception)
 export function obj_delete(vm: *core.VmState, obj: *core.JsObject, key: u64, strict: bool): (bool, bool)
+	if (obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
+		local lmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, key)
+		fn_materialize_lazy_props(vm, obj)
+		core.gc_root_restore(vm, lmark)
+	end
 	if obj.gc.aux == core.CLS_PROXY then
 		local pd = _proxy_check(vm, obj)
 		if (pd as u64) == 0 then
@@ -1854,6 +1921,9 @@ end
 //   3. Symbol keys in ascending chronological insertion order
 // Caller frees returned *u64 buffer with core.raw_free(vm, keys as *u8).
 export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: bool, include_syms: bool, out_len: *u32): *u64
+	if (obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
+		fn_materialize_lazy_props(vm, obj)
+	end
 	// Proxy ownKeys trap
 	if obj.gc.aux == core.CLS_PROXY then
 		local pd = _proxy_check(vm, obj)
@@ -2335,6 +2405,9 @@ export function obj_is_extensible(vm: *core.VmState, obj: *core.JsObject): (bool
 end
 
 export function obj_prevent_extensions(vm: *core.VmState, obj: *core.JsObject): (bool, bool)
+	if (obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
+		fn_materialize_lazy_props(vm, obj)
+	end
 	if obj.gc.aux == core.CLS_PROXY then
 		local pd = _proxy_check(vm, obj)
 		if (pd as u64) == 0 then

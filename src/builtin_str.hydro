@@ -2886,7 +2886,69 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 				return core.VAL_UNDEFINED
 			end
 			core.gc_root_push(jp.vm, val)
-			obj.obj_define_data(jp.vm, o, core.val_from_str(ks), val, core.ATTR_WEC)
+			local kv = core.val_from_str(ks)
+			local fast_ok = false
+			if o.gc.aux == core.CLS_ORDINARY and (o.prop_index as u64) == 0 and o.prop_len < 16 then
+				local is_non_idx = true
+				if ks.len > 0 then
+					local c0: u16 = 0
+					if (ks.gc.flags & core.STR_FLAG_UTF16) == 0 then
+						c0 = ks.data[0] as u16
+					else
+						c0 = core.str_code_unit(ks, 0)
+					end
+					if c0 >= 0x30 and c0 <= 0x39 then
+						is_non_idx = false
+					end
+				end
+				if is_non_idx then
+					if (ks.gc.flags & core.STR_FLAG_INTERNED) == 0 then
+						ks = core.str_intern(jp.vm, ks)
+						kv = core.val_from_str(ks)
+						core.gc_root_push(jp.vm, kv)
+					end
+					local found_idx: i32 = -1
+					for j in 0 ..< (o.prop_len as u64) do
+						local pk = o.props[j].key
+						if pk == kv or (core.val_is_str(pk) and core.str_eq(core.val_as_str(pk), ks)) then
+							found_idx = j as i32
+							break
+						end
+					end
+					if found_idx >= 0 then
+						o.props[found_idx as u64].val = val
+						fast_ok = true
+					else
+						if o.prop_len >= o.prop_cap then
+							local ncap: u32 = o.prop_cap * 2
+							if ncap < 8 then
+								ncap = 8
+							end
+							local np = core.raw_realloc(jp.vm, o.props as *u8, (o.prop_cap as u64) * (sizeof(core.PropEntry) as u64), (ncap as u64) * (sizeof(core.PropEntry) as u64)) as *core.PropEntry
+							if (np as u64) == 0 then
+								jp.err = 1
+								core.gc_root_restore(jp.vm, mark)
+								return core.VAL_UNDEFINED
+							end
+							o.props = np
+							o.prop_cap = ncap
+						end
+						local slot = o.prop_len as u64
+						o.props[slot].key = kv
+						o.props[slot].val = val
+						o.props[slot].setter = core.VAL_UNDEFINED
+						o.props[slot].attrs = core.ATTR_WEC
+						o.props[slot].hash = ks.hash
+						o.prop_len += 1
+						o.prop_live += 1
+						o.shape_id = core.shape_transition(jp.vm, o.shape_id, kv, core.ATTR_WEC)
+						fast_ok = true
+					end
+				end
+			end
+			if not fast_ok then
+				obj.obj_define_data(jp.vm, o, kv, val, core.ATTR_WEC)
+			end
 			core.gc_root_restore(jp.vm, kmark)
 			_jp_skip_ws(jp)
 			if jp.pos >= slen then
@@ -2945,7 +3007,33 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 				core.gc_root_restore(jp.vm, mark)
 				return core.VAL_UNDEFINED
 			end
-			_arr_push_elem(jp.vm, arr, idx, val)
+			if idx < obj.DENSE_MAX_LEN then
+				if idx >= arr.elem_cap then
+					local vmark = core.gc_root_mark(jp.vm)
+					core.gc_root_push(jp.vm, val)
+					local ncap: u32 = arr.elem_cap * 2
+					if ncap < 8 then
+						ncap = 8
+					end
+					local ne = core.raw_realloc(jp.vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+					core.gc_root_restore(jp.vm, vmark)
+					if (ne as u64) == 0 then
+						jp.err = 1
+						core.gc_root_restore(jp.vm, mark)
+						return core.VAL_UNDEFINED
+					end
+					for j in (arr.elem_cap as u64) ..< (ncap as u64) do
+						ne[j] = core.VAL_HOLE
+					end
+					arr.elems = ne
+					arr.elem_cap = ncap
+				end
+				arr.elems[idx as u64] = val
+				arr.elem_len = idx + 1
+				arr.array_length = idx + 1
+			else
+				_arr_push_elem(jp.vm, arr, idx, val)
+			end
 			idx += 1
 			_jp_skip_ws(jp)
 			if jp.pos >= slen then
@@ -3631,8 +3719,11 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 			end
 			if (vo.props as u64) ~= 0 then
 				local fast_props = true
+				local can_direct = vo.shape_id ~= 0
+				local snap_shape = vo.shape_id
 				local snap_len = vo.prop_len
 				local skeys: [16]u64
+				local sidx: [16]u32
 				local sk_n: u32 = 0
 				for i in 0 ..< (snap_len as u64) do
 					local pe = &vo.props[i]
@@ -3654,7 +3745,11 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 							fast_props = false
 							break
 						end
+						if (pe.attrs & core.ATTR_ACCESSOR) ~= 0 then
+							can_direct = false
+						end
 						skeys[sk_n as u64] = pe.key
+						sidx[sk_n as u64] = i as u32
 						sk_n += 1
 					end
 				end
@@ -3669,13 +3764,18 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 					for i in 0 ..< (sk_n as u64) do
 						local pk = skeys[i]
 						local pmark = core.gc_root_mark(vm)
-						local pv = obj.obj_get(vm, vo, pk, val)
-						if pv == core.VAL_EXCEPTION then
-							core.gc_root_restore(vm, smark)
-							_js_pop_stack(st)
-							st.err = 1
-							core.gc_root_restore(vm, mark)
-							return false
+						local pv: u64 = core.VAL_UNDEFINED
+						if can_direct and vo.shape_id == snap_shape then
+							pv = vo.props[sidx[i] as u64].val
+						else
+							pv = obj.obj_get(vm, vo, pk, val)
+							if pv == core.VAL_EXCEPTION then
+								core.gc_root_restore(vm, smark)
+								_js_pop_stack(st)
+								st.err = 1
+								core.gc_root_restore(vm, mark)
+								return false
+							end
 						end
 						core.gc_root_push(vm, pv)
 						local before_prop = st.buf.len
