@@ -77,7 +77,7 @@ export const OP_GET_SUPER_PROP:   u8 = 53  // u32 key_const -> val
 export const OP_GET_SUPER_ELEM:   u8 = 54  // key -> val
 export const OP_SET_SUPER_PROP:   u8 = 55  // u32 key_const, u8 strict: val -> val
 export const OP_SET_SUPER_ELEM:   u8 = 56  // u8 strict: key, val -> val
-export const OP_OBJ_REST:         u8 = 57  // u32 excl_count: src, k0..kN-1 -> new_obj
+export const OP_OBJ_REST:         u8 = 57  // u32 excl_count: k0..kN-1, src -> new_obj
 
 // Arithmetic, bitwise, comparison, unary
 export const OP_ADD:              u8 = 60
@@ -257,6 +257,7 @@ struct CompState
 	pad_la0:          u8
 	pad_la1:          u16
 	la:               *LocalAnalysis
+	inferred_name:    *core.JsString
 end
 
 struct OptChainCtx
@@ -537,7 +538,11 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 			local mid = par.ast_item(arena, nd.b + (i as u32))
 			local mnd = par.ast_node(arena, mid)
 			if (mnd.flags & par.CM_COMPUTED) ~= 0 then
-				_analyze_walk(vm, arena, mnd.a, la, inner_mode)
+				local key_mode = inner_mode
+				if mnd.op == par.CM_FIELD then
+					key_mode = 2
+				end
+				_analyze_walk(vm, arena, mnd.a, la, key_mode)
 			end
 			_analyze_walk(vm, arena, mnd.b, la, 2)
 		end
@@ -673,7 +678,7 @@ end
 function _can_alloc_local(cs: *CompState, name: *core.JsString, bind_flags: u8, force_env: bool): bool
 	if force_env then return false end
 	if cs.can_use_locals == 0 then return false end
-	if cs.is_script ~= 0 and (bind_flags & BIND_VAR) ~= 0 then return false end
+	if cs.is_script ~= 0 and (cs.scope_depth == 0 or (bind_flags & BIND_VAR) ~= 0) then return false end
 	if cs.is_module ~= 0 and cs.scope_depth == 0 then return false end
 	if core.str_eq_ascii(name, "arguments", 9) or core.str_eq_ascii(name, "this", 4) then
 		return false
@@ -1009,14 +1014,20 @@ function _hoist_block_lexicals(cs: *CompState, list_start: u32, list_len: u32, i
 	end
 end
 
-function _is_anon_fn_or_class(cs: *CompState, expr_id: u32): bool
+function _is_anon_fn(cs: *CompState, expr_id: u32): bool
 	if expr_id == 0 then return false end
 	local nd = par.ast_node(cs.arena, expr_id)
 	if nd.kind == par.AST_ARROW_FN then return true end
-	if (nd.kind == par.AST_FUNC_EXPR or nd.kind == par.AST_CLASS_EXPR) and (nd.str_val as u64) == 0 then
+	if nd.kind == par.AST_FUNC_EXPR and (nd.str_val as u64) == 0 then
 		return true
 	end
 	return false
+end
+
+function _is_anon_class(cs: *CompState, expr_id: u32): bool
+	if expr_id == 0 then return false end
+	local nd = par.ast_node(cs.arena, expr_id)
+	return nd.kind == par.AST_CLASS_EXPR and (nd.str_val as u64) == 0
 end
 
 function _emit_set_fn_name(cs: *CompState, name_str: *core.JsString)
@@ -1024,6 +1035,20 @@ function _emit_set_fn_name(cs: *CompState, name_str: *core.JsString)
 	local kc = _add_str_const(cs, name_str)
 	_emit_u8(cs, OP_SET_FN_NAME)
 	_emit_u32(cs, kc)
+end
+
+function _compile_named_expr(cs: *CompState, expr_id: u32, name_str: *core.JsString)
+	if (name_str as u64) ~= 0 and _is_anon_class(cs, expr_id) then
+		local saved = cs.inferred_name
+		cs.inferred_name = name_str
+		_compile_expr(cs, expr_id)
+		cs.inferred_name = saved
+	else
+		_compile_expr(cs, expr_id)
+		if (name_str as u64) ~= 0 and _is_anon_fn(cs, expr_id) then
+			_emit_set_fn_name(cs, name_str)
+		end
+	end
 end
 
 // ============================================================================
@@ -1076,10 +1101,11 @@ function _compile_pat_assign(cs: *CompState, pat_id: u32, is_init: bool)
 		_emit_u8(cs, OP_SEQ)
 		local skip_def = _emit_jmp(cs, OP_JMP_FALSE)
 		_emit_u8(cs, OP_POP)
-		_compile_expr(cs, nd.b)
 		local lnd = par.ast_node(cs.arena, nd.a)
-		if lnd.kind == par.AST_IDENT and _is_anon_fn_or_class(cs, nd.b) then
-			_emit_set_fn_name(cs, lnd.str_val)
+		if lnd.kind == par.AST_IDENT then
+			_compile_named_expr(cs, nd.b, lnd.str_val)
+		else
+			_compile_expr(cs, nd.b)
 		end
 		_patch_jmp_here(cs, skip_def)
 		_compile_pat_assign(cs, nd.a, is_init)
@@ -1143,15 +1169,46 @@ function _compile_pat_assign(cs: *CompState, pat_id: u32, is_init: bool)
 		_emit_u8(cs, OP_CHECK_NOT_NULLISH)
 		local has_rest = false
 		local rest_id: u32 = 0
-		local excl_count: u32 = 0
 		for i in 0 ..< (nd.b as u64) do
 			local pid = par.ast_item(cs.arena, nd.a + (i as u32))
 			local pnd = par.ast_node(cs.arena, pid)
 			if pnd.kind == par.AST_REST_ELEM then
 				has_rest = true
 				rest_id = pnd.a
-			else
-				// Normal property pattern
+			end
+		end
+		if has_rest then
+			// Keep excluded keys beneath rhs: k0, ..., kN-1, rhs
+			local excl_count: u32 = 0
+			for i in 0 ..< (nd.b as u64) do
+				local pid = par.ast_item(cs.arena, nd.a + (i as u32))
+				local pnd = par.ast_node(cs.arena, pid)
+				if pnd.kind ~= par.AST_REST_ELEM then
+					if (pnd.flags & par.PROP_COMPUTED) ~= 0 or (pnd.str_val as u64) == 0 then
+						_compile_expr(cs, pnd.a) // ..., rhs, key
+						_emit_u8(cs, OP_SWAP)    // ..., key, rhs
+						_emit_u8(cs, OP_DUP2)    // ..., key, rhs, key, rhs
+						_emit_u8(cs, OP_SWAP)    // ..., key, rhs, rhs, key
+						_emit_u8(cs, OP_GET_ELEM) // ..., key, rhs, val
+					else
+						local kc = _add_str_const(cs, pnd.str_val)
+						_emit_u8(cs, OP_CONST)
+						_emit_u32(cs, kc)        // ..., rhs, key
+						_emit_u8(cs, OP_SWAP)    // ..., key, rhs
+						_emit_u8(cs, OP_DUP)     // ..., key, rhs, rhs
+						_emit_get_prop(cs, kc)   // ..., key, rhs, val
+					end
+					_compile_pat_assign(cs, pnd.b, is_init) // ..., key, rhs
+					excl_count += 1
+				end
+			end
+			_emit_u8(cs, OP_OBJ_REST)
+			_emit_u32(cs, excl_count)
+			_compile_pat_assign(cs, rest_id, is_init)
+		else
+			for i in 0 ..< (nd.b as u64) do
+				local pid = par.ast_item(cs.arena, nd.a + (i as u32))
+				local pnd = par.ast_node(cs.arena, pid)
 				_emit_u8(cs, OP_DUP) // rhs, rhs
 				if (pnd.flags & par.PROP_COMPUTED) ~= 0 or (pnd.str_val as u64) == 0 then
 					_compile_expr(cs, pnd.a) // rhs, rhs, key
@@ -1162,27 +1219,6 @@ function _compile_pat_assign(cs: *CompState, pat_id: u32, is_init: bool)
 				end
 				_compile_pat_assign(cs, pnd.b, is_init)
 			end
-		end
-		if has_rest then
-			// Push excluded keys for OP_OBJ_REST
-			for i in 0 ..< (nd.b as u64) do
-				local pid = par.ast_item(cs.arena, nd.a + (i as u32))
-				local pnd = par.ast_node(cs.arena, pid)
-				if pnd.kind ~= par.AST_REST_ELEM then
-					if (pnd.flags & par.PROP_COMPUTED) ~= 0 or (pnd.str_val as u64) == 0 then
-						_compile_expr(cs, pnd.a)
-					else
-						local kc = _add_str_const(cs, pnd.str_val)
-						_emit_u8(cs, OP_CONST)
-						_emit_u32(cs, kc)
-					end
-					excl_count += 1
-				end
-			end
-			_emit_u8(cs, OP_OBJ_REST)
-			_emit_u32(cs, excl_count)
-			_compile_pat_assign(cs, rest_id, is_init)
-		else
 			_emit_u8(cs, OP_POP)
 		end
 		return
@@ -1362,6 +1398,8 @@ end
 
 function _compile_class_expr(cs: *CompState, cid: u32)
 	local nd = par.ast_node(cs.arena, cid)
+	local hint_name = cs.inferred_name
+	cs.inferred_name = 0 as *core.JsString
 	local saved_strict = cs.strict
 	cs.strict = 1 // Class bodies are ALWAYS strict mode!
 
@@ -1479,6 +1517,8 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 		end
 		if has_cls_name then
 			cproto.name = nd.str_val
+		elseif (hint_name as u64) ~= 0 then
+			cproto.name = hint_name
 		else
 			cproto.name = 0 as *core.JsString
 		end
@@ -2016,9 +2056,10 @@ function _compile_expr(cs: *CompState, id: u32)
 						_emit_u8(cs, OP_CONST)
 						_emit_u32(cs, kc)
 					end
-					_compile_expr(cs, pnd.b)
-					if pnd.op == par.PROP_INIT and ((pnd.flags & par.PROP_COMPUTED) == 0) and (pnd.str_val as u64) ~= 0 and _is_anon_fn_or_class(cs, pnd.b) then
-						_emit_set_fn_name(cs, pnd.str_val)
+					if pnd.op == par.PROP_INIT and ((pnd.flags & par.PROP_COMPUTED) == 0) and (pnd.str_val as u64) ~= 0 then
+						_compile_named_expr(cs, pnd.b, pnd.str_val)
+					else
+						_compile_expr(cs, pnd.b)
 					end
 					if pnd.op == par.PROP_METHOD or pnd.op == par.PROP_GET or pnd.op == par.PROP_SET then
 						_emit_u8(cs, OP_SET_HOME_OBJ)
@@ -2485,10 +2526,7 @@ function _compile_expr(cs: *CompState, id: u32)
 		local lhs = par.ast_node(cs.arena, nd.a)
 		if op == lex.TOK_ASSIGN then
 			if lhs.kind == par.AST_IDENT then
-				_compile_expr(cs, nd.b)
-				if _is_anon_fn_or_class(cs, nd.b) then
-					_emit_set_fn_name(cs, lhs.str_val)
-				end
+				_compile_named_expr(cs, nd.b, lhs.str_val)
 				local sl, ic = _svar_find(cs, lhs.str_val)
 				if ic then
 					_emit_u8(cs, OP_THROW_CONST)
@@ -2558,10 +2596,7 @@ function _compile_expr(cs: *CompState, id: u32)
 				else skip = _emit_jmp(cs, OP_JMP_NOT_NULLISH)
 				end
 				_emit_u8(cs, OP_POP)
-				_compile_expr(cs, nd.b)
-				if _is_anon_fn_or_class(cs, nd.b) then
-					_emit_set_fn_name(cs, lhs.str_val)
-				end
+				_compile_named_expr(cs, nd.b, lhs.str_val)
 				if ic then
 					_emit_u8(cs, OP_THROW_CONST)
 				elseif sl >= 0 then
@@ -2785,10 +2820,11 @@ function _compile_stmt(cs: *CompState, id: u32)
 			local did = par.ast_item(cs.arena, nd.a + (i as u32))
 			local dnd = par.ast_node(cs.arena, did)
 			if dnd.b ~= 0 then
-				_compile_expr(cs, dnd.b)
 				local pnd = par.ast_node(cs.arena, dnd.a)
-				if pnd.kind == par.AST_IDENT and _is_anon_fn_or_class(cs, dnd.b) then
-					_emit_set_fn_name(cs, pnd.str_val)
+				if pnd.kind == par.AST_IDENT then
+					_compile_named_expr(cs, dnd.b, pnd.str_val)
+				else
+					_compile_expr(cs, dnd.b)
 				end
 				_compile_pat_assign(cs, dnd.a, is_lex)
 			elseif is_lex then

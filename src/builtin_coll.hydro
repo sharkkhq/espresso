@@ -1115,6 +1115,7 @@ function _prom_combinator(vm: *core.VmState, this_val: u64, iterable: u64, mode:
 	st.priv_aux = mode
 
 	local then_key = core.val_from_str(core.str_intern_cstr(vm, "then"))
+	core.gc_root_push(vm, then_key)
 
 	local idx: u32 = 0
 	while true do
@@ -1133,6 +1134,7 @@ function _prom_combinator(vm: *core.VmState, this_val: u64, iterable: u64, mode:
 		if mode ~= 3 then
 			// Pre-slot res_arr[idx] = undefined
 			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
+			core.gc_root_push(vm, ik)
 			obj.obj_define_data(vm, res_arr, ik, core.VAL_UNDEFINED, core.ATTR_WEC)
 		end
 
@@ -1156,46 +1158,67 @@ function _prom_combinator(vm: *core.VmState, this_val: u64, iterable: u64, mode:
 			if mode == 0 then
 				// Promise.all: custom fulfill, shared reject
 				local cf = obj.fn_new_native(vm, NAT_PROM_COMB_FULF, "", 1, false)
-				if (cf as u64) ~= 0 then
-					local cfd = cf.aux_ptr as *core.JsFuncData
-					cfd.home_obj = st
-					cfd.native_aux = idx as u64
-					cfd.bound_this = core.VAL_FALSE
-					on_f = core.val_from_obj(cf)
+				if (cf as u64) == 0 then
+					_iter_close_abrupt(vm, iter)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
 				end
+				core.gc_root_push_obj(vm, cf)
+				local cfd = cf.aux_ptr as *core.JsFuncData
+				cfd.home_obj = st
+				cfd.native_aux = idx as u64
+				cfd.bound_this = core.VAL_FALSE
+				on_f = core.val_from_obj(cf)
 				on_r = cap_arr.elems[2]
 			elseif mode == 1 then
 				// Promise.allSettled: custom fulfill + custom reject (sharing already-called guard)
 				local g = obj.obj_new(vm, 0 as *core.JsObject)
-				if (g as u64) ~= 0 then
-					g.aux_val = core.VAL_FALSE
-					core.gc_root_push_obj(vm, g)
-					local cf = obj.fn_new_native(vm, NAT_PROM_COMB_FULF, "", 1, false)
-					local cr = obj.fn_new_native(vm, NAT_PROM_COMB_REJ, "", 1, false)
-					if (cf as u64) ~= 0 and (cr as u64) ~= 0 then
-						local cfd = cf.aux_ptr as *core.JsFuncData
-						cfd.home_obj = st
-						cfd.native_aux = idx as u64
-						cfd.bound_this = core.val_from_obj(g)
-						local crd = cr.aux_ptr as *core.JsFuncData
-						crd.home_obj = st
-						crd.native_aux = idx as u64
-						crd.bound_this = core.val_from_obj(g)
-						on_f = core.val_from_obj(cf)
-						on_r = core.val_from_obj(cr)
-					end
+				if (g as u64) == 0 then
+					_iter_close_abrupt(vm, iter)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
 				end
+				g.aux_val = core.VAL_FALSE
+				core.gc_root_push_obj(vm, g)
+				local cf = obj.fn_new_native(vm, NAT_PROM_COMB_FULF, "", 1, false)
+				if (cf as u64) == 0 then
+					_iter_close_abrupt(vm, iter)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				core.gc_root_push_obj(vm, cf)
+				local cr = obj.fn_new_native(vm, NAT_PROM_COMB_REJ, "", 1, false)
+				if (cr as u64) == 0 then
+					_iter_close_abrupt(vm, iter)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				core.gc_root_push_obj(vm, cr)
+				local cfd = cf.aux_ptr as *core.JsFuncData
+				cfd.home_obj = st
+				cfd.native_aux = idx as u64
+				cfd.bound_this = core.val_from_obj(g)
+				local crd = cr.aux_ptr as *core.JsFuncData
+				crd.home_obj = st
+				crd.native_aux = idx as u64
+				crd.bound_this = core.val_from_obj(g)
+				on_f = core.val_from_obj(cf)
+				on_r = core.val_from_obj(cr)
 			else
 				// Promise.any: shared fulfill, custom reject
 				on_f = cap_arr.elems[1]
 				local cr = obj.fn_new_native(vm, NAT_PROM_COMB_REJ, "", 1, false)
-				if (cr as u64) ~= 0 then
-					local crd = cr.aux_ptr as *core.JsFuncData
-					crd.home_obj = st
-					crd.native_aux = idx as u64
-					crd.bound_this = core.VAL_FALSE
-					on_r = core.val_from_obj(cr)
+				if (cr as u64) == 0 then
+					_iter_close_abrupt(vm, iter)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
 				end
+				core.gc_root_push_obj(vm, cr)
+				local crd = cr.aux_ptr as *core.JsFuncData
+				crd.home_obj = st
+				crd.native_aux = idx as u64
+				crd.bound_this = core.VAL_FALSE
+				on_r = core.val_from_obj(cr)
 			end
 			st.array_length += 1
 		end
@@ -2825,6 +2848,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_push_obj(vm, cap_arr)
 		core.gc_root_push(vm, val)
 		local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
+		core.gc_root_push(vm, ik)
 
 		if mode == 1 then
 			// allSettled: { status: "fulfilled", value } or { status: "rejected", reason }

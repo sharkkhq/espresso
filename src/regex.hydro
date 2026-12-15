@@ -119,16 +119,29 @@ export const RE_MATCH:    i32 = 1
 export const RE_ABORT:    i32 = -1
 
 struct ReCompiler
-	vm:          *core.VmState
-	re:          *JsRegExpData
-	pat:         *core.JsString
-	pos:         u32
-	err:         u32
-	flags:       u32
-	group_cap:   u32
-	total_grps:  u32
-	depth:       u32
-	pad0:        u32
+	vm:               *core.VmState
+	re:               *JsRegExpData
+	pat:              *core.JsString
+	pos:              u32
+	err:              u32
+	flags:            u32
+	group_cap:        u32
+	total_grps:       u32
+	depth:            u32
+	has_named_groups: u32
+end
+
+struct _PreScope
+	disj_id: u32
+	alt_idx: u32
+end
+
+struct _PreNamedGrp
+	grp_idx:  u32
+	path_off: u32
+	path_len: u32
+	pad0:     u32
+	name:     *core.JsString
 end
 
 struct BtFrame
@@ -744,52 +757,22 @@ function _uprop_add_positive(vm: *core.VmState, cc: *CharClass, prop_id: u32)
 	elseif prop_id == UPROP_ND then
 		_uprop_add_nd(vm, cc)
 	elseif prop_id == UPROP_N then
-		_uprop_add_nd(vm, cc)
-		_cc_add_range(vm, cc, 0x00B2, 0x00B3)
-		_cc_add_range(vm, cc, 0x00B9, 0x00B9)
-		_cc_add_range(vm, cc, 0x00BC, 0x00BE)
-		_cc_add_range(vm, cc, 0x2150, 0x2189)
-		_cc_add_range(vm, cc, 0x2460, 0x249B)
+		_uprop_add_positive(vm, cc, UPROP_ND)
+		_uprop_add_positive(vm, cc, UPROP_NL)
+		_uprop_add_positive(vm, cc, UPROP_NO)
 	elseif prop_id == UPROP_P then
-		_cc_add_range(vm, cc, 0x0021, 0x0023)
-		_cc_add_range(vm, cc, 0x0025, 0x002A)
-		_cc_add_range(vm, cc, 0x002C, 0x002F)
-		_cc_add_range(vm, cc, 0x003A, 0x003B)
-		_cc_add_range(vm, cc, 0x003F, 0x0040)
-		_cc_add_range(vm, cc, 0x005B, 0x005D)
-		_cc_add_range(vm, cc, 0x005F, 0x005F)
-		_cc_add_range(vm, cc, 0x007B, 0x007B)
-		_cc_add_range(vm, cc, 0x007D, 0x007D)
-		_cc_add_range(vm, cc, 0x00A1, 0x00A1)
-		_cc_add_range(vm, cc, 0x00A7, 0x00A7)
-		_cc_add_range(vm, cc, 0x00AB, 0x00AB)
-		_cc_add_range(vm, cc, 0x00B6, 0x00B7)
-		_cc_add_range(vm, cc, 0x00BB, 0x00BB)
-		_cc_add_range(vm, cc, 0x00BF, 0x00BF)
-		_cc_add_range(vm, cc, 0x2010, 0x2027)
-		_cc_add_range(vm, cc, 0x2030, 0x205E)
-		_cc_add_range(vm, cc, 0x3001, 0x3003)
-		_cc_add_range(vm, cc, 0x3008, 0x3011)
-		_cc_add_range(vm, cc, 0x3014, 0x301F)
+		_uprop_add_positive(vm, cc, UPROP_PC)
+		_uprop_add_positive(vm, cc, UPROP_PD)
+		_uprop_add_positive(vm, cc, UPROP_PS)
+		_uprop_add_positive(vm, cc, UPROP_PE)
+		_uprop_add_positive(vm, cc, UPROP_PI)
+		_uprop_add_positive(vm, cc, UPROP_PF)
+		_uprop_add_positive(vm, cc, UPROP_PO)
 	elseif prop_id == UPROP_S then
-		_cc_add_range(vm, cc, 0x0024, 0x0024)
-		_cc_add_range(vm, cc, 0x002B, 0x002B)
-		_cc_add_range(vm, cc, 0x003C, 0x003E)
-		_cc_add_range(vm, cc, 0x005E, 0x005E)
-		_cc_add_range(vm, cc, 0x0060, 0x0060)
-		_cc_add_range(vm, cc, 0x007C, 0x007C)
-		_cc_add_range(vm, cc, 0x007E, 0x007E)
-		_cc_add_range(vm, cc, 0x00A2, 0x00A6)
-		_cc_add_range(vm, cc, 0x00A8, 0x00A9)
-		_cc_add_range(vm, cc, 0x00AC, 0x00AC)
-		_cc_add_range(vm, cc, 0x00AE, 0x00B1)
-		_cc_add_range(vm, cc, 0x00B4, 0x00B4)
-		_cc_add_range(vm, cc, 0x00B8, 0x00B8)
-		_cc_add_range(vm, cc, 0x00D7, 0x00D7)
-		_cc_add_range(vm, cc, 0x00F7, 0x00F7)
-		_cc_add_range(vm, cc, 0x20A0, 0x20CF) // Currency
-		_cc_add_range(vm, cc, 0x2190, 0x27BF) // Arrows, Math, Dingbats
-		_cc_add_range(vm, cc, 0x1F300, 0x1FAFF) // Pictographs & Emoji
+		_uprop_add_positive(vm, cc, UPROP_SM)
+		_uprop_add_positive(vm, cc, UPROP_SC)
+		_uprop_add_positive(vm, cc, UPROP_SK)
+		_uprop_add_positive(vm, cc, UPROP_SO)
 	elseif prop_id == UPROP_ZS then
 		_cc_add_range(vm, cc, 0x0020, 0x0020)
 		_cc_add_range(vm, cc, 0x00A0, 0x00A0)
@@ -799,23 +782,15 @@ function _uprop_add_positive(vm: *core.VmState, cc: *CharClass, prop_id: u32)
 		_cc_add_range(vm, cc, 0x205F, 0x205F)
 		_cc_add_range(vm, cc, 0x3000, 0x3000)
 	elseif prop_id == UPROP_Z then
-		_cc_add_range(vm, cc, 0x0020, 0x0020)
-		_cc_add_range(vm, cc, 0x00A0, 0x00A0)
-		_cc_add_range(vm, cc, 0x1680, 0x1680)
-		_cc_add_range(vm, cc, 0x2000, 0x200A)
-		_cc_add_range(vm, cc, 0x2028, 0x2029)
-		_cc_add_range(vm, cc, 0x202F, 0x202F)
-		_cc_add_range(vm, cc, 0x205F, 0x205F)
-		_cc_add_range(vm, cc, 0x3000, 0x3000)
+		_uprop_add_positive(vm, cc, UPROP_ZS)
+		_uprop_add_positive(vm, cc, UPROP_ZL)
+		_uprop_add_positive(vm, cc, UPROP_ZP)
 	elseif prop_id == UPROP_C then
-		_cc_add_range(vm, cc, 0x0000, 0x001F)
-		_cc_add_range(vm, cc, 0x007F, 0x009F)
-		_cc_add_range(vm, cc, 0x00AD, 0x00AD)
-		_cc_add_range(vm, cc, 0x200B, 0x200F)
-		_cc_add_range(vm, cc, 0x202A, 0x202E)
-		_cc_add_range(vm, cc, 0xD800, 0xF8FF)
-		_cc_add_range(vm, cc, 0xFEFF, 0xFEFF)
-		_cc_add_range(vm, cc, 0xFFF9, 0xFFFB)
+		_uprop_add_positive(vm, cc, UPROP_CC)
+		_uprop_add_positive(vm, cc, UPROP_CF)
+		_uprop_add_positive(vm, cc, UPROP_CS)
+		_uprop_add_positive(vm, cc, UPROP_CO)
+		_uprop_add_positive(vm, cc, UPROP_CN)
 	elseif prop_id == UPROP_WS then
 		_cc_add_range(vm, cc, 0x0009, 0x000D)
 		_cc_add_range(vm, cc, 0x0020, 0x0020)
@@ -1472,6 +1447,203 @@ function _register_group_name(rc: *ReCompiler, grp_idx: u32, name: *core.JsStrin
 	return true
 end
 
+function _prescan_groups(rc: *ReCompiler)
+	local vm = rc.vm
+	local pat = rc.pat
+	local plen = pat.len
+
+	local stack_cap: u32 = 32
+	local stack = core.raw_alloc(vm, (stack_cap as u64) * (sizeof(_PreScope) as u64)) as *_PreScope
+	if (stack as u64) == 0 then
+		rc.err = 1
+		return
+	end
+	stack[0].disj_id = 0
+	stack[0].alt_idx = 0
+	local stack_len: u32 = 1
+	local next_disj: u32 = 1
+
+	local paths: *_PreScope = 0 as *_PreScope
+	local paths_len: u32 = 0
+	local paths_cap: u32 = 0
+
+	local named: *_PreNamedGrp = 0 as *_PreNamedGrp
+	local named_len: u32 = 0
+	local named_cap: u32 = 0
+
+	local in_class = false
+	local grp_count: u32 = 0
+	local i: u32 = 0
+
+	while i < plen do
+		local c = core.str_code_unit(pat, i)
+		if c == 0x5C then // '\'
+			i += 2
+			continue
+		end
+		if in_class then
+			if c == 0x5D then // ']'
+				in_class = false
+			end
+			i += 1
+			continue
+		end
+		if c == 0x5B then // '['
+			in_class = true
+			i += 1
+		elseif c == 0x7C then // '|'
+			if stack_len > 0 then
+				stack[(stack_len - 1) as u64].alt_idx += 1
+			end
+			i += 1
+		elseif c == 0x29 then // ')'
+			if stack_len > 1 then
+				stack_len -= 1
+			end
+			i += 1
+		elseif c == 0x28 then // '('
+			i += 1
+			if i < plen and core.str_code_unit(pat, i) == 0x3F then // '(?'
+				i += 1
+				if i < plen then
+					local nc = core.str_code_unit(pat, i)
+					if nc == 0x3C then // '(?<'
+						i += 1
+						if i < plen then
+							local nc2 = core.str_code_unit(pat, i)
+							if nc2 == 0x3D or nc2 == 0x21 then // '(?<=' or '(?<!'
+								i += 1
+							else
+								// Named capture group (?<name>...)
+								local nstart = i
+								while i < plen and core.str_code_unit(pat, i) ~= 0x3E do
+									i += 1
+								end
+								if i >= plen or i == nstart then
+									rc.err = 1
+									break
+								end
+								grp_count += 1
+								local gname = jstr.str_substr(vm, pat, nstart, i)
+								if (gname as u64) == 0 then
+									rc.err = 1
+									break
+								end
+								i += 1 // consume '>'
+								if not _register_group_name(rc, grp_count, gname) then
+									break
+								end
+								rc.has_named_groups = 1
+
+								// Check for duplicate group name that can participate in same alternative
+								local dup = false
+								for k in 0 ..< (named_len as u64) do
+									if core.str_eq(named[k].name, gname) then
+										local excl = false
+										local p_off = named[k].path_off
+										local p_len = named[k].path_len
+										local mlen = p_len
+										if stack_len < mlen then mlen = stack_len end
+										for d in 0 ..< (mlen as u64) do
+											local da = paths[(p_off as u64) + d].disj_id
+											local db = stack[d].disj_id
+											if da == db then
+												if paths[(p_off as u64) + d].alt_idx ~= stack[d].alt_idx then
+													excl = true
+													break
+												end
+											else
+												break
+											end
+										end
+										if not excl then
+											dup = true
+											break
+										end
+									end
+								end
+								if dup then
+									rc.err = 1
+									break
+								end
+
+								// Save active scope path for this named group
+								if paths_len + stack_len > paths_cap then
+									local npcap = paths_cap
+									if npcap == 0 then npcap = 32 end
+									while npcap < paths_len + stack_len do
+										npcap *= 2
+									end
+									local np = core.raw_realloc(vm, paths as *u8, (paths_cap as u64) * (sizeof(_PreScope) as u64), (npcap as u64) * (sizeof(_PreScope) as u64))
+									if (np as u64) == 0 then
+										rc.err = 1
+										break
+									end
+									paths = np as *_PreScope
+									paths_cap = npcap
+								end
+								local p_off = paths_len
+								for d in 0 ..< (stack_len as u64) do
+									paths[(p_off as u64) + d].disj_id = stack[d].disj_id
+									paths[(p_off as u64) + d].alt_idx = stack[d].alt_idx
+								end
+								paths_len += stack_len
+
+								if named_len >= named_cap then
+									local nncap = named_cap
+									if nncap == 0 then nncap = 16 else nncap *= 2 end
+									local nn = core.raw_realloc(vm, named as *u8, (named_cap as u64) * (sizeof(_PreNamedGrp) as u64), (nncap as u64) * (sizeof(_PreNamedGrp) as u64))
+									if (nn as u64) == 0 then
+										rc.err = 1
+										break
+									end
+									named = nn as *_PreNamedGrp
+									named_cap = nncap
+								end
+								local ni = named_len as u64
+								named[ni].grp_idx = grp_count
+								named[ni].path_off = p_off
+								named[ni].path_len = stack_len
+								named[ni].pad0 = 0
+								named[ni].name = gname
+								named_len += 1
+							end
+						end
+					elseif nc == 0x3A or nc == 0x3D or nc == 0x21 then // '(?:', '(?=', '(?!'
+						i += 1
+					end
+				end
+			else
+				// Unnamed capturing group
+				grp_count += 1
+			end
+
+			// Push new disjunction scope onto stack
+			if stack_len >= stack_cap then
+				local nscap = stack_cap * 2
+				local ns = core.raw_realloc(vm, stack as *u8, (stack_cap as u64) * (sizeof(_PreScope) as u64), (nscap as u64) * (sizeof(_PreScope) as u64))
+				if (ns as u64) == 0 then
+					rc.err = 1
+					break
+				end
+				stack = ns as *_PreScope
+				stack_cap = nscap
+			end
+			stack[stack_len as u64].disj_id = next_disj
+			stack[stack_len as u64].alt_idx = 0
+			stack_len += 1
+			next_disj += 1
+		else
+			i += 1
+		end
+	end
+
+	rc.total_grps = grp_count
+	if (named as u64) ~= 0 then core.raw_free(vm, named as *u8) end
+	if (paths as u64) ~= 0 then core.raw_free(vm, paths as *u8) end
+	core.raw_free(vm, stack as *u8)
+end
+
 // ============================================================================
 // 3. RegExp Pattern Parser & Compiler
 // ============================================================================
@@ -1636,36 +1808,43 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 			end
 		end
 		return 2, num
-	elseif not in_class and c == 0x6B and rc.pos < pat.len and core.str_code_unit(pat, rc.pos) == 0x3C then
-		// \k<name> named backreference
-		rc.pos += 1
-		local nstart = rc.pos
-		while rc.pos < pat.len and core.str_code_unit(pat, rc.pos) ~= 0x3E do
+	elseif not in_class and c == 0x6B then
+		// \k<name> named backreference (or Annex B identity escape 'k' when non-/u & no named groups)
+		if is_u or rc.has_named_groups ~= 0 then
+			if rc.pos >= pat.len or core.str_code_unit(pat, rc.pos) ~= 0x3C then
+				rc.err = 1
+				return 0, 0
+			end
 			rc.pos += 1
-		end
-		if rc.pos >= pat.len then
-			rc.err = 1
-			return 0, 0
-		end
-		local nstr = jstr.str_substr(rc.vm, pat, nstart, rc.pos)
-		if (nstr as u64) == 0 then
-			rc.err = 1
-			return 0, 0
-		end
-		rc.pos += 1
-		// Lookup in group_names
-		local re = rc.re
-		if (re.group_names as u64) ~= 0 then
-			for g in 1 ..< ((re.num_groups + 1) as u64) do
-				if g < (rc.group_cap as u64) then
+			local nstart = rc.pos
+			while rc.pos < pat.len and core.str_code_unit(pat, rc.pos) ~= 0x3E do
+				rc.pos += 1
+			end
+			if rc.pos >= pat.len or rc.pos == nstart then
+				rc.err = 1
+				return 0, 0
+			end
+			local nstr = jstr.str_substr(rc.vm, pat, nstart, rc.pos)
+			if (nstr as u64) == 0 then
+				rc.err = 1
+				return 0, 0
+			end
+			rc.pos += 1
+			// Lookup in pre-scanned group_names (supports forward references!)
+			local re = rc.re
+			if (re.group_names as u64) ~= 0 then
+				local glim = rc.total_grps + 1
+				if glim > rc.group_cap then glim = rc.group_cap end
+				for g in 1 ..< (glim as u64) do
 					local gn = re.group_names[g]
 					if (gn as u64) ~= 0 and core.str_eq(gn, nstr) then
 						return 4, g as u32
 					end
 				end
 			end
+			rc.err = 1
+			return 0, 0
 		end
-		// Forward reference or unknown: keep scanning or treat as 0
 		return 0, 0x6B
 	end
 	return 0, c as u32
@@ -2097,16 +2276,18 @@ function _compile_alt(rc: *ReCompiler)
 							rc.err = 1
 							return
 						end
-						local gname = jstr.str_substr(rc.vm, pat, nstart, rc.pos)
-						if (gname as u64) == 0 then
-							rc.err = 1
-							return
-						end
 						rc.pos += 1
 						rc.re.num_groups += 1
 						local gidx = rc.re.num_groups
-						if not _register_group_name(rc, gidx, gname) then
-							return
+						if gidx >= rc.group_cap or (rc.re.group_names[gidx as u64] as u64) == 0 then
+							local gname = jstr.str_substr(rc.vm, pat, nstart, rc.pos - 1)
+							if (gname as u64) == 0 then
+								rc.err = 1
+								return
+							end
+							if not _register_group_name(rc, gidx, gname) then
+								return
+							end
 						end
 						_emit_u8(rc, ROP_SAVE_START)
 						_emit_u32(rc, gidx)
@@ -2445,16 +2626,20 @@ export function regex_compile(vm: *core.VmState, pattern: *core.JsString, flags_
 	rc.group_cap = 0
 	rc.total_grps = 0
 	rc.depth = 0
+	rc.has_named_groups = 0
 
-	_emit_u8(&rc, ROP_SAVE_START)
-	_emit_u32(&rc, 0)
-	_compile_disjunction(&rc)
-	if rc.err == 0 and rc.pos < pattern.len then
-		rc.err = 1 // stray ')'
+	_prescan_groups(&rc)
+	if rc.err == 0 then
+		_emit_u8(&rc, ROP_SAVE_START)
+		_emit_u32(&rc, 0)
+		_compile_disjunction(&rc)
+		if rc.err == 0 and rc.pos < pattern.len then
+			rc.err = 1 // stray ')'
+		end
+		_emit_u8(&rc, ROP_SAVE_END)
+		_emit_u32(&rc, 0)
+		_emit_u8(&rc, ROP_MATCH)
 	end
-	_emit_u8(&rc, ROP_SAVE_END)
-	_emit_u32(&rc, 0)
-	_emit_u8(&rc, ROP_MATCH)
 
 	if rc.err ~= 0 or vm.oom_flag ~= 0 then
 		core.gc_root_restore(vm, mark)

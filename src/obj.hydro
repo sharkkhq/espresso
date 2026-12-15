@@ -323,13 +323,20 @@ end
 
 export function build_error_stack(vm: *core.VmState, name_s: *core.JsString, msg: *core.JsString, skip_fn: *core.JsObject): *core.JsString
 	local mark = core.gc_root_mark(vm)
-	if (name_s as u64) == 0 then
-		name_s = core.str_intern_cstr(vm, "Error")
-	end
-	core.gc_root_push_str(vm, name_s)
 	if (msg as u64) ~= 0 then
 		core.gc_root_push_str(vm, msg)
 	end
+	if (skip_fn as u64) ~= 0 then
+		core.gc_root_push_obj(vm, skip_fn)
+	end
+	if (name_s as u64) == 0 then
+		name_s = core.str_intern_cstr(vm, "Error")
+		if (name_s as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsString
+		end
+	end
+	core.gc_root_push_str(vm, name_s)
 
 	local start_i: i64 = -1
 	if (vm.frames as u64) ~= 0 and vm.frame_top > 0 then
@@ -764,17 +771,21 @@ export function obj_get_proto(vm: *core.VmState, obj: *core.JsObject): (*core.Js
 		if (pd as u64) == 0 then
 			return 0 as *core.JsObject, false
 		end
+		local target = pd.target
+		local handler = pd.handler
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, obj)
+		core.gc_root_push_obj(vm, target)
+		core.gc_root_push_obj(vm, handler)
 		local tkey = core.val_from_str(core.str_intern_cstr(vm, "getPrototypeOf"))
-		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
 		if trap == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsObject, false
 		end
 		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+			local rp, rok = obj_get_proto(vm, target)
 			core.gc_root_restore(vm, mark)
-			local rp, rok = obj_get_proto(vm, pd.target)
 			return rp, rok
 		end
 		if not val_is_callable(trap) then
@@ -782,8 +793,8 @@ export function obj_get_proto(vm: *core.VmState, obj: *core.JsObject): (*core.Js
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsObject, false
 		end
-		local arg0 = core.val_from_obj(pd.target)
-		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &arg0, 1)
+		local arg0 = core.val_from_obj(target)
+		local res = core.vm_call(vm, trap, core.val_from_obj(handler), &arg0, 1)
 		if res == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsObject, false
@@ -798,13 +809,13 @@ export function obj_get_proto(vm: *core.VmState, obj: *core.JsObject): (*core.Js
 		if core.val_is_obj(res) then
 			hp = core.val_as_obj(res)
 		end
-		local ext, ext_ok = obj_is_extensible(vm, pd.target)
+		local ext, ext_ok = obj_is_extensible(vm, target)
 		if not ext_ok then
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsObject, false
 		end
 		if not ext then
-			local tp, tp_ok = obj_get_proto(vm, pd.target)
+			local tp, tp_ok = obj_get_proto(vm, target)
 			if not tp_ok then
 				core.gc_root_restore(vm, mark)
 				return 0 as *core.JsObject, false
@@ -827,18 +838,22 @@ export function obj_set_proto(vm: *core.VmState, obj: *core.JsObject, new_proto:
 		if (pd as u64) == 0 then
 			return false, false
 		end
+		local target = pd.target
+		local handler = pd.handler
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, obj)
+		core.gc_root_push_obj(vm, target)
+		core.gc_root_push_obj(vm, handler)
 		core.gc_root_push_obj(vm, new_proto)
 		local tkey = core.val_from_str(core.str_intern_cstr(vm, "setPrototypeOf"))
-		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
 		if trap == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return false, false
 		end
 		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+			local r1, r2 = obj_set_proto(vm, target, new_proto)
 			core.gc_root_restore(vm, mark)
-			local r1, r2 = obj_set_proto(vm, pd.target, new_proto)
 			return r1, r2
 		end
 		if not val_is_callable(trap) then
@@ -847,13 +862,13 @@ export function obj_set_proto(vm: *core.VmState, obj: *core.JsObject, new_proto:
 			return false, false
 		end
 		local args: [2]u64
-		args[0] = core.val_from_obj(pd.target)
+		args[0] = core.val_from_obj(target)
 		if (new_proto as u64) == 0 then
 			args[1] = core.VAL_NULL
 		else
 			args[1] = core.val_from_obj(new_proto)
 		end
-		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &args[0], 2)
+		local res = core.vm_call(vm, trap, core.val_from_obj(handler), &args[0], 2)
 		core.gc_root_restore(vm, mark)
 		if res == core.VAL_EXCEPTION then
 			return false, false
@@ -888,24 +903,28 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 		if (pd as u64) == 0 then
 			return false, false
 		end
+		local target = pd.target
+		local handler = pd.handler
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, obj)
+		core.gc_root_push_obj(vm, target)
+		core.gc_root_push_obj(vm, handler)
 		core.gc_root_push(vm, key)
 		local tkey = core.val_from_str(core.str_intern_cstr(vm, "getOwnPropertyDescriptor"))
-		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
 		if trap == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return false, false
 		end
 		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+			local r1, r2 = obj_get_own_prop(vm, target, key, out)
 			core.gc_root_restore(vm, mark)
-			local r1, r2 = obj_get_own_prop(vm, pd.target, key, out)
 			return r1, r2
 		end
 		local args: [2]u64
-		args[0] = core.val_from_obj(pd.target)
+		args[0] = core.val_from_obj(target)
 		args[1] = key
-		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &args[0], 2)
+		local res = core.vm_call(vm, trap, core.val_from_obj(handler), &args[0], 2)
 		if res == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return false, false
@@ -1107,14 +1126,22 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 		if (pd as u64) == 0 then
 			return false, false
 		end
+		local target = pd.target
+		local handler = pd.handler
+		core.gc_root_push_obj(vm, target)
+		core.gc_root_push_obj(vm, handler)
 		local tkey = core.val_from_str(core.str_intern_cstr(vm, "defineProperty"))
-		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
 		if trap == core.VAL_EXCEPTION then
 			return false, false
 		end
 		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
-			local r1, r2 = obj_define_own_prop(vm, pd.target, key, val, setter, attrs_and_mask)
+			local r1, r2 = obj_define_own_prop(vm, target, key, val, setter, attrs_and_mask)
 			return r1, r2
+		end
+		if not val_is_callable(trap) then
+			throw_type_error(vm, "'defineProperty' on proxy: trap is not a function")
+			return false, false
 		end
 		core.gc_root_push(vm, trap)
 		local dobj = obj_new(vm, vm.obj_proto)
@@ -1129,10 +1156,10 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 		if (mask & DESC_HAS_ENUMERABLE) ~= 0 then obj_define_cstr(vm, dobj, "enumerable", core.val_from_bool((attrs & core.ATTR_ENUMERABLE) ~= 0), core.ATTR_WEC) end
 		if (mask & DESC_HAS_CONFIGURABLE) ~= 0 then obj_define_cstr(vm, dobj, "configurable", core.val_from_bool((attrs & core.ATTR_CONFIGURABLE) ~= 0), core.ATTR_WEC) end
 		local pargs: [3]u64
-		pargs[0] = core.val_from_obj(pd.target)
+		pargs[0] = core.val_from_obj(target)
 		pargs[1] = key
 		pargs[2] = core.val_from_obj(dobj)
-		local pres = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &pargs[0], 3)
+		local pres = core.vm_call(vm, trap, core.val_from_obj(handler), &pargs[0], 3)
 		if pres == core.VAL_EXCEPTION then
 			return false, false
 		end
@@ -1140,11 +1167,11 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 			return false, true
 		end
 		local tdesc: core.PropEntry
-		local has_tdesc, td_ok = obj_get_own_prop(vm, pd.target, key, &tdesc)
+		local has_tdesc, td_ok = obj_get_own_prop(vm, target, key, &tdesc)
 		if not td_ok then
 			return false, false
 		end
-		local ext, ext_ok = obj_is_extensible(vm, pd.target)
+		local ext, ext_ok = obj_is_extensible(vm, target)
 		if not ext_ok then
 			return false, false
 		end
@@ -1163,9 +1190,47 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 				throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is configurable in target")
 				return false, false
 			end
-			if (tdesc.attrs & core.ATTR_CONFIGURABLE) == 0 and (tdesc.attrs & core.ATTR_ACCESSOR) == 0 and (tdesc.attrs & core.ATTR_WRITABLE) ~= 0 and (mask & DESC_HAS_WRITABLE) ~= 0 and (attrs & core.ATTR_WRITABLE) == 0 then
-				throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-writable property which is writable in target")
-				return false, false
+			if (tdesc.attrs & core.ATTR_CONFIGURABLE) == 0 then
+				local has_cfg = (mask & DESC_HAS_CONFIGURABLE) ~= 0
+				local has_enum = (mask & DESC_HAS_ENUMERABLE) ~= 0
+				local has_val = (mask & DESC_HAS_VALUE) ~= 0
+				local has_wr = (mask & DESC_HAS_WRITABLE) ~= 0
+				local has_get = (mask & DESC_HAS_GET) ~= 0
+				local has_set = (mask & DESC_HAS_SET) ~= 0
+				if has_cfg and (attrs & core.ATTR_CONFIGURABLE) ~= 0 then
+					throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is incompatible with target")
+					return false, false
+				end
+				if has_enum and ((attrs & core.ATTR_ENUMERABLE) ~= (tdesc.attrs & core.ATTR_ENUMERABLE)) then
+					throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is incompatible with target")
+					return false, false
+				end
+				if (tdesc.attrs & core.ATTR_ACCESSOR) ~= 0 then
+					if has_val or has_wr then
+						throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is incompatible with target")
+						return false, false
+					end
+					if (has_get and not val_same_value(val, tdesc.val)) or (has_set and not val_same_value(setter, tdesc.setter)) then
+						throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is incompatible with target")
+						return false, false
+					end
+				else
+					if has_get or has_set then
+						throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is incompatible with target")
+						return false, false
+					end
+					if (tdesc.attrs & core.ATTR_WRITABLE) ~= 0 then
+						if has_wr and (attrs & core.ATTR_WRITABLE) == 0 then
+							throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-writable property which is writable in target")
+							return false, false
+						end
+					else
+						if (has_wr and (attrs & core.ATTR_WRITABLE) ~= 0) or (has_val and not val_same_value(val, tdesc.val)) then
+							throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is incompatible with target")
+							return false, false
+						end
+					end
+				end
 			end
 		end
 		return true, true
@@ -1404,24 +1469,28 @@ export function obj_has_prop(vm: *core.VmState, obj: *core.JsObject, key: u64): 
 			if (pd as u64) == 0 then
 				return false, false
 			end
+			local target = pd.target
+			local handler = pd.handler
 			local mark = core.gc_root_mark(vm)
 			core.gc_root_push_obj(vm, cur)
+			core.gc_root_push_obj(vm, target)
+			core.gc_root_push_obj(vm, handler)
 			core.gc_root_push(vm, key)
 			local tkey = core.val_from_str(core.str_intern_cstr(vm, "has"))
-			local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+			local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
 			if trap == core.VAL_EXCEPTION then
 				core.gc_root_restore(vm, mark)
 				return false, false
 			end
 			if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+				local r1, r2 = obj_has_prop(vm, target, key)
 				core.gc_root_restore(vm, mark)
-				local r1, r2 = obj_has_prop(vm, pd.target, key)
 				return r1, r2
 			end
 			local args: [2]u64
-			args[0] = core.val_from_obj(pd.target)
+			args[0] = core.val_from_obj(target)
 			args[1] = key
-			local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &args[0], 2)
+			local res = core.vm_call(vm, trap, core.val_from_obj(handler), &args[0], 2)
 			core.gc_root_restore(vm, mark)
 			if res == core.VAL_EXCEPTION then
 				return false, false
@@ -1450,30 +1519,34 @@ export function obj_get(vm: *core.VmState, obj: *core.JsObject, key: u64, receiv
 			if (pd as u64) == 0 then
 				return core.VAL_EXCEPTION
 			end
+			local target = pd.target
+			local handler = pd.handler
 			local mark = core.gc_root_mark(vm)
 			core.gc_root_push_obj(vm, cur)
+			core.gc_root_push_obj(vm, target)
+			core.gc_root_push_obj(vm, handler)
 			core.gc_root_push(vm, key)
 			core.gc_root_push(vm, receiver)
 			local tkey = core.val_from_str(core.str_intern_cstr(vm, "get"))
-			local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+			local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
 			if trap == core.VAL_EXCEPTION then
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
 			if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
-				local tgt = pd.target
+				local res = obj_get(vm, target, key, receiver)
 				core.gc_root_restore(vm, mark)
-				return obj_get(vm, tgt, key, receiver)
+				return res
 			end
 			if not val_is_callable(trap) then
 				core.gc_root_restore(vm, mark)
 				return throw_type_error(vm, "Proxy get trap is not callable")
 			end
 			local args: [3]u64
-			args[0] = core.val_from_obj(pd.target)
+			args[0] = core.val_from_obj(target)
 			args[1] = key
 			args[2] = receiver
-			local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &args[0], 3)
+			local res = core.vm_call(vm, trap, core.val_from_obj(handler), &args[0], 3)
 			core.gc_root_restore(vm, mark)
 			return res
 		end
@@ -1520,23 +1593,27 @@ export function obj_set(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u
 				core.gc_root_restore(vm, mark)
 				return false
 			end
+			local target = pd.target
+			local handler = pd.handler
+			core.gc_root_push_obj(vm, target)
+			core.gc_root_push_obj(vm, handler)
 			local tkey = core.val_from_str(core.str_intern_cstr(vm, "set"))
-			local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+			local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
 			if trap == core.VAL_EXCEPTION then
 				core.gc_root_restore(vm, mark)
 				return false
 			end
 			if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
-				local tgt = pd.target
+				local r = obj_set(vm, target, key, val, receiver, strict)
 				core.gc_root_restore(vm, mark)
-				return obj_set(vm, tgt, key, val, receiver, strict)
+				return r
 			end
 			local args: [4]u64
-			args[0] = core.val_from_obj(pd.target)
+			args[0] = core.val_from_obj(target)
 			args[1] = key
 			args[2] = val
 			args[3] = receiver
-			local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &args[0], 4)
+			local res = core.vm_call(vm, trap, core.val_from_obj(handler), &args[0], 4)
 			core.gc_root_restore(vm, mark)
 			if res == core.VAL_EXCEPTION then
 				return false
@@ -1643,24 +1720,28 @@ export function obj_delete(vm: *core.VmState, obj: *core.JsObject, key: u64, str
 		if (pd as u64) == 0 then
 			return false, false
 		end
+		local target = pd.target
+		local handler = pd.handler
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, obj)
+		core.gc_root_push_obj(vm, target)
+		core.gc_root_push_obj(vm, handler)
 		core.gc_root_push(vm, key)
 		local tkey = core.val_from_str(core.str_intern_cstr(vm, "deleteProperty"))
-		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
 		if trap == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return false, false
 		end
 		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
+			local r1, r2 = obj_delete(vm, target, key, strict)
 			core.gc_root_restore(vm, mark)
-			local r1, r2 = obj_delete(vm, pd.target, key, strict)
 			return r1, r2
 		end
 		local args: [2]u64
-		args[0] = core.val_from_obj(pd.target)
+		args[0] = core.val_from_obj(target)
 		args[1] = key
-		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &args[0], 2)
+		local res = core.vm_call(vm, trap, core.val_from_obj(handler), &args[0], 2)
 		core.gc_root_restore(vm, mark)
 		if res == core.VAL_EXCEPTION then
 			return false, false
@@ -1732,22 +1813,26 @@ export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: 
 			out_len.* = 0
 			return 0 as *u64
 		end
+		local target = pd.target
+		local handler = pd.handler
 		local mark_p = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, obj)
+		core.gc_root_push_obj(vm, target)
+		core.gc_root_push_obj(vm, handler)
 		local tkey = core.val_from_str(core.str_intern_cstr(vm, "ownKeys"))
-		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
 		if trap == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark_p)
 			out_len.* = 0
 			return 0 as *u64
 		end
 		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
-			local ptgt = pd.target
+			local r = obj_own_keys(vm, target, enum_only, include_syms, out_len)
 			core.gc_root_restore(vm, mark_p)
-			return obj_own_keys(vm, ptgt, enum_only, include_syms, out_len)
+			return r
 		end
-		local targ = core.val_from_obj(pd.target)
-		local kres = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &targ, 1)
+		local targ = core.val_from_obj(target)
+		local kres = core.vm_call(vm, trap, core.val_from_obj(handler), &targ, 1)
 		if kres == core.VAL_EXCEPTION or not core.val_is_obj(kres) then
 			if kres ~= core.VAL_EXCEPTION then
 				throw_type_error(vm, "Proxy ownKeys trap returned non-object")
@@ -2158,18 +2243,21 @@ export function obj_is_extensible(vm: *core.VmState, obj: *core.JsObject): (bool
 		if (pd as u64) == 0 then
 			return false, false
 		end
+		local target = pd.target
+		local handler = pd.handler
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, obj)
+		core.gc_root_push_obj(vm, target)
+		core.gc_root_push_obj(vm, handler)
 		local tkey = core.val_from_str(core.str_intern_cstr(vm, "isExtensible"))
-		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
 		if trap == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return false, false
 		end
 		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
-			local tgt = pd.target
+			local r, ok = obj_is_extensible(vm, target)
 			core.gc_root_restore(vm, mark)
-			local r, ok = obj_is_extensible(vm, tgt)
 			return r, ok
 		end
 		if not val_is_callable(trap) then
@@ -2177,14 +2265,14 @@ export function obj_is_extensible(vm: *core.VmState, obj: *core.JsObject): (bool
 			throw_type_error(vm, "Proxy isExtensible trap is not callable")
 			return false, false
 		end
-		local arg0 = core.val_from_obj(pd.target)
-		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &arg0, 1)
+		local arg0 = core.val_from_obj(target)
+		local res = core.vm_call(vm, trap, core.val_from_obj(handler), &arg0, 1)
 		if res == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return false, false
 		end
 		local bres = val_to_boolean(res)
-		local text, tok = obj_is_extensible(vm, pd.target)
+		local text, tok = obj_is_extensible(vm, target)
 		core.gc_root_restore(vm, mark)
 		if not tok then
 			return false, false
@@ -2204,18 +2292,21 @@ export function obj_prevent_extensions(vm: *core.VmState, obj: *core.JsObject): 
 		if (pd as u64) == 0 then
 			return false, false
 		end
+		local target = pd.target
+		local handler = pd.handler
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, obj)
+		core.gc_root_push_obj(vm, target)
+		core.gc_root_push_obj(vm, handler)
 		local tkey = core.val_from_str(core.str_intern_cstr(vm, "preventExtensions"))
-		local trap = obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
+		local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
 		if trap == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return false, false
 		end
 		if trap == core.VAL_UNDEFINED or trap == core.VAL_NULL then
-			local tgt = pd.target
+			local r, ok = obj_prevent_extensions(vm, target)
 			core.gc_root_restore(vm, mark)
-			local r, ok = obj_prevent_extensions(vm, tgt)
 			return r, ok
 		end
 		if not val_is_callable(trap) then
@@ -2223,15 +2314,15 @@ export function obj_prevent_extensions(vm: *core.VmState, obj: *core.JsObject): 
 			throw_type_error(vm, "Proxy preventExtensions trap is not callable")
 			return false, false
 		end
-		local arg0 = core.val_from_obj(pd.target)
-		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &arg0, 1)
+		local arg0 = core.val_from_obj(target)
+		local res = core.vm_call(vm, trap, core.val_from_obj(handler), &arg0, 1)
 		if res == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return false, false
 		end
 		local bres = val_to_boolean(res)
 		if bres then
-			local text, tok = obj_is_extensible(vm, pd.target)
+			local text, tok = obj_is_extensible(vm, target)
 			core.gc_root_restore(vm, mark)
 			if not tok then
 				return false, false

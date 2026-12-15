@@ -1944,6 +1944,89 @@ console.log("re_d1",
   /^\p{Hex_Digit}+$/u.test("09aF")
 );
 """),
+    ("audit_d_hardening", r"""
+// #5: Top-level let/const visible to new Function and indirect eval
+let topLet = 42;
+const topConst = 7;
+console.log("d5", new Function("return topLet + topConst")(), (0, eval)("topLet"));
+
+// #2: Proxy.revocable revoked inside getPrototypeOf, isExtensible, preventExtensions, defineProperty, apply traps
+const revRes = [];
+{
+  const r = Proxy.revocable({}, { getPrototypeOf(t) { r.revoke(); return Object.getPrototypeOf(t); } });
+  revRes.push(Object.getPrototypeOf(r.proxy) === Object.prototype);
+}
+{
+  const r = Proxy.revocable({}, { isExtensible(t) { r.revoke(); return Reflect.isExtensible(t); } });
+  revRes.push(Object.isExtensible(r.proxy));
+}
+{
+  const r = Proxy.revocable({}, { preventExtensions(t) { r.revoke(); return Reflect.preventExtensions(t); } });
+  Object.preventExtensions(r.proxy);
+  revRes.push(true);
+}
+{
+  const r = Proxy.revocable({}, { defineProperty(t, k, d) { r.revoke(); return Reflect.defineProperty(t, k, d); } });
+  Object.defineProperty(r.proxy, "a", { value: 1, configurable: true });
+  revRes.push(true);
+}
+{
+  const r = Proxy.revocable(function(x) { return x + 1; }, { apply(t, th, args) { r.revoke(); return Reflect.apply(t, th, args); } });
+  revRes.push(r.proxy(41));
+}
+console.log("d2", revRes.join(","));
+
+// #6: Computed class field keys referencing outer local binding
+function f6() {
+  let k = "foo";
+  class C { [k] = 42; static [k] = 99; }
+  return new C().foo + ":" + C.foo;
+}
+console.log("d6", f6());
+
+// #7: Computed key evaluated only once with object rest destructuring
+let idx = 0;
+const { [idx++]: first, ...rest } = { 0: "zero", 1: "one" };
+console.log("d7", idx, first, JSON.stringify(rest));
+
+// #8: Class expression .name inference before static fields & static name field override
+const C1 = class { static x = this.name; };
+const C2 = class { static name = ""; };
+console.log("d8", C1.x, JSON.stringify(C2.name));
+
+// #9: Proxy defineProperty invariant on non-configurable/frozen target
+let d9Err = "";
+try {
+  Object.defineProperty(new Proxy(Object.freeze({ x: 1 }), { defineProperty: () => true }), "x", { value: 2 });
+} catch (e) { d9Err = e.name; }
+console.log("d9", d9Err);
+
+// #10: RegExp duplicate named groups in same alt, forward \k<name>, unknown \k<name>, parent GC unions
+let reDupErr = "", reUnkErr = "";
+try { new RegExp("(?<a>x)(?<a>y)"); } catch (e) { reDupErr = e.name; }
+try { new RegExp("\\k<nope>", "u"); } catch (e) { reUnkErr = e.name; }
+console.log("d10",
+  reDupErr,
+  reUnkErr,
+  /(?:b\k<a>|(?<a>a))+/.test("aba"),
+  /(?<a>x)|(?<a>y)/.test("y"),
+  /\p{C}/u.test("\u{F0000}"),
+  /\p{N}/u.test("\u3007")
+);
+
+// #1: Promise.allSettled GC stress loop
+async function runD1() {
+  const lens = [];
+  for (const n of [300, 600, 1200]) {
+    const arr = [];
+    for (let i = 0; i < n; i++) arr.push(i % 2 === 0 ? Promise.resolve(i) : Promise.reject(i));
+    const res = await Promise.allSettled(arr);
+    lens.push(res.length);
+  }
+  console.log("d1", lens.join(","));
+}
+runD1();
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):
