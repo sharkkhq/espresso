@@ -181,7 +181,20 @@ end
 function _add_getter(vm: *core.VmState, target: *core.JsObject, name: *const u8, nid: u32)
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, target)
-	local gfn = obj.fn_new_native(vm, nid, name, 0, false)
+	local gbuf: [64]u8
+	gbuf[0] = 0x67 // 'g'
+	gbuf[1] = 0x65 // 'e'
+	gbuf[2] = 0x74 // 't'
+	gbuf[3] = 0x20 // ' '
+	local gi: u64 = 0
+	local dst: u64 = 4
+	while gi < 59 and name[gi] ~= 0 do
+		gbuf[dst] = name[gi]
+		gi += 1
+		dst += 1
+	end
+	gbuf[dst] = 0
+	local gfn = obj.fn_new_native(vm, nid, &gbuf[0] as *const u8, 0, false)
 	if (gfn as u64) ~= 0 then
 		core.gc_root_push_obj(vm, gfn)
 		local key = core.val_from_str(core.str_intern_cstr(vm, name))

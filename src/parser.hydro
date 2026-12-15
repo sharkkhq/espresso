@@ -648,7 +648,10 @@ function _parse_prop_key(p: *Parser): (u32, *core.JsString)
 	local line = p.cur.line
 	if p.cur.kind == lex.TOK_LBRACKET then
 		_next(p, true)
+		local old_in = p.allow_in
+		p.allow_in = 1
 		local expr = _parse_assign(p)
+		p.allow_in = old_in
 		_expect(p, lex.TOK_RBRACKET, false)
 		return expr, 0 as *core.JsString
 	end

@@ -78,6 +78,10 @@ export const NAT_ITER_HELPER_NEXT:    u32 = 374
 export const NAT_ITER_HELPER_RETURN:  u32 = 375
 export const NAT_ITER_WRAP_NEXT:      u32 = 376
 export const NAT_ITER_WRAP_RETURN:    u32 = 377
+export const NAT_ITER_P_GET_TAG:      u32 = 378
+export const NAT_ITER_P_SET_TAG:      u32 = 379
+export const NAT_ITER_P_GET_CTOR:     u32 = 380
+export const NAT_ITER_P_SET_CTOR:     u32 = 381
 
 // Internal constants
 const MAX_SAFE_INT:      i64 = 9007199254740991
@@ -3348,7 +3352,7 @@ export function init_builtin_arr(vm: *core.VmState)
 	if (sp_get as u64) ~= 0 then
 		local sym_sp = core.val_from_sym(vm.wks[core.WKS_SPECIES as u64])
 		local sp_mask: u64 = ((obj.DESC_HAS_GET | obj.DESC_HAS_CONFIGURABLE) as u64) << 32
-		local sp_packed: u64 = sp_mask | (core.ATTR_CONFIGURABLE as u64)
+		local sp_packed: u64 = sp_mask | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
 		local _, _ = obj.obj_define_own_prop(vm, arr_ctor, sym_sp, core.val_from_obj(sp_get), core.VAL_UNDEFINED, sp_packed)
 	end
 
@@ -3407,11 +3411,31 @@ export function init_builtin_arr(vm: *core.VmState)
 	_add_method(vm, vm.arr_proto, "keys", NAT_ARR_P_KEYS, 0)
 	_add_method(vm, vm.arr_proto, "entries", NAT_ARR_P_ENTRIES, 0)
 
+	// Array.prototype[Symbol.unscopables] (ECMA-262 §23.1.3.39)
+	local unscop = obj.obj_new(vm, 0 as *core.JsObject)
+	if (unscop as u64) ~= 0 then
+		core.gc_root_push_obj(vm, unscop)
+		obj.obj_define_cstr(vm, unscop, "at", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "copyWithin", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "entries", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "fill", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "find", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "findIndex", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "findLast", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "findLastIndex", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "flat", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "flatMap", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "includes", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "keys", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "values", core.VAL_TRUE, core.ATTR_WEC)
+		local sym_unscop = core.val_from_sym(vm.wks[core.WKS_UNSCOPABLES as u64])
+		obj.obj_define_data(vm, vm.arr_proto, sym_unscop, core.val_from_obj(unscop), core.ATTR_C)
+	end
+
 	// ---- 2. ES2025 Iterator & Iterator.prototype ----
 	local iter_ctor = obj.fn_new_native(vm, NAT_ITER_CTOR, "Iterator", 0, true)
 	core.gc_root_push_obj(vm, iter_ctor)
 	obj.obj_define_cstr(vm, iter_ctor, "prototype", core.val_from_obj(vm.iter_proto), 0)
-	obj.obj_define_cstr(vm, vm.iter_proto, "constructor", core.val_from_obj(iter_ctor), core.ATTR_WC)
 	obj.obj_define_cstr(vm, vm.global_obj, "Iterator", core.val_from_obj(iter_ctor), core.ATTR_WC)
 	_add_method(vm, iter_ctor, "from", NAT_ITER_FROM, 1)
 
@@ -3421,7 +3445,25 @@ export function init_builtin_arr(vm: *core.VmState)
 		obj.obj_define_data(vm, vm.iter_proto, sym_it2, core.val_from_obj(self_fn), core.ATTR_WC)
 	end
 	local sym_tag = core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64])
-	obj.obj_define_data(vm, vm.iter_proto, sym_tag, core.val_from_str(core.str_intern_cstr(vm, "Iterator")), core.ATTR_WC)
+	// ES2025 Iterator.prototype.constructor accessor (ATTR_ACCESSOR | ATTR_CONFIGURABLE)
+	local ic_get = obj.fn_new_native(vm, NAT_ITER_P_GET_CTOR, "get constructor", 0, false)
+	local ic_set = obj.fn_new_native(vm, NAT_ITER_P_SET_CTOR, "set constructor", 1, false)
+	if (ic_get as u64) ~= 0 and (ic_set as u64) ~= 0 then
+		core.gc_root_push_obj(vm, ic_get)
+		core.gc_root_push_obj(vm, ic_set)
+		local ic_key = core.val_from_str(core.str_intern_cstr(vm, "constructor"))
+		local ic_pack: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_SET | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+		local _, _ = obj.obj_define_own_prop(vm, vm.iter_proto, ic_key, core.val_from_obj(ic_get), core.val_from_obj(ic_set), ic_pack)
+	end
+	// ES2025 Iterator.prototype[Symbol.toStringTag] accessor (ATTR_ACCESSOR | ATTR_CONFIGURABLE)
+	local it_get = obj.fn_new_native(vm, NAT_ITER_P_GET_TAG, "get [Symbol.toStringTag]", 0, false)
+	local it_set = obj.fn_new_native(vm, NAT_ITER_P_SET_TAG, "set [Symbol.toStringTag]", 1, false)
+	if (it_get as u64) ~= 0 and (it_set as u64) ~= 0 then
+		core.gc_root_push_obj(vm, it_get)
+		core.gc_root_push_obj(vm, it_set)
+		local it_pack: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_SET | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+		local _, _ = obj.obj_define_own_prop(vm, vm.iter_proto, sym_tag, core.val_from_obj(it_get), core.val_from_obj(it_set), it_pack)
+	end
 
 	_add_method(vm, vm.iter_proto, "map", NAT_ITER_P_MAP, 1)
 	_add_method(vm, vm.iter_proto, "filter", NAT_ITER_P_FILTER, 1)
@@ -3452,16 +3494,50 @@ export function init_builtin_arr(vm: *core.VmState)
 	_add_method(vm, wrap_proto, "next", NAT_ITER_WRAP_NEXT, 0)
 	_add_method(vm, wrap_proto, "return", NAT_ITER_WRAP_RETURN, 0)
 
-	local cache = _buf_obj_new(vm, 3)
+	local cache = _buf_obj_new(vm, 4)
 	if (cache as u64) ~= 0 then
 		cache.elems[0] = core.val_from_obj(arr_iter_proto)
 		cache.elems[1] = core.val_from_obj(helper_proto)
 		cache.elems[2] = core.val_from_obj(wrap_proto)
-		cache.elem_len = 3
+		cache.elems[3] = core.val_from_obj(iter_ctor)
+		cache.elem_len = 4
 		vm.iter_proto.aux_val = core.val_from_obj(cache)
 	end
 
 	core.gc_root_restore(vm, mark)
+end
+
+// ECMA-262 ES2025 §7.3.37 SetterThatIgnoresPrototypeProperties(thisValue, home, p, v)
+function _setter_ignore_proto(vm: *core.VmState, this_val: u64, home: *core.JsObject, key: u64, v: u64): u64
+	if not core.val_is_obj(this_val) then
+		return obj.throw_type_error(vm, "Setter called on non-object")
+	end
+	local this_obj = core.val_as_obj(this_val)
+	if this_obj == home then
+		return obj.throw_type_error(vm, "Cannot set property directly on prototype")
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, this_obj)
+	core.gc_root_push(vm, key)
+	core.gc_root_push(vm, v)
+	local pe: core.PropEntry
+	local found, ok = obj.obj_get_own_prop(vm, this_obj, key, &pe)
+	if not ok then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if not found then
+		local pack: u64 = (((obj.DESC_HAS_VALUE | obj.DESC_HAS_WRITABLE | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | (core.ATTR_WEC as u64)
+		local def_ok, no_exc = obj.obj_define_own_prop(vm, this_obj, key, v, core.VAL_UNDEFINED, pack)
+		core.gc_root_restore(vm, mark)
+		if not no_exc then return core.VAL_EXCEPTION end
+		if not def_ok then return obj.throw_type_error(vm, "Cannot define property") end
+		return core.VAL_UNDEFINED
+	end
+	local set_ok = obj.obj_set(vm, this_obj, key, v, this_val, true)
+	core.gc_root_restore(vm, mark)
+	if not set_ok then return core.VAL_EXCEPTION end
+	return core.VAL_UNDEFINED
 end
 
 export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
@@ -3592,6 +3668,23 @@ export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val
 		return _iter_wrap_next(vm, this_val)
 	elseif native_id == NAT_ITER_WRAP_RETURN then
 		return _iter_wrap_return(vm, this_val)
+	elseif native_id == NAT_ITER_P_GET_TAG then
+		return core.val_from_str(core.str_intern_cstr(vm, "Iterator"))
+	elseif native_id == NAT_ITER_P_SET_TAG then
+		local sym_tag = core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64])
+		return _setter_ignore_proto(vm, this_val, vm.iter_proto, sym_tag, _arg(argv, argc, 0))
+	elseif native_id == NAT_ITER_P_GET_CTOR then
+		local st_v = vm.iter_proto.aux_val
+		if core.val_is_obj(st_v) then
+			local st = core.val_as_obj(st_v)
+			if st.elem_len >= 4 then
+				return st.elems[3]
+			end
+		end
+		return core.VAL_UNDEFINED
+	elseif native_id == NAT_ITER_P_SET_CTOR then
+		local ck = core.val_from_str(core.str_intern_cstr(vm, "constructor"))
+		return _setter_ignore_proto(vm, this_val, vm.iter_proto, ck, _arg(argv, argc, 0))
 	end
 	return core.VAL_UNDEFINED
 end

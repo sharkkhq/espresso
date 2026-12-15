@@ -241,6 +241,48 @@ function _env_get(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsStrin
 	return obj.throw_ref_error(vm, "Identifier is not defined")
 end
 
+function _env_resolve_with_get(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsString): (u64, u64)
+	local key = core.val_from_str(name)
+	local cur = start_env
+	while (cur as u64) ~= 0 do
+		if (cur.with_obj as u64) ~= 0 and cur ~= vm.global_env then
+			local wo = cur.with_obj
+			local has, ok = obj.obj_has_prop(vm, wo, key)
+			if not ok then return core.VAL_NULL, core.VAL_EXCEPTION end
+			if has then
+				local blocked = false
+				local us = obj.obj_get(vm, wo, core.val_from_sym(vm.wks[core.WKS_UNSCOPABLES as u64]), core.val_from_obj(wo))
+				if us == core.VAL_EXCEPTION then return core.VAL_NULL, core.VAL_EXCEPTION end
+				if core.val_is_obj(us) then
+					local bv = obj.obj_get(vm, core.val_as_obj(us), key, us)
+					if bv == core.VAL_EXCEPTION then return core.VAL_NULL, core.VAL_EXCEPTION end
+					if obj.val_to_boolean(bv) then blocked = true end
+				end
+				if not blocked then
+					local wv = core.val_from_obj(wo)
+					local rmark = core.gc_root_mark(vm)
+					core.gc_root_push(vm, wv)
+					local v = obj.obj_get(vm, wo, key, wv)
+					core.gc_root_restore(vm, rmark)
+					return wv, v
+				end
+			end
+		end
+		local idx = _env_find_slot(cur, name)
+		if idx >= 0 then
+			local v = cur.slots[idx as u64]
+			if v == core.VAL_UNINIT then
+				local err_v = obj.throw_ref_error(vm, "Cannot access variable before initialization")
+				return core.VAL_NULL, err_v
+			end
+			return core.VAL_NULL, v
+		end
+		cur = cur.parent
+	end
+	local gv = _env_get(vm, vm.global_env, name, false)
+	return core.VAL_NULL, gv
+end
+
 function _env_set(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsString, val: u64, strict: bool): bool
 	local key = core.val_from_str(name)
 	local cur = start_env
@@ -1321,9 +1363,10 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		core.gc_root_push(vm, core.TAG_INTERNAL | ((fenv as u64) & core.PTR_MASK))
 	end
 
-	// Generator function: allocate JsGeneratorData & return generator object without running body yet!
+	// Generator function: allocate JsGeneratorData, evaluate parameters synchronously up to OP_GEN_INIT_DONE, and return generator object!
 	if (pr.flags & core.PROTO_GENERATOR) ~= 0 then
 		local gproto_v = obj.obj_get(vm, fn_obj, core.val_from_str(core.str_intern_cstr(vm, "prototype")), callee)
+		if gproto_v == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		local gproto = vm.gen_proto
 		local gcls: u32 = core.CLS_GENERATOR
 		if (pr.flags & core.PROTO_ASYNC) ~= 0 then
@@ -1351,12 +1394,51 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 				_env_init(vm, fenv, core.str_intern_cstr(vm, "arguments"), core.val_from_obj(aobj))
 			end
 		end
+		local base_depth = vm.frame_top
+		if vm.max_call_depth ~= 0 and vm.frame_top >= vm.max_call_depth then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_range_error(vm, "Maximum call stack size exceeded")
+		end
+		if not core.vm_ensure_frames(vm, vm.frame_top + 1) then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local arg_base = vm.stack_top
+		local stack_base = arg_base + argc
+		if not core.vm_ensure_stack(vm, stack_base + 64) then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
 		if argc > 0 then
-			local ab = core.raw_alloc(vm, (argc as u64) * 8) as *u64
-			mem.copy(ab as *u8, argv as *const u8, ((argc as u64) * 8) as usize)
-			gd.saved_stack = ab
-			gd.saved_sp = argc
-			gd.saved_cap = argc
+			mem.copy((&vm.stack[arg_base as u64]) as *u8, argv as *const u8, ((argc as u64) * 8) as usize)
+		end
+		vm.stack_top = stack_base
+		local gfr = &vm.frames[vm.frame_top as u64]
+		mem.copy(gfr as *u8, (&gd.frame) as *const u8, sizeof(core.JsCallFrame))
+		gfr.arg_base = arg_base
+		gfr.call_base = arg_base
+		gfr.stack_base = stack_base
+		gfr.local_base = stack_base
+		gfr.pad_l = 0
+		gfr.completion_sp = vm.comp_top
+		if (pr.flags & core.PROTO_ASYNC) ~= 0 then
+			gfr.flags = gfr.flags | FR_IS_ASYNC
+		else
+			gfr.flags = gfr.flags | FR_IS_GEN
+		end
+		vm.frame_top += 1
+		local _grv, grtag = _vm_run(vm, base_depth)
+		if grtag == RUN_EXC then
+			gd.state = 3
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		elseif grtag == RUN_YIELDED then
+			local top_fr = &vm.frames[(vm.frame_top - 1) as u64]
+			_gen_save_state(vm, gd, top_fr)
+			gd.frame.argc = 0
+			gd.state = 0
+		else
+			gd.state = 3
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(gobj)
@@ -3340,6 +3422,17 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local cproto = core.val_as_gc(pr.consts[pc as u64]) as *core.JsProto
 			local clo = obj.fn_new_closure(vm, cproto, fr.env)
 			if (clo as u64) == 0 then exc_hit = true else
+				if (cproto.flags & core.PROTO_GENERATOR) ~= 0 then
+					if (cproto.flags & core.PROTO_ASYNC) ~= 0 then
+						if core.val_is_obj(vm.async_gen_proto.aux_val) then
+							clo.proto = core.val_as_obj(vm.async_gen_proto.aux_val)
+						end
+					else
+						if core.val_is_obj(vm.gen_proto.aux_val) then
+							clo.proto = core.val_as_obj(vm.gen_proto.aux_val)
+						end
+					end
+				end
 				local cfd = clo.aux_ptr as *core.JsFuncData
 				if (cproto.flags & core.PROTO_ARROW) ~= 0 then
 					cfd.bound_this = fr.this_val
@@ -3870,6 +3963,46 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 		elseif op == comp.OP_EXPORT_BIND then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local _ = nc // module namespace binding hook
+		elseif op == comp.OP_GEN_INIT_DONE then
+			return core.VAL_UNDEFINED, RUN_YIELDED + 1
+		elseif op == comp.OP_TO_PROP_KEY then
+			local kv = _pop(vm)
+			local key = obj.val_to_prop_key(vm, kv)
+			if key == core.VAL_EXCEPTION then exc_hit = true else _push(vm, key) end
+		elseif op == comp.OP_RESOLVE_WITH_REF then
+			local nc = _read_u32(code, fr.pc); fr.pc += 4
+			local name = core.val_as_str(pr.consts[nc as u64])
+			local rref, rval = _env_resolve_with_get(vm, fr.env, name)
+			if rval == core.VAL_EXCEPTION then
+				exc_hit = true
+			else
+				_push(vm, rref)
+				_push(vm, rval)
+			end
+		elseif op == comp.OP_SET_WITH_REF then
+			local nc = _read_u32(code, fr.pc); fr.pc += 4
+			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
+			local name = core.val_as_str(pr.consts[nc as u64])
+			local val = _pop(vm)
+			local wref = _pop(vm)
+			local wmark = core.gc_root_mark(vm)
+			core.gc_root_push(vm, val)
+			core.gc_root_push(vm, wref)
+			if core.val_is_obj(wref) then
+				local wo = core.val_as_obj(wref)
+				if not obj.obj_set(vm, wo, core.val_from_str(name), val, wref, st) then
+					exc_hit = true
+				else
+					_push(vm, val)
+				end
+			else
+				if not _env_set(vm, fr.env, name, val, st) then
+					exc_hit = true
+				else
+					_push(vm, val)
+				end
+			end
+			core.gc_root_restore(vm, wmark)
 		end
 
 	if exc_hit or vm.has_exception ~= 0 then
@@ -4137,6 +4270,24 @@ export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_
 	obj.obj_define_cstr(vm, vm.async_gen_proto, "return", core.val_from_obj(gr), core.ATTR_WC)
 	obj.obj_define_cstr(vm, vm.async_gen_proto, "throw", core.val_from_obj(gt), core.ATTR_WC)
 	obj.obj_define_data(vm, vm.async_gen_proto, core.val_from_sym(vm.wks[core.WKS_ASYNC_ITERATOR as u64]), core.val_from_obj(gai), core.ATTR_WC)
+
+	// GeneratorFunction.prototype & AsyncGeneratorFunction.prototype (stored in gen_proto.aux_val / async_gen_proto.aux_val)
+	local gfp = obj.obj_new(vm, vm.fn_proto)
+	if (gfp as u64) ~= 0 then
+		vm.gen_proto.aux_val = core.val_from_obj(gfp)
+		obj.obj_define_cstr(vm, gfp, "prototype", core.val_from_obj(vm.gen_proto), core.ATTR_C)
+		obj.obj_define_data(vm, gfp, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "GeneratorFunction")), core.ATTR_C)
+		obj.obj_define_cstr(vm, vm.gen_proto, "constructor", core.val_from_obj(gfp), core.ATTR_C)
+		obj.obj_define_data(vm, vm.gen_proto, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "Generator")), core.ATTR_C)
+	end
+	local agfp = obj.obj_new(vm, vm.fn_proto)
+	if (agfp as u64) ~= 0 then
+		vm.async_gen_proto.aux_val = core.val_from_obj(agfp)
+		obj.obj_define_cstr(vm, agfp, "prototype", core.val_from_obj(vm.async_gen_proto), core.ATTR_C)
+		obj.obj_define_data(vm, agfp, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "AsyncGeneratorFunction")), core.ATTR_C)
+		obj.obj_define_cstr(vm, vm.async_gen_proto, "constructor", core.val_from_obj(agfp), core.ATTR_C)
+		obj.obj_define_data(vm, vm.async_gen_proto, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "AsyncGenerator")), core.ATTR_C)
+	end
 
 	// Install all 6 ECMAScript built-in standard library modules!
 	bcore.init_builtin_core(vm)
