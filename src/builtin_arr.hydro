@@ -1899,6 +1899,46 @@ end
 // 6. Array.prototype Iteration Callbacks
 // ============================================================================
 
+function _arr_fast_set_dense(vm: *core.VmState, out: *core.JsObject, idx: i64, val: u64): bool
+	if out.gc.aux ~= core.CLS_ARRAY or (out.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 or out.prop_len ~= 0 or idx < 0 or idx >= 0x10000000 then
+		return _create_data_prop(vm, out, idx, val)
+	end
+	local u = idx as u32
+	if u > out.elem_len + 1024 then
+		return _create_data_prop(vm, out, idx, val)
+	end
+	if u >= out.elem_cap then
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, out)
+		core.gc_root_push(vm, val)
+		local ncap: u32 = 8
+		if out.elem_cap > 0 then
+			ncap = out.elem_cap * 2
+		end
+		while ncap <= u do
+			ncap *= 2
+		end
+		local np = core.raw_realloc(vm, out.elems as *u8, (out.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+		core.gc_root_restore(vm, mark)
+		if (np as u64) == 0 then
+			return false
+		end
+		for i in (out.elem_cap as u64) ..< (ncap as u64) do
+			np[i] = core.VAL_HOLE
+		end
+		out.elems = np
+		out.elem_cap = ncap
+	end
+	out.elems[u as u64] = val
+	if u >= out.elem_len then
+		out.elem_len = u + 1
+	end
+	if u >= out.array_length then
+		out.array_length = u + 1
+	end
+	return true
+end
+
 function _arr_p_for_each(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
 	local o = obj.val_to_object(vm, this_val)
 	if (o as u64) == 0 then return core.VAL_EXCEPTION end
@@ -1916,12 +1956,25 @@ function _arr_p_for_each(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32
 	local ov = core.val_from_obj(o)
 	local k: i64 = 0
 	while k < len do
-		local fk = _idx_key(vm, k)
-		local has, hok = obj.obj_has_prop(vm, o, fk)
-		if not hok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-		if has then
-			local elem = obj.obj_get(vm, o, fk, ov)
-			if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local elem: u64 = core.VAL_HOLE
+		local present = false
+		if o.gc.aux == core.CLS_ARRAY and (k as u64) < (o.elem_len as u64) then
+			elem = o.elems[k as u64]
+			if elem ~= core.VAL_HOLE then
+				present = true
+			end
+		end
+		if not present then
+			local fk = _idx_key(vm, k)
+			local has, hok = obj.obj_has_prop(vm, o, fk)
+			if not hok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if has then
+				elem = obj.obj_get(vm, o, fk, ov)
+				if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				present = true
+			end
+		end
+		if present then
 			local m2 = core.gc_root_mark(vm)
 			core.gc_root_push(vm, elem)
 			local cargs: [3]u64
@@ -1958,12 +2011,25 @@ function _arr_p_map(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u6
 	local ov = core.val_from_obj(o)
 	local k: i64 = 0
 	while k < len do
-		local fk = _idx_key(vm, k)
-		local has, hok = obj.obj_has_prop(vm, o, fk)
-		if not hok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-		if has then
-			local elem = obj.obj_get(vm, o, fk, ov)
-			if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local elem: u64 = core.VAL_HOLE
+		local present = false
+		if o.gc.aux == core.CLS_ARRAY and (k as u64) < (o.elem_len as u64) then
+			elem = o.elems[k as u64]
+			if elem ~= core.VAL_HOLE then
+				present = true
+			end
+		end
+		if not present then
+			local fk = _idx_key(vm, k)
+			local has, hok = obj.obj_has_prop(vm, o, fk)
+			if not hok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if has then
+				elem = obj.obj_get(vm, o, fk, ov)
+				if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				present = true
+			end
+		end
+		if present then
 			local m2 = core.gc_root_mark(vm)
 			core.gc_root_push(vm, elem)
 			local cargs: [3]u64
@@ -1973,7 +2039,7 @@ function _arr_p_map(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u6
 			local mv = core.vm_call(vm, fn_v, this_arg, &cargs[0], 3)
 			if mv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			core.gc_root_push(vm, mv)
-			if not _create_data_prop(vm, out_arr, k, mv) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if not _arr_fast_set_dense(vm, out_arr, k, mv) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			core.gc_root_restore(vm, m2)
 		end
 		k += 1
@@ -2003,12 +2069,25 @@ function _arr_p_filter(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 	local to_i: i64 = 0
 	local k: i64 = 0
 	while k < len do
-		local fk = _idx_key(vm, k)
-		local has, hok = obj.obj_has_prop(vm, o, fk)
-		if not hok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-		if has then
-			local elem = obj.obj_get(vm, o, fk, ov)
-			if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local elem: u64 = core.VAL_HOLE
+		local present = false
+		if o.gc.aux == core.CLS_ARRAY and (k as u64) < (o.elem_len as u64) then
+			elem = o.elems[k as u64]
+			if elem ~= core.VAL_HOLE then
+				present = true
+			end
+		end
+		if not present then
+			local fk = _idx_key(vm, k)
+			local has, hok = obj.obj_has_prop(vm, o, fk)
+			if not hok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if has then
+				elem = obj.obj_get(vm, o, fk, ov)
+				if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				present = true
+			end
+		end
+		if present then
 			local m2 = core.gc_root_mark(vm)
 			core.gc_root_push(vm, elem)
 			local cargs: [3]u64
@@ -2018,7 +2097,7 @@ function _arr_p_filter(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 			local r = core.vm_call(vm, fn_v, this_arg, &cargs[0], 3)
 			if r == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			if obj.val_to_boolean(r) then
-				if not _create_data_prop(vm, out_arr, to_i, elem) then
+				if not _arr_fast_set_dense(vm, out_arr, to_i, elem) then
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
 				end
@@ -2063,6 +2142,15 @@ function _arr_p_reduce_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 	else
 		local found = false
 		while (not from_right and k < len) or (from_right and k >= 0) do
+			if o.gc.aux == core.CLS_ARRAY and (k as u64) < (o.elem_len as u64) then
+				local ev = o.elems[k as u64]
+				if ev ~= core.VAL_HOLE then
+					acc = ev
+					found = true
+					k += step
+					break
+				end
+			end
 			local fk = _idx_key(vm, k)
 			local has, hok = obj.obj_has_prop(vm, o, fk)
 			if not hok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -2084,12 +2172,25 @@ function _arr_p_reduce_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 	core.gc_root_push(vm, acc)
 	local acc_slot = (vm.root_len - 1) as u64
 	while (not from_right and k < len) or (from_right and k >= 0) do
-		local fk = _idx_key(vm, k)
-		local has, hok = obj.obj_has_prop(vm, o, fk)
-		if not hok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-		if has then
-			local elem = obj.obj_get(vm, o, fk, ov)
-			if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local elem: u64 = core.VAL_HOLE
+		local present = false
+		if o.gc.aux == core.CLS_ARRAY and (k as u64) < (o.elem_len as u64) then
+			elem = o.elems[k as u64]
+			if elem ~= core.VAL_HOLE then
+				present = true
+			end
+		end
+		if not present then
+			local fk = _idx_key(vm, k)
+			local has, hok = obj.obj_has_prop(vm, o, fk)
+			if not hok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if has then
+				elem = obj.obj_get(vm, o, fk, ov)
+				if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				present = true
+			end
+		end
+		if present then
 			local m2 = core.gc_root_mark(vm)
 			core.gc_root_push(vm, elem)
 			local cargs: [4]u64
@@ -2125,12 +2226,25 @@ function _arr_p_every_or_some(vm: *core.VmState, this_val: u64, argv: *u64, argc
 	local ov = core.val_from_obj(o)
 	local k: i64 = 0
 	while k < len do
-		local fk = _idx_key(vm, k)
-		local has, hok = obj.obj_has_prop(vm, o, fk)
-		if not hok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-		if has then
-			local elem = obj.obj_get(vm, o, fk, ov)
-			if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local elem: u64 = core.VAL_HOLE
+		local present = false
+		if o.gc.aux == core.CLS_ARRAY and (k as u64) < (o.elem_len as u64) then
+			elem = o.elems[k as u64]
+			if elem ~= core.VAL_HOLE then
+				present = true
+			end
+		end
+		if not present then
+			local fk = _idx_key(vm, k)
+			local has, hok = obj.obj_has_prop(vm, o, fk)
+			if not hok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if has then
+				elem = obj.obj_get(vm, o, fk, ov)
+				if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				present = true
+			end
+		end
+		if present then
 			local m2 = core.gc_root_mark(vm)
 			core.gc_root_push(vm, elem)
 			local cargs: [3]u64

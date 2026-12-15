@@ -938,6 +938,40 @@ end
 // Exported fast VM indexed element write: ta[idx] = val. Returns false on exception.
 export function typed_array_set_elem(vm: *core.VmState, ta: *core.JsObject, idx: u32, val: u64): bool
 	local kind = ta.priv_aux
+	if kind <= TA_U32 and core.val_is_int32(val) then
+		if idx >= ta.array_length then
+			return true
+		end
+		local ab_obj = ta.aux_ptr as *core.JsObject
+		local abd = ab_obj.aux_ptr as *core.JsArrayBufData
+		if abd.detached ~= 0 then
+			return true
+		end
+		local bpe = _ta_bpe(kind) as u64
+		local boff = (ta.elem_cap as u64) + (idx as u64) * bpe
+		if boff + bpe > abd.byte_len then
+			return true
+		end
+		local ptr = ((abd.bytes as u64) + boff) as *u8
+		local iv = core.val_as_i32(val)
+		if kind == TA_I8 or kind == TA_U8 then
+			ptr[0] = (iv & 0xFF) as u8
+		elseif kind == TA_U8C then
+			if iv <= 0 then
+				ptr[0] = 0
+			elseif iv >= 255 then
+				ptr[0] = 255
+			else
+				ptr[0] = iv as u8
+			end
+		elseif kind == TA_I16 or kind == TA_U16 then
+			_write_u16(ptr, (iv & 0xFFFF) as u16, true)
+		else
+			_write_u32(ptr, iv as u32, true)
+		end
+		return true
+	end
+
 	if _ta_is_bigint(kind) then
 		local bv = _val_to_bigint(vm, val)
 		if (bv as u64) == 0 then

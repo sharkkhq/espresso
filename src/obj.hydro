@@ -330,22 +330,10 @@ export function build_error_stack(vm: *core.VmState, name_s: *core.JsString, msg
 	if (msg as u64) ~= 0 then
 		core.gc_root_push_str(vm, msg)
 	end
-	local acc = name_s
-	if (msg as u64) ~= 0 and msg.len > 0 then
-		local sep = jstr.str_concat(vm, name_s, core.str_intern_cstr(vm, ": "))
-		if (sep as u64) ~= 0 then
-			core.gc_root_push_str(vm, sep)
-			local hdr = jstr.str_concat(vm, sep, msg)
-			if (hdr as u64) ~= 0 then
-				acc = hdr
-			end
-		end
-	end
-	core.gc_root_push_str(vm, acc)
-	local acc_slot = (vm.root_len - 1) as u64
 
+	local start_i: i64 = -1
 	if (vm.frames as u64) ~= 0 and vm.frame_top > 0 then
-		local start_i: i64 = (vm.frame_top as i64) - 1
+		start_i = (vm.frame_top as i64) - 1
 		if (skip_fn as u64) ~= 0 then
 			local j = start_i
 			while j >= 0 do
@@ -356,30 +344,89 @@ export function build_error_stack(vm: *core.VmState, name_s: *core.JsString, msg
 				j -= 1
 			end
 		end
-		local at_s = core.str_intern_cstr(vm, "\n    at ")
-		local anon_s = core.str_intern_cstr(vm, "<anonymous>")
-		core.gc_root_push_str(vm, at_s)
-		core.gc_root_push_str(vm, anon_s)
-		local fi = start_i
-		while fi >= 0 do
-			local fr = &vm.frames[fi as u64]
-			local fn_name = anon_s
-			if (fr.proto as u64) ~= 0 and (fr.proto.name as u64) ~= 0 and fr.proto.name.len > 0 then
-				fn_name = fr.proto.name
+	end
+
+	// O(N) two-pass builder (handles arbitrary recursion depth with 1 allocation)
+	local total_len: u64 = name_s.len as u64
+	local need_u16 = (name_s.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	if (msg as u64) ~= 0 and msg.len > 0 then
+		total_len += 2 + (msg.len as u64)
+		if (msg.gc.flags & core.STR_FLAG_UTF16) ~= 0 then need_u16 = true end
+	end
+	local fi = start_i
+	while fi >= 0 do
+		local fr = &vm.frames[fi as u64]
+		total_len += 8 // "\n    at "
+		if (fr.proto as u64) ~= 0 and (fr.proto.name as u64) ~= 0 and fr.proto.name.len > 0 then
+			total_len += fr.proto.name.len as u64
+			if (fr.proto.name.gc.flags & core.STR_FLAG_UTF16) ~= 0 then need_u16 = true end
+		else
+			total_len += 11 // "<anonymous>"
+		end
+		fi -= 1
+	end
+
+	local at_c: *const u8 = "\n    at "
+	local anon_c: *const u8 = "<anonymous>"
+	local res = name_s
+	if not need_u16 then
+		local buf = core.raw_alloc(vm, total_len + 1)
+		if (buf as u64) ~= 0 then
+			local pos: u64 = 0
+			if name_s.len > 0 then
+				mem.copy(&buf[pos], name_s.data as *const u8, name_s.len as usize)
+				pos += name_s.len as u64
 			end
-			local s1 = jstr.str_concat(vm, acc, at_s)
-			if (s1 as u64) == 0 then break end
-			vm.roots[acc_slot] = core.val_from_str(s1)
-			local s2 = jstr.str_concat(vm, s1, fn_name)
-			if (s2 as u64) == 0 then break end
-			acc = s2
-			vm.roots[acc_slot] = core.val_from_str(acc)
-			fi -= 1
+			if (msg as u64) ~= 0 and msg.len > 0 then
+				buf[pos] = 0x3A; buf[pos + 1] = 0x20; pos += 2
+				mem.copy(&buf[pos], msg.data as *const u8, msg.len as usize)
+				pos += msg.len as u64
+			end
+			fi = start_i
+			while fi >= 0 do
+				local fr = &vm.frames[fi as u64]
+				mem.copy(&buf[pos], at_c, 8); pos += 8
+				if (fr.proto as u64) ~= 0 and (fr.proto.name as u64) ~= 0 and fr.proto.name.len > 0 then
+					mem.copy(&buf[pos], fr.proto.name.data as *const u8, fr.proto.name.len as usize)
+					pos += fr.proto.name.len as u64
+				else
+					mem.copy(&buf[pos], anon_c, 11); pos += 11
+				end
+				fi -= 1
+			end
+			local s = core.str_new_latin1(vm, buf as *const u8, pos as u32)
+			core.raw_free(vm, buf)
+			if (s as u64) ~= 0 then res = s end
+		end
+	else
+		local ubuf = core.raw_alloc(vm, (total_len + 1) * 2) as *u16
+		if (ubuf as u64) ~= 0 then
+			local pos: u64 = 0
+			for k in 0 ..< (name_s.len as u64) do ubuf[pos] = core.str_code_unit(name_s, k as u32); pos += 1 end
+			if (msg as u64) ~= 0 and msg.len > 0 then
+				ubuf[pos] = 0x3A; ubuf[pos + 1] = 0x20; pos += 2
+				for k in 0 ..< (msg.len as u64) do ubuf[pos] = core.str_code_unit(msg, k as u32); pos += 1 end
+			end
+			fi = start_i
+			while fi >= 0 do
+				local fr = &vm.frames[fi as u64]
+				for k in 0 ..< 8 do ubuf[pos] = at_c[k] as u16; pos += 1 end
+				if (fr.proto as u64) ~= 0 and (fr.proto.name as u64) ~= 0 and fr.proto.name.len > 0 then
+					local fn_s = fr.proto.name
+					for k in 0 ..< (fn_s.len as u64) do ubuf[pos] = core.str_code_unit(fn_s, k as u32); pos += 1 end
+				else
+					for k in 0 ..< 11 do ubuf[pos] = anon_c[k] as u16; pos += 1 end
+				end
+				fi -= 1
+			end
+			local s = core.str_new_utf16(vm, ubuf as *const u16, pos as u32)
+			core.raw_free(vm, ubuf as *u8)
+			if (s as u64) ~= 0 then res = s end
 		end
 	end
 
 	core.gc_root_restore(vm, mark)
-	return acc
+	return res
 end
 
 export function make_error_str(vm: *core.VmState, kind: u32, msg: *core.JsString): *core.JsObject

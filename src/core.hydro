@@ -177,6 +177,9 @@ export const PROTO_HAS_EVAL:     u32 = 64
 export const PROTO_MODULE:       u32 = 128
 export const PROTO_NAMED_EXPR:   u32 = 256
 export const PROTO_CLASS_CTOR:   u32 = 512
+export const PROTO_USES_ARGS:    u32 = 1024
+export const PROTO_NEEDS_ENV:    u32 = 2048
+export const PROTO_FAST_PARAMS:  u32 = 4096
 
 // ---- Env Kind Flags ----
 export const ENV_FLAG_NFE:       u32 = 1
@@ -310,6 +313,7 @@ export struct JsProto
 	line_table:     *u32
 	name:           *JsString
 	source:         *JsString
+	ic_slots:       *u16
 	code_len:       u32
 	code_cap:       u32
 	const_len:      u32
@@ -320,8 +324,10 @@ export struct JsProto
 	local_count:    u32
 	env_slot_count: u32
 	flags:          u32
+	ic_len:         u32
+	ic_cap:         u32
 end
-const assert(sizeof(JsProto) == 112)
+const assert(sizeof(JsProto) == 128)
 
 export struct JsFuncData
 	gc:          GcHeader
@@ -437,8 +443,10 @@ export struct JsCallFrame
 	completion_sp: u32
 	call_base:     u32
 	env_depth:     u32
+	local_base:    u32
+	pad_l:         u32
 end
-const assert(sizeof(JsCallFrame) == 80)
+const assert(sizeof(JsCallFrame) == 88)
 
 export struct CompletionRec
 	kind:       u32  // 0=normal, 1=return, 2=throw, 3=break, 4=continue
@@ -461,7 +469,7 @@ export struct JsGeneratorData
 	is_async:      u32
 	pad0:          u32
 end
-const assert(sizeof(JsGeneratorData) == 152)
+const assert(sizeof(JsGeneratorData) == 160)
 
 // Descriptor passed through rt.call2(vm.call_fn, vm, &desc) for re-entrant JS calls
 export struct CallDesc
@@ -1469,6 +1477,7 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		raw_free(vm, pr.handlers as *u8)
 		raw_free(vm, pr.var_names as *u8)
 		raw_free(vm, pr.line_table as *u8)
+		raw_free(vm, pr.ic_slots as *u8)
 	elseif kind == GC_FUNC_DATA then
 		local fd = hdr as *JsFuncData
 		raw_free(vm, fd.bound_args as *u8)

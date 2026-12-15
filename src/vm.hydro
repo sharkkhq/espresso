@@ -80,6 +80,12 @@ function _peek(vm: *core.VmState): u64
 	return vm.stack[(vm.stack_top - 1) as u64]
 end
 
+function _read_u16(code: *u8, pc: u32): u16
+	local b0 = code[pc as u64] as u16
+	local b1 = code[(pc + 1) as u64] as u16
+	return b0 | (b1 << 8)
+end
+
 function _read_u32(code: *u8, pc: u32): u32
 	local b0 = code[pc as u64] as u32
 	local b1 = code[(pc + 1) as u64] as u32
@@ -649,6 +655,8 @@ function _gen_resume(vm: *core.VmState, gen_val: u64, send_val: u64, mode: u32):
 	else
 		fr.stack_base = arg_base
 	end
+	fr.local_base = fr.stack_base
+	fr.pad_l = 0
 	fr.completion_sp = comp_base
 	fr.flags = fr.flags | FR_IS_GEN
 	vm.frame_top += 1
@@ -741,6 +749,8 @@ function _async_step(vm: *core.VmState, gobj: *core.JsObject, val: u64, is_rejec
 	else
 		fr.stack_base = arg_base
 	end
+	fr.local_base = fr.stack_base
+	fr.pad_l = 0
 	fr.completion_sp = comp_base
 	fr.flags = fr.flags | FR_IS_ASYNC
 	vm.frame_top += 1
@@ -1166,6 +1176,8 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		nfr.arg_base = base_sp
 		nfr.call_base = base_sp
 		nfr.stack_base = base_sp
+		nfr.local_base = base_sp
+		nfr.pad_l = 0
 		nfr.argc = argc
 		nfr.completion_sp = base_cp
 		nfr.flags = 0
@@ -1217,9 +1229,12 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		end
 	end
 
-	local fenv = core.env_alloc(vm, fd.env, 0)
-	if (fenv as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-	core.gc_root_push(vm, core.TAG_INTERNAL | ((fenv as u64) & core.PTR_MASK))
+	local fenv = fd.env
+	if (pr.flags & core.PROTO_NEEDS_ENV) ~= 0 then
+		fenv = core.env_alloc(vm, fd.env, 0)
+		if (fenv as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push(vm, core.TAG_INTERNAL | ((fenv as u64) & core.PTR_MASK))
+	end
 
 	// Generator function: allocate JsGeneratorData & return generator object without running body yet!
 	if (pr.flags & core.PROTO_GENERATOR) ~= 0 then
@@ -1313,14 +1328,26 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		return core.VAL_EXCEPTION
 	end
 	local arg_base = vm.stack_top
-	if not core.vm_ensure_stack(vm, arg_base + argc + 8) then
+	local local_base = arg_base + argc
+	local stack_base = local_base + pr.local_count
+	if not core.vm_ensure_stack(vm, stack_base + 64) then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
 	for i in 0 ..< (argc as u64) do
 		vm.stack[(arg_base as u64) + i] = argv[i]
 	end
-	vm.stack_top = arg_base + argc
+	for li in 0 ..< (pr.local_count as u64) do
+		vm.stack[(local_base as u64) + li] = core.VAL_UNDEFINED
+	end
+	if (pr.flags & core.PROTO_FAST_PARAMS) ~= 0 then
+		local copy_n = argc
+		if pr.param_count < copy_n then copy_n = pr.param_count end
+		for pi in 0 ..< (copy_n as u64) do
+			vm.stack[(local_base as u64) + pi] = vm.stack[(arg_base as u64) + pi]
+		end
+	end
+	vm.stack_top = stack_base
 
 	local fr = &vm.frames[vm.frame_top as u64]
 	fr.func = fn_obj
@@ -1332,7 +1359,9 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 	fr.pc = 0
 	fr.arg_base = arg_base
 	fr.call_base = arg_base
-	fr.stack_base = arg_base + argc
+	fr.local_base = local_base
+	fr.pad_l = 0
+	fr.stack_base = stack_base
 	fr.argc = argc
 	fr.completion_sp = vm.comp_top
 	fr.flags = 0
@@ -1340,8 +1369,8 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 	if is_ctor ~= 0 then fr.flags = FR_IS_CTOR end
 	vm.frame_top += 1
 
-	// Bind `arguments` on non-arrow functions
-	if (pr.flags & core.PROTO_ARROW) == 0 then
+	// Bind `arguments` on non-arrow functions only when referenced
+	if (pr.flags & core.PROTO_USES_ARGS) ~= 0 and (pr.flags & core.PROTO_ARROW) == 0 then
 		local aobj = _build_arguments_obj(vm, arg_base, argc)
 		if (aobj as u64) ~= 0 and (pr.flags & core.PROTO_STRICT) == 0 and pr.param_count > 0 and argc > 0 then
 			local mapped = argc
@@ -1411,6 +1440,16 @@ function _vm_eval_trampoline_impl(vm: *core.VmState, desc: *core.EvalDesc): u64
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
+	local local_base = vm.stack_top
+	local stack_base = local_base + proto.local_count
+	if not core.vm_ensure_stack(vm, stack_base + 64) then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	for li in 0 ..< (proto.local_count as u64) do
+		vm.stack[(local_base as u64) + li] = core.VAL_UNDEFINED
+	end
+	vm.stack_top = stack_base
 	local fr = &vm.frames[vm.frame_top as u64]
 	fr.func = 0 as *core.JsObject
 	fr.proto = proto
@@ -1419,9 +1458,11 @@ function _vm_eval_trampoline_impl(vm: *core.VmState, desc: *core.EvalDesc): u64
 	fr.new_target = core.VAL_UNDEFINED
 	fr.args_obj = 0 as *core.JsObject
 	fr.pc = 0
-	fr.arg_base = vm.stack_top
-	fr.call_base = vm.stack_top
-	fr.stack_base = vm.stack_top
+	fr.arg_base = local_base
+	fr.call_base = local_base
+	fr.local_base = local_base
+	fr.pad_l = 0
+	fr.stack_base = stack_base
 	fr.argc = 0
 	fr.completion_sp = vm.comp_top
 	fr.flags = 0
@@ -1429,7 +1470,10 @@ function _vm_eval_trampoline_impl(vm: *core.VmState, desc: *core.EvalDesc): u64
 	vm.frame_top += 1
 	local rval, rtag = _vm_run(vm, base_depth)
 	core.gc_root_restore(vm, mark)
-	if rtag == RUN_EXC then return core.VAL_EXCEPTION end
+	if rtag == RUN_EXC then
+		vm.stack_top = local_base
+		return core.VAL_EXCEPTION
+	end
 	return rval
 end
 
@@ -1491,8 +1535,29 @@ function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_
 		end
 	end
 
-	local fenv = core.env_alloc(vm, fd.env, 0)
-	if (fenv as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+	local local_base = arg_base + argc
+	local stack_base = local_base + pr.local_count
+	if not core.vm_ensure_stack(vm, stack_base + 64) then
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	for li in 0 ..< (pr.local_count as u64) do
+		vm.stack[(local_base as u64) + li] = core.VAL_UNDEFINED
+	end
+	if (pr.flags & core.PROTO_FAST_PARAMS) ~= 0 then
+		local copy_n = argc
+		if pr.param_count < copy_n then copy_n = pr.param_count end
+		for pi in 0 ..< (copy_n as u64) do
+			vm.stack[(local_base as u64) + pi] = vm.stack[(arg_base as u64) + pi]
+		end
+	end
+	vm.stack_top = stack_base
+
+	local fenv = fd.env
+	if (pr.flags & core.PROTO_NEEDS_ENV) ~= 0 then
+		fenv = core.env_alloc(vm, fd.env, 0)
+		if (fenv as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+	end
 
 	local fr = &vm.frames[vm.frame_top as u64]
 	fr.func = fn_obj
@@ -1504,7 +1569,9 @@ function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_
 	fr.pc = 0
 	fr.arg_base = arg_base
 	fr.call_base = call_base
-	fr.stack_base = arg_base + argc
+	fr.local_base = local_base
+	fr.pad_l = 0
+	fr.stack_base = stack_base
 	fr.argc = argc
 	fr.completion_sp = vm.comp_top
 	fr.flags = flags
@@ -1512,7 +1579,7 @@ function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_
 	vm.frame_top += 1
 	core.gc_root_restore(vm, mark)
 
-	if (pr.flags & core.PROTO_ARROW) == 0 then
+	if (pr.flags & core.PROTO_USES_ARGS) ~= 0 and (pr.flags & core.PROTO_ARROW) == 0 then
 		local aobj = _build_arguments_obj(vm, arg_base, argc)
 		if (aobj as u64) == 0 then
 			vm.frame_top -= 1
@@ -1764,6 +1831,176 @@ function _exec_super_prop_op(vm: *core.VmState, op: u8): bool
 	return false
 end
 
+function _exec_obj_spread_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core.JsProto, op: u8): bool
+	local code = pr.code
+	local exc_hit = false
+	if op == comp.OP_ARR_SPREAD then
+		local itbl = _pop(vm)
+		local arr = core.val_as_obj(_peek(vm))
+		local smark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, itbl)
+		local it_fn = obj.val_get_prop(vm, itbl, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
+		if it_fn == core.VAL_EXCEPTION or not obj.val_is_callable(it_fn) then
+			if it_fn ~= core.VAL_EXCEPTION then obj.throw_type_error(vm, "Spread target is not iterable") end
+			exc_hit = true
+		else
+			core.gc_root_push(vm, it_fn)
+			local iter = _call_js(vm, it_fn, itbl, 0 as *u64, 0)
+			if iter == core.VAL_EXCEPTION or not core.val_is_obj(iter) then exc_hit = true else
+				core.gc_root_push(vm, iter)
+				local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
+				core.gc_root_push(vm, k_next)
+				local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
+				core.gc_root_push(vm, k_done)
+				local k_val  = core.val_from_str(core.str_intern_cstr(vm, "value"))
+				core.gc_root_push(vm, k_val)
+				while true do
+					if _fuel_exceeded(vm) then exc_hit = true; break end
+					local lmark = core.gc_root_mark(vm)
+					local nfn = obj.obj_get(vm, core.val_as_obj(iter), k_next, iter)
+					if nfn == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
+					core.gc_root_push(vm, nfn)
+					local step = _call_js(vm, nfn, iter, 0 as *u64, 0)
+					if step == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
+					if not core.val_is_obj(step) then obj.throw_type_error(vm, "Iterator result is not an object"); core.gc_root_restore(vm, lmark); exc_hit = true; break end
+					core.gc_root_push(vm, step)
+					local done = obj.obj_get(vm, core.val_as_obj(step), k_done, step)
+					if done == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
+					if obj.val_to_boolean(done) then core.gc_root_restore(vm, lmark); break end
+					local ev = obj.obj_get(vm, core.val_as_obj(step), k_val, step)
+					if ev == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
+					core.gc_root_push(vm, ev)
+					local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, arr.array_length as i32)))
+					obj.obj_define_data(vm, arr, ik, ev, core.ATTR_WEC)
+					core.gc_root_restore(vm, lmark)
+				end
+			end
+		end
+		core.gc_root_restore(vm, smark)
+	elseif op == comp.OP_OBJ_DEF_PROP or op == comp.OP_OBJ_DEF_GET or op == comp.OP_OBJ_DEF_SET or op == comp.OP_CLASS_DEF_METHOD or op == comp.OP_CLASS_DEF_GET or op == comp.OP_CLASS_DEF_SET then
+		local v = _pop(vm)
+		local kv = _pop(vm)
+		local o = core.val_as_obj(_peek(vm))
+		local dmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, v)
+		core.gc_root_push(vm, kv)
+		local key = obj.val_to_prop_key(vm, kv)
+		if key == core.VAL_EXCEPTION then exc_hit = true else
+			core.gc_root_push(vm, key)
+			if op == comp.OP_OBJ_DEF_PROP then
+				obj.obj_define_data(vm, o, key, v, core.ATTR_WEC)
+			elseif op == comp.OP_CLASS_DEF_METHOD then
+				obj.obj_define_data(vm, o, key, v, core.ATTR_WC)
+			elseif op == comp.OP_OBJ_DEF_GET then
+				local pk: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_ENUMERABLE | core.ATTR_CONFIGURABLE) as u64)
+				local _, _ = obj.obj_define_own_prop(vm, o, key, v, core.VAL_UNDEFINED, pk)
+			elseif op == comp.OP_CLASS_DEF_GET then
+				local pk: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+				local _, _ = obj.obj_define_own_prop(vm, o, key, v, core.VAL_UNDEFINED, pk)
+			elseif op == comp.OP_OBJ_DEF_SET then
+				local pk: u64 = (((obj.DESC_HAS_SET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_ENUMERABLE | core.ATTR_CONFIGURABLE) as u64)
+				local _, _ = obj.obj_define_own_prop(vm, o, key, core.VAL_UNDEFINED, v, pk)
+			else
+				local pk: u64 = (((obj.DESC_HAS_SET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+				local _, _ = obj.obj_define_own_prop(vm, o, key, core.VAL_UNDEFINED, v, pk)
+			end
+		end
+		core.gc_root_restore(vm, dmark)
+	elseif op == comp.OP_SET_FN_NAME then
+		local nc = _read_u32(code, fr.pc); fr.pc += 4
+		local v = _peek(vm)
+		if core.val_is_obj(v) then
+			local o = core.val_as_obj(v)
+			if o.gc.aux == core.CLS_FUNCTION then
+				local nmark = core.gc_root_mark(vm)
+				local name_key = core.val_from_str(core.str_intern_cstr(vm, "name"))
+				core.gc_root_push(vm, name_key)
+				local idx = obj.obj_find_own_prop(o, name_key)
+				local should_set = false
+				if idx < 0 then
+					should_set = true
+				else
+					local pe = &o.props[idx as u64]
+					if (pe.attrs & core.ATTR_ACCESSOR) == 0 and core.val_is_str(pe.val) and core.val_as_str(pe.val).len == 0 then
+						should_set = true
+					end
+				end
+				if should_set then
+					obj.obj_define_data(vm, o, name_key, pr.consts[nc as u64], core.ATTR_C)
+				end
+				core.gc_root_restore(vm, nmark)
+			end
+		end
+	elseif op == comp.OP_OBJ_SPREAD then
+		local src_v = _pop(vm)
+		local dst = core.val_as_obj(_peek(vm))
+		if src_v ~= core.VAL_UNDEFINED and src_v ~= core.VAL_NULL then
+			local smark = core.gc_root_mark(vm)
+			core.gc_root_push(vm, src_v)
+			local src = obj.val_to_object(vm, src_v)
+			if (src as u64) == 0 then exc_hit = true else
+				core.gc_root_push_obj(vm, src)
+				local klen: u32 = 0
+				local keys = obj.obj_own_keys(vm, src, true, true, &klen)
+				for i in 0 ..< (klen as u64) do core.gc_root_push(vm, keys[i]) end
+				for i in 0 ..< (klen as u64) do
+					if _fuel_exceeded(vm) then exc_hit = true; break end
+					local pv = obj.obj_get(vm, src, keys[i], core.val_from_obj(src))
+					if pv == core.VAL_EXCEPTION then exc_hit = true; break end
+					obj.obj_define_data(vm, dst, keys[i], pv, core.ATTR_WEC)
+				end
+				core.raw_free(vm, keys as *u8)
+			end
+			core.gc_root_restore(vm, smark)
+		end
+	elseif op == comp.OP_OBJ_REST then
+		local excl_n = _read_u32(code, fr.pc); fr.pc += 4
+		local excl_base = vm.stack_top - excl_n
+		local src_v = vm.stack[(excl_base - 1) as u64]
+		local rmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, src_v)
+		local dst = obj.obj_new(vm, vm.obj_proto)
+		if (dst as u64) == 0 then
+			core.gc_root_restore(vm, rmark)
+			exc_hit = true
+		else
+			core.gc_root_push_obj(vm, dst)
+			if src_v ~= core.VAL_UNDEFINED and src_v ~= core.VAL_NULL then
+				local src = obj.val_to_object(vm, src_v)
+				if (src as u64) == 0 then exc_hit = true else
+					core.gc_root_push_obj(vm, src)
+					local klen: u32 = 0
+					local keys = obj.obj_own_keys(vm, src, true, true, &klen)
+					for i in 0 ..< (klen as u64) do core.gc_root_push(vm, keys[i]) end
+					for i in 0 ..< (klen as u64) do
+						if _fuel_exceeded(vm) then exc_hit = true; break end
+						local k = keys[i]
+						local skip = false
+						for j in 0 ..< (excl_n as u64) do
+							local ek = obj.val_to_prop_key(vm, vm.stack[(excl_base as u64) + j])
+							if ek == core.VAL_EXCEPTION then exc_hit = true; break end
+							if obj.key_eq(k, ek) then skip = true; break end
+						end
+						if exc_hit then break end
+						if not skip then
+							local pv = obj.obj_get(vm, src, k, core.val_from_obj(src))
+							if pv == core.VAL_EXCEPTION then exc_hit = true; break end
+							obj.obj_define_data(vm, dst, k, pv, core.ATTR_WEC)
+						end
+					end
+					core.raw_free(vm, keys as *u8)
+				end
+			end
+			core.gc_root_restore(vm, rmark)
+			if not exc_hit then
+				vm.stack_top = excl_base - 1
+				_push(vm, core.val_from_obj(dst))
+			end
+		end
+	end
+	return exc_hit
+end
+
 // ============================================================================
 // 8. Main Bytecode Execution Loop
 // ============================================================================
@@ -1786,7 +2023,81 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 		fr.pc += 1
 		local exc_hit = false
 
-		if op == comp.OP_NOP then
+		if op == comp.OP_GET_LOCAL then
+			local slot = _read_u32(code, fr.pc); fr.pc += 4
+			local lv = vm.stack[(fr.local_base + slot) as u64]
+			if lv == core.VAL_UNINIT then
+				obj.throw_ref_error(vm, "Cannot access lexical variable before initialization")
+				exc_hit = true
+			else
+				_push(vm, lv)
+			end
+		elseif op == comp.OP_SET_LOCAL then
+			local slot = _read_u32(code, fr.pc); fr.pc += 4
+			local idx = (fr.local_base + slot) as u64
+			if vm.stack[idx] == core.VAL_UNINIT then
+				obj.throw_ref_error(vm, "Cannot access lexical variable before initialization")
+				exc_hit = true
+			else
+				vm.stack[idx] = _peek(vm)
+			end
+		elseif op == comp.OP_INC_LOCAL then
+			local slot = _read_u32(code, fr.pc); fr.pc += 4
+			local idx = (fr.local_base + slot) as u64
+			local lv = vm.stack[idx]
+			if core.val_is_int32(lv) then
+				local iv = core.val_as_i32(lv)
+				if iv < 2147483647 then
+					vm.stack[idx] = core.val_from_i32(iv + 1)
+				else
+					vm.stack[idx] = core.val_from_i64((iv as i64) + 1)
+				end
+			elseif lv == core.VAL_UNINIT then
+				obj.throw_ref_error(vm, "Cannot access lexical variable before initialization")
+				exc_hit = true
+			else
+				local nv = obj.val_to_numeric(vm, lv)
+				if nv == core.VAL_EXCEPTION then
+					exc_hit = true
+				elseif core.val_is_bigint(nv) then
+					local nb = bi.bigint_inc(vm, core.val_as_bigint(nv))
+					if (nb as u64) == 0 then exc_hit = true else vm.stack[idx] = core.val_from_bigint(nb) end
+				else
+					vm.stack[idx] = core.val_from_number_bits(rt.f64_add(core.val_as_f64_bits(nv), core.VAL_ONE_F64))
+				end
+			end
+		elseif op == comp.OP_DEC_LOCAL then
+			local slot = _read_u32(code, fr.pc); fr.pc += 4
+			local idx = (fr.local_base + slot) as u64
+			local lv = vm.stack[idx]
+			if core.val_is_int32(lv) then
+				local iv = core.val_as_i32(lv)
+				if iv > -2147483648 then
+					vm.stack[idx] = core.val_from_i32(iv - 1)
+				else
+					vm.stack[idx] = core.val_from_i64((iv as i64) - 1)
+				end
+			elseif lv == core.VAL_UNINIT then
+				obj.throw_ref_error(vm, "Cannot access lexical variable before initialization")
+				exc_hit = true
+			else
+				local nv = obj.val_to_numeric(vm, lv)
+				if nv == core.VAL_EXCEPTION then
+					exc_hit = true
+				elseif core.val_is_bigint(nv) then
+					local nb = bi.bigint_dec(vm, core.val_as_bigint(nv))
+					if (nb as u64) == 0 then exc_hit = true else vm.stack[idx] = core.val_from_bigint(nb) end
+				else
+					vm.stack[idx] = core.val_from_number_bits(rt.f64_sub(core.val_as_f64_bits(nv), core.VAL_ONE_F64))
+				end
+			end
+		elseif op == comp.OP_INIT_LOCAL then
+			local slot = _read_u32(code, fr.pc); fr.pc += 4
+			vm.stack[(fr.local_base + slot) as u64] = _pop(vm)
+		elseif op == comp.OP_UNINIT_LOCAL then
+			local slot = _read_u32(code, fr.pc); fr.pc += 4
+			vm.stack[(fr.local_base + slot) as u64] = core.VAL_UNINIT
+		elseif op == comp.OP_NOP then
 			// nothing
 		elseif op == comp.OP_CONST then
 			local ci = _read_u32(code, fr.pc); fr.pc += 4
@@ -1889,10 +2200,54 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			local val = _pop(vm)
 			local name = core.val_as_str(pr.consts[nc as u64])
 			_env_init(vm, fr.env, name, val)
-		elseif op == comp.OP_GET_VAR or op == comp.OP_GET_VAR_TYPEOF then
+		elseif op == comp.OP_GET_VAR then
+			local nc = _read_u32(code, fr.pc); fr.pc += 4
+			local ic_idx = _read_u16(code, fr.pc); fr.pc += 2
+			local key = pr.consts[nc as u64]
+			local name = core.val_as_str(key)
+			local hit = false
+			if fr.env == vm.global_env and ic_idx ~= 0xFFFF and (pr.ic_slots as u64) ~= 0 and (vm.global_obj as u64) ~= 0 then
+				local ic_slot = pr.ic_slots[ic_idx as u64]
+				local go = vm.global_obj
+				if ic_slot ~= 0xFFFF and (ic_slot as u32) < go.prop_len then
+					local pe = &go.props[ic_slot as u64]
+					if pe.key == key and (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+						local shadowed = false
+						local ge = vm.global_env
+						if ge.slot_count > 0 then
+							for gi in 0 ..< (ge.slot_count as u64) do
+								local gn = ge.names[gi]
+								if (gn as u64) ~= 0 and (gn == name or core.str_eq(gn, name)) then
+									shadowed = true
+									break
+								end
+							end
+						end
+						if not shadowed then
+							_push(vm, pe.val)
+							hit = true
+						end
+					end
+				end
+			end
+			if not hit then
+				local r = _env_get(vm, fr.env, name, false)
+				if r == core.VAL_EXCEPTION then
+					exc_hit = true
+				else
+					_push(vm, r)
+					if fr.env == vm.global_env and ic_idx ~= 0xFFFF and (pr.ic_slots as u64) ~= 0 and (vm.global_obj as u64) ~= 0 then
+						local gslot = obj.obj_find_own_prop(vm.global_obj, key)
+						if gslot >= 0 and gslot < 0xFFFF then
+							pr.ic_slots[ic_idx as u64] = gslot as u16
+						end
+					end
+				end
+			end
+		elseif op == comp.OP_GET_VAR_TYPEOF then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local name = core.val_as_str(pr.consts[nc as u64])
-			local r = _env_get(vm, fr.env, name, op == comp.OP_GET_VAR_TYPEOF)
+			local r = _env_get(vm, fr.env, name, true)
 			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 		elseif op == comp.OP_SET_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
@@ -1963,49 +2318,8 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 		elseif op == comp.OP_ARR_HOLE then
 			local arr = core.val_as_obj(_peek(vm))
 			arr.array_length += 1
-		elseif op == comp.OP_ARR_SPREAD then
-			local itbl = _pop(vm)
-			local arr = core.val_as_obj(_peek(vm))
-			local smark = core.gc_root_mark(vm)
-			core.gc_root_push(vm, itbl)
-			local it_fn = obj.val_get_prop(vm, itbl, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
-			if it_fn == core.VAL_EXCEPTION or not obj.val_is_callable(it_fn) then
-				if it_fn ~= core.VAL_EXCEPTION then obj.throw_type_error(vm, "Spread target is not iterable") end
-				exc_hit = true
-			else
-				core.gc_root_push(vm, it_fn)
-				local iter = _call_js(vm, it_fn, itbl, 0 as *u64, 0)
-				if iter == core.VAL_EXCEPTION or not core.val_is_obj(iter) then exc_hit = true else
-					core.gc_root_push(vm, iter)
-					local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
-					core.gc_root_push(vm, k_next)
-					local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
-					core.gc_root_push(vm, k_done)
-					local k_val  = core.val_from_str(core.str_intern_cstr(vm, "value"))
-					core.gc_root_push(vm, k_val)
-					while true do
-						if _fuel_exceeded(vm) then exc_hit = true; break end
-						local lmark = core.gc_root_mark(vm)
-						local nfn = obj.obj_get(vm, core.val_as_obj(iter), k_next, iter)
-						if nfn == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
-						core.gc_root_push(vm, nfn)
-						local step = _call_js(vm, nfn, iter, 0 as *u64, 0)
-						if step == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
-						if not core.val_is_obj(step) then obj.throw_type_error(vm, "Iterator result is not an object"); core.gc_root_restore(vm, lmark); exc_hit = true; break end
-						core.gc_root_push(vm, step)
-						local done = obj.obj_get(vm, core.val_as_obj(step), k_done, step)
-						if done == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
-						if obj.val_to_boolean(done) then core.gc_root_restore(vm, lmark); break end
-						local ev = obj.obj_get(vm, core.val_as_obj(step), k_val, step)
-						if ev == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
-						core.gc_root_push(vm, ev)
-						local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, arr.array_length as i32)))
-						obj.obj_define_data(vm, arr, ik, ev, core.ATTR_WEC)
-						core.gc_root_restore(vm, lmark)
-					end
-				end
-			end
-			core.gc_root_restore(vm, smark)
+		elseif op == comp.OP_ARR_SPREAD or op == comp.OP_OBJ_DEF_PROP or op == comp.OP_OBJ_DEF_GET or op == comp.OP_OBJ_DEF_SET or op == comp.OP_CLASS_DEF_METHOD or op == comp.OP_CLASS_DEF_GET or op == comp.OP_CLASS_DEF_SET or op == comp.OP_SET_FN_NAME or op == comp.OP_OBJ_SPREAD or op == comp.OP_OBJ_REST then
+			exc_hit = _exec_obj_spread_op(vm, fr, pr, op)
 		elseif op == comp.OP_OBJ_SET_PROTO then
 			local pv = _pop(vm)
 			local o = core.val_as_obj(_peek(vm))
@@ -2018,143 +2332,89 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			local v = _pop(vm)
 			local s = obj.val_to_string(vm, v)
 			if (s as u64) == 0 then exc_hit = true else _push(vm, core.val_from_str(s)) end
-		elseif op == comp.OP_OBJ_DEF_PROP or op == comp.OP_OBJ_DEF_GET or op == comp.OP_OBJ_DEF_SET or op == comp.OP_CLASS_DEF_METHOD or op == comp.OP_CLASS_DEF_GET or op == comp.OP_CLASS_DEF_SET then
-			local v = _pop(vm)
-			local kv = _pop(vm)
-			local o = core.val_as_obj(_peek(vm))
-			local dmark = core.gc_root_mark(vm)
-			core.gc_root_push(vm, v)
-			core.gc_root_push(vm, kv)
-			local key = obj.val_to_prop_key(vm, kv)
-			if key == core.VAL_EXCEPTION then exc_hit = true else
-				core.gc_root_push(vm, key)
-				if op == comp.OP_OBJ_DEF_PROP then
-					obj.obj_define_data(vm, o, key, v, core.ATTR_WEC)
-				elseif op == comp.OP_CLASS_DEF_METHOD then
-					obj.obj_define_data(vm, o, key, v, core.ATTR_WC)
-				elseif op == comp.OP_OBJ_DEF_GET then
-					local pk: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_ENUMERABLE | core.ATTR_CONFIGURABLE) as u64)
-					local _, _ = obj.obj_define_own_prop(vm, o, key, v, core.VAL_UNDEFINED, pk)
-				elseif op == comp.OP_CLASS_DEF_GET then
-					local pk: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
-					local _, _ = obj.obj_define_own_prop(vm, o, key, v, core.VAL_UNDEFINED, pk)
-				elseif op == comp.OP_OBJ_DEF_SET then
-					local pk: u64 = (((obj.DESC_HAS_SET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_ENUMERABLE | core.ATTR_CONFIGURABLE) as u64)
-					local _, _ = obj.obj_define_own_prop(vm, o, key, core.VAL_UNDEFINED, v, pk)
-				else
-					local pk: u64 = (((obj.DESC_HAS_SET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
-					local _, _ = obj.obj_define_own_prop(vm, o, key, core.VAL_UNDEFINED, v, pk)
-				end
-			end
-			core.gc_root_restore(vm, dmark)
-		elseif op == comp.OP_SET_FN_NAME then
-			local nc = _read_u32(code, fr.pc); fr.pc += 4
-			local v = _peek(vm)
-			if core.val_is_obj(v) then
-				local o = core.val_as_obj(v)
-				if o.gc.aux == core.CLS_FUNCTION then
-					local nmark = core.gc_root_mark(vm)
-					local name_key = core.val_from_str(core.str_intern_cstr(vm, "name"))
-					core.gc_root_push(vm, name_key)
-					local idx = obj.obj_find_own_prop(o, name_key)
-					local should_set = false
-					if idx < 0 then
-						should_set = true
-					else
-						local pe = &o.props[idx as u64]
-						if (pe.attrs & core.ATTR_ACCESSOR) == 0 and core.val_is_str(pe.val) and core.val_as_str(pe.val).len == 0 then
-							should_set = true
-						end
-					end
-					if should_set then
-						obj.obj_define_data(vm, o, name_key, pr.consts[nc as u64], core.ATTR_C)
-					end
-					core.gc_root_restore(vm, nmark)
-				end
-			end
-		elseif op == comp.OP_OBJ_SPREAD then
-			local src_v = _pop(vm)
-			local dst = core.val_as_obj(_peek(vm))
-			if src_v ~= core.VAL_UNDEFINED and src_v ~= core.VAL_NULL then
-				local smark = core.gc_root_mark(vm)
-				core.gc_root_push(vm, src_v)
-				local src = obj.val_to_object(vm, src_v)
-				if (src as u64) == 0 then exc_hit = true else
-					core.gc_root_push_obj(vm, src)
-					local klen: u32 = 0
-					local keys = obj.obj_own_keys(vm, src, true, true, &klen)
-					for i in 0 ..< (klen as u64) do core.gc_root_push(vm, keys[i]) end
-					for i in 0 ..< (klen as u64) do
-						if _fuel_exceeded(vm) then exc_hit = true; break end
-						local pv = obj.obj_get(vm, src, keys[i], core.val_from_obj(src))
-						if pv == core.VAL_EXCEPTION then exc_hit = true; break end
-						obj.obj_define_data(vm, dst, keys[i], pv, core.ATTR_WEC)
-					end
-					core.raw_free(vm, keys as *u8)
-				end
-				core.gc_root_restore(vm, smark)
-			end
-		elseif op == comp.OP_OBJ_REST then
-			local excl_n = _read_u32(code, fr.pc); fr.pc += 4
-			local excl_base = vm.stack_top - excl_n
-			local src_v = vm.stack[(excl_base - 1) as u64]
-			local rmark = core.gc_root_mark(vm)
-			core.gc_root_push(vm, src_v)
-			local dst = obj.obj_new(vm, vm.obj_proto)
-			if (dst as u64) == 0 then
-				core.gc_root_restore(vm, rmark)
-				exc_hit = true
-			else
-				core.gc_root_push_obj(vm, dst)
-				if src_v ~= core.VAL_UNDEFINED and src_v ~= core.VAL_NULL then
-					local src = obj.val_to_object(vm, src_v)
-					if (src as u64) == 0 then exc_hit = true else
-						core.gc_root_push_obj(vm, src)
-						local klen: u32 = 0
-						local keys = obj.obj_own_keys(vm, src, true, true, &klen)
-						for i in 0 ..< (klen as u64) do core.gc_root_push(vm, keys[i]) end
-						for i in 0 ..< (klen as u64) do
-							if _fuel_exceeded(vm) then exc_hit = true; break end
-							local k = keys[i]
-							local skip = false
-							for j in 0 ..< (excl_n as u64) do
-								local ek = obj.val_to_prop_key(vm, vm.stack[(excl_base as u64) + j])
-								if ek == core.VAL_EXCEPTION then exc_hit = true; break end
-								if obj.key_eq(k, ek) then skip = true; break end
-							end
-							if exc_hit then break end
-							if not skip then
-								local pv = obj.obj_get(vm, src, k, core.val_from_obj(src))
-								if pv == core.VAL_EXCEPTION then exc_hit = true; break end
-								obj.obj_define_data(vm, dst, k, pv, core.ATTR_WEC)
-							end
-						end
-						core.raw_free(vm, keys as *u8)
-					end
-				end
-				core.gc_root_restore(vm, rmark)
-				if not exc_hit then
-					vm.stack_top = excl_base - 1
-					_push(vm, core.val_from_obj(dst))
-				end
-			end
 		elseif op == comp.OP_GET_PROP then
 			local kc = _read_u32(code, fr.pc); fr.pc += 4
+			local ic_idx = _read_u16(code, fr.pc); fr.pc += 2
 			local base = _pop(vm)
 			local key = pr.consts[kc as u64]
-			local r = obj.val_get_prop(vm, base, key)
-			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
+			local hit = false
+			if core.val_is_obj(base) then
+				local o = core.val_as_obj(base)
+				if o.gc.aux == core.CLS_ARRAY and core.val_is_str(key) and core.str_eq_ascii(core.val_as_str(key), "length", 6) then
+					_push(vm, core.val_from_i64(o.array_length as i64))
+					hit = true
+				elseif o.gc.aux ~= core.CLS_PROXY and o.gc.aux ~= core.CLS_ARGUMENTS and ic_idx ~= 0xFFFF and (pr.ic_slots as u64) ~= 0 then
+					local ic_slot = pr.ic_slots[ic_idx as u64]
+					if ic_slot ~= 0xFFFF and (ic_slot as u32) < o.prop_len then
+						local pe = &o.props[ic_slot as u64]
+						if pe.key == key and (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+							_push(vm, pe.val)
+							hit = true
+						end
+					end
+				end
+			end
+			if not hit then
+				local r = obj.val_get_prop(vm, base, key)
+				if r == core.VAL_EXCEPTION then
+					exc_hit = true
+				else
+					_push(vm, r)
+					if core.val_is_obj(base) and ic_idx ~= 0xFFFF and (pr.ic_slots as u64) ~= 0 then
+						local o = core.val_as_obj(base)
+						if o.gc.aux ~= core.CLS_PROXY and o.gc.aux ~= core.CLS_ARGUMENTS then
+							local pslot = obj.obj_find_own_prop(o, key)
+							if pslot >= 0 and pslot < 0xFFFF then
+								pr.ic_slots[ic_idx as u64] = pslot as u16
+							end
+						end
+					end
+				end
+			end
 		elseif op == comp.OP_GET_ELEM then
 			local kv = _pop(vm)
 			local base = _pop(vm)
-			if core.val_is_obj(base) and core.val_as_obj(base).gc.aux == core.CLS_TYPEDARRAY and core.val_is_int32(kv) then
+			local fast_done = false
+			if core.val_is_obj(base) and core.val_is_int32(kv) then
+				local o = core.val_as_obj(base)
 				local iv = core.val_as_i32(kv)
-				if iv >= 0 then
-					_push(vm, bbin.typed_array_get_elem(vm, core.val_as_obj(base), iv as u32))
-				else
-					_push(vm, core.VAL_UNDEFINED)
+				if o.gc.aux == core.CLS_ARRAY and iv >= 0 and (iv as u32) < o.elem_len then
+					local ev = o.elems[iv as u64]
+					if ev ~= core.VAL_HOLE then
+						_push(vm, ev)
+						fast_done = true
+					end
+				elseif o.gc.aux == core.CLS_TYPEDARRAY then
+					if iv >= 0 and (iv as u32) < o.array_length and (o.aux_ptr as u64) ~= 0 then
+						local abd = (o.aux_ptr as *core.JsObject).aux_ptr as *core.JsArrayBufData
+						if (abd as u64) ~= 0 and abd.detached == 0 then
+							if o.priv_aux == bbin.TA_U8 then
+								local boff = (o.elem_cap as u64) + (iv as u64)
+								if boff < abd.byte_len then
+									_push(vm, core.val_from_i32(abd.bytes[boff] as i32))
+									fast_done = true
+								end
+							elseif o.priv_aux == bbin.TA_I32 then
+								local boff = (o.elem_cap as u64) + (iv as u64) * 4
+								if boff + 4 <= abd.byte_len then
+									local ip = (&abd.bytes[boff]) as *i32
+									_push(vm, core.val_from_i32(ip[0]))
+									fast_done = true
+								end
+							end
+						end
+					end
+					if not fast_done then
+						if iv >= 0 then
+							_push(vm, bbin.typed_array_get_elem(vm, o, iv as u32))
+						else
+							_push(vm, core.VAL_UNDEFINED)
+						end
+						fast_done = true
+					end
 				end
-			else
+			end
+			if not fast_done then
 				local emark = core.gc_root_mark(vm)
 				core.gc_root_push(vm, base)
 				core.gc_root_push(vm, kv)
@@ -2169,16 +2429,39 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 		elseif op == comp.OP_SET_PROP then
 			local kc = _read_u32(code, fr.pc); fr.pc += 4
 			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
+			local ic_idx = _read_u16(code, fr.pc); fr.pc += 2
 			local val = _pop(vm)
 			local base = _pop(vm)
+			local key = pr.consts[kc as u64]
 			if base == core.VAL_UNDEFINED or base == core.VAL_NULL then
 				obj.throw_type_error(vm, "Cannot set properties of null or undefined")
 				exc_hit = true
 			elseif core.val_is_obj(base) then
-				if not obj.obj_set(vm, core.val_as_obj(base), pr.consts[kc as u64], val, base, st) then
-					exc_hit = true
-				else
-					_push(vm, val)
+				local o = core.val_as_obj(base)
+				local hit = false
+				if o.gc.aux ~= core.CLS_PROXY and o.gc.aux ~= core.CLS_ARGUMENTS and ic_idx ~= 0xFFFF and (pr.ic_slots as u64) ~= 0 then
+					local ic_slot = pr.ic_slots[ic_idx as u64]
+					if ic_slot ~= 0xFFFF and (ic_slot as u32) < o.prop_len then
+						local pe = &o.props[ic_slot as u64]
+						if pe.key == key and (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_WRITABLE)) == core.ATTR_WRITABLE then
+							pe.val = val
+							_push(vm, val)
+							hit = true
+						end
+					end
+				end
+				if not hit then
+					if not obj.obj_set(vm, o, key, val, base, st) then
+						exc_hit = true
+					else
+						_push(vm, val)
+						if o.gc.aux ~= core.CLS_PROXY and o.gc.aux ~= core.CLS_ARGUMENTS and ic_idx ~= 0xFFFF and (pr.ic_slots as u64) ~= 0 then
+							local pslot = obj.obj_find_own_prop(o, key)
+							if pslot >= 0 and pslot < 0xFFFF then
+								pr.ic_slots[ic_idx as u64] = pslot as u16
+							end
+						end
+					end
 				end
 			else
 				if st then obj.throw_type_error(vm, "Cannot create property on primitive"); exc_hit = true else _push(vm, val) end
@@ -2191,26 +2474,63 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			if base == core.VAL_UNDEFINED or base == core.VAL_NULL then
 				obj.throw_type_error(vm, "Cannot set properties of null or undefined")
 				exc_hit = true
-			elseif core.val_is_obj(base) and core.val_as_obj(base).gc.aux == core.CLS_TYPEDARRAY and core.val_is_int32(kv) then
-				local iv = core.val_as_i32(kv)
-				if iv >= 0 then
-					if not bbin.typed_array_set_elem(vm, core.val_as_obj(base), iv as u32, val) then exc_hit = true else _push(vm, val) end
-				else
-					_push(vm, val)
-				end
 			elseif core.val_is_obj(base) then
-				local emark = core.gc_root_mark(vm)
-				core.gc_root_push(vm, base)
-				core.gc_root_push(vm, kv)
-				core.gc_root_push(vm, val)
-				local key = obj.val_to_prop_key(vm, kv)
-				if key == core.VAL_EXCEPTION then exc_hit = true else
-					core.gc_root_push(vm, key)
-					if not obj.obj_set(vm, core.val_as_obj(base), key, val, base, st) then exc_hit = true
-					else _push(vm, val)
+				local o = core.val_as_obj(base)
+				local fast_done = false
+				if core.val_is_int32(kv) then
+					local iv = core.val_as_i32(kv)
+					if o.gc.aux == core.CLS_ARRAY and iv >= 0 and (o.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0 and (iv as u32) < o.elem_len then
+						if o.elems[iv as u64] ~= core.VAL_HOLE then
+							o.elems[iv as u64] = val
+							_push(vm, val)
+							fast_done = true
+						end
+					elseif o.gc.aux == core.CLS_TYPEDARRAY then
+						if core.val_is_int32(val) and iv >= 0 and (iv as u32) < o.array_length and (o.aux_ptr as u64) ~= 0 then
+							local abd = (o.aux_ptr as *core.JsObject).aux_ptr as *core.JsArrayBufData
+							if (abd as u64) ~= 0 and abd.detached == 0 then
+								if o.priv_aux == bbin.TA_U8 then
+									local boff = (o.elem_cap as u64) + (iv as u64)
+									if boff < abd.byte_len then
+										abd.bytes[boff] = (core.val_as_i32(val) & 0xFF) as u8
+										_push(vm, val)
+										fast_done = true
+									end
+								elseif o.priv_aux == bbin.TA_I32 then
+									local boff = (o.elem_cap as u64) + (iv as u64) * 4
+									if boff + 4 <= abd.byte_len then
+										local ip = (&abd.bytes[boff]) as *i32
+										ip[0] = core.val_as_i32(val)
+										_push(vm, val)
+										fast_done = true
+									end
+								end
+							end
+						end
+						if not fast_done then
+							if iv >= 0 then
+								if not bbin.typed_array_set_elem(vm, o, iv as u32, val) then exc_hit = true else _push(vm, val) end
+							else
+								_push(vm, val)
+							end
+							fast_done = true
+						end
 					end
 				end
-				core.gc_root_restore(vm, emark)
+				if not fast_done then
+					local emark = core.gc_root_mark(vm)
+					core.gc_root_push(vm, base)
+					core.gc_root_push(vm, kv)
+					core.gc_root_push(vm, val)
+					local key = obj.val_to_prop_key(vm, kv)
+					if key == core.VAL_EXCEPTION then exc_hit = true else
+						core.gc_root_push(vm, key)
+						if not obj.obj_set(vm, o, key, val, base, st) then exc_hit = true
+						else _push(vm, val)
+						end
+					end
+					core.gc_root_restore(vm, emark)
+				end
 			else
 				if st then obj.throw_type_error(vm, "Cannot create property on primitive"); exc_hit = true else _push(vm, val) end
 			end
@@ -2433,13 +2753,63 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 		elseif op == comp.OP_ADD then
 			local b = _pop(vm)
 			local a = _pop(vm)
-			local r = _exec_add(vm, a, b)
-			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
+			if core.val_is_int32(a) and core.val_is_int32(b) then
+				local s = (core.val_as_i32(a) as i64) + (core.val_as_i32(b) as i64)
+				if s >= -2147483648 and s <= 2147483647 then
+					_push(vm, core.val_from_i32(s as i32))
+				else
+					_push(vm, core.val_from_i64(s))
+				end
+			else
+				local r = _exec_add(vm, a, b)
+				if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
+			end
 		elseif op >= comp.OP_SUB and op <= comp.OP_POW or (op >= comp.OP_BITAND and op <= comp.OP_USHR) then
 			local b = _pop(vm)
 			local a = _pop(vm)
-			local r = _exec_numeric_binop(vm, op, a, b)
-			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
+			if core.val_is_int32(a) and core.val_is_int32(b) then
+				local ia = core.val_as_i32(a)
+				local ib = core.val_as_i32(b)
+				if op == comp.OP_SUB then
+					local r = (ia as i64) - (ib as i64)
+					if r >= -2147483648 and r <= 2147483647 then
+						_push(vm, core.val_from_i32(r as i32))
+					else
+						_push(vm, core.val_from_i64(r))
+					end
+				elseif op == comp.OP_MUL then
+					local r = (ia as i64) * (ib as i64)
+					if (r ~= 0 or (ia >= 0 and ib >= 0)) and r >= -2147483648 and r <= 2147483647 then
+						_push(vm, core.val_from_i32(r as i32))
+					else
+						local rv = _exec_numeric_binop(vm, op, a, b)
+						if rv == core.VAL_EXCEPTION then exc_hit = true else _push(vm, rv) end
+					end
+				elseif op == comp.OP_BITAND then
+					_push(vm, core.val_from_i32(ia & ib))
+				elseif op == comp.OP_BITOR then
+					_push(vm, core.val_from_i32(ia | ib))
+				elseif op == comp.OP_BITXOR then
+					_push(vm, core.val_from_i32(ia ^ ib))
+				elseif op == comp.OP_SHL then
+					_push(vm, core.val_from_i32(((ia as u32) << ((ib as u32) & 31)) as i32))
+				elseif op == comp.OP_SHR then
+					_push(vm, core.val_from_i32(ia >> (ib & 31)))
+				elseif op == comp.OP_USHR then
+					local ur = (ia as u32) >> ((ib as u32) & 31)
+					if ur <= 0x7FFFFFFF then
+						_push(vm, core.val_from_i32(ur as i32))
+					else
+						_push(vm, core.val_from_i64(ur as i64))
+					end
+				else
+					local rv = _exec_numeric_binop(vm, op, a, b)
+					if rv == core.VAL_EXCEPTION then exc_hit = true else _push(vm, rv) end
+				end
+			else
+				local r = _exec_numeric_binop(vm, op, a, b)
+				if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
+			end
 		elseif op == comp.OP_NEG then
 			local v = obj.val_to_numeric(vm, _pop(vm))
 			if v == core.VAL_EXCEPTION then exc_hit = true
@@ -2474,16 +2844,31 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			_pop(vm)
 			_push(vm, core.VAL_UNDEFINED)
 		elseif op == comp.OP_INC or op == comp.OP_DEC then
-			local v = obj.val_to_numeric(vm, _pop(vm))
-			if v == core.VAL_EXCEPTION then exc_hit = true
-			elseif core.val_is_bigint(v) then
-				if op == comp.OP_INC then _push(vm, core.val_from_bigint(bi.bigint_inc(vm, core.val_as_bigint(v))))
-				else _push(vm, core.val_from_bigint(bi.bigint_dec(vm, core.val_as_bigint(v))))
+			local raw = _pop(vm)
+			if core.val_is_int32(raw) then
+				local iv = core.val_as_i32(raw)
+				if op == comp.OP_INC and iv < 2147483647 then
+					_push(vm, core.val_from_i32(iv + 1))
+				elseif op == comp.OP_DEC and iv > -2147483648 then
+					_push(vm, core.val_from_i32(iv - 1))
+				else
+					local fb = core.val_as_f64_bits(raw)
+					if op == comp.OP_INC then _push(vm, core.val_from_number_bits(rt.f64_add(fb, core.VAL_ONE_F64)))
+					else _push(vm, core.val_from_number_bits(rt.f64_sub(fb, core.VAL_ONE_F64)))
+					end
 				end
 			else
-				local fb = core.val_as_f64_bits(v)
-				if op == comp.OP_INC then _push(vm, core.val_from_number_bits(rt.f64_add(fb, core.VAL_ONE_F64)))
-				else _push(vm, core.val_from_number_bits(rt.f64_sub(fb, core.VAL_ONE_F64)))
+				local v = obj.val_to_numeric(vm, raw)
+				if v == core.VAL_EXCEPTION then exc_hit = true
+				elseif core.val_is_bigint(v) then
+					if op == comp.OP_INC then _push(vm, core.val_from_bigint(bi.bigint_inc(vm, core.val_as_bigint(v))))
+					else _push(vm, core.val_from_bigint(bi.bigint_dec(vm, core.val_as_bigint(v))))
+					end
+				else
+					local fb = core.val_as_f64_bits(v)
+					if op == comp.OP_INC then _push(vm, core.val_from_number_bits(rt.f64_add(fb, core.VAL_ONE_F64)))
+					else _push(vm, core.val_from_number_bits(rt.f64_sub(fb, core.VAL_ONE_F64)))
+					end
 				end
 			end
 		elseif op == comp.OP_SEQ then
@@ -2501,26 +2886,38 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			end
 		elseif op == comp.OP_LT or op == comp.OP_LE or op == comp.OP_GT or op == comp.OP_GE then
 			local b = _pop(vm); local a = _pop(vm)
-			local res: i32 = 0
-			local ok = true
-			if op == comp.OP_LT then
-				local r1, ok1 = obj.val_rel_lt(vm, a, b, true)
-				res = r1
-				ok = ok1
-			elseif op == comp.OP_GT then
-				local r1, ok1 = obj.val_rel_lt(vm, b, a, false)
-				res = r1
-				ok = ok1
-			elseif op == comp.OP_LE then
-				local r2, ok2 = obj.val_rel_lt(vm, b, a, false)
-				ok = ok2
-				if r2 == -1 then res = 1 else res = -1 end
+			if core.val_is_int32(a) and core.val_is_int32(b) then
+				local ia = core.val_as_i32(a)
+				local ib = core.val_as_i32(b)
+				local cmp = false
+				if op == comp.OP_LT then cmp = (ia < ib)
+				elseif op == comp.OP_LE then cmp = (ia <= ib)
+				elseif op == comp.OP_GT then cmp = (ia > ib)
+				else cmp = (ia >= ib)
+				end
+				_push(vm, core.val_from_bool(cmp))
 			else
-				local r2, ok2 = obj.val_rel_lt(vm, a, b, true)
-				ok = ok2
-				if r2 == -1 then res = 1 else res = -1 end
+				local res: i32 = 0
+				local ok = true
+				if op == comp.OP_LT then
+					local r1, ok1 = obj.val_rel_lt(vm, a, b, true)
+					res = r1
+					ok = ok1
+				elseif op == comp.OP_GT then
+					local r1, ok1 = obj.val_rel_lt(vm, b, a, false)
+					res = r1
+					ok = ok1
+				elseif op == comp.OP_LE then
+					local r2, ok2 = obj.val_rel_lt(vm, b, a, false)
+					ok = ok2
+					if r2 == -1 then res = 1 else res = -1 end
+				else
+					local r2, ok2 = obj.val_rel_lt(vm, a, b, true)
+					ok = ok2
+					if r2 == -1 then res = 1 else res = -1 end
+				end
+				if not ok then exc_hit = true else _push(vm, core.val_from_bool(res == 1)) end
 			end
-			if not ok then exc_hit = true else _push(vm, core.val_from_bool(res == 1)) end
 		elseif op == comp.OP_IN then
 			local r_v = _pop(vm); local l_v = _pop(vm)
 			if not core.val_is_obj(r_v) then
@@ -3291,6 +3688,15 @@ export function vm_eval(vm: *core.VmState, src_ptr: *const u8, src_len: u64, str
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION, core.STATUS_OOM
 	end
+	local stack_base = base_sp + proto.local_count
+	if not core.vm_ensure_stack(vm, stack_base + 64) then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.STATUS_OOM
+	end
+	for li in 0 ..< (proto.local_count as u64) do
+		vm.stack[(base_sp as u64) + li] = core.VAL_UNDEFINED
+	end
+	vm.stack_top = stack_base
 	local fr = &vm.frames[vm.frame_top as u64]
 	fr.func = 0 as *core.JsObject
 	fr.proto = proto
@@ -3301,7 +3707,9 @@ export function vm_eval(vm: *core.VmState, src_ptr: *const u8, src_len: u64, str
 	fr.pc = 0
 	fr.arg_base = base_sp
 	fr.call_base = base_sp
-	fr.stack_base = base_sp
+	fr.local_base = base_sp
+	fr.pad_l = 0
+	fr.stack_base = stack_base
 	fr.argc = 0
 	fr.completion_sp = base_cp
 	fr.flags = 0
