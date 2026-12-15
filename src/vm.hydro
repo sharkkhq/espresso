@@ -3513,10 +3513,12 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					if (cproto.flags & core.PROTO_ASYNC) ~= 0 then
 						if core.val_is_obj(vm.async_gen_proto.aux_val) then
 							clo.proto = core.val_as_obj(vm.async_gen_proto.aux_val)
+							clo.shape_id = 0
 						end
 					else
 						if core.val_is_obj(vm.gen_proto.aux_val) then
 							clo.proto = core.val_as_obj(vm.gen_proto.aux_val)
+							clo.shape_id = 0
 						end
 					end
 				end

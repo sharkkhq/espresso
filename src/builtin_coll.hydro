@@ -917,23 +917,25 @@ function _prom_enqueue_reaction(vm: *core.VmState, state: u32, child: *core.JsOb
 	core.gc_root_restore(vm, mark)
 end
 
-function _prom_trigger_reactions(vm: *core.VmState, pd: *core.JsPromiseData, state: u32, result: u64)
-	local r = pd.reactions
-	pd.reactions = 0 as *core.JsPromiseReaction
+function _prom_trigger_reactions(vm: *core.VmState, prom: *core.JsObject, pd: *core.JsPromiseData, state: u32, result: u64)
 	local inline_addr = (&pd.inline_rx) as u64
 	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, prom)
 	core.gc_root_push(vm, result)
+	local r = pd.reactions
 	while (r as u64) ~= 0 do
 		local nx = r.next
 		local ch_prom = r.child_prom
 		local on_f = r.on_fulfill
 		local on_r = r.on_reject
+		pd.reactions = nx
 		if (r as u64) ~= inline_addr then
 			core.raw_free(vm, r as *u8)
 		end
 		_prom_enqueue_reaction(vm, state, ch_prom, on_f, on_r, result)
 		r = nx
 	end
+	pd.reactions = 0 as *core.JsPromiseReaction
 	core.gc_root_restore(vm, mark)
 end
 
@@ -947,7 +949,7 @@ export function promise_reject_obj(vm: *core.VmState, prom: *core.JsObject, reas
 	end
 	pd.state = 2
 	pd.result = reason
-	_prom_trigger_reactions(vm, pd, 2, reason)
+	_prom_trigger_reactions(vm, prom, pd, 2, reason)
 end
 
 export function promise_resolve_obj(vm: *core.VmState, prom: *core.JsObject, val: u64)
@@ -995,7 +997,7 @@ export function promise_resolve_obj(vm: *core.VmState, prom: *core.JsObject, val
 	if pd.state == 0 then
 		pd.state = 1
 		pd.result = val
-		_prom_trigger_reactions(vm, pd, 1, val)
+		_prom_trigger_reactions(vm, prom, pd, 1, val)
 	end
 	core.gc_root_restore(vm, mark)
 end
@@ -3551,7 +3553,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 				local pv = obj.obj_get(vm, core.val_as_obj(nt), core.val_from_str(core.str_intern_cstr(vm, "prototype")), nt)
 				if pv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 				if core.val_is_obj(pv) then
-					prom.proto = core.val_as_obj(pv)
+					local _, _ = obj.obj_set_proto(vm, prom, core.val_as_obj(pv))
 				end
 			end
 		end

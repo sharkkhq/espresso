@@ -1988,7 +1988,7 @@ function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSel
 							local aop = code[apc as u64]
 							if aop == comp.OP_CALL then
 								local argc = _rd_u32(code, apc + 1)
-								if argc >= 1 and argc <= pr.local_count and argc == nargs then
+								if argc >= 1 and argc <= pr.param_count and argc == nargs then
 									key_val = kv
 									has_key = 1
 									cs_match[spc as u64] = apc
@@ -2027,15 +2027,25 @@ function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSel
 	local lex_idx = _find_global_lex(ge, key_str)
 	local gslot: i32 = -1
 	local ge_snap_cnt: u32 = 0
-	if lex_idx < 0 then
+	local gval: u64 = core.VAL_UNDEFINED
+	if lex_idx >= 0 then
+		gval = ge.slots[lex_idx as u64]
+	else
 		if lex_idx == -1 and (go as u64) ~= 0 then
 			gslot = obj.obj_find_own_prop(go, key_val)
 			if gslot < 0 then return false end
+			if (go.props[gslot as u64].attrs & ATTR_GET_REJECT) ~= 0 then return false end
+			gval = go.props[gslot as u64].val
 			ge_snap_cnt = ge.slot_count
 		else
 			return false
 		end
 	end
+	// Verify the resolved global actually refers to this function proto (avoids non-recursive deopt storm!)
+	if not core.val_is_obj(gval) then return false end
+	local gfn = core.val_as_obj(gval)
+	if gfn.gc.aux ~= core.CLS_FUNCTION or (gfn.aux_ptr as u64) == 0 then return false end
+	if (gfn.aux_ptr as *core.JsFuncData).proto ~= pr then return false end
 
 	// Pass 1d: Fixed-point computation of param_ro_i32 bitmask
 	local mask: u8 = 0

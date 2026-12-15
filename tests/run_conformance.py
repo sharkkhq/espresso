@@ -2640,6 +2640,44 @@ let infErr = "";
 try { inf(0); } catch (e) { infErr = e.name; }
 console.log("inf", infErr);
 """),
+    ("audit_i4_hardening", r"""
+// 1. Multi-reaction Promise GC stress during _prom_trigger_reactions
+let resFn;
+{
+  let p = new Promise(r => { resFn = r; });
+  p.then(() => {});
+  p.then((function(k) { return v => { console.log("p_ok:" + v + k.a); }; })({ a: ":live" }));
+}
+for (let i = 0; i < 3000; i++) ({ x: i });
+resFn("hello");
+let junk = [];
+for (let i = 0; i < 500; i++) junk.push(new Uint8Array(40).fill(0x41));
+
+// 2. Self-recursive extra arg > param_count must NOT overwrite local var slot
+function extraArg(n) {
+  var x;
+  if (n <= 0) return x;
+  return extraArg(n - 1, 999);
+}
+for (let i = 0; i < 50; i++) extraArg(2);
+console.log("extra", extraArg(2));
+
+// 3. Promise subclassing with inline-slot custom prototype + warmed PropIC
+function getThen(x) { return x.then; }
+for (let i = 0; i < 10; i++) getThen(new Promise(() => {}));
+const myProto = { then() { return 42; } };
+function Sub() {}
+Sub.prototype = myProto;
+const subP = Reflect.construct(Promise, [() => {}], Sub);
+console.log("sub_then", getThen(subP)());
+
+// 4. Non-recursive helper calling another global must NOT hit pure-self deopt storm
+function targetG(x) { return x * 2; }
+function helperH(x) { return targetG(x + 1); }
+let hSum = 0;
+for (let i = 0; i < 100; i++) hSum += helperH(i);
+console.log("helper_h", hSum);
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):
