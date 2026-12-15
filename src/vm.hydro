@@ -4666,6 +4666,14 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 		elseif op == comp.OP_VOID then
 			_pop(vm)
 			_push(vm, core.VAL_UNDEFINED)
+		elseif op == comp.OP_TO_NUMERIC then
+			local raw = _pop(vm)
+			if core.val_is_int32(raw) or core.val_is_bigint(raw) then
+				_push(vm, raw)
+			else
+				local v = obj.val_to_numeric(vm, raw)
+				if v == core.VAL_EXCEPTION then exc_hit = true else _push(vm, v) end
+			end
 		elseif op == comp.OP_INC or op == comp.OP_DEC then
 			local raw = _pop(vm)
 			if core.val_is_int32(raw) then

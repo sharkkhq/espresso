@@ -1079,9 +1079,9 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 	// TypedArray exotic integer-indexed elements
 	if obj.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
 		local ks = core.val_as_str(key)
-		local tidx = jstr.str_to_array_index(ks)
-		if tidx ~= jstr.ARRAY_IDX_NONE then
-			if tidx < obj.array_length then
+		local cni, tidx = _canonical_numeric_index_string(vm, ks)
+		if cni ~= CNI_NONE then
+			if _ta_is_valid_int_index(obj, cni, tidx) then
 				out.key = key
 				out.val = _ta_read_elem(vm, obj, tidx)
 				out.setter = core.VAL_UNDEFINED
@@ -1318,6 +1318,34 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 			end
 		end
 		return true, true
+	end
+
+	// TypedArray exotic [[DefineOwnProperty]] (ECMA-262 §10.4.5.3)
+	if obj.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
+		local cni, tidx = _canonical_numeric_index_string(vm, core.val_as_str(key))
+		if cni ~= CNI_NONE then
+			if not _ta_is_valid_int_index(obj, cni, tidx) then
+				return false, true
+			end
+			if (mask & (DESC_HAS_GET | DESC_HAS_SET)) ~= 0 then
+				return false, true
+			end
+			if (mask & DESC_HAS_CONFIGURABLE) ~= 0 and (attrs & core.ATTR_CONFIGURABLE) == 0 then
+				return false, true
+			end
+			if (mask & DESC_HAS_ENUMERABLE) ~= 0 and (attrs & core.ATTR_ENUMERABLE) == 0 then
+				return false, true
+			end
+			if (mask & DESC_HAS_WRITABLE) ~= 0 and (attrs & core.ATTR_WRITABLE) == 0 then
+				return false, true
+			end
+			if (mask & DESC_HAS_VALUE) ~= 0 then
+				if not _ta_write_elem_cni(vm, obj, cni, tidx, val) then
+					return false, false
+				end
+			end
+			return true, true
+		end
 	end
 
 	// Array exotic `length` handling
@@ -1639,6 +1667,12 @@ export function obj_has_prop(vm: *core.VmState, obj: *core.JsObject, key: u64): 
 			end
 			return val_to_boolean(res), true
 		end
+		if cur.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
+			local cni, tidx = _canonical_numeric_index_string(vm, core.val_as_str(key))
+			if cni ~= CNI_NONE then
+				return _ta_is_valid_int_index(cur, cni, tidx), true
+			end
+		end
 		local found, ok = obj_get_own_prop(vm, cur, key, &desc)
 		if not ok then
 			return false, false
@@ -1699,6 +1733,15 @@ export function obj_get(vm: *core.VmState, obj: *core.JsObject, key: u64, receiv
 			core.gc_root_restore(vm, mark)
 			return res
 		end
+		if cur.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
+			local cni, tidx = _canonical_numeric_index_string(vm, core.val_as_str(key))
+			if cni ~= CNI_NONE then
+				if _ta_is_valid_int_index(cur, cni, tidx) then
+					return _ta_read_elem(vm, cur, tidx)
+				end
+				return core.VAL_UNDEFINED
+			end
+		end
 		local found, ok = obj_get_own_prop(vm, cur, key, &desc)
 		if not ok then
 			return core.VAL_EXCEPTION
@@ -1728,9 +1771,14 @@ export function obj_set(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u
 		core.gc_root_restore(vm, lmark)
 	end
 	if obj.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
-		local tidx = jstr.str_to_array_index(core.val_as_str(key))
-		if tidx ~= jstr.ARRAY_IDX_NONE then
-			return _ta_write_elem(vm, obj, tidx, val)
+		local cni, tidx = _canonical_numeric_index_string(vm, core.val_as_str(key))
+		if cni ~= CNI_NONE then
+			if receiver == core.val_from_obj(obj) then
+				return _ta_write_elem_cni(vm, obj, cni, tidx, val)
+			end
+			if not _ta_is_valid_int_index(obj, cni, tidx) then
+				return true
+			end
 		end
 	end
 	local mark = core.gc_root_mark(vm)
@@ -1780,6 +1828,15 @@ export function obj_set(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u
 				return false
 			end
 			return true
+		end
+		if cur ~= obj and cur.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
+			local cni, tidx = _canonical_numeric_index_string(vm, core.val_as_str(key))
+			if cni ~= CNI_NONE then
+				if not _ta_is_valid_int_index(cur, cni, tidx) then
+					core.gc_root_restore(vm, mark)
+					return true
+				end
+			end
 		end
 		local f, ok = obj_get_own_prop(vm, cur, key, &desc)
 		if not ok then
@@ -1915,6 +1972,21 @@ export function obj_delete(vm: *core.VmState, obj: *core.JsObject, key: u64, str
 			return false, false
 		end
 		return b, true
+	end
+
+	// TypedArray exotic [[Delete]] (ECMA-262 §10.4.5.6)
+	if obj.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
+		local cni, tidx = _canonical_numeric_index_string(vm, core.val_as_str(key))
+		if cni ~= CNI_NONE then
+			if not _ta_is_valid_int_index(obj, cni, tidx) then
+				return true, true
+			end
+			if strict then
+				throw_type_error(vm, "Cannot delete property of a TypedArray")
+				return false, false
+			end
+			return false, true
+		end
 	end
 
 	// Array `length` is non-configurable
@@ -2179,16 +2251,23 @@ export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: 
 
 	// TypedArray exotic integer indices
 	if obj.gc.aux == core.CLS_TYPEDARRAY and obj.array_length > 0 then
-		for i in 0 ..< (obj.array_length as u64) do
-			if idx_len >= idx_cap then
-				local nc = idx_cap * 2
-				local np = core.raw_realloc(vm, idx_arr as *u8, (idx_cap as u64) * 4, (nc as u64) * 4) as *u32
-				if (np as u64) == 0 then break end
-				idx_arr = np
-				idx_cap = nc
+		local ta_ab = obj.aux_ptr as *core.JsObject
+		local ta_abd = 0 as *core.JsArrayBufData
+		if (ta_ab as u64) ~= 0 then
+			ta_abd = ta_ab.aux_ptr as *core.JsArrayBufData
+		end
+		if (ta_abd as u64) ~= 0 and ta_abd.detached == 0 then
+			for i in 0 ..< (obj.array_length as u64) do
+				if idx_len >= idx_cap then
+					local nc = idx_cap * 2
+					local np = core.raw_realloc(vm, idx_arr as *u8, (idx_cap as u64) * 4, (nc as u64) * 4) as *u32
+					if (np as u64) == 0 then break end
+					idx_arr = np
+					idx_cap = nc
+				end
+				idx_arr[idx_len as u64] = i as u32
+				idx_len += 1
 			end
-			idx_arr[idx_len as u64] = i as u32
-			idx_len += 1
 		end
 	end
 
@@ -2288,6 +2367,62 @@ export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: 
 end
 
 // ---- TypedArray Exotic Element Read/Write Helpers (for obj_get_own_prop / obj_set) ----
+
+const CNI_NONE:        u32 = 0
+const CNI_INVALID_INT: u32 = 1
+const CNI_VALID_INT:   u32 = 2
+
+// ECMA-262 §7.1.21 CanonicalNumericIndexString(argument)
+// Returns (CNI_NONE | CNI_INVALID_INT | CNI_VALID_INT, idx_u32)
+function _canonical_numeric_index_string(vm: *core.VmState, ks: *core.JsString): (u32, u32)
+	if ks.len == 0 then
+		return CNI_NONE, 0
+	end
+	local c0 = core.str_code_unit(ks, 0)
+	// Only strings starting with '0'..'9', '-', 'I', 'N' can be canonical numeric strings
+	if not ((c0 >= 0x30 and c0 <= 0x39) or c0 == 0x2D or c0 == 0x49 or c0 == 0x4E) then
+		return CNI_NONE, 0
+	end
+	if ks.len == 2 and c0 == 0x2D and core.str_code_unit(ks, 1) == 0x30 then
+		return CNI_INVALID_INT, 0
+	end
+	local aidx = jstr.str_to_array_index(ks)
+	if aidx ~= jstr.ARRAY_IDX_NONE then
+		return CNI_VALID_INT, aidx
+	end
+	local nb = jstr.str_to_number_bits(ks)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_str(vm, ks)
+	local back = jstr.num_val_to_str(vm, core.val_from_number_bits(nb))
+	local eq = ((back as u64) ~= 0) and core.str_eq(ks, back)
+	core.gc_root_restore(vm, mark)
+	if eq then
+		return CNI_INVALID_INT, 0
+	end
+	return CNI_NONE, 0
+end
+
+function _ta_is_valid_int_index(ta: *core.JsObject, cni_kind: u32, idx: u32): bool
+	if cni_kind ~= CNI_VALID_INT then
+		return false
+	end
+	if idx >= ta.array_length then
+		return false
+	end
+	local ab_obj = ta.aux_ptr as *core.JsObject
+	if (ab_obj as u64) == 0 then
+		return false
+	end
+	local abd = ab_obj.aux_ptr as *core.JsArrayBufData
+	if (abd as u64) == 0 or abd.detached ~= 0 then
+		return false
+	end
+	local bpe = _ta_bpe(ta.priv_aux) as u64
+	if (ta.elem_cap as u64) + ((idx as u64) + 1) * bpe > abd.byte_len then
+		return false
+	end
+	return true
+end
 
 function _ta_bpe(kind: u32): u32
 	if kind <= 2 then return 1 end
@@ -2403,7 +2538,7 @@ function _ta_read_elem(vm: *core.VmState, ta: *core.JsObject, idx: u32): u64
 	return core.val_from_bigint(bi.bigint_from_u64(vm, uv))
 end
 
-function _ta_write_elem(vm: *core.VmState, ta: *core.JsObject, idx: u32, val: u64): bool
+function _ta_write_elem_cni(vm: *core.VmState, ta: *core.JsObject, cni_kind: u32, idx: u32, val: u64): bool
 	local kind = ta.priv_aux
 	if kind >= 10 then
 		local prim = val_to_primitive(vm, val, HINT_NUMBER)
@@ -2423,25 +2558,21 @@ function _ta_write_elem(vm: *core.VmState, ta: *core.JsObject, idx: u32, val: u6
 			return false
 		end
 		if (bv as u64) == 0 then return false end
-		if idx >= ta.array_length then return true end
+		if not _ta_is_valid_int_index(ta, cni_kind, idx) then return true end
 		local ab_obj = ta.aux_ptr as *core.JsObject
 		local abd = ab_obj.aux_ptr as *core.JsArrayBufData
-		if (abd as u64) == 0 or abd.detached ~= 0 then return true end
 		local boff = (ta.elem_cap as u64) + (idx as u64) * 8
-		if boff + 8 > abd.byte_len then return true end
 		local ptr = ((abd.bytes as u64) + boff) as *u8
 		_ta_write_u64_le(ptr, bi.bigint_to_u64(bv))
 		return true
 	end
 	local nb, ok = val_to_number_bits(vm, val)
 	if not ok then return false end
-	if idx >= ta.array_length then return true end
+	if not _ta_is_valid_int_index(ta, cni_kind, idx) then return true end
 	local ab_obj = ta.aux_ptr as *core.JsObject
 	local abd = ab_obj.aux_ptr as *core.JsArrayBufData
-	if (abd as u64) == 0 or abd.detached ~= 0 then return true end
 	local bpe = _ta_bpe(kind) as u64
 	local boff = (ta.elem_cap as u64) + (idx as u64) * bpe
-	if boff + bpe > abd.byte_len then return true end
 	local ptr = ((abd.bytes as u64) + boff) as *u8
 	if kind == 0 or kind == 1 then
 		ptr[0] = (f64_to_uint32(nb) & 0xFF) as u8
@@ -2459,6 +2590,28 @@ function _ta_write_elem(vm: *core.VmState, ta: *core.JsObject, idx: u32, val: u6
 		_ta_write_u64_le(ptr, nb)
 	end
 	return true
+end
+
+// Reflect.set helper for CLS_TYPEDARRAY:
+// Returns (status: 0=not handled, 1=handled & returned true, 2=exception)
+export function obj_ta_reflect_set(vm: *core.VmState, target: *core.JsObject, key: u64, val: u64, receiver: u64): u32
+	if target.gc.aux ~= core.CLS_TYPEDARRAY or not core.val_is_str(key) then
+		return 0
+	end
+	local cni, tidx = _canonical_numeric_index_string(vm, core.val_as_str(key))
+	if cni == CNI_NONE then
+		return 0
+	end
+	if receiver == core.val_from_obj(target) then
+		if not _ta_write_elem_cni(vm, target, cni, tidx, val) then
+			return 2
+		end
+		return 1
+	end
+	if not _ta_is_valid_int_index(target, cni, tidx) then
+		return 1
+	end
+	return 0
 end
 
 // IsExtensible / Freeze / Seal / PreventExtensions (with Proxy trap support)

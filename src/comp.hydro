@@ -189,6 +189,7 @@ export const OP_TO_PROP_KEY:       u8 = 150 // val -> ToPropertyKey(val) (comput
 export const OP_RESOLVE_WITH_REF:  u8 = 151 // u32 name_const -> with_obj_or_null, cur_val
 export const OP_SET_WITH_REF:      u8 = 152 // u32 name_const, u8 strict: with_obj_or_null, val -> val
 export const OP_ASYNC_ITER_CLOSE_ABRUPT: u8 = 153 // iter -> (pops & async-closes; awaits return(), swallows exc if COMP_THROW)
+export const OP_TO_NUMERIC:        u8 = 154 // val -> ToNumeric(val) (for postfix ++/--)
 
 // ---- Variable Bind Flags ----
 export const BIND_CONST: u8 = 1
@@ -2866,7 +2867,7 @@ function _compile_expr(cs: *CompState, id: u32)
 			if sl >= 0 then
 				_emit_get_local(cs, sl as u32)
 				if not is_pre then
-					_emit_u8(cs, OP_POS)
+					_emit_u8(cs, OP_TO_NUMERIC)
 					_emit_u8(cs, OP_DUP)
 				end
 				if is_inc then _emit_u8(cs, OP_INC) else _emit_u8(cs, OP_DEC) end
@@ -2879,7 +2880,7 @@ function _compile_expr(cs: *CompState, id: u32)
 				local kc = _add_str_const(cs, arg.str_val)
 				_emit_get_var_env(cs, kc)
 				if not is_pre then
-					_emit_u8(cs, OP_POS) // ToNumeric/old value!
+					_emit_u8(cs, OP_TO_NUMERIC) // ToNumeric/old value!
 					_emit_u8(cs, OP_DUP)
 				end
 				if is_inc then _emit_u8(cs, OP_INC) else _emit_u8(cs, OP_DEC) end
@@ -2901,7 +2902,7 @@ function _compile_expr(cs: *CompState, id: u32)
 					if is_inc then _emit_u8(cs, OP_INC) else _emit_u8(cs, OP_DEC) end
 					_emit_u8(cs, OP_PRIV_SET)
 				else
-					_emit_u8(cs, OP_POS)      // obj, sym, old
+					_emit_u8(cs, OP_TO_NUMERIC) // obj, sym, old
 					_emit_u8(cs, OP_ROT3)     // old, obj, sym
 					_emit_u8(cs, OP_OVER3)    // old, obj, sym, old
 					if is_inc then _emit_u8(cs, OP_INC) else _emit_u8(cs, OP_DEC) end
@@ -2917,7 +2918,7 @@ function _compile_expr(cs: *CompState, id: u32)
 					_emit_u8(cs, OP_SET_ELEM)
 					_emit_u8(cs, cs.strict as u8)
 				else
-					_emit_u8(cs, OP_POS)      // obj, key, old
+					_emit_u8(cs, OP_TO_NUMERIC) // obj, key, old
 					_emit_u8(cs, OP_ROT3)     // old, obj, key
 					_emit_u8(cs, OP_OVER3)    // old, obj, key, old
 					if is_inc then _emit_u8(cs, OP_INC) else _emit_u8(cs, OP_DEC) end
@@ -2933,7 +2934,7 @@ function _compile_expr(cs: *CompState, id: u32)
 					if is_inc then _emit_u8(cs, OP_INC) else _emit_u8(cs, OP_DEC) end
 					_emit_set_prop(cs, kc, cs.strict as u8)
 				else
-					_emit_u8(cs, OP_POS)  // obj, old
+					_emit_u8(cs, OP_TO_NUMERIC) // obj, old
 					_emit_u8(cs, OP_DUP)  // obj, old, old
 					_emit_u8(cs, OP_ROT3) // old, obj, old
 					if is_inc then _emit_u8(cs, OP_INC) else _emit_u8(cs, OP_DEC) end // old, obj, new

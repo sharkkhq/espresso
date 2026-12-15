@@ -86,6 +86,8 @@ export const NAT_ITER_P_GET_CTOR:     u32 = 380
 export const NAT_ITER_P_SET_CTOR:     u32 = 381
 export const NAT_ITER_P_CHUNKS:       u32 = 382
 export const NAT_ITER_P_WINDOWS:      u32 = 383
+export const NAT_ITER_P_INCLUDES:     u32 = 384
+export const NAT_ITER_P_JOIN:         u32 = 385
 
 // Internal constants
 const MAX_SAFE_INT:      i64 = 9007199254740991
@@ -482,6 +484,40 @@ function _iter_step(vm: *core.VmState, iter_val: u64, next_fn: u64): (u64, i32)
 		return core.VAL_UNDEFINED, -1
 	end
 	return val, 1
+end
+
+// Steps iterator and checks .done ONLY (never reads .value) — for drop() and includes() skipping
+// Returns status: 1 = not done, 0 = done, -1 = exception
+function _iter_step_done_only(vm: *core.VmState, iter_val: u64, next_fn: u64): i32
+	if not obj.val_is_callable(next_fn) then
+		obj.throw_type_error(vm, "Iterator next is not callable")
+		return -1
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, iter_val)
+	core.gc_root_push(vm, next_fn)
+	local res = core.vm_call(vm, next_fn, iter_val, 0 as *u64, 0)
+	if res == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return -1
+	end
+	if not core.val_is_obj(res) then
+		obj.throw_type_error(vm, "Iterator result is not an object")
+		core.gc_root_restore(vm, mark)
+		return -1
+	end
+	core.gc_root_push(vm, res)
+	local robj = core.val_as_obj(res)
+	local dkey = core.val_from_str(core.str_intern_cstr(vm, "done"))
+	local done_v = obj.obj_get(vm, robj, dkey, res)
+	core.gc_root_restore(vm, mark)
+	if done_v == core.VAL_EXCEPTION then
+		return -1
+	end
+	if obj.val_to_boolean(done_v) then
+		return 0
+	end
+	return 1
 end
 
 function _iter_close(vm: *core.VmState, iter_val: u64, is_abrupt: bool): bool
@@ -3130,8 +3166,23 @@ function _arr_iter_next(vm: *core.VmState, this_val: u64): u64
 	core.gc_root_push_obj(vm, it)
 	local target = core.val_as_obj(it.aux_val)
 	local idx = it.array_length as i64
-	local len, lok = _get_length(vm, target)
-	if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+	local len: i64 = 0
+	if target.gc.aux == core.CLS_TYPEDARRAY then
+		local ab_obj = target.aux_ptr as *core.JsObject
+		local abd = 0 as *core.JsArrayBufData
+		if (ab_obj as u64) ~= 0 then
+			abd = ab_obj.aux_ptr as *core.JsArrayBufData
+		end
+		if (abd as u64) == 0 or abd.detached ~= 0 then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "Cannot iterate a detached TypedArray")
+		end
+		len = target.array_length as i64
+	else
+		local l2, lok = _get_length(vm, target)
+		if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		len = l2
+	end
 	if idx >= len then
 		it.priv_aux = it.priv_aux | ARR_ITER_DONE
 		it.aux_val = core.VAL_UNDEFINED
@@ -3461,7 +3512,7 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 				rem -= 1
 				st.elems[3] = core.val_from_i64(rem)
 			end
-			local _, status = _iter_step(vm, underlying, next_fn)
+			local status = _iter_step_done_only(vm, underlying, next_fn)
 			if status < 0 then
 				st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
 				core.gc_root_restore(vm, mark)
@@ -3744,42 +3795,64 @@ function _iter_helper_return(vm: *core.VmState, this_val: u64): u64
 end
 
 function _iter_p_lazy_cb(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, kind: u32): u64
+	if not core.val_is_obj(this_val) then
+		return obj.throw_type_error(vm, "Iterator helper requires an object receiver")
+	end
 	local cb = _arg(argv, argc, 0)
+	if not obj.val_is_callable(cb) then
+		obj.throw_type_error(vm, "Iterator helper callback is not callable")
+		_iter_close(vm, this_val, true)
+		return core.VAL_EXCEPTION
+	end
 	local underlying, next_fn = _iter_get_direct(vm, this_val)
 	if underlying == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
-	if not obj.val_is_callable(cb) then
-		_iter_close(vm, underlying, false)
-		return obj.throw_type_error(vm, "Iterator helper callback is not callable")
-	end
 	return _iter_helper_create(vm, kind, underlying, next_fn, cb)
 end
 
 function _iter_p_lazy_limit(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, kind: u32): u64
-	local underlying, next_fn = _iter_get_direct(vm, this_val)
-	if underlying == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+	if not core.val_is_obj(this_val) then
+		return obj.throw_type_error(vm, "Iterator helper requires an object receiver")
+	end
 	local mark = core.gc_root_mark(vm)
-	core.gc_root_push(vm, underlying)
-	core.gc_root_push(vm, next_fn)
+	core.gc_root_push(vm, this_val)
 	local nb, nok = obj.val_to_number_bits(vm, _arg(argv, argc, 0))
 	if not nok then
-		_iter_close(vm, underlying, true)
+		_iter_close(vm, this_val, true)
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
-	if nb == core.VAL_NAN or rt.f64_cmp_lt(nb, core.VAL_POS_ZERO) then
-		_iter_close(vm, underlying, false)
+	if nb == core.VAL_NAN then
+		obj.throw_range_error(vm, "Iterator limit must be a non-negative integer or Infinity")
+		_iter_close(vm, this_val, true)
 		core.gc_root_restore(vm, mark)
-		return obj.throw_range_error(vm, "Iterator limit must be a non-negative integer or Infinity")
+		return core.VAL_EXCEPTION
+	end
+	if nb ~= core.VAL_POS_INF and rt.f64_cmp_ge(nb, F64_TWO_53) then
+		obj.throw_range_error(vm, "Iterator limit must be a non-negative integer or Infinity")
+		_iter_close(vm, this_val, true)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
 	end
 	local lim_val = core.VAL_POS_INF
 	if nb ~= core.VAL_POS_INF then
 		local li, lok = _to_integer_or_infinity(vm, nb)
 		if not lok then
-			_iter_close(vm, underlying, true)
+			_iter_close(vm, this_val, true)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if li < 0 then
+			obj.throw_range_error(vm, "Iterator limit must be a non-negative integer or Infinity")
+			_iter_close(vm, this_val, true)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
 		lim_val = core.val_from_i64(li)
+	end
+	local underlying, next_fn = _iter_get_direct(vm, this_val)
+	if underlying == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
 	end
 	local res = _iter_helper_create(vm, kind, underlying, next_fn, lim_val)
 	core.gc_root_restore(vm, mark)
@@ -3904,13 +3977,17 @@ function _iter_p_to_array(vm: *core.VmState, this_val: u64): u64
 end
 
 function _iter_p_for_each(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
-	local underlying, next_fn = _iter_get_direct(vm, this_val)
-	if underlying == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+	if not core.val_is_obj(this_val) then
+		return obj.throw_type_error(vm, "Iterator helper requires an object receiver")
+	end
 	local cb = _arg(argv, argc, 0)
 	if not obj.val_is_callable(cb) then
-		_iter_close(vm, underlying, false)
-		return obj.throw_type_error(vm, "Iterator.prototype.forEach callback is not callable")
+		obj.throw_type_error(vm, "Iterator.prototype.forEach callback is not callable")
+		_iter_close(vm, this_val, true)
+		return core.VAL_EXCEPTION
 	end
+	local underlying, next_fn = _iter_get_direct(vm, this_val)
+	if underlying == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, underlying)
 	core.gc_root_push(vm, next_fn)
@@ -3936,13 +4013,17 @@ function _iter_p_for_each(vm: *core.VmState, this_val: u64, argv: *u64, argc: u3
 end
 
 function _iter_p_reduce(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
-	local underlying, next_fn = _iter_get_direct(vm, this_val)
-	if underlying == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+	if not core.val_is_obj(this_val) then
+		return obj.throw_type_error(vm, "Iterator helper requires an object receiver")
+	end
 	local cb = _arg(argv, argc, 0)
 	if not obj.val_is_callable(cb) then
-		_iter_close(vm, underlying, false)
-		return obj.throw_type_error(vm, "Iterator.prototype.reduce callback is not callable")
+		obj.throw_type_error(vm, "Iterator.prototype.reduce callback is not callable")
+		_iter_close(vm, this_val, true)
+		return core.VAL_EXCEPTION
 	end
+	local underlying, next_fn = _iter_get_direct(vm, this_val)
+	if underlying == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, underlying)
 	core.gc_root_push(vm, next_fn)
@@ -3987,13 +4068,17 @@ end
 
 // mode: 0=some, 1=every, 2=find
 function _iter_p_search(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, mode: u32): u64
-	local underlying, next_fn = _iter_get_direct(vm, this_val)
-	if underlying == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+	if not core.val_is_obj(this_val) then
+		return obj.throw_type_error(vm, "Iterator helper requires an object receiver")
+	end
 	local cb = _arg(argv, argc, 0)
 	if not obj.val_is_callable(cb) then
-		_iter_close(vm, underlying, false)
-		return obj.throw_type_error(vm, "Iterator helper predicate is not callable")
+		obj.throw_type_error(vm, "Iterator helper predicate is not callable")
+		_iter_close(vm, this_val, true)
+		return core.VAL_EXCEPTION
 	end
+	local underlying, next_fn = _iter_get_direct(vm, this_val)
+	if underlying == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, underlying)
 	core.gc_root_push(vm, next_fn)
@@ -4044,6 +4129,182 @@ function _iter_p_search(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 	if mode == 0 then return core.VAL_FALSE end
 	if mode == 1 then return core.VAL_TRUE end
 	return core.VAL_UNDEFINED
+end
+
+function _iter_p_includes(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
+	if not core.val_is_obj(this_val) then
+		return obj.throw_type_error(vm, "Iterator.prototype.includes requires an object receiver")
+	end
+	local search = _arg(argv, argc, 0)
+	local skipped_arg = _arg(argv, argc, 1)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, this_val)
+	core.gc_root_push(vm, search)
+
+	local to_skip: i64 = 0
+	if skipped_arg ~= core.VAL_UNDEFINED then
+		if not core.val_is_number(skipped_arg) then
+			obj.throw_type_error(vm, "Iterator.prototype.includes skippedElements must be a number")
+			_iter_close(vm, this_val, true)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if core.val_is_int32(skipped_arg) then
+			local iv = core.val_as_i32(skipped_arg) as i64
+			if iv < 0 then
+				obj.throw_range_error(vm, "Iterator.prototype.includes skippedElements must be non-negative")
+				_iter_close(vm, this_val, true)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			to_skip = iv
+		else
+			if skipped_arg == core.VAL_NAN then
+				obj.throw_type_error(vm, "Iterator.prototype.includes skippedElements must be an integral number or Infinity")
+				_iter_close(vm, this_val, true)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			elseif skipped_arg == core.VAL_POS_INF then
+				to_skip = INF_SENTINEL
+			elseif skipped_arg == core.VAL_NEG_INF then
+				obj.throw_range_error(vm, "Iterator.prototype.includes skippedElements must be non-negative")
+				_iter_close(vm, this_val, true)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			else
+				local tr = rt.f64_trunc(skipped_arg)
+				if not rt.f64_cmp_eq(tr, skipped_arg) then
+					obj.throw_type_error(vm, "Iterator.prototype.includes skippedElements must be an integral number")
+					_iter_close(vm, this_val, true)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if rt.f64_cmp_lt(skipped_arg, core.VAL_POS_ZERO) or rt.f64_cmp_ge(skipped_arg, F64_TWO_53) then
+					obj.throw_range_error(vm, "Iterator.prototype.includes skippedElements out of range")
+					_iter_close(vm, this_val, true)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				to_skip = rt.f64_to_i64(skipped_arg)
+			end
+		end
+	end
+
+	local underlying, next_fn = _iter_get_direct(vm, this_val)
+	if underlying == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push(vm, underlying)
+	core.gc_root_push(vm, next_fn)
+
+	while to_skip > 0 do
+		local st = _iter_step_done_only(vm, underlying, next_fn)
+		if st < 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if st == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_FALSE
+		end
+		if to_skip < INF_SENTINEL then
+			to_skip -= 1
+		end
+	end
+
+	while true do
+		local val, st = _iter_step(vm, underlying, next_fn)
+		if st < 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if st == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_FALSE
+		end
+		if obj.val_same_value_zero(val, search) then
+			if not _iter_close(vm, underlying, false) then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			core.gc_root_restore(vm, mark)
+			return core.VAL_TRUE
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	return core.VAL_FALSE
+end
+
+function _iter_p_join(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
+	if not core.val_is_obj(this_val) then
+		return obj.throw_type_error(vm, "Iterator.prototype.join requires an object receiver")
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, this_val)
+	local sep_arg = _arg(argv, argc, 0)
+	local sep = core.str_intern_cstr(vm, ",")
+	if sep_arg ~= core.VAL_UNDEFINED then
+		sep = obj.val_to_string(vm, sep_arg)
+		if (sep as u64) == 0 then
+			_iter_close(vm, this_val, true)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+	end
+	core.gc_root_push_str(vm, sep)
+
+	local underlying, next_fn = _iter_get_direct(vm, this_val)
+	if underlying == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push(vm, underlying)
+	core.gc_root_push(vm, next_fn)
+
+	local acc = jstr.str_empty(vm)
+	core.gc_root_push_str(vm, acc)
+	local acc_slot = (vm.root_len - 1) as u64
+	local first = true
+	while true do
+		local val, st = _iter_step(vm, underlying, next_fn)
+		if st < 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if st == 0 then
+			break
+		end
+		if not first and sep.len > 0 then
+			acc = jstr.str_concat(vm, acc, sep)
+			if (acc as u64) == 0 then
+				_iter_close(vm, underlying, true)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			vm.roots[acc_slot] = core.val_from_str(acc)
+		end
+		first = false
+		if val ~= core.VAL_UNDEFINED and val ~= core.VAL_NULL then
+			local part = obj.val_to_string(vm, val)
+			if (part as u64) == 0 then
+				_iter_close(vm, underlying, true)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if part.len > 0 then
+				acc = jstr.str_concat(vm, acc, part)
+				if (acc as u64) == 0 then
+					_iter_close(vm, underlying, true)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				vm.roots[acc_slot] = core.val_from_str(acc)
+			end
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	return core.val_from_str(acc)
 end
 
 // ============================================================================
@@ -4195,6 +4456,8 @@ export function init_builtin_arr(vm: *core.VmState)
 	_add_method(vm, vm.iter_proto, "find", NAT_ITER_P_FIND, 1)
 	_add_method(vm, vm.iter_proto, "chunks", NAT_ITER_P_CHUNKS, 1)
 	_add_method(vm, vm.iter_proto, "windows", NAT_ITER_P_WINDOWS, 1)
+	_add_method(vm, vm.iter_proto, "includes", NAT_ITER_P_INCLUDES, 1)
+	_add_method(vm, vm.iter_proto, "join", NAT_ITER_P_JOIN, 1)
 
 	// ---- 3. Sub-prototypes (%ArrayIteratorPrototype%, %IteratorHelperPrototype%, %WrapForValidIteratorPrototype%) ----
 	local arr_iter_proto = obj.obj_new(vm, vm.iter_proto)
@@ -4400,6 +4663,10 @@ export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val
 		return _iter_p_chunks_or_windows(vm, this_val, argv, argc, false)
 	elseif native_id == NAT_ITER_P_WINDOWS then
 		return _iter_p_chunks_or_windows(vm, this_val, argv, argc, true)
+	elseif native_id == NAT_ITER_P_INCLUDES then
+		return _iter_p_includes(vm, this_val, argv, argc)
+	elseif native_id == NAT_ITER_P_JOIN then
+		return _iter_p_join(vm, this_val, argv, argc)
 	elseif native_id == NAT_ITER_HELPER_NEXT then
 		return _iter_helper_next(vm, this_val)
 	elseif native_id == NAT_ITER_HELPER_RETURN then

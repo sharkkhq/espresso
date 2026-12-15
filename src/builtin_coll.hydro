@@ -1558,6 +1558,17 @@ function _reflect_set(vm: *core.VmState, target: *core.JsObject, key: u64, val: 
 	core.gc_root_push(vm, val)
 	core.gc_root_push(vm, receiver)
 
+	if target.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
+		local ta_st = obj.obj_ta_reflect_set(vm, target, key, val, receiver)
+		if ta_st == 1 then
+			core.gc_root_restore(vm, mark)
+			return true, true
+		elseif ta_st == 2 then
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+	end
+
 	local cur = target
 	local desc: core.PropEntry
 	local found = false
@@ -1597,6 +1608,16 @@ function _reflect_set(vm: *core.VmState, target: *core.JsObject, key: u64, val: 
 				return false, false
 			end
 			return obj.val_to_boolean(pres), true
+		end
+		if cur ~= target and cur.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
+			local ta_st = obj.obj_ta_reflect_set(vm, cur, key, val, receiver)
+			if ta_st == 1 then
+				core.gc_root_restore(vm, mark)
+				return true, true
+			elseif ta_st == 2 then
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
 		end
 		local f, ok = obj.obj_get_own_prop(vm, cur, key, &desc)
 		if not ok then

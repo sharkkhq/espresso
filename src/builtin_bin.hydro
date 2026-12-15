@@ -153,6 +153,7 @@ export const NAT_TA_P_TO_STR_TAG:      u32 = 632
 export const NAT_TA_SUPER_CTOR:        u32 = 633
 export const NAT_TA_SPECIES:           u32 = 634
 export const NAT_AB_SPECIES:           u32 = 635
+export const NAT_TA_P_TO_LOCALE_STR:   u32 = 636
 
 region text
 
@@ -441,11 +442,15 @@ export function ab_alloc_ext(vm: *core.VmState, byte_len: u64, max_len: u64, res
 end
 
 function _ab_alloc(vm: *core.VmState, byte_len: u64, max_len: u64, resizable: bool, shared: bool): *core.JsObject
+	if byte_len > 0x7FFFFFFF or max_len > 0x7FFFFFFF then
+		return 0 as *core.JsObject
+	end
 	local mark = core.gc_root_mark(vm)
 	local raw = 0 as *u8
 	if byte_len > 0 then
 		raw = core.raw_alloc(vm, byte_len)
 		if (raw as u64) == 0 then
+			vm.oom_flag = 0
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsObject
 		end
@@ -553,16 +558,31 @@ function _ab_ctor_impl(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: u32, s
 			max_len = mlen
 		end
 	end
-	local ab = _ab_alloc(vm, blen, max_len, resizable, shared)
-	if (ab as u64) == 0 then
-		return obj.throw_range_error(vm, "ArrayBuffer allocation failed")
-	end
 	local mark = core.gc_root_mark(vm)
-	core.gc_root_push_obj(vm, ab)
-	local proto, ok_p = obj.proto_from_new_target(vm, ab.proto)
+	local def_proto = vm.ab_proto
+	if shared then
+		local sab_v = obj.obj_get(vm, vm.global_obj, core.val_from_str(core.str_intern_cstr(vm, "SharedArrayBuffer")), core.val_from_obj(vm.global_obj))
+		if core.val_is_obj(sab_v) then
+			local sab_p = obj.obj_get(vm, core.val_as_obj(sab_v), core.val_from_str(core.str_intern_cstr(vm, "prototype")), sab_v)
+			if core.val_is_obj(sab_p) then
+				def_proto = core.val_as_obj(sab_p)
+			end
+		end
+	end
+	local proto, ok_p = obj.proto_from_new_target(vm, def_proto)
+	if not ok_p then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, proto)
+	local ab = _ab_alloc(vm, blen, max_len, resizable, shared)
 	core.gc_root_restore(vm, mark)
-	if not ok_p then return core.VAL_EXCEPTION end
-	if proto ~= ab.proto then local _, _ = obj.obj_set_proto(vm, ab, proto) end
+	if (ab as u64) == 0 then
+		return obj.throw_range_error(vm, "Array buffer allocation failed")
+	end
+	if proto ~= ab.proto then
+		local _, _ = obj.obj_set_proto(vm, ab, proto)
+	end
 	return core.val_from_obj(ab)
 end
 
@@ -1206,6 +1226,8 @@ function _ta_ctor_from_iterable(vm: *core.VmState, kind: u32, src_val: u64, iter
 	local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
 	local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
 	local k_val = core.val_from_str(core.str_intern_cstr(vm, "value"))
+	core.gc_root_push(vm, k_done)
+	core.gc_root_push(vm, k_val)
 	local next_fn = obj.obj_get(vm, it_obj, k_next, it)
 	if next_fn == core.VAL_EXCEPTION then
 		core.gc_root_restore(vm, mark)
@@ -1226,6 +1248,7 @@ function _ta_ctor_from_iterable(vm: *core.VmState, kind: u32, src_val: u64, iter
 	end
 
 	while true do
+		local smark = core.gc_root_mark(vm)
 		local step = core.vm_call(vm, next_fn, it, 0 as *u64, 0)
 		if step == core.VAL_EXCEPTION then
 			core.raw_free(vm, tmp as *u8)
@@ -1237,6 +1260,7 @@ function _ta_ctor_from_iterable(vm: *core.VmState, kind: u32, src_val: u64, iter
 			core.gc_root_restore(vm, mark)
 			return obj.throw_type_error(vm, "Iterator result is not an object")
 		end
+		core.gc_root_push(vm, step)
 		local sobj = core.val_as_obj(step)
 		local dv = obj.obj_get(vm, sobj, k_done, step)
 		if dv == core.VAL_EXCEPTION then
@@ -1245,6 +1269,7 @@ function _ta_ctor_from_iterable(vm: *core.VmState, kind: u32, src_val: u64, iter
 			return core.VAL_EXCEPTION
 		end
 		if obj.val_to_boolean(dv) then
+			core.gc_root_restore(vm, smark)
 			break
 		end
 		local vv = obj.obj_get(vm, sobj, k_val, step)
@@ -1253,6 +1278,7 @@ function _ta_ctor_from_iterable(vm: *core.VmState, kind: u32, src_val: u64, iter
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
+		core.gc_root_restore(vm, smark)
 		if cnt >= cap then
 			local ncap = cap * 2
 			local np = core.raw_realloc(vm, tmp as *u8, (cap as u64) * 8, (ncap as u64) * 8) as *u64
@@ -1293,65 +1319,97 @@ function _ta_ctor_impl(vm: *core.VmState, kind: u32, argv: *u64, argc: u32, is_c
 		return obj.throw_type_error(vm, "TypedArray constructor requires 'new'")
 	end
 	local bpe = _ta_bpe(kind) as u64
+	if argc > 0 and not core.val_is_obj(argv[0]) then
+		local elen, ok = _to_index(vm, argv[0])
+		if not ok then
+			return core.VAL_EXCEPTION
+		end
+		local pmark = core.gc_root_mark(vm)
+		local proto, ok_p = obj.proto_from_new_target(vm, _ta_proto_for_kind(vm, kind))
+		if not ok_p then
+			core.gc_root_restore(vm, pmark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_obj(vm, proto)
+		if elen > 0x7FFFFFFF or elen * bpe > 0x7FFFFFFF then
+			core.gc_root_restore(vm, pmark)
+			return obj.throw_range_error(vm, "Invalid typed array length")
+		end
+		local ta = _ta_alloc_new(vm, kind, elen as u32)
+		core.gc_root_restore(vm, pmark)
+		if (ta as u64) == 0 then
+			return obj.throw_range_error(vm, "TypedArray allocation failed")
+		end
+		if proto ~= ta.proto then local _, _ = obj.obj_set_proto(vm, ta, proto) end
+		return core.val_from_obj(ta)
+	end
+
+	local pmark = core.gc_root_mark(vm)
+	local proto, ok_p = obj.proto_from_new_target(vm, _ta_proto_for_kind(vm, kind))
+	if not ok_p then
+		core.gc_root_restore(vm, pmark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, proto)
+
 	if argc == 0 then
 		local ta = _ta_alloc_new(vm, kind, 0)
+		core.gc_root_restore(vm, pmark)
 		if (ta as u64) == 0 then
 			return core.VAL_EXCEPTION
 		end
+		if proto ~= ta.proto then local _, _ = obj.obj_set_proto(vm, ta, proto) end
 		return core.val_from_obj(ta)
 	end
 
 	local a0 = argv[0]
-	if not core.val_is_obj(a0) then
-		local elen, ok = _to_index(vm, a0)
-		if not ok then
-			return core.VAL_EXCEPTION
-		end
-		if elen > 0x7FFFFFFF then
-			return obj.throw_range_error(vm, "Invalid typed array length")
-		end
-		local ta = _ta_alloc_new(vm, kind, elen as u32)
-		if (ta as u64) == 0 then
-			return obj.throw_range_error(vm, "TypedArray allocation failed")
-		end
-		return core.val_from_obj(ta)
-	end
-
 	local o0 = core.val_as_obj(a0)
 	// Case 1: ArrayBuffer or SharedArrayBuffer
 	if o0.gc.aux == core.CLS_ARRAYBUF or o0.gc.aux == core.CLS_SHARED_AB then
 		local off, ok_off = _to_index(vm, _arg(argv, argc, 1))
 		if not ok_off then
+			core.gc_root_restore(vm, pmark)
 			return core.VAL_EXCEPTION
 		end
 		if (off % bpe) ~= 0 then
+			core.gc_root_restore(vm, pmark)
 			return obj.throw_range_error(vm, "Start offset must be a multiple of element size")
 		end
 		local abd = o0.aux_ptr as *core.JsArrayBufData
-		if abd.detached ~= 0 then
-			return obj.throw_type_error(vm, "Cannot construct TypedArray on detached ArrayBuffer")
-		end
 		local a2 = _arg(argv, argc, 2)
 		local elen: u64 = 0
 		if a2 == core.VAL_UNDEFINED then
+			if abd.detached ~= 0 then
+				core.gc_root_restore(vm, pmark)
+				return obj.throw_type_error(vm, "Cannot construct TypedArray on detached ArrayBuffer")
+			end
 			if off > abd.byte_len or ((abd.byte_len - off) % bpe) ~= 0 then
+				core.gc_root_restore(vm, pmark)
 				return obj.throw_range_error(vm, "Byte length must be a multiple of element size")
 			end
 			elen = (abd.byte_len - off) / bpe
 		else
 			local nl, ok_l = _to_index(vm, a2)
 			if not ok_l then
+				core.gc_root_restore(vm, pmark)
 				return core.VAL_EXCEPTION
 			end
-			if off + nl * bpe > abd.byte_len then
+			if abd.detached ~= 0 then
+				core.gc_root_restore(vm, pmark)
+				return obj.throw_type_error(vm, "Cannot construct TypedArray on detached ArrayBuffer")
+			end
+			if off > abd.byte_len or nl > (abd.byte_len - off) / bpe then
+				core.gc_root_restore(vm, pmark)
 				return obj.throw_range_error(vm, "Invalid typed array length")
 			end
 			elen = nl
 		end
 		local ta = _ta_wrap(vm, o0, kind, off as u32, elen as u32)
+		core.gc_root_restore(vm, pmark)
 		if (ta as u64) == 0 then
 			return core.VAL_EXCEPTION
 		end
+		if proto ~= ta.proto then local _, _ = obj.obj_set_proto(vm, ta, proto) end
 		return core.val_from_obj(ta)
 	end
 
@@ -1359,27 +1417,29 @@ function _ta_ctor_impl(vm: *core.VmState, kind: u32, argv: *u64, argc: u32, is_c
 	if o0.gc.aux == core.CLS_TYPEDARRAY then
 		local sabd = _ta_check_attached(vm, o0)
 		if (sabd as u64) == 0 then
+			core.gc_root_restore(vm, pmark)
 			return core.VAL_EXCEPTION
 		end
 		if _ta_is_bigint(kind) ~= _ta_is_bigint(o0.priv_aux) then
+			core.gc_root_restore(vm, pmark)
 			return obj.throw_type_error(vm, "Cannot mix BigInt and Number TypedArrays")
 		end
-		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, o0)
 		local ta = _ta_alloc_new(vm, kind, o0.array_length)
 		if (ta as u64) == 0 then
-			core.gc_root_restore(vm, mark)
+			core.gc_root_restore(vm, pmark)
 			return obj.throw_range_error(vm, "TypedArray allocation failed")
 		end
 		core.gc_root_push_obj(vm, ta)
 		for i in 0 ..< (o0.array_length as u64) do
 			local ev = typed_array_get_elem(vm, o0, i as u32)
 			if not typed_array_set_elem(vm, ta, i as u32, ev) then
-				core.gc_root_restore(vm, mark)
+				core.gc_root_restore(vm, pmark)
 				return core.VAL_EXCEPTION
 			end
 		end
-		core.gc_root_restore(vm, mark)
+		if proto ~= ta.proto then local _, _ = obj.obj_set_proto(vm, ta, proto) end
+		core.gc_root_restore(vm, pmark)
 		return core.val_from_obj(ta)
 	end
 
@@ -1387,34 +1447,45 @@ function _ta_ctor_impl(vm: *core.VmState, kind: u32, argv: *u64, argc: u32, is_c
 	local sym_it = core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64])
 	local it_fn = obj.obj_get(vm, o0, sym_it, a0)
 	if it_fn == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, pmark)
 		return core.VAL_EXCEPTION
 	end
 	if it_fn ~= core.VAL_UNDEFINED and it_fn ~= core.VAL_NULL then
 		if not obj.val_is_callable(it_fn) then
+			core.gc_root_restore(vm, pmark)
 			return obj.throw_type_error(vm, "@@iterator is not callable")
 		end
-		return _ta_ctor_from_iterable(vm, kind, a0, it_fn)
+		local res = _ta_ctor_from_iterable(vm, kind, a0, it_fn)
+		if res ~= core.VAL_EXCEPTION and core.val_is_obj(res) then
+			local tao = core.val_as_obj(res)
+			if proto ~= tao.proto then local _, _ = obj.obj_set_proto(vm, tao, proto) end
+		end
+		core.gc_root_restore(vm, pmark)
+		return res
 	end
 
 	// Case 4: Array-like object
-	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, a0)
 	local lv = obj.obj_get(vm, o0, core.val_from_str(core.str_intern_cstr(vm, "length")), a0)
 	if lv == core.VAL_EXCEPTION then
-		core.gc_root_restore(vm, mark)
+		core.gc_root_restore(vm, pmark)
 		return core.VAL_EXCEPTION
 	end
 	local elen_i, ok_l = _to_int_or_inf(vm, lv)
 	if not ok_l then
-		core.gc_root_restore(vm, mark)
+		core.gc_root_restore(vm, pmark)
 		return core.VAL_EXCEPTION
 	end
 	if elen_i < 0 then
 		elen_i = 0
 	end
+	if elen_i > 0x7FFFFFFF or (elen_i as u64) * bpe > 0x7FFFFFFF then
+		core.gc_root_restore(vm, pmark)
+		return obj.throw_range_error(vm, "Invalid typed array length")
+	end
 	local ta = _ta_alloc_new(vm, kind, elen_i as u32)
 	if (ta as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		core.gc_root_restore(vm, pmark)
 		return obj.throw_range_error(vm, "TypedArray allocation failed")
 	end
 	core.gc_root_push_obj(vm, ta)
@@ -1422,15 +1493,16 @@ function _ta_ctor_impl(vm: *core.VmState, kind: u32, argv: *u64, argc: u32, is_c
 		local ks = core.str_intern(vm, jstr.i32_to_str(vm, i as i32))
 		local ev = obj.obj_get(vm, o0, core.val_from_str(ks), a0)
 		if ev == core.VAL_EXCEPTION then
-			core.gc_root_restore(vm, mark)
+			core.gc_root_restore(vm, pmark)
 			return core.VAL_EXCEPTION
 		end
 		if not typed_array_set_elem(vm, ta, i as u32, ev) then
-			core.gc_root_restore(vm, mark)
+			core.gc_root_restore(vm, pmark)
 			return core.VAL_EXCEPTION
 		end
 	end
-	core.gc_root_restore(vm, mark)
+	if proto ~= ta.proto then local _, _ = obj.obj_set_proto(vm, ta, proto) end
+	core.gc_root_restore(vm, pmark)
 	return core.val_from_obj(ta)
 end
 
@@ -2003,7 +2075,13 @@ export function init_builtin_bin(vm: *core.VmState)
 	_add_method(vm, vm.ta_proto, "indexOf", NAT_TA_P_INDEX_OF, 1)
 	_add_method(vm, vm.ta_proto, "includes", NAT_TA_P_INCLUDES, 1)
 	_add_method(vm, vm.ta_proto, "join", NAT_TA_P_JOIN, 1)
-	_add_method(vm, vm.ta_proto, "toString", NAT_TA_P_JOIN, 0)
+	_add_method(vm, vm.ta_proto, "toLocaleString", NAT_TA_P_TO_LOCALE_STR, 0)
+	local arr_to_str = obj.obj_get(vm, vm.arr_proto, core.val_from_str(core.str_intern_cstr(vm, "toString")), core.val_from_obj(vm.arr_proto))
+	if arr_to_str ~= core.VAL_UNDEFINED and arr_to_str ~= core.VAL_EXCEPTION then
+		obj.obj_define_cstr(vm, vm.ta_proto, "toString", arr_to_str, core.ATTR_WC)
+	else
+		_add_method(vm, vm.ta_proto, "toString", NAT_TA_P_JOIN, 0)
+	end
 	_add_method(vm, vm.ta_proto, "reverse", NAT_TA_P_REVERSE, 0)
 	_add_method(vm, vm.ta_proto, "sort", NAT_TA_P_SORT, 1)
 	_add_method(vm, vm.ta_proto, "toReversed", NAT_TA_P_TO_REVERSED, 0)
@@ -2158,6 +2236,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		if abd.detached ~= 0 then
 			return obj.throw_type_error(vm, "Cannot slice a detached ArrayBuffer")
 		end
+		local is_sh = (abd.shared ~= 0)
 		local blen = abd.byte_len
 		local st_i, ok1 = _to_int_or_inf(vm, _arg(argv, argc, 0))
 		if not ok1 then return core.VAL_EXCEPTION end
@@ -2173,30 +2252,102 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		if e_idx > s_idx then
 			nlen = e_idx - s_idx
 		end
-		if abd.detached ~= 0 then
-			return obj.throw_type_error(vm, "Cannot slice a detached ArrayBuffer")
-		end
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push(vm, this_val)
-		local nab = _ab_alloc(vm, nlen, nlen, false, abd.shared ~= 0)
-		core.gc_root_restore(vm, mark)
-		if (nab as u64) == 0 then
-			return obj.throw_range_error(vm, "ArrayBuffer allocation failed")
+		// SpeciesConstructor(O, %ArrayBuffer% / %SharedArrayBuffer%)
+		local o_obj = core.val_as_obj(this_val)
+		local def_name = "ArrayBuffer"
+		if is_sh then def_name = "SharedArrayBuffer" end
+		local def_ctor = obj.obj_get(vm, vm.global_obj, core.val_from_str(core.str_intern_cstr(vm, def_name)), core.val_from_obj(vm.global_obj))
+		core.gc_root_push(vm, def_ctor)
+		local c_val = obj.obj_get(vm, o_obj, core.val_from_str(core.str_intern_cstr(vm, "constructor")), this_val)
+		if c_val == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local sp_ctor = def_ctor
+		if c_val ~= core.VAL_UNDEFINED then
+			if not core.val_is_obj(c_val) then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "ArrayBuffer constructor is not an object")
+			end
+			core.gc_root_push(vm, c_val)
+			local sym_sp = core.val_from_sym(vm.wks[core.WKS_SPECIES as u64])
+			local sp = obj.obj_get(vm, core.val_as_obj(c_val), sym_sp, c_val)
+			if sp == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if sp ~= core.VAL_UNDEFINED and sp ~= core.VAL_NULL then
+				if not obj.val_is_constructor(sp) then
+					core.gc_root_restore(vm, mark)
+					return obj.throw_type_error(vm, "ArrayBuffer species is not a constructor")
+				end
+				sp_ctor = sp
+			end
+		end
+		core.gc_root_push(vm, sp_ctor)
+
+		local nab = 0 as *core.JsObject
+		local use_fast = false
+		if core.val_is_obj(sp_ctor) and core.val_as_obj(sp_ctor).gc.aux == core.CLS_NATIVE_FN then
+			local sfd = core.val_as_obj(sp_ctor).aux_ptr as *core.JsFuncData
+			if (sfd as u64) ~= 0 and ((not is_sh and sfd.native_id == NAT_AB_CTOR) or (is_sh and sfd.native_id == NAT_SAB_CTOR)) then
+				use_fast = true
+			end
+		end
+		if use_fast then
+			nab = _ab_alloc(vm, nlen, nlen, false, is_sh)
+			if (nab as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_range_error(vm, "Array buffer allocation failed")
+			end
+		else
+			local nlen_arg = core.val_from_i64(nlen as i64)
+			local new_v = core.vm_construct(vm, sp_ctor, sp_ctor, &nlen_arg, 1)
+			if new_v == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if not core.val_is_obj(new_v) then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "ArrayBuffer species did not return an ArrayBuffer")
+			end
+			nab = core.val_as_obj(new_v)
+			if (not is_sh and nab.gc.aux ~= core.CLS_ARRAYBUF) or (is_sh and nab.gc.aux ~= core.CLS_SHARED_AB) then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "ArrayBuffer species did not return an ArrayBuffer")
+			end
+		end
+		core.gc_root_push_obj(vm, nab)
+		local nabd = nab.aux_ptr as *core.JsArrayBufData
+		if (nabd as u64) == 0 or nabd.detached ~= 0 then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "ArrayBuffer species returned a detached ArrayBuffer")
+		end
+		if nab == o_obj then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "ArrayBuffer species returned the same ArrayBuffer")
+		end
+		if nabd.byte_len < nlen then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "ArrayBuffer species returned a too-small ArrayBuffer")
 		end
 		if abd.detached ~= 0 then
+			core.gc_root_restore(vm, mark)
 			return obj.throw_type_error(vm, "Cannot slice a detached ArrayBuffer")
 		end
-		if nlen > 0 and (abd.bytes as u64) ~= 0 and s_idx < abd.byte_len then
+		if nlen > 0 and (abd.bytes as u64) ~= 0 and (nabd.bytes as u64) ~= 0 and s_idx < abd.byte_len then
 			local avail = abd.byte_len - s_idx
 			local copy_len = nlen
 			if copy_len > avail then
 				copy_len = avail
 			end
 			if copy_len > 0 then
-				local nabd = nab.aux_ptr as *core.JsArrayBufData
 				mem.copy(nabd.bytes, ((abd.bytes as u64) + s_idx) as *const u8, copy_len as usize)
 			end
 		end
+		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(nab)
 	end
 	if native_id == NAT_AB_P_RESIZE then
@@ -2260,10 +2411,14 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		local vlen = abd.byte_len - off
 		local a2 = _arg(argv, argc, 2)
-		if a2 ~= core.VAL_UNDEFINED then
+		local has_explicit_len = (a2 ~= core.VAL_UNDEFINED)
+		if has_explicit_len then
 			local nl, ok2 = _to_index(vm, a2)
 			if not ok2 then return core.VAL_EXCEPTION end
-			if off + nl > abd.byte_len then
+			if abd.detached ~= 0 then
+				return obj.throw_type_error(vm, "Cannot construct DataView on detached ArrayBuffer")
+			end
+			if off > abd.byte_len or nl > abd.byte_len - off then
 				return obj.throw_range_error(vm, "Invalid DataView length")
 			end
 			vlen = nl
@@ -2272,6 +2427,22 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_push(vm, a0)
 		local proto, ok_p = obj.proto_from_new_target(vm, vm.dv_proto)
 		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if abd.detached ~= 0 then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "Cannot construct DataView on detached ArrayBuffer")
+		end
+		if not has_explicit_len then
+			if off > abd.byte_len then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_range_error(vm, "Start offset is outside the bounds of the buffer")
+			end
+			vlen = abd.byte_len - off
+		else
+			if off > abd.byte_len or vlen > abd.byte_len - off then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_range_error(vm, "Invalid DataView length")
+			end
+		end
 		core.gc_root_push_obj(vm, proto)
 		local dv = core.obj_alloc(vm, proto, core.CLS_DATAVIEW, 0)
 		core.gc_root_restore(vm, mark)
@@ -2291,8 +2462,8 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		local dv = _get_dv(vm, this_val)
 		if (dv as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = (dv.aux_ptr as *core.JsObject).aux_ptr as *core.JsArrayBufData
-		if abd.detached ~= 0 then
-			return obj.throw_type_error(vm, "Cannot read byteLength of detached DataView")
+		if abd.detached ~= 0 or (dv.elem_cap as u64) + (dv.array_length as u64) > abd.byte_len then
+			return core.val_from_i32(0)
 		end
 		return core.val_from_i64(dv.array_length as i64)
 	end
@@ -2300,8 +2471,8 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		local dv = _get_dv(vm, this_val)
 		if (dv as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = (dv.aux_ptr as *core.JsObject).aux_ptr as *core.JsArrayBufData
-		if abd.detached ~= 0 then
-			return obj.throw_type_error(vm, "Cannot read byteOffset of detached DataView")
+		if abd.detached ~= 0 or (dv.elem_cap as u64) + (dv.array_length as u64) > abd.byte_len then
+			return core.val_from_i32(0)
 		end
 		return core.val_from_i64(dv.elem_cap as i64)
 	end
@@ -2315,17 +2486,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 	// ---- TypedArrays (537..572) ----
 	if native_id >= NAT_TA_CTOR_BASE and native_id < NAT_TA_CTOR_BASE + TA_COUNT then
 		local kind = native_id - NAT_TA_CTOR_BASE
-		local r = _ta_ctor_impl(vm, kind, argv, argc, is_ctor)
-		if r ~= core.VAL_EXCEPTION and core.val_is_obj(r) then
-			local tao = core.val_as_obj(r)
-			local mark = core.gc_root_mark(vm)
-			core.gc_root_push_obj(vm, tao)
-			local proto, ok_p = obj.proto_from_new_target(vm, _ta_proto_for_kind(vm, kind))
-			core.gc_root_restore(vm, mark)
-			if not ok_p then return core.VAL_EXCEPTION end
-			if proto ~= tao.proto then local _, _ = obj.obj_set_proto(vm, tao, proto) end
-		end
-		return r
+		return _ta_ctor_impl(vm, kind, argv, argc, is_ctor)
 	end
 	if native_id == NAT_TA_P_BUFFER then
 		local ta = _get_ta(vm, this_val)
@@ -2356,7 +2517,11 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 	if native_id == NAT_TA_P_SUBARRAY then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
-		local len = ta.array_length as u64
+		local abd = (ta.aux_ptr as *core.JsObject).aux_ptr as *core.JsArrayBufData
+		local len: u64 = 0
+		if (abd as u64) ~= 0 and abd.detached == 0 then
+			len = ta.array_length as u64
+		end
 		local st_i, ok1 = _to_int_or_inf(vm, _arg(argv, argc, 0))
 		if not ok1 then return core.VAL_EXCEPTION end
 		local s_idx = _clamp_rel_index(st_i, len)
@@ -2376,7 +2541,11 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		sargs[0] = core.val_from_obj(ta.aux_ptr as *core.JsObject)
 		sargs[1] = core.val_from_i64(noff as i64)
 		sargs[2] = core.val_from_i64(nlen as i64)
-		local sub = _ta_species_create(vm, ta, &sargs[0], 3, nlen)
+		local sargc: u32 = 3
+		if a1 == core.VAL_UNDEFINED and (abd as u64) ~= 0 and (abd.gc.flags & AB_FLAG_RESIZABLE) ~= 0 then
+			sargc = 2
+		end
+		local sub = _ta_species_create(vm, ta, &sargs[0], sargc, nlen)
 		if (sub as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(sub)
 	end
@@ -2436,7 +2605,14 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 				end
 				local src_p = ((abd.bytes as u64) + (ta.elem_cap as u64) + s_idx * bpe) as *const u8
 				local dst_p = ((nabd.bytes as u64) + (nta.elem_cap as u64)) as *u8
-				mem.move(dst_p, src_p, ((nlen as u64) * bpe) as usize)
+				if abd == nabd then
+					local nbytes = (nlen as u64) * bpe
+					for bi_i in 0 ..< nbytes do
+						dst_p[bi_i] = src_p[bi_i]
+					end
+				else
+					mem.copy(dst_p, src_p, ((nlen as u64) * bpe) as usize)
+				end
 			else
 				for i in 0 ..< (nlen as u64) do
 					local ev = typed_array_get_elem(vm, ta, (s_idx + i) as u32)
@@ -2727,16 +2903,26 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
-		local search = _arg(argv, argc, 0)
+		local is_inc = (native_id == NAT_TA_P_INCLUDES)
 		local len = ta.array_length as u64
+		if len == 0 then
+			if is_inc then return core.VAL_FALSE end
+			return core.val_from_i32(-1)
+		end
+		local search = _arg(argv, argc, 0)
 		local from_i: u64 = 0
 		if argc >= 2 then
 			local fi, ok = _to_int_or_inf(vm, argv[1])
 			if not ok then return core.VAL_EXCEPTION end
 			from_i = _clamp_rel_index(fi, len)
 		end
-		local is_inc = (native_id == NAT_TA_P_INCLUDES)
+		if not is_inc and abd.detached ~= 0 then
+			return core.val_from_i32(-1)
+		end
 		for i in from_i ..< len do
+			if not is_inc and abd.detached ~= 0 then
+				return core.val_from_i32(-1)
+			end
 			local ev = typed_array_get_elem(vm, ta, i as u32)
 			local eq = false
 			if is_inc then
@@ -2778,13 +2964,82 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 				core.gc_root_push_str(vm, acc)
 			end
 			local ev = typed_array_get_elem(vm, ta, i as u32)
-			local es = obj.val_to_string(vm, ev)
-			if (es as u64) == 0 then
-				core.gc_root_restore(vm, mark)
-				return core.VAL_EXCEPTION
+			if ev ~= core.VAL_UNDEFINED and ev ~= core.VAL_NULL then
+				local es = obj.val_to_string(vm, ev)
+				if (es as u64) == 0 then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				acc = jstr.str_concat(vm, acc, es)
 			end
-			acc = jstr.str_concat(vm, acc, es)
 			core.gc_root_restore(vm, imark)
+		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_str(acc)
+	end
+	if native_id == NAT_TA_P_TO_LOCALE_STR then
+		local ta = _get_ta(vm, this_val)
+		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
+		local abd = _ta_check_attached(vm, ta)
+		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
+		local len = ta.array_length as u64
+		if len == 0 then
+			return core.val_from_str(jstr.str_empty(vm))
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, ta)
+		for ai in 0 ..< (argc as u64) do
+			core.gc_root_push(vm, argv[ai])
+		end
+		local sep = core.str_intern_cstr(vm, ",")
+		core.gc_root_push_str(vm, sep)
+		local lkey = core.val_from_str(core.str_intern_cstr(vm, "toLocaleString"))
+		core.gc_root_push(vm, lkey)
+		local acc = jstr.str_empty(vm)
+		core.gc_root_push_str(vm, acc)
+		local acc_slot = (vm.root_len - 1) as u64
+		for i in 0 ..< len do
+			if i > 0 then
+				acc = jstr.str_concat(vm, acc, sep)
+				if (acc as u64) == 0 then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				vm.roots[acc_slot] = core.val_from_str(acc)
+			end
+			local ev = typed_array_get_elem(vm, ta, i as u32)
+			if ev ~= core.VAL_UNDEFINED and ev ~= core.VAL_NULL then
+				local imark = core.gc_root_mark(vm)
+				core.gc_root_push(vm, ev)
+				local lfn = obj.val_get_prop(vm, ev, lkey)
+				if lfn == core.VAL_EXCEPTION then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if not obj.val_is_callable(lfn) then
+					core.gc_root_restore(vm, mark)
+					return obj.throw_type_error(vm, "toLocaleString is not callable")
+				end
+				local lr = core.vm_call(vm, lfn, ev, argv, argc)
+				if lr == core.VAL_EXCEPTION then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				local part = obj.val_to_string(vm, lr)
+				if (part as u64) == 0 then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if part.len > 0 then
+					acc = jstr.str_concat(vm, acc, part)
+					if (acc as u64) == 0 then
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
+					vm.roots[acc_slot] = core.val_from_str(acc)
+				end
+				core.gc_root_restore(vm, imark)
+			end
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_str(acc)
@@ -2875,24 +3130,29 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, ta)
-		local it = core.obj_alloc(vm, vm.iter_proto, core.CLS_ITERATOR, 0)
+		// Share %ArrayIteratorPrototype% cached at vm.iter_proto.aux_val.elems[0]
+		local it_proto = vm.iter_proto
+		if core.val_is_obj(vm.iter_proto.aux_val) then
+			local st = core.val_as_obj(vm.iter_proto.aux_val)
+			if st.elem_len > 0 and core.val_is_obj(st.elems[0]) then
+				it_proto = core.val_as_obj(st.elems[0])
+			end
+		end
+		local it = core.obj_alloc(vm, it_proto, core.CLS_ITERATOR, 0)
+		core.gc_root_restore(vm, mark)
 		if (it as u64) == 0 then
-			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
-		core.gc_root_push_obj(vm, it)
-		// Store ta in aux_val (always traced by GC!), index in array_length, mode in priv_aux (0=values, 1=keys, 2=entries)
+		// Matches builtin_arr.hydro: ARR_ITER_KEYS=0, ARR_ITER_VALUES=1, ARR_ITER_ENTRIES=2
 		it.aux_val = core.val_from_obj(ta)
 		it.array_length = 0
 		if native_id == NAT_TA_P_KEYS then
-			it.priv_aux = 1
+			it.priv_aux = 0
 		elseif native_id == NAT_TA_P_ENTRIES then
 			it.priv_aux = 2
 		else
-			it.priv_aux = 0
+			it.priv_aux = 1
 		end
-		_add_method(vm, it, "next", NAT_TA_ITER_NEXT, 0)
-		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(it)
 	end
 	if native_id == NAT_TA_ITER_NEXT then
@@ -3237,7 +3497,13 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 				from_i = len + fi
 			end
 		end
+		if abd.detached ~= 0 then
+			return core.val_from_i32(-1)
+		end
 		while from_i >= 0 do
+			if abd.detached ~= 0 then
+				return core.val_from_i32(-1)
+			end
 			local ev = typed_array_get_elem(vm, ta, from_i as u32)
 			if obj.val_strict_eq(ev, search) then
 				return core.val_from_i32(from_i as i32)
