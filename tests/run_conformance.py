@@ -2588,6 +2588,58 @@ for (let i = 0; i < 40; i++) {
 }
 console.log("gc_live", okLive);
 """),
+    ("i3_lazy_frame_self_recursion", r"""
+// 1. Classic fib(28) + nested caller wrap(x) (compiled to lazy-frame .self_entry)
+function fib(n) {
+  if (n < 2) return n;
+  return fib(n - 1) + fib(n - 2);
+}
+function wrap(x) {
+  return fib(x) + 1;
+}
+console.log("fib28", fib(28));
+let wrapSum = 0;
+for (let i = 0; i < 60; i++) wrapSum += wrap(10);
+console.log("wrap", wrap(20), wrapSum);
+
+// 2. i32 overflow at root & deep inside lazy-frame stack (proves bottom-up materialization!)
+function fibOvf(n) {
+  if (n <= 2) return 1000000000;
+  return fibOvf(n - 1) + fibOvf(n - 2);
+}
+function sumBig(n) {
+  if (n <= 0) return 2147483640;
+  return 1 + sumBig(n - 1);
+}
+for (let i = 0; i < 50; i++) { fibOvf(2); sumBig(2); }
+console.log("ovf", fibOvf(4), fibOvf(10), sumBig(20));
+
+// 3. Outer +0 wrapper guards: non-i32 arg, missing arg, constructor call (new fib)
+let fibUndefErr = "";
+try { fib(); } catch (e) { fibUndefErr = e.name; }
+console.log("guards", fib(1.5), fib("1"), fibUndefErr, typeof new fib(5));
+
+// 4. Global rebinding guard: origFib(10) after fib = () => 999
+const origFib = fib;
+fib = () => 999;
+console.log("rebind", origFib(10), origFib(1));
+fib = origFib;
+
+// 5. Depth > 256 native cap: unwinds at 256, resumes in vm_fast.asm + re-enters JIT cleanly
+function sum(n) {
+  return n <= 0 ? 0 : n + sum(n - 1);
+}
+for (let i = 0; i < 40; i++) sum(5);
+console.log("sum300", sum(300), sum(600));
+
+// 6. Infinite self-recursion -> RangeError at max_call_depth (16,384)
+function inf(n) {
+  return inf(n + 1);
+}
+let infErr = "";
+try { inf(0); } catch (e) { infErr = e.name; }
+console.log("inf", infErr);
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):
