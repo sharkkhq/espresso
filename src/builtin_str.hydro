@@ -123,20 +123,27 @@ struct JsonOutBuf
 end
 
 struct JsonStrState
-	vm:               *core.VmState
-	buf:              JsonOutBuf
-	replacer_fn:      u64
-	tojson_key:       u64
-	prop_list:        *u64
-	prop_len:         u32
-	prop_cap:         u32
-	gap:              *core.JsString
-	stack:            **core.JsObject
-	stack_len:        u32
-	stack_cap:        u32
-	err:              u32
-	proto_has_tojson: u32
-	proto_epoch:      u32
+	vm:                *core.VmState
+	buf:               JsonOutBuf
+	replacer_fn:       u64
+	tojson_key:        u64
+	prop_list:         *u64
+	prop_len:          u32
+	prop_cap:          u32
+	gap:               *core.JsString
+	stack:             **core.JsObject
+	stack_len:         u32
+	stack_cap:         u32
+	err:               u32
+	proto_has_tojson:  u32
+	proto_epoch:       u32
+	cached_shape:      u32
+	cached_n:          u32
+	cached_keys:       [8]u64
+	cached_slots:      [8]u32
+	cached_has_tojson: u8
+	_cache_pad0:       u8
+	_cache_pad1:       u16
 end
 
 struct SubstCtx
@@ -2527,6 +2534,24 @@ function _jp_parse_key(jp: *JsonParser): *core.JsString
 	return _jp_parse_string(jp)
 end
 
+function _jp_pow10_bits(e: u32): u64
+	if e == 1 then return 0x4024000000000000 end
+	if e == 2 then return 0x4059000000000000 end
+	if e == 3 then return 0x408F400000000000 end
+	if e == 4 then return 0x40C3880000000000 end
+	if e == 5 then return 0x40F86A0000000000 end
+	if e == 6 then return 0x412E848000000000 end
+	if e == 7 then return 0x416312D000000000 end
+	if e == 8 then return 0x4197D78400000000 end
+	if e == 9 then return 0x41CDCD6500000000 end
+	if e == 10 then return 0x4202A05F20000000 end
+	if e == 11 then return 0x42374876E8000000 end
+	if e == 12 then return 0x426D1A94A2000000 end
+	if e == 13 then return 0x42A2309CE5400000 end
+	if e == 14 then return 0x42D6BCC41E900000 end
+	return 0x430C6BF526340000 // 10^15
+end
+
 function _jp_parse_number(jp: *JsonParser): u64
 	local src = jp.src
 	local slen = src.len
@@ -2543,6 +2568,8 @@ function _jp_parse_number(jp: *JsonParser): u64
 			jp.err = 1
 			return core.VAL_UNDEFINED
 		end
+		local mant: i64 = 0
+		local total_digits: u32 = 0
 		local b0 = l1[pos as u64]
 		if b0 == 0x30 then // '0' — no leading zeros allowed!
 			pos += 1
@@ -2553,34 +2580,36 @@ function _jp_parse_number(jp: *JsonParser): u64
 					return core.VAL_UNDEFINED
 				end
 				if nb ~= 0x2E and nb ~= 0x65 and nb ~= 0x45 then
-					if not neg then
-						jp.pos = pos
-						return core.val_from_i32(0)
-					end
-				end
-			else
-				if not neg then
 					jp.pos = pos
+					if neg then
+						return core.VAL_NEG_ZERO
+					end
 					return core.val_from_i32(0)
 				end
+			else
+				jp.pos = pos
+				if neg then
+					return core.VAL_NEG_ZERO
+				end
+				return core.val_from_i32(0)
 			end
 		elseif b0 >= 0x31 and b0 <= 0x39 then
-			local acc: i64 = (b0 - 0x30) as i64
-			local digits: u32 = 1
+			mant = (b0 - 0x30) as i64
+			total_digits = 1
 			pos += 1
 			while pos < slen do
 				local nb = l1[pos as u64]
 				if nb >= 0x30 and nb <= 0x39 then
-					if digits < 10 then
-						acc = acc * 10 + ((nb - 0x30) as i64)
+					if total_digits < 15 then
+						mant = mant * 10 + ((nb - 0x30) as i64)
 					end
-					digits += 1
+					total_digits += 1
 					pos += 1
 				else
 					break
 				end
 			end
-			if digits <= 9 then
+			if total_digits <= 9 then
 				local is_int = true
 				if pos < slen then
 					local nextb = l1[pos as u64]
@@ -2591,16 +2620,16 @@ function _jp_parse_number(jp: *JsonParser): u64
 				if is_int then
 					jp.pos = pos
 					if neg then
-						acc = -acc
+						mant = -mant
 					end
-					return core.val_from_i32(acc as i32)
+					return core.val_from_i32(mant as i32)
 				end
 			end
 		else
 			jp.err = 1
 			return core.VAL_UNDEFINED
 		end
-		// Optional fraction (Latin-1)
+		// Optional fraction (Latin-1) with Clinger exact f64 fast path (<= 15 digits, no exponent)
 		if pos < slen and l1[pos as u64] == 0x2E then
 			pos += 1
 			if pos >= slen then
@@ -2612,12 +2641,38 @@ function _jp_parse_number(jp: *JsonParser): u64
 				jp.err = 1
 				return core.VAL_UNDEFINED
 			end
+			local frac_digits: u32 = 0
 			while pos < slen do
 				local nc = l1[pos as u64]
 				if nc >= 0x30 and nc <= 0x39 then
+					if total_digits < 15 then
+						mant = mant * 10 + ((nc - 0x30) as i64)
+					end
+					total_digits += 1
+					frac_digits += 1
 					pos += 1
 				else
 					break
+				end
+			end
+			if total_digits <= 15 and frac_digits >= 1 and frac_digits <= 15 then
+				local has_exp = false
+				if pos < slen then
+					local ec = l1[pos as u64]
+					if ec == 0x65 or ec == 0x45 then
+						has_exp = true
+					end
+				end
+				if not has_exp then
+					jp.pos = pos
+					if neg and mant == 0 then
+						return core.VAL_NEG_ZERO
+					end
+					local f = rt.f64_div(rt.f64_from_i64(mant), _jp_pow10_bits(frac_digits))
+					if neg then
+						f = f | 0x8000000000000000
+					end
+					return core.val_from_number_bits(f)
 				end
 			end
 		end
@@ -3472,6 +3527,16 @@ function _is_array_val(vm: *core.VmState, v: u64): (bool, bool)
 	return (cur.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0, true
 end
 
+function _jbuf_push_f64(b: *JsonOutBuf, v: u64)
+	if v == core.VAL_NAN or v == core.VAL_POS_INF or v == core.VAL_NEG_INF then
+		_jbuf_push_ascii(b, "null", 4)
+		return
+	end
+	local fbuf: [64]u8
+	local flen = jstr.f64_to_buf_base10(v, &fbuf[0])
+	_jbuf_push_ascii(b, &fbuf[0] as *const u8, flen)
+end
+
 // Returns true if a JSON value was emitted, false if omitted (or error: check st.err).
 function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: u64, val_in: u64, depth: u32): bool
 	local vm = st.vm
@@ -3537,7 +3602,11 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 		if st.proto_has_tojson == 0 then
 			if (o.gc.aux == core.CLS_ORDINARY and o.proto == vm.obj_proto) or (o.gc.aux == core.CLS_ARRAY and o.proto == vm.arr_proto) then
 				if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
-					if core.shape_find_slot(vm, o.shape_id, st.tojson_key) < 0 then
+					if o.shape_id ~= 0 and o.shape_id == st.cached_shape then
+						if st.cached_has_tojson == 0 then
+							need_tojson = false
+						end
+					elseif core.shape_find_slot(vm, o.shape_id, st.tojson_key) < 0 then
 						need_tojson = false
 					end
 				elseif o.prop_len == 0 or obj.obj_find_own_prop(o, st.tojson_key) < 0 then
@@ -3651,11 +3720,9 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 			return true
 		end
 		if core.val_is_f64(val) then
-			if val == core.VAL_NAN or val == core.VAL_POS_INF or val == core.VAL_NEG_INF then
-				_jbuf_push_ascii(&st.buf, "null", 4)
-				core.gc_root_restore(vm, mark)
-				return true
-			end
+			_jbuf_push_f64(&st.buf, val)
+			core.gc_root_restore(vm, mark)
+			return true
 		end
 		local ns = jstr.num_val_to_str(vm, val)
 		if (ns as u64) == 0 then
@@ -3692,6 +3759,95 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 			return false
 		end
 		if is_arr then
+			// Fast dense CLS_ARRAY path: zero str_intern("length") / str_intern(i32_to_str(i)) / obj_get!
+			if vo.gc.aux == core.CLS_ARRAY and vo.proto == vm.arr_proto and vo.prop_len == 0 and st.replacer_fn == core.VAL_UNDEFINED and st.proto_has_tojson == 0 and vo.array_length == vo.elem_len then
+				local alen = vo.elem_len
+				if alen == 0 then
+					_jbuf_push_cstr(&st.buf, "[]")
+					_js_pop_stack(st)
+					core.gc_root_restore(vm, mark)
+					return true
+				end
+				_jbuf_push_byte(&st.buf, 0x5B) // '['
+				for i in 0 ..< (alen as u64) do
+					if i > 0 then
+						_jbuf_push_byte(&st.buf, 0x2C) // ','
+					end
+					if has_gap then
+						_js_emit_indent(st, depth + 1)
+					end
+					local ev: u64 = core.VAL_HOLE
+					if vo.prop_len == 0 and st.proto_epoch == vm.proto_epoch and (vo.elems as u64) ~= 0 and i < (vo.elem_len as u64) then
+						ev = vo.elems[i]
+					end
+					if ev == core.VAL_HOLE then
+						local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+						local gv = obj.obj_get(vm, vo, ik, val)
+						if gv == core.VAL_EXCEPTION then
+							_js_pop_stack(st)
+							st.err = 1
+							core.gc_root_restore(vm, mark)
+							return false
+						end
+						local emitted = _js_serialize_prop(st, vo, ik, gv, depth + 1)
+						if st.err ~= 0 then
+							_js_pop_stack(st)
+							core.gc_root_restore(vm, mark)
+							return false
+						end
+						if not emitted then
+							_jbuf_push_ascii(&st.buf, "null", 4)
+						end
+					elseif ev == core.VAL_UNDEFINED or ev == core.VAL_NULL or core.val_is_sym(ev) then
+						_jbuf_push_ascii(&st.buf, "null", 4)
+					elseif ev == core.VAL_TRUE then
+						_jbuf_push_ascii(&st.buf, "true", 4)
+					elseif ev == core.VAL_FALSE then
+						_jbuf_push_ascii(&st.buf, "false", 5)
+					elseif core.val_is_int32(ev) then
+						_jbuf_push_i32(&st.buf, core.val_as_i32(ev))
+					elseif core.val_is_f64(ev) then
+						_jbuf_push_f64(&st.buf, ev)
+					elseif core.val_is_str(ev) then
+						_js_emit_quoted_str(&st.buf, core.val_as_str(ev))
+					else
+						// Only materialize string index key if ev could invoke toJSON(key)
+						local ik: u64 = core.VAL_UNDEFINED
+						local need_ik = true
+						if st.proto_has_tojson == 0 and st.proto_epoch == vm.proto_epoch and core.val_is_obj(ev) then
+							local eo = core.val_as_obj(ev)
+							if eo.gc.aux == core.CLS_ORDINARY and eo.proto == vm.obj_proto and (eo.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+								if eo.shape_id ~= 0 and eo.shape_id == st.cached_shape and st.cached_has_tojson == 0 then
+									need_ik = false
+								elseif core.shape_find_slot(vm, eo.shape_id, st.tojson_key) < 0 then
+									need_ik = false
+								end
+							elseif eo.gc.aux == core.CLS_ARRAY and eo.proto == vm.arr_proto and eo.prop_len == 0 then
+								need_ik = false
+							end
+						end
+						if need_ik then
+							ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+						end
+						local emitted = _js_serialize_prop(st, vo, ik, ev, depth + 1)
+						if st.err ~= 0 then
+							_js_pop_stack(st)
+							core.gc_root_restore(vm, mark)
+							return false
+						end
+						if not emitted then
+							_jbuf_push_ascii(&st.buf, "null", 4)
+						end
+					end
+				end
+				if has_gap then
+					_js_emit_indent(st, depth)
+				end
+				_jbuf_push_byte(&st.buf, 0x5D) // ']'
+				_js_pop_stack(st)
+				core.gc_root_restore(vm, mark)
+				return true
+			end
 			local len_v = obj.obj_get(vm, vo, core.val_from_str(core.str_intern_cstr(vm, "length")), val)
 			if len_v == core.VAL_EXCEPTION then
 				_js_pop_stack(st)
@@ -3752,39 +3908,56 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 		// Fast path: ordinary object with no dense elements and no replacer prop_list
 		if vo.gc.aux == core.CLS_ORDINARY and vo.elem_len == 0 and (st.prop_list as u64) == 0 then
 			if (vo.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
-				local tbl = vm.shape_tbl
 				local snap_shape = vo.shape_id
-				local cnt: u32 = 0
-				if snap_shape ~= 0 and (tbl as u64) ~= 0 and snap_shape < tbl.descs_cap then
-					cnt = tbl.descs[snap_shape as u64].prop_count as u32
-				end
-				if cnt == 0 then
-					_jbuf_push_cstr(&st.buf, "{}")
-					_js_pop_stack(st)
-					core.gc_root_restore(vm, mark)
-					return true
-				end
-				local all_keys: [8]u64
-				local s = snap_shape
-				while s ~= 0 and s < tbl.descs_cap do
-					local d = &tbl.descs[s as u64]
-					if d.prop_count == 0 then
-						break
-					end
-					if (d.slot as u32) < core.INLINE_SLOTS then
-						all_keys[d.slot as u64] = d.key
-					end
-					s = d.parent_shape
-				end
 				local skeys: [8]u64
 				local sslots: [8]u32
 				local sk_n: u32 = 0
-				for i in 0 ..< (cnt as u64) do
-					if core.val_is_str(all_keys[i]) then
-						skeys[sk_n as u64] = all_keys[i]
-						sslots[sk_n as u64] = i as u32
-						sk_n += 1
+				if snap_shape ~= 0 and snap_shape == st.cached_shape then
+					sk_n = st.cached_n
+					for i in 0 ..< (sk_n as u64) do
+						skeys[i] = st.cached_keys[i]
+						sslots[i] = st.cached_slots[i]
 					end
+				else
+					local tbl = vm.shape_tbl
+					local cnt: u32 = 0
+					if snap_shape ~= 0 and (tbl as u64) ~= 0 and snap_shape < tbl.descs_cap then
+						cnt = tbl.descs[snap_shape as u64].prop_count as u32
+					end
+					if cnt == 0 then
+						_jbuf_push_cstr(&st.buf, "{}")
+						_js_pop_stack(st)
+						core.gc_root_restore(vm, mark)
+						return true
+					end
+					local all_keys: [8]u64
+					local has_tj: u8 = 0
+					local s = snap_shape
+					while s ~= 0 and s < tbl.descs_cap do
+						local d = &tbl.descs[s as u64]
+						if d.prop_count == 0 then
+							break
+						end
+						if (d.slot as u32) < core.INLINE_SLOTS then
+							all_keys[d.slot as u64] = d.key
+							if d.key == st.tojson_key then
+								has_tj = 1
+							end
+						end
+						s = d.parent_shape
+					end
+					for i in 0 ..< (cnt as u64) do
+						if core.val_is_str(all_keys[i]) then
+							skeys[sk_n as u64] = all_keys[i]
+							sslots[sk_n as u64] = i as u32
+							st.cached_keys[sk_n as u64] = all_keys[i]
+							st.cached_slots[sk_n as u64] = i as u32
+							sk_n += 1
+						end
+					end
+					st.cached_shape = snap_shape
+					st.cached_n = sk_n
+					st.cached_has_tojson = has_tj
 				end
 				if sk_n == 0 then
 					_jbuf_push_cstr(&st.buf, "{}")
@@ -3792,20 +3965,19 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 					core.gc_root_restore(vm, mark)
 					return true
 				end
-				local smark = core.gc_root_mark(vm)
-				for i in 0 ..< (sk_n as u64) do
-					core.gc_root_push(vm, skeys[i])
-				end
 				local open_pos = st.buf.len
 				_jbuf_push_byte(&st.buf, 0x7B) // '{'
 				local count: u32 = 0
 				local in_vals = ((vo as u64) + (sizeof(core.JsObject) as u64)) as *u64
+				local smark = core.gc_root_mark(vm)
+				local keys_rooted = false
 				for i in 0 ..< (sk_n as u64) do
 					local pk = skeys[i]
-					local pmark = core.gc_root_mark(vm)
 					local pv: u64 = core.VAL_UNDEFINED
+					local from_slot = false
 					if (vo.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 and vo.shape_id == snap_shape then
 						pv = in_vals[sslots[i] as u64]
+						from_slot = true
 					else
 						pv = obj.obj_get(vm, vo, pk, val)
 						if pv == core.VAL_EXCEPTION then
@@ -3816,6 +3988,46 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 							return false
 						end
 					end
+					if st.replacer_fn == core.VAL_UNDEFINED and from_slot then
+						if pv == core.VAL_UNDEFINED or core.val_is_sym(pv) then
+							continue
+						end
+						if pv == core.VAL_NULL or pv == core.VAL_TRUE or pv == core.VAL_FALSE or core.val_is_int32(pv) or core.val_is_f64(pv) or core.val_is_str(pv) then
+							if count > 0 then
+								_jbuf_push_byte(&st.buf, 0x2C) // ','
+							end
+							if has_gap then
+								_js_emit_indent(st, depth + 1)
+							end
+							_js_emit_quoted_str(&st.buf, core.val_as_str(pk))
+							_jbuf_push_byte(&st.buf, 0x3A) // ':'
+							if has_gap then
+								_jbuf_push_byte(&st.buf, 0x20) // ' '
+							end
+							if pv == core.VAL_NULL then
+								_jbuf_push_ascii(&st.buf, "null", 4)
+							elseif pv == core.VAL_TRUE then
+								_jbuf_push_ascii(&st.buf, "true", 4)
+							elseif pv == core.VAL_FALSE then
+								_jbuf_push_ascii(&st.buf, "false", 5)
+							elseif core.val_is_int32(pv) then
+								_jbuf_push_i32(&st.buf, core.val_as_i32(pv))
+							elseif core.val_is_f64(pv) then
+								_jbuf_push_f64(&st.buf, pv)
+							else
+								_js_emit_quoted_str(&st.buf, core.val_as_str(pv))
+							end
+							count += 1
+							continue
+						end
+					end
+					if not keys_rooted then
+						for j in i ..< (sk_n as u64) do
+							core.gc_root_push(vm, skeys[j])
+						end
+						keys_rooted = true
+					end
+					local pmark = core.gc_root_mark(vm)
 					core.gc_root_push(vm, pv)
 					local before_prop = st.buf.len
 					if count > 0 then
@@ -4175,6 +4387,194 @@ end
 // ============================================================================
 // 8. Native Dispatch (IDs 200..299)
 // ============================================================================
+
+function _json_stringify(vm: *core.VmState, val: u64, rep: u64, sp_arg: u64): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, val)
+	core.gc_root_push(vm, rep)
+	core.gc_root_push(vm, sp_arg)
+
+	local st: JsonStrState
+	st.vm = vm
+	_jbuf_init(&st.buf, vm)
+	st.replacer_fn = core.VAL_UNDEFINED
+	local tjs = core.str_intern_cstr(vm, "toJSON")
+	if (tjs as u64) == 0 then
+		_jbuf_free(&st.buf)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	st.tojson_key = core.val_from_str(tjs)
+	core.gc_root_push(vm, st.tojson_key)
+	st.prop_list = 0 as *u64
+	st.prop_len = 0
+	st.prop_cap = 0
+	st.gap = jstr.str_empty(vm)
+	st.stack = 0 as **core.JsObject
+	st.stack_len = 0
+	st.stack_cap = 0
+	st.err = 0
+	st.proto_epoch = vm.proto_epoch
+	st.proto_has_tojson = 0
+	st.cached_shape = 0
+	st.cached_n = 0
+	st.cached_has_tojson = 0
+	if obj.obj_find_own_prop(vm.obj_proto, st.tojson_key) >= 0 or obj.obj_find_own_prop(vm.arr_proto, st.tojson_key) >= 0 or (vm.obj_proto.proto as u64) ~= 0 or vm.arr_proto.proto ~= vm.obj_proto then
+		st.proto_has_tojson = 1
+	end
+
+	// Process replacer (callable or property allowlist Array)
+	if obj.val_is_callable(rep) then
+		st.replacer_fn = rep
+	elseif core.val_is_obj(rep) then
+		local rep_is_arr, rep_ok = _is_array_val(vm, rep)
+		if not rep_ok then
+			_jbuf_free(&st.buf)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if rep_is_arr then
+			local ro = core.val_as_obj(rep)
+			local len_v = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "length")), rep)
+			if len_v == core.VAL_EXCEPTION then
+				_jbuf_free(&st.buf)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local alen_i, ok_l = _to_int_or_inf(vm, len_v)
+			if not ok_l then
+				_jbuf_free(&st.buf)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local alen = _clamp_u32(alen_i, 0x7FFFFFFF)
+			local cap: u32 = alen
+			if cap < 4 then cap = 4 end
+			st.prop_list = core.raw_alloc(vm, (cap as u64) * 8) as *u64
+			if (st.prop_list as u64) == 0 then
+				_jbuf_free(&st.buf)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			st.prop_cap = cap
+			for i in 0 ..< (alen as u64) do
+				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+				local item = obj.obj_get(vm, ro, ik, rep)
+				if item == core.VAL_EXCEPTION then
+					core.raw_free(vm, st.prop_list as *u8)
+					_jbuf_free(&st.buf)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				local ks = 0 as *core.JsString
+				if core.val_is_str(item) then
+					ks = core.val_as_str(item)
+				elseif core.val_is_number(item) then
+					ks = jstr.num_val_to_str(vm, item)
+				elseif core.val_is_obj(item) then
+					local io = core.val_as_obj(item)
+					if io.gc.aux == core.CLS_STRING or io.gc.aux == core.CLS_NUMBER then
+						ks = obj.val_to_string(vm, item)
+						if (ks as u64) == 0 then
+							core.raw_free(vm, st.prop_list as *u8)
+							_jbuf_free(&st.buf)
+							core.gc_root_restore(vm, mark)
+							return core.VAL_EXCEPTION
+						end
+					end
+				end
+				if (ks as u64) ~= 0 then
+					local kv = core.val_from_str(core.str_intern(vm, ks))
+					local dup = false
+					for j in 0 ..< (st.prop_len as u64) do
+						if obj.key_eq(st.prop_list[j], kv) then
+							dup = true
+							break
+						end
+					end
+					if not dup then
+						core.gc_root_push(vm, kv)
+						st.prop_list[st.prop_len as u64] = kv
+						st.prop_len += 1
+					end
+				end
+			end
+		end
+	end
+
+	// Process space (number 0..10 or string up to 10 code units)
+	local sp_v = sp_arg
+	if core.val_is_obj(sp_v) then
+		local so = core.val_as_obj(sp_v)
+		if so.gc.aux == core.CLS_NUMBER then
+			local nb, ok_n = obj.val_to_number_bits(vm, sp_v)
+			if not ok_n then
+				core.raw_free(vm, st.prop_list as *u8)
+				_jbuf_free(&st.buf)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			sp_v = core.val_from_number_bits(nb)
+		elseif so.gc.aux == core.CLS_STRING then
+			local sp_str = obj.val_to_string(vm, sp_v)
+			if (sp_str as u64) == 0 then
+				core.raw_free(vm, st.prop_list as *u8)
+				_jbuf_free(&st.buf)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			sp_v = core.val_from_str(sp_str)
+		end
+	end
+	if core.val_is_number(sp_v) then
+		local n_i, _ = _to_int_or_inf(vm, sp_v)
+		local n = _clamp_u32(n_i, 10)
+		if n > 0 then
+			local spaces: [10]u8
+			for i in 0 ..< (n as u64) do
+				spaces[i] = 0x20
+			end
+			st.gap = core.str_new_latin1(vm, &spaces[0] as *const u8, n)
+		end
+	elseif core.val_is_str(sp_v) then
+		local sp_str = core.val_as_str(sp_v)
+		local gl = sp_str.len
+		if gl > 10 then gl = 10 end
+		st.gap = jstr.str_substr(vm, sp_str, 0, gl)
+	end
+	core.gc_root_push_str(vm, st.gap)
+
+	local wrapper = obj.obj_new(vm, vm.obj_proto)
+	if (wrapper as u64) == 0 then
+		core.raw_free(vm, st.prop_list as *u8)
+		_jbuf_free(&st.buf)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, wrapper)
+	local empty_k = core.val_from_str(jstr.str_empty(vm))
+	obj.obj_define_data(vm, wrapper, empty_k, val, core.ATTR_WEC)
+
+	local emitted = _js_serialize_prop(&st, wrapper, empty_k, val, 0)
+	core.raw_free(vm, st.prop_list as *u8)
+	core.raw_free(vm, st.stack as *u8)
+	if st.err ~= 0 then
+		_jbuf_free(&st.buf)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if not emitted then
+		_jbuf_free(&st.buf)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_UNDEFINED
+	end
+	local out = _jbuf_finish(&st.buf)
+	core.gc_root_restore(vm, mark)
+	if (out as u64) == 0 then
+		return core.VAL_EXCEPTION
+	end
+	return core.val_from_str(out)
+end
 
 export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
 	local nid = native_id
@@ -5371,191 +5771,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		return parsed
 
 	elseif nid == NAT_JSON_STRINGIFY then
-		local mark = core.gc_root_mark(vm)
-		local val = _arg(argv, argc, 0)
-		local rep = _arg(argv, argc, 1)
-		local sp_arg = _arg(argv, argc, 2)
-		core.gc_root_push(vm, val)
-		core.gc_root_push(vm, rep)
-		core.gc_root_push(vm, sp_arg)
-
-		local st: JsonStrState
-		st.vm = vm
-		_jbuf_init(&st.buf, vm)
-		st.replacer_fn = core.VAL_UNDEFINED
-		local tjs = core.str_intern_cstr(vm, "toJSON")
-		if (tjs as u64) == 0 then
-			_jbuf_free(&st.buf)
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION
-		end
-		st.tojson_key = core.val_from_str(tjs)
-		core.gc_root_push(vm, st.tojson_key)
-		st.prop_list = 0 as *u64
-		st.prop_len = 0
-		st.prop_cap = 0
-		st.gap = jstr.str_empty(vm)
-		st.stack = 0 as **core.JsObject
-		st.stack_len = 0
-		st.stack_cap = 0
-		st.err = 0
-		st.proto_epoch = vm.proto_epoch
-		st.proto_has_tojson = 0
-		if obj.obj_find_own_prop(vm.obj_proto, st.tojson_key) >= 0 or obj.obj_find_own_prop(vm.arr_proto, st.tojson_key) >= 0 or (vm.obj_proto.proto as u64) ~= 0 or vm.arr_proto.proto ~= vm.obj_proto then
-			st.proto_has_tojson = 1
-		end
-
-		// Process replacer (callable or property allowlist Array)
-		if obj.val_is_callable(rep) then
-			st.replacer_fn = rep
-		elseif core.val_is_obj(rep) then
-			local rep_is_arr, rep_ok = _is_array_val(vm, rep)
-			if not rep_ok then
-				_jbuf_free(&st.buf)
-				core.gc_root_restore(vm, mark)
-				return core.VAL_EXCEPTION
-			end
-			if rep_is_arr then
-				local ro = core.val_as_obj(rep)
-			local len_v = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "length")), rep)
-			if len_v == core.VAL_EXCEPTION then
-				_jbuf_free(&st.buf)
-				core.gc_root_restore(vm, mark)
-				return core.VAL_EXCEPTION
-			end
-			local alen_i, ok_l = _to_int_or_inf(vm, len_v)
-			if not ok_l then
-				_jbuf_free(&st.buf)
-				core.gc_root_restore(vm, mark)
-				return core.VAL_EXCEPTION
-			end
-			local alen = _clamp_u32(alen_i, 0x7FFFFFFF)
-			local cap: u32 = alen
-			if cap < 4 then cap = 4 end
-			st.prop_list = core.raw_alloc(vm, (cap as u64) * 8) as *u64
-			if (st.prop_list as u64) == 0 then
-				_jbuf_free(&st.buf)
-				core.gc_root_restore(vm, mark)
-				return core.VAL_EXCEPTION
-			end
-			st.prop_cap = cap
-			for i in 0 ..< (alen as u64) do
-				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
-				local item = obj.obj_get(vm, ro, ik, rep)
-				if item == core.VAL_EXCEPTION then
-					core.raw_free(vm, st.prop_list as *u8)
-					_jbuf_free(&st.buf)
-					core.gc_root_restore(vm, mark)
-					return core.VAL_EXCEPTION
-				end
-				local ks = 0 as *core.JsString
-				if core.val_is_str(item) then
-					ks = core.val_as_str(item)
-				elseif core.val_is_number(item) then
-					ks = jstr.num_val_to_str(vm, item)
-				elseif core.val_is_obj(item) then
-					local io = core.val_as_obj(item)
-					if io.gc.aux == core.CLS_STRING or io.gc.aux == core.CLS_NUMBER then
-						ks = obj.val_to_string(vm, item)
-						if (ks as u64) == 0 then
-							core.raw_free(vm, st.prop_list as *u8)
-							_jbuf_free(&st.buf)
-							core.gc_root_restore(vm, mark)
-							return core.VAL_EXCEPTION
-						end
-					end
-				end
-				if (ks as u64) ~= 0 then
-					local kv = core.val_from_str(core.str_intern(vm, ks))
-					local dup = false
-					for j in 0 ..< (st.prop_len as u64) do
-						if obj.key_eq(st.prop_list[j], kv) then
-							dup = true
-							break
-						end
-					end
-					if not dup then
-						core.gc_root_push(vm, kv)
-						st.prop_list[st.prop_len as u64] = kv
-						st.prop_len += 1
-					end
-				end
-			end
-			end
-		end
-
-		// Process space (number 0..10 or string up to 10 code units)
-		local sp_v = sp_arg
-		if core.val_is_obj(sp_v) then
-			local so = core.val_as_obj(sp_v)
-			if so.gc.aux == core.CLS_NUMBER then
-				local nb, ok_n = obj.val_to_number_bits(vm, sp_v)
-				if not ok_n then
-					core.raw_free(vm, st.prop_list as *u8)
-					_jbuf_free(&st.buf)
-					core.gc_root_restore(vm, mark)
-					return core.VAL_EXCEPTION
-				end
-				sp_v = core.val_from_number_bits(nb)
-			elseif so.gc.aux == core.CLS_STRING then
-				local sp_str = obj.val_to_string(vm, sp_v)
-				if (sp_str as u64) == 0 then
-					core.raw_free(vm, st.prop_list as *u8)
-					_jbuf_free(&st.buf)
-					core.gc_root_restore(vm, mark)
-					return core.VAL_EXCEPTION
-				end
-				sp_v = core.val_from_str(sp_str)
-			end
-		end
-		if core.val_is_number(sp_v) then
-			local n_i, _ = _to_int_or_inf(vm, sp_v)
-			local n = _clamp_u32(n_i, 10)
-			if n > 0 then
-				local spaces: [10]u8
-				for i in 0 ..< (n as u64) do
-					spaces[i] = 0x20
-				end
-				st.gap = core.str_new_latin1(vm, &spaces[0] as *const u8, n)
-			end
-		elseif core.val_is_str(sp_v) then
-			local sp_str = core.val_as_str(sp_v)
-			local gl = sp_str.len
-			if gl > 10 then gl = 10 end
-			st.gap = jstr.str_substr(vm, sp_str, 0, gl)
-		end
-		core.gc_root_push_str(vm, st.gap)
-
-		local wrapper = obj.obj_new(vm, vm.obj_proto)
-		if (wrapper as u64) == 0 then
-			core.raw_free(vm, st.prop_list as *u8)
-			_jbuf_free(&st.buf)
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION
-		end
-		core.gc_root_push_obj(vm, wrapper)
-		local empty_k = core.val_from_str(jstr.str_empty(vm))
-		obj.obj_define_data(vm, wrapper, empty_k, val, core.ATTR_WEC)
-
-		local emitted = _js_serialize_prop(&st, wrapper, empty_k, val, 0)
-		core.raw_free(vm, st.prop_list as *u8)
-		core.raw_free(vm, st.stack as *u8)
-		if st.err ~= 0 then
-			_jbuf_free(&st.buf)
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION
-		end
-		if not emitted then
-			_jbuf_free(&st.buf)
-			core.gc_root_restore(vm, mark)
-			return core.VAL_UNDEFINED
-		end
-		local out = _jbuf_finish(&st.buf)
-		core.gc_root_restore(vm, mark)
-		if (out as u64) == 0 then
-			return core.VAL_EXCEPTION
-		end
-		return core.val_from_str(out)
+		return _json_stringify(vm, _arg(argv, argc, 0), _arg(argv, argc, 1), _arg(argv, argc, 2))
 	end
 
 	return core.VAL_UNDEFINED

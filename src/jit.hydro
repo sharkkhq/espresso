@@ -26,8 +26,9 @@ export struct JitState
 	threshold:         u32 // +44 (default 32)
 	native_call_fn:    u64 // +48 fn(vm, call_base, argc, stop_depth) -> (val, status)
 	enter_fn:          u64 // +56 fn(vm, jit_code, osr_target) -> (val, status)
+	closure_fn:        u64 // +64 fn(vm, cproto) -> val
 end
-const assert(sizeof(JitState) == 64)
+const assert(sizeof(JitState) == 72)
 
 export const JIT_RET_OK:    u64 = 0
 export const JIT_RET_DEOPT: u64 = 1
@@ -77,9 +78,9 @@ const PR_LOCAL_COUNT:    i32 = 108
 const PR_FLAGS:          i32 = 116
 const PR_JIT_CODE:       i32 = 136
 
-const FD_PROTO:          i32 = 16
-const FD_ENV:            i32 = 24
-const FD_BOUND_THIS:     i32 = 40
+const FD_PROTO:          i32 = 0
+const FD_ENV:            i32 = 8
+const FD_BOUND_THIS:     i32 = 24
 
 const OBJ_GC_FLAGS:      i32 = 10
 const OBJ_GC_AUX:        i32 = 12
@@ -3019,6 +3020,32 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 		elseif op == comp.OP_CALL then
 			local argc = _rd_u32(code, pc + 1)
 			_emit_call(&jb, pr, argc, pc)
+		elseif op == comp.OP_CLOSURE then
+			local ci = _rd_u32(code, pc + 1)
+			local cproto = (pr.consts[ci as u64] & core.PTR_MASK) as *core.JsProto
+			local clo_fn = (vm.jit as *JitState).closure_fn
+			if clo_fn == 0 or (cproto as u64) == 0 or (cproto.flags & (core.PROTO_GENERATOR | core.PROTO_NAMED_EXPR)) ~= 0 then
+				_mov_ri32(&jb, X_RAX, pc)
+				local p_d = _jmp_rel32_stub(&jb)
+				_add_fixup(&jb, p_d, FIX_DEOPT)
+			else
+				_guard_sp_avail(&jb, pc)
+				_mov_mi32(&jb, X_R12, FR_PC, pc + 5)
+				_mov_rm64(&jb, X_R10, X_RBX, VM_STACK)
+				_mov_rr64(&jb, X_RAX, X_R14)
+				_alu_rr64(&jb, 0x29, X_RAX, X_R10)
+				_shift_ri64(&jb, 5, X_RAX, 3)
+				_mov_mr32(&jb, X_RBX, VM_STACK_TOP, X_RAX)
+				_mov_rr64(&jb, X_RDI, X_RBX)
+				_mov_ri64(&jb, X_RSI, cproto as u64)
+				_mov_ri64(&jb, X_RAX, clo_fn)
+				_call_r64(&jb, X_RAX)
+				_mov_ri64(&jb, X_RCX, core.VAL_EXCEPTION)
+				_alu_rr64(&jb, 0x39, X_RAX, X_RCX)
+				_jcc_deopt(&jb, CC_E, pc)
+				_mov_mr64(&jb, X_R14, 0, X_RAX)
+				_alu_ri64(&jb, 0, X_R14, 8)
+			end
 		elseif op == comp.OP_RETURN then
 			_emit_return(&jb, pc)
 		else
@@ -5605,6 +5632,32 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 		elseif op == comp.OP_CALL then
 			local argc = _rd_u32(code, pc + 1)
 			_a64_emit_call(&jb, pr, argc, pc)
+		elseif op == comp.OP_CLOSURE then
+			local ci = _rd_u32(code, pc + 1)
+			local cproto = (pr.consts[ci as u64] & core.PTR_MASK) as *core.JsProto
+			local clo_fn = (vm.jit as *JitState).closure_fn
+			if clo_fn == 0 or (cproto as u64) == 0 or (cproto.flags & (core.PROTO_GENERATOR | core.PROTO_NAMED_EXPR)) ~= 0 then
+				_a64_mov_u32(&jb, A_X0, pc)
+				local p_d = _a64_b_stub(&jb)
+				_add_fixup(&jb, p_d, FIX_DEOPT)
+			else
+				_a64_guard_sp_avail(&jb, pc)
+				_a64_mov_u32(&jb, A_X0, pc + 5)
+				_a64_str32(&jb, A_X0, A_FR, FR_PC)
+				_a64_ldr64(&jb, A_X10, A_VM, VM_STACK)
+				_a64_sub_rr64(&jb, A_X1, A_STK, A_X10)
+				_a64_lsr_imm64(&jb, A_X1, A_X1, 3)
+				_a64_str32(&jb, A_X1, A_VM, VM_STACK_TOP)
+				_a64_mov_rr64(&jb, A_X0, A_VM)
+				_a64_mov_u64(&jb, A_X1, cproto as u64)
+				_a64_mov_u64(&jb, A_X8, clo_fn)
+				_a64_blr(&jb, A_X8)
+				_a64_mov_u64(&jb, A_X1, core.VAL_EXCEPTION)
+				_a64_cmp_rr64(&jb, A_X0, A_X1)
+				_a64_bcond_deopt(&jb, A_EQ, pc)
+				_a64_str64(&jb, A_X0, A_STK, 0)
+				_a64_add_imm64(&jb, A_STK, A_STK, 8)
+			end
 		elseif op == comp.OP_RETURN then
 			_a64_emit_return(&jb, pc)
 		else

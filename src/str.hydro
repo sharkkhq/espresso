@@ -442,33 +442,21 @@ export function str_to_utf8_alloc(vm: *core.VmState, s: *core.JsString): (*u8, u
 	return u8b, ulen
 end
 
-// Format IEEE-754 f64 per ECMA-262 Number::toString (radix 10)
-// Uses std/fmt_float.asm Ryū `write_f64_shortest` and adjusts scientific formatting
-// to match ECMA-262 exact thresholds (10^-6 <= |x| < 10^21 fixed, else e+N/e-N without leading 0).
-export function f64_to_str_base10(vm: *core.VmState, bits_in: u64): *core.JsString
+// Format finite IEEE-754 f64 per ECMA-262 Number::toString (radix 10) into caller buffer `dst` (>= 64 bytes).
+// Caller handles NaN / +/-Infinity. Returns byte length written.
+export function f64_to_buf_base10(bits_in: u64, dst: *u8): u32
 	local bits = core.val_from_f64_bits(bits_in)
-	if bits == core.VAL_NAN then
-		return core.str_intern_cstr(vm, "NaN")
-	end
-	if bits == core.VAL_POS_INF then
-		return core.str_intern_cstr(vm, "Infinity")
-	end
-	if bits == core.VAL_NEG_INF then
-		return core.str_intern_cstr(vm, "-Infinity")
-	end
 	local abs_bits = bits & 0x7FFFFFFFFFFFFFFF
 	if abs_bits == 0 then
-		// Both +0 and -0 format as "0" per ECMA-262
-		return core.str_intern_cstr(vm, "0")
+		dst[0] = 0x30
+		return 1
 	end
 
 	// Fast path for exact safe integers up to 2^53 - 1
 	if rt.f64_cmp_lt(abs_bits, 0x4340000000000000) then
 		local iv = rt.f64_to_i64(bits)
 		if rt.f64_from_i64(iv) == bits then
-			local ibuf: [24]u8
-			local n = i64_to_buf(iv, &ibuf[0])
-			return core.str_new_latin1(vm, &ibuf[0] as *const u8, n)
+			return i64_to_buf(iv, dst)
 		end
 	end
 
@@ -476,11 +464,11 @@ export function f64_to_str_base10(vm: *core.VmState, bits_in: u64): *core.JsStri
 	local raw: [64]u8
 	local rlen, ok = fmtf.write_f64_shortest(bits, &raw[0], 64)
 	if not ok or rlen == 0 then
-		return core.str_intern_cstr(vm, "0")
+		dst[0] = 0x30
+		return 1
 	end
 
 	// Parse Ryū output into: sign, digits[0..ndig), decimal exponent `exp10`
-	// where value = (-1)^sign * 0.d0d1... * 10^(exp10 + 1)  (i.e. d0.d1... * 10^exp10)
 	local neg = false
 	local p: u64 = 0
 	if raw[0] == 0x2D then
@@ -536,7 +524,8 @@ export function f64_to_str_base10(vm: *core.VmState, bits_in: u64): *core.JsStri
 		first_nz += 1
 	end
 	if first_nz == ndig then
-		return core.str_intern_cstr(vm, "0")
+		dst[0] = 0x30
+		return 1
 	end
 	local last_nz = ndig
 	while last_nz > first_nz and digs[(last_nz - 1) as u64] == 0x30 do
@@ -549,78 +538,101 @@ export function f64_to_str_base10(vm: *core.VmState, bits_in: u64): *core.JsStri
 	end
 
 	// Format according to ECMA-262 6.1.6.1.20 Number::toString(x, 10):
-	local out: [64]u8
 	local o: u32 = 0
 	if neg then
-		out[0] = 0x2D
+		dst[0] = 0x2D
 		o = 1
 	end
 	if k <= n_exp and n_exp <= 21 then
 		// Case 5: k <= n <= 21 -> digits followed by (n - k) zeros
 		for j in 0 ..< (k as u64) do
-			out[o as u64] = digs[(first_nz as u64) + j]
+			dst[o as u64] = digs[(first_nz as u64) + j]
 			o += 1
 		end
 		local z = n_exp - k
 		while z > 0 do
-			out[o as u64] = 0x30
+			dst[o as u64] = 0x30
 			o += 1
 			z -= 1
 		end
 	elseif 0 < n_exp and n_exp <= 21 then
 		// Case 6: 0 < n <= 21 -> n digits, '.', remaining (k - n) digits
 		for j in 0 ..< (n_exp as u64) do
-			out[o as u64] = digs[(first_nz as u64) + j]
+			dst[o as u64] = digs[(first_nz as u64) + j]
 			o += 1
 		end
-		out[o as u64] = 0x2E
+		dst[o as u64] = 0x2E
 		o += 1
 		for j in (n_exp as u64) ..< (k as u64) do
-			out[o as u64] = digs[(first_nz as u64) + j]
+			dst[o as u64] = digs[(first_nz as u64) + j]
 			o += 1
 		end
 	elseif -6 < n_exp and n_exp <= 0 then
 		// Case 7: -6 < n <= 0 -> "0." + (-n) zeros + k digits
-		out[o as u64] = 0x30
+		dst[o as u64] = 0x30
 		o += 1
-		out[o as u64] = 0x2E
+		dst[o as u64] = 0x2E
 		o += 1
 		local z = 0 - n_exp
 		while z > 0 do
-			out[o as u64] = 0x30
+			dst[o as u64] = 0x30
 			o += 1
 			z -= 1
 		end
 		for j in 0 ..< (k as u64) do
-			out[o as u64] = digs[(first_nz as u64) + j]
+			dst[o as u64] = digs[(first_nz as u64) + j]
 			o += 1
 		end
 	else
 		// Case 8/9: scientific notation d0 [. d1..dk-1] 'e' ('+'|'-') |n - 1|
-		out[o as u64] = digs[first_nz as u64]
+		dst[o as u64] = digs[first_nz as u64]
 		o += 1
 		if k > 1 then
-			out[o as u64] = 0x2E
+			dst[o as u64] = 0x2E
 			o += 1
 			for j in 1 ..< (k as u64) do
-				out[o as u64] = digs[(first_nz as u64) + j]
+				dst[o as u64] = digs[(first_nz as u64) + j]
 				o += 1
 			end
 		end
-		out[o as u64] = 0x65
+		dst[o as u64] = 0x65
 		o += 1
 		local e = n_exp - 1
 		if e >= 0 then
-			out[o as u64] = 0x2B
+			dst[o as u64] = 0x2B
 			o += 1
 		else
-			out[o as u64] = 0x2D
+			dst[o as u64] = 0x2D
 			o += 1
 			e = 0 - e
 		end
-		local elen = i64_to_buf(e as i64, (&out[0] as u64 + (o as u64)) as *u8)
+		local elen = i64_to_buf(e as i64, ((dst as u64) + (o as u64)) as *u8)
 		o += elen
 	end
+	return o
+end
+
+// Format IEEE-754 f64 per ECMA-262 Number::toString (radix 10)
+// Uses std/fmt_float.asm Ryū `write_f64_shortest` and adjusts scientific formatting
+// to match ECMA-262 exact thresholds (10^-6 <= |x| < 10^21 fixed, else e+N/e-N without leading 0).
+export function f64_to_str_base10(vm: *core.VmState, bits_in: u64): *core.JsString
+	local bits = core.val_from_f64_bits(bits_in)
+	if bits == core.VAL_NAN then
+		return core.str_intern_cstr(vm, "NaN")
+	end
+	if bits == core.VAL_POS_INF then
+		return core.str_intern_cstr(vm, "Infinity")
+	end
+	if bits == core.VAL_NEG_INF then
+		return core.str_intern_cstr(vm, "-Infinity")
+	end
+	local abs_bits = bits & 0x7FFFFFFFFFFFFFFF
+	if abs_bits == 0 then
+		// Both +0 and -0 format as "0" per ECMA-262
+		return core.str_intern_cstr(vm, "0")
+	end
+	local out: [64]u8
+	local o = f64_to_buf_base10(bits, &out[0])
 	return core.str_new_latin1(vm, &out[0] as *const u8, o)
 end
 

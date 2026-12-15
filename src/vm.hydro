@@ -2537,6 +2537,22 @@ function _ic_insert_proto(ic: *core.PropIC, shape: u32, epoch: u32, pval: u64)
 	_ic_insert_own(ic, shape, 0xFFFF)
 end
 
+export function vm_make_closure_fast(vm: *core.VmState, cproto: *core.JsProto): u64
+	local fr = &vm.frames[(vm.frame_top - 1) as u64]
+	local clo = obj.fn_new_closure(vm, cproto, fr.env)
+	if (clo as u64) == 0 then
+		return core.VAL_EXCEPTION
+	end
+	if (cproto.flags & core.PROTO_ARROW) ~= 0 then
+		local cfd = clo.aux_ptr as *core.JsFuncData
+		cfd.bound_this = fr.this_val
+		if (fr.func as u64) ~= 0 then
+			cfd.home_obj = (fr.func.aux_ptr as *core.JsFuncData).home_obj
+		end
+	end
+	return core.val_from_obj(clo)
+end
+
 export function vm_call_native_fast(vm: *core.VmState, call_base: u32, argc: u32, stop_depth: u32): (u64, u32)
 	local this_val = vm.stack[call_base as u64]
 	local callee = vm.stack[(call_base + 1) as u64]

@@ -535,11 +535,10 @@ export function init_builtin_core(vm: *core.VmState)
 	obj.obj_define_cstr(vm, g, "Object", core.val_from_obj(obj_ctor), core.ATTR_WC)
 
 	// ---- Function & Function.prototype ----
-	local fp_fd = core.gc_alloc(vm, sizeof(core.JsFuncData) as u64, core.GC_FUNC_DATA, 0, 0) as *core.JsFuncData
-	if (fp_fd as u64) ~= 0 then
+	if (vm.fn_proto as u64) ~= 0 and (vm.fn_proto.aux_ptr as u64) ~= 0 then
+		local fp_fd = vm.fn_proto.aux_ptr as *core.JsFuncData
 		fp_fd.native_id = NAT_NOOP
 		fp_fd.bound_this = core.VAL_UNDEFINED
-		vm.fn_proto.aux_ptr = fp_fd as *u8
 	end
 	obj.obj_define_cstr(vm, vm.fn_proto, "length", core.val_from_i32(0), core.ATTR_C)
 	obj.obj_define_cstr(vm, vm.fn_proto, "name", core.val_from_str(core.str_intern_cstr(vm, "")), core.ATTR_C)

@@ -69,7 +69,6 @@ export const GC_WEAKREF:   u8 = 14
 export const GC_FINREG:    u8 = 15
 export const GC_GENERATOR: u8 = 16
 export const GC_MODULE:    u8 = 17
-export const GC_FUNC_DATA: u8 = 18
 export const GC_PROXY:     u8 = 19
 
 // ---- GC Mark States ----
@@ -398,7 +397,6 @@ end
 const assert(sizeof(JsProto) == 176)
 
 export struct JsFuncData
-	gc:          GcHeader
 	proto:       *JsProto
 	env:         *JsEnv
 	home_obj:    *JsObject
@@ -410,7 +408,7 @@ export struct JsFuncData
 	bound_fn:    *JsObject
 	fields_fn:   *JsObject
 end
-const assert(sizeof(JsFuncData) == 88)
+const assert(sizeof(JsFuncData) == 72)
 
 export struct JsProxyData
 	gc:      GcHeader
@@ -713,6 +711,12 @@ export struct VmState
 
 	// ---- Baseline JIT State (8 bytes) ----
 	jit:              *u8           // *JitState (first 24B: {publish_jit_fn, free_jit_fn, jit_ctx})
+
+	// ---- Bump-Pointer Tail Allocator & Free-Bin Mask (24 bytes) ----
+	bump_ptr:         u64
+	bump_end:         u64
+	bin_mask:         u32
+	_alloc_pad:       u32
 end
 const assert(sizeof(VmState) <= 768)
 
@@ -905,6 +909,7 @@ function _free_list_push(vm: *VmState, blk: *BlockHeader)
 		hnode.prev_free = blk
 	end
 	_bins_set(vm, idx, blk)
+	vm.bin_mask = vm.bin_mask | ((1 as u32) << idx)
 end
 
 function _free_list_remove(vm: *VmState, blk: *BlockHeader)
@@ -918,6 +923,9 @@ function _free_list_remove(vm: *VmState, blk: *BlockHeader)
 		pnode.next_free = next
 	else
 		_bins_set(vm, idx, next)
+		if (next as u64) == 0 then
+			vm.bin_mask = vm.bin_mask & (~((1 as u32) << idx))
+		end
 	end
 	if (next as u64) ~= 0 then
 		local nnode = _blk_free_node(next)
@@ -927,8 +935,9 @@ function _free_list_remove(vm: *VmState, blk: *BlockHeader)
 	node.prev_free = 0 as *BlockHeader
 end
 
-// Initialize a raw memory region as a HeapSegment and insert its usable block
-// into the allocator free lists. Reserves `skip_head` bytes after HeapSegment.
+// Initialize a raw memory region as a HeapSegment and place its usable space
+// into the bump-pointer tail cursor (retiring any previous bump tail to vm.bins).
+// Reserves `skip_head` bytes after HeapSegment.
 function _add_segment(vm: *VmState, base: *u8, total_bytes: u64, from_host: u32, skip_head: u64): bool
 	// Ensure entire segment lies within 48-bit canonical pointer range for NaN-boxing
 	local end_addr = (base as u64) + total_bytes
@@ -939,6 +948,17 @@ function _add_segment(vm: *VmState, base: *u8, total_bytes: u64, from_host: u32,
 	// Need at least seg_hdr + 1 usable block (32B) + 1 end sentinel (16B)
 	if total_bytes < seg_hdr_sz + BLK_MIN_SIZE + 16 then
 		return false
+	end
+
+	// Retire any leftover previous bump tail into vm.bins before switching segments
+	if vm.bump_ptr ~= 0 then
+		local old_rem = vm.bump_end - vm.bump_ptr
+		if old_rem >= BLK_MIN_SIZE then
+			vm.bytes_used += old_rem
+			raw_free(vm, (vm.bump_ptr + 16) as *u8)
+		end
+		vm.bump_ptr = 0
+		vm.bump_end = 0
 	end
 
 	local seg = base as *HeapSegment
@@ -952,15 +972,18 @@ function _add_segment(vm: *VmState, base: *u8, total_bytes: u64, from_host: u32,
 
 	local usable = ((total_bytes - seg_hdr_sz - 16) & BLK_SIZE_MASK)
 	local first = ((base as u64) + seg_hdr_sz) as *BlockHeader
-	first.size_flags = usable | BLK_PREV_USED
+	// Sentinel header at bump_ptr has BLK_USED set so raw_free of any preceding block
+	// never attempts to _free_list_remove the bump tail.
+	first.size_flags = usable | BLK_USED | BLK_PREV_USED
 	first.prev_size = 0
 
-	// End sentinel: marked USED, size 0, prev_size = usable
+	// End sentinel: marked USED, size 0, BLK_PREV_USED=1
 	local sent = ((first as u64) + usable) as *BlockHeader
-	sent.size_flags = BLK_USED
-	sent.prev_size = usable
+	sent.size_flags = BLK_USED | BLK_PREV_USED
+	sent.prev_size = 0
 
-	_free_list_push(vm, first)
+	vm.bump_ptr = first as u64
+	vm.bump_end = sent as u64
 	return true
 end
 
@@ -1004,36 +1027,68 @@ end
 
 function _alloc_from_bins(vm: *VmState, need: u64): *u8
 	local start_bin = _bin_index(need)
+	local mask = vm.bin_mask >> start_bin
 	local b = start_bin
-	while b < NUM_BINS do
-		local cur = vm.bins[b as u64] as *BlockHeader
-		while (cur as u64) ~= 0 do
-			local csz = cur.size_flags & BLK_SIZE_MASK
-			if csz >= need then
-				_free_list_remove(vm, cur)
-				local prev_used = cur.size_flags & BLK_PREV_USED
-				local rem = csz - need
-				if rem >= BLK_MIN_SIZE then
-					cur.size_flags = need | BLK_USED | prev_used
-					local split = ((cur as u64) + need) as *BlockHeader
-					split.size_flags = rem | BLK_PREV_USED
-					split.prev_size = 0
-					local after = _blk_next(split)
-					after.prev_size = rem
-					after.size_flags = after.size_flags & (~BLK_PREV_USED)
-					_free_list_push(vm, split)
-					vm.bytes_used += need
-				else
-					cur.size_flags = csz | BLK_USED | prev_used
-					local after = _blk_next(cur)
-					after.size_flags = after.size_flags | BLK_PREV_USED
-					vm.bytes_used += csz
+	while mask ~= 0 do
+		if (mask & 1) ~= 0 then
+			local cur = vm.bins[b as u64] as *BlockHeader
+			while (cur as u64) ~= 0 do
+				local csz = cur.size_flags & BLK_SIZE_MASK
+				if csz >= need then
+					_free_list_remove(vm, cur)
+					local prev_used = cur.size_flags & BLK_PREV_USED
+					local rem = csz - need
+					if rem >= BLK_MIN_SIZE then
+						cur.size_flags = need | BLK_USED | prev_used
+						local split = ((cur as u64) + need) as *BlockHeader
+						split.size_flags = rem | BLK_PREV_USED
+						split.prev_size = 0
+						local after = _blk_next(split)
+						after.prev_size = rem
+						after.size_flags = after.size_flags & (~BLK_PREV_USED)
+						_free_list_push(vm, split)
+						vm.bytes_used += need
+					else
+						cur.size_flags = csz | BLK_USED | prev_used
+						local after = _blk_next(cur)
+						after.size_flags = after.size_flags | BLK_PREV_USED
+						vm.bytes_used += csz
+					end
+					return ((cur as u64) + 16) as *u8
 				end
-				return ((cur as u64) + 16) as *u8
+				cur = _blk_free_node(cur).next_free
 			end
-			cur = _blk_free_node(cur).next_free
 		end
+		mask >>= 1
 		b += 1
+	end
+	return 0 as *u8
+end
+
+function _alloc_from_bump(vm: *VmState, need: u64): *u8
+	if vm.bump_ptr ~= 0 and vm.bump_ptr + need <= vm.bump_end then
+		local blk = vm.bump_ptr as *BlockHeader
+		local prev_used = blk.size_flags & BLK_PREV_USED
+		local rem = vm.bump_end - (vm.bump_ptr + need)
+		if rem >= BLK_MIN_SIZE then
+			blk.size_flags = need | BLK_USED | prev_used
+			local next_addr = vm.bump_ptr + need
+			local next_blk = next_addr as *BlockHeader
+			next_blk.size_flags = rem | BLK_USED | BLK_PREV_USED
+			next_blk.prev_size = 0
+			vm.bump_ptr = next_addr
+			vm.bytes_used += need
+			return ((blk as u64) + 16) as *u8
+		else
+			local full = vm.bump_end - vm.bump_ptr
+			blk.size_flags = full | BLK_USED | prev_used
+			local sent = vm.bump_end as *BlockHeader
+			sent.size_flags = sent.size_flags | BLK_PREV_USED
+			vm.bump_ptr = 0
+			vm.bump_end = 0
+			vm.bytes_used += full
+			return ((blk as u64) + 16) as *u8
+		end
 	end
 	return 0 as *u8
 end
@@ -1080,12 +1135,34 @@ export function raw_alloc_no_gc(vm: *VmState, bytes: u64): *u8
 	if need < BLK_MIN_SIZE then
 		need = BLK_MIN_SIZE
 	end
-	local p = _alloc_from_bins(vm, need)
+	// 1. O(1) exact-bin head pop for small allocations (<= 256B)
+	if need <= 256 then
+		local b = ((need - 32) >> 4) as u32
+		if (vm.bin_mask & ((1 as u32) << b)) ~= 0 then
+			local cur = vm.bins[b as u64] as *BlockHeader
+			_free_list_remove(vm, cur)
+			local csz = cur.size_flags & BLK_SIZE_MASK
+			local prev_used = cur.size_flags & BLK_PREV_USED
+			cur.size_flags = csz | BLK_USED | prev_used
+			local after = ((cur as u64) + csz) as *BlockHeader
+			after.size_flags = after.size_flags | BLK_PREV_USED
+			vm.bytes_used += csz
+			return ((cur as u64) + 16) as *u8
+		end
+	end
+	// 2. Bump-pointer tail cursor fast path
+	local p = _alloc_from_bump(vm, need)
 	if (p as u64) ~= 0 then
 		return p
 	end
+	// 3. Bitmask-accelerated free-bin scan
+	p = _alloc_from_bins(vm, need)
+	if (p as u64) ~= 0 then
+		return p
+	end
+	// 4. Grow heap (installs fresh bump tail) and allocate from bump tail
 	if _try_grow_heap(vm, need) then
-		p = _alloc_from_bins(vm, need)
+		p = _alloc_from_bump(vm, need)
 		if (p as u64) ~= 0 then
 			return p
 		end
@@ -1285,7 +1362,18 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		local cid = hdr.aux
 		if (obj.aux_ptr as u64) ~= 0 then
 			if cid == CLS_FUNCTION or cid == CLS_NATIVE_FN or cid == CLS_BOUND_FN then
-				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+				local fd = obj.aux_ptr as *JsFuncData
+				_gc_mark_obj(vm, fd.proto as *GcHeader)
+				_gc_mark_obj(vm, fd.env as *GcHeader)
+				_gc_mark_obj(vm, fd.home_obj as *GcHeader)
+				_gc_mark_obj(vm, fd.bound_fn as *GcHeader)
+				_gc_mark_obj(vm, fd.fields_fn as *GcHeader)
+				_gc_mark_val(vm, fd.bound_this)
+				if (fd.bound_args as u64) ~= 0 then
+					for i in 0 ..< (fd.bound_argc as u64) do
+						_gc_mark_val(vm, fd.bound_args[i])
+					end
+				end
 			elseif cid == CLS_PROMISE then
 				local pd = obj.aux_ptr as *JsPromiseData
 				_gc_mark_val(vm, pd.result)
@@ -1348,21 +1436,6 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		if (pr.ic_slots as u64) ~= 0 then
 			for i in 0 ..< (pr.ic_len as u64) do
 				_gc_mark_val(vm, pr.ic_slots[i].proto_val)
-			end
-		end
-		return
-	end
-	if kind == GC_FUNC_DATA then
-		local fd = hdr as *JsFuncData
-		_gc_mark_obj(vm, fd.proto as *GcHeader)
-		_gc_mark_obj(vm, fd.env as *GcHeader)
-		_gc_mark_obj(vm, fd.home_obj as *GcHeader)
-		_gc_mark_obj(vm, fd.bound_fn as *GcHeader)
-		_gc_mark_obj(vm, fd.fields_fn as *GcHeader)
-		_gc_mark_val(vm, fd.bound_this)
-		if (fd.bound_args as u64) ~= 0 then
-			for i in 0 ..< (fd.bound_argc as u64) do
-				_gc_mark_val(vm, fd.bound_args[i])
 			end
 		end
 		return
@@ -1880,6 +1953,9 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 				end
 				r = nx
 			end
+		elseif hdr.aux == CLS_BOUND_FN and (o.aux_ptr as u64) ~= 0 then
+			local fd = o.aux_ptr as *JsFuncData
+			raw_free(vm, fd.bound_args as *u8)
 		end
 		raw_free(vm, o.props as *u8)
 		raw_free(vm, o.prop_index as *u8)
@@ -1911,9 +1987,6 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		raw_free(vm, pr.var_names as *u8)
 		raw_free(vm, pr.line_table as *u8)
 		raw_free(vm, pr.ic_slots as *u8)
-	elseif kind == GC_FUNC_DATA then
-		local fd = hdr as *JsFuncData
-		raw_free(vm, fd.bound_args as *u8)
 	elseif kind == GC_MAP or kind == GC_SET or kind == GC_WEAKMAP or kind == GC_WEAKSET then
 		local md = hdr as *JsMapData
 		raw_free(vm, md.entries as *u8)
@@ -2099,10 +2172,10 @@ export function gc_collect(vm: *VmState)
 		end
 	end
 
-	// Adaptive next GC threshold: max(512 KiB, 2 * bytes_used), capped at max_memory
+	// Adaptive next GC threshold: max(1 MiB, 2 * bytes_used), capped at max_memory
 	local next_thresh = vm.bytes_used * 2
-	if next_thresh < 524288 then
-		next_thresh = 524288
+	if next_thresh < 1048576 then
+		next_thresh = 1048576
 	end
 	if vm.max_memory ~= 0 and next_thresh > vm.max_memory then
 		next_thresh = vm.max_memory
@@ -3062,7 +3135,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	vm.max_call_depth = 16384
 	vm.native_depth = 0
 	vm.max_native_depth = 256
-	vm.gc_threshold = 524288
+	vm.gc_threshold = 1048576
 	vm.next_shape_id = 16
 	vm.proto_epoch = 1
 	// Default non-zero xoshiro256** seed (can be overridden via random_fn)
@@ -3123,7 +3196,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 
 	// Core prototype chain & global object
 	vm.obj_proto       = obj_alloc(vm, 0 as *JsObject, CLS_ORDINARY, 0)
-	vm.fn_proto        = obj_alloc(vm, vm.obj_proto, CLS_NATIVE_FN, OBJ_FLAG_CALLABLE)
+	vm.fn_proto        = obj_alloc_inline_aux(vm, vm.obj_proto, CLS_NATIVE_FN, OBJ_FLAG_CALLABLE, sizeof(JsFuncData) as u64)
 	vm.arr_proto       = obj_alloc(vm, vm.obj_proto, CLS_ARRAY, OBJ_FLAG_IS_ARRAY)
 	vm.str_proto       = obj_alloc(vm, vm.obj_proto, CLS_STRING, 0)
 	vm.num_proto       = obj_alloc(vm, vm.obj_proto, CLS_NUMBER, 0)

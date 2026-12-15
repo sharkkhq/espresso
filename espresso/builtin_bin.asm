@@ -4569,11 +4569,11 @@ _ta_create_from_ctor:
             t0 = mem64[t0 + 48]
             r_s4 := t0
         // @loc builtin_bin.hydro:883
-            t0 = mem32[r_s4 + 60]
+            t0 = mem32[r_s4 + 44]
             if t0 <u 537 then
                 goto .L57
             end
-            t0 = mem32[r_s4 + 60]
+            t0 = mem32[r_s4 + 44]
             mem64[stack + frame.e0] = t0
             t0 = 537
             t0 += 12
@@ -4585,7 +4585,7 @@ _ta_create_from_ctor:
             end
         // @loc builtin_bin.hydro:884
             a0 := r_s0
-            t0 = mem32[r_s4 + 60]
+            t0 = mem32[r_s4 + 44]
             t0 -= 537
             t0:32 := t0:32
             a1 := t0
@@ -4938,12 +4938,12 @@ _ta_species_create:
                 goto .L65
             end
             t0 = mem64[stack + frame.l14]
-            t0 = mem32[t0 + 60]
+            t0 = mem32[t0 + 44]
             if t0 <u 537 then
                 goto .L65
             end
             t0 = mem64[stack + frame.l14]
-            t0 = mem32[t0 + 60]
+            t0 = mem32[t0 + 44]
             mem64[stack + frame.e0] = t0
             t0 = 537
             t0 += 12
@@ -4955,7 +4955,7 @@ _ta_species_create:
             end
         // @loc builtin_bin.hydro:952
             t0 = mem64[stack + frame.l14]
-            t0 = mem32[t0 + 60]
+            t0 = mem32[t0 + 44]
             t0 -= 537
             t0:32 := t0:32
             mem64[stack + frame.l15] = t0
@@ -21742,12 +21742,12 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
 // @hydro-input kind=hydro path=builtin_bin.hydro ver=1.0.0 blake3=1fb55ed8ae9f6f3c940d3a5d7878bfdfa06522167d4c6d36d1a360559a2a013d
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=216752666b314f84edc3b1d7da699a3791e397de1c5d85ac8d9ad32da3043c25
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=43acc5b2460343ec73c5daca6fd8f53b1217a7f993e612c3b5da36f8b504dc53
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=8881c8cfc6301a069e1c821ba8990029723b1a4f37bd87112ed987002a40ca53
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=4c0cba05ca249a8e4fe9e6919b74a7c7a8d03688e1109b91d54b8f182405b6c4
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=eee3d6c69fef9df63daf914da76be9602d8ba87251d04d3b015c7e3e4e812e39
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=ae57f956426f25e796a74b62e9a01211bcb5127c2b870936ce8050d3b54776f0
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=dba549c7ae584288f8078784f04df1d2b7a0460a3e2495dc7bfaa0a4865adcfa
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=16b82b2607f2d9858739ba3aaee3ec120be9b10052691674a466138556e46c73
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=fee68d17c26072aa698b2ef4b708e149e22d3440cb1e02bd4b09118b6fb6a9b4
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=a615e6d26ec938e2819442ef2eab1c13dd8d84add49f08bff15567228ea32191
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=2c1146f6c82cae5b935076f5b353cd32ca43a472ab58554e6d906a975627a621
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
