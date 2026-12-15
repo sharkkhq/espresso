@@ -18,6 +18,7 @@
 // hydro: function espresso_set_page_hooks(vm: *u8, alloc_fn: u64, free_fn: u64)
 // hydro: function espresso_set_write_hook(vm: *u8, write_fn: u64)
 // hydro: function espresso_set_time_hook(vm: *u8, now_ms_fn: u64)
+// hydro: function espresso_set_sleep_hook(vm: *u8, sleep_fn: u64)
 // hydro: function espresso_set_random_hook(vm: *u8, random_fn: u64)
 // hydro: function espresso_set_output(vm: *u8, buf: *u8, cap: u64)
 // hydro: function espresso_get_output_len(vm: *const u8): u64
@@ -51,6 +52,7 @@ import "espresso/builtin_str.asm" as bstr
 import "espresso/builtin_arr.asm" as barr
 import "espresso/builtin_coll.asm" as bcoll
 import "espresso/builtin_bin.asm" as bbin
+import "espresso/builtin_web.asm" as bweb
 import "espresso/vm.asm" as vm
 
 ESPRESSO_VM_SIZE            = 768
@@ -70,6 +72,7 @@ alias espresso_set_host_ctx    = core.core_set_host_ctx
 alias espresso_set_page_hooks  = core.core_set_page_hooks
 alias espresso_set_write_hook  = core.core_set_write_hook
 alias espresso_set_time_hook   = core.core_set_time_hook
+alias espresso_set_sleep_hook  = core.core_set_sleep_hook
 alias espresso_set_random_hook = core.core_set_random_hook
 alias espresso_set_output      = core.core_set_output
 alias espresso_get_output_len  = core.core_get_output_len
@@ -93,6 +96,7 @@ end
 
 region rodata
 	emit vm.rodata
+	emit bweb.rodata
 	emit bbin.rodata
 	emit bcoll.rodata
 	emit barr.rodata
@@ -217,6 +221,7 @@ espresso_init:
 	end
 
 	emit vm.text
+	emit bweb.text
 	emit bbin.text
 	emit bcoll.text
 	emit barr.text

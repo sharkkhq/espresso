@@ -406,6 +406,11 @@ end
 // 3. ArrayBuffer & SharedArrayBuffer Helpers
 // ============================================================================
 
+export function ab_alloc_ext(vm: *core.VmState, byte_len: u64, max_len: u64, resizable: bool, shared: bool): *core.JsObject
+	local r = _ab_alloc(vm, byte_len, max_len, resizable, shared)
+	return r
+end
+
 function _ab_alloc(vm: *core.VmState, byte_len: u64, max_len: u64, resizable: bool, shared: bool): *core.JsObject
 	local mark = core.gc_root_mark(vm)
 	local raw = 0 as *u8
@@ -773,6 +778,16 @@ function _ta_proto_for_kind(vm: *core.VmState, kind: u32): *core.JsObject
 		end
 	end
 	return vm.ta_proto
+end
+
+export function ta_bpe_ext(kind: u32): u32
+	local r = _ta_bpe(kind)
+	return r
+end
+
+export function ta_wrap_ext(vm: *core.VmState, ab_obj: *core.JsObject, kind: u32, byte_off: u32, elem_len: u32): *core.JsObject
+	local r = _ta_wrap(vm, ab_obj, kind, byte_off, elem_len)
+	return r
 end
 
 function _ta_wrap(vm: *core.VmState, ab_obj: *core.JsObject, kind: u32, byte_off: u32, elem_len: u32): *core.JsObject

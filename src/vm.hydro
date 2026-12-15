@@ -18,6 +18,7 @@ import "espresso/builtin_str.asm" as bstr
 import "espresso/builtin_arr.asm" as barr
 import "espresso/builtin_coll.asm" as bcoll
 import "espresso/builtin_bin.asm" as bbin
+import "espresso/builtin_web.asm" as bweb
 import "std/mem.asm" as mem
 
 // ---- Completion Kinds ----
@@ -476,6 +477,8 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		return bcoll.dispatch_builtin_coll(vm, nid, this_val, argv, argc, is_ctor)
 	elseif (nid >= 500 and nid < 600) or (nid >= 610 and nid < 700) then
 		return bbin.dispatch_builtin_bin(vm, nid, this_val, argv, argc, is_ctor)
+	elseif nid >= 700 and nid < 800 then
+		return bweb.dispatch_builtin_web(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid == NAT_GEN_NEXT or nid == NAT_GEN_RETURN or nid == NAT_GEN_THROW then
 		local arg0 = core.VAL_UNDEFINED
 		if argc > 0 then arg0 = argv[0] end
@@ -2926,32 +2929,158 @@ function _drain_jobs(vm: *core.VmState)
 	end
 	vm.job_head = 0 as *core.JsJob
 	vm.job_tail = 0 as *core.JsJob
+	if (vm.timers as u64) ~= 0 then
+		for i in 0 ..< (vm.timers_len as u64) do
+			local tm = &vm.timers[i]
+			if tm.active ~= 0 then
+				tm.active = 0
+				if (tm.args as u64) ~= 0 then
+					core.raw_free(vm, tm.args as *u8)
+					tm.args = 0 as *u64
+				end
+			end
+		end
+		vm.timers_len = 0
+	end
 end
 
 export function vm_run_jobs(vm: *core.VmState): i32
 	local base_depth = vm.frame_top
 	local base_sp = vm.stack_top
 	local base_cp = vm.comp_top
-	while (vm.job_head as u64) ~= 0 do
+	while true do
+		// 1. Drain all pending Promise / queueMicrotask microtasks first
+		while (vm.job_head as u64) ~= 0 do
+			if _fuel_exceeded(vm) then
+				vm.frame_top = base_depth
+				vm.stack_top = base_sp
+				vm.comp_top = base_cp
+				return core.STATUS_FUEL
+			end
+			local job = vm.job_head
+			vm.job_head = job.next
+			if (vm.job_head as u64) == 0 then
+				vm.job_tail = 0 as *core.JsJob
+			end
+			local cb = job.callback
+			local tv = job.this_val
+			local job_argc = job.argc
+			local args: [2]u64
+			args[0] = job.arg0
+			args[1] = job.arg1
+			core.raw_free(vm, job as *u8)
+			local r = _call_js(vm, cb, tv, &args[0], job_argc)
+			if r == core.VAL_EXCEPTION then
+				vm.frame_top = base_depth
+				vm.stack_top = base_sp
+				vm.comp_top = base_cp
+				if vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit then
+					return core.STATUS_FUEL
+				end
+				if vm.oom_flag ~= 0 then
+					return core.STATUS_OOM
+				end
+				return core.STATUS_RUNTIME_ERR
+			end
+		end
+
+		// 2. Find active timer with smallest fire_at
+		local best_idx: i64 = -1
+		local min_fire: i64 = 0
+		if (vm.timers as u64) ~= 0 then
+			for i in 0 ..< (vm.timers_len as u64) do
+				local tm = &vm.timers[i]
+				if tm.active ~= 0 then
+					if best_idx < 0 or tm.fire_at < min_fire then
+						best_idx = i as i64
+						min_fire = tm.fire_at
+					end
+				end
+			end
+		end
+		if best_idx < 0 then
+			return core.STATUS_OK
+		end
+
 		if _fuel_exceeded(vm) then
 			vm.frame_top = base_depth
 			vm.stack_top = base_sp
 			vm.comp_top = base_cp
 			return core.STATUS_FUEL
 		end
-		local job = vm.job_head
-		vm.job_head = job.next
-		if (vm.job_head as u64) == 0 then
-			vm.job_tail = 0 as *core.JsJob
+
+		// 3. Check current time; sleep if earliest timer is in the future
+		local now = core.vm_now_ms(vm)
+		if min_fire > now then
+			if vm.sleep_ms_fn == 0 then
+				// Non-blocking host (e.g. interactive REPL without sleep hook)
+				return core.STATUS_OK
+			end
+			local wait_ms = min_fire - now
+			if vm.fuel_limit ~= 0 then
+				if wait_ms > 60000 then
+					vm.frame_top = base_depth
+					vm.stack_top = base_sp
+					vm.comp_top = base_cp
+					return core.STATUS_FUEL
+				end
+				vm.fuel_used += (wait_ms as u64) * 1000
+				if vm.fuel_used > vm.fuel_limit then
+					vm.frame_top = base_depth
+					vm.stack_top = base_sp
+					vm.comp_top = base_cp
+					return core.STATUS_FUEL
+				end
+			end
+			local _ = rt.call2(vm.sleep_ms_fn, vm.host_ctx, wait_ms as u64)
+			continue
 		end
-		local cb = job.callback
-		local tv = job.this_val
-		local job_argc = job.argc
-		local args: [2]u64
-		args[0] = job.arg0
-		args[1] = job.arg1
-		core.raw_free(vm, job as *u8)
-		local r = _call_js(vm, cb, tv, &args[0], job_argc)
+
+		// 4. Fire earliest ready timer (re-entrancy safe: copy & root BEFORE _call_js!)
+		local tm = &vm.timers[best_idx as u64]
+		local tid = tm.id
+		local t_cb = tm.callback
+		local t_argc = tm.argc
+		local t_is_int = tm.is_interval
+		local t_int_ms = tm.interval_ms
+		local args_copy = 0 as *u64
+		if t_is_int == 0 then
+			// One-shot timer: deactivate and take ownership of args BEFORE calling JS
+			tm.active = 0
+			args_copy = tm.args
+			tm.args = 0 as *u64
+		else
+			// Interval timer: copy args so clearInterval inside callback cannot UAF
+			if t_argc > 0 and (tm.args as u64) ~= 0 then
+				args_copy = core.raw_alloc(vm, (t_argc as u64) * 8) as *u64
+				if (args_copy as u64) == 0 then
+					vm.frame_top = base_depth
+					vm.stack_top = base_sp
+					vm.comp_top = base_cp
+					return core.STATUS_OOM
+				end
+				mem.copy(args_copy as *u8, tm.args as *const u8, ((t_argc as u64) * 8) as usize)
+			end
+		end
+
+		local tmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, t_cb)
+		if (args_copy as u64) ~= 0 then
+			for j in 0 ..< (t_argc as u64) do
+				core.gc_root_push(vm, args_copy[j])
+			end
+		end
+
+		vm.timer_nesting += 1
+		local r = _call_js(vm, t_cb, core.val_from_obj(vm.global_obj), args_copy, t_argc)
+		local nesting_now = vm.timer_nesting
+		vm.timer_nesting -= 1
+
+		core.gc_root_restore(vm, tmark)
+		if (args_copy as u64) ~= 0 then
+			core.raw_free(vm, args_copy as *u8)
+		end
+
 		if r == core.VAL_EXCEPTION then
 			vm.frame_top = base_depth
 			vm.stack_top = base_sp
@@ -2963,6 +3092,21 @@ export function vm_run_jobs(vm: *core.VmState): i32
 				return core.STATUS_OOM
 			end
 			return core.STATUS_RUNTIME_ERR
+		end
+
+		// Reschedule interval timer if still active (re-find by tid in case timers realloc'd!)
+		if t_is_int ~= 0 and (vm.timers as u64) ~= 0 then
+			for i in 0 ..< (vm.timers_len as u64) do
+				local itm = &vm.timers[i]
+				if itm.active ~= 0 and itm.id == tid then
+					local eff = t_int_ms
+					if nesting_now >= 5 and eff < 4 then
+						eff = 4
+					end
+					itm.fire_at = core.vm_now_ms(vm) + eff
+					break
+				end
+			end
 		end
 	end
 	return core.STATUS_OK
@@ -2996,6 +3140,7 @@ export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_
 	barr.init_builtin_arr(vm)
 	bcoll.init_builtin_coll(vm)
 	bbin.init_builtin_bin(vm)
+	bweb.init_builtin_web(vm)
 
 	if vm.oom_flag ~= 0 then
 		return core.STATUS_OOM

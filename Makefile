@@ -37,6 +37,7 @@ ESPRESSO_ASM := \
 	espresso/builtin_arr.asm \
 	espresso/builtin_coll.asm \
 	espresso/builtin_bin.asm \
+	espresso/builtin_web.asm \
 	espresso/vm.asm
 
 ESPRESSO_DEPS := espresso/lib.asm espresso/rt.asm $(ESPRESSO_ASM)
@@ -93,6 +94,9 @@ espresso/builtin_coll.asm: src/builtin_coll.hydro espresso/core.asm espresso/str
 	$(HYDRO) compile -t portable $< -o $@
 
 espresso/builtin_bin.asm: src/builtin_bin.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/builtin_web.asm: src/builtin_web.hydro espresso/core.asm espresso/str.asm espresso/regex.asm espresso/obj.asm espresso/builtin_coll.asm espresso/builtin_bin.asm
 	$(HYDRO) compile -t portable $< -o $@
 
 espresso/vm.asm: src/vm.hydro $(filter-out espresso/vm.asm,$(ESPRESSO_ASM))

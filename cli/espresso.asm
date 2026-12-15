@@ -54,6 +54,13 @@ contract host_now_ms
 	stack_net 0
 end
 
+contract host_sleep_ms
+	inputs    abi.arg0, abi.arg1
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
 contract host_random_u64
 	inputs    abi.arg0
 	outputs   abi.ret0
@@ -165,6 +172,28 @@ host_now_ms:
 			elseif_arch aarch64
 				udiv @r0, @r0, @t0
 			end
+		end
+		ret
+	end
+
+align 4
+host_sleep_ms:
+	do
+		let ms @ abi.s0
+		let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0, t0 @ abi.t0
+		frame save abi.lr, abi.s0, align 16
+			ms := a1
+			if ms == 0 then
+				r0 = 0
+				goto .done
+			end
+			invoke ostime.clock_monotonic_ns
+			movi @t0, 1000000
+			ms *= t0
+			a0 := r0
+			a0 += ms
+			invoke ostime.sleep_until_ns
+		.done:
 		end
 		ret
 	end
@@ -481,6 +510,10 @@ main:
 			addr @a0, cli_vm
 			addr @a1, host_now_ms
 			invoke espresso.espresso_set_time_hook
+
+			addr @a0, cli_vm
+			addr @a1, host_sleep_ms
+			invoke espresso.espresso_set_sleep_hook
 
 			addr @a0, cli_vm
 			addr @a1, host_random_u64

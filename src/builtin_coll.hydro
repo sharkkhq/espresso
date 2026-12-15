@@ -369,6 +369,16 @@ function _can_be_held_weakly(v: u64): bool
 	return false
 end
 
+export function mapdata_alloc_ext(vm: *core.VmState, gc_kind: u8): *core.JsMapData
+	local r = _mapdata_alloc(vm, gc_kind)
+	return r
+end
+
+export function mapdata_set_ext(vm: *core.VmState, owner: *core.JsObject, md: *core.JsMapData, key_in: u64, val: u64): bool
+	local r = _mapdata_set(vm, owner, md, key_in, val)
+	return r
+end
+
 function _mapdata_alloc(vm: *core.VmState, gc_kind: u8): *core.JsMapData
 	local md = core.gc_alloc(vm, sizeof(core.JsMapData) as u64, gc_kind, 0, 0) as *core.JsMapData
 	if (md as u64) == 0 then

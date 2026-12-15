@@ -122,6 +122,10 @@ export const CLS_ASYNC_GEN:    u32 = 26
 export const CLS_ARGUMENTS:    u32 = 27
 export const CLS_ITERATOR:     u32 = 28
 export const CLS_MODULE_NS:    u32 = 29
+export const CLS_URL:          u32 = 30
+export const CLS_URL_PARAMS:   u32 = 31
+export const CLS_TEXT_ENC:     u32 = 32
+export const CLS_TEXT_DEC:     u32 = 33
 
 // ---- Property Descriptor Attributes ----
 export const ATTR_WRITABLE:     u32 = 1
@@ -406,6 +410,18 @@ export struct JsJob
 end
 const assert(sizeof(JsJob) == 48)
 
+export struct JsTimer
+	id:          u32
+	active:      u32
+	is_interval: u32
+	argc:        u32
+	fire_at:     i64
+	interval_ms: i64
+	callback:    u64
+	args:        *u64
+end
+const assert(sizeof(JsTimer) == 48)
+
 export struct JsCallFrame
 	func:          *JsObject
 	proto:         *JsProto
@@ -586,6 +602,16 @@ export struct VmState
 	max_native_depth: u32           // 0 = unlimited
 	pad_depth:        u32
 	re_cfg:           *u8           // 80-byte std/regex RegexConfig (initialized in espresso_init)
+
+	// ---- Timers & High-Res Performance Clock (48 bytes) ----
+	timers:           *JsTimer
+	timers_len:       u32
+	timers_cap:       u32
+	next_timer_id:    u32
+	timer_nesting:    u32
+	sleep_ms_fn:      u64           // fn(ctx: u64, ms: u64)
+	perf_start_ms:    i64
+	perf_last_ms:     i64
 end
 const assert(sizeof(VmState) <= 768)
 
@@ -1584,6 +1610,21 @@ export function gc_collect(vm: *VmState)
 		job = job.next
 	end
 
+	// Active timers
+	if (vm.timers as u64) ~= 0 then
+		for i in 0 ..< (vm.timers_len as u64) do
+			local tm = &vm.timers[i]
+			if tm.active ~= 0 then
+				_gc_mark_val(vm, tm.callback)
+				if (tm.args as u64) ~= 0 then
+					for j in 0 ..< (tm.argc as u64) do
+						_gc_mark_val(vm, tm.args[j])
+					end
+				end
+			end
+		end
+	end
+
 	// 2. Drain gray worklist
 	_gc_drain_gray(vm)
 
@@ -2385,6 +2426,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	vm.native_depth = 0
 	vm.max_native_depth = 256
 	vm.gc_threshold = 65536
+	vm.next_timer_id = 1
 	// Default non-zero xoshiro256** seed (can be overridden via random_fn)
 	vm.rng0 = 0x243F6A8885A308D3
 	vm.rng1 = 0x13198A2E03707344
@@ -2513,6 +2555,12 @@ end
 
 export function core_set_time_hook(vm: *VmState, now_ms_fn: u64)
 	vm.now_ms_fn = now_ms_fn
+	vm.perf_start_ms = vm_now_ms(vm)
+	vm.perf_last_ms = 0
+end
+
+export function core_set_sleep_hook(vm: *VmState, sleep_fn: u64)
+	vm.sleep_ms_fn = sleep_fn
 end
 
 export function core_set_random_hook(vm: *VmState, random_fn: u64)

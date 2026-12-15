@@ -1526,6 +1526,174 @@ delete Date.prototype[Symbol.toPrimitive];
 console.log(typeof (d + 1), (d + 1) === d.getTime() + 1);
 Object.defineProperty(Date.prototype, Symbol.toPrimitive, { value: savedTp, configurable: true });
 """),
+
+    # ---- Milestone C2: Timers & WHATWG Web Platform Core Globals ----
+    ("web_c2_timers_and_microtask_order", r"""
+const events = [];
+const cancelled = setTimeout(() => events.push("BAD_CANCELLED"), 0);
+clearTimeout(cancelled);
+clearTimeout(999999);
+clearInterval(null);
+
+setTimeout((a, b) => {
+  events.push("t0:" + a + ":" + b);
+}, 0, "hello", 42);
+
+queueMicrotask(() => events.push("micro1"));
+Promise.resolve().then(() => events.push("micro2"));
+
+let ticks = 0;
+const iv = setInterval((tag) => {
+  ticks++;
+  events.push("iv:" + tag + ":" + ticks);
+  if (ticks >= 3) clearTimeout(iv); // cross-cancel setInterval with clearTimeout!
+}, 2, "x");
+
+async function runAsync() {
+  await new Promise(r => setTimeout(r, 15));
+  events.push("after_sleep");
+  console.log(events.join("|"));
+}
+runAsync();
+"""),
+
+    ("web_c2_atob_btoa_and_text_codec", r"""
+// btoa / atob
+console.log(btoa("Hello, World!"), atob("SGVsbG8sIFdvcmxkIQ=="));
+console.log(atob("  SGVs\tbG8\n"), atob("YQ"), atob("YWI"));
+let btoaErr = "";
+try { btoa("\u2603"); } catch (e) { btoaErr = e.name; }
+let atobErr1 = "";
+try { atob("a"); } catch (e) { atobErr1 = e.name; }
+let atobErr2 = "";
+try { atob("!!!!"); } catch (e) { atobErr2 = e.name; }
+console.log(btoaErr, atobErr1, atobErr2);
+
+// TextEncoder
+const te = new TextEncoder();
+console.log(te.encoding);
+const enc1 = te.encode("A\u00E9\u20AC\uD83D\uDE00");
+console.log(Array.from(enc1).join(","));
+// Lone surrogate -> U+FFFD (239,191,189)
+const encLone = te.encode("x\uD800y");
+console.log(Array.from(encLone).join(","));
+
+// encodeInto with subarray byteOffset & astral boundary (cannot split 4-byte emoji)
+const backing = new Uint8Array(10);
+const sub = backing.subarray(2, 7); // length 5
+const r1 = te.encodeInto("ab\uD83D\uDE00", sub);
+console.log(r1.read, r1.written, Array.from(backing).join(","));
+const sub2 = backing.subarray(1, 7); // length 6
+const r2 = te.encodeInto("ab\uD83D\uDE00", sub2);
+console.log(r2.read, r2.written, Array.from(sub2).join(","));
+
+// TextDecoder
+const td = new TextDecoder();
+console.log(td.encoding, td.fatal, td.ignoreBOM);
+console.log(td.decode(enc1));
+// Leading BOM stripped by default, kept with ignoreBOM: true
+const withBom = new Uint8Array([0xEF, 0xBB, 0xBF, 0x68, 0x69]);
+console.log(td.decode(withBom), td.decode(withBom).length);
+const tdKeepBom = new TextDecoder("utf-8", { ignoreBOM: true });
+console.log(tdKeepBom.decode(withBom).charCodeAt(0) === 0xFEFF, tdKeepBom.decode(withBom).length);
+// Invalid UTF-8: replacement vs fatal
+const badUtf8 = new Uint8Array([0x61, 0xFF, 0x62]);
+console.log(td.decode(badUtf8).charCodeAt(1) === 0xFFFD);
+const tdFatal = new TextDecoder("utf-8", { fatal: true });
+let fatalErr = false;
+try { tdFatal.decode(badUtf8); } catch (e) { fatalErr = e instanceof TypeError; }
+console.log(fatalErr);
+"""),
+
+    ("web_c2_url_and_search_params", r"""
+const u = new URL("https://user:pass@Example.COM:443/a/b/../c?x=1&y=hello+world#sec");
+console.log(u.protocol, u.username, u.password, u.hostname, u.port, u.host);
+console.log(u.origin, u.pathname, u.search, u.hash);
+console.log(u.href, u.toString() === u.href, u.toJSON() === u.href);
+
+// Relative resolution
+const rel = new URL("../d?z=9", u);
+console.log(rel.href, rel.pathname, rel.search);
+
+// Live bidirectional sync & identity
+const sp = u.searchParams;
+console.log(u.searchParams === sp, sp.get("x"), sp.get("y"));
+sp.append("k", "a b");
+console.log(u.search, u.href);
+u.search = "?p=2&p=1&a=9";
+console.log(u.searchParams === sp, sp.getAll("p").join(","), sp.size);
+sp.sort();
+console.log(sp.toString(), u.search);
+sp.delete("p");
+console.log(sp.toString(), u.search);
+
+// Static URL.canParse & URL.parse
+console.log(URL.canParse("https://ok.example/path"), URL.canParse("not a url"), URL.canParse("/rel", "https://ok.example"));
+console.log(URL.parse("not a url"), URL.parse("/rel", "https://ok.example").href);
+
+// URLSearchParams init variants & iteration
+const sp2 = new URLSearchParams([["b", "2"], ["a", "1"], ["b", "3"]]);
+const sp3 = new URLSearchParams({ foo: "bar baz", num: 7 });
+console.log([...sp2].map(p => p[0] + "=" + p[1]).join(";"));
+console.log(sp3.toString(), sp3.has("foo"), sp3.get("foo"));
+"""),
+
+    ("web_c2_structured_clone_perf_crypto", r"""
+// structuredClone: primitives, Date, RegExp, Map, Set, ArrayBuffer/TypedArray shared views, cycles
+const ab = new ArrayBuffer(8);
+const v1 = new Uint8Array(ab, 0, 4);
+const v2 = new Uint8Array(ab, 4, 4);
+v1[0] = 11; v2[0] = 22;
+
+const re = /abc/gi;
+re.lastIndex = 5;
+const orig = {
+  n: 42,
+  bi: 12345678901234567890n,
+  d: new Date(1700000000000),
+  re,
+  m: new Map([["k", { v: 1 }]]),
+  s: new Set([10, 20]),
+  a: [1, 2, 3],
+  v1,
+  v2,
+};
+orig.self = orig;
+
+const cl = structuredClone(orig);
+console.log(cl !== orig, cl.self === cl, cl.n, cl.bi === 12345678901234567890n, cl.bi.toString());
+console.log(cl.d !== orig.d, cl.d.getTime() === 1700000000000);
+console.log(cl.re !== orig.re, cl.re.source, cl.re.flags, cl.re.lastIndex);
+console.log(cl.m !== orig.m, cl.m.get("k") !== orig.m.get("k"), cl.m.get("k").v);
+console.log(cl.s !== orig.s, cl.s.has(10), cl.s.has(20), cl.s.size);
+console.log(cl.v1.buffer !== ab, cl.v1.buffer === cl.v2.buffer, cl.v1[0], cl.v2[0]);
+
+let fnErr = "";
+try { structuredClone(() => {}); } catch (e) { fnErr = e.name; }
+let symErr = "";
+try { structuredClone(Symbol("s")); } catch (e) { symErr = e.name; }
+console.log(fnErr, symErr);
+
+// performance.now()
+const t0 = performance.now();
+const t1 = performance.now();
+console.log(typeof t0 === "number", t0 >= 0, t1 >= t0);
+
+// crypto.getRandomValues & crypto.randomUUID
+const rnd = new Uint8Array(16);
+const ret = crypto.getRandomValues(rnd);
+console.log(ret === rnd, rnd.length === 16);
+let floatErr = "";
+try { crypto.getRandomValues(new Float32Array(4)); } catch (e) { floatErr = e.name; }
+let quotaErr = "";
+try { crypto.getRandomValues(new Uint8Array(65537)); } catch (e) { quotaErr = e.name; }
+console.log(floatErr, quotaErr);
+
+const u1 = crypto.randomUUID();
+const u2 = crypto.randomUUID();
+const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+console.log(uuidRe.test(u1), uuidRe.test(u2), u1 !== u2);
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):
