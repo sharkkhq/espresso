@@ -110,9 +110,21 @@ struct JsonParser
 	kcache_str:       [64]*core.JsString
 end
 
+struct JsonOutBuf
+	vm:     *core.VmState
+	bdata:  *u8
+	udata:  *u16
+	len:    u32
+	cap:    u32
+	oom:    u32
+	is_u16: u8
+	pad0:   u8
+	pad1:   u16
+end
+
 struct JsonStrState
 	vm:               *core.VmState
-	buf:              U16Buf
+	buf:              JsonOutBuf
 	replacer_fn:      u64
 	tojson_key:       u64
 	prop_list:        *u64
@@ -303,39 +315,6 @@ function _u16b_push_str(ub: *U16Buf, src: *core.JsString)
 	_u16b_push_substr(ub, src, 0, src.len)
 end
 
-function _u16b_push_i32(ub: *U16Buf, iv: i32)
-	if iv == 0 then
-		_u16b_push(ub, 0x30)
-		return
-	end
-	if not _u16b_reserve(ub, 12) then
-		return
-	end
-	local dst = ub.data
-	local pos = ub.len as u64
-	local n: i64 = iv as i64
-	if n < 0 then
-		dst[pos] = 0x2D
-		pos += 1
-		n = -n
-	end
-	local tmp: [12]u16
-	local k: u32 = 0
-	while n > 0 do
-		local q = n / 10
-		local r = n - q * 10
-		tmp[k as u64] = (0x30 + r) as u16
-		k += 1
-		n = q
-	end
-	while k > 0 do
-		k -= 1
-		dst[pos] = tmp[k as u64]
-		pos += 1
-	end
-	ub.len = pos as u32
-end
-
 function _u16b_finish(ub: *U16Buf): *core.JsString
 	if ub.oom ~= 0 then
 		_u16b_free(ub)
@@ -348,6 +327,277 @@ function _u16b_finish(ub: *U16Buf): *core.JsString
 		res = core.str_new_utf16(ub.vm, ub.data as *const u16, ub.len)
 	end
 	_u16b_free(ub)
+	return res
+end
+
+// ---- Dual-mode Latin-1 / Lazy UTF-16 Output Buffer for JSON.stringify ----
+
+function _jbuf_init(jb: *JsonOutBuf, vm: *core.VmState)
+	jb.vm = vm
+	jb.bdata = 0 as *u8
+	jb.udata = 0 as *u16
+	jb.len = 0
+	jb.cap = 0
+	jb.oom = 0
+	jb.is_u16 = 0
+	jb.pad0 = 0
+	jb.pad1 = 0
+end
+
+function _jbuf_free(jb: *JsonOutBuf)
+	if (jb.bdata as u64) ~= 0 then
+		core.raw_free(jb.vm, jb.bdata)
+		jb.bdata = 0 as *u8
+	end
+	if (jb.udata as u64) ~= 0 then
+		core.raw_free(jb.vm, jb.udata as *u8)
+		jb.udata = 0 as *u16
+	end
+	jb.len = 0
+	jb.cap = 0
+	jb.is_u16 = 0
+end
+
+function _jbuf_reserve(jb: *JsonOutBuf, extra: u32): bool
+	if jb.oom ~= 0 then
+		return false
+	end
+	local need64 = (jb.len as u64) + (extra as u64)
+	if need64 > 0x7FFFFFFF then
+		jb.oom = 1
+		jb.vm.oom_flag = 1
+		return false
+	end
+	local need = need64 as u32
+	if need <= jb.cap then
+		return true
+	end
+	local ncap: u32 = 64
+	if jb.cap > 0 then
+		ncap = jb.cap * 2
+	end
+	while ncap < need do
+		if ncap >= 0x40000000 then
+			ncap = 0x7FFFFFFF
+			break
+		end
+		ncap *= 2
+	end
+	if jb.is_u16 == 0 then
+		local np = core.raw_realloc(jb.vm, jb.bdata, jb.cap as u64, ncap as u64)
+		if (np as u64) == 0 then
+			jb.oom = 1
+			return false
+		end
+		jb.bdata = np
+		jb.cap = ncap
+		return true
+	end
+	local np = core.raw_realloc(jb.vm, jb.udata as *u8, (jb.cap as u64) * 2, (ncap as u64) * 2) as *u16
+	if (np as u64) == 0 then
+		jb.oom = 1
+		return false
+	end
+	jb.udata = np
+	jb.cap = ncap
+	return true
+end
+
+function _jbuf_promote(jb: *JsonOutBuf, extra: u32): bool
+	if jb.is_u16 ~= 0 then
+		return _jbuf_reserve(jb, extra)
+	end
+	if jb.oom ~= 0 then
+		return false
+	end
+	local need64 = (jb.len as u64) + (extra as u64)
+	if need64 > 0x7FFFFFFF then
+		jb.oom = 1
+		jb.vm.oom_flag = 1
+		return false
+	end
+	local need = need64 as u32
+	local ncap: u32 = 64
+	if jb.cap > ncap then
+		ncap = jb.cap
+	end
+	while ncap < need do
+		if ncap >= 0x40000000 then
+			ncap = 0x7FFFFFFF
+			break
+		end
+		ncap *= 2
+	end
+	local np = core.raw_alloc(jb.vm, (ncap as u64) * 2) as *u16
+	if (np as u64) == 0 then
+		jb.oom = 1
+		return false
+	end
+	local cur_len = jb.len as u64
+	if cur_len > 0 and (jb.bdata as u64) ~= 0 then
+		local src = jb.bdata
+		for i in 0 ..< cur_len do
+			np[i] = src[i] as u16
+		end
+	end
+	if (jb.bdata as u64) ~= 0 then
+		core.raw_free(jb.vm, jb.bdata)
+		jb.bdata = 0 as *u8
+	end
+	jb.udata = np
+	jb.cap = ncap
+	jb.is_u16 = 1
+	return true
+end
+
+function _jbuf_push_byte(jb: *JsonOutBuf, b: u8)
+	if not _jbuf_reserve(jb, 1) then
+		return
+	end
+	if jb.is_u16 == 0 then
+		jb.bdata[jb.len as u64] = b
+	else
+		jb.udata[jb.len as u64] = b as u16
+	end
+	jb.len += 1
+end
+
+function _jbuf_push_cu(jb: *JsonOutBuf, cu: u16)
+	if cu <= 0xFF and jb.is_u16 == 0 then
+		if not _jbuf_reserve(jb, 1) then
+			return
+		end
+		jb.bdata[jb.len as u64] = cu as u8
+		jb.len += 1
+		return
+	end
+	if jb.is_u16 == 0 then
+		if not _jbuf_promote(jb, 1) then
+			return
+		end
+	else
+		if not _jbuf_reserve(jb, 1) then
+			return
+		end
+	end
+	jb.udata[jb.len as u64] = cu
+	jb.len += 1
+end
+
+function _jbuf_push_ascii(jb: *JsonOutBuf, ptr: *const u8, n: u32)
+	if n == 0 then
+		return
+	end
+	if not _jbuf_reserve(jb, n) then
+		return
+	end
+	if jb.is_u16 == 0 then
+		local dst = ((jb.bdata as u64) + (jb.len as u64)) as *u8
+		mem.copy(dst, ptr, n as usize)
+	else
+		local base = jb.len as u64
+		for i in 0 ..< (n as u64) do
+			jb.udata[base + i] = ptr[i] as u16
+		end
+	end
+	jb.len += n
+end
+
+function _jbuf_push_cstr(jb: *JsonOutBuf, cstr: *const u8)
+	local n: u32 = 0
+	while cstr[n as u64] ~= 0 do
+		n += 1
+	end
+	_jbuf_push_ascii(jb, cstr, n)
+end
+
+function _jbuf_push_str(jb: *JsonOutBuf, src: *core.JsString)
+	if (src as u64) == 0 or src.len == 0 then
+		return
+	end
+	if (src.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		_jbuf_push_ascii(jb, src.data as *const u8, src.len)
+		return
+	end
+	local n = src.len
+	if jb.is_u16 == 0 then
+		if not _jbuf_promote(jb, n) then
+			return
+		end
+	else
+		if not _jbuf_reserve(jb, n) then
+			return
+		end
+	end
+	local dst = ((jb.udata as u64) + (jb.len as u64) * 2) as *u8
+	mem.copy(dst, src.data as *const u8, ((n as u64) * 2) as usize)
+	jb.len += n
+end
+
+function _jbuf_push_i32(jb: *JsonOutBuf, iv: i32)
+	if iv == 0 then
+		_jbuf_push_byte(jb, 0x30)
+		return
+	end
+	if not _jbuf_reserve(jb, 12) then
+		return
+	end
+	local pos = jb.len as u64
+	local n: i64 = iv as i64
+	local neg = false
+	if n < 0 then
+		neg = true
+		n = -n
+	end
+	local tmp: [12]u8
+	local k: u32 = 0
+	while n > 0 do
+		local q = n / 10
+		local r = n - q * 10
+		tmp[k as u64] = (0x30 + r) as u8
+		k += 1
+		n = q
+	end
+	if jb.is_u16 == 0 then
+		local dst = jb.bdata
+		if neg then
+			dst[pos] = 0x2D
+			pos += 1
+		end
+		while k > 0 do
+			k -= 1
+			dst[pos] = tmp[k as u64]
+			pos += 1
+		end
+	else
+		local dst = jb.udata
+		if neg then
+			dst[pos] = 0x2D
+			pos += 1
+		end
+		while k > 0 do
+			k -= 1
+			dst[pos] = tmp[k as u64] as u16
+			pos += 1
+		end
+	end
+	jb.len = pos as u32
+end
+
+function _jbuf_finish(jb: *JsonOutBuf): *core.JsString
+	if jb.oom ~= 0 then
+		_jbuf_free(jb)
+		return 0 as *core.JsString
+	end
+	local res = 0 as *core.JsString
+	if jb.len == 0 then
+		res = jstr.str_empty(jb.vm)
+	elseif jb.is_u16 == 0 then
+		res = core.str_new_latin1(jb.vm, jb.bdata as *const u8, jb.len)
+	else
+		res = core.str_new_utf16(jb.vm, jb.udata as *const u16, jb.len)
+	end
+	_jbuf_free(jb)
 	return res
 end
 
@@ -2014,6 +2264,20 @@ function _jp_skip_ws(jp: *JsonParser)
 	if jp.is_latin1 ~= 0 then
 		local l1 = jp.l1
 		local pos = jp.pos
+		if pos >= slen or l1[pos as u64] > 0x20 then
+			return
+		end
+		local b0 = l1[pos as u64]
+		if b0 ~= 0x20 and b0 ~= 0x09 and b0 ~= 0x0A and b0 ~= 0x0D then
+			return
+		end
+		local rem = slen - pos
+		if rem >= 16 and jp.vm.json_ws_fn ~= 0 then
+			local off = rt.call_simd_scan2(jp.vm.json_ws_fn, ((l1 as u64) + (pos as u64)) as *const u8, rem as u64) as u32
+			jp.pos = pos + off
+			return
+		end
+		pos += 1
 		while pos < slen do
 			local b = l1[pos as u64]
 			if b == 0x20 or b == 0x09 or b == 0x0A or b == 0x0D then
@@ -2038,6 +2302,8 @@ end
 function _jp_parse_string(jp: *JsonParser): *core.JsString
 	local src = jp.src
 	local slen = src.len
+	local prefix_start: u32 = 0
+	local prefix_len: u32 = 0
 	if jp.is_latin1 ~= 0 then
 		local data = jp.l1
 		if jp.pos >= slen or data[jp.pos as u64] ~= 0x22 then
@@ -2046,31 +2312,46 @@ function _jp_parse_string(jp: *JsonParser): *core.JsString
 		end
 		jp.pos += 1
 		local start = jp.pos
+		local rem = slen - start
 		local i = start
-		while i < slen do
-			local b = data[i as u64]
-			if b == 0x22 then
-				jp.pos = i + 1
-				local n = i - start
-				local res = 0 as *core.JsString
-				if n == 0 then
-					res = jstr.str_empty(jp.vm)
-				else
-					res = core.str_new_latin1(jp.vm, ((data as u64) + (start as u64)) as *const u8, n)
+		if rem >= 16 and jp.vm.json_scan_fn ~= 0 then
+			local off = rt.call_simd_scan2(jp.vm.json_scan_fn, ((data as u64) + (start as u64)) as *const u8, rem as u64) as u32
+			i = start + off
+		else
+			while i < slen do
+				local b = data[i as u64]
+				if b == 0x22 or b == 0x5C or b < 0x20 then
+					break
 				end
-				if (res as u64) == 0 then
-					jp.err = 1
-				end
-				return res
-			elseif b == 0x5C or b < 0x20 then
-				break
+				i += 1
 			end
-			i += 1
 		end
 		if i >= slen then
 			jp.err = 1
 			return 0 as *core.JsString
 		end
+		local hit = data[i as u64]
+		if hit == 0x22 then
+			jp.pos = i + 1
+			local n = i - start
+			local res = 0 as *core.JsString
+			if n == 0 then
+				res = jstr.str_empty(jp.vm)
+			else
+				res = core.str_new_latin1(jp.vm, ((data as u64) + (start as u64)) as *const u8, n)
+			end
+			if (res as u64) == 0 then
+				jp.err = 1
+			end
+			return res
+		elseif hit < 0x20 then
+			jp.err = 1
+			return 0 as *core.JsString
+		end
+		// hit == 0x5C ('\'): bulk-push unescaped prefix and resume escape parsing at i
+		prefix_start = start
+		prefix_len = i - start
+		jp.pos = i
 	else
 		if jp.pos >= slen or core.str_code_unit(src, jp.pos) ~= 0x22 then
 			jp.err = 1
@@ -2080,6 +2361,9 @@ function _jp_parse_string(jp: *JsonParser): *core.JsString
 	end
 	local ub: U16Buf
 	_u16b_init(&ub, jp.vm)
+	if prefix_len > 0 then
+		_u16b_push_ascii(&ub, ((jp.l1 as u64) + (prefix_start as u64)) as *const u8, prefix_len)
+	end
 	while jp.pos < slen do
 		local cu: u16 = 0
 		if jp.is_latin1 ~= 0 then
@@ -2145,8 +2429,19 @@ function _jp_parse_string(jp: *JsonParser): *core.JsString
 				return 0 as *core.JsString
 			end
 		else
-			_u16b_push(&ub, cu)
-			jp.pos += 1
+			if jp.is_latin1 ~= 0 and (slen - jp.pos) >= 16 and jp.vm.json_scan_fn ~= 0 then
+				local off = rt.call_simd_scan2(jp.vm.json_scan_fn, ((jp.l1 as u64) + (jp.pos as u64)) as *const u8, (slen - jp.pos) as u64) as u32
+				if off > 0 then
+					_u16b_push_ascii(&ub, ((jp.l1 as u64) + (jp.pos as u64)) as *const u8, off)
+					jp.pos += off
+				else
+					_u16b_push(&ub, cu)
+					jp.pos += 1
+				end
+			else
+				_u16b_push(&ub, cu)
+				jp.pos += 1
+			end
 		end
 	end
 	_u16b_free(&ub)
@@ -2164,61 +2459,69 @@ function _jp_parse_key(jp: *JsonParser): *core.JsString
 		end
 		local start = jp.pos + 1
 		local i = start
-		local h: u32 = 2166136261
 		while i < slen do
 			local b = l1[i as u64]
-			if b == 0x22 then
-				jp.pos = i + 1
-				local klen = i - start
-				if klen == 0 then
-					local res = jstr.str_empty(jp.vm)
-					if (res as u64) == 0 then
-						jp.err = 1
-					end
-					return res
+			if b == 0x22 or b == 0x5C or b < 0x20 then
+				break
+			end
+			i += 1
+			if i - start == 32 and (slen - i) >= 16 and jp.vm.json_scan_fn ~= 0 then
+				local off = rt.call_simd_scan2(jp.vm.json_scan_fn, ((l1 as u64) + (i as u64)) as *const u8, (slen - i) as u64) as u32
+				i += off
+				break
+			end
+		end
+		if i >= slen then
+			jp.err = 1
+			return 0 as *core.JsString
+		end
+		if l1[i as u64] == 0x22 then
+			jp.pos = i + 1
+			local klen = i - start
+			if klen == 0 then
+				local res = jstr.str_empty(jp.vm)
+				if (res as u64) == 0 then
+					jp.err = 1
 				end
-				if klen <= 32 then
-					local slot = (h & 63) as u64
-					local cached = jp.kcache_str[slot]
-					if (cached as u64) ~= 0 and jp.kcache_hash[slot] == h and cached.len == klen and (cached.gc.flags & core.STR_FLAG_UTF16) == 0 then
-						local cdata = cached.data
-						local matched = true
-						for j in 0 ..< (klen as u64) do
-							if cdata[j] ~= l1[(start as u64) + j] then
-								matched = false
-								break
-							end
-						end
-						if matched then
-							return cached
+				return res
+			end
+			if klen <= 32 then
+				local h: u32 = 2166136261
+				for j in 0 ..< (klen as u64) do
+					h = (h ^ (l1[(start as u64) + j] as u32)) * 16777619
+				end
+				local slot = (h & 63) as u64
+				local cached = jp.kcache_str[slot]
+				if (cached as u64) ~= 0 and jp.kcache_hash[slot] == h and cached.len == klen and (cached.gc.flags & core.STR_FLAG_UTF16) == 0 then
+					local cdata = cached.data
+					local matched = true
+					for j in 0 ..< (klen as u64) do
+						if cdata[j] ~= l1[(start as u64) + j] then
+							matched = false
+							break
 						end
 					end
-					local raw_s = core.str_new_latin1(jp.vm, ((l1 as u64) + (start as u64)) as *const u8, klen)
-					if (raw_s as u64) == 0 then
-						jp.err = 1
-						return 0 as *core.JsString
+					if matched then
+						return cached
 					end
-					local ks = core.str_intern(jp.vm, raw_s)
-					jp.kcache_hash[slot] = h
-					jp.kcache_str[slot] = ks
-					jp.vm.roots[(jp.kcache_root_base as u64) + slot] = core.val_from_str(ks)
-					return ks
 				end
 				local raw_s = core.str_new_latin1(jp.vm, ((l1 as u64) + (start as u64)) as *const u8, klen)
 				if (raw_s as u64) == 0 then
 					jp.err = 1
 					return 0 as *core.JsString
 				end
-				return core.str_intern(jp.vm, raw_s)
-			elseif b == 0x5C or b < 0x20 then
-				break
+				local ks = core.str_intern(jp.vm, raw_s)
+				jp.kcache_hash[slot] = h
+				jp.kcache_str[slot] = ks
+				jp.vm.roots[(jp.kcache_root_base as u64) + slot] = core.val_from_str(ks)
+				return ks
 			end
-			h = (h ^ (b as u32)) * 16777619
-			i += 1
-		end
-		if i >= slen then
-			jp.err = 1
-			return 0 as *core.JsString
+			local raw_s = core.str_new_latin1(jp.vm, ((l1 as u64) + (start as u64)) as *const u8, klen)
+			if (raw_s as u64) == 0 then
+				jp.err = 1
+				return 0 as *core.JsString
+			end
+			return core.str_intern(jp.vm, raw_s)
 		end
 	end
 	return _jp_parse_string(jp)
@@ -2826,31 +3129,98 @@ function _js_emit_indent(st: *JsonStrState, depth: u32)
 	if (st.gap as u64) == 0 or st.gap.len == 0 then
 		return
 	end
-	_u16b_push(&st.buf, 0x0A)
+	_jbuf_push_byte(&st.buf, 0x0A)
 	for _d in 0 ..< (depth as u64) do
-		_u16b_push_str(&st.buf, st.gap)
+		_jbuf_push_str(&st.buf, st.gap)
 	end
 end
 
-function _js_emit_u_escape(ub: *U16Buf, cu: u16)
-	_u16b_push(ub, 0x5C) // '\'
-	_u16b_push(ub, 0x75) // 'u'
-	_u16b_push(ub, _hex_lower(((cu >> 12) & 0xF) as u32))
-	_u16b_push(ub, _hex_lower(((cu >> 8) & 0xF) as u32))
-	_u16b_push(ub, _hex_lower(((cu >> 4) & 0xF) as u32))
-	_u16b_push(ub, _hex_lower((cu & 0xF) as u32))
+function _js_emit_u_escape(jb: *JsonOutBuf, cu: u16)
+	_jbuf_push_byte(jb, 0x5C) // '\'
+	_jbuf_push_byte(jb, 0x75) // 'u'
+	_jbuf_push_byte(jb, _hex_lower(((cu >> 12) & 0xF) as u32) as u8)
+	_jbuf_push_byte(jb, _hex_lower(((cu >> 8) & 0xF) as u32) as u8)
+	_jbuf_push_byte(jb, _hex_lower(((cu >> 4) & 0xF) as u32) as u8)
+	_jbuf_push_byte(jb, _hex_lower((cu & 0xF) as u32) as u8)
 end
 
 // ES2019 QuoteJSONString: escapes quotes, backslashes, control chars < 0x20,
 // and lone surrogates (0xD800..0xDFFF) as \ud800..\udfff.
-function _js_emit_quoted_str(ub: *U16Buf, s: *core.JsString)
+function _js_emit_quoted_str(jb: *JsonOutBuf, s: *core.JsString)
 	if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
 		local slen = s.len
-		if not _u16b_reserve(ub, slen + 2) then
+		if not _jbuf_reserve(jb, slen + 2) then
 			return
 		end
-		local dst = ub.data
-		local out_len = ub.len
+		if jb.is_u16 == 0 then
+			jb.bdata[jb.len as u64] = 0x22
+			jb.len += 1
+			local src = s.data
+			local scan_fn = jb.vm.json_scan_fn
+			local pos: u32 = 0
+			while pos < slen do
+				local rem = slen - pos
+				if rem >= 16 and scan_fn ~= 0 then
+					local off = rt.call_simd_scan2(scan_fn, ((src as u64) + (pos as u64)) as *const u8, rem as u64) as u32
+					if off > 0 then
+						mem.copy(((jb.bdata as u64) + (jb.len as u64)) as *u8, ((src as u64) + (pos as u64)) as *const u8, off as usize)
+						jb.len += off
+						pos += off
+					end
+				else
+					local dst = jb.bdata
+					local out_len = jb.len
+					while pos < slen do
+						local b = src[pos as u64]
+						if b >= 0x20 and b ~= 0x22 and b ~= 0x5C then
+							dst[out_len as u64] = b
+							out_len += 1
+							pos += 1
+						else
+							break
+						end
+					end
+					jb.len = out_len
+				end
+				if pos < slen then
+					local b = src[pos as u64]
+					if b == 0x22 then
+						_jbuf_push_byte(jb, 0x5C)
+						_jbuf_push_byte(jb, 0x22)
+					elseif b == 0x5C then
+						_jbuf_push_byte(jb, 0x5C)
+						_jbuf_push_byte(jb, 0x5C)
+					elseif b == 0x08 then
+						_jbuf_push_byte(jb, 0x5C)
+						_jbuf_push_byte(jb, 0x62)
+					elseif b == 0x0C then
+						_jbuf_push_byte(jb, 0x5C)
+						_jbuf_push_byte(jb, 0x66)
+					elseif b == 0x0A then
+						_jbuf_push_byte(jb, 0x5C)
+						_jbuf_push_byte(jb, 0x6E)
+					elseif b == 0x0D then
+						_jbuf_push_byte(jb, 0x5C)
+						_jbuf_push_byte(jb, 0x72)
+					elseif b == 0x09 then
+						_jbuf_push_byte(jb, 0x5C)
+						_jbuf_push_byte(jb, 0x74)
+					else
+						_js_emit_u_escape(jb, b as u16)
+					end
+					pos += 1
+					if not _jbuf_reserve(jb, (slen - pos) + 1) then
+						return
+					end
+				end
+			end
+			jb.bdata[jb.len as u64] = 0x22
+			jb.len += 1
+			return
+		end
+		// Latin-1 source into already-promoted UTF-16 output buffer
+		local dst = jb.udata
+		local out_len = jb.len
 		dst[out_len as u64] = 0x22
 		out_len += 1
 		local src = s.data
@@ -2862,101 +3232,101 @@ function _js_emit_quoted_str(ub: *U16Buf, s: *core.JsString)
 				out_len += 1
 				i += 1
 			else
-				ub.len = out_len
+				jb.len = out_len
 				if b == 0x22 then
-					_u16b_push(ub, 0x5C)
-					_u16b_push(ub, 0x22)
+					_jbuf_push_byte(jb, 0x5C)
+					_jbuf_push_byte(jb, 0x22)
 				elseif b == 0x5C then
-					_u16b_push(ub, 0x5C)
-					_u16b_push(ub, 0x5C)
+					_jbuf_push_byte(jb, 0x5C)
+					_jbuf_push_byte(jb, 0x5C)
 				elseif b == 0x08 then
-					_u16b_push(ub, 0x5C)
-					_u16b_push(ub, 0x62)
+					_jbuf_push_byte(jb, 0x5C)
+					_jbuf_push_byte(jb, 0x62)
 				elseif b == 0x0C then
-					_u16b_push(ub, 0x5C)
-					_u16b_push(ub, 0x66)
+					_jbuf_push_byte(jb, 0x5C)
+					_jbuf_push_byte(jb, 0x66)
 				elseif b == 0x0A then
-					_u16b_push(ub, 0x5C)
-					_u16b_push(ub, 0x6E)
+					_jbuf_push_byte(jb, 0x5C)
+					_jbuf_push_byte(jb, 0x6E)
 				elseif b == 0x0D then
-					_u16b_push(ub, 0x5C)
-					_u16b_push(ub, 0x72)
+					_jbuf_push_byte(jb, 0x5C)
+					_jbuf_push_byte(jb, 0x72)
 				elseif b == 0x09 then
-					_u16b_push(ub, 0x5C)
-					_u16b_push(ub, 0x74)
+					_jbuf_push_byte(jb, 0x5C)
+					_jbuf_push_byte(jb, 0x74)
 				else
-					_js_emit_u_escape(ub, b as u16)
+					_js_emit_u_escape(jb, b as u16)
 				end
 				i += 1
-				if not _u16b_reserve(ub, (slen - i) + 1) then
+				if not _jbuf_reserve(jb, (slen - i) + 1) then
 					return
 				end
-				dst = ub.data
-				out_len = ub.len
+				dst = jb.udata
+				out_len = jb.len
 			end
 		end
 		dst[out_len as u64] = 0x22
-		ub.len = out_len + 1
+		jb.len = out_len + 1
 		return
 	end
-	_u16b_push(ub, 0x22)
+	_jbuf_push_byte(jb, 0x22)
 	local i: u32 = 0
 	while i < s.len do
 		local cu = core.str_code_unit(s, i)
 		if cu == 0x22 then
-			_u16b_push(ub, 0x5C)
-			_u16b_push(ub, 0x22)
+			_jbuf_push_byte(jb, 0x5C)
+			_jbuf_push_byte(jb, 0x22)
 			i += 1
 		elseif cu == 0x5C then
-			_u16b_push(ub, 0x5C)
-			_u16b_push(ub, 0x5C)
+			_jbuf_push_byte(jb, 0x5C)
+			_jbuf_push_byte(jb, 0x5C)
 			i += 1
 		elseif cu == 0x08 then
-			_u16b_push(ub, 0x5C)
-			_u16b_push(ub, 0x62)
+			_jbuf_push_byte(jb, 0x5C)
+			_jbuf_push_byte(jb, 0x62)
 			i += 1
 		elseif cu == 0x0C then
-			_u16b_push(ub, 0x5C)
-			_u16b_push(ub, 0x66)
+			_jbuf_push_byte(jb, 0x5C)
+			_jbuf_push_byte(jb, 0x66)
 			i += 1
 		elseif cu == 0x0A then
-			_u16b_push(ub, 0x5C)
-			_u16b_push(ub, 0x6E)
+			_jbuf_push_byte(jb, 0x5C)
+			_jbuf_push_byte(jb, 0x6E)
 			i += 1
 		elseif cu == 0x0D then
-			_u16b_push(ub, 0x5C)
-			_u16b_push(ub, 0x72)
+			_jbuf_push_byte(jb, 0x5C)
+			_jbuf_push_byte(jb, 0x72)
 			i += 1
 		elseif cu == 0x09 then
-			_u16b_push(ub, 0x5C)
-			_u16b_push(ub, 0x74)
+			_jbuf_push_byte(jb, 0x5C)
+			_jbuf_push_byte(jb, 0x74)
 			i += 1
 		elseif cu < 0x20 then
-			_js_emit_u_escape(ub, cu)
+			_js_emit_u_escape(jb, cu)
 			i += 1
 		elseif cu >= 0xD800 and cu <= 0xDBFF then
 			// High surrogate: keep raw if paired with low surrogate, else escape!
 			if i + 1 < s.len then
 				local cu2 = core.str_code_unit(s, i + 1)
 				if cu2 >= 0xDC00 and cu2 <= 0xDFFF then
-					_u16b_push(ub, cu)
-					_u16b_push(ub, cu2)
+					_jbuf_push_cu(jb, cu)
+					_jbuf_push_cu(jb, cu2)
 					i += 2
 					continue
 				end
 			end
-			_js_emit_u_escape(ub, cu)
+			_js_emit_u_escape(jb, cu)
 			i += 1
 		elseif cu >= 0xDC00 and cu <= 0xDFFF then
 			// Unpaired low surrogate -> escape!
-			_js_emit_u_escape(ub, cu)
+			_js_emit_u_escape(jb, cu)
 			i += 1
 		else
-			_u16b_push(ub, cu)
+			_jbuf_push_cu(jb, cu)
 			i += 1
 		end
 	end
-	_u16b_push(ub, 0x22)
+	_jbuf_push_byte(jb, 0x22)
 end
 
 function _is_array_val(vm: *core.VmState, v: u64): (bool, bool)
@@ -2996,22 +3366,22 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 	// Pre-root primitive fast path when no replacer function is present
 	if st.replacer_fn == core.VAL_UNDEFINED then
 		if val_in == core.VAL_NULL then
-			_u16b_push_ascii(&st.buf, "null", 4)
+			_jbuf_push_ascii(&st.buf, "null", 4)
 			return true
 		elseif val_in == core.VAL_TRUE then
-			_u16b_push_ascii(&st.buf, "true", 4)
+			_jbuf_push_ascii(&st.buf, "true", 4)
 			return true
 		elseif val_in == core.VAL_FALSE then
-			_u16b_push_ascii(&st.buf, "false", 5)
+			_jbuf_push_ascii(&st.buf, "false", 5)
 			return true
 		elseif val_in == core.VAL_UNDEFINED then
 			return false
 		elseif core.val_is_int32(val_in) then
-			_u16b_push_i32(&st.buf, core.val_as_i32(val_in))
+			_jbuf_push_i32(&st.buf, core.val_as_i32(val_in))
 			return true
 		elseif core.val_is_str(val_in) then
 			local sv = core.val_as_str(val_in)
-			if ((st.buf.len as u64) + (sv.len as u64) * 6 + 2) <= (st.buf.cap as u64) then
+			if ((st.buf.len as u64) + (sv.len as u64) * 6 + 2) <= (st.buf.cap as u64) and (st.buf.is_u16 ~= 0 or (sv.gc.flags & core.STR_FLAG_UTF16) == 0) then
 				_js_emit_quoted_str(&st.buf, sv)
 			else
 				local sm = core.gc_root_mark(vm)
@@ -3127,17 +3497,17 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 
 	// 4. Primitives
 	if val == core.VAL_NULL then
-		_u16b_push_cstr(&st.buf, "null")
+		_jbuf_push_cstr(&st.buf, "null")
 		core.gc_root_restore(vm, mark)
 		return true
 	end
 	if val == core.VAL_TRUE then
-		_u16b_push_cstr(&st.buf, "true")
+		_jbuf_push_cstr(&st.buf, "true")
 		core.gc_root_restore(vm, mark)
 		return true
 	end
 	if val == core.VAL_FALSE then
-		_u16b_push_cstr(&st.buf, "false")
+		_jbuf_push_cstr(&st.buf, "false")
 		core.gc_root_restore(vm, mark)
 		return true
 	end
@@ -3148,13 +3518,13 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 	end
 	if core.val_is_number(val) then
 		if core.val_is_int32(val) then
-			_u16b_push_i32(&st.buf, core.val_as_i32(val))
+			_jbuf_push_i32(&st.buf, core.val_as_i32(val))
 			core.gc_root_restore(vm, mark)
 			return true
 		end
 		if core.val_is_f64(val) then
 			if val == core.VAL_NAN or val == core.VAL_POS_INF or val == core.VAL_NEG_INF then
-				_u16b_push_ascii(&st.buf, "null", 4)
+				_jbuf_push_ascii(&st.buf, "null", 4)
 				core.gc_root_restore(vm, mark)
 				return true
 			end
@@ -3165,7 +3535,7 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 			core.gc_root_restore(vm, mark)
 			return false
 		end
-		_u16b_push_str(&st.buf, ns)
+		_jbuf_push_str(&st.buf, ns)
 		core.gc_root_restore(vm, mark)
 		return true
 	end
@@ -3209,15 +3579,15 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 			end
 			local alen = _clamp_u32(alen_i64, 0x7FFFFFFF)
 			if alen == 0 then
-				_u16b_push_cstr(&st.buf, "[]")
+				_jbuf_push_cstr(&st.buf, "[]")
 				_js_pop_stack(st)
 				core.gc_root_restore(vm, mark)
 				return true
 			end
-			_u16b_push(&st.buf, 0x5B) // '['
+			_jbuf_push_byte(&st.buf, 0x5B) // '['
 			for i in 0 ..< (alen as u64) do
 				if i > 0 then
-					_u16b_push(&st.buf, 0x2C) // ','
+					_jbuf_push_byte(&st.buf, 0x2C) // ','
 				end
 				if has_gap then
 					_js_emit_indent(st, depth + 1)
@@ -3237,13 +3607,13 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 					return false
 				end
 				if not emitted then
-					_u16b_push_cstr(&st.buf, "null")
+					_jbuf_push_cstr(&st.buf, "null")
 				end
 			end
 			if has_gap then
 				_js_emit_indent(st, depth)
 			end
-			_u16b_push(&st.buf, 0x5D) // ']'
+			_jbuf_push_byte(&st.buf, 0x5D) // ']'
 			_js_pop_stack(st)
 			core.gc_root_restore(vm, mark)
 			return true
@@ -3253,7 +3623,7 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 		// Fast path: ordinary object with no dense elements and no replacer prop_list
 		if vo.gc.aux == core.CLS_ORDINARY and vo.elem_len == 0 and (st.prop_list as u64) == 0 then
 			if vo.prop_len == 0 then
-				_u16b_push_cstr(&st.buf, "{}")
+				_jbuf_push_cstr(&st.buf, "{}")
 				_js_pop_stack(st)
 				core.gc_root_restore(vm, mark)
 				return true
@@ -3293,7 +3663,7 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 						core.gc_root_push(vm, skeys[i])
 					end
 					local open_pos = st.buf.len
-					_u16b_push(&st.buf, 0x7B) // '{'
+					_jbuf_push_byte(&st.buf, 0x7B) // '{'
 					local count: u32 = 0
 					for i in 0 ..< (sk_n as u64) do
 						local pk = skeys[i]
@@ -3309,15 +3679,15 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 						core.gc_root_push(vm, pv)
 						local before_prop = st.buf.len
 						if count > 0 then
-							_u16b_push(&st.buf, 0x2C) // ','
+							_jbuf_push_byte(&st.buf, 0x2C) // ','
 						end
 						if has_gap then
 							_js_emit_indent(st, depth + 1)
 						end
 						_js_emit_quoted_str(&st.buf, core.val_as_str(pk))
-						_u16b_push(&st.buf, 0x3A) // ':'
+						_jbuf_push_byte(&st.buf, 0x3A) // ':'
 						if has_gap then
-							_u16b_push(&st.buf, 0x20) // ' '
+							_jbuf_push_byte(&st.buf, 0x20) // ' '
 						end
 						local emitted = _js_serialize_prop(st, vo, pk, pv, depth + 1)
 						core.gc_root_restore(vm, pmark)
@@ -3336,12 +3706,12 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 					core.gc_root_restore(vm, smark)
 					if count == 0 then
 						st.buf.len = open_pos
-						_u16b_push_cstr(&st.buf, "{}")
+						_jbuf_push_cstr(&st.buf, "{}")
 					else
 						if has_gap then
 							_js_emit_indent(st, depth)
 						end
-						_u16b_push(&st.buf, 0x7D) // '}'
+						_jbuf_push_byte(&st.buf, 0x7D) // '}'
 					end
 					_js_pop_stack(st)
 					core.gc_root_restore(vm, mark)
@@ -3362,7 +3732,7 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 		end
 
 		local open_pos = st.buf.len
-		_u16b_push(&st.buf, 0x7B) // '{'
+		_jbuf_push_byte(&st.buf, 0x7B) // '{'
 		local count: u32 = 0
 		for i in 0 ..< (klen as u64) do
 			local pk = keys[i]
@@ -3377,15 +3747,15 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 			// Save buffer length so we can roll back if property is omitted!
 			local before_prop = st.buf.len
 			if count > 0 then
-				_u16b_push(&st.buf, 0x2C) // ','
+				_jbuf_push_byte(&st.buf, 0x2C) // ','
 			end
 			if has_gap then
 				_js_emit_indent(st, depth + 1)
 			end
 			_js_emit_quoted_str(&st.buf, core.val_as_str(pk))
-			_u16b_push(&st.buf, 0x3A) // ':'
+			_jbuf_push_byte(&st.buf, 0x3A) // ':'
 			if has_gap then
-				_u16b_push(&st.buf, 0x20) // ' '
+				_jbuf_push_byte(&st.buf, 0x20) // ' '
 			end
 			local emitted = _js_serialize_prop(st, vo, pk, pv, depth + 1)
 			if st.err ~= 0 then
@@ -3406,12 +3776,12 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 		end
 		if count == 0 then
 			st.buf.len = open_pos
-			_u16b_push_cstr(&st.buf, "{}")
+			_jbuf_push_cstr(&st.buf, "{}")
 		else
 			if has_gap then
 				_js_emit_indent(st, depth)
 			end
-			_u16b_push(&st.buf, 0x7D) // '}'
+			_jbuf_push_byte(&st.buf, 0x7D) // '}'
 		end
 		_js_pop_stack(st)
 		core.gc_root_restore(vm, mark)
@@ -4764,11 +5134,11 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 
 		local st: JsonStrState
 		st.vm = vm
-		_u16b_init(&st.buf, vm)
+		_jbuf_init(&st.buf, vm)
 		st.replacer_fn = core.VAL_UNDEFINED
 		local tjs = core.str_intern_cstr(vm, "toJSON")
 		if (tjs as u64) == 0 then
-			_u16b_free(&st.buf)
+			_jbuf_free(&st.buf)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
@@ -4794,7 +5164,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		elseif core.val_is_obj(rep) then
 			local rep_is_arr, rep_ok = _is_array_val(vm, rep)
 			if not rep_ok then
-				_u16b_free(&st.buf)
+				_jbuf_free(&st.buf)
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
@@ -4802,13 +5172,13 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 				local ro = core.val_as_obj(rep)
 			local len_v = obj.obj_get(vm, ro, core.val_from_str(core.str_intern_cstr(vm, "length")), rep)
 			if len_v == core.VAL_EXCEPTION then
-				_u16b_free(&st.buf)
+				_jbuf_free(&st.buf)
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
 			local alen_i, ok_l = _to_int_or_inf(vm, len_v)
 			if not ok_l then
-				_u16b_free(&st.buf)
+				_jbuf_free(&st.buf)
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
@@ -4817,7 +5187,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 			if cap < 4 then cap = 4 end
 			st.prop_list = core.raw_alloc(vm, (cap as u64) * 8) as *u64
 			if (st.prop_list as u64) == 0 then
-				_u16b_free(&st.buf)
+				_jbuf_free(&st.buf)
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
@@ -4827,7 +5197,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 				local item = obj.obj_get(vm, ro, ik, rep)
 				if item == core.VAL_EXCEPTION then
 					core.raw_free(vm, st.prop_list as *u8)
-					_u16b_free(&st.buf)
+					_jbuf_free(&st.buf)
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
 				end
@@ -4842,7 +5212,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 						ks = obj.val_to_string(vm, item)
 						if (ks as u64) == 0 then
 							core.raw_free(vm, st.prop_list as *u8)
-							_u16b_free(&st.buf)
+							_jbuf_free(&st.buf)
 							core.gc_root_restore(vm, mark)
 							return core.VAL_EXCEPTION
 						end
@@ -4875,7 +5245,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 				local nb, ok_n = obj.val_to_number_bits(vm, sp_v)
 				if not ok_n then
 					core.raw_free(vm, st.prop_list as *u8)
-					_u16b_free(&st.buf)
+					_jbuf_free(&st.buf)
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
 				end
@@ -4884,7 +5254,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 				local sp_str = obj.val_to_string(vm, sp_v)
 				if (sp_str as u64) == 0 then
 					core.raw_free(vm, st.prop_list as *u8)
-					_u16b_free(&st.buf)
+					_jbuf_free(&st.buf)
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
 				end
@@ -4912,7 +5282,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		local wrapper = obj.obj_new(vm, vm.obj_proto)
 		if (wrapper as u64) == 0 then
 			core.raw_free(vm, st.prop_list as *u8)
-			_u16b_free(&st.buf)
+			_jbuf_free(&st.buf)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
@@ -4924,16 +5294,16 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.raw_free(vm, st.prop_list as *u8)
 		core.raw_free(vm, st.stack as *u8)
 		if st.err ~= 0 then
-			_u16b_free(&st.buf)
+			_jbuf_free(&st.buf)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
 		if not emitted then
-			_u16b_free(&st.buf)
+			_jbuf_free(&st.buf)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
 		end
-		local out = _u16b_finish(&st.buf)
+		local out = _jbuf_finish(&st.buf)
 		core.gc_root_restore(vm, mark)
 		if (out as u64) == 0 then
 			return core.VAL_EXCEPTION

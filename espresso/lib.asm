@@ -95,6 +95,13 @@ contract _wire_regex_simd
 	stack_net 0
 end
 
+contract _wire_json_simd
+	inputs    abi.arg0
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
 region rodata
 	emit vmf.rodata
 	emit vm.rodata
@@ -188,6 +195,52 @@ _wire_regex_simd:
 	end
 end
 
+// Runtime-guarded SIMD JSON scanner wiring (AVX2 / SSE2 / NEON / scalar)
+align 4
+if_arch x86_64
+_wire_json_simd:
+	do
+		let vm_p @ abi.s0
+		let a0 @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+		frame save abi.lr, abi.s0, align 16
+			vm_p := a0
+			invoke cpu.features
+			t0 := r0
+			t0 &= cpu.FEAT_AVX2
+			if t0 ~= 0 then
+				addr @t0, scan.scan_json_str_avx2
+				addr @t1, scan.skip_json_ws_avx2
+			else
+				addr @t0, scan.scan_json_str_simd
+				addr @t1, scan.skip_json_ws_simd
+			end
+			mem64[vm_p + core.VmState.json_scan_fn] = t0
+			mem64[vm_p + core.VmState.json_ws_fn] = t1
+		end
+		ret
+	end
+elseif_arch aarch64
+_wire_json_simd:
+	do
+		let a0 @ abi.arg0, t0 @ abi.t0, t1 @ abi.t1
+		addr @t0, scan.scan_json_str_simd
+		addr @t1, scan.skip_json_ws_simd
+		mem64[a0 + core.VmState.json_scan_fn] = t0
+		mem64[a0 + core.VmState.json_ws_fn] = t1
+		ret
+	end
+else
+_wire_json_simd:
+	do
+		let a0 @ abi.arg0, t0 @ abi.t0, t1 @ abi.t1
+		addr @t0, scan.scan_json_str
+		addr @t1, scan.skip_json_ws
+		mem64[a0 + core.VmState.json_scan_fn] = t0
+		mem64[a0 + core.VmState.json_ws_fn] = t1
+		ret
+	end
+end
+
 align 4
 espresso_init:
 	do
@@ -203,6 +256,8 @@ espresso_init:
 			if rc == ESPRESSO_STATUS_OK then
 				addr @a0, vmf.vm_fast_run
 				mem64[vm_p + core.VmState.fast_run_fn] = a0
+				a0 := vm_p
+				invoke _wire_json_simd
 				a0 := vm_p
 				invoke core.core_get_re_cfg
 				cfg_p := r0

@@ -12,6 +12,7 @@ import "std/math_f64.asm" as mf
 // hydro: function call2(fn_ptr: u64, a: u64, b: u64): u64
 // hydro: function call2_ret2(fn_ptr: u64, a: u64, b: u64): (u64, u64)
 // hydro: function call3(fn_ptr: u64, a: u64, b: u64, c: u64): u64
+// hydro: function call_simd_scan2(fn_ptr: u64, ptr: *const u8, len: u64): u64
 // hydro: function f64_add(a: u64, b: u64): u64
 // hydro: function f64_sub(a: u64, b: u64): u64
 // hydro: function f64_mul(a: u64, b: u64): u64
@@ -95,6 +96,13 @@ if_arch x86
 		clobbers  rax, rcx, rdx, r8, r9, r10, r11, xmm0..xmm5, flags
 		stack_net 0
 	end
+	contract _simd_scan2_cb
+		callback
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, xmm0..xmm5, flags
+		stack_net 0
+	end
 elseif_arch aarch64
 	contract _mf1_cb
 		callback
@@ -108,6 +116,13 @@ elseif_arch aarch64
 		inputs    d0, d1
 		outputs   d0
 		clobbers  x0..x3, x9..x11, v0..v6, flags
+		stack_net 0
+	end
+	contract _simd_scan2_cb
+		callback
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, v0..v6, flags
 		stack_net 0
 	end
 end
@@ -146,6 +161,12 @@ contract call2_ret2
 end
 contract call3
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+contract call_simd_scan2
+	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
 	clobbers  abi.volatile_gp, flags
 	stack_net 0
@@ -434,6 +455,51 @@ call3:
 			a1 := a2
 			a2 := a3
 			invoke_ind @fn // advise:contract _cb3
+		end
+		ret
+	end
+
+// GP-clean SIMD scanner trampoline: call_simd_scan2(fn_ptr, ptr, len) -> offset
+align 4
+call_simd_scan2:
+	do
+		let fn @ abi.t0, a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0
+		if a0 == 0 then
+			r0 = 0
+			ret
+		end
+		fn := a0
+		a0 := a1
+		a1 := a2
+		if_arch x86
+			// Stack: 8 (ret) + 104 (6*16 + 8 align) = 112 -> 16B aligned
+			sub rsp, 104
+			movdqu [rsp + 0], xmm0
+			movdqu [rsp + 16], xmm1
+			movdqu [rsp + 32], xmm2
+			movdqu [rsp + 48], xmm3
+			movdqu [rsp + 64], xmm4
+			movdqu [rsp + 80], xmm5
+			call @fn // advise:contract _simd_scan2_cb
+			movdqu xmm5, [rsp + 80]
+			movdqu xmm4, [rsp + 64]
+			movdqu xmm3, [rsp + 48]
+			movdqu xmm2, [rsp + 32]
+			movdqu xmm1, [rsp + 16]
+			movdqu xmm0, [rsp + 0]
+			add rsp, 104
+		elseif_arch aarch64
+			stp x29, x30, [sp, #-128]!
+			stp q0, q1, [sp, #16]
+			stp q2, q3, [sp, #48]
+			stp q4, q5, [sp, #80]
+			str q6, [sp, #112]
+			blr @fn // advise:contract _simd_scan2_cb
+			ldr q6, [sp, #112]
+			ldp q4, q5, [sp, #80]
+			ldp q2, q3, [sp, #48]
+			ldp q0, q1, [sp, #16]
+			ldp x29, x30, [sp], #128
 		end
 		ret
 	end
