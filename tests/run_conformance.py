@@ -2492,6 +2492,102 @@ for (let i = 0; i < 80; i++) plainRes = Foo.call(dummy, i);
 const inst = new Foo(5);
 console.log("ctor_guard", plainRes, dummy.x, typeof inst, inst instanceof Foo, inst.x);
 """),
+    ("i2_inobject_slots_and_shapes", r"""
+// 1. 1..12 properties (inline slots 0..7 -> spill at 9th prop) + hot IC/JIT loops
+function makeObj(n) {
+  const o = {};
+  for (let i = 0; i < n; i++) o["p" + i] = i * 10 + 1;
+  return o;
+}
+function sumInline(o) {
+  return o.a + o.b + o.c + o.d + o.e + o.f + o.g + o.h;
+}
+function bumpInline(o, delta) {
+  o.a = o.a + delta;
+  o.h = o.h + delta;
+  return o.a + o.h;
+}
+const o8 = { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8 };
+let s8 = 0;
+for (let i = 0; i < 80; i++) s8 = sumInline(o8);
+let b8 = 0;
+for (let i = 0; i < 80; i++) b8 = bumpInline(o8, 1);
+const o12 = makeObj(12);
+console.log("inline8", s8, b8, Object.keys(o8).join(","), Object.keys(o12).length, o12.p0, o12.p7, o12.p8, o12.p11);
+
+// Spill via 9th property after warming IC on 8-prop shape!
+o8.extra9 = 999;
+console.log("spill9", sumInline(o8), o8.extra9, Object.keys(o8).length);
+
+// 2. delete spilling (non-existent key vs existing key)
+const dObj = { x: 10, y: 20, z: 30 };
+delete dObj.nope;
+console.log("del_noop", dObj.x, dObj.y, dObj.z, Object.keys(dObj).join(","));
+delete dObj.y;
+console.log("del_real", dObj.x, dObj.y, dObj.z, "y" in dObj, Object.keys(dObj).join(","));
+
+// 3. Object.freeze spilling
+const fObj = { k1: 1, k2: 2, k3: 3 };
+Object.freeze(fObj);
+fObj.k1 = 99;
+fObj.k4 = 4;
+console.log("freeze", Object.isFrozen(fObj), fObj.k1, fObj.k2, fObj.k3, fObj.k4);
+
+// 4. Object.defineProperty non-writable & accessor spilling
+const dp1 = { a: 1, b: 2 };
+Object.defineProperty(dp1, "a", { writable: false });
+dp1.a = 42;
+const dp2 = { x: 5 };
+let backing = 7;
+Object.defineProperty(dp2, "y", { get() { return backing; }, set(v) { backing = v * 2; }, enumerable: true, configurable: true });
+dp2.y = 10;
+console.log("defprop", dp1.a, dp1.b, dp2.x, dp2.y, Object.keys(dp2).join(","));
+
+// 5. Object.create(inlineObj) prototype spilling
+const protoInline = { base: 100, tag: "P" };
+const child = Object.create(protoInline);
+child.own = 23;
+protoInline.base = 200;
+console.log("proto_spill", child.base, child.tag, child.own, Object.getPrototypeOf(child) === protoInline);
+
+// 6. JSON.parse / JSON.stringify: 0/5/12 keys, duplicate keys, __proto__, Symbol, child toJSON mutation
+const j0 = JSON.parse("{}");
+const j5 = JSON.parse('{"a":1,"b":2,"c":3,"d":4,"e":5,"b":22}');
+const j12 = JSON.parse('{"k0":0,"k1":1,"k2":2,"k3":3,"k4":4,"k5":5,"k6":6,"k7":7,"k8":8,"k9":9,"k10":10,"k11":11}');
+const jProto = JSON.parse('{"__proto__":{"polluted":1},"ok":true}');
+console.log("json_basic", JSON.stringify(j0), JSON.stringify(j5), JSON.stringify(j12), Object.getPrototypeOf(jProto) === Object.prototype, jProto["__proto__"].polluted, JSON.stringify(jProto));
+
+const sym = Symbol("hidden");
+const withSym = { a: 1, [sym]: 2, b: 3 };
+console.log("json_sym", JSON.stringify(withSym));
+
+const mutParent = {
+  first: { toJSON() { mutParent.second = 999; mutParent.p3 = 3; mutParent.p4 = 4; mutParent.p5 = 5; mutParent.p6 = 6; mutParent.p7 = 7; mutParent.p8 = 8; mutParent.p9 = 9; return "M"; } },
+  second: 2
+};
+console.log("json_mut", JSON.stringify(mutParent));
+
+// 7. GC stress: sweep thousands of unused interned keys while keeping live inline object keys alive!
+const liveObjs = [];
+for (let i = 0; i < 40; i++) {
+  const o = {};
+  o["liveA_" + i] = i;
+  o["liveB_" + i] = i * 2;
+  o["liveC_" + i] = "v" + i;
+  liveObjs.push(o);
+}
+for (let i = 0; i < 4000; i++) {
+  const tmp = {};
+  tmp["dead_" + i] = i;
+  tmp["dead2_" + i] = "x" + i;
+}
+let okLive = 0;
+for (let i = 0; i < 40; i++) {
+  const o = liveObjs[i];
+  if (o["liveA_" + i] === i && o["liveB_" + i] === i * 2 && o["liveC_" + i] === "v" + i) okLive++;
+}
+console.log("gc_live", okLive);
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

@@ -3085,11 +3085,17 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					for w in 0 ..< 4 do
 						if ic.shapes[w] == sid then
 							local slot = ic.slots[w]
-							if slot ~= 0xFFFF then
-								vm.stack[(vm.stack_top - 1) as u64] = o.props[slot as u64].val
+							if slot == 0xFFFF then
+								if ic.proto_epoch == vm.proto_epoch then
+									vm.stack[(vm.stack_top - 1) as u64] = ic.proto_val
+									hit = true
+								end
+							elseif (slot & core.PIC_SLOT_INLINE) ~= 0 then
+								local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
+								vm.stack[(vm.stack_top - 1) as u64] = in_vals[(slot & 7) as u64]
 								hit = true
-							elseif ic.proto_epoch == vm.proto_epoch then
-								vm.stack[(vm.stack_top - 1) as u64] = ic.proto_val
+							else
+								vm.stack[(vm.stack_top - 1) as u64] = o.props[slot as u64].val
 								hit = true
 							end
 							break
@@ -3106,8 +3112,19 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					if core.val_is_obj(base) and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
 						local o = core.val_as_obj(base)
 						if o.shape_id ~= 0 then
-							local pslot = obj.obj_find_own_prop(o, key)
-							if pslot >= 0 and pslot < 0xFFFF then
+							local pslot: i32 = -1
+							local is_inline_hit = false
+							if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+								pslot = core.shape_find_slot(vm, o.shape_id, key)
+								if pslot >= 0 then
+									is_inline_hit = true
+								end
+							else
+								pslot = obj.obj_find_own_prop(o, key)
+							end
+							if is_inline_hit then
+								_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, (pslot as u16) | core.PIC_SLOT_INLINE)
+							elseif pslot >= 0 and pslot < 0x4000 then
 								local pe = &o.props[pslot as u64]
 								if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
 									_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, pslot as u16)
@@ -3171,7 +3188,12 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 						if ic.shapes[w] == sid then
 							local slot = ic.slots[w]
 							if slot ~= 0xFFFF then
-								o.props[slot as u64].val = val
+								if (slot & core.PIC_SLOT_INLINE) ~= 0 then
+									local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
+									in_vals[(slot & 7) as u64] = val
+								else
+									o.props[slot as u64].val = val
+								end
 								vm.stack[(vm.stack_top - 2) as u64] = val
 								vm.stack_top -= 1
 								hit = true
@@ -3186,11 +3208,18 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 						exc_hit = true
 					else
 						if o.shape_id ~= 0 and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
-							local pslot = obj.obj_find_own_prop(o, key)
-							if pslot >= 0 and pslot < 0xFFFF then
-								local pe = &o.props[pslot as u64]
-								if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_WRITABLE)) == core.ATTR_WRITABLE then
-									_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, pslot as u16)
+							if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+								local islot = core.shape_find_slot(vm, o.shape_id, key)
+								if islot >= 0 then
+									_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, (islot as u16) | core.PIC_SLOT_INLINE)
+								end
+							else
+								local pslot = obj.obj_find_own_prop(o, key)
+								if pslot >= 0 and pslot < 0x4000 then
+									local pe = &o.props[pslot as u64]
+									if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_WRITABLE)) == core.ATTR_WRITABLE then
+										_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, pslot as u16)
+									end
 								end
 							end
 						end

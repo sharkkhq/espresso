@@ -812,7 +812,7 @@ function _re_build_groups_obj(vm: *core.VmState, re: *regex.JsRegExpData, src: *
 					gv = core.val_from_str(sub)
 				end
 				obj.obj_define_data(vm, grp_obj, gkey, gv, core.ATTR_WEC)
-			elseif obj.obj_find_own_prop(grp_obj, gkey) < 0 then
+			elseif ((grp_obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 and core.shape_find_slot(vm, grp_obj.shape_id, gkey) < 0) or ((grp_obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) == 0 and obj.obj_find_own_prop(grp_obj, gkey) < 0) then
 				obj.obj_define_data(vm, grp_obj, gkey, core.VAL_UNDEFINED, core.ATTR_WEC)
 			end
 		end
@@ -976,7 +976,7 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 									_arr_push_elem(vm, pair, 1, core.val_from_i32(g_end))
 									obj.obj_define_data(vm, ig, gkey, core.val_from_obj(pair), core.ATTR_WEC)
 								end
-							elseif obj.obj_find_own_prop(ig, gkey) < 0 then
+							elseif ((ig.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 and core.shape_find_slot(vm, ig.shape_id, gkey) < 0) or ((ig.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) == 0 and obj.obj_find_own_prop(ig, gkey) < 0) then
 								obj.obj_define_data(vm, ig, gkey, core.VAL_UNDEFINED, core.ATTR_WEC)
 							end
 						end
@@ -2888,7 +2888,43 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 			core.gc_root_push(jp.vm, val)
 			local kv = core.val_from_str(ks)
 			local fast_ok = false
-			if o.gc.aux == core.CLS_ORDINARY and (o.prop_index as u64) == 0 and o.prop_len < 16 then
+			if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+				local is_non_idx = true
+				if ks.len > 0 then
+					local c0: u16 = 0
+					if (ks.gc.flags & core.STR_FLAG_UTF16) == 0 then
+						c0 = ks.data[0] as u16
+					else
+						c0 = core.str_code_unit(ks, 0)
+					end
+					if c0 >= 0x30 and c0 <= 0x39 then
+						is_non_idx = false
+					end
+				end
+				if is_non_idx then
+					if (ks.gc.flags & core.STR_FLAG_INTERNED) == 0 then
+						ks = core.str_intern(jp.vm, ks)
+						kv = core.val_from_str(ks)
+						core.gc_root_push(jp.vm, kv)
+					end
+					local islot = core.shape_find_slot(jp.vm, o.shape_id, kv)
+					local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
+					if islot >= 0 then
+						in_vals[islot as u64] = val
+						fast_ok = true
+					elseif (jp.vm.shape_tbl as u64) ~= 0 and o.shape_id ~= 0 and o.shape_id < jp.vm.shape_tbl.descs_cap then
+						local cnt = jp.vm.shape_tbl.descs[o.shape_id as u64].prop_count as u32
+						if cnt < core.INLINE_SLOTS then
+							local ns = core.shape_transition(jp.vm, o.shape_id, kv, core.ATTR_WEC)
+							if ns ~= 0 then
+								o.shape_id = ns
+								in_vals[cnt as u64] = val
+								fast_ok = true
+							end
+						end
+					end
+				end
+			elseif o.gc.aux == core.CLS_ORDINARY and (o.prop_index as u64) == 0 and o.prop_len < 16 then
 				local is_non_idx = true
 				if ks.len > 0 then
 					local c0: u16 = 0
@@ -3500,7 +3536,11 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 		local need_tojson = true
 		if st.proto_has_tojson == 0 then
 			if (o.gc.aux == core.CLS_ORDINARY and o.proto == vm.obj_proto) or (o.gc.aux == core.CLS_ARRAY and o.proto == vm.arr_proto) then
-				if o.prop_len == 0 or obj.obj_find_own_prop(o, st.tojson_key) < 0 then
+				if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+					if core.shape_find_slot(vm, o.shape_id, st.tojson_key) < 0 then
+						need_tojson = false
+					end
+				elseif o.prop_len == 0 or obj.obj_find_own_prop(o, st.tojson_key) < 0 then
 					need_tojson = false
 				end
 			end
@@ -3711,6 +3751,112 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 		// Plain object
 		// Fast path: ordinary object with no dense elements and no replacer prop_list
 		if vo.gc.aux == core.CLS_ORDINARY and vo.elem_len == 0 and (st.prop_list as u64) == 0 then
+			if (vo.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+				local tbl = vm.shape_tbl
+				local snap_shape = vo.shape_id
+				local cnt: u32 = 0
+				if snap_shape ~= 0 and (tbl as u64) ~= 0 and snap_shape < tbl.descs_cap then
+					cnt = tbl.descs[snap_shape as u64].prop_count as u32
+				end
+				if cnt == 0 then
+					_jbuf_push_cstr(&st.buf, "{}")
+					_js_pop_stack(st)
+					core.gc_root_restore(vm, mark)
+					return true
+				end
+				local all_keys: [8]u64
+				local s = snap_shape
+				while s ~= 0 and s < tbl.descs_cap do
+					local d = &tbl.descs[s as u64]
+					if d.prop_count == 0 then
+						break
+					end
+					if (d.slot as u32) < core.INLINE_SLOTS then
+						all_keys[d.slot as u64] = d.key
+					end
+					s = d.parent_shape
+				end
+				local skeys: [8]u64
+				local sslots: [8]u32
+				local sk_n: u32 = 0
+				for i in 0 ..< (cnt as u64) do
+					if core.val_is_str(all_keys[i]) then
+						skeys[sk_n as u64] = all_keys[i]
+						sslots[sk_n as u64] = i as u32
+						sk_n += 1
+					end
+				end
+				if sk_n == 0 then
+					_jbuf_push_cstr(&st.buf, "{}")
+					_js_pop_stack(st)
+					core.gc_root_restore(vm, mark)
+					return true
+				end
+				local smark = core.gc_root_mark(vm)
+				for i in 0 ..< (sk_n as u64) do
+					core.gc_root_push(vm, skeys[i])
+				end
+				local open_pos = st.buf.len
+				_jbuf_push_byte(&st.buf, 0x7B) // '{'
+				local count: u32 = 0
+				local in_vals = ((vo as u64) + (sizeof(core.JsObject) as u64)) as *u64
+				for i in 0 ..< (sk_n as u64) do
+					local pk = skeys[i]
+					local pmark = core.gc_root_mark(vm)
+					local pv: u64 = core.VAL_UNDEFINED
+					if (vo.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 and vo.shape_id == snap_shape then
+						pv = in_vals[sslots[i] as u64]
+					else
+						pv = obj.obj_get(vm, vo, pk, val)
+						if pv == core.VAL_EXCEPTION then
+							core.gc_root_restore(vm, smark)
+							_js_pop_stack(st)
+							st.err = 1
+							core.gc_root_restore(vm, mark)
+							return false
+						end
+					end
+					core.gc_root_push(vm, pv)
+					local before_prop = st.buf.len
+					if count > 0 then
+						_jbuf_push_byte(&st.buf, 0x2C) // ','
+					end
+					if has_gap then
+						_js_emit_indent(st, depth + 1)
+					end
+					_js_emit_quoted_str(&st.buf, core.val_as_str(pk))
+					_jbuf_push_byte(&st.buf, 0x3A) // ':'
+					if has_gap then
+						_jbuf_push_byte(&st.buf, 0x20) // ' '
+					end
+					local emitted = _js_serialize_prop(st, vo, pk, pv, depth + 1)
+					core.gc_root_restore(vm, pmark)
+					if st.err ~= 0 then
+						core.gc_root_restore(vm, smark)
+						_js_pop_stack(st)
+						core.gc_root_restore(vm, mark)
+						return false
+					end
+					if emitted then
+						count += 1
+					else
+						st.buf.len = before_prop
+					end
+				end
+				core.gc_root_restore(vm, smark)
+				if count == 0 then
+					st.buf.len = open_pos
+					_jbuf_push_cstr(&st.buf, "{}")
+				else
+					if has_gap then
+						_js_emit_indent(st, depth)
+					end
+					_jbuf_push_byte(&st.buf, 0x7D) // '}'
+				end
+				_js_pop_stack(st)
+				core.gc_root_restore(vm, mark)
+				return true
+			end
 			if vo.prop_len == 0 then
 				_jbuf_push_cstr(&st.buf, "{}")
 				_js_pop_stack(st)

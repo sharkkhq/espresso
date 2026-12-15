@@ -1939,6 +1939,26 @@ vm_fast_run:
 					br @t1  // advise:jumptable vmf_jt
 				end
 			end
+			t1 := t0
+			t1 &= core.PIC_SLOT_INLINE
+			if t1 ~= 0 then
+				t0 &= 7
+				t0 <<= 3
+				t0 += a1
+				t0 = mem64[t0 + 104]
+				mem64[stk - 8] = t0
+				ip += 6
+				a0 = mem8[ip]
+				ip += 1
+				addr.near @t0, vmf_jt
+				t1 = smem32[t0 + a0 * 4]
+				t1 += t0
+				if_arch x86
+					jmp @t1  // advise:jumptable vmf_jt
+				elseif_arch aarch64
+					br @t1  // advise:jumptable vmf_jt
+				end
+			end
 			t0 <<= 5
 			t1 = mem64[a1 + OBJ_PROPS]
 			t1 += t0
@@ -2012,6 +2032,29 @@ vm_fast_run:
 			t1 = 0xFFFF
 			if t0 == t1 then
 				goto vmf_slow
+			end
+			t1 := t0
+			t1 &= core.PIC_SLOT_INLINE
+			if t1 ~= 0 then
+				t0 &= 7
+				t0 <<= 3
+				t1 = a1
+				t1 += t0
+				t0 = mem64[stk - 8]
+				mem64[t1 + 104] = t0
+				mem64[stk - 16] = t0
+				stk -= 8
+				ip += 7
+				a0 = mem8[ip]
+				ip += 1
+				addr.near @t0, vmf_jt
+				t1 = smem32[t0 + a0 * 4]
+				t1 += t0
+				if_arch x86
+					jmp @t1  // advise:jumptable vmf_jt
+				elseif_arch aarch64
+					br @t1  // advise:jumptable vmf_jt
+				end
 			end
 			t0 <<= 5
 			t1 = mem64[a1 + OBJ_PROPS]

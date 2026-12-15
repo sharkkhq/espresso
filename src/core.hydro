@@ -95,6 +95,10 @@ export const OBJ_FLAG_HAS_INDEX_PROP: u16 = 16
 export const OBJ_FLAG_IS_PROTO:       u16 = 32
 export const OBJ_FLAG_LAZY_FN_PROPS:  u16 = 64
 export const OBJ_FLAG_INLINE_AUX:     u16 = 128
+export const OBJ_FLAG_INLINE_SLOTS:   u16 = 256
+
+export const INLINE_SLOTS: u32 = 8
+export const PIC_SLOT_INLINE: u16 = 0x4000
 
 // ---- Built-in Root Shape IDs ----
 export const SHAPE_EMPTY_OBJ:  u32 = 1
@@ -294,12 +298,25 @@ export struct ShapeTrans
 end
 const assert(sizeof(ShapeTrans) == 24)
 
-export struct ShapeTable
-	entries: *ShapeTrans
-	cap:     u32
-	len:     u32
+export struct ShapeDesc
+	key:          u64     // +0 (interned TAG_STRING or TAG_SYMBOL; 0 for root shapes)
+	parent_shape: u32     // +8 (0 for root shapes)
+	slot:         u8      // +12 (0..7)
+	prop_count:   u8      // +13 (0..8)
+	is_inline:    u8      // +14 (1 iff valid for OBJ_FLAG_INLINE_SLOTS objects!)
+	_pad:         u8      // +15
 end
-const assert(sizeof(ShapeTable) == 16)
+const assert(sizeof(ShapeDesc) == 16)
+
+export struct ShapeTable
+	entries:   *ShapeTrans
+	descs:     *ShapeDesc
+	cap:       u32
+	len:       u32
+	descs_cap: u32
+	_pad:      u32
+end
+const assert(sizeof(ShapeTable) == 32)
 
 export struct JsObject
 	gc:             GcHeader
@@ -1217,6 +1234,28 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		local obj = hdr as *JsObject
 		_gc_mark_obj(vm, obj.proto as *GcHeader)
 		_gc_mark_val(vm, obj.aux_val)
+		if (hdr.flags & OBJ_FLAG_INLINE_SLOTS) ~= 0 and obj.shape_id ~= 0 and (vm.shape_tbl as u64) ~= 0 then
+			local tbl = vm.shape_tbl
+			if obj.shape_id < tbl.descs_cap then
+				local cnt = tbl.descs[obj.shape_id as u64].prop_count
+				if cnt > 0 then
+					local in_vals = ((obj as u64) + (sizeof(JsObject) as u64)) as *u64
+					for i in 0 ..< (cnt as u64) do
+						_gc_mark_val(vm, in_vals[i])
+					end
+					// Mark every key along the ShapeDesc chain so _intern_sweep never collects live inline keys!
+					local s = obj.shape_id
+					while s ~= 0 and s < tbl.descs_cap do
+						local d = &tbl.descs[s as u64]
+						if d.prop_count == 0 then
+							break
+						end
+						_gc_mark_val(vm, d.key)
+						s = d.parent_shape
+					end
+				end
+			end
+		end
 		if (obj.props as u64) ~= 0 then
 			for i in 0 ..< (obj.prop_len as u64) do
 				local pe = &obj.props[i]
@@ -1570,6 +1609,118 @@ function _shape_tbl_grow(vm: *VmState, tbl: *ShapeTable): bool
 	return true
 end
 
+function _shape_descs_ensure(vm: *VmState, tbl: *ShapeTable, need_id: u32): bool
+	if need_id < tbl.descs_cap then
+		return true
+	end
+	local old_cap = tbl.descs_cap
+	local new_cap = old_cap
+	if new_cap == 0 then
+		new_cap = 64
+	end
+	while new_cap <= need_id do
+		if new_cap >= 0x40000000 then
+			return false
+		end
+		new_cap = new_cap * 2
+	end
+	local old_bytes = (old_cap as u64) * (sizeof(ShapeDesc) as u64)
+	local new_bytes = (new_cap as u64) * (sizeof(ShapeDesc) as u64)
+	local nb = raw_realloc_no_gc(vm, tbl.descs as *u8, old_bytes, new_bytes) as *ShapeDesc
+	if (nb as u64) == 0 then
+		return false
+	end
+	mem.zero(((nb as u64) + old_bytes) as *u8, (new_bytes - old_bytes) as usize)
+	tbl.descs = nb
+	tbl.descs_cap = new_cap
+	return true
+end
+
+export function shape_find_slot(vm: *VmState, shape_id: u32, key: u64): i32
+	if shape_id == 0 or (vm.shape_tbl as u64) == 0 then
+		return -1
+	end
+	local tbl = vm.shape_tbl
+	local s = shape_id
+	local non_intern_str = val_is_str(key) and (val_as_str(key).gc.flags & STR_FLAG_INTERNED) == 0
+	while s ~= 0 and s < tbl.descs_cap do
+		local d = &tbl.descs[s as u64]
+		if d.prop_count == 0 then
+			break
+		end
+		if d.key == key then
+			return d.slot as i32
+		end
+		if non_intern_str and val_is_str(d.key) and str_eq(val_as_str(d.key), val_as_str(key)) then
+			return d.slot as i32
+		end
+		s = d.parent_shape
+	end
+	return -1
+end
+
+function _inline_key_hash(key: u64): u32
+	if val_is_str(key) then
+		return val_as_str(key).hash
+	end
+	if val_is_sym(key) then
+		local sym = val_as_sym(key)
+		return ((sym.id * 2654435761) >> 16) as u32
+	end
+	return (key ^ (key >> 32)) as u32
+end
+
+export function obj_spill_inline_to_props(vm: *VmState, o: *JsObject)
+	if (o as u64) == 0 or (o.gc.flags & OBJ_FLAG_INLINE_SLOTS) == 0 then
+		return
+	end
+	o.gc.flags = o.gc.flags & (~OBJ_FLAG_INLINE_SLOTS)
+	local sid = o.shape_id
+	o.shape_id = 0
+	local in_vals = ((o as u64) + (sizeof(JsObject) as u64)) as *u64
+	if sid ~= 0 and (vm.shape_tbl as u64) ~= 0 then
+		local tbl = vm.shape_tbl
+		if sid < tbl.descs_cap then
+			local cnt = tbl.descs[sid as u64].prop_count as u32
+			if cnt > 0 then
+				if cnt > INLINE_SLOTS then
+					cnt = INLINE_SLOTS
+				end
+				local keys: [8]u64
+				local s = sid
+				while s ~= 0 and s < tbl.descs_cap do
+					local d = &tbl.descs[s as u64]
+					if d.prop_count == 0 then
+						break
+					end
+					if (d.slot as u32) < INLINE_SLOTS then
+						keys[d.slot as u64] = d.key
+					end
+					s = d.parent_shape
+				end
+				local props = raw_alloc_no_gc(vm, (INLINE_SLOTS as u64) * (sizeof(PropEntry) as u64)) as *PropEntry
+				if (props as u64) ~= 0 then
+					o.props = props
+					o.prop_cap = INLINE_SLOTS
+					o.prop_len = cnt
+					o.prop_live = cnt
+					for i in 0 ..< (cnt as u64) do
+						local k = keys[i]
+						props[i].key = k
+						props[i].val = in_vals[i]
+						props[i].setter = VAL_UNDEFINED
+						props[i].attrs = ATTR_WEC
+						props[i].hash = _inline_key_hash(k)
+					end
+				end
+			end
+		end
+	end
+	for i in 0 ..< (INLINE_SLOTS as u64) do
+		in_vals[i] = VAL_UNDEFINED
+	end
+end
+
 export function shape_transition(vm: *VmState, parent_shape: u32, key: u64, attrs: u32): u32
 	if parent_shape == 0 or attrs ~= ATTR_WEC then
 		return 0
@@ -1600,7 +1751,28 @@ export function shape_transition(vm: *VmState, parent_shape: u32, key: u64, attr
 				return 0
 			end
 			local child = vm.next_shape_id
+			if not _shape_descs_ensure(vm, tbl, child) then
+				return 0
+			end
 			vm.next_shape_id += 1
+			local p_inline: u8 = 0
+			local p_cnt: u8 = 0
+			if parent_shape < tbl.descs_cap then
+				p_inline = tbl.descs[parent_shape as u64].is_inline
+				p_cnt = tbl.descs[parent_shape as u64].prop_count
+			end
+			local cd = &tbl.descs[child as u64]
+			cd.key = key
+			cd.parent_shape = parent_shape
+			cd.slot = p_cnt
+			if p_inline ~= 0 and (p_cnt as u32) < INLINE_SLOTS then
+				cd.prop_count = p_cnt + 1
+				cd.is_inline = 1
+			else
+				cd.prop_count = 0
+				cd.is_inline = 0
+			end
+			cd._pad = 0
 			entries[slot].parent_shape = parent_shape
 			entries[slot].child_shape = child
 			entries[slot].key = key
@@ -2459,6 +2631,26 @@ end
 // 8. Core Object Allocation & Basic Output / PRNG / Trampolines
 // ============================================================================
 
+function _alloc_inst_shape(vm: *VmState, proto: *JsObject): u32
+	if proto.inst_shape == 0 then
+		if vm.next_shape_id ~= 0xFFFFFFFF and (vm.shape_tbl as u64) ~= 0 then
+			local sid = vm.next_shape_id
+			if _shape_descs_ensure(vm, vm.shape_tbl, sid) then
+				vm.next_shape_id += 1
+				local d = &vm.shape_tbl.descs[sid as u64]
+				d.key = 0
+				d.parent_shape = 0
+				d.slot = 0
+				d.prop_count = 0
+				d.is_inline = 1
+				d._pad = 0
+				proto.inst_shape = sid
+			end
+		end
+	end
+	return proto.inst_shape
+end
+
 export function obj_alloc(vm: *VmState, proto: *JsObject, class_id: u32, extra_flags: u16): *JsObject
 	local mark = gc_root_mark(vm)
 	gc_root_push_obj(vm, proto)
@@ -2471,25 +2663,14 @@ export function obj_alloc(vm: *VmState, proto: *JsObject, class_id: u32, extra_f
 	obj.proto = proto
 	obj.aux_val = VAL_UNDEFINED
 	if (proto as u64) ~= 0 then
+		if (proto.gc.flags & OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+			obj_spill_inline_to_props(vm, proto)
+		end
 		proto.gc.flags = proto.gc.flags | OBJ_FLAG_IS_PROTO
 		proto.shape_id = 0
 	end
-	if class_id == CLS_PROXY or class_id == CLS_ARGUMENTS or class_id == CLS_TYPEDARRAY or class_id == CLS_STRING then
+	if class_id == CLS_PROXY or class_id == CLS_ARGUMENTS or class_id == CLS_TYPEDARRAY or class_id == CLS_STRING or class_id == CLS_ORDINARY then
 		obj.shape_id = 0
-	elseif class_id == CLS_ORDINARY then
-		if (proto as u64) == 0 then
-			obj.shape_id = SHAPE_EMPTY_NULL
-		elseif proto == vm.obj_proto then
-			obj.shape_id = SHAPE_EMPTY_OBJ
-		else
-			if proto.inst_shape == 0 then
-				if vm.next_shape_id ~= 0xFFFFFFFF then
-					proto.inst_shape = vm.next_shape_id
-					vm.next_shape_id += 1
-				end
-			end
-			obj.shape_id = proto.inst_shape
-		end
 	elseif class_id == CLS_ARRAY and proto == vm.arr_proto then
 		obj.shape_id = SHAPE_EMPTY_ARR
 	elseif class_id == CLS_MAP and proto == vm.map_proto then
@@ -2502,6 +2683,45 @@ export function obj_alloc(vm: *VmState, proto: *JsObject, class_id: u32, extra_f
 		obj.shape_id = SHAPE_EMPTY_FN
 	else
 		obj.shape_id = 0
+	end
+	return obj
+end
+
+export function obj_alloc_ordinary(vm: *VmState, proto: *JsObject): *JsObject
+	local mark = gc_root_mark(vm)
+	gc_root_push_obj(vm, proto)
+	local sz = (sizeof(JsObject) as u64) + ((INLINE_SLOTS as u64) * 8)
+	local obj = gc_alloc(vm, sz, GC_OBJECT, OBJ_FLAG_EXTENSIBLE, CLS_ORDINARY) as *JsObject
+	gc_root_restore(vm, mark)
+	if (obj as u64) == 0 then
+		return obj
+	end
+	obj.proto = proto
+	obj.aux_val = VAL_UNDEFINED
+	local in_vals = ((obj as u64) + (sizeof(JsObject) as u64)) as *u64
+	for i in 0 ..< (INLINE_SLOTS as u64) do
+		in_vals[i] = VAL_UNDEFINED
+	end
+	if (proto as u64) ~= 0 then
+		if (proto.gc.flags & OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+			obj_spill_inline_to_props(vm, proto)
+		end
+		proto.gc.flags = proto.gc.flags | OBJ_FLAG_IS_PROTO
+		proto.shape_id = 0
+	end
+	local sid: u32 = 0
+	if (proto as u64) == 0 then
+		sid = SHAPE_EMPTY_NULL
+	elseif proto == vm.obj_proto then
+		sid = SHAPE_EMPTY_OBJ
+	else
+		sid = _alloc_inst_shape(vm, proto)
+	end
+	obj.shape_id = sid
+	if sid ~= 0 and (vm.shape_tbl as u64) ~= 0 and sid < vm.shape_tbl.descs_cap then
+		if vm.shape_tbl.descs[sid as u64].is_inline ~= 0 then
+			obj.gc.flags = obj.gc.flags | OBJ_FLAG_INLINE_SLOTS
+		end
 	end
 	return obj
 end
@@ -2519,25 +2739,14 @@ export function obj_alloc_inline_aux(vm: *VmState, proto: *JsObject, class_id: u
 	obj.aux_val = VAL_UNDEFINED
 	obj.aux_ptr = ((obj as u64) + (sizeof(JsObject) as u64)) as *u8
 	if (proto as u64) ~= 0 then
+		if (proto.gc.flags & OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+			obj_spill_inline_to_props(vm, proto)
+		end
 		proto.gc.flags = proto.gc.flags | OBJ_FLAG_IS_PROTO
 		proto.shape_id = 0
 	end
-	if class_id == CLS_PROXY or class_id == CLS_ARGUMENTS or class_id == CLS_TYPEDARRAY or class_id == CLS_STRING then
+	if class_id == CLS_PROXY or class_id == CLS_ARGUMENTS or class_id == CLS_TYPEDARRAY or class_id == CLS_STRING or class_id == CLS_ORDINARY then
 		obj.shape_id = 0
-	elseif class_id == CLS_ORDINARY then
-		if (proto as u64) == 0 then
-			obj.shape_id = SHAPE_EMPTY_NULL
-		elseif proto == vm.obj_proto then
-			obj.shape_id = SHAPE_EMPTY_OBJ
-		else
-			if proto.inst_shape == 0 then
-				if vm.next_shape_id ~= 0xFFFFFFFF then
-					proto.inst_shape = vm.next_shape_id
-					vm.next_shape_id += 1
-				end
-			end
-			obj.shape_id = proto.inst_shape
-		end
 	elseif class_id == CLS_ARRAY and proto == vm.arr_proto then
 		obj.shape_id = SHAPE_EMPTY_ARR
 	elseif class_id == CLS_MAP and proto == vm.map_proto then
@@ -2877,13 +3086,22 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	end
 	vm.shape_tbl.cap = 128
 	vm.shape_tbl.len = 0
+	vm.shape_tbl.descs_cap = 64
+	vm.shape_tbl._pad = 0
 	local st_bytes = 128 * (sizeof(ShapeTrans) as u64)
 	vm.shape_tbl.entries = raw_alloc_no_gc(vm, st_bytes) as *ShapeTrans
-	if (vm.shape_tbl.entries as u64) == 0 then
+	local sd_bytes = 64 * (sizeof(ShapeDesc) as u64)
+	vm.shape_tbl.descs = raw_alloc_no_gc(vm, sd_bytes) as *ShapeDesc
+	if (vm.shape_tbl.entries as u64) == 0 or (vm.shape_tbl.descs as u64) == 0 then
 		vm.gc_disabled = 0
 		return STATUS_OOM
 	end
 	mem.zero(vm.shape_tbl.entries as *u8, st_bytes as usize)
+	mem.zero(vm.shape_tbl.descs as *u8, sd_bytes as usize)
+	vm.shape_tbl.descs[SHAPE_EMPTY_OBJ as u64].is_inline = 1
+	vm.shape_tbl.descs[SHAPE_EMPTY_OBJ as u64].prop_count = 0
+	vm.shape_tbl.descs[SHAPE_EMPTY_NULL as u64].is_inline = 1
+	vm.shape_tbl.descs[SHAPE_EMPTY_NULL as u64].prop_count = 0
 
 	// Core prototype chain & global object
 	vm.obj_proto       = obj_alloc(vm, 0 as *JsObject, CLS_ORDINARY, 0)
