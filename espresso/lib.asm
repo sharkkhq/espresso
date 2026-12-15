@@ -54,6 +54,7 @@ import "espresso/builtin_coll.asm" as bcoll
 import "espresso/builtin_bin.asm" as bbin
 import "espresso/builtin_web.asm" as bweb
 import "espresso/vm.asm" as vm
+import "espresso/vm_fast.asm" as vmf
 
 ESPRESSO_VM_SIZE            = 768
 ESPRESSO_STATUS_OK          = 0
@@ -199,6 +200,8 @@ espresso_init:
 			invoke vm.vm_init
 			rc := r0
 			if rc == ESPRESSO_STATUS_OK then
+				addr @a0, vmf.vm_fast_run
+				mem64[vm_p + core.VmState.fast_run_fn] = a0
 				a0 := vm_p
 				invoke core.core_get_re_cfg
 				cfg_p := r0
@@ -220,6 +223,7 @@ espresso_init:
 		ret
 	end
 
+	emit vmf.text
 	emit vm.text
 	emit bweb.text
 	emit bbin.text

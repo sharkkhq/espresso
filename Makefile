@@ -40,7 +40,7 @@ ESPRESSO_ASM := \
 	espresso/builtin_web.asm \
 	espresso/vm.asm
 
-ESPRESSO_DEPS := espresso/lib.asm espresso/rt.asm $(ESPRESSO_ASM)
+ESPRESSO_DEPS := espresso/lib.asm espresso/rt.asm espresso/vm_fast.asm $(ESPRESSO_ASM)
 
 .PHONY: all hydro cli check test test-m0 test-m0-arm64 test-conformance test-conformance-arm64 exe clean
 
