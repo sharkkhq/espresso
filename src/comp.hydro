@@ -269,11 +269,17 @@ struct CompState
 	loop_stack_depth: u32
 	ctor_init_mode:   u32 // 0=normal, 1=base ctor, 2=derived ctor
 	can_use_locals:   u8
-	pad_la0:          u8
+	eval_ctx_flags:   u8
 	pad_la1:          u16
 	la:               *LocalAnalysis
 	inferred_name:    *core.JsString
 end
+
+const EVAL_CTX_IN_PARAM:         u8 = 2
+const EVAL_CTX_NON_ARROW:        u8 = 4
+const EVAL_CTX_PARAM_ARGS:       u8 = 8
+const EVAL_CTX_ALLOW_NEW_TARGET: u8 = 16
+const EVAL_CTX_DIRECT:           u8 = 32
 
 struct OptChainCtx
 	jmps: *u32
@@ -970,6 +976,156 @@ function _hoist_vars_in_stmt(cs: *CompState, stmt_id: u32)
 	end
 end
 
+function _pat_has_arguments(arena: *par.AstArena, pat_id: u32): bool
+	if pat_id == 0 then return false end
+	local nd = par.ast_node(arena, pat_id)
+	local k = nd.kind
+	if k == par.AST_IDENT then
+		return (nd.str_val as u64) ~= 0 and core.str_eq_ascii(nd.str_val, "arguments", 9)
+	elseif k == par.AST_ASSIGN_PAT or k == par.AST_REST_ELEM then
+		return _pat_has_arguments(arena, nd.a)
+	elseif k == par.AST_ARRAY_PAT or k == par.AST_OBJ_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			local eid = par.ast_item(arena, nd.a + (i as u32))
+			if eid ~= 0 then
+				local end_nd = par.ast_node(arena, eid)
+				if end_nd.kind == par.AST_PROP then
+					if _pat_has_arguments(arena, end_nd.b) then return true end
+				else
+					if _pat_has_arguments(arena, eid) then return true end
+				end
+			end
+		end
+	end
+	return false
+end
+
+function _ast_var_declares_arguments(arena: *par.AstArena, stmt_id: u32): bool
+	if stmt_id == 0 then return false end
+	local nd = par.ast_node(arena, stmt_id)
+	local k = nd.kind
+	if k == par.AST_VAR_DECL then
+		if nd.op == par.DECL_VAR then
+			for i in 0 ..< (nd.b as u64) do
+				local did = par.ast_item(arena, nd.a + (i as u32))
+				local dnd = par.ast_node(arena, did)
+				if _pat_has_arguments(arena, dnd.a) then return true end
+			end
+		end
+	elseif k == par.AST_FUNC_DECL then
+		if (nd.str_val as u64) ~= 0 and core.str_eq_ascii(nd.str_val, "arguments", 9) then
+			return true
+		end
+	elseif k == par.AST_BLOCK or k == par.AST_PROGRAM then
+		for i in 0 ..< (nd.b as u64) do
+			if _ast_var_declares_arguments(arena, par.ast_item(arena, nd.a + (i as u32))) then
+				return true
+			end
+		end
+	elseif k == par.AST_IF then
+		if _ast_var_declares_arguments(arena, nd.b) then return true end
+		if _ast_var_declares_arguments(arena, nd.c) then return true end
+	elseif k == par.AST_WHILE then
+		return _ast_var_declares_arguments(arena, nd.b)
+	elseif k == par.AST_DO_WHILE then
+		return _ast_var_declares_arguments(arena, nd.a)
+	elseif k == par.AST_FOR then
+		if _ast_var_declares_arguments(arena, nd.a) then return true end
+		return _ast_var_declares_arguments(arena, nd.d)
+	elseif k == par.AST_FOR_IN or k == par.AST_FOR_OF then
+		if _ast_var_declares_arguments(arena, nd.a) then return true end
+		return _ast_var_declares_arguments(arena, nd.c)
+	elseif k == par.AST_SWITCH then
+		for i in 0 ..< (nd.c as u64) do
+			local cid = par.ast_item(arena, nd.b + (i as u32))
+			local cnd = par.ast_node(arena, cid)
+			for j in 0 ..< (cnd.c as u64) do
+				if _ast_var_declares_arguments(arena, par.ast_item(arena, cnd.b + (j as u32))) then
+					return true
+				end
+			end
+		end
+	elseif k == par.AST_TRY then
+		if _ast_var_declares_arguments(arena, nd.a) then return true end
+		if _ast_var_declares_arguments(arena, nd.c) then return true end
+		return _ast_var_declares_arguments(arena, nd.d)
+	elseif k == par.AST_WITH then
+		return _ast_var_declares_arguments(arena, nd.b)
+	elseif k == par.AST_LABELED then
+		return _ast_var_declares_arguments(arena, nd.a)
+	end
+	return false
+end
+
+function _ast_contains_new_target(arena: *par.AstArena, id: u32): bool
+	if id == 0 then return false end
+	local nd = par.ast_node(arena, id)
+	local k = nd.kind
+	if k == par.AST_META_PROP then
+		return nd.op == par.META_NEW_TARGET
+	end
+	// Do not enter non-arrow functions (they have their own new.target)
+	if k == par.AST_FUNC_DECL or k == par.AST_FUNC_EXPR then
+		return false
+	end
+	if k == par.AST_ARROW_FN then
+		for i in 0 ..< (nd.b as u64) do
+			if _ast_contains_new_target(arena, par.ast_item(arena, nd.a + (i as u32))) then return true end
+		end
+		return _ast_contains_new_target(arena, nd.c)
+	end
+	if k == par.AST_PROGRAM or k == par.AST_BLOCK or k == par.AST_ARRAY_EXPR or k == par.AST_OBJ_EXPR or k == par.AST_SEQ or k == par.AST_ARRAY_PAT or k == par.AST_OBJ_PAT or k == par.AST_VAR_DECL then
+		for i in 0 ..< (nd.b as u64) do
+			if _ast_contains_new_target(arena, par.ast_item(arena, nd.a + (i as u32))) then return true end
+		end
+		return false
+	end
+	if k == par.AST_CALL or k == par.AST_NEW then
+		if _ast_contains_new_target(arena, nd.a) then return true end
+		for i in 0 ..< (nd.c as u64) do
+			if _ast_contains_new_target(arena, par.ast_item(arena, nd.b + (i as u32))) then return true end
+		end
+		return false
+	end
+	if k == par.AST_TEMPLATE then
+		if _ast_contains_new_target(arena, nd.c) then return true end
+		for i in 0 ..< (nd.b as u64) do
+			if _ast_contains_new_target(arena, par.ast_item(arena, nd.a + (i as u32))) then return true end
+		end
+		return false
+	end
+	if k == par.AST_EXPR_STMT or k == par.AST_RETURN or k == par.AST_THROW or k == par.AST_UNARY or k == par.AST_UPDATE or k == par.AST_AWAIT or k == par.AST_YIELD or k == par.AST_SPREAD or k == par.AST_REST_ELEM or k == par.AST_LABELED then
+		return _ast_contains_new_target(arena, nd.a)
+	end
+	if k == par.AST_VAR_DECLARATOR or k == par.AST_WHILE or k == par.AST_DO_WHILE or k == par.AST_BINARY or k == par.AST_LOGICAL or k == par.AST_ASSIGN or k == par.AST_ASSIGN_PAT or k == par.AST_MEMBER or k == par.AST_PROP or k == par.AST_WITH then
+		if _ast_contains_new_target(arena, nd.a) then return true end
+		return _ast_contains_new_target(arena, nd.b)
+	end
+	if k == par.AST_IF or k == par.AST_COND or k == par.AST_FOR_IN or k == par.AST_FOR_OF then
+		if _ast_contains_new_target(arena, nd.a) then return true end
+		if _ast_contains_new_target(arena, nd.b) then return true end
+		return _ast_contains_new_target(arena, nd.c)
+	end
+	if k == par.AST_FOR or k == par.AST_TRY then
+		if _ast_contains_new_target(arena, nd.a) then return true end
+		if _ast_contains_new_target(arena, nd.b) then return true end
+		if _ast_contains_new_target(arena, nd.c) then return true end
+		return _ast_contains_new_target(arena, nd.d)
+	end
+	if k == par.AST_SWITCH then
+		if _ast_contains_new_target(arena, nd.a) then return true end
+		for i in 0 ..< (nd.c as u64) do
+			local cid = par.ast_item(arena, nd.b + (i as u32))
+			local cnd = par.ast_node(arena, cid)
+			if _ast_contains_new_target(arena, cnd.a) then return true end
+			for j in 0 ..< (cnd.c as u64) do
+				if _ast_contains_new_target(arena, par.ast_item(arena, cnd.b + (j as u32))) then return true end
+			end
+		end
+	end
+	return false
+end
+
 // Hoist direct lexical bindings (let/const/class/function) in a statement list
 function _hoist_block_lexicals(cs: *CompState, list_start: u32, list_len: u32, is_top: bool)
 	for i in 0 ..< (list_len as u64) do
@@ -1357,6 +1513,11 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 	sub.is_module = 0
 	sub.with_depth = cs.with_depth
 	sub.ctor_init_mode = ctor_init_mode
+	if (fproto.flags & core.PROTO_ARROW) == 0 then
+		sub.eval_ctx_flags = EVAL_CTX_NON_ARROW | EVAL_CTX_ALLOW_NEW_TARGET
+	else
+		sub.eval_ctx_flags = cs.eval_ctx_flags & EVAL_CTX_ALLOW_NEW_TARGET
+	end
 
 	// Per-function local & escape analysis
 	local la: LocalAnalysis
@@ -1413,9 +1574,17 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 		end
 	else
 		// Pre-hoist all formal parameter bindings with TDZ before evaluating initializers
+		local has_arg_param = false
 		for i in 0 ..< (nd.b as u64) do
 			local pid = par.ast_item(cs.arena, nd.a + (i as u32))
+			if _pat_has_arguments(cs.arena, pid) then
+				has_arg_param = true
+			end
 			_hoist_pat_vars(&sub, pid, BIND_VAR | BIND_TDZ, 0, false)
+		end
+		sub.eval_ctx_flags |= EVAL_CTX_IN_PARAM
+		if has_arg_param then
+			sub.eval_ctx_flags |= EVAL_CTX_PARAM_ARGS
 		end
 		// Initialize formal parameters left-to-right
 		for i in 0 ..< (nd.b as u64) do
@@ -1431,6 +1600,7 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 				_compile_pat_assign(&sub, pid, true)
 			end
 		end
+		sub.eval_ctx_flags &= (~(EVAL_CTX_IN_PARAM | EVAL_CTX_PARAM_ARGS))
 	end
 
 	// Suspend generator / async generator right after parameter evaluation (before body)
@@ -1976,7 +2146,7 @@ function _compile_call_args_and_op(cs: *CompState, nd: *par.AstNode, is_direct_e
 		if is_direct_eval then
 			_emit_u8(cs, OP_DIRECT_EVAL)
 			_emit_u32(cs, nd.c)
-			_emit_u8(cs, cs.strict as u8)
+			_emit_u8(cs, (cs.strict as u8) | cs.eval_ctx_flags | EVAL_CTX_DIRECT)
 		else
 			_emit_u8(cs, OP_CALL)
 			_emit_u32(cs, nd.c)
@@ -3505,7 +3675,9 @@ end
 // 9. Top-Level Entry: compile_source -> *core.JsProto
 // ============================================================================
 
-export function compile_source(vm: *core.VmState, src: *const u8, len: u64, strict: u32, is_module: u32): (*core.JsProto, bool)
+export function compile_source(vm: *core.VmState, src: *const u8, len: u64, strict_and_flags: u32, is_module: u32): (*core.JsProto, bool)
+	local strict = strict_and_flags & 1
+	local eval_flags = (strict_and_flags & 0xFE) as u8
 	local mark = core.gc_root_mark(vm)
 	local arena: par.AstArena
 	if not par.ast_init(&arena, vm) then
@@ -3518,6 +3690,22 @@ export function compile_source(vm: *core.VmState, src: *const u8, len: u64, stri
 		par.ast_free(&arena)
 		core.gc_root_restore(vm, mark)
 		return 0 as *core.JsProto, false
+	end
+
+	// ECMA-262 EvalDeclarationInstantiation & direct eval early errors
+	if (eval_flags & EVAL_CTX_IN_PARAM) ~= 0 and (eval_flags & (EVAL_CTX_NON_ARROW | EVAL_CTX_PARAM_ARGS)) ~= 0 then
+		if _ast_var_declares_arguments(&arena, root_id) then
+			par.ast_free(&arena)
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsProto, false
+		end
+	end
+	if (eval_flags & EVAL_CTX_DIRECT) ~= 0 and (eval_flags & EVAL_CTX_ALLOW_NEW_TARGET) == 0 then
+		if _ast_contains_new_target(&arena, root_id) then
+			par.ast_free(&arena)
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsProto, false
+		end
 	end
 
 	local root = par.ast_node(&arena, root_id)
@@ -3544,6 +3732,7 @@ export function compile_source(vm: *core.VmState, src: *const u8, len: u64, stri
 	cs.strict = eff_strict
 	cs.is_script = 1
 	cs.is_module = is_module
+	cs.eval_ctx_flags = eval_flags & (~EVAL_CTX_DIRECT)
 
 	local la: LocalAnalysis
 	_analyze_fn_locals(vm, &arena, root_id, &la, false)

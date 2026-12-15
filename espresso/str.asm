@@ -5462,8 +5462,8 @@ _hstr_2851:
     byte "0", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=702470a316c5c4676ed0b07d088053cc210bb7a4cee25d6ba7bc04b3d2c888a2 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=b55db8e02a570600b1b0a64ba8b7be140cf8276fe3a95ab00f938cd90c017b97
+// @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=c67fd189276429a855d6e78de8ce530c10ffef2ae49467af03ba89c8a4d124e9
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=a647084ca528e2d52253986beac02d478644eb5fd1110221a1d3e0c741f54e48
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
@@ -5472,6 +5472,6 @@ end
 // @hydro-input kind=asm path=std/regex/compile.asm ver=1.0.0 blake3=ddce719957df5026d5c0eee31b8da8dc3acc1dc06d782f75d6555df1441ea0ef
 // @hydro-input kind=asm path=std/regex/exec.asm ver=1.0.0 blake3=27e0ffe543088b2094f9901398be3ffb70e5942ecc16429245e9b782df65e2bb
 // @hydro-input kind=asm path=std/regex/types.asm ver=1.0.0 blake3=093684183e50a197db5bec6fbdb4b4ad5b820b7e439eab17639b12e50464e499
-// @hydro-input kind=asm path=std/simd/scan.asm ver=1.0.0 blake3=47c3ae68bb1f88c017d8a48ecf4cb9e055e699d33dd6757fa235555b341bdcca
+// @hydro-input kind=asm path=std/simd/scan.asm ver=1.0.0 blake3=1b5ba468cc926f4a0dd49d3630b90c5371099ab0015b928717de82db0a8720dc
 // @hydro-input kind=hydro path=str.hydro ver=1.0.0 blake3=4e02c7785d768cbf1d5f10bb4810e69421d68e5b19c32d4728cdb60f9b1fdf16
 // @hydro-provenance-end

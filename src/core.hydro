@@ -1864,10 +1864,13 @@ export function gc_collect(vm: *VmState)
 		cur = nx
 	end
 
-	// Adaptive next GC threshold: max(64 KiB, 2 * bytes_used)
+	// Adaptive next GC threshold: max(512 KiB, 2 * bytes_used), capped at max_memory
 	local next_thresh = vm.bytes_used * 2
-	if next_thresh < 65536 then
-		next_thresh = 65536
+	if next_thresh < 524288 then
+		next_thresh = 524288
+	end
+	if vm.max_memory ~= 0 and next_thresh > vm.max_memory then
+		next_thresh = vm.max_memory
 	end
 	vm.gc_threshold = next_thresh
 end
@@ -2670,7 +2673,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	vm.max_call_depth = 16384
 	vm.native_depth = 0
 	vm.max_native_depth = 256
-	vm.gc_threshold = 65536
+	vm.gc_threshold = 524288
 	vm.next_timer_id = 1
 	vm.next_shape_id = 16
 	vm.proto_epoch = 1
@@ -2874,6 +2877,9 @@ end
 
 export function core_set_max_memory(vm: *VmState, max_bytes: u64)
 	vm.max_memory = max_bytes
+	if max_bytes ~= 0 and vm.gc_threshold > max_bytes then
+		vm.gc_threshold = max_bytes
+	end
 end
 
 // Grow VM operand stack to accommodate at least `needed` total slots

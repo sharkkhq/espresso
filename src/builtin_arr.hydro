@@ -82,6 +82,8 @@ export const NAT_ITER_P_GET_TAG:      u32 = 378
 export const NAT_ITER_P_SET_TAG:      u32 = 379
 export const NAT_ITER_P_GET_CTOR:     u32 = 380
 export const NAT_ITER_P_SET_CTOR:     u32 = 381
+export const NAT_ITER_P_CHUNKS:       u32 = 382
+export const NAT_ITER_P_WINDOWS:      u32 = 383
 
 // Internal constants
 const MAX_SAFE_INT:      i64 = 9007199254740991
@@ -102,6 +104,8 @@ const IH_KIND_FILTER:    u32 = 2
 const IH_KIND_TAKE:      u32 = 3
 const IH_KIND_DROP:      u32 = 4
 const IH_KIND_FLAT_MAP:  u32 = 5
+const IH_KIND_CHUNKS:    u32 = 6
+const IH_KIND_WINDOWS:   u32 = 7
 const IH_FLAG_DONE:      u32 = 256
 const IH_FLAG_EXEC:      u32 = 512
 
@@ -263,6 +267,66 @@ function _arr_new_checked(vm: *core.VmState, len: i64): *core.JsObject
 		return 0 as *core.JsObject
 	end
 	return obj.arr_new(vm, len as u32)
+end
+
+function _array_species_create(vm: *core.VmState, orig: *core.JsObject, len: i64): *core.JsObject
+	local ov = core.val_from_obj(orig)
+	local is_a, aok = _is_array(vm, ov)
+	if not aok then
+		return 0 as *core.JsObject
+	end
+	if not is_a then
+		return _arr_new_checked(vm, len)
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, orig)
+	local k_ctor = core.val_from_str(core.str_intern_cstr(vm, "constructor"))
+	local c = obj.obj_get(vm, orig, k_ctor, ov)
+	if c == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	core.gc_root_push(vm, c)
+	if core.val_is_obj(c) then
+		local sym_sp = core.val_from_sym(vm.wks[core.WKS_SPECIES as u64])
+		c = obj.obj_get(vm, core.val_as_obj(c), sym_sp, c)
+		if c == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsObject
+		end
+		if c == core.VAL_NULL then
+			c = core.VAL_UNDEFINED
+		end
+	end
+	if c == core.VAL_UNDEFINED then
+		core.gc_root_restore(vm, mark)
+		return _arr_new_checked(vm, len)
+	end
+	if not obj.val_is_constructor(c) then
+		core.gc_root_restore(vm, mark)
+		obj.throw_type_error(vm, "Array species constructor is not a constructor")
+		return 0 as *core.JsObject
+	end
+	local co = core.val_as_obj(c)
+	if co.gc.aux == core.CLS_NATIVE_FN then
+		local fd = co.aux_ptr as *core.JsFuncData
+		if (fd as u64) ~= 0 and fd.native_id == NAT_ARR_CTOR then
+			core.gc_root_restore(vm, mark)
+			return _arr_new_checked(vm, len)
+		end
+	end
+	core.gc_root_push(vm, c)
+	local arg0 = core.val_from_i64(len)
+	local res = core.vm_construct(vm, c, c, &arg0, 1)
+	core.gc_root_restore(vm, mark)
+	if res == core.VAL_EXCEPTION then
+		return 0 as *core.JsObject
+	end
+	if not core.val_is_obj(res) then
+		obj.throw_type_error(vm, "Array species constructor did not return an object")
+		return 0 as *core.JsObject
+	end
+	return core.val_as_obj(res)
 end
 
 // Allocate an internal GC-traced value buffer object (never exposed to JS)
@@ -1068,7 +1132,7 @@ function _arr_p_splice(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 		return obj.throw_type_error(vm, "Array splice exceeds max safe integer length")
 	end
 
-	local out_arr = _arr_new_checked(vm, actual_del)
+	local out_arr = _array_species_create(vm, o, actual_del)
 	if (out_arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_push_obj(vm, out_arr)
 
@@ -1449,7 +1513,7 @@ function _arr_p_slice(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): 
 	end
 	local count = fin - k
 	if count < 0 then count = 0 end
-	local out_arr = _arr_new_checked(vm, count)
+	local out_arr = _array_species_create(vm, o, count)
 	if (out_arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_push_obj(vm, out_arr)
 	local ov = core.val_from_obj(o)
@@ -1498,7 +1562,7 @@ function _arr_p_concat(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 	for i in 0 ..< (argc as u64) do
 		core.gc_root_push(vm, argv[i])
 	end
-	local out_arr = obj.arr_new(vm, 0)
+	local out_arr = _array_species_create(vm, o, 0)
 	if (out_arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_push_obj(vm, out_arr)
 
@@ -1825,16 +1889,21 @@ function _arr_p_at(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
 	return res
 end
 
-function _flatten_into(vm: *core.VmState, target: *core.JsObject, src: *core.JsObject, start_idx: i64, depth: i64, rec_depth: u32): (i64, bool)
-	if rec_depth > 512 then
+function _flatten_into(vm: *core.VmState, target: *core.JsObject, src: *core.JsObject, src_len: i64, start_idx: i64, depth: i64): (i64, bool)
+	if vm.native_depth > 512 then
 		obj.throw_range_error(vm, "Maximum call stack size exceeded")
 		return 0, false
 	end
+	vm.native_depth += 1
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, target)
 	core.gc_root_push_obj(vm, src)
-	local slen, slok = _get_length(vm, src)
-	if not slok then core.gc_root_restore(vm, mark); return 0, false end
+	local slen = src_len
+	if slen < 0 then
+		local gl, slok = _get_length(vm, src)
+		if not slok then vm.native_depth -= 1; core.gc_root_restore(vm, mark); return 0, false end
+		slen = gl
+	end
 	local sv = core.val_from_obj(src)
 	local tidx = start_idx
 	local k: i64 = 0
@@ -1842,22 +1911,23 @@ function _flatten_into(vm: *core.VmState, target: *core.JsObject, src: *core.JsO
 		if vm.fuel_limit ~= 0 then
 			vm.fuel_used += 1
 			if vm.fuel_used > vm.fuel_limit then
+				vm.native_depth -= 1
 				core.gc_root_restore(vm, mark)
 				return 0, false
 			end
 		end
 		local fk = _idx_key(vm, k)
 		local has, hok = obj.obj_has_prop(vm, src, fk)
-		if not hok then core.gc_root_restore(vm, mark); return 0, false end
+		if not hok then vm.native_depth -= 1; core.gc_root_restore(vm, mark); return 0, false end
 		if has then
 			local elem = obj.obj_get(vm, src, fk, sv)
-			if elem == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0, false end
+			if elem == core.VAL_EXCEPTION then vm.native_depth -= 1; core.gc_root_restore(vm, mark); return 0, false end
 			local m2 = core.gc_root_mark(vm)
 			core.gc_root_push(vm, elem)
 			local should_flat = false
 			if depth > 0 then
 				local is_a, aok = _is_array(vm, elem)
-				if not aok then core.gc_root_restore(vm, mark); return 0, false end
+				if not aok then vm.native_depth -= 1; core.gc_root_restore(vm, mark); return 0, false end
 				should_flat = is_a
 			end
 			if should_flat then
@@ -1865,16 +1935,18 @@ function _flatten_into(vm: *core.VmState, target: *core.JsObject, src: *core.JsO
 				if next_depth < INF_SENTINEL then
 					next_depth = depth - 1
 				end
-				local nt, fok = _flatten_into(vm, target, core.val_as_obj(elem), tidx, next_depth, rec_depth + 1)
-				if not fok then core.gc_root_restore(vm, mark); return 0, false end
+				local nt, fok = _flatten_into(vm, target, core.val_as_obj(elem), -1, tidx, next_depth)
+				if not fok then vm.native_depth -= 1; core.gc_root_restore(vm, mark); return 0, false end
 				tidx = nt
 			else
 				if tidx >= MAX_SAFE_INT then
 					obj.throw_type_error(vm, "Array flat exceeds max safe integer length")
+					vm.native_depth -= 1
 					core.gc_root_restore(vm, mark)
 					return 0, false
 				end
 				if not _create_data_prop(vm, target, tidx, elem) then
+					vm.native_depth -= 1
 					core.gc_root_restore(vm, mark)
 					return 0, false
 				end
@@ -1884,6 +1956,7 @@ function _flatten_into(vm: *core.VmState, target: *core.JsObject, src: *core.JsO
 		end
 		k += 1
 	end
+	vm.native_depth -= 1
 	core.gc_root_restore(vm, mark)
 	return tidx, true
 end
@@ -1893,6 +1966,8 @@ function _arr_p_flat(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u
 	if (o as u64) == 0 then return core.VAL_EXCEPTION end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, o)
+	local slen, slok = _get_length(vm, o)
+	if not slok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	local depth: i64 = 1
 	local d_arg = _arg(argv, argc, 0)
 	if d_arg ~= core.VAL_UNDEFINED then
@@ -1901,12 +1976,11 @@ function _arr_p_flat(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u
 		if rd < 0 then rd = 0 end
 		depth = rd
 	end
-	local out_arr = obj.arr_new(vm, 0)
+	local out_arr = _array_species_create(vm, o, 0)
 	if (out_arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_push_obj(vm, out_arr)
-	local final_len, fok = _flatten_into(vm, out_arr, o, 0, depth, 0)
+	local _final_len, fok = _flatten_into(vm, out_arr, o, slen, 0, depth)
 	if not fok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-	if not _set_length(vm, out_arr, final_len) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(out_arr)
 end
@@ -1916,16 +1990,17 @@ function _arr_p_flat_map(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32
 	if (o as u64) == 0 then return core.VAL_EXCEPTION end
 	local mapper = _arg(argv, argc, 0)
 	local this_arg = _arg(argv, argc, 1)
-	if not obj.val_is_callable(mapper) then
-		return obj.throw_type_error(vm, "Array.prototype.flatMap callback is not callable")
-	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, o)
 	core.gc_root_push(vm, mapper)
 	core.gc_root_push(vm, this_arg)
 	local len, lok = _get_length(vm, o)
 	if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-	local out_arr = obj.arr_new(vm, 0)
+	if not obj.val_is_callable(mapper) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Array.prototype.flatMap callback is not callable")
+	end
+	local out_arr = _array_species_create(vm, o, 0)
 	if (out_arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_push_obj(vm, out_arr)
 
@@ -1948,7 +2023,7 @@ function _arr_p_flat_map(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32
 			local is_a, aok = _is_array(vm, mapped)
 			if not aok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			if is_a then
-				local nt, fok = _flatten_into(vm, out_arr, core.val_as_obj(mapped), tidx, 0, 0)
+				local nt, fok = _flatten_into(vm, out_arr, core.val_as_obj(mapped), -1, tidx, 0)
 				if not fok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 				tidx = nt
 			else
@@ -1965,7 +2040,6 @@ function _arr_p_flat_map(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32
 		end
 		k += 1
 	end
-	if not _set_length(vm, out_arr, tidx) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(out_arr)
 end
@@ -1975,7 +2049,7 @@ end
 // ============================================================================
 
 function _arr_fast_set_dense(vm: *core.VmState, out: *core.JsObject, idx: i64, val: u64): bool
-	if out.gc.aux ~= core.CLS_ARRAY or (out.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 or out.prop_len ~= 0 or idx < 0 or idx >= 0x10000000 then
+	if out.gc.aux ~= core.CLS_ARRAY or out.proto ~= vm.arr_proto or (out.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 or out.prop_len ~= 0 or idx < 0 or idx >= 0x10000000 then
 		return _create_data_prop(vm, out, idx, val)
 	end
 	local u = idx as u32
@@ -2019,15 +2093,16 @@ function _arr_p_for_each(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32
 	if (o as u64) == 0 then return core.VAL_EXCEPTION end
 	local fn_v = _arg(argv, argc, 0)
 	local this_arg = _arg(argv, argc, 1)
-	if not obj.val_is_callable(fn_v) then
-		return obj.throw_type_error(vm, "Array.prototype.forEach callback is not callable")
-	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, o)
 	core.gc_root_push(vm, fn_v)
 	core.gc_root_push(vm, this_arg)
 	local len, lok = _get_length(vm, o)
 	if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+	if not obj.val_is_callable(fn_v) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Array.prototype.forEach callback is not callable")
+	end
 	local ov = core.val_from_obj(o)
 	local k: i64 = 0
 	while k < len do
@@ -2071,16 +2146,17 @@ function _arr_p_map(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u6
 	if (o as u64) == 0 then return core.VAL_EXCEPTION end
 	local fn_v = _arg(argv, argc, 0)
 	local this_arg = _arg(argv, argc, 1)
-	if not obj.val_is_callable(fn_v) then
-		return obj.throw_type_error(vm, "Array.prototype.map callback is not callable")
-	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, o)
 	core.gc_root_push(vm, fn_v)
 	core.gc_root_push(vm, this_arg)
 	local len, lok = _get_length(vm, o)
 	if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-	local out_arr = _arr_new_checked(vm, len)
+	if not obj.val_is_callable(fn_v) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Array.prototype.map callback is not callable")
+	end
+	local out_arr = _array_species_create(vm, o, len)
 	if (out_arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_push_obj(vm, out_arr)
 	local ov = core.val_from_obj(o)
@@ -2128,16 +2204,17 @@ function _arr_p_filter(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 	if (o as u64) == 0 then return core.VAL_EXCEPTION end
 	local fn_v = _arg(argv, argc, 0)
 	local this_arg = _arg(argv, argc, 1)
-	if not obj.val_is_callable(fn_v) then
-		return obj.throw_type_error(vm, "Array.prototype.filter callback is not callable")
-	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, o)
 	core.gc_root_push(vm, fn_v)
 	core.gc_root_push(vm, this_arg)
 	local len, lok = _get_length(vm, o)
 	if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-	local out_arr = obj.arr_new(vm, 0)
+	if not obj.val_is_callable(fn_v) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Array.prototype.filter callback is not callable")
+	end
+	local out_arr = _array_species_create(vm, o, 0)
 	if (out_arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_push_obj(vm, out_arr)
 	local ov = core.val_from_obj(o)
@@ -2190,14 +2267,15 @@ function _arr_p_reduce_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 	local o = obj.val_to_object(vm, this_val)
 	if (o as u64) == 0 then return core.VAL_EXCEPTION end
 	local fn_v = _arg(argv, argc, 0)
-	if not obj.val_is_callable(fn_v) then
-		return obj.throw_type_error(vm, "Array.prototype.reduce callback is not callable")
-	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, o)
 	core.gc_root_push(vm, fn_v)
 	local len, lok = _get_length(vm, o)
 	if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+	if not obj.val_is_callable(fn_v) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Array.prototype.reduce callback is not callable")
+	end
 	if len == 0 and argc < 2 then
 		core.gc_root_restore(vm, mark)
 		return obj.throw_type_error(vm, "Reduce of empty array with no initial value")
@@ -2289,15 +2367,16 @@ function _arr_p_every_or_some(vm: *core.VmState, this_val: u64, argv: *u64, argc
 	if (o as u64) == 0 then return core.VAL_EXCEPTION end
 	local fn_v = _arg(argv, argc, 0)
 	local this_arg = _arg(argv, argc, 1)
-	if not obj.val_is_callable(fn_v) then
-		return obj.throw_type_error(vm, "Callback is not callable")
-	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, o)
 	core.gc_root_push(vm, fn_v)
 	core.gc_root_push(vm, this_arg)
 	local len, lok = _get_length(vm, o)
 	if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+	if not obj.val_is_callable(fn_v) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Callback is not callable")
+	end
 	local ov = core.val_from_obj(o)
 	local k: i64 = 0
 	while k < len do
@@ -2352,15 +2431,16 @@ function _arr_p_find_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: u3
 	if (o as u64) == 0 then return core.VAL_EXCEPTION end
 	local fn_v = _arg(argv, argc, 0)
 	local this_arg = _arg(argv, argc, 1)
-	if not obj.val_is_callable(fn_v) then
-		return obj.throw_type_error(vm, "Callback is not callable")
-	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, o)
 	core.gc_root_push(vm, fn_v)
 	core.gc_root_push(vm, this_arg)
 	local len, lok = _get_length(vm, o)
 	if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+	if not obj.val_is_callable(fn_v) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Callback is not callable")
+	end
 	local ov = core.val_from_obj(o)
 	local from_right = (mode == 2 or mode == 3)
 	local want_idx = (mode == 1 or mode == 3)
@@ -3076,6 +3156,138 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 			st.elems[3] = inner_it
 			st.elems[4] = inner_next
 		end
+	elseif kind == IH_KIND_CHUNKS then
+		local sz_v = st.elems[2]
+		local chunk_sz: u64 = 1
+		if core.val_is_int32(sz_v) then
+			chunk_sz = core.val_as_i32(sz_v) as u64
+		else
+			chunk_sz = rt.f64_to_i64(sz_v) as u64
+		end
+		local buf = _buf_obj_new(vm, 8)
+		if (buf as u64) == 0 then
+			st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_obj(vm, buf)
+		while (buf.elem_len as u64) < chunk_sz do
+			local val, status = _iter_step(vm, underlying, next_fn)
+			if status < 0 then
+				st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if status == 0 then
+				st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+				if buf.elem_len == 0 then
+					core.gc_root_restore(vm, mark)
+					return _iter_result(vm, core.VAL_UNDEFINED, true)
+				end
+				break
+			end
+			if not _buf_obj_push(vm, buf, val) then
+				st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+		end
+		local arr = obj.arr_new(vm, buf.elem_len)
+		if (arr as u64) == 0 then
+			st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		for ci in 0 ..< (buf.elem_len as u64) do
+			arr.elems[ci] = buf.elems[ci]
+		end
+		arr.elem_len = buf.elem_len
+		arr.array_length = buf.elem_len
+		st.priv_aux = st.priv_aux & (~IH_FLAG_EXEC)
+		local res = _iter_result(vm, core.val_from_obj(arr), false)
+		core.gc_root_restore(vm, mark)
+		return res
+
+	elseif kind == IH_KIND_WINDOWS then
+		local sz_v = st.elems[2]
+		local win_sz: u64 = 1
+		if core.val_is_int32(sz_v) then
+			win_sz = core.val_as_i32(sz_v) as u64
+		else
+			win_sz = rt.f64_to_i64(sz_v) as u64
+		end
+		local allow_partial = (st.elems[4] == core.VAL_TRUE)
+		local buf: *core.JsObject
+		if core.val_is_obj(st.elems[3]) then
+			buf = core.val_as_obj(st.elems[3])
+		else
+			buf = _buf_obj_new(vm, 8)
+			if (buf as u64) == 0 then
+				st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			st.elems[3] = core.val_from_obj(buf)
+		end
+		core.gc_root_push_obj(vm, buf)
+		while true do
+			local val, status = _iter_step(vm, underlying, next_fn)
+			if status < 0 then
+				st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if status == 0 then
+				st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+				if allow_partial and buf.elem_len > 0 and (buf.elem_len as u64) < win_sz then
+					local arr = obj.arr_new(vm, buf.elem_len)
+					if (arr as u64) == 0 then
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
+					for wi in 0 ..< (buf.elem_len as u64) do
+						arr.elems[wi] = buf.elems[wi]
+					end
+					arr.elem_len = buf.elem_len
+					arr.array_length = buf.elem_len
+					local res = _iter_result(vm, core.val_from_obj(arr), false)
+					core.gc_root_restore(vm, mark)
+					return res
+				end
+				core.gc_root_restore(vm, mark)
+				return _iter_result(vm, core.VAL_UNDEFINED, true)
+			end
+			if (buf.elem_len as u64) == win_sz then
+				local n = buf.elem_len as u64
+				for si in 1 ..< n do
+					buf.elems[si - 1] = buf.elems[si]
+				end
+				buf.elems[n - 1] = val
+			else
+				if not _buf_obj_push(vm, buf, val) then
+					st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+			end
+			if (buf.elem_len as u64) == win_sz then
+				local arr = obj.arr_new(vm, buf.elem_len)
+				if (arr as u64) == 0 then
+					st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				for wi in 0 ..< (buf.elem_len as u64) do
+					arr.elems[wi] = buf.elems[wi]
+				end
+				arr.elem_len = buf.elem_len
+				arr.array_length = buf.elem_len
+				st.priv_aux = st.priv_aux & (~IH_FLAG_EXEC)
+				local res = _iter_result(vm, core.val_from_obj(arr), false)
+				core.gc_root_restore(vm, mark)
+				return res
+			end
+		end
 	end
 
 	st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
@@ -3157,6 +3369,98 @@ function _iter_p_lazy_limit(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 		lim_val = core.val_from_i64(li)
 	end
 	local res = _iter_helper_create(vm, kind, underlying, next_fn, lim_val)
+	core.gc_root_restore(vm, mark)
+	return res
+end
+
+function _iter_p_chunks_or_windows(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_windows: bool): u64
+	if not core.val_is_obj(this_val) then
+		return obj.throw_type_error(vm, "Iterator helper requires an object receiver")
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, this_val)
+	local sz_arg = _arg(argv, argc, 0)
+	local u_arg = _arg(argv, argc, 1)
+	core.gc_root_push(vm, sz_arg)
+	core.gc_root_push(vm, u_arg)
+
+	if not core.val_is_number(sz_arg) then
+		obj.throw_type_error(vm, "Iterator size must be an integral number")
+		_iter_close(vm, this_val, true)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+
+	local sz_i: i64 = 0
+	if core.val_is_int32(sz_arg) then
+		sz_i = core.val_as_i32(sz_arg) as i64
+	else
+		if sz_arg == core.VAL_NAN or sz_arg == core.VAL_POS_INF or sz_arg == core.VAL_NEG_INF then
+			obj.throw_type_error(vm, "Iterator size must be an integral number")
+			_iter_close(vm, this_val, true)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local tr = rt.f64_trunc(sz_arg)
+		if not rt.f64_cmp_eq(tr, sz_arg) then
+			obj.throw_type_error(vm, "Iterator size must be an integral number")
+			_iter_close(vm, this_val, true)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local f_one = rt.f64_from_u64(1)
+		local f_max = rt.f64_from_u64(4294967295)
+		if rt.f64_cmp_lt(sz_arg, f_one) or rt.f64_cmp_gt(sz_arg, f_max) then
+			obj.throw_range_error(vm, "Iterator size must be between 1 and 2^32 - 1")
+			_iter_close(vm, this_val, true)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		sz_i = rt.f64_to_i64(sz_arg)
+	end
+	if sz_i < 1 or sz_i > 4294967295 then
+		obj.throw_range_error(vm, "Iterator size must be between 1 and 2^32 - 1")
+		_iter_close(vm, this_val, true)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+
+	local allow_partial = false
+	if is_windows and u_arg ~= core.VAL_UNDEFINED then
+		if not core.val_is_str(u_arg) then
+			obj.throw_type_error(vm, "Iterator.prototype.windows undersized option must be 'only-full' or 'allow-partial'")
+			_iter_close(vm, this_val, true)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local us = core.val_as_str(u_arg)
+		if core.str_eq_ascii(us, "allow-partial", 13) then
+			allow_partial = true
+		elseif not core.str_eq_ascii(us, "only-full", 9) then
+			obj.throw_type_error(vm, "Iterator.prototype.windows undersized option must be 'only-full' or 'allow-partial'")
+			_iter_close(vm, this_val, true)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+	end
+
+	local underlying, next_fn = _iter_get_direct(vm, this_val)
+	if underlying == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	local kind = IH_KIND_CHUNKS
+	if is_windows then
+		kind = IH_KIND_WINDOWS
+	end
+	local res = _iter_helper_create(vm, kind, underlying, next_fn, core.val_from_i64(sz_i))
+	if res ~= core.VAL_EXCEPTION and is_windows and allow_partial then
+		local ho = core.val_as_obj(res)
+		if core.val_is_obj(ho.aux_val) then
+			local st = core.val_as_obj(ho.aux_val)
+			st.elems[4] = core.VAL_TRUE
+		end
+	end
 	core.gc_root_restore(vm, mark)
 	return res
 end
@@ -3476,6 +3780,8 @@ export function init_builtin_arr(vm: *core.VmState)
 	_add_method(vm, vm.iter_proto, "some", NAT_ITER_P_SOME, 1)
 	_add_method(vm, vm.iter_proto, "every", NAT_ITER_P_EVERY, 1)
 	_add_method(vm, vm.iter_proto, "find", NAT_ITER_P_FIND, 1)
+	_add_method(vm, vm.iter_proto, "chunks", NAT_ITER_P_CHUNKS, 1)
+	_add_method(vm, vm.iter_proto, "windows", NAT_ITER_P_WINDOWS, 1)
 
 	// ---- 3. Sub-prototypes (%ArrayIteratorPrototype%, %IteratorHelperPrototype%, %WrapForValidIteratorPrototype%) ----
 	local arr_iter_proto = obj.obj_new(vm, vm.iter_proto)
@@ -3633,7 +3939,24 @@ export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Abstract class Iterator cannot be called without 'new'")
 		end
-		return this_val
+		local proto = vm.iter_proto
+		if vm.frame_top > 0 then
+			local fr = &vm.frames[(vm.frame_top - 1) as u64]
+			local nt = fr.new_target
+			if core.val_is_obj(nt) then
+				if core.val_as_obj(nt) == fr.func then
+					return obj.throw_type_error(vm, "Abstract class Iterator not directly constructable")
+				end
+				local pv = obj.obj_get(vm, core.val_as_obj(nt), core.val_from_str(core.str_intern_cstr(vm, "prototype")), nt)
+				if pv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+				if core.val_is_obj(pv) then
+					proto = core.val_as_obj(pv)
+				end
+			end
+		end
+		local io = obj.obj_new(vm, proto)
+		if (io as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(io)
 	elseif native_id == NAT_ITER_FROM then
 		return _iter_from(vm, argv, argc)
 	elseif native_id == NAT_ITER_P_SELF then
@@ -3660,6 +3983,10 @@ export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val
 		return _iter_p_search(vm, this_val, argv, argc, 1)
 	elseif native_id == NAT_ITER_P_FIND then
 		return _iter_p_search(vm, this_val, argv, argc, 2)
+	elseif native_id == NAT_ITER_P_CHUNKS then
+		return _iter_p_chunks_or_windows(vm, this_val, argv, argc, false)
+	elseif native_id == NAT_ITER_P_WINDOWS then
+		return _iter_p_chunks_or_windows(vm, this_val, argv, argc, true)
 	elseif native_id == NAT_ITER_HELPER_NEXT then
 		return _iter_helper_next(vm, this_val)
 	elseif native_id == NAT_ITER_HELPER_RETURN then
