@@ -1029,6 +1029,10 @@ function _vm_unwind_exception(vm: *core.VmState, stop_depth: u32): bool
 	return false
 end
 
+export function vm_unwind_exception(vm: *core.VmState, stop_depth: u32): bool
+	return _vm_unwind_exception(vm, stop_depth)
+end
+
 // ============================================================================
 // 7. Call / Construct Entry Points
 // ============================================================================
@@ -1137,18 +1141,22 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 			if not need_box and (fstack_base + 64) <= vm.stack_cap then
 				local fbase_depth = vm.frame_top
 				local fbase_cp = vm.comp_top
-				for i in 0 ..< (argc as u64) do
+				local copy_n: u32 = 0
+				if (fflags & core.PROTO_FAST_PARAMS) ~= 0 then
+					copy_n = argc
+					if fpr.param_count < copy_n then copy_n = fpr.param_count end
+					if fpr.local_count < copy_n then copy_n = fpr.local_count end
+				end
+				for i in 0 ..< (copy_n as u64) do
+					local av = argv[i]
+					vm.stack[(fbase_sp as u64) + i] = av
+					vm.stack[(flocal_base as u64) + i] = av
+				end
+				for i in (copy_n as u64) ..< (argc as u64) do
 					vm.stack[(fbase_sp as u64) + i] = argv[i]
 				end
-				for li in 0 ..< (fpr.local_count as u64) do
+				for li in (copy_n as u64) ..< (fpr.local_count as u64) do
 					vm.stack[(flocal_base as u64) + li] = core.VAL_UNDEFINED
-				end
-				if (fflags & core.PROTO_FAST_PARAMS) ~= 0 then
-					local copy_n = argc
-					if fpr.param_count < copy_n then copy_n = fpr.param_count end
-					for pi in 0 ..< (copy_n as u64) do
-						vm.stack[(flocal_base as u64) + pi] = vm.stack[(fbase_sp as u64) + pi]
-					end
 				end
 				vm.stack_top = fstack_base
 				local ffr = &vm.frames[fbase_depth as u64]
@@ -4054,8 +4062,12 @@ end
 
 function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 	local saved_comp = vm.last_result
-	local rmark = core.gc_root_mark(vm)
-	core.gc_root_push(vm, saved_comp)
+	local root_comp = core.val_is_gc_ptr(saved_comp)
+	local rmark: u32 = 0
+	if root_comp then
+		rmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, saved_comp)
+	end
 	vm.last_result = core.VAL_UNDEFINED
 	local rv: u64 = core.VAL_UNDEFINED
 	local rtag: u32 = RUN_OK
@@ -4086,7 +4098,9 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 		end
 	end
 	vm.last_result = saved_comp
-	core.gc_root_restore(vm, rmark)
+	if root_comp then
+		core.gc_root_restore(vm, rmark)
+	end
 	return rv, rtag
 end
 

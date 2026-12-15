@@ -2424,6 +2424,74 @@ console.log("h1_json",
   JSON.stringify(mutAcc)
 );
 """),
+    ("h2_jit_callbacks_native_reentrancy", r"""
+// 1. Nested JIT -> Array.prototype.map(cb) -> JIT -> native exception caught by outer try/catch
+function innerHelper(x) {
+  if (x === 75) {
+    // Throw a native exception from inside nested JIT callback!
+    JSON.parse("{bad");
+  }
+  return x * 2 + 1;
+}
+function runMap(arr) {
+  return arr.map(function cb(v) { return innerHelper(v); });
+}
+const smallArr = [];
+for (let i = 0; i < 60; i++) smallArr.push(i);
+let okSum = 0;
+for (let r = 0; r < 5; r++) {
+  const mapped = runMap(smallArr);
+  okSum += mapped[59];
+}
+const boomArr = [];
+for (let i = 0; i < 80; i++) boomArr.push(i);
+let caughtName = "none";
+try {
+  runMap(boomArr);
+} catch (e) {
+  caughtName = e.name;
+}
+console.log("nested_exc", okSum, caughtName);
+
+// 2. Top-level OSR + OP_SET_VAR fast path + const assignment TypeError
+let s = 0;
+for (let i = 0; i < 2000; i++) s += i;
+const c = 1;
+let constErr = "none";
+try { c = 2; } catch (e) { constErr = e.name; }
+console.log("set_var", s, c, constErr);
+
+// 3. Top-level Map.set + JIT OP_ADD str_concat_i32 + JIT CLS_NATIVE_FN
+let m = new Map();
+for (let i = 0; i < 500; i++) m.set("k" + i, i);
+console.log("map_str", m.size, m.get("k0"), m.get("k250"), m.get("k499"));
+
+// 4. Self-recursive JIT fib + ENV_SLOT_COUNT invalidation + global fib rebinding
+function fib(n) {
+  if (n < 2) return n;
+  return fib(n - 1) + fib(n - 2);
+}
+const f12 = fib(12);
+function readFib(x) { return fib(x); }
+let beforeEval = 0;
+for (let i = 0; i < 60; i++) beforeEval = readFib(6);
+eval("let _h2_shadow_bump = 123;");
+const afterBump = readFib(6);
+fib = () => 999;
+const afterRebind = readFib(6);
+console.log("fib_eval", f12, beforeEval, afterBump, afterRebind);
+
+// 5. new Foo() on a previously-JITted ES5 function (verifies fr.flags == 0 guard!)
+function Foo(a) {
+  this.x = a + 10;
+  return 42; // primitive return in constructor must be ignored -> returns `this`!
+}
+let plainRes = 0;
+const dummy = { x: 0 };
+for (let i = 0; i < 80; i++) plainRes = Foo.call(dummy, i);
+const inst = new Foo(5);
+console.log("ctor_guard", plainRes, dummy.x, typeof inst, inst instanceof Foo, inst.x);
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):
@@ -2436,9 +2504,10 @@ def main():
     ap.add_argument("--qemu", default="", help="Optional QEMU prefix (e.g. qemu-aarch64)")
     ap.add_argument("--node", default="node", help="Node.js oracle binary")
     ap.add_argument("--filter", default="", help="Only run tests containing substring")
+    ap.add_argument("--no-jit", action="store_true", help="Pass --no-jit to Espresso")
     args = ap.parse_args()
 
-    esp_cmd = ([args.qemu] if args.qemu else []) + [args.bin, "-"]
+    esp_cmd = ([args.qemu] if args.qemu else []) + [args.bin] + (["--no-jit"] if args.no_jit else []) + ["-"]
     passed = 0
     failed = 0
 

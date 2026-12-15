@@ -294,8 +294,10 @@ if_arch x86_64
 espresso_enable_jit:
 	do
 		let a4 @ abi.arg4
+		let a5 @ abi.arg5
 		frame save abi.lr, align 16
 			addr @a4, jit.jit_compile_x64
+			addr @a5, vm.vm_call_native_fast
 			invoke jit.jit_enable
 		end
 		ret
@@ -304,8 +306,10 @@ elseif_arch aarch64
 espresso_enable_jit:
 	do
 		let a4 @ abi.arg4
+		let a5 @ abi.arg5
 		frame save abi.lr, align 16
 			addr @a4, jit.jit_compile_a64
+			addr @a5, vm.vm_call_native_fast
 			invoke jit.jit_enable
 		end
 		ret

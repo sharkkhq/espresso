@@ -12,7 +12,7 @@ if_arch x86_64
 		callback
 		inputs    rdi
 		outputs   rax, rdx
-		clobbers  rax, rcx, rdx, rsi, rdi, r8, r9, r10, r11, rbx, rbp, r12, r13, r14, r15, flags
+		clobbers  rax, rcx, rdx, rsi, rdi, r8, r9, r10, r11, rbp, r12, r13, r14, r15, flags
 		stack_net 0
 	end
 elseif_arch aarch64
@@ -20,7 +20,7 @@ elseif_arch aarch64
 		callback
 		inputs    x0
 		outputs   x0, x1
-		clobbers  x0..x17, x19..x26, x30, flags
+		clobbers  x0..x17, x20..x25, x30, flags
 		stack_net 0
 	end
 end
@@ -49,8 +49,11 @@ jit_enter:
 	mov r10, rsi
 	mov r9, rdx
 
-	// Compute jit_min_frame_top = vm.frame_top, jit_frame_limit = min(frame_cap, max_call_depth, frame_top + 256)
+	// Save outer jit_frame_limit + jit_min_frame_top (8-byte pair at +32) in [rsp] for re-entrancy
 	mov r8, [rbx + core.VmState.jit]
+	mov r11, [r8 + jit.JitState.jit_frame_limit]
+	mov [rsp], r11
+	// Compute jit_min_frame_top = vm.frame_top, jit_frame_limit = min(frame_cap, max_call_depth, frame_top + 256)
 	mov eax, [rbx + core.VmState.frame_top]
 	mov [r8 + jit.JitState.jit_min_frame_top], eax
 	mov ecx, [rbx + core.VmState.frame_cap]
@@ -86,6 +89,11 @@ jit_enter:
 	mov rdi, r9
 	call r10 // advise:contract _jit_code_cb
 
+	// Restore outer jit_frame_limit + jit_min_frame_top (preserves rax, rdx return values)
+	mov r8, [rbx + core.VmState.jit]
+	mov r11, [rsp]
+	mov [r8 + jit.JitState.jit_frame_limit], r11
+
 	add rsp, 8
 	pop r15
 	pop r14
@@ -107,8 +115,10 @@ jit_enter:
 	mov x10, x1
 	mov x9, x2
 
-	// Compute jit_min_frame_top = vm.frame_top, jit_frame_limit = min(frame_cap, max_call_depth, frame_top + 256)
+	// Save outer jit_frame_limit + jit_min_frame_top (8-byte pair at +32) in callee-saved x26 for re-entrancy
 	ldr x8, [x19, #core.VmState.jit]
+	ldr x26, [x8, #jit.JitState.jit_frame_limit]
+	// Compute jit_min_frame_top = vm.frame_top, jit_frame_limit = min(frame_cap, max_call_depth, frame_top + 256)
 	ldr w0, [x19, #core.VmState.frame_top]
 	str w0, [x8, #jit.JitState.jit_min_frame_top]
 	ldr w1, [x19, #core.VmState.frame_cap]
@@ -142,6 +152,10 @@ jit_enter:
 	// Invoke JIT entry (+0 for call, +8 for OSR with x0=osr_target)
 	mov x0, x9
 	blr x10 // advise:contract _jit_code_cb
+
+	// Restore outer jit_frame_limit + jit_min_frame_top (preserves x0, x1 return values)
+	ldr x8, [x19, #core.VmState.jit]
+	str x26, [x8, #jit.JitState.jit_frame_limit]
 
 	ldp x25, x26, [sp, #64]
 	ldp x23, x24, [sp, #48]

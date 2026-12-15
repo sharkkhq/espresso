@@ -53,6 +53,7 @@ assert comp.OP_UNDEF == 33
 assert comp.OP_NULL == 34
 assert comp.OP_TRUE == 35
 assert comp.OP_FALSE == 36
+assert comp.OP_SET_VAR == 52
 assert comp.OP_BITOR == 85
 assert comp.OP_BITXOR == 86
 assert comp.OP_SHL == 87
@@ -149,6 +150,7 @@ ABD_DETACHED      = core.JsArrayBufData.detached
 ENV_SLOTS         = core.JsEnv.slots
 ENV_NAMES         = core.JsEnv.names
 ENV_SLOT_COUNT    = core.JsEnv.slot_count
+ENV_SLOT_FLAGS    = core.JsEnv.slot_flags
 STR_LEN           = core.JsString.len
 STR_HASH          = core.JsString.hash
 STR_DATA          = core.JsString.data
@@ -218,7 +220,7 @@ vmf_jt:
 	dword (vmf_op_34 - vmf_jt)
 	dword (vmf_op_35 - vmf_jt)
 	dword (vmf_op_36 - vmf_jt)
-	// 37..84: Slow path (48 entries)
+	// 37..51: Slow path (15 entries)
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
@@ -234,7 +236,9 @@ vmf_jt:
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
-	dword (vmf_slow - vmf_jt)
+	// 52: OP_SET_VAR
+	dword (vmf_op_52 - vmf_jt)
+	// 53..84: Slow path (32 entries)
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
@@ -467,6 +471,76 @@ vm_fast_run:
 			t0:32 := a1:32
 			mem64[stack + frame.stop_depth] = t0
 
+			// Native-to-JIT Callback Entry (ONLY on initial entry, BEFORE vmf_reload so deopt at pc==0 never loops!)
+			t0 = mem32[vm_p + VM_FRAME_TOP]
+			t1 = mem64[stack + frame.stop_depth]
+			if t0 <=u t1 then
+				movi @r0, core.VAL_UNDEFINED
+				r1 = 0
+				goto vmf_exit
+			end
+			t0 -= 1
+			t1 = 88
+			t0 *= t1
+			fr = mem64[vm_p + VM_FRAMES]
+			fr += t0
+			pr = mem64[fr + FR_PROTO]
+			t0 = mem32[fr + FR_PC]
+			t1 = mem32[fr + FR_FLAGS]
+			t0 |= t1
+			if t0 == 0 then
+				t0 = mem64[fr + FR_FUNC]
+				if t0 ~= 0 then
+					a1 = mem64[pr + PR_JIT_CODE]
+					if a1 ~= 0 then
+						goto .vmf_entry_jit
+					end
+					t0 = mem64[vm_p + VM_JIT]
+					if t0 ~= 0 then
+						a2 = mem32[pr + PR_FLAGS]
+						a3 = PROTO_SLOW_MASK | core.PROTO_JIT_SKIP
+						a2 &= a3
+						if a2 == 0 then
+							a2 = mem32[pr + PR_HANDLER_LEN]
+							if a2 == 0 then
+								a3 = mem32[pr + PR_HOT_COUNT]
+								a3 += 1
+								mem32[pr + PR_HOT_COUNT] = a3
+								t1 = mem32[t0 + JIT_THRESHOLD]
+								if a3 >=u t1 then
+									a0 := vm_p
+									a1 := pr
+									invoke jit.jit_try_compile
+									if r0 ~= 0 then
+										a1 := r0
+										goto .vmf_entry_jit
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+			goto vmf_load_rest
+
+		.vmf_entry_jit:
+			// Inline VM_FUEL_LIMIT check before entering jit_enter (prevents leaf callbacks bypassing --fuel!)
+			t0 = mem64[vm_p + VM_FUEL_LIMIT]
+			if t0 ~= 0 then
+				t1 = mem64[vm_p + VM_FUEL_USED]
+				t1 += 1
+				mem64[vm_p + VM_FUEL_USED] = t1
+				if t1 >u t0 then
+					movi @r0, core.VAL_EXCEPTION
+					r1 = 1
+					goto vmf_exit
+				end
+			end
+			a0 := vm_p
+			a2 = 0
+			invoke jtramp.jit_enter
+			goto vmf_jit_handle_ret
+
 		vmf_reload:
 			t0 = mem32[vm_p + VM_FRAME_TOP]
 			t1 = mem64[stack + frame.stop_depth]
@@ -481,6 +555,7 @@ vm_fast_run:
 			fr = mem64[vm_p + VM_FRAMES]
 			fr += t0
 			pr = mem64[fr + FR_PROTO]
+		vmf_load_rest:
 			t0 = mem64[pr + PR_CODE]
 			mem64[stack + frame.code_base] = t0
 			t1 = mem32[fr + FR_PC]
@@ -2076,6 +2151,71 @@ vm_fast_run:
 			a0 = 28
 			goto vmf_slow
 
+		// 52: OP_SET_VAR u32, u8
+		vmf_op_52:
+			a1 = mem64[fr + FR_ENV]
+			a2 = mem64[vm_p + VM_GLOBAL_ENV]
+			if a1 ~= a2 then
+				goto vmf_slow
+			end
+			a2 = mem32[a1 + ENV_SLOT_COUNT]
+			if a2 == 0 then
+				goto vmf_slow
+			end
+			t0 = mem32[ip]
+			a3 = mem64[pr + PR_CONSTS]
+			t1 = mem64[a3 + t0 * 8]
+			t1 <<= 16
+			t1 >>= 16
+			a0 = mem64[a1 + ENV_NAMES]
+			t0 = 0
+			while t0 <u a2 do
+				a3 = mem64[a0 + t0 * 8]
+				if a3 == t1 then
+					a3 = mem64[a1 + ENV_SLOT_FLAGS]
+					if a3 == 0 then
+						goto .op_52_slow
+					end
+					a3 = mem8[a3 + t0]
+					a3 &= comp.BIND_CONST
+					if a3 ~= 0 then
+						goto .op_52_slow
+					end
+					a0 = mem64[a1 + ENV_SLOTS]
+					a3 = mem64[a0 + t0 * 8]
+					movi @t1, core.VAL_UNINIT
+					if a3 == t1 then
+						goto .op_52_slow
+					end
+					a3 = mem64[stk - 8]
+					mem64[a0 + t0 * 8] = a3
+					ip += 5
+					a0 = mem8[ip]
+					ip += 1
+					addr.near @t0, vmf_jt
+					t1 = smem32[t0 + a0 * 4]
+					t1 += t0
+					if_arch x86
+						jmp @t1  // advise:jumptable vmf_jt
+					elseif_arch aarch64
+						br @t1  // advise:jumptable vmf_jt
+					end
+				end
+				if a3 ~= 0 then
+					a3 = mem32[a3 + STR_HASH]
+					mem64[stack + frame.save_op] = t0
+					t0 = mem32[t1 + STR_HASH]
+					if a3 == t0 then
+						goto .op_52_slow
+					end
+					t0 = mem64[stack + frame.save_op]
+				end
+				t0 += 1
+			end
+		.op_52_slow:
+			a0 = 52
+			goto vmf_slow
+
 		// 29: OP_CONST u32
 		vmf_op_29:
 			t1 = mem64[stack + frame.sp_end]
@@ -2545,6 +2685,18 @@ vm_fast_run:
 				t1 += 1
 				mem32[vm_p + VM_STACK_TOP] = t1
 				goto vmf_reload
+			end
+			if r1 == 2 then
+				// JIT_RET_EXC: native exception thrown inside JIT — unwind through VM handlers
+				a0 := vm_p
+				a1 = mem64[stack + frame.stop_depth]
+				invoke vm.vm_unwind_exception
+				if r0 ~= 0 then
+					goto vmf_reload
+				end
+				movi @r0, core.VAL_EXCEPTION
+				r1 = 1
+				goto vmf_exit
 			end
 			// JIT_RET_DEOPT: bump top frame proto deopt_count, blacklist if >= 48
 			t0 = mem32[vm_p + VM_FRAME_TOP]
