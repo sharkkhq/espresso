@@ -664,7 +664,7 @@ _hstr_388:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=702470a316c5c4676ed0b07d088053cc210bb7a4cee25d6ba7bc04b3d2c888a2 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=fe517d85b49e9b00e23529a7dfcec929e929afbb625eca77757bdd3aa493585e
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=1691f0e785e74bf7d817a1a25aaa706172fec464e961f375892d304a1a28562c
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=a647084ca528e2d52253986beac02d478644eb5fd1110221a1d3e0c741f54e48
 // @hydro-input kind=hydro path=m0_core_test.hydro ver=1.0.0 blake3=22d933c76db485de2d4f14aa95bc25ff64b5f45e4382b0eab3a04f6489c96287
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace

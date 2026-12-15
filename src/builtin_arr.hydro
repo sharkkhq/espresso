@@ -703,8 +703,11 @@ function _arr_p_push(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u
 		   and ao.array_length == ao.elem_len
 		   and ao.proto == vm.arr_proto
 		   and vm.arr_proto.elem_len == 0
+		   and (vm.arr_proto.gc.flags & core.OBJ_FLAG_HAS_INDEX_PROP) == 0
 		   and vm.arr_proto.proto == vm.obj_proto
 		   and vm.obj_proto.elem_len == 0
+		   and (vm.obj_proto.gc.flags & core.OBJ_FLAG_HAS_INDEX_PROP) == 0
+		   and (vm.obj_proto.proto as u64) == 0
 		   and ((ao.array_length as u64) + (argc as u64)) < 0x10000000 then
 			local base = ao.elem_len
 			local nlen = base + argc

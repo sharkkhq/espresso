@@ -2027,6 +2027,36 @@ async function runD1() {
 }
 runD1();
 """),
+    ("audit_e_hardening", r"""
+// 1. vm_fast Array .length fast path must reject 6-code-unit UTF-16 property names
+const arr = [10, 20, 30];
+console.log("e1", arr.length, arr.\u656c\u676e\u6874aaa);
+
+// 2. Array.prototype.push must respect numeric setters & non-writable inherited index props
+let pushLog = "";
+Object.defineProperty(Array.prototype, "0", { set(v) { pushLog += "A:" + v + ","; }, configurable: true });
+[].push(42);
+delete Array.prototype[0];
+Object.defineProperty(Object.prototype, "0", { set(v) { pushLog += "O:" + v + ","; }, configurable: true });
+[].push(99);
+delete Object.prototype[0];
+Object.defineProperty(Array.prototype, "0", { value: 1, writable: false, configurable: true });
+let nwErr = "";
+try { [].push(7); } catch (e) { nwErr = e.name; }
+delete Array.prototype[0];
+console.log("e2", pushLog, nwErr);
+
+// 3. JSON.stringify must honor EnumerableOwnPropertyNames snapshot across compaction & attr mutation
+const o2 = {
+  a: { toJSON() { delete o2.a; delete o2.b; delete o2.c; delete o2.d; o2.z = 9; return 1; } },
+  b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8,
+};
+const o1 = {
+  get a() { Object.defineProperty(this, "b", { enumerable: false }); return 1; },
+  b: 2,
+};
+console.log("e3", JSON.stringify(o2), JSON.stringify(o1));
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

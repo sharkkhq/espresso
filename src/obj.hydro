@@ -619,6 +619,9 @@ function _prop_append(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64
 	end
 
 	local h = key_hash(key)
+	if core.val_is_str(key) and jstr.str_to_array_index(core.val_as_str(key)) ~= jstr.ARRAY_IDX_NONE then
+		obj.gc.flags = obj.gc.flags | core.OBJ_FLAG_HAS_INDEX_PROP
+	end
 	local idx = obj.prop_len
 	obj.props[idx as u64].key = key
 	obj.props[idx as u64].val = val

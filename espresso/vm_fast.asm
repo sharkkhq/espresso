@@ -1137,25 +1137,29 @@ vm_fast_run:
 					t0 = a3
 					t0 <<= 16
 					t0 >>= 16
-					t1 = mem32[t0 + STR_LEN]
-					if t1 == 6 then
-						t0 = mem64[t0 + STR_DATA]
-						t1 = mem32[t0]
-						movi @a2, 0x676E656C
-						if t1 == a2 then
-							t1 = mem16[t0 + 4]
-							movi @a2, 0x6874
+					t1 = mem16[t0 + OBJ_GC_FLAGS]
+					t1 &= core.STR_FLAG_UTF16
+					if t1 == 0 then
+						t1 = mem32[t0 + STR_LEN]
+						if t1 == 6 then
+							t0 = mem64[t0 + STR_DATA]
+							t1 = mem32[t0]
+							movi @a2, 0x676E656C
 							if t1 == a2 then
-								t0 = mem32[a1 + OBJ_ARRAY_LENGTH]
-								movi @t1, 0x7FFFFFFF
-								if t0 <=u t1 then
-									movi @t1, core.TAG_INT32
-									t0 |= t1
-									mem64[stk - 8] = t0
-									ip += 6
-									goto .dispatch
+								t1 = mem16[t0 + 4]
+								movi @a2, 0x6874
+								if t1 == a2 then
+									t0 = mem32[a1 + OBJ_ARRAY_LENGTH]
+									movi @t1, 0x7FFFFFFF
+									if t0 <=u t1 then
+										movi @t1, core.TAG_INT32
+										t0 |= t1
+										mem64[stk - 8] = t0
+										ip += 6
+										goto .dispatch
+									end
+									goto .sync_slow
 								end
-								goto .sync_slow
 							end
 						end
 					end

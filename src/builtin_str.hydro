@@ -2822,9 +2822,11 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 			if (vo.props as u64) ~= 0 then
 				local fast_props = true
 				local snap_len = vo.prop_len
+				local skeys: [16]u64
+				local sk_n: u32 = 0
 				for i in 0 ..< (snap_len as u64) do
 					local pe = &vo.props[i]
-					if (pe.attrs & core.ATTR_DELETED) == 0 and (pe.attrs & core.ATTR_ENUMERABLE) ~= 0 and core.val_is_str(pe.key) then
+					if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 and (pe.attrs & core.ATTR_ENUMERABLE) ~= 0 and core.val_is_str(pe.key) then
 						local ks = core.val_as_str(pe.key)
 						if ks.len > 0 then
 							local b0: u16 = 0
@@ -2838,38 +2840,32 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 								break
 							end
 						end
+						if sk_n >= 16 then
+							fast_props = false
+							break
+						end
+						skeys[sk_n as u64] = pe.key
+						sk_n += 1
 					end
 				end
 				if fast_props then
+					local smark = core.gc_root_mark(vm)
+					for i in 0 ..< (sk_n as u64) do
+						core.gc_root_push(vm, skeys[i])
+					end
 					local open_pos = st.buf.len
 					_u16b_push(&st.buf, 0x7B) // '{'
 					local count: u32 = 0
-					for i in 0 ..< (snap_len as u64) do
-						if i >= (vo.prop_len as u64) or (vo.props as u64) == 0 then
-							break
-						end
-						local attrs = vo.props[i].attrs
-						if (attrs & core.ATTR_DELETED) ~= 0 or (attrs & core.ATTR_ENUMERABLE) == 0 then
-							continue
-						end
-						local pk = vo.props[i].key
-						if not core.val_is_str(pk) then
-							continue
-						end
+					for i in 0 ..< (sk_n as u64) do
+						local pk = skeys[i]
 						local pmark = core.gc_root_mark(vm)
-						core.gc_root_push(vm, pk)
-						local pv: u64 = 0
-						if (attrs & core.ATTR_ACCESSOR) ~= 0 then
-							pv = obj.obj_get(vm, vo, pk, val)
-							if pv == core.VAL_EXCEPTION then
-								core.gc_root_restore(vm, pmark)
-								_js_pop_stack(st)
-								st.err = 1
-								core.gc_root_restore(vm, mark)
-								return false
-							end
-						else
-							pv = vo.props[i].val
+						local pv = obj.obj_get(vm, vo, pk, val)
+						if pv == core.VAL_EXCEPTION then
+							core.gc_root_restore(vm, smark)
+							_js_pop_stack(st)
+							st.err = 1
+							core.gc_root_restore(vm, mark)
+							return false
 						end
 						core.gc_root_push(vm, pv)
 						local before_prop = st.buf.len
@@ -2887,6 +2883,7 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 						local emitted = _js_serialize_prop(st, vo, pk, pv, depth + 1)
 						core.gc_root_restore(vm, pmark)
 						if st.err ~= 0 then
+							core.gc_root_restore(vm, smark)
 							_js_pop_stack(st)
 							core.gc_root_restore(vm, mark)
 							return false
@@ -2897,6 +2894,7 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 							st.buf.len = before_prop
 						end
 					end
+					core.gc_root_restore(vm, smark)
 					if count == 0 then
 						st.buf.len = open_pos
 						_u16b_push_cstr(&st.buf, "{}")

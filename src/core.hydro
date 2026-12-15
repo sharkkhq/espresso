@@ -88,8 +88,9 @@ export const SYM_FLAG_REGISTERED: u16 = 1
 // ---- Object Flags (GcHeader.flags) ----
 export const OBJ_FLAG_EXTENSIBLE: u16 = 1
 export const OBJ_FLAG_IS_ARRAY:   u16 = 2
-export const OBJ_FLAG_CALLABLE:   u16 = 4
-export const OBJ_FLAG_CONSTRUCT:  u16 = 8
+export const OBJ_FLAG_CALLABLE:       u16 = 4
+export const OBJ_FLAG_CONSTRUCT:      u16 = 8
+export const OBJ_FLAG_HAS_INDEX_PROP: u16 = 16
 
 // ---- Object Class IDs (GcHeader.aux) ----
 export const CLS_ORDINARY:     u32 = 0
