@@ -128,6 +128,13 @@ export const NAT_DATE_TO_UTC:          u32 = 596
 export const NAT_DATE_TO_JSON:         u32 = 597
 export const NAT_DATE_GET_YEAR:        u32 = 598
 export const NAT_DATE_SET_YEAR:        u32 = 599
+export const NAT_DATE_TO_STRING:       u32 = 610
+export const NAT_DATE_TO_DATE_STR:     u32 = 611
+export const NAT_DATE_TO_TIME_STR:     u32 = 612
+export const NAT_DATE_TO_LOCALE_STR:   u32 = 613
+export const NAT_DATE_TO_LOCALE_DATE:  u32 = 614
+export const NAT_DATE_TO_LOCALE_TIME:  u32 = 615
+export const NAT_DATE_TO_PRIM:         u32 = 616
 
 // TypedArray Extended Methods & Statics (620..632)
 export const NAT_TA_FROM:              u32 = 620
@@ -1804,11 +1811,25 @@ export function init_builtin_bin(vm: *core.VmState)
 	_add_method(vm, vm.date_proto, "setMilliseconds", NAT_DATE_SET_MS, 1)
 	_add_method(vm, vm.date_proto, "setUTCMilliseconds", NAT_DATE_SET_MS, 1)
 	_add_method(vm, vm.date_proto, "toISOString", NAT_DATE_TO_ISO, 0)
-	_add_method(vm, vm.date_proto, "toUTCString", NAT_DATE_TO_UTC, 0)
-	_add_method(vm, vm.date_proto, "toString", NAT_DATE_TO_UTC, 0)
+	local utc_fn = obj.fn_new_native(vm, NAT_DATE_TO_UTC, "toUTCString", 0, false)
+	if (utc_fn as u64) ~= 0 then
+		core.gc_root_push_obj(vm, utc_fn)
+		obj.obj_define_cstr(vm, vm.date_proto, "toUTCString", core.val_from_obj(utc_fn), core.ATTR_WC)
+		obj.obj_define_cstr(vm, vm.date_proto, "toGMTString", core.val_from_obj(utc_fn), core.ATTR_WC)
+	end
+	_add_method(vm, vm.date_proto, "toString", NAT_DATE_TO_STRING, 0)
+	_add_method(vm, vm.date_proto, "toDateString", NAT_DATE_TO_DATE_STR, 0)
+	_add_method(vm, vm.date_proto, "toTimeString", NAT_DATE_TO_TIME_STR, 0)
+	_add_method(vm, vm.date_proto, "toLocaleString", NAT_DATE_TO_LOCALE_STR, 0)
+	_add_method(vm, vm.date_proto, "toLocaleDateString", NAT_DATE_TO_LOCALE_DATE, 0)
+	_add_method(vm, vm.date_proto, "toLocaleTimeString", NAT_DATE_TO_LOCALE_TIME, 0)
 	_add_method(vm, vm.date_proto, "toJSON", NAT_DATE_TO_JSON, 1)
 	_add_method(vm, vm.date_proto, "getYear", NAT_DATE_GET_YEAR, 0)
 	_add_method(vm, vm.date_proto, "setYear", NAT_DATE_SET_YEAR, 1)
+	local dp_tp = obj.fn_new_native(vm, NAT_DATE_TO_PRIM, "[Symbol.toPrimitive]", 1, false)
+	if (dp_tp as u64) ~= 0 then
+		obj.obj_define_data(vm, vm.date_proto, core.val_from_sym(vm.wks[core.WKS_TO_PRIMITIVE as u64]), core.val_from_obj(dp_tp), core.ATTR_C)
+	end
 	obj.obj_define_cstr(vm, g, "Date", core.val_from_obj(date_ctor), core.ATTR_WC)
 
 	core.gc_root_restore(vm, mark)
@@ -2975,7 +2996,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 	if native_id == NAT_DATE_CTOR then
 		if is_ctor == 0 then
 			local now_b = rt.f64_from_i64(core.vm_now_ms(vm))
-			return core.val_from_str(dt.date_to_utc_string(vm, now_b))
+			return core.val_from_str(dt.date_to_string(vm, now_b))
 		end
 		local tv = core.VAL_NAN
 		if argc == 0 then
@@ -3078,6 +3099,39 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(dt.date_to_utc_string(vm, dobj.aux_val))
+	end
+	if native_id == NAT_DATE_TO_STRING or native_id == NAT_DATE_TO_LOCALE_STR then
+		local dobj = _get_date(vm, this_val)
+		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(dt.date_to_string(vm, dobj.aux_val))
+	end
+	if native_id == NAT_DATE_TO_DATE_STR or native_id == NAT_DATE_TO_LOCALE_DATE then
+		local dobj = _get_date(vm, this_val)
+		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(dt.date_to_date_string(vm, dobj.aux_val))
+	end
+	if native_id == NAT_DATE_TO_TIME_STR or native_id == NAT_DATE_TO_LOCALE_TIME then
+		local dobj = _get_date(vm, this_val)
+		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(dt.date_to_time_string(vm, dobj.aux_val))
+	end
+	if native_id == NAT_DATE_TO_PRIM then
+		if not core.val_is_obj(this_val) then
+			return obj.throw_type_error(vm, "Date.prototype[Symbol.toPrimitive] requires an object")
+		end
+		local hint_v = _arg(argv, argc, 0)
+		if not core.val_is_str(hint_v) then
+			return obj.throw_type_error(vm, "Invalid hint")
+		end
+		local hs = core.val_as_str(hint_v)
+		local o = core.val_as_obj(this_val)
+		if core.str_eq(hs, core.str_intern_cstr(vm, "string")) or core.str_eq(hs, core.str_intern_cstr(vm, "default")) then
+			return obj.ordinary_to_primitive(vm, o, obj.HINT_STRING)
+		end
+		if core.str_eq(hs, core.str_intern_cstr(vm, "number")) then
+			return obj.ordinary_to_primitive(vm, o, obj.HINT_NUMBER)
+		end
+		return obj.throw_type_error(vm, "Invalid hint")
 	end
 	if native_id == NAT_DATE_TO_JSON then
 		local o = obj.val_to_object(vm, this_val)

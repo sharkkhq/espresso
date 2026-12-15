@@ -102,6 +102,7 @@ region rodata
 	emit comp.rodata
 	emit obj.rodata
 	emit dt.rodata
+	emit re.rodata
 	emit par.rodata
 	emit lex.rodata
 	emit jstr.rodata

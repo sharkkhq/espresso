@@ -52,6 +52,8 @@ const ROP_CLASS_NW:    u8 = 26  // \W
 const ROP_CLASS_S:     u8 = 27  // \s
 const ROP_CLASS_NS:    u8 = 28  // \S
 const ROP_EOF:         u8 = 29  // exact end of input (for lookbehind)
+const ROP_CP:          u8 = 30  // u32 Unicode code point (/u, /v)
+const ROP_CP_CI:       u8 = 31  // u32 folded Unicode code point (/u, /v)
 
 export struct CharRange
 	lo: u32
@@ -167,6 +169,39 @@ function _fold_char(cu: u16): u16
 		return cu + 32
 	end
 	return cu
+end
+
+function _fold_cp(cp: u32): u32
+	if cp <= 0xFFFF then
+		return _fold_char(cp as u16) as u32
+	end
+	return cp
+end
+
+function _decode_cp(input: *core.JsString, pos: u32, is_u: bool): (u32, u32)
+	local c0 = core.str_code_unit(input, pos) as u32
+	if is_u and c0 >= 0xD800 and c0 <= 0xDBFF and pos + 1 < input.len then
+		local c1 = core.str_code_unit(input, pos + 1) as u32
+		if c1 >= 0xDC00 and c1 <= 0xDFFF then
+			local cp: u32 = 0x10000 + ((c0 - 0xD800) << 10) + (c1 - 0xDC00)
+			return cp, 2
+		end
+	end
+	return c0, 1
+end
+
+function _next_pat_cp(rc: *ReCompiler): u32
+	local pat = rc.pat
+	local c0 = core.str_code_unit(pat, rc.pos) as u32
+	rc.pos += 1
+	if (rc.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 and c0 >= 0xD800 and c0 <= 0xDBFF and rc.pos < pat.len then
+		local c1 = core.str_code_unit(pat, rc.pos) as u32
+		if c1 >= 0xDC00 and c1 <= 0xDFFF then
+			rc.pos += 1
+			return 0x10000 + ((c0 - 0xD800) << 10) + (c1 - 0xDC00)
+		end
+	end
+	return c0
 end
 
 function _hex_digit(cu: u16): i32
@@ -291,6 +326,521 @@ function _alloc_cclass(rc: *ReCompiler): u32
 	return idx
 end
 
+// ---- Unicode Property Escape IDs (\p{...} / \P{...}) ----
+const UPROP_ANY:       u32 = 1
+const UPROP_ASCII:     u32 = 2
+const UPROP_ASCII_HEX: u32 = 3
+const UPROP_L:         u32 = 4
+const UPROP_LU:        u32 = 5
+const UPROP_LL:        u32 = 6
+const UPROP_LT:        u32 = 7
+const UPROP_LM:        u32 = 8
+const UPROP_LO:        u32 = 9
+const UPROP_M:         u32 = 10
+const UPROP_MN:        u32 = 11
+const UPROP_MC:        u32 = 12
+const UPROP_ME:        u32 = 13
+const UPROP_N:         u32 = 14
+const UPROP_ND:        u32 = 15
+const UPROP_P:         u32 = 16
+const UPROP_S:         u32 = 17
+const UPROP_Z:         u32 = 18
+const UPROP_ZS:        u32 = 19
+const UPROP_C:         u32 = 20
+const UPROP_WS:        u32 = 21
+const UPROP_ALPHA:     u32 = 22
+const UPROP_ID_START:  u32 = 23
+const UPROP_ID_CONT:   u32 = 24
+const UPROP_EMOJI:     u32 = 25
+
+function _cc_sort_and_merge(cc: *CharClass)
+	if cc.len <= 1 then
+		return
+	end
+	// Insertion sort by (lo, hi)
+	local i: u32 = 1
+	while i < cc.len do
+		local klo = cc.ranges[i as u64].lo
+		local khi = cc.ranges[i as u64].hi
+		local j: i64 = (i as i64) - 1
+		while j >= 0 do
+			local rlo = cc.ranges[j as u64].lo
+			local rhi = cc.ranges[j as u64].hi
+			if rlo > klo or (rlo == klo and rhi > khi) then
+				cc.ranges[(j + 1) as u64].lo = rlo
+				cc.ranges[(j + 1) as u64].hi = rhi
+				j -= 1
+			else
+				break
+			end
+		end
+		cc.ranges[(j + 1) as u64].lo = klo
+		cc.ranges[(j + 1) as u64].hi = khi
+		i += 1
+	end
+	// Merge overlapping or adjacent ranges
+	local out: u32 = 0
+	for k in 0 ..< (cc.len as u64) do
+		local rlo = cc.ranges[k].lo
+		local rhi = cc.ranges[k].hi
+		if out > 0 and rlo <= cc.ranges[(out - 1) as u64].hi + 1 then
+			if rhi > cc.ranges[(out - 1) as u64].hi then
+				cc.ranges[(out - 1) as u64].hi = rhi
+			end
+		else
+			cc.ranges[out as u64].lo = rlo
+			cc.ranges[out as u64].hi = rhi
+			out += 1
+		end
+	end
+	cc.len = out
+end
+
+function _cc_add_complement(vm: *core.VmState, cc: *CharClass, ranges: *CharRange, count: u32)
+	local cur: u32 = 0
+	for i in 0 ..< (count as u64) do
+		local lo = ranges[i].lo
+		local hi = ranges[i].hi
+		if lo > cur then
+			_cc_add_range(vm, cc, cur, lo - 1)
+		end
+		if hi >= 0x10FFFF then
+			cur = 0x110000
+			break
+		end
+		if hi + 1 > cur then
+			cur = hi + 1
+		end
+	end
+	if cur <= 0x10FFFF then
+		_cc_add_range(vm, cc, cur, 0x10FFFF)
+	end
+end
+
+function _pat_slice_eq(pat: *core.JsString, start: u32, slen: u32, lit: *const u8, llen: u32): bool
+	if slen ~= llen then
+		return false
+	end
+	for i in 0 ..< (llen as u64) do
+		if core.str_code_unit(pat, start + (i as u32)) ~= (lit[i] as u16) then
+			return false
+		end
+	end
+	return true
+end
+
+function _pat_slice_starts_with(pat: *core.JsString, start: u32, slen: u32, lit: *const u8, llen: u32): bool
+	if slen < llen then
+		return false
+	end
+	for i in 0 ..< (llen as u64) do
+		if core.str_code_unit(pat, start + (i as u32)) ~= (lit[i] as u16) then
+			return false
+		end
+	end
+	return true
+end
+
+function _lookup_uprop_id(pat: *core.JsString, start: u32, slen: u32): u32
+	local s = start
+	local n = slen
+	local had_gc = false
+	if _pat_slice_starts_with(pat, s, n, "General_Category=", 17) then
+		s += 17
+		n -= 17
+		had_gc = true
+	elseif _pat_slice_starts_with(pat, s, n, "gc=", 3) then
+		s += 3
+		n -= 3
+		had_gc = true
+	end
+	if n == 0 then
+		return 0
+	end
+	if not had_gc then
+		if _pat_slice_eq(pat, s, n, "Any", 3) then return UPROP_ANY
+		elseif _pat_slice_eq(pat, s, n, "ASCII", 5) then return UPROP_ASCII
+		elseif _pat_slice_eq(pat, s, n, "ASCII_Hex_Digit", 15) or _pat_slice_eq(pat, s, n, "AHex", 4) then return UPROP_ASCII_HEX
+		elseif _pat_slice_eq(pat, s, n, "White_Space", 11) or _pat_slice_eq(pat, s, n, "space", 5) then return UPROP_WS
+		elseif _pat_slice_eq(pat, s, n, "Alphabetic", 10) or _pat_slice_eq(pat, s, n, "Alpha", 5) then return UPROP_ALPHA
+		elseif _pat_slice_eq(pat, s, n, "ID_Start", 8) or _pat_slice_eq(pat, s, n, "IDS", 3) then return UPROP_ID_START
+		elseif _pat_slice_eq(pat, s, n, "ID_Continue", 11) or _pat_slice_eq(pat, s, n, "IDC", 3) then return UPROP_ID_CONT
+		elseif _pat_slice_eq(pat, s, n, "Emoji", 5) then return UPROP_EMOJI
+		end
+	end
+	if _pat_slice_eq(pat, s, n, "L", 1) or _pat_slice_eq(pat, s, n, "Letter", 6) then return UPROP_L
+	elseif _pat_slice_eq(pat, s, n, "Lu", 2) or _pat_slice_eq(pat, s, n, "Uppercase_Letter", 16) then return UPROP_LU
+	elseif _pat_slice_eq(pat, s, n, "Ll", 2) or _pat_slice_eq(pat, s, n, "Lowercase_Letter", 16) then return UPROP_LL
+	elseif _pat_slice_eq(pat, s, n, "Lt", 2) or _pat_slice_eq(pat, s, n, "Titlecase_Letter", 16) then return UPROP_LT
+	elseif _pat_slice_eq(pat, s, n, "Lm", 2) or _pat_slice_eq(pat, s, n, "Modifier_Letter", 15) then return UPROP_LM
+	elseif _pat_slice_eq(pat, s, n, "Lo", 2) or _pat_slice_eq(pat, s, n, "Other_Letter", 12) then return UPROP_LO
+	elseif _pat_slice_eq(pat, s, n, "M", 1) or _pat_slice_eq(pat, s, n, "Mark", 4) then return UPROP_M
+	elseif _pat_slice_eq(pat, s, n, "Mn", 2) or _pat_slice_eq(pat, s, n, "Nonspacing_Mark", 15) then return UPROP_MN
+	elseif _pat_slice_eq(pat, s, n, "Mc", 2) or _pat_slice_eq(pat, s, n, "Spacing_Mark", 12) then return UPROP_MC
+	elseif _pat_slice_eq(pat, s, n, "Me", 2) or _pat_slice_eq(pat, s, n, "Enclosing_Mark", 14) then return UPROP_ME
+	elseif _pat_slice_eq(pat, s, n, "N", 1) or _pat_slice_eq(pat, s, n, "Number", 6) then return UPROP_N
+	elseif _pat_slice_eq(pat, s, n, "Nd", 2) or _pat_slice_eq(pat, s, n, "Decimal_Number", 14) or _pat_slice_eq(pat, s, n, "digit", 5) then return UPROP_ND
+	elseif _pat_slice_eq(pat, s, n, "P", 1) or _pat_slice_eq(pat, s, n, "Punctuation", 11) or _pat_slice_eq(pat, s, n, "punct", 5) then return UPROP_P
+	elseif _pat_slice_eq(pat, s, n, "S", 1) or _pat_slice_eq(pat, s, n, "Symbol", 6) then return UPROP_S
+	elseif _pat_slice_eq(pat, s, n, "Z", 1) or _pat_slice_eq(pat, s, n, "Separator", 9) then return UPROP_Z
+	elseif _pat_slice_eq(pat, s, n, "Zs", 2) or _pat_slice_eq(pat, s, n, "Space_Separator", 15) then return UPROP_ZS
+	elseif _pat_slice_eq(pat, s, n, "C", 1) or _pat_slice_eq(pat, s, n, "Other", 5) then return UPROP_C
+	end
+	return 0
+end
+
+function _uprop_add_lu(vm: *core.VmState, cc: *CharClass)
+	_cc_add_range(vm, cc, 0x0041, 0x005A) // A-Z
+	_cc_add_range(vm, cc, 0x00C0, 0x00D6) // Latin-1 Upper
+	_cc_add_range(vm, cc, 0x00D8, 0x00DE)
+	// Latin Extended-A/B uppercase (even codepoints in 0x100..0x136, etc.)
+	_cc_add_range(vm, cc, 0x0100, 0x0100)
+	_cc_add_range(vm, cc, 0x0102, 0x0102)
+	_cc_add_range(vm, cc, 0x0104, 0x0104)
+	_cc_add_range(vm, cc, 0x0106, 0x0106)
+	_cc_add_range(vm, cc, 0x010C, 0x010C)
+	_cc_add_range(vm, cc, 0x010E, 0x010E)
+	_cc_add_range(vm, cc, 0x0110, 0x0110)
+	_cc_add_range(vm, cc, 0x0112, 0x0112)
+	_cc_add_range(vm, cc, 0x0118, 0x0118)
+	_cc_add_range(vm, cc, 0x011A, 0x011A)
+	_cc_add_range(vm, cc, 0x011E, 0x011E)
+	_cc_add_range(vm, cc, 0x0130, 0x0130)
+	_cc_add_range(vm, cc, 0x0141, 0x0141)
+	_cc_add_range(vm, cc, 0x0143, 0x0143)
+	_cc_add_range(vm, cc, 0x0152, 0x0152)
+	_cc_add_range(vm, cc, 0x0158, 0x0158)
+	_cc_add_range(vm, cc, 0x015A, 0x015A)
+	_cc_add_range(vm, cc, 0x015E, 0x015E)
+	_cc_add_range(vm, cc, 0x0160, 0x0160)
+	_cc_add_range(vm, cc, 0x0178, 0x0179)
+	_cc_add_range(vm, cc, 0x017B, 0x017B)
+	_cc_add_range(vm, cc, 0x017D, 0x017D)
+	// Greek & Coptic Upper
+	_cc_add_range(vm, cc, 0x0386, 0x0386)
+	_cc_add_range(vm, cc, 0x0388, 0x038A)
+	_cc_add_range(vm, cc, 0x038C, 0x038C)
+	_cc_add_range(vm, cc, 0x038E, 0x038F)
+	_cc_add_range(vm, cc, 0x0391, 0x03A1)
+	_cc_add_range(vm, cc, 0x03A3, 0x03AB)
+	// Cyrillic Upper
+	_cc_add_range(vm, cc, 0x0400, 0x042F)
+	// Fullwidth Upper
+	_cc_add_range(vm, cc, 0xFF21, 0xFF3A)
+end
+
+function _uprop_add_ll(vm: *core.VmState, cc: *CharClass)
+	_cc_add_range(vm, cc, 0x0061, 0x007A) // a-z
+	_cc_add_range(vm, cc, 0x00B5, 0x00B5) // micro
+	_cc_add_range(vm, cc, 0x00DF, 0x00F6) // Latin-1 Lower
+	_cc_add_range(vm, cc, 0x00F8, 0x00FF)
+	// Latin Extended-A/B lowercase
+	_cc_add_range(vm, cc, 0x0101, 0x0101)
+	_cc_add_range(vm, cc, 0x0103, 0x0103)
+	_cc_add_range(vm, cc, 0x0105, 0x0105)
+	_cc_add_range(vm, cc, 0x0107, 0x0107)
+	_cc_add_range(vm, cc, 0x010D, 0x010D)
+	_cc_add_range(vm, cc, 0x010F, 0x010F)
+	_cc_add_range(vm, cc, 0x0111, 0x0111)
+	_cc_add_range(vm, cc, 0x0113, 0x0113)
+	_cc_add_range(vm, cc, 0x0119, 0x0119)
+	_cc_add_range(vm, cc, 0x011B, 0x011B)
+	_cc_add_range(vm, cc, 0x011F, 0x011F)
+	_cc_add_range(vm, cc, 0x0131, 0x0131)
+	_cc_add_range(vm, cc, 0x0142, 0x0142)
+	_cc_add_range(vm, cc, 0x0144, 0x0144)
+	_cc_add_range(vm, cc, 0x0153, 0x0153)
+	_cc_add_range(vm, cc, 0x0159, 0x0159)
+	_cc_add_range(vm, cc, 0x015B, 0x015B)
+	_cc_add_range(vm, cc, 0x015F, 0x015F)
+	_cc_add_range(vm, cc, 0x0161, 0x0161)
+	_cc_add_range(vm, cc, 0x017A, 0x017A)
+	_cc_add_range(vm, cc, 0x017C, 0x017C)
+	_cc_add_range(vm, cc, 0x017E, 0x017F)
+	// Greek & Coptic Lower
+	_cc_add_range(vm, cc, 0x03AC, 0x03CE)
+	// Cyrillic Lower
+	_cc_add_range(vm, cc, 0x0430, 0x045F)
+	// Fullwidth Lower
+	_cc_add_range(vm, cc, 0xFF41, 0xFF5A)
+end
+
+function _uprop_add_lt(vm: *core.VmState, cc: *CharClass)
+	_cc_add_range(vm, cc, 0x01C5, 0x01C5)
+	_cc_add_range(vm, cc, 0x01C8, 0x01C8)
+	_cc_add_range(vm, cc, 0x01CB, 0x01CB)
+	_cc_add_range(vm, cc, 0x01F2, 0x01F2)
+	_cc_add_range(vm, cc, 0x1F88, 0x1F8F)
+	_cc_add_range(vm, cc, 0x1F98, 0x1F9F)
+	_cc_add_range(vm, cc, 0x1FA8, 0x1FAF)
+	_cc_add_range(vm, cc, 0x1FBC, 0x1FBC)
+	_cc_add_range(vm, cc, 0x1FCC, 0x1FCC)
+	_cc_add_range(vm, cc, 0x1FFC, 0x1FFC)
+end
+
+function _uprop_add_lm(vm: *core.VmState, cc: *CharClass)
+	_cc_add_range(vm, cc, 0x02B0, 0x02C1)
+	_cc_add_range(vm, cc, 0x02C6, 0x02D1)
+	_cc_add_range(vm, cc, 0x02E0, 0x02E4)
+	_cc_add_range(vm, cc, 0x3005, 0x3005)
+	_cc_add_range(vm, cc, 0x3031, 0x3035)
+	_cc_add_range(vm, cc, 0x309D, 0x309E)
+	_cc_add_range(vm, cc, 0x30FC, 0x30FE)
+end
+
+function _uprop_add_lo(vm: *core.VmState, cc: *CharClass)
+	_cc_add_range(vm, cc, 0x00AA, 0x00AA)
+	_cc_add_range(vm, cc, 0x00BA, 0x00BA)
+	_cc_add_range(vm, cc, 0x05D0, 0x05EA) // Hebrew
+	_cc_add_range(vm, cc, 0x0620, 0x064A) // Arabic
+	_cc_add_range(vm, cc, 0x066E, 0x066F)
+	_cc_add_range(vm, cc, 0x0671, 0x06D3)
+	_cc_add_range(vm, cc, 0x0904, 0x0939) // Devanagari
+	_cc_add_range(vm, cc, 0x0E01, 0x0E30) // Thai
+	_cc_add_range(vm, cc, 0x1100, 0x11FF) // Hangul Jamo
+	_cc_add_range(vm, cc, 0x3041, 0x3096) // Hiragana
+	_cc_add_range(vm, cc, 0x30A1, 0x30FA) // Katakana
+	_cc_add_range(vm, cc, 0x3400, 0x4DBF) // CJK Ext A
+	_cc_add_range(vm, cc, 0x4E00, 0x9FFF) // CJK Unified
+	_cc_add_range(vm, cc, 0xAC00, 0xD7A3) // Hangul Syllables
+	_cc_add_range(vm, cc, 0xF900, 0xFAFF) // CJK Compatibility
+	_cc_add_range(vm, cc, 0x20000, 0x2A6DF) // CJK Ext B
+end
+
+function _uprop_add_letter(vm: *core.VmState, cc: *CharClass)
+	_uprop_add_lu(vm, cc)
+	_uprop_add_ll(vm, cc)
+	_uprop_add_lt(vm, cc)
+	_uprop_add_lm(vm, cc)
+	_uprop_add_lo(vm, cc)
+	// Full Latin Extended-A/B & Greek/Cyrillic letter blocks
+	_cc_add_range(vm, cc, 0x0100, 0x024F)
+	_cc_add_range(vm, cc, 0x1E00, 0x1EFF)
+end
+
+function _uprop_add_mn(vm: *core.VmState, cc: *CharClass)
+	_cc_add_range(vm, cc, 0x0300, 0x036F) // Combining Diacritical Marks
+	_cc_add_range(vm, cc, 0x0483, 0x0487)
+	_cc_add_range(vm, cc, 0x0591, 0x05BD)
+	_cc_add_range(vm, cc, 0x064B, 0x065F)
+	_cc_add_range(vm, cc, 0x0670, 0x0670)
+	_cc_add_range(vm, cc, 0x1AB0, 0x1AFF)
+	_cc_add_range(vm, cc, 0x1DC0, 0x1DFF)
+	_cc_add_range(vm, cc, 0x20D0, 0x20DC)
+	_cc_add_range(vm, cc, 0xFE00, 0xFE0F)
+	_cc_add_range(vm, cc, 0xFE20, 0xFE2F)
+end
+
+function _uprop_add_mc(vm: *core.VmState, cc: *CharClass)
+	_cc_add_range(vm, cc, 0x0903, 0x0903)
+	_cc_add_range(vm, cc, 0x093E, 0x0940)
+	_cc_add_range(vm, cc, 0x0949, 0x094C)
+	_cc_add_range(vm, cc, 0x1D165, 0x1D166)
+end
+
+function _uprop_add_me(vm: *core.VmState, cc: *CharClass)
+	_cc_add_range(vm, cc, 0x0488, 0x0489)
+	_cc_add_range(vm, cc, 0x20DD, 0x20E0)
+	_cc_add_range(vm, cc, 0x20E2, 0x20E4)
+end
+
+function _uprop_add_nd(vm: *core.VmState, cc: *CharClass)
+	_cc_add_range(vm, cc, 0x0030, 0x0039) // ASCII 0-9
+	_cc_add_range(vm, cc, 0x0660, 0x0669) // Arabic-Indic
+	_cc_add_range(vm, cc, 0x06F0, 0x06F9) // Extended Arabic-Indic
+	_cc_add_range(vm, cc, 0x0966, 0x096F) // Devanagari
+	_cc_add_range(vm, cc, 0x0E50, 0x0E59) // Thai
+	_cc_add_range(vm, cc, 0xFF10, 0xFF19) // Fullwidth 0-9
+	_cc_add_range(vm, cc, 0x1D7CE, 0x1D7FF) // Math digits
+end
+
+function _uprop_add_positive(vm: *core.VmState, cc: *CharClass, prop_id: u32)
+	if prop_id == UPROP_ANY then
+		_cc_add_range(vm, cc, 0, 0x10FFFF)
+	elseif prop_id == UPROP_ASCII then
+		_cc_add_range(vm, cc, 0, 0x7F)
+	elseif prop_id == UPROP_ASCII_HEX then
+		_cc_add_range(vm, cc, 0x30, 0x39)
+		_cc_add_range(vm, cc, 0x41, 0x46)
+		_cc_add_range(vm, cc, 0x61, 0x66)
+	elseif prop_id == UPROP_L then
+		_uprop_add_letter(vm, cc)
+	elseif prop_id == UPROP_LU then
+		_uprop_add_lu(vm, cc)
+	elseif prop_id == UPROP_LL then
+		_uprop_add_ll(vm, cc)
+	elseif prop_id == UPROP_LT then
+		_uprop_add_lt(vm, cc)
+	elseif prop_id == UPROP_LM then
+		_uprop_add_lm(vm, cc)
+	elseif prop_id == UPROP_LO then
+		_uprop_add_lo(vm, cc)
+	elseif prop_id == UPROP_M then
+		_uprop_add_mn(vm, cc)
+		_uprop_add_mc(vm, cc)
+		_uprop_add_me(vm, cc)
+	elseif prop_id == UPROP_MN then
+		_uprop_add_mn(vm, cc)
+	elseif prop_id == UPROP_MC then
+		_uprop_add_mc(vm, cc)
+	elseif prop_id == UPROP_ME then
+		_uprop_add_me(vm, cc)
+	elseif prop_id == UPROP_ND then
+		_uprop_add_nd(vm, cc)
+	elseif prop_id == UPROP_N then
+		_uprop_add_nd(vm, cc)
+		_cc_add_range(vm, cc, 0x00B2, 0x00B3)
+		_cc_add_range(vm, cc, 0x00B9, 0x00B9)
+		_cc_add_range(vm, cc, 0x00BC, 0x00BE)
+		_cc_add_range(vm, cc, 0x2150, 0x2189)
+		_cc_add_range(vm, cc, 0x2460, 0x249B)
+	elseif prop_id == UPROP_P then
+		_cc_add_range(vm, cc, 0x0021, 0x0023)
+		_cc_add_range(vm, cc, 0x0025, 0x002A)
+		_cc_add_range(vm, cc, 0x002C, 0x002F)
+		_cc_add_range(vm, cc, 0x003A, 0x003B)
+		_cc_add_range(vm, cc, 0x003F, 0x0040)
+		_cc_add_range(vm, cc, 0x005B, 0x005D)
+		_cc_add_range(vm, cc, 0x005F, 0x005F)
+		_cc_add_range(vm, cc, 0x007B, 0x007B)
+		_cc_add_range(vm, cc, 0x007D, 0x007D)
+		_cc_add_range(vm, cc, 0x00A1, 0x00A1)
+		_cc_add_range(vm, cc, 0x00A7, 0x00A7)
+		_cc_add_range(vm, cc, 0x00AB, 0x00AB)
+		_cc_add_range(vm, cc, 0x00B6, 0x00B7)
+		_cc_add_range(vm, cc, 0x00BB, 0x00BB)
+		_cc_add_range(vm, cc, 0x00BF, 0x00BF)
+		_cc_add_range(vm, cc, 0x2010, 0x2027)
+		_cc_add_range(vm, cc, 0x2030, 0x205E)
+		_cc_add_range(vm, cc, 0x3001, 0x3003)
+		_cc_add_range(vm, cc, 0x3008, 0x3011)
+		_cc_add_range(vm, cc, 0x3014, 0x301F)
+	elseif prop_id == UPROP_S then
+		_cc_add_range(vm, cc, 0x0024, 0x0024)
+		_cc_add_range(vm, cc, 0x002B, 0x002B)
+		_cc_add_range(vm, cc, 0x003C, 0x003E)
+		_cc_add_range(vm, cc, 0x005E, 0x005E)
+		_cc_add_range(vm, cc, 0x0060, 0x0060)
+		_cc_add_range(vm, cc, 0x007C, 0x007C)
+		_cc_add_range(vm, cc, 0x007E, 0x007E)
+		_cc_add_range(vm, cc, 0x00A2, 0x00A6)
+		_cc_add_range(vm, cc, 0x00A8, 0x00A9)
+		_cc_add_range(vm, cc, 0x00AC, 0x00AC)
+		_cc_add_range(vm, cc, 0x00AE, 0x00B1)
+		_cc_add_range(vm, cc, 0x00B4, 0x00B4)
+		_cc_add_range(vm, cc, 0x00B8, 0x00B8)
+		_cc_add_range(vm, cc, 0x00D7, 0x00D7)
+		_cc_add_range(vm, cc, 0x00F7, 0x00F7)
+		_cc_add_range(vm, cc, 0x20A0, 0x20CF) // Currency
+		_cc_add_range(vm, cc, 0x2190, 0x27BF) // Arrows, Math, Dingbats
+		_cc_add_range(vm, cc, 0x1F300, 0x1FAFF) // Pictographs & Emoji
+	elseif prop_id == UPROP_ZS then
+		_cc_add_range(vm, cc, 0x0020, 0x0020)
+		_cc_add_range(vm, cc, 0x00A0, 0x00A0)
+		_cc_add_range(vm, cc, 0x1680, 0x1680)
+		_cc_add_range(vm, cc, 0x2000, 0x200A)
+		_cc_add_range(vm, cc, 0x202F, 0x202F)
+		_cc_add_range(vm, cc, 0x205F, 0x205F)
+		_cc_add_range(vm, cc, 0x3000, 0x3000)
+	elseif prop_id == UPROP_Z then
+		_cc_add_range(vm, cc, 0x0020, 0x0020)
+		_cc_add_range(vm, cc, 0x00A0, 0x00A0)
+		_cc_add_range(vm, cc, 0x1680, 0x1680)
+		_cc_add_range(vm, cc, 0x2000, 0x200A)
+		_cc_add_range(vm, cc, 0x2028, 0x2029)
+		_cc_add_range(vm, cc, 0x202F, 0x202F)
+		_cc_add_range(vm, cc, 0x205F, 0x205F)
+		_cc_add_range(vm, cc, 0x3000, 0x3000)
+	elseif prop_id == UPROP_C then
+		_cc_add_range(vm, cc, 0x0000, 0x001F)
+		_cc_add_range(vm, cc, 0x007F, 0x009F)
+		_cc_add_range(vm, cc, 0x00AD, 0x00AD)
+		_cc_add_range(vm, cc, 0x200B, 0x200F)
+		_cc_add_range(vm, cc, 0x202A, 0x202E)
+		_cc_add_range(vm, cc, 0xD800, 0xF8FF)
+		_cc_add_range(vm, cc, 0xFEFF, 0xFEFF)
+		_cc_add_range(vm, cc, 0xFFF9, 0xFFFB)
+	elseif prop_id == UPROP_WS then
+		_cc_add_range(vm, cc, 0x0009, 0x000D)
+		_cc_add_range(vm, cc, 0x0020, 0x0020)
+		_cc_add_range(vm, cc, 0x0085, 0x0085)
+		_cc_add_range(vm, cc, 0x00A0, 0x00A0)
+		_cc_add_range(vm, cc, 0x1680, 0x1680)
+		_cc_add_range(vm, cc, 0x2000, 0x200A)
+		_cc_add_range(vm, cc, 0x2028, 0x2029)
+		_cc_add_range(vm, cc, 0x202F, 0x202F)
+		_cc_add_range(vm, cc, 0x205F, 0x205F)
+		_cc_add_range(vm, cc, 0x3000, 0x3000)
+	elseif prop_id == UPROP_ALPHA then
+		_uprop_add_letter(vm, cc)
+		_cc_add_range(vm, cc, 0x2160, 0x2182)
+	elseif prop_id == UPROP_ID_START then
+		_uprop_add_letter(vm, cc)
+		_cc_add_range(vm, cc, 0x2118, 0x2118)
+		_cc_add_range(vm, cc, 0x212E, 0x212E)
+		_cc_add_range(vm, cc, 0x309B, 0x309C)
+	elseif prop_id == UPROP_ID_CONT then
+		_uprop_add_letter(vm, cc)
+		_uprop_add_mn(vm, cc)
+		_uprop_add_mc(vm, cc)
+		_uprop_add_nd(vm, cc)
+		_cc_add_range(vm, cc, 0x005F, 0x005F)
+		_cc_add_range(vm, cc, 0x203F, 0x2040)
+		_cc_add_range(vm, cc, 0x2054, 0x2054)
+		_cc_add_range(vm, cc, 0xFE33, 0xFE34)
+		_cc_add_range(vm, cc, 0xFE4D, 0xFE4F)
+		_cc_add_range(vm, cc, 0xFF3F, 0xFF3F)
+	elseif prop_id == UPROP_EMOJI then
+		_cc_add_range(vm, cc, 0x0023, 0x0023)
+		_cc_add_range(vm, cc, 0x002A, 0x002A)
+		_cc_add_range(vm, cc, 0x0030, 0x0039)
+		_cc_add_range(vm, cc, 0x00A9, 0x00A9)
+		_cc_add_range(vm, cc, 0x00AE, 0x00AE)
+		_cc_add_range(vm, cc, 0x203C, 0x203C)
+		_cc_add_range(vm, cc, 0x2049, 0x2049)
+		_cc_add_range(vm, cc, 0x2122, 0x2122)
+		_cc_add_range(vm, cc, 0x2139, 0x2139)
+		_cc_add_range(vm, cc, 0x2194, 0x2199)
+		_cc_add_range(vm, cc, 0x21A9, 0x21AA)
+		_cc_add_range(vm, cc, 0x231A, 0x231B)
+		_cc_add_range(vm, cc, 0x23E9, 0x23F3)
+		_cc_add_range(vm, cc, 0x23F8, 0x23FA)
+		_cc_add_range(vm, cc, 0x25AA, 0x25AB)
+		_cc_add_range(vm, cc, 0x25B6, 0x25B6)
+		_cc_add_range(vm, cc, 0x25C0, 0x25C0)
+		_cc_add_range(vm, cc, 0x25FB, 0x25FE)
+		_cc_add_range(vm, cc, 0x2600, 0x27BF)
+		_cc_add_range(vm, cc, 0x2934, 0x2935)
+		_cc_add_range(vm, cc, 0x2B05, 0x2B07)
+		_cc_add_range(vm, cc, 0x2B1B, 0x2B1C)
+		_cc_add_range(vm, cc, 0x2B50, 0x2B50)
+		_cc_add_range(vm, cc, 0x2B55, 0x2B55)
+		_cc_add_range(vm, cc, 0x3030, 0x3030)
+		_cc_add_range(vm, cc, 0x303D, 0x303D)
+		_cc_add_range(vm, cc, 0x3297, 0x3297)
+		_cc_add_range(vm, cc, 0x3299, 0x3299)
+		_cc_add_range(vm, cc, 0x1F000, 0x1FAFF)
+	end
+end
+
+function _add_unicode_prop_to_cc(vm: *core.VmState, cc: *CharClass, prop_id: u32, negated: bool)
+	local tmp: CharClass
+	tmp.ranges = 0 as *CharRange
+	tmp.len = 0
+	tmp.cap = 0
+	tmp.negated = 0
+	_uprop_add_positive(vm, &tmp, prop_id)
+	_cc_sort_and_merge(&tmp)
+	if negated then
+		_cc_add_complement(vm, cc, tmp.ranges, tmp.len)
+	else
+		for i in 0 ..< (tmp.len as u64) do
+			_cc_add_range(vm, cc, tmp.ranges[i].lo, tmp.ranges[i].hi)
+		end
+	end
+	core.raw_free(vm, tmp.ranges as *u8)
+end
+
 function _register_group_name(rc: *ReCompiler, grp_idx: u32, name: *core.JsString): bool
 	local re = rc.re
 	if grp_idx >= rc.group_cap then
@@ -326,6 +876,8 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 	//   kind 2 = backref (value = group index)
 	//   kind 3 = word boundary (value = ROP_WORD_BOUND / ROP_NWORD_BOUND)
 	//   kind 4 = named backref (value = group index)
+	//   kind 5 = \p{...} unicode property (value = UPROP_*)
+	//   kind 6 = \P{...} negated unicode property (value = UPROP_*)
 	local pat = rc.pat
 	if rc.pos >= pat.len then
 		rc.err = 1
@@ -333,6 +885,33 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 	end
 	local c = core.str_code_unit(pat, rc.pos)
 	rc.pos += 1
+	local is_u = (rc.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0
+	if (c == 0x70 or c == 0x50) and is_u then // \p{...} or \P{...}
+		if rc.pos >= pat.len or core.str_code_unit(pat, rc.pos) ~= 0x7B then
+			rc.err = 1
+			return 0, 0
+		end
+		rc.pos += 1
+		local nstart = rc.pos
+		while rc.pos < pat.len and core.str_code_unit(pat, rc.pos) ~= 0x7D do
+			rc.pos += 1
+		end
+		if rc.pos >= pat.len or rc.pos == nstart then
+			rc.err = 1
+			return 0, 0
+		end
+		local nlen = rc.pos - nstart
+		rc.pos += 1 // consume '}'
+		local pid = _lookup_uprop_id(pat, nstart, nlen)
+		if pid == 0 then
+			rc.err = 1
+			return 0, 0
+		end
+		if c == 0x70 then
+			return 5, pid
+		end
+		return 6, pid
+	end
 	if c == 0x64 then // \d
 		return 1, ROP_CLASS_D as u32
 	elseif c == 0x44 then // \D
@@ -411,8 +990,28 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 			local h3 = _hex_digit(core.str_code_unit(pat, rc.pos + 3))
 			if h0 >= 0 and h1 >= 0 and h2 >= 0 and h3 >= 0 then
 				rc.pos += 4
-				return 0, ((h0 << 12) | (h1 << 8) | (h2 << 4) | h3) as u32
+				local cp0 = ((h0 << 12) | (h1 << 8) | (h2 << 4) | h3) as u32
+				if is_u and cp0 >= 0xD800 and cp0 <= 0xDBFF and rc.pos + 6 <= pat.len then
+					if core.str_code_unit(pat, rc.pos) == 0x5C and core.str_code_unit(pat, rc.pos + 1) == 0x75 then
+						local l0 = _hex_digit(core.str_code_unit(pat, rc.pos + 2))
+						local l1 = _hex_digit(core.str_code_unit(pat, rc.pos + 3))
+						local l2 = _hex_digit(core.str_code_unit(pat, rc.pos + 4))
+						local l3 = _hex_digit(core.str_code_unit(pat, rc.pos + 5))
+						if l0 >= 0 and l1 >= 0 and l2 >= 0 and l3 >= 0 then
+							local cp1 = ((l0 << 12) | (l1 << 8) | (l2 << 4) | l3) as u32
+							if cp1 >= 0xDC00 and cp1 <= 0xDFFF then
+								rc.pos += 6
+								return 0, 0x10000 + ((cp0 - 0xD800) << 10) + (cp1 - 0xDC00)
+							end
+						end
+					end
+				end
+				return 0, cp0
 			end
+		end
+		if is_u then
+			rc.err = 1
+			return 0, 0
 		end
 		return 0, 0x75
 	elseif c == 0x30 then // \0
@@ -520,12 +1119,14 @@ function _parse_cclass(rc: *ReCompiler)
 			if ek == 1 then
 				_add_shorthand_to_cc(rc.vm, &rc.re.cclasses[idx as u64], ev)
 				is_cls = true
+			elseif ek == 5 or ek == 6 then
+				_add_unicode_prop_to_cc(rc.vm, &rc.re.cclasses[idx as u64], ev, ek == 6)
+				is_cls = true
 			else
 				ch_lo = ev
 			end
 		else
-			ch_lo = c as u32
-			rc.pos += 1
+			ch_lo = _next_pat_cp(rc)
 		end
 		if not is_cls then
 			// Check for range a-z
@@ -539,7 +1140,11 @@ function _parse_cclass(rc: *ReCompiler)
 					if rc.err ~= 0 then
 						return
 					end
-					if ek2 == 1 then
+					if ek2 == 1 or ek2 == 5 or ek2 == 6 then
+						if (rc.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 then
+							rc.err = 1
+							return
+						end
 						_cc_add_range(rc.vm, &rc.re.cclasses[idx as u64], ch_lo, ch_lo)
 						_cc_add_range(rc.vm, &rc.re.cclasses[idx as u64], 0x2D, 0x2D)
 						_add_shorthand_to_cc(rc.vm, &rc.re.cclasses[idx as u64], ev2)
@@ -547,8 +1152,7 @@ function _parse_cclass(rc: *ReCompiler)
 					end
 					ch_hi = ev2
 				else
-					ch_hi = c2 as u32
-					rc.pos += 1
+					ch_hi = _next_pat_cp(rc)
 				end
 				if ch_hi < ch_lo then
 					rc.err = 1
@@ -564,6 +1168,16 @@ function _parse_cclass(rc: *ReCompiler)
 end
 
 function _emit_char_match(rc: *ReCompiler, cp: u32)
+	if (rc.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 then
+		if (rc.flags & RE_FLAG_I) ~= 0 then
+			_emit_u8(rc, ROP_CP_CI)
+			_emit_u32(rc, _fold_cp(cp))
+		else
+			_emit_u8(rc, ROP_CP)
+			_emit_u32(rc, cp)
+		end
+		return
+	end
 	if cp > 0xFFFF then
 		local adj = cp - 0x10000
 		local hi = (0xD800 | (adj >> 10)) as u16
@@ -800,6 +1414,14 @@ function _compile_alt(rc: *ReCompiler)
 			elseif ek == 3 then
 				_emit_u8(rc, ev as u8)
 				quantifiable = false
+			elseif ek == 5 or ek == 6 then
+				local cidx = _alloc_cclass(rc)
+				if rc.err ~= 0 then
+					return
+				end
+				_add_unicode_prop_to_cc(rc.vm, &rc.re.cclasses[cidx as u64], ev, ek == 6)
+				_emit_u8(rc, ROP_CCLASS)
+				_emit_u32(rc, cidx)
 			end
 		elseif c == 0x28 then // '('
 			rc.pos += 1
@@ -930,8 +1552,8 @@ function _compile_alt(rc: *ReCompiler)
 			rc.err = 1
 			return
 		else
-			rc.pos += 1
-			_emit_char_match(rc, c as u32)
+			local cp = _next_pat_cp(rc)
+			_emit_char_match(rc, cp)
 		end
 
 		if rc.err ~= 0 then
@@ -1103,6 +1725,7 @@ function _is_std_regex_eligible(pat: *core.JsString, flags: u32, num_groups: u32
 				if nx == 0x6B then return false end
 			end
 			if nx == 0x63 then return false end
+			if nx == 0x70 or nx == 0x50 then return false end
 			if nx == 0x75 then
 				if i + 5 >= n or pat.data[(i + 2) as u64] ~= 0x30 or pat.data[(i + 3) as u64] ~= 0x30 then
 					return false
@@ -1229,14 +1852,13 @@ end
 // 4. Backtracking NFA Matcher (supports lookahead & lookbehind)
 // ============================================================================
 
-function _cclass_matches(cc: *CharClass, cu: u16, ci: bool): bool
-	local c = cu as u32
-	local cf = _fold_char(cu) as u32
+function _cclass_matches(cc: *CharClass, cp: u32, ci: bool): bool
+	local cf = _fold_cp(cp)
 	local hit = false
 	for i in 0 ..< (cc.len as u64) do
 		local lo = cc.ranges[i].lo
 		local hi = cc.ranges[i].hi
-		if c >= lo and c <= hi then
+		if cp >= lo and cp <= hi then
 			hit = true
 			break
 		end
@@ -1299,6 +1921,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 	local code = re.code
 	local ci = (re.flags & RE_FLAG_I) ~= 0
 	local ml = (re.flags & RE_FLAG_M) ~= 0
+	local is_u = (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0
 	local matched = false
 	local aborted = false
 
@@ -1337,35 +1960,72 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			else
 				fail = true
 			end
+		elseif op == ROP_CP then
+			local want = _read_u32(code, pc + 1)
+			pc += 5
+			if spos < input.len then
+				local cp, step = _decode_cp(input, spos, is_u)
+				if cp == want then
+					spos += step
+				else
+					fail = true
+				end
+			else
+				fail = true
+			end
+		elseif op == ROP_CP_CI then
+			local want = _read_u32(code, pc + 1)
+			pc += 5
+			if spos < input.len then
+				local cp, step = _decode_cp(input, spos, is_u)
+				if _fold_cp(cp) == want then
+					spos += step
+				else
+					fail = true
+				end
+			else
+				fail = true
+			end
 		elseif op == ROP_ANY then
 			pc += 1
-			if spos < input.len and not _is_line_term(core.str_code_unit(input, spos)) then
-				spos += 1
+			if spos < input.len then
+				local cp, step = _decode_cp(input, spos, is_u)
+				if cp <= 0xFFFF and _is_line_term(cp as u16) then
+					fail = true
+				else
+					spos += step
+				end
 			else
 				fail = true
 			end
 		elseif op == ROP_ANY_ALL then
 			pc += 1
 			if spos < input.len then
-				spos += 1
+				local _cp, step = _decode_cp(input, spos, is_u)
+				spos += step
 			else
 				fail = true
 			end
 		elseif op == ROP_CCLASS then
 			local cidx = _read_u32(code, pc + 1)
 			pc += 5
-			if spos < input.len and _cclass_matches(&re.cclasses[cidx as u64], core.str_code_unit(input, spos), ci) then
-				spos += 1
+			if spos < input.len then
+				local cp, step = _decode_cp(input, spos, is_u)
+				if _cclass_matches(&re.cclasses[cidx as u64], cp, ci) then
+					spos += step
+				else
+					fail = true
+				end
 			else
 				fail = true
 			end
 		elseif op == ROP_CLASS_D or op == ROP_CLASS_ND then
 			pc += 1
 			if spos < input.len then
-				local cu = core.str_code_unit(input, spos)
-				local isd = cu >= 0x30 and cu <= 0x39
+				local cp, step = _decode_cp(input, spos, is_u)
+				local isd = cp >= 0x30 and cp <= 0x39
 				if (op == ROP_CLASS_D and isd) or (op == ROP_CLASS_ND and not isd) then
-					spos += 1
+					spos += step
 				else
 					fail = true
 				end
@@ -1375,9 +2035,10 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 		elseif op == ROP_CLASS_W or op == ROP_CLASS_NW then
 			pc += 1
 			if spos < input.len then
-				local isw = _is_word_char(core.str_code_unit(input, spos))
+				local cp, step = _decode_cp(input, spos, is_u)
+				local isw = cp <= 0xFFFF and _is_word_char(cp as u16)
 				if (op == ROP_CLASS_W and isw) or (op == ROP_CLASS_NW and not isw) then
-					spos += 1
+					spos += step
 				else
 					fail = true
 				end
@@ -1387,9 +2048,10 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 		elseif op == ROP_CLASS_S or op == ROP_CLASS_NS then
 			pc += 1
 			if spos < input.len then
-				local iss = jstr.is_js_whitespace(core.str_code_unit(input, spos))
+				local cp, step = _decode_cp(input, spos, is_u)
+				local iss = cp <= 0xFFFF and jstr.is_js_whitespace(cp as u16)
 				if (op == ROP_CLASS_S and iss) or (op == ROP_CLASS_NS and not iss) then
-					spos += 1
+					spos += step
 				else
 					fail = true
 				end
@@ -1593,7 +2255,17 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 							found_lb = true
 							break
 						end
-						try_i -= 1
+						if is_u and try_i >= 2 then
+							local hi_c = core.str_code_unit(prefix, (try_i - 2) as u32)
+							local lo_c = core.str_code_unit(prefix, (try_i - 1) as u32)
+							if hi_c >= 0xD800 and hi_c <= 0xDBFF and lo_c >= 0xDC00 and lo_c <= 0xDFFF then
+								try_i -= 2
+							else
+								try_i -= 1
+							end
+						else
+							try_i -= 1
+						end
 					end
 				end
 				core.gc_root_restore(vm, lb_mark)
@@ -1762,6 +2434,7 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 		core.gc_root_restore(vm, rmark)
 	end
 
+	local is_u = (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0
 	local pos = start_idx
 	while pos <= input.len do
 		if vm.fuel_limit ~= 0 then
@@ -1782,7 +2455,17 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 		if sticky then
 			return RE_NO_MATCH
 		end
-		pos += 1
+		if is_u and pos + 1 < input.len then
+			local c0 = core.str_code_unit(input, pos)
+			local c1 = core.str_code_unit(input, pos + 1)
+			if c0 >= 0xD800 and c0 <= 0xDBFF and c1 >= 0xDC00 and c1 <= 0xDFFF then
+				pos += 2
+			else
+				pos += 1
+			end
+		else
+			pos += 1
+		end
 	end
 	return RE_NO_MATCH
 end

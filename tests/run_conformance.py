@@ -1386,6 +1386,146 @@ console.log(unescape(escape("café \u4E2D\u6587 100%")) === "café \u4E2D\u6587 
 const bigIdx = { 3000000000: "a", 4294967294: "b", 1: "c", foo: "d" };
 console.log(Object.keys(bigIdx).join(","));
 """),
+    ("web_c1_regexp_unicode_and_prop_escapes", r"""
+// 1. /u full code-point mode (astral dot, quantifiers, ranges, lone surrogates, \D)
+console.log(
+  /^.$/u.test("😀"),
+  /^😀+$/u.test("😀😀"),
+  /[😀-🙏]/u.test("😂"),
+  /[😀-🙏]/u.test("a"),
+  /\uD83D/u.test("😀"),
+  /^\D$/u.test("😀"),
+  /(?<=😀)x/u.test("😀x"),
+  /\uD83D\uDE00/u.test("😀")
+);
+
+// 2. \p{...} and \P{...} Unicode Property Escapes
+console.log(
+  /^\p{Letter}+$/u.test("héllo"),
+  /^\p{Lu}\p{Ll}+$/u.test("Hello"),
+  /^\p{Nd}+$/u.test("123"),
+  /^\p{gc=Lu}+$/u.test("ABC"),
+  /^\p{General_Category=Decimal_Number}+$/u.test("456"),
+  /[\P{ASCII}]/u.test("é"),
+  /[\P{ASCII}]/u.test("a"),
+  /[^\P{Letter}]/u.test("é"),
+  /[^\P{Letter}]/u.test("5"),
+  /\p{Emoji}/u.test("😀"),
+  /\p/.test("p")
+);
+
+// 3. Invalid \p{...} under /u throws SyntaxError
+let bogusErr = false;
+try { new RegExp("\\p{Bogus}", "u"); } catch (e) { bogusErr = e instanceof SyntaxError; }
+let unclosedErr = false;
+try { new RegExp("\\p{Letter", "u"); } catch (e) { unclosedErr = e instanceof SyntaxError; }
+let emptyErr = false;
+try { new RegExp("\\p{}", "u"); } catch (e) { emptyErr = e instanceof SyntaxError; }
+console.log(bogusErr, unclosedErr, emptyErr);
+
+// 4. ES2025 RegExp.escape
+console.log(RegExp.escape("foo.bar+1"));
+console.log(RegExp.escape("1a^$\\.*+?()[]{}|/"));
+console.log(RegExp.escape("\t\n\v\f\r -"));
+console.log(RegExp.escape("😀"));
+let escTypeErr = false;
+try { RegExp.escape(123); } catch (e) { escTypeErr = e instanceof TypeError; }
+console.log(escTypeErr);
+"""),
+    ("web_c1_regexp_well_known_symbols", r"""
+// 1. Custom [Symbol.match], [Symbol.replace], [Symbol.search], [Symbol.split] + uncoerced numeric this
+const customMatch = {
+  [Symbol.match](target) { return [typeof target, target]; }
+};
+const customReplace = {
+  [Symbol.replace](target, rep) { return typeof target + ":" + target + "->" + rep; }
+};
+const customSearch = {
+  [Symbol.search](target) { return typeof target === "number" ? target + 1 : -1; }
+};
+const customSplit = {
+  [Symbol.split](target, lim) { return [typeof target, target, lim]; }
+};
+console.log(String.prototype.match.call(42, customMatch).join(","));
+console.log(String.prototype.replace.call(42, customReplace, "X"));
+console.log(String.prototype.search.call(42, customSearch));
+console.log(String.prototype.split.call(42, customSplit, 3).join(","));
+
+// 2. Direct RegExp.prototype[Symbol.*].call
+console.log(RegExp.prototype[Symbol.match].call(/a+/g, "baaaabaa").join(","));
+console.log(RegExp.prototype[Symbol.replace].call(/(\w+)/g, "hi yo", "[$1]"));
+console.log(RegExp.prototype[Symbol.search].call(/world/, "hello world"));
+console.log(RegExp.prototype[Symbol.split].call(/[,;]/, "a,b;c").join("|"));
+console.log(Array.from(RegExp.prototype[Symbol.matchAll].call(/(\d+)/g, "x1y22")).map(m => m[1]).join(","));
+
+// 3. Overridden re.exec invoked by [Symbol.match], [Symbol.replace], [Symbol.search]
+let execCalls = 0;
+const fakeRe = /abc/;
+fakeRe.exec = function(s) {
+  execCalls++;
+  if (execCalls === 1) {
+    const r = ["CUSTOM"];
+    r.index = 2;
+    r.input = s;
+    return r;
+  }
+  return null;
+};
+console.log("xxabc".match(fakeRe)[0], execCalls);
+execCalls = 0;
+console.log("xxabc".search(fakeRe), execCalls);
+execCalls = 0;
+console.log("xxCUSTOMyy".replace(fakeRe, "OK"), execCalls);
+"""),
+    ("web_c1_date_rfc2822_and_proto", r"""
+// 1. RFC-2822, legacy formats, ISO calendar validation, and round-trips
+const d = new Date("2026-12-14T12:00:00.000Z");
+console.log(
+  Date.parse("Mon, 14 Dec 2026 12:00:00 GMT") === d.getTime(),
+  Date.parse(d.toUTCString()) === d.getTime(),
+  Date.parse(d.toString()) === d.getTime(),
+  Date.parse("14 Dec 2026 12:00:00 +0000") === d.getTime(),
+  Date.parse("Mon, 14 Dec 2026 14:30:00 +0230") === d.getTime(),
+  Date.parse("Mon, 14 Dec 2026 07:00:00 EST") === d.getTime(),
+  !Number.isNaN(Date.parse("Dec 14, 2026")),
+  !Number.isNaN(Date.parse("2026/12/14")),
+  !Number.isNaN(Date.parse("12/14/2026")),
+  Number.isNaN(Date.parse("2026-02-32")),
+  Number.isNaN(Date.parse("not-a-date"))
+);
+
+// 2. Date.prototype completeness & toGMTString === toUTCString
+console.log(
+  Date.prototype.toGMTString === Date.prototype.toUTCString,
+  typeof d.toDateString() === "string" && d.toDateString().includes("2026"),
+  typeof d.toTimeString() === "string" && d.toTimeString().includes(":"),
+  typeof d.toLocaleString() === "string",
+  typeof d.toLocaleDateString() === "string",
+  typeof d.toLocaleTimeString() === "string",
+  new Date(NaN).toDateString() === "Invalid Date",
+  new Date(NaN).toTimeString() === "Invalid Date"
+);
+
+// 3. Date.prototype[Symbol.toPrimitive]
+const tpDesc = Object.getOwnPropertyDescriptor(Date.prototype, Symbol.toPrimitive);
+console.log(tpDesc.writable, tpDesc.enumerable, tpDesc.configurable, tpDesc.value.length, tpDesc.value.name);
+console.log(
+  d[Symbol.toPrimitive]("number") === d.getTime(),
+  d[Symbol.toPrimitive]("default") === d.toString(),
+  d[Symbol.toPrimitive]("string") === d.toString()
+);
+let badHintErr = false;
+try { d[Symbol.toPrimitive]("bogus"); } catch (e) { badHintErr = e instanceof TypeError; }
+let primThisErr = false;
+try { Date.prototype[Symbol.toPrimitive].call(123, "number"); } catch (e) { primThisErr = e instanceof TypeError; }
+console.log(badHintErr, primThisErr);
+
+// 4. Deleting Date.prototype[Symbol.toPrimitive] makes default hint fall back to "number"
+const savedTp = Date.prototype[Symbol.toPrimitive];
+delete Date.prototype[Symbol.toPrimitive];
+console.log(typeof (d + 1), (d + 1) === d.getTime() + 1);
+Object.defineProperty(Date.prototype, Symbol.toPrimitive, { value: savedTp, configurable: true });
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

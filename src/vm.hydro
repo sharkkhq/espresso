@@ -474,7 +474,7 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		return barr.dispatch_builtin_arr(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid >= 400 and nid < 500 then
 		return bcoll.dispatch_builtin_coll(vm, nid, this_val, argv, argc, is_ctor)
-	elseif (nid >= 500 and nid < 600) or (nid >= 620 and nid < 700) then
+	elseif (nid >= 500 and nid < 600) or (nid >= 610 and nid < 700) then
 		return bbin.dispatch_builtin_bin(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid == NAT_GEN_NEXT or nid == NAT_GEN_RETURN or nid == NAT_GEN_THROW then
 		local arg0 = core.VAL_UNDEFINED

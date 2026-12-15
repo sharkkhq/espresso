@@ -335,8 +335,96 @@ export function date_to_utc_string(vm: *core.VmState, time_bits: u64): *core.JsS
 	return core.str_new_latin1(vm, &buf[0] as *const u8, p)
 end
 
+export function date_to_date_string(vm: *core.VmState, time_bits: u64): *core.JsString
+	local f: DateFields
+	if not date_decompose(time_bits, &f) then
+		return core.str_intern_cstr(vm, "Invalid Date")
+	end
+	local buf: [32]u8
+	local p: u32 = 0
+	p = _write_3ch(&buf[0], p, _wday_str(f.wday))
+	buf[p as u64] = 0x20
+	p += 1
+	p = _write_3ch(&buf[0], p, _mon_str(f.month))
+	buf[p as u64] = 0x20
+	p += 1
+	p = _write_pad(&buf[0], p, f.day, 2)
+	buf[p as u64] = 0x20
+	p += 1
+	if f.year < 0 then
+		buf[p as u64] = 0x2D
+		p += 1
+		p = _write_pad(&buf[0], p, 0 - f.year, 4)
+	else
+		p = _write_pad(&buf[0], p, f.year, 4)
+	end
+	return core.str_new_latin1(vm, &buf[0] as *const u8, p)
+end
+
+export function date_to_time_string(vm: *core.VmState, time_bits: u64): *core.JsString
+	local f: DateFields
+	if not date_decompose(time_bits, &f) then
+		return core.str_intern_cstr(vm, "Invalid Date")
+	end
+	local buf: [36]u8
+	local p: u32 = 0
+	p = _write_pad(&buf[0], p, f.hour, 2)
+	buf[p as u64] = 0x3A
+	p += 1
+	p = _write_pad(&buf[0], p, f.min, 2)
+	buf[p as u64] = 0x3A
+	p += 1
+	p = _write_pad(&buf[0], p, f.sec, 2)
+	local tz = " GMT+0000 (UTC)"
+	for i in 0 ..< 15 do
+		buf[(p + (i as u32)) as u64] = tz[i]
+	end
+	p += 15
+	return core.str_new_latin1(vm, &buf[0] as *const u8, p)
+end
+
+export function date_to_string(vm: *core.VmState, time_bits: u64): *core.JsString
+	local f: DateFields
+	if not date_decompose(time_bits, &f) then
+		return core.str_intern_cstr(vm, "Invalid Date")
+	end
+	local buf: [64]u8
+	local p: u32 = 0
+	p = _write_3ch(&buf[0], p, _wday_str(f.wday))
+	buf[p as u64] = 0x20
+	p += 1
+	p = _write_3ch(&buf[0], p, _mon_str(f.month))
+	buf[p as u64] = 0x20
+	p += 1
+	p = _write_pad(&buf[0], p, f.day, 2)
+	buf[p as u64] = 0x20
+	p += 1
+	if f.year < 0 then
+		buf[p as u64] = 0x2D
+		p += 1
+		p = _write_pad(&buf[0], p, 0 - f.year, 4)
+	else
+		p = _write_pad(&buf[0], p, f.year, 4)
+	end
+	buf[p as u64] = 0x20
+	p += 1
+	p = _write_pad(&buf[0], p, f.hour, 2)
+	buf[p as u64] = 0x3A
+	p += 1
+	p = _write_pad(&buf[0], p, f.min, 2)
+	buf[p as u64] = 0x3A
+	p += 1
+	p = _write_pad(&buf[0], p, f.sec, 2)
+	local tz = " GMT+0000 (UTC)"
+	for i in 0 ..< 15 do
+		buf[(p + (i as u32)) as u64] = tz[i]
+	end
+	p += 15
+	return core.str_new_latin1(vm, &buf[0] as *const u8, p)
+end
+
 // ============================================================================
-// 3. ISO-8601 Date.parse
+// 3. ISO-8601 & RFC-2822 / Legacy Date.parse
 // ============================================================================
 
 function _read_ndig(s: *core.JsString, pos: u32, n: u32): (i32, bool)
@@ -354,6 +442,304 @@ function _read_ndig(s: *core.JsString, pos: u32, n: u32): (i32, bool)
 	return acc, true
 end
 
+function _ascii_lower(c: u16): u16
+	if c >= 0x41 and c <= 0x5A then
+		return c + 32
+	end
+	return c
+end
+
+function _tok_eq3(s: *core.JsString, st: u32, a: u8, b: u8, c: u8): bool
+	if _ascii_lower(core.str_code_unit(s, st)) ~= (a as u16) then return false end
+	if _ascii_lower(core.str_code_unit(s, st + 1)) ~= (b as u16) then return false end
+	return _ascii_lower(core.str_code_unit(s, st + 2)) == (c as u16)
+end
+
+function _match_month_name(s: *core.JsString, st: u32, len: u32): i32
+	if len < 3 then return -1 end
+	if _tok_eq3(s, st, 0x6A, 0x61, 0x6E) then return 1 // jan
+	elseif _tok_eq3(s, st, 0x66, 0x65, 0x62) then return 2 // feb
+	elseif _tok_eq3(s, st, 0x6D, 0x61, 0x72) then return 3 // mar
+	elseif _tok_eq3(s, st, 0x61, 0x70, 0x72) then return 4 // apr
+	elseif _tok_eq3(s, st, 0x6D, 0x61, 0x79) then return 5 // may
+	elseif _tok_eq3(s, st, 0x6A, 0x75, 0x6E) then return 6 // jun
+	elseif _tok_eq3(s, st, 0x6A, 0x75, 0x6C) then return 7 // jul
+	elseif _tok_eq3(s, st, 0x61, 0x75, 0x67) then return 8 // aug
+	elseif _tok_eq3(s, st, 0x73, 0x65, 0x70) then return 9 // sep
+	elseif _tok_eq3(s, st, 0x6F, 0x63, 0x74) then return 10 // oct
+	elseif _tok_eq3(s, st, 0x6E, 0x6F, 0x76) then return 11 // nov
+	elseif _tok_eq3(s, st, 0x64, 0x65, 0x63) then return 12 // dec
+	end
+	return -1
+end
+
+function _is_wday_name(s: *core.JsString, st: u32, len: u32): bool
+	if len < 3 then return false end
+	if _tok_eq3(s, st, 0x73, 0x75, 0x6E) then return true end // sun
+	if _tok_eq3(s, st, 0x6D, 0x6F, 0x6E) then return true end // mon
+	if _tok_eq3(s, st, 0x74, 0x75, 0x65) then return true end // tue
+	if _tok_eq3(s, st, 0x77, 0x65, 0x64) then return true end // wed
+	if _tok_eq3(s, st, 0x74, 0x68, 0x75) then return true end // thu
+	if _tok_eq3(s, st, 0x66, 0x72, 0x69) then return true end // fri
+	if _tok_eq3(s, st, 0x73, 0x61, 0x74) then return true end // sat
+	return false
+end
+
+function _match_tz_name(s: *core.JsString, st: u32, len: u32): (i32, bool)
+	if len == 1 then
+		local c0 = _ascii_lower(core.str_code_unit(s, st))
+		if c0 == 0x7A then return 0, true end // Z
+		return 0, false
+	end
+	if len == 3 then
+		if _tok_eq3(s, st, 0x67, 0x6D, 0x74) then return 0, true end // GMT
+		if _tok_eq3(s, st, 0x75, 0x74, 0x63) then return 0, true end // UTC
+		if _tok_eq3(s, st, 0x65, 0x73, 0x74) then return -300, true end // EST
+		if _tok_eq3(s, st, 0x65, 0x64, 0x74) then return -240, true end // EDT
+		if _tok_eq3(s, st, 0x63, 0x73, 0x74) then return -360, true end // CST
+		if _tok_eq3(s, st, 0x63, 0x64, 0x74) then return -300, true end // CDT
+		if _tok_eq3(s, st, 0x6D, 0x73, 0x74) then return -420, true end // MST
+		if _tok_eq3(s, st, 0x6D, 0x64, 0x74) then return -360, true end // MDT
+		if _tok_eq3(s, st, 0x70, 0x73, 0x74) then return -480, true end // PST
+		if _tok_eq3(s, st, 0x70, 0x64, 0x74) then return -420, true end // PDT
+	end
+	return 0, false
+end
+
+function _parse_tz_offset(s: *core.JsString, p_in: u32, en: u32, out_p: *u32): (i32, bool)
+	local p = p_in
+	if p >= en then return 0, false end
+	local sign_c = core.str_code_unit(s, p)
+	if sign_c ~= 0x2B and sign_c ~= 0x2D then return 0, false end
+	p += 1
+	local tzh, okh = _read_ndig(s, p, 2)
+	if not okh or tzh > 23 then return 0, false end
+	p += 2
+	if p < en and core.str_code_unit(s, p) == 0x3A then
+		p += 1
+	end
+	local tzm, okm = _read_ndig(s, p, 2)
+	if not okm or tzm > 59 then return 0, false end
+	p += 2
+	local off = tzh * 60 + tzm
+	if sign_c == 0x2D then
+		off = 0 - off
+	end
+	out_p.* = p
+	return off, true
+end
+
+function _read_uint(s: *core.JsString, p_in: u32, en: u32, out_p: *u32): (i32, u32)
+	local p = p_in
+	local acc: i32 = 0
+	local digs: u32 = 0
+	while p < en do
+		local c = core.str_code_unit(s, p)
+		if c < 0x30 or c > 0x39 then break end
+		if digs < 9 then
+			acc = acc * 10 + ((c - 0x30) as i32)
+		end
+		digs += 1
+		p += 1
+	end
+	out_p.* = p
+	return acc, digs
+end
+
+function _date_parse_legacy(s: *core.JsString, st: u32, en: u32): u64
+	local p = st
+	local year: i32 = 0
+	local has_year = false
+	local month: i32 = 0
+	local has_month = false
+	local day: i32 = 0
+	local has_day = false
+	local hour: i32 = 0
+	local min: i32 = 0
+	local sec: i32 = 0
+	local ms: i32 = 0
+	local has_time = false
+	local tz_min: i32 = 0
+
+	while p < en do
+		local c = core.str_code_unit(s, p)
+		// Skip whitespace and commas
+		if jstr.is_js_whitespace(c) or c == 0x2C then
+			p += 1
+			continue
+		end
+		// Skip parenthesized timezone comments like "(UTC)" or "(Coordinated Universal Time)"
+		if c == 0x28 then
+			local depth: i32 = 1
+			p += 1
+			while p < en and depth > 0 do
+				local pc = core.str_code_unit(s, p)
+				if pc == 0x28 then depth += 1
+				elseif pc == 0x29 then depth -= 1
+				end
+				p += 1
+			end
+			if depth ~= 0 then
+				return core.VAL_NAN
+			end
+			continue
+		end
+		// Numeric offset +HHMM / -HHMM / +HH:MM or negative year
+		if c == 0x2B or c == 0x2D then
+			local np: u32 = p
+			local off, ok_tz = _parse_tz_offset(s, p, en, &np)
+			if ok_tz and (np == en or jstr.is_js_whitespace(core.str_code_unit(s, np)) or core.str_code_unit(s, np) == 0x28) then
+				tz_min = off
+				p = np
+				continue
+			end
+			return core.VAL_NAN
+		end
+		// Alphabetic token (weekday, month, GMT/UTC/TZ)
+		if (c >= 0x41 and c <= 0x5A) or (c >= 0x61 and c <= 0x7A) then
+			local tst = p
+			while p < en do
+				local tc = core.str_code_unit(s, p)
+				if (tc >= 0x41 and tc <= 0x5A) or (tc >= 0x61 and tc <= 0x7A) then
+					p += 1
+				else
+					break
+				end
+			end
+			local tlen = p - tst
+			// Check GMT+HHMM / UTC-HH:MM attached directly
+			if tlen == 3 and (_tok_eq3(s, tst, 0x67, 0x6D, 0x74) or _tok_eq3(s, tst, 0x75, 0x74, 0x63)) then
+				tz_min = 0
+				if p < en and (core.str_code_unit(s, p) == 0x2B or core.str_code_unit(s, p) == 0x2D) then
+					local np: u32 = p
+					local off, ok_tz = _parse_tz_offset(s, p, en, &np)
+					if not ok_tz then return core.VAL_NAN end
+					tz_min = off
+					p = np
+				end
+				continue
+			end
+			local mn = _match_month_name(s, tst, tlen)
+			if mn > 0 then
+				if has_month then return core.VAL_NAN end
+				month = mn
+				has_month = true
+				continue
+			end
+			if _is_wday_name(s, tst, tlen) then
+				continue
+			end
+			local tzo, ok_tzn = _match_tz_name(s, tst, tlen)
+			if ok_tzn then
+				tz_min = tzo
+				continue
+			end
+			return core.VAL_NAN
+		end
+		// Numeric token: could be slash date (YYYY/MM/DD or MM/DD/YYYY), time (HH:MM[:SS[.mmm]]), day, or year
+		if c >= 0x30 and c <= 0x39 then
+			local p1: u32 = p
+			local n1, d1 = _read_uint(s, p, en, &p1)
+			if p1 < en and core.str_code_unit(s, p1) == 0x3A then // ':' -> time
+				if has_time or d1 > 2 or n1 > 24 then return core.VAL_NAN end
+				p = p1 + 1
+				local p2: u32 = p
+				local n2, d2 = _read_uint(s, p, en, &p2)
+				if d2 == 0 or d2 > 2 or n2 > 59 then return core.VAL_NAN end
+				hour = n1
+				min = n2
+				p = p2
+				if p < en and core.str_code_unit(s, p) == 0x3A then
+					p += 1
+					local p3: u32 = p
+					local n3, d3 = _read_uint(s, p, en, &p3)
+					if d3 == 0 or d3 > 2 or n3 > 59 then return core.VAL_NAN end
+					sec = n3
+					p = p3
+					if p < en and core.str_code_unit(s, p) == 0x2E then
+						p += 1
+						local mult: i32 = 100
+						local fdig = false
+						while p < en do
+							local fc = core.str_code_unit(s, p)
+							if fc < 0x30 or fc > 0x39 then break end
+							fdig = true
+							if mult > 0 then
+								ms += ((fc - 0x30) as i32) * mult
+								mult /= 10
+							end
+							p += 1
+						end
+						if not fdig then return core.VAL_NAN end
+					end
+				end
+				if hour == 24 and (min ~= 0 or sec ~= 0 or ms ~= 0) then
+					return core.VAL_NAN
+				end
+				has_time = true
+				continue
+			end
+			if p1 < en and core.str_code_unit(s, p1) == 0x2F then // '/' -> slash date
+				if has_year or has_month or has_day then return core.VAL_NAN end
+				p = p1 + 1
+				local p2: u32 = p
+				local n2, d2 = _read_uint(s, p, en, &p2)
+				if d2 == 0 or p2 >= en or core.str_code_unit(s, p2) ~= 0x2F then return core.VAL_NAN end
+				p = p2 + 1
+				local p3: u32 = p
+				local n3, d3 = _read_uint(s, p, en, &p3)
+				if d3 == 0 then return core.VAL_NAN end
+				p = p3
+				if d1 == 4 or n1 >= 100 then
+					year = n1
+					month = n2
+					day = n3
+				else
+					month = n1
+					day = n2
+					year = n3
+					if d3 == 2 then
+						if year >= 50 then year += 1900 else year += 2000 end
+					end
+				end
+				has_year = true
+				has_month = true
+				has_day = true
+				continue
+			end
+			// Plain number: day or year
+			p = p1
+			if not has_day and d1 <= 2 and n1 >= 1 and n1 <= 31 and (not has_year or has_month) then
+				day = n1
+				has_day = true
+			elseif not has_year then
+				year = n1
+				if d1 == 2 then
+					if year >= 50 then year += 1900 else year += 2000 end
+				end
+				has_year = true
+			else
+				return core.VAL_NAN
+			end
+			continue
+		end
+		return core.VAL_NAN
+	end
+
+	if not has_year or not has_month or not has_day then
+		return core.VAL_NAN
+	end
+	if month < 1 or month > 12 then
+		return core.VAL_NAN
+	end
+	if day < 1 or day > days_in_month(year as i64, month - 1) then
+		return core.VAL_NAN
+	end
+	local df = make_day(rt.f64_from_i64(year as i64), rt.f64_from_i64((month - 1) as i64), rt.f64_from_i64(day as i64))
+	local tf = make_time(rt.f64_from_i64(hour as i64), rt.f64_from_i64((min - tz_min) as i64), rt.f64_from_i64(sec as i64), rt.f64_from_i64(ms as i64))
+	return time_clip(make_date(df, tf))
+end
+
 export function date_parse(s: *core.JsString): u64
 	local st: u32 = 0
 	local en: u32 = s.len
@@ -367,17 +753,19 @@ export function date_parse(s: *core.JsString): u64
 		return core.VAL_NAN
 	end
 
-	// ISO-8601: [+-]YYYYYY or YYYY, optional -MM, -DD, T HH:mm[:ss[.sss]] [Z | +-HH:mm]
+	// Check if input is an ISO-8601 date string:
+	//   [+-]YYYYYY... or YYYY followed by EOF / '-' / 'T'
 	local p = st
 	local year: i32 = 0
 	local c0 = core.str_code_unit(s, p)
+	local is_iso = false
 	if c0 == 0x2B or c0 == 0x2D then
-		p += 1
-		local y6, ok6 = _read_ndig(s, p, 6)
+		local y6, ok6 = _read_ndig(s, p + 1, 6)
 		if not ok6 then
 			return core.VAL_NAN
 		end
-		p += 6
+		is_iso = true
+		p += 7
 		if c0 == 0x2D then
 			if y6 == 0 then
 				return core.VAL_NAN // -000000 is invalid per ECMA-262
@@ -388,11 +776,18 @@ export function date_parse(s: *core.JsString): u64
 		end
 	else
 		local y4, ok4 = _read_ndig(s, p, 4)
-		if not ok4 then
-			return core.VAL_NAN
+		if ok4 then
+			local p4 = p + 4
+			if p4 == en or core.str_code_unit(s, p4) == 0x2D or core.str_code_unit(s, p4) == 0x54 then
+				is_iso = true
+				p = p4
+				year = y4
+			end
 		end
-		p += 4
-		year = y4
+	end
+
+	if not is_iso then
+		return _date_parse_legacy(s, st, en)
 	end
 
 	local month: i32 = 1
@@ -414,7 +809,7 @@ export function date_parse(s: *core.JsString): u64
 		if p < en and core.str_code_unit(s, p) == 0x2D then
 			p += 1
 			local d2, okd = _read_ndig(s, p, 2)
-			if not okd or d2 < 1 or d2 > 31 then
+			if not okd or d2 < 1 or d2 > days_in_month(year as i64, month - 1) then
 				return core.VAL_NAN
 			end
 			day = d2

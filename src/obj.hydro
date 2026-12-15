@@ -2333,55 +2333,13 @@ export function val_to_boolean(v: u64): bool
 	return true // Symbol and Object are always truthy
 end
 
-export function val_to_primitive(vm: *core.VmState, v: u64, hint: u32): u64
-	if not core.val_is_obj(v) then
-		return v
-	end
-	local obj = core.val_as_obj(v)
+export function ordinary_to_primitive(vm: *core.VmState, obj: *core.JsObject, hint: u32): u64
+	local v = core.val_from_obj(obj)
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, v)
-
-	// 1. Check @@toPrimitive exotic method
-	local sym_tp = core.val_from_sym(vm.wks[core.WKS_TO_PRIMITIVE as u64])
-	local exotic = obj_get(vm, obj, sym_tp, v)
-	if exotic == core.VAL_EXCEPTION then
-		core.gc_root_restore(vm, mark)
-		return core.VAL_EXCEPTION
-	end
-	if exotic ~= core.VAL_UNDEFINED and exotic ~= core.VAL_NULL then
-		if not val_is_callable(exotic) then
-			core.gc_root_restore(vm, mark)
-			return throw_type_error(vm, "@@toPrimitive is not callable")
-		end
-		core.gc_root_push(vm, exotic)
-		local hstr: *const u8 = "default"
-		if hint == HINT_NUMBER then hstr = "number"
-		elseif hint == HINT_STRING then hstr = "string"
-		end
-		local harg = core.val_from_str(core.str_intern_cstr(vm, hstr))
-		local res = core.vm_call(vm, exotic, v, &harg, 1)
-		core.gc_root_restore(vm, mark)
-		if res == core.VAL_EXCEPTION then
-			return core.VAL_EXCEPTION
-		end
-		if core.val_is_obj(res) then
-			return throw_type_error(vm, "@@toPrimitive returned an object")
-		end
-		return res
-	end
-
-	// 2. OrdinaryToPrimitive
-	local eff_hint = hint
-	if eff_hint == HINT_DEFAULT then
-		if obj.gc.aux == core.CLS_DATE then
-			eff_hint = HINT_STRING
-		else
-			eff_hint = HINT_NUMBER
-		end
-	end
 	local first_m: *const u8 = "valueOf"
 	local second_m: *const u8 = "toString"
-	if eff_hint == HINT_STRING then
+	if hint == HINT_STRING then
 		first_m = "toString"
 		second_m = "valueOf"
 	end
@@ -2422,6 +2380,53 @@ export function val_to_primitive(vm: *core.VmState, v: u64, hint: u32): u64
 
 	core.gc_root_restore(vm, mark)
 	return throw_type_error(vm, "Cannot convert object to primitive value")
+end
+
+export function val_to_primitive(vm: *core.VmState, v: u64, hint: u32): u64
+	if not core.val_is_obj(v) then
+		return v
+	end
+	local obj = core.val_as_obj(v)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, v)
+
+	// 1. Check @@toPrimitive exotic method
+	local sym_tp = core.val_from_sym(vm.wks[core.WKS_TO_PRIMITIVE as u64])
+	local exotic = obj_get(vm, obj, sym_tp, v)
+	if exotic == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if exotic ~= core.VAL_UNDEFINED and exotic ~= core.VAL_NULL then
+		if not val_is_callable(exotic) then
+			core.gc_root_restore(vm, mark)
+			return throw_type_error(vm, "@@toPrimitive is not callable")
+		end
+		core.gc_root_push(vm, exotic)
+		local hstr: *const u8 = "default"
+		if hint == HINT_NUMBER then hstr = "number"
+		elseif hint == HINT_STRING then hstr = "string"
+		end
+		local harg = core.val_from_str(core.str_intern_cstr(vm, hstr))
+		local res = core.vm_call(vm, exotic, v, &harg, 1)
+		core.gc_root_restore(vm, mark)
+		if res == core.VAL_EXCEPTION then
+			return core.VAL_EXCEPTION
+		end
+		if core.val_is_obj(res) then
+			return throw_type_error(vm, "@@toPrimitive returned an object")
+		end
+		return res
+	end
+
+	// 2. OrdinaryToPrimitive (default hint -> "number"; Date uses Date.prototype[@@toPrimitive])
+	local eff_hint = hint
+	if eff_hint == HINT_DEFAULT then
+		eff_hint = HINT_NUMBER
+	end
+	local res = ordinary_to_primitive(vm, obj, eff_hint)
+	core.gc_root_restore(vm, mark)
+	return res
 end
 
 export function val_to_number_bits(vm: *core.VmState, v: u64): (u64, bool)
