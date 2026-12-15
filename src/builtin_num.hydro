@@ -933,6 +933,24 @@ function _math_pow_bits(base: u64, exp: u64): u64
 		return mag
 	end
 
+	// Exact integer exponent fast path (e.g. Math.pow(2, 53) == 9007199254740992)
+	local tr_e = rt.f64_trunc(exp)
+	if rt.f64_cmp_eq(tr_e, exp) and rt.f64_cmp_ge(exp, 0) and rt.f64_cmp_le(exp, 0x408FF80000000000) then
+		local ei = rt.f64_to_i64(exp) as u64
+		local res: u64 = 0x3FF0000000000000 // 1.0
+		local cur: u64 = base
+		while ei > 0 do
+			if (ei & 1) ~= 0 then
+				res = rt.f64_mul(res, cur)
+			end
+			ei >>= 1
+			if ei > 0 then
+				cur = rt.f64_mul(cur, cur)
+			end
+		end
+		return res
+	end
+
 	return rt.f64_pow(base, exp)
 end
 

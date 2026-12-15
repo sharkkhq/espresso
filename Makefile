@@ -41,7 +41,7 @@ ESPRESSO_ASM := \
 	espresso/vm.asm \
 	espresso/jit.asm
 
-ESPRESSO_DEPS := espresso/lib.asm espresso/rt.asm espresso/vm_fast.asm espresso/jit_tramp.asm $(ESPRESSO_ASM)
+ESPRESSO_DEPS := espresso/lib.asm espresso/rt.asm espresso/vm_fast.asm espresso/jit_tramp.asm espresso/uprops.asm $(ESPRESSO_ASM)
 
 .PHONY: all hydro cli check test test-m0 test-m0-arm64 test-conformance test-conformance-arm64 exe clean
 
@@ -67,7 +67,7 @@ espresso/lexer.asm: src/lexer.hydro espresso/core.asm
 espresso/parser.asm: src/parser.hydro espresso/core.asm espresso/lexer.asm
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/regex.asm: src/regex.hydro espresso/core.asm espresso/str.asm
+espresso/regex.asm: src/regex.hydro espresso/core.asm espresso/str.asm espresso/uprops.asm
 	$(HYDRO) compile -t portable $< -o $@
 
 espresso/date.asm: src/date.hydro espresso/core.asm espresso/str.asm

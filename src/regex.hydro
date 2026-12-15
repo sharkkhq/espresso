@@ -8,6 +8,7 @@ module_version 1, 0, 0
 
 import "espresso/core.asm" as core
 import "espresso/str.asm" as jstr
+import "espresso/uprops.asm" as uprops
 import "std/mem.asm" as mem
 import "std/regex.asm" as stdre
 
@@ -55,6 +56,7 @@ const ROP_EOF:         u8 = 29  // exact end of input (for lookbehind)
 const ROP_CP:          u8 = 30  // u32 Unicode code point (/u, /v)
 const ROP_CP_CI:       u8 = 31  // u32 folded Unicode code point (/u, /v)
 const ROP_NAMED_BACKREF: u8 = 32 // u32 representative group_idx (resolves participating duplicate named group)
+const ROP_FAIL:        u8 = 33  // unconditional backtrack (e.g. impossible {2^53} min)
 
 export struct CharRange
 	lo: u32
@@ -122,6 +124,7 @@ struct ReCompiler
 	vm:               *core.VmState
 	re:               *JsRegExpData
 	pat:              *core.JsString
+	uprop_blob:       *const u8
 	pos:              u32
 	err:              u32
 	flags:            u32
@@ -129,6 +132,8 @@ struct ReCompiler
 	total_grps:       u32
 	depth:            u32
 	has_named_groups: u32
+	uprop_len:        u32
+	in_lookbehind:    u32
 end
 
 struct _PreScope
@@ -186,6 +191,12 @@ function _fold_char(cu: u16): u16
 end
 
 function _fold_cp(cp: u32): u32
+	if cp == 0x1FD3 then return 0x0390 end
+	if cp == 0x1FE3 then return 0x03B0 end
+	if cp == 0xFB06 then return 0xFB05 end
+	if cp == 0x017F then return 0x0073 end
+	if cp == 0x212A then return 0x006B end
+	if cp == 0x1E9E then return 0x00DF end
 	if cp <= 0xFFFF then
 		return _fold_char(cp as u16) as u32
 	end
@@ -202,6 +213,18 @@ function _decode_cp(input: *core.JsString, pos: u32, is_u: bool): (u32, u32)
 		end
 	end
 	return c0, 1
+end
+
+function _decode_cp_prev(input: *core.JsString, pos: u32, is_u: bool): (u32, u32)
+	local c1 = core.str_code_unit(input, pos - 1) as u32
+	if is_u and c1 >= 0xDC00 and c1 <= 0xDFFF and pos >= 2 then
+		local c0 = core.str_code_unit(input, pos - 2) as u32
+		if c0 >= 0xD800 and c0 <= 0xDBFF then
+			local cp: u32 = 0x10000 + ((c0 - 0xD800) << 10) + (c1 - 0xDC00)
+			return cp, 2
+		end
+	end
+	return c1, 1
 end
 
 function _next_pat_cp(rc: *ReCompiler): u32
@@ -340,58 +363,6 @@ function _alloc_cclass(rc: *ReCompiler): u32
 	return idx
 end
 
-// ---- Unicode Property Escape IDs (\p{...} / \P{...}) ----
-const UPROP_ANY:       u32 = 1
-const UPROP_ASCII:     u32 = 2
-const UPROP_ASCII_HEX: u32 = 3
-const UPROP_L:         u32 = 4
-const UPROP_LU:        u32 = 5
-const UPROP_LL:        u32 = 6
-const UPROP_LT:        u32 = 7
-const UPROP_LM:        u32 = 8
-const UPROP_LO:        u32 = 9
-const UPROP_M:         u32 = 10
-const UPROP_MN:        u32 = 11
-const UPROP_MC:        u32 = 12
-const UPROP_ME:        u32 = 13
-const UPROP_N:         u32 = 14
-const UPROP_ND:        u32 = 15
-const UPROP_P:         u32 = 16
-const UPROP_S:         u32 = 17
-const UPROP_Z:         u32 = 18
-const UPROP_ZS:        u32 = 19
-const UPROP_C:         u32 = 20
-const UPROP_WS:        u32 = 21
-const UPROP_ALPHA:     u32 = 22
-const UPROP_ID_START:  u32 = 23
-const UPROP_ID_CONT:   u32 = 24
-const UPROP_EMOJI:     u32 = 25
-const UPROP_LC:        u32 = 26
-const UPROP_NL:        u32 = 27
-const UPROP_NO:        u32 = 28
-const UPROP_PC:        u32 = 29
-const UPROP_PD:        u32 = 30
-const UPROP_PS:        u32 = 31
-const UPROP_PE:        u32 = 32
-const UPROP_PI:        u32 = 33
-const UPROP_PF:        u32 = 34
-const UPROP_PO:        u32 = 35
-const UPROP_SM:        u32 = 36
-const UPROP_SC:        u32 = 37
-const UPROP_SK:        u32 = 38
-const UPROP_SO:        u32 = 39
-const UPROP_ZL:        u32 = 40
-const UPROP_ZP:        u32 = 41
-const UPROP_CC:        u32 = 42
-const UPROP_CF:        u32 = 43
-const UPROP_CS:        u32 = 44
-const UPROP_CO:        u32 = 45
-const UPROP_CN:        u32 = 46
-const UPROP_HEX:       u32 = 47
-const UPROP_LOWER:     u32 = 48
-const UPROP_UPPER:     u32 = 49
-const UPROP_ASSIGNED:  u32 = 50
-
 function _cc_sort_and_merge(cc: *CharClass)
 	if cc.len <= 1 then
 		return
@@ -435,989 +406,246 @@ function _cc_sort_and_merge(cc: *CharClass)
 	cc.len = out
 end
 
-function _cc_add_complement(vm: *core.VmState, cc: *CharClass, ranges: *CharRange, count: u32): bool
-	local cur: u32 = 0
-	for i in 0 ..< (count as u64) do
-		local lo = ranges[i].lo
-		local hi = ranges[i].hi
-		if lo > cur then
-			if not _cc_add_range(vm, cc, cur, lo - 1) then
+function _read_uleb128(blob: *const u8, pos: u32, blen: u32): (u32, u32)
+	local val: u32 = 0
+	local shift: u32 = 0
+	local p = pos
+	while p < blen do
+		local b = blob[p as u64] as u32
+		p += 1
+		val |= (b & 0x7F) << shift
+		if (b & 0x80) == 0 then
+			break
+		end
+		shift += 7
+	end
+	return val, p
+end
+
+function _uprop_blob_has_cp(blob: *const u8, blen: u32, cp: u32): bool
+	local pos: u32 = 0
+	local cur_hi: u32 = 0
+	while pos < blen do
+		local dlo, p1 = _read_uleb128(blob, pos, blen)
+		local sp, p2 = _read_uleb128(blob, p1, blen)
+		pos = p2
+		local lo = cur_hi + dlo
+		local hi = lo + sp
+		cur_hi = hi
+		if cp < lo then
+			return false
+		end
+		if cp <= hi then
+			return true
+		end
+	end
+	return false
+end
+
+function _is_unicode_id_start(cp: u32): bool
+	local blob, blen = uprops.uprop_lookup("ID_Start", 8)
+	if (blob as u64) == 0 then
+		return false
+	end
+	return _uprop_blob_has_cp(blob, blen, cp)
+end
+
+function _is_unicode_id_cont(cp: u32): bool
+	local blob, blen = uprops.uprop_lookup("ID_Continue", 11)
+	if (blob as u64) == 0 then
+		return false
+	end
+	return _uprop_blob_has_cp(blob, blen, cp)
+end
+
+function _add_unicode_prop_to_cc(vm: *core.VmState, cc: *CharClass, blob: *const u8, blen: u32, negated: bool): bool
+	local pos: u32 = 0
+	local cur_hi: u32 = 0
+	if not negated then
+		while pos < blen do
+			local dlo, p1 = _read_uleb128(blob, pos, blen)
+			local sp, p2 = _read_uleb128(blob, p1, blen)
+			pos = p2
+			local lo = cur_hi + dlo
+			local hi = lo + sp
+			cur_hi = hi
+			if not _cc_add_range(vm, cc, lo, hi) then
+				return false
+			end
+		end
+		return true
+	end
+	local prev: u32 = 0
+	while pos < blen do
+		local dlo, p1 = _read_uleb128(blob, pos, blen)
+		local sp, p2 = _read_uleb128(blob, p1, blen)
+		pos = p2
+		local lo = cur_hi + dlo
+		local hi = lo + sp
+		cur_hi = hi
+		if lo > prev then
+			if not _cc_add_range(vm, cc, prev, lo - 1) then
 				return false
 			end
 		end
 		if hi >= 0x10FFFF then
-			cur = 0x110000
-			break
-		end
-		if hi + 1 > cur then
-			cur = hi + 1
+			prev = 0x110000
+		else
+			prev = hi + 1
 		end
 	end
-	if cur <= 0x10FFFF then
-		if not _cc_add_range(vm, cc, cur, 0x10FFFF) then
+	if prev <= 0x10FFFF then
+		if not _cc_add_range(vm, cc, prev, 0x10FFFF) then
 			return false
 		end
 	end
 	return true
 end
 
-function _pat_slice_eq(pat: *core.JsString, start: u32, slen: u32, lit: *const u8, llen: u32): bool
-	if slen ~= llen then
+function _is_id_start(cp: u32): bool
+	if cp == 0x24 or cp == 0x5F then
+		return true
+	end
+	if (cp >= 0x41 and cp <= 0x5A) or (cp >= 0x61 and cp <= 0x7A) then
+		return true
+	end
+	if cp < 0x80 then
 		return false
 	end
-	for i in 0 ..< (llen as u64) do
-		if core.str_code_unit(pat, start + (i as u32)) ~= (lit[i] as u16) then
-			return false
-		end
-	end
-	return true
+	return _is_unicode_id_start(cp)
 end
 
-function _pat_slice_starts_with(pat: *core.JsString, start: u32, slen: u32, lit: *const u8, llen: u32): bool
-	if slen < llen then
+function _is_id_cont(cp: u32): bool
+	if cp == 0x24 or cp == 0x5F or cp == 0x200C or cp == 0x200D then
+		return true
+	end
+	if (cp >= 0x41 and cp <= 0x5A) or (cp >= 0x61 and cp <= 0x7A) or (cp >= 0x30 and cp <= 0x39) then
+		return true
+	end
+	if cp < 0x80 then
 		return false
 	end
-	for i in 0 ..< (llen as u64) do
-		if core.str_code_unit(pat, start + (i as u32)) ~= (lit[i] as u16) then
-			return false
-		end
+	return _is_unicode_id_cont(cp)
+end
+
+// Decode and validate ECMA-262 RegExpIdentifierName inside (?<name>...) or \k<name>
+function _parse_group_name(vm: *core.VmState, pat: *core.JsString, start: u32, end_pos: u32): (*core.JsString, bool)
+	if start >= end_pos then
+		return 0 as *core.JsString, false
 	end
-	return true
-end
-
-function _lookup_uprop_id(pat: *core.JsString, start: u32, slen: u32): u32
-	local s = start
-	local n = slen
-	local had_gc = false
-	if _pat_slice_starts_with(pat, s, n, "General_Category=", 17) then
-		s += 17
-		n -= 17
-		had_gc = true
-	elseif _pat_slice_starts_with(pat, s, n, "gc=", 3) then
-		s += 3
-		n -= 3
-		had_gc = true
+	local cap: u32 = (end_pos - start) + 4
+	local buf = core.raw_alloc(vm, (cap as u64) * 2) as *u16
+	if (buf as u64) == 0 then
+		return 0 as *core.JsString, false
 	end
-	if n == 0 then
-		return 0
-	end
-	if not had_gc then
-		if _pat_slice_eq(pat, s, n, "Any", 3) then return UPROP_ANY
-		elseif _pat_slice_eq(pat, s, n, "ASCII", 5) then return UPROP_ASCII
-		elseif _pat_slice_eq(pat, s, n, "ASCII_Hex_Digit", 15) or _pat_slice_eq(pat, s, n, "AHex", 4) then return UPROP_ASCII_HEX
-		elseif _pat_slice_eq(pat, s, n, "White_Space", 11) or _pat_slice_eq(pat, s, n, "space", 5) then return UPROP_WS
-		elseif _pat_slice_eq(pat, s, n, "Alphabetic", 10) or _pat_slice_eq(pat, s, n, "Alpha", 5) then return UPROP_ALPHA
-		elseif _pat_slice_eq(pat, s, n, "ID_Start", 8) or _pat_slice_eq(pat, s, n, "IDS", 3) then return UPROP_ID_START
-		elseif _pat_slice_eq(pat, s, n, "ID_Continue", 11) or _pat_slice_eq(pat, s, n, "IDC", 3) then return UPROP_ID_CONT
-		elseif _pat_slice_eq(pat, s, n, "Emoji", 5) then return UPROP_EMOJI
-		elseif _pat_slice_eq(pat, s, n, "Hex_Digit", 9) or _pat_slice_eq(pat, s, n, "Hex", 3) then return UPROP_HEX
-		elseif _pat_slice_eq(pat, s, n, "Lowercase", 9) or _pat_slice_eq(pat, s, n, "Lower", 5) then return UPROP_LOWER
-		elseif _pat_slice_eq(pat, s, n, "Uppercase", 9) or _pat_slice_eq(pat, s, n, "Upper", 5) then return UPROP_UPPER
-		elseif _pat_slice_eq(pat, s, n, "Assigned", 8) then return UPROP_ASSIGNED
-		end
-	end
-	if _pat_slice_eq(pat, s, n, "L", 1) or _pat_slice_eq(pat, s, n, "Letter", 6) then return UPROP_L
-	elseif _pat_slice_eq(pat, s, n, "LC", 2) or _pat_slice_eq(pat, s, n, "Cased_Letter", 12) then return UPROP_LC
-	elseif _pat_slice_eq(pat, s, n, "Lu", 2) or _pat_slice_eq(pat, s, n, "Uppercase_Letter", 16) then return UPROP_LU
-	elseif _pat_slice_eq(pat, s, n, "Ll", 2) or _pat_slice_eq(pat, s, n, "Lowercase_Letter", 16) then return UPROP_LL
-	elseif _pat_slice_eq(pat, s, n, "Lt", 2) or _pat_slice_eq(pat, s, n, "Titlecase_Letter", 16) then return UPROP_LT
-	elseif _pat_slice_eq(pat, s, n, "Lm", 2) or _pat_slice_eq(pat, s, n, "Modifier_Letter", 15) then return UPROP_LM
-	elseif _pat_slice_eq(pat, s, n, "Lo", 2) or _pat_slice_eq(pat, s, n, "Other_Letter", 12) then return UPROP_LO
-	elseif _pat_slice_eq(pat, s, n, "M", 1) or _pat_slice_eq(pat, s, n, "Mark", 4) then return UPROP_M
-	elseif _pat_slice_eq(pat, s, n, "Mn", 2) or _pat_slice_eq(pat, s, n, "Nonspacing_Mark", 15) then return UPROP_MN
-	elseif _pat_slice_eq(pat, s, n, "Mc", 2) or _pat_slice_eq(pat, s, n, "Spacing_Mark", 12) then return UPROP_MC
-	elseif _pat_slice_eq(pat, s, n, "Me", 2) or _pat_slice_eq(pat, s, n, "Enclosing_Mark", 14) then return UPROP_ME
-	elseif _pat_slice_eq(pat, s, n, "N", 1) or _pat_slice_eq(pat, s, n, "Number", 6) then return UPROP_N
-	elseif _pat_slice_eq(pat, s, n, "Nd", 2) or _pat_slice_eq(pat, s, n, "Decimal_Number", 14) or _pat_slice_eq(pat, s, n, "digit", 5) then return UPROP_ND
-	elseif _pat_slice_eq(pat, s, n, "Nl", 2) or _pat_slice_eq(pat, s, n, "Letter_Number", 13) then return UPROP_NL
-	elseif _pat_slice_eq(pat, s, n, "No", 2) or _pat_slice_eq(pat, s, n, "Other_Number", 12) then return UPROP_NO
-	elseif _pat_slice_eq(pat, s, n, "P", 1) or _pat_slice_eq(pat, s, n, "Punctuation", 11) or _pat_slice_eq(pat, s, n, "punct", 5) then return UPROP_P
-	elseif _pat_slice_eq(pat, s, n, "Pc", 2) or _pat_slice_eq(pat, s, n, "Connector_Punctuation", 21) then return UPROP_PC
-	elseif _pat_slice_eq(pat, s, n, "Pd", 2) or _pat_slice_eq(pat, s, n, "Dash_Punctuation", 16) then return UPROP_PD
-	elseif _pat_slice_eq(pat, s, n, "Ps", 2) or _pat_slice_eq(pat, s, n, "Open_Punctuation", 16) then return UPROP_PS
-	elseif _pat_slice_eq(pat, s, n, "Pe", 2) or _pat_slice_eq(pat, s, n, "Close_Punctuation", 17) then return UPROP_PE
-	elseif _pat_slice_eq(pat, s, n, "Pi", 2) or _pat_slice_eq(pat, s, n, "Initial_Punctuation", 19) then return UPROP_PI
-	elseif _pat_slice_eq(pat, s, n, "Pf", 2) or _pat_slice_eq(pat, s, n, "Final_Punctuation", 17) then return UPROP_PF
-	elseif _pat_slice_eq(pat, s, n, "Po", 2) or _pat_slice_eq(pat, s, n, "Other_Punctuation", 17) then return UPROP_PO
-	elseif _pat_slice_eq(pat, s, n, "S", 1) or _pat_slice_eq(pat, s, n, "Symbol", 6) then return UPROP_S
-	elseif _pat_slice_eq(pat, s, n, "Sm", 2) or _pat_slice_eq(pat, s, n, "Math_Symbol", 11) then return UPROP_SM
-	elseif _pat_slice_eq(pat, s, n, "Sc", 2) or _pat_slice_eq(pat, s, n, "Currency_Symbol", 15) then return UPROP_SC
-	elseif _pat_slice_eq(pat, s, n, "Sk", 2) or _pat_slice_eq(pat, s, n, "Modifier_Symbol", 15) then return UPROP_SK
-	elseif _pat_slice_eq(pat, s, n, "So", 2) or _pat_slice_eq(pat, s, n, "Other_Symbol", 12) then return UPROP_SO
-	elseif _pat_slice_eq(pat, s, n, "Z", 1) or _pat_slice_eq(pat, s, n, "Separator", 9) then return UPROP_Z
-	elseif _pat_slice_eq(pat, s, n, "Zs", 2) or _pat_slice_eq(pat, s, n, "Space_Separator", 15) then return UPROP_ZS
-	elseif _pat_slice_eq(pat, s, n, "Zl", 2) or _pat_slice_eq(pat, s, n, "Line_Separator", 14) then return UPROP_ZL
-	elseif _pat_slice_eq(pat, s, n, "Zp", 2) or _pat_slice_eq(pat, s, n, "Paragraph_Separator", 19) then return UPROP_ZP
-	elseif _pat_slice_eq(pat, s, n, "C", 1) or _pat_slice_eq(pat, s, n, "Other", 5) then return UPROP_C
-	elseif _pat_slice_eq(pat, s, n, "Cc", 2) or _pat_slice_eq(pat, s, n, "Control", 7) or _pat_slice_eq(pat, s, n, "cntrl", 5) then return UPROP_CC
-	elseif _pat_slice_eq(pat, s, n, "Cf", 2) or _pat_slice_eq(pat, s, n, "Format", 6) then return UPROP_CF
-	elseif _pat_slice_eq(pat, s, n, "Cs", 2) or _pat_slice_eq(pat, s, n, "Surrogate", 9) then return UPROP_CS
-	elseif _pat_slice_eq(pat, s, n, "Co", 2) or _pat_slice_eq(pat, s, n, "Private_Use", 11) then return UPROP_CO
-	elseif _pat_slice_eq(pat, s, n, "Cn", 2) or _pat_slice_eq(pat, s, n, "Unassigned", 10) then return UPROP_CN
-	end
-	return 0
-end
-
-function _uprop_add_lu(vm: *core.VmState, cc: *CharClass)
-	_cc_add_range(vm, cc, 0x0041, 0x005A) // A-Z
-	_cc_add_range(vm, cc, 0x00C0, 0x00D6) // Latin-1 Upper
-	_cc_add_range(vm, cc, 0x00D8, 0x00DE)
-	// Latin Extended-A/B uppercase (even codepoints in 0x100..0x136, etc.)
-	_cc_add_range(vm, cc, 0x0100, 0x0100)
-	_cc_add_range(vm, cc, 0x0102, 0x0102)
-	_cc_add_range(vm, cc, 0x0104, 0x0104)
-	_cc_add_range(vm, cc, 0x0106, 0x0106)
-	_cc_add_range(vm, cc, 0x010C, 0x010C)
-	_cc_add_range(vm, cc, 0x010E, 0x010E)
-	_cc_add_range(vm, cc, 0x0110, 0x0110)
-	_cc_add_range(vm, cc, 0x0112, 0x0112)
-	_cc_add_range(vm, cc, 0x0118, 0x0118)
-	_cc_add_range(vm, cc, 0x011A, 0x011A)
-	_cc_add_range(vm, cc, 0x011E, 0x011E)
-	_cc_add_range(vm, cc, 0x0130, 0x0130)
-	_cc_add_range(vm, cc, 0x0141, 0x0141)
-	_cc_add_range(vm, cc, 0x0143, 0x0143)
-	_cc_add_range(vm, cc, 0x0152, 0x0152)
-	_cc_add_range(vm, cc, 0x0158, 0x0158)
-	_cc_add_range(vm, cc, 0x015A, 0x015A)
-	_cc_add_range(vm, cc, 0x015E, 0x015E)
-	_cc_add_range(vm, cc, 0x0160, 0x0160)
-	_cc_add_range(vm, cc, 0x0178, 0x0179)
-	_cc_add_range(vm, cc, 0x017B, 0x017B)
-	_cc_add_range(vm, cc, 0x017D, 0x017D)
-	// Greek & Coptic Upper
-	_cc_add_range(vm, cc, 0x0386, 0x0386)
-	_cc_add_range(vm, cc, 0x0388, 0x038A)
-	_cc_add_range(vm, cc, 0x038C, 0x038C)
-	_cc_add_range(vm, cc, 0x038E, 0x038F)
-	_cc_add_range(vm, cc, 0x0391, 0x03A1)
-	_cc_add_range(vm, cc, 0x03A3, 0x03AB)
-	// Cyrillic Upper
-	_cc_add_range(vm, cc, 0x0400, 0x042F)
-	// Fullwidth Upper
-	_cc_add_range(vm, cc, 0xFF21, 0xFF3A)
-end
-
-function _uprop_add_ll(vm: *core.VmState, cc: *CharClass)
-	_cc_add_range(vm, cc, 0x0061, 0x007A) // a-z
-	_cc_add_range(vm, cc, 0x00B5, 0x00B5) // micro
-	_cc_add_range(vm, cc, 0x00DF, 0x00F6) // Latin-1 Lower
-	_cc_add_range(vm, cc, 0x00F8, 0x00FF)
-	// Latin Extended-A/B lowercase
-	_cc_add_range(vm, cc, 0x0101, 0x0101)
-	_cc_add_range(vm, cc, 0x0103, 0x0103)
-	_cc_add_range(vm, cc, 0x0105, 0x0105)
-	_cc_add_range(vm, cc, 0x0107, 0x0107)
-	_cc_add_range(vm, cc, 0x010D, 0x010D)
-	_cc_add_range(vm, cc, 0x010F, 0x010F)
-	_cc_add_range(vm, cc, 0x0111, 0x0111)
-	_cc_add_range(vm, cc, 0x0113, 0x0113)
-	_cc_add_range(vm, cc, 0x0119, 0x0119)
-	_cc_add_range(vm, cc, 0x011B, 0x011B)
-	_cc_add_range(vm, cc, 0x011F, 0x011F)
-	_cc_add_range(vm, cc, 0x0131, 0x0131)
-	_cc_add_range(vm, cc, 0x0142, 0x0142)
-	_cc_add_range(vm, cc, 0x0144, 0x0144)
-	_cc_add_range(vm, cc, 0x0153, 0x0153)
-	_cc_add_range(vm, cc, 0x0159, 0x0159)
-	_cc_add_range(vm, cc, 0x015B, 0x015B)
-	_cc_add_range(vm, cc, 0x015F, 0x015F)
-	_cc_add_range(vm, cc, 0x0161, 0x0161)
-	_cc_add_range(vm, cc, 0x017A, 0x017A)
-	_cc_add_range(vm, cc, 0x017C, 0x017C)
-	_cc_add_range(vm, cc, 0x017E, 0x017F)
-	// Greek & Coptic Lower
-	_cc_add_range(vm, cc, 0x03AC, 0x03CE)
-	// Cyrillic Lower
-	_cc_add_range(vm, cc, 0x0430, 0x045F)
-	// Fullwidth Lower
-	_cc_add_range(vm, cc, 0xFF41, 0xFF5A)
-end
-
-function _uprop_add_lt(vm: *core.VmState, cc: *CharClass)
-	_cc_add_range(vm, cc, 0x01C5, 0x01C5)
-	_cc_add_range(vm, cc, 0x01C8, 0x01C8)
-	_cc_add_range(vm, cc, 0x01CB, 0x01CB)
-	_cc_add_range(vm, cc, 0x01F2, 0x01F2)
-	_cc_add_range(vm, cc, 0x1F88, 0x1F8F)
-	_cc_add_range(vm, cc, 0x1F98, 0x1F9F)
-	_cc_add_range(vm, cc, 0x1FA8, 0x1FAF)
-	_cc_add_range(vm, cc, 0x1FBC, 0x1FBC)
-	_cc_add_range(vm, cc, 0x1FCC, 0x1FCC)
-	_cc_add_range(vm, cc, 0x1FFC, 0x1FFC)
-end
-
-function _uprop_add_lm(vm: *core.VmState, cc: *CharClass)
-	_cc_add_range(vm, cc, 0x02B0, 0x02C1)
-	_cc_add_range(vm, cc, 0x02C6, 0x02D1)
-	_cc_add_range(vm, cc, 0x02E0, 0x02E4)
-	_cc_add_range(vm, cc, 0x3005, 0x3005)
-	_cc_add_range(vm, cc, 0x3031, 0x3035)
-	_cc_add_range(vm, cc, 0x309D, 0x309E)
-	_cc_add_range(vm, cc, 0x30FC, 0x30FE)
-end
-
-function _uprop_add_lo(vm: *core.VmState, cc: *CharClass)
-	_cc_add_range(vm, cc, 0x00AA, 0x00AA)
-	_cc_add_range(vm, cc, 0x00BA, 0x00BA)
-	_cc_add_range(vm, cc, 0x05D0, 0x05EA) // Hebrew
-	_cc_add_range(vm, cc, 0x0620, 0x064A) // Arabic
-	_cc_add_range(vm, cc, 0x066E, 0x066F)
-	_cc_add_range(vm, cc, 0x0671, 0x06D3)
-	_cc_add_range(vm, cc, 0x0904, 0x0939) // Devanagari
-	_cc_add_range(vm, cc, 0x0E01, 0x0E30) // Thai
-	_cc_add_range(vm, cc, 0x1100, 0x11FF) // Hangul Jamo
-	_cc_add_range(vm, cc, 0x3041, 0x3096) // Hiragana
-	_cc_add_range(vm, cc, 0x30A1, 0x30FA) // Katakana
-	_cc_add_range(vm, cc, 0x3400, 0x4DBF) // CJK Ext A
-	_cc_add_range(vm, cc, 0x4E00, 0x9FFF) // CJK Unified
-	_cc_add_range(vm, cc, 0xAC00, 0xD7A3) // Hangul Syllables
-	_cc_add_range(vm, cc, 0xF900, 0xFAFF) // CJK Compatibility
-	_cc_add_range(vm, cc, 0x20000, 0x2A6DF) // CJK Ext B
-end
-
-function _uprop_add_letter(vm: *core.VmState, cc: *CharClass)
-	_uprop_add_lu(vm, cc)
-	_uprop_add_ll(vm, cc)
-	_uprop_add_lt(vm, cc)
-	_uprop_add_lm(vm, cc)
-	_uprop_add_lo(vm, cc)
-	// Full Latin Extended-A/B & Greek/Cyrillic letter blocks
-	_cc_add_range(vm, cc, 0x0100, 0x024F)
-	_cc_add_range(vm, cc, 0x1E00, 0x1EFF)
-end
-
-function _uprop_add_mn(vm: *core.VmState, cc: *CharClass)
-	_cc_add_range(vm, cc, 0x0300, 0x036F) // Combining Diacritical Marks
-	_cc_add_range(vm, cc, 0x0483, 0x0487)
-	_cc_add_range(vm, cc, 0x0591, 0x05BD)
-	_cc_add_range(vm, cc, 0x064B, 0x065F)
-	_cc_add_range(vm, cc, 0x0670, 0x0670)
-	_cc_add_range(vm, cc, 0x1AB0, 0x1AFF)
-	_cc_add_range(vm, cc, 0x1DC0, 0x1DFF)
-	_cc_add_range(vm, cc, 0x20D0, 0x20DC)
-	_cc_add_range(vm, cc, 0xFE00, 0xFE0F)
-	_cc_add_range(vm, cc, 0xFE20, 0xFE2F)
-end
-
-function _uprop_add_mc(vm: *core.VmState, cc: *CharClass)
-	_cc_add_range(vm, cc, 0x0903, 0x0903)
-	_cc_add_range(vm, cc, 0x093E, 0x0940)
-	_cc_add_range(vm, cc, 0x0949, 0x094C)
-	_cc_add_range(vm, cc, 0x1D165, 0x1D166)
-end
-
-function _uprop_add_me(vm: *core.VmState, cc: *CharClass)
-	_cc_add_range(vm, cc, 0x0488, 0x0489)
-	_cc_add_range(vm, cc, 0x20DD, 0x20E0)
-	_cc_add_range(vm, cc, 0x20E2, 0x20E4)
-end
-
-function _uprop_add_nd(vm: *core.VmState, cc: *CharClass)
-	_cc_add_range(vm, cc, 0x0030, 0x0039) // ASCII 0-9
-	_cc_add_range(vm, cc, 0x0660, 0x0669) // Arabic-Indic
-	_cc_add_range(vm, cc, 0x06F0, 0x06F9) // Extended Arabic-Indic
-	_cc_add_range(vm, cc, 0x0966, 0x096F) // Devanagari
-	_cc_add_range(vm, cc, 0x0E50, 0x0E59) // Thai
-	_cc_add_range(vm, cc, 0xFF10, 0xFF19) // Fullwidth 0-9
-	_cc_add_range(vm, cc, 0x1D7CE, 0x1D7FF) // Math digits
-end
-
-function _uprop_add_positive(vm: *core.VmState, cc: *CharClass, prop_id: u32)
-	if prop_id == UPROP_ANY then
-		_cc_add_range(vm, cc, 0, 0x10FFFF)
-	elseif prop_id == UPROP_ASCII then
-		_cc_add_range(vm, cc, 0, 0x7F)
-	elseif prop_id == UPROP_ASCII_HEX then
-		_cc_add_range(vm, cc, 0x30, 0x39)
-		_cc_add_range(vm, cc, 0x41, 0x46)
-		_cc_add_range(vm, cc, 0x61, 0x66)
-	elseif prop_id == UPROP_L then
-		_uprop_add_letter(vm, cc)
-	elseif prop_id == UPROP_LU then
-		_uprop_add_lu(vm, cc)
-	elseif prop_id == UPROP_LL then
-		_uprop_add_ll(vm, cc)
-	elseif prop_id == UPROP_LT then
-		_uprop_add_lt(vm, cc)
-	elseif prop_id == UPROP_LM then
-		_uprop_add_lm(vm, cc)
-	elseif prop_id == UPROP_LO then
-		_uprop_add_lo(vm, cc)
-	elseif prop_id == UPROP_M then
-		_uprop_add_mn(vm, cc)
-		_uprop_add_mc(vm, cc)
-		_uprop_add_me(vm, cc)
-	elseif prop_id == UPROP_MN then
-		_uprop_add_mn(vm, cc)
-	elseif prop_id == UPROP_MC then
-		_uprop_add_mc(vm, cc)
-	elseif prop_id == UPROP_ME then
-		_uprop_add_me(vm, cc)
-	elseif prop_id == UPROP_ND then
-		_uprop_add_nd(vm, cc)
-	elseif prop_id == UPROP_N then
-		_uprop_add_positive(vm, cc, UPROP_ND)
-		_uprop_add_positive(vm, cc, UPROP_NL)
-		_uprop_add_positive(vm, cc, UPROP_NO)
-	elseif prop_id == UPROP_P then
-		_uprop_add_positive(vm, cc, UPROP_PC)
-		_uprop_add_positive(vm, cc, UPROP_PD)
-		_uprop_add_positive(vm, cc, UPROP_PS)
-		_uprop_add_positive(vm, cc, UPROP_PE)
-		_uprop_add_positive(vm, cc, UPROP_PI)
-		_uprop_add_positive(vm, cc, UPROP_PF)
-		_uprop_add_positive(vm, cc, UPROP_PO)
-	elseif prop_id == UPROP_S then
-		_uprop_add_positive(vm, cc, UPROP_SM)
-		_uprop_add_positive(vm, cc, UPROP_SC)
-		_uprop_add_positive(vm, cc, UPROP_SK)
-		_uprop_add_positive(vm, cc, UPROP_SO)
-	elseif prop_id == UPROP_ZS then
-		_cc_add_range(vm, cc, 0x0020, 0x0020)
-		_cc_add_range(vm, cc, 0x00A0, 0x00A0)
-		_cc_add_range(vm, cc, 0x1680, 0x1680)
-		_cc_add_range(vm, cc, 0x2000, 0x200A)
-		_cc_add_range(vm, cc, 0x202F, 0x202F)
-		_cc_add_range(vm, cc, 0x205F, 0x205F)
-		_cc_add_range(vm, cc, 0x3000, 0x3000)
-	elseif prop_id == UPROP_Z then
-		_uprop_add_positive(vm, cc, UPROP_ZS)
-		_uprop_add_positive(vm, cc, UPROP_ZL)
-		_uprop_add_positive(vm, cc, UPROP_ZP)
-	elseif prop_id == UPROP_C then
-		_uprop_add_positive(vm, cc, UPROP_CC)
-		_uprop_add_positive(vm, cc, UPROP_CF)
-		_uprop_add_positive(vm, cc, UPROP_CS)
-		_uprop_add_positive(vm, cc, UPROP_CO)
-		_uprop_add_positive(vm, cc, UPROP_CN)
-	elseif prop_id == UPROP_WS then
-		_cc_add_range(vm, cc, 0x0009, 0x000D)
-		_cc_add_range(vm, cc, 0x0020, 0x0020)
-		_cc_add_range(vm, cc, 0x0085, 0x0085)
-		_cc_add_range(vm, cc, 0x00A0, 0x00A0)
-		_cc_add_range(vm, cc, 0x1680, 0x1680)
-		_cc_add_range(vm, cc, 0x2000, 0x200A)
-		_cc_add_range(vm, cc, 0x2028, 0x2029)
-		_cc_add_range(vm, cc, 0x202F, 0x202F)
-		_cc_add_range(vm, cc, 0x205F, 0x205F)
-		_cc_add_range(vm, cc, 0x3000, 0x3000)
-	elseif prop_id == UPROP_ALPHA then
-		_uprop_add_letter(vm, cc)
-		_cc_add_range(vm, cc, 0x2160, 0x2182)
-	elseif prop_id == UPROP_ID_START then
-		_uprop_add_letter(vm, cc)
-		_cc_add_range(vm, cc, 0x2118, 0x2118)
-		_cc_add_range(vm, cc, 0x212E, 0x212E)
-		_cc_add_range(vm, cc, 0x309B, 0x309C)
-	elseif prop_id == UPROP_ID_CONT then
-		_uprop_add_letter(vm, cc)
-		_uprop_add_mn(vm, cc)
-		_uprop_add_mc(vm, cc)
-		_uprop_add_nd(vm, cc)
-		_cc_add_range(vm, cc, 0x005F, 0x005F)
-		_cc_add_range(vm, cc, 0x203F, 0x2040)
-		_cc_add_range(vm, cc, 0x2054, 0x2054)
-		_cc_add_range(vm, cc, 0xFE33, 0xFE34)
-		_cc_add_range(vm, cc, 0xFE4D, 0xFE4F)
-		_cc_add_range(vm, cc, 0xFF3F, 0xFF3F)
-	elseif prop_id == UPROP_EMOJI then
-		_cc_add_range(vm, cc, 0x0023, 0x0023)
-		_cc_add_range(vm, cc, 0x002A, 0x002A)
-		_cc_add_range(vm, cc, 0x0030, 0x0039)
-		_cc_add_range(vm, cc, 0x00A9, 0x00A9)
-		_cc_add_range(vm, cc, 0x00AE, 0x00AE)
-		_cc_add_range(vm, cc, 0x203C, 0x203C)
-		_cc_add_range(vm, cc, 0x2049, 0x2049)
-		_cc_add_range(vm, cc, 0x2122, 0x2122)
-		_cc_add_range(vm, cc, 0x2139, 0x2139)
-		_cc_add_range(vm, cc, 0x2194, 0x2199)
-		_cc_add_range(vm, cc, 0x21A9, 0x21AA)
-		_cc_add_range(vm, cc, 0x231A, 0x231B)
-		_cc_add_range(vm, cc, 0x23E9, 0x23F3)
-		_cc_add_range(vm, cc, 0x23F8, 0x23FA)
-		_cc_add_range(vm, cc, 0x25AA, 0x25AB)
-		_cc_add_range(vm, cc, 0x25B6, 0x25B6)
-		_cc_add_range(vm, cc, 0x25C0, 0x25C0)
-		_cc_add_range(vm, cc, 0x25FB, 0x25FE)
-		_cc_add_range(vm, cc, 0x2600, 0x27BF)
-		_cc_add_range(vm, cc, 0x2934, 0x2935)
-		_cc_add_range(vm, cc, 0x2B05, 0x2B07)
-		_cc_add_range(vm, cc, 0x2B1B, 0x2B1C)
-		_cc_add_range(vm, cc, 0x2B50, 0x2B50)
-		_cc_add_range(vm, cc, 0x2B55, 0x2B55)
-		_cc_add_range(vm, cc, 0x3030, 0x3030)
-		_cc_add_range(vm, cc, 0x303D, 0x303D)
-		_cc_add_range(vm, cc, 0x3297, 0x3297)
-		_cc_add_range(vm, cc, 0x3299, 0x3299)
-		_cc_add_range(vm, cc, 0x1F000, 0x1FAFF)
-	elseif prop_id == UPROP_LC then
-		_uprop_add_lu(vm, cc)
-		_uprop_add_ll(vm, cc)
-		_uprop_add_lt(vm, cc)
-	elseif prop_id == UPROP_NL then
-		_cc_add_range(vm, cc, 0x16EE, 0x16F0)
-		_cc_add_range(vm, cc, 0x2160, 0x2182)
-		_cc_add_range(vm, cc, 0x2185, 0x2188)
-		_cc_add_range(vm, cc, 0x3007, 0x3007)
-		_cc_add_range(vm, cc, 0x3021, 0x3029)
-		_cc_add_range(vm, cc, 0x3038, 0x303A)
-		_cc_add_range(vm, cc, 0xA6E6, 0xA6EF)
-		_cc_add_range(vm, cc, 0x10140, 0x10174)
-		_cc_add_range(vm, cc, 0x10341, 0x10341)
-		_cc_add_range(vm, cc, 0x1034A, 0x1034A)
-		_cc_add_range(vm, cc, 0x103D1, 0x103D5)
-		_cc_add_range(vm, cc, 0x12400, 0x1246E)
-	elseif prop_id == UPROP_NO then
-		_cc_add_range(vm, cc, 0x00B2, 0x00B3)
-		_cc_add_range(vm, cc, 0x00B9, 0x00B9)
-		_cc_add_range(vm, cc, 0x00BC, 0x00BE)
-		_cc_add_range(vm, cc, 0x09F4, 0x09F9)
-		_cc_add_range(vm, cc, 0x0BF0, 0x0BF2)
-		_cc_add_range(vm, cc, 0x0C78, 0x0C7E)
-		_cc_add_range(vm, cc, 0x0D58, 0x0D5E)
-		_cc_add_range(vm, cc, 0x0D70, 0x0D78)
-		_cc_add_range(vm, cc, 0x0F2A, 0x0F33)
-		_cc_add_range(vm, cc, 0x1369, 0x137C)
-		_cc_add_range(vm, cc, 0x17F0, 0x17F9)
-		_cc_add_range(vm, cc, 0x2070, 0x2070)
-		_cc_add_range(vm, cc, 0x2074, 0x2079)
-		_cc_add_range(vm, cc, 0x2080, 0x2089)
-		_cc_add_range(vm, cc, 0x2150, 0x215F)
-		_cc_add_range(vm, cc, 0x2189, 0x2189)
-		_cc_add_range(vm, cc, 0x2460, 0x249B)
-		_cc_add_range(vm, cc, 0x24EA, 0x24FF)
-		_cc_add_range(vm, cc, 0x2776, 0x2793)
-		_cc_add_range(vm, cc, 0x3192, 0x3195)
-		_cc_add_range(vm, cc, 0x3220, 0x3229)
-		_cc_add_range(vm, cc, 0x3248, 0x324F)
-		_cc_add_range(vm, cc, 0x3251, 0x325F)
-		_cc_add_range(vm, cc, 0x3280, 0x3289)
-		_cc_add_range(vm, cc, 0x32B1, 0x32BF)
-		_cc_add_range(vm, cc, 0x10107, 0x10133)
-		_cc_add_range(vm, cc, 0x1F100, 0x1F10C)
-	elseif prop_id == UPROP_PC then
-		_cc_add_range(vm, cc, 0x005F, 0x005F)
-		_cc_add_range(vm, cc, 0x203F, 0x2040)
-		_cc_add_range(vm, cc, 0x2054, 0x2054)
-		_cc_add_range(vm, cc, 0xFE33, 0xFE34)
-		_cc_add_range(vm, cc, 0xFE4D, 0xFE4F)
-		_cc_add_range(vm, cc, 0xFF3F, 0xFF3F)
-	elseif prop_id == UPROP_PD then
-		_cc_add_range(vm, cc, 0x002D, 0x002D)
-		_cc_add_range(vm, cc, 0x058A, 0x058A)
-		_cc_add_range(vm, cc, 0x05BE, 0x05BE)
-		_cc_add_range(vm, cc, 0x1400, 0x1400)
-		_cc_add_range(vm, cc, 0x1806, 0x1806)
-		_cc_add_range(vm, cc, 0x2010, 0x2015)
-		_cc_add_range(vm, cc, 0x2E17, 0x2E17)
-		_cc_add_range(vm, cc, 0x2E1A, 0x2E1A)
-		_cc_add_range(vm, cc, 0x2E3A, 0x2E3B)
-		_cc_add_range(vm, cc, 0x2E40, 0x2E40)
-		_cc_add_range(vm, cc, 0x301C, 0x301C)
-		_cc_add_range(vm, cc, 0x3030, 0x3030)
-		_cc_add_range(vm, cc, 0x30A0, 0x30A0)
-		_cc_add_range(vm, cc, 0xFE31, 0xFE32)
-		_cc_add_range(vm, cc, 0xFE58, 0xFE58)
-		_cc_add_range(vm, cc, 0xFE63, 0xFE63)
-		_cc_add_range(vm, cc, 0xFF0D, 0xFF0D)
-		_cc_add_range(vm, cc, 0x10EAD, 0x10EAD)
-	elseif prop_id == UPROP_PS then
-		_cc_add_range(vm, cc, 0x0028, 0x0028)
-		_cc_add_range(vm, cc, 0x005B, 0x005B)
-		_cc_add_range(vm, cc, 0x007B, 0x007B)
-		_cc_add_range(vm, cc, 0x0F3A, 0x0F3A)
-		_cc_add_range(vm, cc, 0x0F3C, 0x0F3C)
-		_cc_add_range(vm, cc, 0x169B, 0x169B)
-		_cc_add_range(vm, cc, 0x201A, 0x201A)
-		_cc_add_range(vm, cc, 0x201E, 0x201E)
-		_cc_add_range(vm, cc, 0x2045, 0x2045)
-		_cc_add_range(vm, cc, 0x207D, 0x207D)
-		_cc_add_range(vm, cc, 0x208D, 0x208D)
-		_cc_add_range(vm, cc, 0x2308, 0x2308)
-		_cc_add_range(vm, cc, 0x230A, 0x230A)
-		_cc_add_range(vm, cc, 0x2329, 0x2329)
-		_cc_add_range(vm, cc, 0x2768, 0x2768)
-		_cc_add_range(vm, cc, 0x276A, 0x276A)
-		_cc_add_range(vm, cc, 0x276C, 0x276C)
-		_cc_add_range(vm, cc, 0x276E, 0x276E)
-		_cc_add_range(vm, cc, 0x2770, 0x2770)
-		_cc_add_range(vm, cc, 0x2772, 0x2772)
-		_cc_add_range(vm, cc, 0x2774, 0x2774)
-		_cc_add_range(vm, cc, 0x27C5, 0x27C5)
-		_cc_add_range(vm, cc, 0x27E6, 0x27E6)
-		_cc_add_range(vm, cc, 0x27E8, 0x27E8)
-		_cc_add_range(vm, cc, 0x27EA, 0x27EA)
-		_cc_add_range(vm, cc, 0x27EC, 0x27EC)
-		_cc_add_range(vm, cc, 0x27EE, 0x27EE)
-		_cc_add_range(vm, cc, 0x2983, 0x2983)
-		_cc_add_range(vm, cc, 0x2985, 0x2985)
-		_cc_add_range(vm, cc, 0x2987, 0x2987)
-		_cc_add_range(vm, cc, 0x2989, 0x2989)
-		_cc_add_range(vm, cc, 0x298B, 0x298B)
-		_cc_add_range(vm, cc, 0x298D, 0x298D)
-		_cc_add_range(vm, cc, 0x298F, 0x298F)
-		_cc_add_range(vm, cc, 0x2991, 0x2991)
-		_cc_add_range(vm, cc, 0x2993, 0x2993)
-		_cc_add_range(vm, cc, 0x2995, 0x2995)
-		_cc_add_range(vm, cc, 0x2997, 0x2997)
-		_cc_add_range(vm, cc, 0x29D8, 0x29D8)
-		_cc_add_range(vm, cc, 0x29DA, 0x29DA)
-		_cc_add_range(vm, cc, 0x29FC, 0x29FC)
-		_cc_add_range(vm, cc, 0x2E22, 0x2E22)
-		_cc_add_range(vm, cc, 0x2E24, 0x2E24)
-		_cc_add_range(vm, cc, 0x2E26, 0x2E26)
-		_cc_add_range(vm, cc, 0x2E28, 0x2E28)
-		_cc_add_range(vm, cc, 0x2E42, 0x2E42)
-		_cc_add_range(vm, cc, 0x3008, 0x3008)
-		_cc_add_range(vm, cc, 0x300A, 0x300A)
-		_cc_add_range(vm, cc, 0x300C, 0x300C)
-		_cc_add_range(vm, cc, 0x300E, 0x300E)
-		_cc_add_range(vm, cc, 0x3010, 0x3010)
-		_cc_add_range(vm, cc, 0x3014, 0x3014)
-		_cc_add_range(vm, cc, 0x3016, 0x3016)
-		_cc_add_range(vm, cc, 0x3018, 0x3018)
-		_cc_add_range(vm, cc, 0x301A, 0x301A)
-		_cc_add_range(vm, cc, 0x301D, 0x301D)
-		_cc_add_range(vm, cc, 0xFD3F, 0xFD3F)
-		_cc_add_range(vm, cc, 0xFE17, 0xFE17)
-		_cc_add_range(vm, cc, 0xFE35, 0xFE35)
-		_cc_add_range(vm, cc, 0xFE37, 0xFE37)
-		_cc_add_range(vm, cc, 0xFE39, 0xFE39)
-		_cc_add_range(vm, cc, 0xFE3B, 0xFE3B)
-		_cc_add_range(vm, cc, 0xFE3D, 0xFE3D)
-		_cc_add_range(vm, cc, 0xFE3F, 0xFE3F)
-		_cc_add_range(vm, cc, 0xFE41, 0xFE41)
-		_cc_add_range(vm, cc, 0xFE43, 0xFE43)
-		_cc_add_range(vm, cc, 0xFE47, 0xFE47)
-		_cc_add_range(vm, cc, 0xFE59, 0xFE59)
-		_cc_add_range(vm, cc, 0xFE5B, 0xFE5B)
-		_cc_add_range(vm, cc, 0xFE5D, 0xFE5D)
-		_cc_add_range(vm, cc, 0xFF08, 0xFF08)
-		_cc_add_range(vm, cc, 0xFF3B, 0xFF3B)
-		_cc_add_range(vm, cc, 0xFF5B, 0xFF5B)
-		_cc_add_range(vm, cc, 0xFF5F, 0xFF5F)
-		_cc_add_range(vm, cc, 0xFF62, 0xFF62)
-	elseif prop_id == UPROP_PE then
-		_cc_add_range(vm, cc, 0x0029, 0x0029)
-		_cc_add_range(vm, cc, 0x005D, 0x005D)
-		_cc_add_range(vm, cc, 0x007D, 0x007D)
-		_cc_add_range(vm, cc, 0x0F3B, 0x0F3B)
-		_cc_add_range(vm, cc, 0x0F3D, 0x0F3D)
-		_cc_add_range(vm, cc, 0x169C, 0x169C)
-		_cc_add_range(vm, cc, 0x2046, 0x2046)
-		_cc_add_range(vm, cc, 0x207E, 0x207E)
-		_cc_add_range(vm, cc, 0x208E, 0x208E)
-		_cc_add_range(vm, cc, 0x2309, 0x2309)
-		_cc_add_range(vm, cc, 0x230B, 0x230B)
-		_cc_add_range(vm, cc, 0x232A, 0x232A)
-		_cc_add_range(vm, cc, 0x2769, 0x2769)
-		_cc_add_range(vm, cc, 0x276B, 0x276B)
-		_cc_add_range(vm, cc, 0x276D, 0x276D)
-		_cc_add_range(vm, cc, 0x276F, 0x276F)
-		_cc_add_range(vm, cc, 0x2771, 0x2771)
-		_cc_add_range(vm, cc, 0x2773, 0x2773)
-		_cc_add_range(vm, cc, 0x2775, 0x2775)
-		_cc_add_range(vm, cc, 0x27C6, 0x27C6)
-		_cc_add_range(vm, cc, 0x27E7, 0x27E7)
-		_cc_add_range(vm, cc, 0x27E9, 0x27E9)
-		_cc_add_range(vm, cc, 0x27EB, 0x27EB)
-		_cc_add_range(vm, cc, 0x27ED, 0x27ED)
-		_cc_add_range(vm, cc, 0x27EF, 0x27EF)
-		_cc_add_range(vm, cc, 0x2984, 0x2984)
-		_cc_add_range(vm, cc, 0x2986, 0x2986)
-		_cc_add_range(vm, cc, 0x2988, 0x2988)
-		_cc_add_range(vm, cc, 0x298A, 0x298A)
-		_cc_add_range(vm, cc, 0x298C, 0x298C)
-		_cc_add_range(vm, cc, 0x298E, 0x298E)
-		_cc_add_range(vm, cc, 0x2990, 0x2990)
-		_cc_add_range(vm, cc, 0x2992, 0x2992)
-		_cc_add_range(vm, cc, 0x2994, 0x2994)
-		_cc_add_range(vm, cc, 0x2996, 0x2996)
-		_cc_add_range(vm, cc, 0x2998, 0x2998)
-		_cc_add_range(vm, cc, 0x29D9, 0x29D9)
-		_cc_add_range(vm, cc, 0x29DB, 0x29DB)
-		_cc_add_range(vm, cc, 0x29FD, 0x29FD)
-		_cc_add_range(vm, cc, 0x2E23, 0x2E23)
-		_cc_add_range(vm, cc, 0x2E25, 0x2E25)
-		_cc_add_range(vm, cc, 0x2E27, 0x2E27)
-		_cc_add_range(vm, cc, 0x2E29, 0x2E29)
-		_cc_add_range(vm, cc, 0x3009, 0x3009)
-		_cc_add_range(vm, cc, 0x300B, 0x300B)
-		_cc_add_range(vm, cc, 0x300D, 0x300D)
-		_cc_add_range(vm, cc, 0x300F, 0x300F)
-		_cc_add_range(vm, cc, 0x3011, 0x3011)
-		_cc_add_range(vm, cc, 0x3015, 0x3015)
-		_cc_add_range(vm, cc, 0x3017, 0x3017)
-		_cc_add_range(vm, cc, 0x3019, 0x3019)
-		_cc_add_range(vm, cc, 0x301B, 0x301B)
-		_cc_add_range(vm, cc, 0x301E, 0x301F)
-		_cc_add_range(vm, cc, 0xFD3E, 0xFD3E)
-		_cc_add_range(vm, cc, 0xFE18, 0xFE18)
-		_cc_add_range(vm, cc, 0xFE36, 0xFE36)
-		_cc_add_range(vm, cc, 0xFE38, 0xFE38)
-		_cc_add_range(vm, cc, 0xFE3A, 0xFE3A)
-		_cc_add_range(vm, cc, 0xFE3C, 0xFE3C)
-		_cc_add_range(vm, cc, 0xFE3E, 0xFE3E)
-		_cc_add_range(vm, cc, 0xFE40, 0xFE40)
-		_cc_add_range(vm, cc, 0xFE42, 0xFE42)
-		_cc_add_range(vm, cc, 0xFE44, 0xFE44)
-		_cc_add_range(vm, cc, 0xFE48, 0xFE48)
-		_cc_add_range(vm, cc, 0xFE5A, 0xFE5A)
-		_cc_add_range(vm, cc, 0xFE5C, 0xFE5C)
-		_cc_add_range(vm, cc, 0xFE5E, 0xFE5E)
-		_cc_add_range(vm, cc, 0xFF09, 0xFF09)
-		_cc_add_range(vm, cc, 0xFF3D, 0xFF3D)
-		_cc_add_range(vm, cc, 0xFF5D, 0xFF5D)
-		_cc_add_range(vm, cc, 0xFF60, 0xFF60)
-		_cc_add_range(vm, cc, 0xFF63, 0xFF63)
-	elseif prop_id == UPROP_PI then
-		_cc_add_range(vm, cc, 0x00AB, 0x00AB)
-		_cc_add_range(vm, cc, 0x2018, 0x2018)
-		_cc_add_range(vm, cc, 0x201B, 0x201C)
-		_cc_add_range(vm, cc, 0x201F, 0x201F)
-		_cc_add_range(vm, cc, 0x2039, 0x2039)
-		_cc_add_range(vm, cc, 0x2E02, 0x2E02)
-		_cc_add_range(vm, cc, 0x2E04, 0x2E04)
-		_cc_add_range(vm, cc, 0x2E09, 0x2E09)
-		_cc_add_range(vm, cc, 0x2E0C, 0x2E0C)
-		_cc_add_range(vm, cc, 0x2E1C, 0x2E1C)
-		_cc_add_range(vm, cc, 0x2E20, 0x2E20)
-	elseif prop_id == UPROP_PF then
-		_cc_add_range(vm, cc, 0x00BB, 0x00BB)
-		_cc_add_range(vm, cc, 0x2019, 0x2019)
-		_cc_add_range(vm, cc, 0x201D, 0x201D)
-		_cc_add_range(vm, cc, 0x203A, 0x203A)
-		_cc_add_range(vm, cc, 0x2E03, 0x2E03)
-		_cc_add_range(vm, cc, 0x2E05, 0x2E05)
-		_cc_add_range(vm, cc, 0x2E0A, 0x2E0A)
-		_cc_add_range(vm, cc, 0x2E0D, 0x2E0D)
-		_cc_add_range(vm, cc, 0x2E1D, 0x2E1D)
-		_cc_add_range(vm, cc, 0x2E21, 0x2E21)
-	elseif prop_id == UPROP_PO then
-		_cc_add_range(vm, cc, 0x0021, 0x0023)
-		_cc_add_range(vm, cc, 0x0025, 0x0027)
-		_cc_add_range(vm, cc, 0x002A, 0x002A)
-		_cc_add_range(vm, cc, 0x002C, 0x002C)
-		_cc_add_range(vm, cc, 0x002E, 0x002F)
-		_cc_add_range(vm, cc, 0x003A, 0x003B)
-		_cc_add_range(vm, cc, 0x003F, 0x0040)
-		_cc_add_range(vm, cc, 0x005C, 0x005C)
-		_cc_add_range(vm, cc, 0x00A1, 0x00A1)
-		_cc_add_range(vm, cc, 0x00A7, 0x00A7)
-		_cc_add_range(vm, cc, 0x00B6, 0x00B7)
-		_cc_add_range(vm, cc, 0x00BF, 0x00BF)
-		_cc_add_range(vm, cc, 0x037E, 0x037E)
-		_cc_add_range(vm, cc, 0x0387, 0x0387)
-		_cc_add_range(vm, cc, 0x055A, 0x055F)
-		_cc_add_range(vm, cc, 0x0589, 0x0589)
-		_cc_add_range(vm, cc, 0x05C0, 0x05C0)
-		_cc_add_range(vm, cc, 0x05C3, 0x05C3)
-		_cc_add_range(vm, cc, 0x05C6, 0x05C6)
-		_cc_add_range(vm, cc, 0x05F3, 0x05F4)
-		_cc_add_range(vm, cc, 0x0609, 0x060A)
-		_cc_add_range(vm, cc, 0x060C, 0x060D)
-		_cc_add_range(vm, cc, 0x061B, 0x061B)
-		_cc_add_range(vm, cc, 0x061E, 0x061F)
-		_cc_add_range(vm, cc, 0x066A, 0x066D)
-		_cc_add_range(vm, cc, 0x06D4, 0x06D4)
-		_cc_add_range(vm, cc, 0x0964, 0x0965)
-		_cc_add_range(vm, cc, 0x2016, 0x2017)
-		_cc_add_range(vm, cc, 0x2020, 0x2027)
-		_cc_add_range(vm, cc, 0x2030, 0x2038)
-		_cc_add_range(vm, cc, 0x203B, 0x203E)
-		_cc_add_range(vm, cc, 0x2041, 0x2043)
-		_cc_add_range(vm, cc, 0x2047, 0x2051)
-		_cc_add_range(vm, cc, 0x2053, 0x2053)
-		_cc_add_range(vm, cc, 0x2055, 0x205E)
-		_cc_add_range(vm, cc, 0x3001, 0x3003)
-		_cc_add_range(vm, cc, 0x303D, 0x303D)
-		_cc_add_range(vm, cc, 0x30FB, 0x30FB)
-		_cc_add_range(vm, cc, 0xFE10, 0xFE16)
-		_cc_add_range(vm, cc, 0xFE19, 0xFE19)
-		_cc_add_range(vm, cc, 0xFE30, 0xFE30)
-		_cc_add_range(vm, cc, 0xFE45, 0xFE46)
-		_cc_add_range(vm, cc, 0xFE49, 0xFE4C)
-		_cc_add_range(vm, cc, 0xFE50, 0xFE52)
-		_cc_add_range(vm, cc, 0xFE54, 0xFE57)
-		_cc_add_range(vm, cc, 0xFE5F, 0xFE61)
-		_cc_add_range(vm, cc, 0xFE68, 0xFE68)
-		_cc_add_range(vm, cc, 0xFE6A, 0xFE6B)
-		_cc_add_range(vm, cc, 0xFF01, 0xFF03)
-		_cc_add_range(vm, cc, 0xFF05, 0xFF07)
-		_cc_add_range(vm, cc, 0xFF0A, 0xFF0A)
-		_cc_add_range(vm, cc, 0xFF0C, 0xFF0C)
-		_cc_add_range(vm, cc, 0xFF0E, 0xFF0F)
-		_cc_add_range(vm, cc, 0xFF1A, 0xFF1B)
-		_cc_add_range(vm, cc, 0xFF1F, 0xFF20)
-		_cc_add_range(vm, cc, 0xFF3C, 0xFF3C)
-		_cc_add_range(vm, cc, 0xFF61, 0xFF61)
-		_cc_add_range(vm, cc, 0xFF64, 0xFF65)
-	elseif prop_id == UPROP_SM then
-		_cc_add_range(vm, cc, 0x002B, 0x002B)
-		_cc_add_range(vm, cc, 0x003C, 0x003E)
-		_cc_add_range(vm, cc, 0x007C, 0x007C)
-		_cc_add_range(vm, cc, 0x007E, 0x007E)
-		_cc_add_range(vm, cc, 0x00AC, 0x00AC)
-		_cc_add_range(vm, cc, 0x00B1, 0x00B1)
-		_cc_add_range(vm, cc, 0x00D7, 0x00D7)
-		_cc_add_range(vm, cc, 0x00F7, 0x00F7)
-		_cc_add_range(vm, cc, 0x03F6, 0x03F6)
-		_cc_add_range(vm, cc, 0x0606, 0x0608)
-		_cc_add_range(vm, cc, 0x2044, 0x2044)
-		_cc_add_range(vm, cc, 0x2052, 0x2052)
-		_cc_add_range(vm, cc, 0x207A, 0x207C)
-		_cc_add_range(vm, cc, 0x208A, 0x208C)
-		_cc_add_range(vm, cc, 0x2118, 0x2118)
-		_cc_add_range(vm, cc, 0x2140, 0x2144)
-		_cc_add_range(vm, cc, 0x214B, 0x214B)
-		_cc_add_range(vm, cc, 0x2190, 0x2194)
-		_cc_add_range(vm, cc, 0x219A, 0x219B)
-		_cc_add_range(vm, cc, 0x21A0, 0x21A0)
-		_cc_add_range(vm, cc, 0x21A3, 0x21A3)
-		_cc_add_range(vm, cc, 0x21A6, 0x21A6)
-		_cc_add_range(vm, cc, 0x21AE, 0x21AE)
-		_cc_add_range(vm, cc, 0x21CE, 0x21CF)
-		_cc_add_range(vm, cc, 0x21D2, 0x21D2)
-		_cc_add_range(vm, cc, 0x21D4, 0x21D4)
-		_cc_add_range(vm, cc, 0x21F4, 0x22FF)
-		_cc_add_range(vm, cc, 0x2320, 0x2321)
-		_cc_add_range(vm, cc, 0x237C, 0x237C)
-		_cc_add_range(vm, cc, 0x239B, 0x23B3)
-		_cc_add_range(vm, cc, 0x23DC, 0x23E1)
-		_cc_add_range(vm, cc, 0x25B7, 0x25B7)
-		_cc_add_range(vm, cc, 0x25C1, 0x25C1)
-		_cc_add_range(vm, cc, 0x25F8, 0x25FF)
-		_cc_add_range(vm, cc, 0x266F, 0x266F)
-		_cc_add_range(vm, cc, 0x27C0, 0x27C4)
-		_cc_add_range(vm, cc, 0x27C7, 0x27E5)
-		_cc_add_range(vm, cc, 0x27F0, 0x27FF)
-		_cc_add_range(vm, cc, 0x2900, 0x2982)
-		_cc_add_range(vm, cc, 0x2999, 0x29D7)
-		_cc_add_range(vm, cc, 0x29DC, 0x29FB)
-		_cc_add_range(vm, cc, 0x29FE, 0x2AFF)
-		_cc_add_range(vm, cc, 0xFB29, 0xFB29)
-		_cc_add_range(vm, cc, 0xFE62, 0xFE62)
-		_cc_add_range(vm, cc, 0xFE64, 0xFE66)
-		_cc_add_range(vm, cc, 0xFF0B, 0xFF0B)
-		_cc_add_range(vm, cc, 0xFF1C, 0xFF1E)
-		_cc_add_range(vm, cc, 0xFF5C, 0xFF5C)
-		_cc_add_range(vm, cc, 0xFF5E, 0xFF5E)
-		_cc_add_range(vm, cc, 0xFFE2, 0xFFE2)
-		_cc_add_range(vm, cc, 0xFFE9, 0xFFEC)
-	elseif prop_id == UPROP_SC then
-		_cc_add_range(vm, cc, 0x0024, 0x0024)
-		_cc_add_range(vm, cc, 0x00A2, 0x00A5)
-		_cc_add_range(vm, cc, 0x058F, 0x058F)
-		_cc_add_range(vm, cc, 0x060B, 0x060B)
-		_cc_add_range(vm, cc, 0x07FE, 0x07FF)
-		_cc_add_range(vm, cc, 0x09F2, 0x09F3)
-		_cc_add_range(vm, cc, 0x09FB, 0x09FB)
-		_cc_add_range(vm, cc, 0x0AF1, 0x0AF1)
-		_cc_add_range(vm, cc, 0x0BF9, 0x0BF9)
-		_cc_add_range(vm, cc, 0x0E3F, 0x0E3F)
-		_cc_add_range(vm, cc, 0x17DB, 0x17DB)
-		_cc_add_range(vm, cc, 0x20A0, 0x20C0)
-		_cc_add_range(vm, cc, 0xA838, 0xA838)
-		_cc_add_range(vm, cc, 0xFDFC, 0xFDFC)
-		_cc_add_range(vm, cc, 0xFE69, 0xFE69)
-		_cc_add_range(vm, cc, 0xFF04, 0xFF04)
-		_cc_add_range(vm, cc, 0xFFE0, 0xFFE1)
-		_cc_add_range(vm, cc, 0xFFE5, 0xFFE6)
-	elseif prop_id == UPROP_SK then
-		_cc_add_range(vm, cc, 0x005E, 0x005E)
-		_cc_add_range(vm, cc, 0x0060, 0x0060)
-		_cc_add_range(vm, cc, 0x00A8, 0x00A8)
-		_cc_add_range(vm, cc, 0x00AF, 0x00AF)
-		_cc_add_range(vm, cc, 0x00B4, 0x00B4)
-		_cc_add_range(vm, cc, 0x00B8, 0x00B8)
-		_cc_add_range(vm, cc, 0x02C2, 0x02C5)
-		_cc_add_range(vm, cc, 0x02D2, 0x02DF)
-		_cc_add_range(vm, cc, 0x02E5, 0x02EB)
-		_cc_add_range(vm, cc, 0x02ED, 0x02ED)
-		_cc_add_range(vm, cc, 0x02EF, 0x02FF)
-		_cc_add_range(vm, cc, 0x0375, 0x0375)
-		_cc_add_range(vm, cc, 0x0384, 0x0385)
-		_cc_add_range(vm, cc, 0x1FBD, 0x1FBD)
-		_cc_add_range(vm, cc, 0x1FBF, 0x1FC1)
-		_cc_add_range(vm, cc, 0x1FCD, 0x1FCF)
-		_cc_add_range(vm, cc, 0x1FDD, 0x1FDF)
-		_cc_add_range(vm, cc, 0x1FED, 0x1FEF)
-		_cc_add_range(vm, cc, 0x1FFD, 0x1FFE)
-		_cc_add_range(vm, cc, 0x309B, 0x309C)
-		_cc_add_range(vm, cc, 0xA700, 0xA716)
-		_cc_add_range(vm, cc, 0xA720, 0xA721)
-		_cc_add_range(vm, cc, 0xA789, 0xA78A)
-		_cc_add_range(vm, cc, 0xAB5B, 0xAB5B)
-		_cc_add_range(vm, cc, 0xFF3E, 0xFF3E)
-		_cc_add_range(vm, cc, 0xFF40, 0xFF40)
-		_cc_add_range(vm, cc, 0xFFE3, 0xFFE3)
-		_cc_add_range(vm, cc, 0x1F3FB, 0x1F3FF)
-	elseif prop_id == UPROP_SO then
-		_cc_add_range(vm, cc, 0x00A6, 0x00A6)
-		_cc_add_range(vm, cc, 0x00A9, 0x00A9)
-		_cc_add_range(vm, cc, 0x00AE, 0x00AE)
-		_cc_add_range(vm, cc, 0x00B0, 0x00B0)
-		_cc_add_range(vm, cc, 0x0482, 0x0482)
-		_cc_add_range(vm, cc, 0x060E, 0x060F)
-		_cc_add_range(vm, cc, 0x06DE, 0x06DE)
-		_cc_add_range(vm, cc, 0x06E9, 0x06E9)
-		_cc_add_range(vm, cc, 0x06FD, 0x06FE)
-		_cc_add_range(vm, cc, 0x2100, 0x2101)
-		_cc_add_range(vm, cc, 0x2103, 0x2106)
-		_cc_add_range(vm, cc, 0x2108, 0x2109)
-		_cc_add_range(vm, cc, 0x2114, 0x2114)
-		_cc_add_range(vm, cc, 0x2116, 0x2117)
-		_cc_add_range(vm, cc, 0x211E, 0x2123)
-		_cc_add_range(vm, cc, 0x2125, 0x2125)
-		_cc_add_range(vm, cc, 0x2127, 0x2127)
-		_cc_add_range(vm, cc, 0x2129, 0x2129)
-		_cc_add_range(vm, cc, 0x212E, 0x212E)
-		_cc_add_range(vm, cc, 0x213A, 0x213B)
-		_cc_add_range(vm, cc, 0x214A, 0x214A)
-		_cc_add_range(vm, cc, 0x214C, 0x214D)
-		_cc_add_range(vm, cc, 0x214F, 0x214F)
-		_cc_add_range(vm, cc, 0x2195, 0x2199)
-		_cc_add_range(vm, cc, 0x219C, 0x219F)
-		_cc_add_range(vm, cc, 0x21A1, 0x21A2)
-		_cc_add_range(vm, cc, 0x21A4, 0x21A5)
-		_cc_add_range(vm, cc, 0x21A7, 0x21AD)
-		_cc_add_range(vm, cc, 0x21AF, 0x21CD)
-		_cc_add_range(vm, cc, 0x21D0, 0x21D1)
-		_cc_add_range(vm, cc, 0x21D3, 0x21D3)
-		_cc_add_range(vm, cc, 0x21D5, 0x21F3)
-		_cc_add_range(vm, cc, 0x2300, 0x2307)
-		_cc_add_range(vm, cc, 0x230C, 0x231F)
-		_cc_add_range(vm, cc, 0x2322, 0x2328)
-		_cc_add_range(vm, cc, 0x232B, 0x237B)
-		_cc_add_range(vm, cc, 0x237D, 0x239A)
-		_cc_add_range(vm, cc, 0x23B4, 0x23DB)
-		_cc_add_range(vm, cc, 0x23E2, 0x23FF)
-		_cc_add_range(vm, cc, 0x2400, 0x2426)
-		_cc_add_range(vm, cc, 0x2440, 0x244A)
-		_cc_add_range(vm, cc, 0x249C, 0x24E9)
-		_cc_add_range(vm, cc, 0x2500, 0x25B6)
-		_cc_add_range(vm, cc, 0x25B8, 0x25C0)
-		_cc_add_range(vm, cc, 0x25C2, 0x25F7)
-		_cc_add_range(vm, cc, 0x2600, 0x266E)
-		_cc_add_range(vm, cc, 0x2670, 0x2767)
-		_cc_add_range(vm, cc, 0x2794, 0x27BF)
-		_cc_add_range(vm, cc, 0x2B00, 0x2BFF)
-		_cc_add_range(vm, cc, 0x3200, 0x321E)
-		_cc_add_range(vm, cc, 0x322A, 0x3247)
-		_cc_add_range(vm, cc, 0x3250, 0x3250)
-		_cc_add_range(vm, cc, 0x3260, 0x327F)
-		_cc_add_range(vm, cc, 0x328A, 0x32B0)
-		_cc_add_range(vm, cc, 0x32C0, 0x33FF)
-		_cc_add_range(vm, cc, 0x1F000, 0x1FAFF)
-	elseif prop_id == UPROP_ZL then
-		_cc_add_range(vm, cc, 0x2028, 0x2028)
-	elseif prop_id == UPROP_ZP then
-		_cc_add_range(vm, cc, 0x2029, 0x2029)
-	elseif prop_id == UPROP_CC then
-		_cc_add_range(vm, cc, 0x0000, 0x001F)
-		_cc_add_range(vm, cc, 0x007F, 0x009F)
-	elseif prop_id == UPROP_CF then
-		_cc_add_range(vm, cc, 0x00AD, 0x00AD)
-		_cc_add_range(vm, cc, 0x0600, 0x0605)
-		_cc_add_range(vm, cc, 0x061C, 0x061C)
-		_cc_add_range(vm, cc, 0x06DD, 0x06DD)
-		_cc_add_range(vm, cc, 0x070F, 0x070F)
-		_cc_add_range(vm, cc, 0x0890, 0x0891)
-		_cc_add_range(vm, cc, 0x08E2, 0x08E2)
-		_cc_add_range(vm, cc, 0x180E, 0x180E)
-		_cc_add_range(vm, cc, 0x200B, 0x200F)
-		_cc_add_range(vm, cc, 0x202A, 0x202E)
-		_cc_add_range(vm, cc, 0x2060, 0x2064)
-		_cc_add_range(vm, cc, 0x2066, 0x206F)
-		_cc_add_range(vm, cc, 0xFEFF, 0xFEFF)
-		_cc_add_range(vm, cc, 0xFFF9, 0xFFFB)
-		_cc_add_range(vm, cc, 0x110BD, 0x110BD)
-		_cc_add_range(vm, cc, 0x110CD, 0x110CD)
-		_cc_add_range(vm, cc, 0x13430, 0x1343F)
-		_cc_add_range(vm, cc, 0x1BCA0, 0x1BCA3)
-		_cc_add_range(vm, cc, 0x1D173, 0x1D17A)
-		_cc_add_range(vm, cc, 0xE0001, 0xE0001)
-		_cc_add_range(vm, cc, 0xE0020, 0xE007F)
-	elseif prop_id == UPROP_CS then
-		_cc_add_range(vm, cc, 0xD800, 0xDFFF)
-	elseif prop_id == UPROP_CO then
-		_cc_add_range(vm, cc, 0xE000, 0xF8FF)
-		_cc_add_range(vm, cc, 0xF0000, 0xFFFFD)
-		_cc_add_range(vm, cc, 0x100000, 0x10FFFD)
-	elseif prop_id == UPROP_CN then
-		_cc_add_range(vm, cc, 0x0378, 0x0379)
-		_cc_add_range(vm, cc, 0x0380, 0x0383)
-		_cc_add_range(vm, cc, 0x0530, 0x0530)
-		_cc_add_range(vm, cc, 0xFDD0, 0xFDEF)
-		_cc_add_range(vm, cc, 0xFFFE, 0xFFFF)
-		_cc_add_range(vm, cc, 0x1FFFE, 0x1FFFF)
-		_cc_add_range(vm, cc, 0x2FFFE, 0x2FFFF)
-		_cc_add_range(vm, cc, 0x3FFFE, 0x3FFFF)
-		_cc_add_range(vm, cc, 0x40000, 0xDFFFF)
-		_cc_add_range(vm, cc, 0xE0000, 0xE0000)
-		_cc_add_range(vm, cc, 0xE0002, 0xE001F)
-		_cc_add_range(vm, cc, 0xE0080, 0xE00FF)
-		_cc_add_range(vm, cc, 0xE01F0, 0xEFFFF)
-		_cc_add_range(vm, cc, 0xFFFFE, 0xFFFFF)
-		_cc_add_range(vm, cc, 0x10FFFE, 0x10FFFF)
-	elseif prop_id == UPROP_HEX then
-		_cc_add_range(vm, cc, 0x0030, 0x0039)
-		_cc_add_range(vm, cc, 0x0041, 0x0046)
-		_cc_add_range(vm, cc, 0x0061, 0x0066)
-		_cc_add_range(vm, cc, 0xFF10, 0xFF19)
-		_cc_add_range(vm, cc, 0xFF21, 0xFF26)
-		_cc_add_range(vm, cc, 0xFF41, 0xFF46)
-	elseif prop_id == UPROP_LOWER then
-		_uprop_add_ll(vm, cc)
-		_cc_add_range(vm, cc, 0x00AA, 0x00AA)
-		_cc_add_range(vm, cc, 0x00BA, 0x00BA)
-		_cc_add_range(vm, cc, 0x02B0, 0x02B8)
-		_cc_add_range(vm, cc, 0x02C0, 0x02C1)
-		_cc_add_range(vm, cc, 0x02E0, 0x02E4)
-		_cc_add_range(vm, cc, 0x2071, 0x2071)
-		_cc_add_range(vm, cc, 0x207F, 0x207F)
-		_cc_add_range(vm, cc, 0x2090, 0x209C)
-		_cc_add_range(vm, cc, 0x2170, 0x217F)
-		_cc_add_range(vm, cc, 0x24D0, 0x24E9)
-	elseif prop_id == UPROP_UPPER then
-		_uprop_add_lu(vm, cc)
-		_cc_add_range(vm, cc, 0x2160, 0x216F)
-		_cc_add_range(vm, cc, 0x24B6, 0x24CF)
-	end
-end
-
-function _add_unicode_prop_to_cc(vm: *core.VmState, cc: *CharClass, prop_id: u32, negated: bool): bool
-	local eff_prop = prop_id
-	local eff_neg = negated
-	if eff_prop == UPROP_ASSIGNED then
-		eff_prop = UPROP_CN
-		eff_neg = not eff_neg
-	end
-	local tmp: CharClass
-	tmp.ranges = 0 as *CharRange
-	tmp.len = 0
-	tmp.cap = 0
-	tmp.negated = 0
-	_uprop_add_positive(vm, &tmp, eff_prop)
-	if vm.oom_flag ~= 0 then
-		core.raw_free(vm, tmp.ranges as *u8)
-		return false
-	end
-	_cc_sort_and_merge(&tmp)
-	local ok = true
-	if eff_neg then
-		ok = _cc_add_complement(vm, cc, tmp.ranges, tmp.len)
-	else
-		for i in 0 ..< (tmp.len as u64) do
-			if not _cc_add_range(vm, cc, tmp.ranges[i].lo, tmp.ranges[i].hi) then
-				ok = false
-				break
+	local out_len: u32 = 0
+	local pos = start
+	local is_first = true
+	while pos < end_pos do
+		local cu = core.str_code_unit(pat, pos)
+		local cp: u32 = 0
+		if cu == 0x5C then // '\uHHHH' or '\u{H...}'
+			pos += 1
+			if pos >= end_pos or core.str_code_unit(pat, pos) ~= 0x75 then
+				core.raw_free(vm, buf as *u8)
+				return 0 as *core.JsString, false
+			end
+			pos += 1
+			if pos < end_pos and core.str_code_unit(pat, pos) == 0x7B then
+				pos += 1
+				local any = false
+				while pos < end_pos do
+					local hc = core.str_code_unit(pat, pos)
+					if hc == 0x7D then
+						pos += 1
+						break
+					end
+					local hv = _hex_digit(hc)
+					if hv < 0 then
+						core.raw_free(vm, buf as *u8)
+						return 0 as *core.JsString, false
+					end
+					any = true
+					if cp <= 0x10FFFF then
+						cp = (cp << 4) | (hv as u32)
+					end
+					pos += 1
+				end
+				if not any or cp > 0x10FFFF or core.str_code_unit(pat, pos - 1) ~= 0x7D then
+					core.raw_free(vm, buf as *u8)
+					return 0 as *core.JsString, false
+				end
+			else
+				if pos + 4 > end_pos then
+					core.raw_free(vm, buf as *u8)
+					return 0 as *core.JsString, false
+				end
+				local h0 = _hex_digit(core.str_code_unit(pat, pos))
+				local h1 = _hex_digit(core.str_code_unit(pat, pos + 1))
+				local h2 = _hex_digit(core.str_code_unit(pat, pos + 2))
+				local h3 = _hex_digit(core.str_code_unit(pat, pos + 3))
+				if h0 < 0 or h1 < 0 or h2 < 0 or h3 < 0 then
+					core.raw_free(vm, buf as *u8)
+					return 0 as *core.JsString, false
+				end
+				pos += 4
+				cp = ((h0 << 12) | (h1 << 8) | (h2 << 4) | h3) as u32
+				// Surrogate pair via \uD800\uDC00
+				if cp >= 0xD800 and cp <= 0xDBFF and pos + 6 <= end_pos then
+					if core.str_code_unit(pat, pos) == 0x5C and core.str_code_unit(pat, pos + 1) == 0x75 then
+						local l0 = _hex_digit(core.str_code_unit(pat, pos + 2))
+						local l1 = _hex_digit(core.str_code_unit(pat, pos + 3))
+						local l2 = _hex_digit(core.str_code_unit(pat, pos + 4))
+						local l3 = _hex_digit(core.str_code_unit(pat, pos + 5))
+						if l0 >= 0 and l1 >= 0 and l2 >= 0 and l3 >= 0 then
+							local cp1 = ((l0 << 12) | (l1 << 8) | (l2 << 4) | l3) as u32
+							if cp1 >= 0xDC00 and cp1 <= 0xDFFF then
+								pos += 6
+								cp = 0x10000 + ((cp - 0xD800) << 10) + (cp1 - 0xDC00)
+							end
+						end
+					end
+				end
+			end
+		else
+			pos += 1
+			cp = cu as u32
+			if cp >= 0xD800 and cp <= 0xDBFF and pos < end_pos then
+				local cu2 = core.str_code_unit(pat, pos) as u32
+				if cu2 >= 0xDC00 and cu2 <= 0xDFFF then
+					pos += 1
+					cp = 0x10000 + ((cp - 0xD800) << 10) + (cu2 - 0xDC00)
+				end
 			end
 		end
+		if is_first then
+			if not _is_id_start(cp) then
+				core.raw_free(vm, buf as *u8)
+				return 0 as *core.JsString, false
+			end
+			is_first = false
+		else
+			if not _is_id_cont(cp) then
+				core.raw_free(vm, buf as *u8)
+				return 0 as *core.JsString, false
+			end
+		end
+		if cp <= 0xFFFF then
+			buf[out_len as u64] = cp as u16
+			out_len += 1
+		else
+			local adj = cp - 0x10000
+			buf[out_len as u64] = (0xD800 | (adj >> 10)) as u16
+			buf[(out_len + 1) as u64] = (0xDC00 | (adj & 0x3FF)) as u16
+			out_len += 2
+		end
 	end
-	core.raw_free(vm, tmp.ranges as *u8)
-	return ok
+	local res = core.str_new_utf16(vm, buf as *const u16, out_len)
+	core.raw_free(vm, buf as *u8)
+	if (res as u64) == 0 then
+		return 0 as *core.JsString, false
+	end
+	return res, true
 end
 
 function _register_group_name(rc: *ReCompiler, grp_idx: u32, name: *core.JsString): bool
@@ -1524,8 +752,8 @@ function _prescan_groups(rc: *ReCompiler)
 									break
 								end
 								grp_count += 1
-								local gname = jstr.str_substr(vm, pat, nstart, i)
-								if (gname as u64) == 0 then
+								local gname, ok_gn = _parse_group_name(vm, pat, nstart, i)
+								if not ok_gn or (gname as u64) == 0 then
 									rc.err = 1
 									break
 								end
@@ -1681,15 +909,30 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 		end
 		local nlen = rc.pos - nstart
 		rc.pos += 1 // consume '}'
-		local pid = _lookup_uprop_id(pat, nstart, nlen)
-		if pid == 0 then
+		if nlen > 128 then
 			rc.err = 1
 			return 0, 0
 		end
-		if c == 0x70 then
-			return 5, pid
+		local name_buf: [128]u8
+		for i in 0 ..< (nlen as u64) do
+			local ch = core.str_code_unit(pat, nstart + (i as u32))
+			if ch > 0x7F then
+				rc.err = 1
+				return 0, 0
+			end
+			name_buf[i] = ch as u8
 		end
-		return 6, pid
+		local blob, blen = uprops.uprop_lookup(&name_buf[0], nlen)
+		if (blob as u64) == 0 then
+			rc.err = 1
+			return 0, 0
+		end
+		rc.uprop_blob = blob
+		rc.uprop_len = blen
+		if c == 0x70 then
+			return 5, 0
+		end
+		return 6, 0
 	end
 	if c == 0x64 then // \d
 		return 1, ROP_CLASS_D as u32
@@ -1723,6 +966,10 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 				return 0, (nc & 31) as u32
 			end
 		end
+		if is_u then
+			rc.err = 1
+			return 0, 0
+		end
 		return 0, 0x63
 	elseif c == 0x78 then // \xHH
 		if rc.pos + 2 <= pat.len then
@@ -1732,6 +979,10 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 				rc.pos += 2
 				return 0, ((h0 << 4) | h1) as u32
 			end
+		end
+		if is_u then
+			rc.err = 1
+			return 0, 0
 		end
 		return 0, 0x78
 	elseif c == 0x75 then // \uHHHH or \u{H...}
@@ -1795,17 +1046,30 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 		end
 		return 0, 0x75
 	elseif c == 0x30 then // \0
+		if is_u and rc.pos < pat.len then
+			local nc = core.str_code_unit(pat, rc.pos)
+			if nc >= 0x30 and nc <= 0x39 then
+				rc.err = 1
+				return 0, 0
+			end
+		end
 		return 0, 0
 	elseif not in_class and c >= 0x31 and c <= 0x39 then
 		local num: u32 = (c - 0x30) as u32
 		while rc.pos < pat.len do
 			local nc = core.str_code_unit(pat, rc.pos)
 			if nc >= 0x30 and nc <= 0x39 then
-				num = num * 10 + ((nc - 0x30) as u32)
+				if num < 100000000 then
+					num = num * 10 + ((nc - 0x30) as u32)
+				end
 				rc.pos += 1
 			else
 				break
 			end
+		end
+		if is_u and num > rc.total_grps then
+			rc.err = 1
+			return 0, 0
 		end
 		return 2, num
 	elseif not in_class and c == 0x6B then
@@ -1824,8 +1088,8 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 				rc.err = 1
 				return 0, 0
 			end
-			local nstr = jstr.str_substr(rc.vm, pat, nstart, rc.pos)
-			if (nstr as u64) == 0 then
+			local nstr, ok_ns = _parse_group_name(rc.vm, pat, nstart, rc.pos)
+			if not ok_ns or (nstr as u64) == 0 then
 				rc.err = 1
 				return 0, 0
 			end
@@ -1846,6 +1110,17 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 			return 0, 0
 		end
 		return 0, 0x6B
+	end
+	if is_u then
+		// ECMA-262 IdentityEscape[+U]: SyntaxCharacter | '/' (plus '-' inside ClassEscape)
+		local valid_id = (c == 0x5E or c == 0x24 or c == 0x5C or c == 0x2E or c == 0x2A or c == 0x2B or c == 0x3F or c == 0x28 or c == 0x29 or c == 0x5B or c == 0x5D or c == 0x7B or c == 0x7D or c == 0x7C or c == 0x2F)
+		if in_class and c == 0x2D then
+			valid_id = true
+		end
+		if not valid_id then
+			rc.err = 1
+			return 0, 0
+		end
 	end
 	return 0, c as u32
 end
@@ -1895,6 +1170,7 @@ function _parse_cclass(rc: *ReCompiler)
 		local c = core.str_code_unit(pat, rc.pos)
 		if c == 0x5D then // ']'
 			rc.pos += 1
+			_cc_sort_and_merge(&rc.re.cclasses[idx as u64])
 			_emit_u8(rc, ROP_CCLASS)
 			_emit_u32(rc, idx)
 			return
@@ -1912,7 +1188,7 @@ function _parse_cclass(rc: *ReCompiler)
 				if rc.vm.oom_flag ~= 0 then rc.err = 1; return end
 				is_cls = true
 			elseif ek == 5 or ek == 6 then
-				if not _add_unicode_prop_to_cc(rc.vm, &rc.re.cclasses[idx as u64], ev, ek == 6) then
+				if not _add_unicode_prop_to_cc(rc.vm, &rc.re.cclasses[idx as u64], rc.uprop_blob, rc.uprop_len, ek == 6) then
 					rc.err = 1
 					return
 				end
@@ -1923,7 +1199,12 @@ function _parse_cclass(rc: *ReCompiler)
 		else
 			ch_lo = _next_pat_cp(rc)
 		end
-		if not is_cls then
+		if is_cls then
+			if (rc.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 and rc.pos + 1 < pat.len and core.str_code_unit(pat, rc.pos) == 0x2D and core.str_code_unit(pat, rc.pos + 1) ~= 0x5D then
+				rc.err = 1
+				return
+			end
+		else
 			// Check for range a-z
 			if rc.pos + 1 < pat.len and core.str_code_unit(pat, rc.pos) == 0x2D and core.str_code_unit(pat, rc.pos + 1) ~= 0x5D then
 				rc.pos += 1 // consume '-'
@@ -1978,10 +1259,17 @@ function _emit_char_match(rc: *ReCompiler, cp: u32)
 		local adj = cp - 0x10000
 		local hi = (0xD800 | (adj >> 10)) as u16
 		local lo = (0xDC00 | (adj & 0x3FF)) as u16
-		_emit_u8(rc, ROP_CHAR)
-		_emit_u16(rc, hi)
-		_emit_u8(rc, ROP_CHAR)
-		_emit_u16(rc, lo)
+		if rc.in_lookbehind ~= 0 then
+			_emit_u8(rc, ROP_CHAR)
+			_emit_u16(rc, lo)
+			_emit_u8(rc, ROP_CHAR)
+			_emit_u16(rc, hi)
+		else
+			_emit_u8(rc, ROP_CHAR)
+			_emit_u16(rc, hi)
+			_emit_u8(rc, ROP_CHAR)
+			_emit_u16(rc, lo)
+		end
 		return
 	end
 	if (rc.flags & RE_FLAG_I) ~= 0 then
@@ -1995,7 +1283,7 @@ end
 
 // Forward-friendly recursive descent: _compile_disjunction -> _compile_alt -> _compile_atom
 
-function _parse_quantifier(rc: *ReCompiler, out_min: *u32, out_max: *u32, out_lazy: *bool): bool
+function _parse_quantifier(rc: *ReCompiler, out_min: *u64, out_max: *u64, out_lazy: *bool): bool
 	local pat = rc.pat
 	if rc.pos >= pat.len then
 		return false
@@ -2004,11 +1292,11 @@ function _parse_quantifier(rc: *ReCompiler, out_min: *u32, out_max: *u32, out_la
 	if c == 0x2A then // '*'
 		rc.pos += 1
 		out_min.* = 0
-		out_max.* = 0xFFFFFFFF
+		out_max.* = 0xFFFFFFFFFFFFFFFF
 	elseif c == 0x2B then // '+'
 		rc.pos += 1
 		out_min.* = 1
-		out_max.* = 0xFFFFFFFF
+		out_max.* = 0xFFFFFFFFFFFFFFFF
 	elseif c == 0x3F then // '?'
 		rc.pos += 1
 		out_min.* = 0
@@ -2016,13 +1304,17 @@ function _parse_quantifier(rc: *ReCompiler, out_min: *u32, out_max: *u32, out_la
 	elseif c == 0x7B then // '{n}', '{n,}', '{n,m}'
 		local save = rc.pos
 		rc.pos += 1
-		local lo: u32 = 0
+		local lo: u64 = 0
 		local any = false
 		while rc.pos < pat.len do
 			local d = core.str_code_unit(pat, rc.pos)
 			if d >= 0x30 and d <= 0x39 then
 				any = true
-				lo = lo * 10 + ((d - 0x30) as u32)
+				if lo < 0x0CCCCCCCCCCCCCCC then
+					lo = lo * 10 + ((d - 0x30) as u64)
+				else
+					lo = 0x7FFFFFFFFFFFFFFF
+				end
 				rc.pos += 1
 			else
 				break
@@ -2036,7 +1328,7 @@ function _parse_quantifier(rc: *ReCompiler, out_min: *u32, out_max: *u32, out_la
 		if core.str_code_unit(pat, rc.pos) == 0x2C then // ','
 			rc.pos += 1
 			if rc.pos < pat.len and core.str_code_unit(pat, rc.pos) == 0x7D then
-				hi = 0xFFFFFFFF
+				hi = 0xFFFFFFFFFFFFFFFF
 			else
 				hi = 0
 				local any2 = false
@@ -2044,7 +1336,11 @@ function _parse_quantifier(rc: *ReCompiler, out_min: *u32, out_max: *u32, out_la
 					local d = core.str_code_unit(pat, rc.pos)
 					if d >= 0x30 and d <= 0x39 then
 						any2 = true
-						hi = hi * 10 + ((d - 0x30) as u32)
+						if hi < 0x0CCCCCCCCCCCCCCC then
+							hi = hi * 10 + ((d - 0x30) as u64)
+						else
+							hi = 0x7FFFFFFFFFFFFFFF
+						end
 						rc.pos += 1
 					else
 						break
@@ -2077,6 +1373,19 @@ function _parse_quantifier(rc: *ReCompiler, out_min: *u32, out_max: *u32, out_la
 		out_lazy.* = false
 	end
 	return true
+end
+
+function _peek_is_quantifier(rc: *ReCompiler): bool
+	local save = rc.pos
+	local save_err = rc.err
+	local mn: u64 = 0
+	local mx: u64 = 0
+	local lz = false
+	local ok = _parse_quantifier(rc, &mn, &mx, &lz)
+	local had_err = rc.err ~= save_err
+	rc.pos = save
+	rc.err = save_err
+	return ok or had_err
 end
 
 // Shift bytecode slice [start..code_len) right by `delta` bytes to prepend an opcode
@@ -2167,6 +1476,11 @@ end
 
 function _compile_alt(rc: *ReCompiler)
 	local pat = rc.pat
+	local is_lb = rc.in_lookbehind ~= 0
+	local alt_code_start = rc.re.code_len
+	local atom_spans = 0 as *u32 // pairs (start, len) when is_lb
+	local atom_cnt: u32 = 0
+	local atom_cap: u32 = 0
 	while rc.pos < pat.len do
 		local c = core.str_code_unit(pat, rc.pos)
 		if c == 0x7C or c == 0x29 then // '|' or ')'
@@ -2218,7 +1532,7 @@ function _compile_alt(rc: *ReCompiler)
 				if rc.err ~= 0 then
 					return
 				end
-				if not _add_unicode_prop_to_cc(rc.vm, &rc.re.cclasses[cidx as u64], ev, ek == 6) then
+				if not _add_unicode_prop_to_cc(rc.vm, &rc.re.cclasses[cidx as u64], rc.uprop_blob, rc.uprop_len, ek == 6) then
 					rc.err = 1
 					return
 				end
@@ -2280,8 +1594,8 @@ function _compile_alt(rc: *ReCompiler)
 						rc.re.num_groups += 1
 						local gidx = rc.re.num_groups
 						if gidx >= rc.group_cap or (rc.re.group_names[gidx as u64] as u64) == 0 then
-							local gname = jstr.str_substr(rc.vm, pat, nstart, rc.pos - 1)
-							if (gname as u64) == 0 then
+							local gname, ok_gn = _parse_group_name(rc.vm, pat, nstart, rc.pos - 1)
+							if not ok_gn or (gname as u64) == 0 then
 								rc.err = 1
 								return
 							end
@@ -2289,24 +1603,35 @@ function _compile_alt(rc: *ReCompiler)
 								return
 							end
 						end
-						_emit_u8(rc, ROP_SAVE_START)
+						if rc.in_lookbehind ~= 0 then
+							_emit_u8(rc, ROP_SAVE_END)
+						else
+							_emit_u8(rc, ROP_SAVE_START)
+						end
 						_emit_u32(rc, gidx)
 						_compile_disjunction(rc)
 						if rc.err ~= 0 then
+							core.raw_free(rc.vm, atom_spans as *u8)
 							return
 						end
 						if rc.pos >= pat.len or core.str_code_unit(pat, rc.pos) ~= 0x29 then
 							rc.err = 1
+							core.raw_free(rc.vm, atom_spans as *u8)
 							return
 						end
 						rc.pos += 1
-						_emit_u8(rc, ROP_SAVE_END)
+						if rc.in_lookbehind ~= 0 then
+							_emit_u8(rc, ROP_SAVE_START)
+						else
+							_emit_u8(rc, ROP_SAVE_END)
+						end
 						_emit_u32(rc, gidx)
 						is_cap = false
 						look_op = 255 // handled
 					end
 				else
 					rc.err = 1
+					core.raw_free(rc.vm, atom_spans as *u8)
 					return
 				end
 			end
@@ -2316,35 +1641,51 @@ function _compile_alt(rc: *ReCompiler)
 				local lop_pos = rc.re.code_len
 				_emit_u8(rc, look_op)
 				_emit_u32(rc, 0)
+				local saved_lb = rc.in_lookbehind
+				if look_op == ROP_LOOKBEHIND or look_op == ROP_NLOOKBEHIND then
+					rc.in_lookbehind = 1
+				else
+					rc.in_lookbehind = 0
+				end
 				_compile_disjunction(rc)
+				rc.in_lookbehind = saved_lb
 				if rc.err ~= 0 then
+					core.raw_free(rc.vm, atom_spans as *u8)
 					return
 				end
 				if rc.pos >= pat.len or core.str_code_unit(pat, rc.pos) ~= 0x29 then
 					rc.err = 1
+					core.raw_free(rc.vm, atom_spans as *u8)
 					return
 				end
 				rc.pos += 1
-				if look_op == ROP_LOOKBEHIND or look_op == ROP_NLOOKBEHIND then
-					_emit_u8(rc, ROP_EOF)
-				end
 				_emit_u8(rc, ROP_MATCH)
-				_patch_u32(rc.re, lop_pos + 1, rc.re.code_len)
+				_patch_u32(rc.re, lop_pos + 1, rc.re.code_len - (lop_pos + 5))
 			elseif is_cap then
 				rc.re.num_groups += 1
 				local gidx = rc.re.num_groups
-				_emit_u8(rc, ROP_SAVE_START)
+				if rc.in_lookbehind ~= 0 then
+					_emit_u8(rc, ROP_SAVE_END)
+				else
+					_emit_u8(rc, ROP_SAVE_START)
+				end
 				_emit_u32(rc, gidx)
 				_compile_disjunction(rc)
 				if rc.err ~= 0 then
+					core.raw_free(rc.vm, atom_spans as *u8)
 					return
 				end
 				if rc.pos >= pat.len or core.str_code_unit(pat, rc.pos) ~= 0x29 then
 					rc.err = 1
+					core.raw_free(rc.vm, atom_spans as *u8)
 					return
 				end
 				rc.pos += 1
-				_emit_u8(rc, ROP_SAVE_END)
+				if rc.in_lookbehind ~= 0 then
+					_emit_u8(rc, ROP_SAVE_START)
+				else
+					_emit_u8(rc, ROP_SAVE_END)
+				end
 				_emit_u32(rc, gidx)
 			else
 				_compile_disjunction(rc)
@@ -2361,6 +1702,18 @@ function _compile_alt(rc: *ReCompiler)
 			// Nothing to repeat
 			rc.err = 1
 			return
+		elseif c == 0x7B then
+			// '{' without preceding atom: SyntaxError if valid quantifier OR in /u mode
+			if _peek_is_quantifier(rc) or (rc.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 then
+				rc.err = 1
+				return
+			end
+			local cp = _next_pat_cp(rc)
+			_emit_char_match(rc, cp)
+		elseif (c == 0x5D or c == 0x7D) and (rc.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 then
+			// Lone ']' or '}' is a SyntaxError in /u mode
+			rc.err = 1
+			return
 		else
 			local cp = _next_pat_cp(rc)
 			_emit_char_match(rc, cp)
@@ -2371,87 +1724,91 @@ function _compile_alt(rc: *ReCompiler)
 		end
 
 		// Parse optional quantifier
-		local qmin: u32 = 0
-		local qmax: u32 = 0
-		local qlazy = false
-		if quantifiable and _parse_quantifier(rc, &qmin, &qmax, &qlazy) then
-			if rc.err ~= 0 then
-				return
+		local is_u = (rc.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0
+		if not quantifiable then
+			if is_u and rc.pos < pat.len then
+				local qc = core.str_code_unit(pat, rc.pos)
+				if qc == 0x2A or qc == 0x2B or qc == 0x3F or qc == 0x7B then
+					rc.err = 1
+					return
+				end
 			end
-			local atom_end = rc.re.code_len
-			local grp_end_idx = rc.re.num_groups + 1
-			// Save single atom bytecode copy for unrolling {n,m}
-			local atom_len = atom_end - atom_start
-			// Prevent quantifier unroll OOM bomb when qmin/qmax would explode bytecode size
-			local copies: u64 = qmin as u64
-			if qmax ~= 0xFFFFFFFF and qmax > qmin then
-				copies += (qmax - qmin) as u64
-			end
-			if copies > 100000 then
-				rc.err = 1
-				return
-			end
-			local add_bytes = copies * ((atom_len as u64) + 24)
-			if add_bytes > 1048576 or (rc.re.code_len as u64) + add_bytes > 4194304 then
-				rc.err = 1
-				return
-			end
-			local atom_copy = core.raw_alloc(rc.vm, atom_len as u64)
-			if (atom_copy as u64) == 0 then
-				rc.err = 1
-				return
-			end
-			mem.copy(atom_copy, ((rc.re.code as u64) + (atom_start as u64)) as *const u8, atom_len as usize)
-			// Rewind code_len to atom_start and emit exact quantified structure
-			rc.re.code_len = atom_start
+		else
+			local qmin: u64 = 0
+			local qmax: u64 = 0
+			local qlazy = false
+			if _parse_quantifier(rc, &qmin, &qmax, &qlazy) then
+				if rc.err ~= 0 then
+					return
+				end
+				// Reject double quantifier (e.g. x{1}{1,}, x**, x+?)
+				if rc.pos < pat.len and _peek_is_quantifier(rc) then
+					rc.err = 1
+					return
+				end
+				local atom_end = rc.re.code_len
+				local grp_end_idx = rc.re.num_groups + 1
+				local atom_len = atom_end - atom_start
+				// Huge min quantifier (e.g. b{9007199254740991}): valid syntax, impossible to match any finite string
+				if qmin > 0x7FFFFFFE then
+					rc.re.code_len = atom_start
+					if atom_len > 0 then
+						_emit_u8(rc, ROP_FAIL)
+					end
+					continue
+				end
+				local qmin32 = qmin as u32
+				local unbounded = (qmax == 0xFFFFFFFFFFFFFFFF)
+				local opt_n64: u64 = 0
+				if not unbounded and qmax > qmin then
+					opt_n64 = qmax - qmin
+				end
+				local copies: u64 = (qmin32 as u64) + opt_n64
+				if copies > 100000 then
+					if qmin32 > 100000 then
+						rc.re.code_len = atom_start
+						if atom_len > 0 then
+							_emit_u8(rc, ROP_FAIL)
+						end
+						continue
+					end
+					// Huge finite upper bound: treat tail as unbounded
+					unbounded = true
+					opt_n64 = 0
+					copies = qmin32 as u64
+				end
+				local add_bytes = copies * ((atom_len as u64) + 24)
+				if add_bytes > 1048576 or (rc.re.code_len as u64) + add_bytes > 4194304 then
+					rc.err = 1
+					return
+				end
+				local atom_copy = core.raw_alloc(rc.vm, atom_len as u64)
+				if (atom_copy as u64) == 0 then
+					rc.err = 1
+					return
+				end
+				mem.copy(atom_copy, ((rc.re.code as u64) + (atom_start as u64)) as *const u8, atom_len as usize)
+				// Rewind code_len to atom_start and emit exact quantified structure
+				rc.re.code_len = atom_start
 
-			// 1. Emit `qmin` mandatory copies
-			local r: u32 = 0
-			while r < qmin do
-				for bi in 0 ..< (atom_len as u64) do
-					_emit_u8(rc, atom_copy[bi])
+				// 1. Emit `qmin32` mandatory copies (clear inner captures before copies 2..qmin32)
+				local r: u32 = 0
+				while r < qmin32 do
+					if r > 0 and grp_end_idx > grp_start_idx then
+						_emit_u8(rc, ROP_CLEAR_CAPS)
+						_emit_u32(rc, grp_start_idx)
+						_emit_u32(rc, grp_end_idx)
+					end
+					for bi in 0 ..< (atom_len as u64) do
+						_emit_u8(rc, atom_copy[bi])
+					end
+					r += 1
 				end
-				r += 1
-			end
 
-			if qmax == 0xFFFFFFFF then
-				// Unbounded tail: 0 or more repetitions with empty-match loop guard
-				local loop_id = rc.re.num_loops
-				rc.re.num_loops += 1
-				local split_pos = rc.re.code_len
-				if qlazy then
-					_emit_u8(rc, ROP_SPLIT_ALT)
-				else
-					_emit_u8(rc, ROP_SPLIT_FIRST)
-				end
-				_emit_u32(rc, 0)
-				_emit_u8(rc, ROP_BEGIN_LOOP)
-				_emit_u32(rc, loop_id)
-				if grp_end_idx > grp_start_idx then
-					_emit_u8(rc, ROP_CLEAR_CAPS)
-					_emit_u32(rc, grp_start_idx)
-					_emit_u32(rc, grp_end_idx)
-				end
-				for bi in 0 ..< (atom_len as u64) do
-					_emit_u8(rc, atom_copy[bi])
-				end
-				_emit_u8(rc, ROP_CHECK_EMPTY)
-				_emit_u32(rc, loop_id)
-				local jmp_pos = rc.re.code_len
-				_emit_u8(rc, ROP_JMP)
-				_emit_u32(rc, 0)
-				local after_pos = rc.re.code_len
-				// Patch split to after_pos, jmp back to split_pos
-				_patch_u32(rc.re, split_pos + 1, after_pos - (split_pos + 5))
-				local back_rel: i32 = (split_pos as i32) - ((jmp_pos + 5) as i32)
-				_patch_u32(rc.re, jmp_pos + 1, back_rel as u32)
-			elseif qmax > qmin then
-				// Bounded optional copies: (qmax - qmin) times with ECMA-262 empty-match rejection
-				local loop_id = rc.re.num_loops
-				rc.re.num_loops += 1
-				local opt_n = qmax - qmin
-				local k: u32 = 0
-				while k < opt_n do
+				if unbounded then
+					// Unbounded tail: 0 or more repetitions with empty-match loop guard
+					local loop_id = rc.re.num_loops
+					rc.re.num_loops += 1
 					local split_pos = rc.re.code_len
 					if qlazy then
 						_emit_u8(rc, ROP_SPLIT_ALT)
@@ -2471,14 +1828,102 @@ function _compile_alt(rc: *ReCompiler)
 					end
 					_emit_u8(rc, ROP_CHECK_EMPTY)
 					_emit_u32(rc, loop_id)
+					local jmp_pos = rc.re.code_len
+					_emit_u8(rc, ROP_JMP)
+					_emit_u32(rc, 0)
 					local after_pos = rc.re.code_len
+					// Patch split to after_pos, jmp back to split_pos
 					_patch_u32(rc.re, split_pos + 1, after_pos - (split_pos + 5))
-					k += 1
+					local back_rel: i32 = (split_pos as i32) - ((jmp_pos + 5) as i32)
+					_patch_u32(rc.re, jmp_pos + 1, back_rel as u32)
+				elseif opt_n64 > 0 then
+					// Bounded optional copies: (qmax - qmin) times with ECMA-262 empty-match rejection
+					local loop_id = rc.re.num_loops
+					rc.re.num_loops += 1
+					local opt_n = opt_n64 as u32
+					local k: u32 = 0
+					while k < opt_n do
+						local split_pos = rc.re.code_len
+						if qlazy then
+							_emit_u8(rc, ROP_SPLIT_ALT)
+						else
+							_emit_u8(rc, ROP_SPLIT_FIRST)
+						end
+						_emit_u32(rc, 0)
+						_emit_u8(rc, ROP_BEGIN_LOOP)
+						_emit_u32(rc, loop_id)
+						if grp_end_idx > grp_start_idx then
+							_emit_u8(rc, ROP_CLEAR_CAPS)
+							_emit_u32(rc, grp_start_idx)
+							_emit_u32(rc, grp_end_idx)
+						end
+						for bi in 0 ..< (atom_len as u64) do
+							_emit_u8(rc, atom_copy[bi])
+						end
+						_emit_u8(rc, ROP_CHECK_EMPTY)
+						_emit_u32(rc, loop_id)
+						local after_pos = rc.re.code_len
+						_patch_u32(rc.re, split_pos + 1, after_pos - (split_pos + 5))
+						k += 1
+					end
+				end
+				core.raw_free(rc.vm, atom_copy)
+			else
+				if rc.err ~= 0 then
+					core.raw_free(rc.vm, atom_spans as *u8)
+					return
+				end
+				if is_u and rc.pos < pat.len and core.str_code_unit(pat, rc.pos) == 0x7B then
+					rc.err = 1
+					core.raw_free(rc.vm, atom_spans as *u8)
+					return
 				end
 			end
-			core.raw_free(rc.vm, atom_copy)
+		end
+		if is_lb then
+			local a_end = rc.re.code_len
+			if atom_cnt >= atom_cap then
+				local ncap: u32 = 16
+				if atom_cap > 0 then ncap = atom_cap * 2 end
+				local np = core.raw_realloc(rc.vm, atom_spans as *u8, (atom_cap as u64) * 8, (ncap as u64) * 8)
+				if (np as u64) == 0 then
+					rc.err = 1
+					core.raw_free(rc.vm, atom_spans as *u8)
+					return
+				end
+				atom_spans = np as *u32
+				atom_cap = ncap
+			end
+			atom_spans[(atom_cnt * 2) as u64] = atom_start
+			atom_spans[(atom_cnt * 2 + 1) as u64] = a_end - atom_start
+			atom_cnt += 1
 		end
 	end
+	if is_lb and atom_cnt > 1 and rc.err == 0 then
+		local total_len = rc.re.code_len - alt_code_start
+		if total_len > 0 then
+			local tmp = core.raw_alloc(rc.vm, total_len as u64)
+			if (tmp as u64) == 0 then
+				rc.err = 1
+				core.raw_free(rc.vm, atom_spans as *u8)
+				return
+			end
+			mem.copy(tmp, ((rc.re.code as u64) + (alt_code_start as u64)) as *const u8, total_len as usize)
+			local dst_off = alt_code_start
+			local ai: i64 = (atom_cnt as i64) - 1
+			while ai >= 0 do
+				local s_off = atom_spans[(ai * 2) as u64] - alt_code_start
+				local s_len = atom_spans[(ai * 2 + 1) as u64]
+				if s_len > 0 then
+					mem.copy(((rc.re.code as u64) + (dst_off as u64)) as *u8, ((tmp as u64) + (s_off as u64)) as *const u8, s_len as usize)
+					dst_off += s_len
+				end
+				ai -= 1
+			end
+			core.raw_free(rc.vm, tmp)
+		end
+	end
+	core.raw_free(rc.vm, atom_spans as *u8)
 end
 
 export function regex_parse_flags(flags_str: *core.JsString): (u32, bool)
@@ -2568,6 +2013,22 @@ function _is_std_regex_eligible(pat: *core.JsString, flags: u32, num_groups: u32
 			i += 2
 			continue
 		end
+		if c == 0x7B then // '{' — reject huge {m,n} quantifiers (> 3 digits) from std/regex NFA unrolling
+			local k = i + 1
+			local dcnt: u32 = 0
+			while k < n and pat.data[k as u64] ~= 0x7D do
+				local kb = pat.data[k as u64]
+				if kb >= 0x30 and kb <= 0x39 then
+					dcnt += 1
+					if dcnt > 3 then
+						return false
+					end
+				elseif kb == 0x2C then
+					dcnt = 0
+				end
+				k += 1
+			end
+		end
 		if num_groups > 0 then
 			// Conservatively route nullable/optional quantifiers with capture groups to ECMA-262 fallback VM
 			if c == 0x2A or c == 0x3F then // '*' or '?'
@@ -2627,6 +2088,9 @@ export function regex_compile(vm: *core.VmState, pattern: *core.JsString, flags_
 	rc.total_grps = 0
 	rc.depth = 0
 	rc.has_named_groups = 0
+	rc.uprop_blob = 0 as *const u8
+	rc.uprop_len = 0
+	rc.in_lookbehind = 0
 
 	_prescan_groups(&rc)
 	if rc.err == 0 then
@@ -2666,28 +2130,49 @@ end
 // 4. Backtracking NFA Matcher (supports lookahead & lookbehind)
 // ============================================================================
 
-function _cclass_matches(cc: *CharClass, cp: u32, ci: bool): bool
-	local cf = _fold_cp(cp)
-	local hit = false
-	for i in 0 ..< (cc.len as u64) do
-		local lo = cc.ranges[i].lo
-		local hi = cc.ranges[i].hi
-		if cp >= lo and cp <= hi then
-			hit = true
-			break
+function _cc_bsearch(cc: *CharClass, target: u32): bool
+	if cc.len == 0 then
+		return false
+	end
+	local lo: u32 = 0
+	local hi: u32 = cc.len
+	while lo < hi do
+		local mid = lo + ((hi - lo) >> 1)
+		local rlo = cc.ranges[mid as u64].lo
+		local rhi = cc.ranges[mid as u64].hi
+		if target < rlo then
+			hi = mid
+		elseif target > rhi then
+			lo = mid + 1
+		else
+			return true
 		end
-		if ci then
-			// Check case-folded match and uppercase counterpart for ASCII/Latin-1 ranges
-			if cf >= lo and cf <= hi then
-				hit = true
-				break
-			end
+	end
+	return false
+end
+
+function _cclass_matches(cc: *CharClass, cp: u32, ci: bool): bool
+	local hit = _cc_bsearch(cc, cp)
+	if not hit and ci then
+		local cf = _fold_cp(cp)
+		if cf ~= cp then
+			hit = _cc_bsearch(cc, cf)
+		end
+		if not hit then
 			if (cf >= 0x61 and cf <= 0x7A) or (cf >= 0xE0 and cf <= 0xF6) or (cf >= 0xF8 and cf <= 0xFE) then
-				local cu = cf - 32
-				if cu >= lo and cu <= hi then
-					hit = true
-					break
-				end
+				hit = _cc_bsearch(cc, cf - 32)
+			elseif cf == 0x0390 then
+				hit = _cc_bsearch(cc, 0x1FD3)
+			elseif cf == 0x03B0 then
+				hit = _cc_bsearch(cc, 0x1FE3)
+			elseif cf == 0xFB05 then
+				hit = _cc_bsearch(cc, 0xFB06)
+			elseif cf == 0x0073 then
+				hit = _cc_bsearch(cc, 0x017F)
+			elseif cf == 0x006B then
+				hit = _cc_bsearch(cc, 0x212A)
+			elseif cf == 0x00DF then
+				hit = _cc_bsearch(cc, 0x1E9E)
 			end
 		end
 	end
@@ -2709,7 +2194,8 @@ end
 
 function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_pc: u32, pos_pack: u64, caps: *i32): i32
 	local start_pos = (pos_pack & 0xFFFFFFFF) as u32
-	local end_pos = (pos_pack >> 32) as u32
+	local end_pos = ((pos_pack >> 32) & 0x7FFFFFFF) as u32
+	local is_rev = (pos_pack >> 63) ~= 0
 	local ncaps = (re.num_groups + 1) * 2
 	local nloops = re.num_loops
 	local loop_arr = 0 as *i32
@@ -2762,116 +2248,235 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 		elseif op == ROP_CHAR then
 			local want = _read_u16(code, pc + 1)
 			pc += 3
-			if spos < input.len and core.str_code_unit(input, spos) == want then
-				spos += 1
+			if is_rev then
+				if spos > 0 and core.str_code_unit(input, spos - 1) == want then
+					spos -= 1
+				else
+					fail = true
+				end
 			else
-				fail = true
+				if spos < input.len and core.str_code_unit(input, spos) == want then
+					spos += 1
+				else
+					fail = true
+				end
 			end
 		elseif op == ROP_CHAR_CI then
 			local want = _read_u16(code, pc + 1)
 			pc += 3
-			if spos < input.len and _fold_char(core.str_code_unit(input, spos)) == want then
-				spos += 1
+			if is_rev then
+				if spos > 0 and _fold_char(core.str_code_unit(input, spos - 1)) == want then
+					spos -= 1
+				else
+					fail = true
+				end
 			else
-				fail = true
+				if spos < input.len and _fold_char(core.str_code_unit(input, spos)) == want then
+					spos += 1
+				else
+					fail = true
+				end
 			end
 		elseif op == ROP_CP then
 			local want = _read_u32(code, pc + 1)
 			pc += 5
-			if spos < input.len then
-				local cp, step = _decode_cp(input, spos, is_u)
-				if cp == want then
-					spos += step
+			if is_rev then
+				if spos > 0 then
+					local cp, step = _decode_cp_prev(input, spos, is_u)
+					if cp == want then
+						spos -= step
+					else
+						fail = true
+					end
 				else
 					fail = true
 				end
 			else
-				fail = true
+				if spos < input.len then
+					local cp, step = _decode_cp(input, spos, is_u)
+					if cp == want then
+						spos += step
+					else
+						fail = true
+					end
+				else
+					fail = true
+				end
 			end
 		elseif op == ROP_CP_CI then
 			local want = _read_u32(code, pc + 1)
 			pc += 5
-			if spos < input.len then
-				local cp, step = _decode_cp(input, spos, is_u)
-				if _fold_cp(cp) == want then
-					spos += step
+			if is_rev then
+				if spos > 0 then
+					local cp, step = _decode_cp_prev(input, spos, is_u)
+					if _fold_cp(cp) == want then
+						spos -= step
+					else
+						fail = true
+					end
 				else
 					fail = true
 				end
 			else
-				fail = true
+				if spos < input.len then
+					local cp, step = _decode_cp(input, spos, is_u)
+					if _fold_cp(cp) == want then
+						spos += step
+					else
+						fail = true
+					end
+				else
+					fail = true
+				end
 			end
 		elseif op == ROP_ANY then
 			pc += 1
-			if spos < input.len then
-				local cp, step = _decode_cp(input, spos, is_u)
-				if cp <= 0xFFFF and _is_line_term(cp as u16) then
-					fail = true
+			if is_rev then
+				if spos > 0 then
+					local cp, step = _decode_cp_prev(input, spos, is_u)
+					if cp <= 0xFFFF and _is_line_term(cp as u16) then
+						fail = true
+					else
+						spos -= step
+					end
 				else
-					spos += step
+					fail = true
 				end
 			else
-				fail = true
+				if spos < input.len then
+					local cp, step = _decode_cp(input, spos, is_u)
+					if cp <= 0xFFFF and _is_line_term(cp as u16) then
+						fail = true
+					else
+						spos += step
+					end
+				else
+					fail = true
+				end
 			end
 		elseif op == ROP_ANY_ALL then
 			pc += 1
-			if spos < input.len then
-				local _cp, step = _decode_cp(input, spos, is_u)
-				spos += step
+			if is_rev then
+				if spos > 0 then
+					local _cp, step = _decode_cp_prev(input, spos, is_u)
+					spos -= step
+				else
+					fail = true
+				end
 			else
-				fail = true
+				if spos < input.len then
+					local _cp, step = _decode_cp(input, spos, is_u)
+					spos += step
+				else
+					fail = true
+				end
 			end
 		elseif op == ROP_CCLASS then
 			local cidx = _read_u32(code, pc + 1)
 			pc += 5
-			if spos < input.len then
-				local cp, step = _decode_cp(input, spos, is_u)
-				if _cclass_matches(&re.cclasses[cidx as u64], cp, ci) then
-					spos += step
+			if is_rev then
+				if spos > 0 then
+					local cp, step = _decode_cp_prev(input, spos, is_u)
+					if _cclass_matches(&re.cclasses[cidx as u64], cp, ci) then
+						spos -= step
+					else
+						fail = true
+					end
 				else
 					fail = true
 				end
 			else
-				fail = true
+				if spos < input.len then
+					local cp, step = _decode_cp(input, spos, is_u)
+					if _cclass_matches(&re.cclasses[cidx as u64], cp, ci) then
+						spos += step
+					else
+						fail = true
+					end
+				else
+					fail = true
+				end
 			end
 		elseif op == ROP_CLASS_D or op == ROP_CLASS_ND then
 			pc += 1
-			if spos < input.len then
-				local cp, step = _decode_cp(input, spos, is_u)
-				local isd = cp >= 0x30 and cp <= 0x39
-				if (op == ROP_CLASS_D and isd) or (op == ROP_CLASS_ND and not isd) then
-					spos += step
+			if is_rev then
+				if spos > 0 then
+					local cp, step = _decode_cp_prev(input, spos, is_u)
+					local isd = cp >= 0x30 and cp <= 0x39
+					if (op == ROP_CLASS_D and isd) or (op == ROP_CLASS_ND and not isd) then
+						spos -= step
+					else
+						fail = true
+					end
 				else
 					fail = true
 				end
 			else
-				fail = true
+				if spos < input.len then
+					local cp, step = _decode_cp(input, spos, is_u)
+					local isd = cp >= 0x30 and cp <= 0x39
+					if (op == ROP_CLASS_D and isd) or (op == ROP_CLASS_ND and not isd) then
+						spos += step
+					else
+						fail = true
+					end
+				else
+					fail = true
+				end
 			end
 		elseif op == ROP_CLASS_W or op == ROP_CLASS_NW then
 			pc += 1
-			if spos < input.len then
-				local cp, step = _decode_cp(input, spos, is_u)
-				local isw = cp <= 0xFFFF and _is_word_char(cp as u16)
-				if (op == ROP_CLASS_W and isw) or (op == ROP_CLASS_NW and not isw) then
-					spos += step
+			if is_rev then
+				if spos > 0 then
+					local cp, step = _decode_cp_prev(input, spos, is_u)
+					local isw = cp <= 0xFFFF and _is_word_char(cp as u16)
+					if (op == ROP_CLASS_W and isw) or (op == ROP_CLASS_NW and not isw) then
+						spos -= step
+					else
+						fail = true
+					end
 				else
 					fail = true
 				end
 			else
-				fail = true
+				if spos < input.len then
+					local cp, step = _decode_cp(input, spos, is_u)
+					local isw = cp <= 0xFFFF and _is_word_char(cp as u16)
+					if (op == ROP_CLASS_W and isw) or (op == ROP_CLASS_NW and not isw) then
+						spos += step
+					else
+						fail = true
+					end
+				else
+					fail = true
+				end
 			end
 		elseif op == ROP_CLASS_S or op == ROP_CLASS_NS then
 			pc += 1
-			if spos < input.len then
-				local cp, step = _decode_cp(input, spos, is_u)
-				local iss = cp <= 0xFFFF and jstr.is_js_whitespace(cp as u16)
-				if (op == ROP_CLASS_S and iss) or (op == ROP_CLASS_NS and not iss) then
-					spos += step
+			if is_rev then
+				if spos > 0 then
+					local cp, step = _decode_cp_prev(input, spos, is_u)
+					local iss = cp <= 0xFFFF and jstr.is_js_whitespace(cp as u16)
+					if (op == ROP_CLASS_S and iss) or (op == ROP_CLASS_NS and not iss) then
+						spos -= step
+					else
+						fail = true
+					end
 				else
 					fail = true
 				end
 			else
-				fail = true
+				if spos < input.len then
+					local cp, step = _decode_cp(input, spos, is_u)
+					local iss = cp <= 0xFFFF and jstr.is_js_whitespace(cp as u16)
+					if (op == ROP_CLASS_S and iss) or (op == ROP_CLASS_NS and not iss) then
+						spos += step
+					else
+						fail = true
+					end
+				else
+					fail = true
+				end
 			end
 		elseif op == ROP_BOL then
 			pc += 1
@@ -3005,64 +2610,79 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				local ge = caps[(g * 2 + 1) as u64]
 				if gs >= 0 and ge >= gs then
 					local glen = (ge - gs) as u32
-					if spos + glen > input.len then
-						fail = true
-					elseif is_u then
-						local k: u32 = 0
-						while k < glen do
-							local cpa, step_a = _decode_cp(input, (gs as u32) + k, true)
-							if (gs as u32) + k + step_a > (ge as u32) then
-								cpa = core.str_code_unit(input, (gs as u32) + k) as u32
-								step_a = 1
-							end
-							local cpb, step_b = _decode_cp(input, spos + k, true)
-							if step_a ~= step_b then
-								fail = true
-								break
-							end
-							if ci then
-								if _fold_cp(cpa) ~= _fold_cp(cpb) then
-									fail = true
-									break
-								end
-							else
-								if cpa ~= cpb then
-									fail = true
-									break
-								end
-							end
-							k += step_a
-						end
-						if not fail then
-							spos += glen
+					local cmp_start: u32 = spos
+					if is_rev then
+						if spos < glen then
+							fail = true
+						else
+							cmp_start = spos - glen
 						end
 					else
-						local k: u32 = 0
-						while k < glen do
-							local ca = core.str_code_unit(input, (gs as u32) + k)
-							local cb = core.str_code_unit(input, spos + k)
-							if ci then
-								if _fold_char(ca) ~= _fold_char(cb) then
+						if spos + glen > input.len then
+							fail = true
+						end
+					end
+					if not fail then
+						if is_u then
+							local k: u32 = 0
+							while k < glen do
+								local cpa, step_a = _decode_cp(input, (gs as u32) + k, true)
+								if (gs as u32) + k + step_a > (ge as u32) then
+									cpa = core.str_code_unit(input, (gs as u32) + k) as u32
+									step_a = 1
+								end
+								local cpb, step_b = _decode_cp(input, cmp_start + k, true)
+								if step_a ~= step_b then
 									fail = true
 									break
 								end
-							else
-								if ca ~= cb then
-									fail = true
-									break
+								if ci then
+									if _fold_cp(cpa) ~= _fold_cp(cpb) then
+										fail = true
+										break
+									end
+								else
+									if cpa ~= cpb then
+										fail = true
+										break
+									end
 								end
+								k += step_a
 							end
-							k += 1
+						else
+							local k: u32 = 0
+							while k < glen do
+								local ca = core.str_code_unit(input, (gs as u32) + k)
+								local cb = core.str_code_unit(input, cmp_start + k)
+								if ci then
+									if _fold_char(ca) ~= _fold_char(cb) then
+										fail = true
+										break
+									end
+								else
+									if ca ~= cb then
+										fail = true
+										break
+									end
+								end
+								k += 1
+							end
 						end
 						if not fail then
-							spos += glen
+							if is_rev then
+								spos -= glen
+							else
+								spos += glen
+							end
 						end
 					end
 				end
 			end
+		elseif op == ROP_FAIL then
+			fail = true
 		elseif op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD then
-			local sub_end = _read_u32(code, pc + 1)
 			local sub_pc = pc + 5
+			local sub_end = sub_pc + _read_u32(code, pc + 1)
 			local sub_caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
 			if (sub_caps as u64) == 0 then
 				aborted = true
@@ -3093,42 +2713,22 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				core.raw_free(vm, sub_caps as *u8)
 			end
 		elseif op == ROP_LOOKBEHIND or op == ROP_NLOOKBEHIND then
-			local sub_end = _read_u32(code, pc + 1)
 			local sub_pc = pc + 5
+			local sub_end = sub_pc + _read_u32(code, pc + 1)
 			local sub_caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
 			if (sub_caps as u64) == 0 then
 				aborted = true
 				break
 			else
-				local found_lb = false
-				local try_i: i64 = spos as i64
-				while try_i >= 0 do
-					mem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
-					local st = _exec_at(vm, re, input, sub_pc, (try_i as u64) | ((spos as u64) << 32), sub_caps)
-					if st == RE_ABORT then
-						aborted = true
-						break
-					end
-					if st == RE_MATCH then
-						found_lb = true
-						break
-					end
-					if is_u and try_i >= 2 then
-						local hi_c = core.str_code_unit(input, (try_i - 2) as u32)
-						local lo_c = core.str_code_unit(input, (try_i - 1) as u32)
-						if hi_c >= 0xD800 and hi_c <= 0xDBFF and lo_c >= 0xDC00 and lo_c <= 0xDFFF then
-							try_i -= 2
-						else
-							try_i -= 1
-						end
-					else
-						try_i -= 1
-					end
-				end
-				if aborted then
+				mem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
+				local rev_pack = (spos as u64) | ((input.len as u64) << 32) | ((1 as u64) << 63)
+				local st = _exec_at(vm, re, input, sub_pc, rev_pack, sub_caps)
+				if st == RE_ABORT then
 					core.raw_free(vm, sub_caps as *u8)
+					aborted = true
 					break
 				end
+				local found_lb = (st == RE_MATCH)
 				if op == ROP_LOOKBEHIND then
 					if found_lb then
 						mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)

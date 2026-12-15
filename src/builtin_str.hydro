@@ -650,6 +650,72 @@ function _clamp_u32(v: i64, hi: u32): u32
 	return v as u32
 end
 
+function _to_length(vm: *core.VmState, v: u64): (i64, bool)
+	local n, ok = _to_int_or_inf(vm, v)
+	if not ok then
+		return 0, false
+	end
+	if n <= 0 then
+		return 0, true
+	end
+	if n > 0x1FFFFFFFFFFFFF then
+		return 0x1FFFFFFFFFFFFF, true
+	end
+	return n, true
+end
+
+function _val_from_u64_len(n: i64): u64
+	if n >= 0 and n <= 0x7FFFFFFF then
+		return core.val_from_i32(n as i32)
+	end
+	return core.val_from_number_bits(rt.f64_from_i64(n))
+end
+
+function _re_advance_idx_i64(src: *core.JsString, idx: i64, is_unicode: bool): i64
+	if not is_unicode or idx < 0 or idx + 1 >= (src.len as i64) then
+		return idx + 1
+	end
+	local c0 = core.str_code_unit(src, idx as u32)
+	if c0 >= 0xD800 and c0 <= 0xDBFF then
+		local c1 = core.str_code_unit(src, (idx + 1) as u32)
+		if c1 >= 0xDC00 and c1 <= 0xDFFF then
+			return idx + 2
+		end
+	end
+	return idx + 1
+end
+
+function _re_species_ctor(vm: *core.VmState, rx_obj: *core.JsObject): u64
+	local default_ctor = vm.regexp_proto.aux_val
+	local rx_v = core.val_from_obj(rx_obj)
+	local k_ctor = core.val_from_str(core.str_intern_cstr(vm, "constructor"))
+	local c = obj.obj_get(vm, rx_obj, k_ctor, rx_v)
+	if c == core.VAL_EXCEPTION then
+		return core.VAL_EXCEPTION
+	end
+	if c == core.VAL_UNDEFINED then
+		return default_ctor
+	end
+	if not core.val_is_obj(c) then
+		return obj.throw_type_error(vm, "RegExp constructor is not an object")
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, c)
+	local sym_sp = core.val_from_sym(vm.wks[core.WKS_SPECIES as u64])
+	local sp = obj.obj_get(vm, core.val_as_obj(c), sym_sp, c)
+	core.gc_root_restore(vm, mark)
+	if sp == core.VAL_EXCEPTION then
+		return core.VAL_EXCEPTION
+	end
+	if sp == core.VAL_UNDEFINED or sp == core.VAL_NULL then
+		return default_ctor
+	end
+	if not obj.val_is_constructor(sp) then
+		return obj.throw_type_error(vm, "RegExp species is not a constructor")
+	end
+	return sp
+end
+
 function _require_this_str(vm: *core.VmState, this_val: u64): *core.JsString
 	if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
 		obj.throw_type_error(vm, "String.prototype method called on null or undefined")
@@ -859,14 +925,14 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
-	local last_i64, ok_li = _to_int_or_inf(vm, li_val)
+	local last_i64, ok_li = _to_length(vm, li_val)
 	if not ok_li then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
 	local start_idx: u32 = 0
 	if is_g or is_y then
-		if last_i64 < 0 or last_i64 > (src.len as i64) then
+		if last_i64 > (src.len as i64) then
 			if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
@@ -1903,13 +1969,9 @@ function _apply_sub_from_match(vm: *core.VmState, ub: *U16Buf, ctx: *MatchSubCtx
 					adv = 2
 				end
 				if adv > 0 then
-					local gk = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, gnum as i32)))
-					local gv = obj.obj_get(vm, m_obj, gk, m_val)
-					if gv == core.VAL_EXCEPTION then return false end
-					if gv ~= core.VAL_UNDEFINED then
-						local gs = obj.val_to_string(vm, gv)
-						if (gs as u64) == 0 then return false end
-						_u16b_push_str(ub, gs)
+					local gv = m_obj.elems[(gnum - 1) as u64]
+					if core.val_is_str(gv) then
+						_u16b_push_str(ub, core.val_as_str(gv))
 					end
 					i += adv
 					continue
@@ -1987,10 +2049,10 @@ function _re_sym_replace_generic(vm: *core.VmState, rx_val: u64, s: *core.JsStri
 		if m0_s.len == 0 then
 			local li_v = obj.obj_get(vm, rx_obj, li_k, rx_val)
 			if li_v == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-			local li_i, ok_li = _to_int_or_inf(vm, li_v)
+			local li_i, ok_li = _to_length(vm, li_v)
 			if not ok_li then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-			local nxt = _re_advance_idx(s, _clamp_u32(li_i, s.len), is_u)
-			if not obj.obj_set(vm, rx_obj, li_k, core.val_from_i32(nxt as i32), rx_val, true) then
+			local nxt = _re_advance_idx_i64(s, li_i, is_u)
+			if not obj.obj_set(vm, rx_obj, li_k, _val_from_u64_len(nxt), rx_val, true) then
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
@@ -2001,11 +2063,12 @@ function _re_sym_replace_generic(vm: *core.VmState, rx_val: u64, s: *core.JsStri
 	_u16b_init(&ub, vm)
 	local next_pos: u32 = 0
 	for mi in 0 ..< (mcount as u64) do
+		local cmark = core.gc_root_mark(vm)
 		local m_val = matches.elems[mi]
 		local mo = core.val_as_obj(m_val)
 		local len_v = obj.obj_get(vm, mo, core.val_from_str(core.str_intern_cstr(vm, "length")), m_val)
 		if len_v == core.VAL_EXCEPTION then _u16b_free(&ub); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-		local len_i, ok_l = _to_int_or_inf(vm, len_v)
+		local len_i, ok_l = _to_length(vm, len_v)
 		if not ok_l then _u16b_free(&ub); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		local n_caps: u32 = 0
 		if len_i > 1 then
@@ -2015,94 +2078,120 @@ function _re_sym_replace_generic(vm: *core.VmState, rx_val: u64, s: *core.JsStri
 		if m0_v == core.VAL_EXCEPTION then _u16b_free(&ub); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		local matched = obj.val_to_string(vm, m0_v)
 		if (matched as u64) == 0 then _u16b_free(&ub); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_str(vm, matched)
 		local idx_v = obj.obj_get(vm, mo, core.val_from_str(core.str_intern_cstr(vm, "index")), m_val)
 		if idx_v == core.VAL_EXCEPTION then _u16b_free(&ub); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		local idx_i, ok_idx = _to_int_or_inf(vm, idx_v)
 		if not ok_idx then _u16b_free(&ub); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		local pos = _clamp_u32(idx_i, s.len)
+
+		// ECMA-262 §22.2.5.11 step 14.g-h: fetch & coerce ALL captures 1..n_caps BEFORE groups / replacer / substitution
+		local caps_arr = obj.arr_new(vm, n_caps)
+		if (caps_arr as u64) == 0 then _u16b_free(&ub); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, caps_arr)
+		for g in 1 ..< ((n_caps + 1) as u64) do
+			local gk = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, g as i32)))
+			local gv = obj.obj_get(vm, mo, gk, m_val)
+			if gv == core.VAL_EXCEPTION then
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if gv ~= core.VAL_UNDEFINED then
+				local gs = obj.val_to_string(vm, gv)
+				if (gs as u64) == 0 then
+					_u16b_free(&ub)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				gv = core.val_from_str(gs)
+			end
+			_arr_push_elem(vm, caps_arr, (g - 1) as u32, gv)
+		end
+
 		local groups_v = obj.obj_get(vm, mo, core.val_from_str(core.str_intern_cstr(vm, "groups")), m_val)
 		if groups_v == core.VAL_EXCEPTION then _u16b_free(&ub); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push(vm, groups_v)
+
+		local rep_out = 0 as *core.JsString
+		if is_fn then
+			local has_grp = groups_v ~= core.VAL_UNDEFINED
+			local fargc: u32 = 1 + n_caps + 2
+			if has_grp then fargc += 1 end
+			local fargs = core.raw_alloc(vm, (fargc as u64) * 8) as *u64
+			if (fargs as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				_u16b_free(&ub)
+				return core.VAL_EXCEPTION
+			end
+			fargs[0] = core.val_from_str(matched)
+			for g in 0 ..< (n_caps as u64) do
+				fargs[g + 1] = caps_arr.elems[g]
+			end
+			fargs[(1 + n_caps) as u64] = core.val_from_i32(pos as i32)
+			fargs[(2 + n_caps) as u64] = core.val_from_str(s)
+			if has_grp then
+				fargs[(3 + n_caps) as u64] = groups_v
+			end
+			local fres = core.vm_call(vm, rep_v, core.VAL_UNDEFINED, fargs, fargc)
+			core.raw_free(vm, fargs as *u8)
+			if fres == core.VAL_EXCEPTION then
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			core.gc_root_push(vm, fres)
+			rep_out = obj.val_to_string(vm, fres)
+			if (rep_out as u64) == 0 then
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+		else
+			if groups_v ~= core.VAL_UNDEFINED then
+				local go = obj.val_to_object(vm, groups_v)
+				if (go as u64) == 0 then
+					_u16b_free(&ub)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				groups_v = core.val_from_obj(go)
+				core.gc_root_push(vm, groups_v)
+			end
+			local sub_ub: U16Buf
+			_u16b_init(&sub_ub, vm)
+			local mctx: MatchSubCtx
+			mctx.rep = rep_str
+			mctx.matched = matched
+			mctx.whole = s
+			mctx.m_obj = caps_arr
+			mctx.m_val = core.val_from_obj(caps_arr)
+			mctx.groups_v = groups_v
+			mctx.pos = pos
+			mctx.n_caps = n_caps
+			if not _apply_sub_from_match(vm, &sub_ub, &mctx) then
+				_u16b_free(&sub_ub)
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			rep_out = _u16b_finish(&sub_ub)
+			if (rep_out as u64) == 0 then
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+		end
 
 		if pos >= next_pos then
 			_u16b_push_substr(&ub, s, next_pos, pos)
-			if is_fn then
-				local cmark = core.gc_root_mark(vm)
-				local has_grp = groups_v ~= core.VAL_UNDEFINED
-				local fargc: u32 = 1 + n_caps + 2
-				if has_grp then fargc += 1 end
-				local fargs = core.raw_alloc(vm, (fargc as u64) * 8) as *u64
-				if (fargs as u64) == 0 then
-					core.gc_root_restore(vm, mark)
-					_u16b_free(&ub)
-					return core.VAL_EXCEPTION
-				end
-				fargs[0] = core.val_from_str(matched)
-				core.gc_root_push(vm, fargs[0])
-				for g in 1 ..< ((n_caps + 1) as u64) do
-					local gk = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, g as i32)))
-					local gv = obj.obj_get(vm, mo, gk, m_val)
-					if gv == core.VAL_EXCEPTION then
-						core.raw_free(vm, fargs as *u8)
-						_u16b_free(&ub)
-						core.gc_root_restore(vm, mark)
-						return core.VAL_EXCEPTION
-					end
-					if gv ~= core.VAL_UNDEFINED then
-						local gs = obj.val_to_string(vm, gv)
-						if (gs as u64) == 0 then
-							core.raw_free(vm, fargs as *u8)
-							_u16b_free(&ub)
-							core.gc_root_restore(vm, mark)
-							return core.VAL_EXCEPTION
-						end
-						gv = core.val_from_str(gs)
-					end
-					fargs[g] = gv
-					core.gc_root_push(vm, gv)
-				end
-				fargs[(1 + n_caps) as u64] = core.val_from_i32(pos as i32)
-				fargs[(2 + n_caps) as u64] = core.val_from_str(s)
-				if has_grp then
-					fargs[(3 + n_caps) as u64] = groups_v
-					core.gc_root_push(vm, groups_v)
-				end
-				local fres = core.vm_call(vm, rep_v, core.VAL_UNDEFINED, fargs, fargc)
-				core.raw_free(vm, fargs as *u8)
-				if fres == core.VAL_EXCEPTION then
-					_u16b_free(&ub)
-					core.gc_root_restore(vm, mark)
-					return core.VAL_EXCEPTION
-				end
-				core.gc_root_push(vm, fres)
-				local fstr = obj.val_to_string(vm, fres)
-				core.gc_root_restore(vm, cmark)
-				if (fstr as u64) == 0 then
-					_u16b_free(&ub)
-					core.gc_root_restore(vm, mark)
-					return core.VAL_EXCEPTION
-				end
-				_u16b_push_str(&ub, fstr)
-			else
-				local mctx: MatchSubCtx
-				mctx.rep = rep_str
-				mctx.matched = matched
-				mctx.whole = s
-				mctx.m_obj = mo
-				mctx.m_val = m_val
-				mctx.groups_v = groups_v
-				mctx.pos = pos
-				mctx.n_caps = n_caps
-				if not _apply_sub_from_match(vm, &ub, &mctx) then
-					_u16b_free(&ub)
-					core.gc_root_restore(vm, mark)
-					return core.VAL_EXCEPTION
-				end
-			end
+			_u16b_push_str(&ub, rep_out)
 			next_pos = pos + matched.len
 			if next_pos > s.len then
 				next_pos = s.len
 			end
 		end
+		core.gc_root_restore(vm, cmark)
 	end
 	_u16b_push_substr(&ub, s, next_pos, s.len)
 	local out = _u16b_finish(&ub)
@@ -2155,7 +2244,7 @@ function _re_sym_replace_impl(vm: *core.VmState, rx_val: u64, str_val: u64, rep_
 		local src_re = rx_obj.aux_ptr as *regex.JsRegExpData
 		local re_is_g = (src_re.flags & regex.RE_FLAG_G) ~= 0
 		local re_is_u = (src_re.flags & (regex.RE_FLAG_U | regex.RE_FLAG_V)) ~= 0
-		if re_is_g == is_g and re_is_u == is_u then
+		if re_is_g == is_g and re_is_u == is_u and (src_re.flags & regex.RE_FLAG_Y) == 0 then
 			local exec_v = obj.obj_get(vm, rx_obj, core.val_from_str(core.str_intern_cstr(vm, "exec")), rx_val)
 			if exec_v == core.VAL_EXCEPTION then
 				core.gc_root_restore(vm, mark)
@@ -2186,48 +2275,72 @@ function _re_sym_match_all_impl(vm: *core.VmState, rx_val: u64, str_val: u64): u
 		return core.VAL_EXCEPTION
 	end
 	core.gc_root_push_str(vm, s)
+
+	local ctor_v = _re_species_ctor(vm, rx_obj)
+	if ctor_v == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push(vm, ctor_v)
+
 	local flg_v = obj.obj_get(vm, rx_obj, core.val_from_str(core.str_intern_cstr(vm, "flags")), rx_val)
 	if flg_v == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	local flg_s = obj.val_to_string(vm, flg_v)
 	if (flg_s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_push_str(vm, flg_s)
-	local is_g, _ = _re_flags_scan(flg_s)
-	local clone_re = 0 as *core.JsObject
-	if rx_obj.gc.aux == core.CLS_REGEXP and (rx_obj.aux_ptr as u64) ~= 0 then
-		local src_re = rx_obj.aux_ptr as *regex.JsRegExpData
-		clone_re = _re_new_obj(vm, src_re.pattern, flg_s)
-		if (clone_re as u64) == 0 then
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION
-		end
-		core.gc_root_push_obj(vm, clone_re)
-		local li_k = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
-		local li_v = obj.obj_get(vm, rx_obj, li_k, rx_val)
-		if li_v == core.VAL_EXCEPTION then
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION
-		end
-		if not obj.obj_set(vm, clone_re, li_k, li_v, core.val_from_obj(clone_re), true) then
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION
-		end
-	else
-		clone_re = rx_obj
+
+	local cargs: [2]u64
+	cargs[0] = rx_val
+	cargs[1] = core.val_from_str(flg_s)
+	local matcher_v = core.vm_construct(vm, ctor_v, ctor_v, &cargs[0], 2)
+	if matcher_v == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
 	end
+	if not core.val_is_obj(matcher_v) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "RegExp species constructor did not return an object")
+	end
+	core.gc_root_push(vm, matcher_v)
+	local matcher_obj = core.val_as_obj(matcher_v)
+
+	local li_k = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
+	local li_v = obj.obj_get(vm, rx_obj, li_k, rx_val)
+	if li_v == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	local li_len, ok_li = _to_length(vm, li_v)
+	if not ok_li then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if not obj.obj_set(vm, matcher_obj, li_k, _val_from_u64_len(li_len), matcher_v, true) then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+
+	local is_g, is_u = _re_flags_scan(flg_s)
 	local state_arr = obj.arr_new(vm, 2)
+	if (state_arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_push_obj(vm, state_arr)
-	_arr_push_elem(vm, state_arr, 0, core.val_from_obj(clone_re))
+	_arr_push_elem(vm, state_arr, 0, matcher_v)
 	_arr_push_elem(vm, state_arr, 1, core.val_from_str(s))
-	local iter = core.obj_alloc(vm, vm.iter_proto, core.CLS_ITERATOR, 0)
+
+	local iter_proto = vm.iter_proto
+	if core.val_is_obj(vm.regexp_proto.aux_val) then
+		local rc_o = core.val_as_obj(vm.regexp_proto.aux_val)
+		if core.val_is_obj(rc_o.aux_val) then
+			iter_proto = core.val_as_obj(rc_o.aux_val)
+		end
+	end
+	local iter = core.obj_alloc(vm, iter_proto, core.CLS_ITERATOR, 0)
 	if (iter as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	iter.aux_val = core.val_from_obj(state_arr)
-	if is_g then
-		iter.priv_aux = 0
-	else
-		iter.priv_aux = 2
-	end
-	core.gc_root_push_obj(vm, iter)
-	_add_method(vm, iter, "next", NAT_MATCH_ALL_NEXT, 0)
+	local paux: u32 = 0x50
+	if is_g then paux |= 2 end
+	if is_u then paux |= 4 end
+	iter.priv_aux = paux
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(iter)
 end
@@ -2240,12 +2353,21 @@ function _re_sym_split_impl(vm: *core.VmState, rx_val: u64, str_val: u64, lim_v:
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, rx_obj)
 	core.gc_root_push(vm, lim_v)
+
 	local s = obj.val_to_string(vm, str_val)
 	if (s as u64) == 0 then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
 	core.gc_root_push_str(vm, s)
+
+	local ctor_v = _re_species_ctor(vm, rx_obj)
+	if ctor_v == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push(vm, ctor_v)
+
 	local flg_v = obj.obj_get(vm, rx_obj, core.val_from_str(core.str_intern_cstr(vm, "flags")), rx_val)
 	if flg_v == core.VAL_EXCEPTION then
 		core.gc_root_restore(vm, mark)
@@ -2256,9 +2378,166 @@ function _re_sym_split_impl(vm: *core.VmState, rx_val: u64, str_val: u64, lim_v:
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
-	local r = _str_split_impl(vm, s, rx_val, lim_v)
+	core.gc_root_push_str(vm, flg_s)
+
+	local _, is_u = _re_flags_scan(flg_s)
+	local has_y = false
+	for fi in 0 ..< (flg_s.len as u64) do
+		if core.str_code_unit(flg_s, fi as u32) == 0x79 then
+			has_y = true
+			break
+		end
+	end
+	local new_flg = flg_s
+	if not has_y then
+		new_flg = jstr.str_concat(vm, flg_s, core.str_intern_cstr(vm, "y"))
+		if (new_flg as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+	end
+	core.gc_root_push_str(vm, new_flg)
+
+	local cargs: [2]u64
+	cargs[0] = rx_val
+	cargs[1] = core.val_from_str(new_flg)
+	local splitter_v = core.vm_construct(vm, ctor_v, ctor_v, &cargs[0], 2)
+	if splitter_v == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if not core.val_is_obj(splitter_v) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "RegExp species constructor did not return an object")
+	end
+	core.gc_root_push(vm, splitter_v)
+	local splitter_obj = core.val_as_obj(splitter_v)
+
+	local arr = obj.arr_new(vm, 0)
+	if (arr as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, arr)
+
+	local lim: u32 = 0xFFFFFFFF
+	if lim_v ~= core.VAL_UNDEFINED then
+		local lv, ok_l = obj.val_to_uint32(vm, lim_v)
+		if not ok_l then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		lim = lv
+	end
+	if lim == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(arr)
+	end
+
+	local size = s.len
+	if size == 0 then
+		local z = _re_exec_call(vm, splitter_v, s)
+		if z == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if z ~= core.VAL_NULL then
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(arr)
+		end
+		_arr_push_elem(vm, arr, 0, core.val_from_str(s))
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(arr)
+	end
+
+	local li_k = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
+	local len_k = core.val_from_str(core.str_intern_cstr(vm, "length"))
+	local p: u32 = 0
+	local q: u32 = 0
+	local length_a: u32 = 0
+	while q < size do
+		if not obj.obj_set(vm, splitter_obj, li_k, core.val_from_i32(q as i32), splitter_v, true) then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local z = _re_exec_call(vm, splitter_v, s)
+		if z == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if z == core.VAL_NULL then
+			q = _re_advance_idx(s, q, is_u)
+		else
+			local zmark = core.gc_root_mark(vm)
+			core.gc_root_push(vm, z)
+			local e_v = obj.obj_get(vm, splitter_obj, li_k, splitter_v)
+			if e_v == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local e_i, ok_e = _to_length(vm, e_v)
+			if not ok_e then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local e = _clamp_u32(e_i, size)
+			if e == p then
+				q = _re_advance_idx(s, q, is_u)
+			else
+				local piece = jstr.str_substr(vm, s, p, q)
+				if (piece as u64) == 0 then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				_arr_push_elem(vm, arr, length_a, core.val_from_str(piece))
+				length_a += 1
+				if length_a == lim then
+					core.gc_root_restore(vm, mark)
+					return core.val_from_obj(arr)
+				end
+				p = e
+				local zo = core.val_as_obj(z)
+				local zlen_v = obj.obj_get(vm, zo, len_k, z)
+				if zlen_v == core.VAL_EXCEPTION then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				local zlen_i, ok_zl = _to_length(vm, zlen_v)
+				if not ok_zl then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				local ncaps: i64 = zlen_i - 1
+				if ncaps < 0 then ncaps = 0 end
+				local ci: i64 = 1
+				while ci <= ncaps do
+					local ck = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, ci as i32)))
+					local cap_v = obj.obj_get(vm, zo, ck, z)
+					if cap_v == core.VAL_EXCEPTION then
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
+					_arr_push_elem(vm, arr, length_a, cap_v)
+					length_a += 1
+					if length_a == lim then
+						core.gc_root_restore(vm, mark)
+						return core.val_from_obj(arr)
+					end
+					ci += 1
+				end
+				q = p
+			end
+			core.gc_root_restore(vm, zmark)
+		end
+	end
+	local tail = jstr.str_substr(vm, s, p, size)
+	if (tail as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	_arr_push_elem(vm, arr, length_a, core.val_from_str(tail))
 	core.gc_root_restore(vm, mark)
-	return r
+	return core.val_from_obj(arr)
 end
 
 // ============================================================================
@@ -4323,6 +4602,14 @@ export function init_builtin_str(vm: *core.VmState)
 	// ---- RegExp & RegExp.prototype ----
 	local re_ctor = obj.fn_new_native(vm, NAT_RE_CTOR, "RegExp", 2, true)
 	core.gc_root_push_obj(vm, re_ctor)
+	vm.regexp_proto.aux_val = core.val_from_obj(re_ctor)
+	local re_str_iter_proto = obj.obj_new(vm, vm.iter_proto)
+	if (re_str_iter_proto as u64) ~= 0 then
+		core.gc_root_push_obj(vm, re_str_iter_proto)
+		_add_method(vm, re_str_iter_proto, "next", NAT_MATCH_ALL_NEXT, 0)
+		obj.obj_define_data(vm, re_str_iter_proto, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "RegExp String Iterator")), core.ATTR_C)
+		re_ctor.aux_val = core.val_from_obj(re_str_iter_proto)
+	end
 	obj.obj_define_cstr(vm, re_ctor, "prototype", core.val_from_obj(vm.regexp_proto), 0)
 	obj.obj_define_cstr(vm, vm.regexp_proto, "constructor", core.val_from_obj(re_ctor), core.ATTR_WC)
 	_add_method(vm, re_ctor, "escape", NAT_RE_ESCAPE, 1)
@@ -5251,7 +5538,10 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 			return obj.throw_type_error(vm, "RegExpStringIterator.prototype.next requires an object")
 		end
 		local iter = core.val_as_obj(this_val)
-		if iter.priv_aux == 1 or not core.val_is_obj(iter.aux_val) then
+		if iter.gc.aux ~= core.CLS_ITERATOR or (iter.priv_aux & 0xF0) ~= 0x50 or not core.val_is_obj(iter.aux_val) then
+			return obj.throw_type_error(vm, "Method %RegExpStringIteratorPrototype%.next called on incompatible receiver")
+		end
+		if (iter.priv_aux & 1) ~= 0 then
 			return _make_iter_result(vm, core.VAL_UNDEFINED, true)
 		end
 		local mark = core.gc_root_mark(vm)
@@ -5267,25 +5557,42 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 			return core.VAL_EXCEPTION
 		end
 		if m == core.VAL_NULL then
-			iter.priv_aux = 1
+			iter.priv_aux |= 1
 			core.gc_root_restore(vm, mark)
 			return _make_iter_result(vm, core.VAL_UNDEFINED, true)
 		end
-		if iter.priv_aux == 2 then
-			iter.priv_aux = 1
+		core.gc_root_push(vm, m)
+		if (iter.priv_aux & 2) == 0 then
+			iter.priv_aux |= 1
 		else
-			local is_u = false
-			if re_obj.gc.aux == core.CLS_REGEXP and (re_obj.aux_ptr as u64) ~= 0 then
-				local re = re_obj.aux_ptr as *regex.JsRegExpData
-				is_u = (re.flags & (regex.RE_FLAG_U | regex.RE_FLAG_V)) ~= 0
-			end
+			local is_u = (iter.priv_aux & 4) ~= 0
 			local m0 = obj.obj_get(vm, core.val_as_obj(m), core.val_from_str(core.str_intern_cstr(vm, "0")), m)
-			if core.val_is_str(m0) and core.val_as_str(m0).len == 0 then
+			if m0 == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			local m0_s = obj.val_to_string(vm, m0)
+			if (m0_s as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if m0_s.len == 0 then
 				local li_k = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
 				local li_v = obj.obj_get(vm, re_obj, li_k, re_v)
-				local li_i, _ = _to_int_or_inf(vm, li_v)
-				local nxt = _re_advance_idx(s, _clamp_u32(li_i, s.len), is_u)
-				obj.obj_set(vm, re_obj, li_k, core.val_from_i32(nxt as i32), re_v, true)
+				if li_v == core.VAL_EXCEPTION then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				local li_i, ok_li = _to_length(vm, li_v)
+				if not ok_li then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				local nxt = _re_advance_idx_i64(s, li_i, is_u)
+				if not obj.obj_set(vm, re_obj, li_k, _val_from_u64_len(nxt), re_v, true) then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
 			end
 		end
 		local res = _make_iter_result(vm, m, false)
@@ -5443,15 +5750,28 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_push(vm, pat_v)
 		core.gc_root_push(vm, flg_v)
 
-		if core.val_is_obj(pat_v) and core.val_as_obj(pat_v).gc.aux == core.CLS_REGEXP then
-			local src_ro = core.val_as_obj(pat_v)
-			if is_ctor == 0 and flg_v == core.VAL_UNDEFINED then
+		local pat_is_re, ok_ir = _is_regexp(vm, pat_v)
+		if not ok_ir then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if is_ctor == 0 and pat_is_re and flg_v == core.VAL_UNDEFINED then
+			local pat_ctor = obj.obj_get(vm, core.val_as_obj(pat_v), core.val_from_str(core.str_intern_cstr(vm, "constructor")), pat_v)
+			if pat_ctor == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if pat_ctor == vm.regexp_proto.aux_val then
 				core.gc_root_restore(vm, mark)
 				return pat_v
 			end
+		end
+
+		local ps = jstr.str_empty(vm)
+		local fs_str = jstr.str_empty(vm)
+		if core.val_is_obj(pat_v) and core.val_as_obj(pat_v).gc.aux == core.CLS_REGEXP then
+			local src_ro = core.val_as_obj(pat_v)
 			local src_re = src_ro.aux_ptr as *regex.JsRegExpData
-			local ps = jstr.str_empty(vm)
-			local fs_str = jstr.str_empty(vm)
 			if (src_re as u64) ~= 0 then
 				ps = src_re.pattern
 				fs_str = src_re.flags_str
@@ -5460,26 +5780,61 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 				fs_str = obj.val_to_string(vm, flg_v)
 				if (fs_str as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			end
-			local ro = _re_new_obj(vm, ps, fs_str)
-			core.gc_root_restore(vm, mark)
-			if (ro as u64) == 0 then return core.VAL_EXCEPTION end
-			return core.val_from_obj(ro)
+		elseif pat_is_re then
+			local pat_o = core.val_as_obj(pat_v)
+			local p_val = obj.obj_get(vm, pat_o, core.val_from_str(core.str_intern_cstr(vm, "source")), pat_v)
+			if p_val == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, p_val)
+			local f_val = flg_v
+			if f_val == core.VAL_UNDEFINED then
+				f_val = obj.obj_get(vm, pat_o, core.val_from_str(core.str_intern_cstr(vm, "flags")), pat_v)
+				if f_val == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
+			core.gc_root_push(vm, f_val)
+			if p_val ~= core.VAL_UNDEFINED then
+				ps = obj.val_to_string(vm, p_val)
+				if (ps as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
+			core.gc_root_push_str(vm, ps)
+			if f_val ~= core.VAL_UNDEFINED then
+				fs_str = obj.val_to_string(vm, f_val)
+				if (fs_str as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
+		else
+			if pat_v ~= core.VAL_UNDEFINED then
+				ps = obj.val_to_string(vm, pat_v)
+				if (ps as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
+			core.gc_root_push_str(vm, ps)
+			if flg_v ~= core.VAL_UNDEFINED then
+				fs_str = obj.val_to_string(vm, flg_v)
+				if (fs_str as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
 		end
 
-		local ps = jstr.str_empty(vm)
-		if pat_v ~= core.VAL_UNDEFINED then
-			ps = obj.val_to_string(vm, pat_v)
-			if (ps as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-		end
 		core.gc_root_push_str(vm, ps)
-		local fs_str = jstr.str_empty(vm)
-		if flg_v ~= core.VAL_UNDEFINED then
-			fs_str = obj.val_to_string(vm, flg_v)
-			if (fs_str as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-		end
+		core.gc_root_push_str(vm, fs_str)
 		local ro = _re_new_obj(vm, ps, fs_str)
+		if (ro as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_obj(vm, ro)
+		if is_ctor ~= 0 and vm.frame_top > 0 then
+			local fr = &vm.frames[(vm.frame_top - 1) as u64]
+			local nt = fr.new_target
+			if core.val_is_obj(nt) and core.val_as_obj(nt) ~= fr.func then
+				local pv = obj.obj_get(vm, core.val_as_obj(nt), core.val_from_str(core.str_intern_cstr(vm, "prototype")), nt)
+				if pv == core.VAL_EXCEPTION then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if core.val_is_obj(pv) then
+					local _, _ = obj.obj_set_proto(vm, ro, core.val_as_obj(pv))
+				end
+			end
+		end
 		core.gc_root_restore(vm, mark)
-		if (ro as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(ro)
 
 	elseif nid == NAT_RE_P_EXEC then
