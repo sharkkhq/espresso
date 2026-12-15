@@ -27,20 +27,33 @@ const COMP_RETURN: u32 = 1
 const COMP_THROW:  u32 = 2
 const COMP_JUMP:   u32 = 3
 
-// ---- Internal Generator / Async Native IDs (600..609) ----
-const NAT_GEN_NEXT:        u32 = 600
-const NAT_GEN_RETURN:      u32 = 601
-const NAT_GEN_THROW:       u32 = 602
-const NAT_ASYNC_FULFILL:   u32 = 603
-const NAT_ASYNC_REJECT:    u32 = 604
-const NAT_ASYNC_GEN_ITER:  u32 = 605
+// ---- Internal Generator / Async Native IDs (600..609, 800..809) ----
+const NAT_GEN_NEXT:         u32 = 600
+const NAT_GEN_RETURN:       u32 = 601
+const NAT_GEN_THROW:        u32 = 602
+const NAT_ASYNC_FULFILL:    u32 = 603
+const NAT_ASYNC_REJECT:     u32 = 604
+const NAT_ASYNC_GEN_ITER:   u32 = 605
+const NAT_ASYNC_GEN_NEXT:   u32 = 606
+const NAT_ASYNC_GEN_RETURN: u32 = 607
+const NAT_ASYNC_GEN_THROW:  u32 = 608
+const NAT_AFSI_NEXT:        u32 = 800
+const NAT_AFSI_RETURN:      u32 = 801
+const NAT_AFSI_THROW:       u32 = 802
+const NAT_AFSI_FULFILL:     u32 = 803
+const NAT_AFSI_REJECT:      u32 = 804
 
 // ---- Frame Flags ----
-const FR_IS_CTOR:       u32 = 1
-const FR_IS_GEN:        u32 = 2
-const FR_IS_ASYNC:      u32 = 4
-// bit 8 is reserved for yield* delegation
-const FR_IS_SUPER_CALL: u32 = 16
+const FR_IS_CTOR:           u32 = 1
+const FR_IS_GEN:            u32 = 2
+const FR_IS_ASYNC:          u32 = 4
+const FR_YIELD_STAR_DELEG:  u32 = 8
+const FR_IS_SUPER_CALL:     u32 = 16
+const FR_YIELD_STAR_AWAIT:  u32 = 32
+const FR_ASYNC_CLOSE_AWAIT: u32 = 64
+const FR_YIELD_STAR_RET:    u32 = 128
+const FR_YIELD_STAR_THROW:  u32 = 256
+const FR_YIELD_STAR_FIN:    u32 = 512
 
 // ---- Run Loop Return Tags ----
 const RUN_OK:       u32 = 0
@@ -543,13 +556,49 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		local mode: u32 = 0
 		if nid == NAT_GEN_RETURN then mode = 1 elseif nid == NAT_GEN_THROW then mode = 2 end
 		return _gen_resume(vm, this_val, arg0, mode)
+	elseif nid == NAT_ASYNC_GEN_NEXT or nid == NAT_ASYNC_GEN_RETURN or nid == NAT_ASYNC_GEN_THROW then
+		local arg0 = core.VAL_UNDEFINED
+		if argc > 0 then arg0 = argv[0] end
+		local mode: u32 = 0
+		if nid == NAT_ASYNC_GEN_RETURN then mode = 1 elseif nid == NAT_ASYNC_GEN_THROW then mode = 2 end
+		return _async_gen_enqueue(vm, this_val, arg0, mode)
 	elseif nid == NAT_ASYNC_FULFILL or nid == NAT_ASYNC_REJECT then
 		local arg0 = core.VAL_UNDEFINED
 		if argc > 0 then arg0 = argv[0] end
 		local gobj = fd.native_aux as *core.JsObject
-		return _async_step(vm, gobj, arg0, nid == NAT_ASYNC_REJECT)
+		return _async_on_settled(vm, gobj, arg0, nid == NAT_ASYNC_REJECT)
 	elseif nid == NAT_ASYNC_GEN_ITER then
 		return this_val
+	elseif nid == NAT_AFSI_NEXT or nid == NAT_AFSI_RETURN or nid == NAT_AFSI_THROW then
+		local mode: u32 = 0
+		if nid == NAT_AFSI_RETURN then mode = 1 elseif nid == NAT_AFSI_THROW then mode = 2 end
+		return _afsi_method(vm, this_val, argv, argc, mode)
+	elseif nid == NAT_AFSI_FULFILL then
+		local arg0 = core.VAL_UNDEFINED
+		if argc > 0 then arg0 = argv[0] end
+		local prom = fd.home_obj
+		local is_done = (fd.native_aux ~= 0)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, prom)
+		core.gc_root_push(vm, arg0)
+		bcoll.promise_resolve_obj(vm, prom, _make_iter_result(vm, arg0, is_done))
+		core.gc_root_restore(vm, mark)
+		return core.VAL_UNDEFINED
+	elseif nid == NAT_AFSI_REJECT then
+		local arg0 = core.VAL_UNDEFINED
+		if argc > 0 then arg0 = argv[0] end
+		local prom = fd.home_obj
+		local sync_it = fd.bound_this
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, prom)
+		core.gc_root_push(vm, arg0)
+		core.gc_root_push(vm, sync_it)
+		if core.val_is_obj(sync_it) then
+			_iter_close_swallow(vm, sync_it)
+		end
+		bcoll.promise_reject_obj(vm, prom, arg0)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_UNDEFINED
 	end
 	return core.VAL_UNDEFINED
 end
@@ -602,49 +651,528 @@ function _gen_save_state(vm: *core.VmState, gd: *core.JsGeneratorData, fr: *core
 	vm.frame_top -= 1
 end
 
+function _promise_resolve_intrinsic(vm: *core.VmState, val: u64): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, val)
+	if core.val_is_obj(val) and core.val_as_obj(val).gc.aux == core.CLS_PROMISE then
+		local k_ctor = core.val_from_str(core.str_intern_cstr(vm, "constructor"))
+		local ctor_v = obj.obj_get(vm, core.val_as_obj(val), k_ctor, val)
+		if ctor_v == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsObject
+		end
+		local prom_ctor_v = obj.obj_get(vm, vm.prom_proto, k_ctor, core.val_from_obj(vm.prom_proto))
+		if prom_ctor_v ~= core.VAL_EXCEPTION and ctor_v == prom_ctor_v then
+			core.gc_root_restore(vm, mark)
+			return core.val_as_obj(val)
+		end
+	end
+	local p = bcoll.promise_new(vm)
+	if (p as u64) ~= 0 then
+		core.gc_root_push_obj(vm, p)
+		bcoll.promise_resolve_obj(vm, p, val)
+	end
+	core.gc_root_restore(vm, mark)
+	return p
+end
+
+function _iter_close_swallow(vm: *core.VmState, it: u64)
+	if not core.val_is_obj(it) then return end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, it)
+	local rfn = obj.val_get_prop(vm, it, core.val_from_str(core.str_intern_cstr(vm, "return")))
+	if rfn == core.VAL_EXCEPTION then
+		core.vm_clear_exception(vm)
+		core.gc_root_restore(vm, mark)
+		return
+	end
+	if rfn ~= core.VAL_UNDEFINED and rfn ~= core.VAL_NULL and obj.val_is_callable(rfn) then
+		core.gc_root_push(vm, rfn)
+		local rres = _call_js(vm, rfn, it, 0 as *u64, 0)
+		if rres == core.VAL_EXCEPTION then
+			core.vm_clear_exception(vm)
+		end
+	end
+	core.gc_root_restore(vm, mark)
+end
+
+function _get_async_iterator(vm: *core.VmState, itbl: u64): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, itbl)
+	local afn = obj.val_get_prop(vm, itbl, core.val_from_sym(vm.wks[core.WKS_ASYNC_ITERATOR as u64]))
+	if afn == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if afn == core.VAL_UNDEFINED or afn == core.VAL_NULL then
+		local sfn = obj.val_get_prop(vm, itbl, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
+		if sfn == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if sfn == core.VAL_UNDEFINED or sfn == core.VAL_NULL or not obj.val_is_callable(sfn) then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "Value is not async iterable")
+		end
+		core.gc_root_push(vm, sfn)
+		local sync_it = _call_js(vm, sfn, itbl, 0 as *u64, 0)
+		if sync_it == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if not core.val_is_obj(sync_it) then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "Iterator is not an object")
+		end
+		core.gc_root_push(vm, sync_it)
+		local sync_next = obj.obj_get(vm, core.val_as_obj(sync_it), core.val_from_str(core.str_intern_cstr(vm, "next")), sync_it)
+		if sync_next == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push(vm, sync_next)
+		local afsi = core.obj_alloc(vm, vm.async_from_sync_proto, core.CLS_ASYNC_FROM_SYNC, 0)
+		if (afsi as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		afsi.aux_ptr = core.val_as_obj(sync_it) as *u8
+		afsi.aux_val = sync_next
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(afsi)
+	end
+	if not obj.val_is_callable(afn) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Symbol.asyncIterator is not a function")
+	end
+	core.gc_root_push(vm, afn)
+	local ait = _call_js(vm, afn, itbl, 0 as *u64, 0)
+	if ait == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if not core.val_is_obj(ait) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Async iterator is not an object")
+	end
+	core.gc_root_restore(vm, mark)
+	return ait
+end
+
+function _afsi_continuation(vm: *core.VmState, result: u64, prom: *core.JsObject, sync_iter: u64, close_on_reject: bool): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, result)
+	core.gc_root_push_obj(vm, prom)
+	core.gc_root_push(vm, sync_iter)
+	local done = obj.obj_get(vm, core.val_as_obj(result), core.val_from_str(core.str_intern_cstr(vm, "done")), result)
+	if done == core.VAL_EXCEPTION then
+		local exc = core.vm_clear_exception(vm)
+		bcoll.promise_reject_obj(vm, prom, exc)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(prom)
+	end
+	local is_done = obj.val_to_boolean(done)
+	local val = obj.obj_get(vm, core.val_as_obj(result), core.val_from_str(core.str_intern_cstr(vm, "value")), result)
+	if val == core.VAL_EXCEPTION then
+		local exc = core.vm_clear_exception(vm)
+		bcoll.promise_reject_obj(vm, prom, exc)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(prom)
+	end
+	core.gc_root_push(vm, val)
+	local val_prom = _promise_resolve_intrinsic(vm, val)
+	if (val_prom as u64) == 0 then
+		local exc = core.vm_clear_exception(vm)
+		core.gc_root_push(vm, exc)
+		if close_on_reject and not is_done then
+			_iter_close_swallow(vm, sync_iter)
+		end
+		bcoll.promise_reject_obj(vm, prom, exc)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(prom)
+	end
+	core.gc_root_push_obj(vm, val_prom)
+	local on_ok = obj.fn_new_native(vm, NAT_AFSI_FULFILL, "", 1, false)
+	if (on_ok as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(prom)
+	end
+	local ok_fd = on_ok.aux_ptr as *core.JsFuncData
+	ok_fd.home_obj = prom
+	ok_fd.native_aux = 0
+	if is_done then ok_fd.native_aux = 1 end
+	core.gc_root_push_obj(vm, on_ok)
+	local on_err = obj.fn_new_native(vm, NAT_AFSI_REJECT, "", 1, false)
+	if (on_err as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(prom)
+	end
+	local err_fd = on_err.aux_ptr as *core.JsFuncData
+	err_fd.home_obj = prom
+	if close_on_reject and not is_done then
+		err_fd.bound_this = sync_iter
+	else
+		err_fd.bound_this = core.VAL_UNDEFINED
+	end
+	core.gc_root_push_obj(vm, on_err)
+	bcoll.promise_then_internal(vm, val_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
+	core.gc_root_restore(vm, mark)
+	return core.val_from_obj(prom)
+end
+
+function _afsi_method(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, mode: u32): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, this_val)
+	local arg0 = core.VAL_UNDEFINED
+	if argc > 0 then arg0 = argv[0] end
+	core.gc_root_push(vm, arg0)
+	local prom = bcoll.promise_new(vm)
+	if (prom as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, prom)
+	if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_ASYNC_FROM_SYNC then
+		local err = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "AsyncFromSyncIterator method called on incompatible receiver"))
+		bcoll.promise_reject_obj(vm, prom, core.val_from_obj(err))
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(prom)
+	end
+	local afsi = core.val_as_obj(this_val)
+	local sync_iter = core.val_from_obj(afsi.aux_ptr as *core.JsObject)
+	core.gc_root_push(vm, sync_iter)
+	local pass_argc: u32 = 0
+	if argc > 0 then pass_argc = 1 end
+
+	if mode == 0 then
+		// .next([value])
+		local sync_next = afsi.aux_val
+		if not obj.val_is_callable(sync_next) then
+			local err = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "Iterator next is not callable"))
+			bcoll.promise_reject_obj(vm, prom, core.val_from_obj(err))
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		local res = _call_js(vm, sync_next, sync_iter, argv, pass_argc)
+		if res == core.VAL_EXCEPTION then
+			local exc = core.vm_clear_exception(vm)
+			bcoll.promise_reject_obj(vm, prom, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		if not core.val_is_obj(res) then
+			local err = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "Iterator result is not an object"))
+			bcoll.promise_reject_obj(vm, prom, core.val_from_obj(err))
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		local rv = _afsi_continuation(vm, res, prom, sync_iter, true)
+		core.gc_root_restore(vm, mark)
+		return rv
+	elseif mode == 1 then
+		// .return([value])
+		local ret_fn = obj.val_get_prop(vm, sync_iter, core.val_from_str(core.str_intern_cstr(vm, "return")))
+		if ret_fn == core.VAL_EXCEPTION then
+			local exc = core.vm_clear_exception(vm)
+			bcoll.promise_reject_obj(vm, prom, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		if ret_fn == core.VAL_UNDEFINED or ret_fn == core.VAL_NULL then
+			bcoll.promise_resolve_obj(vm, prom, _make_iter_result(vm, arg0, true))
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		if not obj.val_is_callable(ret_fn) then
+			local err = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "Iterator return property is not callable"))
+			bcoll.promise_reject_obj(vm, prom, core.val_from_obj(err))
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		core.gc_root_push(vm, ret_fn)
+		local res = _call_js(vm, ret_fn, sync_iter, argv, pass_argc)
+		if res == core.VAL_EXCEPTION then
+			local exc = core.vm_clear_exception(vm)
+			bcoll.promise_reject_obj(vm, prom, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		if not core.val_is_obj(res) then
+			local err = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "Iterator result is not an object"))
+			bcoll.promise_reject_obj(vm, prom, core.val_from_obj(err))
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		local rv = _afsi_continuation(vm, res, prom, sync_iter, false)
+		core.gc_root_restore(vm, mark)
+		return rv
+	else
+		// .throw([value])
+		local thr_fn = obj.val_get_prop(vm, sync_iter, core.val_from_str(core.str_intern_cstr(vm, "throw")))
+		if thr_fn == core.VAL_EXCEPTION then
+			local exc = core.vm_clear_exception(vm)
+			bcoll.promise_reject_obj(vm, prom, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		if thr_fn == core.VAL_UNDEFINED or thr_fn == core.VAL_NULL then
+			// ES2023+ §27.1.4.2.3 step 7: IteratorClose(syncIteratorRecord, NormalCompletion), then reject with TypeError
+			local ret_fn = obj.val_get_prop(vm, sync_iter, core.val_from_str(core.str_intern_cstr(vm, "return")))
+			if ret_fn == core.VAL_EXCEPTION then
+				local exc = core.vm_clear_exception(vm)
+				bcoll.promise_reject_obj(vm, prom, exc)
+				core.gc_root_restore(vm, mark)
+				return core.val_from_obj(prom)
+			end
+			if ret_fn ~= core.VAL_UNDEFINED and ret_fn ~= core.VAL_NULL then
+				if not obj.val_is_callable(ret_fn) then
+					local err = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "Iterator return property is not callable"))
+					bcoll.promise_reject_obj(vm, prom, core.val_from_obj(err))
+					core.gc_root_restore(vm, mark)
+					return core.val_from_obj(prom)
+				end
+				core.gc_root_push(vm, ret_fn)
+				local rres = _call_js(vm, ret_fn, sync_iter, 0 as *u64, 0)
+				if rres == core.VAL_EXCEPTION then
+					local exc = core.vm_clear_exception(vm)
+					bcoll.promise_reject_obj(vm, prom, exc)
+					core.gc_root_restore(vm, mark)
+					return core.val_from_obj(prom)
+				end
+				if not core.val_is_obj(rres) then
+					local err = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "Iterator result is not an object"))
+					bcoll.promise_reject_obj(vm, prom, core.val_from_obj(err))
+					core.gc_root_restore(vm, mark)
+					return core.val_from_obj(prom)
+				end
+			end
+			local terr = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "The iterator does not provide a 'throw' method."))
+			bcoll.promise_reject_obj(vm, prom, core.val_from_obj(terr))
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		if not obj.val_is_callable(thr_fn) then
+			local err = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "Iterator throw property is not callable"))
+			bcoll.promise_reject_obj(vm, prom, core.val_from_obj(err))
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		core.gc_root_push(vm, thr_fn)
+		local res = _call_js(vm, thr_fn, sync_iter, argv, pass_argc)
+		if res == core.VAL_EXCEPTION then
+			local exc = core.vm_clear_exception(vm)
+			bcoll.promise_reject_obj(vm, prom, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		if not core.val_is_obj(res) then
+			local err = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "Iterator result is not an object"))
+			bcoll.promise_reject_obj(vm, prom, core.val_from_obj(err))
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom)
+		end
+		local rv = _afsi_continuation(vm, res, prom, sync_iter, true)
+		core.gc_root_restore(vm, mark)
+		return rv
+	end
+end
+
+function _async_gen_pop_req(vm: *core.VmState, gd: *core.JsGeneratorData): *core.JsObject
+	local req = gd.req_head
+	if (req as u64) == 0 then
+		return 0 as *core.JsObject
+	end
+	local prom = req.prom
+	gd.req_head = req.next
+	if (gd.req_head as u64) == 0 then
+		gd.req_tail = 0 as *core.AsyncGenReq
+	end
+	core.raw_free(vm, req as *u8)
+	return prom
+end
+
+function _async_gen_attach_await(vm: *core.VmState, gobj: *core.JsObject, val: u64)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, gobj)
+	core.gc_root_push(vm, val)
+	local aw_prom = _promise_resolve_intrinsic(vm, val)
+	if (aw_prom as u64) == 0 then
+		local exc = core.vm_clear_exception(vm)
+		core.gc_root_push(vm, exc)
+		aw_prom = bcoll.promise_new(vm)
+		if (aw_prom as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return
+		end
+		core.gc_root_push_obj(vm, aw_prom)
+		bcoll.promise_reject_obj(vm, aw_prom, exc)
+	else
+		core.gc_root_push_obj(vm, aw_prom)
+	end
+	local on_ok = obj.fn_new_native(vm, NAT_ASYNC_FULFILL, "", 1, false)
+	if (on_ok as u64) == 0 then core.gc_root_restore(vm, mark); return end
+	local ok_fd = on_ok.aux_ptr as *core.JsFuncData
+	ok_fd.native_aux = gobj as u64
+	ok_fd.home_obj = gobj
+	core.gc_root_push_obj(vm, on_ok)
+	local on_err = obj.fn_new_native(vm, NAT_ASYNC_REJECT, "", 1, false)
+	if (on_err as u64) == 0 then core.gc_root_restore(vm, mark); return end
+	local err_fd = on_err.aux_ptr as *core.JsFuncData
+	err_fd.native_aux = gobj as u64
+	err_fd.home_obj = gobj
+	core.gc_root_push_obj(vm, on_err)
+	bcoll.promise_then_internal(vm, aw_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
+	core.gc_root_restore(vm, mark)
+end
+
+function _async_gen_enqueue(vm: *core.VmState, gen_val: u64, send_val: u64, mode: u32): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, gen_val)
+	core.gc_root_push(vm, send_val)
+	local rprom = bcoll.promise_new(vm)
+	if (rprom as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, rprom)
+	if not core.val_is_obj(gen_val) or core.val_as_obj(gen_val).gc.aux ~= core.CLS_ASYNC_GEN then
+		local err = obj.make_error_str(vm, core.ERR_TYPE, core.str_new_cstr(vm, "AsyncGenerator method called on incompatible receiver"))
+		bcoll.promise_reject_obj(vm, rprom, core.val_from_obj(err))
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(rprom)
+	end
+	local gobj = core.val_as_obj(gen_val)
+	local gd = gobj.aux_ptr as *core.JsGeneratorData
+	local req = core.raw_alloc(vm, sizeof(core.AsyncGenReq) as u64) as *core.AsyncGenReq
+	if (req as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	req.next = 0 as *core.AsyncGenReq
+	req.prom = rprom
+	req.val = send_val
+	req.mode = mode
+	req.pad0 = 0
+	if (gd.req_tail as u64) == 0 then
+		gd.req_head = req
+		gd.req_tail = req
+	else
+		gd.req_tail.next = req
+		gd.req_tail = req
+	end
+	if gd.state ~= 2 and gd.state ~= 4 then
+		_async_gen_resume_next(vm, gobj)
+	end
+	core.gc_root_restore(vm, mark)
+	return core.val_from_obj(rprom)
+end
+
+function _async_gen_resume_next(vm: *core.VmState, gobj: *core.JsObject)
+	local gd = gobj.aux_ptr as *core.JsGeneratorData
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, gobj)
+	while (gd.req_head as u64) ~= 0 and gd.state ~= 2 and gd.state ~= 4 do
+		local req = gd.req_head
+		if gd.state == 0 and req.mode ~= 0 then
+			gd.state = 3
+		end
+		if gd.state == 3 then
+			if req.mode == 0 then
+				local rprom = _async_gen_pop_req(vm, gd)
+				local rmark = core.gc_root_mark(vm)
+				core.gc_root_push_obj(vm, rprom)
+				bcoll.promise_resolve_obj(vm, rprom, _make_iter_result(vm, core.VAL_UNDEFINED, true))
+				core.gc_root_restore(vm, rmark)
+			elseif req.mode == 1 then
+				// §27.6.3.6 AsyncGeneratorAwaitReturn
+				gd.state = 4
+				gd.await_mode = 3
+				_async_gen_attach_await(vm, gobj, req.val)
+				break
+			else
+				local rval = req.val
+				local rprom = _async_gen_pop_req(vm, gd)
+				local rmark = core.gc_root_mark(vm)
+				core.gc_root_push_obj(vm, rprom)
+				core.gc_root_push(vm, rval)
+				bcoll.promise_reject_obj(vm, rprom, rval)
+				core.gc_root_restore(vm, rmark)
+			end
+		elseif gd.state == 1 and req.mode == 1 then
+			// §27.6.3.8 AsyncGeneratorYield return: await return value before resuming with ReturnCompletion
+			gd.state = 2
+			gd.await_mode = 2
+			_async_gen_attach_await(vm, gobj, req.val)
+			break
+		else
+			local rval = req.val
+			local rmode = req.mode
+			_async_step_mode(vm, gobj, rval, rmode)
+		end
+	end
+	core.gc_root_restore(vm, mark)
+end
+
+function _async_on_settled(vm: *core.VmState, gobj: *core.JsObject, val: u64, is_reject: bool): u64
+	local gd = gobj.aux_ptr as *core.JsGeneratorData
+	if gobj.gc.aux ~= core.CLS_ASYNC_GEN then
+		local mode: u32 = 0
+		if is_reject then mode = 2 end
+		return _async_step_mode(vm, gobj, val, mode)
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, gobj)
+	core.gc_root_push(vm, val)
+	local am = gd.await_mode
+	gd.await_mode = 0
+	if am == 1 then
+		// yield_await settled
+		if is_reject then
+			_async_step_mode(vm, gobj, val, 2)
+		else
+			local rprom = _async_gen_pop_req(vm, gd)
+			core.gc_root_push_obj(vm, rprom)
+			gd.state = 1
+			bcoll.promise_resolve_obj(vm, rprom, _make_iter_result(vm, val, false))
+			_async_gen_resume_next(vm, gobj)
+		end
+	elseif am == 2 then
+		// yield_return_await settled
+		if is_reject then
+			_async_step_mode(vm, gobj, val, 2)
+		else
+			_async_step_mode(vm, gobj, val, 1)
+		end
+	elseif am == 3 then
+		// completed_return_await settled
+		local rprom = _async_gen_pop_req(vm, gd)
+		core.gc_root_push_obj(vm, rprom)
+		gd.state = 3
+		if is_reject then
+			bcoll.promise_reject_obj(vm, rprom, val)
+		else
+			bcoll.promise_resolve_obj(vm, rprom, _make_iter_result(vm, val, true))
+		end
+		_async_gen_resume_next(vm, gobj)
+	else
+		// normal OP_AWAIT / yield* step await / async iter close await
+		local mode: u32 = 0
+		if is_reject then mode = 2 end
+		_async_step_mode(vm, gobj, val, mode)
+	end
+	core.gc_root_restore(vm, mark)
+	return core.VAL_UNDEFINED
+end
+
 function _gen_resume(vm: *core.VmState, gen_val: u64, send_val: u64, mode: u32): u64
 	if not core.val_is_obj(gen_val) then
 		return obj.throw_type_error(vm, "Generator method called on non-generator")
 	end
 	local gobj = core.val_as_obj(gen_val)
-	if gobj.gc.aux ~= core.CLS_GENERATOR and gobj.gc.aux ~= core.CLS_ASYNC_GEN then
+	if gobj.gc.aux ~= core.CLS_GENERATOR then
 		return obj.throw_type_error(vm, "Generator method called on incompatible receiver")
 	end
 	local gd = gobj.aux_ptr as *core.JsGeneratorData
-	if gobj.gc.aux == core.CLS_ASYNC_GEN then
-		local mark_a = core.gc_root_mark(vm)
-		core.gc_root_push(vm, gen_val)
-		core.gc_root_push(vm, send_val)
-		local rprom = bcoll.promise_new(vm)
-		core.gc_root_push_obj(vm, rprom)
-		if gd.state == 3 then
-			if mode == 2 then
-				bcoll.promise_reject_obj(vm, rprom, send_val)
-			elseif mode == 1 then
-				bcoll.promise_resolve_obj(vm, rprom, _make_iter_result(vm, send_val, true))
-			else
-				bcoll.promise_resolve_obj(vm, rprom, _make_iter_result(vm, core.VAL_UNDEFINED, true))
-			end
-			core.gc_root_restore(vm, mark_a)
-			return core.val_from_obj(rprom)
-		end
-		if gd.state == 0 and mode == 1 then
-			gd.state = 3
-			bcoll.promise_resolve_obj(vm, rprom, _make_iter_result(vm, send_val, true))
-			core.gc_root_restore(vm, mark_a)
-			return core.val_from_obj(rprom)
-		end
-		if gd.state == 0 and mode == 2 then
-			gd.state = 3
-			bcoll.promise_reject_obj(vm, rprom, send_val)
-			core.gc_root_restore(vm, mark_a)
-			return core.val_from_obj(rprom)
-		end
-		gd.async_prom = rprom
-		_async_step(vm, gobj, send_val, mode == 2)
-		core.gc_root_restore(vm, mark_a)
-		return core.val_from_obj(rprom)
-	end
 	if gd.state == 2 then
 		return obj.throw_type_error(vm, "Generator is already running")
 	end
@@ -717,7 +1245,14 @@ function _gen_resume(vm: *core.VmState, gen_val: u64, send_val: u64, mode: u32):
 	gd.state = 2
 
 	if was_yielded then
-		if mode == 0 then
+		if (fr.flags & FR_YIELD_STAR_DELEG) ~= 0 then
+			if mode == 1 then
+				fr.flags = fr.flags | FR_YIELD_STAR_RET
+			elseif mode == 2 then
+				fr.flags = fr.flags | FR_YIELD_STAR_THROW
+			end
+			_push(vm, send_val)
+		elseif mode == 0 then
 			// Resume with sent value as result of `yield` expression
 			_push(vm, send_val)
 		elseif mode == 1 then
@@ -758,8 +1293,9 @@ function _gen_resume(vm: *core.VmState, gen_val: u64, send_val: u64, mode: u32):
 	return _make_iter_result(vm, rval, true)
 end
 
-function _async_step(vm: *core.VmState, gobj: *core.JsObject, val: u64, is_reject: bool): u64
+function _async_step_mode(vm: *core.VmState, gobj: *core.JsObject, val: u64, mode: u32): u64
 	local gd = gobj.aux_ptr as *core.JsGeneratorData
+	local is_agen = (gobj.gc.aux == core.CLS_ASYNC_GEN)
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, gobj)
 	core.gc_root_push(vm, val)
@@ -796,7 +1332,8 @@ function _async_step(vm: *core.VmState, gobj: *core.JsObject, val: u64, is_rejec
 	mem.copy(fr as *u8, (&gd.frame) as *const u8, sizeof(core.JsCallFrame))
 	fr.arg_base = arg_base
 	fr.call_base = arg_base
-	if gd.state == 0 then
+	local was_suspended = (gd.state ~= 0)
+	if not was_suspended then
 		fr.stack_base = arg_base + fr.argc
 	else
 		fr.stack_base = arg_base
@@ -807,20 +1344,97 @@ function _async_step(vm: *core.VmState, gobj: *core.JsObject, val: u64, is_rejec
 	fr.flags = fr.flags | FR_IS_ASYNC
 	vm.frame_top += 1
 
-	local was_suspended = (gd.state == 1)
 	gd.state = 2
 	if was_suspended then
-		if is_reject then
+		if (fr.flags & FR_ASYNC_CLOSE_AWAIT) ~= 0 and mode == 2 then
+			fr.flags = fr.flags & (~FR_ASYNC_CLOSE_AWAIT)
+			if vm.comp_top > fr.completion_sp and vm.comp_stack[(vm.comp_top - 1) as u64].kind == COMP_THROW then
+				// Swallow rejection during AsyncIteratorClose on throw completion!
+				fr.pc += 1
+				mode = 0
+			else
+				// Advance pc past OP_ASYNC_ITER_CLOSE_ABRUPT and throw rejection reason
+				fr.pc += 1
+				core.vm_throw_val(vm, val)
+				if not _vm_unwind_exception(vm, base_depth) then
+					gd.state = 3
+					local exc = core.vm_clear_exception(vm)
+					if is_agen then
+						local rprom = _async_gen_pop_req(vm, gd)
+						bcoll.promise_reject_obj(vm, rprom, exc)
+						_async_gen_resume_next(vm, gobj)
+					else
+						bcoll.promise_reject_obj(vm, gd.async_prom, exc)
+					end
+					core.gc_root_restore(vm, mark)
+					return core.VAL_UNDEFINED
+				end
+				mode = 99
+			end
+		elseif (fr.flags & FR_YIELD_STAR_AWAIT) ~= 0 and mode == 2 then
+			// Rejected sub_it.next/return/throw Promise in async yield*: pop sub_it and unwind!
+			fr.flags = fr.flags & (~(FR_YIELD_STAR_AWAIT | FR_YIELD_STAR_FIN))
+			_pop(vm)
+			fr.pc += 1
 			core.vm_throw_val(vm, val)
 			if not _vm_unwind_exception(vm, base_depth) then
 				gd.state = 3
 				local exc = core.vm_clear_exception(vm)
-				bcoll.promise_reject_obj(vm, gd.async_prom, exc)
+				if is_agen then
+					local rprom = _async_gen_pop_req(vm, gd)
+					bcoll.promise_reject_obj(vm, rprom, exc)
+					_async_gen_resume_next(vm, gobj)
+				else
+					bcoll.promise_reject_obj(vm, gd.async_prom, exc)
+				end
 				core.gc_root_restore(vm, mark)
 				return core.VAL_UNDEFINED
 			end
-		else
+			mode = 99
+		elseif (fr.flags & FR_YIELD_STAR_DELEG) ~= 0 then
+			if mode == 1 then
+				fr.flags = fr.flags | FR_YIELD_STAR_RET
+			elseif mode == 2 then
+				fr.flags = fr.flags | FR_YIELD_STAR_THROW
+			end
 			_push(vm, val)
+			mode = 99
+		end
+
+		if mode == 0 then
+			_push(vm, val)
+		elseif mode == 1 then
+			local handled = _vm_try_return_finally(vm, fr, val)
+			if not handled then
+				vm.stack_top = fr.call_base
+				vm.comp_top = fr.completion_sp
+				vm.frame_top -= 1
+				gd.state = 3
+				if is_agen then
+					local rprom = _async_gen_pop_req(vm, gd)
+					bcoll.promise_resolve_obj(vm, rprom, _make_iter_result(vm, val, true))
+					_async_gen_resume_next(vm, gobj)
+				else
+					bcoll.promise_resolve_obj(vm, gd.async_prom, val)
+				end
+				core.gc_root_restore(vm, mark)
+				return core.VAL_UNDEFINED
+			end
+		elseif mode == 2 then
+			core.vm_throw_val(vm, val)
+			if not _vm_unwind_exception(vm, base_depth) then
+				gd.state = 3
+				local exc = core.vm_clear_exception(vm)
+				if is_agen then
+					local rprom = _async_gen_pop_req(vm, gd)
+					bcoll.promise_reject_obj(vm, rprom, exc)
+					_async_gen_resume_next(vm, gobj)
+				else
+					bcoll.promise_reject_obj(vm, gd.async_prom, exc)
+				end
+				core.gc_root_restore(vm, mark)
+				return core.VAL_UNDEFINED
+			end
 		end
 	end
 
@@ -828,47 +1442,42 @@ function _async_step(vm: *core.VmState, gobj: *core.JsObject, val: u64, is_rejec
 	if rtag == RUN_YIELDED then
 		local top_fr = &vm.frames[(vm.frame_top - 1) as u64]
 		_gen_save_state(vm, gd, top_fr)
-		gd.state = 1
-		local step_v = _make_iter_result(vm, rval, false)
-		bcoll.promise_resolve_obj(vm, gd.async_prom, step_v)
+		// §27.6.3.8 AsyncGeneratorYield: keep state=2 (executing) while awaiting yielded value!
+		gd.state = 2
+		gd.await_mode = 1
+		_async_gen_attach_await(vm, gobj, rval)
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 	elseif rtag == RUN_AWAITED then
 		local top_fr = &vm.frames[(vm.frame_top - 1) as u64]
 		_gen_save_state(vm, gd, top_fr)
-		gd.state = 1
-		// ES2019 PromiseResolve(%Promise%, rval): reuse rval directly if already a Promise (1 tick!)
-		local aw_prom = 0 as *core.JsObject
-		if core.val_is_obj(rval) and core.val_as_obj(rval).gc.aux == core.CLS_PROMISE then
-			aw_prom = core.val_as_obj(rval)
+		if is_agen then
+			gd.state = 2
+			gd.await_mode = 0
 		else
-			aw_prom = bcoll.promise_new(vm)
-			core.gc_root_push_obj(vm, aw_prom)
-			bcoll.promise_resolve_obj(vm, aw_prom, rval)
+			gd.state = 1
 		end
-		local on_ok = obj.fn_new_native(vm, NAT_ASYNC_FULFILL, "", 1, false)
-		local ok_fd = on_ok.aux_ptr as *core.JsFuncData
-		ok_fd.native_aux = gobj as u64
-		ok_fd.home_obj = gobj
-		core.gc_root_push_obj(vm, on_ok)
-		local on_err = obj.fn_new_native(vm, NAT_ASYNC_REJECT, "", 1, false)
-		local err_fd = on_err.aux_ptr as *core.JsFuncData
-		err_fd.native_aux = gobj as u64
-		err_fd.home_obj = gobj
-		core.gc_root_push_obj(vm, on_err)
-		bcoll.promise_then_internal(vm, aw_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
+		_async_gen_attach_await(vm, gobj, rval)
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 	elseif rtag == RUN_EXC then
 		gd.state = 3
 		local exc = core.vm_clear_exception(vm)
-		bcoll.promise_reject_obj(vm, gd.async_prom, exc)
+		if is_agen then
+			local rprom = _async_gen_pop_req(vm, gd)
+			bcoll.promise_reject_obj(vm, rprom, exc)
+			_async_gen_resume_next(vm, gobj)
+		else
+			bcoll.promise_reject_obj(vm, gd.async_prom, exc)
+		end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 	end
 	gd.state = 3
-	if gobj.gc.aux == core.CLS_ASYNC_GEN then
-		bcoll.promise_resolve_obj(vm, gd.async_prom, _make_iter_result(vm, rval, true))
+	if is_agen then
+		local rprom = _async_gen_pop_req(vm, gd)
+		bcoll.promise_resolve_obj(vm, rprom, _make_iter_result(vm, rval, true))
+		_async_gen_resume_next(vm, gobj)
 	else
 		bcoll.promise_resolve_obj(vm, gd.async_prom, rval)
 	end
@@ -1532,7 +2141,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 			gd.saved_sp = argc
 			gd.saved_cap = argc
 		end
-		_async_step(vm, gobj, core.VAL_UNDEFINED, false)
+		_async_step_mode(vm, gobj, core.VAL_UNDEFINED, 0)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(prom)
 	end
@@ -1889,6 +2498,9 @@ end
 
 function _exec_iter_close_abrupt(vm: *core.VmState, fr: *core.JsCallFrame): bool
 	local it = _pop(vm)
+	if not core.val_is_obj(it) then
+		return false
+	end
 	local is_throw = (vm.comp_top > fr.completion_sp and vm.comp_stack[(vm.comp_top - 1) as u64].kind == COMP_THROW)
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, it)
@@ -1926,6 +2538,293 @@ function _exec_iter_close_abrupt(vm: *core.VmState, fr: *core.JsCallFrame): bool
 		return true
 	end
 	return false
+end
+
+function _exec_iter_close(vm: *core.VmState): bool
+	local it = _pop(vm)
+	if not core.val_is_obj(it) then
+		return false
+	end
+	local exc_hit = false
+	local cmark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, it)
+	local rfn = obj.val_get_prop(vm, it, core.val_from_str(core.str_intern_cstr(vm, "return")))
+	if rfn == core.VAL_EXCEPTION then
+		exc_hit = true
+	elseif rfn ~= core.VAL_UNDEFINED and rfn ~= core.VAL_NULL then
+		if not obj.val_is_callable(rfn) then
+			obj.throw_type_error(vm, "Iterator return property is not callable")
+			exc_hit = true
+		else
+			core.gc_root_push(vm, rfn)
+			local rres = _call_js(vm, rfn, it, 0 as *u64, 0)
+			if rres == core.VAL_EXCEPTION then
+				exc_hit = true
+			elseif not core.val_is_obj(rres) then
+				obj.throw_type_error(vm, "Iterator result is not an object")
+				exc_hit = true
+			end
+		end
+	end
+	core.gc_root_restore(vm, cmark)
+	return exc_hit
+end
+
+function _exec_async_iter_close_abrupt(vm: *core.VmState, fr: *core.JsCallFrame): (u64, u32)
+	local is_throw = (vm.comp_top > fr.completion_sp and vm.comp_stack[(vm.comp_top - 1) as u64].kind == COMP_THROW)
+	if (fr.flags & FR_ASYNC_CLOSE_AWAIT) ~= 0 then
+		fr.flags = fr.flags & (~FR_ASYNC_CLOSE_AWAIT)
+		local awaited_res = _pop(vm)
+		if not is_throw and not core.val_is_obj(awaited_res) then
+			obj.throw_type_error(vm, "Iterator result is not an object")
+			return 0, 99
+		end
+		return 0, 0
+	end
+	local it = _pop(vm)
+	if not core.val_is_obj(it) then
+		return 0, 0
+	end
+	local cmark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, it)
+	local rfn = obj.val_get_prop(vm, it, core.val_from_str(core.str_intern_cstr(vm, "return")))
+	if rfn == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, cmark)
+		if is_throw then core.vm_clear_exception(vm); return 0, 0 end
+		return 0, 99
+	end
+	if rfn == core.VAL_UNDEFINED or rfn == core.VAL_NULL then
+		core.gc_root_restore(vm, cmark)
+		return 0, 0
+	end
+	if not obj.val_is_callable(rfn) then
+		core.gc_root_restore(vm, cmark)
+		if is_throw then return 0, 0 end
+		obj.throw_type_error(vm, "Iterator return property is not callable")
+		return 0, 99
+	end
+	core.gc_root_push(vm, rfn)
+	local rres = _call_js(vm, rfn, it, 0 as *u64, 0)
+	core.gc_root_restore(vm, cmark)
+	if rres == core.VAL_EXCEPTION then
+		if is_throw then core.vm_clear_exception(vm); return 0, 0 end
+		return 0, 99
+	end
+	local cur_fr = &vm.frames[(vm.frame_top - 1) as u64]
+	cur_fr.pc -= 1
+	cur_fr.flags = cur_fr.flags | FR_ASYNC_CLOSE_AWAIT
+	return rres, RUN_AWAITED + 1
+end
+
+function _exec_yield_star(vm: *core.VmState, fr: *core.JsCallFrame): (u64, u32)
+	local ymark = core.gc_root_mark(vm)
+	local is_async_gen = (fr.flags & FR_IS_ASYNC) ~= 0
+	if (fr.flags & FR_YIELD_STAR_AWAIT) ~= 0 then
+		fr.flags = fr.flags & (~FR_YIELD_STAR_AWAIT)
+		local was_ret = (fr.flags & FR_YIELD_STAR_FIN) ~= 0
+		fr.flags = fr.flags & (~FR_YIELD_STAR_FIN)
+		local step = _pop(vm)
+		if not core.val_is_obj(step) then
+			_pop(vm)
+			obj.throw_type_error(vm, "Iterator result is not an object")
+			core.gc_root_restore(vm, ymark)
+			return 0, 99
+		end
+		core.gc_root_push(vm, step)
+		local done = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "done")), step)
+		if done == core.VAL_EXCEPTION then
+			_pop(vm)
+			core.gc_root_restore(vm, ymark)
+			return 0, 99
+		end
+		local is_done = obj.val_to_boolean(done)
+		local val = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "value")), step)
+		if val == core.VAL_EXCEPTION then
+			_pop(vm)
+			core.gc_root_restore(vm, ymark)
+			return 0, 99
+		end
+		if is_done then
+			_pop(vm)
+			if was_ret then
+				local cur_fr = &vm.frames[(vm.frame_top - 1) as u64]
+				if not _vm_try_return_finally(vm, cur_fr, val) then
+					vm.stack_top = cur_fr.call_base
+					vm.comp_top = cur_fr.completion_sp
+					vm.frame_top -= 1
+					core.gc_root_restore(vm, ymark)
+					return val, RUN_OK + 1
+				end
+			else
+				_push(vm, val)
+			end
+			core.gc_root_restore(vm, ymark)
+			return 0, 0
+		end
+		core.gc_root_restore(vm, ymark)
+		local cur_fr = &vm.frames[(vm.frame_top - 1) as u64]
+		cur_fr.pc -= 1
+		cur_fr.flags = cur_fr.flags | FR_YIELD_STAR_DELEG
+		return val, RUN_YIELDED + 1
+	end
+
+	local send_v = core.VAL_UNDEFINED
+	local has_send = false
+	local is_ret_deleg = false
+	local is_thr_deleg = false
+	if (fr.flags & FR_YIELD_STAR_DELEG) ~= 0 then
+		fr.flags = fr.flags & (~FR_YIELD_STAR_DELEG)
+		is_ret_deleg = (fr.flags & FR_YIELD_STAR_RET) ~= 0
+		is_thr_deleg = (fr.flags & FR_YIELD_STAR_THROW) ~= 0
+		fr.flags = fr.flags & (~(FR_YIELD_STAR_RET | FR_YIELD_STAR_THROW))
+		send_v = _pop(vm)
+		core.gc_root_push(vm, send_v)
+		has_send = true
+	else
+		local itbl = _pop(vm)
+		core.gc_root_push(vm, itbl)
+		if is_async_gen then
+			local sub_it = _get_async_iterator(vm, itbl)
+			if sub_it == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, ymark)
+				return 0, 99
+			end
+			_push(vm, sub_it)
+		else
+			local ifn = obj.val_get_prop(vm, itbl, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
+			if ifn == core.VAL_EXCEPTION or not obj.val_is_callable(ifn) then
+				if ifn ~= core.VAL_EXCEPTION then obj.throw_type_error(vm, "yield* target is not iterable") end
+				core.gc_root_restore(vm, ymark)
+				return 0, 99
+			end
+			core.gc_root_push(vm, ifn)
+			local sub_it = _call_js(vm, ifn, itbl, 0 as *u64, 0)
+			if sub_it == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, ymark)
+				return 0, 99
+			end
+			if not core.val_is_obj(sub_it) then
+				obj.throw_type_error(vm, "Iterator is not an object")
+				core.gc_root_restore(vm, ymark)
+				return 0, 99
+			end
+			_push(vm, sub_it)
+		end
+	end
+
+	local top = _peek(vm)
+	local step: u64 = core.VAL_UNDEFINED
+	if is_ret_deleg then
+		local rfn = obj.val_get_prop(vm, top, core.val_from_str(core.str_intern_cstr(vm, "return")))
+		if rfn == core.VAL_EXCEPTION then
+			_pop(vm); core.gc_root_restore(vm, ymark); return 0, 99
+		end
+		if rfn == core.VAL_UNDEFINED or rfn == core.VAL_NULL then
+			_pop(vm)
+			local cur_fr = &vm.frames[(vm.frame_top - 1) as u64]
+			if _vm_try_return_finally(vm, cur_fr, send_v) then
+				core.gc_root_restore(vm, ymark)
+				return 0, 0
+			end
+			vm.stack_top = cur_fr.call_base
+			vm.comp_top = cur_fr.completion_sp
+			vm.frame_top -= 1
+			core.gc_root_restore(vm, ymark)
+			return send_v, RUN_OK + 1
+		end
+		if not obj.val_is_callable(rfn) then
+			_pop(vm); obj.throw_type_error(vm, "Iterator return property is not callable"); core.gc_root_restore(vm, ymark); return 0, 99
+		end
+		core.gc_root_push(vm, rfn)
+		step = _call_js(vm, rfn, top, &send_v, 1)
+		if step == core.VAL_EXCEPTION then _pop(vm); core.gc_root_restore(vm, ymark); return 0, 99 end
+	elseif is_thr_deleg then
+		local tfn = obj.val_get_prop(vm, top, core.val_from_str(core.str_intern_cstr(vm, "throw")))
+		if tfn == core.VAL_EXCEPTION then
+			_pop(vm); core.gc_root_restore(vm, ymark); return 0, 99
+		end
+		if tfn == core.VAL_UNDEFINED or tfn == core.VAL_NULL then
+			local rfn = obj.val_get_prop(vm, top, core.val_from_str(core.str_intern_cstr(vm, "return")))
+			if rfn == core.VAL_EXCEPTION then
+				_pop(vm); core.gc_root_restore(vm, ymark); return 0, 99
+			end
+			if rfn ~= core.VAL_UNDEFINED and rfn ~= core.VAL_NULL then
+				if not obj.val_is_callable(rfn) then
+					_pop(vm); obj.throw_type_error(vm, "Iterator return property is not callable"); core.gc_root_restore(vm, ymark); return 0, 99
+				end
+				core.gc_root_push(vm, rfn)
+				local rres = _call_js(vm, rfn, top, 0 as *u64, 0)
+				if rres == core.VAL_EXCEPTION then
+					_pop(vm); core.gc_root_restore(vm, ymark); return 0, 99
+				end
+				if not core.val_is_obj(rres) then
+					_pop(vm); obj.throw_type_error(vm, "Iterator result is not an object"); core.gc_root_restore(vm, ymark); return 0, 99
+				end
+			end
+			_pop(vm)
+			obj.throw_type_error(vm, "The iterator does not provide a 'throw' method.")
+			core.gc_root_restore(vm, ymark)
+			return 0, 99
+		end
+		if not obj.val_is_callable(tfn) then
+			_pop(vm); obj.throw_type_error(vm, "Iterator throw property is not callable"); core.gc_root_restore(vm, ymark); return 0, 99
+		end
+		core.gc_root_push(vm, tfn)
+		step = _call_js(vm, tfn, top, &send_v, 1)
+		if step == core.VAL_EXCEPTION then _pop(vm); core.gc_root_restore(vm, ymark); return 0, 99 end
+	else
+		local nfn = obj.val_get_prop(vm, top, core.val_from_str(core.str_intern_cstr(vm, "next")))
+		if nfn == core.VAL_EXCEPTION then _pop(vm); core.gc_root_restore(vm, ymark); return 0, 99 end
+		core.gc_root_push(vm, nfn)
+		if has_send then
+			step = _call_js(vm, nfn, top, &send_v, 1)
+		else
+			step = _call_js(vm, nfn, top, 0 as *u64, 0)
+		end
+		if step == core.VAL_EXCEPTION then _pop(vm); core.gc_root_restore(vm, ymark); return 0, 99 end
+	end
+
+	if is_async_gen then
+		core.gc_root_restore(vm, ymark)
+		local cur_fr = &vm.frames[(vm.frame_top - 1) as u64]
+		cur_fr.pc -= 1
+		cur_fr.flags = cur_fr.flags | FR_YIELD_STAR_AWAIT
+		if is_ret_deleg then
+			cur_fr.flags = cur_fr.flags | FR_YIELD_STAR_FIN
+		end
+		return step, RUN_AWAITED + 1
+	end
+	if not core.val_is_obj(step) then
+		_pop(vm); obj.throw_type_error(vm, "Iterator result is not an object"); core.gc_root_restore(vm, ymark); return 0, 99
+	end
+	core.gc_root_push(vm, step)
+	local done = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "done")), step)
+	if done == core.VAL_EXCEPTION then _pop(vm); core.gc_root_restore(vm, ymark); return 0, 99 end
+	local is_done = obj.val_to_boolean(done)
+	local val = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "value")), step)
+	if val == core.VAL_EXCEPTION then _pop(vm); core.gc_root_restore(vm, ymark); return 0, 99 end
+	if is_done then
+		_pop(vm)
+		if is_ret_deleg then
+			local cur_fr = &vm.frames[(vm.frame_top - 1) as u64]
+			if not _vm_try_return_finally(vm, cur_fr, val) then
+				vm.stack_top = cur_fr.call_base
+				vm.comp_top = cur_fr.completion_sp
+				vm.frame_top -= 1
+				core.gc_root_restore(vm, ymark)
+				return val, RUN_OK + 1
+			end
+		else
+			_push(vm, val)
+		end
+		core.gc_root_restore(vm, ymark)
+		return 0, 0
+	end
+	core.gc_root_restore(vm, ymark)
+	local cur_fr = &vm.frames[(vm.frame_top - 1) as u64]
+	cur_fr.pc -= 1
+	cur_fr.flags = cur_fr.flags | FR_YIELD_STAR_DELEG
+	return val, RUN_YIELDED + 1
 end
 
 function _exec_class_priv_op(vm: *core.VmState, op: u8): bool
@@ -2355,24 +3254,46 @@ function _exec_cold_iter_spread_op(vm: *core.VmState, op: u8): bool
 		end
 	elseif op == comp.OP_ITER_NEXT then
 		local it = _peek(vm)
+		if it == core.VAL_UNDEFINED then
+			_push(vm, core.VAL_UNDEFINED)
+			_push(vm, core.VAL_TRUE)
+			return false
+		end
+		local it_idx = (vm.stack_top - 1) as u64
 		local nmark = core.gc_root_mark(vm)
 		local nfn = obj.val_get_prop(vm, it, core.val_from_str(core.str_intern_cstr(vm, "next")))
-		if nfn == core.VAL_EXCEPTION then exc_hit = true else
+		if nfn == core.VAL_EXCEPTION then
+			vm.stack[it_idx] = core.VAL_UNDEFINED
+			exc_hit = true
+		else
 			core.gc_root_push(vm, nfn)
 			local step = _call_js(vm, nfn, it, 0 as *u64, 0)
 			if step == core.VAL_EXCEPTION then
+				vm.stack[it_idx] = core.VAL_UNDEFINED
 				exc_hit = true
 			elseif not core.val_is_obj(step) then
+				vm.stack[it_idx] = core.VAL_UNDEFINED
 				obj.throw_type_error(vm, "Iterator result is not an object")
 				exc_hit = true
 			else
 				core.gc_root_push(vm, step)
 				local done = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "done")), step)
-				core.gc_root_push(vm, done)
-				local val = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "value")), step)
-				if done == core.VAL_EXCEPTION or val == core.VAL_EXCEPTION then exc_hit = true else
-					_push(vm, val)
-					_push(vm, core.val_from_bool(obj.val_to_boolean(done)))
+				if done == core.VAL_EXCEPTION then
+					vm.stack[it_idx] = core.VAL_UNDEFINED
+					exc_hit = true
+				elseif obj.val_to_boolean(done) then
+					vm.stack[it_idx] = core.VAL_UNDEFINED
+					_push(vm, core.VAL_UNDEFINED)
+					_push(vm, core.VAL_TRUE)
+				else
+					local val = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "value")), step)
+					if val == core.VAL_EXCEPTION then
+						vm.stack[it_idx] = core.VAL_UNDEFINED
+						exc_hit = true
+					else
+						_push(vm, val)
+						_push(vm, core.VAL_FALSE)
+					end
 				end
 			end
 		end
@@ -2382,7 +3303,11 @@ function _exec_cold_iter_spread_op(vm: *core.VmState, op: u8): bool
 		local rest = obj.arr_new(vm, 0)
 		if (rest as u64) == 0 then
 			exc_hit = true
+		elseif it == core.VAL_UNDEFINED then
+			_push(vm, core.val_from_obj(rest))
+			return false
 		else
+			local it_idx = (vm.stack_top - 1) as u64
 			local mark = core.gc_root_mark(vm)
 			core.gc_root_push_obj(vm, rest)
 			local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
@@ -2392,20 +3317,20 @@ function _exec_cold_iter_spread_op(vm: *core.VmState, op: u8): bool
 			local k_val  = core.val_from_str(core.str_intern_cstr(vm, "value"))
 			core.gc_root_push(vm, k_val)
 			while true do
-				if _fuel_exceeded(vm) then exc_hit = true; break end
+				if _fuel_exceeded(vm) then vm.stack[it_idx] = core.VAL_UNDEFINED; exc_hit = true; break end
 				local lmark = core.gc_root_mark(vm)
 				local nfn = obj.val_get_prop(vm, it, k_next)
-				if nfn == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
+				if nfn == core.VAL_EXCEPTION then vm.stack[it_idx] = core.VAL_UNDEFINED; core.gc_root_restore(vm, lmark); exc_hit = true; break end
 				core.gc_root_push(vm, nfn)
 				local step = _call_js(vm, nfn, it, 0 as *u64, 0)
-				if step == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
-				if not core.val_is_obj(step) then obj.throw_type_error(vm, "Iterator result is not an object"); core.gc_root_restore(vm, lmark); exc_hit = true; break end
+				if step == core.VAL_EXCEPTION then vm.stack[it_idx] = core.VAL_UNDEFINED; core.gc_root_restore(vm, lmark); exc_hit = true; break end
+				if not core.val_is_obj(step) then vm.stack[it_idx] = core.VAL_UNDEFINED; obj.throw_type_error(vm, "Iterator result is not an object"); core.gc_root_restore(vm, lmark); exc_hit = true; break end
 				core.gc_root_push(vm, step)
 				local done = obj.obj_get(vm, core.val_as_obj(step), k_done, step)
-				if done == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
-				if obj.val_to_boolean(done) then core.gc_root_restore(vm, lmark); break end
+				if done == core.VAL_EXCEPTION then vm.stack[it_idx] = core.VAL_UNDEFINED; core.gc_root_restore(vm, lmark); exc_hit = true; break end
+				if obj.val_to_boolean(done) then vm.stack[it_idx] = core.VAL_UNDEFINED; core.gc_root_restore(vm, lmark); break end
 				local ev = obj.obj_get(vm, core.val_as_obj(step), k_val, step)
-				if ev == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
+				if ev == core.VAL_EXCEPTION then vm.stack[it_idx] = core.VAL_UNDEFINED; core.gc_root_restore(vm, lmark); exc_hit = true; break end
 				core.gc_root_push(vm, ev)
 				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, rest.array_length as i32)))
 				obj.obj_define_data(vm, rest, ik, ev, core.ATTR_WEC)
@@ -3907,27 +4832,31 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				_push(vm, core.VAL_UNDEFINED)
 				_push(vm, core.VAL_FALSE)
 			end
-		elseif op == comp.OP_GET_ITER or op == comp.OP_GET_ASYNC_ITER then
+		elseif op == comp.OP_GET_ITER then
 			local itbl = _pop(vm)
 			local imark = core.gc_root_mark(vm)
 			core.gc_root_push(vm, itbl)
-			local sym = vm.wks[core.WKS_ITERATOR as u64]
-			if op == comp.OP_GET_ASYNC_ITER then
-				local afn = obj.val_get_prop(vm, itbl, core.val_from_sym(vm.wks[core.WKS_ASYNC_ITERATOR as u64]))
-				if afn ~= core.VAL_UNDEFINED and afn ~= core.VAL_NULL then
-					sym = vm.wks[core.WKS_ASYNC_ITERATOR as u64]
-				end
-			end
-			local ifn = obj.val_get_prop(vm, itbl, core.val_from_sym(sym))
+			local ifn = obj.val_get_prop(vm, itbl, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
 			if ifn == core.VAL_EXCEPTION or not obj.val_is_callable(ifn) then
 				if ifn ~= core.VAL_EXCEPTION then obj.throw_type_error(vm, "Value is not iterable") end
 				exc_hit = true
 			else
 				core.gc_root_push(vm, ifn)
 				local it = _call_js(vm, ifn, itbl, 0 as *u64, 0)
-				if it == core.VAL_EXCEPTION then exc_hit = true else _push(vm, it) end
+				if it == core.VAL_EXCEPTION then
+					exc_hit = true
+				elseif not core.val_is_obj(it) then
+					obj.throw_type_error(vm, "Iterator is not an object")
+					exc_hit = true
+				else
+					_push(vm, it)
+				end
 			end
 			core.gc_root_restore(vm, imark)
+		elseif op == comp.OP_GET_ASYNC_ITER then
+			local itbl = _pop(vm)
+			local ait = _get_async_iterator(vm, itbl)
+			if ait == core.VAL_EXCEPTION then exc_hit = true else _push(vm, ait) end
 		elseif op == comp.OP_ITER_NEXT_RAW then
 			local it = _peek(vm)
 			local nfn = obj.val_get_prop(vm, it, core.val_from_str(core.str_intern_cstr(vm, "next")))
@@ -3944,83 +4873,45 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				local smark = core.gc_root_mark(vm)
 				core.gc_root_push(vm, step)
 				local done = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "done")), step)
-				core.gc_root_push(vm, done)
-				local val = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "value")), step)
-				core.gc_root_restore(vm, smark)
-				if done == core.VAL_EXCEPTION or val == core.VAL_EXCEPTION then exc_hit = true else
-					_push(vm, val)
-					_push(vm, core.val_from_bool(obj.val_to_boolean(done)))
+				if done == core.VAL_EXCEPTION then
+					core.gc_root_restore(vm, smark)
+					exc_hit = true
+				elseif obj.val_to_boolean(done) then
+					core.gc_root_restore(vm, smark)
+					_push(vm, core.VAL_UNDEFINED)
+					_push(vm, core.VAL_TRUE)
+				else
+					local val = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "value")), step)
+					core.gc_root_restore(vm, smark)
+					if val == core.VAL_EXCEPTION then exc_hit = true else
+						_push(vm, val)
+						_push(vm, core.VAL_FALSE)
+					end
 				end
 			end
 		elseif op == comp.OP_ITER_NEXT or op == comp.OP_ITER_REST then
 			exc_hit = _exec_cold_iter_spread_op(vm, op)
 		elseif op == comp.OP_ITER_CLOSE then
-			_pop(vm)
+			exc_hit = _exec_iter_close(vm)
 		elseif op == comp.OP_ITER_CLOSE_ABRUPT then
 			exc_hit = _exec_iter_close_abrupt(vm, fr)
+		elseif op == comp.OP_ASYNC_ITER_CLOSE_ABRUPT then
+			local ac_v, ac_t = _exec_async_iter_close_abrupt(vm, fr)
+			if ac_t == 99 then
+				exc_hit = true
+			elseif ac_t ~= 0 then
+				return ac_v, ac_t
+			end
 		elseif op == comp.OP_YIELD then
 			local yv = _pop(vm)
 			return yv, RUN_YIELDED + 1
 		elseif op == comp.OP_YIELD_STAR then
-			// Delegate yield*: pull from sub-iterator until done!
-			local ymark = core.gc_root_mark(vm)
-			local send_v = core.VAL_UNDEFINED
-			local has_send = false
-			if (fr.flags & 8) ~= 0 then
-				fr.flags = fr.flags & (~8)
-				send_v = _pop(vm)
-				core.gc_root_push(vm, send_v)
-				has_send = true
-			else
-				// First entry: convert iterable on top of stack to iterator
-				local itbl = _pop(vm)
-				core.gc_root_push(vm, itbl)
-				local ifn = obj.val_get_prop(vm, itbl, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
-				if ifn == core.VAL_EXCEPTION or not obj.val_is_callable(ifn) then
-					if ifn ~= core.VAL_EXCEPTION then obj.throw_type_error(vm, "yield* target is not iterable") end
-					exc_hit = true
-				else
-					core.gc_root_push(vm, ifn)
-					local sub_it = _call_js(vm, ifn, itbl, 0 as *u64, 0)
-					if sub_it == core.VAL_EXCEPTION then exc_hit = true else _push(vm, sub_it) end
-				end
+			local ys_v, ys_t = _exec_yield_star(vm, fr)
+			if ys_t == 99 then
+				exc_hit = true
+			elseif ys_t ~= 0 then
+				return ys_v, ys_t
 			end
-			if not exc_hit then
-				local top = _peek(vm)
-				local nfn = obj.val_get_prop(vm, top, core.val_from_str(core.str_intern_cstr(vm, "next")))
-				if nfn == core.VAL_EXCEPTION then exc_hit = true else
-					core.gc_root_push(vm, nfn)
-					local step: u64 = 0
-					if has_send then
-						step = _call_js(vm, nfn, top, &send_v, 1)
-					else
-						step = _call_js(vm, nfn, top, 0 as *u64, 0)
-					end
-					if step == core.VAL_EXCEPTION then
-						exc_hit = true
-					elseif not core.val_is_obj(step) then
-						obj.throw_type_error(vm, "Iterator result is not an object")
-						exc_hit = true
-					else
-						core.gc_root_push(vm, step)
-						local done = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "done")), step)
-						core.gc_root_push(vm, done)
-						local val = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "value")), step)
-						if done == core.VAL_EXCEPTION or val == core.VAL_EXCEPTION then
-							exc_hit = true
-						elseif obj.val_to_boolean(done) then
-							_pop(vm) // pop finished sub-iterator
-							_push(vm, val)
-						else
-							core.gc_root_restore(vm, ymark)
-							vm.frames[(vm.frame_top - 1) as u64].pc -= 1
-							vm.frames[(vm.frame_top - 1) as u64].flags |= 8
-							return val, RUN_YIELDED + 1
-						end
-					end
-				end
-			end
-			core.gc_root_restore(vm, ymark)
 		elseif op == comp.OP_AWAIT then
 			local av = _pop(vm)
 			return av, RUN_AWAITED + 1
@@ -4407,18 +5298,31 @@ export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_
 	vm.call_fn = call_fn
 	vm.eval_fn = eval_fn
 
-	// Install Generator.prototype & AsyncGenerator.prototype methods (next, return, throw, @@asyncIterator)
+	// Install Generator.prototype, AsyncIteratorPrototype, AsyncGenerator.prototype & AsyncFromSyncIteratorPrototype methods
 	local gn = obj.fn_new_native(vm, NAT_GEN_NEXT, "next", 1, false)
 	local gr = obj.fn_new_native(vm, NAT_GEN_RETURN, "return", 1, false)
 	local gt = obj.fn_new_native(vm, NAT_GEN_THROW, "throw", 1, false)
+	local agn = obj.fn_new_native(vm, NAT_ASYNC_GEN_NEXT, "next", 1, false)
+	local agr = obj.fn_new_native(vm, NAT_ASYNC_GEN_RETURN, "return", 1, false)
+	local agt = obj.fn_new_native(vm, NAT_ASYNC_GEN_THROW, "throw", 1, false)
 	local gai = obj.fn_new_native(vm, NAT_ASYNC_GEN_ITER, "[Symbol.asyncIterator]", 0, false)
+	local afn = obj.fn_new_native(vm, NAT_AFSI_NEXT, "next", 1, false)
+	local afr = obj.fn_new_native(vm, NAT_AFSI_RETURN, "return", 1, false)
+	local aft = obj.fn_new_native(vm, NAT_AFSI_THROW, "throw", 1, false)
 	obj.obj_define_cstr(vm, vm.gen_proto, "next", core.val_from_obj(gn), core.ATTR_WC)
 	obj.obj_define_cstr(vm, vm.gen_proto, "return", core.val_from_obj(gr), core.ATTR_WC)
 	obj.obj_define_cstr(vm, vm.gen_proto, "throw", core.val_from_obj(gt), core.ATTR_WC)
-	obj.obj_define_cstr(vm, vm.async_gen_proto, "next", core.val_from_obj(gn), core.ATTR_WC)
-	obj.obj_define_cstr(vm, vm.async_gen_proto, "return", core.val_from_obj(gr), core.ATTR_WC)
-	obj.obj_define_cstr(vm, vm.async_gen_proto, "throw", core.val_from_obj(gt), core.ATTR_WC)
-	obj.obj_define_data(vm, vm.async_gen_proto, core.val_from_sym(vm.wks[core.WKS_ASYNC_ITERATOR as u64]), core.val_from_obj(gai), core.ATTR_WC)
+	obj.obj_define_cstr(vm, vm.async_gen_proto, "next", core.val_from_obj(agn), core.ATTR_WC)
+	obj.obj_define_cstr(vm, vm.async_gen_proto, "return", core.val_from_obj(agr), core.ATTR_WC)
+	obj.obj_define_cstr(vm, vm.async_gen_proto, "throw", core.val_from_obj(agt), core.ATTR_WC)
+	if (vm.async_gen_proto.proto as u64) ~= 0 then
+		obj.obj_define_data(vm, vm.async_gen_proto.proto, core.val_from_sym(vm.wks[core.WKS_ASYNC_ITERATOR as u64]), core.val_from_obj(gai), core.ATTR_WC)
+	end
+	if (vm.async_from_sync_proto as u64) ~= 0 then
+		obj.obj_define_cstr(vm, vm.async_from_sync_proto, "next", core.val_from_obj(afn), core.ATTR_WC)
+		obj.obj_define_cstr(vm, vm.async_from_sync_proto, "return", core.val_from_obj(afr), core.ATTR_WC)
+		obj.obj_define_cstr(vm, vm.async_from_sync_proto, "throw", core.val_from_obj(aft), core.ATTR_WC)
+	end
 
 	// GeneratorFunction.prototype & AsyncGeneratorFunction.prototype (stored in gen_proto.aux_val / async_gen_proto.aux_val)
 	local gfp = obj.obj_new(vm, vm.fn_proto)

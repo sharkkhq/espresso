@@ -143,6 +143,7 @@ export const CLS_URL:          u32 = 30
 export const CLS_URL_PARAMS:   u32 = 31
 export const CLS_TEXT_ENC:     u32 = 32
 export const CLS_TEXT_DEC:     u32 = 33
+export const CLS_ASYNC_FROM_SYNC: u32 = 34
 
 // ---- Property Descriptor Attributes ----
 export const ATTR_WRITABLE:     u32 = 1
@@ -540,6 +541,15 @@ export struct CompletionRec
 end
 const assert(sizeof(CompletionRec) == 16)
 
+export struct AsyncGenReq
+	next: *AsyncGenReq
+	prom: *JsObject
+	val:  u64
+	mode: u32    // 0=next, 1=return, 2=throw
+	pad0: u32
+end
+const assert(sizeof(AsyncGenReq) == 32)
+
 export struct JsGeneratorData
 	gc:            GcHeader
 	frame:         JsCallFrame
@@ -548,13 +558,17 @@ export struct JsGeneratorData
 	saved_cap:     u32
 	saved_comp:    *CompletionRec
 	saved_comp_n:  u32
-	state:         u32  // 0=suspendedStart, 1=suspendedYield, 2=executing, 3=completed
+	state:         u32  // 0=suspendedStart, 1=suspendedYield, 2=executing, 3=completed, 4=awaitingReturn
 	delegate_iter: u64
 	async_prom:    *JsObject
 	is_async:      u32
-	pad0:          u32
+	await_mode:    u32  // 0=normal await, 1=yield_await, 2=yield_return_await, 3=completed_return_await
+	req_head:      *AsyncGenReq
+	req_tail:      *AsyncGenReq
+	delegate_mode: u32
+	pad1:          u32
 end
-const assert(sizeof(JsGeneratorData) == 160)
+const assert(sizeof(JsGeneratorData) == 184)
 
 // Descriptor passed through rt.call2(vm.call_fn, vm, &desc) for re-entrant JS calls
 export struct CallDesc
@@ -717,6 +731,9 @@ export struct VmState
 	bump_end:         u64
 	bin_mask:         u32
 	_alloc_pad:       u32
+
+	// ---- AsyncFromSyncIteratorPrototype (8 bytes; appended at tail to preserve JIT VmState offsets!) ----
+	async_from_sync_proto: *JsObject
 end
 const assert(sizeof(VmState) <= 768)
 
@@ -1392,8 +1409,8 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
 			elseif cid == CLS_GENERATOR or cid == CLS_ASYNC_GEN then
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
-			elseif cid == CLS_TYPEDARRAY or cid == CLS_DATAVIEW then
-				// aux_ptr points directly to backing ArrayBuffer JsObject
+			elseif cid == CLS_TYPEDARRAY or cid == CLS_DATAVIEW or cid == CLS_ASYNC_FROM_SYNC then
+				// aux_ptr points directly to backing ArrayBuffer / sync iterator JsObject
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
 			elseif cid == CLS_ARGUMENTS then
 				// aux_ptr may point to mapped JsEnv
@@ -1478,6 +1495,12 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 			for i in 0 ..< (gd.saved_comp_n as u64) do
 				_gc_mark_val(vm, gd.saved_comp[i].val)
 			end
+		end
+		local req = gd.req_head
+		while (req as u64) ~= 0 do
+			_gc_mark_obj(vm, req.prom as *GcHeader)
+			_gc_mark_val(vm, req.val)
+			req = req.next
 		end
 		return
 	end
@@ -1998,6 +2021,12 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		local gd = hdr as *JsGeneratorData
 		raw_free(vm, gd.saved_stack as *u8)
 		raw_free(vm, gd.saved_comp as *u8)
+		local req = gd.req_head
+		while (req as u64) ~= 0 do
+			local nxt = req.next
+			raw_free(vm, req as *u8)
+			req = nxt
+		end
 	elseif kind == GC_REGEXP then
 		local re = hdr as *_ReData
 		if (re.std_cache as u64) ~= 0 then
@@ -2065,6 +2094,7 @@ export function gc_collect(vm: *VmState)
 	_gc_mark_obj(vm, vm.gen_proto as *GcHeader)
 	_gc_mark_obj(vm, vm.async_gen_proto as *GcHeader)
 	_gc_mark_obj(vm, vm.iter_proto as *GcHeader)
+	_gc_mark_obj(vm, vm.async_from_sync_proto as *GcHeader)
 
 	// Well-known symbols
 	if (vm.wks as u64) ~= 0 then
@@ -3225,7 +3255,10 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	vm.ta_proto        = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
 	vm.iter_proto      = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
 	vm.gen_proto       = obj_alloc(vm, vm.iter_proto, CLS_ORDINARY, 0)
-	vm.async_gen_proto = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
+	local async_iter_proto = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
+	if (async_iter_proto as u64) ~= 0 then async_iter_proto.gc.flags |= OBJ_FLAG_IS_PROTO; async_iter_proto.shape_id = 0 end
+	vm.async_gen_proto = obj_alloc(vm, async_iter_proto, CLS_ORDINARY, 0)
+	vm.async_from_sync_proto = obj_alloc(vm, async_iter_proto, CLS_ORDINARY, 0)
 
 	// Mark all intrinsic prototypes as OBJ_FLAG_IS_PROTO with shape_id = 0
 	if (vm.obj_proto as u64) ~= 0 then vm.obj_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.obj_proto.shape_id = 0 end
@@ -3259,6 +3292,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	if (vm.iter_proto as u64) ~= 0 then vm.iter_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.iter_proto.shape_id = 0 end
 	if (vm.gen_proto as u64) ~= 0 then vm.gen_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.gen_proto.shape_id = 0 end
 	if (vm.async_gen_proto as u64) ~= 0 then vm.async_gen_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.async_gen_proto.shape_id = 0 end
+	if (vm.async_from_sync_proto as u64) ~= 0 then vm.async_from_sync_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.async_from_sync_proto.shape_id = 0 end
 
 	vm.global_obj   = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
 	vm.global_env   = env_alloc(vm, 0 as *JsEnv, 0)

@@ -188,6 +188,7 @@ export const OP_GEN_INIT_DONE:     u8 = 149 // suspends generator right after pa
 export const OP_TO_PROP_KEY:       u8 = 150 // val -> ToPropertyKey(val) (computed key before value eval)
 export const OP_RESOLVE_WITH_REF:  u8 = 151 // u32 name_const -> with_obj_or_null, cur_val
 export const OP_SET_WITH_REF:      u8 = 152 // u32 name_const, u8 strict: with_obj_or_null, val -> val
+export const OP_ASYNC_ITER_CLOSE_ABRUPT: u8 = 153 // iter -> (pops & async-closes; awaits return(), swallows exc if COMP_THROW)
 
 // ---- Variable Bind Flags ----
 export const BIND_CONST: u8 = 1
@@ -3310,9 +3311,6 @@ function _compile_stmt(cs: *CompState, id: u32)
 			jexit = _emit_jmp(cs, OP_JMP_TRUE)
 			// Abrupt-close handler starts AFTER iterator.next() so a throw from next() does NOT call return()!
 			try_start = cs.proto.code_len
-			if (nd.flags & par.AST_FLAG_AWAIT) ~= 0 then
-				_emit_u8(cs, OP_AWAIT) // AsyncFromSyncIterator: await yielded value when done == false
-			end
 		end
 		// Bind LHS (fresh lexical env per iteration for let/const only if captured!)
 		local lhs_nd = par.ast_node(cs.arena, nd.a)
@@ -3362,6 +3360,8 @@ function _compile_stmt(cs: *CompState, id: u32)
 		local fin_pc = cs.proto.code_len
 		if k == par.AST_FOR_IN then
 			_emit_u8(cs, OP_POP)
+		elseif (nd.flags & par.AST_FLAG_AWAIT) ~= 0 then
+			_emit_u8(cs, OP_ASYNC_ITER_CLOSE_ABRUPT)
 		else
 			_emit_u8(cs, OP_ITER_CLOSE_ABRUPT)
 		end
@@ -3512,6 +3512,9 @@ function _compile_stmt(cs: *CompState, id: u32)
 	elseif k == par.AST_RETURN then
 		if nd.a ~= 0 then
 			_compile_expr(cs, nd.a)
+			if (cs.proto.flags & (core.PROTO_ASYNC | core.PROTO_GENERATOR)) == (core.PROTO_ASYNC | core.PROTO_GENERATOR) then
+				_emit_u8(cs, OP_AWAIT)
+			end
 		else
 			_emit_u8(cs, OP_UNDEF)
 		end
