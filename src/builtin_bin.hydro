@@ -1468,16 +1468,16 @@ function _ta_reverse_in_place(vm: *core.VmState, ta: *core.JsObject)
 end
 
 function _ta_set_impl(vm: *core.VmState, ta: *core.JsObject, argv: *u64, argc: u32): u64
-	local dst_abd = _ta_check_attached(vm, ta)
-	if (dst_abd as u64) == 0 then
-		return core.VAL_EXCEPTION
-	end
 	local off_i, ok_off = _to_int_or_inf(vm, _arg(argv, argc, 1))
 	if not ok_off then
 		return core.VAL_EXCEPTION
 	end
 	if off_i < 0 then
 		return obj.throw_range_error(vm, "Offset is out of bounds")
+	end
+	local dst_abd = _ta_check_attached(vm, ta)
+	if (dst_abd as u64) == 0 then
+		return core.VAL_EXCEPTION
 	end
 	local off = off_i as u64
 	local src_val = _arg(argv, argc, 0)
@@ -1492,7 +1492,7 @@ function _ta_set_impl(vm: *core.VmState, ta: *core.JsObject, argv: *u64, argc: u
 			return obj.throw_type_error(vm, "Cannot mix BigInt and Number TypedArrays")
 		end
 		local slen = src_ta.array_length as u64
-		if off + slen > (ta.array_length as u64) then
+		if off > (ta.array_length as u64) or slen > (ta.array_length as u64) - off then
 			return obj.throw_range_error(vm, "Source is too large")
 		end
 		if slen == 0 then
@@ -1500,9 +1500,15 @@ function _ta_set_impl(vm: *core.VmState, ta: *core.JsObject, argv: *u64, argc: u
 		end
 		if ta.priv_aux == src_ta.priv_aux then
 			local bpe = _ta_bpe(ta.priv_aux) as u64
-			local dst_p = ((dst_abd.bytes as u64) + (ta.elem_cap as u64) + off * bpe) as *u8
-			local src_p = ((src_abd.bytes as u64) + (src_ta.elem_cap as u64)) as *const u8
-			mem.move(dst_p, src_p, (slen * bpe) as usize)
+			local copy_bytes = slen * bpe
+			local dst_off = (ta.elem_cap as u64) + off * bpe
+			local src_off = src_ta.elem_cap as u64
+			if (dst_abd.bytes as u64) == 0 or (src_abd.bytes as u64) == 0 or dst_off + copy_bytes > dst_abd.byte_len or src_off + copy_bytes > src_abd.byte_len then
+				return obj.throw_type_error(vm, "Cannot perform operation on a detached ArrayBuffer")
+			end
+			local dst_p = ((dst_abd.bytes as u64) + dst_off) as *u8
+			local src_p = ((src_abd.bytes as u64) + src_off) as *const u8
+			mem.move(dst_p, src_p, copy_bytes as usize)
 			return core.VAL_UNDEFINED
 		end
 		// Different kinds (possibly overlapping same buffer): copy via temp array if same buffer
@@ -1555,7 +1561,7 @@ function _ta_set_impl(vm: *core.VmState, ta: *core.JsObject, argv: *u64, argc: u
 	end
 	if slen_i < 0 then slen_i = 0 end
 	local slen = slen_i as u64
-	if off + slen > (ta.array_length as u64) then
+	if off > (ta.array_length as u64) or slen > (ta.array_length as u64) - off then
 		core.gc_root_restore(vm, mark)
 		return obj.throw_range_error(vm, "Source is too large")
 	end
@@ -2228,6 +2234,9 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		if (nta as u64) == 0 then return obj.throw_range_error(vm, "TypedArray allocation failed") end
 		if nlen > 0 then
+			if abd.detached ~= 0 or (abd.bytes as u64) == 0 then
+				return obj.throw_type_error(vm, "Cannot perform operation on a detached ArrayBuffer")
+			end
 			local bpe = _ta_bpe(ta.priv_aux) as u64
 			local nabd = (nta.aux_ptr as *core.JsObject).aux_ptr as *core.JsArrayBufData
 			local src_p = ((abd.bytes as u64) + (ta.elem_cap as u64) + s_idx * bpe) as *const u8

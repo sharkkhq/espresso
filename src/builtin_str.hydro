@@ -124,6 +124,7 @@ struct JsonStrState
 	stack_cap:        u32
 	err:              u32
 	proto_has_tojson: u32
+	proto_epoch:      u32
 end
 
 struct SubstCtx
@@ -3030,6 +3031,14 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 	// 1. toJSON() hook (objects and BigInt)
 	if core.val_is_obj(val) then
 		local o = core.val_as_obj(val)
+		if st.proto_epoch ~= vm.proto_epoch then
+			if obj.obj_find_own_prop(vm.obj_proto, st.tojson_key) >= 0 or obj.obj_find_own_prop(vm.arr_proto, st.tojson_key) >= 0 or (vm.obj_proto.proto as u64) ~= 0 or vm.arr_proto.proto ~= vm.obj_proto then
+				st.proto_has_tojson = 1
+			else
+				st.proto_has_tojson = 0
+			end
+			st.proto_epoch = vm.proto_epoch
+		end
 		local need_tojson = true
 		if st.proto_has_tojson == 0 then
 			if (o.gc.aux == core.CLS_ORDINARY and o.proto == vm.obj_proto) or (o.gc.aux == core.CLS_ARRAY and o.proto == vm.arr_proto) then
@@ -4702,6 +4711,10 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 					jp.kcache_str[ki] = 0 as *core.JsString
 					core.gc_root_push(vm, core.VAL_NULL)
 				end
+				if vm.oom_flag ~= 0 or core.gc_root_mark(vm) < jp.kcache_root_base + 64 then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
 			end
 		else
 			jp.is_latin1 = 0
@@ -4753,7 +4766,13 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		st.vm = vm
 		_u16b_init(&st.buf, vm)
 		st.replacer_fn = core.VAL_UNDEFINED
-		st.tojson_key = core.val_from_str(core.str_intern_cstr(vm, "toJSON"))
+		local tjs = core.str_intern_cstr(vm, "toJSON")
+		if (tjs as u64) == 0 then
+			_u16b_free(&st.buf)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		st.tojson_key = core.val_from_str(tjs)
 		core.gc_root_push(vm, st.tojson_key)
 		st.prop_list = 0 as *u64
 		st.prop_len = 0
@@ -4763,6 +4782,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		st.stack_len = 0
 		st.stack_cap = 0
 		st.err = 0
+		st.proto_epoch = vm.proto_epoch
 		st.proto_has_tojson = 0
 		if obj.obj_find_own_prop(vm.obj_proto, st.tojson_key) >= 0 or obj.obj_find_own_prop(vm.arr_proto, st.tojson_key) >= 0 or (vm.obj_proto.proto as u64) ~= 0 or vm.arr_proto.proto ~= vm.obj_proto then
 			st.proto_has_tojson = 1

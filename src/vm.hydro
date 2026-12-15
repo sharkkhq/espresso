@@ -1375,8 +1375,16 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		end
 		if core.val_is_obj(gproto_v) then gproto = core.val_as_obj(gproto_v) end
 		local gobj = core.obj_alloc(vm, gproto, gcls, 0)
+		if (gobj as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
 		core.gc_root_push_obj(vm, gobj)
 		local gd = core.gc_alloc(vm, sizeof(core.JsGeneratorData) as u64, core.GC_GENERATOR, 0, 0) as *core.JsGeneratorData
+		if (gd as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
 		gobj.aux_ptr = gd as *u8
 		gd.frame.func = fn_obj
 		gd.frame.proto = pr
@@ -1395,6 +1403,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 			end
 		end
 		local base_depth = vm.frame_top
+		local base_cp = vm.comp_top
 		if vm.max_call_depth ~= 0 and vm.frame_top >= vm.max_call_depth then
 			core.gc_root_restore(vm, mark)
 			return obj.throw_range_error(vm, "Maximum call stack size exceeded")
@@ -1430,6 +1439,9 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		local _grv, grtag = _vm_run(vm, base_depth)
 		if grtag == RUN_EXC then
 			gd.state = 3
+			vm.frame_top = base_depth
+			vm.stack_top = arg_base
+			vm.comp_top = base_cp
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		elseif grtag == RUN_YIELDED then
@@ -3056,7 +3068,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 								end
 							elseif pslot < 0 then
 								local is_arr_idx = core.val_is_str(key) and jstr.str_to_array_index(core.val_as_str(key)) ~= jstr.ARRAY_IDX_NONE
-								if not is_arr_idx or o.elem_len == 0 then
+								if not is_arr_idx then
 									local p = o.proto
 									local can_cache = true
 									local found_pe = 0 as *core.PropEntry
@@ -3066,7 +3078,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 											can_cache = false
 											break
 										end
-										if is_arr_idx and p.elem_len > 0 then
+										if (p.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and core.val_is_str(key) and core.str_eq_ascii(core.val_as_str(key), "length", 6) then
 											can_cache = false
 											break
 										end
@@ -3387,9 +3399,9 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local pv = _pop(vm)
 			local o = core.val_as_obj(_peek(vm))
 			if pv == core.VAL_NULL then
-				o.proto = 0 as *core.JsObject
+				local _s1, _s2 = obj.obj_set_proto(vm, o, 0 as *core.JsObject)
 			elseif core.val_is_obj(pv) then
-				o.proto = core.val_as_obj(pv)
+				local _s1, _s2 = obj.obj_set_proto(vm, o, core.val_as_obj(pv))
 			end
 		elseif op == comp.OP_TO_STRING then
 			local v = _pop(vm)
@@ -3500,14 +3512,16 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					local sup_v = _pop(vm)
 					core.gc_root_push(vm, sup_v)
 					if sup_v == core.VAL_NULL then
-						proto_o.proto = 0 as *core.JsObject
+						local _s1, _s2 = obj.obj_set_proto(vm, proto_o, 0 as *core.JsObject)
 					elseif obj.val_is_constructor(sup_v) then
 						local sup_o = core.val_as_obj(sup_v)
-						ctor_o.proto = sup_o
+						local _c1, _c2 = obj.obj_set_proto(vm, ctor_o, sup_o)
 						local sp = obj.obj_get(vm, sup_o, core.val_from_str(core.str_intern_cstr(vm, "prototype")), sup_v)
 						if sp == core.VAL_EXCEPTION then exc_hit = true
-						elseif core.val_is_obj(sp) then proto_o.proto = core.val_as_obj(sp)
-						elseif sp == core.VAL_NULL then proto_o.proto = 0 as *core.JsObject
+						elseif core.val_is_obj(sp) then
+							local _p1, _p2 = obj.obj_set_proto(vm, proto_o, core.val_as_obj(sp))
+						elseif sp == core.VAL_NULL then
+							local _p1, _p2 = obj.obj_set_proto(vm, proto_o, 0 as *core.JsObject)
 						end
 					else
 						obj.throw_type_error(vm, "Class extends value is not a constructor or null")
@@ -3937,27 +3951,46 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				core.gc_root_push_obj(vm, prom)
 				local spec_s = obj.val_to_string(vm, spec_v)
 				if (spec_s as u64) == 0 then
-					local exc = vm.exception
-					vm.exception = core.VAL_UNDEFINED
-					vm.has_exception = 0
-					bcoll.promise_reject_obj(vm, prom, exc)
-				else
-					local skey = core.val_from_str(core.str_intern(vm, spec_s))
-					core.gc_root_push(vm, skey)
-					local ns = obj.obj_get(vm, vm.modules, skey, core.val_from_obj(vm.modules))
-					if ns == core.VAL_EXCEPTION then
+					if _fuel_exceeded(vm) or vm.oom_flag ~= 0 then
+						exc_hit = true
+					else
 						local exc = vm.exception
 						vm.exception = core.VAL_UNDEFINED
 						vm.has_exception = 0
 						bcoll.promise_reject_obj(vm, prom, exc)
-					elseif ns ~= core.VAL_UNDEFINED then
-						bcoll.promise_resolve_obj(vm, prom, ns)
+					end
+				else
+					local skey_s = core.str_intern(vm, spec_s)
+					if (skey_s as u64) == 0 then
+						exc_hit = true
 					else
-						local err_o = obj.make_error_str(vm, core.ERR_TYPE, core.str_intern_cstr(vm, "Cannot resolve dynamic import module"))
-						bcoll.promise_reject_obj(vm, prom, core.val_from_obj(err_o))
+						local skey = core.val_from_str(skey_s)
+						core.gc_root_push(vm, skey)
+						local ns = obj.obj_get(vm, vm.modules, skey, core.val_from_obj(vm.modules))
+						if ns == core.VAL_EXCEPTION then
+							if _fuel_exceeded(vm) or vm.oom_flag ~= 0 then
+								exc_hit = true
+							else
+								local exc = vm.exception
+								vm.exception = core.VAL_UNDEFINED
+								vm.has_exception = 0
+								bcoll.promise_reject_obj(vm, prom, exc)
+							end
+						elseif ns ~= core.VAL_UNDEFINED then
+							bcoll.promise_resolve_obj(vm, prom, ns)
+						else
+							local err_o = obj.make_error_str(vm, core.ERR_TYPE, core.str_intern_cstr(vm, "Cannot resolve dynamic import module"))
+							if (err_o as u64) == 0 then
+								exc_hit = true
+							else
+								bcoll.promise_reject_obj(vm, prom, core.val_from_obj(err_o))
+							end
+						end
 					end
 				end
-				_push(vm, core.val_from_obj(prom))
+				if not exc_hit then
+					_push(vm, core.val_from_obj(prom))
+				end
 				core.gc_root_restore(vm, imark)
 			end
 		elseif op == comp.OP_EXPORT_BIND then
@@ -4274,6 +4307,8 @@ export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_
 	// GeneratorFunction.prototype & AsyncGeneratorFunction.prototype (stored in gen_proto.aux_val / async_gen_proto.aux_val)
 	local gfp = obj.obj_new(vm, vm.fn_proto)
 	if (gfp as u64) ~= 0 then
+		gfp.gc.flags = gfp.gc.flags | core.OBJ_FLAG_IS_PROTO
+		gfp.shape_id = 0
 		vm.gen_proto.aux_val = core.val_from_obj(gfp)
 		obj.obj_define_cstr(vm, gfp, "prototype", core.val_from_obj(vm.gen_proto), core.ATTR_C)
 		obj.obj_define_data(vm, gfp, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "GeneratorFunction")), core.ATTR_C)
@@ -4282,6 +4317,8 @@ export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_
 	end
 	local agfp = obj.obj_new(vm, vm.fn_proto)
 	if (agfp as u64) ~= 0 then
+		agfp.gc.flags = agfp.gc.flags | core.OBJ_FLAG_IS_PROTO
+		agfp.shape_id = 0
 		vm.async_gen_proto.aux_val = core.val_from_obj(agfp)
 		obj.obj_define_cstr(vm, agfp, "prototype", core.val_from_obj(vm.async_gen_proto), core.ATTR_C)
 		obj.obj_define_data(vm, agfp, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "AsyncGeneratorFunction")), core.ATTR_C)

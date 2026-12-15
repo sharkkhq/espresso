@@ -2197,6 +2197,95 @@ Promise.all([
   p2.then(() => "ok", e => e instanceof TypeError),
 ]).then(r => console.log("impRes", r[0], r[1]));
 """),
+    ("audit_f5_hardening", r"""
+// 1. arr_set_length shape invalidation (sparse props deleted -> shape_id = 0) & proto_epoch bump
+function getQux(o) { return o.qux; }
+const a1 = [];
+a1[100000] = 1; a1[100001] = 2; a1[100002] = 3; a1[100003] = 4; a1[100004] = 5;
+a1.qux = 10;
+const b1 = [];
+b1[100000] = 1; b1[100001] = 2; b1[100002] = 3; b1[100003] = 4; b1[100004] = 5;
+b1.qux = 20;
+for (let i = 0; i < 10; i++) { getQux(a1); getQux(b1); }
+a1.length = 0;
+a1.extra = 99;
+a1.qux = 42;
+console.log("f5_arr_len", getQux(a1), getQux(b1));
+
+// 2. JSON.stringify mid-serialization Object.prototype.toJSON mutation
+let jsonRes = "";
+try {
+  const target = {
+    a: { toJSON() { Object.prototype.toJSON = function() { return "MUTATED"; }; return 1; } },
+    b: { x: 2 },
+  };
+  jsonRes = JSON.stringify(target);
+} finally {
+  delete Object.prototype.toJSON;
+}
+console.log("f5_json_tojson", jsonRes);
+
+// 3. OP_OBJ_SET_PROTO: { __proto__: null } after warming {} toString IC + { __proto__: p } mutation invalidation
+function getTS(o) { return typeof o.toString; }
+const warmO = {};
+for (let i = 0; i < 10; i++) getTS(warmO);
+const nullProtoO = { __proto__: null };
+const customP = { k: "v1" };
+const litP = { __proto__: customP };
+function getK(o) { return o.k; }
+let kBefore = "";
+for (let i = 0; i < 10; i++) kBefore = getK(litP);
+customP.k = "v2";
+const kAfter = getK(litP);
+console.log("f5_set_proto", getTS(warmO), getTS(nullProtoO), kBefore, kAfter);
+
+// 4. OP_CLASS_SETUP: class Sub extends Base where Base.prototype.m is mutated after warming IC
+class BaseF5 { m() { return "base1"; } }
+class SubF5 extends BaseF5 {}
+function callMF5(x) { return x.m(); }
+const subInst = new SubF5();
+let bmBefore = "";
+for (let i = 0; i < 10; i++) bmBefore = callMF5(subInst);
+BaseF5.prototype.m = function() { return "base2"; };
+const bmAfter = callMF5(subInst);
+console.log("f5_class_ic", bmBefore, bmAfter);
+
+// 5. OP_GET_PROP proto-IC array-index guard & Array .length on prototype chain guard
+let idxRes = "", lenRes = "";
+try {
+  Array.prototype[0] = "PROTO0";
+  function read0(a) { const { "0": x } = a; return x; }
+  const emptyA = [];
+  for (let i = 0; i < 10; i++) read0(emptyA);
+  idxRes = read0(emptyA) + ":" + read0([42]);
+} finally {
+  delete Array.prototype[0];
+}
+try {
+  Object.prototype.length = 99;
+  function readLen(o) { return o.length; }
+  const plain = {};
+  for (let i = 0; i < 10; i++) readLen(plain);
+  const subArr = Object.create([1, 2, 3]);
+  lenRes = readLen(plain) + ":" + readLen(subArr);
+} finally {
+  delete Object.prototype.length;
+}
+console.log("f5_proto_ic_guards", idxRes, lenRes);
+
+// 6. TypedArray.prototype.set detach inside offset.valueOf() -> TypeError (no SIGSEGV!)
+let taErr1 = "", taErr2 = "";
+try {
+  const ta1 = new Uint8Array(4);
+  const src1 = new Uint8Array([1, 2]);
+  ta1.set(src1, { valueOf() { ta1.buffer.transfer(); return 0; } });
+} catch (e) { taErr1 = e.name; }
+try {
+  const ta2 = new Uint8Array(4);
+  ta2.set([1, 2], { valueOf() { ta2.buffer.transfer(); return 0; } });
+} catch (e) { taErr2 = e.name; }
+console.log("f5_ta_set_detach", taErr1, taErr2);
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

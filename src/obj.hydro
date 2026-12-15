@@ -154,9 +154,15 @@ export function fn_new_closure(vm: *core.VmState, proto: *core.JsProto, env: *co
 	// Non-arrow, non-async functions get a `.prototype` object (generators get gen_proto)
 	if (proto.flags & core.PROTO_ARROW) == 0 then
 		if (proto.flags & core.PROTO_GENERATOR) ~= 0 then
-			local gproto = obj_new(vm, vm.gen_proto)
+			local gproto: *core.JsObject = 0 as *core.JsObject
 			if (proto.flags & core.PROTO_ASYNC) ~= 0 then
 				gproto = obj_new(vm, vm.async_gen_proto)
+			else
+				gproto = obj_new(vm, vm.gen_proto)
+			end
+			if (gproto as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return 0 as *core.JsObject
 			end
 			obj_define_cstr(vm, fn_obj, "prototype", core.val_from_obj(gproto), core.ATTR_WRITABLE)
 		elseif (proto.flags & core.PROTO_CONSTRUCTOR) ~= 0 then
@@ -721,15 +727,18 @@ export function arr_set_length(vm: *core.VmState, arr: *core.JsObject, new_len: 
 		return true
 	end
 	// Truncate dense elements [new_len..elem_len)
+	local truncated_dense = false
 	if arr.elem_len > new_len then
 		for i in (new_len as u64) ..< (arr.elem_len as u64) do
 			arr.elems[i] = core.VAL_HOLE
 		end
 		arr.elem_len = new_len
+		truncated_dense = true
 	end
 	// Delete sparse array-index properties >= new_len, stopping if any is non-configurable!
 	local blocked = false
 	local max_kept: u32 = new_len
+	local deleted_any = false
 	if (arr.props as u64) ~= 0 then
 		// First check for any non-configurable index >= new_len to find highest surviving index
 		for i in 0 ..< (arr.prop_len as u64) do
@@ -747,7 +756,6 @@ export function arr_set_length(vm: *core.VmState, arr: *core.JsObject, new_len: 
 			end
 		end
 		// Delete all configurable indices >= max_kept
-		local deleted_any = false
 		for i in 0 ..< (arr.prop_len as u64) do
 			local pe = &arr.props[i]
 			if (pe.attrs & core.ATTR_DELETED) == 0 and core.val_is_str(pe.key) then
@@ -763,9 +771,15 @@ export function arr_set_length(vm: *core.VmState, arr: *core.JsObject, new_len: 
 				end
 			end
 		end
-		if deleted_any and (arr.prop_index as u64) ~= 0 then
-			_prop_rebuild_index(vm, arr)
+		if deleted_any then
+			arr.shape_id = 0
+			if (arr.prop_index as u64) ~= 0 then
+				_prop_rebuild_index(vm, arr)
+			end
 		end
+	end
+	if truncated_dense or deleted_any then
+		_bump_proto_if_needed(vm, arr)
 	end
 	arr.array_length = max_kept
 	return not blocked
