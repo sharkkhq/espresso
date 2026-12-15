@@ -10,6 +10,8 @@ import "espresso/vm.asm" as vm
 
 assert core.JsCallFrame.SIZE == 88
 assert core.PropEntry.SIZE == 32
+assert core.PropIC.SIZE == 40
+assert core.JsObject.SIZE == 104
 assert core.VmState.SIZE <= 768
 
 // Opcode number assertions matching vmf_jt layout
@@ -71,6 +73,7 @@ VM_FUEL_USED      = core.VmState.fuel_used
 VM_GLOBAL_OBJ     = core.VmState.global_obj
 VM_GLOBAL_ENV     = core.VmState.global_env
 VM_MAX_CALL_DEPTH = core.VmState.max_call_depth
+VM_PROTO_EPOCH    = core.VmState.proto_epoch
 
 // JsCallFrame field offsets
 FR_FUNC           = core.JsCallFrame.func
@@ -98,6 +101,7 @@ PR_HANDLER_LEN    = core.JsProto.handler_len
 PR_PARAM_COUNT    = core.JsProto.param_count
 PR_LOCAL_COUNT    = core.JsProto.local_count
 PR_FLAGS          = core.JsProto.flags
+PR_IC_LEN         = core.JsProto.ic_len
 
 // JsFuncData field offsets
 FD_PROTO          = core.JsFuncData.proto
@@ -115,6 +119,13 @@ OBJ_ELEM_LEN      = core.JsObject.elem_len
 OBJ_ELEM_CAP      = core.JsObject.elem_cap
 OBJ_ARRAY_LENGTH  = core.JsObject.array_length
 OBJ_PRIV_AUX      = core.JsObject.priv_aux
+OBJ_SHAPE_ID      = core.JsObject.shape_id
+
+// PropIC field offsets
+PIC_SHAPES        = core.PropIC.shapes
+PIC_SLOTS         = core.PropIC.slots
+PIC_PROTO_EPOCH   = core.PropIC.proto_epoch
+PIC_PROTO_VAL     = core.PropIC.proto_val
 
 // PropEntry field offsets
 PE_KEY            = core.PropEntry.key
@@ -1169,6 +1180,75 @@ vm_fast_run:
 			a2 <<= 16
 			a2 >>= 16
 			t0 = mem32[a2 + OBJ_GC_AUX]
+			if t0 == core.CLS_NATIVE_FN then
+				if a1 >u 8 then
+					goto vmf_slow
+				end
+				a2 = mem32[vm_p + VM_FRAME_TOP]
+				a3 = mem32[vm_p + VM_FRAME_CAP]
+				if a2 >=u a3 then
+					goto vmf_slow
+				end
+				a3 = mem32[vm_p + VM_MAX_CALL_DEPTH]
+				if a3 ~= 0 then
+					if a2 >=u a3 then
+						goto vmf_slow
+					end
+				end
+				// Sync fr.pc = (ip + 4) - code_base and vm.stack_top = (stk - stack_mem) >> 3
+				t0 = mem64[stack + frame.code_base]
+				a2 = ip
+				a2 += 4
+				a2 -= t0
+				mem32[fr + FR_PC] = a2
+				a3 = mem64[stack + frame.stack_mem]
+				t0 = stk
+				t0 -= a3
+				t0 >>= 3
+				mem32[vm_p + VM_STACK_TOP] = t0
+				// call_base = ((arg_ptr - 16) - stack_mem) >> 3
+				t1 -= 16
+				t1 -= a3
+				t1 >>= 3
+				mem64[stack + frame.call_newsp] = t1
+				a2 := a1
+				a1 := t1
+				a0 := vm_p
+				a3 = mem64[stack + frame.stop_depth]
+				invoke vm.vm_call_native_fast
+				if r1 ~= 0 then
+					if r1 == 1 then
+						goto vmf_reload
+					end
+					r1 -= 1
+					goto vmf_exit
+				end
+				// Reload fr, stack_mem, sp_end, loc, stk (in case native call grew vm.stack or vm.frames!)
+				t0 = mem32[vm_p + VM_FRAME_TOP]
+				t0 -= 1
+				t1 = 88
+				t0 *= t1
+				fr = mem64[vm_p + VM_FRAMES]
+				fr += t0
+				t0 = mem64[vm_p + VM_STACK]
+				mem64[stack + frame.stack_mem] = t0
+				t1 = mem32[vm_p + VM_STACK_CAP]
+				t1 <<= 3
+				t1 += t0
+				mem64[stack + frame.sp_end] = t1
+				t1 = mem32[fr + FR_LOCAL_BASE]
+				t1 <<= 3
+				loc = t0
+				loc += t1
+				t1 = mem64[stack + frame.call_newsp]
+				t1 <<= 3
+				stk = t0
+				stk += t1
+				mem64[stk] = r0
+				stk += 8
+				ip += 4
+				goto vmf_dispatch_fuel
+			end
 			if t0 ~= core.CLS_FUNCTION then
 				goto vmf_slow
 			end
@@ -1611,17 +1691,11 @@ vm_fast_run:
 			a1 <<= 16
 			a1 >>= 16
 			a2 = mem32[a1 + OBJ_GC_AUX]
-			if a2 == core.CLS_PROXY then
-				goto vmf_slow
-			end
-			if a2 == core.CLS_ARGUMENTS then
-				goto vmf_slow
-			end
-			t0 = mem32[ip]
-			t1 = mem64[pr + PR_CONSTS]
-			a3 = mem64[t1 + t0 * 8]
 			// Fast path for Array .length
 			if a2 == core.CLS_ARRAY then
+				t0 = mem32[ip]
+				t1 = mem64[pr + PR_CONSTS]
+				a3 = mem64[t1 + t0 * 8]
 				t0 := a3
 				t0 = ~t0
 				t0 >>= 48
@@ -1666,36 +1740,72 @@ vm_fast_run:
 					end
 				end
 			end
+			a3 = mem32[a1 + OBJ_SHAPE_ID]
+			if a3 == 0 then
+				goto vmf_slow
+			end
 			t0 = mem16[ip + 4]
-			a2 = 0xFFFF
-			if t0 == a2 then
-				goto vmf_slow
-			end
-			t1 = mem64[pr + PR_IC_SLOTS]
-			if t1 == 0 then
-				goto vmf_slow
-			end
-			t0 = mem16[t1 + t0 * 2]
-			if t0 == a2 then
-				goto vmf_slow
-			end
-			t1 = mem32[a1 + OBJ_PROP_LEN]
+			t1 = mem32[pr + PR_IC_LEN]
 			if t0 >=u t1 then
 				goto vmf_slow
+			end
+			a2 = mem64[pr + PR_IC_SLOTS]
+			if a2 == 0 then
+				goto vmf_slow
+			end
+			// ic = ic_slots + ic_idx * 40
+			t1 := t0
+			t0 <<= 2
+			t0 += t1
+			t0 <<= 3
+			a2 += t0
+			// 4-way shape guard
+			t0 = mem32[a2 + PIC_SHAPES]
+			if t0 == a3 then
+				t0 = mem16[a2 + PIC_SLOTS]
+				goto .op_26_hit
+			end
+			t0 = mem32[a2 + PIC_SHAPES + 4]
+			if t0 == a3 then
+				t0 = mem16[a2 + PIC_SLOTS + 2]
+				goto .op_26_hit
+			end
+			t0 = mem32[a2 + PIC_SHAPES + 8]
+			if t0 == a3 then
+				t0 = mem16[a2 + PIC_SLOTS + 4]
+				goto .op_26_hit
+			end
+			t0 = mem32[a2 + PIC_SHAPES + 12]
+			if t0 == a3 then
+				t0 = mem16[a2 + PIC_SLOTS + 6]
+				goto .op_26_hit
+			end
+			goto vmf_slow
+		.op_26_hit:
+			t1 = 0xFFFF
+			if t0 == t1 then
+				t0 = mem32[a2 + PIC_PROTO_EPOCH]
+				t1 = mem32[vm_p + VM_PROTO_EPOCH]
+				if t0 ~= t1 then
+					goto vmf_slow
+				end
+				t0 = mem64[a2 + PIC_PROTO_VAL]
+				mem64[stk - 8] = t0
+				ip += 6
+				a0 = mem8[ip]
+				ip += 1
+				addr.near @t0, vmf_jt
+				t1 = smem32[t0 + a0 * 4]
+				t1 += t0
+				if_arch x86
+					jmp @t1  // advise:jumptable vmf_jt
+				elseif_arch aarch64
+					br @t1  // advise:jumptable vmf_jt
+				end
 			end
 			t0 <<= 5
 			t1 = mem64[a1 + OBJ_PROPS]
 			t1 += t0
-			t0 = mem64[t1 + PE_KEY]
-			if t0 ~= a3 then
-				goto vmf_slow
-			end
-			t0 = mem32[t1 + PE_ATTRS]
-			a2 = ATTR_GET_REJECT
-			t0 &= a2
-			if t0 ~= 0 then
-				goto vmf_slow
-			end
 			t0 = mem64[t1 + PE_VAL]
 			mem64[stk - 8] = t0
 			ip += 6
@@ -1721,46 +1831,55 @@ vm_fast_run:
 			end
 			a1 <<= 16
 			a1 >>= 16
-			a2 = mem32[a1 + OBJ_GC_AUX]
-			if a2 == core.CLS_PROXY then
-				goto vmf_slow
-			end
-			if a2 == core.CLS_ARGUMENTS then
+			a3 = mem32[a1 + OBJ_SHAPE_ID]
+			if a3 == 0 then
 				goto vmf_slow
 			end
 			t0 = mem16[ip + 5]
-			a2 = 0xFFFF
-			if t0 == a2 then
-				goto vmf_slow
-			end
-			t1 = mem64[pr + PR_IC_SLOTS]
-			if t1 == 0 then
-				goto vmf_slow
-			end
-			t0 = mem16[t1 + t0 * 2]
-			if t0 == a2 then
-				goto vmf_slow
-			end
-			t1 = mem32[a1 + OBJ_PROP_LEN]
+			t1 = mem32[pr + PR_IC_LEN]
 			if t0 >=u t1 then
+				goto vmf_slow
+			end
+			a2 = mem64[pr + PR_IC_SLOTS]
+			if a2 == 0 then
+				goto vmf_slow
+			end
+			// ic = ic_slots + ic_idx * 40
+			t1 := t0
+			t0 <<= 2
+			t0 += t1
+			t0 <<= 3
+			a2 += t0
+			// 4-way shape guard
+			t0 = mem32[a2 + PIC_SHAPES]
+			if t0 == a3 then
+				t0 = mem16[a2 + PIC_SLOTS]
+				goto .op_27_hit
+			end
+			t0 = mem32[a2 + PIC_SHAPES + 4]
+			if t0 == a3 then
+				t0 = mem16[a2 + PIC_SLOTS + 2]
+				goto .op_27_hit
+			end
+			t0 = mem32[a2 + PIC_SHAPES + 8]
+			if t0 == a3 then
+				t0 = mem16[a2 + PIC_SLOTS + 4]
+				goto .op_27_hit
+			end
+			t0 = mem32[a2 + PIC_SHAPES + 12]
+			if t0 == a3 then
+				t0 = mem16[a2 + PIC_SLOTS + 6]
+				goto .op_27_hit
+			end
+			goto vmf_slow
+		.op_27_hit:
+			t1 = 0xFFFF
+			if t0 == t1 then
 				goto vmf_slow
 			end
 			t0 <<= 5
 			t1 = mem64[a1 + OBJ_PROPS]
 			t1 += t0
-			t0 = mem32[ip]
-			a2 = mem64[pr + PR_CONSTS]
-			a3 = mem64[a2 + t0 * 8]
-			t0 = mem64[t1 + PE_KEY]
-			if t0 ~= a3 then
-				goto vmf_slow
-			end
-			t0 = mem32[t1 + PE_ATTRS]
-			a2 = ATTR_SET_MASK
-			t0 &= a2
-			if t0 ~= core.ATTR_WRITABLE then
-				goto vmf_slow
-			end
 			t0 = mem64[stk - 8]
 			mem64[t1 + PE_VAL] = t0
 			mem64[stk - 16] = t0
@@ -1839,15 +1958,21 @@ vm_fast_run:
 				a3 = mem64[a3 + t0 * 8]
 			end
 			t0 = mem16[ip + 4]
-			a2 = 0xFFFF
-			if t0 == a2 then
+			a2 = mem32[pr + PR_IC_LEN]
+			if t0 >=u a2 then
 				goto .op_28_slow
 			end
 			t1 = mem64[pr + PR_IC_SLOTS]
 			if t1 == 0 then
 				goto .op_28_slow
 			end
-			t0 = mem16[t1 + t0 * 2]
+			a2 := t0
+			t0 <<= 2
+			t0 += a2
+			t0 <<= 3
+			t1 += t0
+			t0 = mem16[t1 + PIC_SLOTS]
+			a2 = 0xFFFF
 			if t0 == a2 then
 				goto .op_28_slow
 			end

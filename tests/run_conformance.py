@@ -2057,6 +2057,105 @@ const o1 = {
 };
 console.log("e3", JSON.stringify(o2), JSON.stringify(o1));
 """),
+    ("f2_shapes_polyic_proto_epoch", r"""
+// 1. 4-shape polymorphic property reads & writes
+function polyRW(objs) {
+  let sum = 0;
+  for (let i = 0; i < 400; i++) {
+    const o = objs[i & 3];
+    sum += o.x + o.y;
+    o.x = o.x + 1;
+  }
+  return sum;
+}
+const s4 = [
+  { x: 1, y: 10 },
+  { a: 0, x: 2, y: 20 },
+  { a: 0, b: 0, x: 3, y: 30 },
+  { a: 0, b: 0, c: 0, x: 4, y: 40 },
+];
+console.log("poly4", polyRW(s4), s4[0].x, s4[1].x, s4[2].x, s4[3].x);
+
+// 2. Prototype method mutation invalidating proto_epoch (Foo.prototype & Array.prototype)
+function Foo(v) { this.v = v; }
+Foo.prototype.m = function() { return this.v + 1; };
+function callM(f) { return f.m(); }
+const fInst = new Foo(10);
+let m1 = 0;
+for (let i = 0; i < 20; i++) m1 += callM(fInst);
+function mutateProto(p, fn) { p.m = fn; }
+mutateProto(Foo.prototype, function() { return this.v + 100; });
+let m2 = 0;
+for (let i = 0; i < 20; i++) m2 += callM(fInst);
+
+const origPush = Array.prototype.push;
+function doPush(a, x) { return a.push(x); }
+const pa = [];
+for (let i = 0; i < 10; i++) doPush(pa, i);
+let customPushes = 0;
+Array.prototype.push = function(x) { customPushes += x; return -1; };
+let pRet = 0;
+for (let i = 0; i < 5; i++) pRet += doPush(pa, i + 1);
+Array.prototype.push = origPush;
+console.log("proto_epoch", m1, m2, pa.length, customPushes, pRet);
+
+// 3. Subclasses sharing the same polymorphic call site with DIFFERENT inherited methods
+class A { f() { return 1; } }
+class B { f() { return 2; } }
+class SubA extends A {}
+function callF(x) { return x.f(); }
+const abArr = [new A(), new B(), new SubA(), new B()];
+let abSum = 0;
+for (let i = 0; i < 40; i++) abSum += callF(abArr[i & 3]);
+console.log("subclasses", abSum);
+
+// 4. Shape invalidation: delete, freeze, defineProperty (non-writable / getter), setPrototypeOf
+function getX(o) { return o.x; }
+function setX(o, v) { "use strict"; o.x = v; }
+
+const oDel = { x: 7, y: 8 };
+for (let i = 0; i < 10; i++) getX(oDel);
+delete oDel.x;
+const delRes = getX(oDel);
+
+const oFrz = { x: 11 };
+for (let i = 0; i < 10; i++) setX(oFrz, 12);
+Object.freeze(oFrz);
+let frzErr = "";
+try { setX(oFrz, 99); } catch (e) { frzErr = e.name; }
+
+const oNW = { x: 21 };
+for (let i = 0; i < 10; i++) setX(oNW, 22);
+Object.defineProperty(oNW, "x", { writable: false });
+let nwErr = "";
+try { setX(oNW, 99); } catch (e) { nwErr = e.name; }
+
+const oGet = { x: 31 };
+for (let i = 0; i < 10; i++) getX(oGet);
+let getCalls = 0;
+Object.defineProperty(oGet, "x", { get() { getCalls++; return 777; } });
+const getterRes = getX(oGet) + getX(oGet);
+
+function getP(o) { return o.p; }
+const p1 = { p: "one" };
+const p2 = { p: "two" };
+const oProto = Object.create(p1);
+let prBefore = "";
+for (let i = 0; i < 10; i++) prBefore = getP(oProto);
+Object.setPrototypeOf(oProto, p2);
+const prAfter = getP(oProto);
+console.log("inval", delRes, oFrz.x, frzErr, oNW.x, nwErr, getterRes, getCalls, prBefore, prAfter);
+
+// 5. Weak-string GC stress creating objects with dynamic keys across GC
+let gcSum = 0;
+for (let i = 0; i < 3000; i++) {
+  const o = {};
+  o["dyn_key_" + i] = i;
+  o.fixed = i & 7;
+  gcSum += o.fixed;
+}
+console.log("gc_stress", gcSum);
+"""),
     ("t262_f4a_zero_crashes", r"""
 // 1. Function.prototype direct call, .call(), .length, .name, and non-constructibility
 let fpNewErr = "";

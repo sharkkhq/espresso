@@ -324,16 +324,22 @@ function _alloc_ic(cs: *CompState): u16
 			ncap = pr.ic_cap * 2
 		end
 		if ncap > 0xFFFF then ncap = 0xFFFF end
-		local np = core.raw_realloc(cs.vm, pr.ic_slots as *u8, (pr.ic_cap as u64) * 2, (ncap as u64) * 2)
+		local np = core.raw_realloc(cs.vm, pr.ic_slots as *u8, (pr.ic_cap as u64) * (sizeof(core.PropIC) as u64), (ncap as u64) * (sizeof(core.PropIC) as u64))
 		if (np as u64) == 0 then
 			cs.err = 1
 			return 0xFFFF
 		end
-		pr.ic_slots = np as *u16
+		pr.ic_slots = np as *core.PropIC
 		pr.ic_cap = ncap
 	end
 	local idx = pr.ic_len
-	pr.ic_slots[idx as u64] = 0xFFFF
+	local ic = &pr.ic_slots[idx as u64]
+	mem.zero(ic as *u8, sizeof(core.PropIC))
+	ic.slots[0] = 0xFFFF
+	ic.slots[1] = 0xFFFF
+	ic.slots[2] = 0xFFFF
+	ic.slots[3] = 0xFFFF
+	ic.proto_val = core.VAL_UNDEFINED
 	pr.ic_len += 1
 	return idx as u16
 end

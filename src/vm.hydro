@@ -2364,6 +2364,97 @@ end
 // 8. Main Bytecode Execution Loop & Exported Slow-Step Handler
 // ============================================================================
 
+function _ic_insert_own(ic: *core.PropIC, shape: u32, slot: u16)
+	for w in 0 ..< 4 do
+		if ic.shapes[w] == shape then
+			ic.slots[w] = slot
+			return
+		end
+	end
+	for w in 0 ..< 4 do
+		if ic.shapes[w] == 0 then
+			ic.shapes[w] = shape
+			ic.slots[w] = slot
+			return
+		end
+	end
+	local w = (ic.ic_next & 3) as u64
+	ic.ic_next += 1
+	ic.shapes[w] = shape
+	ic.slots[w] = slot
+end
+
+function _ic_insert_proto(ic: *core.PropIC, shape: u32, epoch: u32, pval: u64)
+	if ic.proto_epoch ~= epoch or ic.proto_val ~= pval then
+		for w in 0 ..< 4 do
+			if ic.slots[w] == 0xFFFF then
+				ic.shapes[w] = 0
+			end
+		end
+		ic.proto_epoch = epoch
+		ic.proto_val = pval
+	end
+	_ic_insert_own(ic, shape, 0xFFFF)
+end
+
+export function vm_call_native_fast(vm: *core.VmState, call_base: u32, argc: u32, stop_depth: u32): (u64, u32)
+	local this_val = vm.stack[call_base as u64]
+	local callee = vm.stack[(call_base + 1) as u64]
+	local fn_obj = core.val_as_obj(callee)
+	local fd = fn_obj.aux_ptr as *core.JsFuncData
+	if (fd as u64) == 0 then
+		return core.VAL_UNDEFINED, 0
+	end
+	if vm.max_native_depth ~= 0 and vm.native_depth >= vm.max_native_depth then
+		obj.throw_range_error(vm, "Maximum call stack size exceeded")
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	local fast_args: [8]u64
+	for ai in 0 ..< (argc as u64) do
+		fast_args[ai] = vm.stack[((call_base + 2) as u64) + ai]
+	end
+	local base_depth = vm.frame_top
+	local base_cp = vm.comp_top
+	local nfr = &vm.frames[base_depth as u64]
+	nfr.func = fn_obj
+	nfr.proto = 0 as *core.JsProto
+	nfr.env = 0 as *core.JsEnv
+	nfr.this_val = this_val
+	nfr.new_target = core.VAL_UNDEFINED
+	nfr.args_obj = 0 as *core.JsObject
+	nfr.pc = 0
+	nfr.arg_base = call_base + 2
+	nfr.call_base = call_base
+	nfr.stack_base = call_base + 2 + argc
+	nfr.local_base = call_base + 2 + argc
+	nfr.pad_l = 0
+	nfr.argc = argc
+	nfr.completion_sp = base_cp
+	nfr.flags = 0
+	nfr.env_depth = 0
+	vm.frame_top = base_depth + 1
+	vm.native_depth += 1
+	local nr = _dispatch_native(vm, fd, this_val, &fast_args[0], argc, 0)
+	vm.native_depth -= 1
+	vm.frame_top = base_depth
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		vm.stack_top = call_base
+		vm.comp_top = base_cp
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if nr == core.VAL_EXCEPTION or vm.has_exception ~= 0 then
+		vm.stack_top = call_base
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return nr, 0
+end
+
 export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (u64, u32)
 	local fr = &vm.frames[(vm.frame_top - 1) as u64]
 	local pr = fr.proto
@@ -2848,13 +2939,20 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				if o.gc.aux == core.CLS_ARRAY and core.val_is_str(key) and core.str_eq_ascii(core.val_as_str(key), "length", 6) then
 					vm.stack[(vm.stack_top - 1) as u64] = core.val_from_i64(o.array_length as i64)
 					hit = true
-				elseif o.gc.aux ~= core.CLS_PROXY and o.gc.aux ~= core.CLS_ARGUMENTS and ic_idx ~= 0xFFFF and (pr.ic_slots as u64) ~= 0 then
-					local ic_slot = pr.ic_slots[ic_idx as u64]
-					if ic_slot ~= 0xFFFF and (ic_slot as u32) < o.prop_len then
-						local pe = &o.props[ic_slot as u64]
-						if pe.key == key and (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
-							vm.stack[(vm.stack_top - 1) as u64] = pe.val
-							hit = true
+				elseif o.shape_id ~= 0 and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
+					local ic = &pr.ic_slots[ic_idx as u64]
+					local sid = o.shape_id
+					for w in 0 ..< 4 do
+						if ic.shapes[w] == sid then
+							local slot = ic.slots[w]
+							if slot ~= 0xFFFF then
+								vm.stack[(vm.stack_top - 1) as u64] = o.props[slot as u64].val
+								hit = true
+							elseif ic.proto_epoch == vm.proto_epoch then
+								vm.stack[(vm.stack_top - 1) as u64] = ic.proto_val
+								hit = true
+							end
+							break
 						end
 					end
 				end
@@ -2865,12 +2963,47 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					_pop(vm)
 					exc_hit = true
 				else
-					if core.val_is_obj(base) and ic_idx ~= 0xFFFF and (pr.ic_slots as u64) ~= 0 then
+					if core.val_is_obj(base) and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
 						local o = core.val_as_obj(base)
-						if o.gc.aux ~= core.CLS_PROXY and o.gc.aux ~= core.CLS_ARGUMENTS then
+						if o.shape_id ~= 0 then
 							local pslot = obj.obj_find_own_prop(o, key)
 							if pslot >= 0 and pslot < 0xFFFF then
-								pr.ic_slots[ic_idx as u64] = pslot as u16
+								local pe = &o.props[pslot as u64]
+								if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+									_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, pslot as u16)
+								end
+							elseif pslot < 0 then
+								local is_arr_idx = core.val_is_str(key) and jstr.str_to_array_index(core.val_as_str(key)) ~= jstr.ARRAY_IDX_NONE
+								if not is_arr_idx or o.elem_len == 0 then
+									local p = o.proto
+									local can_cache = true
+									local found_pe = 0 as *core.PropEntry
+									while (p as u64) ~= 0 do
+										local pcid = p.gc.aux
+										if pcid == core.CLS_PROXY or pcid == core.CLS_ARGUMENTS or pcid == core.CLS_TYPEDARRAY or pcid == core.CLS_STRING then
+											can_cache = false
+											break
+										end
+										if is_arr_idx and p.elem_len > 0 then
+											can_cache = false
+											break
+										end
+										local pidx = obj.obj_find_own_prop(p, key)
+										if pidx >= 0 then
+											local pe = &p.props[pidx as u64]
+											if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+												found_pe = pe
+											else
+												can_cache = false
+											end
+											break
+										end
+										p = p.proto
+									end
+									if can_cache and (found_pe as u64) ~= 0 then
+										_ic_insert_proto(&pr.ic_slots[ic_idx as u64], o.shape_id, vm.proto_epoch, found_pe.val)
+									end
+								end
 							end
 						end
 					end
@@ -2891,15 +3024,19 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			elseif core.val_is_obj(base) then
 				local o = core.val_as_obj(base)
 				local hit = false
-				if o.gc.aux ~= core.CLS_PROXY and o.gc.aux ~= core.CLS_ARGUMENTS and ic_idx ~= 0xFFFF and (pr.ic_slots as u64) ~= 0 then
-					local ic_slot = pr.ic_slots[ic_idx as u64]
-					if ic_slot ~= 0xFFFF and (ic_slot as u32) < o.prop_len then
-						local pe = &o.props[ic_slot as u64]
-						if pe.key == key and (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_WRITABLE)) == core.ATTR_WRITABLE then
-							pe.val = val
-							vm.stack[(vm.stack_top - 2) as u64] = val
-							vm.stack_top -= 1
-							hit = true
+				if o.shape_id ~= 0 and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
+					local ic = &pr.ic_slots[ic_idx as u64]
+					local sid = o.shape_id
+					for w in 0 ..< 4 do
+						if ic.shapes[w] == sid then
+							local slot = ic.slots[w]
+							if slot ~= 0xFFFF then
+								o.props[slot as u64].val = val
+								vm.stack[(vm.stack_top - 2) as u64] = val
+								vm.stack_top -= 1
+								hit = true
+							end
+							break
 						end
 					end
 				end
@@ -2908,10 +3045,13 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 						vm.stack_top -= 2
 						exc_hit = true
 					else
-						if o.gc.aux ~= core.CLS_PROXY and o.gc.aux ~= core.CLS_ARGUMENTS and ic_idx ~= 0xFFFF and (pr.ic_slots as u64) ~= 0 then
+						if o.shape_id ~= 0 and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
 							local pslot = obj.obj_find_own_prop(o, key)
 							if pslot >= 0 and pslot < 0xFFFF then
-								pr.ic_slots[ic_idx as u64] = pslot as u16
+								local pe = &o.props[pslot as u64]
+								if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_WRITABLE)) == core.ATTR_WRITABLE then
+									_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, pslot as u16)
+								end
 							end
 						end
 						vm.stack[(vm.stack_top - 2) as u64] = val
@@ -2934,8 +3074,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local key = pr.consts[nc as u64]
 			local name = core.val_as_str(key)
 			local hit = false
-			if fr.env == vm.global_env and ic_idx ~= 0xFFFF and (pr.ic_slots as u64) ~= 0 and (vm.global_obj as u64) ~= 0 then
-				local ic_slot = pr.ic_slots[ic_idx as u64]
+			if fr.env == vm.global_env and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 and (vm.global_obj as u64) ~= 0 then
+				local ic_slot = pr.ic_slots[ic_idx as u64].slots[0]
 				local go = vm.global_obj
 				if ic_slot ~= 0xFFFF and (ic_slot as u32) < go.prop_len then
 					local pe = &go.props[ic_slot as u64]
@@ -2964,10 +3104,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					exc_hit = true
 				else
 					_push(vm, r)
-					if fr.env == vm.global_env and ic_idx ~= 0xFFFF and (pr.ic_slots as u64) ~= 0 and (vm.global_obj as u64) ~= 0 then
+					if fr.env == vm.global_env and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 and (vm.global_obj as u64) ~= 0 then
 						local gslot = obj.obj_find_own_prop(vm.global_obj, key)
 						if gslot >= 0 and gslot < 0xFFFF then
-							pr.ic_slots[ic_idx as u64] = gslot as u16
+							pr.ic_slots[ic_idx as u64].slots[0] = gslot as u16
 						end
 					end
 				end

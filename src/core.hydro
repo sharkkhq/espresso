@@ -91,6 +91,16 @@ export const OBJ_FLAG_IS_ARRAY:   u16 = 2
 export const OBJ_FLAG_CALLABLE:       u16 = 4
 export const OBJ_FLAG_CONSTRUCT:      u16 = 8
 export const OBJ_FLAG_HAS_INDEX_PROP: u16 = 16
+export const OBJ_FLAG_IS_PROTO:       u16 = 32
+
+// ---- Built-in Root Shape IDs ----
+export const SHAPE_EMPTY_OBJ:  u32 = 1
+export const SHAPE_EMPTY_ARR:  u32 = 2
+export const SHAPE_EMPTY_MAP:  u32 = 3
+export const SHAPE_EMPTY_SET:  u32 = 4
+export const SHAPE_EMPTY_PROM: u32 = 5
+export const SHAPE_EMPTY_FN:   u32 = 6
+export const SHAPE_EMPTY_NULL: u32 = 7
 
 // ---- Object Class IDs (GcHeader.aux) ----
 export const CLS_ORDINARY:     u32 = 0
@@ -262,6 +272,31 @@ export struct PropEntry
 end
 const assert(sizeof(PropEntry) == 32)
 
+export struct PropIC
+	shapes:      [4]u32   // +0  (0 = empty way)
+	slots:       [4]u16   // +16 (0..0xFFFE = own prop slot, 0xFFFF = proto data hit)
+	proto_epoch: u32      // +24 (valid when == vm.proto_epoch)
+	ic_next:     u32      // +28 (round-robin replacement 0..3)
+	proto_val:   u64      // +32 (GC-traced when GC_PROTO is traced!)
+end
+const assert(sizeof(PropIC) == 40)
+
+export struct ShapeTrans
+	parent_shape: u32
+	child_shape:  u32
+	key:          u64     // TAG_STRING | ptr (interned) or TAG_SYMBOL | ptr
+	attrs:        u32
+	_pad:         u32
+end
+const assert(sizeof(ShapeTrans) == 24)
+
+export struct ShapeTable
+	entries: *ShapeTrans
+	cap:     u32
+	len:     u32
+end
+const assert(sizeof(ShapeTable) == 16)
+
 export struct JsObject
 	gc:             GcHeader
 	proto:          *JsObject
@@ -278,8 +313,10 @@ export struct JsObject
 	elem_cap:       u32
 	array_length:   u32
 	priv_aux:       u32
+	shape_id:       u32
+	inst_shape:     u32
 end
-const assert(sizeof(JsObject) == 96)
+const assert(sizeof(JsObject) == 104)
 
 export struct JsEnv
 	gc:         GcHeader
@@ -314,7 +351,7 @@ export struct JsProto
 	line_table:     *u32
 	name:           *JsString
 	source:         *JsString
-	ic_slots:       *u16
+	ic_slots:       *PropIC
 	code_len:       u32
 	code_cap:       u32
 	const_len:      u32
@@ -622,6 +659,11 @@ export struct VmState
 	sleep_ms_fn:      u64           // fn(ctx: u64, ms: u64)
 	perf_start_ms:    i64
 	perf_last_ms:     i64
+
+	// ---- Object Shapes & Prototype Epoch (16 bytes) ----
+	shape_tbl:        *ShapeTable
+	next_shape_id:    u32
+	proto_epoch:      u32
 end
 const assert(sizeof(VmState) <= 768)
 
@@ -1219,6 +1261,11 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 				_gc_mark_obj(vm, pr.var_names[i] as *GcHeader)
 			end
 		end
+		if (pr.ic_slots as u64) ~= 0 then
+			for i in 0 ..< (pr.ic_len as u64) do
+				_gc_mark_val(vm, pr.ic_slots[i].proto_val)
+			end
+		end
 		return
 	end
 	if kind == GC_FUNC_DATA then
@@ -1394,7 +1441,160 @@ function _gc_ephemeron_fixpoint(vm: *VmState)
 	end
 end
 
+function _shape_hash(parent: u32, key: u64, attrs: u32): u64
+	local h = (parent as u64) * 2654435761
+	h ^= key * 0x9E3779B97F4A7C15
+	h ^= (attrs as u64) * 40503
+	h ^= h >> 33
+	return h
+end
+
+function _shape_tbl_sweep(vm: *VmState)
+	if (vm.shape_tbl as u64) == 0 then
+		return
+	end
+	local tbl = vm.shape_tbl
+	if tbl.len == 0 or tbl.cap == 0 or (tbl.entries as u64) == 0 then
+		return
+	end
+	local cap = tbl.cap as u64
+	local entries = tbl.entries
+	local any_dead = false
+	for i in 0 ..< cap do
+		if entries[i].parent_shape ~= 0 then
+			local k = entries[i].key
+			if val_is_gc_ptr(k) and val_as_gc(k).mark == GC_WHITE then
+				any_dead = true
+				break
+			end
+		end
+	end
+	if not any_dead then
+		return
+	end
+	local tmp = raw_alloc_no_gc(vm, cap * (sizeof(ShapeTrans) as u64)) as *ShapeTrans
+	if (tmp as u64) ~= 0 then
+		mem.zero(tmp as *u8, (cap * (sizeof(ShapeTrans) as u64)) as usize)
+		local mask = cap - 1
+		local new_len: u32 = 0
+		for i in 0 ..< cap do
+			local ps = entries[i].parent_shape
+			if ps ~= 0 then
+				local k = entries[i].key
+				local dead = val_is_gc_ptr(k) and val_as_gc(k).mark == GC_WHITE
+				if not dead then
+					local at = entries[i].attrs
+					local cs = entries[i].child_shape
+					local slot = _shape_hash(ps, k, at) & mask
+					while tmp[slot].parent_shape ~= 0 do
+						slot = (slot + 1) & mask
+					end
+					tmp[slot].parent_shape = ps
+					tmp[slot].child_shape = cs
+					tmp[slot].key = k
+					tmp[slot].attrs = at
+					tmp[slot]._pad = 0
+					new_len += 1
+				end
+			end
+		end
+		raw_free(vm, entries as *u8)
+		tbl.entries = tmp
+		tbl.len = new_len
+	else
+		// OOM fallback: clear transition table (existing objects keep valid shape_ids!)
+		mem.zero(entries as *u8, (cap * (sizeof(ShapeTrans) as u64)) as usize)
+		tbl.len = 0
+	end
+end
+
+function _shape_tbl_grow(vm: *VmState, tbl: *ShapeTable): bool
+	local new_cap: u32 = 128
+	if tbl.cap > 0 then
+		new_cap = tbl.cap * 2
+	end
+	local nbytes = (new_cap as u64) * (sizeof(ShapeTrans) as u64)
+	local nb = raw_alloc_no_gc(vm, nbytes) as *ShapeTrans
+	if (nb as u64) == 0 then
+		return false
+	end
+	mem.zero(nb as *u8, nbytes as usize)
+	local mask = (new_cap - 1) as u64
+	if (tbl.entries as u64) ~= 0 then
+		for i in 0 ..< (tbl.cap as u64) do
+			local ps = tbl.entries[i].parent_shape
+			if ps ~= 0 then
+				local k = tbl.entries[i].key
+				local at = tbl.entries[i].attrs
+				local cs = tbl.entries[i].child_shape
+				local slot = _shape_hash(ps, k, at) & mask
+				while nb[slot].parent_shape ~= 0 do
+					slot = (slot + 1) & mask
+				end
+				nb[slot].parent_shape = ps
+				nb[slot].child_shape = cs
+				nb[slot].key = k
+				nb[slot].attrs = at
+				nb[slot]._pad = 0
+			end
+		end
+		raw_free(vm, tbl.entries as *u8)
+	end
+	tbl.entries = nb
+	tbl.cap = new_cap
+	return true
+end
+
+export function shape_transition(vm: *VmState, parent_shape: u32, key: u64, attrs: u32): u32
+	if parent_shape == 0 or attrs ~= ATTR_WEC then
+		return 0
+	end
+	if val_is_str(key) then
+		if (val_as_str(key).gc.flags & STR_FLAG_INTERNED) == 0 then
+			return 0
+		end
+	elseif not val_is_sym(key) then
+		return 0
+	end
+	if (vm.shape_tbl as u64) == 0 then
+		return 0
+	end
+	local tbl = vm.shape_tbl
+	if tbl.cap == 0 or (tbl.len + 1) * 10 >= tbl.cap * 7 then
+		if not _shape_tbl_grow(vm, tbl) then
+			return 0
+		end
+	end
+	local mask = (tbl.cap - 1) as u64
+	local slot = _shape_hash(parent_shape, key, attrs) & mask
+	local entries = tbl.entries
+	while true do
+		local ps = entries[slot].parent_shape
+		if ps == 0 then
+			if vm.next_shape_id == 0xFFFFFFFF then
+				return 0
+			end
+			local child = vm.next_shape_id
+			vm.next_shape_id += 1
+			entries[slot].parent_shape = parent_shape
+			entries[slot].child_shape = child
+			entries[slot].key = key
+			entries[slot].attrs = attrs
+			entries[slot]._pad = 0
+			tbl.len += 1
+			return child
+		end
+		if ps == parent_shape and entries[slot].key == key and entries[slot].attrs == attrs then
+			return entries[slot].child_shape
+		end
+		slot = (slot + 1) & mask
+	end
+	return 0
+end
+
 function _intern_sweep(vm: *VmState)
+	// Sweep weak shape transition keys BEFORE freeing unmarked strings/symbols (ABA-safe!)
+	_shape_tbl_sweep(vm)
 	if (vm.intern_buckets as u64) == 0 or vm.intern_cap == 0 then
 		return
 	end
@@ -2158,6 +2358,39 @@ export function obj_alloc(vm: *VmState, proto: *JsObject, class_id: u32, extra_f
 	end
 	obj.proto = proto
 	obj.aux_val = VAL_UNDEFINED
+	if (proto as u64) ~= 0 then
+		proto.gc.flags = proto.gc.flags | OBJ_FLAG_IS_PROTO
+		proto.shape_id = 0
+	end
+	if class_id == CLS_PROXY or class_id == CLS_ARGUMENTS or class_id == CLS_TYPEDARRAY or class_id == CLS_STRING then
+		obj.shape_id = 0
+	elseif class_id == CLS_ORDINARY then
+		if (proto as u64) == 0 then
+			obj.shape_id = SHAPE_EMPTY_NULL
+		elseif proto == vm.obj_proto then
+			obj.shape_id = SHAPE_EMPTY_OBJ
+		else
+			if proto.inst_shape == 0 then
+				if vm.next_shape_id ~= 0xFFFFFFFF then
+					proto.inst_shape = vm.next_shape_id
+					vm.next_shape_id += 1
+				end
+			end
+			obj.shape_id = proto.inst_shape
+		end
+	elseif class_id == CLS_ARRAY and proto == vm.arr_proto then
+		obj.shape_id = SHAPE_EMPTY_ARR
+	elseif class_id == CLS_MAP and proto == vm.map_proto then
+		obj.shape_id = SHAPE_EMPTY_MAP
+	elseif class_id == CLS_SET and proto == vm.set_proto then
+		obj.shape_id = SHAPE_EMPTY_SET
+	elseif class_id == CLS_PROMISE and proto == vm.prom_proto then
+		obj.shape_id = SHAPE_EMPTY_PROM
+	elseif class_id == CLS_FUNCTION and proto == vm.fn_proto then
+		obj.shape_id = SHAPE_EMPTY_FN
+	else
+		obj.shape_id = 0
+	end
 	return obj
 end
 
@@ -2439,6 +2672,8 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	vm.max_native_depth = 256
 	vm.gc_threshold = 65536
 	vm.next_timer_id = 1
+	vm.next_shape_id = 16
+	vm.proto_epoch = 1
 	// Default non-zero xoshiro256** seed (can be overridden via random_fn)
 	vm.rng0 = 0x243F6A8885A308D3
 	vm.rng1 = 0x13198A2E03707344
@@ -2468,10 +2703,20 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	vm.comp_stack = raw_alloc_no_gc(vm, (vm.comp_cap as u64) * (sizeof(CompletionRec) as u64)) as *CompletionRec
 	vm.root_cap = 256
 	vm.roots = raw_alloc_no_gc(vm, (vm.root_cap as u64) * 8) as *u64
-	if (vm.stack as u64) == 0 or (vm.frames as u64) == 0 or (vm.comp_stack as u64) == 0 or (vm.roots as u64) == 0 then
+	vm.shape_tbl = raw_alloc_no_gc(vm, sizeof(ShapeTable) as u64) as *ShapeTable
+	if (vm.stack as u64) == 0 or (vm.frames as u64) == 0 or (vm.comp_stack as u64) == 0 or (vm.roots as u64) == 0 or (vm.shape_tbl as u64) == 0 then
 		vm.gc_disabled = 0
 		return STATUS_OOM
 	end
+	vm.shape_tbl.cap = 128
+	vm.shape_tbl.len = 0
+	local st_bytes = 128 * (sizeof(ShapeTrans) as u64)
+	vm.shape_tbl.entries = raw_alloc_no_gc(vm, st_bytes) as *ShapeTrans
+	if (vm.shape_tbl.entries as u64) == 0 then
+		vm.gc_disabled = 0
+		return STATUS_OOM
+	end
+	mem.zero(vm.shape_tbl.entries as *u8, st_bytes as usize)
 
 	// Core prototype chain & global object
 	vm.obj_proto       = obj_alloc(vm, 0 as *JsObject, CLS_ORDINARY, 0)
@@ -2505,6 +2750,39 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	vm.iter_proto      = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
 	vm.gen_proto       = obj_alloc(vm, vm.iter_proto, CLS_ORDINARY, 0)
 	vm.async_gen_proto = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
+
+	// Mark all intrinsic prototypes as OBJ_FLAG_IS_PROTO with shape_id = 0
+	if (vm.obj_proto as u64) ~= 0 then vm.obj_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.obj_proto.shape_id = 0 end
+	if (vm.fn_proto as u64) ~= 0 then vm.fn_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.fn_proto.shape_id = 0 end
+	if (vm.arr_proto as u64) ~= 0 then vm.arr_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.arr_proto.shape_id = 0 end
+	if (vm.str_proto as u64) ~= 0 then vm.str_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.str_proto.shape_id = 0 end
+	if (vm.num_proto as u64) ~= 0 then vm.num_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.num_proto.shape_id = 0 end
+	if (vm.bool_proto as u64) ~= 0 then vm.bool_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.bool_proto.shape_id = 0 end
+	if (vm.sym_proto as u64) ~= 0 then vm.sym_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.sym_proto.shape_id = 0 end
+	if (vm.bigint_proto as u64) ~= 0 then vm.bigint_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.bigint_proto.shape_id = 0 end
+	if (vm.err_proto as u64) ~= 0 then vm.err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.err_proto.shape_id = 0 end
+	if (vm.type_err_proto as u64) ~= 0 then vm.type_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.type_err_proto.shape_id = 0 end
+	if (vm.ref_err_proto as u64) ~= 0 then vm.ref_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.ref_err_proto.shape_id = 0 end
+	if (vm.rng_err_proto as u64) ~= 0 then vm.rng_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.rng_err_proto.shape_id = 0 end
+	if (vm.syn_err_proto as u64) ~= 0 then vm.syn_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.syn_err_proto.shape_id = 0 end
+	if (vm.uri_err_proto as u64) ~= 0 then vm.uri_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.uri_err_proto.shape_id = 0 end
+	if (vm.eval_err_proto as u64) ~= 0 then vm.eval_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.eval_err_proto.shape_id = 0 end
+	if (vm.agg_err_proto as u64) ~= 0 then vm.agg_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.agg_err_proto.shape_id = 0 end
+	if (vm.regexp_proto as u64) ~= 0 then vm.regexp_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.regexp_proto.shape_id = 0 end
+	if (vm.date_proto as u64) ~= 0 then vm.date_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.date_proto.shape_id = 0 end
+	if (vm.prom_proto as u64) ~= 0 then vm.prom_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.prom_proto.shape_id = 0 end
+	if (vm.map_proto as u64) ~= 0 then vm.map_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.map_proto.shape_id = 0 end
+	if (vm.set_proto as u64) ~= 0 then vm.set_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.set_proto.shape_id = 0 end
+	if (vm.weakmap_proto as u64) ~= 0 then vm.weakmap_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.weakmap_proto.shape_id = 0 end
+	if (vm.weakset_proto as u64) ~= 0 then vm.weakset_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.weakset_proto.shape_id = 0 end
+	if (vm.weakref_proto as u64) ~= 0 then vm.weakref_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.weakref_proto.shape_id = 0 end
+	if (vm.finreg_proto as u64) ~= 0 then vm.finreg_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.finreg_proto.shape_id = 0 end
+	if (vm.ab_proto as u64) ~= 0 then vm.ab_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.ab_proto.shape_id = 0 end
+	if (vm.dv_proto as u64) ~= 0 then vm.dv_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.dv_proto.shape_id = 0 end
+	if (vm.ta_proto as u64) ~= 0 then vm.ta_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.ta_proto.shape_id = 0 end
+	if (vm.iter_proto as u64) ~= 0 then vm.iter_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.iter_proto.shape_id = 0 end
+	if (vm.gen_proto as u64) ~= 0 then vm.gen_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.gen_proto.shape_id = 0 end
+	if (vm.async_gen_proto as u64) ~= 0 then vm.async_gen_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.async_gen_proto.shape_id = 0 end
 
 	vm.global_obj   = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
 	vm.global_env   = env_alloc(vm, 0 as *JsEnv, 0)

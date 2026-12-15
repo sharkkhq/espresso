@@ -580,6 +580,12 @@ export function obj_find_own_prop(obj: *core.JsObject, key: u64): i32
 	return -1
 end
 
+function _bump_proto_if_needed(vm: *core.VmState, obj: *core.JsObject)
+	if (obj.gc.flags & core.OBJ_FLAG_IS_PROTO) ~= 0 then
+		vm.proto_epoch += 1
+	end
+end
+
 function _prop_append(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64, setter: u64, attrs: u32): bool
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, obj)
@@ -623,13 +629,23 @@ function _prop_append(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64
 		obj.gc.flags = obj.gc.flags | core.OBJ_FLAG_HAS_INDEX_PROP
 	end
 	local idx = obj.prop_len
+	local clean_attrs = attrs & (~core.ATTR_DELETED)
 	obj.props[idx as u64].key = key
 	obj.props[idx as u64].val = val
 	obj.props[idx as u64].setter = setter
-	obj.props[idx as u64].attrs = attrs & (~core.ATTR_DELETED)
+	obj.props[idx as u64].attrs = clean_attrs
 	obj.props[idx as u64].hash = h
 	obj.prop_len += 1
 	obj.prop_live += 1
+	_bump_proto_if_needed(vm, obj)
+	if obj.shape_id ~= 0 then
+		local cid = obj.gc.aux
+		if clean_attrs == core.ATTR_WEC and cid ~= core.CLS_PROXY and cid ~= core.CLS_ARGUMENTS and cid ~= core.CLS_TYPEDARRAY and cid ~= core.CLS_STRING and (obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0 then
+			obj.shape_id = core.shape_transition(vm, obj.shape_id, key, clean_attrs)
+		else
+			obj.shape_id = 0
+		end
+	end
 
 	if obj.prop_len > 8 then
 		if obj.prop_index_cap == 0 or (obj.prop_len * 4) >= (obj.prop_index_cap * 3) then
@@ -896,6 +912,12 @@ export function obj_set_proto(vm: *core.VmState, obj: *core.JsObject, new_proto:
 		p = p.proto
 	end
 	obj.proto = new_proto
+	obj.shape_id = 0
+	_bump_proto_if_needed(vm, obj)
+	if (new_proto as u64) ~= 0 then
+		new_proto.gc.flags = new_proto.gc.flags | core.OBJ_FLAG_IS_PROTO
+		new_proto.shape_id = 0
+	end
 	return true, true
 end
 
@@ -1310,6 +1332,7 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 				else
 					if (mask & DESC_HAS_VALUE) ~= 0 then
 						obj.elems[aidx as u64] = val
+						_bump_proto_if_needed(vm, obj)
 						if obj.gc.aux == core.CLS_ARGUMENTS and (obj.aux_ptr as u64) ~= 0 and aidx < obj.priv_aux then
 							local aenv = obj.aux_ptr as *core.JsEnv
 							if (aidx + 1) < aenv.slot_count then
@@ -1332,6 +1355,7 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 						return false, false
 					end
 					obj.elems[aidx as u64] = val
+					_bump_proto_if_needed(vm, obj)
 					if aidx >= obj.elem_len then
 						obj.elem_len = aidx + 1
 					end
@@ -1443,6 +1467,10 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 			if (attrs & core.ATTR_WRITABLE) ~= 0 then pe.attrs |= core.ATTR_WRITABLE else pe.attrs &= (~core.ATTR_WRITABLE) end
 		end
 		if (mask & DESC_HAS_VALUE) ~= 0 then pe.val = val end
+	end
+	_bump_proto_if_needed(vm, obj)
+	if pe.attrs ~= core.ATTR_WEC then
+		obj.shape_id = 0
 	end
 	return true, true
 end
@@ -1774,6 +1802,7 @@ export function obj_delete(vm: *core.VmState, obj: *core.JsObject, key: u64, str
 		if aidx ~= jstr.ARRAY_IDX_NONE and aidx < obj.elem_len then
 			if obj.elems[aidx as u64] ~= core.VAL_HOLE then
 				obj.elems[aidx as u64] = core.VAL_HOLE
+				_bump_proto_if_needed(vm, obj)
 				return true, true
 			end
 		end
@@ -1794,6 +1823,8 @@ export function obj_delete(vm: *core.VmState, obj: *core.JsObject, key: u64, str
 	pe.attrs = pe.attrs | core.ATTR_DELETED
 	pe.val = core.VAL_UNDEFINED
 	pe.setter = core.VAL_UNDEFINED
+	obj.shape_id = 0
+	_bump_proto_if_needed(vm, obj)
 	if obj.prop_live > 0 then
 		obj.prop_live -= 1
 	end
@@ -2340,6 +2371,8 @@ export function obj_prevent_extensions(vm: *core.VmState, obj: *core.JsObject): 
 		return false, true
 	end
 	obj.gc.flags = obj.gc.flags & (~core.OBJ_FLAG_EXTENSIBLE)
+	obj.shape_id = 0
+	_bump_proto_if_needed(vm, obj)
 	return true, true
 end
 
