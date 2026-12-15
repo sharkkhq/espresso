@@ -88,7 +88,7 @@ espresso/builtin_num.asm: src/builtin_num.hydro espresso/core.asm espresso/str.a
 espresso/builtin_str.asm: src/builtin_str.hydro espresso/core.asm espresso/str.asm espresso/regex.asm espresso/obj.asm
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_arr.asm: src/builtin_arr.hydro espresso/core.asm espresso/str.asm espresso/obj.asm
+espresso/builtin_arr.asm: src/builtin_arr.hydro espresso/core.asm espresso/str.asm espresso/obj.asm espresso/comp.asm espresso/jit.asm
 	$(HYDRO) compile -t portable $< -o $@
 
 espresso/builtin_coll.asm: src/builtin_coll.hydro espresso/core.asm espresso/str.asm espresso/obj.asm
@@ -103,7 +103,7 @@ espresso/builtin_web.asm: src/builtin_web.hydro espresso/core.asm espresso/str.a
 espresso/vm.asm: src/vm.hydro $(filter-out espresso/vm.asm espresso/jit.asm,$(ESPRESSO_ASM))
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/jit.asm: src/jit.hydro espresso/core.asm espresso/str.asm espresso/obj.asm espresso/comp.asm espresso/builtin_bin.asm espresso/vm.asm espresso/rt.asm
+espresso/jit.asm: src/jit.hydro espresso/core.asm espresso/str.asm espresso/obj.asm espresso/comp.asm espresso/builtin_bin.asm espresso/rt.asm
 	$(HYDRO) compile -t portable $< -o $@
 
 tests/m0_core_test.asm: tests/m0_core_test.hydro espresso/core.asm

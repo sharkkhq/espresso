@@ -7,6 +7,8 @@ import "espresso/core.asm" as core
 import "espresso/rt.asm" as rt
 import "espresso/str.asm" as jstr
 import "espresso/obj.asm" as obj
+import "espresso/comp.asm" as comp
+import "espresso/jit.asm" as jit
 import "std/mem.asm" as mem
 
 // ---- Native IDs 300..399 ----
@@ -2088,6 +2090,316 @@ function _arr_fast_set_dense(vm: *core.VmState, out: *core.JsObject, idx: i64, v
 	return true
 end
 
+function _hof_run_from_depth(vm: *core.VmState, stop_depth: u32): (u64, u32)
+	local saved_comp = vm.last_result
+	local root_comp = core.val_is_gc_ptr(saved_comp)
+	local rmark: u32 = 0
+	if root_comp then
+		rmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, saved_comp)
+	end
+	vm.last_result = core.VAL_UNDEFINED
+	local frv, frt = rt.call2_ret2(vm.fast_run_fn, vm as u64, stop_depth as u64)
+	vm.last_result = saved_comp
+	if root_comp then
+		core.gc_root_restore(vm, rmark)
+	end
+	return frv, frt as u32
+end
+
+struct _HofRunCtx
+	o:        *core.JsObject
+	out_arr:  *core.JsObject
+	cb:       u64
+	this_arg: u64
+	k_start:  i64
+	len:      i64
+	out_idx:  i64
+	acc:      u64
+	acc_slot: u64
+	mode:     u32
+	_pad:     u32
+end
+
+// Shared hoisted-frame direct JIT batch driver for forEach/map/filter/reduce.
+// Returns (next_k, status):
+//   status == 0: batch made progress or hit hole/fallback (caller continues from next_k)
+//   status == 1: exception thrown (caller returns VAL_EXCEPTION)
+//   status == 2: ineligible/blacklisted (caller disables batch for rest of this HOF call)
+function _arr_hof_try_batch(vm: *core.VmState, ctx: *_HofRunCtx): (i64, u32)
+	local k_start = ctx.k_start
+	if (vm.jit as u64) == 0 or vm.fast_run_fn == 0 then
+		return k_start, 2
+	end
+	local jt = vm.jit as *jit.JitState
+	if jt.enabled == 0 or jt.hof_batch_fn == 0 then
+		return k_start, 2
+	end
+	local len = ctx.len
+	if k_start < 0 or k_start >= len or k_start >= 0x7FFFFFFF then
+		return k_start, 2
+	end
+	local o = ctx.o
+	if o.gc.aux ~= core.CLS_ARRAY or o.prop_len ~= 0 then
+		return k_start, 2
+	end
+	local cb = ctx.cb
+	if not core.val_is_obj(cb) then
+		return k_start, 2
+	end
+	local cb_obj = core.val_as_obj(cb)
+	if cb_obj.gc.aux ~= core.CLS_FUNCTION then
+		return k_start, 2
+	end
+	local cfd = cb_obj.aux_ptr as *core.JsFuncData
+	if (cfd as u64) == 0 then
+		return k_start, 2
+	end
+	local fpr = cfd.proto
+	local fflags = fpr.flags
+	if fpr.handler_len ~= 0 then
+		return k_start, 2
+	end
+	local forbid: u32 = core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS
+	if (fflags & forbid) ~= 0 then
+		return k_start, 2
+	end
+	local fast_params = ((fflags & core.PROTO_FAST_PARAMS) ~= 0)
+	if not fast_params then
+		if fpr.param_count ~= 0 or (fpr.code_len > 0 and fpr.code[0] == comp.OP_GET_REST_PARAMS) then
+			return k_start, 2
+		end
+	end
+	local eff_this = ctx.this_arg
+	if (fflags & core.PROTO_ARROW) ~= 0 then
+		eff_this = cfd.bound_this
+	elseif (fflags & core.PROTO_STRICT) == 0 then
+		if eff_this == core.VAL_UNDEFINED or eff_this == core.VAL_NULL then
+			eff_this = core.val_from_obj(vm.global_obj)
+		elseif not core.val_is_obj(eff_this) then
+			return k_start, 2
+		end
+	end
+	if (fpr.jit_code as u64) == 0 then
+		if (len - k_start) < (jt.threshold as i64) then
+			return k_start, 2
+		end
+		jit.jit_try_compile(vm, fpr)
+		if (fpr.jit_code as u64) == 0 then
+			return k_start, 2
+		end
+	end
+
+	local mode = ctx.mode
+	local out_arr = ctx.out_arr
+	local acc_slot = ctx.acc_slot
+	local cb_argc: u32 = 3
+	if mode == jit.HOF_MODE_REDUCE then
+		cb_argc = 4
+	end
+	local copy_n: u32 = 0
+	if fast_params then
+		copy_n = cb_argc
+		if fpr.param_count < copy_n then copy_n = fpr.param_count end
+		if fpr.local_count < copy_n then copy_n = fpr.local_count end
+	end
+
+	local end_k_i64 = len
+	if end_k_i64 > 0x7FFFFFFF then
+		end_k_i64 = 0x7FFFFFFF
+	end
+	local k = k_start
+	local ov = core.val_from_obj(o)
+
+	while k < end_k_i64 do
+		if (fpr.jit_code as u64) == 0 or o.prop_len ~= 0 then
+			return k, 2
+		end
+		if vm.max_call_depth ~= 0 and (vm.frame_top + 1) >= vm.max_call_depth then
+			return k, 2
+		end
+		if not core.vm_ensure_frames(vm, vm.frame_top + 1) then
+			return k, 2
+		end
+		if not core.vm_ensure_stack(vm, vm.stack_top + 1 + fpr.local_count + 64) then
+			return k, 2
+		end
+
+		local fbase_depth = vm.frame_top
+		local fbase_sp = vm.stack_top
+		local fbase_cp = vm.comp_top
+		local local_base = fbase_sp + 1
+		local stack_base = local_base + fpr.local_count
+
+		local fr = &vm.frames[fbase_depth as u64]
+		fr.func = cb_obj
+		fr.proto = fpr
+		fr.env = cfd.env
+		fr.this_val = eff_this
+		fr.new_target = core.VAL_UNDEFINED
+		fr.args_obj = 0 as *core.JsObject
+		fr.pc = 0
+		fr.stack_base = stack_base
+		fr.arg_base = fbase_sp
+		fr.argc = cb_argc
+		fr.flags = 0
+		fr.completion_sp = fbase_cp
+		fr.call_base = fbase_sp
+		fr.env_depth = 0
+		fr.local_base = local_base
+		fr.pad_l = 0
+		vm.frame_top = fbase_depth + 1
+		vm.stack_top = stack_base
+
+		local desc: jit.HofBatchDesc
+		desc.cb_code = fpr.jit_code as u64
+		desc.arr_obj = o as u64
+		if (out_arr as u64) ~= 0 and out_arr.gc.aux == core.CLS_ARRAY and out_arr.proto == vm.arr_proto then
+			desc.out_obj = out_arr as u64
+		else
+			desc.out_obj = 0
+		end
+		if mode == jit.HOF_MODE_REDUCE then
+			desc.acc = ctx.acc
+		else
+			desc.acc = core.VAL_UNDEFINED
+		end
+		desc.arr_val = ov
+		desc.start_k = k as u32
+		desc.end_k = end_k_i64 as u32
+		desc.mode = mode
+		if mode == jit.HOF_MODE_FILTER and ctx.out_idx >= 0 and ctx.out_idx <= 0x7FFFFFFF then
+			desc.out_idx = ctx.out_idx as u32
+		else
+			desc.out_idx = 0
+			if mode == jit.HOF_MODE_FILTER then
+				desc.out_obj = 0
+			end
+		end
+		desc.copy_n = copy_n
+		desc.local_count = fpr.local_count
+
+		local next_k_u, st = rt.call2_ret2(jt.hof_batch_fn, vm as u64, (&desc) as u64)
+		local next_k = next_k_u as i64
+
+		if mode == jit.HOF_MODE_REDUCE then
+			ctx.acc = desc.acc
+			vm.roots[acc_slot] = desc.acc
+		elseif mode == jit.HOF_MODE_FILTER and desc.out_obj ~= 0 then
+			ctx.out_idx = desc.out_idx as i64
+		end
+
+		if st == jit.HOF_DONE then
+			vm.frame_top = fbase_depth
+			vm.stack_top = fbase_sp
+			vm.comp_top = fbase_cp
+			return next_k, 0
+		elseif st == jit.HOF_EXC then
+			if vm.frame_top > fbase_depth then
+				vm.frame_top = fbase_depth
+			end
+			vm.stack_top = fbase_sp
+			vm.comp_top = fbase_cp
+			return next_k, 1
+		elseif st == jit.HOF_FALLBACK then
+			vm.frame_top = fbase_depth
+			vm.stack_top = fbase_sp
+			vm.comp_top = fbase_cp
+			return next_k, 0
+		elseif st == jit.HOF_GROW_OUT then
+			vm.frame_top = fbase_depth
+			vm.stack_top = fbase_sp
+			vm.comp_top = fbase_cp
+			local v_out = desc.acc
+			local m2 = core.gc_root_mark(vm)
+			core.gc_root_push(vm, v_out)
+			local w_idx = next_k
+			if mode == jit.HOF_MODE_FILTER then
+				w_idx = ctx.out_idx
+			end
+			local wok = _arr_fast_set_dense(vm, out_arr, w_idx, v_out)
+			core.gc_root_restore(vm, m2)
+			if not wok then
+				return next_k, 1
+			end
+			if mode == jit.HOF_MODE_FILTER then
+				ctx.out_idx = w_idx + 1
+			end
+			k = next_k + 1
+		elseif st == jit.HOF_FILTER_BOOL then
+			local pinned_el = vm.stack[fbase_sp as u64]
+			vm.frame_top = fbase_depth
+			vm.stack_top = fbase_sp
+			vm.comp_top = fbase_cp
+			local res_v = desc.acc
+			if obj.val_to_boolean(res_v) then
+				local m2 = core.gc_root_mark(vm)
+				core.gc_root_push(vm, pinned_el)
+				local w_idx = ctx.out_idx
+				local wok = _arr_fast_set_dense(vm, out_arr, w_idx, pinned_el)
+				core.gc_root_restore(vm, m2)
+				if not wok then
+					return next_k, 1
+				end
+				ctx.out_idx = w_idx + 1
+			end
+			k = next_k + 1
+		else
+			// HOF_DEOPT (1): save pinned_el, bump deopt_count, finish iteration next_k in interpreter
+			local pinned_el = vm.stack[fbase_sp as u64]
+			local m2 = core.gc_root_mark(vm)
+			core.gc_root_push(vm, pinned_el)
+			if vm.frame_top > 0 then
+				local top_pr = vm.frames[(vm.frame_top - 1) as u64].proto
+				top_pr.deopt_count += 1
+				if top_pr.deopt_count >= 48 then
+					top_pr.flags |= core.PROTO_JIT_SKIP
+					top_pr.jit_code = 0 as *u8
+				end
+			end
+			local rv, rtag = _hof_run_from_depth(vm, fbase_depth)
+			if rtag == 1 then
+				vm.frame_top = fbase_depth
+				vm.stack_top = fbase_sp
+				vm.comp_top = fbase_cp
+				core.gc_root_restore(vm, m2)
+				return next_k, 1
+			end
+			vm.frame_top = fbase_depth
+			vm.stack_top = fbase_sp
+			vm.comp_top = fbase_cp
+			if mode == jit.HOF_MODE_MAP then
+				core.gc_root_push(vm, rv)
+				local wok = _arr_fast_set_dense(vm, out_arr, next_k, rv)
+				core.gc_root_restore(vm, m2)
+				if not wok then
+					return next_k, 1
+				end
+			elseif mode == jit.HOF_MODE_FILTER then
+				if obj.val_to_boolean(rv) then
+					local w_idx = ctx.out_idx
+					local wok = _arr_fast_set_dense(vm, out_arr, w_idx, pinned_el)
+					core.gc_root_restore(vm, m2)
+					if not wok then
+						return next_k, 1
+					end
+					ctx.out_idx = w_idx + 1
+				else
+					core.gc_root_restore(vm, m2)
+				end
+			elseif mode == jit.HOF_MODE_REDUCE then
+				ctx.acc = rv
+				vm.roots[acc_slot] = rv
+				core.gc_root_restore(vm, m2)
+			else
+				core.gc_root_restore(vm, m2)
+			end
+			k = next_k + 1
+		end
+	end
+	return k, 0
+end
+
 function _arr_p_for_each(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
 	local o = obj.val_to_object(vm, this_val)
 	if (o as u64) == 0 then return core.VAL_EXCEPTION end
@@ -2105,7 +2417,27 @@ function _arr_p_for_each(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32
 	end
 	local ov = core.val_from_obj(o)
 	local k: i64 = 0
+	local try_jit = ((vm.jit as u64) ~= 0 and o.gc.aux == core.CLS_ARRAY and o.prop_len == 0)
+	local hctx: _HofRunCtx
+	hctx.o = o
+	hctx.out_arr = 0 as *core.JsObject
+	hctx.cb = fn_v
+	hctx.this_arg = this_arg
+	hctx.len = len
+	hctx.out_idx = 0
+	hctx.acc = core.VAL_UNDEFINED
+	hctx.acc_slot = 0
+	hctx.mode = jit.HOF_MODE_FOREACH
+	hctx._pad = 0
 	while k < len do
+		if try_jit and o.prop_len == 0 and (k as u64) < (o.elem_len as u64) and o.elems[k as u64] ~= core.VAL_HOLE then
+			hctx.k_start = k
+			local bk, bst = _arr_hof_try_batch(vm, &hctx)
+			if bst == 1 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if bst == 2 then try_jit = false end
+			k = bk
+			if k >= len then break end
+		end
 		local elem: u64 = core.VAL_HOLE
 		local present = false
 		if o.gc.aux == core.CLS_ARRAY and (k as u64) < (o.elem_len as u64) then
@@ -2161,7 +2493,27 @@ function _arr_p_map(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u6
 	core.gc_root_push_obj(vm, out_arr)
 	local ov = core.val_from_obj(o)
 	local k: i64 = 0
+	local try_jit = ((vm.jit as u64) ~= 0 and o.gc.aux == core.CLS_ARRAY and o.prop_len == 0)
+	local hctx: _HofRunCtx
+	hctx.o = o
+	hctx.out_arr = out_arr
+	hctx.cb = fn_v
+	hctx.this_arg = this_arg
+	hctx.len = len
+	hctx.out_idx = 0
+	hctx.acc = core.VAL_UNDEFINED
+	hctx.acc_slot = 0
+	hctx.mode = jit.HOF_MODE_MAP
+	hctx._pad = 0
 	while k < len do
+		if try_jit and o.prop_len == 0 and (k as u64) < (o.elem_len as u64) and o.elems[k as u64] ~= core.VAL_HOLE then
+			hctx.k_start = k
+			local bk, bst = _arr_hof_try_batch(vm, &hctx)
+			if bst == 1 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if bst == 2 then try_jit = false end
+			k = bk
+			if k >= len then break end
+		end
 		local elem: u64 = core.VAL_HOLE
 		local present = false
 		if o.gc.aux == core.CLS_ARRAY and (k as u64) < (o.elem_len as u64) then
@@ -2220,7 +2572,29 @@ function _arr_p_filter(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 	local ov = core.val_from_obj(o)
 	local to_i: i64 = 0
 	local k: i64 = 0
+	local try_jit = ((vm.jit as u64) ~= 0 and o.gc.aux == core.CLS_ARRAY and o.prop_len == 0)
+	local hctx: _HofRunCtx
+	hctx.o = o
+	hctx.out_arr = out_arr
+	hctx.cb = fn_v
+	hctx.this_arg = this_arg
+	hctx.len = len
+	hctx.out_idx = 0
+	hctx.acc = core.VAL_UNDEFINED
+	hctx.acc_slot = 0
+	hctx.mode = jit.HOF_MODE_FILTER
+	hctx._pad = 0
 	while k < len do
+		if try_jit and o.prop_len == 0 and (k as u64) < (o.elem_len as u64) and o.elems[k as u64] ~= core.VAL_HOLE then
+			hctx.k_start = k
+			hctx.out_idx = to_i
+			local bk, bst = _arr_hof_try_batch(vm, &hctx)
+			to_i = hctx.out_idx
+			if bst == 1 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if bst == 2 then try_jit = false end
+			k = bk
+			if k >= len then break end
+		end
 		local elem: u64 = core.VAL_HOLE
 		local present = false
 		if o.gc.aux == core.CLS_ARRAY and (k as u64) < (o.elem_len as u64) then
@@ -2324,7 +2698,29 @@ function _arr_p_reduce_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 
 	core.gc_root_push(vm, acc)
 	local acc_slot = (vm.root_len - 1) as u64
+	local try_jit = (not from_right and (vm.jit as u64) ~= 0 and o.gc.aux == core.CLS_ARRAY and o.prop_len == 0)
+	local hctx: _HofRunCtx
+	hctx.o = o
+	hctx.out_arr = 0 as *core.JsObject
+	hctx.cb = fn_v
+	hctx.this_arg = core.VAL_UNDEFINED
+	hctx.len = len
+	hctx.out_idx = 0
+	hctx.acc = acc
+	hctx.acc_slot = acc_slot
+	hctx.mode = jit.HOF_MODE_REDUCE
+	hctx._pad = 0
 	while (not from_right and k < len) or (from_right and k >= 0) do
+		if try_jit and o.prop_len == 0 and (k as u64) < (o.elem_len as u64) and o.elems[k as u64] ~= core.VAL_HOLE then
+			hctx.k_start = k
+			hctx.acc = acc
+			local bk, bst = _arr_hof_try_batch(vm, &hctx)
+			acc = hctx.acc
+			if bst == 1 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if bst == 2 then try_jit = false end
+			k = bk
+			if k >= len then break end
+		end
 		local elem: u64 = core.VAL_HOLE
 		local present = false
 		if o.gc.aux == core.CLS_ARRAY and (k as u64) < (o.elem_len as u64) then

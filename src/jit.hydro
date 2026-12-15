@@ -27,8 +27,36 @@ export struct JitState
 	native_call_fn:    u64 // +48 fn(vm, call_base, argc, stop_depth) -> (val, status)
 	enter_fn:          u64 // +56 fn(vm, jit_code, osr_target) -> (val, status)
 	closure_fn:        u64 // +64 fn(vm, cproto) -> val
+	hof_batch_fn:      u64 // +72 fn(vm, desc) -> (k, status)
 end
-const assert(sizeof(JitState) == 72)
+const assert(sizeof(JitState) == 80)
+
+export struct HofBatchDesc
+	cb_code:     u64 // +0:  fpr.jit_code
+	arr_obj:     u64 // +8:  *JsObject (input CLS_ARRAY)
+	out_obj:     u64 // +16: *JsObject (output CLS_ARRAY for map/filter, or 0)
+	acc:         u64 // +24: in/out accumulator (reduce), or out value on HOF_GROW_OUT / HOF_FILTER_BOOL
+	arr_val:     u64 // +32: core.val_from_obj(o)
+	start_k:     u32 // +40
+	end_k:       u32 // +44 (clamped <= 0x7FFFFFFF)
+	mode:        u32 // +48 (0=forEach, 1=map, 2=filter, 3=reduce)
+	out_idx:     u32 // +52 (in/out for filter)
+	copy_n:      u32 // +56: min(argc, param_count, local_count)
+	local_count: u32 // +60: fpr.local_count
+end
+const assert(sizeof(HofBatchDesc) == 64)
+
+export const HOF_DONE:        u64 = 0
+export const HOF_DEOPT:       u64 = 1
+export const HOF_EXC:         u64 = 2
+export const HOF_FALLBACK:    u64 = 3
+export const HOF_GROW_OUT:    u64 = 4
+export const HOF_FILTER_BOOL: u64 = 5
+
+export const HOF_MODE_FOREACH: u32 = 0
+export const HOF_MODE_MAP:     u32 = 1
+export const HOF_MODE_FILTER:  u32 = 2
+export const HOF_MODE_REDUCE:  u32 = 3
 
 export const JIT_RET_OK:    u64 = 0
 export const JIT_RET_DEOPT: u64 = 1

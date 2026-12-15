@@ -2719,6 +2719,73 @@ const iv = setInterval(() => {
   }
 }, 5);
 """),
+    ("array_hof_jit_edge_cases", r"""
+// 1. Sparse arrays with holes + trailing hole (small and >32 length to trigger JIT batch)
+const sp = [1, , 3];
+console.log("sp_map", sp.map(x => x * 2).join(","), sp.map(x => x * 2).length, 1 in sp.map(x => x * 2));
+console.log("sp_flt", sp.filter(() => true).join(","));
+console.log("sp_red", sp.reduce((a, b) => a + b, 0));
+const tr = [10, , ];
+console.log("tr_len", tr.map(x => x).length, 1 in tr.map(x => x));
+const spBig = [];
+for (let i = 0; i < 60; i++) if (i % 7 !== 3) spBig[i] = i;
+spBig.length = 64;
+const spBigMap = spBig.map(x => x + 1);
+console.log("spBig", spBigMap.length, 3 in spBigMap, 63 in spBigMap, spBig.filter(x => (x & 1) === 0).length, spBig.reduce((a, b) => a + b, 0));
+
+// 2. Callbacks with 0 params, 1 param + uninitialized local, default params, rest params, float deopts
+const a64 = [];
+for (let i = 0; i < 64; i++) a64.push(i);
+console.log("zero_p", a64.map(() => 1).reduce((a, b) => a + b, 0));
+const uninitRes = a64.map(x => { var y; if (x === 0) y = 99; return y; });
+console.log("uninit", uninitRes[0], uninitRes[1], uninitRes[63]);
+console.log("def_p", a64.map((x = 1) => x + 2).reduce((a, b) => a + b, 0));
+console.log("rest_p", a64.map((...a) => a.length).reduce((a, b) => a + b, 0));
+const flts = [];
+for (let i = 0; i < 100; i++) flts.push(i + 0.5);
+console.log("flt_deopt", flts.map(x => x * 2).reduce((a, b) => a + b, 0));
+
+// 3. filter callback returning strings/floats/objects and mutating arr[k] during callback (kValue captured before call!)
+const vals = [0, 1, 2, 3, 4, 5, 6, 7];
+const retVals = ["", "x", 0, -0, NaN, {}, false, true];
+const bigIdx = [];
+for (let i = 0; i < 48; i++) bigIdx.push(i);
+const fltMixed = bigIdx.filter(i => retVals[i % 8]);
+console.log("flt_mixed", fltMixed.length, fltMixed[0], fltMixed[1], fltMixed[2]);
+const mut = [];
+for (let i = 0; i < 48; i++) mut.push(i + 10);
+const mutFlt = mut.filter((v, i, arr) => { arr[i] = 9999; return (v & 1) === 0; });
+console.log("flt_mut", mutFlt.length, mutFlt[0], mutFlt[1], mut[0]);
+
+// 4. Sloppy thisArg primitive boxing
+const boxed = [1, 2].map(function() { return this; }, 42);
+console.log("boxed", typeof boxed[0], Number(boxed[0]), boxed[0] !== boxed[1]);
+const boxed40 = [];
+for (let i = 0; i < 40; i++) boxed40.push(i);
+const b40 = boxed40.map(function() { return this; }, 7);
+console.log("boxed40", b40[0] !== b40[1], Number(b40[39]));
+
+// 5. Exceptions thrown mid-loop & nested HOFs
+let caught = "";
+try {
+  a64.forEach(x => { if (x === 40) throw new Error("mid40"); });
+} catch (e) {
+  caught = e.message;
+}
+console.log("exc", caught);
+const nested = a64.map(x => [x, x + 1, x + 2].reduce((a, b) => a + b, 0));
+console.log("nested", nested[0], nested[63]);
+
+// 6. Large 50k filter / map / reduce / forEach
+const big = [];
+for (let i = 0; i < 50000; i++) big.push(i);
+let feSum = 0;
+big.forEach(x => { feSum += (x & 3); });
+const mapped = big.map(x => x * 2 + 1);
+const filtered = mapped.filter(x => (x & 7) === 3);
+const reduced = filtered.reduce((a, b) => a + b, 0);
+console.log("big50k", feSum, mapped.length, mapped[49999], filtered.length, reduced);
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

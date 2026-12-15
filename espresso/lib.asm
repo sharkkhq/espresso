@@ -313,6 +313,8 @@ espresso_enable_jit:
 				mem64[a0 + jit.JitState.enter_fn] = a1
 				addr @a1, vm.vm_make_closure_fast
 				mem64[a0 + jit.JitState.closure_fn] = a1
+				addr @a1, jtramp.jit_array_hof_batch
+				mem64[a0 + jit.JitState.hof_batch_fn] = a1
 			end
 		end
 		ret
@@ -336,6 +338,8 @@ espresso_enable_jit:
 				mem64[a0 + jit.JitState.enter_fn] = a1
 				addr @a1, vm.vm_make_closure_fast
 				mem64[a0 + jit.JitState.closure_fn] = a1
+				addr @a1, jtramp.jit_array_hof_batch
+				mem64[a0 + jit.JitState.hof_batch_fn] = a1
 			end
 		end
 		ret
