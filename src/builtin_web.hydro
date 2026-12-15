@@ -165,7 +165,13 @@ function _throw_dom_exception(vm: *core.VmState, msg_cstr: *const u8, name_cstr:
 	end
 	core.gc_root_push_obj(vm, eo)
 	local ns = core.str_intern_cstr(vm, name_cstr)
+	if (ns as u64) ~= 0 then
+		core.gc_root_push_str(vm, ns)
+	end
 	local ms = core.str_new_cstr(vm, msg_cstr)
+	if (ms as u64) ~= 0 then
+		core.gc_root_push_str(vm, ms)
+	end
 	if (ns as u64) ~= 0 then
 		obj.obj_define_cstr(vm, eo, "name", core.val_from_str(ns), core.ATTR_WC)
 	end
@@ -175,6 +181,7 @@ function _throw_dom_exception(vm: *core.VmState, msg_cstr: *const u8, name_cstr:
 	if (ns as u64) ~= 0 and (ms as u64) ~= 0 then
 		local st = obj.build_error_stack(vm, ns, ms, 0 as *core.JsObject)
 		if (st as u64) ~= 0 then
+			core.gc_root_push_str(vm, st)
 			obj.obj_define_cstr(vm, eo, "stack", core.val_from_str(st), core.ATTR_WC)
 		end
 	end
@@ -524,7 +531,9 @@ function _impl_btoa(vm: *core.VmState, argv: *u64, argc: u32): u64
 	end
 	local n = s.len as u64
 	if n == 0 then
-		return core.val_from_str(core.str_new_latin1(vm, "" as *const u8, 0))
+		local es = core.str_new_latin1(vm, "" as *const u8, 0)
+		if (es as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(es)
 	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_str(vm, s)
@@ -742,12 +751,18 @@ function _impl_text_enc_encode_into(vm: *core.VmState, argv: *u64, argc: u32): u
 	end
 	local dst_off = ta.elem_cap as u64
 	local dst_len = ta.array_length as u64
-	local dst = &abd.bytes[dst_off]
+	if dst_off > abd.byte_len or dst_len > abd.byte_len - dst_off then
+		dst_len = 0
+	end
+	local dst = 0 as *u8
+	if dst_len > 0 then
+		dst = &abd.bytes[dst_off]
+	end
 
 	local read_n: u32 = 0
 	local written: u64 = 0
 	local slen = s.len
-	while read_n < slen do
+	while read_n < slen and dst_len > 0 do
 		local cu = core.str_code_unit(s, read_n) as u32
 		if cu < 0x80 then
 			if written + 1 > dst_len then break end
@@ -975,7 +990,9 @@ function _impl_text_dec_decode(vm: *core.VmState, this_val: u64, argv: *u64, arg
 	local fatal = (td.priv_aux & 1) ~= 0
 	local ignore_bom = (td.priv_aux & 2) ~= 0
 	if argc == 0 or argv[0] == core.VAL_UNDEFINED then
-		return core.val_from_str(core.str_new_latin1(vm, "" as *const u8, 0))
+		local es = core.str_new_latin1(vm, "" as *const u8, 0)
+		if (es as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(es)
 	end
 	local v = argv[0]
 	if not core.val_is_obj(v) then
@@ -998,10 +1015,14 @@ function _impl_text_dec_decode(vm: *core.VmState, this_val: u64, argv: *u64, arg
 		if abd.detached ~= 0 then
 			return obj.throw_type_error(vm, "Cannot decode detached TypedArray")
 		end
+		local byte_off = o.elem_cap as u64
 		local bpe = bbin.ta_bpe_ext(o.priv_aux) as u64
 		blen = (o.array_length as u64) * bpe
+		if byte_off > abd.byte_len or blen > abd.byte_len - byte_off then
+			blen = 0
+		end
 		if blen > 0 then
-			ptr = (&abd.bytes[o.elem_cap as u64]) as *const u8
+			ptr = (&abd.bytes[byte_off]) as *const u8
 		end
 	elseif cid == core.CLS_DATAVIEW then
 		local ab_obj = o.aux_ptr as *core.JsObject
@@ -1009,9 +1030,13 @@ function _impl_text_dec_decode(vm: *core.VmState, this_val: u64, argv: *u64, arg
 		if abd.detached ~= 0 then
 			return obj.throw_type_error(vm, "Cannot decode detached DataView")
 		end
+		local byte_off = o.elem_cap as u64
 		blen = o.array_length as u64
+		if byte_off > abd.byte_len or blen > abd.byte_len - byte_off then
+			blen = 0
+		end
 		if blen > 0 then
-			ptr = (&abd.bytes[o.elem_cap as u64]) as *const u8
+			ptr = (&abd.bytes[byte_off]) as *const u8
 		end
 	else
 		return obj.throw_type_error(vm, "TextDecoder.decode expects an ArrayBuffer or ArrayBufferView")
@@ -1092,6 +1117,7 @@ function _state_get_str(vm: *core.VmState, st: *core.JsObject, key_cstr: *const 
 end
 
 function _state_set_str(vm: *core.VmState, st: *core.JsObject, key_cstr: *const u8, s: *core.JsString)
+	if (s as u64) == 0 then return end
 	obj.obj_define_cstr(vm, st, key_cstr, core.val_from_str(s), core.ATTR_WEC)
 end
 
@@ -1137,11 +1163,16 @@ function _usp_sync_to_url(vm: *core.VmState, sp: *core.JsObject)
 		_state_set_str(vm, ust, "search", ser)
 	else
 		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, ust)
 		core.gc_root_push_str(vm, ser)
 		local q = core.str_new_latin1(vm, "?", 1)
-		local full = jstr.str_concat(vm, q, ser)
-		if (full as u64) ~= 0 then
-			_state_set_str(vm, ust, "search", full)
+		if (q as u64) ~= 0 then
+			core.gc_root_push_str(vm, q)
+			local full = jstr.str_concat(vm, q, ser)
+			if (full as u64) ~= 0 then
+				core.gc_root_push_str(vm, full)
+				_state_set_str(vm, ust, "search", full)
+			end
 		end
 		core.gc_root_restore(vm, mark)
 	end
@@ -1293,8 +1324,8 @@ function _normalize_path(vm: *core.VmState, ptr: *const u8, len: u64, force_lead
 	seg_starts = core.raw_alloc(vm, seg_cap * 8) as *u64
 	seg_lens = core.raw_alloc(vm, seg_cap * 8) as *u64
 	if (seg_starts as u64) == 0 or (seg_lens as u64) == 0 then
-		core.raw_free(vm, seg_starts as *u8)
-		core.raw_free(vm, seg_lens as *u8)
+		if (seg_starts as u64) ~= 0 then core.raw_free(vm, seg_starts as *u8) end
+		if (seg_lens as u64) ~= 0 then core.raw_free(vm, seg_lens as *u8) end
 		return 0 as *core.JsString
 	end
 
@@ -1320,13 +1351,18 @@ function _normalize_path(vm: *core.VmState, ptr: *const u8, len: u64, force_lead
 				if seg_n >= seg_cap then
 					local ncap = seg_cap * 2
 					local ns = core.raw_realloc(vm, seg_starts as *u8, seg_cap * 8, ncap * 8) as *u64
-					local nl = core.raw_realloc(vm, seg_lens as *u8, seg_cap * 8, ncap * 8) as *u64
-					if (ns as u64) == 0 or (nl as u64) == 0 then
-						core.raw_free(vm, ns as *u8)
-						core.raw_free(vm, nl as *u8)
+					if (ns as u64) == 0 then
+						core.raw_free(vm, seg_starts as *u8)
+						core.raw_free(vm, seg_lens as *u8)
 						return 0 as *core.JsString
 					end
 					seg_starts = ns
+					local nl = core.raw_realloc(vm, seg_lens as *u8, seg_cap * 8, ncap * 8) as *u64
+					if (nl as u64) == 0 then
+						core.raw_free(vm, seg_starts as *u8)
+						core.raw_free(vm, seg_lens as *u8)
+						return 0 as *core.JsString
+					end
 					seg_lens = nl
 					seg_cap = ncap
 				end
@@ -1345,16 +1381,36 @@ function _normalize_path(vm: *core.VmState, ptr: *const u8, len: u64, force_lead
 	local bb: ByteBuf
 	_bb_init(&bb)
 	if force_leading_slash or (len > 0 and ptr[0] == 0x2F) then
-		_bb_push(vm, &bb, 0x2F)
+		if not _bb_push(vm, &bb, 0x2F) then
+			_bb_free(vm, &bb)
+			core.raw_free(vm, seg_starts as *u8)
+			core.raw_free(vm, seg_lens as *u8)
+			return 0 as *core.JsString
+		end
 	end
 	for k in 0 ..< seg_n do
 		if k > 0 then
-			_bb_push(vm, &bb, 0x2F)
+			if not _bb_push(vm, &bb, 0x2F) then
+				_bb_free(vm, &bb)
+				core.raw_free(vm, seg_starts as *u8)
+				core.raw_free(vm, seg_lens as *u8)
+				return 0 as *core.JsString
+			end
 		end
-		_bb_push_bytes(vm, &bb, &ptr[seg_starts[k]], seg_lens[k])
+		if not _bb_push_bytes(vm, &bb, &ptr[seg_starts[k]], seg_lens[k]) then
+			_bb_free(vm, &bb)
+			core.raw_free(vm, seg_starts as *u8)
+			core.raw_free(vm, seg_lens as *u8)
+			return 0 as *core.JsString
+		end
 	end
 	if trailing_slash and (bb.len == 0 or bb.data[bb.len - 1] ~= 0x2F) then
-		_bb_push(vm, &bb, 0x2F)
+		if not _bb_push(vm, &bb, 0x2F) then
+			_bb_free(vm, &bb)
+			core.raw_free(vm, seg_starts as *u8)
+			core.raw_free(vm, seg_lens as *u8)
+			return 0 as *core.JsString
+		end
 	end
 	core.raw_free(vm, seg_starts as *u8)
 	core.raw_free(vm, seg_lens as *u8)
@@ -1364,6 +1420,8 @@ function _normalize_path(vm: *core.VmState, ptr: *const u8, len: u64, force_lead
 end
 
 function _parse_authority(vm: *core.VmState, st: *core.JsObject, ptr: *const u8, len: u64, def_port: i32): bool
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, st)
 	// Find last '@' for userinfo
 	local at_pos: i64 = -1
 	for i in 0 ..< len do
@@ -1383,18 +1441,28 @@ function _parse_authority(vm: *core.VmState, st: *core.JsObject, ptr: *const u8,
 		end
 		if colon >= 0 then
 			local us = core.str_new_utf8(vm, ptr, colon as u64)
+			if (us as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+			core.gc_root_push_str(vm, us)
 			local ps = core.str_new_utf8(vm, &ptr[(colon + 1) as u64], ulen - ((colon + 1) as u64))
+			if (ps as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+			core.gc_root_push_str(vm, ps)
 			_state_set_str(vm, st, "username", us)
 			_state_set_str(vm, st, "password", ps)
 		else
 			local us = core.str_new_utf8(vm, ptr, ulen)
-			local ps = core.str_new_latin1(vm, "" as *const u8, 0)
+			if (us as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+			core.gc_root_push_str(vm, us)
+			local ps = jstr.str_empty(vm)
+			if (ps as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+			core.gc_root_push_str(vm, ps)
 			_state_set_str(vm, st, "username", us)
 			_state_set_str(vm, st, "password", ps)
 		end
 		host_start = (at_pos + 1) as u64
 	else
-		local empty = core.str_new_latin1(vm, "" as *const u8, 0)
+		local empty = jstr.str_empty(vm)
+		if (empty as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+		core.gc_root_push_str(vm, empty)
 		_state_set_str(vm, st, "username", empty)
 		_state_set_str(vm, st, "password", empty)
 	end
@@ -1412,10 +1480,10 @@ function _parse_authority(vm: *core.VmState, st: *core.JsObject, ptr: *const u8,
 				break
 			end
 		end
-		if close_b < 0 then return false end
+		if close_b < 0 then core.gc_root_restore(vm, mark); return false end
 		host_end = (close_b + 1) as u64
 		if host_end < hlen then
-			if hptr[host_end] ~= 0x3A then return false end
+			if hptr[host_end] ~= 0x3A then core.gc_root_restore(vm, mark); return false end
 			port_start = host_end + 1
 		end
 	else
@@ -1435,15 +1503,19 @@ function _parse_authority(vm: *core.VmState, st: *core.JsObject, ptr: *const u8,
 		local c = hptr[i]
 		if c == 0x20 or c == 0x09 or c == 0x0A or c == 0x0D or c == 0x23 or c == 0x2F or c == 0x3F or c == 0x5C then
 			_bb_free(vm, &hbb)
+			core.gc_root_restore(vm, mark)
 			return false
 		end
 		if not _bb_push(vm, &hbb, _ascii_lower(c)) then
 			_bb_free(vm, &hbb)
+			core.gc_root_restore(vm, mark)
 			return false
 		end
 	end
 	local hstr = core.str_new_utf8(vm, hbb.data as *const u8, hbb.len)
 	_bb_free(vm, &hbb)
+	if (hstr as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+	core.gc_root_push_str(vm, hstr)
 	_state_set_str(vm, st, "hostname", hstr)
 
 	// Validate & normalize port (elide default port)
@@ -1453,13 +1525,17 @@ function _parse_authority(vm: *core.VmState, st: *core.JsObject, ptr: *const u8,
 		for i in 0 ..< plen do
 			local c = hptr[port_start + i]
 			if c < 0x30 or c > 0x39 then
+				core.gc_root_restore(vm, mark)
 				return false
 			end
 			pval = pval * 10 + ((c - 0x30) as u64)
-			if pval > 65535 then return false end
+			if pval > 65535 then core.gc_root_restore(vm, mark); return false end
 		end
 		if def_port >= 0 and (pval as i32) == def_port then
-			_state_set_str(vm, st, "port", core.str_new_latin1(vm, "" as *const u8, 0))
+			local eps = jstr.str_empty(vm)
+			if (eps as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+			core.gc_root_push_str(vm, eps)
+			_state_set_str(vm, st, "port", eps)
 		else
 			// Format normalized decimal port without leading zeros
 			local pbuf: [8]u8
@@ -1481,19 +1557,33 @@ function _parse_authority(vm: *core.VmState, st: *core.JsObject, ptr: *const u8,
 				end
 				pn = tn
 			end
-			_state_set_str(vm, st, "port", core.str_new_latin1(vm, &pbuf[0] as *const u8, pn as u32))
+			local pstr = core.str_new_latin1(vm, &pbuf[0] as *const u8, pn as u32)
+			if (pstr as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+			core.gc_root_push_str(vm, pstr)
+			_state_set_str(vm, st, "port", pstr)
 		end
 	else
-		_state_set_str(vm, st, "port", core.str_new_latin1(vm, "" as *const u8, 0))
+		local eps = jstr.str_empty(vm)
+		if (eps as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+		core.gc_root_push_str(vm, eps)
+		_state_set_str(vm, st, "port", eps)
 	end
+	core.gc_root_restore(vm, mark)
 	return true
 end
 
 function _url_parse_into_state(vm: *core.VmState, st: *core.JsObject, input_s: *core.JsString, base_st: *core.JsObject): bool
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, st)
+	core.gc_root_push_str(vm, input_s)
+	if (base_st as u64) ~= 0 then
+		core.gc_root_push_obj(vm, base_st)
+	end
 	local raw: ByteBuf
 	_bb_init(&raw)
 	if not _bb_push_str_utf8(vm, &raw, input_s) then
 		_bb_free(vm, &raw)
+		core.gc_root_restore(vm, mark)
 		return false
 	end
 	// Trim leading/trailing ASCII C0 controls & space
@@ -1520,20 +1610,43 @@ function _url_parse_into_state(vm: *core.VmState, st: *core.JsObject, input_s: *
 		end
 	end
 
-	local empty = core.str_new_latin1(vm, "" as *const u8, 0)
+	local empty = jstr.str_empty(vm)
+	if (empty as u64) == 0 then
+		_bb_free(vm, &raw)
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	core.gc_root_push_str(vm, empty)
+
 	if scheme_end >= 0 then
 		// Absolute URL with scheme
 		local slen = scheme_end as u64
 		local sbuf: ByteBuf
 		_bb_init(&sbuf)
 		for i in 0 ..< slen do
-			_bb_push(vm, &sbuf, _ascii_lower(ptr[i]))
+			if not _bb_push(vm, &sbuf, _ascii_lower(ptr[i])) then
+				_bb_free(vm, &sbuf)
+				_bb_free(vm, &raw)
+				core.gc_root_restore(vm, mark)
+				return false
+			end
 		end
 		local is_spec = _is_special_scheme(sbuf.data as *const u8, sbuf.len)
 		local def_port = _default_port_for_scheme(sbuf.data as *const u8, sbuf.len)
-		_bb_push(vm, &sbuf, 0x3A) // ':'
+		if not _bb_push(vm, &sbuf, 0x3A) then // ':'
+			_bb_free(vm, &sbuf)
+			_bb_free(vm, &raw)
+			core.gc_root_restore(vm, mark)
+			return false
+		end
 		local proto_s = core.str_new_latin1(vm, sbuf.data as *const u8, sbuf.len as u32)
 		_bb_free(vm, &sbuf)
+		if (proto_s as u64) == 0 then
+			_bb_free(vm, &raw)
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		core.gc_root_push_str(vm, proto_s)
 		_state_set_str(vm, st, "protocol", proto_s)
 
 		local pos = slen + 1
@@ -1546,7 +1659,10 @@ function _url_parse_into_state(vm: *core.VmState, st: *core.JsObject, input_s: *
 			end
 		end
 		if hash_pos < len then
-			_state_set_str(vm, st, "hash", core.str_new_utf8(vm, &ptr[hash_pos], len - hash_pos))
+			local hs = core.str_new_utf8(vm, &ptr[hash_pos], len - hash_pos)
+			if (hs as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return false end
+			core.gc_root_push_str(vm, hs)
+			_state_set_str(vm, st, "hash", hs)
 		else
 			_state_set_str(vm, st, "hash", empty)
 		end
@@ -1560,7 +1676,10 @@ function _url_parse_into_state(vm: *core.VmState, st: *core.JsObject, input_s: *
 			end
 		end
 		if q_pos < hash_pos then
-			_state_set_str(vm, st, "search", core.str_new_utf8(vm, &ptr[q_pos], hash_pos - q_pos))
+			local ss = core.str_new_utf8(vm, &ptr[q_pos], hash_pos - q_pos)
+			if (ss as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return false end
+			core.gc_root_push_str(vm, ss)
+			_state_set_str(vm, st, "search", ss)
 		else
 			_state_set_str(vm, st, "search", empty)
 		end
@@ -1578,20 +1697,29 @@ function _url_parse_into_state(vm: *core.VmState, st: *core.JsObject, input_s: *
 			end
 			if not _parse_authority(vm, st, &ptr[pos], path_pos - pos, def_port) then
 				_bb_free(vm, &raw)
+				core.gc_root_restore(vm, mark)
 				return false
 			end
 			if is_spec and not core.str_eq_ascii(proto_s, "file:", 5) then
 				local hn = _state_get_str(vm, st, "hostname")
-				if hn.len == 0 then
+				if (hn as u64) == 0 or hn.len == 0 then
 					_bb_free(vm, &raw)
+					core.gc_root_restore(vm, mark)
 					return false
 				end
 			end
 			local pnorm = _normalize_path(vm, &ptr[path_pos], q_pos - path_pos, is_spec)
+			if (pnorm as u64) == 0 then
+				_bb_free(vm, &raw)
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			core.gc_root_push_str(vm, pnorm)
 			_state_set_str(vm, st, "pathname", pnorm)
 		else
 			if is_spec and not core.str_eq_ascii(proto_s, "file:", 5) then
 				_bb_free(vm, &raw)
+				core.gc_root_restore(vm, mark)
 				return false
 			end
 			obj.obj_define_cstr(vm, st, "has_auth", core.VAL_FALSE, core.ATTR_WEC)
@@ -1599,33 +1727,63 @@ function _url_parse_into_state(vm: *core.VmState, st: *core.JsObject, input_s: *
 			_state_set_str(vm, st, "password", empty)
 			_state_set_str(vm, st, "hostname", empty)
 			_state_set_str(vm, st, "port", empty)
-			_state_set_str(vm, st, "pathname", core.str_new_utf8(vm, &ptr[pos], q_pos - pos))
+			local pstr = core.str_new_utf8(vm, &ptr[pos], q_pos - pos)
+			if (pstr as u64) == 0 then
+				_bb_free(vm, &raw)
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			core.gc_root_push_str(vm, pstr)
+			_state_set_str(vm, st, "pathname", pstr)
 		end
 		_bb_free(vm, &raw)
+		core.gc_root_restore(vm, mark)
 		return true
 	end
 
 	// Relative URL: requires base_st!
 	if (base_st as u64) == 0 then
 		_bb_free(vm, &raw)
+		core.gc_root_restore(vm, mark)
 		return false
 	end
 
 	// Copy base components
 	local b_proto = _state_get_str(vm, base_st, "protocol")
+	if (b_proto as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return false end
+	core.gc_root_push_str(vm, b_proto)
 	_state_set_str(vm, st, "protocol", b_proto)
-	_state_set_str(vm, st, "username", _state_get_str(vm, base_st, "username"))
-	_state_set_str(vm, st, "password", _state_get_str(vm, base_st, "password"))
-	_state_set_str(vm, st, "hostname", _state_get_str(vm, base_st, "hostname"))
-	_state_set_str(vm, st, "port", _state_get_str(vm, base_st, "port"))
-	_state_set_str(vm, st, "pathname", _state_get_str(vm, base_st, "pathname"))
-	_state_set_str(vm, st, "search", _state_get_str(vm, base_st, "search"))
+	local b_un = _state_get_str(vm, base_st, "username")
+	if (b_un as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return false end
+	core.gc_root_push_str(vm, b_un)
+	_state_set_str(vm, st, "username", b_un)
+	local b_pw = _state_get_str(vm, base_st, "password")
+	if (b_pw as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return false end
+	core.gc_root_push_str(vm, b_pw)
+	_state_set_str(vm, st, "password", b_pw)
+	local b_hn = _state_get_str(vm, base_st, "hostname")
+	if (b_hn as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return false end
+	core.gc_root_push_str(vm, b_hn)
+	_state_set_str(vm, st, "hostname", b_hn)
+	local b_pt = _state_get_str(vm, base_st, "port")
+	if (b_pt as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return false end
+	core.gc_root_push_str(vm, b_pt)
+	_state_set_str(vm, st, "port", b_pt)
+	local b_pn = _state_get_str(vm, base_st, "pathname")
+	if (b_pn as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return false end
+	core.gc_root_push_str(vm, b_pn)
+	_state_set_str(vm, st, "pathname", b_pn)
+	local b_sr = _state_get_str(vm, base_st, "search")
+	if (b_sr as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return false end
+	core.gc_root_push_str(vm, b_sr)
+	_state_set_str(vm, st, "search", b_sr)
 	_state_set_str(vm, st, "hash", empty)
 	local b_auth = obj.obj_get(vm, base_st, core.val_from_str(core.str_intern_cstr(vm, "has_auth")), core.val_from_obj(base_st))
 	obj.obj_define_cstr(vm, st, "has_auth", b_auth, core.ATTR_WEC)
 
 	if len == 0 then
 		_bb_free(vm, &raw)
+		core.gc_root_restore(vm, mark)
 		return true
 	end
 
@@ -1638,10 +1796,14 @@ function _url_parse_into_state(vm: *core.VmState, st: *core.JsObject, input_s: *
 		end
 	end
 	if hash_pos < len then
-		_state_set_str(vm, st, "hash", core.str_new_utf8(vm, &ptr[hash_pos], len - hash_pos))
+		local hs = core.str_new_utf8(vm, &ptr[hash_pos], len - hash_pos)
+		if (hs as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return false end
+		core.gc_root_push_str(vm, hs)
+		_state_set_str(vm, st, "hash", hs)
 	end
 	if hash_pos == 0 then
 		_bb_free(vm, &raw)
+		core.gc_root_restore(vm, mark)
 		return true
 	end
 
@@ -1654,12 +1816,16 @@ function _url_parse_into_state(vm: *core.VmState, st: *core.JsObject, input_s: *
 		end
 	end
 	if q_pos < hash_pos then
-		_state_set_str(vm, st, "search", core.str_new_utf8(vm, &ptr[q_pos], hash_pos - q_pos))
+		local ss = core.str_new_utf8(vm, &ptr[q_pos], hash_pos - q_pos)
+		if (ss as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return false end
+		core.gc_root_push_str(vm, ss)
+		_state_set_str(vm, st, "search", ss)
 	else
 		_state_set_str(vm, st, "search", empty)
 	end
 	if q_pos == 0 then
 		_bb_free(vm, &raw)
+		core.gc_root_restore(vm, mark)
 		return true
 	end
 
@@ -1678,27 +1844,49 @@ function _url_parse_into_state(vm: *core.VmState, st: *core.JsObject, input_s: *
 		local def_port = _default_port_for_scheme(b_proto.data as *const u8, plen_no_colon)
 		if not _parse_authority(vm, st, &ptr[2], path_pos - 2, def_port) then
 			_bb_free(vm, &raw)
+			core.gc_root_restore(vm, mark)
 			return false
 		end
 		local pnorm = _normalize_path(vm, &ptr[path_pos], q_pos - path_pos, true)
+		if (pnorm as u64) == 0 then
+			_bb_free(vm, &raw)
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		core.gc_root_push_str(vm, pnorm)
 		_state_set_str(vm, st, "pathname", pnorm)
 		_bb_free(vm, &raw)
+		core.gc_root_restore(vm, mark)
 		return true
 	end
 
 	// Root-relative /path
 	if ptr[0] == 0x2F then
 		local pnorm = _normalize_path(vm, ptr, q_pos, true)
+		if (pnorm as u64) == 0 then
+			_bb_free(vm, &raw)
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		core.gc_root_push_str(vm, pnorm)
 		_state_set_str(vm, st, "pathname", pnorm)
 		_bb_free(vm, &raw)
+		core.gc_root_restore(vm, mark)
 		return true
 	end
 
 	// Directory-relative path: merge with base pathname directory
 	local bp = _state_get_str(vm, base_st, "pathname")
+	if (bp as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return false end
+	core.gc_root_push_str(vm, bp)
 	local mbb: ByteBuf
 	_bb_init(&mbb)
-	_bb_push_str_utf8(vm, &mbb, bp)
+	if not _bb_push_str_utf8(vm, &mbb, bp) then
+		_bb_free(vm, &mbb)
+		_bb_free(vm, &raw)
+		core.gc_root_restore(vm, mark)
+		return false
+	end
 	// Strip up to and including last '/'
 	local last_slash: i64 = -1
 	for i in 0 ..< mbb.len do
@@ -1710,84 +1898,151 @@ function _url_parse_into_state(vm: *core.VmState, st: *core.JsObject, input_s: *
 		mbb.len = (last_slash + 1) as u64
 	else
 		mbb.len = 0
-		_bb_push(vm, &mbb, 0x2F)
+		if not _bb_push(vm, &mbb, 0x2F) then
+			_bb_free(vm, &mbb)
+			_bb_free(vm, &raw)
+			core.gc_root_restore(vm, mark)
+			return false
+		end
 	end
-	_bb_push_bytes(vm, &mbb, ptr, q_pos)
+	if not _bb_push_bytes(vm, &mbb, ptr, q_pos) then
+		_bb_free(vm, &mbb)
+		_bb_free(vm, &raw)
+		core.gc_root_restore(vm, mark)
+		return false
+	end
 	local pnorm = _normalize_path(vm, mbb.data as *const u8, mbb.len, true)
 	_bb_free(vm, &mbb)
+	if (pnorm as u64) == 0 then
+		_bb_free(vm, &raw)
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	core.gc_root_push_str(vm, pnorm)
 	_state_set_str(vm, st, "pathname", pnorm)
 	_bb_free(vm, &raw)
+	core.gc_root_restore(vm, mark)
 	return true
 end
 
 function _url_build_host(vm: *core.VmState, st: *core.JsObject): *core.JsString
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, st)
 	local hn = _state_get_str(vm, st, "hostname")
+	if (hn as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+	core.gc_root_push_str(vm, hn)
 	local pt = _state_get_str(vm, st, "port")
+	if (pt as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+	core.gc_root_push_str(vm, pt)
 	if pt.len == 0 then
+		core.gc_root_restore(vm, mark)
 		return hn
 	end
 	local bb: ByteBuf
 	_bb_init(&bb)
-	_bb_push_str_utf8(vm, &bb, hn)
-	_bb_push(vm, &bb, 0x3A)
-	_bb_push_str_utf8(vm, &bb, pt)
+	if not _bb_push_str_utf8(vm, &bb, hn) or not _bb_push(vm, &bb, 0x3A) or not _bb_push_str_utf8(vm, &bb, pt) then
+		_bb_free(vm, &bb)
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsString
+	end
 	local res = core.str_new_utf8(vm, bb.data as *const u8, bb.len)
 	_bb_free(vm, &bb)
+	core.gc_root_restore(vm, mark)
 	return res
 end
 
 function _url_build_origin(vm: *core.VmState, st: *core.JsObject): *core.JsString
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, st)
 	local pr = _state_get_str(vm, st, "protocol")
+	if (pr as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+	core.gc_root_push_str(vm, pr)
 	if core.str_eq_ascii(pr, "http:", 5) or core.str_eq_ascii(pr, "https:", 6) or core.str_eq_ascii(pr, "ws:", 3) or core.str_eq_ascii(pr, "wss:", 4) or core.str_eq_ascii(pr, "ftp:", 4) then
 		local host = _url_build_host(vm, st)
+		if (host as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+		core.gc_root_push_str(vm, host)
 		local bb: ByteBuf
 		_bb_init(&bb)
-		_bb_push_str_utf8(vm, &bb, pr)
-		_bb_push_bytes(vm, &bb, "//", 2)
-		_bb_push_str_utf8(vm, &bb, host)
+		if not _bb_push_str_utf8(vm, &bb, pr) or not _bb_push_bytes(vm, &bb, "//", 2) or not _bb_push_str_utf8(vm, &bb, host) then
+			_bb_free(vm, &bb)
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsString
+		end
 		local res = core.str_new_utf8(vm, bb.data as *const u8, bb.len)
 		_bb_free(vm, &bb)
+		core.gc_root_restore(vm, mark)
 		return res
 	end
+	core.gc_root_restore(vm, mark)
 	return core.str_new_latin1(vm, "null", 4)
 end
 
 function _url_build_href(vm: *core.VmState, st: *core.JsObject): *core.JsString
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, st)
 	local bb: ByteBuf
 	_bb_init(&bb)
 	local pr = _state_get_str(vm, st, "protocol")
-	_bb_push_str_utf8(vm, &bb, pr)
+	if (pr as u64) == 0 then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+	core.gc_root_push_str(vm, pr)
+	if not _bb_push_str_utf8(vm, &bb, pr) then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
 	local ha = obj.obj_get(vm, st, core.val_from_str(core.str_intern_cstr(vm, "has_auth")), core.val_from_obj(st))
 	if ha == core.VAL_TRUE then
-		_bb_push_bytes(vm, &bb, "//", 2)
+		if not _bb_push_bytes(vm, &bb, "//", 2) then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
 		local un = _state_get_str(vm, st, "username")
+		if (un as u64) == 0 then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+		core.gc_root_push_str(vm, un)
 		local pw = _state_get_str(vm, st, "password")
+		if (pw as u64) == 0 then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+		core.gc_root_push_str(vm, pw)
 		if un.len > 0 or pw.len > 0 then
-			_bb_push_str_utf8(vm, &bb, un)
+			if not _bb_push_str_utf8(vm, &bb, un) then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
 			if pw.len > 0 then
-				_bb_push(vm, &bb, 0x3A)
-				_bb_push_str_utf8(vm, &bb, pw)
+				if not _bb_push(vm, &bb, 0x3A) or not _bb_push_str_utf8(vm, &bb, pw) then
+					_bb_free(vm, &bb)
+					core.gc_root_restore(vm, mark)
+					return 0 as *core.JsString
+				end
 			end
-			_bb_push(vm, &bb, 0x40)
+			if not _bb_push(vm, &bb, 0x40) then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
 		end
 		local host = _url_build_host(vm, st)
-		_bb_push_str_utf8(vm, &bb, host)
+		if (host as u64) == 0 then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+		core.gc_root_push_str(vm, host)
+		if not _bb_push_str_utf8(vm, &bb, host) then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
 	end
-	_bb_push_str_utf8(vm, &bb, _state_get_str(vm, st, "pathname"))
-	_bb_push_str_utf8(vm, &bb, _state_get_str(vm, st, "search"))
-	_bb_push_str_utf8(vm, &bb, _state_get_str(vm, st, "hash"))
+	local pn = _state_get_str(vm, st, "pathname")
+	if (pn as u64) == 0 then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+	core.gc_root_push_str(vm, pn)
+	if not _bb_push_str_utf8(vm, &bb, pn) then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+	local sr = _state_get_str(vm, st, "search")
+	if (sr as u64) == 0 then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+	core.gc_root_push_str(vm, sr)
+	if not _bb_push_str_utf8(vm, &bb, sr) then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+	local hs = _state_get_str(vm, st, "hash")
+	if (hs as u64) == 0 then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
+	core.gc_root_push_str(vm, hs)
+	if not _bb_push_str_utf8(vm, &bb, hs) then _bb_free(vm, &bb); core.gc_root_restore(vm, mark); return 0 as *core.JsString end
 	local res = core.str_new_utf8(vm, bb.data as *const u8, bb.len)
 	_bb_free(vm, &bb)
+	core.gc_root_restore(vm, mark)
 	return res
 end
 
 function _url_sync_params_from_search(vm: *core.VmState, st: *core.JsObject)
 	local pv = obj.obj_get(vm, st, core.val_from_str(core.str_intern_cstr(vm, "params")), core.val_from_obj(st))
 	if core.val_is_obj(pv) then
+		local mark = core.gc_root_mark(vm)
 		local sp = core.val_as_obj(pv)
+		core.gc_root_push_obj(vm, sp)
 		local list = _usp_get_list(vm, sp)
+		core.gc_root_push_obj(vm, list)
 		local srch = _state_get_str(vm, st, "search")
-		_usp_parse_into(vm, list, srch)
+		if (srch as u64) ~= 0 then
+			core.gc_root_push_str(vm, srch)
+			_usp_parse_into(vm, list, srch)
+		end
+		core.gc_root_restore(vm, mark)
 	end
 end
 
@@ -1871,13 +2126,14 @@ function _ct_put(vm: *core.VmState, ct: *CloneTable, orig: u64, clone: u64): boo
 		local ncap = ct.cap * 2
 		if ncap < 16 then ncap = 16 end
 		local no = core.raw_realloc(vm, ct.origs as *u8, ct.cap * 8, ncap * 8) as *u64
-		local nc = core.raw_realloc(vm, ct.clones as *u8, ct.cap * 8, ncap * 8) as *u64
-		if (no as u64) == 0 or (nc as u64) == 0 then
-			core.raw_free(vm, no as *u8)
-			core.raw_free(vm, nc as *u8)
+		if (no as u64) == 0 then
 			return false
 		end
 		ct.origs = no
+		local nc = core.raw_realloc(vm, ct.clones as *u8, ct.cap * 8, ncap * 8) as *u64
+		if (nc as u64) == 0 then
+			return false
+		end
 		ct.clones = nc
 		ct.cap = ncap
 	end
@@ -1891,6 +2147,7 @@ function _ct_put(vm: *core.VmState, ct: *CloneTable, orig: u64, clone: u64): boo
 end
 
 function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u64
+	core.gc_root_push(vm, val)
 	// Primitives (undefined, null, boolean, number, string, bigint)
 	if core.val_is_sym(val) then
 		return _throw_dom_exception(vm, "Symbol could not be cloned.", "DataCloneError")
@@ -1918,7 +2175,7 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		dobj.aux_val = o.aux_val
 		local cv = core.val_from_obj(dobj)
-		_ct_put(vm, ct, val, cv)
+		if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end
 		return cv
 	end
 
@@ -1933,7 +2190,7 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 		if (ro as u64) == 0 then return core.VAL_EXCEPTION end
 		ro.aux_ptr = nrd as *u8
 		local cv = core.val_from_obj(ro)
-		_ct_put(vm, ct, val, cv)
+		if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end
 		obj.obj_define_cstr(vm, ro, "lastIndex", core.val_from_i32(0), core.ATTR_WRITABLE)
 		return cv
 	end
@@ -1950,23 +2207,35 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 			mem.copy(nabd.bytes, abd.bytes as *const u8, abd.byte_len as usize)
 		end
 		local cv = core.val_from_obj(nab)
-		_ct_put(vm, ct, val, cv)
+		if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end
 		return cv
 	end
 
 	if cid == core.CLS_TYPEDARRAY then
 		local ab_obj = o.aux_ptr as *core.JsObject
+		local abd = ab_obj.aux_ptr as *core.JsArrayBufData
+		local byte_off = o.elem_cap as u64
+		local view_blen = (o.array_length as u64) * (bbin.ta_bpe_ext(o.priv_aux) as u64)
+		if abd.detached ~= 0 or byte_off > abd.byte_len or view_blen > abd.byte_len - byte_off then
+			return _throw_dom_exception(vm, "Cannot clone detached or out-of-bounds TypedArray", "DataCloneError")
+		end
 		local cab_v = _structured_clone_rec(vm, core.val_from_obj(ab_obj), ct)
 		if cab_v == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
 		local nta = bbin.ta_wrap_ext(vm, core.val_as_obj(cab_v), o.priv_aux, o.elem_cap, o.array_length)
 		if (nta as u64) == 0 then return core.VAL_EXCEPTION end
 		local cv = core.val_from_obj(nta)
-		_ct_put(vm, ct, val, cv)
+		if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end
 		return cv
 	end
 
 	if cid == core.CLS_DATAVIEW then
 		local ab_obj = o.aux_ptr as *core.JsObject
+		local abd = ab_obj.aux_ptr as *core.JsArrayBufData
+		local byte_off = o.elem_cap as u64
+		local view_blen = o.array_length as u64
+		if abd.detached ~= 0 or byte_off > abd.byte_len or view_blen > abd.byte_len - byte_off then
+			return _throw_dom_exception(vm, "Cannot clone detached or out-of-bounds DataView", "DataCloneError")
+		end
 		local cab_v = _structured_clone_rec(vm, core.val_from_obj(ab_obj), ct)
 		if cab_v == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
 		local ndv = core.obj_alloc(vm, vm.dv_proto, core.CLS_DATAVIEW, 0)
@@ -1975,7 +2244,7 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 		ndv.array_length = o.array_length
 		ndv.elem_cap = o.elem_cap
 		local cv = core.val_from_obj(ndv)
-		_ct_put(vm, ct, val, cv)
+		if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end
 		return cv
 	end
 
@@ -1987,20 +2256,37 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 		if (nm as u64) == 0 then return core.VAL_EXCEPTION end
 		nm.aux_ptr = nmd as *u8
 		local cv = core.val_from_obj(nm)
-		_ct_put(vm, ct, val, cv)
+		if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end
 		local omd = o.aux_ptr as *core.JsMapData
-		if (omd as u64) ~= 0 and (omd.entries as u64) ~= 0 then
-			for i in 0 ..< (omd.len as u64) do
-				local me = &omd.entries[i]
-				if me.alive ~= 0 then
-					local ck = _structured_clone_rec(vm, me.key, ct)
-					if ck == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
-					local cval = _structured_clone_rec(vm, me.val, ct)
-					if cval == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
-					if not bcoll.mapdata_set_ext(vm, nm, nmd, ck, cval) then
+		if (omd as u64) ~= 0 then
+			local i: u64 = 0
+			while i < (omd.len as u64) do
+				if (omd.entries as u64) == 0 then break end
+				if omd.entries[i].alive ~= 0 then
+					local k_raw = omd.entries[i].key
+					local v_raw = omd.entries[i].val
+					local lmark = core.gc_root_mark(vm)
+					core.gc_root_push(vm, k_raw)
+					core.gc_root_push(vm, v_raw)
+					local ck = _structured_clone_rec(vm, k_raw, ct)
+					if ck == core.VAL_EXCEPTION then
+						core.gc_root_restore(vm, lmark)
 						return core.VAL_EXCEPTION
 					end
+					core.gc_root_push(vm, ck)
+					local cval = _structured_clone_rec(vm, v_raw, ct)
+					if cval == core.VAL_EXCEPTION then
+						core.gc_root_restore(vm, lmark)
+						return core.VAL_EXCEPTION
+					end
+					core.gc_root_push(vm, cval)
+					if not bcoll.mapdata_set_ext(vm, nm, nmd, ck, cval) then
+						core.gc_root_restore(vm, lmark)
+						return core.VAL_EXCEPTION
+					end
+					core.gc_root_restore(vm, lmark)
 				end
+				i += 1
 			end
 		end
 		return cv
@@ -2014,18 +2300,29 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 		if (ns as u64) == 0 then return core.VAL_EXCEPTION end
 		ns.aux_ptr = nmd as *u8
 		local cv = core.val_from_obj(ns)
-		_ct_put(vm, ct, val, cv)
+		if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end
 		local omd = o.aux_ptr as *core.JsMapData
-		if (omd as u64) ~= 0 and (omd.entries as u64) ~= 0 then
-			for i in 0 ..< (omd.len as u64) do
-				local me = &omd.entries[i]
-				if me.alive ~= 0 then
-					local ck = _structured_clone_rec(vm, me.key, ct)
-					if ck == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
-					if not bcoll.mapdata_set_ext(vm, ns, nmd, ck, core.VAL_TRUE) then
+		if (omd as u64) ~= 0 then
+			local i: u64 = 0
+			while i < (omd.len as u64) do
+				if (omd.entries as u64) == 0 then break end
+				if omd.entries[i].alive ~= 0 then
+					local k_raw = omd.entries[i].key
+					local lmark = core.gc_root_mark(vm)
+					core.gc_root_push(vm, k_raw)
+					local ck = _structured_clone_rec(vm, k_raw, ct)
+					if ck == core.VAL_EXCEPTION then
+						core.gc_root_restore(vm, lmark)
 						return core.VAL_EXCEPTION
 					end
+					core.gc_root_push(vm, ck)
+					if not bcoll.mapdata_set_ext(vm, ns, nmd, ck, core.VAL_TRUE) then
+						core.gc_root_restore(vm, lmark)
+						return core.VAL_EXCEPTION
+					end
+					core.gc_root_restore(vm, lmark)
 				end
+				i += 1
 			end
 		end
 		return cv
@@ -2036,7 +2333,7 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 		if (bo as u64) == 0 then return core.VAL_EXCEPTION end
 		bo.aux_val = o.aux_val
 		local cv = core.val_from_obj(bo)
-		_ct_put(vm, ct, val, cv)
+		if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end
 		return cv
 	end
 
@@ -2044,13 +2341,17 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 		local eo = core.obj_alloc(vm, o.proto, core.CLS_ERROR, 0)
 		if (eo as u64) == 0 then return core.VAL_EXCEPTION end
 		local cv = core.val_from_obj(eo)
-		_ct_put(vm, ct, val, cv)
+		if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end
 		local nv = obj.obj_get(vm, o, core.val_from_str(core.str_intern_cstr(vm, "name")), val)
+		if nv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		core.gc_root_push(vm, nv)
 		local mv = obj.obj_get(vm, o, core.val_from_str(core.str_intern_cstr(vm, "message")), val)
-		if nv ~= core.VAL_EXCEPTION and nv ~= core.VAL_UNDEFINED then
+		if mv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		core.gc_root_push(vm, mv)
+		if nv ~= core.VAL_UNDEFINED then
 			obj.obj_define_cstr(vm, eo, "name", nv, core.ATTR_WC)
 		end
-		if mv ~= core.VAL_EXCEPTION and mv ~= core.VAL_UNDEFINED then
+		if mv ~= core.VAL_UNDEFINED then
 			obj.obj_define_cstr(vm, eo, "message", mv, core.ATTR_WC)
 		end
 		return cv
@@ -2060,9 +2361,12 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 		local na = obj.arr_new(vm, o.array_length)
 		if (na as u64) == 0 then return core.VAL_EXCEPTION end
 		local cv = core.val_from_obj(na)
-		_ct_put(vm, ct, val, cv)
+		if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end
 		local klen: u32 = 0
 		local keys = obj.obj_own_keys(vm, o, true, false, &klen)
+		for i in 0 ..< (klen as u64) do
+			core.gc_root_push(vm, keys[i])
+		end
 		for i in 0 ..< (klen as u64) do
 			local k = keys[i]
 			local pv = obj.obj_get(vm, o, k, val)
@@ -2075,6 +2379,7 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 				core.raw_free(vm, keys as *u8)
 				return core.VAL_EXCEPTION
 			end
+			core.gc_root_push(vm, cpv)
 			obj.obj_define_data(vm, na, k, cpv, core.ATTR_WEC)
 		end
 		core.raw_free(vm, keys as *u8)
@@ -2085,9 +2390,12 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 	local no = obj.obj_new(vm, vm.obj_proto)
 	if (no as u64) == 0 then return core.VAL_EXCEPTION end
 	local cv = core.val_from_obj(no)
-	_ct_put(vm, ct, val, cv)
+	if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end
 	local klen: u32 = 0
 	local keys = obj.obj_own_keys(vm, o, true, false, &klen)
+	for i in 0 ..< (klen as u64) do
+		core.gc_root_push(vm, keys[i])
+	end
 	for i in 0 ..< (klen as u64) do
 		local k = keys[i]
 		local pv = obj.obj_get(vm, o, k, val)
@@ -2100,6 +2408,7 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 			core.raw_free(vm, keys as *u8)
 			return core.VAL_EXCEPTION
 		end
+		core.gc_root_push(vm, cpv)
 		obj.obj_define_data(vm, no, k, cpv, core.ATTR_WEC)
 	end
 	core.raw_free(vm, keys as *u8)
@@ -2130,12 +2439,19 @@ function _impl_crypto_get_random(vm: *core.VmState, argv: *u64, argc: u32): u64
 	if abd.detached ~= 0 then
 		return obj.throw_type_error(vm, "Cannot perform getRandomValues on a detached ArrayBuffer")
 	end
+	local byte_off = ta.elem_cap as u64
 	local bpe = bbin.ta_bpe_ext(kind) as u64
 	local blen = (ta.array_length as u64) * bpe
+	if byte_off > abd.byte_len or blen > abd.byte_len - byte_off then
+		return obj.throw_type_error(vm, "ArrayBuffer view is out of bounds")
+	end
 	if blen > 65536 then
 		return _throw_dom_exception(vm, "The ArrayBufferView's byte length exceeds the number of bytes of entropy available via this API (65536).", "QuotaExceededError")
 	end
-	local dst = &abd.bytes[ta.elem_cap as u64]
+	if blen == 0 then
+		return argv[0]
+	end
+	local dst = &abd.bytes[byte_off]
 	local i: u64 = 0
 	while i < blen do
 		local r = core.vm_random_u64(vm)
@@ -2181,25 +2497,44 @@ end
 // ============================================================================
 
 function _console_get_bag(vm: *core.VmState, bag_name: *const u8): *core.JsObject
+	local mark = core.gc_root_mark(vm)
 	local cv = obj.obj_get(vm, vm.global_obj, core.val_from_str(core.str_intern_cstr(vm, "console")), core.val_from_obj(vm.global_obj))
 	if not core.val_is_obj(cv) then
+		core.gc_root_restore(vm, mark)
 		return 0 as *core.JsObject
 	end
 	local con = core.val_as_obj(cv)
+	core.gc_root_push_obj(vm, con)
 	if not core.val_is_obj(con.aux_val) then
 		local st = obj.obj_new(vm, 0 as *core.JsObject)
-		if (st as u64) == 0 then return 0 as *core.JsObject end
+		if (st as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsObject
+		end
 		con.aux_val = core.val_from_obj(st)
 	end
 	local st = core.val_as_obj(con.aux_val)
-	local k = core.val_from_str(core.str_intern_cstr(vm, bag_name))
+	core.gc_root_push_obj(vm, st)
+	local ks = core.str_intern_cstr(vm, bag_name)
+	if (ks as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	local k = core.val_from_str(ks)
+	core.gc_root_push(vm, k)
 	local bv = obj.obj_get(vm, st, k, con.aux_val)
 	if not core.val_is_obj(bv) then
 		local b = obj.obj_new(vm, 0 as *core.JsObject)
-		if (b as u64) == 0 then return 0 as *core.JsObject end
+		if (b as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsObject
+		end
+		core.gc_root_push_obj(vm, b)
 		obj.obj_define_data(vm, st, k, core.val_from_obj(b), core.ATTR_WEC)
+		core.gc_root_restore(vm, mark)
 		return b
 	end
+	core.gc_root_restore(vm, mark)
 	return core.val_as_obj(bv)
 end
 
@@ -2394,14 +2729,14 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		local ms = core.str_new_latin1(vm, "" as *const u8, 0)
 		if argc >= 1 and argv[0] ~= core.VAL_UNDEFINED then
 			ms = obj.val_to_string(vm, argv[0])
-			if (ms as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		end
+		if (ms as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_str(vm, ms)
 		local ns = core.str_intern_cstr(vm, "Error")
 		if argc >= 2 and argv[1] ~= core.VAL_UNDEFINED then
 			ns = obj.val_to_string(vm, argv[1])
-			if (ns as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		end
+		if (ns as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_str(vm, ns)
 		obj.obj_define_cstr(vm, eo, "name", core.val_from_str(ns), core.ATTR_WC)
 		obj.obj_define_cstr(vm, eo, "message", core.val_from_str(ms), core.ATTR_WC)
@@ -2533,37 +2868,69 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			if (hs as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(hs)
 		elseif nid == NAT_URL_SET_HREF then
-			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
-			if (s as u64) == 0 then return core.VAL_EXCEPTION end
-			local tmp = obj.obj_new(vm, 0 as *core.JsObject)
-			if (tmp as u64) == 0 then return core.VAL_EXCEPTION end
 			local mark = core.gc_root_mark(vm)
+			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
+			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, s)
+			local tmp = obj.obj_new(vm, 0 as *core.JsObject)
+			if (tmp as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			core.gc_root_push_obj(vm, tmp)
 			if not _url_parse_into_state(vm, tmp, s, 0 as *core.JsObject) then
 				core.gc_root_restore(vm, mark)
+				if vm.has_exception ~= 0 then return core.VAL_EXCEPTION end
 				return obj.throw_type_error(vm, "Invalid URL")
 			end
 			// Copy parsed fields into live state & sync searchParams
-			_state_set_str(vm, st, "protocol", _state_get_str(vm, tmp, "protocol"))
-			_state_set_str(vm, st, "username", _state_get_str(vm, tmp, "username"))
-			_state_set_str(vm, st, "password", _state_get_str(vm, tmp, "password"))
-			_state_set_str(vm, st, "hostname", _state_get_str(vm, tmp, "hostname"))
-			_state_set_str(vm, st, "port", _state_get_str(vm, tmp, "port"))
-			_state_set_str(vm, st, "pathname", _state_get_str(vm, tmp, "pathname"))
-			_state_set_str(vm, st, "search", _state_get_str(vm, tmp, "search"))
-			_state_set_str(vm, st, "hash", _state_get_str(vm, tmp, "hash"))
+			local t_pr = _state_get_str(vm, tmp, "protocol")
+			if (t_pr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, t_pr)
+			_state_set_str(vm, st, "protocol", t_pr)
+			local t_un = _state_get_str(vm, tmp, "username")
+			if (t_un as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, t_un)
+			_state_set_str(vm, st, "username", t_un)
+			local t_pw = _state_get_str(vm, tmp, "password")
+			if (t_pw as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, t_pw)
+			_state_set_str(vm, st, "password", t_pw)
+			local t_hn = _state_get_str(vm, tmp, "hostname")
+			if (t_hn as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, t_hn)
+			_state_set_str(vm, st, "hostname", t_hn)
+			local t_pt = _state_get_str(vm, tmp, "port")
+			if (t_pt as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, t_pt)
+			_state_set_str(vm, st, "port", t_pt)
+			local t_pn = _state_get_str(vm, tmp, "pathname")
+			if (t_pn as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, t_pn)
+			_state_set_str(vm, st, "pathname", t_pn)
+			local t_sr = _state_get_str(vm, tmp, "search")
+			if (t_sr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, t_sr)
+			_state_set_str(vm, st, "search", t_sr)
+			local t_hs = _state_get_str(vm, tmp, "hash")
+			if (t_hs as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, t_hs)
+			_state_set_str(vm, st, "hash", t_hs)
 			local ha = obj.obj_get(vm, tmp, core.val_from_str(core.str_intern_cstr(vm, "has_auth")), core.val_from_obj(tmp))
 			obj.obj_define_cstr(vm, st, "has_auth", ha, core.ATTR_WEC)
 			_url_sync_params_from_search(vm, st)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
 		elseif nid == NAT_URL_GET_ORIGIN then
-			return core.val_from_str(_url_build_origin(vm, st))
+			local os = _url_build_origin(vm, st)
+			if (os as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_str(os)
 		elseif nid == NAT_URL_GET_PROTOCOL then
-			return core.val_from_str(_state_get_str(vm, st, "protocol"))
+			local ps = _state_get_str(vm, st, "protocol")
+			if (ps as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_str(ps)
 		elseif nid == NAT_URL_SET_PROTOCOL then
+			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
-			if (s as u64) == 0 then return core.VAL_EXCEPTION end
+			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, s)
 			if s.len > 0 then
 				local bb: ByteBuf
 				_bb_init(&bb)
@@ -2574,46 +2941,81 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 					if cu >= 128 then ok_p = false; break end
 					local c = _ascii_lower(cu as u8)
 					if i == 0 and not (c >= 0x61 and c <= 0x7A) then ok_p = false; break end
-					_bb_push(vm, &bb, c)
+					if not _bb_push(vm, &bb, c) then
+						_bb_free(vm, &bb)
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
 				end
 				if ok_p and bb.len > 0 then
-					_bb_push(vm, &bb, 0x3A)
-					_state_set_str(vm, st, "protocol", core.str_new_latin1(vm, bb.data as *const u8, bb.len as u32))
+					if not _bb_push(vm, &bb, 0x3A) then
+						_bb_free(vm, &bb)
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
+					local ps = core.str_new_latin1(vm, bb.data as *const u8, bb.len as u32)
+					_bb_free(vm, &bb)
+					if (ps as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+					core.gc_root_push_str(vm, ps)
+					_state_set_str(vm, st, "protocol", ps)
+				else
+					_bb_free(vm, &bb)
 				end
-				_bb_free(vm, &bb)
 			end
+			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
 		elseif nid == NAT_URL_GET_USERNAME then
-			return core.val_from_str(_state_get_str(vm, st, "username"))
+			local us = _state_get_str(vm, st, "username")
+			if (us as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_str(us)
 		elseif nid == NAT_URL_SET_USERNAME then
+			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
-			if (s as u64) == 0 then return core.VAL_EXCEPTION end
+			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, s)
 			_state_set_str(vm, st, "username", s)
+			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
 		elseif nid == NAT_URL_GET_PASSWORD then
-			return core.val_from_str(_state_get_str(vm, st, "password"))
+			local ps = _state_get_str(vm, st, "password")
+			if (ps as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_str(ps)
 		elseif nid == NAT_URL_SET_PASSWORD then
+			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
-			if (s as u64) == 0 then return core.VAL_EXCEPTION end
+			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, s)
 			_state_set_str(vm, st, "password", s)
+			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
 		elseif nid == NAT_URL_GET_HOST then
-			return core.val_from_str(_url_build_host(vm, st))
+			local hs = _url_build_host(vm, st)
+			if (hs as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_str(hs)
 		elseif nid == NAT_URL_SET_HOST then
+			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
-			if (s as u64) == 0 then return core.VAL_EXCEPTION end
+			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, s)
 			local raw: ByteBuf
 			_bb_init(&raw)
-			_bb_push_str_utf8(vm, &raw, s)
+			if not _bb_push_str_utf8(vm, &raw, s) then
+				_bb_free(vm, &raw)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
 			local pr = _state_get_str(vm, st, "protocol")
+			if (pr as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, pr)
 			local plen: u64 = 0
 			if pr.len > 0 then plen = (pr.len - 1) as u64 end
 			local def_port = _default_port_for_scheme(pr.data as *const u8, plen)
 			// Save username/password around _parse_authority
 			local un = _state_get_str(vm, st, "username")
-			local pw = _state_get_str(vm, st, "password")
-			local mark = core.gc_root_mark(vm)
+			if (un as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			core.gc_root_push_str(vm, un)
+			local pw = _state_get_str(vm, st, "password")
+			if (pw as u64) == 0 then _bb_free(vm, &raw); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			core.gc_root_push_str(vm, pw)
 			local _ = _parse_authority(vm, st, raw.data as *const u8, raw.len, def_port)
 			_state_set_str(vm, st, "username", un)
@@ -2622,24 +3024,40 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			_bb_free(vm, &raw)
 			return core.VAL_UNDEFINED
 		elseif nid == NAT_URL_GET_HOSTNAME then
-			return core.val_from_str(_state_get_str(vm, st, "hostname"))
+			local hs = _state_get_str(vm, st, "hostname")
+			if (hs as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_str(hs)
 		elseif nid == NAT_URL_SET_HOSTNAME then
+			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
-			if (s as u64) == 0 then return core.VAL_EXCEPTION end
+			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, s)
 			local bb: ByteBuf
 			_bb_init(&bb)
-			_bb_push_str_utf8(vm, &bb, s)
+			if not _bb_push_str_utf8(vm, &bb, s) then
+				_bb_free(vm, &bb)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
 			for i in 0 ..< bb.len do
 				bb.data[i] = _ascii_lower(bb.data[i])
 			end
-			_state_set_str(vm, st, "hostname", core.str_new_utf8(vm, bb.data as *const u8, bb.len))
+			local hstr = core.str_new_utf8(vm, bb.data as *const u8, bb.len)
 			_bb_free(vm, &bb)
+			if (hstr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, hstr)
+			_state_set_str(vm, st, "hostname", hstr)
+			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
 		elseif nid == NAT_URL_GET_PORT then
-			return core.val_from_str(_state_get_str(vm, st, "port"))
+			local ps = _state_get_str(vm, st, "port")
+			if (ps as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_str(ps)
 		elseif nid == NAT_URL_SET_PORT then
+			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
-			if (s as u64) == 0 then return core.VAL_EXCEPTION end
+			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, s)
 			if s.len == 0 then
 				_state_set_str(vm, st, "port", s)
 			else
@@ -2653,78 +3071,127 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 				end
 				if ok_p then
 					local pr = _state_get_str(vm, st, "protocol")
+					if (pr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+					core.gc_root_push_str(vm, pr)
 					local plen: u64 = 0
 					if pr.len > 0 then plen = (pr.len - 1) as u64 end
 					local def_port = _default_port_for_scheme(pr.data as *const u8, plen)
 					if def_port >= 0 and (pval as i32) == def_port then
-						_state_set_str(vm, st, "port", core.str_new_latin1(vm, "" as *const u8, 0))
+						local eps = jstr.str_empty(vm)
+						if (eps as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+						core.gc_root_push_str(vm, eps)
+						_state_set_str(vm, st, "port", eps)
 					else
 						_state_set_str(vm, st, "port", s)
 					end
 				end
 			end
+			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
 		elseif nid == NAT_URL_GET_PATHNAME then
-			return core.val_from_str(_state_get_str(vm, st, "pathname"))
+			local ps = _state_get_str(vm, st, "pathname")
+			if (ps as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_str(ps)
 		elseif nid == NAT_URL_SET_PATHNAME then
+			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
-			if (s as u64) == 0 then return core.VAL_EXCEPTION end
+			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, s)
 			local bb: ByteBuf
 			_bb_init(&bb)
-			_bb_push_str_utf8(vm, &bb, s)
+			if not _bb_push_str_utf8(vm, &bb, s) then
+				_bb_free(vm, &bb)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
 			local pn = _normalize_path(vm, bb.data as *const u8, bb.len, true)
 			_bb_free(vm, &bb)
+			if (pn as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, pn)
 			_state_set_str(vm, st, "pathname", pn)
+			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
 		elseif nid == NAT_URL_GET_SEARCH then
-			return core.val_from_str(_state_get_str(vm, st, "search"))
+			local ss = _state_get_str(vm, st, "search")
+			if (ss as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_str(ss)
 		elseif nid == NAT_URL_SET_SEARCH then
+			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
-			if (s as u64) == 0 then return core.VAL_EXCEPTION end
+			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, s)
 			if s.len == 0 or (s.len == 1 and core.str_code_unit(s, 0) == 0x3F) then
-				_state_set_str(vm, st, "search", core.str_new_latin1(vm, "" as *const u8, 0))
+				local eps = jstr.str_empty(vm)
+				if (eps as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				core.gc_root_push_str(vm, eps)
+				_state_set_str(vm, st, "search", eps)
 			elseif core.str_code_unit(s, 0) == 0x3F then
 				_state_set_str(vm, st, "search", s)
 			else
-				local mark = core.gc_root_mark(vm)
-				core.gc_root_push_str(vm, s)
 				local q = core.str_new_latin1(vm, "?", 1)
+				if (q as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				core.gc_root_push_str(vm, q)
 				local full = jstr.str_concat(vm, q, s)
+				if (full as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				core.gc_root_push_str(vm, full)
 				_state_set_str(vm, st, "search", full)
-				core.gc_root_restore(vm, mark)
 			end
 			_url_sync_params_from_search(vm, st)
+			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
 		elseif nid == NAT_URL_GET_SEARCH_PARAMS then
 			local pv = obj.obj_get(vm, st, core.val_from_str(core.str_intern_cstr(vm, "params")), core.val_from_obj(st))
 			if core.val_is_obj(pv) then
 				return pv
 			end
+			local mark = core.gc_root_mark(vm)
 			local sp = _usp_alloc(vm, this_val)
-			if (sp as u64) == 0 then return core.VAL_EXCEPTION end
+			if (sp as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			core.gc_root_push_obj(vm, sp)
 			local list = _usp_get_list(vm, sp)
 			local srch = _state_get_str(vm, st, "search")
-			_usp_parse_into(vm, list, srch)
+			if (srch as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			core.gc_root_push_str(vm, srch)
+			if not _usp_parse_into(vm, list, srch) then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
 			local spv = core.val_from_obj(sp)
 			obj.obj_define_cstr(vm, st, "params", spv, core.ATTR_WEC)
+			core.gc_root_restore(vm, mark)
 			return spv
 		elseif nid == NAT_URL_GET_HASH then
-			return core.val_from_str(_state_get_str(vm, st, "hash"))
+			local hs = _state_get_str(vm, st, "hash")
+			if (hs as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_str(hs)
 		elseif nid == NAT_URL_SET_HASH then
+			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
-			if (s as u64) == 0 then return core.VAL_EXCEPTION end
+			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_str(vm, s)
 			if s.len == 0 or (s.len == 1 and core.str_code_unit(s, 0) == 0x23) then
-				_state_set_str(vm, st, "hash", core.str_new_latin1(vm, "" as *const u8, 0))
+				local eps = jstr.str_empty(vm)
+				if (eps as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				core.gc_root_push_str(vm, eps)
+				_state_set_str(vm, st, "hash", eps)
 			elseif core.str_code_unit(s, 0) == 0x23 then
 				_state_set_str(vm, st, "hash", s)
 			else
-				local mark = core.gc_root_mark(vm)
-				core.gc_root_push_str(vm, s)
 				local h = core.str_new_latin1(vm, "#", 1)
+				if (h as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				core.gc_root_push_str(vm, h)
 				local full = jstr.str_concat(vm, h, s)
+				if (full as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				core.gc_root_push_str(vm, full)
 				_state_set_str(vm, st, "hash", full)
-				core.gc_root_restore(vm, mark)
 			end
+			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
 		end
 	end
@@ -2742,14 +3209,20 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, sp)
 		local list = _usp_get_list(vm, sp)
+		core.gc_root_push_obj(vm, list)
 		local init = argv[0]
+		core.gc_root_push(vm, init)
 		if core.val_is_obj(init) then
 			local io = core.val_as_obj(init)
 			if io.gc.aux == core.CLS_URL_PARAMS then
 				local src = _usp_get_list(vm, io)
+				core.gc_root_push_obj(vm, src)
 				local i: u32 = 0
 				while i + 1 < src.array_length do
-					_usp_push_pair(vm, list, core.val_as_str(src.elems[i as u64]), core.val_as_str(src.elems[(i + 1) as u64]))
+					if not _usp_push_pair(vm, list, core.val_as_str(src.elems[i as u64]), core.val_as_str(src.elems[(i + 1) as u64])) then
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
 					i += 2
 				end
 			else
@@ -2758,6 +3231,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 				local it_fn = obj.obj_get(vm, io, sym_it, init)
 				if it_fn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 				if obj.val_is_callable(it_fn) then
+					core.gc_root_push(vm, it_fn)
 					local iter = core.vm_call(vm, it_fn, init, 0 as *u64, 0)
 					if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 					core.gc_root_push(vm, iter)
@@ -2765,34 +3239,62 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 					if next_fn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 					core.gc_root_push(vm, next_fn)
 					while true do
+						local lmark = core.gc_root_mark(vm)
 						local step = core.vm_call(vm, next_fn, iter, 0 as *u64, 0)
 						if step == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+						core.gc_root_push(vm, step)
 						local done = obj.val_get_prop(vm, step, core.val_from_str(core.str_intern_cstr(vm, "done")))
-						if obj.val_to_boolean(done) then break end
+						if done == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+						if obj.val_to_boolean(done) then
+							core.gc_root_restore(vm, lmark)
+							break
+						end
 						local pair = obj.val_get_prop(vm, step, core.val_from_str(core.str_intern_cstr(vm, "value")))
+						if pair == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 						if not core.val_is_obj(pair) then
 							core.gc_root_restore(vm, mark)
 							return obj.throw_type_error(vm, "URLSearchParams sequence item must be a [key, value] pair")
 						end
+						core.gc_root_push(vm, pair)
 						local po = core.val_as_obj(pair)
 						local lv = obj.obj_get(vm, po, core.val_from_str(core.str_intern_cstr(vm, "length")), pair)
+						if lv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 						local plen, ok_l = obj.val_to_uint32(vm, lv)
-						if not ok_l or plen ~= 2 then
+						if not ok_l then
+							core.gc_root_restore(vm, mark)
+							return core.VAL_EXCEPTION
+						end
+						if plen ~= 2 then
 							core.gc_root_restore(vm, mark)
 							return obj.throw_type_error(vm, "URLSearchParams sequence item must have length 2")
 						end
 						local kv = obj.obj_get(vm, po, core.val_from_str(core.str_intern_cstr(vm, "0")), pair)
+						if kv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+						core.gc_root_push(vm, kv)
 						local vv = obj.obj_get(vm, po, core.val_from_str(core.str_intern_cstr(vm, "1")), pair)
+						if vv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+						core.gc_root_push(vm, vv)
 						local ks = obj.val_to_string(vm, kv)
+						if (ks as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+						core.gc_root_push_str(vm, ks)
 						local vs = obj.val_to_string(vm, vv)
-						if (ks as u64) == 0 or (vs as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-						_usp_push_pair(vm, list, ks, vs)
+						if (vs as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+						core.gc_root_push_str(vm, vs)
+						if not _usp_push_pair(vm, list, ks, vs) then
+							core.gc_root_restore(vm, mark)
+							return core.VAL_EXCEPTION
+						end
+						core.gc_root_restore(vm, lmark)
 					end
 				else
 					// Plain record object
 					local klen: u32 = 0
 					local keys = obj.obj_own_keys(vm, io, true, false, &klen)
 					for i in 0 ..< (klen as u64) do
+						core.gc_root_push(vm, keys[i])
+					end
+					for i in 0 ..< (klen as u64) do
+						local lmark = core.gc_root_mark(vm)
 						local k = keys[i]
 						local vv = obj.obj_get(vm, io, k, init)
 						if vv == core.VAL_EXCEPTION then
@@ -2800,14 +3302,27 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 							core.gc_root_restore(vm, mark)
 							return core.VAL_EXCEPTION
 						end
+						core.gc_root_push(vm, vv)
 						local ks = obj.val_to_string(vm, k)
-						local vs = obj.val_to_string(vm, vv)
-						if (ks as u64) == 0 or (vs as u64) == 0 then
+						if (ks as u64) == 0 then
 							core.raw_free(vm, keys as *u8)
 							core.gc_root_restore(vm, mark)
 							return core.VAL_EXCEPTION
 						end
-						_usp_push_pair(vm, list, ks, vs)
+						core.gc_root_push_str(vm, ks)
+						local vs = obj.val_to_string(vm, vv)
+						if (vs as u64) == 0 then
+							core.raw_free(vm, keys as *u8)
+							core.gc_root_restore(vm, mark)
+							return core.VAL_EXCEPTION
+						end
+						core.gc_root_push_str(vm, vs)
+						if not _usp_push_pair(vm, list, ks, vs) then
+							core.raw_free(vm, keys as *u8)
+							core.gc_root_restore(vm, mark)
+							return core.VAL_EXCEPTION
+						end
+						core.gc_root_restore(vm, lmark)
 					end
 					core.raw_free(vm, keys as *u8)
 				end
@@ -2815,7 +3330,11 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		else
 			local s = obj.val_to_string(vm, init)
 			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-			_usp_parse_into(vm, list, s)
+			core.gc_root_push_str(vm, s)
+			if not _usp_parse_into(vm, list, s) then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(sp)
@@ -3104,24 +3623,31 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		end
 		return core.VAL_UNDEFINED
 	elseif nid == NAT_CONSOLE_TIME then
+		local mark = core.gc_root_mark(vm)
 		local lbl = core.str_intern_cstr(vm, "default")
 		if argc >= 1 and argv[0] ~= core.VAL_UNDEFINED then
 			lbl = obj.val_to_string(vm, argv[0])
-			if (lbl as u64) == 0 then return core.VAL_EXCEPTION end
 		end
+		if (lbl as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_str(vm, lbl)
 		local bag = _console_get_bag(vm, "timers")
 		if (bag as u64) ~= 0 then
+			core.gc_root_push_obj(vm, bag)
 			obj.obj_define_data(vm, bag, core.val_from_str(lbl), core.val_from_i64(core.vm_now_ms(vm)), core.ATTR_WEC)
 		end
+		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 	elseif nid == NAT_CONSOLE_TIME_END then
+		local mark = core.gc_root_mark(vm)
 		local lbl = core.str_intern_cstr(vm, "default")
 		if argc >= 1 and argv[0] ~= core.VAL_UNDEFINED then
 			lbl = obj.val_to_string(vm, argv[0])
-			if (lbl as u64) == 0 then return core.VAL_EXCEPTION end
 		end
+		if (lbl as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_str(vm, lbl)
 		local bag = _console_get_bag(vm, "timers")
 		if (bag as u64) ~= 0 then
+			core.gc_root_push_obj(vm, bag)
 			local k = core.val_from_str(lbl)
 			local sv = obj.obj_get(vm, bag, k, core.val_from_obj(bag))
 			if sv ~= core.VAL_UNDEFINED and core.val_is_number(sv) then
@@ -3135,15 +3661,19 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 				core.vm_write_out(vm, "ms\n", 3)
 			end
 		end
+		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 	elseif nid == NAT_CONSOLE_COUNT then
+		local mark = core.gc_root_mark(vm)
 		local lbl = core.str_intern_cstr(vm, "default")
 		if argc >= 1 and argv[0] ~= core.VAL_UNDEFINED then
 			lbl = obj.val_to_string(vm, argv[0])
-			if (lbl as u64) == 0 then return core.VAL_EXCEPTION end
 		end
+		if (lbl as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_str(vm, lbl)
 		local bag = _console_get_bag(vm, "counts")
 		if (bag as u64) ~= 0 then
+			core.gc_root_push_obj(vm, bag)
 			local k = core.val_from_str(lbl)
 			local cv = obj.obj_get(vm, bag, k, core.val_from_obj(bag))
 			local n: i64 = 1
@@ -3157,17 +3687,22 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			local nl: u8 = 0x0A
 			core.vm_write_out(vm, &nl as *const u8, 1)
 		end
+		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 	elseif nid == NAT_CONSOLE_COUNT_RESET then
+		local mark = core.gc_root_mark(vm)
 		local lbl = core.str_intern_cstr(vm, "default")
 		if argc >= 1 and argv[0] ~= core.VAL_UNDEFINED then
 			lbl = obj.val_to_string(vm, argv[0])
-			if (lbl as u64) == 0 then return core.VAL_EXCEPTION end
 		end
+		if (lbl as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_str(vm, lbl)
 		local bag = _console_get_bag(vm, "counts")
 		if (bag as u64) ~= 0 then
+			core.gc_root_push_obj(vm, bag)
 			local _, _ = obj.obj_delete(vm, bag, core.val_from_str(lbl), false)
 		end
+		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 	elseif nid == NAT_CONSOLE_DIR then
 		_console_write_args(vm, argv, 0, argc)

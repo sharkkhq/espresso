@@ -163,6 +163,7 @@ export const OP_PRIV_DEF:          u8 = 147 // u8 kind (0=field,1=method,2=get,3
 export const OP_PRIV_GET:          u8 = 148 // obj, sym -> val
 export const OP_PRIV_SET:          u8 = 149 // obj, sym, val -> val
 export const OP_PRIV_IN:           u8 = 150 // sym, obj -> bool
+export const OP_POP_COMP:          u8 = 151 // pop 1 abandoned CompletionRec when abruptly exiting a finally body
 
 // ---- Variable Bind Flags ----
 export const BIND_CONST: u8 = 1
@@ -185,7 +186,7 @@ const assert(sizeof(JumpPatch) == 12)
 struct LoopCtx
 	label:      *core.JsString
 	env_depth:  u32
-	stack_base: u32
+	fin_depth:  u32
 	is_switch:  u8
 	has_iter:   u8
 	pad0:       u16
@@ -213,6 +214,7 @@ struct CompState
 	err_msg:     *const u8
 	env_depth:   u32
 	try_depth:   u32
+	fin_depth:   u32
 	cur_label:   *core.JsString
 
 	loops:       *LoopCtx
@@ -417,6 +419,7 @@ function _loop_push(cs: *CompState, label: *core.JsString, is_switch: u8, has_it
 	local idx = cs.loop_len
 	cs.loops[idx as u64].label = label
 	cs.loops[idx as u64].env_depth = cs.env_depth
+	cs.loops[idx as u64].fin_depth = cs.fin_depth
 	cs.loops[idx as u64].is_switch = is_switch
 	cs.loops[idx as u64].has_iter = has_iter
 	cs.loops[idx as u64].try_depth = cs.try_depth
@@ -998,6 +1001,8 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 		end
 	end
 	if (cproto as u64) ~= 0 then
+		local cmark = core.gc_root_mark(cs.vm)
+		core.gc_root_push(cs.vm, core.TAG_INTERNAL | ((cproto as u64) & core.PTR_MASK))
 		cproto.flags |= core.PROTO_CLASS_CTOR
 		if has_super ~= 0 then
 			cproto.flags |= core.PROTO_DERIVED_CTOR
@@ -1013,6 +1018,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 			end
 		end
 		local pc = _add_const(cs, core.TAG_INTERNAL | ((cproto as u64) & core.PTR_MASK))
+		core.gc_root_restore(cs.vm, cmark)
 		_emit_u8(cs, OP_CLOSURE)
 		_emit_u32(cs, pc)
 	else
@@ -2402,11 +2408,13 @@ function _compile_stmt(cs: *CompState, id: u32)
 		local lidx = _loop_push(cs, lbl, 0, 1)
 		cs.loop_stack_depth += 1
 		cs.try_depth += 1
-		local cont_pc = cs.proto.code_len
+		local step_pc = cs.proto.code_len
 		local jexit: u32 = 0
+		local try_start: u32 = 0
 		if k == par.AST_FOR_IN then
 			_emit_u8(cs, OP_FOR_IN_NEXT) // enum, key, has_more
 			jexit = _emit_jmp(cs, OP_JMP_FALSE)
+			try_start = cs.proto.code_len
 		else
 			if (nd.flags & par.AST_FLAG_AWAIT) ~= 0 then
 				_emit_u8(cs, OP_ITER_NEXT_RAW)    // iter, step_or_promise
@@ -2416,6 +2424,8 @@ function _compile_stmt(cs: *CompState, id: u32)
 				_emit_u8(cs, OP_ITER_NEXT) // iter, val, done
 			end
 			jexit = _emit_jmp(cs, OP_JMP_TRUE)
+			// Abrupt-close handler starts AFTER iterator.next() so a throw from next() does NOT call return()!
+			try_start = cs.proto.code_len
 			if (nd.flags & par.AST_FLAG_AWAIT) ~= 0 then
 				_emit_u8(cs, OP_AWAIT) // AsyncFromSyncIterator: await yielded value when done == false
 			end
@@ -2447,8 +2457,10 @@ function _compile_stmt(cs: *CompState, id: u32)
 			cs.env_depth -= 1
 			_emit_u8(cs, OP_POP_ENV)
 		end
+		// Continue trampoline INSIDE [try_start, loop_try_end) so `continue` does NOT close the iterator!
+		local cont_tramp = cs.proto.code_len
 		local jback = _emit_jmp(cs, OP_JMP)
-		_patch_jmp_to(cs, jback, cont_pc)
+		_patch_jmp_to(cs, jback, step_pc)
 		local loop_try_end = cs.proto.code_len
 		// Normal exit (done == true / no more keys): pop val + iter without calling it.return()
 		_patch_jmp_here(cs, jexit)
@@ -2462,13 +2474,17 @@ function _compile_stmt(cs: *CompState, id: u32)
 		else
 			_emit_u8(cs, OP_ITER_CLOSE_ABRUPT)
 		end
+		local fin_end = cs.proto.code_len
 		_emit_u8(cs, OP_FINALLY_END)
 		local break_pc = cs.proto.code_len
 		_patch_jmp_here(cs, j_done)
-		_add_handler(cs, cont_pc, loop_try_end, 0, fin_pc, cs.env_depth)
+		_add_handler(cs, try_start, loop_try_end, 0, fin_pc, cs.env_depth)
+		if k == par.AST_FOR_OF then
+			_add_handler(cs, fin_pc, fin_end, 0, 0, cs.env_depth)
+		end
 		cs.try_depth -= 1
 		cs.loop_stack_depth -= 1
-		_resolve_loop_patches(cs, lidx, cont_pc, break_pc)
+		_resolve_loop_patches(cs, lidx, cont_tramp, break_pc)
 		cs.loop_len -= 1
 		return
 	elseif k == par.AST_SWITCH then
@@ -2568,6 +2584,7 @@ function _compile_stmt(cs: *CompState, id: u32)
 		end
 
 		local fin_pc: u32 = 0
+		local fin_end: u32 = 0
 		if has_fin then
 			// Normal fallthrough from try/catch pushes NORMAL completion then executes finally
 			local normal_fin = cs.proto.code_len
@@ -2577,7 +2594,10 @@ function _compile_stmt(cs: *CompState, id: u32)
 			end
 			_emit_u8(cs, OP_ENTER_FINALLY)
 			fin_pc = cs.proto.code_len
+			cs.fin_depth += 1
 			_compile_stmt(cs, nd.d)
+			cs.fin_depth -= 1
+			fin_end = cs.proto.code_len
 			_emit_u8(cs, OP_FINALLY_END)
 		else
 			_patch_jmp_here(cs, j_after_try)
@@ -2587,6 +2607,10 @@ function _compile_stmt(cs: *CompState, id: u32)
 		_add_handler(cs, try_start, try_end, catch_pc, fin_pc, cs.env_depth)
 		if has_catch and has_fin then
 			_add_handler(cs, catch_pc, j_after_catch, 0, fin_pc, cs.env_depth)
+		end
+		if has_fin then
+			// Finally-body range marker (catch_pc == 0, finally_pc == 0) for exception unwinding comp_stack cleanup
+			_add_handler(cs, fin_pc, fin_end, 0, 0, cs.env_depth)
 		end
 		return
 	elseif k == par.AST_THROW then
@@ -2598,6 +2622,9 @@ function _compile_stmt(cs: *CompState, id: u32)
 			_compile_expr(cs, nd.a)
 		else
 			_emit_u8(cs, OP_UNDEF)
+		end
+		for _fi in 0 ..< (cs.fin_depth as u64) do
+			_emit_u8(cs, OP_POP_COMP)
 		end
 		_emit_u8(cs, OP_RETURN)
 		return
@@ -2627,6 +2654,11 @@ function _compile_stmt(cs: *CompState, id: u32)
 			return
 		end
 		local tlc = &cs.loops[target as u64]
+		if cs.fin_depth > tlc.fin_depth then
+			for _fi in 0 ..< ((cs.fin_depth - tlc.fin_depth) as u64) do
+				_emit_u8(cs, OP_POP_COMP)
+			end
+		end
 		if cs.try_depth > tlc.try_depth then
 			local jp = _emit_jmp(cs, OP_JMP_FINALLY)
 			_emit_u32(cs, tlc.env_depth)

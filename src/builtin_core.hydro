@@ -883,30 +883,42 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		core.gc_root_push(vm, iter)
 		local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
+		core.gc_root_push(vm, k_next)
 		local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
+		core.gc_root_push(vm, k_done)
 		local k_val  = core.val_from_str(core.str_intern_cstr(vm, "value"))
+		core.gc_root_push(vm, k_val)
 		local k_0    = core.val_from_str(core.str_intern_cstr(vm, "0"))
+		core.gc_root_push(vm, k_0)
 		local k_1    = core.val_from_str(core.str_intern_cstr(vm, "1"))
+		core.gc_root_push(vm, k_1)
 		while true do
+			local lmark = core.gc_root_mark(vm)
 			local nfn = obj.val_get_prop(vm, iter, k_next)
 			if nfn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			local step = core.vm_call(vm, nfn, iter, 0 as *u64, 0)
 			if step == core.VAL_EXCEPTION or not core.val_is_obj(step) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, step)
 			local done = obj.obj_get(vm, core.val_as_obj(step), k_done, step)
 			if done == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-			if obj.val_to_boolean(done) then break end
+			if obj.val_to_boolean(done) then core.gc_root_restore(vm, lmark); break end
 			local entry = obj.obj_get(vm, core.val_as_obj(step), k_val, step)
 			if entry == core.VAL_EXCEPTION or not core.val_is_obj(entry) then
 				if entry ~= core.VAL_EXCEPTION then obj.throw_type_error(vm, "Iterator value is not an entry object") end
 				core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
 			end
+			core.gc_root_push(vm, entry)
 			local ek_raw = obj.obj_get(vm, core.val_as_obj(entry), k_0, entry)
 			if ek_raw == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, ek_raw)
 			local ev = obj.obj_get(vm, core.val_as_obj(entry), k_1, entry)
 			if ev == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, ev)
 			local ek = obj.val_to_prop_key(vm, ek_raw)
 			if ek == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, ek)
 			obj.obj_define_data(vm, res, ek, ev, core.ATTR_WEC)
+			core.gc_root_restore(vm, lmark)
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(res)
@@ -937,26 +949,34 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		core.gc_root_push(vm, iter)
 		local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
+		core.gc_root_push(vm, k_next)
 		local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
+		core.gc_root_push(vm, k_done)
 		local k_val  = core.val_from_str(core.str_intern_cstr(vm, "value"))
+		core.gc_root_push(vm, k_val)
 		local idx: i64 = 0
 		while true do
+			local lmark = core.gc_root_mark(vm)
 			local nfn = obj.val_get_prop(vm, iter, k_next)
 			if nfn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			local step = core.vm_call(vm, nfn, iter, 0 as *u64, 0)
 			if step == core.VAL_EXCEPTION or not core.val_is_obj(step) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, step)
 			local done = obj.obj_get(vm, core.val_as_obj(step), k_done, step)
 			if done == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-			if obj.val_to_boolean(done) then break end
+			if obj.val_to_boolean(done) then core.gc_root_restore(vm, lmark); break end
 			local item = obj.obj_get(vm, core.val_as_obj(step), k_val, step)
 			if item == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, item)
 			local cargs: [2]u64
 			cargs[0] = item
 			cargs[1] = core.val_from_i64(idx)
 			local gk_raw = core.vm_call(vm, cb, core.VAL_UNDEFINED, &cargs[0], 2)
 			if gk_raw == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, gk_raw)
 			local gk = obj.val_to_prop_key(vm, gk_raw)
 			if gk == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push(vm, gk)
 			local existing = obj.obj_get(vm, res, gk, core.val_from_obj(res))
 			local grp = 0 as *core.JsObject
 			if core.val_is_obj(existing) then
@@ -964,10 +984,13 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			else
 				grp = obj.arr_new(vm, 0)
 				if (grp as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				core.gc_root_push_obj(vm, grp)
 				obj.obj_define_data(vm, res, gk, core.val_from_obj(grp), core.ATTR_WEC)
 			end
 			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, grp.array_length as i32)))
+			core.gc_root_push(vm, ik)
 			obj.obj_define_data(vm, grp, ik, item, core.ATTR_WEC)
+			core.gc_root_restore(vm, lmark)
 			idx += 1
 		end
 		core.gc_root_restore(vm, mark)

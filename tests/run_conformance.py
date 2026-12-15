@@ -1694,6 +1694,188 @@ const u2 = crypto.randomUUID();
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 console.log(uuidRe.test(u1), uuidRe.test(u2), u1 !== u2);
 """),
+    ("audit_web_rab_and_clone", r"""
+// 1. Resizable ArrayBuffer shrunk views: TextDecoder, TextEncoder.encodeInto, crypto.getRandomValues, structuredClone
+const rab = new ArrayBuffer(16, { maxByteLength: 32 });
+const u8 = new Uint8Array(rab, 4, 8);
+for (let i = 0; i < 8; i++) u8[i] = 65 + i;
+const td = new TextDecoder();
+console.log(td.decode(u8));
+rab.resize(6); // u8 (offset 4, len 8 -> end 12 > 6) is now OOB!
+console.log("td_oob", JSON.stringify(td.decode(u8)));
+const encRes = new TextEncoder().encodeInto("hi", u8);
+console.log("enc_oob", encRes.read, encRes.written);
+let crErr = false;
+try { crypto.getRandomValues(u8); } catch (e) { crErr = true; }
+console.log("crypto_oob", crErr);
+let scErr = false;
+try { structuredClone(u8); } catch (e) { scErr = true; }
+console.log("clone_oob", scErr);
+
+// 2. URL & URLSearchParams GC stress
+const sp = new URLSearchParams("b=2&a=1&c=3");
+for (let i = 0; i < 120; i++) {
+  sp.append("k" + i, "v" + i);
+  const tmp = { x: "pad_" + i, arr: [i, i + 1, i + 2] };
+  if (i % 10 === 0) sp.delete("k" + (i - 5));
+}
+sp.sort();
+console.log(sp.get("a"), sp.get("b"), sp.get("c"), sp.has("k119"));
+
+// 3. structuredClone GC stress + getter mutation on Map/Set/Object
+const srcMap = new Map([[{ k: 1 }, [1, 2, 3]], [{ k: 2 }, { nested: "ok" }]]);
+const srcSet = new Set(["x", "y", { z: 9 }]);
+const mutObj = {
+  get a() {
+    for (let i = 0; i < 40; i++) ({ g: "gc_" + i });
+    this.extra = 99;
+    return "val_a";
+  },
+  m: srcMap,
+  s: srcSet,
+};
+const cloned = structuredClone(mutObj);
+console.log(cloned.a, cloned.m instanceof Map, cloned.m.size, cloned.s instanceof Set, cloned.s.size);
+"""),
+    ("audit_vm_gc_and_semantics", r"""
+// 1. Proxy apply/construct & bound function GC stress
+function targetFn(a, b, c) {
+  return this.tag + ":" + a.v + ":" + b.v + ":" + c.v;
+}
+const pfn = new Proxy(targetFn, {
+  apply(t, thisArg, args) {
+    for (let i = 0; i < 60; i++) ({ junk: "p_" + i });
+    return t.apply(thisArg, args);
+  },
+});
+const bfn = pfn.bind({ tag: "B" }, { v: "x" });
+let pRes = "";
+for (let i = 0; i < 40; i++) {
+  pRes = bfn({ v: "y" + i }, { v: "z" + i });
+}
+console.log(pRes);
+
+// 2. for-of: throw in next() must NOT call return(); continue must NOT call return(); break/body throw MUST call return()
+function makeIter(mode) {
+  let retCalled = 0;
+  let step = 0;
+  return {
+    get retCalled() { return retCalled; },
+    [Symbol.iterator]() {
+      return {
+        next() {
+          step++;
+          if (mode === "next_throw" && step === 2) throw new Error("boom_next");
+          if (step > 3) return { value: undefined, done: true };
+          return { value: step, done: false };
+        },
+        return() {
+          retCalled++;
+          return { value: undefined, done: true };
+        },
+      };
+    },
+  };
+}
+const it1 = makeIter("next_throw");
+let e1 = "";
+try { for (const x of it1) {} } catch (e) { e1 = e.message; }
+console.log("next_throw", e1, it1.retCalled);
+
+const it2 = makeIter("ok");
+let sum2 = 0;
+for (const x of it2) { if (x === 2) continue; sum2 += x; }
+console.log("continue", sum2, it2.retCalled);
+
+const it3 = makeIter("ok");
+for (const x of it3) { if (x === 2) break; }
+console.log("break", it3.retCalled);
+
+const it4 = makeIter("ok");
+let e4 = "";
+try { for (const x of it4) { if (x === 2) throw new Error("boom_body"); } } catch (e) { e4 = e.message; }
+console.log("body_throw", e4, it4.retCalled);
+
+// 3. Non-object iterator result throws TypeError across for-of, array spread, destructuring rest, yield*
+const badIt = { [Symbol.iterator]() { return { next() { return 42; } }; } };
+const badErrs = [];
+try { for (const x of badIt) {} } catch (e) { badErrs.push(e.name); }
+try { [...badIt]; } catch (e) { badErrs.push(e.name); }
+try { const [...r] = badIt; } catch (e) { badErrs.push(e.name); }
+try { function* g() { yield* badIt; } g().next(); } catch (e) { badErrs.push(e.name); }
+console.log("bad_iter", badErrs.join(","));
+
+// 4. Derived constructor super.x TDZ check before super()
+class Base {
+  constructor(a, b) { this.a = a; this.b = b; }
+  greet() { return "hi"; }
+}
+class BadGet extends Base {
+  constructor() { const v = super.greet; super(1, 2); }
+}
+class BadSet extends Base {
+  constructor() { super.x = 1; super(1, 2); }
+}
+class GoodDerived extends Base {
+  constructor(...args) { super(...args); }
+  test() { return super.greet() + ":" + this.a + ":" + this.b; }
+}
+let sgErr = "", ssErr = "";
+try { new BadGet(); } catch (e) { sgErr = e.name; }
+try { new BadSet(); } catch (e) { ssErr = e.name; }
+console.log("super_tdz", sgErr, ssErr, new GoodDerived("p", "q").test());
+
+// 5. Abrupt exit out of finally (break / continue / return / throw) loop stress (no comp_stack leak!)
+let finSum = 0;
+for (let i = 0; i < 1500; i++) {
+  try {
+    finSum += 1;
+  } finally {
+    continue;
+  }
+}
+let finThrow = 0;
+for (let i = 0; i < 1500; i++) {
+  try {
+    try {
+      finThrow += 1;
+    } finally {
+      throw 1;
+    }
+  } catch (e) {}
+}
+function finRet(n) {
+  try {
+    try { return -1; } finally { return n; }
+  } finally {
+    // normal exit
+  }
+}
+console.log("fin_stress", finSum, finThrow, finRet(77));
+"""),
+    ("audit_regex_conformance", r"""
+// 1. Character class range case-folding (no endpoint-folding false positives!)
+console.log("cc_ci", /[0-Z]/ui.test("_"), /[0-Z]/ui.test("a"), /[0-Z]/i.test("_"), /[A-Z]/i.test("z"), /[0-Z]/ui.test("Z"));
+
+// 2. Lookbehind anchors ($ and \b use full input, not sliced prefix!)
+console.log("lb_anchor", /(?<=a$)b/.test("ab"), /(?<=a\b)b/.test("ab"), /(?<=a)b/.test("ab"), /(?<!a$)b/.test("ab"));
+
+// 3. \u{...} brace escape gating (non-/u vs /u) and invalid /u syntax errors
+console.log("u_non_u", /\u{3}/.test("uuu"), /\u{61}/u.test("a"));
+const badU = ["\\u{xyz}", "\\u{}", "\\u{110000}", "\\u{61"];
+const badURes = badU.map(p => {
+  try { new RegExp(p, "u"); return "OK"; } catch (e) { return e.name; }
+});
+console.log("u_errs", badURes.join(","));
+
+// 4. Named capture groups & backrefs
+const m = /(?<first>\w+)-(?<second>\w+)-\k<first>/.exec("foo-bar-foo");
+console.log("named", m ? (m.groups.first + ":" + m.groups.second) : "null");
+
+// 5. /u backreference must not split surrogate pairs
+console.log("u_backref_split", /(\uD83D)\1/u.exec("\uD83D\uD83D\uDE00") === null);
+console.log("u_backref_pair", /(\uD83D\uDE00)\1/u.test("\uD83D\uDE00\uD83D\uDE00"));
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

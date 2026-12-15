@@ -1610,7 +1610,9 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			core.gc_root_push(vm, iter)
 			core.gc_root_push(vm, next_fn)
 			local k0 = core.val_from_str(core.str_intern_cstr(vm, "0"))
+			core.gc_root_push(vm, k0)
 			local k1 = core.val_from_str(core.str_intern_cstr(vm, "1"))
+			core.gc_root_push(vm, k1)
 			while true do
 				local item, status = _iter_step(vm, iter, next_fn)
 				if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -2237,7 +2239,9 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			core.gc_root_push(vm, iter)
 			core.gc_root_push(vm, next_fn)
 			local k0 = core.val_from_str(core.str_intern_cstr(vm, "0"))
+			core.gc_root_push(vm, k0)
 			local k1 = core.val_from_str(core.str_intern_cstr(vm, "1"))
+			core.gc_root_push(vm, k1)
 			while true do
 				local item, status = _iter_step(vm, iter, next_fn)
 				if status < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end

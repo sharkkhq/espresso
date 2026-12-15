@@ -7248,7 +7248,10 @@ dispatch_builtin_coll:
             t0 := r0
             mem64[stack + frame.l13] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_8119
+            a1 = mem64[stack + frame.l13]
+            invoke core.gc_root_push
+            a0 := r_s0
+            addr.near @t0, _hstr_8125
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -7256,6 +7259,9 @@ dispatch_builtin_coll:
             invoke core.val_from_str
             t0 := r0
             mem64[stack + frame.l14] = t0
+            a0 := r_s0
+            a1 = mem64[stack + frame.l14]
+            invoke core.gc_root_push
             .L118:
             a0 := r_s0
             a1 = mem64[stack + frame.l11]
@@ -7285,7 +7291,7 @@ dispatch_builtin_coll:
                 goto .L120
             end
             a0 := r_s0
-            addr.near @t0, _hstr_8161
+            addr.near @t0, _hstr_8173
             a1 := t0
             invoke obj.throw_type_error
             t0 := r0
@@ -7427,7 +7433,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 14
-            addr.near @t0, _hstr_8334
+            addr.near @t0, _hstr_8346
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l23] = r1
@@ -7472,7 +7478,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 14
-            addr.near @t0, _hstr_8382
+            addr.near @t0, _hstr_8394
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l25] = r0
@@ -7522,7 +7528,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 14
-            addr.near @t0, _hstr_8428
+            addr.near @t0, _hstr_8440
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l27] = r1
@@ -7558,7 +7564,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 14
-            addr.near @t0, _hstr_8465
+            addr.near @t0, _hstr_8477
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l28] = r1
@@ -7587,7 +7593,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 14
-            addr.near @t0, _hstr_8500
+            addr.near @t0, _hstr_8512
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l29] = r1
@@ -7607,7 +7613,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 14
-            addr.near @t0, _hstr_8530
+            addr.near @t0, _hstr_8542
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l30] = r1
@@ -7627,7 +7633,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 14
-            addr.near @t0, _hstr_8561
+            addr.near @t0, _hstr_8573
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l31] = r0
@@ -7651,7 +7657,7 @@ dispatch_builtin_coll:
                 goto .L122
             end
             a0 := r_s0
-            addr.near @t0, _hstr_8590
+            addr.near @t0, _hstr_8602
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -7795,7 +7801,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 14
-            addr.near @t0, _hstr_8730
+            addr.near @t0, _hstr_8742
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l39] = r0
@@ -7841,7 +7847,7 @@ dispatch_builtin_coll:
             end
             .L129:
             a0 := r_s0
-            addr.near @t0, _hstr_8793
+            addr.near @t0, _hstr_8805
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8061,7 +8067,7 @@ dispatch_builtin_coll:
                 goto .L134
             end
             a0 := r_s0
-            addr.near @t0, _hstr_9014
+            addr.near @t0, _hstr_9026
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8335,7 +8341,7 @@ dispatch_builtin_coll:
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_9366
+            addr.near @t0, _hstr_9378
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8382,7 +8388,7 @@ dispatch_builtin_coll:
             t0 = mem64[stack + frame.l68]
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_9427
+            addr.near @t0, _hstr_9439
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -8420,7 +8426,7 @@ dispatch_builtin_coll:
             a1 = mem64[stack + frame.l67]
             invoke core.gc_root_restore
             a0 := r_s0
-            addr.near @t0, _hstr_9466
+            addr.near @t0, _hstr_9478
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8516,7 +8522,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_9593
+            addr.near @t0, _hstr_9605
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l77] = r0
@@ -8558,7 +8564,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_9639
+            addr.near @t0, _hstr_9651
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l80] = r1
@@ -8594,7 +8600,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_9676
+            addr.near @t0, _hstr_9688
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l81] = r1
@@ -8623,7 +8629,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_9711
+            addr.near @t0, _hstr_9723
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l82] = r1
@@ -8643,7 +8649,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_9741
+            addr.near @t0, _hstr_9753
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l83] = r1
@@ -8663,7 +8669,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_9772
+            addr.near @t0, _hstr_9784
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l84] = r0
@@ -8687,7 +8693,7 @@ dispatch_builtin_coll:
                 goto .L143
             end
             a0 := r_s0
-            addr.near @t0, _hstr_9801
+            addr.near @t0, _hstr_9813
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -8828,7 +8834,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_9937
+            addr.near @t0, _hstr_9949
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l92] = r0
@@ -8869,7 +8875,7 @@ dispatch_builtin_coll:
             end
             .L150:
             a0 := r_s0
-            addr.near @t0, _hstr_9992
+            addr.near @t0, _hstr_10004
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -9050,7 +9056,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_10171
+            addr.near @t0, _hstr_10183
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l103] = r0
@@ -9196,7 +9202,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_10364
+            addr.near @t0, _hstr_10376
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l114] = r0
@@ -9465,7 +9471,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_10675
+            addr.near @t0, _hstr_10687
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l128] = r0
@@ -9689,7 +9695,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_10941
+            addr.near @t0, _hstr_10953
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l141] = r0
@@ -9867,7 +9873,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_11162
+            addr.near @t0, _hstr_11174
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l153] = r0
@@ -10022,7 +10028,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_11328
+            addr.near @t0, _hstr_11340
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l160] = r0
@@ -10176,7 +10182,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 15
-            addr.near @t0, _hstr_11517
+            addr.near @t0, _hstr_11529
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l168] = r0
@@ -10407,7 +10413,7 @@ dispatch_builtin_coll:
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_11786
+            addr.near @t0, _hstr_11798
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -10478,7 +10484,7 @@ dispatch_builtin_coll:
             t0 = mem64[stack + frame.l180]
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_11881
+            addr.near @t0, _hstr_11893
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -10516,7 +10522,7 @@ dispatch_builtin_coll:
             a1 = mem64[stack + frame.l179]
             invoke core.gc_root_restore
             a0 := r_s0
-            addr.near @t0, _hstr_11920
+            addr.near @t0, _hstr_11932
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -10546,7 +10552,7 @@ dispatch_builtin_coll:
             a1 = mem64[stack + frame.l185]
             invoke core.gc_root_push
             a0 := r_s0
-            addr.near @t0, _hstr_11968
+            addr.near @t0, _hstr_11980
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -10555,7 +10561,10 @@ dispatch_builtin_coll:
             t0 := r0
             mem64[stack + frame.l186] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_11977
+            a1 = mem64[stack + frame.l186]
+            invoke core.gc_root_push
+            a0 := r_s0
+            addr.near @t0, _hstr_11995
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -10563,6 +10572,9 @@ dispatch_builtin_coll:
             invoke core.val_from_str
             t0 := r0
             mem64[stack + frame.l187] = t0
+            a0 := r_s0
+            a1 = mem64[stack + frame.l187]
+            invoke core.gc_root_push
             .L205:
             a0 := r_s0
             a1 = mem64[stack + frame.l184]
@@ -10592,7 +10604,7 @@ dispatch_builtin_coll:
                 goto .L207
             end
             a0 := r_s0
-            addr.near @t0, _hstr_12019
+            addr.near @t0, _hstr_12043
             a1 := t0
             invoke obj.throw_type_error
             t0 := r0
@@ -10734,7 +10746,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 16
-            addr.near @t0, _hstr_12192
+            addr.near @t0, _hstr_12216
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l196] = r1
@@ -10788,7 +10800,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 16
-            addr.near @t0, _hstr_12251
+            addr.near @t0, _hstr_12275
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l199] = r0
@@ -10812,7 +10824,7 @@ dispatch_builtin_coll:
                 goto .L209
             end
             a0 := r_s0
-            addr.near @t0, _hstr_12279
+            addr.near @t0, _hstr_12303
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -10852,7 +10864,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 16
-            addr.near @t0, _hstr_12311
+            addr.near @t0, _hstr_12335
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l202] = r1
@@ -10897,7 +10909,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 16
-            addr.near @t0, _hstr_12359
+            addr.near @t0, _hstr_12383
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l204] = r1
@@ -10935,7 +10947,7 @@ dispatch_builtin_coll:
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_12407
+            addr.near @t0, _hstr_12431
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -11006,7 +11018,7 @@ dispatch_builtin_coll:
             t0 = mem64[stack + frame.l207]
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_12502
+            addr.near @t0, _hstr_12526
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -11044,7 +11056,7 @@ dispatch_builtin_coll:
             a1 = mem64[stack + frame.l206]
             invoke core.gc_root_restore
             a0 := r_s0
-            addr.near @t0, _hstr_12541
+            addr.near @t0, _hstr_12565
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -11140,7 +11152,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 17
-            addr.near @t0, _hstr_12668
+            addr.near @t0, _hstr_12692
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l216] = r0
@@ -11164,7 +11176,7 @@ dispatch_builtin_coll:
                 goto .L217
             end
             a0 := r_s0
-            addr.near @t0, _hstr_12696
+            addr.near @t0, _hstr_12720
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -11191,7 +11203,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 17
-            addr.near @t0, _hstr_12725
+            addr.near @t0, _hstr_12749
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l219] = r1
@@ -11236,7 +11248,7 @@ dispatch_builtin_coll:
             a0 := r_s0
             a1 := r_s4
             a2 = 17
-            addr.near @t0, _hstr_12773
+            addr.near @t0, _hstr_12797
             a3 := t0
             invoke _check_coll
             mem64[stack + frame.l221] = r1
@@ -11274,7 +11286,7 @@ dispatch_builtin_coll:
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_12821
+            addr.near @t0, _hstr_12845
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -11292,7 +11304,7 @@ dispatch_builtin_coll:
                 goto .L221
             end
             a0 := r_s0
-            addr.near @t0, _hstr_12839
+            addr.near @t0, _hstr_12863
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -11367,7 +11379,7 @@ dispatch_builtin_coll:
                 goto .L222
             end
             a0 := r_s0
-            addr.near @t0, _hstr_12949
+            addr.near @t0, _hstr_12973
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -11388,7 +11400,7 @@ dispatch_builtin_coll:
             end
             .L224:
             a0 := r_s0
-            addr.near @t0, _hstr_12975
+            addr.near @t0, _hstr_12999
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -11405,7 +11417,7 @@ dispatch_builtin_coll:
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_13000
+            addr.near @t0, _hstr_13024
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -11423,7 +11435,7 @@ dispatch_builtin_coll:
                 goto .L225
             end
             a0 := r_s0
-            addr.near @t0, _hstr_13019
+            addr.near @t0, _hstr_13043
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -11873,7 +11885,7 @@ dispatch_builtin_coll:
             end
             .L239:
             a0 := r_s0
-            addr.near @t0, _hstr_13550
+            addr.near @t0, _hstr_13574
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -11935,7 +11947,7 @@ dispatch_builtin_coll:
             t0 := r_s4
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_13623
+            addr.near @t0, _hstr_13647
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -12007,7 +12019,7 @@ dispatch_builtin_coll:
                 goto .L240
             end
             a0 := r_s0
-            addr.near @t0, _hstr_13691
+            addr.near @t0, _hstr_13715
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -12039,7 +12051,7 @@ dispatch_builtin_coll:
             if t0 ~= 0 then
             a0 := r_s0
             a1 = 467
-            addr.near @t0, _hstr_13731
+            addr.near @t0, _hstr_13755
             a2 := t0
             a3 = 1
             a4 = 0
@@ -12048,7 +12060,7 @@ dispatch_builtin_coll:
             mem64[stack + frame.l265] = t0
             a0 := r_s0
             a1 = 468
-            addr.near @t0, _hstr_13740
+            addr.near @t0, _hstr_13764
             a2 := t0
             a3 = 1
             a4 = 0
@@ -12111,7 +12123,7 @@ dispatch_builtin_coll:
             t0 := r0
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_13826
+            addr.near @t0, _hstr_13850
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -12262,7 +12274,7 @@ dispatch_builtin_coll:
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l278]
-            addr.near @t0, _hstr_14004
+            addr.near @t0, _hstr_14028
             a2 := t0
             a3 = 0
             a4 = 0
@@ -12613,10 +12625,10 @@ dispatch_builtin_coll:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l298]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_14428
+            addr.near @t0, _hstr_14452
             mem64[stack + frame.e2] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_14434
+            addr.near @t0, _hstr_14458
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -12633,7 +12645,7 @@ dispatch_builtin_coll:
             t0 := r0
             a0 := r_s0
             a1 = mem64[stack + frame.l298]
-            addr.near @t0, _hstr_14445
+            addr.near @t0, _hstr_14469
             a2 := t0
             a3 = mem64[stack + frame.l295]
             a4 = 7
@@ -12644,10 +12656,10 @@ dispatch_builtin_coll:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l298]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_14456
+            addr.near @t0, _hstr_14480
             mem64[stack + frame.e2] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_14462
+            addr.near @t0, _hstr_14486
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -12664,7 +12676,7 @@ dispatch_builtin_coll:
             t0 := r0
             a0 := r_s0
             a1 = mem64[stack + frame.l298]
-            addr.near @t0, _hstr_14473
+            addr.near @t0, _hstr_14497
             a2 := t0
             a3 = mem64[stack + frame.l295]
             a4 = 7
@@ -12720,7 +12732,7 @@ dispatch_builtin_coll:
             t0 = 7
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_14533
+            addr.near @t0, _hstr_14557
             a1 := t0
             invoke core.str_new_cstr
             t0 := r0
@@ -12736,7 +12748,7 @@ dispatch_builtin_coll:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l299]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_14547
+            addr.near @t0, _hstr_14571
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l293]
             invoke core.val_from_obj
@@ -12847,7 +12859,7 @@ dispatch_builtin_coll:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l304]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_14689
+            addr.near @t0, _hstr_14713
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l301]
             invoke core.val_from_obj
@@ -12864,7 +12876,7 @@ dispatch_builtin_coll:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l304]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_14702
+            addr.near @t0, _hstr_14726
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l302]
             invoke core.val_from_obj
@@ -12881,7 +12893,7 @@ dispatch_builtin_coll:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l304]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_14715
+            addr.near @t0, _hstr_14739
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l303]
             invoke core.val_from_obj
@@ -12943,7 +12955,7 @@ dispatch_builtin_coll:
             t0 = 1
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_14796
+            addr.near @t0, _hstr_14820
             a1 := t0
             invoke core.str_new_cstr
             t0 := r0
@@ -13020,7 +13032,7 @@ dispatch_builtin_coll:
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_14905
+            addr.near @t0, _hstr_14929
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13051,7 +13063,7 @@ dispatch_builtin_coll:
             end
             .L253:
             a0 := r_s0
-            addr.near @t0, _hstr_14936
+            addr.near @t0, _hstr_14960
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13108,7 +13120,7 @@ dispatch_builtin_coll:
             end
             .L255:
             a0 := r_s0
-            addr.near @t0, _hstr_14999
+            addr.near @t0, _hstr_15023
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13147,7 +13159,7 @@ dispatch_builtin_coll:
             invoke core.gc_root_push_obj
             a0 := r_s0
             a1 = 477
-            addr.near @t0, _hstr_15047
+            addr.near @t0, _hstr_15071
             a2 := t0
             a3 = 0
             a4 = 0
@@ -13203,7 +13215,7 @@ dispatch_builtin_coll:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l322]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_15124
+            addr.near @t0, _hstr_15148
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l319]
             invoke core.val_from_obj
@@ -13220,7 +13232,7 @@ dispatch_builtin_coll:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l322]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_15137
+            addr.near @t0, _hstr_15161
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l320]
             invoke core.val_from_obj
@@ -13312,7 +13324,7 @@ dispatch_builtin_coll:
                 goto .L257
             end
             a0 := r_s0
-            addr.near @t0, _hstr_15252
+            addr.near @t0, _hstr_15276
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13372,7 +13384,7 @@ dispatch_builtin_coll:
                 goto .L258
             end
             a0 := r_s0
-            addr.near @t0, _hstr_15317
+            addr.near @t0, _hstr_15341
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13453,7 +13465,7 @@ dispatch_builtin_coll:
                 goto .L260
             end
             a0 := r_s0
-            addr.near @t0, _hstr_15401
+            addr.near @t0, _hstr_15425
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13516,7 +13528,7 @@ dispatch_builtin_coll:
                 goto .L262
             end
             a0 := r_s0
-            addr.near @t0, _hstr_15466
+            addr.near @t0, _hstr_15490
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13581,7 +13593,7 @@ dispatch_builtin_coll:
                 goto .L264
             end
             a0 := r_s0
-            addr.near @t0, _hstr_15532
+            addr.near @t0, _hstr_15556
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13686,7 +13698,7 @@ dispatch_builtin_coll:
                 goto .L269
             end
             a0 := r_s0
-            addr.near @t0, _hstr_15646
+            addr.near @t0, _hstr_15670
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13703,7 +13715,7 @@ dispatch_builtin_coll:
                 goto .L270
             end
             a0 := r_s0
-            addr.near @t0, _hstr_15670
+            addr.near @t0, _hstr_15694
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13803,7 +13815,7 @@ dispatch_builtin_coll:
                 goto .L275
             end
             a0 := r_s0
-            addr.near @t0, _hstr_15779
+            addr.near @t0, _hstr_15803
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13873,7 +13885,7 @@ dispatch_builtin_coll:
                 goto .L277
             end
             a0 := r_s0
-            addr.near @t0, _hstr_15848
+            addr.near @t0, _hstr_15872
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13952,7 +13964,7 @@ dispatch_builtin_coll:
                 goto .L280
             end
             a0 := r_s0
-            addr.near @t0, _hstr_15929
+            addr.near @t0, _hstr_15953
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -13999,7 +14011,7 @@ dispatch_builtin_coll:
                 goto .L282
             end
             a0 := r_s0
-            addr.near @t0, _hstr_15984
+            addr.near @t0, _hstr_16008
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -14028,7 +14040,7 @@ dispatch_builtin_coll:
             mem64[stack + frame.l373] = t0
             else
             a0 := r_s0
-            addr.near @t0, _hstr_16027
+            addr.near @t0, _hstr_16051
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -14073,7 +14085,7 @@ dispatch_builtin_coll:
                 goto .L284
             end
             a0 := r_s0
-            addr.near @t0, _hstr_16074
+            addr.near @t0, _hstr_16098
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -14113,7 +14125,7 @@ dispatch_builtin_coll:
                 goto .L286
             end
             a0 := r_s0
-            addr.near @t0, _hstr_16121
+            addr.near @t0, _hstr_16145
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -14153,7 +14165,7 @@ dispatch_builtin_coll:
                 goto .L288
             end
             a0 := r_s0
-            addr.near @t0, _hstr_16168
+            addr.near @t0, _hstr_16192
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -14190,13 +14202,13 @@ dispatch_builtin_coll:
             a1 = mem64[stack + frame.l386]
             invoke core.gc_root_restore
             a0 := r_s0
-            addr.near @t0, _hstr_16222
+            addr.near @t0, _hstr_16246
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
             .L289:
             a0 := r_s0
-            addr.near @t0, _hstr_16231
+            addr.near @t0, _hstr_16255
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -14253,7 +14265,7 @@ dispatch_builtin_coll:
             a1 = mem64[stack + frame.l386]
             invoke core.gc_root_restore
             a0 := r_s0
-            addr.near @t0, _hstr_16288
+            addr.near @t0, _hstr_16312
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -14359,7 +14371,7 @@ dispatch_builtin_coll:
             a1 = mem64[stack + frame.l386]
             invoke core.gc_root_restore
             a0 := r_s0
-            addr.near @t0, _hstr_16408
+            addr.near @t0, _hstr_16432
             a1 := t0
             invoke obj.throw_type_error
             goto .ret
@@ -14889,210 +14901,210 @@ _hstr_8062:
     byte "Map.prototype.set is not callable", 0
 _hstr_8110:
     byte "0", 0
-_hstr_8119:
+_hstr_8125:
     byte "1", 0
-_hstr_8161:
+_hstr_8173:
     byte "Iterator value is not an entry object", 0
-_hstr_8334:
+_hstr_8346:
     byte "Map.prototype.get requires a Map", 0
-_hstr_8382:
+_hstr_8394:
     byte "Map.prototype.set requires a Map", 0
-_hstr_8428:
+_hstr_8440:
     byte "Map.prototype.has requires a Map", 0
-_hstr_8465:
+_hstr_8477:
     byte "Map.prototype.delete requires a Map", 0
-_hstr_8500:
+_hstr_8512:
     byte "Map.prototype.clear requires a Map", 0
-_hstr_8530:
+_hstr_8542:
     byte "get Map.prototype.size requires a Map", 0
-_hstr_8561:
+_hstr_8573:
     byte "Map.prototype.forEach requires a Map", 0
-_hstr_8590:
+_hstr_8602:
     byte "Map.prototype.forEach callback is not a function", 0
-_hstr_8730:
+_hstr_8742:
     byte "Map iterator method requires a Map", 0
-_hstr_8793:
+_hstr_8805:
     byte "Map Iterator.prototype.next requires a Map Iterator", 0
-_hstr_9014:
+_hstr_9026:
     byte "Map.groupBy callback is not a function", 0
-_hstr_9366:
+_hstr_9378:
     byte "Constructor Set requires 'new'", 0
-_hstr_9427:
+_hstr_9439:
     byte "add", 0
-_hstr_9466:
+_hstr_9478:
     byte "Set.prototype.add is not callable", 0
-_hstr_9593:
+_hstr_9605:
     byte "Set.prototype.add requires a Set", 0
-_hstr_9639:
+_hstr_9651:
     byte "Set.prototype.has requires a Set", 0
-_hstr_9676:
+_hstr_9688:
     byte "Set.prototype.delete requires a Set", 0
-_hstr_9711:
+_hstr_9723:
     byte "Set.prototype.clear requires a Set", 0
-_hstr_9741:
+_hstr_9753:
     byte "get Set.prototype.size requires a Set", 0
-_hstr_9772:
+_hstr_9784:
     byte "Set.prototype.forEach requires a Set", 0
-_hstr_9801:
+_hstr_9813:
     byte "Set.prototype.forEach callback is not a function", 0
-_hstr_9937:
+_hstr_9949:
     byte "Set iterator method requires a Set", 0
-_hstr_9992:
+_hstr_10004:
     byte "Set Iterator.prototype.next requires a Set Iterator", 0
-_hstr_10171:
+_hstr_10183:
     byte "Set.prototype.union requires a Set", 0
-_hstr_10364:
+_hstr_10376:
     byte "Set.prototype.intersection requires a Set", 0
-_hstr_10675:
+_hstr_10687:
     byte "Set.prototype.difference requires a Set", 0
-_hstr_10941:
+_hstr_10953:
     byte "Set.prototype.symmetricDifference requires a Set", 0
-_hstr_11162:
+_hstr_11174:
     byte "Set.prototype.isSubsetOf requires a Set", 0
-_hstr_11328:
+_hstr_11340:
     byte "Set.prototype.isSupersetOf requires a Set", 0
-_hstr_11517:
+_hstr_11529:
     byte "Set.prototype.isDisjointFrom requires a Set", 0
-_hstr_11786:
+_hstr_11798:
     byte "Constructor WeakMap requires 'new'", 0
-_hstr_11881:
+_hstr_11893:
     byte "set", 0
-_hstr_11920:
+_hstr_11932:
     byte "WeakMap.prototype.set is not callable", 0
-_hstr_11968:
+_hstr_11980:
     byte "0", 0
-_hstr_11977:
+_hstr_11995:
     byte "1", 0
-_hstr_12019:
+_hstr_12043:
     byte "Iterator value is not an entry object", 0
-_hstr_12192:
+_hstr_12216:
     byte "WeakMap.prototype.get requires a WeakMap", 0
-_hstr_12251:
+_hstr_12275:
     byte "WeakMap.prototype.set requires a WeakMap", 0
-_hstr_12279:
+_hstr_12303:
     byte "Invalid value used as weak map key", 0
-_hstr_12311:
+_hstr_12335:
     byte "WeakMap.prototype.has requires a WeakMap", 0
-_hstr_12359:
+_hstr_12383:
     byte "WeakMap.prototype.delete requires a WeakMap", 0
-_hstr_12407:
+_hstr_12431:
     byte "Constructor WeakSet requires 'new'", 0
-_hstr_12502:
+_hstr_12526:
     byte "add", 0
-_hstr_12541:
+_hstr_12565:
     byte "WeakSet.prototype.add is not callable", 0
-_hstr_12668:
+_hstr_12692:
     byte "WeakSet.prototype.add requires a WeakSet", 0
-_hstr_12696:
+_hstr_12720:
     byte "Invalid value used in weak set", 0
-_hstr_12725:
+_hstr_12749:
     byte "WeakSet.prototype.has requires a WeakSet", 0
-_hstr_12773:
+_hstr_12797:
     byte "WeakSet.prototype.delete requires a WeakSet", 0
-_hstr_12821:
+_hstr_12845:
     byte "Constructor WeakRef requires 'new'", 0
-_hstr_12839:
+_hstr_12863:
     byte "WeakRef: target must be an object or unregistered symbol", 0
-_hstr_12949:
+_hstr_12973:
     byte "WeakRef.prototype.deref requires a WeakRef", 0
-_hstr_12975:
+_hstr_12999:
     byte "WeakRef.prototype.deref requires a WeakRef", 0
-_hstr_13000:
+_hstr_13024:
     byte "Promise constructor cannot be invoked without 'new'", 0
-_hstr_13019:
+_hstr_13043:
     byte "Promise resolver is not a function", 0
-_hstr_13550:
+_hstr_13574:
     byte "Promise.prototype.then requires a Promise", 0
-_hstr_13623:
+_hstr_13647:
     byte "then", 0
-_hstr_13691:
+_hstr_13715:
     byte "Promise.prototype.finally called on non-object", 0
-_hstr_13731:
+_hstr_13755:
     byte 0
-_hstr_13740:
+_hstr_13764:
     byte 0
-_hstr_13826:
+_hstr_13850:
     byte "then", 0
-_hstr_14004:
+_hstr_14028:
     byte 0
-_hstr_14428:
+_hstr_14452:
     byte "status", 0
-_hstr_14434:
+_hstr_14458:
     byte "fulfilled", 0
-_hstr_14445:
+_hstr_14469:
     byte "value", 0
-_hstr_14456:
+_hstr_14480:
     byte "status", 0
-_hstr_14462:
+_hstr_14486:
     byte "rejected", 0
-_hstr_14473:
+_hstr_14497:
     byte "reason", 0
-_hstr_14533:
+_hstr_14557:
     byte "All promises were rejected", 0
-_hstr_14547:
+_hstr_14571:
     byte "errors", 0
-_hstr_14689:
+_hstr_14713:
     byte "promise", 0
-_hstr_14702:
+_hstr_14726:
     byte "resolve", 0
-_hstr_14715:
+_hstr_14739:
     byte "reject", 0
-_hstr_14796:
+_hstr_14820:
     byte "Promise.try callback is not a function", 0
-_hstr_14905:
+_hstr_14929:
     byte "Constructor Proxy requires 'new'", 0
-_hstr_14936:
+_hstr_14960:
     byte "Cannot create proxy with a non-object as target or handler", 0
-_hstr_14999:
+_hstr_15023:
     byte "Cannot create proxy with a non-object as target or handler", 0
-_hstr_15047:
+_hstr_15071:
     byte 0
-_hstr_15124:
+_hstr_15148:
     byte "proxy", 0
-_hstr_15137:
+_hstr_15161:
     byte "revoke", 0
-_hstr_15252:
+_hstr_15276:
     byte "Reflect.get called on non-object", 0
-_hstr_15317:
+_hstr_15341:
     byte "Reflect.set called on non-object", 0
-_hstr_15401:
+_hstr_15425:
     byte "Reflect.has called on non-object", 0
-_hstr_15466:
+_hstr_15490:
     byte "Reflect.deleteProperty called on non-object", 0
-_hstr_15532:
+_hstr_15556:
     byte "Reflect.apply target is not callable", 0
-_hstr_15646:
-    byte "Reflect.construct target is not a constructor", 0
 _hstr_15670:
+    byte "Reflect.construct target is not a constructor", 0
+_hstr_15694:
     byte "Reflect.construct newTarget is not a constructor", 0
-_hstr_15779:
+_hstr_15803:
     byte "Reflect.defineProperty called on non-object", 0
-_hstr_15848:
+_hstr_15872:
     byte "Reflect.getOwnPropertyDescriptor called on non-object", 0
-_hstr_15929:
+_hstr_15953:
     byte "Reflect.getPrototypeOf called on non-object", 0
-_hstr_15984:
+_hstr_16008:
     byte "Reflect.setPrototypeOf called on non-object", 0
-_hstr_16027:
+_hstr_16051:
     byte "Object prototype may only be an Object or null", 0
-_hstr_16074:
+_hstr_16098:
     byte "Reflect.isExtensible called on non-object", 0
-_hstr_16121:
+_hstr_16145:
     byte "Reflect.preventExtensions called on non-object", 0
-_hstr_16168:
+_hstr_16192:
     byte "Reflect.ownKeys called on non-object", 0
-_hstr_16222:
+_hstr_16246:
     byte "Cannot perform 'ownKeys' on a proxy that has been revoked", 0
-_hstr_16231:
+_hstr_16255:
     byte "ownKeys", 0
-_hstr_16288:
+_hstr_16312:
     byte "Proxy ownKeys trap is not callable", 0
-_hstr_16408:
+_hstr_16432:
     byte "Proxy ownKeys trap returned non-string/symbol key", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=45a017bd0603e800f146b9c6170423da863959fc0b9df90770bb87f3f770a6eb target=portable
-// @hydro-input kind=hydro path=builtin_coll.hydro ver=1.0.0 blake3=161904e080b7f124bd806f939408415f5938b3dc358426120119c926ee086936
+// @hydro-input kind=hydro path=builtin_coll.hydro ver=1.0.0 blake3=36f5a369bfa72d76a2562d127e0d78ecee0724ba50eb46c6d15b2404eeb27c62
 // @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=c48f12522e215f8566fe21437534da3e6931c9b2466b7d90d7d6d5dcfb50d2d3
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=f43061d913a6c27f552b8920937d069d00b768d6fd4669ab7609d9b43d6a21fc
 // @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=78dca8a0ffd83deb2aac208c6e1f785665caf6255611e97ffc75cbd51fea6a7f
