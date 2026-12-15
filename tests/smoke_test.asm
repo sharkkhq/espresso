@@ -72,9 +72,9 @@ main:
 		ret
 	end
 
-emit m0.text
 emit espresso.text
 emit osio.text
+emit m0.text
 
 align 8
 msg_pass: byte "PASS: m0_core_test\n", 0

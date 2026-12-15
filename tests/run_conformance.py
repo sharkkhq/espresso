@@ -2786,6 +2786,148 @@ const filtered = mapped.filter(x => (x & 7) === 3);
 const reduced = filtered.reduce((a, b) => a + b, 0);
 console.log("big50k", feSum, mapped.length, mapped[49999], filtered.length, reduced);
 """),
+    ("jit_peephole_edge_cases", """
+// 1. Forward/backward jump targets & nullish coalescing (OP_JMP_NULLISH) around fused ops
+function jumpInterior(n) {
+  let s = 0;
+  let a = 11, b = 22;
+  for (let i = 0; i < n; i++) {
+    let c = (i & 1) === 0;
+    let v = (c ? (a, 5) : b) & 7;
+    let q = (c ? null : i) ?? (b & 15);
+    s += (v | 3) + (q ^ 1);
+  }
+  return s;
+}
+console.log("jmp", jumpInterior(200));
+
+// 2. let TDZ on fused SET_LOCAL + POP and GET_LOCAL
+function tdzSink(trigger) {
+  let res = "none";
+  if (trigger) {
+    try {
+      x = 1 + 2;
+    } catch (e) {
+      res = e.name;
+    }
+  }
+  let x = 10;
+  let s = 0;
+  for (let i = 0; i < 80; i++) s += (i & 15);
+  return res + ":" + x + ":" + s;
+}
+for (let k = 0; k < 40; k++) tdzSink(false);
+console.log("tdz", tdzSink(true));
+
+// 3. int32 overflow in Fusion 1A (s += i & 255), Fusion 2 (o.a + o.b), and ADD_LOCAL_I32 sink
+function overflowFusions() {
+  let s = 2147483600;
+  for (let i = 0; i < 80; i++) s += (i & 255);
+  const o = { a: 2147483640, b: 100 };
+  let p = 0;
+  for (let i = 0; i < 80; i++) {
+    p = o.a + o.b;
+  }
+  let m = 2147483640;
+  for (let i = 0; i < 80; i++) {
+    let t = m + 10;
+    if (i === 79) m = t;
+  }
+  return [s, p, m].join(",");
+}
+console.log("ovf", overflowFusions());
+
+// 4. Non-int32 string concat in fused GET_LOCAL + GET_PROP + OP_ADD
+function strPropAdd(arr) {
+  let out = "";
+  for (let i = 0; i < arr.length; i++) {
+    const o = arr[i];
+    if (i < 50) {
+      let n = o.a + o.b;
+      if (i === 49) out += n;
+    } else {
+      out += o.a + o.b;
+    }
+  }
+  return out;
+}
+const mixArr = [];
+for (let i = 0; i < 52; i++) mixArr.push(i < 50 ? { a: i, b: 1 } : { a: "hi_", b: i });
+console.log("strprop", strPropAdd(mixArr));
+
+// 5. Polymorphic 5-shape IC miss mid-fusion + prototype getter on o.b
+const protoWithGetter = {
+  _calls: 0,
+  get b() { this._calls++; return 77; }
+};
+function polyAndGetter(arr) {
+  let s = 0;
+  for (let r = 0; r < 4; r++) {
+    for (let i = 0; i < arr.length; i++) {
+      const o = arr[i];
+      s += o.a + o.b;
+    }
+  }
+  return s;
+}
+const polyObjs = [
+  { a: 1, b: 2 },
+  { x: 0, a: 3, b: 4 },
+  { y: 0, z: 0, a: 5, b: 6 },
+  { w: 0, a: 7, b: 8, q: 9 },
+  { k1: 1, k2: 2, k3: 3, k4: 4, a: 9, b: 10 },
+];
+const getterObj = Object.create(protoWithGetter);
+getterObj.a = 100;
+polyObjs.push(getterObj);
+console.log("poly", polyAndGetter(polyObjs), protoWithGetter._calls);
+
+// 6. Sparse array hole + TypedArray (Uint8, Uint8Clamped, Int32) OOB & negative index in const x = a[i]
+function elemEdges(arr, u8, u8c, i32) {
+  let s = 0;
+  for (let i = 0; i < 60; i++) {
+    const a = arr[i];
+    const b = u8[i];
+    const c = u8c[i];
+    const d = i32[i];
+    if (a !== undefined) s += a;
+    if (b !== undefined) s += b;
+    if (c !== undefined) s += c;
+    if (d !== undefined) s += d;
+  }
+  let negIdx = -1;
+  const negVal = u8[negIdx];
+  return s + ":" + String(negVal);
+}
+const sparse = new Array(60);
+for (let i = 0; i < 60; i += 2) sparse[i] = i;
+const u8 = new Uint8Array(50);
+const u8c = new Uint8ClampedArray(50);
+const i32 = new Int32Array(50);
+for (let i = 0; i < 50; i++) { u8[i] = i; u8c[i] = i + 200; i32[i] = -i; }
+console.log("elem", elemEdges(sparse, u8, u8c, i32));
+
+// 7. OP_MUL sink -0 preservation
+function mulNegZero(a, b) {
+  let x = 0;
+  for (let i = 0; i < 50; i++) {
+    x = a * b;
+  }
+  return Object.is(x, -0);
+}
+console.log("neg0", mulNegZero(-1, 0), mulNegZero(1, 0));
+
+// 8. Stack-cap stress with fused push expressions
+function stackStress(n) {
+  let sum = 0;
+  const o = { a: 1, b: 2 };
+  for (let i = 0; i < n; i++) {
+    sum += (o.a + (o.b + (o.a + (o.b + (i & 7)))));
+  }
+  return sum;
+}
+console.log("stk", stackStress(100));
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):
