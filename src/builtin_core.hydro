@@ -75,6 +75,7 @@ export const NAT_SYM_KEY_FOR:         u32 = 62
 export const NAT_SYM_P_TO_STR:        u32 = 63
 export const NAT_SYM_P_VAL_OF:        u32 = 64
 export const NAT_SYM_P_DESC:          u32 = 65
+export const NAT_NOOP:                u32 = 66
 
 export const NAT_ERR_CTOR:            u32 = 70
 export const NAT_ERR_TYPE_CTOR:       u32 = 71
@@ -526,6 +527,14 @@ export function init_builtin_core(vm: *core.VmState)
 	obj.obj_define_cstr(vm, g, "Object", core.val_from_obj(obj_ctor), core.ATTR_WC)
 
 	// ---- Function & Function.prototype ----
+	local fp_fd = core.gc_alloc(vm, sizeof(core.JsFuncData) as u64, core.GC_FUNC_DATA, 0, 0) as *core.JsFuncData
+	if (fp_fd as u64) ~= 0 then
+		fp_fd.native_id = NAT_NOOP
+		fp_fd.bound_this = core.VAL_UNDEFINED
+		vm.fn_proto.aux_ptr = fp_fd as *u8
+	end
+	obj.obj_define_cstr(vm, vm.fn_proto, "length", core.val_from_i32(0), core.ATTR_C)
+	obj.obj_define_cstr(vm, vm.fn_proto, "name", core.val_from_str(core.str_intern_cstr(vm, "")), core.ATTR_C)
 	local fn_ctor = obj.fn_new_native(vm, NAT_FN_CTOR, "Function", 1, true)
 	core.gc_root_push_obj(vm, fn_ctor)
 	obj.obj_define_cstr(vm, fn_ctor, "prototype", core.val_from_obj(vm.fn_proto), 0)
@@ -1466,6 +1475,8 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		return core.val_from_str(core.str_intern_cstr(vm, "function () { [native code] }"))
 	elseif nid == NAT_THROW_TYPE_ERROR then
 		return obj.throw_type_error(vm, "'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them")
+	elseif nid == NAT_NOOP then
+		return core.VAL_UNDEFINED
 
 	// ---- Boolean ----
 	elseif nid == NAT_BOOL_CTOR then

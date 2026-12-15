@@ -2057,6 +2057,47 @@ const o1 = {
 };
 console.log("e3", JSON.stringify(o2), JSON.stringify(o1));
 """),
+    ("t262_f4a_zero_crashes", r"""
+// 1. Function.prototype direct call, .call(), .length, .name, and non-constructibility
+let fpNewErr = "";
+try { new Function.prototype(); } catch (e) { fpNewErr = e.name; }
+console.log(
+  "fp",
+  Function.prototype(),
+  Function.prototype(1, 2, 3),
+  Function.prototype.call(null, 42),
+  Function.prototype.apply(null, [1]),
+  Function.prototype.length,
+  JSON.stringify(Function.prototype.name),
+  fpNewErr
+);
+
+// 2. Numeric & BigInt literal class methods, getters, setters, instance & static fields
+let setLog = "";
+class NumClass {
+  get 0x10() { return 1; }
+  set 0x10(v) { setLog += "hex:" + v + ","; }
+  static 0b10() { return 2; }
+  static get 0o10() { return 8; }
+  0.5 = 3;
+  static 1e2 = 4;
+  get 1n() { return 5; }
+  static 2n() { return 6; }
+  3n = 7;
+}
+const nc = new NumClass();
+nc[16] = 99;
+console.log("nc", nc[16], NumClass[2](), NumClass[8], nc["0.5"], NumClass[100], nc["1"], NumClass["2"](), nc["3"], setLog);
+
+// 3. Dynamic import() returns a Promise and cleanly rejects on missing module / bad specifier
+const p1 = import("./nonexistent_espresso_test_mod.js");
+const p2 = import(Symbol("bad"));
+console.log("imp", p1 instanceof Promise, p2 instanceof Promise);
+Promise.all([
+  p1.then(() => "ok", e => e instanceof Error),
+  p2.then(() => "ok", e => e instanceof TypeError),
+]).then(r => console.log("impRes", r[0], r[1]));
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):

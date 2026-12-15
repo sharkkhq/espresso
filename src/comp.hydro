@@ -183,6 +183,7 @@ export const OP_CLASS_DEF_METHOD:  u8 = 144 // obj, key, val -> obj (ATTR_WC)
 export const OP_CLASS_DEF_GET:     u8 = 145 // obj, key, fn -> obj (ATTR_C)
 export const OP_CLASS_DEF_SET:     u8 = 146 // obj, key, fn -> obj (ATTR_C)
 export const OP_SET_FN_NAME:       u8 = 147 // u32 name_const: peeks fn, sets own "name" if empty
+export const OP_DYNAMIC_IMPORT:    u8 = 148 // spec_val -> promise
 
 // ---- Variable Bind Flags ----
 export const BIND_CONST: u8 = 1
@@ -454,6 +455,9 @@ function _add_const(cs: *CompState, val: u64): u32
 end
 
 function _add_str_const(cs: *CompState, s: *core.JsString): u32
+	if (s as u64) == 0 then
+		return _add_cstr_const(cs, "")
+	end
 	local interned = core.str_intern(cs.vm, s)
 	return _add_const(cs, core.val_from_str(interned))
 end
@@ -1643,7 +1647,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 					_emit_u8(&fsub, OP_POP)
 				elseif mnd.op == par.CM_FIELD then
 					_emit_u8(&fsub, OP_THIS)
-					if (mnd.flags & par.CM_COMPUTED) ~= 0 then
+					if (mnd.flags & par.CM_COMPUTED) ~= 0 or (mnd.str_val as u64) == 0 then
 						_compile_expr(&fsub, mnd.a)
 					else
 						local kc = _add_str_const(&fsub, mnd.str_val)
@@ -1748,7 +1752,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 					_emit_u8(&sub, OP_PRIV_DEF)
 					_emit_u8(&sub, 0)
 				else
-					if (mnd.flags & par.CM_COMPUTED) ~= 0 then
+					if (mnd.flags & par.CM_COMPUTED) ~= 0 or (mnd.str_val as u64) == 0 then
 						_compile_expr(&sub, mnd.a)
 					else
 						local kc = _add_str_const(&sub, mnd.str_val)
@@ -1790,7 +1794,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 		if is_priv then
 			local pkc = _add_str_const(cs, mnd.str_val)
 			_emit_get_var_env(cs, pkc)
-		elseif (mnd.flags & par.CM_COMPUTED) ~= 0 then
+		elseif (mnd.flags & par.CM_COMPUTED) ~= 0 or (mnd.str_val as u64) == 0 then
 			_compile_expr(cs, mnd.a)
 		else
 			local kc = _add_str_const(cs, mnd.str_val)
@@ -2804,11 +2808,11 @@ function _compile_expr(cs: *CompState, id: u32)
 		_emit_u8(cs, OP_AWAIT)
 	elseif k == par.AST_IMPORT_CALL then
 		_compile_expr(cs, nd.a)
-		// Dynamic import() returns Promise resolving to module namespace
-		// Compiled via OP_IMPORT_MOD or Promise helper in VM
-		local ci = _add_cstr_const(cs, "")
-		_emit_u8(cs, OP_IMPORT_MOD)
-		_emit_u32(cs, ci)
+		if nd.b ~= 0 then
+			_compile_expr(cs, nd.b)
+			_emit_u8(cs, OP_POP)
+		end
+		_emit_u8(cs, OP_DYNAMIC_IMPORT)
 	else
 		_emit_u8(cs, OP_UNDEF)
 	end
