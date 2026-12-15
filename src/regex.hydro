@@ -54,6 +54,7 @@ const ROP_CLASS_NS:    u8 = 28  // \S
 const ROP_EOF:         u8 = 29  // exact end of input (for lookbehind)
 const ROP_CP:          u8 = 30  // u32 Unicode code point (/u, /v)
 const ROP_CP_CI:       u8 = 31  // u32 folded Unicode code point (/u, /v)
+const ROP_NAMED_BACKREF: u8 = 32 // u32 representative group_idx (resolves participating duplicate named group)
 
 export struct CharRange
 	lo: u32
@@ -352,6 +353,31 @@ const UPROP_ALPHA:     u32 = 22
 const UPROP_ID_START:  u32 = 23
 const UPROP_ID_CONT:   u32 = 24
 const UPROP_EMOJI:     u32 = 25
+const UPROP_LC:        u32 = 26
+const UPROP_NL:        u32 = 27
+const UPROP_NO:        u32 = 28
+const UPROP_PC:        u32 = 29
+const UPROP_PD:        u32 = 30
+const UPROP_PS:        u32 = 31
+const UPROP_PE:        u32 = 32
+const UPROP_PI:        u32 = 33
+const UPROP_PF:        u32 = 34
+const UPROP_PO:        u32 = 35
+const UPROP_SM:        u32 = 36
+const UPROP_SC:        u32 = 37
+const UPROP_SK:        u32 = 38
+const UPROP_SO:        u32 = 39
+const UPROP_ZL:        u32 = 40
+const UPROP_ZP:        u32 = 41
+const UPROP_CC:        u32 = 42
+const UPROP_CF:        u32 = 43
+const UPROP_CS:        u32 = 44
+const UPROP_CO:        u32 = 45
+const UPROP_CN:        u32 = 46
+const UPROP_HEX:       u32 = 47
+const UPROP_LOWER:     u32 = 48
+const UPROP_UPPER:     u32 = 49
+const UPROP_ASSIGNED:  u32 = 50
 
 function _cc_sort_and_merge(cc: *CharClass)
 	if cc.len <= 1 then
@@ -471,9 +497,14 @@ function _lookup_uprop_id(pat: *core.JsString, start: u32, slen: u32): u32
 		elseif _pat_slice_eq(pat, s, n, "ID_Start", 8) or _pat_slice_eq(pat, s, n, "IDS", 3) then return UPROP_ID_START
 		elseif _pat_slice_eq(pat, s, n, "ID_Continue", 11) or _pat_slice_eq(pat, s, n, "IDC", 3) then return UPROP_ID_CONT
 		elseif _pat_slice_eq(pat, s, n, "Emoji", 5) then return UPROP_EMOJI
+		elseif _pat_slice_eq(pat, s, n, "Hex_Digit", 9) or _pat_slice_eq(pat, s, n, "Hex", 3) then return UPROP_HEX
+		elseif _pat_slice_eq(pat, s, n, "Lowercase", 9) or _pat_slice_eq(pat, s, n, "Lower", 5) then return UPROP_LOWER
+		elseif _pat_slice_eq(pat, s, n, "Uppercase", 9) or _pat_slice_eq(pat, s, n, "Upper", 5) then return UPROP_UPPER
+		elseif _pat_slice_eq(pat, s, n, "Assigned", 8) then return UPROP_ASSIGNED
 		end
 	end
 	if _pat_slice_eq(pat, s, n, "L", 1) or _pat_slice_eq(pat, s, n, "Letter", 6) then return UPROP_L
+	elseif _pat_slice_eq(pat, s, n, "LC", 2) or _pat_slice_eq(pat, s, n, "Cased_Letter", 12) then return UPROP_LC
 	elseif _pat_slice_eq(pat, s, n, "Lu", 2) or _pat_slice_eq(pat, s, n, "Uppercase_Letter", 16) then return UPROP_LU
 	elseif _pat_slice_eq(pat, s, n, "Ll", 2) or _pat_slice_eq(pat, s, n, "Lowercase_Letter", 16) then return UPROP_LL
 	elseif _pat_slice_eq(pat, s, n, "Lt", 2) or _pat_slice_eq(pat, s, n, "Titlecase_Letter", 16) then return UPROP_LT
@@ -485,11 +516,31 @@ function _lookup_uprop_id(pat: *core.JsString, start: u32, slen: u32): u32
 	elseif _pat_slice_eq(pat, s, n, "Me", 2) or _pat_slice_eq(pat, s, n, "Enclosing_Mark", 14) then return UPROP_ME
 	elseif _pat_slice_eq(pat, s, n, "N", 1) or _pat_slice_eq(pat, s, n, "Number", 6) then return UPROP_N
 	elseif _pat_slice_eq(pat, s, n, "Nd", 2) or _pat_slice_eq(pat, s, n, "Decimal_Number", 14) or _pat_slice_eq(pat, s, n, "digit", 5) then return UPROP_ND
+	elseif _pat_slice_eq(pat, s, n, "Nl", 2) or _pat_slice_eq(pat, s, n, "Letter_Number", 13) then return UPROP_NL
+	elseif _pat_slice_eq(pat, s, n, "No", 2) or _pat_slice_eq(pat, s, n, "Other_Number", 12) then return UPROP_NO
 	elseif _pat_slice_eq(pat, s, n, "P", 1) or _pat_slice_eq(pat, s, n, "Punctuation", 11) or _pat_slice_eq(pat, s, n, "punct", 5) then return UPROP_P
+	elseif _pat_slice_eq(pat, s, n, "Pc", 2) or _pat_slice_eq(pat, s, n, "Connector_Punctuation", 21) then return UPROP_PC
+	elseif _pat_slice_eq(pat, s, n, "Pd", 2) or _pat_slice_eq(pat, s, n, "Dash_Punctuation", 16) then return UPROP_PD
+	elseif _pat_slice_eq(pat, s, n, "Ps", 2) or _pat_slice_eq(pat, s, n, "Open_Punctuation", 16) then return UPROP_PS
+	elseif _pat_slice_eq(pat, s, n, "Pe", 2) or _pat_slice_eq(pat, s, n, "Close_Punctuation", 17) then return UPROP_PE
+	elseif _pat_slice_eq(pat, s, n, "Pi", 2) or _pat_slice_eq(pat, s, n, "Initial_Punctuation", 19) then return UPROP_PI
+	elseif _pat_slice_eq(pat, s, n, "Pf", 2) or _pat_slice_eq(pat, s, n, "Final_Punctuation", 17) then return UPROP_PF
+	elseif _pat_slice_eq(pat, s, n, "Po", 2) or _pat_slice_eq(pat, s, n, "Other_Punctuation", 17) then return UPROP_PO
 	elseif _pat_slice_eq(pat, s, n, "S", 1) or _pat_slice_eq(pat, s, n, "Symbol", 6) then return UPROP_S
+	elseif _pat_slice_eq(pat, s, n, "Sm", 2) or _pat_slice_eq(pat, s, n, "Math_Symbol", 11) then return UPROP_SM
+	elseif _pat_slice_eq(pat, s, n, "Sc", 2) or _pat_slice_eq(pat, s, n, "Currency_Symbol", 15) then return UPROP_SC
+	elseif _pat_slice_eq(pat, s, n, "Sk", 2) or _pat_slice_eq(pat, s, n, "Modifier_Symbol", 15) then return UPROP_SK
+	elseif _pat_slice_eq(pat, s, n, "So", 2) or _pat_slice_eq(pat, s, n, "Other_Symbol", 12) then return UPROP_SO
 	elseif _pat_slice_eq(pat, s, n, "Z", 1) or _pat_slice_eq(pat, s, n, "Separator", 9) then return UPROP_Z
 	elseif _pat_slice_eq(pat, s, n, "Zs", 2) or _pat_slice_eq(pat, s, n, "Space_Separator", 15) then return UPROP_ZS
+	elseif _pat_slice_eq(pat, s, n, "Zl", 2) or _pat_slice_eq(pat, s, n, "Line_Separator", 14) then return UPROP_ZL
+	elseif _pat_slice_eq(pat, s, n, "Zp", 2) or _pat_slice_eq(pat, s, n, "Paragraph_Separator", 19) then return UPROP_ZP
 	elseif _pat_slice_eq(pat, s, n, "C", 1) or _pat_slice_eq(pat, s, n, "Other", 5) then return UPROP_C
+	elseif _pat_slice_eq(pat, s, n, "Cc", 2) or _pat_slice_eq(pat, s, n, "Control", 7) or _pat_slice_eq(pat, s, n, "cntrl", 5) then return UPROP_CC
+	elseif _pat_slice_eq(pat, s, n, "Cf", 2) or _pat_slice_eq(pat, s, n, "Format", 6) then return UPROP_CF
+	elseif _pat_slice_eq(pat, s, n, "Cs", 2) or _pat_slice_eq(pat, s, n, "Surrogate", 9) then return UPROP_CS
+	elseif _pat_slice_eq(pat, s, n, "Co", 2) or _pat_slice_eq(pat, s, n, "Private_Use", 11) then return UPROP_CO
+	elseif _pat_slice_eq(pat, s, n, "Cn", 2) or _pat_slice_eq(pat, s, n, "Unassigned", 10) then return UPROP_CN
 	end
 	return 0
 end
@@ -825,23 +876,562 @@ function _uprop_add_positive(vm: *core.VmState, cc: *CharClass, prop_id: u32)
 		_cc_add_range(vm, cc, 0x3297, 0x3297)
 		_cc_add_range(vm, cc, 0x3299, 0x3299)
 		_cc_add_range(vm, cc, 0x1F000, 0x1FAFF)
+	elseif prop_id == UPROP_LC then
+		_uprop_add_lu(vm, cc)
+		_uprop_add_ll(vm, cc)
+		_uprop_add_lt(vm, cc)
+	elseif prop_id == UPROP_NL then
+		_cc_add_range(vm, cc, 0x16EE, 0x16F0)
+		_cc_add_range(vm, cc, 0x2160, 0x2182)
+		_cc_add_range(vm, cc, 0x2185, 0x2188)
+		_cc_add_range(vm, cc, 0x3007, 0x3007)
+		_cc_add_range(vm, cc, 0x3021, 0x3029)
+		_cc_add_range(vm, cc, 0x3038, 0x303A)
+		_cc_add_range(vm, cc, 0xA6E6, 0xA6EF)
+		_cc_add_range(vm, cc, 0x10140, 0x10174)
+		_cc_add_range(vm, cc, 0x10341, 0x10341)
+		_cc_add_range(vm, cc, 0x1034A, 0x1034A)
+		_cc_add_range(vm, cc, 0x103D1, 0x103D5)
+		_cc_add_range(vm, cc, 0x12400, 0x1246E)
+	elseif prop_id == UPROP_NO then
+		_cc_add_range(vm, cc, 0x00B2, 0x00B3)
+		_cc_add_range(vm, cc, 0x00B9, 0x00B9)
+		_cc_add_range(vm, cc, 0x00BC, 0x00BE)
+		_cc_add_range(vm, cc, 0x09F4, 0x09F9)
+		_cc_add_range(vm, cc, 0x0BF0, 0x0BF2)
+		_cc_add_range(vm, cc, 0x0C78, 0x0C7E)
+		_cc_add_range(vm, cc, 0x0D58, 0x0D5E)
+		_cc_add_range(vm, cc, 0x0D70, 0x0D78)
+		_cc_add_range(vm, cc, 0x0F2A, 0x0F33)
+		_cc_add_range(vm, cc, 0x1369, 0x137C)
+		_cc_add_range(vm, cc, 0x17F0, 0x17F9)
+		_cc_add_range(vm, cc, 0x2070, 0x2070)
+		_cc_add_range(vm, cc, 0x2074, 0x2079)
+		_cc_add_range(vm, cc, 0x2080, 0x2089)
+		_cc_add_range(vm, cc, 0x2150, 0x215F)
+		_cc_add_range(vm, cc, 0x2189, 0x2189)
+		_cc_add_range(vm, cc, 0x2460, 0x249B)
+		_cc_add_range(vm, cc, 0x24EA, 0x24FF)
+		_cc_add_range(vm, cc, 0x2776, 0x2793)
+		_cc_add_range(vm, cc, 0x3192, 0x3195)
+		_cc_add_range(vm, cc, 0x3220, 0x3229)
+		_cc_add_range(vm, cc, 0x3248, 0x324F)
+		_cc_add_range(vm, cc, 0x3251, 0x325F)
+		_cc_add_range(vm, cc, 0x3280, 0x3289)
+		_cc_add_range(vm, cc, 0x32B1, 0x32BF)
+		_cc_add_range(vm, cc, 0x10107, 0x10133)
+		_cc_add_range(vm, cc, 0x1F100, 0x1F10C)
+	elseif prop_id == UPROP_PC then
+		_cc_add_range(vm, cc, 0x005F, 0x005F)
+		_cc_add_range(vm, cc, 0x203F, 0x2040)
+		_cc_add_range(vm, cc, 0x2054, 0x2054)
+		_cc_add_range(vm, cc, 0xFE33, 0xFE34)
+		_cc_add_range(vm, cc, 0xFE4D, 0xFE4F)
+		_cc_add_range(vm, cc, 0xFF3F, 0xFF3F)
+	elseif prop_id == UPROP_PD then
+		_cc_add_range(vm, cc, 0x002D, 0x002D)
+		_cc_add_range(vm, cc, 0x058A, 0x058A)
+		_cc_add_range(vm, cc, 0x05BE, 0x05BE)
+		_cc_add_range(vm, cc, 0x1400, 0x1400)
+		_cc_add_range(vm, cc, 0x1806, 0x1806)
+		_cc_add_range(vm, cc, 0x2010, 0x2015)
+		_cc_add_range(vm, cc, 0x2E17, 0x2E17)
+		_cc_add_range(vm, cc, 0x2E1A, 0x2E1A)
+		_cc_add_range(vm, cc, 0x2E3A, 0x2E3B)
+		_cc_add_range(vm, cc, 0x2E40, 0x2E40)
+		_cc_add_range(vm, cc, 0x301C, 0x301C)
+		_cc_add_range(vm, cc, 0x3030, 0x3030)
+		_cc_add_range(vm, cc, 0x30A0, 0x30A0)
+		_cc_add_range(vm, cc, 0xFE31, 0xFE32)
+		_cc_add_range(vm, cc, 0xFE58, 0xFE58)
+		_cc_add_range(vm, cc, 0xFE63, 0xFE63)
+		_cc_add_range(vm, cc, 0xFF0D, 0xFF0D)
+		_cc_add_range(vm, cc, 0x10EAD, 0x10EAD)
+	elseif prop_id == UPROP_PS then
+		_cc_add_range(vm, cc, 0x0028, 0x0028)
+		_cc_add_range(vm, cc, 0x005B, 0x005B)
+		_cc_add_range(vm, cc, 0x007B, 0x007B)
+		_cc_add_range(vm, cc, 0x0F3A, 0x0F3A)
+		_cc_add_range(vm, cc, 0x0F3C, 0x0F3C)
+		_cc_add_range(vm, cc, 0x169B, 0x169B)
+		_cc_add_range(vm, cc, 0x201A, 0x201A)
+		_cc_add_range(vm, cc, 0x201E, 0x201E)
+		_cc_add_range(vm, cc, 0x2045, 0x2045)
+		_cc_add_range(vm, cc, 0x207D, 0x207D)
+		_cc_add_range(vm, cc, 0x208D, 0x208D)
+		_cc_add_range(vm, cc, 0x2308, 0x2308)
+		_cc_add_range(vm, cc, 0x230A, 0x230A)
+		_cc_add_range(vm, cc, 0x2329, 0x2329)
+		_cc_add_range(vm, cc, 0x2768, 0x2768)
+		_cc_add_range(vm, cc, 0x276A, 0x276A)
+		_cc_add_range(vm, cc, 0x276C, 0x276C)
+		_cc_add_range(vm, cc, 0x276E, 0x276E)
+		_cc_add_range(vm, cc, 0x2770, 0x2770)
+		_cc_add_range(vm, cc, 0x2772, 0x2772)
+		_cc_add_range(vm, cc, 0x2774, 0x2774)
+		_cc_add_range(vm, cc, 0x27C5, 0x27C5)
+		_cc_add_range(vm, cc, 0x27E6, 0x27E6)
+		_cc_add_range(vm, cc, 0x27E8, 0x27E8)
+		_cc_add_range(vm, cc, 0x27EA, 0x27EA)
+		_cc_add_range(vm, cc, 0x27EC, 0x27EC)
+		_cc_add_range(vm, cc, 0x27EE, 0x27EE)
+		_cc_add_range(vm, cc, 0x2983, 0x2983)
+		_cc_add_range(vm, cc, 0x2985, 0x2985)
+		_cc_add_range(vm, cc, 0x2987, 0x2987)
+		_cc_add_range(vm, cc, 0x2989, 0x2989)
+		_cc_add_range(vm, cc, 0x298B, 0x298B)
+		_cc_add_range(vm, cc, 0x298D, 0x298D)
+		_cc_add_range(vm, cc, 0x298F, 0x298F)
+		_cc_add_range(vm, cc, 0x2991, 0x2991)
+		_cc_add_range(vm, cc, 0x2993, 0x2993)
+		_cc_add_range(vm, cc, 0x2995, 0x2995)
+		_cc_add_range(vm, cc, 0x2997, 0x2997)
+		_cc_add_range(vm, cc, 0x29D8, 0x29D8)
+		_cc_add_range(vm, cc, 0x29DA, 0x29DA)
+		_cc_add_range(vm, cc, 0x29FC, 0x29FC)
+		_cc_add_range(vm, cc, 0x2E22, 0x2E22)
+		_cc_add_range(vm, cc, 0x2E24, 0x2E24)
+		_cc_add_range(vm, cc, 0x2E26, 0x2E26)
+		_cc_add_range(vm, cc, 0x2E28, 0x2E28)
+		_cc_add_range(vm, cc, 0x2E42, 0x2E42)
+		_cc_add_range(vm, cc, 0x3008, 0x3008)
+		_cc_add_range(vm, cc, 0x300A, 0x300A)
+		_cc_add_range(vm, cc, 0x300C, 0x300C)
+		_cc_add_range(vm, cc, 0x300E, 0x300E)
+		_cc_add_range(vm, cc, 0x3010, 0x3010)
+		_cc_add_range(vm, cc, 0x3014, 0x3014)
+		_cc_add_range(vm, cc, 0x3016, 0x3016)
+		_cc_add_range(vm, cc, 0x3018, 0x3018)
+		_cc_add_range(vm, cc, 0x301A, 0x301A)
+		_cc_add_range(vm, cc, 0x301D, 0x301D)
+		_cc_add_range(vm, cc, 0xFD3F, 0xFD3F)
+		_cc_add_range(vm, cc, 0xFE17, 0xFE17)
+		_cc_add_range(vm, cc, 0xFE35, 0xFE35)
+		_cc_add_range(vm, cc, 0xFE37, 0xFE37)
+		_cc_add_range(vm, cc, 0xFE39, 0xFE39)
+		_cc_add_range(vm, cc, 0xFE3B, 0xFE3B)
+		_cc_add_range(vm, cc, 0xFE3D, 0xFE3D)
+		_cc_add_range(vm, cc, 0xFE3F, 0xFE3F)
+		_cc_add_range(vm, cc, 0xFE41, 0xFE41)
+		_cc_add_range(vm, cc, 0xFE43, 0xFE43)
+		_cc_add_range(vm, cc, 0xFE47, 0xFE47)
+		_cc_add_range(vm, cc, 0xFE59, 0xFE59)
+		_cc_add_range(vm, cc, 0xFE5B, 0xFE5B)
+		_cc_add_range(vm, cc, 0xFE5D, 0xFE5D)
+		_cc_add_range(vm, cc, 0xFF08, 0xFF08)
+		_cc_add_range(vm, cc, 0xFF3B, 0xFF3B)
+		_cc_add_range(vm, cc, 0xFF5B, 0xFF5B)
+		_cc_add_range(vm, cc, 0xFF5F, 0xFF5F)
+		_cc_add_range(vm, cc, 0xFF62, 0xFF62)
+	elseif prop_id == UPROP_PE then
+		_cc_add_range(vm, cc, 0x0029, 0x0029)
+		_cc_add_range(vm, cc, 0x005D, 0x005D)
+		_cc_add_range(vm, cc, 0x007D, 0x007D)
+		_cc_add_range(vm, cc, 0x0F3B, 0x0F3B)
+		_cc_add_range(vm, cc, 0x0F3D, 0x0F3D)
+		_cc_add_range(vm, cc, 0x169C, 0x169C)
+		_cc_add_range(vm, cc, 0x2046, 0x2046)
+		_cc_add_range(vm, cc, 0x207E, 0x207E)
+		_cc_add_range(vm, cc, 0x208E, 0x208E)
+		_cc_add_range(vm, cc, 0x2309, 0x2309)
+		_cc_add_range(vm, cc, 0x230B, 0x230B)
+		_cc_add_range(vm, cc, 0x232A, 0x232A)
+		_cc_add_range(vm, cc, 0x2769, 0x2769)
+		_cc_add_range(vm, cc, 0x276B, 0x276B)
+		_cc_add_range(vm, cc, 0x276D, 0x276D)
+		_cc_add_range(vm, cc, 0x276F, 0x276F)
+		_cc_add_range(vm, cc, 0x2771, 0x2771)
+		_cc_add_range(vm, cc, 0x2773, 0x2773)
+		_cc_add_range(vm, cc, 0x2775, 0x2775)
+		_cc_add_range(vm, cc, 0x27C6, 0x27C6)
+		_cc_add_range(vm, cc, 0x27E7, 0x27E7)
+		_cc_add_range(vm, cc, 0x27E9, 0x27E9)
+		_cc_add_range(vm, cc, 0x27EB, 0x27EB)
+		_cc_add_range(vm, cc, 0x27ED, 0x27ED)
+		_cc_add_range(vm, cc, 0x27EF, 0x27EF)
+		_cc_add_range(vm, cc, 0x2984, 0x2984)
+		_cc_add_range(vm, cc, 0x2986, 0x2986)
+		_cc_add_range(vm, cc, 0x2988, 0x2988)
+		_cc_add_range(vm, cc, 0x298A, 0x298A)
+		_cc_add_range(vm, cc, 0x298C, 0x298C)
+		_cc_add_range(vm, cc, 0x298E, 0x298E)
+		_cc_add_range(vm, cc, 0x2990, 0x2990)
+		_cc_add_range(vm, cc, 0x2992, 0x2992)
+		_cc_add_range(vm, cc, 0x2994, 0x2994)
+		_cc_add_range(vm, cc, 0x2996, 0x2996)
+		_cc_add_range(vm, cc, 0x2998, 0x2998)
+		_cc_add_range(vm, cc, 0x29D9, 0x29D9)
+		_cc_add_range(vm, cc, 0x29DB, 0x29DB)
+		_cc_add_range(vm, cc, 0x29FD, 0x29FD)
+		_cc_add_range(vm, cc, 0x2E23, 0x2E23)
+		_cc_add_range(vm, cc, 0x2E25, 0x2E25)
+		_cc_add_range(vm, cc, 0x2E27, 0x2E27)
+		_cc_add_range(vm, cc, 0x2E29, 0x2E29)
+		_cc_add_range(vm, cc, 0x3009, 0x3009)
+		_cc_add_range(vm, cc, 0x300B, 0x300B)
+		_cc_add_range(vm, cc, 0x300D, 0x300D)
+		_cc_add_range(vm, cc, 0x300F, 0x300F)
+		_cc_add_range(vm, cc, 0x3011, 0x3011)
+		_cc_add_range(vm, cc, 0x3015, 0x3015)
+		_cc_add_range(vm, cc, 0x3017, 0x3017)
+		_cc_add_range(vm, cc, 0x3019, 0x3019)
+		_cc_add_range(vm, cc, 0x301B, 0x301B)
+		_cc_add_range(vm, cc, 0x301E, 0x301F)
+		_cc_add_range(vm, cc, 0xFD3E, 0xFD3E)
+		_cc_add_range(vm, cc, 0xFE18, 0xFE18)
+		_cc_add_range(vm, cc, 0xFE36, 0xFE36)
+		_cc_add_range(vm, cc, 0xFE38, 0xFE38)
+		_cc_add_range(vm, cc, 0xFE3A, 0xFE3A)
+		_cc_add_range(vm, cc, 0xFE3C, 0xFE3C)
+		_cc_add_range(vm, cc, 0xFE3E, 0xFE3E)
+		_cc_add_range(vm, cc, 0xFE40, 0xFE40)
+		_cc_add_range(vm, cc, 0xFE42, 0xFE42)
+		_cc_add_range(vm, cc, 0xFE44, 0xFE44)
+		_cc_add_range(vm, cc, 0xFE48, 0xFE48)
+		_cc_add_range(vm, cc, 0xFE5A, 0xFE5A)
+		_cc_add_range(vm, cc, 0xFE5C, 0xFE5C)
+		_cc_add_range(vm, cc, 0xFE5E, 0xFE5E)
+		_cc_add_range(vm, cc, 0xFF09, 0xFF09)
+		_cc_add_range(vm, cc, 0xFF3D, 0xFF3D)
+		_cc_add_range(vm, cc, 0xFF5D, 0xFF5D)
+		_cc_add_range(vm, cc, 0xFF60, 0xFF60)
+		_cc_add_range(vm, cc, 0xFF63, 0xFF63)
+	elseif prop_id == UPROP_PI then
+		_cc_add_range(vm, cc, 0x00AB, 0x00AB)
+		_cc_add_range(vm, cc, 0x2018, 0x2018)
+		_cc_add_range(vm, cc, 0x201B, 0x201C)
+		_cc_add_range(vm, cc, 0x201F, 0x201F)
+		_cc_add_range(vm, cc, 0x2039, 0x2039)
+		_cc_add_range(vm, cc, 0x2E02, 0x2E02)
+		_cc_add_range(vm, cc, 0x2E04, 0x2E04)
+		_cc_add_range(vm, cc, 0x2E09, 0x2E09)
+		_cc_add_range(vm, cc, 0x2E0C, 0x2E0C)
+		_cc_add_range(vm, cc, 0x2E1C, 0x2E1C)
+		_cc_add_range(vm, cc, 0x2E20, 0x2E20)
+	elseif prop_id == UPROP_PF then
+		_cc_add_range(vm, cc, 0x00BB, 0x00BB)
+		_cc_add_range(vm, cc, 0x2019, 0x2019)
+		_cc_add_range(vm, cc, 0x201D, 0x201D)
+		_cc_add_range(vm, cc, 0x203A, 0x203A)
+		_cc_add_range(vm, cc, 0x2E03, 0x2E03)
+		_cc_add_range(vm, cc, 0x2E05, 0x2E05)
+		_cc_add_range(vm, cc, 0x2E0A, 0x2E0A)
+		_cc_add_range(vm, cc, 0x2E0D, 0x2E0D)
+		_cc_add_range(vm, cc, 0x2E1D, 0x2E1D)
+		_cc_add_range(vm, cc, 0x2E21, 0x2E21)
+	elseif prop_id == UPROP_PO then
+		_cc_add_range(vm, cc, 0x0021, 0x0023)
+		_cc_add_range(vm, cc, 0x0025, 0x0027)
+		_cc_add_range(vm, cc, 0x002A, 0x002A)
+		_cc_add_range(vm, cc, 0x002C, 0x002C)
+		_cc_add_range(vm, cc, 0x002E, 0x002F)
+		_cc_add_range(vm, cc, 0x003A, 0x003B)
+		_cc_add_range(vm, cc, 0x003F, 0x0040)
+		_cc_add_range(vm, cc, 0x005C, 0x005C)
+		_cc_add_range(vm, cc, 0x00A1, 0x00A1)
+		_cc_add_range(vm, cc, 0x00A7, 0x00A7)
+		_cc_add_range(vm, cc, 0x00B6, 0x00B7)
+		_cc_add_range(vm, cc, 0x00BF, 0x00BF)
+		_cc_add_range(vm, cc, 0x037E, 0x037E)
+		_cc_add_range(vm, cc, 0x0387, 0x0387)
+		_cc_add_range(vm, cc, 0x055A, 0x055F)
+		_cc_add_range(vm, cc, 0x0589, 0x0589)
+		_cc_add_range(vm, cc, 0x05C0, 0x05C0)
+		_cc_add_range(vm, cc, 0x05C3, 0x05C3)
+		_cc_add_range(vm, cc, 0x05C6, 0x05C6)
+		_cc_add_range(vm, cc, 0x05F3, 0x05F4)
+		_cc_add_range(vm, cc, 0x0609, 0x060A)
+		_cc_add_range(vm, cc, 0x060C, 0x060D)
+		_cc_add_range(vm, cc, 0x061B, 0x061B)
+		_cc_add_range(vm, cc, 0x061E, 0x061F)
+		_cc_add_range(vm, cc, 0x066A, 0x066D)
+		_cc_add_range(vm, cc, 0x06D4, 0x06D4)
+		_cc_add_range(vm, cc, 0x0964, 0x0965)
+		_cc_add_range(vm, cc, 0x2016, 0x2017)
+		_cc_add_range(vm, cc, 0x2020, 0x2027)
+		_cc_add_range(vm, cc, 0x2030, 0x2038)
+		_cc_add_range(vm, cc, 0x203B, 0x203E)
+		_cc_add_range(vm, cc, 0x2041, 0x2043)
+		_cc_add_range(vm, cc, 0x2047, 0x2051)
+		_cc_add_range(vm, cc, 0x2053, 0x2053)
+		_cc_add_range(vm, cc, 0x2055, 0x205E)
+		_cc_add_range(vm, cc, 0x3001, 0x3003)
+		_cc_add_range(vm, cc, 0x303D, 0x303D)
+		_cc_add_range(vm, cc, 0x30FB, 0x30FB)
+		_cc_add_range(vm, cc, 0xFE10, 0xFE16)
+		_cc_add_range(vm, cc, 0xFE19, 0xFE19)
+		_cc_add_range(vm, cc, 0xFE30, 0xFE30)
+		_cc_add_range(vm, cc, 0xFE45, 0xFE46)
+		_cc_add_range(vm, cc, 0xFE49, 0xFE4C)
+		_cc_add_range(vm, cc, 0xFE50, 0xFE52)
+		_cc_add_range(vm, cc, 0xFE54, 0xFE57)
+		_cc_add_range(vm, cc, 0xFE5F, 0xFE61)
+		_cc_add_range(vm, cc, 0xFE68, 0xFE68)
+		_cc_add_range(vm, cc, 0xFE6A, 0xFE6B)
+		_cc_add_range(vm, cc, 0xFF01, 0xFF03)
+		_cc_add_range(vm, cc, 0xFF05, 0xFF07)
+		_cc_add_range(vm, cc, 0xFF0A, 0xFF0A)
+		_cc_add_range(vm, cc, 0xFF0C, 0xFF0C)
+		_cc_add_range(vm, cc, 0xFF0E, 0xFF0F)
+		_cc_add_range(vm, cc, 0xFF1A, 0xFF1B)
+		_cc_add_range(vm, cc, 0xFF1F, 0xFF20)
+		_cc_add_range(vm, cc, 0xFF3C, 0xFF3C)
+		_cc_add_range(vm, cc, 0xFF61, 0xFF61)
+		_cc_add_range(vm, cc, 0xFF64, 0xFF65)
+	elseif prop_id == UPROP_SM then
+		_cc_add_range(vm, cc, 0x002B, 0x002B)
+		_cc_add_range(vm, cc, 0x003C, 0x003E)
+		_cc_add_range(vm, cc, 0x007C, 0x007C)
+		_cc_add_range(vm, cc, 0x007E, 0x007E)
+		_cc_add_range(vm, cc, 0x00AC, 0x00AC)
+		_cc_add_range(vm, cc, 0x00B1, 0x00B1)
+		_cc_add_range(vm, cc, 0x00D7, 0x00D7)
+		_cc_add_range(vm, cc, 0x00F7, 0x00F7)
+		_cc_add_range(vm, cc, 0x03F6, 0x03F6)
+		_cc_add_range(vm, cc, 0x0606, 0x0608)
+		_cc_add_range(vm, cc, 0x2044, 0x2044)
+		_cc_add_range(vm, cc, 0x2052, 0x2052)
+		_cc_add_range(vm, cc, 0x207A, 0x207C)
+		_cc_add_range(vm, cc, 0x208A, 0x208C)
+		_cc_add_range(vm, cc, 0x2118, 0x2118)
+		_cc_add_range(vm, cc, 0x2140, 0x2144)
+		_cc_add_range(vm, cc, 0x214B, 0x214B)
+		_cc_add_range(vm, cc, 0x2190, 0x2194)
+		_cc_add_range(vm, cc, 0x219A, 0x219B)
+		_cc_add_range(vm, cc, 0x21A0, 0x21A0)
+		_cc_add_range(vm, cc, 0x21A3, 0x21A3)
+		_cc_add_range(vm, cc, 0x21A6, 0x21A6)
+		_cc_add_range(vm, cc, 0x21AE, 0x21AE)
+		_cc_add_range(vm, cc, 0x21CE, 0x21CF)
+		_cc_add_range(vm, cc, 0x21D2, 0x21D2)
+		_cc_add_range(vm, cc, 0x21D4, 0x21D4)
+		_cc_add_range(vm, cc, 0x21F4, 0x22FF)
+		_cc_add_range(vm, cc, 0x2320, 0x2321)
+		_cc_add_range(vm, cc, 0x237C, 0x237C)
+		_cc_add_range(vm, cc, 0x239B, 0x23B3)
+		_cc_add_range(vm, cc, 0x23DC, 0x23E1)
+		_cc_add_range(vm, cc, 0x25B7, 0x25B7)
+		_cc_add_range(vm, cc, 0x25C1, 0x25C1)
+		_cc_add_range(vm, cc, 0x25F8, 0x25FF)
+		_cc_add_range(vm, cc, 0x266F, 0x266F)
+		_cc_add_range(vm, cc, 0x27C0, 0x27C4)
+		_cc_add_range(vm, cc, 0x27C7, 0x27E5)
+		_cc_add_range(vm, cc, 0x27F0, 0x27FF)
+		_cc_add_range(vm, cc, 0x2900, 0x2982)
+		_cc_add_range(vm, cc, 0x2999, 0x29D7)
+		_cc_add_range(vm, cc, 0x29DC, 0x29FB)
+		_cc_add_range(vm, cc, 0x29FE, 0x2AFF)
+		_cc_add_range(vm, cc, 0xFB29, 0xFB29)
+		_cc_add_range(vm, cc, 0xFE62, 0xFE62)
+		_cc_add_range(vm, cc, 0xFE64, 0xFE66)
+		_cc_add_range(vm, cc, 0xFF0B, 0xFF0B)
+		_cc_add_range(vm, cc, 0xFF1C, 0xFF1E)
+		_cc_add_range(vm, cc, 0xFF5C, 0xFF5C)
+		_cc_add_range(vm, cc, 0xFF5E, 0xFF5E)
+		_cc_add_range(vm, cc, 0xFFE2, 0xFFE2)
+		_cc_add_range(vm, cc, 0xFFE9, 0xFFEC)
+	elseif prop_id == UPROP_SC then
+		_cc_add_range(vm, cc, 0x0024, 0x0024)
+		_cc_add_range(vm, cc, 0x00A2, 0x00A5)
+		_cc_add_range(vm, cc, 0x058F, 0x058F)
+		_cc_add_range(vm, cc, 0x060B, 0x060B)
+		_cc_add_range(vm, cc, 0x07FE, 0x07FF)
+		_cc_add_range(vm, cc, 0x09F2, 0x09F3)
+		_cc_add_range(vm, cc, 0x09FB, 0x09FB)
+		_cc_add_range(vm, cc, 0x0AF1, 0x0AF1)
+		_cc_add_range(vm, cc, 0x0BF9, 0x0BF9)
+		_cc_add_range(vm, cc, 0x0E3F, 0x0E3F)
+		_cc_add_range(vm, cc, 0x17DB, 0x17DB)
+		_cc_add_range(vm, cc, 0x20A0, 0x20C0)
+		_cc_add_range(vm, cc, 0xA838, 0xA838)
+		_cc_add_range(vm, cc, 0xFDFC, 0xFDFC)
+		_cc_add_range(vm, cc, 0xFE69, 0xFE69)
+		_cc_add_range(vm, cc, 0xFF04, 0xFF04)
+		_cc_add_range(vm, cc, 0xFFE0, 0xFFE1)
+		_cc_add_range(vm, cc, 0xFFE5, 0xFFE6)
+	elseif prop_id == UPROP_SK then
+		_cc_add_range(vm, cc, 0x005E, 0x005E)
+		_cc_add_range(vm, cc, 0x0060, 0x0060)
+		_cc_add_range(vm, cc, 0x00A8, 0x00A8)
+		_cc_add_range(vm, cc, 0x00AF, 0x00AF)
+		_cc_add_range(vm, cc, 0x00B4, 0x00B4)
+		_cc_add_range(vm, cc, 0x00B8, 0x00B8)
+		_cc_add_range(vm, cc, 0x02C2, 0x02C5)
+		_cc_add_range(vm, cc, 0x02D2, 0x02DF)
+		_cc_add_range(vm, cc, 0x02E5, 0x02EB)
+		_cc_add_range(vm, cc, 0x02ED, 0x02ED)
+		_cc_add_range(vm, cc, 0x02EF, 0x02FF)
+		_cc_add_range(vm, cc, 0x0375, 0x0375)
+		_cc_add_range(vm, cc, 0x0384, 0x0385)
+		_cc_add_range(vm, cc, 0x1FBD, 0x1FBD)
+		_cc_add_range(vm, cc, 0x1FBF, 0x1FC1)
+		_cc_add_range(vm, cc, 0x1FCD, 0x1FCF)
+		_cc_add_range(vm, cc, 0x1FDD, 0x1FDF)
+		_cc_add_range(vm, cc, 0x1FED, 0x1FEF)
+		_cc_add_range(vm, cc, 0x1FFD, 0x1FFE)
+		_cc_add_range(vm, cc, 0x309B, 0x309C)
+		_cc_add_range(vm, cc, 0xA700, 0xA716)
+		_cc_add_range(vm, cc, 0xA720, 0xA721)
+		_cc_add_range(vm, cc, 0xA789, 0xA78A)
+		_cc_add_range(vm, cc, 0xAB5B, 0xAB5B)
+		_cc_add_range(vm, cc, 0xFF3E, 0xFF3E)
+		_cc_add_range(vm, cc, 0xFF40, 0xFF40)
+		_cc_add_range(vm, cc, 0xFFE3, 0xFFE3)
+		_cc_add_range(vm, cc, 0x1F3FB, 0x1F3FF)
+	elseif prop_id == UPROP_SO then
+		_cc_add_range(vm, cc, 0x00A6, 0x00A6)
+		_cc_add_range(vm, cc, 0x00A9, 0x00A9)
+		_cc_add_range(vm, cc, 0x00AE, 0x00AE)
+		_cc_add_range(vm, cc, 0x00B0, 0x00B0)
+		_cc_add_range(vm, cc, 0x0482, 0x0482)
+		_cc_add_range(vm, cc, 0x060E, 0x060F)
+		_cc_add_range(vm, cc, 0x06DE, 0x06DE)
+		_cc_add_range(vm, cc, 0x06E9, 0x06E9)
+		_cc_add_range(vm, cc, 0x06FD, 0x06FE)
+		_cc_add_range(vm, cc, 0x2100, 0x2101)
+		_cc_add_range(vm, cc, 0x2103, 0x2106)
+		_cc_add_range(vm, cc, 0x2108, 0x2109)
+		_cc_add_range(vm, cc, 0x2114, 0x2114)
+		_cc_add_range(vm, cc, 0x2116, 0x2117)
+		_cc_add_range(vm, cc, 0x211E, 0x2123)
+		_cc_add_range(vm, cc, 0x2125, 0x2125)
+		_cc_add_range(vm, cc, 0x2127, 0x2127)
+		_cc_add_range(vm, cc, 0x2129, 0x2129)
+		_cc_add_range(vm, cc, 0x212E, 0x212E)
+		_cc_add_range(vm, cc, 0x213A, 0x213B)
+		_cc_add_range(vm, cc, 0x214A, 0x214A)
+		_cc_add_range(vm, cc, 0x214C, 0x214D)
+		_cc_add_range(vm, cc, 0x214F, 0x214F)
+		_cc_add_range(vm, cc, 0x2195, 0x2199)
+		_cc_add_range(vm, cc, 0x219C, 0x219F)
+		_cc_add_range(vm, cc, 0x21A1, 0x21A2)
+		_cc_add_range(vm, cc, 0x21A4, 0x21A5)
+		_cc_add_range(vm, cc, 0x21A7, 0x21AD)
+		_cc_add_range(vm, cc, 0x21AF, 0x21CD)
+		_cc_add_range(vm, cc, 0x21D0, 0x21D1)
+		_cc_add_range(vm, cc, 0x21D3, 0x21D3)
+		_cc_add_range(vm, cc, 0x21D5, 0x21F3)
+		_cc_add_range(vm, cc, 0x2300, 0x2307)
+		_cc_add_range(vm, cc, 0x230C, 0x231F)
+		_cc_add_range(vm, cc, 0x2322, 0x2328)
+		_cc_add_range(vm, cc, 0x232B, 0x237B)
+		_cc_add_range(vm, cc, 0x237D, 0x239A)
+		_cc_add_range(vm, cc, 0x23B4, 0x23DB)
+		_cc_add_range(vm, cc, 0x23E2, 0x23FF)
+		_cc_add_range(vm, cc, 0x2400, 0x2426)
+		_cc_add_range(vm, cc, 0x2440, 0x244A)
+		_cc_add_range(vm, cc, 0x249C, 0x24E9)
+		_cc_add_range(vm, cc, 0x2500, 0x25B6)
+		_cc_add_range(vm, cc, 0x25B8, 0x25C0)
+		_cc_add_range(vm, cc, 0x25C2, 0x25F7)
+		_cc_add_range(vm, cc, 0x2600, 0x266E)
+		_cc_add_range(vm, cc, 0x2670, 0x2767)
+		_cc_add_range(vm, cc, 0x2794, 0x27BF)
+		_cc_add_range(vm, cc, 0x2B00, 0x2BFF)
+		_cc_add_range(vm, cc, 0x3200, 0x321E)
+		_cc_add_range(vm, cc, 0x322A, 0x3247)
+		_cc_add_range(vm, cc, 0x3250, 0x3250)
+		_cc_add_range(vm, cc, 0x3260, 0x327F)
+		_cc_add_range(vm, cc, 0x328A, 0x32B0)
+		_cc_add_range(vm, cc, 0x32C0, 0x33FF)
+		_cc_add_range(vm, cc, 0x1F000, 0x1FAFF)
+	elseif prop_id == UPROP_ZL then
+		_cc_add_range(vm, cc, 0x2028, 0x2028)
+	elseif prop_id == UPROP_ZP then
+		_cc_add_range(vm, cc, 0x2029, 0x2029)
+	elseif prop_id == UPROP_CC then
+		_cc_add_range(vm, cc, 0x0000, 0x001F)
+		_cc_add_range(vm, cc, 0x007F, 0x009F)
+	elseif prop_id == UPROP_CF then
+		_cc_add_range(vm, cc, 0x00AD, 0x00AD)
+		_cc_add_range(vm, cc, 0x0600, 0x0605)
+		_cc_add_range(vm, cc, 0x061C, 0x061C)
+		_cc_add_range(vm, cc, 0x06DD, 0x06DD)
+		_cc_add_range(vm, cc, 0x070F, 0x070F)
+		_cc_add_range(vm, cc, 0x0890, 0x0891)
+		_cc_add_range(vm, cc, 0x08E2, 0x08E2)
+		_cc_add_range(vm, cc, 0x180E, 0x180E)
+		_cc_add_range(vm, cc, 0x200B, 0x200F)
+		_cc_add_range(vm, cc, 0x202A, 0x202E)
+		_cc_add_range(vm, cc, 0x2060, 0x2064)
+		_cc_add_range(vm, cc, 0x2066, 0x206F)
+		_cc_add_range(vm, cc, 0xFEFF, 0xFEFF)
+		_cc_add_range(vm, cc, 0xFFF9, 0xFFFB)
+		_cc_add_range(vm, cc, 0x110BD, 0x110BD)
+		_cc_add_range(vm, cc, 0x110CD, 0x110CD)
+		_cc_add_range(vm, cc, 0x13430, 0x1343F)
+		_cc_add_range(vm, cc, 0x1BCA0, 0x1BCA3)
+		_cc_add_range(vm, cc, 0x1D173, 0x1D17A)
+		_cc_add_range(vm, cc, 0xE0001, 0xE0001)
+		_cc_add_range(vm, cc, 0xE0020, 0xE007F)
+	elseif prop_id == UPROP_CS then
+		_cc_add_range(vm, cc, 0xD800, 0xDFFF)
+	elseif prop_id == UPROP_CO then
+		_cc_add_range(vm, cc, 0xE000, 0xF8FF)
+		_cc_add_range(vm, cc, 0xF0000, 0xFFFFD)
+		_cc_add_range(vm, cc, 0x100000, 0x10FFFD)
+	elseif prop_id == UPROP_CN then
+		_cc_add_range(vm, cc, 0x0378, 0x0379)
+		_cc_add_range(vm, cc, 0x0380, 0x0383)
+		_cc_add_range(vm, cc, 0x0530, 0x0530)
+		_cc_add_range(vm, cc, 0xFDD0, 0xFDEF)
+		_cc_add_range(vm, cc, 0xFFFE, 0xFFFF)
+		_cc_add_range(vm, cc, 0x1FFFE, 0x1FFFF)
+		_cc_add_range(vm, cc, 0x2FFFE, 0x2FFFF)
+		_cc_add_range(vm, cc, 0x3FFFE, 0x3FFFF)
+		_cc_add_range(vm, cc, 0x40000, 0xDFFFF)
+		_cc_add_range(vm, cc, 0xE0000, 0xE0000)
+		_cc_add_range(vm, cc, 0xE0002, 0xE001F)
+		_cc_add_range(vm, cc, 0xE0080, 0xE00FF)
+		_cc_add_range(vm, cc, 0xE01F0, 0xEFFFF)
+		_cc_add_range(vm, cc, 0xFFFFE, 0xFFFFF)
+		_cc_add_range(vm, cc, 0x10FFFE, 0x10FFFF)
+	elseif prop_id == UPROP_HEX then
+		_cc_add_range(vm, cc, 0x0030, 0x0039)
+		_cc_add_range(vm, cc, 0x0041, 0x0046)
+		_cc_add_range(vm, cc, 0x0061, 0x0066)
+		_cc_add_range(vm, cc, 0xFF10, 0xFF19)
+		_cc_add_range(vm, cc, 0xFF21, 0xFF26)
+		_cc_add_range(vm, cc, 0xFF41, 0xFF46)
+	elseif prop_id == UPROP_LOWER then
+		_uprop_add_ll(vm, cc)
+		_cc_add_range(vm, cc, 0x00AA, 0x00AA)
+		_cc_add_range(vm, cc, 0x00BA, 0x00BA)
+		_cc_add_range(vm, cc, 0x02B0, 0x02B8)
+		_cc_add_range(vm, cc, 0x02C0, 0x02C1)
+		_cc_add_range(vm, cc, 0x02E0, 0x02E4)
+		_cc_add_range(vm, cc, 0x2071, 0x2071)
+		_cc_add_range(vm, cc, 0x207F, 0x207F)
+		_cc_add_range(vm, cc, 0x2090, 0x209C)
+		_cc_add_range(vm, cc, 0x2170, 0x217F)
+		_cc_add_range(vm, cc, 0x24D0, 0x24E9)
+	elseif prop_id == UPROP_UPPER then
+		_uprop_add_lu(vm, cc)
+		_cc_add_range(vm, cc, 0x2160, 0x216F)
+		_cc_add_range(vm, cc, 0x24B6, 0x24CF)
 	end
 end
 
 function _add_unicode_prop_to_cc(vm: *core.VmState, cc: *CharClass, prop_id: u32, negated: bool): bool
+	local eff_prop = prop_id
+	local eff_neg = negated
+	if eff_prop == UPROP_ASSIGNED then
+		eff_prop = UPROP_CN
+		eff_neg = not eff_neg
+	end
 	local tmp: CharClass
 	tmp.ranges = 0 as *CharRange
 	tmp.len = 0
 	tmp.cap = 0
 	tmp.negated = 0
-	_uprop_add_positive(vm, &tmp, prop_id)
+	_uprop_add_positive(vm, &tmp, eff_prop)
 	if vm.oom_flag ~= 0 then
 		core.raw_free(vm, tmp.ranges as *u8)
 		return false
 	end
 	_cc_sort_and_merge(&tmp)
 	local ok = true
-	if negated then
+	if eff_neg then
 		ok = _cc_add_complement(vm, cc, tmp.ranges, tmp.len)
 	else
 		for i in 0 ..< (tmp.len as u64) do
@@ -1435,8 +2025,11 @@ function _compile_alt(rc: *ReCompiler)
 				_emit_char_match(rc, ev)
 			elseif ek == 1 then
 				_emit_u8(rc, ev as u8)
-			elseif ek == 2 or ek == 4 then
+			elseif ek == 2 then
 				_emit_u8(rc, ROP_BACKREF)
+				_emit_u32(rc, ev)
+			elseif ek == 4 then
+				_emit_u8(rc, ROP_NAMED_BACKREF)
 				_emit_u32(rc, ev)
 			elseif ek == 3 then
 				_emit_u8(rc, ev as u8)
@@ -2201,9 +2794,27 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			if loop_arr[lid as u64] == (spos as i32) then
 				fail = true
 			end
-		elseif op == ROP_BACKREF then
+		elseif op == ROP_BACKREF or op == ROP_NAMED_BACKREF then
 			local g = _read_u32(code, pc + 1)
 			pc += 5
+			if op == ROP_NAMED_BACKREF and (re.group_names as u64) ~= 0 and g < re.group_names_cap then
+				local tname = re.group_names[g as u64]
+				if (tname as u64) ~= 0 then
+					local glim = re.num_groups + 1
+					if glim > re.group_names_cap then glim = re.group_names_cap end
+					for pg in 1 ..< (glim as u64) do
+						local pgn = re.group_names[pg]
+						if (pgn as u64) ~= 0 and core.str_eq(pgn, tname) then
+							local pgs = caps[pg * 2]
+							local pge = caps[pg * 2 + 1]
+							if pgs >= 0 and pge >= pgs then
+								g = pg as u32
+								break
+							end
+						end
+					end
+				end
+			end
 			if g <= re.num_groups then
 				local gs = caps[(g * 2) as u64]
 				local ge = caps[(g * 2 + 1) as u64]

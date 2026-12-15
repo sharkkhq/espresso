@@ -995,8 +995,7 @@ function _parse_function(p: *Parser, kind: u32, is_async: u32, allow_anon: bool)
 	return fn_id
 end
 
-function _parse_method_fn(p: *Parser, is_async: u32, is_gen: u32, line: u32): u32
-	local src_start = p.prev_start
+function _parse_method_fn(p: *Parser, is_async: u32, is_gen: u32, line: u32, src_start: u32): u32
 	local old_async = p.in_async
 	local old_gen = p.in_gen
 	local old_in = p.allow_in
@@ -1112,6 +1111,7 @@ function _parse_class(p: *Parser, kind: u32, allow_anon: bool): u32
 			end
 
 			// Optional `async`
+			local mstart = p.cur.start
 			if _is_ctx_kw(p, "async", 5) then
 				local mk: ParserMark
 				_save(p, &mk)
@@ -1170,7 +1170,7 @@ function _parse_class(p: *Parser, kind: u32, allow_anon: bool): u32
 
 			local val_id: u32 = 0
 			if p.cur.kind == lex.TOK_LPAREN then
-				val_id = _parse_method_fn(p, is_async, is_gen, mline)
+				val_id = _parse_method_fn(p, is_async, is_gen, mline, mstart)
 			else
 				if is_async ~= 0 or is_gen ~= 0 or mop == CM_GET or mop == CM_SET then
 					_err(p, "Expected '(' for class method")
@@ -1392,6 +1392,7 @@ function _parse_obj_expr(p: *Parser): u32
 			end
 		else
 			local pline = p.cur.line
+			local pstart = p.cur.start
 			local pop: u32 = PROP_INIT
 			local pflags: u32 = 0
 			local is_async: u32 = 0
@@ -1450,7 +1451,7 @@ function _parse_obj_expr(p: *Parser): u32
 				if pop == PROP_INIT then
 					pop = PROP_METHOD
 				end
-				val_id = _parse_method_fn(p, is_async, is_gen, pline)
+				val_id = _parse_method_fn(p, is_async, is_gen, pline, pstart)
 			elseif p.cur.kind == lex.TOK_COLON then
 				if is_async ~= 0 or is_gen ~= 0 or pop ~= PROP_INIT then
 					_err(p, "Expected '(' for object method")

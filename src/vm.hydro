@@ -1101,6 +1101,14 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 			targs[2] = core.val_from_obj(arg_arr)
 		end
 		local r = _call_js(vm, trap, core.val_from_obj(pd.handler), &targs[0], 3)
+		if r == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if is_ctor ~= 0 and not core.val_is_obj(r) then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "'construct' on proxy: trap returned non-object")
+		end
 		core.gc_root_restore(vm, mark)
 		return r
 	end
@@ -2010,7 +2018,7 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 			local v = _pop(vm)
 			local s = obj.val_to_string(vm, v)
 			if (s as u64) == 0 then exc_hit = true else _push(vm, core.val_from_str(s)) end
-		elseif op == comp.OP_OBJ_DEF_PROP or op == comp.OP_OBJ_DEF_GET or op == comp.OP_OBJ_DEF_SET then
+		elseif op == comp.OP_OBJ_DEF_PROP or op == comp.OP_OBJ_DEF_GET or op == comp.OP_OBJ_DEF_SET or op == comp.OP_CLASS_DEF_METHOD or op == comp.OP_CLASS_DEF_GET or op == comp.OP_CLASS_DEF_SET then
 			local v = _pop(vm)
 			local kv = _pop(vm)
 			local o = core.val_as_obj(_peek(vm))
@@ -2022,15 +2030,48 @@ function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)
 				core.gc_root_push(vm, key)
 				if op == comp.OP_OBJ_DEF_PROP then
 					obj.obj_define_data(vm, o, key, v, core.ATTR_WEC)
+				elseif op == comp.OP_CLASS_DEF_METHOD then
+					obj.obj_define_data(vm, o, key, v, core.ATTR_WC)
 				elseif op == comp.OP_OBJ_DEF_GET then
 					local pk: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_ENUMERABLE | core.ATTR_CONFIGURABLE) as u64)
 					local _, _ = obj.obj_define_own_prop(vm, o, key, v, core.VAL_UNDEFINED, pk)
-				else
+				elseif op == comp.OP_CLASS_DEF_GET then
+					local pk: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+					local _, _ = obj.obj_define_own_prop(vm, o, key, v, core.VAL_UNDEFINED, pk)
+				elseif op == comp.OP_OBJ_DEF_SET then
 					local pk: u64 = (((obj.DESC_HAS_SET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_ENUMERABLE | core.ATTR_CONFIGURABLE) as u64)
+					local _, _ = obj.obj_define_own_prop(vm, o, key, core.VAL_UNDEFINED, v, pk)
+				else
+					local pk: u64 = (((obj.DESC_HAS_SET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
 					local _, _ = obj.obj_define_own_prop(vm, o, key, core.VAL_UNDEFINED, v, pk)
 				end
 			end
 			core.gc_root_restore(vm, dmark)
+		elseif op == comp.OP_SET_FN_NAME then
+			local nc = _read_u32(code, fr.pc); fr.pc += 4
+			local v = _peek(vm)
+			if core.val_is_obj(v) then
+				local o = core.val_as_obj(v)
+				if o.gc.aux == core.CLS_FUNCTION then
+					local nmark = core.gc_root_mark(vm)
+					local name_key = core.val_from_str(core.str_intern_cstr(vm, "name"))
+					core.gc_root_push(vm, name_key)
+					local idx = obj.obj_find_own_prop(o, name_key)
+					local should_set = false
+					if idx < 0 then
+						should_set = true
+					else
+						local pe = &o.props[idx as u64]
+						if (pe.attrs & core.ATTR_ACCESSOR) == 0 and core.val_is_str(pe.val) and core.val_as_str(pe.val).len == 0 then
+							should_set = true
+						end
+					end
+					if should_set then
+						obj.obj_define_data(vm, o, name_key, pr.consts[nc as u64], core.ATTR_C)
+					end
+					core.gc_root_restore(vm, nmark)
+				end
+			end
 		elseif op == comp.OP_OBJ_SPREAD then
 			local src_v = _pop(vm)
 			local dst = core.val_as_obj(_peek(vm))

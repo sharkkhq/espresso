@@ -737,18 +737,39 @@ export function obj_get_proto(vm: *core.VmState, obj: *core.JsObject): (*core.Js
 		end
 		local arg0 = core.val_from_obj(pd.target)
 		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &arg0, 1)
-		core.gc_root_restore(vm, mark)
 		if res == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsObject, false
 		end
-		if res == core.VAL_NULL then
-			return 0 as *core.JsObject, true
+		if res ~= core.VAL_NULL and not core.val_is_obj(res) then
+			core.gc_root_restore(vm, mark)
+			throw_type_error(vm, "Proxy getPrototypeOf trap returned non-object")
+			return 0 as *core.JsObject, false
 		end
+		core.gc_root_push(vm, res)
+		local hp = 0 as *core.JsObject
 		if core.val_is_obj(res) then
-			return core.val_as_obj(res), true
+			hp = core.val_as_obj(res)
 		end
-		throw_type_error(vm, "Proxy getPrototypeOf trap returned non-object")
-		return 0 as *core.JsObject, false
+		local ext, ext_ok = obj_is_extensible(vm, pd.target)
+		if not ext_ok then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsObject, false
+		end
+		if not ext then
+			local tp, tp_ok = obj_get_proto(vm, pd.target)
+			if not tp_ok then
+				core.gc_root_restore(vm, mark)
+				return 0 as *core.JsObject, false
+			end
+			if (hp as u64) ~= (tp as u64) then
+				core.gc_root_restore(vm, mark)
+				throw_type_error(vm, "'getPrototypeOf' on proxy: proxy target is non-extensible but the trap did not return its actual prototype")
+				return 0 as *core.JsObject, false
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return hp, true
 	end
 	return obj.proto, true
 end
@@ -1068,7 +1089,39 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 		if pres == core.VAL_EXCEPTION then
 			return false, false
 		end
-		return val_to_boolean(pres), true
+		if not val_to_boolean(pres) then
+			return false, true
+		end
+		local tdesc: core.PropEntry
+		local has_tdesc, td_ok = obj_get_own_prop(vm, pd.target, key, &tdesc)
+		if not td_ok then
+			return false, false
+		end
+		local ext, ext_ok = obj_is_extensible(vm, pd.target)
+		if not ext_ok then
+			return false, false
+		end
+		local setting_cfg_false = ((mask & DESC_HAS_CONFIGURABLE) ~= 0) and ((attrs & core.ATTR_CONFIGURABLE) == 0)
+		if not has_tdesc then
+			if not ext then
+				throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-existent property which is non-extensible")
+				return false, false
+			end
+			if setting_cfg_false then
+				throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is non-existent")
+				return false, false
+			end
+		else
+			if setting_cfg_false and (tdesc.attrs & core.ATTR_CONFIGURABLE) ~= 0 then
+				throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is configurable in target")
+				return false, false
+			end
+			if (tdesc.attrs & core.ATTR_CONFIGURABLE) == 0 and (tdesc.attrs & core.ATTR_ACCESSOR) == 0 and (tdesc.attrs & core.ATTR_WRITABLE) ~= 0 and (mask & DESC_HAS_WRITABLE) ~= 0 and (attrs & core.ATTR_WRITABLE) == 0 then
+				throw_type_error(vm, "'defineProperty' on proxy: trap returned truish for defining non-writable property which is writable in target")
+				return false, false
+			end
+		end
+		return true, true
 	end
 
 	// Array exotic `length` handling
@@ -2079,11 +2132,21 @@ export function obj_is_extensible(vm: *core.VmState, obj: *core.JsObject): (bool
 		end
 		local arg0 = core.val_from_obj(pd.target)
 		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &arg0, 1)
-		core.gc_root_restore(vm, mark)
 		if res == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
 			return false, false
 		end
-		return val_to_boolean(res), true
+		local bres = val_to_boolean(res)
+		local text, tok = obj_is_extensible(vm, pd.target)
+		core.gc_root_restore(vm, mark)
+		if not tok then
+			return false, false
+		end
+		if bres ~= text then
+			throw_type_error(vm, "'isExtensible' on proxy: trap result does not reflect extensibility of proxy target")
+			return false, false
+		end
+		return bres, true
 	end
 	return (obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0, true
 end
@@ -2115,11 +2178,25 @@ export function obj_prevent_extensions(vm: *core.VmState, obj: *core.JsObject): 
 		end
 		local arg0 = core.val_from_obj(pd.target)
 		local res = core.vm_call(vm, trap, core.val_from_obj(pd.handler), &arg0, 1)
-		core.gc_root_restore(vm, mark)
 		if res == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
 			return false, false
 		end
-		return val_to_boolean(res), true
+		local bres = val_to_boolean(res)
+		if bres then
+			local text, tok = obj_is_extensible(vm, pd.target)
+			core.gc_root_restore(vm, mark)
+			if not tok then
+				return false, false
+			end
+			if text then
+				throw_type_error(vm, "'preventExtensions' on proxy: trap returned truish but the proxy target is extensible")
+				return false, false
+			end
+			return true, true
+		end
+		core.gc_root_restore(vm, mark)
+		return false, true
 	end
 	obj.gc.flags = obj.gc.flags & (~core.OBJ_FLAG_EXTENSIBLE)
 	return true, true

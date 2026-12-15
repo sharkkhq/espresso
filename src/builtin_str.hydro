@@ -73,6 +73,7 @@ export const NAT_RE_SYM_MATCH_ALL:    u32 = 266
 export const NAT_RE_SYM_REPLACE:      u32 = 267
 export const NAT_RE_SYM_SEARCH:       u32 = 268
 export const NAT_RE_SYM_SPLIT:        u32 = 269
+export const NAT_RE_SPECIES:          u32 = 270
 
 export const NAT_JSON_PARSE:          u32 = 280
 export const NAT_JSON_STRINGIFY:      u32 = 281
@@ -509,16 +510,19 @@ function _re_build_groups_obj(vm: *core.VmState, re: *regex.JsRegExpData, src: *
 	for g in 1 ..< (lim as u64) do
 		local gname = re.group_names[g]
 		if (gname as u64) ~= 0 then
+			local gkey = core.val_from_str(core.str_intern(vm, gname))
 			local g_start = caps[g * 2]
 			local g_end = caps[g * 2 + 1]
-			local gv = core.VAL_UNDEFINED
 			if g_start >= 0 and g_end >= g_start then
+				local gv = core.VAL_UNDEFINED
 				local sub = jstr.str_substr(vm, src, g_start as u32, g_end as u32)
 				if (sub as u64) ~= 0 then
 					gv = core.val_from_str(sub)
 				end
+				obj.obj_define_data(vm, grp_obj, gkey, gv, core.ATTR_WEC)
+			elseif obj.obj_find_own_prop(grp_obj, gkey) < 0 then
+				obj.obj_define_data(vm, grp_obj, gkey, core.VAL_UNDEFINED, core.ATTR_WEC)
 			end
-			obj.obj_define_data(vm, grp_obj, core.val_from_str(gname), gv, core.ATTR_WEC)
 		end
 	end
 	core.gc_root_restore(vm, mark)
@@ -670,6 +674,7 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 					for g in 1 ..< (lim as u64) do
 						local gname = re.group_names[g]
 						if (gname as u64) ~= 0 then
+							local gkey = core.val_from_str(core.str_intern(vm, gname))
 							local g_start = caps[g * 2]
 							local g_end = caps[g * 2 + 1]
 							if g_start >= 0 and g_end >= g_start then
@@ -677,10 +682,10 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 								if (pair as u64) ~= 0 then
 									_arr_push_elem(vm, pair, 0, core.val_from_i32(g_start))
 									_arr_push_elem(vm, pair, 1, core.val_from_i32(g_end))
-									obj.obj_define_data(vm, ig, core.val_from_str(gname), core.val_from_obj(pair), core.ATTR_WEC)
+									obj.obj_define_data(vm, ig, gkey, core.val_from_obj(pair), core.ATTR_WEC)
 								end
-							else
-								obj.obj_define_data(vm, ig, core.val_from_str(gname), core.VAL_UNDEFINED, core.ATTR_WEC)
+							elseif obj.obj_find_own_prop(ig, gkey) < 0 then
+								obj.obj_define_data(vm, ig, gkey, core.VAL_UNDEFINED, core.ATTR_WEC)
 							end
 						end
 					end
@@ -774,8 +779,8 @@ function _apply_substitution(vm: *core.VmState, ub: *U16Buf, ctx: *SubstCtx)
 								local g_end = ctx.caps[g * 2 + 1]
 								if g_start >= 0 and g_end >= g_start then
 									_u16b_push_substr(ub, ctx.whole, g_start as u32, g_end as u32)
+									break
 								end
-								break
 							end
 						end
 					end
@@ -2868,6 +2873,13 @@ export function init_builtin_str(vm: *core.VmState)
 	obj.obj_define_cstr(vm, re_ctor, "prototype", core.val_from_obj(vm.regexp_proto), 0)
 	obj.obj_define_cstr(vm, vm.regexp_proto, "constructor", core.val_from_obj(re_ctor), core.ATTR_WC)
 	_add_method(vm, re_ctor, "escape", NAT_RE_ESCAPE, 1)
+	local re_sp_get = obj.fn_new_native(vm, NAT_RE_SPECIES, "get [Symbol.species]", 0, false)
+	if (re_sp_get as u64) ~= 0 then
+		core.gc_root_push_obj(vm, re_sp_get)
+		local sym_sp = core.val_from_sym(vm.wks[core.WKS_SPECIES as u64])
+		local sp_pack: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+		local _, _ = obj.obj_define_own_prop(vm, re_ctor, sym_sp, core.val_from_obj(re_sp_get), core.VAL_UNDEFINED, sp_pack)
+	end
 
 	local rp_o = vm.regexp_proto
 	_add_method(vm, rp_o, "exec", NAT_RE_P_EXEC, 1)
@@ -4039,6 +4051,9 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 
 	elseif nid == NAT_RE_SYM_SPLIT then
 		return _re_sym_split_impl(vm, this_val, _arg(argv, argc, 0), _arg(argv, argc, 1))
+
+	elseif nid == NAT_RE_SPECIES then
+		return this_val
 
 	// ---- JSON.parse & JSON.stringify ----
 	elseif nid == NAT_JSON_PARSE then

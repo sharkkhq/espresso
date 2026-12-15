@@ -82,6 +82,7 @@ export const NAT_PROM_FINALLY_RET:     u32 = 469
 export const NAT_PROM_FINALLY_THROW:   u32 = 470
 export const NAT_PROM_COMB_FULF:       u32 = 471
 export const NAT_PROM_COMB_REJ:        u32 = 472
+export const NAT_PROM_CAP_EXEC:        u32 = 473
 
 // Proxy (475..477)
 export const NAT_PROXY_CTOR:           u32 = 475
@@ -102,6 +103,7 @@ export const NAT_REFLECT_SET_PROTO:    u32 = 489
 export const NAT_REFLECT_IS_EXT:       u32 = 490
 export const NAT_REFLECT_PREVENT_EXT:  u32 = 491
 export const NAT_REFLECT_OWN_KEYS:     u32 = 492
+export const NAT_COLL_SPECIES:         u32 = 493
 
 region text
 
@@ -149,6 +151,19 @@ function _set_to_string_tag(vm: *core.VmState, target: *core.JsObject, tag_cstr:
 	local sym = core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64])
 	local tstr = core.val_from_str(core.str_intern_cstr(vm, tag_cstr))
 	obj.obj_define_data(vm, target, sym, tstr, core.ATTR_C)
+	core.gc_root_restore(vm, mark)
+end
+
+function _add_species_getter(vm: *core.VmState, target: *core.JsObject, nid: u32)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, target)
+	local gfn = obj.fn_new_native(vm, nid, "get [Symbol.species]", 0, false)
+	if (gfn as u64) ~= 0 then
+		core.gc_root_push_obj(vm, gfn)
+		local gkey = core.val_from_sym(vm.wks[core.WKS_SPECIES as u64])
+		local gpack: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+		local _, _ = obj.obj_define_own_prop(vm, target, gkey, core.val_from_obj(gfn), core.VAL_UNDEFINED, gpack)
+	end
 	core.gc_root_restore(vm, mark)
 end
 
@@ -959,24 +974,123 @@ function _prom_resolve_static(vm: *core.VmState, val: u64): *core.JsObject
 	return p
 end
 
-// Shared combinator runner: mode 0=all, 1=allSettled, 2=any, 3=race
-function _prom_combinator(vm: *core.VmState, iterable: u64, mode: u32): u64
+// ECMA-262 NewPromiseCapability(C) -> 3-element JsObject array [promise, resolve, reject], or null on exception
+function _new_promise_capability(vm: *core.VmState, ctor_val: u64): *core.JsObject
+	if not core.val_is_obj(ctor_val) or not obj.val_is_constructor(ctor_val) then
+		obj.throw_type_error(vm, "Promise capability requires a constructor")
+		return 0 as *core.JsObject
+	end
 	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, ctor_val)
+	local cap_arr = obj.arr_new(vm, 3)
+	if (cap_arr as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	core.gc_root_push_obj(vm, cap_arr)
+	cap_arr.elems[0] = core.VAL_UNDEFINED
+	cap_arr.elems[1] = core.VAL_UNDEFINED
+	cap_arr.elems[2] = core.VAL_UNDEFINED
+
+	local co = core.val_as_obj(ctor_val)
+	if co.gc.aux == core.CLS_NATIVE_FN and (co.aux_ptr as u64) ~= 0 then
+		local cfd = co.aux_ptr as *core.JsFuncData
+		if cfd.native_id == NAT_PROM_CTOR then
+			local out_prom = promise_new(vm)
+			if (out_prom as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return 0 as *core.JsObject
+			end
+			core.gc_root_push_obj(vm, out_prom)
+			local res_fn, rej_fn = _prom_make_resolving_pair(vm, out_prom)
+			if (res_fn as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return 0 as *core.JsObject
+			end
+			cap_arr.elems[0] = core.val_from_obj(out_prom)
+			cap_arr.elems[1] = core.val_from_obj(res_fn)
+			cap_arr.elems[2] = core.val_from_obj(rej_fn)
+			core.gc_root_restore(vm, mark)
+			return cap_arr
+		end
+	end
+
+	local exec_fn = obj.fn_new_native(vm, NAT_PROM_CAP_EXEC, "", 2, false)
+	if (exec_fn as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	core.gc_root_push_obj(vm, exec_fn)
+	local efd = exec_fn.aux_ptr as *core.JsFuncData
+	efd.home_obj = cap_arr
+	local exec_arg = core.val_from_obj(exec_fn)
+	local prom_v = core.vm_construct(vm, ctor_val, ctor_val, &exec_arg, 1)
+	if prom_v == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	core.gc_root_push(vm, prom_v)
+	if not obj.val_is_callable(cap_arr.elems[1]) or not obj.val_is_callable(cap_arr.elems[2]) then
+		obj.throw_type_error(vm, "Promise resolve or reject function is not callable")
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	cap_arr.elems[0] = prom_v
+	core.gc_root_restore(vm, mark)
+	return cap_arr
+end
+
+// Clear pending exception, invoke capability.[[Reject]](exc), return capability.[[Promise]]
+function _reject_cap_and_return(vm: *core.VmState, cap_arr: *core.JsObject): u64
+	local exc = core.vm_clear_exception(vm)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, cap_arr)
+	core.gc_root_push(vm, exc)
+	local r = core.vm_call(vm, cap_arr.elems[2], core.VAL_UNDEFINED, &exc, 1)
+	core.gc_root_restore(vm, mark)
+	if r == core.VAL_EXCEPTION then
+		return core.VAL_EXCEPTION
+	end
+	return cap_arr.elems[0]
+end
+
+// Shared combinator runner (ECMA-262 §27.2.4): mode 0=all, 1=allSettled, 2=any, 3=race
+function _prom_combinator(vm: *core.VmState, this_val: u64, iterable: u64, mode: u32): u64
+	if not core.val_is_obj(this_val) then
+		return obj.throw_type_error(vm, "Promise combinator requires an object receiver")
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, this_val)
 	core.gc_root_push(vm, iterable)
 
-	local out_prom = promise_new(vm)
-	if (out_prom as u64) == 0 then
+	local cap_arr = _new_promise_capability(vm, this_val)
+	if (cap_arr as u64) == 0 then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
-	core.gc_root_push_obj(vm, out_prom)
+	core.gc_root_push_obj(vm, cap_arr)
+
+	// GetPromiseResolve(C) BEFORE opening the iterator
+	local rkey = core.val_from_str(core.str_intern_cstr(vm, "resolve"))
+	local resolve_fn = obj.obj_get(vm, core.val_as_obj(this_val), rkey, this_val)
+	if resolve_fn == core.VAL_EXCEPTION then
+		local ret = _reject_cap_and_return(vm, cap_arr)
+		core.gc_root_restore(vm, mark)
+		return ret
+	end
+	if not obj.val_is_callable(resolve_fn) then
+		obj.throw_type_error(vm, "Promise.resolve is not a function")
+		local ret = _reject_cap_and_return(vm, cap_arr)
+		core.gc_root_restore(vm, mark)
+		return ret
+	end
+	core.gc_root_push(vm, resolve_fn)
 
 	local iter, next_fn = _iter_open(vm, iterable)
 	if iter == core.VAL_EXCEPTION then
-		local exc = core.vm_clear_exception(vm)
-		promise_reject_obj(vm, out_prom, exc)
+		local ret = _reject_cap_and_return(vm, cap_arr)
 		core.gc_root_restore(vm, mark)
-		return core.val_from_obj(out_prom)
+		return ret
 	end
 	core.gc_root_push(vm, iter)
 	core.gc_root_push(vm, next_fn)
@@ -995,52 +1109,50 @@ function _prom_combinator(vm: *core.VmState, iterable: u64, mode: u32): u64
 		return core.VAL_EXCEPTION
 	end
 	core.gc_root_push_obj(vm, st)
-	st.aux_val = core.val_from_obj(out_prom)
+	st.aux_val = core.val_from_obj(cap_arr)
 	st.proto = res_arr
 	st.array_length = 1 // remaining count (starts at 1 for iteration itself)
 	st.priv_aux = mode
 
-	local res_fn, rej_fn = _prom_make_resolving_pair(vm, out_prom)
-	if (res_fn as u64) == 0 then
-		core.gc_root_restore(vm, mark)
-		return core.VAL_EXCEPTION
-	end
-	core.gc_root_push_obj(vm, res_fn)
-	core.gc_root_push_obj(vm, rej_fn)
+	local then_key = core.val_from_str(core.str_intern_cstr(vm, "then"))
 
 	local idx: u32 = 0
 	while true do
 		local item, status = _iter_step(vm, iter, next_fn)
 		if status < 0 then
-			local exc = core.vm_clear_exception(vm)
-			promise_reject_obj(vm, out_prom, exc)
+			local ret = _reject_cap_and_return(vm, cap_arr)
 			core.gc_root_restore(vm, mark)
-			return core.val_from_obj(out_prom)
+			return ret
 		end
 		if status > 0 then
 			break
 		end
 		local step_mark = core.gc_root_mark(vm)
 		core.gc_root_push(vm, item)
-		local p = _prom_resolve_static(vm, item)
-		if (p as u64) == 0 then
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION
-		end
-		core.gc_root_push_obj(vm, p)
 
-		if mode == 3 then
-			// Promise.race: first settled wins
-			promise_then_internal(vm, p, core.val_from_obj(res_fn), core.val_from_obj(rej_fn))
-		else
+		if mode ~= 3 then
 			// Pre-slot res_arr[idx] = undefined
 			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
 			obj.obj_define_data(vm, res_arr, ik, core.VAL_UNDEFINED, core.ATTR_WEC)
-			st.array_length += 1
+		end
 
-			local on_f = core.VAL_UNDEFINED
-			local on_r = core.VAL_UNDEFINED
+		local next_p = core.vm_call(vm, resolve_fn, this_val, &item, 1)
+		if next_p == core.VAL_EXCEPTION then
+			_iter_close_abrupt(vm, iter)
+			local ret = _reject_cap_and_return(vm, cap_arr)
+			core.gc_root_restore(vm, mark)
+			return ret
+		end
+		core.gc_root_push(vm, next_p)
 
+		local on_f = core.VAL_UNDEFINED
+		local on_r = core.VAL_UNDEFINED
+
+		if mode == 3 then
+			// Promise.race: first settled wins
+			on_f = cap_arr.elems[1]
+			on_r = cap_arr.elems[2]
+		else
 			if mode == 0 then
 				// Promise.all: custom fulfill, shared reject
 				local cf = obj.fn_new_native(vm, NAT_PROM_COMB_FULF, "", 1, false)
@@ -1051,7 +1163,7 @@ function _prom_combinator(vm: *core.VmState, iterable: u64, mode: u32): u64
 					cfd.bound_this = core.VAL_FALSE
 					on_f = core.val_from_obj(cf)
 				end
-				on_r = core.val_from_obj(rej_fn)
+				on_r = cap_arr.elems[2]
 			elseif mode == 1 then
 				// Promise.allSettled: custom fulfill + custom reject (sharing already-called guard)
 				local g = obj.obj_new(vm, 0 as *core.JsObject)
@@ -1075,7 +1187,7 @@ function _prom_combinator(vm: *core.VmState, iterable: u64, mode: u32): u64
 				end
 			else
 				// Promise.any: shared fulfill, custom reject
-				on_f = core.val_from_obj(res_fn)
+				on_f = cap_arr.elems[1]
 				local cr = obj.fn_new_native(vm, NAT_PROM_COMB_REJ, "", 1, false)
 				if (cr as u64) ~= 0 then
 					local crd = cr.aux_ptr as *core.JsFuncData
@@ -1085,8 +1197,38 @@ function _prom_combinator(vm: *core.VmState, iterable: u64, mode: u32): u64
 					on_r = core.val_from_obj(cr)
 				end
 			end
-			promise_then_internal(vm, p, on_f, on_r)
+			st.array_length += 1
 		end
+
+		core.gc_root_push(vm, on_f)
+		core.gc_root_push(vm, on_r)
+
+		local then_fn = obj.val_get_prop(vm, next_p, then_key)
+		if then_fn == core.VAL_EXCEPTION then
+			_iter_close_abrupt(vm, iter)
+			local ret = _reject_cap_and_return(vm, cap_arr)
+			core.gc_root_restore(vm, mark)
+			return ret
+		end
+		if not obj.val_is_callable(then_fn) then
+			obj.throw_type_error(vm, "Promise then is not a function")
+			_iter_close_abrupt(vm, iter)
+			local ret = _reject_cap_and_return(vm, cap_arr)
+			core.gc_root_restore(vm, mark)
+			return ret
+		end
+		core.gc_root_push(vm, then_fn)
+		local targs: [2]u64
+		targs[0] = on_f
+		targs[1] = on_r
+		local tres = core.vm_call(vm, then_fn, next_p, &targs[0], 2)
+		if tres == core.VAL_EXCEPTION then
+			_iter_close_abrupt(vm, iter)
+			local ret = _reject_cap_and_return(vm, cap_arr)
+			core.gc_root_restore(vm, mark)
+			return ret
+		end
+
 		idx += 1
 		core.gc_root_restore(vm, step_mark)
 	end
@@ -1097,17 +1239,31 @@ function _prom_combinator(vm: *core.VmState, iterable: u64, mode: u32): u64
 			if mode == 2 then
 				local agg = obj.make_error_str(vm, core.ERR_AGGREGATE, core.str_new_cstr(vm, "All promises were rejected"))
 				if (agg as u64) ~= 0 then
+					core.gc_root_push_obj(vm, agg)
 					obj.obj_define_cstr(vm, agg, "errors", core.val_from_obj(res_arr), core.ATTR_WC)
-					promise_reject_obj(vm, out_prom, core.val_from_obj(agg))
+					local agg_v = core.val_from_obj(agg)
+					local rr = core.vm_call(vm, cap_arr.elems[2], core.VAL_UNDEFINED, &agg_v, 1)
+					if rr == core.VAL_EXCEPTION then
+						local ret = _reject_cap_and_return(vm, cap_arr)
+						core.gc_root_restore(vm, mark)
+						return ret
+					end
 				end
 			else
-				promise_resolve_obj(vm, out_prom, core.val_from_obj(res_arr))
+				local rv = core.val_from_obj(res_arr)
+				local rr = core.vm_call(vm, cap_arr.elems[1], core.VAL_UNDEFINED, &rv, 1)
+				if rr == core.VAL_EXCEPTION then
+					local ret = _reject_cap_and_return(vm, cap_arr)
+					core.gc_root_restore(vm, mark)
+					return ret
+				end
 			end
 		end
 	end
 
+	local out_v = cap_arr.elems[0]
 	core.gc_root_restore(vm, mark)
-	return core.val_from_obj(out_prom)
+	return out_v
 end
 
 // ============================================================================
@@ -1447,6 +1603,7 @@ export function init_builtin_coll(vm: *core.VmState)
 	obj.obj_define_cstr(vm, map_ctor, "prototype", core.val_from_obj(vm.map_proto), 0)
 	obj.obj_define_cstr(vm, vm.map_proto, "constructor", core.val_from_obj(map_ctor), core.ATTR_WC)
 	_add_method(vm, map_ctor, "groupBy", NAT_MAP_GROUP_BY, 2)
+	_add_species_getter(vm, map_ctor, NAT_COLL_SPECIES)
 	_add_method(vm, vm.map_proto, "get", NAT_MAP_GET, 1)
 	_add_method(vm, vm.map_proto, "set", NAT_MAP_SET, 2)
 	_add_method(vm, vm.map_proto, "has", NAT_MAP_HAS, 1)
@@ -1470,6 +1627,7 @@ export function init_builtin_coll(vm: *core.VmState)
 	core.gc_root_push_obj(vm, set_ctor)
 	obj.obj_define_cstr(vm, set_ctor, "prototype", core.val_from_obj(vm.set_proto), 0)
 	obj.obj_define_cstr(vm, vm.set_proto, "constructor", core.val_from_obj(set_ctor), core.ATTR_WC)
+	_add_species_getter(vm, set_ctor, NAT_COLL_SPECIES)
 	_add_method(vm, vm.set_proto, "add", NAT_SET_ADD, 1)
 	_add_method(vm, vm.set_proto, "has", NAT_SET_HAS, 1)
 	_add_method(vm, vm.set_proto, "delete", NAT_SET_DELETE, 1)
@@ -1539,6 +1697,7 @@ export function init_builtin_coll(vm: *core.VmState)
 	_add_method(vm, prom_ctor, "race", NAT_PROM_RACE, 1)
 	_add_method(vm, prom_ctor, "withResolvers", NAT_PROM_WITH_RESOLVERS, 0)
 	_add_method(vm, prom_ctor, "try", NAT_PROM_TRY, 1)
+	_add_species_getter(vm, prom_ctor, NAT_COLL_SPECIES)
 	_add_method(vm, vm.prom_proto, "then", NAT_PROM_THEN, 2)
 	_add_method(vm, vm.prom_proto, "catch", NAT_PROM_CATCH, 1)
 	_add_method(vm, vm.prom_proto, "finally", NAT_PROM_FINALLY, 1)
@@ -2615,13 +2774,29 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		return core.val_from_obj(p)
 
 	elseif native_id == NAT_PROM_ALL then
-		return _prom_combinator(vm, _arg(argv, argc, 0), 0)
+		return _prom_combinator(vm, this_val, _arg(argv, argc, 0), 0)
 	elseif native_id == NAT_PROM_ALL_SETTLED then
-		return _prom_combinator(vm, _arg(argv, argc, 0), 1)
+		return _prom_combinator(vm, this_val, _arg(argv, argc, 0), 1)
 	elseif native_id == NAT_PROM_ANY then
-		return _prom_combinator(vm, _arg(argv, argc, 0), 2)
+		return _prom_combinator(vm, this_val, _arg(argv, argc, 0), 2)
 	elseif native_id == NAT_PROM_RACE then
-		return _prom_combinator(vm, _arg(argv, argc, 0), 3)
+		return _prom_combinator(vm, this_val, _arg(argv, argc, 0), 3)
+
+	elseif native_id == NAT_PROM_CAP_EXEC then
+		local fd = _current_callee_fd(vm)
+		if (fd as u64) == 0 or (fd.home_obj as u64) == 0 then
+			return core.VAL_UNDEFINED
+		end
+		local cap_arr = fd.home_obj
+		if cap_arr.elems[1] ~= core.VAL_UNDEFINED or cap_arr.elems[2] ~= core.VAL_UNDEFINED then
+			return obj.throw_type_error(vm, "Promise executor already called")
+		end
+		cap_arr.elems[1] = _arg(argv, argc, 0)
+		cap_arr.elems[2] = _arg(argv, argc, 1)
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_COLL_SPECIES then
+		return this_val
 
 	elseif native_id == NAT_PROM_COMB_FULF or native_id == NAT_PROM_COMB_REJ then
 		local fd = _current_callee_fd(vm)
@@ -2640,13 +2815,14 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 
 		local st = fd.home_obj
 		local idx = fd.native_aux as u32
-		local out_prom = core.val_as_obj(st.aux_val)
+		local cap_arr = core.val_as_obj(st.aux_val)
 		local res_arr = st.proto
 		local mode = st.priv_aux
 		local val = _arg(argv, argc, 0)
 
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, st)
+		core.gc_root_push_obj(vm, cap_arr)
 		core.gc_root_push(vm, val)
 		local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
 
@@ -2675,11 +2851,22 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			if mode == 2 then
 				local agg = obj.make_error_str(vm, core.ERR_AGGREGATE, core.str_new_cstr(vm, "All promises were rejected"))
 				if (agg as u64) ~= 0 then
+					core.gc_root_push_obj(vm, agg)
 					obj.obj_define_cstr(vm, agg, "errors", core.val_from_obj(res_arr), core.ATTR_WC)
-					promise_reject_obj(vm, out_prom, core.val_from_obj(agg))
+					local agg_v = core.val_from_obj(agg)
+					local rr = core.vm_call(vm, cap_arr.elems[2], core.VAL_UNDEFINED, &agg_v, 1)
+					if rr == core.VAL_EXCEPTION then
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
 				end
 			else
-				promise_resolve_obj(vm, out_prom, core.val_from_obj(res_arr))
+				local rv = core.val_from_obj(res_arr)
+				local rr = core.vm_call(vm, cap_arr.elems[1], core.VAL_UNDEFINED, &rv, 1)
+				if rr == core.VAL_EXCEPTION then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
 			end
 		end
 		core.gc_root_restore(vm, mark)

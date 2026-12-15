@@ -1876,6 +1876,74 @@ console.log("named", m ? (m.groups.first + ":" + m.groups.second) : "null");
 console.log("u_backref_split", /(\uD83D)\1/u.exec("\uD83D\uD83D\uDE00") === null);
 console.log("u_backref_pair", /(\uD83D\uDE00)\1/u.test("\uD83D\uDE00\uD83D\uDE00"));
 """),
+    ("t262_d1_crashes_intrinsics_proxy_fn", r"""
+// 1. Nested object destructuring inside array rest (previously SIGSEGV)
+let length = "outer";
+for (var [...{ 0: v, 1: w, 2: x, 3: y, length: z }] = [7, 8, 9]; false; ) {}
+console.log("rest_dstr", v, w, x, y, z, length);
+
+// 2. Promise.allSettled iterator close when Promise.resolve throws (previously infinite loop / SIGBUS)
+let closeCnt = 0;
+const infIter = {
+  [Symbol.iterator]() {
+    return {
+      next() { return { value: 1, done: false }; },
+      return() { closeCnt++; return { done: true }; },
+    };
+  },
+};
+const origResolve = Promise.resolve;
+Promise.resolve = function() { throw new Error("stop"); };
+const pRej = Promise.allSettled(infIter);
+Promise.resolve = origResolve;
+pRej.catch(e => console.log("prom_close", closeCnt, e.message));
+
+// 3. %TypedArray% super-constructor & ordinary prototypes (previously SIGSEGV on TA.prototype.findIndex)
+const TA = Object.getPrototypeOf(Int8Array);
+const errs = [];
+for (const fn of [
+  () => new TA(4),
+  () => TA.prototype.findIndex(),
+  () => TA.prototype.reduce(),
+  () => Map.prototype.get(1),
+  () => Set.prototype.has(1),
+]) {
+  try { fn(); errs.push("NO"); } catch (e) { errs.push(e.name); }
+}
+console.log("ta_proto", TA.name, TA.length, Object.getPrototypeOf(Float64Array) === TA, TA[Symbol.species] === TA, Error.isError(Error.prototype), errs.join(","));
+
+// 4. [Symbol.species] across all 7 constructors
+console.log("species",
+  Array[Symbol.species] === Array,
+  ArrayBuffer[Symbol.species] === ArrayBuffer,
+  Map[Symbol.species] === Map,
+  Set[Symbol.species] === Set,
+  RegExp[Symbol.species] === RegExp,
+  Promise[Symbol.species] === Promise
+);
+
+// 5. Class method non-enumerability, fn .name inference, Function.prototype.caller poison pill, Proxy construct invariant
+class K { m() {} get g() { return 1; } static sm() {} }
+const arrow = () => {};
+const [cls = class {}] = [];
+let callerErr = "", proxyCtorErr = "";
+try { Function.prototype.caller; } catch (e) { callerErr = e.name; }
+try { new (new Proxy(function(){}, { construct() { return 42; } }))(); } catch (e) { proxyCtorErr = e.name; }
+console.log("cls_fn_proxy",
+  Object.getOwnPropertyDescriptor(K.prototype, "m").enumerable,
+  Object.getOwnPropertyDescriptor(K.prototype, "g").enumerable,
+  Object.getOwnPropertyDescriptor(K, "sm").enumerable,
+  arrow.name, cls.name, callerErr, proxyCtorErr
+);
+
+// 6. RegExp duplicate named capture groups & General_Category sub-categories
+console.log("re_d1",
+  "axb".replaceAll(/(?<x>a)|(?<x>b)/g, "[$<x>]"),
+  /^\p{Po}+$/u.test("!?.,"),
+  /^\p{Sc}+$/u.test("$€"),
+  /^\p{Hex_Digit}+$/u.test("09aF")
+);
+"""),
 ]
 
 def run_cmd(cmd, code, timeout=10.0):
