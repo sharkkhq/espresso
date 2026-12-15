@@ -305,7 +305,7 @@ espresso_enable_jit:
 	do
 		let a4 @ abi.arg4
 		frame save abi.lr, align 16
-			a4 = 0
+			addr @a4, jit.jit_compile_a64
 			invoke jit.jit_enable
 		end
 		ret

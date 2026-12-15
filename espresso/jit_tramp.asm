@@ -15,6 +15,14 @@ if_arch x86_64
 		clobbers  rax, rcx, rdx, rsi, rdi, r8, r9, r10, r11, rbx, rbp, r12, r13, r14, r15, flags
 		stack_net 0
 	end
+elseif_arch aarch64
+	contract _jit_code_cb
+		callback
+		inputs    x0
+		outputs   x0, x1
+		clobbers  x0..x17, x19..x26, x30, flags
+		stack_net 0
+	end
 end
 
 contract jit_enter
@@ -89,8 +97,57 @@ jit_enter:
 elseif_arch aarch64
 align 4
 jit_enter:
-	mov x0, 0
-	mov x1, 1
+	stp x29, x30, [sp, #-80]!
+	stp x19, x20, [sp, #16]
+	stp x21, x22, [sp, #32]
+	stp x23, x24, [sp, #48]
+	stp x25, x26, [sp, #64]
+
+	mov x19, x0
+	mov x10, x1
+	mov x9, x2
+
+	// Compute jit_min_frame_top = vm.frame_top, jit_frame_limit = min(frame_cap, max_call_depth, frame_top + 256)
+	ldr x8, [x19, #core.VmState.jit]
+	ldr w0, [x19, #core.VmState.frame_top]
+	str w0, [x8, #jit.JitState.jit_min_frame_top]
+	ldr w1, [x19, #core.VmState.frame_cap]
+	ldr w2, [x19, #core.VmState.max_call_depth]
+	cbz w2, .no_mcd_a64
+	cmp w2, w1
+	csel w1, w2, w1, lo
+.no_mcd_a64:
+	add w2, w0, #256
+	cmp w2, w1
+	csel w1, w2, w1, lo
+	str w1, [x8, #jit.JitState.jit_frame_limit]
+
+	// Load fixed JIT physical registers:
+	//   x19=vm, x20=fr, x21=pr, x22=stk, x23=loc, x24=sp_end, x25=TAG_INT32 (never touch x18!)
+	sub w0, w0, #1
+	mov w1, #88
+	mul x0, x0, x1
+	ldr x20, [x19, #core.VmState.frames]
+	add x20, x20, x0
+	ldr x21, [x20, #core.JsCallFrame.proto]
+	ldr x8, [x19, #core.VmState.stack]
+	ldr w0, [x19, #core.VmState.stack_top]
+	add x22, x8, x0, lsl #3
+	ldr w0, [x20, #core.JsCallFrame.local_base]
+	add x23, x8, x0, lsl #3
+	ldr w0, [x19, #core.VmState.stack_cap]
+	add x24, x8, x0, lsl #3
+	movz x25, #0xFFFA, lsl #48
+
+	// Invoke JIT entry (+0 for call, +8 for OSR with x0=osr_target)
+	mov x0, x9
+	blr x10 // advise:contract _jit_code_cb
+
+	ldp x25, x26, [sp, #64]
+	ldp x23, x24, [sp, #48]
+	ldp x21, x22, [sp, #32]
+	ldp x19, x20, [sp, #16]
+	ldp x29, x30, [sp], #80
 	ret
 end
 

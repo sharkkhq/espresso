@@ -146,6 +146,42 @@ const CC_G:  u8 = 15
 const FIX_DEOPT:   u32 = 0xFFFFFFFF
 const FIX_BAILOUT: u32 = 0xFFFFFFFE
 
+// AArch64 Register IDs (x19..x25 fixed physical, NEVER touch x18!)
+const A_X0:     u8 = 0
+const A_X1:     u8 = 1
+const A_X7:     u8 = 7
+const A_X8:     u8 = 8
+const A_X9:     u8 = 9
+const A_X10:    u8 = 10
+const A_X11:    u8 = 11
+const A_X12:    u8 = 12
+const A_X13:    u8 = 13
+const A_X14:    u8 = 14
+const A_X15:    u8 = 15
+const A_VM:     u8 = 19 // x19 = vm
+const A_FR:     u8 = 20 // x20 = fr
+const A_PR:     u8 = 21 // x21 = pr
+const A_STK:    u8 = 22 // x22 = stk
+const A_LOC:    u8 = 23 // x23 = loc
+const A_SP_END: u8 = 24 // x24 = sp_end
+const A_TAG_I32:u8 = 25 // x25 = 0xFFFA_0000_0000_0000
+
+// AArch64 Condition Codes
+const A_EQ: u8 = 0x0
+const A_NE: u8 = 0x1
+const A_HS: u8 = 0x2
+const A_LO: u8 = 0x3
+const A_MI: u8 = 0x4
+const A_PL: u8 = 0x5
+const A_VS: u8 = 0x6
+const A_VC: u8 = 0x7
+const A_HI: u8 = 0x8
+const A_LS: u8 = 0x9
+const A_GE: u8 = 0xA
+const A_LT: u8 = 0xB
+const A_GT: u8 = 0xC
+const A_LE: u8 = 0xD
+
 // ============================================================================
 // 3. Internal Codegen Buffers
 // ============================================================================
@@ -168,7 +204,7 @@ struct JitBuf
 	deopt_len: u32
 	deopt_cap: u32
 	oom:       u32
-	_pad:      u32
+	long_br:   u32
 end
 
 region text
@@ -1788,7 +1824,1515 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 end
 
 // ============================================================================
-// 9. Public JIT Control & Entry Helpers
+// 9. AArch64 Instruction Emitter Primitives (Fixed 32-bit Little-Endian Words)
+// ============================================================================
+
+function _a64_u32(b: *JitBuf, insn: u32)
+	_b4(b, insn)
+end
+
+function _a64_movz64(b: *JitBuf, rd: u8, imm16: u16, hw: u8)
+	_b4(b, 0xD2800000 | (((hw as u32) & 3) << 21) | (((imm16 as u32) & 0xFFFF) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_movk64(b: *JitBuf, rd: u8, imm16: u16, hw: u8)
+	_b4(b, 0xF2800000 | (((hw as u32) & 3) << 21) | (((imm16 as u32) & 0xFFFF) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_movz32(b: *JitBuf, rd: u8, imm16: u16, hw: u8)
+	_b4(b, 0x52800000 | (((hw as u32) & 1) << 21) | (((imm16 as u32) & 0xFFFF) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_movk32(b: *JitBuf, rd: u8, imm16: u16, hw: u8)
+	_b4(b, 0x72800000 | (((hw as u32) & 1) << 21) | (((imm16 as u32) & 0xFFFF) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_mov_u64(b: *JitBuf, rd: u8, val: u64)
+	if val == 0 then
+		_a64_movz64(b, rd, 0, 0)
+		return
+	end
+	local first = true
+	for hw in 0 ..< 4 do
+		local chunk = ((val >> ((hw * 16) as u64)) & 0xFFFF) as u16
+		if chunk ~= 0 then
+			if first then
+				_a64_movz64(b, rd, chunk, hw as u8)
+				first = false
+			else
+				_a64_movk64(b, rd, chunk, hw as u8)
+			end
+		end
+	end
+end
+
+function _a64_mov_u32(b: *JitBuf, rd: u8, val: u32)
+	local lo = (val & 0xFFFF) as u16
+	local hi = ((val >> 16) & 0xFFFF) as u16
+	if hi == 0 then
+		_a64_movz32(b, rd, lo, 0)
+	elseif lo == 0 then
+		_a64_movz32(b, rd, hi, 1)
+	else
+		_a64_movz32(b, rd, lo, 0)
+		_a64_movk32(b, rd, hi, 1)
+	end
+end
+
+function _a64_mov_rr64(b: *JitBuf, rd: u8, rm: u8)
+	_b4(b, 0xAA0003E0 | (((rm as u32) & 31) << 16) | ((rd as u32) & 31))
+end
+
+function _a64_mov_rr32(b: *JitBuf, rd: u8, rm: u8)
+	_b4(b, 0x2A0003E0 | (((rm as u32) & 31) << 16) | ((rd as u32) & 31))
+end
+
+// ALU reg-imm12 / reg-reg
+function _a64_add_imm64(b: *JitBuf, rd: u8, rn: u8, imm12: u32)
+	_b4(b, 0x91000000 | ((imm12 & 0xFFF) << 10) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_sub_imm64(b: *JitBuf, rd: u8, rn: u8, imm12: u32)
+	_b4(b, 0xD1000000 | ((imm12 & 0xFFF) << 10) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_add_imm32(b: *JitBuf, rd: u8, rn: u8, imm12: u32)
+	_b4(b, 0x11000000 | ((imm12 & 0xFFF) << 10) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_sub_imm32(b: *JitBuf, rd: u8, rn: u8, imm12: u32)
+	_b4(b, 0x51000000 | ((imm12 & 0xFFF) << 10) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_adds_imm32(b: *JitBuf, rd: u8, rn: u8, imm12: u32)
+	_b4(b, 0x31000000 | ((imm12 & 0xFFF) << 10) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_subs_imm32(b: *JitBuf, rd: u8, rn: u8, imm12: u32)
+	_b4(b, 0x71000000 | ((imm12 & 0xFFF) << 10) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_cmp_imm64(b: *JitBuf, rn: u8, imm12: u32)
+	_b4(b, 0xF100001F | ((imm12 & 0xFFF) << 10) | (((rn as u32) & 31) << 5))
+end
+
+function _a64_cmp_imm32(b: *JitBuf, rn: u8, imm12: u32)
+	_b4(b, 0x7100001F | ((imm12 & 0xFFF) << 10) | (((rn as u32) & 31) << 5))
+end
+
+function _a64_add_rr64(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0x8B000000 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_add_rr64_lsl(b: *JitBuf, rd: u8, rn: u8, rm: u8, sh: u8)
+	_b4(b, 0x8B000000 | (((rm as u32) & 31) << 16) | (((sh as u32) & 63) << 10) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_sub_rr64(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0xCB000000 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_adds_rr32(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0x2B000000 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_subs_rr32(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0x6B000000 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_cmp_rr64(b: *JitBuf, rn: u8, rm: u8)
+	_b4(b, 0xEB00001F | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5))
+end
+
+function _a64_cmp_rr32(b: *JitBuf, rn: u8, rm: u8)
+	_b4(b, 0x6B00001F | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5))
+end
+
+function _a64_cmp_x_sxtw(b: *JitBuf, rn: u8, rm: u8)
+	// cmp Xn, Wm, sxtw
+	_b4(b, 0xEB20C01F | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5))
+end
+
+function _a64_smull(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	// smull Xd, Wn, Wm
+	_b4(b, 0x9B207C00 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_and_rr64(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0x8A000000 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_orr_rr64(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0xAA000000 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_eor_rr64(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0xCA000000 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_and_rr32(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0x0A000000 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_orr_rr32(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0x2A000000 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_eor_rr32(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0x4A000000 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_tst_rr32(b: *JitBuf, rn: u8, rm: u8)
+	_b4(b, 0x6A00001F | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5))
+end
+
+function _a64_lsr_imm64(b: *JitBuf, rd: u8, rn: u8, sh: u8)
+	_b4(b, 0xD340FC00 | (((sh as u32) & 63) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_lsl_imm64(b: *JitBuf, rd: u8, rn: u8, sh: u8)
+	local immr = (64 - (sh as u32)) & 63
+	local imms = (63 - (sh as u32)) & 63
+	_b4(b, 0xD3400000 | (immr << 16) | (imms << 10) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_lslv32(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0x1AC02000 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_lsrv32(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0x1AC02400 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_asrv32(b: *JitBuf, rd: u8, rn: u8, rm: u8)
+	_b4(b, 0x1AC02800 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_sxtw(b: *JitBuf, rd: u8, rn: u8)
+	_b4(b, 0x93407C00 | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_cset32(b: *JitBuf, rd: u8, cond: u8)
+	_b4(b, 0x1A9F07E0 | ((((cond ^ 1) as u32) & 15) << 12) | ((rd as u32) & 31))
+end
+
+function _a64_csel32(b: *JitBuf, rd: u8, rn: u8, rm: u8, cond: u8)
+	_b4(b, 0x1A800000 | (((rm as u32) & 31) << 16) | (((cond as u32) & 15) << 12) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+// Loads & Stores
+function _a64_ldr64(b: *JitBuf, rt: u8, rn: u8, off: i32)
+	if off >= 0 and (off & 7) == 0 and off <= 32760 then
+		_b4(b, 0xF9400000 | ((((off as u32) >> 3) & 0xFFF) << 10) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+	elseif off >= -256 and off <= 255 then
+		_b4(b, 0xF8400000 | (((off as u32) & 0x1FF) << 12) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+	else
+		_a64_mov_u64(b, A_X15, off as u64)
+		_a64_add_rr64(b, A_X15, rn, A_X15)
+		_b4(b, 0xF9400000 | (((A_X15 as u32) & 31) << 5) | ((rt as u32) & 31))
+	end
+end
+
+function _a64_str64(b: *JitBuf, rt: u8, rn: u8, off: i32)
+	if off >= 0 and (off & 7) == 0 and off <= 32760 then
+		_b4(b, 0xF9000000 | ((((off as u32) >> 3) & 0xFFF) << 10) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+	elseif off >= -256 and off <= 255 then
+		_b4(b, 0xF8000000 | (((off as u32) & 0x1FF) << 12) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+	else
+		_a64_mov_u64(b, A_X15, off as u64)
+		_a64_add_rr64(b, A_X15, rn, A_X15)
+		_b4(b, 0xF9000000 | (((A_X15 as u32) & 31) << 5) | ((rt as u32) & 31))
+	end
+end
+
+function _a64_ldr32(b: *JitBuf, rt: u8, rn: u8, off: i32)
+	if off >= 0 and (off & 3) == 0 and off <= 16380 then
+		_b4(b, 0xB9400000 | ((((off as u32) >> 2) & 0xFFF) << 10) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+	elseif off >= -256 and off <= 255 then
+		_b4(b, 0xB8400000 | (((off as u32) & 0x1FF) << 12) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+	else
+		_a64_mov_u64(b, A_X15, off as u64)
+		_a64_add_rr64(b, A_X15, rn, A_X15)
+		_b4(b, 0xB9400000 | (((A_X15 as u32) & 31) << 5) | ((rt as u32) & 31))
+	end
+end
+
+function _a64_str32(b: *JitBuf, rt: u8, rn: u8, off: i32)
+	if off >= 0 and (off & 3) == 0 and off <= 16380 then
+		_b4(b, 0xB9000000 | ((((off as u32) >> 2) & 0xFFF) << 10) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+	elseif off >= -256 and off <= 255 then
+		_b4(b, 0xB8000000 | (((off as u32) & 0x1FF) << 12) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+	else
+		_a64_mov_u64(b, A_X15, off as u64)
+		_a64_add_rr64(b, A_X15, rn, A_X15)
+		_b4(b, 0xB9000000 | (((A_X15 as u32) & 31) << 5) | ((rt as u32) & 31))
+	end
+end
+
+function _a64_ldrh(b: *JitBuf, rt: u8, rn: u8, off: i32)
+	if off >= 0 and (off & 1) == 0 and off <= 8190 then
+		_b4(b, 0x79400000 | ((((off as u32) >> 1) & 0xFFF) << 10) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+	else
+		_b4(b, 0x78400000 | (((off as u32) & 0x1FF) << 12) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+	end
+end
+
+function _a64_ldr64_idx8(b: *JitBuf, rt: u8, rn: u8, rm: u8)
+	_b4(b, 0xF8607800 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+end
+
+function _a64_str64_idx8(b: *JitBuf, rt: u8, rn: u8, rm: u8)
+	_b4(b, 0xF8207800 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+end
+
+function _a64_ldrb_idx(b: *JitBuf, rt: u8, rn: u8, rm: u8)
+	_b4(b, 0x38606800 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+end
+
+function _a64_strb_idx(b: *JitBuf, rt: u8, rn: u8, rm: u8)
+	_b4(b, 0x38206800 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+end
+
+function _a64_ldr32_idx(b: *JitBuf, rt: u8, rn: u8, rm: u8)
+	_b4(b, 0xB8606800 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+end
+
+function _a64_str32_idx(b: *JitBuf, rt: u8, rn: u8, rm: u8)
+	_b4(b, 0xB8206800 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rt as u32) & 31))
+end
+
+// Branches, calls & patching
+function _a64_b_stub(b: *JitBuf): u32
+	local off = b.len
+	_b4(b, 0x14000000)
+	return off
+end
+
+function _a64_bcond_stub(b: *JitBuf, cond: u8): u32
+	local off = b.len
+	_b4(b, 0x54000000 | ((cond as u32) & 15))
+	return off
+end
+
+function _a64_cbz64_stub(b: *JitBuf, rt: u8): u32
+	local off = b.len
+	_b4(b, 0xB4000000 | ((rt as u32) & 31))
+	return off
+end
+
+function _a64_cbnz64_stub(b: *JitBuf, rt: u8): u32
+	local off = b.len
+	_b4(b, 0xB5000000 | ((rt as u32) & 31))
+	return off
+end
+
+function _a64_cbz32_stub(b: *JitBuf, rt: u8): u32
+	local off = b.len
+	_b4(b, 0x34000000 | ((rt as u32) & 31))
+	return off
+end
+
+function _a64_cbnz32_stub(b: *JitBuf, rt: u8): u32
+	local off = b.len
+	_b4(b, 0x35000000 | ((rt as u32) & 31))
+	return off
+end
+
+function _a64_blr(b: *JitBuf, rn: u8)
+	_b4(b, 0xD63F0000 | (((rn as u32) & 31) << 5))
+end
+
+function _a64_patch_branch(code: *u8, patch_off: u32, target_off: u32): bool
+	local insn = _rd_u32(code, patch_off)
+	local dw = ((target_off as i64) - (patch_off as i64)) >> 2
+	if (insn & 0xFC000000) == 0x14000000 then
+		if dw < -33554432 or dw > 33554431 then return false end
+		insn = (insn & 0xFC000000) | ((dw as u32) & 0x03FFFFFF)
+	else
+		if dw < -262144 or dw > 262143 then return false end
+		insn = (insn & 0xFF00001F) | (((dw as u32) & 0x7FFFF) << 5)
+	end
+	_wr_u32(code, patch_off, insn)
+	return true
+end
+
+function _a64_patch_here(b: *JitBuf, patch_off: u32)
+	if b.oom ~= 0 then return end
+	if not _a64_patch_branch(b.code, patch_off, b.len) then
+		b.oom = 1
+	end
+end
+
+function _a64_b_deopt(b: *JitBuf, bc_pc: u32)
+	local off = _a64_b_stub(b)
+	_add_deopt(b, off, bc_pc)
+end
+
+function _a64_bcond_deopt(b: *JitBuf, cond: u8, bc_pc: u32)
+	if b.long_br ~= 0 then
+		_b4(b, 0x54000040 | (((cond ^ 1) as u32) & 15)) // b.!cond +8
+		local off = _a64_b_stub(b)
+		_add_deopt(b, off, bc_pc)
+	else
+		local off = _a64_bcond_stub(b, cond)
+		_add_deopt(b, off, bc_pc)
+	end
+end
+
+function _a64_cbz64_deopt(b: *JitBuf, rt: u8, bc_pc: u32)
+	if b.long_br ~= 0 then
+		_b4(b, 0xB5000040 | ((rt as u32) & 31)) // cbnz Xt, +8
+		local off = _a64_b_stub(b)
+		_add_deopt(b, off, bc_pc)
+	else
+		local off = _a64_cbz64_stub(b, rt)
+		_add_deopt(b, off, bc_pc)
+	end
+end
+
+function _a64_cbnz64_deopt(b: *JitBuf, rt: u8, bc_pc: u32)
+	if b.long_br ~= 0 then
+		_b4(b, 0xB4000040 | ((rt as u32) & 31)) // cbz Xt, +8
+		local off = _a64_b_stub(b)
+		_add_deopt(b, off, bc_pc)
+	else
+		local off = _a64_cbnz64_stub(b, rt)
+		_add_deopt(b, off, bc_pc)
+	end
+end
+
+function _a64_cbz32_deopt(b: *JitBuf, rt: u8, bc_pc: u32)
+	if b.long_br ~= 0 then
+		_b4(b, 0x35000040 | ((rt as u32) & 31)) // cbnz Wt, +8
+		local off = _a64_b_stub(b)
+		_add_deopt(b, off, bc_pc)
+	else
+		local off = _a64_cbz32_stub(b, rt)
+		_add_deopt(b, off, bc_pc)
+	end
+end
+
+function _a64_cbnz32_deopt(b: *JitBuf, rt: u8, bc_pc: u32)
+	if b.long_br ~= 0 then
+		_b4(b, 0x34000040 | ((rt as u32) & 31)) // cbz Wt, +8
+		local off = _a64_b_stub(b)
+		_add_deopt(b, off, bc_pc)
+	else
+		local off = _a64_cbnz32_stub(b, rt)
+		_add_deopt(b, off, bc_pc)
+	end
+end
+
+function _a64_b_bc(b: *JitBuf, target_pc: u32)
+	local off = _a64_b_stub(b)
+	_add_fixup(b, off, target_pc)
+end
+
+function _a64_bcond_bc(b: *JitBuf, cond: u8, target_pc: u32)
+	if b.long_br ~= 0 then
+		_b4(b, 0x54000040 | (((cond ^ 1) as u32) & 15)) // b.!cond +8
+		local off = _a64_b_stub(b)
+		_add_fixup(b, off, target_pc)
+	else
+		local off = _a64_bcond_stub(b, cond)
+		_add_fixup(b, off, target_pc)
+	end
+end
+
+// AArch64 Guard helpers (only clobber x0, x1 — never x7..x14!)
+function _a64_guard_tag_i32(b: *JitBuf, reg: u8, bc_pc: u32)
+	_a64_eor_rr64(b, A_X0, reg, A_TAG_I32)
+	_a64_lsr_imm64(b, A_X0, A_X0, 48)
+	_a64_cbnz64_deopt(b, A_X0, bc_pc)
+end
+
+function _a64_guard_tag(b: *JitBuf, reg: u8, tag_hi16: u16, bc_pc: u32)
+	_a64_lsr_imm64(b, A_X0, reg, 48)
+	_a64_movz32(b, A_X1, tag_hi16, 0)
+	_a64_cmp_rr32(b, A_X0, A_X1)
+	_a64_bcond_deopt(b, A_NE, bc_pc)
+end
+
+function _a64_guard_sp_avail(b: *JitBuf, bc_pc: u32)
+	_a64_cmp_rr64(b, A_STK, A_SP_END)
+	_a64_bcond_deopt(b, A_HS, bc_pc)
+end
+
+function _a64_emit_fuel_check(b: *JitBuf, bc_pc: u32)
+	_a64_ldr64(b, A_X1, A_VM, VM_FUEL_LIMIT)
+	local p_ok = _a64_cbz64_stub(b, A_X1)
+	_a64_ldr64(b, A_X0, A_VM, VM_FUEL_USED)
+	_a64_add_imm64(b, A_X0, A_X0, 1)
+	_a64_str64(b, A_X0, A_VM, VM_FUEL_USED)
+	_a64_cmp_rr64(b, A_X0, A_X1)
+	_a64_bcond_deopt(b, A_HI, bc_pc)
+	_a64_patch_here(b, p_ok)
+end
+
+// ============================================================================
+// 10. Per-Opcode AArch64 Template Emitters
+// ============================================================================
+
+function _a64_emit_get_local(b: *JitBuf, slot: u32, pc: u32)
+	_a64_guard_sp_avail(b, pc)
+	_a64_ldr64(b, A_X9, A_LOC, (slot as i32) * 8)
+	_a64_mov_u64(b, A_X10, core.VAL_UNINIT)
+	_a64_cmp_rr64(b, A_X9, A_X10)
+	_a64_bcond_deopt(b, A_EQ, pc)
+	_a64_str64(b, A_X9, A_STK, 0)
+	_a64_add_imm64(b, A_STK, A_STK, 8)
+end
+
+function _a64_emit_push_imm(b: *JitBuf, val: u64, pc: u32)
+	_a64_guard_sp_avail(b, pc)
+	_a64_mov_u64(b, A_X9, val)
+	_a64_str64(b, A_X9, A_STK, 0)
+	_a64_add_imm64(b, A_STK, A_STK, 8)
+end
+
+function _a64_emit_int_cmp(b: *JitBuf, cond: u8, pc: u32)
+	_a64_ldr64(b, A_X9, A_STK, -16)
+	_a64_ldr64(b, A_X10, A_STK, -8)
+	_a64_guard_tag_i32(b, A_X9, pc)
+	_a64_guard_tag_i32(b, A_X10, pc)
+	_a64_cmp_rr32(b, A_X9, A_X10)
+	_a64_cset32(b, A_X9, cond)
+	_a64_mov_u64(b, A_X10, core.VAL_FALSE)
+	_a64_add_rr64(b, A_X9, A_X9, A_X10)
+	_a64_str64(b, A_X9, A_STK, -16)
+	_a64_sub_imm64(b, A_STK, A_STK, 8)
+end
+
+function _a64_emit_cond_jmp(b: *JitBuf, jump_on_true: bool, rel: i32, target_pc: u32, pc: u32)
+	if rel < 0 then
+		_a64_emit_fuel_check(b, pc)
+	end
+	_a64_ldr64(b, A_X9, A_STK, -8)
+	local p_take1: u32 = 0
+	local p_skip1: u32 = 0
+	if jump_on_true then
+		_a64_mov_u64(b, A_X10, core.VAL_TRUE)
+		_a64_cmp_rr64(b, A_X9, A_X10)
+		p_take1 = _a64_bcond_stub(b, A_EQ)
+		_a64_mov_u64(b, A_X10, core.VAL_FALSE)
+		_a64_cmp_rr64(b, A_X9, A_X10)
+		p_skip1 = _a64_bcond_stub(b, A_EQ)
+	else
+		_a64_mov_u64(b, A_X10, core.VAL_FALSE)
+		_a64_cmp_rr64(b, A_X9, A_X10)
+		p_take1 = _a64_bcond_stub(b, A_EQ)
+		_a64_mov_u64(b, A_X10, core.VAL_TRUE)
+		_a64_cmp_rr64(b, A_X9, A_X10)
+		p_skip1 = _a64_bcond_stub(b, A_EQ)
+	end
+	// Check TAG_INT32
+	_a64_eor_rr64(b, A_X10, A_X9, A_TAG_I32)
+	_a64_lsr_imm64(b, A_X10, A_X10, 48)
+	local p_not_int = _a64_cbnz64_stub(b, A_X10)
+	local p_take2: u32 = 0
+	if jump_on_true then
+		p_take2 = _a64_cbnz32_stub(b, A_X9)
+	else
+		p_take2 = _a64_cbz32_stub(b, A_X9)
+	end
+	local p_skip2 = _a64_b_stub(b)
+	// Check VAL_UNDEFINED / VAL_NULL (falsy)
+	_a64_patch_here(b, p_not_int)
+	_a64_mov_u64(b, A_X10, core.VAL_UNDEFINED)
+	_a64_eor_rr64(b, A_X9, A_X9, A_X10)
+	_a64_cmp_imm64(b, A_X9, 1)
+	_a64_bcond_deopt(b, A_HI, pc)
+	local p_take3: u32 = 0
+	local p_skip3: u32 = 0
+	if jump_on_true then
+		p_skip3 = _a64_b_stub(b)
+	else
+		p_take3 = _a64_b_stub(b)
+	end
+	// .take:
+	_a64_patch_here(b, p_take1)
+	_a64_patch_here(b, p_take2)
+	if p_take3 ~= 0 then _a64_patch_here(b, p_take3) end
+	_a64_sub_imm64(b, A_STK, A_STK, 8)
+	_a64_b_bc(b, target_pc)
+	// .skip:
+	_a64_patch_here(b, p_skip1)
+	_a64_patch_here(b, p_skip2)
+	if p_skip3 ~= 0 then _a64_patch_here(b, p_skip3) end
+	_a64_sub_imm64(b, A_STK, A_STK, 8)
+end
+
+function _a64_emit_get_elem(b: *JitBuf, pc: u32)
+	_a64_ldr64(b, A_X8, A_STK, -16)  // obj_val
+	_a64_ldr64(b, A_X10, A_STK, -8)  // key_val
+	_a64_guard_tag(b, A_X8, 0xFFFE, pc)
+	_a64_guard_tag_i32(b, A_X10, pc)
+	_a64_sxtw(b, A_X10, A_X10)
+	_a64_cmp_imm64(b, A_X10, 0)
+	_a64_bcond_deopt(b, A_LT, pc)
+	_a64_mov_u64(b, A_X0, core.PTR_MASK)
+	_a64_and_rr64(b, A_X8, A_X8, A_X0) // x8 = obj_ptr
+	_a64_ldr32(b, A_X9, A_X8, OBJ_GC_AUX)
+	_a64_cmp_imm32(b, A_X9, core.CLS_ARRAY)
+	local p_not_arr = _a64_bcond_stub(b, A_NE)
+	// CLS_ARRAY fast path
+	_a64_ldr32(b, A_X11, A_X8, OBJ_ELEM_LEN)
+	_a64_cmp_rr32(b, A_X10, A_X11)
+	_a64_bcond_deopt(b, A_HS, pc)
+	_a64_ldr64(b, A_X11, A_X8, OBJ_ELEMS)
+	_a64_ldr64_idx8(b, A_X9, A_X11, A_X10)
+	_a64_mov_u64(b, A_X12, core.VAL_HOLE)
+	_a64_cmp_rr64(b, A_X9, A_X12)
+	_a64_bcond_deopt(b, A_EQ, pc)
+	_a64_str64(b, A_X9, A_STK, -16)
+	_a64_sub_imm64(b, A_STK, A_STK, 8)
+	local p_done_arr = _a64_b_stub(b)
+	// CLS_TYPEDARRAY fast path
+	_a64_patch_here(b, p_not_arr)
+	_a64_cmp_imm32(b, A_X9, core.CLS_TYPEDARRAY)
+	_a64_bcond_deopt(b, A_NE, pc)
+	_a64_ldr32(b, A_X11, A_X8, OBJ_ARRAY_LENGTH)
+	_a64_cmp_rr32(b, A_X10, A_X11)
+	_a64_bcond_deopt(b, A_HS, pc)
+	_a64_ldr64(b, A_X11, A_X8, OBJ_AUX_PTR)
+	_a64_cbz64_deopt(b, A_X11, pc)
+	_a64_ldr64(b, A_X11, A_X11, OBJ_AUX_PTR)
+	_a64_cbz64_deopt(b, A_X11, pc)
+	_a64_ldr32(b, A_X0, A_X11, ABD_DETACHED)
+	_a64_cbnz32_deopt(b, A_X0, pc)
+	_a64_ldr32(b, A_X9, A_X8, OBJ_PRIV_AUX)
+	_a64_ldr32(b, A_X12, A_X8, OBJ_ELEM_CAP)
+	_a64_cmp_imm32(b, A_X9, bbin.TA_U8)
+	local p_not_u8 = _a64_bcond_stub(b, A_NE)
+	// TA_U8
+	_a64_add_rr64(b, A_X12, A_X12, A_X10)
+	_a64_ldr64(b, A_X0, A_X11, ABD_BYTE_LEN)
+	_a64_cmp_rr64(b, A_X12, A_X0)
+	_a64_bcond_deopt(b, A_HS, pc)
+	_a64_ldr64(b, A_X13, A_X11, ABD_BYTES)
+	_a64_ldrb_idx(b, A_X9, A_X13, A_X12)
+	_a64_orr_rr64(b, A_X9, A_X9, A_TAG_I32)
+	_a64_str64(b, A_X9, A_STK, -16)
+	_a64_sub_imm64(b, A_STK, A_STK, 8)
+	local p_done_u8 = _a64_b_stub(b)
+	// TA_I32
+	_a64_patch_here(b, p_not_u8)
+	_a64_cmp_imm32(b, A_X9, bbin.TA_I32)
+	_a64_bcond_deopt(b, A_NE, pc)
+	_a64_add_rr64_lsl(b, A_X12, A_X12, A_X10, 2)
+	_a64_add_imm64(b, A_X13, A_X12, 4)
+	_a64_ldr64(b, A_X0, A_X11, ABD_BYTE_LEN)
+	_a64_cmp_rr64(b, A_X13, A_X0)
+	_a64_bcond_deopt(b, A_HI, pc)
+	_a64_ldr64(b, A_X13, A_X11, ABD_BYTES)
+	_a64_ldr32_idx(b, A_X9, A_X13, A_X12)
+	_a64_orr_rr64(b, A_X9, A_X9, A_TAG_I32)
+	_a64_str64(b, A_X9, A_STK, -16)
+	_a64_sub_imm64(b, A_STK, A_STK, 8)
+	_a64_patch_here(b, p_done_arr)
+	_a64_patch_here(b, p_done_u8)
+end
+
+function _a64_emit_set_elem(b: *JitBuf, pc: u32)
+	_a64_ldr64(b, A_X8, A_STK, -24)  // obj_val
+	_a64_ldr64(b, A_X10, A_STK, -16) // key_val
+	_a64_guard_tag(b, A_X8, 0xFFFE, pc)
+	_a64_guard_tag_i32(b, A_X10, pc)
+	_a64_sxtw(b, A_X10, A_X10)
+	_a64_cmp_imm64(b, A_X10, 0)
+	_a64_bcond_deopt(b, A_LT, pc)
+	_a64_mov_u64(b, A_X0, core.PTR_MASK)
+	_a64_and_rr64(b, A_X8, A_X8, A_X0) // x8 = obj_ptr
+	_a64_ldr32(b, A_X9, A_X8, OBJ_GC_AUX)
+	_a64_cmp_imm32(b, A_X9, core.CLS_ARRAY)
+	local p_not_arr = _a64_bcond_stub(b, A_NE)
+	// CLS_ARRAY
+	_a64_ldrh(b, A_X0, A_X8, OBJ_GC_FLAGS)
+	_a64_movz32(b, A_X1, core.OBJ_FLAG_EXTENSIBLE, 0)
+	_a64_tst_rr32(b, A_X0, A_X1)
+	_a64_bcond_deopt(b, A_EQ, pc)
+	_a64_ldr32(b, A_X11, A_X8, OBJ_ELEM_LEN)
+	_a64_cmp_rr32(b, A_X10, A_X11)
+	_a64_bcond_deopt(b, A_HS, pc)
+	_a64_ldr64(b, A_X11, A_X8, OBJ_ELEMS)
+	_a64_ldr64_idx8(b, A_X9, A_X11, A_X10)
+	_a64_mov_u64(b, A_X12, core.VAL_HOLE)
+	_a64_cmp_rr64(b, A_X9, A_X12)
+	_a64_bcond_deopt(b, A_EQ, pc)
+	_a64_ldr64(b, A_X9, A_STK, -8)
+	_a64_str64_idx8(b, A_X9, A_X11, A_X10)
+	_a64_str64(b, A_X9, A_STK, -24)
+	_a64_sub_imm64(b, A_STK, A_STK, 16)
+	local p_done_arr = _a64_b_stub(b)
+	// CLS_TYPEDARRAY
+	_a64_patch_here(b, p_not_arr)
+	_a64_cmp_imm32(b, A_X9, core.CLS_TYPEDARRAY)
+	_a64_bcond_deopt(b, A_NE, pc)
+	_a64_ldr64(b, A_X14, A_STK, -8) // val
+	_a64_guard_tag_i32(b, A_X14, pc)
+	_a64_ldr32(b, A_X11, A_X8, OBJ_ARRAY_LENGTH)
+	_a64_cmp_rr32(b, A_X10, A_X11)
+	_a64_bcond_deopt(b, A_HS, pc)
+	_a64_ldr64(b, A_X11, A_X8, OBJ_AUX_PTR)
+	_a64_cbz64_deopt(b, A_X11, pc)
+	_a64_ldr64(b, A_X11, A_X11, OBJ_AUX_PTR)
+	_a64_cbz64_deopt(b, A_X11, pc)
+	_a64_ldr32(b, A_X0, A_X11, ABD_DETACHED)
+	_a64_cbnz32_deopt(b, A_X0, pc)
+	_a64_ldr32(b, A_X9, A_X8, OBJ_PRIV_AUX)
+	_a64_ldr32(b, A_X12, A_X8, OBJ_ELEM_CAP)
+	_a64_cmp_imm32(b, A_X9, bbin.TA_U8)
+	local p_not_u8 = _a64_bcond_stub(b, A_NE)
+	// TA_U8
+	_a64_add_rr64(b, A_X12, A_X12, A_X10)
+	_a64_ldr64(b, A_X0, A_X11, ABD_BYTE_LEN)
+	_a64_cmp_rr64(b, A_X12, A_X0)
+	_a64_bcond_deopt(b, A_HS, pc)
+	_a64_ldr64(b, A_X13, A_X11, ABD_BYTES)
+	_a64_strb_idx(b, A_X14, A_X13, A_X12)
+	_a64_str64(b, A_X14, A_STK, -24)
+	_a64_sub_imm64(b, A_STK, A_STK, 16)
+	local p_done_u8 = _a64_b_stub(b)
+	// TA_I32
+	_a64_patch_here(b, p_not_u8)
+	_a64_cmp_imm32(b, A_X9, bbin.TA_I32)
+	_a64_bcond_deopt(b, A_NE, pc)
+	_a64_add_rr64_lsl(b, A_X12, A_X12, A_X10, 2)
+	_a64_add_imm64(b, A_X13, A_X12, 4)
+	_a64_ldr64(b, A_X0, A_X11, ABD_BYTE_LEN)
+	_a64_cmp_rr64(b, A_X13, A_X0)
+	_a64_bcond_deopt(b, A_HI, pc)
+	_a64_ldr64(b, A_X13, A_X11, ABD_BYTES)
+	_a64_str32_idx(b, A_X14, A_X13, A_X12)
+	_a64_str64(b, A_X14, A_STK, -24)
+	_a64_sub_imm64(b, A_STK, A_STK, 16)
+	_a64_patch_here(b, p_done_arr)
+	_a64_patch_here(b, p_done_u8)
+end
+
+function _a64_emit_get_prop(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, pc: u32)
+	_a64_ldr64(b, A_X8, A_STK, -8)
+	_a64_guard_tag(b, A_X8, 0xFFFE, pc)
+	_a64_mov_u64(b, A_X0, core.PTR_MASK)
+	_a64_and_rr64(b, A_X8, A_X8, A_X0) // x8 = obj_ptr
+	local p_done_len: u32 = 0
+	if kc < pr.const_len and _is_length_str(pr.consts[kc as u64]) then
+		_a64_ldr32(b, A_X9, A_X8, OBJ_GC_AUX)
+		_a64_cmp_imm32(b, A_X9, core.CLS_ARRAY)
+		local p_not_arr = _a64_bcond_stub(b, A_NE)
+		_a64_ldr32(b, A_X9, A_X8, OBJ_ARRAY_LENGTH)
+		_a64_cmp_imm32(b, A_X9, 0)
+		_a64_bcond_deopt(b, A_LT, pc)
+		_a64_orr_rr64(b, A_X9, A_X9, A_TAG_I32)
+		_a64_str64(b, A_X9, A_STK, -8)
+		p_done_len = _a64_b_stub(b)
+		_a64_patch_here(b, p_not_arr)
+	end
+	if (ic_idx as u32) >= pr.ic_len or (pr.ic_slots as u64) == 0 then
+		_a64_b_deopt(b, pc)
+		if p_done_len ~= 0 then _a64_patch_here(b, p_done_len) end
+		return
+	end
+	_a64_ldr32(b, A_X9, A_X8, OBJ_SHAPE_ID)
+	_a64_cbz32_deopt(b, A_X9, pc)
+	local ic_ptr = (pr.ic_slots as u64) + ((ic_idx as u64) * 40)
+	_a64_mov_u64(b, A_X10, ic_ptr)
+	// 4-way shape guard
+	_a64_ldr32(b, A_X0, A_X10, PIC_SHAPES)
+	_a64_cmp_rr32(b, A_X9, A_X0)
+	local p_h0 = _a64_bcond_stub(b, A_EQ)
+	_a64_ldr32(b, A_X0, A_X10, PIC_SHAPES + 4)
+	_a64_cmp_rr32(b, A_X9, A_X0)
+	local p_h1 = _a64_bcond_stub(b, A_EQ)
+	_a64_ldr32(b, A_X0, A_X10, PIC_SHAPES + 8)
+	_a64_cmp_rr32(b, A_X9, A_X0)
+	local p_h2 = _a64_bcond_stub(b, A_EQ)
+	_a64_ldr32(b, A_X0, A_X10, PIC_SHAPES + 12)
+	_a64_cmp_rr32(b, A_X9, A_X0)
+	_a64_bcond_deopt(b, A_NE, pc)
+	_a64_ldrh(b, A_X11, A_X10, PIC_SLOTS + 6)
+	local p_g3 = _a64_b_stub(b)
+	_a64_patch_here(b, p_h0)
+	_a64_ldrh(b, A_X11, A_X10, PIC_SLOTS)
+	local p_g0 = _a64_b_stub(b)
+	_a64_patch_here(b, p_h1)
+	_a64_ldrh(b, A_X11, A_X10, PIC_SLOTS + 2)
+	local p_g1 = _a64_b_stub(b)
+	_a64_patch_here(b, p_h2)
+	_a64_ldrh(b, A_X11, A_X10, PIC_SLOTS + 4)
+	_a64_patch_here(b, p_g0)
+	_a64_patch_here(b, p_g1)
+	_a64_patch_here(b, p_g3)
+	// Check 0xFFFF (proto hit)
+	_a64_movz32(b, A_X0, 0xFFFF, 0)
+	_a64_cmp_rr32(b, A_X11, A_X0)
+	local p_own = _a64_bcond_stub(b, A_NE)
+	_a64_ldr32(b, A_X0, A_X10, PIC_PROTO_EPOCH)
+	_a64_ldr32(b, A_X1, A_VM, VM_PROTO_EPOCH)
+	_a64_cmp_rr32(b, A_X0, A_X1)
+	_a64_bcond_deopt(b, A_NE, pc)
+	_a64_ldr64(b, A_X9, A_X10, PIC_PROTO_VAL)
+	_a64_str64(b, A_X9, A_STK, -8)
+	local p_done_proto = _a64_b_stub(b)
+	// Own property hit
+	_a64_patch_here(b, p_own)
+	_a64_ldr64(b, A_X12, A_X8, OBJ_PROPS)
+	_a64_add_rr64_lsl(b, A_X12, A_X12, A_X11, 5) // props + slot * 32
+	_a64_ldr64(b, A_X9, A_X12, PE_VAL)
+	_a64_str64(b, A_X9, A_STK, -8)
+	_a64_patch_here(b, p_done_proto)
+	if p_done_len ~= 0 then _a64_patch_here(b, p_done_len) end
+end
+
+function _a64_emit_set_prop(b: *JitBuf, pr: *core.JsProto, ic_idx: u16, pc: u32)
+	if (ic_idx as u32) >= pr.ic_len or (pr.ic_slots as u64) == 0 then
+		_a64_b_deopt(b, pc)
+		return
+	end
+	_a64_ldr64(b, A_X8, A_STK, -16)
+	_a64_guard_tag(b, A_X8, 0xFFFE, pc)
+	_a64_mov_u64(b, A_X0, core.PTR_MASK)
+	_a64_and_rr64(b, A_X8, A_X8, A_X0)
+	_a64_ldr32(b, A_X9, A_X8, OBJ_SHAPE_ID)
+	_a64_cbz32_deopt(b, A_X9, pc)
+	local ic_ptr = (pr.ic_slots as u64) + ((ic_idx as u64) * 40)
+	_a64_mov_u64(b, A_X10, ic_ptr)
+	// 4-way shape guard
+	_a64_ldr32(b, A_X0, A_X10, PIC_SHAPES)
+	_a64_cmp_rr32(b, A_X9, A_X0)
+	local p_h0 = _a64_bcond_stub(b, A_EQ)
+	_a64_ldr32(b, A_X0, A_X10, PIC_SHAPES + 4)
+	_a64_cmp_rr32(b, A_X9, A_X0)
+	local p_h1 = _a64_bcond_stub(b, A_EQ)
+	_a64_ldr32(b, A_X0, A_X10, PIC_SHAPES + 8)
+	_a64_cmp_rr32(b, A_X9, A_X0)
+	local p_h2 = _a64_bcond_stub(b, A_EQ)
+	_a64_ldr32(b, A_X0, A_X10, PIC_SHAPES + 12)
+	_a64_cmp_rr32(b, A_X9, A_X0)
+	_a64_bcond_deopt(b, A_NE, pc)
+	_a64_ldrh(b, A_X11, A_X10, PIC_SLOTS + 6)
+	local p_g3 = _a64_b_stub(b)
+	_a64_patch_here(b, p_h0)
+	_a64_ldrh(b, A_X11, A_X10, PIC_SLOTS)
+	local p_g0 = _a64_b_stub(b)
+	_a64_patch_here(b, p_h1)
+	_a64_ldrh(b, A_X11, A_X10, PIC_SLOTS + 2)
+	local p_g1 = _a64_b_stub(b)
+	_a64_patch_here(b, p_h2)
+	_a64_ldrh(b, A_X11, A_X10, PIC_SLOTS + 4)
+	_a64_patch_here(b, p_g0)
+	_a64_patch_here(b, p_g1)
+	_a64_patch_here(b, p_g3)
+	_a64_movz32(b, A_X0, 0xFFFF, 0)
+	_a64_cmp_rr32(b, A_X11, A_X0)
+	_a64_bcond_deopt(b, A_EQ, pc)
+	_a64_ldr64(b, A_X12, A_X8, OBJ_PROPS)
+	_a64_add_rr64_lsl(b, A_X12, A_X12, A_X11, 5)
+	_a64_ldr64(b, A_X9, A_STK, -8)
+	_a64_str64(b, A_X9, A_X12, PE_VAL)
+	_a64_str64(b, A_X9, A_STK, -16)
+	_a64_sub_imm64(b, A_STK, A_STK, 8)
+end
+
+function _a64_emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, pc: u32)
+	if kc >= pr.const_len or (ic_idx as u32) >= pr.ic_len or (pr.ic_slots as u64) == 0 then
+		_a64_b_deopt(b, pc)
+		return
+	end
+	local key_val = pr.consts[kc as u64]
+	if (key_val & core.TAG_MASK) ~= core.TAG_STRING then
+		_a64_b_deopt(b, pc)
+		return
+	end
+	local key_str = key_val & core.PTR_MASK
+	local ic_ptr = (pr.ic_slots as u64) + ((ic_idx as u64) * 40)
+	_a64_guard_sp_avail(b, pc)
+	_a64_ldr64(b, A_X8, A_FR, FR_ENV)
+	_a64_ldr64(b, A_X0, A_VM, VM_GLOBAL_ENV)
+	_a64_cmp_rr64(b, A_X8, A_X0)
+	_a64_bcond_deopt(b, A_NE, pc)
+	// Check global_env lexical bindings first (top-level let/const)
+	_a64_ldr32(b, A_X9, A_X8, ENV_SLOT_COUNT)
+	local p_no_env = _a64_cbz32_stub(b, A_X9)
+	_a64_ldr64(b, A_X10, A_X8, ENV_NAMES)
+	_a64_movz64(b, A_X11, 0, 0)
+	_a64_mov_u64(b, A_X12, key_str)
+	_a64_ldr32(b, A_X13, A_X12, STR_HASH)
+	local loop_off = b.len
+	_a64_ldr64_idx8(b, A_X14, A_X10, A_X11)
+	_a64_cmp_rr64(b, A_X14, A_X12)
+	local p_env_hit = _a64_bcond_stub(b, A_EQ)
+	local p_env_next = _a64_cbz64_stub(b, A_X14)
+	_a64_ldr32(b, A_X0, A_X14, STR_HASH)
+	_a64_cmp_rr32(b, A_X13, A_X0)
+	_a64_bcond_deopt(b, A_EQ, pc)
+	_a64_patch_here(b, p_env_next)
+	_a64_add_imm64(b, A_X11, A_X11, 1)
+	_a64_cmp_rr32(b, A_X11, A_X9)
+	local p_back = _a64_bcond_stub(b, A_LO)
+	if b.oom == 0 then
+		if not _a64_patch_branch(b.code, p_back, loop_off) then b.oom = 1 end
+	end
+	local p_to_gobj = _a64_b_stub(b)
+	// .env_hit:
+	_a64_patch_here(b, p_env_hit)
+	_a64_ldr64(b, A_X10, A_X8, ENV_SLOTS)
+	_a64_ldr64_idx8(b, A_X9, A_X10, A_X11)
+	_a64_mov_u64(b, A_X0, core.VAL_UNINIT)
+	_a64_cmp_rr64(b, A_X9, A_X0)
+	_a64_bcond_deopt(b, A_EQ, pc)
+	_a64_str64(b, A_X9, A_STK, 0)
+	_a64_add_imm64(b, A_STK, A_STK, 8)
+	local p_done_env = _a64_b_stub(b)
+	// .check_global_obj:
+	_a64_patch_here(b, p_no_env)
+	_a64_patch_here(b, p_to_gobj)
+	_a64_mov_u64(b, A_X9, ic_ptr)
+	_a64_ldrh(b, A_X11, A_X9, PIC_SLOTS)
+	_a64_movz32(b, A_X0, 0xFFFF, 0)
+	_a64_cmp_rr32(b, A_X11, A_X0)
+	_a64_bcond_deopt(b, A_EQ, pc)
+	_a64_ldr64(b, A_X8, A_VM, VM_GLOBAL_OBJ)
+	_a64_cbz64_deopt(b, A_X8, pc)
+	_a64_ldr32(b, A_X0, A_X8, OBJ_PROP_LEN)
+	_a64_cmp_rr32(b, A_X11, A_X0)
+	_a64_bcond_deopt(b, A_HS, pc)
+	_a64_ldr64(b, A_X10, A_X8, OBJ_PROPS)
+	_a64_add_rr64_lsl(b, A_X10, A_X10, A_X11, 5)
+	_a64_mov_u64(b, A_X0, key_val)
+	_a64_ldr64(b, A_X1, A_X10, PE_KEY)
+	_a64_cmp_rr64(b, A_X0, A_X1)
+	_a64_bcond_deopt(b, A_NE, pc)
+	_a64_ldr32(b, A_X0, A_X10, PE_ATTRS)
+	_a64_movz32(b, A_X1, ATTR_GET_REJECT as u16, 0)
+	_a64_tst_rr32(b, A_X0, A_X1)
+	_a64_bcond_deopt(b, A_NE, pc)
+	_a64_ldr64(b, A_X9, A_X10, PE_VAL)
+	_a64_str64(b, A_X9, A_STK, 0)
+	_a64_add_imm64(b, A_STK, A_STK, 8)
+	_a64_patch_here(b, p_done_env)
+end
+
+function _a64_emit_call(b: *JitBuf, argc: u32, pc: u32)
+	// x8 = arg_ptr = stk - argc * 8
+	local arg_bytes = argc * 8
+	if arg_bytes <= 4095 then
+		_a64_sub_imm64(b, A_X8, A_STK, arg_bytes)
+	else
+		_a64_mov_u64(b, A_X8, arg_bytes as u64)
+		_a64_sub_rr64(b, A_X8, A_STK, A_X8)
+	end
+	_a64_ldr64(b, A_X9, A_X8, -8) // callee_val
+	_a64_guard_tag(b, A_X9, 0xFFFE, pc)
+	_a64_mov_u64(b, A_X0, core.PTR_MASK)
+	_a64_and_rr64(b, A_X9, A_X9, A_X0) // x9 = callee_obj
+	_a64_ldr32(b, A_X0, A_X9, OBJ_GC_AUX)
+	_a64_cmp_imm32(b, A_X0, core.CLS_FUNCTION)
+	_a64_bcond_deopt(b, A_NE, pc)
+	_a64_ldr64(b, A_X11, A_X9, OBJ_AUX_PTR) // x11 = fd
+	_a64_cbz64_deopt(b, A_X11, pc)
+	_a64_ldr64(b, A_X12, A_X11, FD_PROTO)   // x12 = callee_pr
+	_a64_ldr64(b, A_X10, A_X12, PR_JIT_CODE) // x10 = callee_jit
+	_a64_cbz64_deopt(b, A_X10, pc)
+	// 1-compare frame depth guard against jit.jit_frame_limit
+	_a64_ldr64(b, A_X0, A_VM, VM_JIT)
+	_a64_ldr32(b, A_X1, A_VM, VM_FRAME_TOP)
+	_a64_ldr32(b, A_X0, A_X0, JIT_FRAME_LIMIT)
+	_a64_cmp_rr32(b, A_X1, A_X0)
+	_a64_bcond_deopt(b, A_HS, pc)
+	// Stack capacity guard: new_sp + 512 <= sp_end
+	_a64_ldr32(b, A_X13, A_X12, PR_LOCAL_COUNT)
+	_a64_add_rr64_lsl(b, A_X13, A_STK, A_X13, 3) // x13 = new_sp
+	_a64_add_imm64(b, A_X0, A_X13, 512)
+	_a64_cmp_rr64(b, A_X0, A_SP_END)
+	_a64_bcond_deopt(b, A_HI, pc)
+	// Resolve eff_this into x7
+	_a64_ldr64(b, A_X7, A_X8, -16)
+	_a64_ldr32(b, A_X14, A_X12, PR_FLAGS) // w14 = callee_flags
+	_a64_movz32(b, A_X0, core.PROTO_ARROW as u16, 0)
+	_a64_tst_rr32(b, A_X14, A_X0)
+	local p_not_arrow = _a64_bcond_stub(b, A_EQ)
+	_a64_ldr64(b, A_X7, A_X11, FD_BOUND_THIS)
+	local p_this_ok1 = _a64_b_stub(b)
+	_a64_patch_here(b, p_not_arrow)
+	_a64_movz32(b, A_X0, core.PROTO_STRICT as u16, 0)
+	_a64_tst_rr32(b, A_X14, A_X0)
+	local p_this_ok2 = _a64_bcond_stub(b, A_NE)
+	_a64_mov_u64(b, A_X0, core.VAL_UNDEFINED)
+	_a64_eor_rr64(b, A_X0, A_X0, A_X7)
+	_a64_cmp_imm64(b, A_X0, 1)
+	local p_check_obj = _a64_bcond_stub(b, A_HI)
+	_a64_ldr64(b, A_X7, A_VM, VM_GLOBAL_OBJ)
+	_a64_mov_u64(b, A_X0, core.TAG_OBJECT)
+	_a64_orr_rr64(b, A_X7, A_X7, A_X0)
+	local p_this_ok3 = _a64_b_stub(b)
+	_a64_patch_here(b, p_check_obj)
+	_a64_guard_tag(b, A_X7, 0xFFFE, pc)
+	_a64_patch_here(b, p_this_ok1)
+	_a64_patch_here(b, p_this_ok2)
+	_a64_patch_here(b, p_this_ok3)
+
+	// ---- Point of No Return: push new JsCallFrame & invoke callee JIT ----
+	_a64_mov_u32(b, A_X0, pc + 5)
+	_a64_str32(b, A_X0, A_FR, FR_PC)
+	_a64_add_imm64(b, A_FR, A_FR, 88)
+	_a64_str64(b, A_X9, A_FR, FR_FUNC)
+	_a64_str64(b, A_X12, A_FR, FR_PROTO)
+	_a64_ldr64(b, A_X0, A_X11, FD_ENV)
+	_a64_str64(b, A_X0, A_FR, FR_ENV)
+	_a64_str64(b, A_X7, A_FR, FR_THIS_VAL)
+	_a64_mov_u64(b, A_X9, core.VAL_UNDEFINED) // keep VAL_UNDEFINED in x9 for fill loop!
+	_a64_str64(b, A_X9, A_FR, FR_NEW_TARGET)
+	_a64_movz64(b, A_X0, 0, 0)
+	_a64_str64(b, A_X0, A_FR, FR_ARGS_OBJ)
+	_a64_str32(b, A_X0, A_FR, FR_PC)
+	_a64_str32(b, A_X0, A_FR, FR_FLAGS)
+	_a64_str32(b, A_X0, A_FR, FR_ENV_DEPTH)
+	_a64_str32(b, A_X0, A_FR, FR_PAD_L)
+	_a64_ldr32(b, A_X0, A_VM, VM_COMP_TOP)
+	_a64_str32(b, A_X0, A_FR, FR_COMPLETION_SP)
+	_a64_mov_u32(b, A_X0, argc)
+	_a64_str32(b, A_X0, A_FR, FR_ARGC)
+	// local_base, arg_base, call_base, stack_base
+	_a64_ldr64(b, A_X11, A_VM, VM_STACK)
+	_a64_sub_rr64(b, A_X0, A_STK, A_X11)
+	_a64_lsr_imm64(b, A_X0, A_X0, 3)
+	_a64_str32(b, A_X0, A_FR, FR_LOCAL_BASE)
+	if argc ~= 0 then
+		if argc <= 4095 then
+			_a64_sub_imm32(b, A_X0, A_X0, argc)
+		else
+			_a64_mov_u32(b, A_X1, argc)
+			_a64_subs_rr32(b, A_X0, A_X0, A_X1)
+		end
+	end
+	_a64_str32(b, A_X0, A_FR, FR_ARG_BASE)
+	_a64_sub_imm32(b, A_X0, A_X0, 2)
+	_a64_str32(b, A_X0, A_FR, FR_CALL_BASE)
+	_a64_sub_rr64(b, A_X0, A_X13, A_X11)
+	_a64_lsr_imm64(b, A_X0, A_X0, 3)
+	_a64_str32(b, A_X0, A_FR, FR_STACK_BASE)
+	_a64_ldr32(b, A_X0, A_VM, VM_FRAME_TOP)
+	_a64_add_imm32(b, A_X0, A_X0, 1)
+	_a64_str32(b, A_X0, A_VM, VM_FRAME_TOP)
+	_a64_mov_rr64(b, A_PR, A_X12)  // pr = callee_pr
+	_a64_mov_rr64(b, A_LOC, A_STK) // loc = stk
+	// Copy PROTO_FAST_PARAMS and fill remaining locals with VAL_UNDEFINED (in x9)
+	_a64_movz32(b, A_X0, core.PROTO_FAST_PARAMS as u16, 0)
+	_a64_tst_rr32(b, A_X14, A_X0)
+	local p_fill = _a64_bcond_stub(b, A_EQ)
+	_a64_ldr32(b, A_X0, A_PR, PR_PARAM_COUNT)
+	_a64_mov_u32(b, A_X1, argc)
+	_a64_cmp_rr32(b, A_X1, A_X0)
+	_a64_csel32(b, A_X0, A_X1, A_X0, A_LO) // w0 = min(argc, param_count)
+	local p_fill2 = _a64_cbz32_stub(b, A_X0)
+	local copy_loop = b.len
+	_a64_ldr64(b, A_X1, A_X8, 0)
+	_a64_str64(b, A_X1, A_STK, 0)
+	_a64_add_imm64(b, A_X8, A_X8, 8)
+	_a64_add_imm64(b, A_STK, A_STK, 8)
+	_a64_subs_imm32(b, A_X0, A_X0, 1)
+	local p_copy_back = _a64_bcond_stub(b, A_NE)
+	if b.oom == 0 then
+		if not _a64_patch_branch(b.code, p_copy_back, copy_loop) then b.oom = 1 end
+	end
+	_a64_patch_here(b, p_fill)
+	_a64_patch_here(b, p_fill2)
+	// Fill remaining locals [stk .. x13) with VAL_UNDEFINED (in x9)
+	_a64_cmp_rr64(b, A_STK, A_X13)
+	local p_locals_done = _a64_bcond_stub(b, A_HS)
+	local fill_loop = b.len
+	_a64_str64(b, A_X9, A_STK, 0)
+	_a64_add_imm64(b, A_STK, A_STK, 8)
+	_a64_cmp_rr64(b, A_STK, A_X13)
+	local p_fill_back = _a64_bcond_stub(b, A_LO)
+	if b.oom == 0 then
+		if not _a64_patch_branch(b.code, p_fill_back, fill_loop) then b.oom = 1 end
+	end
+	_a64_patch_here(b, p_locals_done)
+	// Direct JIT-to-JIT call!
+	_a64_blr(b, A_X10)
+	// If callee deopted (x1 != 0), unwind native C-stack cleanly via .bailout_ret
+	if b.long_br ~= 0 then
+		_b4(b, 0xB4000040 | (A_X1 as u32)) // cbz x1, +8
+		local p_bail = _a64_b_stub(b)
+		_add_fixup(b, p_bail, FIX_BAILOUT)
+	else
+		local p_bail = _a64_cbnz64_stub(b, A_X1)
+		_add_fixup(b, p_bail, FIX_BAILOUT)
+	end
+end
+
+function _a64_emit_return(b: *JitBuf, pc: u32)
+	_a64_ldr32(b, A_X0, A_FR, FR_FLAGS)
+	_a64_cbnz32_deopt(b, A_X0, pc)
+	_a64_ldr32(b, A_X0, A_PR, PR_HANDLER_LEN)
+	_a64_cbnz32_deopt(b, A_X0, pc)
+	_a64_ldr32(b, A_X0, A_VM, VM_COMP_TOP)
+	_a64_ldr32(b, A_X1, A_FR, FR_COMPLETION_SP)
+	_a64_cmp_rr32(b, A_X0, A_X1)
+	_a64_bcond_deopt(b, A_NE, pc)
+	// Pop return value & frame
+	_a64_ldr64(b, A_X0, A_STK, -8)
+	_a64_ldr32(b, A_X9, A_FR, FR_CALL_BASE)
+	_a64_ldr32(b, A_X10, A_VM, VM_FRAME_TOP)
+	_a64_sub_imm32(b, A_X10, A_X10, 1)
+	_a64_str32(b, A_X10, A_VM, VM_FRAME_TOP)
+	_a64_ldr64(b, A_X11, A_VM, VM_JIT)
+	_a64_ldr32(b, A_X12, A_X11, JIT_MIN_FRAME_TOP)
+	_a64_cmp_rr32(b, A_X10, A_X12)
+	local p_root = _a64_bcond_stub(b, A_LO)
+	// Nested JIT return: store rval at stack[call_base], restore caller fr/pr/stk/loc
+	_a64_ldr64(b, A_X11, A_VM, VM_STACK)
+	_a64_add_rr64_lsl(b, A_STK, A_X11, A_X9, 3)
+	_a64_str64(b, A_X0, A_STK, 0)
+	_a64_add_imm64(b, A_STK, A_STK, 8)
+	_a64_sub_imm64(b, A_FR, A_FR, 88)
+	_a64_ldr64(b, A_PR, A_FR, FR_PROTO)
+	_a64_ldr32(b, A_X9, A_FR, FR_LOCAL_BASE)
+	_a64_add_rr64_lsl(b, A_LOC, A_X11, A_X9, 3)
+	_a64_movz64(b, A_X1, 0, 0) // status = 0 (JIT_RET_OK)
+	_a64_u32(b, 0xA8C17BFD)    // ldp x29, x30, [sp], #16
+	_a64_u32(b, 0xD65F03C0)    // ret
+	// Root JIT return: sync vm.stack_top = call_base, return (rval, 0) to jit_enter
+	_a64_patch_here(b, p_root)
+	_a64_str32(b, A_X9, A_VM, VM_STACK_TOP)
+	_a64_movz64(b, A_X1, 0, 0)
+	_a64_u32(b, 0xA8C17BFD)    // ldp x29, x30, [sp], #16
+	_a64_u32(b, 0xD65F03C0)    // ret
+end
+
+// ============================================================================
+// 11. AArch64 Baseline Template JIT Compiler
+// ============================================================================
+
+export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
+	if (vm.jit as u64) == 0 then return false end
+	local jt = vm.jit as *JitState
+	if jt.publish_jit_fn == 0 then return false end
+	if pr.code_len == 0 or (pr.code as u64) == 0 then return false end
+	if pr.handler_len ~= 0 then return false end
+	if (pr.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR)) ~= 0 then
+		return false
+	end
+
+	local code = pr.code
+	local clen = pr.code_len
+
+	// Allocate bc_to_native (u32[clen + 1]) and is_osr (u8[clen])
+	local bc_map = core.raw_alloc_no_gc(vm, ((clen + 1) as u64) * 4) as *u32
+	local is_osr = core.raw_alloc_no_gc(vm, clen as u64)
+	if (bc_map as u64) == 0 or (is_osr as u64) == 0 then
+		core.raw_free(vm, bc_map as *u8)
+		core.raw_free(vm, is_osr)
+		return false
+	end
+	for i in 0 ..< ((clen + 1) as u64) do
+		bc_map[i] = 0xFFFFFFFF
+	end
+	mem.zero(is_osr, clen as usize)
+
+	// Pass 1: Validate bytecode stream & discover backward loop headers for OSR
+	local osr_count: u32 = 0
+	local spc: u32 = 0
+	while spc < clen do
+		local op = code[spc as u64]
+		local olen = _opcode_len(op)
+		if olen == 0 or spc + olen > clen then
+			core.raw_free(vm, bc_map as *u8)
+			core.raw_free(vm, is_osr)
+			return false
+		end
+		if op == comp.OP_JMP or op == comp.OP_JMP_TRUE then
+			local rel = _rd_u32(code, spc + 1) as i32
+			if rel < 0 then
+				local tgt = ((spc + olen) as i64 + (rel as i64)) as u32
+				if tgt < clen and is_osr[tgt as u64] == 0 then
+					is_osr[tgt as u64] = 1
+					osr_count += 1
+				end
+			end
+		end
+		spc += olen
+	end
+
+	local osr_tbl = 0 as *u32
+	if osr_count > 0 then
+		osr_tbl = core.raw_alloc_no_gc(vm, (osr_count as u64) * 8) as *u32
+		if (osr_tbl as u64) == 0 then
+			core.raw_free(vm, bc_map as *u8)
+			core.raw_free(vm, is_osr)
+			return false
+		end
+	end
+	local osr_idx: u32 = 0
+
+	// Init growable JitBuf (use long 26-bit conditional branch trampolines for very large functions)
+	local jb: JitBuf
+	mem.zero(&jb as *u8, sizeof(JitBuf))
+	jb.vm = vm
+	if clen > 2048 then
+		jb.long_br = 1
+	end
+
+	// Dual-entry +8 prologue:
+	//   +0 (Call Entry): stp x29, x30, [sp, #-16]! ; b +12 (-> +16)
+	_a64_u32(&jb, 0xA9BF7BFD)
+	_a64_u32(&jb, 0x14000003)
+	//   +8 (OSR Entry):  stp x29, x30, [sp, #-16]! ; br x0
+	_a64_u32(&jb, 0xA9BF7BFD)
+	_a64_u32(&jb, 0xD61F0000)
+
+	// Pass 2: Emit AArch64 native template for every bytecode instruction
+	local pc: u32 = 0
+	while pc < clen and jb.oom == 0 do
+		bc_map[pc as u64] = jb.len
+		if is_osr[pc as u64] ~= 0 and osr_idx < osr_count then
+			osr_tbl[(osr_idx * 2) as u64] = pc
+			osr_tbl[(osr_idx * 2 + 1) as u64] = jb.len
+			osr_idx += 1
+		end
+		local op = code[pc as u64]
+		local olen = _opcode_len(op)
+
+		if op <= 3 then
+			_a64_emit_get_local(&jb, op as u32, pc)
+		elseif op == comp.OP_GET_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			_a64_emit_get_local(&jb, slot, pc)
+		elseif op == comp.OP_SET_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			local disp = (slot as i32) * 8
+			_a64_ldr64(&jb, A_X9, A_LOC, disp)
+			_a64_mov_u64(&jb, A_X10, core.VAL_UNINIT)
+			_a64_cmp_rr64(&jb, A_X9, A_X10)
+			_a64_bcond_deopt(&jb, A_EQ, pc)
+			_a64_ldr64(&jb, A_X9, A_STK, -8)
+			_a64_str64(&jb, A_X9, A_LOC, disp)
+		elseif op == comp.OP_INIT_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			_a64_sub_imm64(&jb, A_STK, A_STK, 8)
+			_a64_ldr64(&jb, A_X9, A_STK, 0)
+			_a64_str64(&jb, A_X9, A_LOC, (slot as i32) * 8)
+		elseif op == comp.OP_UNINIT_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			_a64_mov_u64(&jb, A_X9, core.VAL_UNINIT)
+			_a64_str64(&jb, A_X9, A_LOC, (slot as i32) * 8)
+		elseif op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			local disp = (slot as i32) * 8
+			_a64_ldr64(&jb, A_X9, A_LOC, disp)
+			_a64_guard_tag_i32(&jb, A_X9, pc)
+			if op == comp.OP_INC_LOCAL then
+				_a64_adds_imm32(&jb, A_X9, A_X9, 1)
+			else
+				_a64_subs_imm32(&jb, A_X9, A_X9, 1)
+			end
+			_a64_bcond_deopt(&jb, A_VS, pc)
+			_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+			_a64_str64(&jb, A_X9, A_LOC, disp)
+		elseif op == comp.OP_I32 then
+			local imm = _rd_u32(code, pc + 1)
+			_a64_emit_push_imm(&jb, core.TAG_INT32 | (imm as u64), pc)
+		elseif op == comp.OP_CONST then
+			local idx = _rd_u32(code, pc + 1)
+			if idx < pr.const_len then
+				_a64_emit_push_imm(&jb, pr.consts[idx as u64], pc)
+			else
+				_a64_b_deopt(&jb, pc)
+			end
+		elseif op == comp.OP_POP then
+			_a64_sub_imm64(&jb, A_STK, A_STK, 8)
+		elseif op == comp.OP_DUP then
+			_a64_guard_sp_avail(&jb, pc)
+			_a64_ldr64(&jb, A_X9, A_STK, -8)
+			_a64_str64(&jb, A_X9, A_STK, 0)
+			_a64_add_imm64(&jb, A_STK, A_STK, 8)
+		elseif op == comp.OP_UNDEF then
+			_a64_emit_push_imm(&jb, core.VAL_UNDEFINED, pc)
+		elseif op == comp.OP_NULL then
+			_a64_emit_push_imm(&jb, core.VAL_NULL, pc)
+		elseif op == comp.OP_TRUE then
+			_a64_emit_push_imm(&jb, core.VAL_TRUE, pc)
+		elseif op == comp.OP_FALSE then
+			_a64_emit_push_imm(&jb, core.VAL_FALSE, pc)
+		elseif op == comp.OP_SET_COMPLETION then
+			_a64_sub_imm64(&jb, A_STK, A_STK, 8)
+			_a64_ldr64(&jb, A_X9, A_STK, 0)
+			_a64_str64(&jb, A_X9, A_VM, VM_LAST_RESULT)
+		elseif op == comp.OP_GET_COMPLETION then
+			_a64_guard_sp_avail(&jb, pc)
+			_a64_ldr64(&jb, A_X9, A_VM, VM_LAST_RESULT)
+			_a64_str64(&jb, A_X9, A_STK, 0)
+			_a64_add_imm64(&jb, A_STK, A_STK, 8)
+		elseif op == comp.OP_ADD or op == comp.OP_SUB then
+			_a64_ldr64(&jb, A_X9, A_STK, -16)
+			_a64_ldr64(&jb, A_X10, A_STK, -8)
+			_a64_guard_tag_i32(&jb, A_X9, pc)
+			_a64_guard_tag_i32(&jb, A_X10, pc)
+			if op == comp.OP_ADD then
+				_a64_adds_rr32(&jb, A_X9, A_X9, A_X10)
+			else
+				_a64_subs_rr32(&jb, A_X9, A_X9, A_X10)
+			end
+			_a64_bcond_deopt(&jb, A_VS, pc)
+			_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+			_a64_str64(&jb, A_X9, A_STK, -16)
+			_a64_sub_imm64(&jb, A_STK, A_STK, 8)
+		elseif op == comp.OP_MUL then
+			_a64_ldr64(&jb, A_X9, A_STK, -16)
+			_a64_ldr64(&jb, A_X10, A_STK, -8)
+			_a64_guard_tag_i32(&jb, A_X9, pc)
+			_a64_guard_tag_i32(&jb, A_X10, pc)
+			_a64_orr_rr32(&jb, A_X11, A_X9, A_X10) // sign bit set if either < 0
+			_a64_smull(&jb, A_X9, A_X9, A_X10)
+			_a64_cmp_x_sxtw(&jb, A_X9, A_X9)
+			_a64_bcond_deopt(&jb, A_NE, pc) // signed 32-bit overflow!
+			local p_nz = _a64_cbnz32_stub(&jb, A_X9)
+			_a64_cmp_imm32(&jb, A_X11, 0)
+			_a64_bcond_deopt(&jb, A_LT, pc) // -0.0 deopt!
+			_a64_patch_here(&jb, p_nz)
+			_a64_mov_rr32(&jb, A_X9, A_X9) // zero-extend w9 -> x9 (clear sign bits from smull)
+			_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+			_a64_str64(&jb, A_X9, A_STK, -16)
+			_a64_sub_imm64(&jb, A_STK, A_STK, 8)
+		elseif op == comp.OP_BITAND or op == comp.OP_BITOR or op == comp.OP_BITXOR then
+			_a64_ldr64(&jb, A_X9, A_STK, -16)
+			_a64_ldr64(&jb, A_X10, A_STK, -8)
+			_a64_guard_tag_i32(&jb, A_X9, pc)
+			_a64_guard_tag_i32(&jb, A_X10, pc)
+			if op == comp.OP_BITAND then
+				_a64_and_rr32(&jb, A_X9, A_X9, A_X10)
+			elseif op == comp.OP_BITOR then
+				_a64_orr_rr32(&jb, A_X9, A_X9, A_X10)
+			else
+				_a64_eor_rr32(&jb, A_X9, A_X9, A_X10)
+			end
+			_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+			_a64_str64(&jb, A_X9, A_STK, -16)
+			_a64_sub_imm64(&jb, A_STK, A_STK, 8)
+		elseif op == comp.OP_SHL or op == comp.OP_SHR or op == comp.OP_USHR then
+			_a64_ldr64(&jb, A_X9, A_STK, -16)
+			_a64_ldr64(&jb, A_X10, A_STK, -8)
+			_a64_guard_tag_i32(&jb, A_X9, pc)
+			_a64_guard_tag_i32(&jb, A_X10, pc)
+			if op == comp.OP_SHL then
+				_a64_lslv32(&jb, A_X9, A_X9, A_X10)
+			elseif op == comp.OP_SHR then
+				_a64_asrv32(&jb, A_X9, A_X9, A_X10)
+			else
+				_a64_lsrv32(&jb, A_X9, A_X9, A_X10)
+				_a64_cmp_imm32(&jb, A_X9, 0)
+				_a64_bcond_deopt(&jb, A_LT, pc)
+			end
+			_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+			_a64_str64(&jb, A_X9, A_STK, -16)
+			_a64_sub_imm64(&jb, A_STK, A_STK, 8)
+		elseif op == comp.OP_LT then
+			_a64_emit_int_cmp(&jb, A_LT, pc)
+		elseif op == comp.OP_LE then
+			_a64_emit_int_cmp(&jb, A_LE, pc)
+		elseif op == comp.OP_GT then
+			_a64_emit_int_cmp(&jb, A_GT, pc)
+		elseif op == comp.OP_GE then
+			_a64_emit_int_cmp(&jb, A_GE, pc)
+		elseif op == comp.OP_SEQ then
+			_a64_emit_int_cmp(&jb, A_EQ, pc)
+		elseif op == comp.OP_SNE then
+			_a64_emit_int_cmp(&jb, A_NE, pc)
+		elseif op == comp.OP_JMP then
+			local rel = _rd_u32(code, pc + 1) as i32
+			local tgt = ((pc + 5) as i64 + (rel as i64)) as u32
+			if rel < 0 then
+				_a64_emit_fuel_check(&jb, pc)
+			end
+			_a64_b_bc(&jb, tgt)
+		elseif op == comp.OP_JMP_FALSE then
+			local rel = _rd_u32(code, pc + 1) as i32
+			local tgt = ((pc + 5) as i64 + (rel as i64)) as u32
+			_a64_emit_cond_jmp(&jb, false, rel, tgt, pc)
+		elseif op == comp.OP_JMP_TRUE then
+			local rel = _rd_u32(code, pc + 1) as i32
+			local tgt = ((pc + 5) as i64 + (rel as i64)) as u32
+			_a64_emit_cond_jmp(&jb, true, rel, tgt, pc)
+		elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			local slot = _rd_u32(code, pc + 1)
+			local imm = _rd_u32(code, pc + 5) as i32
+			local rel = _rd_u32(code, pc + 9) as i32
+			local tgt = ((pc + 13) as i64 + (rel as i64)) as u32
+			if rel < 0 then
+				_a64_emit_fuel_check(&jb, pc)
+			end
+			_a64_ldr64(&jb, A_X9, A_LOC, (slot as i32) * 8)
+			_a64_guard_tag_i32(&jb, A_X9, pc)
+			if imm >= 0 and imm <= 4095 then
+				_a64_cmp_imm32(&jb, A_X9, imm as u32)
+			else
+				_a64_mov_u32(&jb, A_X10, imm as u32)
+				_a64_cmp_rr32(&jb, A_X9, A_X10)
+			end
+			if op == comp.OP_LT_LOCAL_I32_JF then
+				_a64_bcond_bc(&jb, A_GE, tgt)
+			else
+				_a64_bcond_bc(&jb, A_GT, tgt)
+			end
+		elseif op == comp.OP_ADD_LOCAL_I32 then
+			local slot = _rd_u32(code, pc + 1)
+			local imm = _rd_u32(code, pc + 5) as i32
+			_a64_guard_sp_avail(&jb, pc)
+			_a64_ldr64(&jb, A_X9, A_LOC, (slot as i32) * 8)
+			_a64_guard_tag_i32(&jb, A_X9, pc)
+			if imm >= 0 and imm <= 4095 then
+				_a64_adds_imm32(&jb, A_X9, A_X9, imm as u32)
+			elseif imm < 0 and imm >= -4095 then
+				_a64_subs_imm32(&jb, A_X9, A_X9, (-imm) as u32)
+			else
+				_a64_mov_u32(&jb, A_X10, imm as u32)
+				_a64_adds_rr32(&jb, A_X9, A_X9, A_X10)
+			end
+			_a64_bcond_deopt(&jb, A_VS, pc)
+			_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+			_a64_str64(&jb, A_X9, A_STK, 0)
+			_a64_add_imm64(&jb, A_STK, A_STK, 8)
+		elseif op == comp.OP_GET_ELEM then
+			_a64_emit_get_elem(&jb, pc)
+		elseif op == comp.OP_SET_ELEM then
+			_a64_emit_set_elem(&jb, pc)
+		elseif op == comp.OP_GET_PROP then
+			local kc = _rd_u32(code, pc + 1)
+			local ic_idx = _rd_u16(code, pc + 5)
+			_a64_emit_get_prop(&jb, pr, kc, ic_idx, pc)
+		elseif op == comp.OP_SET_PROP then
+			local ic_idx = _rd_u16(code, pc + 6)
+			_a64_emit_set_prop(&jb, pr, ic_idx, pc)
+		elseif op == comp.OP_GET_VAR then
+			local kc = _rd_u32(code, pc + 1)
+			local ic_idx = _rd_u16(code, pc + 5)
+			_a64_emit_get_var(&jb, pr, kc, ic_idx, pc)
+		elseif op == comp.OP_CALL then
+			local argc = _rd_u32(code, pc + 1)
+			_a64_emit_call(&jb, argc, pc)
+		elseif op == comp.OP_RETURN then
+			_a64_emit_return(&jb, pc)
+		else
+			// Any other opcode: inline deopt stub (mov w0, pc; b .deopt_common)
+			_a64_mov_u32(&jb, A_X0, pc)
+			local p_d = _a64_b_stub(&jb)
+			_add_fixup(&jb, p_d, FIX_DEOPT)
+		end
+
+		pc += olen
+	end
+	bc_map[clen as u64] = jb.len
+	// Safety fallthrough deopt at end of bytecode stream
+	_a64_mov_u32(&jb, A_X0, clen)
+	local p_end = _a64_b_stub(&jb)
+	_add_fixup(&jb, p_end, FIX_DEOPT)
+
+	// Out-of-line cold deopt stubs (grouped by consecutive identical bc_pc!)
+	local ok = (jb.oom == 0)
+	local last_dpc: u32 = 0xFFFFFFFF
+	local last_doff: u32 = 0
+	for i in 0 ..< (jb.deopt_len as u64) do
+		local df = &jb.deopts[i]
+		local dpc = df.target_pc
+		local stub_off: u32 = 0
+		if dpc == last_dpc then
+			stub_off = last_doff
+		else
+			stub_off = jb.len
+			last_dpc = dpc
+			last_doff = stub_off
+			_a64_mov_u32(&jb, A_X0, dpc)
+			local p_dc = _a64_b_stub(&jb)
+			_add_fixup(&jb, p_dc, FIX_DEOPT)
+		end
+		if ok and jb.oom == 0 then
+			if not _a64_patch_branch(jb.code, df.patch_off, stub_off) then
+				ok = false
+			end
+		end
+	end
+
+	// Shared .deopt_common footer:
+	//   Expects w0 = bc_pc; syncs fr.pc & vm.stack_top, returns (0, 1)
+	local deopt_common_off = jb.len
+	_a64_str32(&jb, A_X0, A_FR, FR_PC)
+	_a64_ldr64(&jb, A_X9, A_VM, VM_STACK)
+	_a64_sub_rr64(&jb, A_X9, A_STK, A_X9)
+	_a64_lsr_imm64(&jb, A_X9, A_X9, 3)
+	_a64_str32(&jb, A_X9, A_VM, VM_STACK_TOP)
+	_a64_movz64(&jb, A_X0, 0, 0)
+	_a64_movz64(&jb, A_X1, 1, 0)
+	_a64_u32(&jb, 0xA8C17BFD) // ldp x29, x30, [sp], #16
+	_a64_u32(&jb, 0xD65F03C0) // ret
+
+	// Shared .bailout_ret footer: unwinds caller C-stack without touching VM state
+	local bailout_ret_off = jb.len
+	_a64_u32(&jb, 0xA8C17BFD) // ldp x29, x30, [sp], #16
+	_a64_u32(&jb, 0xD65F03C0) // ret
+
+	// Resolve all branch & footer fixups
+	if jb.oom ~= 0 then ok = false end
+	if ok then
+		for i in 0 ..< (jb.fix_len as u64) do
+			local fx = &jb.fixups[i]
+			local tgt_off: u32 = 0
+			if fx.target_pc == FIX_DEOPT then
+				tgt_off = deopt_common_off
+			elseif fx.target_pc == FIX_BAILOUT then
+				tgt_off = bailout_ret_off
+			elseif fx.target_pc <= clen and bc_map[fx.target_pc as u64] ~= 0xFFFFFFFF then
+				tgt_off = bc_map[fx.target_pc as u64]
+			else
+				ok = false
+				break
+			end
+			if not _a64_patch_branch(jb.code, fx.patch_off, tgt_off) then
+				ok = false
+				break
+			end
+		end
+	end
+
+	// Free temporary compiler tables
+	core.raw_free(vm, bc_map as *u8)
+	core.raw_free(vm, is_osr)
+	core.raw_free(vm, jb.fixups as *u8)
+	core.raw_free(vm, jb.deopts as *u8)
+
+	if not ok or jb.len == 0 then
+		core.raw_free(vm, jb.code)
+		core.raw_free(vm, osr_tbl as *u8)
+		return false
+	end
+
+	// Publish RW code buffer -> Strict-W^X RX mapping via host callback!
+	local rx_u64, map_sz = rt.call3_ret2(jt.publish_jit_fn, jt.jit_ctx, jb.code as u64, jb.len as u64)
+	core.raw_free(vm, jb.code)
+	if rx_u64 == 0 or map_sz == 0 then
+		core.raw_free(vm, osr_tbl as *u8)
+		return false
+	end
+
+	local rx_ptr = rx_u64 as *u8
+	pr.jit_base = rx_ptr
+	pr.jit_map_sz = map_sz
+	pr.jit_osr_tbl = osr_tbl
+	pr.jit_osr_len = osr_idx
+
+	// Direct OP_CALL entry allowed ONLY when no slow-call flags & no try/catch handlers
+	local call_reject: u32 = core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS
+	if (pr.flags & call_reject) == 0 and pr.handler_len == 0 then
+		pr.jit_code = rx_ptr
+	else
+		pr.jit_code = 0 as *u8
+	end
+	return true
+end
+
+// ============================================================================
+// 12. Public JIT Control & Entry Helpers
 // ============================================================================
 
 export function jit_enable(vm: *core.VmState, publish_fn: u64, free_fn: u64, ctx: u64, compile_fn: u64)
