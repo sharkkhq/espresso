@@ -2718,7 +2718,10 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			return obj.throw_type_error(vm, "Constructor Map requires 'new'")
 		end
 		local mark = core.gc_root_mark(vm)
-		local mo = core.obj_alloc(vm, vm.map_proto, core.CLS_MAP, 0)
+		local proto, ok_p = obj.proto_from_new_target(vm, vm.map_proto)
+		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, proto)
+		local mo = core.obj_alloc(vm, proto, core.CLS_MAP, 0)
 		if (mo as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, mo)
 		local md = _mapdata_alloc(vm, core.GC_MAP)
@@ -2954,8 +2957,12 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			return obj.throw_type_error(vm, "Constructor Set requires 'new'")
 		end
 		local mark = core.gc_root_mark(vm)
+		local proto, ok_p = obj.proto_from_new_target(vm, vm.set_proto)
+		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, proto)
 		local so, md = _set_new_empty(vm)
 		if (so as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if proto ~= so.proto then local _, _ = obj.obj_set_proto(vm, so, proto) end
 		core.gc_root_push_obj(vm, so)
 
 		local a0 = _arg(argv, argc, 0)
@@ -3347,7 +3354,10 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			return obj.throw_type_error(vm, "Constructor WeakMap requires 'new'")
 		end
 		local mark = core.gc_root_mark(vm)
-		local wm = core.obj_alloc(vm, vm.weakmap_proto, core.CLS_WEAKMAP, 0)
+		local proto, ok_p = obj.proto_from_new_target(vm, vm.weakmap_proto)
+		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, proto)
+		local wm = core.obj_alloc(vm, proto, core.CLS_WEAKMAP, 0)
 		if (wm as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, wm)
 		local md = _mapdata_alloc(vm, core.GC_WEAKMAP)
@@ -3442,7 +3452,10 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			return obj.throw_type_error(vm, "Constructor WeakSet requires 'new'")
 		end
 		local mark = core.gc_root_mark(vm)
-		local ws = core.obj_alloc(vm, vm.weakset_proto, core.CLS_WEAKSET, 0)
+		local proto, ok_p = obj.proto_from_new_target(vm, vm.weakset_proto)
+		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, proto)
+		local ws = core.obj_alloc(vm, proto, core.CLS_WEAKSET, 0)
 		if (ws as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, ws)
 		local md = _mapdata_alloc(vm, core.GC_WEAKSET)
@@ -3509,7 +3522,10 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		end
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push(vm, tgt)
-		local wr_obj = core.obj_alloc(vm, vm.weakref_proto, core.CLS_WEAKREF, 0)
+		local proto, ok_p = obj.proto_from_new_target(vm, vm.weakref_proto)
+		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, proto)
+		local wr_obj = core.obj_alloc(vm, proto, core.CLS_WEAKREF, 0)
 		if (wr_obj as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, wr_obj)
 		local wr = core.gc_alloc(vm, sizeof(core.JsWeakRefData) as u64, core.GC_WEAKREF, 0, 0) as *core.JsWeakRefData
@@ -3546,16 +3562,10 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		local prom = promise_new(vm)
 		if (prom as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, prom)
-		if vm.frame_top > 0 then
-			local fr = &vm.frames[(vm.frame_top - 1) as u64]
-			local nt = fr.new_target
-			if core.val_is_obj(nt) and core.val_as_obj(nt) ~= fr.func then
-				local pv = obj.obj_get(vm, core.val_as_obj(nt), core.val_from_str(core.str_intern_cstr(vm, "prototype")), nt)
-				if pv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-				if core.val_is_obj(pv) then
-					local _, _ = obj.obj_set_proto(vm, prom, core.val_as_obj(pv))
-				end
-			end
+		local proto, ok_p = obj.proto_from_new_target(vm, vm.prom_proto)
+		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if proto ~= prom.proto then
+			local _, _ = obj.obj_set_proto(vm, prom, proto)
 		end
 		local res_fn, rej_fn = _prom_make_resolving_pair(vm, prom)
 		if (res_fn as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end

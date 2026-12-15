@@ -534,22 +534,30 @@ end
 // ============================================================================
 
 function _arr_ctor(vm: *core.VmState, argv: *u64, argc: u32): u64
+	local proto, ok_p = obj.proto_from_new_target(vm, vm.arr_proto)
+	if not ok_p then return core.VAL_EXCEPTION end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, proto)
 	if argc == 0 then
 		local a = obj.arr_new(vm, 0)
+		core.gc_root_restore(vm, mark)
 		if (a as u64) == 0 then return core.VAL_EXCEPTION end
+		if proto ~= a.proto then local _, _ = obj.obj_set_proto(vm, a, proto) end
 		return core.val_from_obj(a)
 	end
 	if argc == 1 and core.val_is_number(argv[0]) then
 		local nbits = core.val_as_f64_bits(argv[0])
 		local ulen = obj.f64_to_uint32(nbits)
 		if not rt.f64_cmp_eq(rt.f64_from_u64(ulen as u64), nbits) then
+			core.gc_root_restore(vm, mark)
 			return obj.throw_range_error(vm, "Invalid array length")
 		end
 		local a = obj.arr_new(vm, ulen)
+		core.gc_root_restore(vm, mark)
 		if (a as u64) == 0 then return core.VAL_EXCEPTION end
+		if proto ~= a.proto then local _, _ = obj.obj_set_proto(vm, a, proto) end
 		return core.val_from_obj(a)
 	end
-	local mark = core.gc_root_mark(vm)
 	for i in 0 ..< (argc as u64) do
 		core.gc_root_push(vm, argv[i])
 	end
@@ -558,6 +566,7 @@ function _arr_ctor(vm: *core.VmState, argv: *u64, argc: u32): u64
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
+	if proto ~= a.proto then local _, _ = obj.obj_set_proto(vm, a, proto) end
 	core.gc_root_push_obj(vm, a)
 	for i in 0 ..< (argc as u64) do
 		if not _create_data_prop(vm, a, i as i64, argv[i]) then

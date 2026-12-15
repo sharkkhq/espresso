@@ -1260,7 +1260,7 @@ export function init_builtin_num(vm: *core.VmState)
 	obj.obj_define_cstr(vm, g, "Number", core.val_from_obj(num_ctor), core.ATTR_WC)
 
 	// ---- BigInt & BigInt.prototype ----
-	local bi_ctor = obj.fn_new_native(vm, NAT_BIGINT_CTOR, "BigInt", 1, false)
+	local bi_ctor = obj.fn_new_native(vm, NAT_BIGINT_CTOR, "BigInt", 1, true)
 	core.gc_root_push_obj(vm, bi_ctor)
 	obj.obj_define_cstr(vm, bi_ctor, "prototype", core.val_from_obj(vm.bigint_proto), 0)
 	obj.obj_define_cstr(vm, vm.bigint_proto, "constructor", core.val_from_obj(bi_ctor), core.ATTR_WC)
@@ -1357,7 +1357,12 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			end
 		end
 		if is_ctor ~= 0 then
-			local no = core.obj_alloc(vm, vm.num_proto, core.CLS_NUMBER, 0)
+			local proto, ok_p = obj.proto_from_new_target(vm, vm.num_proto)
+			if not ok_p then return core.VAL_EXCEPTION end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, proto)
+			local no = core.obj_alloc(vm, proto, core.CLS_NUMBER, 0)
+			core.gc_root_restore(vm, mark)
 			if (no as u64) == 0 then
 				return core.VAL_EXCEPTION
 			end

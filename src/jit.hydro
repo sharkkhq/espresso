@@ -315,7 +315,7 @@ function _opcode_len(op: u8): u32
 	if op == 103 then return 1 end         // 103: NEW_SPREAD
 	if op == 104 then return 5 end         // 104: SUPER_CALL (u32)
 	if op == 105 then return 1 end         // 105: SUPER_CALL_SPREAD
-	if op == 106 then return 6 end         // 106: DIRECT_EVAL (u32, u8)
+	if op == 106 then return 7 end         // 106: DIRECT_EVAL (u32, u16)
 	if op <= 109 then return 1 end         // 107..109: THROW, FINALLY_END, ENTER_FINALLY
 	if op == 110 then return 9 end         // 110: GOSUB_FINALLY (i32, i32)
 	if op <= 121 then return 1 end         // 111..121: DEBUGGER..AWAIT

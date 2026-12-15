@@ -576,7 +576,7 @@ export function init_builtin_core(vm: *core.VmState)
 	obj.obj_define_cstr(vm, g, "Boolean", core.val_from_obj(bool_ctor), core.ATTR_WC)
 
 	// ---- Symbol & Symbol.prototype + Well-Known Symbols ----
-	local sym_ctor = obj.fn_new_native(vm, NAT_SYM_CTOR, "Symbol", 0, false)
+	local sym_ctor = obj.fn_new_native(vm, NAT_SYM_CTOR, "Symbol", 0, true)
 	core.gc_root_push_obj(vm, sym_ctor)
 	obj.obj_define_cstr(vm, sym_ctor, "prototype", core.val_from_obj(vm.sym_proto), 0)
 	obj.obj_define_cstr(vm, vm.sym_proto, "constructor", core.val_from_obj(sym_ctor), core.ATTR_WC)
@@ -811,6 +811,16 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 
 	// ---- Object ----
 	elseif nid == NAT_OBJ_CTOR then
+		if vm.frame_top > 0 then
+			local fr = &vm.frames[(vm.frame_top - 1) as u64]
+			if core.val_is_obj(fr.new_target) and core.val_as_obj(fr.new_target) ~= fr.func then
+				local proto, ok_p = obj.proto_from_new_target(vm, vm.obj_proto)
+				if not ok_p then return core.VAL_EXCEPTION end
+				local o = obj.obj_new(vm, proto)
+				if (o as u64) == 0 then return core.VAL_EXCEPTION end
+				return core.val_from_obj(o)
+			end
+		end
 		local a0 = _arg(argv, argc, 0)
 		if a0 == core.VAL_UNDEFINED or a0 == core.VAL_NULL then
 			return core.val_from_obj(obj.obj_new(vm, vm.obj_proto))
@@ -1443,6 +1453,13 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		if (u8_buf as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		local fn_res = core.vm_eval_source(vm, u8_buf as *const u8, u8_len, vm.global_env, core.val_from_obj(vm.global_obj), 0)
 		core.raw_free(vm, u8_buf)
+		if fn_res ~= core.VAL_EXCEPTION and core.val_is_obj(fn_res) then
+			core.gc_root_push(vm, fn_res)
+			local proto, ok_p = obj.proto_from_new_target(vm, vm.fn_proto)
+			if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local fno = core.val_as_obj(fn_res)
+			if proto ~= fno.proto then local _, _ = obj.obj_set_proto(vm, fno, proto) end
+		end
 		core.gc_root_restore(vm, mark)
 		return fn_res
 	elseif nid == NAT_FN_P_CALL then
@@ -1564,7 +1581,12 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local b = obj.val_to_boolean(_arg(argv, argc, 0))
 		local bv = core.val_from_bool(b)
 		if is_ctor ~= 0 then
-			local bo = core.obj_alloc(vm, vm.bool_proto, core.CLS_BOOLEAN, 0)
+			local proto, ok_p = obj.proto_from_new_target(vm, vm.bool_proto)
+			if not ok_p then return core.VAL_EXCEPTION end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, proto)
+			local bo = core.obj_alloc(vm, proto, core.CLS_BOOLEAN, 0)
+			core.gc_root_restore(vm, mark)
 			if (bo as u64) == 0 then return core.VAL_EXCEPTION end
 			bo.aux_val = bv
 			return core.val_from_obj(bo)
@@ -1658,6 +1680,9 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		if (eobj as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, eobj)
+		local proto, ok_p = obj.proto_from_new_target(vm, eobj.proto)
+		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if proto ~= eobj.proto then local _, _ = obj.obj_set_proto(vm, eobj, proto) end
 		if nid == NAT_ERR_AGG_CTOR and argc > 0 then
 			obj.obj_define_cstr(vm, eobj, "errors", argv[0], core.ATTR_WC)
 		end

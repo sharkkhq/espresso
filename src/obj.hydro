@@ -2698,7 +2698,39 @@ export function obj_priv_find(obj: *core.JsObject, sym_key: u64): i32
 	return -1
 end
 
+export function proto_from_new_target(vm: *core.VmState, fallback: *core.JsObject): (*core.JsObject, bool)
+	if vm.frame_top > 0 then
+		local fr = &vm.frames[(vm.frame_top - 1) as u64]
+		local nt = fr.new_target
+		if core.val_is_obj(nt) and core.val_as_obj(nt) ~= fr.func then
+			local mark = core.gc_root_mark(vm)
+			if (fallback as u64) ~= 0 then core.gc_root_push_obj(vm, fallback) end
+			core.gc_root_push(vm, nt)
+			local pk = core.val_from_str(core.str_intern_cstr(vm, "prototype"))
+			local pv = obj_get(vm, core.val_as_obj(nt), pk, nt)
+			core.gc_root_restore(vm, mark)
+			if pv == core.VAL_EXCEPTION then
+				return 0 as *core.JsObject, false
+			end
+			if core.val_is_obj(pv) then
+				local po = core.val_as_obj(pv)
+				if (po.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+					core.obj_spill_inline_to_props(vm, po)
+				end
+				po.gc.flags = po.gc.flags | core.OBJ_FLAG_IS_PROTO
+				po.shape_id = 0
+				return po, true
+			end
+		end
+	end
+	return fallback, true
+end
+
 export function obj_priv_def(vm: *core.VmState, obj: *core.JsObject, sym_key: u64, val: u64, setter: u64, attrs: u32): bool
+	if (obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 then
+		throw_type_error(vm, "Cannot add private field to a non-extensible object")
+		return false
+	end
 	if (obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
 		core.obj_spill_inline_to_props(vm, obj)
 	end

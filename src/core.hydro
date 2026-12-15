@@ -583,14 +583,16 @@ const assert(sizeof(CallDesc) == 40)
 
 // Descriptor passed through rt.call2(vm.eval_fn, vm, &desc) for direct/indirect eval
 export struct EvalDesc
-	src_ptr:  *const u8
-	src_len:  u64
-	env:      *JsEnv
-	this_val: u64
-	strict:   u32
-	is_mod:   u32
+	src_ptr:     *const u8
+	src_len:     u64
+	env:         *JsEnv
+	this_val:    u64
+	caller_func: *JsObject
+	new_target:  u64
+	strict:      u32
+	is_mod:      u32
 end
-const assert(sizeof(EvalDesc) == 40)
+const assert(sizeof(EvalDesc) == 56)
 
 // Embedder-owned VM root structure (caller reserves ESPRESSO_VM_SIZE = 768 bytes)
 export struct VmState
@@ -3071,9 +3073,18 @@ export function vm_eval_source(vm: *VmState, src_ptr: *const u8, src_len: u64, e
 	desc.src_len = src_len
 	desc.env = env
 	desc.this_val = this_val
+	desc.caller_func = 0 as *JsObject
+	desc.new_target = VAL_UNDEFINED
 	desc.strict = strict
 	desc.is_mod = 0
 	return rt.call2(vm.eval_fn, vm as u64, (&desc) as u64)
+end
+
+export function vm_eval_direct(vm: *VmState, desc: *EvalDesc): u64
+	if vm.eval_fn == 0 then
+		return VAL_EXCEPTION
+	end
+	return rt.call2(vm.eval_fn, vm as u64, desc as u64)
 end
 
 // ============================================================================
