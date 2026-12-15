@@ -96,6 +96,7 @@ contract _wire_regex_simd
 end
 
 region rodata
+	emit vmf.rodata
 	emit vm.rodata
 	emit bweb.rodata
 	emit bbin.rodata

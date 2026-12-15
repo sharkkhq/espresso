@@ -457,10 +457,9 @@ function _mapdata_find_h(md: *core.JsMapData, key: u64, h: u32): i32
 					if me.alive == 0 then
 						// Lazily mark ephemeron-cleared entry as tombstone
 						md.index[slot] = 0xFFFFFFFF
+					elseif me.key == key then
+						return idx as i32
 					elseif me.hash == h then
-						if me.key == key then
-							return idx as i32
-						end
 						if core.val_is_str(me.key) and core.val_is_str(key) then
 							if core.str_eq(core.val_as_str(me.key), core.val_as_str(key)) then
 								return idx as i32
@@ -479,17 +478,18 @@ function _mapdata_find_h(md: *core.JsMapData, key: u64, h: u32): i32
 	end
 	for i in 0 ..< (md.len as u64) do
 		local me = &md.entries[i]
-		if me.alive ~= 0 and me.hash == h then
+		if me.alive ~= 0 then
 			if me.key == key then
 				return i as i32
-			end
-			if core.val_is_str(me.key) and core.val_is_str(key) then
-				if core.str_eq(core.val_as_str(me.key), core.val_as_str(key)) then
-					return i as i32
-				end
-			elseif not core.val_is_str(me.key) and not core.val_is_str(key) then
-				if obj.val_same_value_zero(me.key, key) then
-					return i as i32
+			elseif me.hash == h then
+				if core.val_is_str(me.key) and core.val_is_str(key) then
+					if core.str_eq(core.val_as_str(me.key), core.val_as_str(key)) then
+						return i as i32
+					end
+				elseif not core.val_is_str(me.key) and not core.val_is_str(key) then
+					if obj.val_same_value_zero(me.key, key) then
+						return i as i32
+					end
 				end
 			end
 		end
@@ -509,9 +509,30 @@ end
 function _mapdata_set(vm: *core.VmState, owner: *core.JsObject, md: *core.JsMapData, key_in: u64, val: u64): bool
 	local key = _canon_svz_key(key_in)
 	local h = _hash_svz(key)
-	local existing = _mapdata_find_h(md, key, h)
-	if existing >= 0 then
-		md.entries[existing as u64].val = val
+	if md.live > 0 then
+		local existing = _mapdata_find_h(md, key, h)
+		if existing >= 0 then
+			md.entries[existing as u64].val = val
+			return true
+		end
+	end
+	// Non-allocating fast path: no realloc or index rebuild needed -> skip GC rooting
+	if md.len < md.cap and (md.len < 8 or ((md.index as u64) ~= 0 and md.idx_cap > 0 and ((md.len + 1) * 4) < (md.idx_cap * 3))) then
+		local idx = md.len
+		md.entries[idx as u64].key = key
+		md.entries[idx as u64].val = val
+		md.entries[idx as u64].alive = 1
+		md.entries[idx as u64].hash = h
+		md.len += 1
+		md.live += 1
+		if (md.index as u64) ~= 0 and md.idx_cap > 0 then
+			local mask = (md.idx_cap - 1) as u64
+			local slot = (h as u64) & mask
+			while md.index[slot] ~= 0 and md.index[slot] ~= 0xFFFFFFFF do
+				slot = (slot + 1) & mask
+			end
+			md.index[slot] = idx + 1
+		end
 		return true
 	end
 	local mark = core.gc_root_mark(vm)
@@ -560,6 +581,13 @@ function _mapdata_set(vm: *core.VmState, owner: *core.JsObject, md: *core.JsMapD
 			end
 			md.index[slot] = idx + 1
 		end
+	elseif (md.index as u64) ~= 0 and md.idx_cap > 0 then
+		local mask = (md.idx_cap - 1) as u64
+		local slot = (h as u64) & mask
+		while md.index[slot] ~= 0 and md.index[slot] ~= 0xFFFFFFFF do
+			slot = (slot + 1) & mask
+		end
+		md.index[slot] = idx + 1
 	end
 	core.gc_root_restore(vm, mark)
 	return true
