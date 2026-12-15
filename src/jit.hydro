@@ -796,6 +796,12 @@ function _patch_here(b: *JitBuf, patch_off: u32)
 	_wr_u32(b.code, patch_off, rel as u32)
 end
 
+function _patch_to(b: *JitBuf, patch_off: u32, target_off: u32)
+	if b.oom ~= 0 then return end
+	local rel = ((target_off as i64) - ((patch_off + 4) as i64)) as i32
+	_wr_u32(b.code, patch_off, rel as u32)
+end
+
 function _jcc_deopt(b: *JitBuf, cc: u8, bc_pc: u32)
 	local off = _jcc_rel32_stub(b, cc)
 	_add_deopt(b, off, bc_pc)
@@ -1344,7 +1350,7 @@ function _emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, pc: 
 	_inc_r64(b, X_RCX)
 	_alu_rr32(b, 0x39, X_RCX, X_R8)
 	local p_back = _jcc_rel32_stub(b, CC_B)
-	_wr_u32(b.code, p_back, ((loop_off as i64) - ((p_back + 4) as i64)) as u32)
+	_patch_to(b, p_back, loop_off)
 	local p_to_gobj = _jmp_rel32_stub(b)
 	// .env_hit:
 	_patch_here(b, p_env_hit)
@@ -1436,7 +1442,7 @@ function _emit_set_var(b: *JitBuf, pr: *core.JsProto, kc: u32, pc: u32)
 	_inc_r64(b, X_RCX)
 	_alu_rr32(b, 0x39, X_RCX, X_R8)
 	local p_back = _jcc_rel32_stub(b, CC_B)
-	_wr_u32(b.code, p_back, ((loop_off as i64) - ((p_back + 4) as i64)) as u32)
+	_patch_to(b, p_back, loop_off)
 	_jmp_deopt(b, pc)
 	// .hit: check slot_flags ~= 0, (slot_flags[rcx] & BIND_CONST) == 0, slots[rcx] ~= VAL_UNINIT
 	_patch_here(b, p_hit)
@@ -1571,7 +1577,7 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 				_alu_ri64(b, 0, X_R14, 8)
 				_dec_r32(b, X_RCX)
 				local p_sc_back = _jcc_rel32_stub(b, CC_NE)
-				_wr_u32(b.code, p_sc_back, ((sc_loop as i64) - ((p_sc_back + 4) as i64)) as u32)
+				_patch_to(b, p_sc_back, sc_loop)
 			end
 			if copy_n < pr.local_count then
 				local sf_loop = b.len
@@ -1579,7 +1585,7 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 				_alu_ri64(b, 0, X_R14, 8)
 				_alu_rr64(b, 0x39, X_R14, X_R11)
 				local p_sf_back = _jcc_rel32_stub(b, CC_B)
-				_wr_u32(b.code, p_sf_back, ((sf_loop as i64) - ((p_sf_back + 4) as i64)) as u32)
+				_patch_to(b, p_sf_back, sf_loop)
 			end
 		end
 		// Direct PC-relative call to native offset 0!
@@ -1700,7 +1706,7 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 	_alu_ri64(b, 0, X_R14, 8)
 	_dec_r32(b, X_RCX)
 	local p_copy_back = _jcc_rel32_stub(b, CC_NE)
-	_wr_u32(b.code, p_copy_back, ((copy_loop as i64) - ((p_copy_back + 4) as i64)) as u32)
+	_patch_to(b, p_copy_back, copy_loop)
 	_patch_here(b, p_fill)
 	_patch_here(b, p_fill2)
 	// Fill remaining locals [r14 .. r11) with VAL_UNDEFINED (in rax)
@@ -1711,7 +1717,7 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 	_alu_ri64(b, 0, X_R14, 8)
 	_alu_rr64(b, 0x39, X_R14, X_R11)
 	local p_fill_back = _jcc_rel32_stub(b, CC_B)
-	_wr_u32(b.code, p_fill_back, ((fill_loop as i64) - ((p_fill_back + 4) as i64)) as u32)
+	_patch_to(b, p_fill_back, fill_loop)
 	_patch_here(b, p_locals_done)
 	// Direct JIT-to-JIT call!
 	_call_r64(b, X_R10)
@@ -2542,6 +2548,10 @@ end
 
 function _a64_bl_to(b: *JitBuf, target_off: u32)
 	local dw = ((target_off as i64) - (b.len as i64)) >> 2
+	if dw < -33554432 or dw > 33554431 then
+		b.oom = 1
+		return
+	end
 	_b4(b, 0x94000000 | ((dw as u32) & 0x03FFFFFF))
 end
 
