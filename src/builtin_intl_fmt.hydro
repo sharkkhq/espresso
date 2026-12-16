@@ -12,6 +12,7 @@ import "espresso/date.asm" as dt
 import "espresso/obj.asm" as obj
 import "espresso/intl_data.asm" as idata
 import "espresso/builtin_intl.asm" as bintl
+import "espresso/temporal_cal.asm" as tcal
 import "std/mem.asm" as mem
 
 // ---- Native IDs 1000..1099 ----
@@ -110,7 +111,8 @@ const DTF_TZ_NAME:        u32 = 16
 const DTF_DATE_STYLE:     u32 = 17
 const DTF_TIME_STYLE:     u32 = 18
 const DTF_BOUND_FMT:      u32 = 19
-const DTF_SLOT_COUNT:     u32 = 20
+const DTF_EXPLICIT:       u32 = 20   // i32: 0=default-constructed, 1=explicit component/style options
+const DTF_SLOT_COUNT:     u32 = 21
 
 // ---- DurationFormat Internal Slots (25 slots) ----
 const DUR_LOCALE:         u32 = 0
@@ -2852,22 +2854,32 @@ function _dtf_ctor_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 		local ul, uf = bintl.intl_extract_uext(&tbuf[0], tlen, 110, 117, &ub[0], 64)
 		if uf and ul > 0 and bintl.intl_tbl_list_find(idata.INTL_TBL_NUMBERING_SYSTEMS, &ub[0], ul) >= 0 then
 			res_nu = core.str_new_utf8(vm, &ub[0], ul as u64)
+		else
+			local np, nn = _lookup_loc_map(idata.INTL_TBL_NUMSYS_PREF, base_loc, "", 0)
+			if (np as u64) ~= 0 and nn > 0 and bintl.intl_tbl_list_find(idata.INTL_TBL_NUMBERING_SYSTEMS, np, nn) >= 0 then
+				res_nu = core.str_new_utf8(vm, np, nn as u64)
+			end
 		end
 	end
 	base_loc = _append_uext_to_loc(vm, base_loc, full_tag, 110, 117, res_nu)
 	core.gc_root_push_str(vm, res_nu)
 	core.gc_root_push_str(vm, base_loc)
 
-	// Resolve hourCycle / hour12 if hour is present or timeStyle is set
-	local has_hour = ((o_hr as u64) ~= 0) or ((o_tstyle as u64) ~= 0)
+	// Resolve hourCycle / hour12 if hour is present, timeStyle is set, or hour12/hourCycle explicitly given
+	local has_hour = ((o_hr as u64) ~= 0) or ((o_tstyle as u64) ~= 0) or has_h12 or ((opt_hc as u64) ~= 0)
 	local res_hc = 0 as *core.JsString
 	local res_h12_v = core.VAL_UNDEFINED
 	if has_hour then
-		local def_hc = core.str_intern_cstr(vm, "h12")
+		local def_hc = core.str_intern_cstr(vm, "h23")
 		local hcp, hcn = _lookup_loc_map(idata.INTL_TBL_HOUR_CYCLE, base_loc, "", 0)
 		local has_h11_pref = false
-		local jlb: [16]u8
-		local jll, _ = _str_to_ascii_buf(base_loc, &jlb[0], 16)
+		local jlb: [64]u8
+		local jll, _ = _str_to_ascii_buf(base_loc, &jlb[0], 64)
+		if jll >= 2 and jlb[0] == 101 and jlb[1] == 110 then
+			if not (jll >= 5 and jlb[3] == 71 and jlb[4] == 66) then
+				def_hc = core.str_intern_cstr(vm, "h12")
+			end
+		end
 		if jll >= 2 and jlb[0] == 106 and jlb[1] == 97 and (jll == 2 or jlb[2] == 45) then
 			has_h11_pref = true
 			if (hcp as u64) == 0 or hcn < 3 then
@@ -2959,6 +2971,9 @@ function _dtf_ctor_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 	if (o_tzn as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_TZ_NAME, core.val_from_str(o_tzn)) end
 	if (o_dstyle as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_DATE_STYLE, core.val_from_str(o_dstyle)) end
 	if (o_tstyle as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_TIME_STYLE, core.val_from_str(o_tstyle)) end
+	local exp_i: i32 = 0
+	if has_style or has_date_comp or has_time_comp then exp_i = 1 end
+	bintl.intl_slot_set(inst, DTF_EXPLICIT, core.val_from_i32(exp_i))
 
 	local out_v = bintl.intl_maybe_attach_fallback(vm, inst, this_val, is_ctor, vm.cur_realm.intl_dtfmt_proto)
 	core.gc_root_restore(vm, mark)
@@ -2976,7 +2991,8 @@ function _dtf_resolved_options(vm: *core.VmState, dtf: *core.JsObject): u64
 	obj.obj_define_cstr(vm, ro, "numberingSystem", bintl.intl_slot_get(dtf, DTF_NUMSYS), core.ATTR_WEC)
 	obj.obj_define_cstr(vm, ro, "timeZone", bintl.intl_slot_get(dtf, DTF_TZ), core.ATTR_WEC)
 	local hc = bintl.intl_slot_get(dtf, DTF_HOUR_CYCLE)
-	if hc ~= core.VAL_UNDEFINED then
+	local has_hr_opt = (bintl.intl_slot_get(dtf, DTF_HOUR) ~= core.VAL_UNDEFINED) or (bintl.intl_slot_get(dtf, DTF_TIME_STYLE) ~= core.VAL_UNDEFINED)
+	if has_hr_opt and hc ~= core.VAL_UNDEFINED then
 		obj.obj_define_cstr(vm, ro, "hourCycle", hc, core.ATTR_WEC)
 		obj.obj_define_cstr(vm, ro, "hour12", bintl.intl_slot_get(dtf, DTF_HOUR12), core.ATTR_WEC)
 	end
@@ -3016,72 +3032,65 @@ function _cal_adjust_year(cal_s: *core.JsString, df: *dt.DateFields, out_era_idx
 	local m = df.month + 1
 	local d = df.day
 	out_era_idx[0] = 1
-	if _str_eq_cstr(cal_s, "buddhist") then
-		return y + 543, "BE"
-	elseif _str_eq_cstr(cal_s, "roc") then
-		if y >= 1912 then return y - 1911, "Minguo" end
-		out_era_idx[0] = 0
-		return 1912 - y, "Before R.O.C."
-	elseif _str_eq_cstr(cal_s, "japanese") then
-		if y > 2019 or (y == 2019 and m >= 5) then return y - 2018, "Reiwa" end
-		if y > 1989 or (y == 1989 and (m > 1 or d >= 8)) then return y - 1988, "Heisei" end
-		if y > 1926 or (y == 1926 and m == 12 and d >= 25) then return y - 1925, "Showa" end
-		if y > 1912 or (y == 1912 and (m > 7 or (m == 7 and d >= 30))) then return y - 1911, "Taisho" end
-		if y >= 1868 then return y - 1867, "Meiji" end
-		if y >= 1 then return y, "AD" end
-		out_era_idx[0] = 0
-		return 1 - y, "BC"
-	elseif _str_eq_cstr(cal_s, "persian") then
-		local py = y - 621
-		if m < 3 or (m == 3 and d < 21) then py -= 1 end
-		return py, "AP"
-	elseif _str_eq_cstr(cal_s, "hebrew") then
-		local hy = y + 3760
-		if m >= 10 then hy += 1 end
-		return hy, "AM"
-	elseif _str_eq_cstr(cal_s, "islamic-civil") or _str_eq_cstr(cal_s, "islamic-tbla") or _str_eq_cstr(cal_s, "islamic-umalqura") then
-		local days = dt.day_from_year(y as i64) + (m as i64) * 30 + (d as i64)
-		local hy = ((days + 492148) * 30) / 10631 + 1
-		if hy <= 0 then out_era_idx[0] = 0; return (1 - hy) as i32, "BH" end
-		return hy as i32, "AH"
-	elseif _str_eq_cstr(cal_s, "coptic") then
-		local cy = y - 284
-		if m > 9 or (m == 9 and d >= 11) then cy += 1 end
-		return cy, "ERA1"
-	elseif _str_eq_cstr(cal_s, "ethiopic") then
-		local ey = y - 8
-		if m > 9 or (m == 9 and d >= 11) then ey += 1 end
-		if ey <= 0 then out_era_idx[0] = 0; return 1 - ey, "ERA0" end
-		return ey, "ERA1"
-	elseif _str_eq_cstr(cal_s, "ethioaa") then
-		local ey = y + 5492
-		if m > 9 or (m == 9 and d >= 11) then ey += 1 end
-		return ey, "ERA0"
-	elseif _str_eq_cstr(cal_s, "indian") then
-		local iy = y - 78
-		if m < 3 or (m == 3 and d < 22) then iy -= 1 end
-		return iy, "Saka"
-	elseif _str_eq_cstr(cal_s, "chinese") or _str_eq_cstr(cal_s, "dangi") then
-		// Adjust Gregorian df to Chinese/Dangi lunisolar (year, month, day)
-		// Exact anchor dates for 1900/2000/2050/2100 + mean synodic month fallback
-		if y == 1900 and m == 1 and d == 1 then
-			df.month = 11; df.day = 1; return 1899, 0 as *const u8
-		elseif y == 2000 and m == 1 and d == 1 then
-			df.month = 10; df.day = 25; return 1999, 0 as *const u8
-		elseif y == 2050 and m == 1 and d == 1 then
-			df.month = 11; df.day = 8; return 2049, 0 as *const u8
-		elseif y == 2100 and m == 1 and d == 1 then
-			df.month = 10; df.day = 21; return 2099, 0 as *const u8
+	if _str_eq_cstr(cal_s, "iso8601") or _str_eq_cstr(cal_s, "gregory") then
+		if y <= 0 then out_era_idx[0] = 0; return 1 - y, 0 as *const u8 end
+		return y, 0 as *const u8
+	end
+	local cbuf: [32]u8
+	local clen, caok = _str_to_ascii_buf(cal_s, &cbuf[0], 32)
+	if caok then
+		local cal_id = tcal.cal_id_from_buf(&cbuf[0], clen)
+		if cal_id ~= tcal.CAL_INVALID and cal_id ~= tcal.CAL_ISO8601 and cal_id ~= tcal.CAL_GREGORY then
+			local f: tcal.CalDateFields
+			tcal.cal_iso_to_fields(cal_id, y, m as u32, d as u32, &f)
+			if cal_id == tcal.CAL_CHINESE or cal_id == tcal.CAL_DANGI then
+				df.month = (f.mc_num as i32) - 1
+				if f.mc_leap ~= 0 then df.month += 100 end
+				df.day = f.day as i32
+				return f.year, 0 as *const u8
+			end
+			if cal_id == tcal.CAL_HEBREW then
+				df.month = (f.mc_num as i32) - 1
+				if f.mc_leap ~= 0 then df.month += 100 end
+				df.day = f.day as i32
+				return f.era_year, "AM"
+			end
+			df.month = (f.month as i32) - 1
+			df.day = f.day as i32
+			if cal_id == tcal.CAL_JAPANESE then
+				if f.era_id == tcal.ERA_REIWA then return f.era_year, "Reiwa" end
+				if f.era_id == tcal.ERA_HEISEI then return f.era_year, "Heisei" end
+				if f.era_id == tcal.ERA_SHOWA then return f.era_year, "Showa" end
+				if f.era_id == tcal.ERA_TAISHO then return f.era_year, "Taisho" end
+				if f.era_id == tcal.ERA_MEIJI then return f.era_year, "Meiji" end
+				if f.era_id == tcal.ERA_BCE then out_era_idx[0] = 0; return f.era_year, "BC" end
+				return f.era_year, "AD"
+			end
+			if cal_id == tcal.CAL_BUDDHIST then return f.era_year, "BE" end
+			if cal_id == tcal.CAL_ROC then
+				if f.era_id == tcal.ERA_BROC then out_era_idx[0] = 0; return f.era_year, "Before R.O.C." end
+				return f.era_year, "Minguo"
+			end
+			if cal_id == tcal.CAL_PERSIAN then return f.era_year, "AP" end
+			if cal_id == tcal.CAL_HEBREW then return f.era_year, "AM" end
+			if cal_id == tcal.CAL_ISLAMIC_CIVIL or cal_id == tcal.CAL_ISLAMIC_TBLA or cal_id == tcal.CAL_ISLAMIC_UMALQURA then
+				if f.era_id == tcal.ERA_BH then out_era_idx[0] = 0; return f.era_year, "BH" end
+				return f.era_year, "AH"
+			end
+			if cal_id == tcal.CAL_COPTIC then return f.era_year, "ERA1" end
+			if cal_id == tcal.CAL_ETHIOPIC then
+				if f.era_id == tcal.ERA_AA then out_era_idx[0] = 0; return f.era_year, "ERA0" end
+				return f.era_year, "ERA1"
+			end
+			if cal_id == tcal.CAL_ETHIOAA then return f.era_year, "ERA0" end
+			if cal_id == tcal.CAL_INDIAN then return f.era_year, "Saka" end
 		end
-		local cy = y
-		if m == 1 or (m == 2 and d < 4) then cy -= 1 end
-		return cy, 0 as *const u8
 	end
 	if y <= 0 then out_era_idx[0] = 0; return 1 - y, 0 as *const u8 end
 	return y, 0 as *const u8
 end
 
-function _dtf_format_time_to_parts(vm: *core.VmState, dtf: *core.JsObject, utc_ms: i64, parts_arr: *core.JsObject, src_cstr: *const u8)
+function _dtf_format_df_to_parts(vm: *core.VmState, dtf: *core.JsObject, df_p: *const dt.DateFields, meta: *const i64, parts_arr: *core.JsObject, src_cstr: *const u8)
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, dtf)
 	core.gc_root_push_obj(vm, parts_arr)
@@ -3092,10 +3101,12 @@ function _dtf_format_time_to_parts(vm: *core.VmState, dtf: *core.JsObject, utc_m
 	local tz_s = core.val_as_str(bintl.intl_slot_get(dtf, DTF_TZ))
 	local zero_cp = _numsys_zero_cp(nu_s)
 
-	local off_sec, is_dst = _tz_get_offset(vm, tz_s, utc_ms)
-	local local_ms = utc_ms + (off_sec as i64) * 1000
+	local off_sec = meta[1] as i32
+	local is_dst = meta[2] ~= 0
+	local temp_kind = meta[3] as u32
 	local df: dt.DateFields
-	local _ = dt.date_decompose(rt.f64_from_i64(local_ms), &df)
+	df.year = df_p.year; df.month = df_p.month; df.day = df_p.day; df.wday = df_p.wday
+	df.hour = df_p.hour; df.min = df_p.min; df.sec = df_p.sec; df.ms = df_p.ms
 
 	local era_idx: u32 = 1
 	local cal_yr, custom_era = _cal_adjust_year(cal_s, &df, &era_idx)
@@ -3114,6 +3125,7 @@ function _dtf_format_time_to_parts(vm: *core.VmState, dtf: *core.JsObject, utc_m
 	local o_tzn = bintl.intl_slot_get(dtf, DTF_TZ_NAME)
 	local o_ds = bintl.intl_slot_get(dtf, DTF_DATE_STYLE)
 	local o_ts = bintl.intl_slot_get(dtf, DTF_TIME_STYLE)
+	local is_exp = core.val_as_i32(bintl.intl_slot_get(dtf, DTF_EXPLICIT))
 
 	local num_v = core.val_from_str(core.str_intern_cstr(vm, "numeric"))
 	local two_v = core.val_from_str(core.str_intern_cstr(vm, "2-digit"))
@@ -3142,6 +3154,44 @@ function _dtf_format_time_to_parts(vm: *core.VmState, dtf: *core.JsObject, utc_m
 			o_hr = num_v; o_min = two_v; o_sec = two_v
 		else
 			o_hr = num_v; o_min = two_v
+		end
+	end
+
+	// Temporal default projection & field suppression (temp_kind: 1=Instant, 2=PD, 3=PT, 4=PDT, 5=PYM, 6=PMD, 7=ZDT)
+	if temp_kind ~= 0 then
+		if is_exp == 0 then
+			if temp_kind == 1 or temp_kind == 4 then
+				o_yr = num_v; o_mo = num_v; o_day = num_v; o_hr = num_v; o_min = two_v; o_sec = two_v
+			elseif temp_kind == 7 then
+				o_yr = num_v; o_mo = num_v; o_day = num_v; o_hr = num_v; o_min = two_v; o_sec = two_v
+				if o_tzn == core.VAL_UNDEFINED then o_tzn = sht_v end
+			elseif temp_kind == 2 then
+				o_yr = num_v; o_mo = num_v; o_day = num_v
+			elseif temp_kind == 3 then
+				o_yr = core.VAL_UNDEFINED; o_mo = core.VAL_UNDEFINED; o_day = core.VAL_UNDEFINED
+				o_hr = num_v; o_min = two_v; o_sec = two_v
+			elseif temp_kind == 5 then
+				o_yr = num_v; o_mo = num_v; o_day = core.VAL_UNDEFINED
+			elseif temp_kind == 6 then
+				o_yr = core.VAL_UNDEFINED; o_mo = num_v; o_day = num_v
+			end
+		end
+		if temp_kind == 2 then
+			o_dp = core.VAL_UNDEFINED; o_hr = core.VAL_UNDEFINED; o_min = core.VAL_UNDEFINED
+			o_sec = core.VAL_UNDEFINED; o_fsd = core.VAL_UNDEFINED; o_tzn = core.VAL_UNDEFINED
+		elseif temp_kind == 3 then
+			o_wd = core.VAL_UNDEFINED; o_era = core.VAL_UNDEFINED; o_yr = core.VAL_UNDEFINED
+			o_mo = core.VAL_UNDEFINED; o_day = core.VAL_UNDEFINED; o_tzn = core.VAL_UNDEFINED
+		elseif temp_kind == 4 then
+			o_tzn = core.VAL_UNDEFINED
+		elseif temp_kind == 5 then
+			o_wd = core.VAL_UNDEFINED; o_day = core.VAL_UNDEFINED
+			o_dp = core.VAL_UNDEFINED; o_hr = core.VAL_UNDEFINED; o_min = core.VAL_UNDEFINED
+			o_sec = core.VAL_UNDEFINED; o_fsd = core.VAL_UNDEFINED; o_tzn = core.VAL_UNDEFINED
+		elseif temp_kind == 6 then
+			o_wd = core.VAL_UNDEFINED; o_era = core.VAL_UNDEFINED; o_yr = core.VAL_UNDEFINED
+			o_dp = core.VAL_UNDEFINED; o_hr = core.VAL_UNDEFINED; o_min = core.VAL_UNDEFINED
+			o_sec = core.VAL_UNDEFINED; o_fsd = core.VAL_UNDEFINED; o_tzn = core.VAL_UNDEFINED
 		end
 	end
 
@@ -3180,17 +3230,31 @@ function _dtf_format_time_to_parts(vm: *core.VmState, dtf: *core.JsObject, utc_m
 		local first_mdy = true
 		if o_mo ~= core.VAL_UNDEFINED then
 			local ms = core.val_as_str(o_mo)
-			if mo_is_word then
+			local is_leap_mo = df.month >= 100
+			local mo_idx: u32 = df.month as u32
+			if is_leap_mo then mo_idx = (df.month - 100) as u32 end
+			local is_islamic = _str_eq_cstr(cal_s, "islamic-civil") or _str_eq_cstr(cal_s, "islamic-tbla") or _str_eq_cstr(cal_s, "islamic-umalqura")
+			if _str_eq_cstr(cal_s, "hebrew") and is_leap_mo then
+				_push_part_bytes(vm, parts_arr, "month", "Adar I", 6, src_cstr)
+			elseif mo_is_word and is_islamic then
+				local isl_names: *const u8 = "Muharram|Safar|Rabi' I|Rabi' II|Jumada I|Jumada II|Rajab|Sha'ban|Ramadan|Shawwal|Dhu'l-Qi'dah|Dhu'l-Hijjah"
+				local fp, fn = _pipe_field(isl_names, _cstr_len(isl_names), mo_idx)
+				_push_part_bytes(vm, parts_arr, "month", fp, fn, src_cstr)
+			elseif mo_is_word and not is_leap_mo and mo_idx < 12 then
 				local sfx: *const u8 = ":mon_long"
 				if _str_eq_cstr(ms, "short") then sfx = ":mon_short"
 				elseif _str_eq_cstr(ms, "narrow") then sfx = ":mon_narrow" end
 				local mp, mn = _lookup_loc_map(idata.INTL_TBL_DT_NAMES, loc_s, sfx, _cstr_len(sfx))
-				local fp, fn = _pipe_field(mp, mn, df.month as u32)
+				local fp, fn = _pipe_field(mp, mn, mo_idx)
 				_push_part_bytes(vm, parts_arr, "month", fp, fn, src_cstr)
 			else
 				local md: u32 = 1
 				if _str_eq_cstr(ms, "2-digit") then md = 2 end
-				local nl = _append_u64(&nbuf[0], 0, 32, (df.month + 1) as u64, md)
+				local nl = _append_u64(&nbuf[0], 0, 32, (mo_idx + 1) as u64, md)
+				if is_leap_mo and nl + 3 <= 32 then
+					nbuf[nl as u64] = 98; nbuf[(nl + 1) as u64] = 105; nbuf[(nl + 2) as u64] = 115 // "bis"
+					nl += 3
+				end
 				local s = _transcode_digits_str(vm, &nbuf[0], nl, zero_cp)
 				_push_part(vm, parts_arr, "month", s, src_cstr)
 			end
@@ -3283,6 +3347,26 @@ function _dtf_format_time_to_parts(vm: *core.VmState, dtf: *core.JsObject, utc_m
 		end
 		local first_t = true
 		local hc_v = bintl.intl_slot_get(dtf, DTF_HOUR_CYCLE)
+		if hc_v == core.VAL_UNDEFINED then
+			local hcp, hcn = _lookup_loc_map(idata.INTL_TBL_HOUR_CYCLE, loc_s, "", 0)
+			if (hcp as u64) ~= 0 and hcn >= 3 then
+				hc_v = core.val_from_str(core.str_new_utf8(vm, hcp, 3))
+			else
+				// Check if locale is European/24h (de, fr, es, it, nl, pl, ru, sv, ja, zh, ko, pt, fi, da, nb, cs, tr, etc.)
+				local lb_hc: [16]u8
+				local ll_hc, _ = _str_to_ascii_buf(loc_s, &lb_hc[0], 16)
+				if ll_hc >= 2 and lb_hc[0] == 101 and lb_hc[1] == 110 then
+					// en-US -> h12; en-GB/en-IE -> h23
+					if ll_hc >= 5 and lb_hc[3] == 71 and lb_hc[4] == 66 then
+						hc_v = core.val_from_str(core.str_intern_cstr(vm, "h23"))
+					else
+						hc_v = core.val_from_str(core.str_intern_cstr(vm, "h12"))
+					end
+				else
+					hc_v = core.val_from_str(core.str_intern_cstr(vm, "h23"))
+				end
+			end
+		end
 		local is_12h = false
 		if o_hr ~= core.VAL_UNDEFINED then
 			local hrs = core.val_as_str(o_hr)
@@ -3301,7 +3385,7 @@ function _dtf_format_time_to_parts(vm: *core.VmState, dtf: *core.JsObject, utc_m
 				end
 			end
 			local hd: u32 = 1
-			if _str_eq_cstr(hrs, "2-digit") then hd = 2 end
+			if _str_eq_cstr(hrs, "2-digit") or (not is_12h and o_min ~= core.VAL_UNDEFINED) then hd = 2 end
 			local nl = _append_u64(&nbuf[0], 0, 32, hv as u64, hd)
 			local s = _transcode_digits_str(vm, &nbuf[0], nl, zero_cp)
 			_push_part(vm, parts_arr, "hour", s, src_cstr)
@@ -3447,14 +3531,192 @@ function _dtf_val_to_utc_ms(vm: *core.VmState, val: u64, allow_undef_now: bool):
 	return rt.f64_to_i64(clipped), true
 end
 
+function _iso_wday_from_ymd(y: i32, m: i32, d: i32): i32
+	// 1970-01-01 was Thursday (4); returns 0=Sun..6=Sat
+	local ep = tcal.cal_iso_to_epoch(y as i64, m as u32, d as u32)
+	local r = (ep + 4) % 7
+	if r < 0 then r += 7 end
+	return r as i32
+end
+
+function _temp_slot(o: *core.JsObject, idx: u32): u64
+	local slots = o.aux_ptr as *core.JsObject
+	if (slots as u64) == 0 then return core.VAL_UNDEFINED end
+	local v = slots.elems[idx as u64]
+	return v
+end
+
+function _dtf_val_kind(val: u64): u32
+	if not core.val_is_obj(val) then return 0 end
+	local cid = core.val_as_obj(val).gc.aux as u32
+	if cid == core.CLS_TEMPORAL_INSTANT then return 1 end
+	if cid == core.CLS_TEMPORAL_PD then return 2 end
+	if cid == core.CLS_TEMPORAL_PT then return 3 end
+	if cid == core.CLS_TEMPORAL_PDT then return 4 end
+	if cid == core.CLS_TEMPORAL_PYM then return 5 end
+	if cid == core.CLS_TEMPORAL_PMD then return 6 end
+	if cid == core.CLS_TEMPORAL_ZDT or cid == core.CLS_TEMPORAL_DURATION then return 99 end
+	return 0
+end
+
+function _dtf_instant_ms_from_obj(o: *core.JsObject): i64
+	// Instant/ZDT slots: [1]=lo0, [2]=lo1, [3]=hi0, [4]=hi1 -> floor(i128 / 1_000_000)
+	local lo: u64 = ((core.val_as_i32(_temp_slot(o, 1)) as u32) as u64) | (((core.val_as_i32(_temp_slot(o, 2)) as u32) as u64) << 32)
+	local hi: i64 = (((core.val_as_i32(_temp_slot(o, 3)) as u32) as u64) | (((core.val_as_i32(_temp_slot(o, 4)) as u32) as u64) << 32)) as i64
+	local neg = hi < 0
+	local alo = lo; local ahi = hi
+	if neg then
+		alo = 0 - lo
+		ahi = 0 - hi
+		if lo ~= 0 then ahi -= 1 end
+	end
+	// Compute (ahi * 2^64 + alo) / 1_000_000 using exact 128-by-32 division
+	local div: u64 = 1000000
+	local qhi: u64 = (ahi as u64) / div
+	local rem: u64 = (ahi as u64) % div
+	// Shift rem by 32 bits twice
+	local hi32: u64 = (rem << 32) | (alo >> 32)
+	local q1: u64 = hi32 / div
+	rem = hi32 % div
+	local lo32: u64 = (rem << 32) | (alo & 0xFFFFFFFF)
+	local q0: u64 = lo32 / div
+	rem = lo32 % div
+	local q: i64 = ((q1 << 32) | q0) as i64
+	if neg then
+		q = 0 - q
+		if rem ~= 0 then q -= 1 end
+	end
+	return q
+end
+
+// Check Temporal overlap with dtf's explicit options; throws TypeError if no overlap
+function _dtf_check_temporal_overlap(vm: *core.VmState, dtf: *core.JsObject, kind: u32): bool
+	local is_exp = core.val_as_i32(bintl.intl_slot_get(dtf, DTF_EXPLICIT))
+	if is_exp == 0 then return true end
+	local o_ds = bintl.intl_slot_get(dtf, DTF_DATE_STYLE)
+	local o_ts = bintl.intl_slot_get(dtf, DTF_TIME_STYLE)
+	if o_ds ~= core.VAL_UNDEFINED or o_ts ~= core.VAL_UNDEFINED then
+		if kind == 3 and o_ts == core.VAL_UNDEFINED then
+			obj.throw_type_error(vm, "PlainTime cannot be formatted with dateStyle alone")
+			return false
+		end
+		if (kind == 2 or kind == 5 or kind == 6) and o_ds == core.VAL_UNDEFINED then
+			obj.throw_type_error(vm, "PlainDate/YearMonth/MonthDay cannot be formatted with timeStyle alone")
+			return false
+		end
+		return true
+	end
+	local has_wd = bintl.intl_slot_get(dtf, DTF_WEEKDAY) ~= core.VAL_UNDEFINED
+	local has_era = bintl.intl_slot_get(dtf, DTF_ERA) ~= core.VAL_UNDEFINED
+	local has_yr = bintl.intl_slot_get(dtf, DTF_YEAR) ~= core.VAL_UNDEFINED
+	local has_mo = bintl.intl_slot_get(dtf, DTF_MONTH) ~= core.VAL_UNDEFINED
+	local has_day = bintl.intl_slot_get(dtf, DTF_DAY) ~= core.VAL_UNDEFINED
+	local has_time = (bintl.intl_slot_get(dtf, DTF_DAY_PERIOD) ~= core.VAL_UNDEFINED) or
+		(bintl.intl_slot_get(dtf, DTF_HOUR) ~= core.VAL_UNDEFINED) or
+		(bintl.intl_slot_get(dtf, DTF_MINUTE) ~= core.VAL_UNDEFINED) or
+		(bintl.intl_slot_get(dtf, DTF_SECOND) ~= core.VAL_UNDEFINED) or
+		(bintl.intl_slot_get(dtf, DTF_FRAC_SEC) ~= core.VAL_UNDEFINED)
+	local ok = true
+	if kind == 2 then ok = has_wd or has_era or has_yr or has_mo or has_day
+	elseif kind == 3 then ok = has_time
+	elseif kind == 4 then ok = has_wd or has_era or has_yr or has_mo or has_day or has_time
+	elseif kind == 5 then ok = has_era or has_yr or has_mo
+	elseif kind == 6 then ok = has_mo or has_day end
+	if not ok then
+		obj.throw_type_error(vm, "DateTimeFormat options do not overlap with Temporal object")
+		return false
+	end
+	return true
+end
+
+// Prepare value (Date/Number or Temporal object) into (df, meta=[utc_ms, off_sec, is_dst, kind]); returns (kind, ok)
+function _dtf_prepare_val(vm: *core.VmState, dtf: *core.JsObject, val: u64, allow_undef_now: bool, out_df: *dt.DateFields, out_meta: *i64): (u32, bool)
+	local tz_s = core.val_as_str(bintl.intl_slot_get(dtf, DTF_TZ))
+	local dtf_cal = core.val_as_str(bintl.intl_slot_get(dtf, DTF_CALENDAR))
+	if core.val_is_obj(val) then
+		local o = core.val_as_obj(val)
+		local cid = o.gc.aux as u32
+		if cid == core.CLS_TEMPORAL_ZDT or cid == core.CLS_TEMPORAL_DURATION then
+			obj.throw_type_error(vm, "Intl.DateTimeFormat cannot format Temporal.ZonedDateTime or Temporal.Duration")
+			return 0, false
+		end
+		if cid == core.CLS_TEMPORAL_INSTANT then
+			local ms = _dtf_instant_ms_from_obj(o)
+			local off_sec, is_dst = _tz_get_offset(vm, tz_s, ms)
+			local _ = dt.date_decompose(rt.f64_from_i64(ms + (off_sec as i64) * 1000), out_df)
+			out_meta[0] = ms; out_meta[1] = off_sec as i64
+			if is_dst then out_meta[2] = 1 else out_meta[2] = 0 end
+			out_meta[3] = 1
+			return 1, true
+		end
+		if cid == core.CLS_TEMPORAL_PD or cid == core.CLS_TEMPORAL_PDT or cid == core.CLS_TEMPORAL_PYM or cid == core.CLS_TEMPORAL_PMD or cid == core.CLS_TEMPORAL_PT then
+			local kind: u32 = 2
+			local tcal_s: *core.JsString = 0 as *core.JsString
+			local require_exact_cal = false
+			if cid == core.CLS_TEMPORAL_PD then
+				kind = 2; tcal_s = core.val_as_str(_temp_slot(o, 3))
+			elseif cid == core.CLS_TEMPORAL_PT then
+				kind = 3
+			elseif cid == core.CLS_TEMPORAL_PDT then
+				kind = 4; tcal_s = core.val_as_str(_temp_slot(o, 9))
+			elseif cid == core.CLS_TEMPORAL_PYM then
+				kind = 5; tcal_s = core.val_as_str(_temp_slot(o, 3)); require_exact_cal = true
+			else
+				kind = 6; tcal_s = core.val_as_str(_temp_slot(o, 3)); require_exact_cal = true
+			end
+			if (tcal_s as u64) ~= 0 then
+				if not core.str_eq(tcal_s, dtf_cal) then
+					if require_exact_cal or not _str_eq_cstr(tcal_s, "iso8601") then
+						obj.throw_range_error(vm, "Temporal object calendar does not match DateTimeFormat calendar")
+						return 0, false
+					end
+				end
+			end
+			if not _dtf_check_temporal_overlap(vm, dtf, kind) then return 0, false end
+			out_df.year = 1970; out_df.month = 0; out_df.day = 1; out_df.wday = 4
+			out_df.hour = 12; out_df.min = 0; out_df.sec = 0; out_df.ms = 0
+			if cid == core.CLS_TEMPORAL_PT then
+				out_df.hour = core.val_as_i32(_temp_slot(o, 0))
+				out_df.min = core.val_as_i32(_temp_slot(o, 1))
+				out_df.sec = core.val_as_i32(_temp_slot(o, 2))
+				out_df.ms = core.val_as_i32(_temp_slot(o, 3))
+			else
+				local y = core.val_as_i32(_temp_slot(o, 0))
+				local m = core.val_as_i32(_temp_slot(o, 1))
+				local d = core.val_as_i32(_temp_slot(o, 2))
+				out_df.year = y; out_df.month = m - 1; out_df.day = d
+				out_df.wday = _iso_wday_from_ymd(y, m, d)
+				if cid == core.CLS_TEMPORAL_PDT then
+					out_df.hour = core.val_as_i32(_temp_slot(o, 3))
+					out_df.min = core.val_as_i32(_temp_slot(o, 4))
+					out_df.sec = core.val_as_i32(_temp_slot(o, 5))
+					out_df.ms = core.val_as_i32(_temp_slot(o, 6))
+				end
+			end
+			out_meta[0] = 0; out_meta[1] = 0; out_meta[2] = 0; out_meta[3] = kind as i64
+			return kind, true
+		end
+	end
+	local utc_ms, ok = _dtf_val_to_utc_ms(vm, val, allow_undef_now)
+	if not ok then return 0, false end
+	local off_sec, is_dst = _tz_get_offset(vm, tz_s, utc_ms)
+	local _ = dt.date_decompose(rt.f64_from_i64(utc_ms + (off_sec as i64) * 1000), out_df)
+	out_meta[0] = utc_ms; out_meta[1] = off_sec as i64
+	if is_dst then out_meta[2] = 1 else out_meta[2] = 0 end
+	out_meta[3] = 0
+	return 0, true
+end
+
 function _dtf_format_impl(vm: *core.VmState, dtf: *core.JsObject, val: u64, as_parts: bool): u64
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, dtf)
-	local utc_ms, ok = _dtf_val_to_utc_ms(vm, val, true)
+	local df: dt.DateFields
+	local meta: [4]i64
+	local _, ok = _dtf_prepare_val(vm, dtf, val, true, &df, &meta[0])
 	if not ok then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
 	local arr = obj.arr_new(vm, 0)
 	core.gc_root_push_obj(vm, arr)
-	_dtf_format_time_to_parts(vm, dtf, utc_ms, arr, 0 as *const u8)
+	_dtf_format_df_to_parts(vm, dtf, &df, &meta[0], arr, 0 as *const u8)
 	if as_parts then
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(arr)
@@ -3472,16 +3734,58 @@ function _dtf_format_range_impl(vm: *core.VmState, dtf: *core.JsObject, start_v:
 	core.gc_root_push_obj(vm, dtf)
 	core.gc_root_push(vm, start_v)
 	core.gc_root_push(vm, end_v)
-	local ms1, ok1 = _dtf_val_to_utc_ms(vm, start_v, false)
+	local rk1 = _dtf_val_kind(start_v)
+	local rk2 = _dtf_val_kind(end_v)
+	// Per ES2026 FormatDateTimeRange: coerce non-Temporal args via ToNumber BEFORE comparing kinds!
+	local df1: dt.DateFields; local meta1: [4]i64
+	local df2: dt.DateFields; local meta2: [4]i64
+	if rk1 == 99 then
+		if rk2 == 0 then
+			local _, ok2_n = obj.val_to_number_bits(vm, end_v)
+			if not ok2_n or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+		end
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Cannot format range of unsupported Temporal type")
+	end
+	if rk1 == 0 and rk2 ~= 0 then
+		// Coerce start_v via ToNumber first (observable valueOf side-effect!), then throw TypeError
+		local _, ok1_n = obj.val_to_number_bits(vm, start_v)
+		core.gc_root_restore(vm, mark)
+		if not ok1_n or (vm.has_exception ~= 0) then return core.VAL_UNDEFINED end
+		return obj.throw_type_error(vm, "Cannot format range of different Temporal types")
+	end
+	if rk1 ~= 0 and rk2 == 0 then
+		// Coerce end_v via ToNumber first (observable valueOf side-effect!), then throw TypeError
+		local _, ok2_n = obj.val_to_number_bits(vm, end_v)
+		core.gc_root_restore(vm, mark)
+		if not ok2_n or (vm.has_exception ~= 0) then return core.VAL_UNDEFINED end
+		return obj.throw_type_error(vm, "Cannot format range of different Temporal types")
+	end
+	if rk2 == 99 or rk1 ~= rk2 then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Cannot format range of different or unsupported Temporal types")
+	end
+	local k1, ok1 = _dtf_prepare_val(vm, dtf, start_v, false, &df1, &meta1[0])
 	if not ok1 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
-	local ms2, ok2 = _dtf_val_to_utc_ms(vm, end_v, false)
+	local k2, ok2 = _dtf_prepare_val(vm, dtf, end_v, false, &df2, &meta2[0])
 	if not ok2 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	// If both are Temporal objects with calendars, calendars must match!
+	if k1 == 2 or k1 == 4 or k1 == 5 or k1 == 6 then
+		local cslot: u32 = 3
+		if k1 == 4 then cslot = 9 end
+		local c1 = core.val_as_str(_temp_slot(core.val_as_obj(start_v), cslot))
+		local c2 = core.val_as_str(_temp_slot(core.val_as_obj(end_v), cslot))
+		if not core.str_eq(c1, c2) then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_range_error(vm, "Cannot format range of Temporal objects with different calendars")
+		end
+	end
 	local arr1 = obj.arr_new(vm, 0)
 	core.gc_root_push_obj(vm, arr1)
 	local arr2 = obj.arr_new(vm, 0)
 	core.gc_root_push_obj(vm, arr2)
-	_dtf_format_time_to_parts(vm, dtf, ms1, arr1, "startRange")
-	_dtf_format_time_to_parts(vm, dtf, ms2, arr2, "endRange")
+	_dtf_format_df_to_parts(vm, dtf, &df1, &meta1[0], arr1, "startRange")
+	_dtf_format_df_to_parts(vm, dtf, &df2, &meta2[0], arr2, "endRange")
 	local s1 = _parts_join(vm, arr1)
 	core.gc_root_push_str(vm, s1)
 	local s2 = _parts_join(vm, arr2)
@@ -3490,7 +3794,7 @@ function _dtf_format_range_impl(vm: *core.VmState, dtf: *core.JsObject, start_v:
 	local out_arr = obj.arr_new(vm, 0)
 	core.gc_root_push_obj(vm, out_arr)
 	if core.str_eq(s1, s2) then
-		_dtf_format_time_to_parts(vm, dtf, ms1, out_arr, "shared")
+		_dtf_format_df_to_parts(vm, dtf, &df1, &meta1[0], out_arr, "shared")
 	else
 		local rsep: [5]u8
 		rsep[0] = 32; rsep[1] = 0xE2; rsep[2] = 0x80; rsep[3] = 0x93; rsep[4] = 32
@@ -3547,6 +3851,45 @@ function _dtf_format_range_impl(vm: *core.VmState, dtf: *core.JsObject, start_v:
 						collapsed = true
 					end
 				end
+			end
+		end
+		// Collapse shared date prefix when formatting same-day date+time ranges (e.g. "8/4/2021, 12:30:45 AM – 11:30:45 PM")
+		if not collapsed and arr1.elem_len > 6 and arr2.elem_len > 6 then
+			local vkey2 = core.val_from_str(core.str_intern_cstr(vm, "value"))
+			local tkey2 = core.val_from_str(core.str_intern_cstr(vm, "type"))
+			local skey2 = core.val_from_str(core.str_intern_cstr(vm, "source"))
+			// Find ", " literal separating date and time
+			local split_idx: u32 = 0
+			local scan_i: u32 = 0
+			while scan_i < arr1.elem_len and scan_i < arr2.elem_len do
+				local po1 = core.val_as_obj(arr1.elems[scan_i as u64])
+				local po2 = core.val_as_obj(arr2.elems[scan_i as u64])
+				local tv1 = obj.obj_get(vm, po1, tkey2, arr1.elems[scan_i as u64])
+				local tv2 = obj.obj_get(vm, po2, tkey2, arr2.elems[scan_i as u64])
+				local vv1 = obj.obj_get(vm, po1, vkey2, arr1.elems[scan_i as u64])
+				local vv2 = obj.obj_get(vm, po2, vkey2, arr2.elems[scan_i as u64])
+				if not core.val_is_str(tv1) or not core.val_is_str(tv2) or not core.str_eq(core.val_as_str(tv1), core.val_as_str(tv2)) then break end
+				if not core.val_is_str(vv1) or not core.val_is_str(vv2) or not core.str_eq(core.val_as_str(vv1), core.val_as_str(vv2)) then break end
+				if _str_eq_cstr(core.val_as_str(tv1), "literal") and _str_eq_cstr(core.val_as_str(vv1), ", ") then
+					split_idx = scan_i + 1
+					break
+				end
+				scan_i += 1
+			end
+			if split_idx > 0 and split_idx < arr1.elem_len and split_idx < arr2.elem_len then
+				local sh_v = core.val_from_str(core.str_intern_cstr(vm, "shared"))
+				for j in 0 ..< (split_idx as u64) do
+					obj.obj_define_data(vm, core.val_as_obj(arr1.elems[j]), skey2, sh_v, core.ATTR_WEC)
+					_arr_push(vm, out_arr, arr1.elems[j])
+				end
+				for j in (split_idx as u64) ..< (arr1.elem_len as u64) do
+					_arr_push(vm, out_arr, arr1.elems[j])
+				end
+				_push_part_bytes(vm, out_arr, "literal", &rsep[0], 5, "shared")
+				for j in (split_idx as u64) ..< (arr2.elem_len as u64) do
+					_arr_push(vm, out_arr, arr2.elems[j])
+				end
+				collapsed = true
 			end
 		end
 		if not collapsed then
@@ -4290,6 +4633,15 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals:
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, input)
 	local o = core.val_as_obj(input)
+	if (o.gc.aux as u32) == core.CLS_TEMPORAL_DURATION then
+		for i in 0 ..< 10 do
+			local fb = core.val_as_f64_bits(_temp_slot(o, i as u32))
+			fvals[i] = fb
+			vals[i] = rt.f64_to_i64(fb)
+		end
+		core.gc_root_restore(vm, mark)
+		return true
+	end
 	local any_defined = false
 	local sign: i32 = 0
 
@@ -4737,6 +5089,94 @@ end
 // ============================================================================
 // 9. Dispatcher & Realm Initialization
 // ============================================================================
+
+export function intl_temporal_to_locale_string(vm: *core.VmState, val: u64, locales: u64, options: u64): u64
+	if not core.val_is_obj(val) then
+		return obj.throw_type_error(vm, "Invalid Temporal receiver for toLocaleString")
+	end
+	local o = core.val_as_obj(val)
+	local cid = o.gc.aux as u32
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, o)
+	core.gc_root_push(vm, locales)
+	core.gc_root_push(vm, options)
+
+	if cid == core.CLS_TEMPORAL_DURATION then
+		local args: [2]u64; args[0] = locales; args[1] = options
+		local argc: u32 = 2
+		if options == core.VAL_UNDEFINED then argc = 1 end
+		if locales == core.VAL_UNDEFINED and options == core.VAL_UNDEFINED then argc = 0 end
+		local dfv = _durf_ctor(vm, &args[0], argc, true)
+		if (vm.has_exception ~= 0) or not core.val_is_obj(dfv) then
+			core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+		end
+		core.gc_root_push(vm, dfv)
+		local res = _durf_format_impl(vm, core.val_as_obj(dfv), val, false)
+		core.gc_root_restore(vm, mark)
+		return res
+	end
+
+	if cid == core.CLS_TEMPORAL_ZDT then
+		// Reject options.timeZone !== undefined with TypeError
+		if options ~= core.VAL_UNDEFINED then
+			local opt_o = obj.val_to_object(vm, options)
+			if (opt_o as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local tzv = obj.obj_get(vm, opt_o, core.val_from_str(core.str_intern_cstr(vm, "timeZone")), core.val_from_obj(opt_o))
+			if tzv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if tzv ~= core.VAL_UNDEFINED then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "timeZone option is not allowed in ZonedDateTime.prototype.toLocaleString")
+			end
+		end
+		local args: [2]u64; args[0] = locales; args[1] = options
+		local dtf_v = _dtf_ctor_impl(vm, core.VAL_UNDEFINED, &args[0], 2, false, 0)
+		if (vm.has_exception ~= 0) or not core.val_is_obj(dtf_v) then
+			core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+		end
+		local dtf = core.val_as_obj(dtf_v)
+		core.gc_root_push_obj(vm, dtf)
+		local z_tz = core.val_as_str(_temp_slot(o, 5))
+		local z_cal = core.val_as_str(_temp_slot(o, 6))
+		local dtf_cal = core.val_as_str(bintl.intl_slot_get(dtf, DTF_CALENDAR))
+		if not _str_eq_cstr(z_cal, "iso8601") and not core.str_eq(z_cal, dtf_cal) then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_range_error(vm, "ZonedDateTime calendar does not match DateTimeFormat calendar")
+		end
+		bintl.intl_slot_set(dtf, DTF_TZ, core.val_from_str(z_tz))
+		local ms = _dtf_instant_ms_from_obj(o)
+		local off_sec, is_dst = _tz_get_offset(vm, z_tz, ms)
+		local df: dt.DateFields
+		local _ = dt.date_decompose(rt.f64_from_i64(ms + (off_sec as i64) * 1000), &df)
+		local meta: [4]i64
+		meta[0] = ms; meta[1] = off_sec as i64
+		if is_dst then meta[2] = 1 else meta[2] = 0 end
+		meta[3] = 7
+		local arr = obj.arr_new(vm, 0)
+		core.gc_root_push_obj(vm, arr)
+		_dtf_format_df_to_parts(vm, dtf, &df, &meta[0], arr, 0 as *const u8)
+		local s = _parts_join(vm, arr)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_str(s)
+	end
+
+	// Instant, PlainDate, PlainTime, PlainDateTime, PlainYearMonth, PlainMonthDay
+	local req_mode: u32 = 0
+	if cid == core.CLS_TEMPORAL_PD or cid == core.CLS_TEMPORAL_PYM or cid == core.CLS_TEMPORAL_PMD then
+		req_mode = 1
+	elseif cid == core.CLS_TEMPORAL_PT then
+		req_mode = 2
+	end
+	local args: [2]u64; args[0] = locales; args[1] = options
+	local dtf_v = _dtf_ctor_impl(vm, core.VAL_UNDEFINED, &args[0], 2, false, req_mode)
+	if (vm.has_exception ~= 0) or not core.val_is_obj(dtf_v) then
+		core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+	end
+	core.gc_root_push(vm, dtf_v)
+	local res = _dtf_format_impl(vm, core.val_as_obj(dtf_v), val, false)
+	core.gc_root_restore(vm, mark)
+	if vm.has_exception ~= 0 then return core.VAL_EXCEPTION end
+	return res
+end
 
 export function dispatch_builtin_intl_fmt(vm: *core.VmState, nid: u32, this_val: u64, argv: *u64, argc: u32, is_ctor_u: u32): u64
 	local is_ctor = (is_ctor_u ~= 0)

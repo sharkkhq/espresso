@@ -12,6 +12,8 @@ import "espresso/bigint.asm" as bi
 import "espresso/date.asm" as dt
 import "espresso/obj.asm" as obj
 import "espresso/intl_data.asm" as idata
+import "espresso/temporal_cal.asm" as tcal
+import "espresso/builtin_intl_fmt.asm" as bintlf
 import "std/mem.asm" as mem
 
 // ---- Native IDs 1100..1199 ----
@@ -1145,34 +1147,26 @@ function _intl_alias_find(tid: u32, buf: *const u8, len: u32): (*const u8, u32)
 	return 0 as *const u8, 0
 end
 
+export function cal_id_of_str(cal: *core.JsString): u32
+	local buf: [32]u8
+	local blen, aok = str_to_ascii_temporal(cal, &buf[0], 32)
+	if not aok then return tcal.CAL_ISO8601 end
+	local cid = tcal.cal_id_from_buf(&buf[0], blen)
+	if cid == tcal.CAL_INVALID then return tcal.CAL_ISO8601 end
+	return cid
+end
+
 export function canon_calendar_id_buf(vm: *core.VmState, buf: *const u8, len: u32): *core.JsString
 	if len == 0 or len > 32 then
 		obj.throw_range_error(vm, "Invalid calendar identifier")
 		return 0 as *core.JsString
 	end
-	local low: [32]u8
-	for i in 0 ..< (len as u64) do
-		low[i] = _to_lower(buf[i])
+	local cid = tcal.cal_id_from_buf(buf, len)
+	if cid == tcal.CAL_INVALID then
+		obj.throw_range_error(vm, "Unsupported calendar identifier")
+		return 0 as *core.JsString
 	end
-	low[len as u64] = 0
-	if _eq_cstr(&low[0], len, "iso8601") then
-		return core.str_intern_cstr(vm, "iso8601")
-	end
-	if _eq_cstr(&low[0], len, "islamicc") then
-		return core.str_intern_cstr(vm, "islamic-civil")
-	end
-	if _eq_cstr(&low[0], len, "ethiopic-amete-alem") then
-		return core.str_intern_cstr(vm, "ethioaa")
-	end
-	if _eq_cstr(&low[0], len, "gregorian") then
-		return core.str_intern_cstr(vm, "gregory")
-	end
-	local cp, clen = _intl_tbl_has(idata.INTL_TBL_CALENDARS, &low[0], len)
-	if (cp as u64) ~= 0 then
-		return core.str_new_latin1(vm, cp, clen)
-	end
-	obj.throw_range_error(vm, "Unsupported calendar identifier")
-	return 0 as *core.JsString
+	return core.str_intern_cstr(vm, tcal.cal_id_to_cstr(cid))
 end
 
 export function canon_calendar_id(vm: *core.VmState, s: *core.JsString): *core.JsString
@@ -2798,7 +2792,12 @@ function _instant_to_string_impl(vm: *core.VmState, lo: u64, hi: i64, tz_val: u6
 	local disp_hi = rhi
 	if has_tz then
 		offset_ns = tz_get_offset_ns(tzs, rlo, rhi)
-		// Instant.prototype.toString uses rounded-to-minute offset for both display & suffix per spec
+		// Apply EXACT offset to wall-clock display time, and round offset to nearest minute for the suffix!
+		if offset_ns ~= 0 then
+			local olo, ohi = i128_from_i64(offset_ns)
+			local alo, ahi = i128_add(rlo, rhi, olo, ohi)
+			disp_lo = alo; disp_hi = ahi
+		end
 		local v_off = offset_ns
 		local neg_off = false
 		if v_off < 0 then neg_off = true; v_off = 0 - v_off end
@@ -2806,11 +2805,6 @@ function _instant_to_string_impl(vm: *core.VmState, lo: u64, hi: i64, tz_val: u6
 		local rnd_off_ns = rnd_min * (NS_PER_MIN as i64)
 		if neg_off then rnd_off_ns = 0 - rnd_off_ns end
 		offset_ns = rnd_off_ns
-		if offset_ns ~= 0 then
-			local olo, ohi = i128_from_i64(offset_ns)
-			local alo, ahi = i128_add(rlo, rhi, olo, ohi)
-			disp_lo = alo; disp_hi = ahi
-		end
 	end
 	local dec: IsoParsed
 	epoch_ns_to_iso_dt(disp_lo, disp_hi, &dec)
@@ -3504,8 +3498,22 @@ function _round_9mode_cmp(num_lo: u64, num_hi: i64, den_lo: u64, den_hi: i64, q_
 	return rem_gt or (rem_eq and q_odd)
 end
 
+function _add_cal_ym_days(cal_id: u32, ry: i32, rm: i32, rd: i32, years: i64, months: i64): (i64, bool)
+	if cal_id == tcal.CAL_ISO8601 then
+		local d, ok = _add_ym_days(ry, rm, rd, years, months)
+		return d, ok
+	end
+	local iymd: [3]i32; iymd[0] = ry; iymd[1] = rm; iymd[2] = rd
+	local ymwd: [4]i64; ymwd[0] = years; ymwd[1] = months; ymwd[2] = 0; ymwd[3] = 0
+	local oymd: [3]i32
+	if tcal.cal_date_add(cal_id, &iymd[0], &ymwd[0], 0, &oymd[0]) ~= tcal.CAL_OK then
+		return 0, false
+	end
+	return _iso_date_to_days_core(oymd[0], oymd[1], oymd[2]), true
+end
+
 // Exact calendar-aware duration rounding (used by Duration.round, PlainDate.until/since, PlainDateTime.until/since)
-// opt_pack: bits 0..7 = lu, bits 8..15 = su, bits 16..23 = rmode, bit 24 = has_rel, bit 25 = negate_result
+// opt_pack: bits 0..7 = lu, bits 8..15 = su, bits 16..23 = rmode, bit 24 = has_rel, bit 25 = negate_result, bits 26..31 = cal_id
 // args_ptr: [0]=total_ns_lo (u64), [1]=total_ns_hi (u64 as i64), [2]=rinc (u64)
 export function round_cal_duration(vm: *core.VmState, rel_ymd: *const i32, args: *const u64, opt_pack: u64, out_vals: *u64): bool
 	for i in 0 ..< 10 do out_vals[i] = 0 end
@@ -3517,6 +3525,7 @@ export function round_cal_duration(vm: *core.VmState, rel_ymd: *const i32, args:
 	local rmode = ((opt_pack >> 16) & 0xFF) as u32
 	local has_rel = ((opt_pack >> 24) & 1) as u32
 	local neg_res = ((opt_pack >> 25) & 1) as u32
+	local cal_id = ((opt_pack >> 26) & 0x3F) as u32
 
 	if tlo == 0 and thi == 0 then return true end
 	local ry = rel_ymd[0]; local rm = rel_ymd[1]; local rd = rel_ymd[2]
@@ -3580,9 +3589,95 @@ export function round_cal_duration(vm: *core.VmState, rel_ymd: *const i32, args:
 	days_to_iso_ymd(end_days, &ty, &tm, &td)
 
 	if su == UNIT_YEAR or su == UNIT_MONTH then
-		// Compute exact whole months from start to (ty, tm, td)
+		// Compute exact whole years/months from start to (ty, tm, td)
 		local sign: i64 = 1
 		if thi < 0 then sign = -1 end
+		if cal_id ~= tcal.CAL_ISO8601 then
+			local ymd1: [3]i32; ymd1[0] = ry; ymd1[1] = rm; ymd1[2] = rd
+			local ymd2: [3]i32; ymd2[0] = ty; ymd2[1] = tm; ymd2[2] = td
+			local ymwd: [4]i64
+			local diff_u: u32 = lu
+			if su == UNIT_YEAR then diff_u = UNIT_YEAR end
+			tcal.cal_date_until(cal_id, &ymd1[0], &ymd2[0], diff_u, &ymwd[0])
+			local y_base: i64 = ymwd[0]; local m_base: i64 = ymwd[1]; local rem_days_c: i64 = ymwd[3]
+			local k: i64 = m_base
+			if su == UNIT_YEAR then k = y_base end
+			local is_exact = (rem_days_c == 0 and sub_ns == 0)
+			if su == UNIT_YEAR and m_base ~= 0 then is_exact = false end
+			if is_exact and ((k % (rinc as i64)) == 0) then
+				local ry_o = y_base; local rm_o = m_base
+				if neg_res ~= 0 then ry_o = 0 - ry_o; rm_o = 0 - rm_o end
+				if su == UNIT_YEAR then
+					out_vals[0] = rt.f64_from_i64(ry_o)
+				elseif lu == UNIT_YEAR then
+					out_vals[0] = rt.f64_from_i64(ry_o)
+					out_vals[1] = rt.f64_from_i64(rm_o)
+				else
+					out_vals[1] = rt.f64_from_i64(rm_o)
+				end
+				return true
+			end
+			local k_floor = k
+			if thi < 0 then
+				if su == UNIT_YEAR then
+					local d_k, _ = _add_cal_ym_days(cal_id, ry, rm, rd, k, 0)
+					if end_days < d_k or (end_days == d_k and sub_ns < 0) then k_floor = k - 1 end
+				else
+					if rem_days_c < 0 or (rem_days_c == 0 and sub_ns < 0) then k_floor = k - 1 end
+				end
+			end
+			local q = k_floor / (rinc as i64)
+			if k_floor < 0 and (k_floor - q * (rinc as i64)) ~= 0 then q -= 1 end
+			local k1 = q * (rinc as i64)
+			local k2 = k1 + (rinc as i64)
+			local d1: i64 = 0; local ok1 = false
+			local d2: i64 = 0; local ok2 = false
+			if su == UNIT_YEAR then
+				local a1, b1 = _add_cal_ym_days(cal_id, ry, rm, rd, k1, 0); d1 = a1; ok1 = b1
+				local a2, b2 = _add_cal_ym_days(cal_id, ry, rm, rd, k2, 0); d2 = a2; ok2 = b2
+			elseif lu == UNIT_YEAR then
+				local a1, b1 = _add_cal_ym_days(cal_id, ry, rm, rd, y_base, k1); d1 = a1; ok1 = b1
+				local a2, b2 = _add_cal_ym_days(cal_id, ry, rm, rd, y_base, k2); d2 = a2; ok2 = b2
+			else
+				local a1, b1 = _add_cal_ym_days(cal_id, ry, rm, rd, 0, k1); d1 = a1; ok1 = b1
+				local a2, b2 = _add_cal_ym_days(cal_id, ry, rm, rd, 0, k2); d2 = a2; ok2 = b2
+			end
+			if not ok1 or not ok2 then
+				obj.throw_range_error(vm, "Rounded date outside valid ISO range")
+				return false
+			end
+			local n1_lo, n1_hi = i128_from_i64(end_days - d1)
+			local n2_lo, n2_hi = i128_mul_i64(n1_lo, n1_hi, NS_PER_DAY as i64)
+			local s_lo, s_hi = i128_from_i64(sub_ns)
+			local num_lo, num_hi = i128_add(n2_lo, n2_hi, s_lo, s_hi)
+			local dn1_lo, dn1_hi = i128_from_i64(d2 - d1)
+			local den_lo, den_hi = i128_mul_i64(dn1_lo, dn1_hi, NS_PER_DAY as i64)
+			local q_flags: u32 = ((q as u64) & 1) as u32
+			if q < 0 then q_flags = q_flags | 2 end
+			local up = _round_9mode_cmp(num_lo, num_hi, den_lo, den_hi, q_flags, rmode)
+			local rk = k1
+			if up then rk = k2 end
+			if su == UNIT_YEAR then
+				if neg_res ~= 0 then rk = 0 - rk end
+				out_vals[0] = rt.f64_from_i64(rk)
+			elseif lu == UNIT_YEAR then
+				// Re-balance (y_base, rk) via target date in calendar
+				local rd_ep, rok = _add_cal_ym_days(cal_id, ry, rm, rd, y_base, rk)
+				if not rok then obj.throw_range_error(vm, "Date out of range"); return false end
+				local ey2: i32 = 0; local em2: i32 = 0; local ed2: i32 = 0
+				days_to_iso_ymd(rd_ep, &ey2, &em2, &ed2)
+				ymd2[0] = ey2; ymd2[1] = em2; ymd2[2] = ed2
+				tcal.cal_date_until(cal_id, &ymd1[0], &ymd2[0], UNIT_YEAR, &ymwd[0])
+				local oy = ymwd[0]; local om = ymwd[1]
+				if neg_res ~= 0 then oy = 0 - oy; om = 0 - om end
+				out_vals[0] = rt.f64_from_i64(oy)
+				out_vals[1] = rt.f64_from_i64(om)
+			else
+				if neg_res ~= 0 then rk = 0 - rk end
+				out_vals[1] = rt.f64_from_i64(rk)
+			end
+			return true
+		end
 		local ry64 = ((ry as i64) << 32) >> 32
 		local ty64 = ((ty as i64) << 32) >> 32
 		local months: i64 = (ty64 - ry64) * 12 + ((tm as i64) - (rm as i64))
@@ -3789,6 +3884,24 @@ export function round_cal_duration(vm: *core.VmState, rel_ymd: *const i32, args:
 	// lu == UNIT_YEAR or UNIT_MONTH
 	local ey: i32 = 0; local em: i32 = 0; local ed: i32 = 0
 	days_to_iso_ymd(r_end_days, &ey, &em, &ed)
+	if cal_id ~= tcal.CAL_ISO8601 then
+		local ymd1: [3]i32; ymd1[0] = ry; ymd1[1] = rm; ymd1[2] = rd
+		local ymd2: [3]i32; ymd2[0] = ey; ymd2[1] = em; ymd2[2] = ed
+		local ymwd: [4]i64
+		tcal.cal_date_until(cal_id, &ymd1[0], &ymd2[0], lu, &ymwd[0])
+		local oy = ymwd[0]; local om = ymwd[1]; local od = ymwd[3]
+		local t2_lo, t2_hi = i128_from_i64(r_sub_ns)
+		if neg_res ~= 0 then
+			oy = 0 - oy; om = 0 - om; od = 0 - od
+			local nlo, nhi = i128_neg(t2_lo, t2_hi)
+			t2_lo = nlo; t2_hi = nhi
+		end
+		balance_time_ns(vm, t2_lo, t2_hi, UNIT_HOUR, out_vals)
+		out_vals[0] = rt.f64_from_i64(oy)
+		out_vals[1] = rt.f64_from_i64(om)
+		out_vals[3] = rt.f64_from_i64(od)
+		return true
+	end
 	local rsign: i64 = 1
 	if r_days_diff < 0 then rsign = -1 end
 	local ry64 = ((ry as i64) << 32) >> 32
@@ -3863,13 +3976,15 @@ function _parse_relative_to_full(vm: *core.VmState, v: u64, out: *RelToInfo): bo
 			return true
 		end
 		// Property bag: alphabetical read + immediate coerce!
-		// calendar, day, hour, microsecond, millisecond, minute, month, monthCode, nanosecond, offset, second, timeZone, year
+		// calendar, day, [era, eraYear], hour, microsecond, millisecond, minute, month, monthCode, nanosecond, offset, second, timeZone, year
+		local cal_id: u32 = tcal.CAL_ISO8601
 		local calv = temp_get_prop(vm, o, "calendar")
 		if calv == core.VAL_EXCEPTION then return false end
 		if calv ~= core.VAL_UNDEFINED then
 			if core.val_is_str(calv) then
 				local cs = canon_calendar_id(vm, core.val_as_str(calv))
 				if (cs as u64) == 0 then return false end
+				cal_id = cal_id_of_str(cs)
 			elseif core.val_is_obj(calv) then
 				local co = core.val_as_obj(calv)
 				local ccid = co.gc.aux as u32
@@ -3886,6 +4001,28 @@ function _parse_relative_to_full(vm: *core.VmState, v: u64, out: *RelToInfo): bo
 		if dv == core.VAL_EXCEPTION then return false end
 		local di: i64 = 0; local has_d = false
 		if dv ~= core.VAL_UNDEFINED then local d2, okd = to_pos_int_with_trunc(vm, dv); if not okd then return false end; di = d2; has_d = true end
+		local has_era: u32 = 0; local era_id: u32 = tcal.ERA_NONE
+		local has_ey: u32 = 0; local ey_val: i64 = 0
+		if tcal.cal_uses_eras(cal_id) then
+			local erav = temp_get_prop(vm, o, "era")
+			if erav == core.VAL_EXCEPTION then return false end
+			if erav ~= core.VAL_UNDEFINED then
+				local prim = obj.val_to_primitive(vm, erav, obj.HINT_STRING)
+				if prim == core.VAL_EXCEPTION then return false end
+				if not core.val_is_str(prim) then obj.throw_type_error(vm, "era must be a string"); return false end
+				local ebuf: [32]u8
+				local elen, eaok = str_to_ascii_temporal(core.val_as_str(prim), &ebuf[0], 32)
+				if not eaok then era_id = tcal.ERA_INVALID else era_id = tcal.cal_parse_era(cal_id, &ebuf[0], elen) end
+				has_era = 1
+			end
+			local eyv = temp_get_prop(vm, o, "eraYear")
+			if eyv == core.VAL_EXCEPTION then return false end
+			if eyv ~= core.VAL_UNDEFINED then
+				local e2, oke = to_int_with_trunc(vm, eyv)
+				if not oke then return false end
+				ey_val = e2; has_ey = 1
+			end
+		end
 		local tf: [6]i64
 		for i in 0 ..< 6 do tf[i] = 0 end
 		local has_time = false
@@ -3914,11 +4051,18 @@ function _parse_relative_to_full(vm: *core.VmState, v: u64, out: *RelToInfo): bo
 			if not core.val_is_str(prim) then obj.throw_type_error(vm, "monthCode must be a string"); return false end
 			local mbuf: [16]u8
 			local mlen, maok = str_to_ascii_temporal(core.val_as_str(prim), &mbuf[0], 16)
-			if not maok or mlen ~= 3 or mbuf[0] ~= 77 or not _is_digit(mbuf[1]) or not _is_digit(mbuf[2]) then
+			if not maok or (mlen ~= 3 and mlen ~= 4) or mbuf[0] ~= 77 or not _is_digit(mbuf[1]) or not _is_digit(mbuf[2]) then
+				obj.throw_range_error(vm, "Invalid monthCode"); return false
+			end
+			if mlen == 4 and mbuf[3] ~= 76 then
 				obj.throw_range_error(vm, "Invalid monthCode"); return false
 			end
 			mc_i = ((mbuf[1] - 48) as i32) * 10 + ((mbuf[2] - 48) as i32)
-			if mc_i < 1 or mc_i > 12 then obj.throw_range_error(vm, "Invalid monthCode"); return false end
+			if mc_i == 0 then obj.throw_range_error(vm, "Invalid monthCode"); return false end
+			if mlen == 4 then mc_i += 100 end
+			if cal_id == tcal.CAL_ISO8601 and (mc_i < 1 or mc_i > 12) then
+				obj.throw_range_error(vm, "Invalid monthCode"); return false
+			end
 			has_mc = true
 		end
 		local nsv = temp_get_prop(vm, o, "nanosecond")
@@ -3958,28 +4102,53 @@ function _parse_relative_to_full(vm: *core.VmState, v: u64, out: *RelToInfo): bo
 		if yv == core.VAL_EXCEPTION then return false end
 		local yi: i64 = 0; local has_y = false
 		if yv ~= core.VAL_UNDEFINED then local y2, oky = to_int_with_trunc(vm, yv); if not oky then return false end; yi = y2; has_y = true end
-		if not has_y or not has_d or (not has_m and not has_mc) then
-			obj.throw_type_error(vm, "relativeTo object missing required date fields")
-			return false
+		if cal_id ~= tcal.CAL_ISO8601 then
+			local inp: tcal.CalInputFields
+			inp.has_era = has_era; inp.era_id = era_id
+			inp.has_era_year = has_ey; inp.era_year = ey_val as i32
+			if has_y then inp.has_year = 1 else inp.has_year = 0 end
+			inp.year = yi as i32
+			if has_m then inp.has_month = 1 else inp.has_month = 0 end
+			inp.month = mi as i32
+			if has_mc then inp.has_mc = 1 else inp.has_mc = 0 end
+			if mc_i > 100 then inp.mc_num = (mc_i - 100) as u32; inp.mc_leap = 1 else inp.mc_num = mc_i as u32; inp.mc_leap = 0 end
+			if has_d then inp.has_day = 1 else inp.has_day = 0 end
+			inp.day = di as i32
+			inp.overflow = 0
+			local oymd: [3]i32
+			local rc = tcal.cal_fields_to_iso(cal_id, &inp, &oymd[0])
+			if rc == tcal.CAL_ERR_TYPE then
+				obj.throw_type_error(vm, "relativeTo object missing required date fields")
+				return false
+			elseif rc ~= tcal.CAL_OK then
+				obj.throw_range_error(vm, "Invalid relativeTo calendar date")
+				return false
+			end
+			out.y = oymd[0]; out.m = oymd[1]; out.d = oymd[2]
+		else
+			if not has_y or not has_d or (not has_m and not has_mc) then
+				obj.throw_type_error(vm, "relativeTo object missing required date fields")
+				return false
+			end
+			if has_m and has_mc and mi ~= (mc_i as i64) then
+				obj.throw_range_error(vm, "Conflicting month and monthCode")
+				return false
+			end
+			if not has_m then mi = mc_i as i64 end
+			if mi > 12 then mi = 12 end
+			if yi < -271821 or yi > 275760 then
+				obj.throw_range_error(vm, "relativeTo year out of range")
+				return false
+			end
+			local dim = dt.days_in_month(yi, (mi as i32) - 1) as i64
+			if di > dim then di = dim end
+			local d_chk = _iso_date_to_days_core(yi as i32, mi as i32, di as i32)
+			if d_chk < -100000001 or d_chk > 100000000 then
+				obj.throw_range_error(vm, "relativeTo date out of range")
+				return false
+			end
+			out.y = yi as i32; out.m = mi as i32; out.d = di as i32
 		end
-		if has_m and has_mc and mi ~= (mc_i as i64) then
-			obj.throw_range_error(vm, "Conflicting month and monthCode")
-			return false
-		end
-		if not has_m then mi = mc_i as i64 end
-		if mi > 12 then mi = 12 end
-		if yi < -271821 or yi > 275760 then
-			obj.throw_range_error(vm, "relativeTo year out of range")
-			return false
-		end
-		local dim = dt.days_in_month(yi, (mi as i32) - 1) as i64
-		if di > dim then di = dim end
-		local d_chk = _iso_date_to_days_core(yi as i32, mi as i32, di as i32)
-		if d_chk < -100000001 or d_chk > 100000000 then
-			obj.throw_range_error(vm, "relativeTo date out of range")
-			return false
-		end
-		out.y = yi as i32; out.m = mi as i32; out.d = di as i32
 		if has_tz then
 			// Constrain time fields
 			local maxt: [6]i64; maxt[0] = 23; maxt[1] = 59; maxt[2] = 59; maxt[3] = 999; maxt[4] = 999; maxt[5] = 999
@@ -4509,7 +4678,13 @@ function _dispatch_instant(vm: *core.VmState, nid: u32, this_val: u64, argv: *u6
 		return _instant_to_string_impl(vm, lo, hi, tzv, pack)
 	end
 
-	if nid == NAT_INSTANT_TO_JSON or nid == NAT_INSTANT_TO_LOCALE_STR then
+	if nid == NAT_INSTANT_TO_LOCALE_STR then
+		local o = temp_require_obj(vm, this_val, core.CLS_TEMPORAL_INSTANT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		return bintlf.intl_temporal_to_locale_string(vm, this_val, _arg(argv, argc, 0), _arg(argv, argc, 1))
+	end
+
+	if nid == NAT_INSTANT_TO_JSON then
 		local o = temp_require_obj(vm, this_val, core.CLS_TEMPORAL_INSTANT)
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		local lo, hi = instant_get_i128(o)
@@ -5027,7 +5202,13 @@ function _dispatch_duration(vm: *core.VmState, nid: u32, this_val: u64, argv: *u
 		return _dur_to_string_impl(vm, &vals[0], fsd, su, rmode)
 	end
 
-	if nid == NAT_DUR_TO_JSON or nid == NAT_DUR_TO_LOCALE_STR then
+	if nid == NAT_DUR_TO_LOCALE_STR then
+		local o = temp_require_obj(vm, this_val, core.CLS_TEMPORAL_DURATION)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		return bintlf.intl_temporal_to_locale_string(vm, this_val, _arg(argv, argc, 0), _arg(argv, argc, 1))
+	end
+
+	if nid == NAT_DUR_TO_JSON then
 		local o = temp_require_obj(vm, this_val, core.CLS_TEMPORAL_DURATION)
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		local vals: [10]u64

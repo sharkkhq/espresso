@@ -1,0 +1,1475 @@
+// src/temporal_cal.hydro — Freestanding ES2026 / ECMA-402 Calendar Engine (All 16 Canonical Calendars)
+// Supports: iso8601, gregory, buddhist, roc, japanese, coptic, ethioaa, ethiopic,
+//           persian, indian, islamic-civil, islamic-tbla, islamic-umalqura, hebrew, chinese, dangi.
+// Zero heap allocation, zero OS imports, compact leaf module (AArch64 addr.near safe).
+
+module_version 1, 0, 0
+
+import "espresso/intl_data.asm" as idata
+
+// ---- Canonical Calendar IDs ----
+export const CAL_ISO8601:          u32 = 0
+export const CAL_GREGORY:          u32 = 1
+export const CAL_BUDDHIST:         u32 = 2
+export const CAL_ROC:              u32 = 3
+export const CAL_JAPANESE:         u32 = 4
+export const CAL_COPTIC:           u32 = 5
+export const CAL_ETHIOAA:          u32 = 6
+export const CAL_ETHIOPIC:         u32 = 7
+export const CAL_PERSIAN:          u32 = 8
+export const CAL_INDIAN:           u32 = 9
+export const CAL_ISLAMIC_CIVIL:    u32 = 10
+export const CAL_ISLAMIC_TBLA:     u32 = 11
+export const CAL_ISLAMIC_UMALQURA: u32 = 12
+export const CAL_HEBREW:           u32 = 13
+export const CAL_CHINESE:          u32 = 14
+export const CAL_DANGI:            u32 = 15
+export const CAL_INVALID:          u32 = 255
+
+// ---- Canonical Era IDs ----
+export const ERA_NONE:    u32 = 0
+export const ERA_CE:      u32 = 1
+export const ERA_BCE:     u32 = 2
+export const ERA_BE:      u32 = 3
+export const ERA_ROC:     u32 = 4
+export const ERA_BROC:    u32 = 5
+export const ERA_REIWA:   u32 = 6
+export const ERA_HEISEI:  u32 = 7
+export const ERA_SHOWA:   u32 = 8
+export const ERA_TAISHO:  u32 = 9
+export const ERA_MEIJI:   u32 = 10
+export const ERA_AM:      u32 = 11
+export const ERA_AA:      u32 = 12
+export const ERA_AP:      u32 = 13
+export const ERA_SHAKA:   u32 = 14
+export const ERA_AH:      u32 = 15
+export const ERA_BH:      u32 = 16
+export const ERA_INVALID: u32 = 255
+
+// ---- Error codes ----
+export const CAL_OK:        u32 = 0
+export const CAL_ERR_TYPE:  u32 = 1
+export const CAL_ERR_RANGE: u32 = 2
+
+// ---- Unit codes (must match builtin_temporal_core UNIT_*) ----
+const U_YEAR:  u32 = 1
+const U_MONTH: u32 = 2
+const U_WEEK:  u32 = 3
+const U_DAY:   u32 = 4
+
+// ISO epoch day limits (Temporal PlainDate valid range: -271821-04-19 .. +275760-09-13)
+const ISO_MIN_EPOCH: i64 = -100000001
+const ISO_MAX_EPOCH: i64 = 100000000
+
+// Calendar epoch constants (epoch day where 1970-01-01 == 0)
+const EPOCH_COPTIC:        i64 = -615558
+const EPOCH_ETHIOPIC:      i64 = -716367
+const EPOCH_PERSIAN:       i64 = -492268
+const EPOCH_ISLAMIC_CIVIL: i64 = -492148
+const EPOCH_ISLAMIC_TBLA:  i64 = -492149
+const EPOCH_HEBREW:        i64 = -2092590
+
+// Japanese era start ISO epoch days
+// meiji 6: 1873-01-01 = -35428
+// taisho 1: 1912-07-30 = -20974
+// showa 1: 1926-12-25 = -15713
+// heisei 1: 1989-01-08 = 6947
+// reiwa 1: 2019-05-01 = 18017
+const JP_MEIJI_START:  i64 = -35428
+const JP_TAISHO_START: i64 = -20974
+const JP_SHOWA_START:  i64 = -15713
+const JP_HEISEI_START: i64 = 6947
+const JP_REIWA_START:  i64 = 18017
+
+export struct CalDateFields
+	era_id:         u32
+	era_year:       i32
+	year:           i32
+	month:          u32
+	mc_num:         u32
+	mc_leap:        u32
+	day:            u32
+	day_of_year:    u32
+	days_in_month:  u32
+	days_in_year:   u32
+	months_in_year: u32
+	in_leap_year:   u32
+end
+
+export struct CalInputFields
+	has_era:      u32
+	era_id:       u32
+	has_era_year: u32
+	era_year:     i32
+	has_year:     u32
+	year:         i32
+	has_month:    u32
+	month:        i32
+	has_mc:       u32
+	mc_num:       u32
+	mc_leap:      u32
+	has_day:      u32
+	day:          i32
+	overflow:     u32
+end
+
+region text
+
+// ---- Math helpers (exact floor division/modulo for negative years) ----
+function _fdiv(a: i64, b: i64): i64
+	local q: i64 = a / b
+	local r: i64 = a % b
+	if r ~= 0 and ((r < 0) ~= (b < 0)) then
+		q -= 1
+	end
+	return q
+end
+
+function _fmod(a: i64, b: i64): i64
+	local r: i64 = a % b
+	if r ~= 0 and ((r < 0) ~= (b < 0)) then
+		r += b
+	end
+	return r
+end
+
+function _read_i32_le(p: *const u8, off: u64): i32
+	local b0: u32 = p[off] as u32
+	local b1: u32 = p[off + 1] as u32
+	local b2: u32 = p[off + 2] as u32
+	local b3: u32 = p[off + 3] as u32
+	return (b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)) as i32
+end
+
+function _read_u32_le(p: *const u8, off: u64): u32
+	local b0: u32 = p[off] as u32
+	local b1: u32 = p[off + 1] as u32
+	local b2: u32 = p[off + 2] as u32
+	local b3: u32 = p[off + 3] as u32
+	return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+end
+
+// ---- ASCII string matching helpers ----
+function _eq_ci(buf: *const u8, len: u32, lit: *const u8, lit_len: u32): bool
+	if len ~= lit_len then return false end
+	local i: u32 = 0
+	while i < len do
+		local c: u8 = buf[i as u64]
+		if c >= 65 and c <= 90 then c += 32 end
+		if c ~= lit[i as u64] then return false end
+		i += 1
+	end
+	return true
+end
+
+function _eq_cs(buf: *const u8, len: u32, lit: *const u8, lit_len: u32): bool
+	if len ~= lit_len then return false end
+	local i: u32 = 0
+	while i < len do
+		if buf[i as u64] ~= lit[i as u64] then return false end
+		i += 1
+	end
+	return true
+end
+
+// ---- ISO Date <-> Epoch Day (Howard Hinnant, exact for all i32 years) ----
+export function cal_iso_is_leap(y: i64): bool
+	if _fmod(y, 4) ~= 0 then return false end
+	if _fmod(y, 100) ~= 0 then return true end
+	return _fmod(y, 400) == 0
+end
+
+export function cal_iso_days_in_month(y: i64, m: u32): u32
+	if m == 2 then
+		if cal_iso_is_leap(y) then return 29 end
+		return 28
+	end
+	if m == 4 or m == 6 or m == 9 or m == 11 then return 30 end
+	return 31
+end
+
+export function cal_iso_to_epoch(y: i64, m: u32, d: u32): i64
+	local yy: i64 = y
+	local mm: i64 = m as i64
+	if mm <= 2 then
+		yy -= 1
+		mm += 12
+	end
+	local era: i64 = _fdiv(yy, 400)
+	local yoe: i64 = yy - era * 400
+	local doy: i64 = (153 * (mm - 3) + 2) / 5 + (d as i64) - 1
+	local doe: i64 = yoe * 365 + yoe / 4 - yoe / 100 + doy
+	return era * 146097 + doe - 719468
+end
+
+export function cal_epoch_to_iso(ep: i64, out_ymd: *i32)
+	local z: i64 = ep + 719468
+	local era: i64 = _fdiv(z, 146097)
+	local doe: i64 = z - era * 146097
+	local yoe: i64 = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+	local y: i64 = yoe + era * 400
+	local doy: i64 = doe - (365 * yoe + yoe / 4 - yoe / 100)
+	local mp: i64 = (5 * doy + 2) / 153
+	local d: i64 = doy - (153 * mp + 2) / 5 + 1
+	local m: i64 = mp + 3
+	if mp >= 10 then m = mp - 9 end
+	if m <= 2 then y += 1 end
+	out_ymd[0] = y as i32
+	out_ymd[1] = m as i32
+	out_ymd[2] = d as i32
+end
+
+// ---- Calendar ID & Era ID conversion ----
+export function cal_id_from_buf(buf: *const u8, len: u32): u32
+	if _eq_ci(buf, len, "iso8601", 7) then return CAL_ISO8601 end
+	if _eq_ci(buf, len, "gregory", 7) then return CAL_GREGORY end
+	if _eq_ci(buf, len, "buddhist", 8) then return CAL_BUDDHIST end
+	if _eq_ci(buf, len, "roc", 3) then return CAL_ROC end
+	if _eq_ci(buf, len, "japanese", 8) then return CAL_JAPANESE end
+	if _eq_ci(buf, len, "coptic", 6) then return CAL_COPTIC end
+	if _eq_ci(buf, len, "ethioaa", 7) then return CAL_ETHIOAA end
+	if _eq_ci(buf, len, "ethiopic-amete-alem", 19) then return CAL_ETHIOAA end
+	if _eq_ci(buf, len, "ethiopic", 8) then return CAL_ETHIOPIC end
+	if _eq_ci(buf, len, "persian", 7) then return CAL_PERSIAN end
+	if _eq_ci(buf, len, "indian", 6) then return CAL_INDIAN end
+	if _eq_ci(buf, len, "islamic-civil", 13) then return CAL_ISLAMIC_CIVIL end
+	if _eq_ci(buf, len, "islamicc", 8) then return CAL_ISLAMIC_CIVIL end
+	if _eq_ci(buf, len, "islamic-tbla", 12) then return CAL_ISLAMIC_TBLA end
+	if _eq_ci(buf, len, "islamic-umalqura", 16) then return CAL_ISLAMIC_UMALQURA end
+	if _eq_ci(buf, len, "hebrew", 6) then return CAL_HEBREW end
+	if _eq_ci(buf, len, "chinese", 7) then return CAL_CHINESE end
+	if _eq_ci(buf, len, "dangi", 5) then return CAL_DANGI end
+	return CAL_INVALID
+end
+
+export function cal_id_to_cstr(cal_id: u32): *const u8
+	if cal_id == CAL_ISO8601 then return "iso8601" end
+	if cal_id == CAL_GREGORY then return "gregory" end
+	if cal_id == CAL_BUDDHIST then return "buddhist" end
+	if cal_id == CAL_ROC then return "roc" end
+	if cal_id == CAL_JAPANESE then return "japanese" end
+	if cal_id == CAL_COPTIC then return "coptic" end
+	if cal_id == CAL_ETHIOAA then return "ethioaa" end
+	if cal_id == CAL_ETHIOPIC then return "ethiopic" end
+	if cal_id == CAL_PERSIAN then return "persian" end
+	if cal_id == CAL_INDIAN then return "indian" end
+	if cal_id == CAL_ISLAMIC_CIVIL then return "islamic-civil" end
+	if cal_id == CAL_ISLAMIC_TBLA then return "islamic-tbla" end
+	if cal_id == CAL_ISLAMIC_UMALQURA then return "islamic-umalqura" end
+	if cal_id == CAL_HEBREW then return "hebrew" end
+	if cal_id == CAL_CHINESE then return "chinese" end
+	if cal_id == CAL_DANGI then return "dangi" end
+	return "iso8601"
+end
+
+export function cal_uses_eras(cal_id: u32): bool
+	if cal_id == CAL_ISO8601 or cal_id == CAL_CHINESE or cal_id == CAL_DANGI then
+		return false
+	end
+	return true
+end
+
+export function cal_parse_era(cal_id: u32, buf: *const u8, len: u32): u32
+	if not cal_uses_eras(cal_id) then return ERA_NONE end
+	if cal_id == CAL_GREGORY then
+		if _eq_cs(buf, len, "ce", 2) or _eq_cs(buf, len, "ad", 2) then return ERA_CE end
+		if _eq_cs(buf, len, "bce", 3) or _eq_cs(buf, len, "bc", 2) then return ERA_BCE end
+		return ERA_INVALID
+	end
+	if cal_id == CAL_JAPANESE then
+		if _eq_cs(buf, len, "reiwa", 5) then return ERA_REIWA end
+		if _eq_cs(buf, len, "heisei", 6) then return ERA_HEISEI end
+		if _eq_cs(buf, len, "showa", 5) then return ERA_SHOWA end
+		if _eq_cs(buf, len, "taisho", 6) then return ERA_TAISHO end
+		if _eq_cs(buf, len, "meiji", 5) then return ERA_MEIJI end
+		if _eq_cs(buf, len, "ce", 2) or _eq_cs(buf, len, "ad", 2) then return ERA_CE end
+		if _eq_cs(buf, len, "bce", 3) or _eq_cs(buf, len, "bc", 2) then return ERA_BCE end
+		return ERA_INVALID
+	end
+	if cal_id == CAL_BUDDHIST then
+		if _eq_cs(buf, len, "be", 2) then return ERA_BE end
+		return ERA_INVALID
+	end
+	if cal_id == CAL_ROC then
+		if _eq_cs(buf, len, "roc", 3) then return ERA_ROC end
+		if _eq_cs(buf, len, "broc", 4) then return ERA_BROC end
+		return ERA_INVALID
+	end
+	if cal_id == CAL_COPTIC or cal_id == CAL_HEBREW then
+		if _eq_cs(buf, len, "am", 2) then return ERA_AM end
+		return ERA_INVALID
+	end
+	if cal_id == CAL_ETHIOAA then
+		if _eq_cs(buf, len, "aa", 2) then return ERA_AA end
+		return ERA_INVALID
+	end
+	if cal_id == CAL_ETHIOPIC then
+		if _eq_cs(buf, len, "am", 2) then return ERA_AM end
+		if _eq_cs(buf, len, "aa", 2) then return ERA_AA end
+		return ERA_INVALID
+	end
+	if cal_id == CAL_PERSIAN then
+		if _eq_cs(buf, len, "ap", 2) then return ERA_AP end
+		return ERA_INVALID
+	end
+	if cal_id == CAL_INDIAN then
+		if _eq_cs(buf, len, "shaka", 5) then return ERA_SHAKA end
+		return ERA_INVALID
+	end
+	if cal_id == CAL_ISLAMIC_CIVIL or cal_id == CAL_ISLAMIC_TBLA or cal_id == CAL_ISLAMIC_UMALQURA then
+		if _eq_cs(buf, len, "ah", 2) then return ERA_AH end
+		if _eq_cs(buf, len, "bh", 2) then return ERA_BH end
+		return ERA_INVALID
+	end
+	return ERA_INVALID
+end
+
+export function cal_era_to_cstr(era_id: u32): *const u8
+	if era_id == ERA_CE then return "ce" end
+	if era_id == ERA_BCE then return "bce" end
+	if era_id == ERA_BE then return "be" end
+	if era_id == ERA_ROC then return "roc" end
+	if era_id == ERA_BROC then return "broc" end
+	if era_id == ERA_REIWA then return "reiwa" end
+	if era_id == ERA_HEISEI then return "heisei" end
+	if era_id == ERA_SHOWA then return "showa" end
+	if era_id == ERA_TAISHO then return "taisho" end
+	if era_id == ERA_MEIJI then return "meiji" end
+	if era_id == ERA_AM then return "am" end
+	if era_id == ERA_AA then return "aa" end
+	if era_id == ERA_AP then return "ap" end
+	if era_id == ERA_SHAKA then return "shaka" end
+	if era_id == ERA_AH then return "ah" end
+	if era_id == ERA_BH then return "bh" end
+	return ""
+end
+
+export function cal_format_month_code(dst: *u8, mc_num: u32, mc_leap: u32): u32
+	dst[0] = 77 // 'M'
+	dst[1] = (48 + mc_num / 10) as u8
+	dst[2] = (48 + mc_num % 10) as u8
+	if mc_leap ~= 0 then
+		dst[3] = 76 // 'L'
+		return 4
+	end
+	return 3
+end
+
+// ---- Era <-> Arithmetic Year ----
+function _era_to_year(cal_id: u32, era_id: u32, era_year: i64): i64
+	if cal_id == CAL_GREGORY then
+		if era_id == ERA_BCE then return 1 - era_year end
+		return era_year
+	end
+	if cal_id == CAL_JAPANESE then
+		if era_id == ERA_REIWA then return era_year + 2018 end
+		if era_id == ERA_HEISEI then return era_year + 1988 end
+		if era_id == ERA_SHOWA then return era_year + 1925 end
+		if era_id == ERA_TAISHO then return era_year + 1911 end
+		if era_id == ERA_MEIJI then return era_year + 1867 end
+		if era_id == ERA_BCE then return 1 - era_year end
+		return era_year
+	end
+	if cal_id == CAL_ROC then
+		if era_id == ERA_BROC then return 1 - era_year end
+		return era_year
+	end
+	if cal_id == CAL_ETHIOPIC then
+		if era_id == ERA_AA then return era_year - 5500 end
+		return era_year
+	end
+	if cal_id == CAL_ISLAMIC_CIVIL or cal_id == CAL_ISLAMIC_TBLA or cal_id == CAL_ISLAMIC_UMALQURA then
+		if era_id == ERA_BH then return 1 - era_year end
+		return era_year
+	end
+	// Single-era calendars: buddhist, coptic, ethioaa, persian, indian, hebrew
+	return era_year
+end
+
+function _year_to_era(cal_id: u32, y: i64, ep: i64, out_era: *u32, out_ey: *i32)
+	if not cal_uses_eras(cal_id) then
+		out_era[0] = ERA_NONE
+		out_ey[0] = 0
+		return
+	end
+	if cal_id == CAL_GREGORY then
+		if y >= 1 then out_era[0] = ERA_CE; out_ey[0] = y as i32
+		else out_era[0] = ERA_BCE; out_ey[0] = (1 - y) as i32 end
+		return
+	end
+	if cal_id == CAL_JAPANESE then
+		if ep >= JP_REIWA_START then out_era[0] = ERA_REIWA; out_ey[0] = (y - 2018) as i32
+		elseif ep >= JP_HEISEI_START then out_era[0] = ERA_HEISEI; out_ey[0] = (y - 1988) as i32
+		elseif ep >= JP_SHOWA_START then out_era[0] = ERA_SHOWA; out_ey[0] = (y - 1925) as i32
+		elseif ep >= JP_TAISHO_START then out_era[0] = ERA_TAISHO; out_ey[0] = (y - 1911) as i32
+		elseif ep >= JP_MEIJI_START then out_era[0] = ERA_MEIJI; out_ey[0] = (y - 1867) as i32
+		elseif y >= 1 then out_era[0] = ERA_CE; out_ey[0] = y as i32
+		else out_era[0] = ERA_BCE; out_ey[0] = (1 - y) as i32 end
+		return
+	end
+	if cal_id == CAL_BUDDHIST then
+		out_era[0] = ERA_BE; out_ey[0] = y as i32; return
+	end
+	if cal_id == CAL_ROC then
+		if y >= 1 then out_era[0] = ERA_ROC; out_ey[0] = y as i32
+		else out_era[0] = ERA_BROC; out_ey[0] = (1 - y) as i32 end
+		return
+	end
+	if cal_id == CAL_COPTIC or cal_id == CAL_HEBREW then
+		out_era[0] = ERA_AM; out_ey[0] = y as i32; return
+	end
+	if cal_id == CAL_ETHIOAA then
+		out_era[0] = ERA_AA; out_ey[0] = y as i32; return
+	end
+	if cal_id == CAL_ETHIOPIC then
+		if y >= 1 then out_era[0] = ERA_AM; out_ey[0] = y as i32
+		else out_era[0] = ERA_AA; out_ey[0] = (y + 5500) as i32 end
+		return
+	end
+	if cal_id == CAL_PERSIAN then
+		out_era[0] = ERA_AP; out_ey[0] = y as i32; return
+	end
+	if cal_id == CAL_INDIAN then
+		out_era[0] = ERA_SHAKA; out_ey[0] = y as i32; return
+	end
+	// Islamic calendars
+	if y >= 1 then out_era[0] = ERA_AH; out_ey[0] = y as i32
+	else out_era[0] = ERA_BH; out_ey[0] = (1 - y) as i32 end
+end
+
+// ============================================================================
+// Per-Calendar Low-Level Primitives:
+//   - _year_start_epoch(cal_id, y) -> epoch day of y-M01-01
+//   - _year_info(cal_id, y, out_months, out_leap_m, out_mask, out_days)
+//     where:
+//       out_months = 12 or 13
+//       out_leap_m = 0 if no leap month, else 1..12 (for chinese/dangi/hebrew)
+//       out_days   = total days in year y
+//   - _month_days(cal_id, y, ord_m) -> days in ordinal month ord_m (1..13)
+// ============================================================================
+
+// ---- Hebrew arithmetic ----
+function _hebrew_elapsed(y: i64): i64
+	local months: i64 = _fdiv(235 * y - 234, 19)
+	local parts: i64 = 12084 + 13753 * months
+	local day: i64 = months * 29 + _fdiv(parts, 25920)
+	if _fmod(3 * (day + 1), 7) < 3 then
+		day += 1
+	end
+	return day
+end
+
+function _hebrew_new_year(y: i64): i64
+	local ny0: i64 = _hebrew_elapsed(y - 1)
+	local ny1: i64 = _hebrew_elapsed(y)
+	local ny2: i64 = _hebrew_elapsed(y + 1)
+	if ny2 - ny1 == 356 then return ny1 + 2 end
+	if ny1 - ny0 == 382 then return ny1 + 1 end
+	return ny1
+end
+
+function _hebrew_is_leap(y: i64): bool
+	return _fmod(7 * y + 1, 19) < 7
+end
+
+function _hebrew_month_days(y: i64, ord_m: u32, yd: u32, leap: bool): u32
+	if ord_m == 2 then
+		if yd % 10 == 5 then return 30 end
+		return 29
+	end
+	if ord_m == 3 then
+		if yd % 10 == 3 then return 29 end
+		return 30
+	end
+	if ord_m == 1 or ord_m == 5 then return 30 end
+	if ord_m == 4 then return 29 end
+	local m: u32 = ord_m
+	if leap then
+		if m == 6 then return 30 end
+		m -= 1
+	end
+	if (m % 2) == 1 then return 30 end
+	return 29
+end
+
+// ---- Chinese / Dangi table + seamless Metonic fallback ----
+// Table format: [i32 y_min, i32 count], then count * [i32 start_ep, u32 w1]
+// w1 = mask_13 | (leap_m_4 << 13)
+function _lunisolar_table_entry(cal_id: u32, y: i64, out_ep: *i64, out_w1: *u32): bool
+	local tid: u32 = idata.INTL_TBL_CAL_CHINESE
+	if cal_id == CAL_DANGI then tid = idata.INTL_TBL_CAL_DANGI end
+	local tp, tlen = idata.intl_get_table(tid)
+	if tp == (0 as *const u8) or tlen < 8 then return false end
+	local y_min: i64 = _read_i32_le(tp, 0) as i64
+	local count: i64 = _read_i32_le(tp, 4) as i64
+	if y >= y_min and y < y_min + count then
+		local idx: u64 = ((y - y_min) as u64) * 8 + 8
+		out_ep[0] = _read_i32_le(tp, idx) as i64
+		out_w1[0] = _read_u32_le(tp, idx + 4)
+		return true
+	end
+	return false
+end
+
+// Deterministic 19-year Metonic lunisolar fallback outside [-1000, 3000], anchored seamlessly at table bounds!
+// 19-year cycle has 7 leap years (positions 2,5,7,10,13,16,18 -> 235 lunar months).
+// Each non-leap year: 12 months (alternating 30/29 = 354 days, mask 0x0555);
+// Leap year: 13 months with leap month 6 (mask 0x1555 = 384 days, or 383 days on pos 18 -> 19*354 + 7*30 - 1 = 6935? Wait: 235*29.53059 = 6939.69 days -> 6940 days!).
+// Exact 6940-day 19-year cycle:
+//   12 common years * 354 = 4248; 7 leap years * 384 = 2688; 4248 + 2688 = 6936 (+ 4 extra 30-day months at pos 0,5,10,15 -> 6940 days!)
+function _metonic_year_w1(pos: i64): u32
+	// pos in 0..18
+	local is_leap = (pos == 2 or pos == 5 or pos == 7 or pos == 10 or pos == 13 or pos == 16 or pos == 18)
+	local extra = (pos == 0 or pos == 5 or pos == 10 or pos == 15)
+	if is_leap then
+		// 13 months, leap_m = 6. Base mask 0x1555 (7*30 + 6*29 = 384), extra adds bit 1 (385)
+		local m: u32 = 0x1555
+		if extra then m = 0x1557 end
+		return m | (6 << 13)
+	else
+		// 12 months, leap_m = 0. Base mask 0x0555 (6*30 + 6*29 = 354), extra adds bit 1 (355)
+		local m: u32 = 0x0555
+		if extra then m = 0x0557 end
+		return m
+	end
+end
+
+function _metonic_year_days(pos: i64): i64
+	local is_leap = (pos == 2 or pos == 5 or pos == 7 or pos == 10 or pos == 13 or pos == 16 or pos == 18)
+	local extra = (pos == 0 or pos == 5 or pos == 10 or pos == 15)
+	local d: i64 = 354
+	if is_leap then d = 384 end
+	if extra then d += 1 end
+	return d
+end
+
+function _lunisolar_year_info(cal_id: u32, y: i64, out_ep: *i64, out_w1: *u32)
+	if _lunisolar_table_entry(cal_id, y, out_ep, out_w1) then return end
+	local tid: u32 = idata.INTL_TBL_CAL_CHINESE
+	if cal_id == CAL_DANGI then tid = idata.INTL_TBL_CAL_DANGI end
+	local tp, _ = idata.intl_get_table(tid)
+	local y_min: i64 = _read_i32_le(tp, 0) as i64
+	local count: i64 = _read_i32_le(tp, 4) as i64
+	local y_max: i64 = y_min + count - 1
+	if y < y_min then
+		local base_ep: i64 = _read_i32_le(tp, 8) as i64
+		local diff: i64 = y_min - y
+		local cyc: i64 = diff / 19
+		local rem: i64 = diff % 19
+		local ep: i64 = base_ep - cyc * 6940
+		local i: i64 = 1
+		while i <= rem do
+			ep -= _metonic_year_days(_fmod(y_min - i, 19))
+			i += 1
+		end
+		out_ep[0] = ep
+		out_w1[0] = _metonic_year_w1(_fmod(y, 19))
+	else
+		// Anchor at y_max + 1 = start(y_max) + days(y_max)
+		local last_idx: u64 = ((count - 1) as u64) * 8 + 8
+		local last_ep: i64 = _read_i32_le(tp, last_idx) as i64
+		local last_w1: u32 = _read_u32_le(tp, last_idx + 4)
+		local last_m: u32 = 12
+		if ((last_w1 >> 13) & 15) ~= 0 then last_m = 13 end
+		local last_d: i64 = 0
+		local k: u32 = 0
+		while k < last_m do
+			if ((last_w1 >> k) & 1) ~= 0 then last_d += 30 else last_d += 29 end
+			k += 1
+		end
+		local base_y: i64 = y_max + 1
+		local base_ep: i64 = last_ep + last_d
+		local diff: i64 = y - base_y
+		local cyc: i64 = diff / 19
+		local rem: i64 = diff % 19
+		local ep: i64 = base_ep + cyc * 6940
+		local i: i64 = 0
+		while i < rem do
+			ep += _metonic_year_days(_fmod(base_y + i, 19))
+			i += 1
+		end
+		out_ep[0] = ep
+		out_w1[0] = _metonic_year_w1(_fmod(y, 19))
+	end
+end
+
+// ---- Islamic Umm al-Qura table + islamic-civil fallback ----
+function _umalqura_year_info(y: i64, out_ep: *i64, out_mask: *u32)
+	local tp, tlen = idata.intl_get_table(idata.INTL_TBL_CAL_UMALQURA)
+	if tp ~= (0 as *const u8) and tlen >= 8 then
+		local y_min: i64 = _read_i32_le(tp, 0) as i64
+		local count: i64 = _read_i32_le(tp, 4) as i64
+		if y >= y_min and y < y_min + count then
+			local idx: u64 = ((y - y_min) as u64) * 8 + 8
+			out_ep[0] = _read_i32_le(tp, idx) as i64
+			out_mask[0] = _read_u32_le(tp, idx + 4)
+			return
+		end
+	end
+	// Fallback to islamic-civil
+	out_ep[0] = EPOCH_ISLAMIC_CIVIL + 354 * (y - 1) + _fdiv(11 * y + 3, 30)
+	// Odd months 1,3,5,7,9,11 (bits 0,2,4,6,8,10 = 0x0555) have 30 days; month 12 (bit 11) has 30 in leap year
+	local m: u32 = 0x0555
+	if _fmod(11 * y + 14, 30) < 11 then m |= 0x0800 end
+	out_mask[0] = m
+end
+
+// ---- Unified year start epoch & month days ----
+function _cal_year_start(cal_id: u32, y: i64): i64
+	if cal_id == CAL_ISO8601 or cal_id == CAL_GREGORY or cal_id == CAL_JAPANESE then
+		return cal_iso_to_epoch(y, 1, 1)
+	end
+	if cal_id == CAL_BUDDHIST then return cal_iso_to_epoch(y - 543, 1, 1) end
+	if cal_id == CAL_ROC then return cal_iso_to_epoch(y + 1911, 1, 1) end
+	if cal_id == CAL_COPTIC then return EPOCH_COPTIC + 365 * (y - 1) + _fdiv(y, 4) end
+	if cal_id == CAL_ETHIOPIC then return EPOCH_ETHIOPIC + 365 * (y - 1) + _fdiv(y, 4) end
+	if cal_id == CAL_ETHIOAA then
+		local ey: i64 = y - 5500
+		return EPOCH_ETHIOPIC + 365 * (ey - 1) + _fdiv(ey, 4)
+	end
+	if cal_id == CAL_PERSIAN then
+		return EPOCH_PERSIAN + 365 * (y - 1) + _fdiv(8 * y + 21, 33)
+	end
+	if cal_id == CAL_INDIAN then
+		local gy: i64 = y + 78
+		local d: u32 = 22
+		if cal_iso_is_leap(gy) then d = 21 end
+		return cal_iso_to_epoch(gy, 3, d)
+	end
+	if cal_id == CAL_ISLAMIC_CIVIL then
+		return EPOCH_ISLAMIC_CIVIL + 354 * (y - 1) + _fdiv(11 * y + 3, 30)
+	end
+	if cal_id == CAL_ISLAMIC_TBLA then
+		return EPOCH_ISLAMIC_TBLA + 354 * (y - 1) + _fdiv(11 * y + 3, 30)
+	end
+	if cal_id == CAL_ISLAMIC_UMALQURA then
+		local ep: i64 = 0
+		local mask: u32 = 0
+		_umalqura_year_info(y, &ep, &mask)
+		return ep
+	end
+	if cal_id == CAL_HEBREW then
+		return EPOCH_HEBREW + _hebrew_new_year(y)
+	end
+	// Chinese / Dangi
+	local ep: i64 = 0
+	local w1: u32 = 0
+	_lunisolar_year_info(cal_id, y, &ep, &w1)
+	return ep
+end
+
+function _cal_months_in_year(cal_id: u32, y: i64): u32
+	if cal_id == CAL_COPTIC or cal_id == CAL_ETHIOAA or cal_id == CAL_ETHIOPIC then
+		return 13
+	end
+	if cal_id == CAL_HEBREW then
+		if _hebrew_is_leap(y) then return 13 end
+		return 12
+	end
+	if cal_id == CAL_CHINESE or cal_id == CAL_DANGI then
+		local ep: i64 = 0
+		local w1: u32 = 0
+		_lunisolar_year_info(cal_id, y, &ep, &w1)
+		if ((w1 >> 13) & 15) ~= 0 then return 13 end
+		return 12
+	end
+	return 12
+end
+
+function _cal_days_in_year(cal_id: u32, y: i64): u32
+	return (_cal_year_start(cal_id, y + 1) - _cal_year_start(cal_id, y)) as u32
+end
+
+function _cal_in_leap_year(cal_id: u32, y: i64): u32
+	if cal_id == CAL_ISO8601 or cal_id == CAL_GREGORY or cal_id == CAL_JAPANESE then
+		if cal_iso_is_leap(y) then return 1 end
+		return 0
+	end
+	if cal_id == CAL_BUDDHIST then
+		if cal_iso_is_leap(y - 543) then return 1 end
+		return 0
+	end
+	if cal_id == CAL_ROC then
+		if cal_iso_is_leap(y + 1911) then return 1 end
+		return 0
+	end
+	if cal_id == CAL_COPTIC or cal_id == CAL_ETHIOPIC then
+		if _fmod(y, 4) == 3 then return 1 end
+		return 0
+	end
+	if cal_id == CAL_ETHIOAA then
+		if _fmod(y - 5500, 4) == 3 then return 1 end
+		return 0
+	end
+	if cal_id == CAL_INDIAN then
+		if cal_iso_is_leap(y + 78) then return 1 end
+		return 0
+	end
+	if cal_id == CAL_PERSIAN then
+		if _cal_days_in_year(cal_id, y) == 366 then return 1 end
+		return 0
+	end
+	if cal_id == CAL_ISLAMIC_CIVIL or cal_id == CAL_ISLAMIC_TBLA then
+		if _fmod(11 * y + 14, 30) < 11 then return 1 end
+		return 0
+	end
+	if cal_id == CAL_ISLAMIC_UMALQURA then
+		if _cal_days_in_year(cal_id, y) == 355 then return 1 end
+		return 0
+	end
+	if cal_id == CAL_HEBREW then
+		if _hebrew_is_leap(y) then return 1 end
+		return 0
+	end
+	if cal_id == CAL_CHINESE or cal_id == CAL_DANGI then
+		if _cal_months_in_year(cal_id, y) == 13 then return 1 end
+		return 0
+	end
+	return 0
+end
+
+function _cal_days_in_month(cal_id: u32, y: i64, ord_m: u32): u32
+	if cal_id == CAL_ISO8601 or cal_id == CAL_GREGORY or cal_id == CAL_JAPANESE then
+		return cal_iso_days_in_month(y, ord_m)
+	end
+	if cal_id == CAL_BUDDHIST then return cal_iso_days_in_month(y - 543, ord_m) end
+	if cal_id == CAL_ROC then return cal_iso_days_in_month(y + 1911, ord_m) end
+	if cal_id == CAL_COPTIC or cal_id == CAL_ETHIOAA or cal_id == CAL_ETHIOPIC then
+		if ord_m <= 12 then return 30 end
+		if _cal_in_leap_year(cal_id, y) ~= 0 then return 6 end
+		return 5
+	end
+	if cal_id == CAL_PERSIAN then
+		if ord_m <= 6 then return 31 end
+		if ord_m <= 11 then return 30 end
+		if _cal_in_leap_year(cal_id, y) ~= 0 then return 30 end
+		return 29
+	end
+	if cal_id == CAL_INDIAN then
+		if ord_m == 1 then
+			if cal_iso_is_leap(y + 78) then return 31 end
+			return 30
+		end
+		if ord_m <= 6 then return 31 end
+		return 30
+	end
+	if cal_id == CAL_ISLAMIC_CIVIL or cal_id == CAL_ISLAMIC_TBLA then
+		if ord_m == 12 then
+			if _cal_in_leap_year(cal_id, y) ~= 0 then return 30 end
+			return 29
+		end
+		if (ord_m % 2) == 1 then return 30 end
+		return 29
+	end
+	if cal_id == CAL_ISLAMIC_UMALQURA then
+		local ep: i64 = 0
+		local mask: u32 = 0
+		_umalqura_year_info(y, &ep, &mask)
+		if ((mask >> (ord_m - 1)) & 1) ~= 0 then return 30 end
+		return 29
+	end
+	if cal_id == CAL_HEBREW then
+		local yd: u32 = _cal_days_in_year(cal_id, y)
+		return _hebrew_month_days(y, ord_m, yd, _hebrew_is_leap(y))
+	end
+	// Chinese / Dangi
+	local ep: i64 = 0
+	local w1: u32 = 0
+	_lunisolar_year_info(cal_id, y, &ep, &w1)
+	if ((w1 >> (ord_m - 1)) & 1) ~= 0 then return 30 end
+	return 29
+end
+
+// Convert ordinal month (1..13) -> (mc_num, mc_leap)
+function _ord_to_mc(cal_id: u32, y: i64, ord_m: u32, out_num: *u32, out_leap: *u32)
+	if cal_id == CAL_HEBREW then
+		if _hebrew_is_leap(y) then
+			if ord_m <= 5 then out_num[0] = ord_m; out_leap[0] = 0; return end
+			if ord_m == 6 then out_num[0] = 5; out_leap[0] = 1; return end
+			out_num[0] = ord_m - 1; out_leap[0] = 0; return
+		end
+		out_num[0] = ord_m; out_leap[0] = 0; return
+	end
+	if cal_id == CAL_CHINESE or cal_id == CAL_DANGI then
+		local ep: i64 = 0
+		local w1: u32 = 0
+		_lunisolar_year_info(cal_id, y, &ep, &w1)
+		local lm: u32 = (w1 >> 13) & 15
+		if lm ~= 0 then
+			if ord_m <= lm then out_num[0] = ord_m; out_leap[0] = 0; return end
+			if ord_m == lm + 1 then out_num[0] = lm; out_leap[0] = 1; return end
+			out_num[0] = ord_m - 1; out_leap[0] = 0; return
+		end
+		out_num[0] = ord_m; out_leap[0] = 0; return
+	end
+	out_num[0] = ord_m
+	out_leap[0] = 0
+end
+
+// Convert (mc_num, mc_leap) -> ordinal month (1..13), or 0 if invalid for year y!
+// Also sets out_constrained_ord if overflow==constrain can map a non-existent leap month.
+function _mc_to_ord(cal_id: u32, y: i64, mc_num: u32, mc_leap: u32, overflow: u32): u32
+	if mc_num == 0 then return 0 end
+	if cal_id == CAL_COPTIC or cal_id == CAL_ETHIOAA or cal_id == CAL_ETHIOPIC then
+		if mc_leap ~= 0 or mc_num > 13 then return 0 end
+		return mc_num
+	end
+	if cal_id == CAL_HEBREW then
+		if mc_num > 12 then return 0 end
+		if mc_leap ~= 0 then
+			if mc_num ~= 5 then return 0 end
+			if _hebrew_is_leap(y) then return 6 end
+			// Non-leap year M05L: reject -> 0; constrain -> M06 (ord 6)!
+			if overflow == 1 then return 0 end
+			return 6
+		end
+		if _hebrew_is_leap(y) and mc_num >= 6 then return mc_num + 1 end
+		return mc_num
+	end
+	if cal_id == CAL_CHINESE or cal_id == CAL_DANGI then
+		if mc_num > 12 then return 0 end
+		local ep: i64 = 0
+		local w1: u32 = 0
+		_lunisolar_year_info(cal_id, y, &ep, &w1)
+		local lm: u32 = (w1 >> 13) & 15
+		if mc_leap ~= 0 then
+			if lm == mc_num then return lm + 1 end
+			// Non-existent leap month in year y: reject -> 0; constrain -> non-leap Mxx!
+			if overflow == 1 then return 0 end
+			if lm ~= 0 and mc_num > lm then return mc_num + 1 end
+			return mc_num
+		end
+		if lm ~= 0 and mc_num > lm then return mc_num + 1 end
+		return mc_num
+	end
+	// All other 12-month non-leap-month calendars
+	if mc_leap ~= 0 or mc_num > 12 then return 0 end
+	return mc_num
+end
+
+// Convert calendar (y, ord_m, d) -> ISO epoch day
+function _cal_ymd_to_epoch(cal_id: u32, y: i64, ord_m: u32, d: u32): i64
+	if cal_id == CAL_ISO8601 or cal_id == CAL_GREGORY or cal_id == CAL_JAPANESE then
+		return cal_iso_to_epoch(y, ord_m, d)
+	end
+	if cal_id == CAL_BUDDHIST then return cal_iso_to_epoch(y - 543, ord_m, d) end
+	if cal_id == CAL_ROC then return cal_iso_to_epoch(y + 1911, ord_m, d) end
+	local ep: i64 = _cal_year_start(cal_id, y)
+	local m: u32 = 1
+	while m < ord_m do
+		ep += _cal_days_in_month(cal_id, y, m) as i64
+		m += 1
+	end
+	return ep + (d as i64) - 1
+end
+
+// Convert ISO epoch day -> calendar (out_ymdd[0]=y, [1]=ord_m, [2]=d, [3]=doy)
+function _epoch_to_cal_ymd(cal_id: u32, ep: i64, iso_ymd: *const i32, out_ymdd: *i64)
+	local iso_y: i64 = iso_ymd[0] as i64
+	local iso_m: u32 = iso_ymd[1] as u32
+	local iso_d: u32 = iso_ymd[2] as u32
+	// Fast path for Gregorian-aligned calendars
+	if cal_id == CAL_ISO8601 or cal_id == CAL_GREGORY or cal_id == CAL_JAPANESE or cal_id == CAL_BUDDHIST or cal_id == CAL_ROC then
+		local cy: i64 = iso_y
+		if cal_id == CAL_BUDDHIST then cy = iso_y + 543
+		elseif cal_id == CAL_ROC then cy = iso_y - 1911 end
+		local doy: u32 = (ep - cal_iso_to_epoch(iso_y, 1, 1) + 1) as u32
+		out_ymdd[0] = cy; out_ymdd[1] = iso_m as i64; out_ymdd[2] = iso_d as i64; out_ymdd[3] = doy as i64
+		return
+	end
+	// Estimate calendar year y, then refine with _cal_year_start
+	local y: i64 = iso_y
+	if cal_id == CAL_COPTIC then
+		y = _fdiv(4 * (ep - EPOCH_COPTIC) + 3, 1461) + 1
+	elseif cal_id == CAL_ETHIOPIC then
+		y = _fdiv(4 * (ep - EPOCH_ETHIOPIC) + 3, 1461) + 1
+	elseif cal_id == CAL_ETHIOAA then
+		y = _fdiv(4 * (ep - EPOCH_ETHIOPIC) + 3, 1461) + 5501
+	elseif cal_id == CAL_PERSIAN then
+		y = _fdiv(33 * (ep - EPOCH_PERSIAN) + 3, 12053) + 1
+	elseif cal_id == CAL_INDIAN then
+		y = iso_y - 78
+	elseif cal_id == CAL_ISLAMIC_CIVIL or cal_id == CAL_ISLAMIC_UMALQURA then
+		y = _fdiv(30 * (ep - EPOCH_ISLAMIC_CIVIL) + 10646, 10631)
+	elseif cal_id == CAL_ISLAMIC_TBLA then
+		y = _fdiv(30 * (ep - EPOCH_ISLAMIC_TBLA) + 10646, 10631)
+	elseif cal_id == CAL_HEBREW then
+		y = _fdiv((ep - EPOCH_HEBREW) * 10000, 3652468) + 1
+	end
+	// Refine y so _cal_year_start(y) <= ep < _cal_year_start(y + 1)
+	while _cal_year_start(cal_id, y) > ep do y -= 1 end
+	while _cal_year_start(cal_id, y + 1) <= ep do y += 1 end
+	local rem: u32 = (ep - _cal_year_start(cal_id, y)) as u32
+	local doy: u32 = rem + 1
+	local m: u32 = 1
+	local miy: u32 = _cal_months_in_year(cal_id, y)
+	while m < miy do
+		local md: u32 = _cal_days_in_month(cal_id, y, m)
+		if rem < md then break end
+		rem -= md
+		m += 1
+	end
+	out_ymdd[0] = y
+	out_ymdd[1] = m as i64
+	out_ymdd[2] = (rem + 1) as i64
+	out_ymdd[3] = doy as i64
+end
+
+// ============================================================================
+// Public ES2026 Calendar Operations
+// ============================================================================
+
+export function cal_iso_to_fields(cal_id: u32, iso_y: i32, iso_m: u32, iso_d: u32, out: *CalDateFields)
+	local ep: i64 = cal_iso_to_epoch(iso_y as i64, iso_m, iso_d)
+	local iymd: [3]i32
+	iymd[0] = iso_y; iymd[1] = iso_m as i32; iymd[2] = iso_d as i32
+	local cymdd: [4]i64
+	_epoch_to_cal_ymd(cal_id, ep, &iymd[0], &cymdd[0])
+	local cy: i64 = cymdd[0]
+	local cm: u32 = cymdd[1] as u32
+	local cd: u32 = cymdd[2] as u32
+	local doy: u32 = cymdd[3] as u32
+	local era_id: u32 = 0
+	local era_y: i32 = 0
+	_year_to_era(cal_id, cy, ep, &era_id, &era_y)
+	local mc_n: u32 = 0
+	local mc_l: u32 = 0
+	_ord_to_mc(cal_id, cy, cm, &mc_n, &mc_l)
+	out.era_id = era_id
+	out.era_year = era_y
+	out.year = cy as i32
+	out.month = cm
+	out.mc_num = mc_n
+	out.mc_leap = mc_l
+	out.day = cd
+	out.day_of_year = doy
+	out.days_in_month = _cal_days_in_month(cal_id, cy, cm)
+	out.days_in_year = _cal_days_in_year(cal_id, cy)
+	out.months_in_year = _cal_months_in_year(cal_id, cy)
+	out.in_leap_year = _cal_in_leap_year(cal_id, cy)
+end
+
+// Shared year resolution (TypeError before RangeError!)
+function _resolve_year(cal_id: u32, inp: *const CalInputFields, out_y: *i64): u32
+	local uses_era = cal_uses_eras(cal_id)
+	if uses_era then
+		// One of era / eraYear provided without the other -> TypeError!
+		if inp.has_era ~= inp.has_era_year then
+			return CAL_ERR_TYPE
+		end
+		if inp.has_year == 0 and inp.has_era == 0 then
+			return CAL_ERR_TYPE
+		end
+		if inp.has_era ~= 0 then
+			if inp.era_id == ERA_INVALID then return CAL_ERR_RANGE end
+			local ey_arith: i64 = _era_to_year(cal_id, inp.era_id, inp.era_year as i64)
+			if inp.has_year ~= 0 and (inp.year as i64) ~= ey_arith then
+				return CAL_ERR_RANGE
+			end
+			out_y[0] = ey_arith
+			return CAL_OK
+		end
+		out_y[0] = inp.year as i64
+		return CAL_OK
+	else
+		if inp.has_year == 0 then return CAL_ERR_TYPE end
+		out_y[0] = inp.year as i64
+		return CAL_OK
+	end
+end
+
+// Shared month + monthCode resolution for a known year y
+function _resolve_month(cal_id: u32, y: i64, inp: *const CalInputFields, out_ord: *u32): u32
+	if inp.has_month == 0 and inp.has_mc == 0 then
+		return CAL_ERR_TYPE
+	end
+	local miy: u32 = _cal_months_in_year(cal_id, y)
+	local ord_m: u32 = 0
+	if inp.has_mc ~= 0 then
+		ord_m = _mc_to_ord(cal_id, y, inp.mc_num, inp.mc_leap, inp.overflow)
+		if ord_m == 0 then return CAL_ERR_RANGE end
+		if inp.has_month ~= 0 then
+			if inp.month < 1 or (inp.month as u32) ~= ord_m then
+				return CAL_ERR_RANGE
+			end
+		end
+		out_ord[0] = ord_m
+		return CAL_OK
+	end
+	// Only ordinal month provided
+	if inp.month < 1 then return CAL_ERR_RANGE end
+	if (inp.month as u32) > miy then
+		if inp.overflow == 1 then return CAL_ERR_RANGE end
+		out_ord[0] = miy
+		return CAL_OK
+	end
+	out_ord[0] = inp.month as u32
+	return CAL_OK
+end
+
+export function cal_fields_to_iso(cal_id: u32, inp: *const CalInputFields, out_ymd: *i32): u32
+	// 1. Validate required field presence FIRST (TypeError before RangeError!)
+	if inp.has_day == 0 then return CAL_ERR_TYPE end
+	if inp.has_month == 0 and inp.has_mc == 0 then return CAL_ERR_TYPE end
+	local uses_era = cal_uses_eras(cal_id)
+	if uses_era then
+		if inp.has_era ~= inp.has_era_year then return CAL_ERR_TYPE end
+		if inp.has_year == 0 and inp.has_era == 0 then return CAL_ERR_TYPE end
+	else
+		if inp.has_year == 0 then return CAL_ERR_TYPE end
+	end
+
+	// 2. Resolve year (checks invalid era / era+year conflict)
+	local y: i64 = 0
+	local rc = _resolve_year(cal_id, inp, &y)
+	if rc ~= CAL_OK then return rc end
+
+	// 3. Guard extreme out-of-range calendar years before month/day math
+	if y < -300000 or y > 300000 then return CAL_ERR_RANGE end
+
+	// 4. Resolve month + monthCode
+	local ord_m: u32 = 0
+	rc = _resolve_month(cal_id, y, inp, &ord_m)
+	if rc ~= CAL_OK then return rc end
+
+	// 5. Resolve day
+	if inp.day < 1 then return CAL_ERR_RANGE end
+	local dim: u32 = _cal_days_in_month(cal_id, y, ord_m)
+	local d: u32 = inp.day as u32
+	if d > dim then
+		if inp.overflow == 1 then return CAL_ERR_RANGE end
+		d = dim
+	end
+
+	// 6. Convert to ISO epoch day & check valid ISO PlainDate range
+	local ep: i64 = _cal_ymd_to_epoch(cal_id, y, ord_m, d)
+	if ep < ISO_MIN_EPOCH or ep > ISO_MAX_EPOCH then return CAL_ERR_RANGE end
+	cal_epoch_to_iso(ep, out_ymd)
+	return CAL_OK
+end
+
+export function cal_ym_from_fields(cal_id: u32, inp: *const CalInputFields, out_ymd: *i32): u32
+	// 1. TypeError checks first
+	if inp.has_month == 0 and inp.has_mc == 0 then return CAL_ERR_TYPE end
+	local uses_era = cal_uses_eras(cal_id)
+	if uses_era then
+		if inp.has_era ~= inp.has_era_year then return CAL_ERR_TYPE end
+		if inp.has_year == 0 and inp.has_era == 0 then return CAL_ERR_TYPE end
+	else
+		if inp.has_year == 0 then return CAL_ERR_TYPE end
+	end
+
+	// 2. Resolve year
+	local y: i64 = 0
+	local rc = _resolve_year(cal_id, inp, &y)
+	if rc ~= CAL_OK then return rc end
+	if y < -300000 or y > 300000 then return CAL_ERR_RANGE end
+
+	// 3. Resolve month
+	local ord_m: u32 = 0
+	rc = _resolve_month(cal_id, y, inp, &ord_m)
+	if rc ~= CAL_OK then return rc end
+
+	// 4. Reference ISO date = day 1 of that calendar month
+	local ep: i64 = _cal_ymd_to_epoch(cal_id, y, ord_m, 1)
+	// PlainYearMonth ISO range: -271821-04 .. +275760-09
+	cal_epoch_to_iso(ep, out_ymd)
+	local iy: i32 = out_ymd[0]
+	local im: i32 = out_ymd[1]
+	if iy < -271821 or iy > 275760 then return CAL_ERR_RANGE end
+	if iy == -271821 and im < 4 then return CAL_ERR_RANGE end
+	if iy == 275760 and im > 9 then return CAL_ERR_RANGE end
+	return CAL_OK
+end
+
+// Helper: max valid days for a (cal_id, mc_num, mc_leap) across all years
+function _max_days_for_mc(cal_id: u32, mc_num: u32, mc_leap: u32): u32
+	if cal_id == CAL_ISO8601 or cal_id == CAL_GREGORY or cal_id == CAL_BUDDHIST or cal_id == CAL_ROC or cal_id == CAL_JAPANESE then
+		if mc_leap ~= 0 or mc_num < 1 or mc_num > 12 then return 0 end
+		if mc_num == 2 then return 29 end
+		if mc_num == 4 or mc_num == 6 or mc_num == 9 or mc_num == 11 then return 30 end
+		return 31
+	end
+	if cal_id == CAL_COPTIC or cal_id == CAL_ETHIOAA or cal_id == CAL_ETHIOPIC then
+		if mc_leap ~= 0 or mc_num < 1 or mc_num > 13 then return 0 end
+		if mc_num == 13 then return 6 end
+		return 30
+	end
+	if cal_id == CAL_PERSIAN then
+		if mc_leap ~= 0 or mc_num < 1 or mc_num > 12 then return 0 end
+		if mc_num <= 6 then return 31 end
+		return 30
+	end
+	if cal_id == CAL_INDIAN then
+		if mc_leap ~= 0 or mc_num < 1 or mc_num > 12 then return 0 end
+		if mc_num <= 6 then return 31 end
+		return 30
+	end
+	if cal_id == CAL_ISLAMIC_CIVIL or cal_id == CAL_ISLAMIC_TBLA or cal_id == CAL_ISLAMIC_UMALQURA then
+		if mc_leap ~= 0 or mc_num < 1 or mc_num > 12 then return 0 end
+		if cal_id == CAL_ISLAMIC_UMALQURA then return 30 end
+		if mc_num == 12 or (mc_num % 2) == 1 then return 30 end
+		return 29
+	end
+	if cal_id == CAL_HEBREW then
+		if mc_num < 1 or mc_num > 12 then return 0 end
+		if mc_leap ~= 0 then
+			if mc_num == 5 then return 30 end
+			return 0
+		end
+		if mc_num == 1 or mc_num == 2 or mc_num == 3 or mc_num == 5 or mc_num == 7 or mc_num == 9 or mc_num == 11 then
+			return 30
+		end
+		return 29
+	end
+	// Chinese / Dangi: any M01..M12 or M01L..M12L up to 30 days (rare leap months checked in table search)
+	if mc_num < 1 or mc_num > 12 then return 0 end
+	return 30
+end
+
+// Find latest calendar year whose occurrence of (mc_num, mc_leap, day) falls on or before 1972-12-31
+function _find_ref_iso_for_md(cal_id: u32, mc_num: u32, mc_leap: u32, day: u32, out_ymd: *i32): bool
+	// ISO 1972-12-31 = epoch day 1095
+	local ep_1972_end: i64 = 1095
+	local iymd: [3]i32
+	iymd[0] = 1972; iymd[1] = 12; iymd[2] = 31
+	local cymdd: [4]i64
+	_epoch_to_cal_ymd(cal_id, ep_1972_end, &iymd[0], &cymdd[0])
+	local cy_start: i64 = cymdd[0]
+
+	local max_back: i64 = 40
+	if cal_id == CAL_CHINESE or cal_id == CAL_DANGI then
+		max_back = 73 // 1972 down to 1900 (matches ES2026 Table 6!)
+	end
+	local back: i64 = 0
+	while back <= max_back do
+		local y: i64 = cy_start - back
+		// Strict check (overflow=1) so we only match years where (mc_num, mc_leap) ACTUALLY exists
+		local ord_m: u32 = _mc_to_ord(cal_id, y, mc_num, mc_leap, 1)
+		if ord_m ~= 0 then
+			local dim: u32 = _cal_days_in_month(cal_id, y, ord_m)
+			if day <= dim then
+				local ep: i64 = _cal_ymd_to_epoch(cal_id, y, ord_m, day)
+				if ep <= ep_1972_end then
+					cal_epoch_to_iso(ep, out_ymd)
+					return true
+				end
+			end
+		end
+		back += 1
+	end
+	// ES2026 Table 6: for Chinese/Dangi rare leap months M09L/M10L/M11L (days 1-29 only), search forward 1973..2035
+	if (cal_id == CAL_CHINESE or cal_id == CAL_DANGI) and mc_leap ~= 0 and day <= 29 then
+		local fwd: i64 = 1
+		while fwd <= 65 do
+			local y: i64 = cy_start + fwd
+			local ord_m: u32 = _mc_to_ord(cal_id, y, mc_num, mc_leap, 1)
+			if ord_m ~= 0 then
+				local dim: u32 = _cal_days_in_month(cal_id, y, ord_m)
+				if day <= dim then
+					local ep: i64 = _cal_ymd_to_epoch(cal_id, y, ord_m, day)
+					cal_epoch_to_iso(ep, out_ymd)
+					return true
+				end
+			end
+			fwd += 1
+		end
+	end
+	return false
+end
+
+export function cal_md_from_fields(cal_id: u32, inp: *const CalInputFields, out_ymd: *i32): u32
+	// 1. TypeError checks first (ES2026 CalendarResolveFields for month-day)
+	if inp.has_day == 0 then return CAL_ERR_TYPE end
+	if inp.has_month == 0 and inp.has_mc == 0 then return CAL_ERR_TYPE end
+	local uses_era = cal_uses_eras(cal_id)
+	if uses_era then
+		if inp.has_era ~= inp.has_era_year then return CAL_ERR_TYPE end
+	end
+	local has_any_year: bool = (inp.has_year ~= 0) or (uses_era and inp.has_era ~= 0)
+	// Whenever ordinal `month` is present, year (or era+eraYear) is REQUIRED (even if monthCode is also present)!
+	if inp.has_month ~= 0 and not has_any_year then
+		return CAL_ERR_TYPE
+	end
+
+	// 2. If year/era is provided, validate & resolve full date in that year first, then map to reference ISO year!
+	local mc_num: u32 = inp.mc_num
+	local mc_leap: u32 = inp.mc_leap
+	local d: u32 = 0
+
+	if has_any_year then
+		local y: i64 = 0
+		local rc = _resolve_year(cal_id, inp, &y)
+		if rc ~= CAL_OK then return rc end
+		if y < -300000 or y > 300000 then return CAL_ERR_RANGE end
+		local ord_m: u32 = 0
+		rc = _resolve_month(cal_id, y, inp, &ord_m)
+		if rc ~= CAL_OK then return rc end
+		if inp.day < 1 then return CAL_ERR_RANGE end
+		local dim: u32 = _cal_days_in_month(cal_id, y, ord_m)
+		d = inp.day as u32
+		if d > dim then
+			if inp.overflow == 1 then return CAL_ERR_RANGE end
+			d = dim
+		end
+		// Also verify the resolved date is within valid ISO date range
+		local check_ep: i64 = _cal_ymd_to_epoch(cal_id, y, ord_m, d)
+		if check_ep < ISO_MIN_EPOCH or check_ep > ISO_MAX_EPOCH then return CAL_ERR_RANGE end
+		_ord_to_mc(cal_id, y, ord_m, &mc_num, &mc_leap)
+	else
+		// Only monthCode + day (no year)
+		if inp.day < 1 then return CAL_ERR_RANGE end
+		local max_d: u32 = _max_days_for_mc(cal_id, mc_num, mc_leap)
+		if max_d == 0 then return CAL_ERR_RANGE end
+		d = inp.day as u32
+		if d > max_d then
+			if inp.overflow == 1 then return CAL_ERR_RANGE end
+			d = max_d
+		end
+	end
+
+	// 3. Fast path for iso8601: reference year is always 1972
+	if cal_id == CAL_ISO8601 then
+		out_ymd[0] = 1972
+		out_ymd[1] = mc_num as i32
+		out_ymd[2] = d as i32
+		return CAL_OK
+	end
+
+	// 4. Find reference ISO date <= 1972-12-31 for (mc_num, mc_leap, d)
+	if _find_ref_iso_for_md(cal_id, mc_num, mc_leap, d, out_ymd) then
+		return CAL_OK
+	end
+
+	// 5. Special case for Chinese/Dangi rare leap months (ES2026 Table 6):
+	//    If (MxxL, d) never occurred in 1900..1972:
+	//    reject -> RangeError; constrain -> fallback to non-leap Mxx (keeping d)!
+	if (cal_id == CAL_CHINESE or cal_id == CAL_DANGI) and mc_leap ~= 0 then
+		if inp.overflow == 1 then return CAL_ERR_RANGE end
+		if _find_ref_iso_for_md(cal_id, mc_num, 0, d, out_ymd) then
+			return CAL_OK
+		end
+	end
+
+	return CAL_ERR_RANGE
+end
+
+// ============================================================================
+// CalendarDateAdd & CalendarDateUntil (All 16 Calendars)
+// ============================================================================
+
+export function cal_date_add(cal_id: u32, iso_ymd: *const i32, ymwd: *const i64, overflow: u32, out_ymd: *i32): u32
+	local iso_y: i32 = iso_ymd[0]
+	local iso_m: u32 = iso_ymd[1] as u32
+	local iso_d: u32 = iso_ymd[2] as u32
+	local years: i64 = ymwd[0]
+	local months: i64 = ymwd[1]
+	local weeks: i64 = ymwd[2]
+	local days: i64 = ymwd[3]
+	local ep0: i64 = cal_iso_to_epoch(iso_y as i64, iso_m, iso_d)
+	// Fast path: no years or months
+	if years == 0 and months == 0 then
+		local ep1: i64 = ep0 + weeks * 7 + days
+		if ep1 < ISO_MIN_EPOCH or ep1 > ISO_MAX_EPOCH then return CAL_ERR_RANGE end
+		cal_epoch_to_iso(ep1, out_ymd)
+		return CAL_OK
+	end
+
+	local cymdd: [4]i64
+	_epoch_to_cal_ymd(cal_id, ep0, iso_ymd, &cymdd[0])
+	local cy: i64 = cymdd[0]
+	local cm: u32 = cymdd[1] as u32
+	local cd: u32 = cymdd[2] as u32
+	local mc_n: u32 = 0
+	local mc_l: u32 = 0
+	_ord_to_mc(cal_id, cy, cm, &mc_n, &mc_l)
+
+	// Step 1: Add years (preserving monthCode!)
+	local y: i64 = cy + years
+	if y < -300000 or y > 300000 then return CAL_ERR_RANGE end
+	local ord_m: u32 = _mc_to_ord(cal_id, y, mc_n, mc_l, overflow)
+	if ord_m == 0 then return CAL_ERR_RANGE end
+
+	// Step 2: Add months (walking ordinal months across year boundaries)
+	if months ~= 0 then
+		// Fast path for fixed-12-month calendars
+		if cal_id ~= CAL_COPTIC and cal_id ~= CAL_ETHIOAA and cal_id ~= CAL_ETHIOPIC and cal_id ~= CAL_HEBREW and cal_id ~= CAL_CHINESE and cal_id ~= CAL_DANGI then
+			local tot_m: i64 = (ord_m as i64) - 1 + months
+			y += _fdiv(tot_m, 12)
+			ord_m = (_fmod(tot_m, 12) + 1) as u32
+		elseif cal_id == CAL_COPTIC or cal_id == CAL_ETHIOAA or cal_id == CAL_ETHIOPIC then
+			local tot_m: i64 = (ord_m as i64) - 1 + months
+			y += _fdiv(tot_m, 13)
+			ord_m = (_fmod(tot_m, 13) + 1) as u32
+		else
+			// Variable-month-count calendars (hebrew, chinese, dangi)
+			local rem: i64 = months
+			if rem > 0 then
+				while rem > 0 do
+					local miy: i64 = _cal_months_in_year(cal_id, y) as i64
+					local left_in_y: i64 = miy - (ord_m as i64)
+					if rem <= left_in_y then
+						ord_m = ((ord_m as i64) + rem) as u32
+						rem = 0
+					else
+						rem -= left_in_y + 1
+						y += 1
+						ord_m = 1
+						if y > 300000 then return CAL_ERR_RANGE end
+					end
+				end
+			else
+				rem = -rem
+				while rem > 0 do
+					local before_in_y: i64 = (ord_m as i64) - 1
+					if rem <= before_in_y then
+						ord_m = ((ord_m as i64) - rem) as u32
+						rem = 0
+					else
+						rem -= before_in_y + 1
+						y -= 1
+						if y < -300000 then return CAL_ERR_RANGE end
+						ord_m = _cal_months_in_year(cal_id, y)
+					end
+				end
+			end
+		end
+	end
+
+	if y < -300000 or y > 300000 then return CAL_ERR_RANGE end
+
+	// Step 3: Constrain or reject day against daysInMonth(y, ord_m)
+	local dim: u32 = _cal_days_in_month(cal_id, y, ord_m)
+	local d: u32 = cd
+	if d > dim then
+		if overflow == 1 then return CAL_ERR_RANGE end
+		d = dim
+	end
+
+	// Step 4: Add weeks & days in epoch days
+	local ep1: i64 = _cal_ymd_to_epoch(cal_id, y, ord_m, d) + weeks * 7 + days
+	if ep1 < ISO_MIN_EPOCH or ep1 > ISO_MAX_EPOCH then return CAL_ERR_RANGE end
+	cal_epoch_to_iso(ep1, out_ymd)
+	return CAL_OK
+end
+
+function _cmp_cal_mcd(mcn1: u32, mcl1: u32, d1: u32, mcn2: u32, mcl2: u32, d2: u32): i32
+	if mcn1 < mcn2 then return -1 end
+	if mcn1 > mcn2 then return 1 end
+	if mcl1 < mcl2 then return -1 end
+	if mcl1 > mcl2 then return 1 end
+	if d1 < d2 then return -1 end
+	if d1 > d2 then return 1 end
+	return 0
+end
+
+export function cal_date_until(cal_id: u32, ymd1: *const i32, ymd2: *const i32, largest_unit: u32, out_ymwd: *i64)
+	out_ymwd[0] = 0; out_ymwd[1] = 0; out_ymwd[2] = 0; out_ymwd[3] = 0
+	local ep1: i64 = cal_iso_to_epoch(ymd1[0] as i64, ymd1[1] as u32, ymd1[2] as u32)
+	local ep2: i64 = cal_iso_to_epoch(ymd2[0] as i64, ymd2[1] as u32, ymd2[2] as u32)
+	local diff_days: i64 = ep2 - ep1
+	if diff_days == 0 then return end
+
+	if largest_unit == U_DAY then
+		out_ymwd[3] = diff_days
+		return
+	end
+	if largest_unit == U_WEEK then
+		out_ymwd[2] = diff_days / 7
+		out_ymwd[3] = diff_days % 7
+		return
+	end
+
+	local sign: i64 = 1
+	if diff_days < 0 then sign = -1 end
+
+	local c1: [4]i64
+	local c2: [4]i64
+	_epoch_to_cal_ymd(cal_id, ep1, ymd1, &c1[0])
+	_epoch_to_cal_ymd(cal_id, ep2, ymd2, &c2[0])
+	local y1: i64 = c1[0]; local ord1: u32 = c1[1] as u32; local d1: u32 = c1[2] as u32
+	local y2: i64 = c2[0]; local ord2: u32 = c2[1] as u32; local d2: u32 = c2[2] as u32
+	local mcn1: u32 = 0; local mcl1: u32 = 0
+	local mcn2: u32 = 0; local mcl2: u32 = 0
+	_ord_to_mc(cal_id, y1, ord1, &mcn1, &mcl1)
+	_ord_to_mc(cal_id, y2, ord2, &mcn2, &mcl2)
+
+	local years: i64 = 0
+	local months: i64 = 0
+	local tmp_ymd: [3]i32
+	local add_v: [4]i64
+	add_v[0] = 0; add_v[1] = 0; add_v[2] = 0; add_v[3] = 0
+
+	if largest_unit == U_YEAR then
+		years = y2 - y1
+		if years ~= 0 then
+			// Check both unconstrained (mcn1, mcl1, d1) and target-year constrained monthCode with unconstrained d1!
+			local cmp_y = _cmp_cal_mcd(mcn1, mcl1, d1, mcn2, mcl2, d2)
+			local c_ord: u32 = _mc_to_ord(cal_id, y1 + years, mcn1, mcl1, 0)
+			local cmcn: u32 = 0; local cmcl: u32 = 0
+			_ord_to_mc(cal_id, y1 + years, c_ord, &cmcn, &cmcl)
+			local cmp_c = _cmp_cal_mcd(cmcn, cmcl, d1, mcn2, mcl2, d2)
+			if sign > 0 and (cmp_y > 0 or cmp_c > 0) then
+				years -= 1
+			elseif sign < 0 and (cmp_y < 0 or cmp_c < 0) then
+				years += 1
+			end
+		end
+	end
+
+	// Compute intermediate calendar (my, mord) after adding `years`
+	local my: i64 = y1
+	local mord: u32 = ord1
+	if years ~= 0 then
+		my = y1 + years
+		mord = _mc_to_ord(cal_id, my, mcn1, mcl1, 0)
+	end
+
+	// Count exact ordinal months from (my, mord) to (y2, ord2)
+	if my == y2 then
+		months = (ord2 as i64) - (mord as i64)
+	elseif sign > 0 then
+		months = (_cal_months_in_year(cal_id, my) as i64) - (mord as i64)
+		local yy: i64 = my + 1
+		while yy < y2 do
+			months += _cal_months_in_year(cal_id, yy) as i64
+			yy += 1
+		end
+		months += ord2 as i64
+	else
+		months = 0 - ((mord as i64) - 1)
+		local yy: i64 = my - 1
+		while yy > y2 do
+			months -= _cal_months_in_year(cal_id, yy) as i64
+			yy -= 1
+		end
+		months -= ((_cal_months_in_year(cal_id, y2) as i64) - (ord2 as i64) + 1)
+	end
+
+	// Check unconstrained day overshoot: if d1 overshoots d2 in direction `sign`, back off 1 month!
+	if sign > 0 and d1 > d2 and months > 0 then
+		months -= 1
+	elseif sign < 0 and d1 < d2 and months < 0 then
+		months += 1
+	end
+
+	// Remaining days after adding (years, months) with constrain
+	add_v[0] = years; add_v[1] = months
+	cal_date_add(cal_id, ymd1, &add_v[0], 0, &tmp_ymd[0])
+	local ep_after: i64 = cal_iso_to_epoch(tmp_ymd[0] as i64, tmp_ymd[1] as u32, tmp_ymd[2] as u32)
+	// Safety: if constrained add still overshot ep2 (impossible for positive day diff, guard edge cases)
+	if (sign > 0 and ep_after > ep2) or (sign < 0 and ep_after < ep2) then
+		if months ~= 0 then
+			months -= sign
+			add_v[0] = years; add_v[1] = months
+			cal_date_add(cal_id, ymd1, &add_v[0], 0, &tmp_ymd[0])
+			ep_after = cal_iso_to_epoch(tmp_ymd[0] as i64, tmp_ymd[1] as u32, tmp_ymd[2] as u32)
+		end
+	end
+	out_ymwd[0] = years
+	out_ymwd[1] = months
+	out_ymwd[2] = 0
+	out_ymwd[3] = ep2 - ep_after
+end
+
+end

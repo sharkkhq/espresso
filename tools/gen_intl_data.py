@@ -13,6 +13,7 @@ safely at the very tail of `region rodata` on x86-64 and AArch64.
 """
 
 import ctypes
+import math
 import os
 import re
 import struct
@@ -1500,6 +1501,224 @@ def emit_bytes(lines: list[str], data: bytes):
         lines.append("\tbyte " + ", ".join(f"0x{b:02X}" for b in chunk))
 
 
+def _astro_delta_t(y):
+    if 1900 <= y < 1920:
+        t = y - 1900
+        return -2.79 + 1.494119 * t - 0.0598939 * t**2 + 0.0061966 * t**3 - 0.000197 * t**4
+    if 1920 <= y < 1941:
+        t = y - 1920
+        return 21.20 + 0.84493 * t - 0.076100 * t**2 + 0.0020936 * t**3
+    if 1941 <= y < 1961:
+        t = y - 1950
+        return 29.07 + 0.407 * t - t**2 / 233.0 + t**3 / 2547.0
+    if 1961 <= y < 1986:
+        t = y - 1975
+        return 45.45 + 1.067 * t - t**2 / 260.0 - t**3 / 718.0
+    if 1986 <= y < 2005:
+        t = y - 2000
+        return 63.86 + 0.3345 * t - 0.060374 * t**2 + 0.0017275 * t**3 + 0.000651814 * t**4 + 0.00002373599 * t**5
+    if 2005 <= y < 2050:
+        t = y - 2000
+        return 62.92 + 0.32217 * t + 0.005589 * t**2
+    if 2050 <= y < 2150:
+        return -20.0 + 32.0 * ((y - 1820.0) / 100.0) ** 2 - 0.5628 * (2150.0 - y)
+    if 1800 <= y < 1900:
+        t = (y - 1860.0) / 100.0
+        return 7.62 + 57.37 * t - 2517.54 * t**2 + 16806.68 * t**3 - 44736.24 * t**4 + t**5 / 0.0000233174
+    u = (y - 1820.0) / 100.0
+    return -20.0 + 32.0 * u * u
+
+
+def _astro_solar_lon(jde):
+    T = (jde - 2451545.0) / 36525.0
+    L0 = (280.46646 + 36000.76983 * T + 0.0003032 * T * T) % 360.0
+    M = math.radians((357.52911 + 35999.05029 * T - 0.0001537 * T * T) % 360.0)
+    C = (
+        (1.914602 - 0.004817 * T - 0.000014 * T * T) * math.sin(M)
+        + (0.019993 - 0.000101 * T) * math.sin(2.0 * M)
+        + 0.000289 * math.sin(3.0 * M)
+    )
+    omega = math.radians(125.04 - 1934.136 * T)
+    return (L0 + C - 0.00569 - 0.00478 * math.sin(omega)) % 360.0
+
+
+def _astro_new_moon_jde(k):
+    T = k / 1236.85
+    T2 = T * T
+    T3 = T2 * T
+    T4 = T3 * T
+    jde = 2451550.09766 + 29.530588861 * k + 0.00015437 * T2 - 0.000000150 * T3 + 0.00000000073 * T4
+    E = 1.0 - 0.002516 * T - 0.0000074 * T2
+    M = math.radians((2.5534 + 29.10535670 * k - 0.0000014 * T2 - 0.00000011 * T3) % 360.0)
+    Mp = math.radians((201.5643 + 385.81693528 * k + 0.0107582 * T2 + 0.00001238 * T3 - 0.000000058 * T4) % 360.0)
+    F = math.radians((160.7108 + 390.67050284 * k - 0.0016118 * T2 - 0.00000227 * T3 + 0.000000011 * T4) % 360.0)
+    Om = math.radians((124.7746 - 1.56375588 * k + 0.0020672 * T2 + 0.00000215 * T3) % 360.0)
+    corr = (
+        -0.40720 * math.sin(Mp) + 0.17241 * E * math.sin(M) + 0.01608 * math.sin(2 * Mp)
+        + 0.01039 * math.sin(2 * F) + 0.00739 * E * math.sin(Mp - M) - 0.00514 * E * math.sin(Mp + M)
+        + 0.00208 * E * E * math.sin(2 * M) - 0.00111 * math.sin(Mp - 2 * F) - 0.00057 * math.sin(Mp + 2 * F)
+        + 0.00056 * E * math.sin(2 * Mp + M) - 0.00042 * math.sin(3 * Mp) + 0.00042 * E * math.sin(M + 2 * F)
+        + 0.00038 * E * math.sin(M - 2 * F) - 0.00024 * E * math.sin(2 * Mp - M) - 0.00017 * math.sin(Om)
+        - 0.00007 * math.sin(Mp + 2 * M) + 0.00004 * math.sin(2 * Mp - 2 * F) + 0.00004 * math.sin(3 * M)
+        + 0.00003 * math.sin(Mp + M - 2 * F) + 0.00003 * math.sin(2 * Mp + 2 * F) - 0.00003 * math.sin(Mp + M + 2 * F)
+        + 0.00003 * math.sin(Mp - M + 2 * F) - 0.00002 * math.sin(Mp - M - 2 * F) - 0.00002 * math.sin(3 * Mp + M)
+        + 0.00002 * math.sin(4 * Mp)
+    )
+    corr += (
+        0.000325 * math.sin(math.radians(299.77 + 0.107408 * k - 0.009173 * T2))
+        + 0.000165 * math.sin(math.radians(251.88 + 0.016321 * k))
+        + 0.000164 * math.sin(math.radians(251.83 + 26.651886 * k))
+        + 0.000126 * math.sin(math.radians(349.42 + 36.412478 * k))
+        + 0.000110 * math.sin(math.radians(84.66 + 18.206239 * k))
+        + 0.000062 * math.sin(math.radians(141.74 + 53.303771 * k))
+        + 0.000060 * math.sin(math.radians(207.14 + 2.453732 * k))
+        + 0.000056 * math.sin(math.radians(154.84 + 7.306860 * k))
+        + 0.000047 * math.sin(math.radians(34.52 + 27.261239 * k))
+        + 0.000042 * math.sin(math.radians(207.19 + 0.121824 * k))
+        + 0.000040 * math.sin(math.radians(291.34 + 1.844379 * k))
+        + 0.000037 * math.sin(math.radians(161.72 + 24.198154 * k))
+        + 0.000035 * math.sin(math.radians(239.56 + 25.513099 * k))
+        + 0.000023 * math.sin(math.radians(331.55 + 3.592518 * k))
+    )
+    return jde + corr
+
+
+def _astro_winter_solstice_jde(year):
+    y = (year - 2000.0) / 1000.0
+    jde = 2451900.05952 + 365242.74049 * y - 0.06223 * y * y - 0.00823 * y**3 + 0.00032 * y**4
+    for _ in range(4):
+        lon = _astro_solar_lon(jde)
+        diff = ((lon - 270.0 + 180.0) % 360.0) - 180.0
+        jde -= diff * (365.2422 / 360.0)
+    return jde
+
+
+def _pack_astro_lunisolar(y_min, y_max, tz_hours):
+    def local_day(jde):
+        yr = 2000.0 + (jde - 2451545.0) / 365.25
+        jd_utc = jde - _astro_delta_t(yr) / 86400.0
+        return math.floor(jd_utc - 2440587.5 + tz_hours / 24.0)
+
+    def has_major_term(ep0, ep1):
+        yr = 1970.0 + ep0 / 365.25
+        dt_d = _astro_delta_t(yr) / 86400.0
+        jde0 = ep0 + 2440587.5 - tz_hours / 24.0 + dt_d
+        jde1 = ep1 + 2440587.5 - tz_hours / 24.0 + dt_d
+        return int(_astro_solar_lon(jde0) // 30.0) != int(_astro_solar_lon(jde1) // 30.0)
+
+    k_start = int((y_min - 2 - 2000) * 12.3685) - 5
+    k_end = int((y_max + 2 - 2000) * 12.3685) + 5
+    nm_days = [local_day(_astro_new_moon_jde(k)) for k in range(k_start, k_end + 1)]
+
+    ws_cache = {}
+    for y in range(y_min - 2, y_max + 2):
+        ws_day = local_day(_astro_winter_solstice_jde(y))
+        lo, hi = 0, len(nm_days) - 1
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if nm_days[mid] <= ws_day:
+                lo = mid
+            else:
+                hi = mid - 1
+        ws_cache[y] = lo
+
+    sui_leap = set()
+    for y in range(y_min - 1, y_max + 2):
+        i0 = ws_cache[y - 1]
+        i1 = ws_cache[y]
+        if i1 - i0 == 13:
+            for idx in range(i0 + 1, i1):
+                if not has_major_term(nm_days[idx], nm_days[idx + 1]):
+                    sui_leap.add(idx)
+                    break
+
+    cny_idx = {}
+    for y in range(y_min, y_max + 2):
+        idx = ws_cache[y - 1]
+        reg = 0
+        while reg < 2:
+            idx += 1
+            if idx not in sui_leap:
+                reg += 1
+        cny_idx[y] = idx
+
+    count = y_max - y_min + 1
+    buf = bytearray(struct.pack("<ii", y_min, count))
+    for y in range(y_min, y_max + 1):
+        i0 = cny_idx[y]
+        i1 = cny_idx[y + 1]
+        n = i1 - i0
+        assert n in (12, 13), f"lunisolar y={y} n={n}"
+        mask = 0
+        leap_m = 0
+        reg_m = 0
+        for j in range(n):
+            mlen = nm_days[i0 + j + 1] - nm_days[i0 + j]
+            if mlen == 30:
+                mask |= (1 << j)
+            if (i0 + j) in sui_leap:
+                leap_m = reg_m
+            else:
+                reg_m += 1
+        w1 = mask | (leap_m << 13)
+        buf.extend(struct.pack("<iI", nm_days[i0], w1))
+    return bytes(buf)
+
+
+def build_calendar_tables():
+    """Extract exact freestanding chinese, dangi (Meeus astronomical), and islamic-umalqura (ICU 78) tables."""
+    icui18n.ucal_open_78.argtypes = [
+        ctypes.c_void_p, ctypes.c_int32, ctypes.c_char_p, ctypes.c_int32, ctypes.POINTER(ctypes.c_int32)
+    ]
+    icui18n.ucal_open_78.restype = ctypes.c_void_p
+    icui18n.ucal_close_78.argtypes = [ctypes.c_void_p]
+    icui18n.ucal_clear_78.argtypes = [ctypes.c_void_p]
+    icui18n.ucal_set_78.argtypes = [ctypes.c_void_p, ctypes.c_int32, ctypes.c_int32]
+    icui18n.ucal_get_78.argtypes = [ctypes.c_void_p, ctypes.c_int32, ctypes.POINTER(ctypes.c_int32)]
+    icui18n.ucal_get_78.restype = ctypes.c_int32
+    icui18n.ucal_getLimit_78.argtypes = [ctypes.c_void_p, ctypes.c_int32, ctypes.c_int32, ctypes.POINTER(ctypes.c_int32)]
+    icui18n.ucal_getLimit_78.restype = ctypes.c_int32
+
+    UCAL_MONTH = 2
+    UCAL_DATE = 5
+    UCAL_EXTENDED_YEAR = 19
+    UCAL_JULIAN_DAY = 20
+    UCAL_ACTUAL_MAXIMUM = 5
+    tz = (ctypes.c_uint16 * 3)(ord("U"), ord("T"), ord("C"))
+
+    def pack_umalqura(y_min, y_max):
+        err = ctypes.c_int32(0)
+        c = icui18n.ucal_open_78(tz, 3, b"en@calendar=islamic-umalqura", 0, ctypes.byref(err))
+        assert err.value <= 0
+        count = y_max - y_min + 1
+        buf = bytearray(struct.pack("<ii", y_min, count))
+        for y in range(y_min, y_max + 1):
+            icui18n.ucal_clear_78(c)
+            icui18n.ucal_set_78(c, UCAL_EXTENDED_YEAR, y)
+            icui18n.ucal_set_78(c, UCAL_MONTH, 0)
+            icui18n.ucal_set_78(c, UCAL_DATE, 1)
+            start_jd = icui18n.ucal_get_78(c, UCAL_JULIAN_DAY, ctypes.byref(err))
+            start_ep = start_jd - 2440588
+            mask = 0
+            for m in range(12):
+                icui18n.ucal_clear_78(c)
+                icui18n.ucal_set_78(c, UCAL_EXTENDED_YEAR, y)
+                icui18n.ucal_set_78(c, UCAL_MONTH, m)
+                icui18n.ucal_set_78(c, UCAL_DATE, 1)
+                mlen = icui18n.ucal_getLimit_78(c, UCAL_DATE, UCAL_ACTUAL_MAXIMUM, ctypes.byref(err))
+                assert mlen in (29, 30), f"umalqura {y} m={m} len={mlen}"
+                if mlen == 30:
+                    mask |= (1 << m)
+            buf.extend(struct.pack("<iI", start_ep, mask))
+        icui18n.ucal_close_78(c)
+        return bytes(buf)
+
+    cal_chinese = _pack_astro_lunisolar(-1000, 3000, 8.0)
+    cal_dangi = _pack_astro_lunisolar(-1000, 3000, 9.0)
+    cal_umalqura = pack_umalqura(1300, 1601)
+    return cal_chinese, cal_dangi, cal_umalqura
+
+
 def main():
     currencies, curr_digits = build_currencies()
     numsys, numsys_cp = build_numbering_systems()
@@ -1568,6 +1787,7 @@ def main():
     list_pat = build_list_patterns()
     rt_pat = build_reltime_patterns()
     dt_names = build_dt_names()
+    cal_chinese, cal_dangi, cal_umalqura = build_calendar_tables()
 
     tables = [
         (0, "INTL_TBL_CALENDARS", pack_str_list(CANONICAL_CALENDARS)),
@@ -1615,6 +1835,9 @@ def main():
         (42, "INTL_TBL_DT_NAMES", pack_str_map(dt_names)),
         (43, "INTL_TBL_TZ_PROPER", pack_str_map(tz_proper)),
         (44, "INTL_TBL_TZ_TRANS", tz_trans),
+        (45, "INTL_TBL_CAL_CHINESE", cal_chinese),
+        (46, "INTL_TBL_CAL_DANGI", cal_dangi),
+        (47, "INTL_TBL_CAL_UMALQURA", cal_umalqura),
     ]
 
     # Concatenate all tables into one contiguous 4-byte-aligned blob + an index table [off: u32, len: u32]

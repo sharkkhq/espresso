@@ -9,6 +9,8 @@ import "espresso/str.asm" as jstr
 import "espresso/bigint.asm" as bi
 import "espresso/date.asm" as dt
 import "espresso/obj.asm" as obj
+import "espresso/temporal_cal.asm" as cal_eng
+import "espresso/builtin_intl_fmt.asm" as bintlf
 import "espresso/builtin_temporal_core.asm" as tc
 import "espresso/builtin_temporal_cal.asm" as tcal
 import "std/mem.asm" as mem
@@ -220,6 +222,7 @@ function _to_zdt(vm: *core.VmState, v: u64, opts_v: u64, tz_out: **core.JsString
 			cal = tcal.to_cal_from_val(vm, calv)
 			if (cal as u64) == 0 then core.gc_root_restore(vm, mark); ok_out[0] = 0; return 0, 0 end
 		end
+		local cal_id = tc.cal_id_of_str(cal)
 		local dayv = tc.temp_get_prop(vm, o, "day")
 		if dayv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); ok_out[0] = 0; return 0, 0 end
 		local day_i: i64 = 0; local has_d = false
@@ -228,6 +231,9 @@ function _to_zdt(vm: *core.VmState, v: u64, opts_v: u64, tz_out: **core.JsString
 			if not dok then core.gc_root_restore(vm, mark); ok_out[0] = 0; return 0, 0 end
 			day_i = di; has_d = true
 		end
+		local inp: cal_eng.CalInputFields
+		local _, eok = tcal.read_era_fields(vm, o, cal_id, &inp)
+		if not eok then core.gc_root_restore(vm, mark); ok_out[0] = 0; return 0, 0 end
 		local hv = tc.temp_get_prop(vm, o, "hour")
 		if hv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); ok_out[0] = 0; return 0, 0 end
 		local tf: [6]i64
@@ -327,9 +333,11 @@ function _to_zdt(vm: *core.VmState, v: u64, opts_v: u64, tz_out: **core.JsString
 			if not yok then core.gc_root_restore(vm, mark); ok_out[0] = 0; return 0, 0 end
 			yr_i = yi; has_y = true
 		end
-		if not has_y or not has_d or (not has_m and not has_mc) then
-			obj.throw_type_error(vm, "Missing required date fields for ZonedDateTime")
-			core.gc_root_restore(vm, mark); ok_out[0] = 0; return 0, 0
+		if cal_id == cal_eng.CAL_ISO8601 then
+			if not has_y or not has_d or (not has_m and not has_mc) then
+				obj.throw_type_error(vm, "Missing required date fields for ZonedDateTime")
+				core.gc_root_restore(vm, mark); ok_out[0] = 0; return 0, 0
+			end
 		end
 		// Read options BEFORE algorithmic validation (monthCode suitability/conflict, date range)!
 		local opts, ook = tc.get_options_obj(vm, opts_v)
@@ -343,29 +351,46 @@ function _to_zdt(vm: *core.VmState, v: u64, opts_v: u64, tz_out: **core.JsString
 		core.gc_root_restore(vm, mark)
 		if not ovok then ok_out[0] = 0; return 0, 0 end
 
-		if has_mc and (mc_i < 1 or mc_i > 12) then
-			obj.throw_range_error(vm, "Invalid monthCode for iso8601 calendar")
-			ok_out[0] = 0; return 0, 0
-		end
-		if has_m and has_mc and mon_i ~= (mc_i as i64) then
-			obj.throw_range_error(vm, "Conflicting month and monthCode")
-			ok_out[0] = 0; return 0, 0
-		end
-		if not has_m then mon_i = mc_i as i64 end
-
-		local ymd_in: [3]i64
-		ymd_in[0] = yr_i; ymd_in[1] = mon_i; ymd_in[2] = day_i
 		local ymd_out: [3]i32
-		if not tcal.regulate_iso_date(vm, &ymd_in[0], overflow, &ymd_out[0]) then ok_out[0] = 0; return 0, 0 end
+		if cal_id ~= cal_eng.CAL_ISO8601 then
+			if has_y then inp.has_year = 1 else inp.has_year = 0 end
+			inp.year = yr_i as i32
+			if has_m then inp.has_month = 1 else inp.has_month = 0 end
+			inp.month = mon_i as i32
+			if not has_mc then inp.has_mc = 0; inp.mc_num = 0; inp.mc_leap = 0
+			elseif mc_i > 100 then inp.has_mc = 1; inp.mc_num = (mc_i - 100) as u32; inp.mc_leap = 1
+			else inp.has_mc = 1; inp.mc_num = mc_i as u32; inp.mc_leap = 0 end
+			if has_d then inp.has_day = 1 else inp.has_day = 0 end
+			inp.day = day_i as i32
+			inp.overflow = overflow
+			local rc = cal_eng.cal_fields_to_iso(cal_id, &inp, &ymd_out[0])
+			if rc == cal_eng.CAL_ERR_TYPE then
+				obj.throw_type_error(vm, "Missing required date fields for ZonedDateTime")
+				ok_out[0] = 0; return 0, 0
+			elseif rc ~= cal_eng.CAL_OK then
+				obj.throw_range_error(vm, "Invalid calendar date for ZonedDateTime")
+				ok_out[0] = 0; return 0, 0
+			end
+		else
+			if has_mc and (mc_i < 1 or mc_i > 12) then
+				obj.throw_range_error(vm, "Invalid monthCode for iso8601 calendar")
+				ok_out[0] = 0; return 0, 0
+			end
+			if has_m and has_mc and mon_i ~= (mc_i as i64) then
+				obj.throw_range_error(vm, "Conflicting month and monthCode")
+				ok_out[0] = 0; return 0, 0
+			end
+			if not has_m then mon_i = mc_i as i64 end
+
+			local ymd_in: [3]i64
+			ymd_in[0] = yr_i; ymd_in[1] = mon_i; ymd_in[2] = day_i
+			if not tcal.regulate_iso_date(vm, &ymd_in[0], overflow, &ymd_out[0]) then ok_out[0] = 0; return 0, 0 end
+		end
 		local rt_out: [6]i32
 		if not tcal.regulate_time(vm, &tf[0], overflow, &rt_out[0]) then ok_out[0] = 0; return 0, 0 end
 
 		tz_out[0] = tzs
 		cal_out[0] = cal
-		if not has_time and not has_off then
-			local rlo, rhi = tc.tz_start_of_day(vm, tzs, ymd_out[0], ymd_out[1], ymd_out[2], ok_out)
-			return rlo, rhi
-		end
 		local f9: [9]i32
 		f9[0] = ymd_out[0]; f9[1] = ymd_out[1]; f9[2] = ymd_out[2]
 		for i in 0 ..< 6 do f9[(3 as u64) + i] = rt_out[i] end
@@ -437,8 +462,10 @@ function _to_zdt(vm: *core.VmState, v: u64, opts_v: u64, tz_out: **core.JsString
 end
 
 // Add duration `dvals[0..9]` (f64 bits) to ZonedDateTime (lo, hi, tzs)
-// z = [lo, hi_as_u64], overflow in high bit of ok_out? No, pass lo/hi via array z128: *const u64!
-function _zdt_add_dur(vm: *core.VmState, z128: *const u64, tzs: *core.JsString, dvals: *const u64, overflow: u32, ok_out: *u32): (u64, i64)
+// ov_cal: low byte = overflow (0=constrain, 1=reject), bits 8..15 = cal_id
+function _zdt_add_dur(vm: *core.VmState, z128: *const u64, tzs: *core.JsString, dvals: *const u64, ov_cal: u32, ok_out: *u32): (u64, i64)
+	local overflow: u32 = ov_cal & 0xFF
+	local cal_id: u32 = (ov_cal >> 8) & 0xFF
 	local lo = z128[0]; local hi = z128[1] as i64
 	local has_date = false
 	for i in 0 ..< 4 do
@@ -453,8 +480,15 @@ function _zdt_add_dur(vm: *core.VmState, z128: *const u64, tzs: *core.JsString, 
 		local delta: [4]i64
 		for i in 0 ..< 4 do delta[i] = rt.f64_to_i64(dvals[i]) end
 		local ymd_out: [3]i32
-		if not tcal.add_iso_date(vm, &ymd_in[0], &delta[0], overflow, &ymd_out[0]) then
-			ok_out[0] = 0; return 0, 0
+		if cal_id ~= cal_eng.CAL_ISO8601 then
+			if cal_eng.cal_date_add(cal_id, &ymd_in[0], &delta[0], overflow, &ymd_out[0]) ~= cal_eng.CAL_OK then
+				obj.throw_range_error(vm, "Calendar date addition out of range")
+				ok_out[0] = 0; return 0, 0
+			end
+		else
+			if not tcal.add_iso_date(vm, &ymd_in[0], &delta[0], overflow, &ymd_out[0]) then
+				ok_out[0] = 0; return 0, 0
+			end
 		end
 		f[0] = ymd_out[0]; f[1] = ymd_out[1]; f[2] = ymd_out[2]
 		local dok: u32 = 0
@@ -587,11 +621,13 @@ function _zdt_diff_time_only(vm: *core.VmState, dlo: u64, dhi: i64, dp: *const u
 end
 
 // Exact ZonedDateTime difference with date largestUnit (year..day), DST-aware!
-// zpair = [lo1, hi1, lo2, hi2], dp = [lu, su, rinc, rmode]
+// zpair = [lo1, hi1, lo2, hi2], dp = [lu, su, rinc, rmode, cal_id]
 function _zdt_diff_with_date(vm: *core.VmState, zpair: *const u64, tzs: *core.JsString, dp: *const u64): u64
 	local lo1 = zpair[0]; local hi1 = zpair[1] as i64
 	local lo2 = zpair[2]; local hi2 = zpair[3] as i64
 	local lu = dp[0] as u32; local su = dp[1] as u32; local rinc = dp[2]; local rmode = dp[3] as u32
+	local cal_id = dp[4] as u32
+	local ov_cal: u32 = cal_id << 8
 	local cmp = tc.i128_cmp(lo1, hi1, lo2, hi2)
 	if cmp == 0 then
 		local zv: [10]u64
@@ -621,13 +657,17 @@ function _zdt_diff_with_date(vm: *core.VmState, zpair: *const u64, tzs: *core.Js
 	local mid_lo = lo1; local mid_hi = hi1
 	if (sign > 0 and dc >= 0) or (sign < 0 and dc <= 0) then
 		// Try calendar date diff first
-		tcal.diff_iso_date(&d1_ymd[0], &d2_ymd[0], lu, &d_date[0])
+		if cal_id ~= cal_eng.CAL_ISO8601 then
+			cal_eng.cal_date_until(cal_id, &d1_ymd[0], &d2_ymd[0], lu, &d_date[0])
+		else
+			tcal.diff_iso_date(&d1_ymd[0], &d2_ymd[0], lu, &d_date[0])
+		end
 		// Evaluate intermediate instant = z1 + d_date
 		local dv: [10]u64
 		for i in 0 ..< 10 do dv[i] = 0 end
 		for i in 0 ..< 4 do dv[i] = rt.f64_from_i64(d_date[i]) end
 		local aok: u32 = 0
-		local tlo, thi = _zdt_add_dur(vm, &z1_arr[0], tzs, &dv[0], 0, &aok)
+		local tlo, thi = _zdt_add_dur(vm, &z1_arr[0], tzs, &dv[0], ov_cal, &aok)
 		local overshot = false
 		if aok == 0 then
 			vm.has_exception = 0
@@ -638,15 +678,19 @@ function _zdt_diff_with_date(vm: *core.VmState, zpair: *const u64, tzs: *core.Js
 			if (sign > 0 and mc > 0) or (sign < 0 and mc < 0) then overshot = true end
 		end
 		if overshot then
-			// Back up d2_ymd by `sign` day and recompute diff_iso_date
+			// Back up d2_ymd by `sign` day and recompute diff
 			local adj_days = tcal.iso_date_to_days(d2_ymd[0], d2_ymd[1], d2_ymd[2]) - sign
 			local ay: i32 = 0; local am: i32 = 0; local ad: i32 = 0
 			tc.days_to_iso_ymd(adj_days, &ay, &am, &ad)
 			local d2_adj: [3]i32; d2_adj[0] = ay; d2_adj[1] = am; d2_adj[2] = ad
 			if (sign > 0 and adj_days >= tcal.iso_date_to_days(d1_ymd[0], d1_ymd[1], d1_ymd[2])) or (sign < 0 and adj_days <= tcal.iso_date_to_days(d1_ymd[0], d1_ymd[1], d1_ymd[2])) then
-				tcal.diff_iso_date(&d1_ymd[0], &d2_adj[0], lu, &d_date[0])
+				if cal_id ~= cal_eng.CAL_ISO8601 then
+					cal_eng.cal_date_until(cal_id, &d1_ymd[0], &d2_adj[0], lu, &d_date[0])
+				else
+					tcal.diff_iso_date(&d1_ymd[0], &d2_adj[0], lu, &d_date[0])
+				end
 				for i in 0 ..< 4 do dv[i] = rt.f64_from_i64(d_date[i]) end
-				local t2lo, t2hi = _zdt_add_dur(vm, &z1_arr[0], tzs, &dv[0], 0, &aok)
+				local t2lo, t2hi = _zdt_add_dur(vm, &z1_arr[0], tzs, &dv[0], ov_cal, &aok)
 				if aok == 0 then return core.VAL_EXCEPTION end
 				mid_lo = t2lo; mid_hi = t2hi
 				local mc2 = tc.i128_cmp(mid_lo, mid_hi, lo2, hi2)
@@ -675,7 +719,7 @@ function _zdt_diff_with_date(vm: *core.VmState, zpair: *const u64, tzs: *core.Js
 			for i in 0 ..< 4 do dv_next[i] = rt.f64_from_i64(d_date[i]) end
 			dv_next[3] = rt.f64_from_i64(d_date[3] + sign)
 			local nok: u32 = 0
-			local nlo, nhi = _zdt_add_dur(vm, &z1_arr[0], tzs, &dv_next[0], 0, &nok)
+			local nlo, nhi = _zdt_add_dur(vm, &z1_arr[0], tzs, &dv_next[0], ov_cal, &nok)
 			if nok == 0 then return core.VAL_EXCEPTION end
 			local day_span_lo, day_span_hi = tc.i128_sub(nlo, nhi, mid_lo, mid_hi)
 			local abs_r_lo = rlo; local abs_r_hi = rhi
@@ -687,7 +731,11 @@ function _zdt_diff_with_date(vm: *core.VmState, zpair: *const u64, tzs: *core.Js
 				local nf: [9]i32
 				local _on = _zdt_local_fields(nlo, nhi, tzs, &nf[0])
 				local n_ymd: [3]i32; n_ymd[0] = nf[0]; n_ymd[1] = nf[1]; n_ymd[2] = nf[2]
-				tcal.diff_iso_date(&d1_ymd[0], &n_ymd[0], lu, &d_date[0])
+				if cal_id ~= cal_eng.CAL_ISO8601 then
+					cal_eng.cal_date_until(cal_id, &d1_ymd[0], &n_ymd[0], lu, &d_date[0])
+				else
+					tcal.diff_iso_date(&d1_ymd[0], &n_ymd[0], lu, &d_date[0])
+				end
 				local adj_lo, adj_hi = tc.i128_sub(rlo, rhi, day_span_lo, day_span_hi)
 				rlo = adj_lo; rhi = adj_hi
 			end
@@ -735,9 +783,9 @@ function _zdt_diff_with_date(vm: *core.VmState, zpair: *const u64, tzs: *core.Js
 	dv_lo[su_idx] = rt.f64_from_i64(base_u)
 	dv_hi[su_idx] = rt.f64_from_i64(next_u)
 	local ok_a: u32 = 0; local ok_b: u32 = 0
-	local alo, ahi = _zdt_add_dur(vm, &z1_arr[0], tzs, &dv_lo[0], 0, &ok_a)
+	local alo, ahi = _zdt_add_dur(vm, &z1_arr[0], tzs, &dv_lo[0], ov_cal, &ok_a)
 	if ok_a == 0 then return core.VAL_EXCEPTION end
-	local blo, bhi = _zdt_add_dur(vm, &z1_arr[0], tzs, &dv_hi[0], 0, &ok_b)
+	local blo, bhi = _zdt_add_dur(vm, &z1_arr[0], tzs, &dv_hi[0], ov_cal, &ok_b)
 	if ok_b == 0 then return core.VAL_EXCEPTION end
 	// Fractional progress: num = |z2 - a|, den = |b - a|
 	local num_lo, num_hi = tc.i128_sub(lo2, hi2, alo, ahi)
@@ -778,7 +826,11 @@ function _zdt_diff_with_date(vm: *core.VmState, zpair: *const u64, tzs: *core.Js
 		local _ot = _zdt_local_fields(target_lo, target_hi, tzs, &tf2[0])
 		local t_ymd: [3]i32; t_ymd[0] = tf2[0]; t_ymd[1] = tf2[1]; t_ymd[2] = tf2[2]
 		local b_date: [4]i64
-		tcal.diff_iso_date(&d1_ymd[0], &t_ymd[0], lu, &b_date[0])
+		if cal_id ~= cal_eng.CAL_ISO8601 then
+			cal_eng.cal_date_until(cal_id, &d1_ymd[0], &t_ymd[0], lu, &b_date[0])
+		else
+			tcal.diff_iso_date(&d1_ymd[0], &t_ymd[0], lu, &b_date[0])
+		end
 		for i in 0 ..< 4 do res_v[i] = rt.f64_from_i64(b_date[i]) end
 	else
 		for i in 0 ..< su_idx do res_v[i] = rt.f64_from_i64(d_date[i]) end
@@ -867,7 +919,12 @@ export function dispatch_builtin_temporal_zdt(vm: *core.VmState, nid: u32, this_
 
 	if nid == NAT_ZDT_GET_CAL_ID then return core.val_from_str(cal) end
 	if nid == NAT_ZDT_GET_TZ_ID then return core.val_from_str(tzs) end
-	if nid == NAT_ZDT_GET_ERA or nid == NAT_ZDT_GET_ERA_YEAR then return core.VAL_UNDEFINED end
+	if nid == NAT_ZDT_GET_ERA or nid == NAT_ZDT_GET_ERA_YEAR then
+		local f: [9]i32
+		local _ = _zdt_local_fields(lo, hi, tzs, &f[0])
+		local cal_id = tc.cal_id_of_str(cal)
+		return tcal.cal_getter_val(vm, cal_id, f[0], f[1], f[2], nid - NAT_ZDT_GET_ERA)
+	end
 	if nid == NAT_ZDT_GET_EPOCH_NS then return tc.temp_slot_get(o, tc.ZDT_SLOT_BI) end
 	if nid == NAT_ZDT_GET_EPOCH_MS then
 		local rem: u64 = 0
@@ -889,26 +946,12 @@ export function dispatch_builtin_temporal_zdt(vm: *core.VmState, nid: u32, this_
 	if nid >= NAT_ZDT_GET_YEAR and nid <= NAT_ZDT_GET_IN_LEAP_YEAR then
 		local f: [9]i32
 		local _ = _zdt_local_fields(lo, hi, tzs, &f[0])
-		if nid == NAT_ZDT_GET_YEAR then return core.val_from_i32(f[0]) end
-		if nid == NAT_ZDT_GET_MONTH then return core.val_from_i32(f[1]) end
-		if nid == NAT_ZDT_GET_MONTH_CODE then return core.val_from_str(tcal.month_code_str(vm, f[1])) end
-		if nid == NAT_ZDT_GET_DAY then return core.val_from_i32(f[2]) end
 		if nid == NAT_ZDT_GET_HOUR then return core.val_from_i32(f[3]) end
 		if nid == NAT_ZDT_GET_MINUTE then return core.val_from_i32(f[4]) end
 		if nid == NAT_ZDT_GET_SECOND then return core.val_from_i32(f[5]) end
 		if nid == NAT_ZDT_GET_MS then return core.val_from_i32(f[6]) end
 		if nid == NAT_ZDT_GET_US then return core.val_from_i32(f[7]) end
 		if nid == NAT_ZDT_GET_NS then return core.val_from_i32(f[8]) end
-		if nid == NAT_ZDT_GET_DOW then return core.val_from_i32(tcal.iso_day_of_week(f[0], f[1], f[2])) end
-		if nid == NAT_ZDT_GET_DOY then return core.val_from_i32(tcal.iso_day_of_year(f[0], f[1], f[2])) end
-		if nid == NAT_ZDT_GET_WOY then
-			local w, _ = tcal.iso_week_and_year(f[0], f[1], f[2])
-			return core.val_from_i32(w)
-		end
-		if nid == NAT_ZDT_GET_YOW then
-			local _, wy = tcal.iso_week_and_year(f[0], f[1], f[2])
-			return core.val_from_i32(wy)
-		end
 		if nid == NAT_ZDT_GET_HOURS_IN_DAY then
 			local ok1: u32 = 0; local ok2: u32 = 0
 			local s1_lo, s1_hi = tc.tz_start_of_day(vm, tzs, f[0], f[1], f[2], &ok1)
@@ -921,17 +964,22 @@ export function dispatch_builtin_temporal_zdt(vm: *core.VmState, nid: u32, this_
 			local diff_ns = dlo as i64
 			return core.val_from_f64_bits(rt.f64_div(rt.f64_from_i64(diff_ns), rt.f64_from_i64(NS_PER_HOUR_I64)))
 		end
-		if nid == NAT_ZDT_GET_DAYS_IN_WEEK then return core.val_from_i32(7) end
-		if nid == NAT_ZDT_GET_DAYS_IN_MONTH then return core.val_from_i32(dt.days_in_month(f[0] as i64, f[1] - 1)) end
-		if nid == NAT_ZDT_GET_DAYS_IN_YEAR then
-			if dt.is_leap_year(f[0] as i64) then return core.val_from_i32(366) end
-			return core.val_from_i32(365)
-		end
-		if nid == NAT_ZDT_GET_MONTHS_IN_YR then return core.val_from_i32(12) end
-		if nid == NAT_ZDT_GET_IN_LEAP_YEAR then
-			if dt.is_leap_year(f[0] as i64) then return core.VAL_TRUE end
-			return core.VAL_FALSE
-		end
+		local cal_id = tc.cal_id_of_str(cal)
+		local which: u32 = 2
+		if nid == NAT_ZDT_GET_YEAR then which = 2
+		elseif nid == NAT_ZDT_GET_MONTH then which = 3
+		elseif nid == NAT_ZDT_GET_MONTH_CODE then which = 4
+		elseif nid == NAT_ZDT_GET_DAY then which = 5
+		elseif nid == NAT_ZDT_GET_DOW then which = 6
+		elseif nid == NAT_ZDT_GET_DOY then which = 7
+		elseif nid == NAT_ZDT_GET_WOY then which = 8
+		elseif nid == NAT_ZDT_GET_YOW then which = 9
+		elseif nid == NAT_ZDT_GET_DAYS_IN_WEEK then which = 10
+		elseif nid == NAT_ZDT_GET_DAYS_IN_MONTH then which = 11
+		elseif nid == NAT_ZDT_GET_DAYS_IN_YEAR then which = 12
+		elseif nid == NAT_ZDT_GET_MONTHS_IN_YR then which = 13
+		else which = 14 end
+		return tcal.cal_getter_val(vm, cal_id, f[0], f[1], f[2], which)
 	end
 
 	if nid == NAT_ZDT_TO_INSTANT then
@@ -1045,19 +1093,24 @@ export function dispatch_builtin_temporal_zdt(vm: *core.VmState, nid: u32, this_
 
 		local f: [9]i32
 		local cur_ons = _zdt_local_fields(lo, hi, tzs, &f[0])
+		local cal_id = tc.cal_id_of_str(cal)
 		local ymd: [3]i64; ymd[0] = f[0] as i64; ymd[1] = f[1] as i64; ymd[2] = f[2] as i64
 		local tf: [6]i64; for i in 0 ..< 6 do tf[i] = f[(3 as u64) + i] as i64 end
 		local off_ns = cur_ons
-		local any = false
+		local any = false; local has_d = false; local has_y = false
 
-		// Alphabetical: day, hour, microsecond, millisecond, minute, month, monthCode, nanosecond, offset, second, year
+		// Alphabetical: day, [era, eraYear], hour, microsecond, millisecond, minute, month, monthCode, nanosecond, offset, second, year
 		local dv = tc.temp_get_prop(vm, bag, "day")
 		if dv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		if dv ~= core.VAL_UNDEFINED then
 			local di, ok = tc.to_pos_int_with_trunc(vm, dv)
 			if not ok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-			ymd[2] = di; any = true
+			ymd[2] = di; has_d = true; any = true
 		end
+		local inp: cal_eng.CalInputFields
+		local eany, eok = tcal.read_era_fields(vm, bag, cal_id, &inp)
+		if not eok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if eany then any = true end
 		local hv = tc.temp_get_prop(vm, bag, "hour")
 		if hv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		if hv ~= core.VAL_UNDEFINED then
@@ -1139,7 +1192,7 @@ export function dispatch_builtin_temporal_zdt(vm: *core.VmState, nid: u32, this_
 		if yv ~= core.VAL_UNDEFINED then
 			local yi, ok = tc.to_int_with_trunc(vm, yv)
 			if not ok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-			ymd[0] = yi; any = true
+			ymd[0] = yi; has_y = true; any = true
 		end
 		if not any then
 			core.gc_root_restore(vm, mark)
@@ -1157,17 +1210,43 @@ export function dispatch_builtin_temporal_zdt(vm: *core.VmState, nid: u32, this_
 		core.gc_root_restore(vm, mark)
 		if not ovok then return core.VAL_EXCEPTION end
 
-		if has_mc and (mc_val < 1 or mc_val > 12) then
-			return obj.throw_range_error(vm, "Invalid monthCode for iso8601 calendar")
-		end
-		if has_m and has_mc and m_val ~= (mc_val as i64) then
-			return obj.throw_range_error(vm, "Conflicting month and monthCode")
-		end
-		if has_m then ymd[1] = m_val
-		elseif has_mc then ymd[1] = mc_val as i64 end
-
 		local ymd_out: [3]i32
-		if not tcal.regulate_iso_date(vm, &ymd[0], overflow, &ymd_out[0]) then return core.VAL_EXCEPTION end
+		if cal_id ~= cal_eng.CAL_ISO8601 then
+			local cur: cal_eng.CalDateFields
+			cal_eng.cal_iso_to_fields(cal_id, f[0], f[1] as u32, f[2] as u32, &cur)
+			if not has_y and inp.has_era == 0 and inp.has_era_year == 0 then
+				inp.has_year = 1; inp.year = cur.year
+			else
+				if has_y then inp.has_year = 1 else inp.has_year = 0 end
+				inp.year = ymd[0] as i32
+			end
+			if not has_m and not has_mc then
+				inp.has_month = 0; inp.month = 0
+				inp.has_mc = 1; inp.mc_num = cur.mc_num; inp.mc_leap = cur.mc_leap
+			else
+				if has_m then inp.has_month = 1 else inp.has_month = 0 end
+				inp.month = m_val as i32
+				if not has_mc then inp.has_mc = 0; inp.mc_num = 0; inp.mc_leap = 0
+				elseif mc_val > 100 then inp.has_mc = 1; inp.mc_num = (mc_val - 100) as u32; inp.mc_leap = 1
+				else inp.has_mc = 1; inp.mc_num = mc_val as u32; inp.mc_leap = 0 end
+			end
+			inp.has_day = 1
+			if has_d then inp.day = ymd[2] as i32 else inp.day = cur.day as i32 end
+			inp.overflow = overflow
+			local rc = cal_eng.cal_fields_to_iso(cal_id, &inp, &ymd_out[0])
+			if rc == cal_eng.CAL_ERR_TYPE then return obj.throw_type_error(vm, "Missing required calendar fields") end
+			if rc ~= cal_eng.CAL_OK then return obj.throw_range_error(vm, "Invalid calendar date") end
+		else
+			if has_mc and (mc_val < 1 or mc_val > 12) then
+				return obj.throw_range_error(vm, "Invalid monthCode for iso8601 calendar")
+			end
+			if has_m and has_mc and m_val ~= (mc_val as i64) then
+				return obj.throw_range_error(vm, "Conflicting month and monthCode")
+			end
+			if has_m then ymd[1] = m_val
+			elseif has_mc then ymd[1] = mc_val as i64 end
+			if not tcal.regulate_iso_date(vm, &ymd[0], overflow, &ymd_out[0]) then return core.VAL_EXCEPTION end
+		end
 		local rt_out: [6]i32
 		if not tcal.regulate_time(vm, &tf[0], overflow, &rt_out[0]) then return core.VAL_EXCEPTION end
 		local f9: [9]i32
@@ -1197,8 +1276,9 @@ export function dispatch_builtin_temporal_zdt(vm: *core.VmState, nid: u32, this_
 			end
 		end
 		local okz: u32 = 0
+		local cal_id = tc.cal_id_of_str(cal)
 		local z128: [2]u64; z128[0] = lo; z128[1] = hi as u64
-		local rlo, rhi = _zdt_add_dur(vm, &z128[0], tzs, &dvals[0], overflow, &okz)
+		local rlo, rhi = _zdt_add_dur(vm, &z128[0], tzs, &dvals[0], overflow | (cal_id << 8), &okz)
 		if okz == 0 then return core.VAL_EXCEPTION end
 		local z = tc.zdt_new(vm, vm.cur_realm.temporal_zdt_proto, rlo, rhi, tzs, cal)
 		if (z as u64) == 0 then return core.VAL_EXCEPTION end
@@ -1247,7 +1327,7 @@ export function dispatch_builtin_temporal_zdt(vm: *core.VmState, nid: u32, this_
 		if nid == NAT_ZDT_SINCE then
 			eff_rmode = tc.negate_rounding_mode(rmode)
 		end
-		local dp: [4]u64; dp[0] = lu as u64; dp[1] = su as u64; dp[2] = rinc; dp[3] = eff_rmode as u64
+		local dp: [5]u64; dp[0] = lu as u64; dp[1] = su as u64; dp[2] = rinc; dp[3] = eff_rmode as u64; dp[4] = tc.cal_id_of_str(cal) as u64
 		if lu >= tc.UNIT_HOUR then
 			local dlo, dhi = tc.i128_sub(lo2, hi2, lo, hi)
 			local res = _zdt_diff_time_only(vm, dlo, dhi, &dp[0])
@@ -1416,7 +1496,11 @@ export function dispatch_builtin_temporal_zdt(vm: *core.VmState, nid: u32, this_
 		return _zdt_to_string_impl(vm, lo, hi, tzs, cal, &op[0])
 	end
 
-	if nid == NAT_ZDT_TO_JSON or nid == NAT_ZDT_TO_LOCALE_STR then
+	if nid == NAT_ZDT_TO_LOCALE_STR then
+		return bintlf.intl_temporal_to_locale_string(vm, this_val, _arg(argv, argc, 0), _arg(argv, argc, 1))
+	end
+
+	if nid == NAT_ZDT_TO_JSON then
 		local op: [6]i32
 		op[0] = -1; op[1] = tc.UNIT_NONE as i32; op[2] = tc.RMODE_TRUNC as i32
 		op[3] = 0; op[4] = 0; op[5] = 0
