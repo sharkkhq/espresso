@@ -1068,12 +1068,16 @@ export function promise_then_internal(vm: *core.VmState, prom: *core.JsObject, o
 	return child
 end
 
-function _is_intrinsic_prom_ctor(ctor_val: u64): bool
+export function is_intrinsic_prom_ctor(ctor_val: u64): bool
 	if not core.val_is_obj(ctor_val) then return false end
 	local co = core.val_as_obj(ctor_val)
 	if co.gc.aux ~= core.CLS_NATIVE_FN or (co.aux_ptr as u64) == 0 then return false end
 	local cfd = co.aux_ptr as *core.JsFuncData
 	return cfd.native_id == NAT_PROM_CTOR
+end
+
+function _is_intrinsic_prom_ctor(ctor_val: u64): bool
+	return is_intrinsic_prom_ctor(ctor_val)
 end
 
 function _prom_resolve_with_ctor(vm: *core.VmState, ctor_val: u64, val: u64): u64
@@ -1788,6 +1792,11 @@ function _reflect_set(vm: *core.VmState, target: *core.JsObject, key: u64, val: 
 	core.gc_root_push(vm, key)
 	core.gc_root_push(vm, val)
 	core.gc_root_push(vm, receiver)
+
+	if target.gc.aux == core.CLS_MODULE_NS then
+		core.gc_root_restore(vm, mark)
+		return false, true
+	end
 
 	if target.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
 		local ta_st = obj.obj_ta_reflect_set(vm, target, key, val, receiver)

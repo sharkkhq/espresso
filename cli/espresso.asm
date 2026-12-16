@@ -97,6 +97,13 @@ contract host_random_u64
 	stack_net 0
 end
 
+contract host_read_file
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
+end
+
 contract cstr_len
 	inputs    abi.arg0
 	outputs   abi.ret0
@@ -344,6 +351,37 @@ host_random_u64:
 		ret
 	end
 
+// OS-agnostic module file reader: (ctx, path_cstr, dst_buf) -> i64
+//   dst_buf == 0: returns file size (>= 0) or -1 if missing / directory
+//   dst_buf != 0: cap = mem64[dst_buf], reads file into dst_buf[0..cap], returns bytes read or < 0
+align 4
+host_read_file:
+	do
+		let path @ abi.s0, dst @ abi.s1
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, r0 @ abi.ret0
+		frame save abi.lr, abi.s0, abi.s1, align 16
+			path := a1
+			dst := a2
+			if dst == 0 then
+				a0 := path
+				invoke osfs.is_dir
+				if r0 ~= 0 then
+					r0 = -1
+					goto .done
+				end
+				a0 := path
+				invoke osfs.file_size
+				goto .done
+			end
+			a2 = mem64[dst]
+			a0 := path
+			a1 := dst
+			invoke osfs.read_file_buf
+		.done:
+		end
+		ret
+	end
+
 // ---- CLI String & I/O Helpers ----
 
 align 4
@@ -472,7 +510,7 @@ main:
 		let src_ptr @ abi.s3, src_len @ abi.s4
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
 		let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(strict: u64, is_mod: u64, fuel: u64, from_stdin: u64, file_path: u64, heap_ptr: u64, no_jit: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(strict: u64, is_mod: u64, fuel: u64, from_stdin: u64, file_path: u64, heap_ptr: u64, no_jit: u64, max_mem: u64, base_dir: u64), align 16
 			argc := a0
 			argv := a1
 			t0 = 0
@@ -482,6 +520,8 @@ main:
 			mem64[stack + frame.from_stdin] = t0
 			mem64[stack + frame.file_path] = t0
 			mem64[stack + frame.no_jit] = t0
+			mem64[stack + frame.max_mem] = t0
+			mem64[stack + frame.base_dir] = t0
 			src_ptr = 0
 			src_len = 0
 
@@ -551,6 +591,41 @@ main:
 						a0 = mem64[argv + t0]
 						invoke parse_u64
 						mem64[stack + frame.fuel] = r0
+					end
+					arg_i += 1
+					continue
+				end
+				// Check --max-memory <N>
+				t0 := arg_i
+				t0 <<= 3
+				a0 = mem64[argv + t0]
+				addr @a1, s_flag_maxmem
+				invoke cstr_eq
+				if r0 ~= 0 then
+					arg_i += 1
+					if arg_i <u argc then
+						t0 := arg_i
+						t0 <<= 3
+						a0 = mem64[argv + t0]
+						invoke parse_u64
+						mem64[stack + frame.max_mem] = r0
+					end
+					arg_i += 1
+					continue
+				end
+				// Check --base-dir <dir>
+				t0 := arg_i
+				t0 <<= 3
+				a0 = mem64[argv + t0]
+				addr @a1, s_flag_basedir
+				invoke cstr_eq
+				if r0 ~= 0 then
+					arg_i += 1
+					if arg_i <u argc then
+						t0 := arg_i
+						t0 <<= 3
+						t1 = mem64[argv + t0]
+						mem64[stack + frame.base_dir] = t1
 					end
 					arg_i += 1
 					continue
@@ -677,6 +752,55 @@ main:
 			addr @a1, host_random_u64
 			invoke espresso.espresso_set_random_hook
 
+			addr @a0, cli_vm
+			addr @a1, host_read_file
+			invoke espresso.espresso_set_module_hook
+
+			t0 = mem64[stack + frame.base_dir]
+			if t0 ~= 0 then
+				a0 := t0
+				invoke cstr_len
+				a2 := r0
+				addr @a0, cli_vm
+				a1 = mem64[stack + frame.base_dir]
+				invoke espresso.espresso_set_base_dir
+			else
+				t0 = mem64[stack + frame.file_path]
+				if t0 ~= 0 then
+					a0 := t0
+					invoke cstr_len
+					// Find last '/' in file_path[0..r0)
+					t1 := r0
+					while t1 >u 0 do
+						t1 -= 1
+						t0 = mem64[stack + frame.file_path]
+						a2 = mem8[t0 + t1]
+						if a2 == 0x2F then
+							if t1 == 0 then
+								t1 = 1
+							end
+							addr @a0, cli_vm
+							a1 := t0
+							a2 := t1
+							invoke espresso.espresso_set_base_dir
+							goto .base_dir_done
+						end
+					end
+					addr @a0, cli_vm
+					addr @a1, s_dot
+					a2 = 1
+					invoke espresso.espresso_set_base_dir
+				end
+			end
+			.base_dir_done:
+
+			t0 = mem64[stack + frame.max_mem]
+			if t0 ~= 0 then
+				addr @a0, cli_vm
+				a1 := t0
+				invoke espresso.espresso_set_max_memory
+			end
+
 			t0 = mem64[stack + frame.no_jit]
 			if t0 == 0 then
 				addr @a0, cli_vm
@@ -767,8 +891,11 @@ s_flag_strict: byte "--strict", 0
 s_flag_module: byte "--module", 0
 s_flag_nojit:  byte "--no-jit", 0
 s_flag_fuel:   byte "--fuel", 0
+s_flag_maxmem: byte "--max-memory", 0
+s_flag_basedir: byte "--base-dir", 0
 s_flag_e:      byte "-e", 0
 s_flag_dash:   byte "-", 0
+s_dot:         byte ".", 0
 msg_version:   byte "espresso 0.1.0\n", 0
 msg_open_err:  byte "espresso: cannot open file\n", 0
 msg_syn_err:   byte "SyntaxError\n", 0

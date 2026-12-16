@@ -146,6 +146,8 @@ export const CLS_TEXT_ENC:     u32 = 32
 export const CLS_TEXT_DEC:     u32 = 33
 export const CLS_ASYNC_FROM_SYNC: u32 = 34
 export const CLS_RAW_JSON:     u32 = 35
+export const CLS_MODULE_BIND:  u32 = 36
+export const CLS_MODULE_REC:   u32 = 37
 
 // ---- Property Descriptor Attributes ----
 export const ATTR_WRITABLE:     u32 = 1
@@ -418,8 +420,9 @@ export struct JsProto
 	deopt_count:    u16
 	_jit_pad:       u16
 	_jit_pad2:      u32
+	mod_dir:        *JsString
 end
-const assert(sizeof(JsProto) == 176)
+const assert(sizeof(JsProto) == 184)
 
 export struct JsFuncData
 	proto:       *JsProto
@@ -535,8 +538,83 @@ export struct TimerState
 	perf_start_ns:     u64
 	perf_last_ns:      u64
 	perf_origin_ms:    i64    // Unix epoch ms for performance.timeOrigin
+	base_dir_ptr:      *u8    // host base directory for relative dynamic import()
+	base_dir_len:      u32
+	base_dir_pad:      u32
 end
-const assert(sizeof(TimerState) == 72)
+const assert(sizeof(TimerState) == 88)
+
+export const MOD_UNLINKED:   u32 = 0
+export const MOD_LINKING:    u32 = 1
+export const MOD_LINKED:     u32 = 2
+export const MOD_EVALUATING: u32 = 3
+export const MOD_EVALUATED:  u32 = 4
+export const MOD_ERRORED:    u32 = 5
+
+export struct ModLocalExp
+	exp_name: *JsString
+	loc_name: *JsString
+end
+const assert(sizeof(ModLocalExp) == 16)
+
+export struct ModIndirectExp
+	exp_name: *JsString
+	mod_spec: *JsString
+	imp_name: *JsString // null => namespace (`export * as ns from ...`)
+end
+const assert(sizeof(ModIndirectExp) == 24)
+
+export struct ModImportEntry
+	loc_name: *JsString // null => side-effect (`import "..."`)
+	mod_spec: *JsString
+	imp_name: *JsString // null => namespace (`import * as ns from "..."`)
+end
+const assert(sizeof(ModImportEntry) == 24)
+
+export struct ModResolvedExp
+	exp_name:   *JsString
+	target_mod: *u8       // *JsModuleData
+	target_loc: *JsString // null => namespace object of target_mod
+end
+const assert(sizeof(ModResolvedExp) == 24)
+
+export struct JsModuleData
+	gc:             GcHeader
+	status:         u32
+	is_async:       u32
+	path:           *JsString
+	dir:            *JsString
+	proto:          *JsProto
+	env:            *JsEnv
+	ns_obj:         *JsObject
+	meta_obj:       *JsObject
+	eval_err:       u64
+	eval_prom:      *JsObject
+	cycle_root:     *JsModuleData
+	local_exps:     *ModLocalExp
+	local_exp_len:  u32
+	local_exp_cap:  u32
+	ind_exps:       *ModIndirectExp
+	ind_exp_len:    u32
+	ind_exp_cap:    u32
+	star_exps:      **JsString
+	star_exp_len:   u32
+	star_exp_cap:   u32
+	imports:        *ModImportEntry
+	import_len:     u32
+	import_cap:     u32
+	resolved:       *ModResolvedExp
+	resolved_len:   u32
+	resolved_cap:   u32
+	req_mods:       **JsModuleData
+	req_mod_len:    u32
+	req_mod_cap:    u32
+	dfs_index:      i32
+	dfs_anc:        i32
+	has_eval_err:   u32
+	_pad:           u32
+end
+const assert(sizeof(JsModuleData) == 208)
 
 export struct JsCallFrame
 	func:          *JsObject
@@ -1438,8 +1516,8 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 			elseif cid == CLS_TYPEDARRAY or cid == CLS_DATAVIEW or cid == CLS_ASYNC_FROM_SYNC then
 				// aux_ptr points directly to backing ArrayBuffer / sync iterator JsObject
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
-			elseif cid == CLS_ARGUMENTS then
-				// aux_ptr may point to mapped JsEnv
+			elseif cid == CLS_ARGUMENTS or cid == CLS_MODULE_BIND or cid == CLS_MODULE_NS or cid == CLS_MODULE_REC then
+				// aux_ptr points to JsEnv or JsModuleData
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
 			end
 		end
@@ -1465,6 +1543,7 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		local pr = hdr as *JsProto
 		_gc_mark_obj(vm, pr.name as *GcHeader)
 		_gc_mark_obj(vm, pr.source as *GcHeader)
+		_gc_mark_obj(vm, pr.mod_dir as *GcHeader)
 		if (pr.consts as u64) ~= 0 then
 			for i in 0 ..< (pr.const_len as u64) do
 				_gc_mark_val(vm, pr.consts[i])
@@ -1487,6 +1566,56 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		local px = hdr as *JsProxyData
 		_gc_mark_obj(vm, px.target as *GcHeader)
 		_gc_mark_obj(vm, px.handler as *GcHeader)
+		return
+	end
+	if kind == GC_MODULE then
+		local md = hdr as *JsModuleData
+		_gc_mark_obj(vm, md.path as *GcHeader)
+		_gc_mark_obj(vm, md.dir as *GcHeader)
+		_gc_mark_obj(vm, md.proto as *GcHeader)
+		_gc_mark_obj(vm, md.env as *GcHeader)
+		_gc_mark_obj(vm, md.ns_obj as *GcHeader)
+		_gc_mark_obj(vm, md.meta_obj as *GcHeader)
+		_gc_mark_val(vm, md.eval_err)
+		_gc_mark_obj(vm, md.eval_prom as *GcHeader)
+		_gc_mark_obj(vm, md.cycle_root as *GcHeader)
+		if (md.local_exps as u64) ~= 0 then
+			for i in 0 ..< (md.local_exp_len as u64) do
+				_gc_mark_obj(vm, md.local_exps[i].exp_name as *GcHeader)
+				_gc_mark_obj(vm, md.local_exps[i].loc_name as *GcHeader)
+			end
+		end
+		if (md.ind_exps as u64) ~= 0 then
+			for i in 0 ..< (md.ind_exp_len as u64) do
+				_gc_mark_obj(vm, md.ind_exps[i].exp_name as *GcHeader)
+				_gc_mark_obj(vm, md.ind_exps[i].mod_spec as *GcHeader)
+				_gc_mark_obj(vm, md.ind_exps[i].imp_name as *GcHeader)
+			end
+		end
+		if (md.star_exps as u64) ~= 0 then
+			for i in 0 ..< (md.star_exp_len as u64) do
+				_gc_mark_obj(vm, md.star_exps[i] as *GcHeader)
+			end
+		end
+		if (md.imports as u64) ~= 0 then
+			for i in 0 ..< (md.import_len as u64) do
+				_gc_mark_obj(vm, md.imports[i].loc_name as *GcHeader)
+				_gc_mark_obj(vm, md.imports[i].mod_spec as *GcHeader)
+				_gc_mark_obj(vm, md.imports[i].imp_name as *GcHeader)
+			end
+		end
+		if (md.resolved as u64) ~= 0 then
+			for i in 0 ..< (md.resolved_len as u64) do
+				_gc_mark_obj(vm, md.resolved[i].exp_name as *GcHeader)
+				_gc_mark_obj(vm, md.resolved[i].target_mod as *GcHeader)
+				_gc_mark_obj(vm, md.resolved[i].target_loc as *GcHeader)
+			end
+		end
+		if (md.req_mods as u64) ~= 0 then
+			for i in 0 ..< (md.req_mod_len as u64) do
+				_gc_mark_obj(vm, md.req_mods[i] as *GcHeader)
+			end
+		end
 		return
 	end
 	if kind == GC_MAP or kind == GC_SET then
@@ -2053,6 +2182,14 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 			raw_free(vm, req as *u8)
 			req = nxt
 		end
+	elseif kind == GC_MODULE then
+		local md = hdr as *JsModuleData
+		raw_free(vm, md.local_exps as *u8)
+		raw_free(vm, md.ind_exps as *u8)
+		raw_free(vm, md.star_exps as *u8)
+		raw_free(vm, md.imports as *u8)
+		raw_free(vm, md.resolved as *u8)
+		raw_free(vm, md.req_mods as *u8)
 	elseif kind == GC_REGEXP then
 		local re = hdr as *_ReData
 		if (re.std_cache as u64) ~= 0 then
@@ -3466,6 +3603,26 @@ export function core_set_max_memory(vm: *VmState, max_bytes: u64)
 	if max_bytes ~= 0 and vm.gc_threshold > max_bytes then
 		vm.gc_threshold = max_bytes
 	end
+end
+
+export function core_set_module_hook(vm: *VmState, load_mod_fn: u64)
+	vm.module_load_fn = load_mod_fn
+end
+
+export function core_set_base_dir(vm: *VmState, dir_ptr: *const u8, dir_len: u32)
+	if (vm.timer_st as u64) == 0 then return end
+	if (vm.timer_st.base_dir_ptr as u64) ~= 0 then
+		raw_free(vm, vm.timer_st.base_dir_ptr)
+		vm.timer_st.base_dir_ptr = 0 as *u8
+		vm.timer_st.base_dir_len = 0
+	end
+	if (dir_ptr as u64) == 0 or dir_len == 0 then return end
+	local buf = raw_alloc(vm, (dir_len as u64) + 1)
+	if (buf as u64) == 0 then return end
+	mem.copy(buf, dir_ptr, dir_len as usize)
+	buf[dir_len as u64] = 0
+	vm.timer_st.base_dir_ptr = buf
+	vm.timer_st.base_dir_len = dir_len
 end
 
 // Grow VM operand stack to accommodate at least `needed` total slots

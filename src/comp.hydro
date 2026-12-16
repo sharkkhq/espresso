@@ -205,8 +205,9 @@ export const BIND_CONST: u8 = 1
 export const BIND_TDZ:   u8 = 2
 export const BIND_VAR:   u8 = 4
 export const BIND_EVAL:  u8 = 8
-export const BIND_FUNC:  u8 = 16
-export const BIND_CHECK: u8 = 32
+export const BIND_FUNC:     u8 = 16
+export const BIND_CHECK:    u8 = 32
+export const BIND_INDIRECT: u8 = 64
 
 // ============================================================================
 // 2. Compiler Internal Structs (Dynamically Growable, No Caps)
@@ -1427,6 +1428,29 @@ function _hoist_block_lexicals(cs: *CompState, list_start: u32, list_len: u32, i
 					_emit_u8(cs, OP_INIT_VAR)
 					_emit_u32(cs, kc)
 				end
+			elseif nd.op == par.EXP_DEFAULT and inner.kind == par.AST_FUNC_DECL and (inner.str_val as u64) == 0 then
+				cs.proto.flags |= core.PROTO_NEEDS_ENV
+				local dstar = core.str_intern_cstr(cs.vm, "*default*")
+				local kc = _add_str_const(cs, dstar)
+				_emit_u8(cs, OP_BIND_VAR)
+				_emit_u32(cs, kc)
+				_emit_u8(cs, 0)
+				local fproto = _compile_func_node(cs, nd.a)
+				if (fproto as u64) ~= 0 then
+					fproto.name = core.str_intern_cstr(cs.vm, "default")
+					local pc = _add_const(cs, core.TAG_INTERNAL | ((fproto as u64) & core.PTR_MASK))
+					_emit_u8(cs, OP_CLOSURE)
+					_emit_u32(cs, pc)
+					_emit_u8(cs, OP_INIT_VAR)
+					_emit_u32(cs, kc)
+				end
+			elseif nd.op == par.EXP_DEFAULT and not (inner.kind == par.AST_CLASS_DECL and (inner.str_val as u64) ~= 0) then
+				cs.proto.flags |= core.PROTO_NEEDS_ENV
+				local dstar = core.str_intern_cstr(cs.vm, "*default*")
+				local kc = _add_str_const(cs, dstar)
+				_emit_u8(cs, OP_BIND_VAR)
+				_emit_u32(cs, kc)
+				_emit_u8(cs, BIND_TDZ)
 			elseif inner.kind == par.AST_VAR_DECL then
 				local is_c: u8 = 0
 				local bf: u8 = BIND_TDZ
@@ -4480,84 +4504,36 @@ function _compile_stmt(cs: *CompState, id: u32)
 		end
 		return
 	elseif k == par.AST_IMPORT_DECL then
-		local sc = _add_str_const(cs, nd.str_val)
-		_emit_u8(cs, OP_IMPORT_MOD)
-		_emit_u32(cs, sc)
-		for i in 0 ..< (nd.b as u64) do
-			local spid = par.ast_item(cs.arena, nd.a + (i as u32))
-			local spnd = par.ast_node(cs.arena, spid)
-			local lkc = _add_str_const(cs, spnd.str_val)
-			_emit_u8(cs, OP_BIND_VAR)
-			_emit_u32(cs, lkc)
-			_emit_u8(cs, BIND_CONST)
-			_emit_u8(cs, OP_DUP)
-			if spnd.op == par.IMP_NS then
-				// namespace object itself
-			elseif spnd.op == par.IMP_DEFAULT then
-				local dk = _add_cstr_const(cs, "default")
-				_emit_get_prop(cs, dk)
-			else
-				local imp_s = spnd.num_val as *core.JsString
-				local ikc = _add_str_const(cs, imp_s)
-				_emit_get_prop(cs, ikc)
-			end
-			_emit_u8(cs, OP_INIT_VAR)
-			_emit_u32(cs, lkc)
-		end
-		_emit_u8(cs, OP_POP)
+		// Static imports are linked into module.env before evaluation!
 		return
 	elseif k == par.AST_EXPORT_DECL then
 		if nd.op == par.EXP_DEFAULT then
 			if nd.a ~= 0 then
 				local inner = par.ast_node(cs.arena, nd.a)
-				if inner.kind == par.AST_FUNC_DECL or inner.kind == par.AST_CLASS_DECL then
+				if inner.kind == par.AST_FUNC_DECL then
+					// Already hoisted into inner.str_val or "*default*"
+					return
+				elseif inner.kind == par.AST_CLASS_DECL and (inner.str_val as u64) ~= 0 then
 					_compile_stmt(cs, nd.a)
-					if (inner.str_val as u64) ~= 0 then
-						local kc = _add_str_const(cs, inner.str_val)
-						_emit_get_var_env(cs, kc)
-					else
-						_compile_expr(cs, nd.a)
-					end
+				elseif inner.kind == par.AST_CLASS_DECL then
+					local dname = core.str_intern_cstr(cs.vm, "default")
+					local saved = cs.inferred_name
+					cs.inferred_name = dname
+					_compile_class_expr(cs, nd.a)
+					cs.inferred_name = saved
+					local dstar = _add_cstr_const(cs, "*default*")
+					_emit_u8(cs, OP_INIT_VAR)
+					_emit_u32(cs, dstar)
 				else
-					_compile_expr(cs, nd.a)
+					local dname = core.str_intern_cstr(cs.vm, "default")
+					_compile_named_expr(cs, nd.a, dname)
+					local dstar = _add_cstr_const(cs, "*default*")
+					_emit_u8(cs, OP_INIT_VAR)
+					_emit_u32(cs, dstar)
 				end
-				local dk = _add_cstr_const(cs, "default")
-				_emit_u8(cs, OP_EXPORT_BIND)
-				_emit_u32(cs, dk)
-				_emit_u8(cs, OP_POP)
 			end
 		elseif nd.a ~= 0 then
 			_compile_stmt(cs, nd.a)
-			local inner = par.ast_node(cs.arena, nd.a)
-			if (inner.kind == par.AST_FUNC_DECL or inner.kind == par.AST_CLASS_DECL) and (inner.str_val as u64) ~= 0 then
-				local kc = _add_str_const(cs, inner.str_val)
-				_emit_get_var_env(cs, kc)
-				_emit_u8(cs, OP_EXPORT_BIND)
-				_emit_u32(cs, kc)
-				_emit_u8(cs, OP_POP)
-			elseif inner.kind == par.AST_VAR_DECL then
-				for i in 0 ..< (inner.b as u64) do
-					local dnd = par.ast_node(cs.arena, par.ast_item(cs.arena, inner.a + (i as u32)))
-					local idnd = par.ast_node(cs.arena, dnd.a)
-					if idnd.kind == par.AST_IDENT then
-						local kc = _add_str_const(cs, idnd.str_val)
-						_emit_get_var_env(cs, kc)
-						_emit_u8(cs, OP_EXPORT_BIND)
-						_emit_u32(cs, kc)
-						_emit_u8(cs, OP_POP)
-					end
-				end
-			end
-		else
-			for i in 0 ..< (nd.c as u64) do
-				local spnd = par.ast_node(cs.arena, par.ast_item(cs.arena, nd.b + (i as u32)))
-				local lkc = _add_str_const(cs, spnd.str_val)
-				local ekc = _add_str_const(cs, spnd.num_val as *core.JsString)
-				_emit_get_var_env(cs, lkc)
-				_emit_u8(cs, OP_EXPORT_BIND)
-				_emit_u32(cs, ekc)
-				_emit_u8(cs, OP_POP)
-			end
 		end
 		return
 	end
@@ -4688,7 +4664,289 @@ function _emit_top_decl_checks(cs: *CompState, root_id: u32)
 	end
 end
 
-export function compile_source(vm: *core.VmState, src: *const u8, len: u64, strict_and_flags: u32, is_module: u32): (*core.JsProto, bool)
+function _mod_push_local_exp(vm: *core.VmState, md: *core.JsModuleData, exp_name: *core.JsString, loc_name: *core.JsString): bool
+	if md.local_exp_len >= md.local_exp_cap then
+		local ncap: u32 = 8
+		if md.local_exp_cap > 0 then ncap = md.local_exp_cap * 2 end
+		local np = core.raw_realloc(vm, md.local_exps as *u8, (md.local_exp_cap as u64) * (sizeof(core.ModLocalExp) as u64), (ncap as u64) * (sizeof(core.ModLocalExp) as u64)) as *core.ModLocalExp
+		if (np as u64) == 0 then return false end
+		md.local_exps = np
+		md.local_exp_cap = ncap
+	end
+	local i = md.local_exp_len as u64
+	md.local_exps[i].exp_name = exp_name
+	md.local_exps[i].loc_name = loc_name
+	md.local_exp_len += 1
+	return true
+end
+
+function _mod_push_ind_exp(vm: *core.VmState, md: *core.JsModuleData, exp_name: *core.JsString, mod_spec: *core.JsString, imp_name: *core.JsString): bool
+	if md.ind_exp_len >= md.ind_exp_cap then
+		local ncap: u32 = 8
+		if md.ind_exp_cap > 0 then ncap = md.ind_exp_cap * 2 end
+		local np = core.raw_realloc(vm, md.ind_exps as *u8, (md.ind_exp_cap as u64) * (sizeof(core.ModIndirectExp) as u64), (ncap as u64) * (sizeof(core.ModIndirectExp) as u64)) as *core.ModIndirectExp
+		if (np as u64) == 0 then return false end
+		md.ind_exps = np
+		md.ind_exp_cap = ncap
+	end
+	local i = md.ind_exp_len as u64
+	md.ind_exps[i].exp_name = exp_name
+	md.ind_exps[i].mod_spec = mod_spec
+	md.ind_exps[i].imp_name = imp_name
+	md.ind_exp_len += 1
+	return true
+end
+
+function _mod_push_star_exp(vm: *core.VmState, md: *core.JsModuleData, mod_spec: *core.JsString): bool
+	if md.star_exp_len >= md.star_exp_cap then
+		local ncap: u32 = 4
+		if md.star_exp_cap > 0 then ncap = md.star_exp_cap * 2 end
+		local np = core.raw_realloc(vm, md.star_exps as *u8, (md.star_exp_cap as u64) * 8, (ncap as u64) * 8) as **core.JsString
+		if (np as u64) == 0 then return false end
+		md.star_exps = np
+		md.star_exp_cap = ncap
+	end
+	md.star_exps[md.star_exp_len as u64] = mod_spec
+	md.star_exp_len += 1
+	return true
+end
+
+function _mod_push_import(vm: *core.VmState, md: *core.JsModuleData, loc_name: *core.JsString, mod_spec: *core.JsString, imp_name: *core.JsString): bool
+	if md.import_len >= md.import_cap then
+		local ncap: u32 = 8
+		if md.import_cap > 0 then ncap = md.import_cap * 2 end
+		local np = core.raw_realloc(vm, md.imports as *u8, (md.import_cap as u64) * (sizeof(core.ModImportEntry) as u64), (ncap as u64) * (sizeof(core.ModImportEntry) as u64)) as *core.ModImportEntry
+		if (np as u64) == 0 then return false end
+		md.imports = np
+		md.import_cap = ncap
+	end
+	local i = md.import_len as u64
+	md.imports[i].loc_name = loc_name
+	md.imports[i].mod_spec = mod_spec
+	md.imports[i].imp_name = imp_name
+	md.import_len += 1
+	return true
+end
+
+function _mod_collect_pat_exports(vm: *core.VmState, arena: *par.AstArena, pat_id: u32, md: *core.JsModuleData): bool
+	if pat_id == 0 then return true end
+	local nd = par.ast_node(arena, pat_id)
+	local k = nd.kind
+	if k == par.AST_IDENT then
+		if (nd.str_val as u64) ~= 0 then
+			return _mod_push_local_exp(vm, md, nd.str_val, nd.str_val)
+		end
+	elseif k == par.AST_ASSIGN_PAT or k == par.AST_REST_ELEM then
+		return _mod_collect_pat_exports(vm, arena, nd.a, md)
+	elseif k == par.AST_ARRAY_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			if not _mod_collect_pat_exports(vm, arena, par.ast_item(arena, nd.a + (i as u32)), md) then
+				return false
+			end
+		end
+	elseif k == par.AST_OBJ_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			local pid = par.ast_item(arena, nd.a + (i as u32))
+			local pnd = par.ast_node(arena, pid)
+			if pnd.kind == par.AST_REST_ELEM then
+				if not _mod_collect_pat_exports(vm, arena, pnd.a, md) then return false end
+			else
+				if not _mod_collect_pat_exports(vm, arena, pnd.b, md) then return false end
+			end
+		end
+	end
+	return true
+end
+
+function _mod_has_dup_export(md: *core.JsModuleData, name: *core.JsString): bool
+	for i in 0 ..< (md.local_exp_len as u64) do
+		local en = md.local_exps[i].exp_name
+		if en == name or core.str_eq(en, name) then return true end
+	end
+	for i in 0 ..< (md.ind_exp_len as u64) do
+		local en = md.ind_exps[i].exp_name
+		if en == name or core.str_eq(en, name) then return true end
+	end
+	return false
+end
+
+function _ast_has_top_level_await(arena: *par.AstArena, id: u32): bool
+	if id == 0 then return false end
+	local nd = par.ast_node(arena, id)
+	local k = nd.kind
+	if k == par.AST_AWAIT then return true end
+	if k == par.AST_FOR_OF and (nd.flags & 1) ~= 0 then return true end
+	if k == par.AST_FUNC_DECL or k == par.AST_FUNC_EXPR or k == par.AST_ARROW_FN then
+		return false
+	end
+	if k == par.AST_PROGRAM or k == par.AST_BLOCK or k == par.AST_ARRAY_EXPR or k == par.AST_OBJ_EXPR or k == par.AST_VAR_DECL or k == par.AST_SEQ then
+		for i in 0 ..< (nd.b as u64) do
+			if _ast_has_top_level_await(arena, par.ast_item(arena, nd.a + (i as u32))) then return true end
+		end
+		return false
+	end
+	if k == par.AST_CALL or k == par.AST_NEW then
+		if _ast_has_top_level_await(arena, nd.a) then return true end
+		for i in 0 ..< (nd.c as u64) do
+			if _ast_has_top_level_await(arena, par.ast_item(arena, nd.b + (i as u32))) then return true end
+		end
+		return false
+	end
+	if k == par.AST_SWITCH then
+		if _ast_has_top_level_await(arena, nd.a) then return true end
+		for i in 0 ..< (nd.c as u64) do
+			local cid = par.ast_item(arena, nd.b + (i as u32))
+			local cnd = par.ast_node(arena, cid)
+			if _ast_has_top_level_await(arena, cnd.a) then return true end
+			for j in 0 ..< (cnd.c as u64) do
+				if _ast_has_top_level_await(arena, par.ast_item(arena, cnd.b + (j as u32))) then return true end
+			end
+		end
+		return false
+	end
+	if k == par.AST_IF or k == par.AST_COND or k == par.AST_TRY or k == par.AST_FOR_IN or k == par.AST_FOR_OF or k == par.AST_BINARY or k == par.AST_ASSIGN or k == par.AST_MEMBER or k == par.AST_WHILE or k == par.AST_DO_WHILE or k == par.AST_WITH or k == par.AST_PROP or k == par.AST_VAR_DECLARATOR then
+		if _ast_has_top_level_await(arena, nd.a) then return true end
+		if _ast_has_top_level_await(arena, nd.b) then return true end
+		if _ast_has_top_level_await(arena, nd.c) then return true end
+		return false
+	end
+	if k == par.AST_FOR then
+		if _ast_has_top_level_await(arena, nd.a) then return true end
+		if _ast_has_top_level_await(arena, nd.b) then return true end
+		if _ast_has_top_level_await(arena, nd.c) then return true end
+		if _ast_has_top_level_await(arena, nd.d) then return true end
+		return false
+	end
+	if k == par.AST_EXPR_STMT or k == par.AST_THROW or k == par.AST_RETURN or k == par.AST_LABELED or k == par.AST_SPREAD or k == par.AST_UNARY or k == par.AST_UPDATE or k == par.AST_IMPORT_CALL or k == par.AST_EXPORT_DECL then
+		if _ast_has_top_level_await(arena, nd.a) then return true end
+		if k == par.AST_IMPORT_CALL and _ast_has_top_level_await(arena, nd.b) then return true end
+		return false
+	end
+	return false
+end
+
+function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: u32, md: *core.JsModuleData): bool
+	local root = par.ast_node(arena, root_id)
+	// Pass 1: collect all imports
+	for i in 0 ..< (root.b as u64) do
+		local sid = par.ast_item(arena, root.a + (i as u32))
+		local nd = par.ast_node(arena, sid)
+		if nd.kind == par.AST_IMPORT_DECL then
+			if nd.b == 0 then
+				if not _mod_push_import(vm, md, 0 as *core.JsString, nd.str_val, 0 as *core.JsString) then return false end
+			else
+				for j in 0 ..< (nd.b as u64) do
+					local sp = par.ast_node(arena, par.ast_item(arena, nd.a + (j as u32)))
+					if sp.op == par.IMP_NS then
+						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, 0 as *core.JsString) then return false end
+					elseif sp.op == par.IMP_DEFAULT then
+						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, core.str_intern_cstr(vm, "default")) then return false end
+					else
+						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, sp.num_val as *core.JsString) then return false end
+					end
+				end
+			end
+		end
+	end
+	// Pass 2: collect all exports & validate no duplicate export names
+	for i in 0 ..< (root.b as u64) do
+		local sid = par.ast_item(arena, root.a + (i as u32))
+		local nd = par.ast_node(arena, sid)
+		if nd.kind == par.AST_EXPORT_DECL then
+			if nd.op == par.EXP_DEFAULT then
+				local dname = core.str_intern_cstr(vm, "default")
+				if _mod_has_dup_export(md, dname) then return false end
+				local loc = core.str_intern_cstr(vm, "*default*")
+				if nd.a ~= 0 then
+					local inner = par.ast_node(arena, nd.a)
+					if (inner.kind == par.AST_FUNC_DECL or inner.kind == par.AST_CLASS_DECL) and (inner.str_val as u64) ~= 0 then
+						loc = inner.str_val
+					end
+				end
+				if not _mod_push_local_exp(vm, md, dname, loc) then return false end
+			elseif nd.op == par.EXP_ALL then
+				if nd.c == 0 then
+					if not _mod_push_star_exp(vm, md, nd.str_val) then return false end
+				else
+					local sp = par.ast_node(arena, par.ast_item(arena, nd.b))
+					local ename = sp.num_val as *core.JsString
+					if _mod_has_dup_export(md, ename) then return false end
+					if not _mod_push_ind_exp(vm, md, ename, nd.str_val, 0 as *core.JsString) then return false end
+				end
+			elseif nd.a ~= 0 then
+				local prev_len = md.local_exp_len
+				local inner = par.ast_node(arena, nd.a)
+				if (inner.kind == par.AST_FUNC_DECL or inner.kind == par.AST_CLASS_DECL) and (inner.str_val as u64) ~= 0 then
+					if _mod_has_dup_export(md, inner.str_val) then return false end
+					if not _mod_push_local_exp(vm, md, inner.str_val, inner.str_val) then return false end
+				elseif inner.kind == par.AST_VAR_DECL then
+					for j in 0 ..< (inner.b as u64) do
+						local dnd = par.ast_node(arena, par.ast_item(arena, inner.a + (j as u32)))
+						if not _mod_collect_pat_exports(vm, arena, dnd.a, md) then return false end
+					end
+					// Check duplicates among newly added exports
+					for j in (prev_len as u64) ..< (md.local_exp_len as u64) do
+						local en = md.local_exps[j].exp_name
+						for k2 in 0 ..< j do
+							local en2 = md.local_exps[k2].exp_name
+							if en == en2 or core.str_eq(en, en2) then return false end
+						end
+						for k2 in 0 ..< (md.ind_exp_len as u64) do
+							local en2 = md.ind_exps[k2].exp_name
+							if en == en2 or core.str_eq(en, en2) then return false end
+						end
+					end
+				end
+			elseif (nd.str_val as u64) ~= 0 then
+				for j in 0 ..< (nd.c as u64) do
+					local sp = par.ast_node(arena, par.ast_item(arena, nd.b + (j as u32)))
+					local ename = sp.num_val as *core.JsString
+					if _mod_has_dup_export(md, ename) then return false end
+					if not _mod_push_ind_exp(vm, md, ename, nd.str_val, sp.str_val) then return false end
+				end
+			else
+				for j in 0 ..< (nd.c as u64) do
+					local sp = par.ast_node(arena, par.ast_item(arena, nd.b + (j as u32)))
+					local ename = sp.num_val as *core.JsString
+					local lname = sp.str_val
+					if _mod_has_dup_export(md, ename) then return false end
+					// Check if lname is a named/default import binding -> IndirectExportEntry
+					local matched_imp = false
+					for m in 0 ..< (md.import_len as u64) do
+						local il = md.imports[m].loc_name
+						if (il as u64) ~= 0 and (md.imports[m].imp_name as u64) ~= 0 and (il == lname or core.str_eq(il, lname)) then
+							if not _mod_push_ind_exp(vm, md, ename, md.imports[m].mod_spec, md.imports[m].imp_name) then return false end
+							matched_imp = true
+							break
+						end
+					end
+					if not matched_imp then
+						if not _mod_push_local_exp(vm, md, ename, lname) then return false end
+					end
+				end
+			end
+		end
+	end
+	return true
+end
+
+function _proto_set_mod_dir(pr: *core.JsProto, dir: *core.JsString)
+	if (pr as u64) == 0 or (dir as u64) == 0 then return end
+	pr.mod_dir = dir
+	if (pr.consts as u64) ~= 0 then
+		for i in 0 ..< (pr.const_len as u64) do
+			local v = pr.consts[i]
+			if (v & core.TAG_MASK) == core.TAG_INTERNAL then
+				local hdr = (v & core.PTR_MASK) as *core.GcHeader
+				if (hdr as u64) ~= 0 and hdr.kind == core.GC_PROTO then
+					_proto_set_mod_dir(hdr as *core.JsProto, dir)
+				end
+			end
+		end
+	end
+end
+
+function _compile_program(vm: *core.VmState, src: *const u8, len: u64, strict_and_flags: u32, is_module: u32, md: *core.JsModuleData): (*core.JsProto, bool)
 	local strict = strict_and_flags & 1
 	local eval_flags = (strict_and_flags & 0xFFFE) as u16
 	local mark = core.gc_root_mark(vm)
@@ -4723,6 +4981,14 @@ export function compile_source(vm: *core.VmState, src: *const u8, len: u64, stri
 		return 0 as *core.JsProto, false
 	end
 
+	if (md as u64) ~= 0 then
+		if not _extract_module_meta(vm, &arena, root_id, md) then
+			par.ast_free(&arena)
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsProto, false
+		end
+	end
+
 	local root = par.ast_node(&arena, root_id)
 	local proto = core.gc_alloc(vm, sizeof(core.JsProto) as u64, core.GC_PROTO, 0, 0) as *core.JsProto
 	if (proto as u64) == 0 then
@@ -4737,7 +5003,15 @@ export function compile_source(vm: *core.VmState, src: *const u8, len: u64, stri
 		eff_strict = 1
 	end
 	if eff_strict ~= 0 then proto.flags |= core.PROTO_STRICT end
-	if is_module ~= 0 then proto.flags |= core.PROTO_MODULE end
+	if is_module ~= 0 then
+		proto.flags |= core.PROTO_MODULE
+		if _ast_has_top_level_await(&arena, root_id) then
+			proto.flags |= core.PROTO_ASYNC
+			if (md as u64) ~= 0 then
+				md.is_async = 1
+			end
+		end
+	end
 
 	local cs: CompState
 	mem.zero(&cs as *u8, sizeof(CompState))
@@ -4775,6 +5049,9 @@ export function compile_source(vm: *core.VmState, src: *const u8, len: u64, stri
 	_emit_u8(&cs, OP_RETURN)
 
 	local ok = (cs.err == 0 and vm.oom_flag == 0)
+	if ok and (md as u64) ~= 0 and (md.dir as u64) ~= 0 then
+		_proto_set_mod_dir(proto, md.dir)
+	end
 	core.raw_free(vm, la.cap_names as *u8)
 	core.raw_free(vm, cs.loops as *u8)
 	core.raw_free(vm, cs.patches as *u8)
@@ -4785,6 +5062,16 @@ export function compile_source(vm: *core.VmState, src: *const u8, len: u64, stri
 		return 0 as *core.JsProto, false
 	end
 	return proto, true
+end
+
+export function compile_source(vm: *core.VmState, src: *const u8, len: u64, strict_and_flags: u32, is_module: u32): (*core.JsProto, bool)
+	local p, ok = _compile_program(vm, src, len, strict_and_flags, is_module, 0 as *core.JsModuleData)
+	return p, ok
+end
+
+export function compile_module(vm: *core.VmState, src: *const u8, len: u64, md: *core.JsModuleData): (*core.JsProto, bool)
+	local p, ok = _compile_program(vm, src, len, 1, 1, md)
+	return p, ok
 end
 
 end
