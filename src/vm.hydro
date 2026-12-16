@@ -906,7 +906,7 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		return core.VAL_UNDEFINED
 	elseif nid == NAT_MOD_DYN_RUN then
 		if argc >= 2 and core.val_is_obj(argv[0]) and core.val_is_str(argv[1]) then
-			_finish_dynamic_import(vm, core.val_as_obj(argv[0]), core.val_as_str(argv[1]))
+			_finish_dynamic_import(vm, core.val_as_obj(argv[0]), core.val_as_str(argv[1]), fd.native_aux as u32)
 		end
 		return core.VAL_UNDEFINED
 	end
@@ -2995,10 +2995,34 @@ function _mod_resolve_from_mod(vm: *core.VmState, parent_md: *core.JsModuleData,
 	return res
 end
 
-function _mod_load(vm: *core.VmState, canon_path: *core.JsString): (*core.JsModuleData, bool)
+function _mod_load(vm: *core.VmState, canon_path: *core.JsString, mod_type: u32): (*core.JsModuleData, bool)
+	if mod_type == core.MOD_TYPE_BAD then
+		obj.throw_type_error(vm, "Unsupported import attribute")
+		return 0 as *core.JsModuleData, false
+	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, core.val_from_str(canon_path))
-	local pkey = core.val_from_str(canon_path)
+	local key_s = canon_path
+	if mod_type == core.MOD_TYPE_JSON then
+		local suf = core.str_new_latin1(vm, "\x00json", 5)
+		if (suf as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsModuleData, false
+		end
+		core.gc_root_push_str(vm, suf)
+		local joined = jstr.str_concat(vm, canon_path, suf)
+		if (joined as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsModuleData, false
+		end
+		key_s = core.str_intern(vm, joined)
+		if (key_s as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsModuleData, false
+		end
+		core.gc_root_push_str(vm, key_s)
+	end
+	local pkey = core.val_from_str(key_s)
 	local cached = obj.obj_get(vm, vm.modules, pkey, core.val_from_obj(vm.modules))
 	if cached == core.VAL_EXCEPTION then
 		core.gc_root_restore(vm, mark)
@@ -3059,16 +3083,52 @@ function _mod_load(vm: *core.VmState, canon_path: *core.JsString): (*core.JsModu
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
 	md.path = canon_path
 	md.dir = _mod_dirname(vm, canon_path)
-	md.status = core.MOD_UNLINKED
 
-	local proto, ok = comp.compile_module(vm, src_buf as *const u8, src_len, md)
-	core.raw_free(vm, src_buf)
-	if not ok then
-		obj.throw_syntax_error(vm, "SyntaxError in module")
-		core.gc_root_restore(vm, mark)
-		return 0 as *core.JsModuleData, false
+	if mod_type == core.MOD_TYPE_JSON then
+		local jstr_src = core.str_new_utf8(vm, src_buf as *const u8, src_len)
+		core.raw_free(vm, src_buf)
+		if (jstr_src as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsModuleData, false
+		end
+		core.gc_root_push_str(vm, jstr_src)
+		local jarg = core.val_from_str(jstr_src)
+		local parsed = bstr.dispatch_builtin_str(vm, bstr.NAT_JSON_PARSE, core.VAL_UNDEFINED, &jarg, 1, 0)
+		if parsed == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsModuleData, false
+		end
+		core.gc_root_push(vm, parsed)
+		md.env = core.env_alloc(vm, vm.global_env, 0)
+		if (md.env as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsModuleData, false
+		end
+		local dname = core.str_intern_cstr(vm, "default")
+		_env_bind(vm, md.env, dname, comp.BIND_CONST)
+		_env_init(vm, md.env, dname, parsed)
+		local lexps = core.raw_alloc(vm, sizeof(core.ModLocalExp) as u64) as *core.ModLocalExp
+		if (lexps as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsModuleData, false
+		end
+		lexps[0].exp_name = dname
+		lexps[0].loc_name = dname
+		md.local_exps = lexps
+		md.local_exp_len = 1
+		md.local_exp_cap = 1
+		md.status = core.MOD_EVALUATED
+	else
+		md.status = core.MOD_UNLINKED
+		local proto, ok = comp.compile_module(vm, src_buf as *const u8, src_len, md)
+		core.raw_free(vm, src_buf)
+		if not ok then
+			obj.throw_syntax_error(vm, "SyntaxError in module")
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsModuleData, false
+		end
+		md.proto = proto
 	end
-	md.proto = proto
 
 	local rec = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_REC, 0)
 	if (rec as u64) == 0 then
@@ -3135,7 +3195,7 @@ function _mod_resolve_export(vm: *core.VmState, md: *core.JsModuleData, exp_name
 		if en == exp_name or core.str_eq(en, exp_name) then
 			local dpath = _mod_resolve_from_mod(vm, md, md.ind_exps[i].mod_spec)
 			if (dpath as u64) == 0 then ctx.v_len = saved_vlen; return 3 end
-			local dep, dok = _mod_load(vm, dpath)
+			local dep, dok = _mod_load(vm, dpath, md.ind_exps[i].mod_type)
 			if not dok then ctx.v_len = saved_vlen; return 3 end
 			local iname = md.ind_exps[i].imp_name
 			if (iname as u64) == 0 then
@@ -3163,9 +3223,9 @@ function _mod_resolve_export(vm: *core.VmState, md: *core.JsModuleData, exp_name
 	local star_loc: *core.JsString = 0 as *core.JsString
 	local sub_out: _ModResolveOut
 	for i in 0 ..< (md.star_exp_len as u64) do
-		local dpath = _mod_resolve_from_mod(vm, md, md.star_exps[i])
+		local dpath = _mod_resolve_from_mod(vm, md, md.star_exps[i].mod_spec)
 		if (dpath as u64) == 0 then ctx.v_len = saved_vlen; return 3 end
-		local dep, dok = _mod_load(vm, dpath)
+		local dep, dok = _mod_load(vm, dpath, md.star_exps[i].mod_type)
 		if not dok then ctx.v_len = saved_vlen; return 3 end
 		sub_out.target_mod = 0 as *core.JsModuleData
 		sub_out.target_loc = 0 as *core.JsString
@@ -3259,9 +3319,9 @@ function _mod_collect_exported_names(vm: *core.VmState, md: *core.JsModuleData, 
 		end
 	end
 	for i in 0 ..< (md.star_exp_len as u64) do
-		local dpath = _mod_resolve_from_mod(vm, md, md.star_exps[i])
+		local dpath = _mod_resolve_from_mod(vm, md, md.star_exps[i].mod_spec)
 		if (dpath as u64) == 0 then return false end
-		local dep, dok = _mod_load(vm, dpath)
+		local dep, dok = _mod_load(vm, dpath, md.star_exps[i].mod_type)
 		if not dok then return false end
 		if not _mod_collect_exported_names(vm, dep, nc, true) then
 			return false
@@ -3412,7 +3472,7 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 	for i in 0 ..< (md.import_len as u64) do
 		local dpath = _mod_resolve_from_mod(vm, md, md.imports[i].mod_spec)
 		if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-		local dep, dok = _mod_load(vm, dpath)
+		local dep, dok = _mod_load(vm, dpath, md.imports[i].mod_type)
 		if not dok then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 		if not _mod_push_req(vm, md, dep) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 		if not _mod_link(vm, dep) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
@@ -3420,15 +3480,15 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 	for i in 0 ..< (md.ind_exp_len as u64) do
 		local dpath = _mod_resolve_from_mod(vm, md, md.ind_exps[i].mod_spec)
 		if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-		local dep, dok = _mod_load(vm, dpath)
+		local dep, dok = _mod_load(vm, dpath, md.ind_exps[i].mod_type)
 		if not dok then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 		if not _mod_push_req(vm, md, dep) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 		if not _mod_link(vm, dep) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 	end
 	for i in 0 ..< (md.star_exp_len as u64) do
-		local dpath = _mod_resolve_from_mod(vm, md, md.star_exps[i])
+		local dpath = _mod_resolve_from_mod(vm, md, md.star_exps[i].mod_spec)
 		if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-		local dep, dok = _mod_load(vm, dpath)
+		local dep, dok = _mod_load(vm, dpath, md.star_exps[i].mod_type)
 		if not dok then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 		if not _mod_push_req(vm, md, dep) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 		if not _mod_link(vm, dep) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
@@ -3453,7 +3513,7 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 		if (lname as u64) ~= 0 then
 			local dpath = _mod_resolve_from_mod(vm, md, md.imports[i].mod_spec)
 			if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-			local dep, dok = _mod_load(vm, dpath)
+			local dep, dok = _mod_load(vm, dpath, md.imports[i].mod_type)
 			if not dok then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 			local iname = md.imports[i].imp_name
 			if (iname as u64) == 0 then
@@ -3792,12 +3852,12 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 	return prom
 end
 
-function _finish_dynamic_import(vm: *core.VmState, prom: *core.JsObject, canon: *core.JsString)
+function _finish_dynamic_import(vm: *core.VmState, prom: *core.JsObject, canon: *core.JsString, mod_type: u32)
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, prom)
 	core.gc_root_push_str(vm, canon)
 
-	local md, lok = _mod_load(vm, canon)
+	local md, lok = _mod_load(vm, canon, mod_type)
 	if not lok then
 		if _fuel_exceeded(vm) or vm.oom_flag ~= 0 then
 			core.gc_root_restore(vm, mark)
@@ -3864,9 +3924,10 @@ function _finish_dynamic_import(vm: *core.VmState, prom: *core.JsObject, canon: 
 	core.gc_root_restore(vm, mark)
 end
 
-function _exec_dynamic_import(vm: *core.VmState, fr: *core.JsCallFrame, spec_v: u64): (u64, bool)
+function _exec_dynamic_import(vm: *core.VmState, fr: *core.JsCallFrame, spec_v: u64, opts_v: u64): (u64, bool)
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, spec_v)
+	core.gc_root_push(vm, opts_v)
 	local prom = bcoll.promise_new(vm)
 	if (prom as u64) == 0 then
 		core.gc_root_restore(vm, mark)
@@ -3887,15 +3948,117 @@ function _exec_dynamic_import(vm: *core.VmState, fr: *core.JsCallFrame, spec_v: 
 	end
 	core.gc_root_push(vm, core.val_from_str(spec_s))
 
-	// Check legacy direct cache match first (for embedders pre-populating vm.modules directly)
-	local skey_s = core.str_intern(vm, spec_s)
-	if (skey_s as u64) ~= 0 then
-		local direct = obj.obj_get(vm, vm.modules, core.val_from_str(skey_s), core.val_from_obj(vm.modules))
-		if direct ~= core.VAL_EXCEPTION and direct ~= core.VAL_UNDEFINED then
-			if not (core.val_is_obj(direct) and core.val_as_obj(direct).gc.aux == core.CLS_MODULE_REC) then
-				bcoll.promise_resolve_obj(vm, prom, direct)
+	// ES2025 EvaluateImportCall options & options.with validation
+	local mod_type: u32 = core.MOD_TYPE_JS
+	if opts_v ~= core.VAL_UNDEFINED then
+		if not core.val_is_obj(opts_v) then
+			obj.throw_type_error(vm, "import() options must be an object")
+			local exc = core.vm_clear_exception(vm)
+			bcoll.promise_reject_obj(vm, prom, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom), true
+		end
+		local opts_o = core.val_as_obj(opts_v)
+		local with_k = core.val_from_str(core.str_intern_cstr(vm, "with"))
+		local with_v = obj.obj_get(vm, opts_o, with_k, opts_v)
+		if with_v == core.VAL_EXCEPTION then
+			if _fuel_exceeded(vm) or vm.oom_flag ~= 0 then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION, false
+			end
+			local exc = core.vm_clear_exception(vm)
+			bcoll.promise_reject_obj(vm, prom, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(prom), true
+		end
+		if with_v ~= core.VAL_UNDEFINED then
+			if not core.val_is_obj(with_v) then
+				obj.throw_type_error(vm, "import() options.with must be an object")
+				local exc = core.vm_clear_exception(vm)
+				bcoll.promise_reject_obj(vm, prom, exc)
 				core.gc_root_restore(vm, mark)
 				return core.val_from_obj(prom), true
+			end
+			core.gc_root_push(vm, with_v)
+			local with_o = core.val_as_obj(with_v)
+			local klen: u32 = 0
+			local keys = obj.obj_own_keys(vm, with_o, true, false, &klen)
+			if vm.has_exception ~= 0 then
+				if (keys as u64) ~= 0 then core.raw_free(vm, keys as *u8) end
+				if _fuel_exceeded(vm) or vm.oom_flag ~= 0 then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION, false
+				end
+				local exc = core.vm_clear_exception(vm)
+				bcoll.promise_reject_obj(vm, prom, exc)
+				core.gc_root_restore(vm, mark)
+				return core.val_from_obj(prom), true
+			end
+			if (keys as u64) ~= 0 then
+				for ki in 0 ..< (klen as u64) do
+					core.gc_root_push(vm, keys[ki])
+				end
+				for ki in 0 ..< (klen as u64) do
+					local kv = keys[ki]
+					if core.val_is_str(kv) then
+						local av = obj.obj_get(vm, with_o, kv, with_v)
+						if av == core.VAL_EXCEPTION then
+							core.raw_free(vm, keys as *u8)
+							if _fuel_exceeded(vm) or vm.oom_flag ~= 0 then
+								core.gc_root_restore(vm, mark)
+								return core.VAL_EXCEPTION, false
+							end
+							local exc = core.vm_clear_exception(vm)
+							bcoll.promise_reject_obj(vm, prom, exc)
+							core.gc_root_restore(vm, mark)
+							return core.val_from_obj(prom), true
+						end
+						if not core.val_is_str(av) then
+							core.raw_free(vm, keys as *u8)
+							obj.throw_type_error(vm, "Import attribute value must be a string")
+							local exc = core.vm_clear_exception(vm)
+							bcoll.promise_reject_obj(vm, prom, exc)
+							core.gc_root_restore(vm, mark)
+							return core.val_from_obj(prom), true
+						end
+						local ks = core.val_as_str(kv)
+						local vs = core.val_as_str(av)
+						if core.str_eq_ascii(ks, "type", 4) then
+							if core.str_eq_ascii(vs, "json", 4) then
+								if mod_type == core.MOD_TYPE_JS then
+									mod_type = core.MOD_TYPE_JSON
+								end
+							else
+								mod_type = core.MOD_TYPE_BAD
+							end
+						else
+							mod_type = core.MOD_TYPE_BAD
+						end
+					end
+				end
+				core.raw_free(vm, keys as *u8)
+			end
+		end
+	end
+	if mod_type == core.MOD_TYPE_BAD then
+		obj.throw_type_error(vm, "Unsupported import attribute")
+		local exc = core.vm_clear_exception(vm)
+		bcoll.promise_reject_obj(vm, prom, exc)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(prom), true
+	end
+
+	// Check legacy direct cache match first (for embedders pre-populating vm.modules directly)
+	if mod_type == core.MOD_TYPE_JS then
+		local skey_s = core.str_intern(vm, spec_s)
+		if (skey_s as u64) ~= 0 then
+			local direct = obj.obj_get(vm, vm.modules, core.val_from_str(skey_s), core.val_from_obj(vm.modules))
+			if direct ~= core.VAL_EXCEPTION and direct ~= core.VAL_UNDEFINED then
+				if not (core.val_is_obj(direct) and core.val_as_obj(direct).gc.aux == core.CLS_MODULE_REC) then
+					bcoll.promise_resolve_obj(vm, prom, direct)
+					core.gc_root_restore(vm, mark)
+					return core.val_from_obj(prom), true
+				end
 			end
 		end
 	end
@@ -3926,6 +4089,7 @@ function _exec_dynamic_import(vm: *core.VmState, fr: *core.JsCallFrame, spec_v: 
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION, false
 	end
+	(run_fn.aux_ptr as *core.JsFuncData).native_aux = mod_type as u64
 	core.gc_root_push_obj(vm, run_fn)
 	core.vm_enqueue_job(vm, core.val_from_obj(run_fn), core.VAL_UNDEFINED, core.val_from_obj(prom), core.val_from_str(canon), 2)
 	core.gc_root_restore(vm, mark)
@@ -7068,8 +7232,9 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 			_push(vm, ns)
 		elseif op == comp.OP_DYNAMIC_IMPORT then
+			local opts_v = _pop(vm)
 			local spec_v = _pop(vm)
-			local di_v, di_ok = _exec_dynamic_import(vm, fr, spec_v)
+			local di_v, di_ok = _exec_dynamic_import(vm, fr, spec_v, opts_v)
 			if not di_ok then
 				exc_hit = true
 			else
@@ -8076,7 +8241,7 @@ function _sr_import_value(vm: *core.VmState, this_val: u64, argv: *u64, argc: u3
 
 	// Load, link, and evaluate module inside innerRealm
 	core.vm_switch_realm(vm, inner_realm)
-	local md, lok = _mod_load(vm, canon_path)
+	local md, lok = _mod_load(vm, canon_path, core.MOD_TYPE_JS)
 	if not lok or (md as u64) == 0 then
 		core.vm_clear_exception(vm)
 		core.vm_switch_realm(vm, caller_realm)

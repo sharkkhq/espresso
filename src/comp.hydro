@@ -3953,7 +3953,8 @@ function _compile_expr(cs: *CompState, id: u32)
 		_compile_expr(cs, nd.a)
 		if nd.b ~= 0 then
 			_compile_expr(cs, nd.b)
-			_emit_u8(cs, OP_POP)
+		else
+			_emit_u8(cs, OP_UNDEF)
 		end
 		_emit_u8(cs, OP_DYNAMIC_IMPORT)
 	else
@@ -4935,7 +4936,7 @@ function _mod_push_local_exp(vm: *core.VmState, md: *core.JsModuleData, exp_name
 	return true
 end
 
-function _mod_push_ind_exp(vm: *core.VmState, md: *core.JsModuleData, exp_name: *core.JsString, mod_spec: *core.JsString, imp_name: *core.JsString): bool
+function _mod_push_ind_exp(vm: *core.VmState, md: *core.JsModuleData, exp_name: *core.JsString, mod_spec: *core.JsString, imp_name: *core.JsString, mod_type: u32): bool
 	if md.ind_exp_len >= md.ind_exp_cap then
 		local ncap: u32 = 8
 		if md.ind_exp_cap > 0 then ncap = md.ind_exp_cap * 2 end
@@ -4948,25 +4949,30 @@ function _mod_push_ind_exp(vm: *core.VmState, md: *core.JsModuleData, exp_name: 
 	md.ind_exps[i].exp_name = exp_name
 	md.ind_exps[i].mod_spec = mod_spec
 	md.ind_exps[i].imp_name = imp_name
+	md.ind_exps[i].mod_type = mod_type
+	md.ind_exps[i].pad = 0
 	md.ind_exp_len += 1
 	return true
 end
 
-function _mod_push_star_exp(vm: *core.VmState, md: *core.JsModuleData, mod_spec: *core.JsString): bool
+function _mod_push_star_exp(vm: *core.VmState, md: *core.JsModuleData, mod_spec: *core.JsString, mod_type: u32): bool
 	if md.star_exp_len >= md.star_exp_cap then
 		local ncap: u32 = 4
 		if md.star_exp_cap > 0 then ncap = md.star_exp_cap * 2 end
-		local np = core.raw_realloc(vm, md.star_exps as *u8, (md.star_exp_cap as u64) * 8, (ncap as u64) * 8) as **core.JsString
+		local np = core.raw_realloc(vm, md.star_exps as *u8, (md.star_exp_cap as u64) * (sizeof(core.ModStarExp) as u64), (ncap as u64) * (sizeof(core.ModStarExp) as u64)) as *core.ModStarExp
 		if (np as u64) == 0 then return false end
 		md.star_exps = np
 		md.star_exp_cap = ncap
 	end
-	md.star_exps[md.star_exp_len as u64] = mod_spec
+	local i = md.star_exp_len as u64
+	md.star_exps[i].mod_spec = mod_spec
+	md.star_exps[i].mod_type = mod_type
+	md.star_exps[i].pad = 0
 	md.star_exp_len += 1
 	return true
 end
 
-function _mod_push_import(vm: *core.VmState, md: *core.JsModuleData, loc_name: *core.JsString, mod_spec: *core.JsString, imp_name: *core.JsString): bool
+function _mod_push_import(vm: *core.VmState, md: *core.JsModuleData, loc_name: *core.JsString, mod_spec: *core.JsString, imp_name: *core.JsString, mod_type: u32): bool
 	if md.import_len >= md.import_cap then
 		local ncap: u32 = 8
 		if md.import_cap > 0 then ncap = md.import_cap * 2 end
@@ -4979,6 +4985,8 @@ function _mod_push_import(vm: *core.VmState, md: *core.JsModuleData, loc_name: *
 	md.imports[i].loc_name = loc_name
 	md.imports[i].mod_spec = mod_spec
 	md.imports[i].imp_name = imp_name
+	md.imports[i].mod_type = mod_type
+	md.imports[i].pad = 0
 	md.import_len += 1
 	return true
 end
@@ -5236,22 +5244,22 @@ function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: 
 		local nd = par.ast_node(arena, sid)
 		if nd.kind == par.AST_IMPORT_DECL then
 			if nd.b == 0 then
-				if not _mod_push_import(vm, md, 0 as *core.JsString, nd.str_val, 0 as *core.JsString) then return false end
+				if not _mod_push_import(vm, md, 0 as *core.JsString, nd.str_val, 0 as *core.JsString, nd.flags) then return false end
 			else
 				for j in 0 ..< (nd.b as u64) do
 					local sp = par.ast_node(arena, par.ast_item(arena, nd.a + (j as u32)))
 					if sp.op == par.IMP_NS then
-						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, 0 as *core.JsString) then return false end
+						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, 0 as *core.JsString, nd.flags) then return false end
 					elseif sp.op == par.IMP_DEFAULT then
-						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, core.str_intern_cstr(vm, "default")) then return false end
+						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, core.str_intern_cstr(vm, "default"), nd.flags) then return false end
 					else
-						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, sp.num_val as *core.JsString) then return false end
+						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, sp.num_val as *core.JsString, nd.flags) then return false end
 					end
 				end
 			end
 		elseif nd.kind == par.AST_EXPORT_DECL and (nd.str_val as u64) ~= 0 then
 			// Record re-export module request in source order (also handles `export {} from '...'`)!
-			if not _mod_push_import(vm, md, 0 as *core.JsString, nd.str_val, 0 as *core.JsString) then return false end
+			if not _mod_push_import(vm, md, 0 as *core.JsString, nd.str_val, 0 as *core.JsString, nd.flags) then return false end
 		end
 	end
 	// Pass 2: collect all exports & validate no duplicate export names
@@ -5272,12 +5280,12 @@ function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: 
 				if not _mod_push_local_exp(vm, md, dname, loc) then return false end
 			elseif nd.op == par.EXP_ALL then
 				if nd.c == 0 then
-					if not _mod_push_star_exp(vm, md, nd.str_val) then return false end
+					if not _mod_push_star_exp(vm, md, nd.str_val, nd.flags) then return false end
 				else
 					local sp = par.ast_node(arena, par.ast_item(arena, nd.b))
 					local ename = sp.num_val as *core.JsString
 					if _mod_has_dup_export(md, ename) then return false end
-					if not _mod_push_ind_exp(vm, md, ename, nd.str_val, 0 as *core.JsString) then return false end
+					if not _mod_push_ind_exp(vm, md, ename, nd.str_val, 0 as *core.JsString, nd.flags) then return false end
 				end
 			elseif nd.a ~= 0 then
 				local prev_len = md.local_exp_len
@@ -5308,7 +5316,7 @@ function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: 
 					local sp = par.ast_node(arena, par.ast_item(arena, nd.b + (j as u32)))
 					local ename = sp.num_val as *core.JsString
 					if _mod_has_dup_export(md, ename) then return false end
-					if not _mod_push_ind_exp(vm, md, ename, nd.str_val, sp.str_val) then return false end
+					if not _mod_push_ind_exp(vm, md, ename, nd.str_val, sp.str_val, nd.flags) then return false end
 				end
 			else
 				for j in 0 ..< (nd.c as u64) do
@@ -5321,7 +5329,7 @@ function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: 
 					for m in 0 ..< (md.import_len as u64) do
 						local il = md.imports[m].loc_name
 						if (il as u64) ~= 0 and (il == lname or core.str_eq(il, lname)) then
-							if not _mod_push_ind_exp(vm, md, ename, md.imports[m].mod_spec, md.imports[m].imp_name) then return false end
+							if not _mod_push_ind_exp(vm, md, ename, md.imports[m].mod_spec, md.imports[m].imp_name, md.imports[m].mod_type) then return false end
 							matched_imp = true
 							break
 						end

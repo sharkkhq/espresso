@@ -2909,34 +2909,61 @@ end
 // 12. ES Modules: Import & Export Declarations
 // ============================================================================
 
-function _skip_import_attributes(p: *Parser)
-	// ES2025 `with { type: "json", ... }`
+function _parse_import_attributes(p: *Parser): u32
+	// ES2025 `with { type: "json", ... }` (LineTerminator allowed before `with`!)
+	local mtype: u32 = core.MOD_TYPE_JS
 	if p.cur.kind == lex.TOK_KW_WITH then
 		_next(p, true)
-		if p.cur.kind == lex.TOK_LBRACE then
-			_next(p, true)
-			while p.cur.kind ~= lex.TOK_RBRACE and p.cur.kind ~= lex.TOK_EOF and p.arena.err == 0 do
-				if lex.tok_is_ident_name(p.cur.kind) or p.cur.kind == lex.TOK_STRING then
+		_expect(p, lex.TOK_LBRACE, true)
+		local keys: [64]*core.JsString
+		local nkeys: u32 = 0
+		while p.cur.kind ~= lex.TOK_RBRACE and p.cur.kind ~= lex.TOK_EOF and p.arena.err == 0 do
+			if lex.tok_is_ident_name(p.cur.kind) or p.cur.kind == lex.TOK_STRING then
+				local kstr = p.cur.str_val
+				for ki in 0 ..< (nkeys as u64) do
+					if keys[ki] == kstr or core.str_eq(keys[ki], kstr) then
+						_err(p, "Duplicate import attribute key")
+						break
+					end
+				end
+				if p.arena.err ~= 0 then break end
+				if nkeys < 64 then
+					keys[nkeys as u64] = kstr
+					nkeys += 1
+				end
+				_next(p, false)
+				_expect(p, lex.TOK_COLON, true)
+				if p.cur.kind == lex.TOK_STRING then
+					local vstr = p.cur.str_val
 					_next(p, false)
-					_expect(p, lex.TOK_COLON, true)
-					if p.cur.kind == lex.TOK_STRING then
-						_next(p, false)
+					if core.str_eq_ascii(kstr, "type", 4) then
+						if core.str_eq_ascii(vstr, "json", 4) then
+							if mtype == core.MOD_TYPE_JS then
+								mtype = core.MOD_TYPE_JSON
+							end
+						else
+							mtype = core.MOD_TYPE_BAD
+						end
 					else
-						_err(p, "Expected string literal in import attributes")
-						break
+						mtype = core.MOD_TYPE_BAD
 					end
-					if p.cur.kind == lex.TOK_COMMA then
-						_next(p, true)
-					else
-						break
-					end
+				else
+					_err(p, "Expected string literal in import attributes")
+					break
+				end
+				if p.cur.kind == lex.TOK_COMMA then
+					_next(p, true)
 				else
 					break
 				end
+			else
+				_err(p, "Expected attribute key in import attributes")
+				break
 			end
-			_expect(p, lex.TOK_RBRACE, false)
 		end
+		_expect(p, lex.TOK_RBRACE, false)
 	end
+	return mtype
 end
 
 function _parse_import_decl(p: *Parser): u32
@@ -2947,11 +2974,12 @@ function _parse_import_decl(p: *Parser): u32
 	if p.cur.kind == lex.TOK_STRING then
 		local src = p.cur.str_val
 		_next(p, false)
-		_skip_import_attributes(p)
+		local mtype = _parse_import_attributes(p)
 		_eat_semi(p)
 		local iid = _alloc_node(p, AST_IMPORT_DECL, line)
 		if iid ~= 0 then
 			p.arena.nodes[iid as u64].str_val = src
+			p.arena.nodes[iid as u64].flags = mtype
 		end
 		return iid
 	end
@@ -3044,7 +3072,7 @@ function _parse_import_decl(p: *Parser): u32
 	end
 	local src = p.cur.str_val
 	_next(p, false)
-	_skip_import_attributes(p)
+	local mtype = _parse_import_attributes(p)
 	_eat_semi(p)
 
 	local start, len = _flush_scratch(p, base)
@@ -3054,6 +3082,7 @@ function _parse_import_decl(p: *Parser): u32
 		n.a = start
 		n.b = len
 		n.str_val = src
+		n.flags = mtype
 	end
 	return iid
 end
@@ -3128,7 +3157,7 @@ function _parse_export_decl(p: *Parser): u32
 		end
 		local src = p.cur.str_val
 		_next(p, false)
-		_skip_import_attributes(p)
+		local mtype = _parse_import_attributes(p)
 		_eat_semi(p)
 		local eid = _alloc_node(p, AST_EXPORT_DECL, line)
 		if eid ~= 0 then
@@ -3137,6 +3166,7 @@ function _parse_export_decl(p: *Parser): u32
 			e.b = sstart
 			e.c = slen
 			e.str_val = src
+			e.flags = mtype
 		end
 		return eid
 	end
@@ -3179,6 +3209,7 @@ function _parse_export_decl(p: *Parser): u32
 		end
 		_expect(p, lex.TOK_RBRACE, false)
 		local src = 0 as *core.JsString
+		local mtype: u32 = core.MOD_TYPE_JS
 		if _is_ctx_kw(p, "from", 4) then
 			_next(p, true)
 			if p.cur.kind ~= lex.TOK_STRING then
@@ -3187,7 +3218,7 @@ function _parse_export_decl(p: *Parser): u32
 			end
 			src = p.cur.str_val
 			_next(p, false)
-			_skip_import_attributes(p)
+			mtype = _parse_import_attributes(p)
 		end
 		_eat_semi(p)
 		local sstart, slen = _flush_scratch(p, base)
@@ -3198,6 +3229,7 @@ function _parse_export_decl(p: *Parser): u32
 			e.b = sstart
 			e.c = slen
 			e.str_val = src
+			e.flags = mtype
 		end
 		return eid
 	end

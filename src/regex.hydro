@@ -65,6 +65,7 @@ const ROP_CLASS_W_UCI: u8 = 38  // \w with /u and local /i flag
 const ROP_CLASS_NW_UCI: u8 = 39 // \W with /u and local /i flag
 const ROP_WORD_BOUND_UCI: u8 = 40  // \b with /u and local /i flag
 const ROP_NWORD_BOUND_UCI: u8 = 41 // \B with /u and local /i flag
+const ROP_VCLASS:      u8 = 42  // u32 cclass_idx (/v class with strings or empty)
 
 export struct CharRange
 	lo: u32
@@ -73,14 +74,18 @@ end
 const assert(sizeof(CharRange) == 8)
 
 export struct CharClass
-	ranges:   *CharRange
-	len:      u32
-	cap:      u32
-	negated:  u8
-	ci:       u8
-	pad1:     u16
+	ranges:    *CharRange
+	strs:      *u32
+	len:       u32
+	cap:       u32
+	str_words: u32
+	str_cap:   u32
+	negated:   u8
+	ci:        u8
+	has_empty: u8
+	v_folded:  u8
 end
-const assert(sizeof(CharClass) == 24)
+const assert(sizeof(CharClass) == 40)
 
 export struct JsRegExpData
 	gc:              core.GcHeader
@@ -365,9 +370,14 @@ function _alloc_cclass(rc: *ReCompiler): u32
 	re.cclass_len += 1
 	local cc = &re.cclasses[idx as u64]
 	cc.ranges = 0 as *CharRange
+	cc.strs = 0 as *u32
 	cc.len = 0
 	cc.cap = 0
+	cc.str_words = 0
+	cc.str_cap = 0
 	cc.negated = 0
+	cc.has_empty = 0
+	cc.v_folded = 0
 	if (rc.flags & RE_FLAG_I) ~= 0 then
 		cc.ci = 1
 	else
@@ -712,7 +722,8 @@ function _prescan_groups(rc: *ReCompiler)
 	local named_len: u32 = 0
 	local named_cap: u32 = 0
 
-	local in_class = false
+	local class_depth: u32 = 0
+	local is_v_scan = (rc.flags & RE_FLAG_V) ~= 0
 	local grp_count: u32 = 0
 	local i: u32 = 0
 
@@ -722,15 +733,17 @@ function _prescan_groups(rc: *ReCompiler)
 			i += 2
 			continue
 		end
-		if in_class then
+		if class_depth > 0 then
 			if c == 0x5D then // ']'
-				in_class = false
+				class_depth -= 1
+			elseif is_v_scan and c == 0x5B then // nested '[' in /v
+				class_depth += 1
 			end
 			i += 1
 			continue
 		end
 		if c == 0x5B then // '['
-			in_class = true
+			class_depth = 1
 			i += 1
 		elseif c == 0x7C then // '|'
 			if stack_len > 0 then
@@ -944,6 +957,17 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 		end
 		local blob, blen = uprops.uprop_lookup(&name_buf[0], nlen)
 		if (blob as u64) == 0 then
+			local sblob, slen = uprops.uprop_str_lookup(&name_buf[0], nlen)
+			if (sblob as u64) ~= 0 then
+				// Properties of strings are ONLY valid with \p{...} in /v mode!
+				if (rc.flags & RE_FLAG_V) == 0 or c == 0x50 then
+					rc.err = 1
+					return 0, 0
+				end
+				rc.uprop_blob = sblob
+				rc.uprop_len = slen
+				return 7, 0
+			end
 			rc.err = 1
 			return 0, 0
 		end
@@ -959,12 +983,12 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 	elseif c == 0x44 then // \D
 		return 1, ROP_CLASS_ND as u32
 	elseif c == 0x77 then // \w
-		if not in_class and (rc.flags & (RE_FLAG_U | RE_FLAG_I)) == (RE_FLAG_U | RE_FLAG_I) then
+		if not in_class and is_u and (rc.flags & RE_FLAG_I) ~= 0 then
 			return 1, ROP_CLASS_W_UCI as u32
 		end
 		return 1, ROP_CLASS_W as u32
 	elseif c == 0x57 then // \W
-		if not in_class and (rc.flags & (RE_FLAG_U | RE_FLAG_I)) == (RE_FLAG_U | RE_FLAG_I) then
+		if not in_class and is_u and (rc.flags & RE_FLAG_I) ~= 0 then
 			return 1, ROP_CLASS_NW_UCI as u32
 		end
 		return 1, ROP_CLASS_NW as u32
@@ -976,12 +1000,12 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 		if in_class then
 			return 0, 0x08
 		end
-		if (rc.flags & (RE_FLAG_U | RE_FLAG_I)) == (RE_FLAG_U | RE_FLAG_I) then
+		if is_u and (rc.flags & RE_FLAG_I) ~= 0 then
 			return 3, ROP_WORD_BOUND_UCI as u32
 		end
 		return 3, ROP_WORD_BOUND as u32
 	elseif c == 0x42 and not in_class then // \B
-		if (rc.flags & (RE_FLAG_U | RE_FLAG_I)) == (RE_FLAG_U | RE_FLAG_I) then
+		if is_u and (rc.flags & RE_FLAG_I) ~= 0 then
 			return 3, ROP_NWORD_BOUND_UCI as u32
 		end
 		return 3, ROP_NWORD_BOUND as u32
@@ -1144,10 +1168,15 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 		return 0, 0x6B
 	end
 	if is_u then
-		// ECMA-262 IdentityEscape[+U]: SyntaxCharacter | '/' (plus '-' inside ClassEscape)
+		// ECMA-262 IdentityEscape[+U]: SyntaxCharacter | '/' (plus '-' inside ClassEscape, plus ClassSetReservedPunctuator in /v ClassEscape)
 		local valid_id = (c == 0x5E or c == 0x24 or c == 0x5C or c == 0x2E or c == 0x2A or c == 0x2B or c == 0x3F or c == 0x28 or c == 0x29 or c == 0x5B or c == 0x5D or c == 0x7B or c == 0x7D or c == 0x7C or c == 0x2F)
 		if in_class and c == 0x2D then
 			valid_id = true
+		end
+		if in_class and (rc.flags & RE_FLAG_V) ~= 0 then
+			if c == 0x26 or c == 0x21 or c == 0x23 or c == 0x25 or c == 0x2C or c == 0x3A or c == 0x3B or c == 0x3C or c == 0x3D or c == 0x3E or c == 0x40 or c == 0x60 or c == 0x7E then
+				valid_id = true
+			end
 		end
 		if not valid_id then
 			rc.err = 1
@@ -1188,10 +1217,822 @@ function _add_shorthand_to_cc(vm: *core.VmState, cc: *CharClass, kind: u32)
 	end
 end
 
+// ============================================================================
+// ES2024 RegExp /v (unicodeSets) Set Algebra & Recursive ClassSet Parser
+// ============================================================================
+
+function _vset_init(cc: *CharClass, ci: bool)
+	cc.ranges = 0 as *CharRange
+	cc.strs = 0 as *u32
+	cc.len = 0
+	cc.cap = 0
+	cc.str_words = 0
+	cc.str_cap = 0
+	cc.negated = 0
+	if ci then cc.ci = 1 else cc.ci = 0 end
+	cc.has_empty = 0
+	cc.v_folded = 1
+end
+
+function _vset_free(vm: *core.VmState, cc: *CharClass)
+	if (cc.ranges as u64) ~= 0 then
+		core.raw_free(vm, cc.ranges as *u8)
+		cc.ranges = 0 as *CharRange
+	end
+	if (cc.strs as u64) ~= 0 then
+		core.raw_free(vm, cc.strs as *u8)
+		cc.strs = 0 as *u32
+	end
+	cc.len = 0
+	cc.cap = 0
+	cc.str_words = 0
+	cc.str_cap = 0
+end
+
+function _vset_add_str(vm: *core.VmState, cc: *CharClass, cps: *const u32, clen: u32, fold: bool): bool
+	if clen == 0 then
+		cc.has_empty = 1
+		return true
+	end
+	if clen == 1 then
+		local cp = cps[0]
+		if fold then cp = _fold_cp(cp) end
+		return _cc_add_range(vm, cc, cp, cp)
+	end
+	local need = cc.str_words + clen + 1
+	if need > cc.str_cap then
+		local ncap: u32 = 32
+		if cc.str_cap > 0 then ncap = cc.str_cap * 2 end
+		while ncap < need do ncap *= 2 end
+		local np = core.raw_realloc(vm, cc.strs as *u8, (cc.str_cap as u64) * 4, (ncap as u64) * 4) as *u32
+		if (np as u64) == 0 then return false end
+		cc.strs = np
+		cc.str_cap = ncap
+	end
+	local off = cc.str_words as u64
+	cc.strs[off] = clen
+	for i in 0 ..< (clen as u64) do
+		local cp = cps[i]
+		if fold then cp = _fold_cp(cp) end
+		cc.strs[off + 1 + i] = cp
+	end
+	cc.str_words = need
+	return true
+end
+
+function _vset_fold_ranges(vm: *core.VmState, cc: *CharClass): bool
+	// Add canonical folded images for all intervals/points where _fold_cp(cp) != cp
+	local orig_len = cc.len as u64
+	for i in 0 ..< orig_len do
+		local lo = cc.ranges[i].lo
+		local hi = cc.ranges[i].hi
+		if lo > 0xFB06 then continue end
+		// 0x41..0x5A -> +32
+		if lo <= 0x5A and hi >= 0x41 then
+			local a = lo; if a < 0x41 then a = 0x41 end
+			local b = hi; if b > 0x5A then b = 0x5A end
+			if not _cc_add_range(vm, cc, a + 32, b + 32) then return false end
+		end
+		// 0xC0..0xD6 -> +32
+		if lo <= 0xD6 and hi >= 0xC0 then
+			local a = lo; if a < 0xC0 then a = 0xC0 end
+			local b = hi; if b > 0xD6 then b = 0xD6 end
+			if not _cc_add_range(vm, cc, a + 32, b + 32) then return false end
+		end
+		// 0xD8..0xDE -> +32
+		if lo <= 0xDE and hi >= 0xD8 then
+			local a = lo; if a < 0xD8 then a = 0xD8 end
+			local b = hi; if b > 0xDE then b = 0xDE end
+			if not _cc_add_range(vm, cc, a + 32, b + 32) then return false end
+		end
+		if lo <= 0x017F and hi >= 0x017F then
+			if not _cc_add_range(vm, cc, 0x0073, 0x0073) then return false end
+		end
+		if lo <= 0x1E9E and hi >= 0x1E9E then
+			if not _cc_add_range(vm, cc, 0x00DF, 0x00DF) then return false end
+		end
+		if lo <= 0x1FD3 and hi >= 0x1FD3 then
+			if not _cc_add_range(vm, cc, 0x0390, 0x0390) then return false end
+		end
+		if lo <= 0x1FE3 and hi >= 0x1FE3 then
+			if not _cc_add_range(vm, cc, 0x03B0, 0x03B0) then return false end
+		end
+		if lo <= 0x212A and hi >= 0x212A then
+			if not _cc_add_range(vm, cc, 0x006B, 0x006B) then return false end
+		end
+		if lo <= 0xFB06 and hi >= 0xFB06 then
+			if not _cc_add_range(vm, cc, 0xFB05, 0xFB05) then return false end
+		end
+	end
+	_cc_sort_and_merge(cc)
+	return true
+end
+
+function _vset_add_str_blob(vm: *core.VmState, cc: *CharClass, blob: *const u8, tagged_len: u32, fold: bool): bool
+	local has_ranges = (tagged_len & 0x80000000) ~= 0
+	local blen = tagged_len & 0x7FFFFFFF
+	if has_ranges then
+		local rblob, rlen = uprops.uprop_basic_emoji_ranges()
+		if not _add_unicode_prop_to_cc(vm, cc, rblob, rlen, false) then return false end
+		if fold then
+			if not _vset_fold_ranges(vm, cc) then return false end
+		end
+	end
+	local p: u32 = 0
+	local cps: [16]u32
+	while p < blen do
+		local ulen = blob[p as u64] as u32
+		p += 1
+		local end_p = p + ulen
+		local cnt: u32 = 0
+		while p < end_p do
+			local b0 = blob[p as u64] as u32
+			local cp: u32 = 0
+			if b0 < 0x80 then
+				cp = b0
+				p += 1
+			elseif (b0 & 0xE0) == 0xC0 then
+				cp = ((b0 & 0x1F) << 6) | ((blob[(p + 1) as u64] as u32) & 0x3F)
+				p += 2
+			elseif (b0 & 0xF0) == 0xE0 then
+				cp = ((b0 & 0x0F) << 12) | (((blob[(p + 1) as u64] as u32) & 0x3F) << 6) | ((blob[(p + 2) as u64] as u32) & 0x3F)
+				p += 3
+			else
+				cp = ((b0 & 0x07) << 18) | (((blob[(p + 1) as u64] as u32) & 0x3F) << 12) | (((blob[(p + 2) as u64] as u32) & 0x3F) << 6) | ((blob[(p + 3) as u64] as u32) & 0x3F)
+				p += 4
+			end
+			if cnt < 16 then
+				cps[cnt as u64] = cp
+				cnt += 1
+			end
+		end
+		if not _vset_add_str(vm, cc, &cps[0], cnt, fold) then return false end
+	end
+	return true
+end
+
+function _vstr_cmp(a: *const u32, b: *const u32): i32
+	// Sort order: cp_len DESC, then lexicographical ASC
+	local la = a[0]
+	local lb = b[0]
+	if la > lb then return -1 end
+	if la < lb then return 1 end
+	for i in 1 ..< ((la as u64) + 1) do
+		if a[i] < b[i] then return -1 end
+		if a[i] > b[i] then return 1 end
+	end
+	return 0
+end
+
+function _vset_normalize_strs(vm: *core.VmState, cc: *CharClass): bool
+	if cc.str_words == 0 then return true end
+	// Count strings
+	local cnt: u32 = 0
+	local p: u32 = 0
+	while p < cc.str_words do
+		local sl = cc.strs[p as u64]
+		cnt += 1
+		p += sl + 1
+	end
+	if cnt <= 1 then return true end
+	local offs = core.raw_alloc(vm, (cnt as u64) * 4) as *u32
+	local tmp_offs = core.raw_alloc(vm, (cnt as u64) * 4) as *u32
+	if (offs as u64) == 0 or (tmp_offs as u64) == 0 then
+		core.raw_free(vm, offs as *u8)
+		core.raw_free(vm, tmp_offs as *u8)
+		return false
+	end
+	p = 0
+	local idx: u32 = 0
+	while p < cc.str_words do
+		offs[idx as u64] = p
+		idx += 1
+		p += cc.strs[p as u64] + 1
+	end
+	// Bottom-up merge sort on offs[0..cnt] — O(N log N), zero recursion
+	local width: u32 = 1
+	while width < cnt do
+		local left: u32 = 0
+		while left < cnt do
+			local mid = left + width
+			if mid > cnt then mid = cnt end
+			local right = left + width * 2
+			if right > cnt then right = cnt end
+			local i = left
+			local j = mid
+			local k = left
+			while i < mid and j < right do
+				local oa = offs[i as u64] as u64
+				local ob = offs[j as u64] as u64
+				if _vstr_cmp(&cc.strs[oa], &cc.strs[ob]) <= 0 then
+					tmp_offs[k as u64] = offs[i as u64]
+					i += 1
+				else
+					tmp_offs[k as u64] = offs[j as u64]
+					j += 1
+				end
+				k += 1
+			end
+			while i < mid do
+				tmp_offs[k as u64] = offs[i as u64]
+				i += 1
+				k += 1
+			end
+			while j < right do
+				tmp_offs[k as u64] = offs[j as u64]
+				j += 1
+				k += 1
+			end
+			for m in (left as u64) ..< (right as u64) do
+				offs[m] = tmp_offs[m]
+			end
+			left += width * 2
+		end
+		width *= 2
+	end
+	// Rebuild deduplicated packed strs buffer
+	local nbuf = core.raw_alloc(vm, (cc.str_words as u64) * 4) as *u32
+	if (nbuf as u64) == 0 then
+		core.raw_free(vm, offs as *u8)
+		core.raw_free(vm, tmp_offs as *u8)
+		return false
+	end
+	local nw: u32 = 0
+	local prev_off: u32 = 0xFFFFFFFF
+	for s in 0 ..< (cnt as u64) do
+		local o = offs[s]
+		if prev_off ~= 0xFFFFFFFF and _vstr_cmp(&cc.strs[prev_off as u64], &cc.strs[o as u64]) == 0 then
+			continue
+		end
+		prev_off = o
+		local sl = cc.strs[o as u64]
+		for w in 0 ..< ((sl as u64) + 1) do
+			nbuf[(nw as u64) + w] = cc.strs[(o as u64) + w]
+		end
+		nw += sl + 1
+	end
+	core.raw_free(vm, offs as *u8)
+	core.raw_free(vm, tmp_offs as *u8)
+	core.raw_free(vm, cc.strs as *u8)
+	cc.strs = nbuf
+	cc.str_words = nw
+	cc.str_cap = nw
+	return true
+end
+
+function _vset_complement(vm: *core.VmState, cc: *CharClass): bool
+	_cc_sort_and_merge(cc)
+	if cc.str_words > 0 or cc.has_empty ~= 0 then
+		return false // Negated class cannot contain multi-codepoint strings or empty string!
+	end
+	local out: CharClass
+	_vset_init(&out, cc.ci ~= 0)
+	local cur: u32 = 0
+	for i in 0 ..< (cc.len as u64) do
+		local lo = cc.ranges[i].lo
+		local hi = cc.ranges[i].hi
+		if lo > cur then
+			if not _cc_add_range(vm, &out, cur, lo - 1) then
+				_vset_free(vm, &out)
+				return false
+			end
+		end
+		if hi >= 0x10FFFF then
+			cur = 0x110000
+			break
+		end
+		cur = hi + 1
+	end
+	if cur <= 0x10FFFF then
+		if not _cc_add_range(vm, &out, cur, 0x10FFFF) then
+			_vset_free(vm, &out)
+			return false
+		end
+	end
+	core.raw_free(vm, cc.ranges as *u8)
+	cc.ranges = out.ranges
+	cc.len = out.len
+	cc.cap = out.cap
+	cc.negated = 0
+	return true
+end
+
+function _vset_union(vm: *core.VmState, dst: *CharClass, src: *CharClass): bool
+	for i in 0 ..< (src.len as u64) do
+		if not _cc_add_range(vm, dst, src.ranges[i].lo, src.ranges[i].hi) then return false end
+	end
+	if src.str_words > 0 then
+		local need = dst.str_words + src.str_words
+		if need > dst.str_cap then
+			local ncap: u32 = 32
+			if dst.str_cap > 0 then ncap = dst.str_cap * 2 end
+			while ncap < need do ncap *= 2 end
+			local np = core.raw_realloc(vm, dst.strs as *u8, (dst.str_cap as u64) * 4, (ncap as u64) * 4) as *u32
+			if (np as u64) == 0 then return false end
+			dst.strs = np
+			dst.str_cap = ncap
+		end
+		for w in 0 ..< (src.str_words as u64) do
+			dst.strs[(dst.str_words as u64) + w] = src.strs[w]
+		end
+		dst.str_words = need
+	end
+	if src.has_empty ~= 0 then dst.has_empty = 1 end
+	return true
+end
+
+function _vset_intersect(vm: *core.VmState, dst: *CharClass, src: *CharClass): bool
+	_cc_sort_and_merge(dst)
+	_cc_sort_and_merge(src)
+	if not _vset_normalize_strs(vm, dst) then return false end
+	if not _vset_normalize_strs(vm, src) then return false end
+	// Two-pointer range intersection
+	local out: CharClass
+	_vset_init(&out, dst.ci ~= 0)
+	local i: u32 = 0
+	local j: u32 = 0
+	while i < dst.len and j < src.len do
+		local alo = dst.ranges[i as u64].lo
+		local ahi = dst.ranges[i as u64].hi
+		local blo = src.ranges[j as u64].lo
+		local bhi = src.ranges[j as u64].hi
+		local lo = alo; if blo > lo then lo = blo end
+		local hi = ahi; if bhi < hi then hi = bhi end
+		if lo <= hi then
+			if not _cc_add_range(vm, &out, lo, hi) then
+				_vset_free(vm, &out)
+				return false
+			end
+		end
+		if ahi < bhi then i += 1 else j += 1 end
+	end
+	// Two-pointer string intersection (both sorted by _vstr_cmp!)
+	local pa: u32 = 0
+	local pb: u32 = 0
+	while pa < dst.str_words and pb < src.str_words do
+		local c = _vstr_cmp(&dst.strs[pa as u64], &src.strs[pb as u64])
+		if c == 0 then
+			local sl = dst.strs[pa as u64]
+			if not _vset_add_str(vm, &out, &dst.strs[(pa + 1) as u64], sl, false) then
+				_vset_free(vm, &out)
+				return false
+			end
+			pa += sl + 1
+			pb += src.strs[pb as u64] + 1
+		elseif c < 0 then
+			pa += dst.strs[pa as u64] + 1
+		else
+			pb += src.strs[pb as u64] + 1
+		end
+	end
+	out.has_empty = dst.has_empty & src.has_empty
+	_vset_free(vm, dst)
+	dst.ranges = out.ranges
+	dst.len = out.len
+	dst.cap = out.cap
+	dst.strs = out.strs
+	dst.str_words = out.str_words
+	dst.str_cap = out.str_cap
+	dst.has_empty = out.has_empty
+	return true
+end
+
+function _vset_diff(vm: *core.VmState, dst: *CharClass, src: *CharClass): bool
+	_cc_sort_and_merge(dst)
+	_cc_sort_and_merge(src)
+	if not _vset_normalize_strs(vm, dst) then return false end
+	if not _vset_normalize_strs(vm, src) then return false end
+	// Two-pointer range subtraction: dst \ src
+	local out: CharClass
+	_vset_init(&out, dst.ci ~= 0)
+	local j: u32 = 0
+	for i in 0 ..< (dst.len as u64) do
+		local alo = dst.ranges[i].lo
+		local ahi = dst.ranges[i].hi
+		while j < src.len and src.ranges[j as u64].hi < alo do
+			j += 1
+		end
+		local k = j
+		while k < src.len and src.ranges[k as u64].lo <= ahi do
+			local blo = src.ranges[k as u64].lo
+			local bhi = src.ranges[k as u64].hi
+			if blo > alo then
+				if not _cc_add_range(vm, &out, alo, blo - 1) then
+					_vset_free(vm, &out)
+					return false
+				end
+			end
+			if bhi >= ahi then
+				alo = ahi + 1
+				break
+			end
+			alo = bhi + 1
+			k += 1
+		end
+		if alo <= ahi then
+			if not _cc_add_range(vm, &out, alo, ahi) then
+				_vset_free(vm, &out)
+				return false
+			end
+		end
+	end
+	// Two-pointer string subtraction: dst \ src
+	local pa: u32 = 0
+	local pb: u32 = 0
+	while pa < dst.str_words do
+		local sla = dst.strs[pa as u64]
+		while pb < src.str_words and _vstr_cmp(&src.strs[pb as u64], &dst.strs[pa as u64]) < 0 do
+			pb += src.strs[pb as u64] + 1
+		end
+		if pb < src.str_words and _vstr_cmp(&src.strs[pb as u64], &dst.strs[pa as u64]) == 0 then
+			pb += src.strs[pb as u64] + 1
+		else
+			if not _vset_add_str(vm, &out, &dst.strs[(pa + 1) as u64], sla, false) then
+				_vset_free(vm, &out)
+				return false
+			end
+		end
+		pa += sla + 1
+	end
+	if src.has_empty ~= 0 then out.has_empty = 0 else out.has_empty = dst.has_empty end
+	_vset_free(vm, dst)
+	dst.ranges = out.ranges
+	dst.len = out.len
+	dst.cap = out.cap
+	dst.strs = out.strs
+	dst.str_words = out.str_words
+	dst.str_cap = out.str_cap
+	dst.has_empty = out.has_empty
+	return true
+end
+
+function _v_is_syntax_char(c: u16): bool
+	return c == 0x28 or c == 0x29 or c == 0x5B or c == 0x5D or c == 0x7B or c == 0x7D or c == 0x2F or c == 0x2D or c == 0x5C or c == 0x7C
+end
+
+function _v_is_reserved_double_punct(c: u16): bool
+	return c == 0x26 or c == 0x21 or c == 0x23 or c == 0x24 or c == 0x25 or c == 0x2A or c == 0x2B or c == 0x2C or c == 0x2E or c == 0x3A or c == 0x3B or c == 0x3C or c == 0x3D or c == 0x3E or c == 0x3F or c == 0x40 or c == 0x60 or c == 0x7E or c == 0x5E
+end
+
+function _v_parse_class_char(rc: *ReCompiler): (u32, bool)
+	local pat = rc.pat
+	if rc.pos >= pat.len then
+		rc.err = 1
+		return 0, false
+	end
+	local c = core.str_code_unit(pat, rc.pos)
+	if c == 0x5C then // '\'
+		rc.pos += 1
+		local ek, ev = _parse_escape_char(rc, true)
+		if rc.err ~= 0 or ek ~= 0 then
+			rc.err = 1
+			return 0, false
+		end
+		return ev, true
+	end
+	if _v_is_syntax_char(c) then
+		rc.err = 1
+		return 0, false
+	end
+	if _v_is_reserved_double_punct(c) and rc.pos + 1 < pat.len and core.str_code_unit(pat, rc.pos + 1) == c then
+		rc.err = 1
+		return 0, false
+	end
+	local cp = _next_pat_cp(rc)
+	return cp, true
+end
+
+function _v_parse_string_disj(rc: *ReCompiler, out: *CharClass)
+	// Called right after consuming '\q'
+	local pat = rc.pat
+	local ci = (rc.flags & RE_FLAG_I) ~= 0
+	if rc.pos >= pat.len or core.str_code_unit(pat, rc.pos) ~= 0x7B then // '{'
+		rc.err = 1
+		return
+	end
+	rc.pos += 1
+	local cps: *u32 = 0 as *u32
+	local ccap: u32 = 0
+	while rc.pos < pat.len do
+		local clen: u32 = 0
+		while rc.pos < pat.len do
+			local c = core.str_code_unit(pat, rc.pos)
+			if c == 0x7C or c == 0x7D then // '|' or '}'
+				break
+			end
+			local cp, ok = _v_parse_class_char(rc)
+			if not ok then
+				core.raw_free(rc.vm, cps as *u8)
+				return
+			end
+			if clen >= ccap then
+				local ncap: u32 = 16
+				if ccap > 0 then ncap = ccap * 2 end
+				local np = core.raw_realloc(rc.vm, cps as *u8, (ccap as u64) * 4, (ncap as u64) * 4) as *u32
+				if (np as u64) == 0 then
+					core.raw_free(rc.vm, cps as *u8)
+					rc.err = 1
+					return
+				end
+				cps = np
+				ccap = ncap
+			end
+			cps[clen as u64] = cp
+			clen += 1
+		end
+		if not _vset_add_str(rc.vm, out, cps as *const u32, clen, ci) then
+			core.raw_free(rc.vm, cps as *u8)
+			rc.err = 1
+			return
+		end
+		if rc.pos >= pat.len then
+			core.raw_free(rc.vm, cps as *u8)
+			rc.err = 1
+			return
+		end
+		local sep = core.str_code_unit(pat, rc.pos)
+		rc.pos += 1
+		if sep == 0x7D then // '}'
+			core.raw_free(rc.vm, cps as *u8)
+			return
+		end
+		// sep == '|' -> continue next alternative
+	end
+	core.raw_free(rc.vm, cps as *u8)
+	rc.err = 1
+end
+
+function _v_parse_operand(rc: *ReCompiler, out: *CharClass, out_single_cp: *u32, out_is_single: *bool)
+	local pat = rc.pat
+	local ci = (rc.flags & RE_FLAG_I) ~= 0
+	out_is_single.* = false
+	out_single_cp.* = 0
+	if rc.pos >= pat.len then
+		rc.err = 1
+		return
+	end
+	local c = core.str_code_unit(pat, rc.pos)
+	if c == 0x5B then // nested '['
+		rc.pos += 1
+		_v_parse_cclass_into(rc, out)
+		return
+	end
+	if c == 0x5C then // '\'
+		rc.pos += 1
+		if rc.pos < pat.len and core.str_code_unit(pat, rc.pos) == 0x71 then // '\q'
+			rc.pos += 1
+			_v_parse_string_disj(rc, out)
+			return
+		end
+		local ek, ev = _parse_escape_char(rc, true)
+		if rc.err ~= 0 then return end
+		if ek == 0 then
+			out_single_cp.* = ev
+			out_is_single.* = true
+			local fcp = ev
+			if ci then fcp = _fold_cp(ev) end
+			if not _cc_add_range(rc.vm, out, fcp, fcp) then rc.err = 1 end
+			return
+		elseif ek == 1 then
+			// Shorthand class (\d, \D, \w, \W, \s, \S)
+			local is_neg = (ev == (ROP_CLASS_ND as u32) or ev == (ROP_CLASS_NW as u32) or ev == (ROP_CLASS_NS as u32))
+			local pos_k = ev
+			if ev == (ROP_CLASS_ND as u32) then pos_k = ROP_CLASS_D as u32
+			elseif ev == (ROP_CLASS_NW as u32) then pos_k = ROP_CLASS_W as u32
+			elseif ev == (ROP_CLASS_NS as u32) then pos_k = ROP_CLASS_S as u32
+			end
+			_add_shorthand_to_cc(rc.vm, out, pos_k)
+			if rc.vm.oom_flag ~= 0 then rc.err = 1; return end
+			if ci then
+				if not _vset_fold_ranges(rc.vm, out) then rc.err = 1; return end
+			end
+			if is_neg then
+				if not _vset_complement(rc.vm, out) then rc.err = 1; return end
+			end
+			return
+		elseif ek == 5 or ek == 6 then
+			if not _add_unicode_prop_to_cc(rc.vm, out, rc.uprop_blob, rc.uprop_len, false) then
+				rc.err = 1
+				return
+			end
+			if ci then
+				if not _vset_fold_ranges(rc.vm, out) then rc.err = 1; return end
+			end
+			if ek == 6 then
+				if not _vset_complement(rc.vm, out) then rc.err = 1; return end
+			end
+			return
+		elseif ek == 7 then
+			if not _vset_add_str_blob(rc.vm, out, rc.uprop_blob, rc.uprop_len, ci) then
+				rc.err = 1
+				return
+			end
+			return
+		else
+			rc.err = 1
+			return
+		end
+	end
+	local cp, ok = _v_parse_class_char(rc)
+	if not ok then return end
+	out_single_cp.* = cp
+	out_is_single.* = true
+	local fcp = cp
+	if ci then fcp = _fold_cp(cp) end
+	if not _cc_add_range(rc.vm, out, fcp, fcp) then rc.err = 1 end
+end
+
+function _v_parse_cclass_into(rc: *ReCompiler, out: *CharClass)
+	if rc.depth >= 128 then
+		rc.err = 1
+		return
+	end
+	rc.depth += 1
+	local pat = rc.pat
+	local ci = (rc.flags & RE_FLAG_I) ~= 0
+	local neg = false
+	if rc.pos < pat.len and core.str_code_unit(pat, rc.pos) == 0x5E then // '^'
+		neg = true
+		rc.pos += 1
+	end
+	if rc.pos < pat.len and core.str_code_unit(pat, rc.pos) == 0x5D then // empty '[]' or '[^]'
+		rc.pos += 1
+		if neg then
+			if not _vset_complement(rc.vm, out) then rc.err = 1 end
+		end
+		rc.depth -= 1
+		return
+	end
+
+	// Parse first operand (or range)
+	local first_cp: u32 = 0
+	local is_single = false
+	_v_parse_operand(rc, out, &first_cp, &is_single)
+	if rc.err ~= 0 then rc.depth -= 1; return end
+
+	local is_range = false
+	if rc.pos < pat.len and core.str_code_unit(pat, rc.pos) == 0x2D then // '-'
+		// Distinguish range '-' from subtraction '--'
+		if not (rc.pos + 1 < pat.len and core.str_code_unit(pat, rc.pos + 1) == 0x2D) then
+			if not is_single then
+				rc.err = 1
+				rc.depth -= 1
+				return
+			end
+			rc.pos += 1 // consume '-'
+			local hi_cp, ok_hi = _v_parse_class_char(rc)
+			if not ok_hi or hi_cp < first_cp then
+				rc.err = 1
+				rc.depth -= 1
+				return
+			end
+			out.len = 0
+			if not _cc_add_range(rc.vm, out, first_cp, hi_cp) then rc.err = 1; rc.depth -= 1; return end
+			if ci then
+				if not _vset_fold_ranges(rc.vm, out) then rc.err = 1; rc.depth -= 1; return end
+			end
+			is_range = true
+		end
+	end
+
+	// Check set operator: '&&' (intersection), '--' (subtraction), or union
+	if rc.pos + 1 < pat.len and core.str_code_unit(pat, rc.pos) == 0x26 and core.str_code_unit(pat, rc.pos + 1) == 0x26 then
+		// Intersection
+		if is_range then rc.err = 1; rc.depth -= 1; return end
+		while rc.pos + 1 < pat.len and core.str_code_unit(pat, rc.pos) == 0x26 and core.str_code_unit(pat, rc.pos + 1) == 0x26 do
+			rc.pos += 2
+			if rc.pos < pat.len and core.str_code_unit(pat, rc.pos) == 0x26 then
+				// Reject '&&&'
+				rc.err = 1
+				rc.depth -= 1
+				return
+			end
+			local rhs: CharClass
+			_vset_init(&rhs, ci)
+			local rcp: u32 = 0
+			local rs = false
+			_v_parse_operand(rc, &rhs, &rcp, &rs)
+			if rc.err ~= 0 then _vset_free(rc.vm, &rhs); rc.depth -= 1; return end
+			if not _vset_intersect(rc.vm, out, &rhs) then _vset_free(rc.vm, &rhs); rc.err = 1; rc.depth -= 1; return end
+			_vset_free(rc.vm, &rhs)
+		end
+		if rc.pos >= pat.len or core.str_code_unit(pat, rc.pos) ~= 0x5D then
+			rc.err = 1
+			rc.depth -= 1
+			return
+		end
+		rc.pos += 1
+	elseif rc.pos + 1 < pat.len and core.str_code_unit(pat, rc.pos) == 0x2D and core.str_code_unit(pat, rc.pos + 1) == 0x2D then
+		// Subtraction
+		if is_range then rc.err = 1; rc.depth -= 1; return end
+		while rc.pos + 1 < pat.len and core.str_code_unit(pat, rc.pos) == 0x2D and core.str_code_unit(pat, rc.pos + 1) == 0x2D do
+			rc.pos += 2
+			local rhs: CharClass
+			_vset_init(&rhs, ci)
+			local rcp: u32 = 0
+			local rs = false
+			_v_parse_operand(rc, &rhs, &rcp, &rs)
+			if rc.err ~= 0 then _vset_free(rc.vm, &rhs); rc.depth -= 1; return end
+			if not _vset_diff(rc.vm, out, &rhs) then _vset_free(rc.vm, &rhs); rc.err = 1; rc.depth -= 1; return end
+			_vset_free(rc.vm, &rhs)
+		end
+		if rc.pos >= pat.len or core.str_code_unit(pat, rc.pos) ~= 0x5D then
+			rc.err = 1
+			rc.depth -= 1
+			return
+		end
+		rc.pos += 1
+	else
+		// Union until ']'
+		while rc.pos < pat.len and core.str_code_unit(pat, rc.pos) ~= 0x5D do
+			if rc.pos + 1 < pat.len then
+				local c0 = core.str_code_unit(pat, rc.pos)
+				local c1 = core.str_code_unit(pat, rc.pos + 1)
+				if (c0 == 0x26 and c1 == 0x26) or (c0 == 0x2D and c1 == 0x2D) then
+					rc.err = 1
+					rc.depth -= 1
+					return
+				end
+			end
+			local rhs: CharClass
+			_vset_init(&rhs, ci)
+			local rcp: u32 = 0
+			local rs = false
+			_v_parse_operand(rc, &rhs, &rcp, &rs)
+			if rc.err ~= 0 then _vset_free(rc.vm, &rhs); rc.depth -= 1; return end
+			if rc.pos < pat.len and core.str_code_unit(pat, rc.pos) == 0x2D then
+				if rc.pos + 1 < pat.len and core.str_code_unit(pat, rc.pos + 1) == 0x2D then
+					// Cannot mix union with '--'
+					_vset_free(rc.vm, &rhs)
+					rc.err = 1
+					rc.depth -= 1
+					return
+				end
+				if not rs then
+					_vset_free(rc.vm, &rhs)
+					rc.err = 1
+					rc.depth -= 1
+					return
+				end
+				rc.pos += 1
+				local hi_cp, ok_hi = _v_parse_class_char(rc)
+				if not ok_hi or hi_cp < rcp then
+					_vset_free(rc.vm, &rhs)
+					rc.err = 1
+					rc.depth -= 1
+					return
+				end
+				rhs.len = 0
+				if not _cc_add_range(rc.vm, &rhs, rcp, hi_cp) then _vset_free(rc.vm, &rhs); rc.err = 1; rc.depth -= 1; return end
+				if ci then
+					if not _vset_fold_ranges(rc.vm, &rhs) then _vset_free(rc.vm, &rhs); rc.err = 1; rc.depth -= 1; return end
+				end
+			end
+			if not _vset_union(rc.vm, out, &rhs) then _vset_free(rc.vm, &rhs); rc.err = 1; rc.depth -= 1; return end
+			_vset_free(rc.vm, &rhs)
+		end
+		if rc.pos >= pat.len or core.str_code_unit(pat, rc.pos) ~= 0x5D then
+			rc.err = 1
+			rc.depth -= 1
+			return
+		end
+		rc.pos += 1
+	end
+
+	_cc_sort_and_merge(out)
+	if not _vset_normalize_strs(rc.vm, out) then
+		rc.err = 1
+		rc.depth -= 1
+		return
+	end
+	if neg then
+		if not _vset_complement(rc.vm, out) then
+			rc.err = 1
+			rc.depth -= 1
+			return
+		end
+	end
+	rc.depth -= 1
+end
+
 function _parse_cclass(rc: *ReCompiler)
 	local pat = rc.pat
 	local idx = _alloc_cclass(rc)
 	if rc.err ~= 0 then
+		return
+	end
+	if (rc.flags & RE_FLAG_V) ~= 0 then
+		local cc = &rc.re.cclasses[idx as u64]
+		cc.v_folded = 1
+		_v_parse_cclass_into(rc, cc)
+		if rc.err ~= 0 then return end
+		if cc.str_words > 0 or cc.has_empty ~= 0 then
+			_emit_u8(rc, ROP_VCLASS)
+			_emit_u32(rc, idx)
+		else
+			_emit_u8(rc, ROP_CCLASS)
+			_emit_u32(rc, idx)
+		end
 		return
 	end
 	if rc.pos < pat.len and core.str_code_unit(pat, rc.pos) == 0x5E then // '^'
@@ -1580,11 +2421,50 @@ function _compile_alt(rc: *ReCompiler)
 				if rc.err ~= 0 then
 					return
 				end
-				if not _add_unicode_prop_to_cc(rc.vm, &rc.re.cclasses[cidx as u64], rc.uprop_blob, rc.uprop_len, ek == 6) then
+				if (rc.flags & RE_FLAG_V) ~= 0 then
+					local cc = &rc.re.cclasses[cidx as u64]
+					cc.v_folded = 1
+					if not _add_unicode_prop_to_cc(rc.vm, cc, rc.uprop_blob, rc.uprop_len, false) then
+						rc.err = 1
+						return
+					end
+					if (rc.flags & RE_FLAG_I) ~= 0 then
+						if not _vset_fold_ranges(rc.vm, cc) then
+							rc.err = 1
+							return
+						end
+					end
+					if ek == 6 then
+						if not _vset_complement(rc.vm, cc) then
+							rc.err = 1
+							return
+						end
+					end
+				else
+					if not _add_unicode_prop_to_cc(rc.vm, &rc.re.cclasses[cidx as u64], rc.uprop_blob, rc.uprop_len, ek == 6) then
+						rc.err = 1
+						return
+					end
+				end
+				_emit_u8(rc, ROP_CCLASS)
+				_emit_u32(rc, cidx)
+			elseif ek == 7 then
+				local cidx = _alloc_cclass(rc)
+				if rc.err ~= 0 then
+					return
+				end
+				local cc = &rc.re.cclasses[cidx as u64]
+				cc.v_folded = 1
+				if not _vset_add_str_blob(rc.vm, cc, rc.uprop_blob, rc.uprop_len, (rc.flags & RE_FLAG_I) ~= 0) then
 					rc.err = 1
 					return
 				end
-				_emit_u8(rc, ROP_CCLASS)
+				_cc_sort_and_merge(cc)
+				if not _vset_normalize_strs(rc.vm, cc) then
+					rc.err = 1
+					return
+				end
+				_emit_u8(rc, ROP_VCLASS)
 				_emit_u32(rc, cidx)
 			end
 		elseif c == 0x28 then // '('
@@ -2266,6 +3146,13 @@ function _cc_bsearch(cc: *CharClass, target: u32): bool
 end
 
 function _cclass_matches(cc: *CharClass, cp: u32, ci: bool): bool
+	if cc.v_folded ~= 0 then
+		local qcp = cp
+		if ci then
+			qcp = _fold_cp(cp)
+		end
+		return _cc_bsearch(cc, qcp)
+	end
 	local hit = _cc_bsearch(cc, cp)
 	if not hit and ci then
 		local cf = _fold_cp(cp)
@@ -2512,6 +3399,158 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				else
 					fail = true
 				end
+			end
+		elseif op == ROP_VCLASS then
+			local cidx = _read_u32(code, pc + 1)
+			pc += 5
+			local cc_p = &re.cclasses[cidx as u64]
+			local cc_ci = cc_p.ci ~= 0
+			local ends: [64]u32
+			local mcnt: u32 = 0
+			if is_rev then
+				// Reverse mode (lookbehind): match multi-cp strings ending at spos (longest first!)
+				if cc_p.str_words > 0 and spos > 0 then
+					local last_cp, _ls = _decode_cp_prev(input, spos, true)
+					if cc_ci then last_cp = _fold_cp(last_cp) end
+					local sp: u32 = 0
+					while sp < cc_p.str_words do
+						local slen = cc_p.strs[sp as u64]
+						if cc_p.strs[(sp + slen) as u64] == last_cp then
+							local cur = spos
+							local matched_s = true
+							local k: i64 = (slen as i64) - 1
+							while k >= 0 do
+								if cur == 0 then matched_s = false; break end
+								local dcp, dstep = _decode_cp_prev(input, cur, true)
+								if cc_ci then dcp = _fold_cp(dcp) end
+								if dcp ~= cc_p.strs[(sp + 1 + (k as u32)) as u64] then
+									matched_s = false
+									break
+								end
+								cur -= dstep
+								k -= 1
+							end
+							if matched_s then
+								if mcnt == 0 or ends[(mcnt - 1) as u64] ~= cur then
+									if mcnt < 64 then
+										ends[mcnt as u64] = cur
+										mcnt += 1
+									end
+								end
+							end
+						end
+						sp += slen + 1
+					end
+				end
+				if cc_p.len > 0 and spos > 0 then
+					local cp, step = _decode_cp_prev(input, spos, true)
+					if _cclass_matches(cc_p, cp, cc_ci) then
+						local ep = spos - step
+						if mcnt == 0 or ends[(mcnt - 1) as u64] ~= ep then
+							if mcnt < 64 then
+								ends[mcnt as u64] = ep
+								mcnt += 1
+							end
+						end
+					end
+				end
+				if cc_p.has_empty ~= 0 then
+					if mcnt == 0 or ends[(mcnt - 1) as u64] ~= spos then
+						if mcnt < 64 then
+							ends[mcnt as u64] = spos
+							mcnt += 1
+						end
+					end
+				end
+			else
+				// Forward mode: match multi-cp strings starting at spos (longest first!)
+				if cc_p.str_words > 0 and spos < input.len then
+					local first_cp, _fs = _decode_cp(input, spos, true)
+					if cc_ci then first_cp = _fold_cp(first_cp) end
+					local sp: u32 = 0
+					while sp < cc_p.str_words do
+						local slen = cc_p.strs[sp as u64]
+						if cc_p.strs[(sp + 1) as u64] == first_cp then
+							local cur = spos
+							local matched_s = true
+							for k in 0 ..< (slen as u64) do
+								if cur >= input.len then matched_s = false; break end
+								local dcp, dstep = _decode_cp(input, cur, true)
+								if cc_ci then dcp = _fold_cp(dcp) end
+								if dcp ~= cc_p.strs[(sp + 1) as u64 + k] then
+									matched_s = false
+									break
+								end
+								cur += dstep
+							end
+							if matched_s then
+								if mcnt == 0 or ends[(mcnt - 1) as u64] ~= cur then
+									if mcnt < 64 then
+										ends[mcnt as u64] = cur
+										mcnt += 1
+									end
+								end
+							end
+						end
+						sp += slen + 1
+					end
+				end
+				if cc_p.len > 0 and spos < input.len then
+					local cp, step = _decode_cp(input, spos, true)
+					if _cclass_matches(cc_p, cp, cc_ci) then
+						local ep = spos + step
+						if mcnt == 0 or ends[(mcnt - 1) as u64] ~= ep then
+							if mcnt < 64 then
+								ends[mcnt as u64] = ep
+								mcnt += 1
+							end
+						end
+					end
+				end
+				if cc_p.has_empty ~= 0 then
+					if mcnt == 0 or ends[(mcnt - 1) as u64] ~= spos then
+						if mcnt < 64 then
+							ends[mcnt as u64] = spos
+							mcnt += 1
+						end
+					end
+				end
+			end
+			if mcnt == 0 then
+				fail = true
+			else
+				// Push shorter alternatives onto backtrack stack (shortest pushed first so longest-remaining pops first!)
+				local ai: i64 = (mcnt as i64) - 1
+				while ai >= 1 do
+					if bt_len >= bt_cap then
+						local ncap = bt_cap * 2
+						local np = core.raw_realloc(vm, bt as *u8, (bt_cap as u64) * (sizeof(BtFrame) as u64), (ncap as u64) * (sizeof(BtFrame) as u64))
+						if (np as u64) == 0 then aborted = true; break end
+						bt = np as *BtFrame
+						bt_cap = ncap
+					end
+					local csnap = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
+					if (csnap as u64) == 0 then aborted = true; break end
+					mem.copy(csnap as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
+					local lsnap = 0 as *i32
+					if nloops > 0 then
+						lsnap = core.raw_alloc(vm, (nloops as u64) * 4) as *i32
+						if (lsnap as u64) == 0 then
+							core.raw_free(vm, csnap as *u8)
+							aborted = true
+							break
+						end
+						mem.copy(lsnap as *u8, loop_arr as *const u8, ((nloops as u64) * 4) as usize)
+					end
+					bt[bt_len as u64].pc = pc
+					bt[bt_len as u64].str_pos = ends[ai as u64]
+					bt[bt_len as u64].cap_snap = csnap
+					bt[bt_len as u64].loop_pos = lsnap
+					bt_len += 1
+					ai -= 1
+				end
+				if aborted then break end
+				spos = ends[0]
 			end
 		elseif op == ROP_CLASS_D or op == ROP_CLASS_ND then
 			pc += 1
@@ -3182,6 +4221,14 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 
 	local is_u = (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0
 	local pos = start_idx
+	// Per ECMA-262 RegExpBuiltinExec: in fullUnicode (/u or /v) mode, if lastIndex is mid-surrogate pair, back up to lead surrogate
+	if is_u and pos > 0 and pos < input.len then
+		local c_cur = core.str_code_unit(input, pos)
+		local c_prev = core.str_code_unit(input, pos - 1)
+		if c_cur >= 0xDC00 and c_cur <= 0xDFFF and c_prev >= 0xD800 and c_prev <= 0xDBFF then
+			pos -= 1
+		end
+	end
 	while pos <= input.len do
 		if vm.fuel_limit ~= 0 then
 			vm.fuel_used += 1

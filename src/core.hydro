@@ -683,6 +683,10 @@ export const MOD_EVALUATING: u32 = 3
 export const MOD_EVALUATED:  u32 = 4
 export const MOD_ERRORED:    u32 = 5
 
+export const MOD_TYPE_JS:    u32 = 0
+export const MOD_TYPE_JSON:  u32 = 1
+export const MOD_TYPE_BAD:   u32 = 2
+
 export struct ModLocalExp
 	exp_name: *JsString
 	loc_name: *JsString
@@ -693,15 +697,26 @@ export struct ModIndirectExp
 	exp_name: *JsString
 	mod_spec: *JsString
 	imp_name: *JsString // null => namespace (`export * as ns from ...`)
+	mod_type: u32
+	pad:      u32
 end
-const assert(sizeof(ModIndirectExp) == 24)
+const assert(sizeof(ModIndirectExp) == 32)
 
 export struct ModImportEntry
 	loc_name: *JsString // null => side-effect (`import "..."`)
 	mod_spec: *JsString
 	imp_name: *JsString // null => namespace (`import * as ns from "..."`)
+	mod_type: u32
+	pad:      u32
 end
-const assert(sizeof(ModImportEntry) == 24)
+const assert(sizeof(ModImportEntry) == 32)
+
+export struct ModStarExp
+	mod_spec: *JsString
+	mod_type: u32
+	pad:      u32
+end
+const assert(sizeof(ModStarExp) == 16)
 
 export struct ModResolvedExp
 	exp_name:   *JsString
@@ -729,7 +744,7 @@ export struct JsModuleData
 	ind_exps:       *ModIndirectExp
 	ind_exp_len:    u32
 	ind_exp_cap:    u32
-	star_exps:      **JsString
+	star_exps:      *ModStarExp
 	star_exp_len:   u32
 	star_exp_cap:   u32
 	imports:        *ModImportEntry
@@ -1493,14 +1508,18 @@ end
 
 // Mirror of regex.CharClass & regex.JsRegExpData for GC tracing/freeing without circular import
 struct _ReCharClass
-	ranges:  *u8
-	len:     u32
-	cap:     u32
-	negated: u8
-	pad0:    u8
-	pad1:    u16
+	ranges:    *u8
+	strs:      *u8
+	len:       u32
+	cap:       u32
+	str_words: u32
+	str_cap:   u32
+	negated:   u8
+	ci:        u8
+	has_empty: u8
+	v_folded:  u8
 end
-const assert(sizeof(_ReCharClass) == 24)
+const assert(sizeof(_ReCharClass) == 40)
 
 struct _ReData
 	gc:              GcHeader
@@ -1731,7 +1750,7 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		end
 		if (md.star_exps as u64) ~= 0 then
 			for i in 0 ..< (md.star_exp_len as u64) do
-				_gc_mark_obj(vm, md.star_exps[i] as *GcHeader)
+				_gc_mark_obj(vm, md.star_exps[i].mod_spec as *GcHeader)
 			end
 		end
 		if (md.imports as u64) ~= 0 then
@@ -2445,6 +2464,7 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		if (re.cclasses as u64) ~= 0 then
 			for i in 0 ..< (re.cclass_len as u64) do
 				raw_free(vm, re.cclasses[i].ranges)
+				raw_free(vm, re.cclasses[i].strs)
 			end
 			raw_free(vm, re.cclasses as *u8)
 		end
