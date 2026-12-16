@@ -1130,6 +1130,75 @@ def build_tz_rules_and_names(canon_tzs: list[str]):
     return tz_posix, tz_names
 
 
+def build_tz_transitions(canon_tzs: list[str]) -> bytes:
+    """Pack freestanding TZif v2/v3 historical transitions for all canonical IANA zones.
+
+    Layout (parallel to INTL_TBL_TIMEZONES):
+      +0: u32 zone_count
+      +4: u32 trans_byte_off (8-byte aligned offset to transitions array)
+      +8: zone_count * 12B records: (init_off: i32, first_idx: u32, trans_cnt: u32)
+      +trans_byte_off: total_trans * 8B packed u64 entries:
+          high 40 bits (signed): trans_sec (i40, +-17,400 years)
+          low  24 bits (signed): off_sec   (i24, exact UTC offset in seconds)
+    """
+    tzdir = "/usr/share/zoneinfo"
+    zone_recs = []
+    all_trans = []
+
+    for tz in canon_tzs:
+        init_off = 0
+        trans = []
+        p = os.path.join(tzdir, tz)
+        if os.path.isfile(p):
+            try:
+                with open(p, "rb") as f:
+                    d = f.read()
+                if len(d) >= 44 and d[:4] == b"TZif":
+                    ver = chr(d[4])
+                    isut, isstd, leap, tcnt, typecnt, charcnt = struct.unpack(">6I", d[20:44])
+                    off = 44 + tcnt * 4 + tcnt + typecnt * 6 + charcnt + leap * 8 + isstd + isut
+                    if ver in ("2", "3", "4") and off + 44 <= len(d) and d[off:off + 4] == b"TZif":
+                        isut, isstd, leap, tcnt, typecnt, charcnt = struct.unpack(">6I", d[off + 20:off + 44])
+                        q = off + 44
+                        times = struct.unpack(f">{tcnt}q", d[q:q + tcnt * 8])
+                        q += tcnt * 8
+                        tidxs = d[q:q + tcnt]
+                        q += tcnt
+                        types = []
+                        for i in range(typecnt):
+                            utoff, _dst, _idx = struct.unpack(">iBB", d[q + i * 6:q + i * 6 + 6])
+                            types.append(utoff)
+                        if types:
+                            init_off = types[0]
+                        prev_off = init_off
+                        for t, ti in zip(times, tidxs):
+                            o = types[ti]
+                            if o != prev_off:
+                                assert -(1 << 39) <= t < (1 << 39), f"trans_sec out of i40 range: {t}"
+                                assert -(1 << 23) <= o < (1 << 23), f"off_sec out of i24 range: {o}"
+                                trans.append((t, o))
+                                prev_off = o
+            except OSError:
+                pass
+        first_idx = len(all_trans)
+        for t, o in trans:
+            packed = ((t & 0xFFFFFFFFFF) << 24) | (o & 0xFFFFFF)
+            all_trans.append(packed)
+        zone_recs.append((init_off, first_idx, len(trans)))
+
+    dir_end = 8 + len(zone_recs) * 12
+    trans_byte_off = (dir_end + 7) & ~7
+    out = bytearray()
+    out.extend(struct.pack("<II", len(zone_recs), trans_byte_off))
+    for init_off, first_idx, cnt in zone_recs:
+        out.extend(struct.pack("<iII", init_off, first_idx, cnt))
+    while len(out) < trans_byte_off:
+        out.append(0)
+    for packed in all_trans:
+        out.extend(struct.pack("<Q", packed))
+    return bytes(out)
+
+
 def build_num_and_curr_tables(currencies: list[str]):
     num_syms = {}
     for loc in FMT_LOCALES:
@@ -1493,6 +1562,7 @@ def main():
 
     tz_proper = build_tz_proper_names()
     tz_posix, tz_names = build_tz_rules_and_names(canon_tzs)
+    tz_trans = build_tz_transitions(canon_tzs)
     num_syms, curr_syms, compact_fmt = build_num_and_curr_tables(currencies)
     unit_pat = build_unit_patterns()
     list_pat = build_list_patterns()
@@ -1544,6 +1614,7 @@ def main():
         (41, "INTL_TBL_RELTIME_PAT", pack_str_map(rt_pat)),
         (42, "INTL_TBL_DT_NAMES", pack_str_map(dt_names)),
         (43, "INTL_TBL_TZ_PROPER", pack_str_map(tz_proper)),
+        (44, "INTL_TBL_TZ_TRANS", tz_trans),
     ]
 
     # Concatenate all tables into one contiguous 4-byte-aligned blob + an index table [off: u32, len: u32]

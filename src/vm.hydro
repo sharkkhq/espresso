@@ -23,6 +23,7 @@ import "espresso/builtin_intl.asm" as bintl
 import "espresso/builtin_intl_fmt.asm" as bintlf
 import "espresso/builtin_temporal_core.asm" as btcore
 import "espresso/builtin_temporal_cal.asm" as btcal
+import "espresso/builtin_temporal_zdt.asm" as btzdt
 import "std/mem.asm" as mem
 
 // ---- Completion Kinds ----
@@ -1093,6 +1094,8 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		return btcore.dispatch_builtin_temporal_core(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid >= 1200 and nid < 1350 then
 		return btcal.dispatch_builtin_temporal_cal(vm, nid, this_val, argv, argc, is_ctor)
+	elseif nid >= 1350 and nid < 1450 then
+		return btzdt.dispatch_builtin_temporal_zdt(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid == NAT_GEN_NEXT or nid == NAT_GEN_RETURN or nid == NAT_GEN_THROW then
 		local arg0 = core.VAL_UNDEFINED
 		if argc > 0 then arg0 = argv[0] end
@@ -8631,6 +8634,7 @@ function _vm_init_current_realm(vm: *core.VmState, install_web: bool)
 	bintlf.init_builtin_intl_fmt(vm)
 	btcore.init_builtin_temporal_core(vm)
 	btcal.init_builtin_temporal_cal(vm)
+	btzdt.init_builtin_temporal_zdt(vm)
 
 	core.gc_root_restore(vm, mark)
 end

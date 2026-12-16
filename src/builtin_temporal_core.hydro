@@ -73,15 +73,17 @@ export const NAT_NOW_PT_ISO:             u32 = 1153
 export const NAT_NOW_PDT_ISO:            u32 = 1154
 export const NAT_NOW_ZDT_ISO:            u32 = 1155
 
-// Minimal Temporal.ZonedDateTime (1160..1167)
-export const NAT_ZDT_CTOR:               u32 = 1160
-export const NAT_ZDT_GET_EPOCH_NS:       u32 = 1161
-export const NAT_ZDT_GET_EPOCH_MS:       u32 = 1162
-export const NAT_ZDT_GET_TZ_ID:          u32 = 1163
-export const NAT_ZDT_GET_CAL_ID:         u32 = 1164
-export const NAT_ZDT_TO_INSTANT:         u32 = 1165
-export const NAT_ZDT_TO_STRING:          u32 = 1166
-export const NAT_ZDT_VALUE_OF:           u32 = 1167
+// Minimal ZDT native IDs removed — full Temporal.ZonedDateTime lives in builtin_temporal_zdt.hydro (1350..1449)
+
+export const DISAMBIG_COMPATIBLE: u32 = 0
+export const DISAMBIG_EARLIER:    u32 = 1
+export const DISAMBIG_LATER:      u32 = 2
+export const DISAMBIG_REJECT:     u32 = 3
+
+export const OFFOPT_REJECT:       u32 = 0
+export const OFFOPT_PREFER:       u32 = 1
+export const OFFOPT_USE:          u32 = 2
+export const OFFOPT_IGNORE:       u32 = 3
 
 // ---- Shared Temporal Constants ----
 export const UNIT_NONE:        u32 = 0
@@ -1024,6 +1026,71 @@ export function get_cal_name_opt(vm: *core.VmState, opts: *core.JsObject): (u32,
 	return 0, false
 end
 
+export function get_disambig_opt(vm: *core.VmState, opts: *core.JsObject): (u32, bool)
+	local v = temp_get_prop(vm, opts, "disambiguation")
+	if v == core.VAL_EXCEPTION then return 0, false end
+	if v == core.VAL_UNDEFINED then return DISAMBIG_COMPATIBLE, true end
+	local s = obj.val_to_string(vm, v)
+	if (s as u64) == 0 then return 0, false end
+	local buf: [16]u8
+	local blen, ok = str_to_ascii_temporal(s, &buf[0], 16)
+	if not ok then obj.throw_range_error(vm, "Invalid disambiguation option"); return 0, false end
+	if _eq_cstr(&buf[0], blen, "compatible") then return DISAMBIG_COMPATIBLE, true end
+	if _eq_cstr(&buf[0], blen, "earlier") then return DISAMBIG_EARLIER, true end
+	if _eq_cstr(&buf[0], blen, "later") then return DISAMBIG_LATER, true end
+	if _eq_cstr(&buf[0], blen, "reject") then return DISAMBIG_REJECT, true end
+	obj.throw_range_error(vm, "Invalid disambiguation option")
+	return 0, false
+end
+
+export function get_offset_opt(vm: *core.VmState, opts: *core.JsObject, def: u32): (u32, bool)
+	local v = temp_get_prop(vm, opts, "offset")
+	if v == core.VAL_EXCEPTION then return 0, false end
+	if v == core.VAL_UNDEFINED then return def, true end
+	local s = obj.val_to_string(vm, v)
+	if (s as u64) == 0 then return 0, false end
+	local buf: [16]u8
+	local blen, ok = str_to_ascii_temporal(s, &buf[0], 16)
+	if not ok then obj.throw_range_error(vm, "Invalid offset option"); return 0, false end
+	if _eq_cstr(&buf[0], blen, "reject") then return OFFOPT_REJECT, true end
+	if _eq_cstr(&buf[0], blen, "prefer") then return OFFOPT_PREFER, true end
+	if _eq_cstr(&buf[0], blen, "use") then return OFFOPT_USE, true end
+	if _eq_cstr(&buf[0], blen, "ignore") then return OFFOPT_IGNORE, true end
+	obj.throw_range_error(vm, "Invalid offset option")
+	return 0, false
+end
+
+export function get_tz_name_opt(vm: *core.VmState, opts: *core.JsObject): (u32, bool)
+	local v = temp_get_prop(vm, opts, "timeZoneName")
+	if v == core.VAL_EXCEPTION then return 0, false end
+	if v == core.VAL_UNDEFINED then return 0, true end
+	local s = obj.val_to_string(vm, v)
+	if (s as u64) == 0 then return 0, false end
+	local buf: [16]u8
+	local blen, ok = str_to_ascii_temporal(s, &buf[0], 16)
+	if not ok then obj.throw_range_error(vm, "Invalid timeZoneName option"); return 0, false end
+	if _eq_cstr(&buf[0], blen, "auto") then return 0, true end
+	if _eq_cstr(&buf[0], blen, "never") then return 1, true end
+	if _eq_cstr(&buf[0], blen, "critical") then return 2, true end
+	obj.throw_range_error(vm, "Invalid timeZoneName option")
+	return 0, false
+end
+
+export function get_offset_name_opt(vm: *core.VmState, opts: *core.JsObject): (u32, bool)
+	local v = temp_get_prop(vm, opts, "offset")
+	if v == core.VAL_EXCEPTION then return 0, false end
+	if v == core.VAL_UNDEFINED then return 0, true end
+	local s = obj.val_to_string(vm, v)
+	if (s as u64) == 0 then return 0, false end
+	local buf: [16]u8
+	local blen, ok = str_to_ascii_temporal(s, &buf[0], 16)
+	if not ok then obj.throw_range_error(vm, "Invalid offset option"); return 0, false end
+	if _eq_cstr(&buf[0], blen, "auto") then return 0, true end
+	if _eq_cstr(&buf[0], blen, "never") then return 1, true end
+	obj.throw_range_error(vm, "Invalid offset option")
+	return 0, false
+end
+
 function _cmp_bytes_ci(a: *const u8, alen: u32, b: *const u8, blen: u32): i32
 	local m = alen
 	if blen < m then m = blen end
@@ -1196,14 +1263,60 @@ function _parse_offset(buf: *const u8, len: u32, pos: u32, allow_submin: bool, o
 	return p, true
 end
 
-function _format_offset_hhmm(dst: *u8, offset_ns: i64): u32
+export function parse_offset_str(buf: *const u8, len: u32, allow_submin: bool, out_ns: *i64, out_has_sec: *u32): bool
+	local p, ok = _parse_offset(buf, len, 0, allow_submin, out_ns, out_has_sec)
+	return ok and p == len
+end
+
+export function fmt_offset_exact(dst: *u8, offset_ns: i64): u32
 	local v = offset_ns
 	local neg = false
 	if v < 0 then
 		neg = true
 		v = 0 - v
 	end
-	local total_min = v / (NS_PER_MIN as i64)
+	local sub_sec = v % 1000000000
+	local tot_sec = v / 1000000000
+	local sec = (tot_sec % 60) as u32
+	local tot_min = tot_sec / 60
+	local mm = (tot_min % 60) as u32
+	local hh = (tot_min / 60) as u32
+	if neg then dst[0] = 45 else dst[0] = 43 end
+	dst[1] = (48 + (hh / 10)) as u8
+	dst[2] = (48 + (hh % 10)) as u8
+	dst[3] = 58
+	dst[4] = (48 + (mm / 10)) as u8
+	dst[5] = (48 + (mm % 10)) as u8
+	if sec == 0 and sub_sec == 0 then return 6 end
+	dst[6] = 58
+	dst[7] = (48 + (sec / 10)) as u8
+	dst[8] = (48 + (sec % 10)) as u8
+	if sub_sec == 0 then return 9 end
+	dst[9] = 46
+	local frac: [9]u8
+	local f = sub_sec
+	local k: i32 = 8
+	while k >= 0 do
+		frac[k as u64] = (48 + (f % 10)) as u8
+		f = f / 10
+		k -= 1
+	end
+	local flen: u32 = 9
+	while flen > 1 and frac[(flen - 1) as u64] == 48 do flen -= 1 end
+	for i in 0 ..< (flen as u64) do dst[(10 as u64) + i] = frac[i] end
+	return 10 + flen
+end
+
+function _format_offset_hhmm(dst: *u8, offset_ns: i64): u32
+	// Round offset_ns to nearest minute (half-expand) for ±HH:MM format
+	local v = offset_ns
+	local neg = false
+	if v < 0 then
+		neg = true
+		v = 0 - v
+	end
+	local total_min = (v + 30000000000) / (NS_PER_MIN as i64)
+	if total_min == 0 then neg = false end
 	local hh = (total_min / 60) as u32
 	local mm = (total_min % 60) as u32
 	if neg then dst[0] = 45 else dst[0] = 43 end
@@ -1234,34 +1347,17 @@ export function canon_timezone_id_buf(vm: *core.VmState, buf: *const u8, len: u3
 		local flen = _format_offset_hhmm(&fbuf[0], ons)
 		return core.str_new_latin1(vm, &fbuf[0], flen), true
 	end
-	if _eq_cstr_ci(buf, len, "UTC") or _eq_cstr_ci(buf, len, "Etc/UTC") or _eq_cstr_ci(buf, len, "Etc/GMT") or _eq_cstr_ci(buf, len, "GMT") or _eq_cstr_ci(buf, len, "Etc/GMT+0") or _eq_cstr_ci(buf, len, "Etc/GMT-0") or _eq_cstr_ci(buf, len, "Etc/GMT0") or _eq_cstr_ci(buf, len, "Etc/Universal") or _eq_cstr_ci(buf, len, "Etc/Zulu") or _eq_cstr_ci(buf, len, "Universal") or _eq_cstr_ci(buf, len, "Zulu") or _eq_cstr_ci(buf, len, "GMT+0") or _eq_cstr_ci(buf, len, "GMT-0") or _eq_cstr_ci(buf, len, "GMT0") or _eq_cstr_ci(buf, len, "Greenwich") or _eq_cstr_ci(buf, len, "UCT") or _eq_cstr_ci(buf, len, "Etc/UCT") or _eq_cstr_ci(buf, len, "Etc/Greenwich") then
+	// Preserve proper-cased IANA identifier (both primary zones and links per ES2026 GetAvailableNamedTimeZoneIdentifier)
+	local pp, plen = _intl_alias_find(idata.INTL_TBL_TZ_PROPER, buf, len)
+	if (pp as u64) ~= 0 then
 		offset_out[0] = 0
-		// Preserve canonical casing for UTC vs Etc/UTC
-		if _eq_cstr_ci(buf, len, "UTC") then
-			return core.str_intern_cstr(vm, "UTC"), true
-		end
-		// Check if in INTL_TBL_TIMEZONES / INTL_TBL_TZ_PROPER
-		local tp, tlen = _intl_tbl_has(idata.INTL_TBL_TIMEZONES, buf, len)
-		if (tp as u64) ~= 0 then
-			return core.str_new_latin1(vm, tp, tlen), true
-		end
-		local ap, alen = _intl_alias_find(idata.INTL_TBL_TZ_ALIASES, buf, len)
-		if (ap as u64) ~= 0 then
-			return core.str_new_latin1(vm, ap, alen), true
-		end
-		return core.str_intern_cstr(vm, "UTC"), true
+		return core.str_new_latin1(vm, pp, plen), true
 	end
-	// Check INTL_TBL_TIMEZONES
+	// Fallback: check INTL_TBL_TIMEZONES directly
 	local tp, tlen = _intl_tbl_has(idata.INTL_TBL_TIMEZONES, buf, len)
 	if (tp as u64) ~= 0 then
 		offset_out[0] = 0
 		return core.str_new_latin1(vm, tp, tlen), true
-	end
-	// Check INTL_TBL_TZ_ALIASES
-	local ap, alen = _intl_alias_find(idata.INTL_TBL_TZ_ALIASES, buf, len)
-	if (ap as u64) ~= 0 then
-		offset_out[0] = 0
-		return core.str_new_latin1(vm, ap, alen), true
 	end
 	obj.throw_range_error(vm, "Unknown timeZone identifier")
 	return 0 as *core.JsString, false
@@ -1327,6 +1423,658 @@ export function to_timezone_id(vm: *core.VmState, v: u64, offset_out: *i64): (*c
 	end
 	obj.throw_range_error(vm, "Invalid timeZone string")
 	return 0 as *core.JsString, false
+end
+
+// ============================================================================
+// 3b. Freestanding IANA TZif Historical + POSIX TZ Lookup Engine
+// ============================================================================
+
+function _tz_u64_le(p: *const u8, off: u64): u64
+	local lo = _u32_le(p, off) as u64
+	local hi = _u32_le(p, off + 4) as u64
+	return lo | (hi << 32)
+end
+
+function _tz_find_canon_idx(buf: *const u8, len: u32, canon_ptr_out: **const u8, canon_len_out: *u32): i32
+	// Resolve alias first
+	local cname = buf
+	local clen = len
+	local ap, alen = _intl_alias_find(idata.INTL_TBL_TZ_ALIASES, buf, len)
+	if (ap as u64) ~= 0 and alen > 0 then
+		cname = ap
+		clen = alen
+	end
+	local base, tlen = idata.intl_get_table(idata.INTL_TBL_TIMEZONES)
+	if (base as u64) == 0 or tlen < 2 then return -1 end
+	local cnt = _u16_le(base, 0)
+	for i in 0 ..< (cnt as u64) do
+		local off = _u32_le(base, 2 + i * 4) as u64
+		local elen = base[off] as u32
+		if elen == clen then
+			local ep = &base[off + 1]
+			if _cmp_bytes_ci(cname, clen, ep, elen) == 0 then
+				canon_ptr_out[0] = ep
+				canon_len_out[0] = elen
+				return i as i32
+			end
+		end
+	end
+	return -1
+end
+
+export function tz_ids_equal(a: *core.JsString, b: *core.JsString): bool
+	local ba: [64]u8
+	local bb: [64]u8
+	local la, oka = str_to_ascii_temporal(a, &ba[0], 64)
+	local lb, okb = str_to_ascii_temporal(b, &bb[0], 64)
+	if not oka or not okb then return false end
+	local a_off = (la > 0 and (ba[0] == 43 or ba[0] == 45 or ba[0] == 0x1F))
+	local b_off = (lb > 0 and (bb[0] == 43 or bb[0] == 45 or bb[0] == 0x1F))
+	if a_off ~= b_off then return false end
+	if a_off then
+		local oa: i64 = 0; local ob: i64 = 0; local hs: u32 = 0
+		if not parse_offset_str(&ba[0], la, false, &oa, &hs) then return false end
+		if not parse_offset_str(&bb[0], lb, false, &ob, &hs) then return false end
+		return oa == ob
+	end
+	local pa: *const u8 = 0 as *const u8; local na: u32 = 0
+	local pb: *const u8 = 0 as *const u8; local nb: u32 = 0
+	local ia = _tz_find_canon_idx(&ba[0], la, &pa, &na)
+	local ib = _tz_find_canon_idx(&bb[0], lb, &pb, &nb)
+	if ia >= 0 and ib >= 0 then return ia == ib end
+	return _cmp_bytes_ci(&ba[0], la, &bb[0], lb) == 0
+end
+
+function _tz_posix_skip_name(p: *const u8, pos_in: u32, len: u32): u32
+	local pos = pos_in
+	if pos < len and p[pos as u64] == 60 then // '<...>'
+		pos += 1
+		while pos < len and p[pos as u64] ~= 62 do pos += 1 end
+		if pos < len then pos += 1 end
+		return pos
+	end
+	while pos < len and _is_alpha(p[pos as u64]) do pos += 1 end
+	return pos
+end
+
+function _tz_posix_parse_off(p: *const u8, pos_in: u32, len: u32, out_pos: *u32): (i64, bool)
+	local pos = pos_in
+	if pos >= len then out_pos[0] = pos; return 0, false end
+	local sign: i64 = 1 // POSIX + means West (negative UTC offset)
+	if p[pos as u64] == 45 then sign = -1; pos += 1
+	elseif p[pos as u64] == 43 then sign = 1; pos += 1 end
+	if pos >= len or not _is_digit(p[pos as u64]) then out_pos[0] = pos; return 0, false end
+	local hh: i64 = 0
+	while pos < len and _is_digit(p[pos as u64]) do hh = hh * 10 + ((p[pos as u64] - 48) as i64); pos += 1 end
+	local mm: i64 = 0
+	local ss: i64 = 0
+	if pos < len and p[pos as u64] == 58 then
+		pos += 1
+		while pos < len and _is_digit(p[pos as u64]) do mm = mm * 10 + ((p[pos as u64] - 48) as i64); pos += 1 end
+		if pos < len and p[pos as u64] == 58 then
+			pos += 1
+			while pos < len and _is_digit(p[pos as u64]) do ss = ss * 10 + ((p[pos as u64] - 48) as i64); pos += 1 end
+		end
+	end
+	out_pos[0] = pos
+	return -sign * (hh * 3600 + mm * 60 + ss), true
+end
+
+// Parse POSIX TZ rule `Mm.w.d[/time]` | `Jn[/time]` | `n[/time]` -> epoch-aligned local seconds for `year`
+function _tz_posix_eval_rule(p: *const u8, pos_in: u32, len: u32, year: i64, out_pos: *u32): (i64, bool)
+	local pos = pos_in
+	if pos >= len then out_pos[0] = pos; return 0, false end
+	local doy: i64 = 0
+	local c = p[pos as u64]
+	if c == 77 then // 'M'
+		pos += 1
+		local m: i32 = 0
+		while pos < len and _is_digit(p[pos as u64]) do m = m * 10 + ((p[pos as u64] - 48) as i32); pos += 1 end
+		if pos >= len or p[pos as u64] ~= 46 then out_pos[0] = pos; return 0, false end
+		pos += 1
+		local w: i32 = 0
+		while pos < len and _is_digit(p[pos as u64]) do w = w * 10 + ((p[pos as u64] - 48) as i32); pos += 1 end
+		if pos >= len or p[pos as u64] ~= 46 then out_pos[0] = pos; return 0, false end
+		pos += 1
+		local dow: i32 = 0
+		while pos < len and _is_digit(p[pos as u64]) do dow = dow * 10 + ((p[pos as u64] - 48) as i32); pos += 1 end
+		if m < 1 or m > 12 or w < 1 or w > 5 or dow < 0 or dow > 6 then out_pos[0] = pos; return 0, false end
+		local mdoy: i64 = 0
+		for mi in 0 ..< ((m - 1) as u64) do mdoy += dt.days_in_month(year, mi as i32) as i64 end
+		local yday0 = dt.day_from_year(year)
+		local m1_day = yday0 + mdoy
+		local wd = ((m1_day + 4) % 7 + 7) % 7
+		local diff = ((dow as i64) - wd + 7) % 7
+		local dom = 1 + diff + ((w - 1) as i64) * 7
+		local dim = dt.days_in_month(year, m - 1) as i64
+		if dom > dim then dom -= 7 end
+		doy = mdoy + dom - 1
+	elseif c == 74 then // 'J' (1..365, ignoring Feb 29)
+		pos += 1
+		local j: i64 = 0
+		while pos < len and _is_digit(p[pos as u64]) do j = j * 10 + ((p[pos as u64] - 48) as i64); pos += 1 end
+		if j < 1 or j > 365 then out_pos[0] = pos; return 0, false end
+		doy = j - 1
+		if dt.is_leap_year(year) and j >= 60 then doy += 1 end
+	elseif _is_digit(c) then // 0..365
+		local n: i64 = 0
+		while pos < len and _is_digit(p[pos as u64]) do n = n * 10 + ((p[pos as u64] - 48) as i64); pos += 1 end
+		doy = n
+	else
+		out_pos[0] = pos; return 0, false
+	end
+	local tsec: i64 = 7200 // default 02:00:00
+	if pos < len and p[pos as u64] == 47 then // '/'
+		pos += 1
+		local tsign: i64 = 1
+		if pos < len and p[pos as u64] == 45 then tsign = -1; pos += 1
+		elseif pos < len and p[pos as u64] == 43 then pos += 1 end
+		local th: i64 = 0; local tm: i64 = 0; local ts: i64 = 0
+		while pos < len and _is_digit(p[pos as u64]) do th = th * 10 + ((p[pos as u64] - 48) as i64); pos += 1 end
+		if pos < len and p[pos as u64] == 58 then
+			pos += 1
+			while pos < len and _is_digit(p[pos as u64]) do tm = tm * 10 + ((p[pos as u64] - 48) as i64); pos += 1 end
+			if pos < len and p[pos as u64] == 58 then
+				pos += 1
+				while pos < len and _is_digit(p[pos as u64]) do ts = ts * 10 + ((p[pos as u64] - 48) as i64); pos += 1 end
+			end
+		end
+		tsec = tsign * (th * 3600 + tm * 60 + ts)
+	end
+	out_pos[0] = pos
+	local yday0 = dt.day_from_year(year)
+	return (yday0 + doy) * 86400 + tsec, true
+end
+
+// Parse POSIX TZ string for recurring DST rule: returns true if recurring DST exists (std_off != dst_off and 2 rules)
+function _tz_posix_parse(pz: *const u8, pzn: u32, std_out: *i64, dst_out: *i64, r1_out: *u32, r2_out: *u32): bool
+	if (pz as u64) == 0 or pzn == 0 then return false end
+	local pos = _tz_posix_skip_name(pz, 0, pzn)
+	local pos2: u32 = 0
+	local std_off, ok1 = _tz_posix_parse_off(pz, pos, pzn, &pos2)
+	if not ok1 then return false end
+	std_out[0] = std_off
+	if pos2 >= pzn then return false end
+	local pos3 = _tz_posix_skip_name(pz, pos2, pzn)
+	local dst_off = std_off + 3600
+	if pos3 < pzn and pz[pos3 as u64] ~= 44 then
+		local pos4: u32 = 0
+		local doff, ok2 = _tz_posix_parse_off(pz, pos3, pzn, &pos4)
+		if ok2 then dst_off = doff; pos3 = pos4 end
+	end
+	if pos3 >= pzn or pz[pos3 as u64] ~= 44 then return false end
+	if dst_off == std_off then return false end
+	local r1_pos = pos3 + 1
+	// Find second comma
+	local c2 = r1_pos
+	while c2 < pzn and pz[c2 as u64] ~= 44 do c2 += 1 end
+	if c2 >= pzn then return false end
+	dst_out[0] = dst_off
+	r1_out[0] = r1_pos
+	r2_out[0] = c2 + 1
+	return true
+end
+
+// Compute sorted (t1 < t2) UTC transition seconds & post-transition offsets for POSIX rule in `year`
+// rp = [std_off, dst_off, r1_pos, r2_pos]
+function _tz_posix_year_trans(pz: *const u8, pzn: u32, year: i64, rp: *const i64, out_t: *i64, out_o: *i64): bool
+	local std_off = rp[0]; local dst_off = rp[1]
+	local r1_pos = rp[2] as u32; local r2_pos = rp[3] as u32
+	local p1: u32 = 0; local p2: u32 = 0
+	local l1, ok1 = _tz_posix_eval_rule(pz, r1_pos, pzn, year, &p1)
+	local l2, ok2 = _tz_posix_eval_rule(pz, r2_pos, pzn, year, &p2)
+	if not ok1 or not ok2 then return false end
+	local t_start = l1 - std_off // transitions std -> dst
+	local t_end = l2 - dst_off   // transitions dst -> std
+	if t_start <= t_end then
+		out_t[0] = t_start; out_o[0] = dst_off
+		out_t[1] = t_end;   out_o[1] = std_off
+	else
+		out_t[0] = t_end;   out_o[0] = std_off
+		out_t[1] = t_start; out_o[1] = dst_off
+	end
+	return true
+end
+
+function _tz_read_zone_hdr(zi: i32, init_off_out: *i64, first_idx_out: *u32, cnt_out: *u32, tbase_out: **const u8): bool
+	local base, tlen = idata.intl_get_table(idata.INTL_TBL_TZ_TRANS)
+	if (base as u64) == 0 or tlen < 8 then return false end
+	local zcnt = _u32_le(base, 0)
+	if zi < 0 or (zi as u32) >= zcnt then return false end
+	local trans_boff = _u32_le(base, 4) as u64
+	local rec_off = 8 + (zi as u64) * 12
+	init_off_out[0] = (_u32_le(base, rec_off) as i32) as i64
+	first_idx_out[0] = _u32_le(base, rec_off + 4)
+	cnt_out[0] = _u32_le(base, rec_off + 8)
+	tbase_out[0] = &base[trans_boff]
+	return true
+end
+
+function _tz_read_entry(tbase: *const u8, idx: u32, off_out: *i64): i64
+	local packed = _tz_u64_le(tbase, (idx as u64) * 8) as i64
+	off_out[0] = (packed << 40) >> 40
+	return packed >> 24
+end
+
+function _tz_offset_sec_for_zone(zi: i32, cname: *const u8, clen: u32, t_sec: i64): i64
+	local init_off: i64 = 0
+	local first_idx: u32 = 0
+	local cnt: u32 = 0
+	local tbase: *const u8 = 0 as *const u8
+	if not _tz_read_zone_hdr(zi, &init_off, &first_idx, &cnt, &tbase) then return 0 end
+	if cnt == 0 then
+		// Check POSIX TZ string just in case
+		local pz, pzn = _intl_alias_find(idata.INTL_TBL_TZ_POSIX, cname, clen)
+		local std_o: i64 = 0; local dst_o: i64 = 0; local r1: u32 = 0; local r2: u32 = 0
+		if _tz_posix_parse(pz, pzn, &std_o, &dst_o, &r1, &r2) then
+			local days = t_sec / 86400
+			if t_sec < 0 and (t_sec % 86400) ~= 0 then days -= 1 end
+			local yr: i32 = 1970; local mo: i32 = 1; local da: i32 = 1
+			days_to_iso_ymd(days, &yr, &mo, &da)
+			local best_o = std_o
+			local best_t: i64 = -9000000000000000000
+			local rp: [4]i64; rp[0] = std_o; rp[1] = dst_o; rp[2] = r1 as i64; rp[3] = r2 as i64
+			local ts: [2]i64; local os: [2]i64
+			for dy in 0 ..< 3 do
+				local yq = (yr as i64) + (dy as i64) - 1
+				if _tz_posix_year_trans(pz, pzn, yq, &rp[0], &ts[0], &os[0]) then
+					for k in 0 ..< 2 do
+						if ts[k] <= t_sec and ts[k] > best_t then best_t = ts[k]; best_o = os[k] end
+					end
+				end
+			end
+			return best_o
+		end
+		return init_off
+	end
+	local first_o: i64 = 0
+	local first_t = _tz_read_entry(tbase, first_idx, &first_o)
+	if t_sec < first_t then return init_off end
+	local last_o: i64 = 0
+	local last_t = _tz_read_entry(tbase, first_idx + cnt - 1, &last_o)
+	if t_sec >= last_t then
+		local pz, pzn = _intl_alias_find(idata.INTL_TBL_TZ_POSIX, cname, clen)
+		local std_o: i64 = 0; local dst_o: i64 = 0; local r1: u32 = 0; local r2: u32 = 0
+		if _tz_posix_parse(pz, pzn, &std_o, &dst_o, &r1, &r2) then
+			local days = t_sec / 86400
+			if t_sec < 0 and (t_sec % 86400) ~= 0 then days -= 1 end
+			local yr: i32 = 1970; local mo: i32 = 1; local da: i32 = 1
+			days_to_iso_ymd(days, &yr, &mo, &da)
+			local best_t = last_t
+			local best_o = last_o
+			local rp: [4]i64; rp[0] = std_o; rp[1] = dst_o; rp[2] = r1 as i64; rp[3] = r2 as i64
+			local ts: [2]i64; local os: [2]i64
+			for dy in 0 ..< 3 do
+				local yq = (yr as i64) + (dy as i64) - 1
+				if _tz_posix_year_trans(pz, pzn, yq, &rp[0], &ts[0], &os[0]) then
+					for k in 0 ..< 2 do
+						if ts[k] > last_t and ts[k] <= t_sec and ts[k] > best_t then
+							best_t = ts[k]; best_o = os[k]
+						end
+					end
+				end
+			end
+			return best_o
+		end
+		return last_o
+	end
+	// Binary search trans[0 .. cnt-1] for largest idx with trans_sec <= t_sec
+	local lo_i: u32 = 0
+	local hi_i: u32 = cnt - 1
+	while lo_i < hi_i do
+		local mid = lo_i + ((hi_i - lo_i + 1) >> 1)
+		local mo: i64 = 0
+		local mt = _tz_read_entry(tbase, first_idx + mid, &mo)
+		if mt <= t_sec then lo_i = mid else hi_i = mid - 1 end
+	end
+	local res_o: i64 = 0
+	local _ = _tz_read_entry(tbase, first_idx + lo_i, &res_o)
+	return res_o
+end
+
+export function tz_get_offset_ns(tz_s: *core.JsString, lo: u64, hi: i64): i64
+	local buf: [64]u8
+	local blen, aok = str_to_ascii_temporal(tz_s, &buf[0], 64)
+	if not aok or blen == 0 then return 0 end
+	if buf[0] == 43 or buf[0] == 45 or buf[0] == 0x1F then
+		local ons: i64 = 0; local hs: u32 = 0
+		if parse_offset_str(&buf[0], blen, false, &ons, &hs) then return ons end
+		return 0
+	end
+	local cname: *const u8 = 0 as *const u8; local clen: u32 = 0
+	local zi = _tz_find_canon_idx(&buf[0], blen, &cname, &clen)
+	if zi < 0 then return 0 end
+	local rem: u64 = 0
+	local qlo, _ = i128_floor_divmod_u64(lo, hi, 1000000000, &rem)
+	local t_sec = qlo as i64
+	return _tz_offset_sec_for_zone(zi, cname, clen, t_sec) * 1000000000
+end
+
+export function tz_get_transition(tz_s: *core.JsString, lo: u64, hi: i64, dir: i32, out_lo: *u64, out_hi: *i64): bool
+	local buf: [64]u8
+	local blen, aok = str_to_ascii_temporal(tz_s, &buf[0], 64)
+	if not aok or blen == 0 then return false end
+	if buf[0] == 43 or buf[0] == 45 or buf[0] == 0x1F then return false end
+	local cname: *const u8 = 0 as *const u8; local clen: u32 = 0
+	local zi = _tz_find_canon_idx(&buf[0], blen, &cname, &clen)
+	if zi < 0 then return false end
+	local init_off: i64 = 0; local first_idx: u32 = 0; local cnt: u32 = 0
+	local tbase: *const u8 = 0 as *const u8
+	if not _tz_read_zone_hdr(zi, &init_off, &first_idx, &cnt, &tbase) then return false end
+
+	local rem: u64 = 0
+	local qlo, _ = i128_floor_divmod_u64(lo, hi, 1000000000, &rem)
+	local sec = qlo as i64
+
+	local pz, pzn = _intl_alias_find(idata.INTL_TBL_TZ_POSIX, cname, clen)
+	local std_o: i64 = 0; local dst_o: i64 = 0; local r1: u32 = 0; local r2: u32 = 0
+	local has_posix = _tz_posix_parse(pz, pzn, &std_o, &dst_o, &r1, &r2)
+
+	local found = false
+	local found_sec: i64 = 0
+
+	if dir > 0 then
+		// Next transition: smallest T_sec > sec
+		local last_t: i64 = -9000000000000000000
+		if cnt > 0 then
+			local lo_o: i64 = 0
+			last_t = _tz_read_entry(tbase, first_idx + cnt - 1, &lo_o)
+			if sec < last_t then
+				// Binary search for smallest idx with trans_sec > sec
+				local l: u32 = 0; local r: u32 = cnt - 1
+				while l < r do
+					local mid = l + ((r - l) >> 1)
+					local mo: i64 = 0
+					local mt = _tz_read_entry(tbase, first_idx + mid, &mo)
+					if mt > sec then r = mid else l = mid + 1 end
+				end
+				local ro: i64 = 0
+				found_sec = _tz_read_entry(tbase, first_idx + l, &ro)
+				found = true
+			end
+		end
+		if not found and has_posix then
+			local days = sec / 86400
+			if sec < 0 and (sec % 86400) ~= 0 then days -= 1 end
+			local yr: i32 = 1970; local mo: i32 = 1; local da: i32 = 1
+			days_to_iso_ymd(days, &yr, &mo, &da)
+			local best: i64 = 9000000000000000000
+			local rp: [4]i64; rp[0] = std_o; rp[1] = dst_o; rp[2] = r1 as i64; rp[3] = r2 as i64
+			local ts: [2]i64; local os: [2]i64
+			for dy in 0 ..< 4 do
+				local yq = (yr as i64) + (dy as i64) - 1
+				if yq >= -271821 and yq <= 275760 then
+					if _tz_posix_year_trans(pz, pzn, yq, &rp[0], &ts[0], &os[0]) then
+						for k in 0 ..< 2 do
+							if ts[k] > sec and (cnt == 0 or ts[k] > last_t) and ts[k] < best then
+								best = ts[k]; found = true
+							end
+						end
+					end
+				end
+			end
+			if found then found_sec = best end
+		end
+	else
+		// Previous transition: largest T_sec < need_lt (sec if rem == 0 else sec + 1)
+		local need_lt = sec
+		if rem > 0 then need_lt = sec + 1 end
+		local last_t: i64 = -9000000000000000000
+		if cnt > 0 then
+			local lo_o: i64 = 0
+			last_t = _tz_read_entry(tbase, first_idx + cnt - 1, &lo_o)
+		end
+		if has_posix and (cnt == 0 or need_lt > last_t + 1) then
+			local days = need_lt / 86400
+			if need_lt < 0 and (need_lt % 86400) ~= 0 then days -= 1 end
+			local yr: i32 = 1970; local mo: i32 = 1; local da: i32 = 1
+			days_to_iso_ymd(days, &yr, &mo, &da)
+			local best: i64 = -9000000000000000000
+			local rp: [4]i64; rp[0] = std_o; rp[1] = dst_o; rp[2] = r1 as i64; rp[3] = r2 as i64
+			local ts: [2]i64; local os: [2]i64
+			for dy in 0 ..< 4 do
+				local yq = (yr as i64) + 1 - (dy as i64)
+				if yq >= -271821 and yq <= 275760 then
+					if _tz_posix_year_trans(pz, pzn, yq, &rp[0], &ts[0], &os[0]) then
+						for k in 0 ..< 2 do
+							if ts[k] < need_lt and (cnt == 0 or ts[k] > last_t) and ts[k] > best then
+								best = ts[k]; found = true
+							end
+						end
+					end
+				end
+			end
+			if found then found_sec = best end
+		end
+		if not found and cnt > 0 then
+			local f_o: i64 = 0
+			local first_t = _tz_read_entry(tbase, first_idx, &f_o)
+			if first_t < need_lt then
+				local l: u32 = 0; local r: u32 = cnt - 1
+				while l < r do
+					local mid = l + ((r - l + 1) >> 1)
+					local mo: i64 = 0
+					local mt = _tz_read_entry(tbase, first_idx + mid, &mo)
+					if mt < need_lt then l = mid else r = mid - 1 end
+				end
+				local ro: i64 = 0
+				found_sec = _tz_read_entry(tbase, first_idx + l, &ro)
+				found = true
+			end
+		end
+	end
+
+	if not found then return false end
+	local slo, shi = i128_from_i64(found_sec)
+	local nlo, nhi = i128_mul_i64(slo, shi, 1000000000)
+	if not i128_is_valid_epoch_ns(nlo, nhi) then return false end
+	out_lo[0] = nlo
+	out_hi[0] = nhi
+	return true
+end
+
+// Return 0 (gap), 1 (unique), or 2 (fold) sorted possible epochNanoseconds for wall-clock ISO fields f[0..8]
+export function tz_get_possible_epoch_ns(tz_s: *core.JsString, f: *const i32, out_lo: *u64, out_hi: *i64): u32
+	local wlo, whi = iso_dt_to_epoch_ns(f)
+	local buf: [64]u8
+	local blen, aok = str_to_ascii_temporal(tz_s, &buf[0], 64)
+	if not aok or blen == 0 then
+		out_lo[0] = wlo; out_hi[0] = whi
+		return 1
+	end
+	if buf[0] == 43 or buf[0] == 45 or buf[0] == 0x1F then
+		local ons: i64 = 0; local hs: u32 = 0
+		if parse_offset_str(&buf[0], blen, false, &ons, &hs) then
+			local olo, ohi = i128_from_i64(ons)
+			local elo, ehi = i128_sub(wlo, whi, olo, ohi)
+			out_lo[0] = elo; out_hi[0] = ehi
+			return 1
+		end
+		out_lo[0] = wlo; out_hi[0] = whi
+		return 1
+	end
+	// Probe offsets at wall - 2d, wall, wall + 2d to capture any transition (including +-24h date-line jumps)
+	local two_d_lo, two_d_hi = i128_from_i64(172800000000000)
+	local b_lo, b_hi = i128_sub(wlo, whi, two_d_lo, two_d_hi)
+	local a_lo, a_hi = i128_add(wlo, whi, two_d_lo, two_d_hi)
+	local probes: [3]i64
+	probes[0] = tz_get_offset_ns(tz_s, b_lo, b_hi)
+	probes[1] = tz_get_offset_ns(tz_s, wlo, whi)
+	probes[2] = tz_get_offset_ns(tz_s, a_lo, a_hi)
+
+	local cnt: u32 = 0
+	for i in 0 ..< 3 do
+		local off_i = probes[i]
+		local dup = false
+		for j in 0 ..< i do
+			if probes[j] == off_i then dup = true; break end
+		end
+		if not dup then
+			local olo, ohi = i128_from_i64(off_i)
+			local clo, chi = i128_sub(wlo, whi, olo, ohi)
+			local actual = tz_get_offset_ns(tz_s, clo, chi)
+			if actual == off_i then
+				if cnt < 2 then
+					out_lo[cnt as u64] = clo
+					out_hi[cnt as u64] = chi
+					cnt += 1
+				end
+			end
+		end
+	end
+	if cnt == 2 and i128_cmp(out_lo[0], out_hi[0], out_lo[1], out_hi[1]) > 0 then
+		local tl = out_lo[0]; local th = out_hi[0]
+		out_lo[0] = out_lo[1]; out_hi[0] = out_hi[1]
+		out_lo[1] = tl; out_hi[1] = th
+	end
+	return cnt
+end
+
+export function tz_disambiguate(vm: *core.VmState, tz_s: *core.JsString, f: *const i32, disambig: u32, ok_out: *u32): (u64, i64)
+	local clo: [2]u64
+	local chi: [2]i64
+	local cnt = tz_get_possible_epoch_ns(tz_s, f, &clo[0], &chi[0])
+	if cnt == 1 then
+		if not i128_is_valid_epoch_ns(clo[0], chi[0]) then
+			obj.throw_range_error(vm, "Epoch nanoseconds out of range")
+			ok_out[0] = 0; return 0, 0
+		end
+		ok_out[0] = 1
+		return clo[0], chi[0]
+	end
+	if cnt == 2 then
+		if disambig == DISAMBIG_REJECT then
+			obj.throw_range_error(vm, "Ambiguous local time in timeZone")
+			ok_out[0] = 0; return 0, 0
+		end
+		local idx: u64 = 0
+		if disambig == DISAMBIG_LATER then idx = 1 end
+		if not i128_is_valid_epoch_ns(clo[idx], chi[idx]) then
+			obj.throw_range_error(vm, "Epoch nanoseconds out of range")
+			ok_out[0] = 0; return 0, 0
+		end
+		ok_out[0] = 1
+		return clo[idx], chi[idx]
+	end
+	// cnt == 0: DST gap!
+	if disambig == DISAMBIG_REJECT then
+		obj.throw_range_error(vm, "Non-existent local time in timeZone")
+		ok_out[0] = 0; return 0, 0
+	end
+	// Spec DisambiguatePossibleEpochNanoseconds:
+	// offsetBefore = offset at wall - 2 days, offsetAfter = offset at wall + 2 days
+	// Refine using exact transition inside [wall - 2d, wall + 2d] if present
+	local wlo, whi = iso_dt_to_epoch_ns(f)
+	local two_d_lo, two_d_hi = i128_from_i64(172800000000000)
+	local b_lo, b_hi = i128_sub(wlo, whi, two_d_lo, two_d_hi)
+	local a_lo, a_hi = i128_add(wlo, whi, two_d_lo, two_d_hi)
+	local off_before = tz_get_offset_ns(tz_s, b_lo, b_hi)
+	local off_after = tz_get_offset_ns(tz_s, a_lo, a_hi)
+	local t_lo: u64 = 0; local t_hi: i64 = 0
+	local cur_lo = b_lo; local cur_hi = b_hi
+	while tz_get_transition(tz_s, cur_lo, cur_hi, 1, &t_lo, &t_hi) do
+		if i128_cmp(t_lo, t_hi, a_lo, a_hi) > 0 then break end
+		local m1_lo, m1_hi = i128_sub(t_lo, t_hi, 1, 0)
+		local ob = tz_get_offset_ns(tz_s, m1_lo, m1_hi)
+		local oa = tz_get_offset_ns(tz_s, t_lo, t_hi)
+		local ob_lo, ob_hi = i128_from_i64(ob)
+		local oa_lo, oa_hi = i128_from_i64(oa)
+		local lo_w_lo, lo_w_hi = i128_add(t_lo, t_hi, ob_lo, ob_hi)
+		local hi_w_lo, hi_w_hi = i128_add(t_lo, t_hi, oa_lo, oa_hi)
+		if i128_cmp(wlo, whi, lo_w_lo, lo_w_hi) >= 0 and i128_cmp(wlo, whi, hi_w_lo, hi_w_hi) < 0 then
+			off_before = ob
+			off_after = oa
+			break
+		end
+		cur_lo = t_lo; cur_hi = t_hi
+	end
+	local delta = off_after - off_before
+	local dlo, dhi = i128_from_i64(delta)
+	local shift_lo: u64 = 0; local shift_hi: i64 = 0
+	if disambig == DISAMBIG_EARLIER then
+		local sl, sh = i128_sub(wlo, whi, dlo, dhi)
+		shift_lo = sl; shift_hi = sh
+	else
+		local sl, sh = i128_add(wlo, whi, dlo, dhi)
+		shift_lo = sl; shift_hi = sh
+	end
+	local dec: IsoParsed
+	epoch_ns_to_iso_dt(shift_lo, shift_hi, &dec)
+	local sf: [9]i32
+	sf[0] = dec.year; sf[1] = dec.month; sf[2] = dec.day
+	sf[3] = dec.hour; sf[4] = dec.min; sf[5] = dec.sec
+	sf[6] = dec.ms; sf[7] = dec.us; sf[8] = dec.ns
+	local cnt2 = tz_get_possible_epoch_ns(tz_s, &sf[0], &clo[0], &chi[0])
+	if cnt2 == 0 then
+		// Fallback if shifted time lands in another gap
+		local rlo: u64 = 0; local rhi: i64 = 0
+		if disambig == DISAMBIG_EARLIER then
+			local olo, ohi = i128_from_i64(off_after)
+			local rl, rh = i128_sub(wlo, whi, olo, ohi)
+			rlo = rl; rhi = rh
+		else
+			local olo, ohi = i128_from_i64(off_before)
+			local rl, rh = i128_sub(wlo, whi, olo, ohi)
+			rlo = rl; rhi = rh
+		end
+		if not i128_is_valid_epoch_ns(rlo, rhi) then
+			obj.throw_range_error(vm, "Epoch nanoseconds out of range")
+			ok_out[0] = 0; return 0, 0
+		end
+		ok_out[0] = 1
+		return rlo, rhi
+	end
+	local pick: u64 = 0
+	if disambig ~= DISAMBIG_EARLIER then pick = (cnt2 - 1) as u64 end
+	if not i128_is_valid_epoch_ns(clo[pick], chi[pick]) then
+		obj.throw_range_error(vm, "Epoch nanoseconds out of range")
+		ok_out[0] = 0; return 0, 0
+	end
+	ok_out[0] = 1
+	return clo[pick], chi[pick]
+end
+
+// Spec GetStartOfDay(timeZone, isoDate): earliest valid instant on (y, m, d)
+export function tz_start_of_day(vm: *core.VmState, tz_s: *core.JsString, y: i32, m: i32, d: i32, ok_out: *u32): (u64, i64)
+	local f: [9]i32
+	f[0] = y; f[1] = m; f[2] = d
+	for i in 3 ..< 9 do f[i] = 0 end
+	local clo: [2]u64
+	local chi: [2]i64
+	local cnt = tz_get_possible_epoch_ns(tz_s, &f[0], &clo[0], &chi[0])
+	if cnt >= 1 then
+		if not i128_is_valid_epoch_ns(clo[0], chi[0]) then
+			obj.throw_range_error(vm, "Start of day out of range")
+			ok_out[0] = 0; return 0, 0
+		end
+		ok_out[0] = 1
+		return clo[0], chi[0]
+	end
+	// Midnight is in a DST gap -> find the transition instant where local time crosses >= 00:00:00
+	local wlo, whi = iso_dt_to_epoch_ns(&f[0])
+	local two_d_lo, two_d_hi = i128_from_i64(172800000000000)
+	local b_lo, b_hi = i128_sub(wlo, whi, two_d_lo, two_d_hi)
+	local a_lo, a_hi = i128_add(wlo, whi, two_d_lo, two_d_hi)
+	local cur_lo = b_lo; local cur_hi = b_hi
+	local t_lo: u64 = 0; local t_hi: i64 = 0
+	while tz_get_transition(tz_s, cur_lo, cur_hi, 1, &t_lo, &t_hi) do
+		if i128_cmp(t_lo, t_hi, a_lo, a_hi) > 0 then break end
+		local oa = tz_get_offset_ns(tz_s, t_lo, t_hi)
+		local oa_lo, oa_hi = i128_from_i64(oa)
+		local loc_lo, loc_hi = i128_add(t_lo, t_hi, oa_lo, oa_hi)
+		if i128_cmp(loc_lo, loc_hi, wlo, whi) >= 0 then
+			if not i128_is_valid_epoch_ns(t_lo, t_hi) then
+				obj.throw_range_error(vm, "Start of day out of range")
+				ok_out[0] = 0; return 0, 0
+			end
+			ok_out[0] = 1
+			return t_lo, t_hi
+		end
+		cur_lo = t_lo; cur_hi = t_hi
+	end
+	// Fallback: compatible disambiguation
+	local rlo, rhi = tz_disambiguate(vm, tz_s, &f[0], DISAMBIG_COMPATIBLE, ok_out)
+	return rlo, rhi
 end
 
 // ============================================================================
@@ -1575,7 +2323,7 @@ export function parse_iso_datetime(buf: *const u8, len: u32, kind: u32, out: *Is
 			if not oka or pe ~= len then return false end
 			return true
 		end
-		// Bare MM-DD (must have hyphen to avoid ambiguity with YYYY)
+		// Bare MM-DD or MMDD (4 digits) followed by end or '['
 		if len >= 5 and _is_digit(buf[0]) and _is_digit(buf[1]) and buf[2] == 45 and _is_digit(buf[3]) and _is_digit(buf[4]) and (len == 5 or buf[5] == 91) then
 			local m2, okm = _parse_2d(buf, len, 0)
 			local d2, okd = _parse_2d(buf, len, 3)
@@ -1583,6 +2331,16 @@ export function parse_iso_datetime(buf: *const u8, len: u32, kind: u32, out: *Is
 			out.year = 1972; out.month = m2; out.day = d2
 			out.has_date = 1; out.is_md_only = 1
 			local pe, oka = _parse_annotations(buf, len, 5, out)
+			if not oka or pe ~= len then return false end
+			return true
+		end
+		if len >= 4 and _is_digit(buf[0]) and _is_digit(buf[1]) and _is_digit(buf[2]) and _is_digit(buf[3]) and (len == 4 or buf[4] == 91) then
+			local m2, okm = _parse_2d(buf, len, 0)
+			local d2, okd = _parse_2d(buf, len, 2)
+			if not okm or not okd or not _iso_date_valid(1972, m2, d2) then return false end
+			out.year = 1972; out.month = m2; out.day = d2
+			out.has_date = 1; out.is_md_only = 1
+			local pe, oka = _parse_annotations(buf, len, 4, out)
 			if not oka or pe ~= len then return false end
 			return true
 		end
@@ -2009,9 +2767,11 @@ function _instant_to_string_impl(vm: *core.VmState, lo: u64, hi: i64, tz_val: u6
 	local rmode: u32 = ((opt_pack >> 16) & 0xFF) as u32
 	local offset_ns: i64 = 0
 	local has_tz = false
+	local tzs: *core.JsString = 0 as *core.JsString
 	if tz_val ~= core.VAL_UNDEFINED then
-		local _, tok = to_timezone_id(vm, tz_val, &offset_ns)
+		local s2, tok = to_timezone_id(vm, tz_val, &offset_ns)
 		if not tok then return core.VAL_EXCEPTION end
+		tzs = s2
 		has_tz = true
 	end
 	// Determine rounding increment and precision
@@ -2033,13 +2793,24 @@ function _instant_to_string_impl(vm: *core.VmState, lo: u64, hi: i64, tz_val: u6
 		inc = p10
 	end
 	local rlo, rhi = i128_round_to_inc(lo, hi, inc, unsigned_rounding_mode(rmode))
-	// Apply offset if timeZone specified
+	// Apply exact offset at rounded instant if timeZone specified
 	local disp_lo = rlo
 	local disp_hi = rhi
-	if has_tz and offset_ns ~= 0 then
-		local olo, ohi = i128_from_i64(offset_ns)
-		local alo, ahi = i128_add(rlo, rhi, olo, ohi)
-		disp_lo = alo; disp_hi = ahi
+	if has_tz then
+		offset_ns = tz_get_offset_ns(tzs, rlo, rhi)
+		// Instant.prototype.toString uses rounded-to-minute offset for both display & suffix per spec
+		local v_off = offset_ns
+		local neg_off = false
+		if v_off < 0 then neg_off = true; v_off = 0 - v_off end
+		local rnd_min = (v_off + 30000000000) / (NS_PER_MIN as i64)
+		local rnd_off_ns = rnd_min * (NS_PER_MIN as i64)
+		if neg_off then rnd_off_ns = 0 - rnd_off_ns end
+		offset_ns = rnd_off_ns
+		if offset_ns ~= 0 then
+			local olo, ohi = i128_from_i64(offset_ns)
+			local alo, ahi = i128_add(rlo, rhi, olo, ohi)
+			disp_lo = alo; disp_hi = ahi
+		end
 	end
 	local dec: IsoParsed
 	epoch_ns_to_iso_dt(disp_lo, disp_hi, &dec)
@@ -2447,7 +3218,104 @@ function _append_u64_dec(dst: *u8, v: u64): u32
 	return n
 end
 
+// Exact single-rounded IEEE 754 f64 quotient of signed 128-bit (nlo, nhi) / (dlo, dhi)
+function _u128_bitlen(lo: u64, hi: u64): i32
+	if hi ~= 0 then
+		local n: i32 = 64
+		local x = hi
+		while x ~= 0 do n += 1; x = x >> 1 end
+		return n
+	end
+	local n: i32 = 0
+	local x = lo
+	while x ~= 0 do n += 1; x = x >> 1 end
+	return n
+end
+
+function _u128_shl(lo: u64, hi: u64, sh: i32): (u64, u64)
+	if sh <= 0 then return lo, hi end
+	if sh >= 128 then return 0, 0 end
+	if sh >= 64 then return 0, lo << ((sh - 64) as u64) end
+	local s = sh as u64
+	return lo << s, (hi << s) | (lo >> (64 - s))
+end
+
+function _i128_div_f64_bits(nlo: u64, nhi: i64, dlo: u64, dhi: i64): u64
+	if nlo == 0 and nhi == 0 then return 0 end
+	local neg = (nhi < 0) ~= (dhi < 0)
+	local alo = nlo; local ahi = nhi
+	if ahi < 0 then local nl, nh = i128_neg(alo, ahi); alo = nl; ahi = nh end
+	local blo = dlo; local bhi = dhi
+	if bhi < 0 then local nl, nh = i128_neg(blo, bhi); blo = nl; bhi = nh end
+	local uah = ahi as u64
+	local ubh = bhi as u64
+	local la = _u128_bitlen(alo, uah)
+	local lb = _u128_bitlen(blo, ubh)
+	local exp = la - lb
+	local rlo = alo; local rhi = uah; local rovf: u64 = 0
+	local vlo = blo; local vhi = ubh
+	if exp > 0 then
+		local sl, sh = _u128_shl(vlo, vhi, exp)
+		vlo = sl; vhi = sh
+	elseif exp < 0 then
+		local sl, sh = _u128_shl(rlo, rhi, 0 - exp)
+		rlo = sl; rhi = sh
+	end
+	// Ensure div <= rem < 2 * div
+	if rhi < vhi or (rhi == vhi and rlo < vlo) then
+		exp -= 1
+		rovf = rhi >> 63
+		rhi = (rhi << 1) | (rlo >> 63)
+		rlo = rlo << 1
+	end
+	local q: u64 = 0
+	for _ in 0 ..< 54 do
+		q = q << 1
+		local ge = rovf ~= 0 or rhi > vhi or (rhi == vhi and rlo >= vlo)
+		if ge then
+			local borrow: u64 = 0
+			if rlo < vlo then borrow = 1 end
+			local n_rlo = rlo - vlo
+			local n_rhi = rhi - vhi - borrow
+			rlo = n_rlo; rhi = n_rhi; rovf = 0
+			q = q | 1
+		end
+		rovf = rhi >> 63
+		rhi = (rhi << 1) | (rlo >> 63)
+		rlo = rlo << 1
+	end
+	local sticky = rovf ~= 0 or rlo ~= 0 or rhi ~= 0
+	local sig = q >> 1
+	local rbit = q & 1
+	if rbit ~= 0 and (sticky or (sig & 1) ~= 0) then
+		sig += 1
+		if sig == (1 << 53) then
+			sig = sig >> 1
+			exp += 1
+		end
+	end
+	local bexp = (exp + 1023) as u64
+	local bits = (bexp << 52) | (sig & 0xFFFFFFFFFFFFF)
+	if neg then bits = bits | 0x8000000000000000 end
+	return bits
+end
+
+function _i128_time_dur_valid(lo: u64, hi: i64): bool
+	local alo = lo; local ahi = hi
+	if ahi < 0 then local nl, nh = i128_neg(alo, ahi); alo = nl; ahi = nh end
+	local rem: i64 = 0
+	local slo, shi = i128_divmod_u64(alo, ahi, 1000000000, &rem)
+	if shi ~= 0 then return false end
+	return slo < 9007199254740992
+end
+
 function _dur_to_string_impl(vm: *core.VmState, vals: *const u64, frac_digits: i32, smallest_unit: u32, rmode: u32): u64
+	// Validate initial total time nanoseconds is within MAX_TIME_DURATION (±(2^53 * 1e9 - 1))
+	local init_ok: u32 = 0
+	local init_lo, init_hi = dur_time_ns(vm, vals, &init_ok)
+	if init_ok == 0 or not _i128_time_dur_valid(init_lo, init_hi) then
+		return obj.throw_range_error(vm, "Duration time units out of range")
+	end
 	// Compute sub-second rounding if needed
 	local inc: u64 = 1
 	local prec: i32 = frac_digits
@@ -2466,17 +3334,31 @@ function _dur_to_string_impl(vm: *core.VmState, vals: *const u64, frac_digits: i
 	local use_vals: [10]u64
 	for i in 0 ..< 10 do use_vals[i] = vals[i] end
 	if inc > 1 then
-		// Round total time nanoseconds (keeping date units intact)
-		local tok: u32 = 0
-		local tlo, thi = dur_time_ns(vm, &use_vals[0], &tok)
-		if tok == 0 then return obj.throw_range_error(vm, "Duration out of range") end
-		local rlo, rhi = i128_round_to_inc(tlo, thi, inc, rmode)
+		// Round total time nanoseconds (and carry into days if duration has date units!)
+		local rlo, rhi = i128_round_to_inc(init_lo, init_hi, inc, rmode)
+		if not _i128_time_dur_valid(rlo, rhi) then
+			return obj.throw_range_error(vm, "Rounded duration out of range")
+		end
 		local lu = _dur_default_largest(&use_vals[0])
-		if lu < UNIT_HOUR then lu = UNIT_HOUR end
-		if smallest_unit ~= UNIT_NONE and lu > smallest_unit then lu = smallest_unit end
-		local tmp: [10]u64
-		balance_time_ns(vm, rlo, rhi, lu, &tmp[0])
-		for i in 4 ..< 10 do use_vals[i] = tmp[i] end
+		if lu <= UNIT_DAY then
+			// Balance rounded time into extra days + hours..ns, adding extra days to use_vals[3]!
+			local rem_t: i64 = 0
+			local d_extra_lo, _ = i128_divmod_u64(rlo, rhi, NS_PER_DAY, &rem_t)
+			local extra_d = d_extra_lo as i64
+			local cur_d = rt.f64_to_i64(use_vals[3])
+			local new_d = cur_d + extra_d
+			use_vals[3] = rt.f64_from_i64(new_d)
+			local t2_lo, t2_hi = i128_from_i64(rem_t)
+			local tmp: [10]u64
+			balance_time_ns(vm, t2_lo, t2_hi, UNIT_HOUR, &tmp[0])
+			for i in 4 ..< 10 do use_vals[i] = tmp[i] end
+		else
+			if smallest_unit ~= UNIT_NONE and lu > smallest_unit then lu = smallest_unit end
+			local tmp: [10]u64
+			balance_time_ns(vm, rlo, rhi, lu, &tmp[0])
+			for i in 4 ..< 10 do use_vals[i] = tmp[i] end
+		end
+		if not dur_validate(vm, &use_vals[0]) then return core.VAL_EXCEPTION end
 	end
 
 	local sign = _dur_sign(&use_vals[0])
@@ -2576,16 +3458,18 @@ function _dur_to_string_impl(vm: *core.VmState, vals: *const u64, frac_digits: i
 end
 
 function _iso_date_to_days_core(y: i32, m: i32, d: i32): i64
-	local days = dt.day_from_year(y as i64)
+	local y64 = ((y as i64) << 32) >> 32
+	local days = dt.day_from_year(y64)
 	for mi in 0 ..< ((m - 1) as u64) do
-		days += dt.days_in_month(y as i64, mi as i32) as i64
+		days += dt.days_in_month(y64, mi as i32) as i64
 	end
 	days += (d - 1) as i64
 	return days
 end
 
 function _add_ym_days(ry: i32, rm: i32, rd: i32, dy: i64, dmo: i64): (i64, bool)
-	local ny = (ry as i64) + dy
+	local ry64 = ((ry as i64) << 32) >> 32
+	local ny = ry64 + dy
 	local nm = (rm as i64) + dmo
 	local q = (nm - 1) / 12
 	local r = (nm - 1) - q * 12
@@ -2672,15 +3556,6 @@ export function round_cal_duration(vm: *core.VmState, rel_ymd: *const i32, args:
 			local r1, r2 = i128_round_to_inc(tlo, thi, step, rmode)
 			rlo = r1; rhi = r2
 		end
-		if has_rel ~= 0 then
-			local rem_chk: i64 = 0
-			local rd_lo, _ = i128_divmod_u64(rlo, rhi, NS_PER_DAY, &rem_chk)
-			local end_d = start_days + (rd_lo as i64)
-			if end_d < -100000001 or end_d > 100000000 then
-				obj.throw_range_error(vm, "Rounded date outside valid ISO range")
-				return false
-			end
-		end
 		if neg_res ~= 0 then
 			local nlo, nhi = i128_neg(rlo, rhi)
 			rlo = nlo; rhi = nhi
@@ -2708,7 +3583,9 @@ export function round_cal_duration(vm: *core.VmState, rel_ymd: *const i32, args:
 		// Compute exact whole months from start to (ty, tm, td)
 		local sign: i64 = 1
 		if thi < 0 then sign = -1 end
-		local months: i64 = ((ty as i64) - (ry as i64)) * 12 + ((tm as i64) - (rm as i64))
+		local ry64 = ((ry as i64) << 32) >> 32
+		local ty64 = ((ty as i64) << 32) >> 32
+		local months: i64 = (ty64 - ry64) * 12 + ((tm as i64) - (rm as i64))
 		local d_chk, ok_c = _add_ym_days(ry, rm, rd, 0, months)
 		if not ok_c then obj.throw_range_error(vm, "Date out of range"); return false end
 		if (sign > 0 and d_chk > end_days) or (sign < 0 and d_chk < end_days) then
@@ -2788,6 +3665,72 @@ export function round_cal_duration(vm: *core.VmState, rel_ymd: *const i32, args:
 		return true
 	end
 
+	// su == UNIT_WEEK and lu <= UNIT_MONTH: extract whole months first, then round remaining days to weeks!
+	if su == UNIT_WEEK and lu <= UNIT_MONTH then
+		local sign: i64 = 1
+		if thi < 0 then sign = -1 end
+		local ry64 = ((ry as i64) << 32) >> 32
+		local ty64 = ((ty as i64) << 32) >> 32
+		local months: i64 = (ty64 - ry64) * 12 + ((tm as i64) - (rm as i64))
+		local d_chk, ok_c = _add_ym_days(ry, rm, rd, 0, months)
+		if not ok_c then obj.throw_range_error(vm, "Date out of range"); return false end
+		if (sign > 0 and d_chk > end_days) or (sign < 0 and d_chk < end_days) then
+			months -= sign
+			local d2, ok2 = _add_ym_days(ry, rm, rd, 0, months)
+			if not ok2 then obj.throw_range_error(vm, "Date out of range"); return false end
+			d_chk = d2
+		end
+		local rem_days = end_days - d_chk
+		// Round (rem_days * NS_PER_DAY + sub_ns) to (7 * rinc * NS_PER_DAY)
+		local r1_lo, r1_hi = i128_from_i64(rem_days)
+		local r2_lo, r2_hi = i128_mul_i64(r1_lo, r1_hi, NS_PER_DAY as i64)
+		local s_lo, s_hi = i128_from_i64(sub_ns)
+		local rem_lo, rem_hi = i128_add(r2_lo, r2_hi, s_lo, s_hi)
+		local step_days: i64 = 7 * (rinc as i64)
+		local day_rem: u64 = 0
+		local fl_d_lo, _ = i128_floor_divmod_u64(rem_lo, rem_hi, NS_PER_DAY, &day_rem)
+		local fl_d = fl_d_lo as i64
+		local q = fl_d / step_days
+		local rd_mod = fl_d - q * step_days
+		if rd_mod < 0 then q -= 1; rd_mod += step_days end
+		local rw_days: i64 = 0
+		if rd_mod == 0 and day_rem == 0 then
+			rw_days = fl_d
+		else
+			local n1_lo, n1_hi = i128_from_i64(rd_mod)
+			local n2_lo, n2_hi = i128_mul_i64(n1_lo, n1_hi, NS_PER_DAY as i64)
+			local num_lo, num_hi = i128_add(n2_lo, n2_hi, day_rem, 0)
+			local dn1_lo, dn1_hi = i128_from_i64(step_days)
+			local den_lo, den_hi = i128_mul_i64(dn1_lo, dn1_hi, NS_PER_DAY as i64)
+			local q_flags: u32 = ((q as u64) & 1) as u32
+			if q < 0 then q_flags = q_flags | 2 end
+			local up = _round_9mode_cmp(num_lo, num_hi, den_lo, den_hi, q_flags, rmode)
+			rw_days = q * step_days
+			if up then rw_days += step_days end
+		end
+		local rw = rw_days / 7
+		// Check if d_chk + rw_days crosses the next month boundary!
+		if rw ~= 0 then
+			local d_next, ok_n = _add_ym_days(ry, rm, rd, 0, months + sign)
+			if ok_n then
+				local target_d = d_chk + rw_days
+				if (sign > 0 and target_d >= d_next) or (sign < 0 and target_d <= d_next) then
+					months += sign
+					rw = 0
+				end
+			end
+		end
+		if neg_res ~= 0 then months = 0 - months; rw = 0 - rw end
+		if lu == UNIT_YEAR then
+			out_vals[0] = rt.f64_from_i64(months / 12)
+			out_vals[1] = rt.f64_from_i64(months % 12)
+		else
+			out_vals[1] = rt.f64_from_i64(months)
+		end
+		out_vals[2] = rt.f64_from_i64(rw)
+		return true
+	end
+
 	// su == UNIT_WEEK or (lu <= UNIT_WEEK and su >= UNIT_DAY)
 	local rlo = tlo; local rhi = thi
 	if su == UNIT_WEEK then
@@ -2848,7 +3791,9 @@ export function round_cal_duration(vm: *core.VmState, rel_ymd: *const i32, args:
 	days_to_iso_ymd(r_end_days, &ey, &em, &ed)
 	local rsign: i64 = 1
 	if r_days_diff < 0 then rsign = -1 end
-	local months: i64 = ((ey as i64) - (ry as i64)) * 12 + ((em as i64) - (rm as i64))
+	local ry64 = ((ry as i64) << 32) >> 32
+	local ey64 = ((ey as i64) << 32) >> 32
+	local months: i64 = (ey64 - ry64) * 12 + ((em as i64) - (rm as i64))
 	local d_chk, ok_c = _add_ym_days(ry, rm, rd, 0, months)
 	if not ok_c then obj.throw_range_error(vm, "Date out of range"); return false end
 	if (rsign > 0 and d_chk > r_end_days) or (rsign < 0 and d_chk < r_end_days) then
@@ -2876,124 +3821,205 @@ export function round_cal_duration(vm: *core.VmState, rel_ymd: *const i32, args:
 end
 
 // Helper: parse relativeTo option for Duration.compare/round/total/add/subtract
-function _parse_relative_to(vm: *core.VmState, v: u64, out_y: *i32, out_m: *i32, out_d: *i32): (u32, bool)
-	// Returns: 0 = undefined, 1 = PlainDate (or ZDT date part)
-	if v == core.VAL_UNDEFINED then return 0, true end
+// RelTo info: kind (0=none, 1=PlainDate, 2=ZDT), y/m/d, zdt_lo/zdt_hi, tzs
+struct RelToInfo
+	kind:   u32
+	y:      i32
+	m:      i32
+	d:      i32
+	zdt_lo: u64
+	zdt_hi: i64
+	tzs:    *core.JsString
+end
+
+function _parse_relative_to_full(vm: *core.VmState, v: u64, out: *RelToInfo): bool
+	out.kind = 0; out.y = 1970; out.m = 1; out.d = 1
+	out.zdt_lo = 0; out.zdt_hi = 0; out.tzs = 0 as *core.JsString
+	if v == core.VAL_UNDEFINED then return true end
 	if core.val_is_obj(v) then
 		local o = core.val_as_obj(v)
 		local cid = o.gc.aux as u32
 		if cid == core.CLS_TEMPORAL_PD or cid == core.CLS_TEMPORAL_PDT then
-			out_y[0] = core.val_as_i32(temp_slot_get(o, PD_SLOT_Y))
-			out_m[0] = core.val_as_i32(temp_slot_get(o, PD_SLOT_M))
-			out_d[0] = core.val_as_i32(temp_slot_get(o, PD_SLOT_D))
-			return 1, true
+			out.y = ((core.val_as_i32(temp_slot_get(o, PD_SLOT_Y)) as i64) << 32 >> 32) as i32
+			out.m = core.val_as_i32(temp_slot_get(o, PD_SLOT_M))
+			out.d = core.val_as_i32(temp_slot_get(o, PD_SLOT_D))
+			out.kind = 1
+			return true
 		elseif cid == core.CLS_TEMPORAL_ZDT then
 			local lo, hi = instant_get_i128(o)
 			local tzs = core.val_as_str(temp_slot_get(o, ZDT_SLOT_TZ))
-			local ons: i64 = 0
-			local tbuf: [64]u8
-			local tlen, tok = str_to_ascii_temporal(tzs, &tbuf[0], 64)
-			if tok then local _, _ = canon_timezone_id_buf(vm, &tbuf[0], tlen, &ons) end
+			local ons = tz_get_offset_ns(tzs, lo, hi)
+			local dlo = lo; local dhi = hi
 			if ons ~= 0 then
 				local olo, ohi = i128_from_i64(ons)
 				local alo, ahi = i128_add(lo, hi, olo, ohi)
-				lo = alo; hi = ahi
+				dlo = alo; dhi = ahi
 			end
 			local dec: IsoParsed
-			epoch_ns_to_iso_dt(lo, hi, &dec)
-			out_y[0] = dec.year; out_m[0] = dec.month; out_d[0] = dec.day
-			return 1, true
+			epoch_ns_to_iso_dt(dlo, dhi, &dec)
+			out.y = dec.year; out.m = dec.month; out.d = dec.day
+			out.zdt_lo = lo; out.zdt_hi = hi; out.tzs = tzs
+			out.kind = 2
+			return true
 		end
-		// Property bag: alphabetical calendar, day, hour..nanosecond, month, monthCode, offset, second, timeZone, year
+		// Property bag: alphabetical read + immediate coerce!
+		// calendar, day, hour, microsecond, millisecond, minute, month, monthCode, nanosecond, offset, second, timeZone, year
 		local calv = temp_get_prop(vm, o, "calendar")
-		if calv == core.VAL_EXCEPTION then return 0, false end
+		if calv == core.VAL_EXCEPTION then return false end
 		if calv ~= core.VAL_UNDEFINED then
 			if core.val_is_str(calv) then
 				local cs = canon_calendar_id(vm, core.val_as_str(calv))
-				if (cs as u64) == 0 then return 0, false end
+				if (cs as u64) == 0 then return false end
 			elseif core.val_is_obj(calv) then
 				local co = core.val_as_obj(calv)
 				local ccid = co.gc.aux as u32
 				if ccid < core.CLS_TEMPORAL_PD or ccid > core.CLS_TEMPORAL_ZDT or ccid == core.CLS_TEMPORAL_PT then
 					obj.throw_type_error(vm, "calendar must be a string or Temporal object")
-					return 0, false
+					return false
 				end
 			else
 				obj.throw_type_error(vm, "calendar must be a string")
-				return 0, false
+				return false
 			end
 		end
 		local dv = temp_get_prop(vm, o, "day")
-		if dv == core.VAL_EXCEPTION then return 0, false end
+		if dv == core.VAL_EXCEPTION then return false end
+		local di: i64 = 0; local has_d = false
+		if dv ~= core.VAL_UNDEFINED then local d2, okd = to_pos_int_with_trunc(vm, dv); if not okd then return false end; di = d2; has_d = true end
+		local tf: [6]i64
+		for i in 0 ..< 6 do tf[i] = 0 end
+		local has_time = false
 		local hv = temp_get_prop(vm, o, "hour")
-		if hv == core.VAL_EXCEPTION then return 0, false end
+		if hv == core.VAL_EXCEPTION then return false end
+		if hv ~= core.VAL_UNDEFINED then local iv, oki = to_int_with_trunc(vm, hv); if not oki then return false end; tf[0] = iv; has_time = true end
 		local usv = temp_get_prop(vm, o, "microsecond")
-		if usv == core.VAL_EXCEPTION then return 0, false end
+		if usv == core.VAL_EXCEPTION then return false end
+		if usv ~= core.VAL_UNDEFINED then local iv, oki = to_int_with_trunc(vm, usv); if not oki then return false end; tf[4] = iv; has_time = true end
 		local msv = temp_get_prop(vm, o, "millisecond")
-		if msv == core.VAL_EXCEPTION then return 0, false end
+		if msv == core.VAL_EXCEPTION then return false end
+		if msv ~= core.VAL_UNDEFINED then local iv, oki = to_int_with_trunc(vm, msv); if not oki then return false end; tf[3] = iv; has_time = true end
 		local minv = temp_get_prop(vm, o, "minute")
-		if minv == core.VAL_EXCEPTION then return 0, false end
+		if minv == core.VAL_EXCEPTION then return false end
+		if minv ~= core.VAL_UNDEFINED then local iv, oki = to_int_with_trunc(vm, minv); if not oki then return false end; tf[1] = iv; has_time = true end
 		local mv = temp_get_prop(vm, o, "month")
-		if mv == core.VAL_EXCEPTION then return 0, false end
+		if mv == core.VAL_EXCEPTION then return false end
+		local mi: i64 = 0; local has_m = false
+		if mv ~= core.VAL_UNDEFINED then local m2, okm = to_pos_int_with_trunc(vm, mv); if not okm then return false end; mi = m2; has_m = true end
 		local mcv = temp_get_prop(vm, o, "monthCode")
-		if mcv == core.VAL_EXCEPTION then return 0, false end
+		if mcv == core.VAL_EXCEPTION then return false end
+		local mc_i: i32 = 0; local has_mc = false
+		if mcv ~= core.VAL_UNDEFINED then
+			local prim = obj.val_to_primitive(vm, mcv, obj.HINT_STRING)
+			if prim == core.VAL_EXCEPTION then return false end
+			if not core.val_is_str(prim) then obj.throw_type_error(vm, "monthCode must be a string"); return false end
+			local mbuf: [16]u8
+			local mlen, maok = str_to_ascii_temporal(core.val_as_str(prim), &mbuf[0], 16)
+			if not maok or mlen ~= 3 or mbuf[0] ~= 77 or not _is_digit(mbuf[1]) or not _is_digit(mbuf[2]) then
+				obj.throw_range_error(vm, "Invalid monthCode"); return false
+			end
+			mc_i = ((mbuf[1] - 48) as i32) * 10 + ((mbuf[2] - 48) as i32)
+			if mc_i < 1 or mc_i > 12 then obj.throw_range_error(vm, "Invalid monthCode"); return false end
+			has_mc = true
+		end
 		local nsv = temp_get_prop(vm, o, "nanosecond")
-		if nsv == core.VAL_EXCEPTION then return 0, false end
+		if nsv == core.VAL_EXCEPTION then return false end
+		if nsv ~= core.VAL_UNDEFINED then local iv, oki = to_int_with_trunc(vm, nsv); if not oki then return false end; tf[5] = iv; has_time = true end
 		local offv = temp_get_prop(vm, o, "offset")
-		if offv == core.VAL_EXCEPTION then return 0, false end
-		local sv = temp_get_prop(vm, o, "second")
-		if sv == core.VAL_EXCEPTION then return 0, false end
-		local tzv = temp_get_prop(vm, o, "timeZone")
-		if tzv == core.VAL_EXCEPTION then return 0, false end
-		local yv = temp_get_prop(vm, o, "year")
-		if yv == core.VAL_EXCEPTION then return 0, false end
-		if yv == core.VAL_UNDEFINED or dv == core.VAL_UNDEFINED or (mv == core.VAL_UNDEFINED and mcv == core.VAL_UNDEFINED) then
-			obj.throw_type_error(vm, "relativeTo object missing required date fields")
-			return 0, false
-		end
-		local yi, oky = to_int_with_trunc(vm, yv)
-		if not oky then return 0, false end
-		local di, okd = to_pos_int_with_trunc(vm, dv)
-		if not okd then return 0, false end
-		local mi: i64 = 1
-		if mv ~= core.VAL_UNDEFINED then
-			local m2, okm = to_pos_int_with_trunc(vm, mv)
-			if not okm then return 0, false end
-			mi = m2
-		end
-		// Validate time fields if provided
-		local tvs: [6]u64
-		tvs[0] = hv; tvs[1] = minv; tvs[2] = sv; tvs[3] = msv; tvs[4] = usv; tvs[5] = nsv
-		for i in 0 ..< 6 do
-			if tvs[i] ~= core.VAL_UNDEFINED then
-				local _, oki = to_int_with_trunc(vm, tvs[i])
-				if not oki then return 0, false end
-			end
-		end
+		if offv == core.VAL_EXCEPTION then return false end
+		local has_off = false; local off_ns: i64 = 0
 		if offv ~= core.VAL_UNDEFINED then
-			if not core.val_is_str(offv) then
-				obj.throw_type_error(vm, "offset must be a string")
-				return 0, false
+			if not core.val_is_str(offv) and not core.val_is_obj(offv) then
+				obj.throw_type_error(vm, "offset must be a string"); return false
 			end
+			local sv2 = obj.val_to_string(vm, offv)
+			if (sv2 as u64) == 0 then return false end
 			local obuf: [32]u8
-			local olen, oaok = str_to_ascii_temporal(core.val_as_str(offv), &obuf[0], 32)
-			local ons_tmp: i64 = 0; local ohsec: u32 = 0
-			local oend, ook = _parse_offset(&obuf[0], olen, 0, true, &ons_tmp, &ohsec)
+			local olen, oaok = str_to_ascii_temporal(sv2, &obuf[0], 32)
+			local ohsec: u32 = 0
+			local oend, ook = _parse_offset(&obuf[0], olen, 0, true, &off_ns, &ohsec)
 			if not oaok or not ook or oend ~= olen then
-				obj.throw_range_error(vm, "Invalid offset string in relativeTo")
-				return 0, false
+				obj.throw_range_error(vm, "Invalid offset string in relativeTo"); return false
 			end
+			has_off = true
 		end
+		local sv = temp_get_prop(vm, o, "second")
+		if sv == core.VAL_EXCEPTION then return false end
+		if sv ~= core.VAL_UNDEFINED then local iv, oki = to_int_with_trunc(vm, sv); if not oki then return false end; tf[2] = iv; has_time = true end
+		local tzv = temp_get_prop(vm, o, "timeZone")
+		if tzv == core.VAL_EXCEPTION then return false end
+		local has_tz = false; local tzs: *core.JsString = 0 as *core.JsString
 		if tzv ~= core.VAL_UNDEFINED then
 			local tz_ons: i64 = 0
-			local _, tzok = to_timezone_id(vm, tzv, &tz_ons)
-			if not tzok then return 0, false end
+			local ts2, tzok = to_timezone_id(vm, tzv, &tz_ons)
+			if not tzok then return false end
+			tzs = ts2; has_tz = true
 		end
+		local yv = temp_get_prop(vm, o, "year")
+		if yv == core.VAL_EXCEPTION then return false end
+		local yi: i64 = 0; local has_y = false
+		if yv ~= core.VAL_UNDEFINED then local y2, oky = to_int_with_trunc(vm, yv); if not oky then return false end; yi = y2; has_y = true end
+		if not has_y or not has_d or (not has_m and not has_mc) then
+			obj.throw_type_error(vm, "relativeTo object missing required date fields")
+			return false
+		end
+		if has_m and has_mc and mi ~= (mc_i as i64) then
+			obj.throw_range_error(vm, "Conflicting month and monthCode")
+			return false
+		end
+		if not has_m then mi = mc_i as i64 end
 		if mi > 12 then mi = 12 end
+		if yi < -271821 or yi > 275760 then
+			obj.throw_range_error(vm, "relativeTo year out of range")
+			return false
+		end
 		local dim = dt.days_in_month(yi, (mi as i32) - 1) as i64
 		if di > dim then di = dim end
-		out_y[0] = yi as i32; out_m[0] = mi as i32; out_d[0] = di as i32
-		return 1, true
+		local d_chk = _iso_date_to_days_core(yi as i32, mi as i32, di as i32)
+		if d_chk < -100000001 or d_chk > 100000000 then
+			obj.throw_range_error(vm, "relativeTo date out of range")
+			return false
+		end
+		out.y = yi as i32; out.m = mi as i32; out.d = di as i32
+		if has_tz then
+			// Constrain time fields
+			local maxt: [6]i64; maxt[0] = 23; maxt[1] = 59; maxt[2] = 59; maxt[3] = 999; maxt[4] = 999; maxt[5] = 999
+			local f9: [9]i32; f9[0] = out.y; f9[1] = out.m; f9[2] = out.d
+			for i in 0 ..< 6 do
+				local tv = tf[i]
+				if tv < 0 then tv = 0 elseif tv > maxt[i] then tv = maxt[i] end
+				f9[(3 as u64) + i] = tv as i32
+			end
+			local zok: u32 = 0
+			local zlo: u64 = 0; local zhi: i64 = 0
+			if not has_time and not has_off then
+				local sl, sh = tz_start_of_day(vm, tzs, out.y, out.m, out.d, &zok)
+				zlo = sl; zhi = sh
+			elseif has_off then
+				// offset="reject" for relativeTo property bag
+				local clo: [2]u64; local chi: [2]i64
+				local cnt = tz_get_possible_epoch_ns(tzs, &f9[0], &clo[0], &chi[0])
+				local found = false
+				for i in 0 ..< (cnt as u64) do
+					if tz_get_offset_ns(tzs, clo[i], chi[i]) == off_ns then
+						zlo = clo[i]; zhi = chi[i]; found = true; break
+					end
+				end
+				if not found or not i128_is_valid_epoch_ns(zlo, zhi) then
+					obj.throw_range_error(vm, "Offset does not match timeZone in relativeTo")
+					return false
+				end
+				zok = 1
+			else
+				local dl, dh = tz_disambiguate(vm, tzs, &f9[0], DISAMBIG_COMPATIBLE, &zok)
+				zlo = dl; zhi = dh
+			end
+			if zok == 0 then return false end
+			out.zdt_lo = zlo; out.zdt_hi = zhi; out.tzs = tzs
+			out.kind = 2
+			return true
+		end
+		out.kind = 1
+		return true
 	end
 	if core.val_is_str(v) then
 		local s = core.val_as_str(v)
@@ -3001,99 +4027,229 @@ function _parse_relative_to(vm: *core.VmState, v: u64, out_y: *i32, out_m: *i32,
 		local blen, aok = str_to_ascii_temporal(s, &buf[0], 256)
 		if not aok then
 			obj.throw_range_error(vm, "Invalid relativeTo string")
-			return 0, false
+			return false
 		end
 		local parsed: IsoParsed
 		if not parse_iso_datetime(&buf[0], blen, PARSE_ZDT, &parsed) then
 			obj.throw_range_error(vm, "Invalid relativeTo string")
-			return 0, false
+			return false
 		end
 		if parsed.has_z ~= 0 and parsed.has_tz_annot == 0 then
 			obj.throw_range_error(vm, "relativeTo string with Z requires a time zone annotation")
-			return 0, false
+			return false
 		end
 		if parsed.has_cal_annot ~= 0 then
 			local cs = canon_calendar_id_buf(vm, &buf[parsed.cal_start as u64], parsed.cal_len)
-			if (cs as u64) == 0 then return 0, false end
-		end
-		if parsed.has_tz_annot ~= 0 then
-			local tz_ons: i64 = 0
-			local _, tzok = canon_timezone_id_buf(vm, &buf[parsed.tz_start as u64], parsed.tz_len, &tz_ons)
-			if not tzok then return 0, false end
-			if parsed.has_offset ~= 0 then
-				if parsed.offset_has_sec ~= 0 or parsed.offset_ns ~= tz_ons then
-					obj.throw_range_error(vm, "Offset does not match time zone in relativeTo")
-					return 0, false
-				end
-			end
-			// Validate ZDT epoch_ns limits!
-			local dtf: [9]i32
-			dtf[0] = parsed.year; dtf[1] = parsed.month; dtf[2] = parsed.day
-			dtf[3] = parsed.hour; dtf[4] = parsed.min; dtf[5] = parsed.sec
-			dtf[6] = parsed.ms; dtf[7] = parsed.us; dtf[8] = parsed.ns
-			local elo, ehi = iso_dt_to_epoch_ns(&dtf[0])
-			if tz_ons ~= 0 then
-				local olo, ohi = i128_from_i64(tz_ons)
-				local slo, shi = i128_sub(elo, ehi, olo, ohi)
-				elo = slo; ehi = shi
-			end
-			if not i128_is_valid_epoch_ns(elo, ehi) then
-				obj.throw_range_error(vm, "relativeTo ZonedDateTime out of range")
-				return 0, false
-			end
+			if (cs as u64) == 0 then return false end
 		end
 		local d = _iso_date_to_days_core(parsed.year, parsed.month, parsed.day)
+		if parsed.has_tz_annot ~= 0 then
+			local tz_ons: i64 = 0
+			local tzs, tzok = canon_timezone_id_buf(vm, &buf[parsed.tz_start as u64], parsed.tz_len, &tz_ons)
+			if not tzok then return false end
+			local f9: [9]i32
+			f9[0] = parsed.year; f9[1] = parsed.month; f9[2] = parsed.day
+			f9[3] = parsed.hour; f9[4] = parsed.min;   f9[5] = parsed.sec
+			f9[6] = parsed.ms;   f9[7] = parsed.us;    f9[8] = parsed.ns
+			local zlo: u64 = 0; local zhi: i64 = 0
+			if parsed.has_time == 0 then
+				if d < -100000000 or d > 100000000 then
+					obj.throw_range_error(vm, "relativeTo date out of range"); return false
+				end
+				local zok: u32 = 0
+				local sl, sh = tz_start_of_day(vm, tzs, parsed.year, parsed.month, parsed.day, &zok)
+				if zok == 0 then return false end
+				zlo = sl; zhi = sh
+			elseif parsed.has_z ~= 0 then
+				local el, eh = iso_dt_to_epoch_ns(&f9[0])
+				if not i128_is_valid_epoch_ns(el, eh) then
+					obj.throw_range_error(vm, "relativeTo ZonedDateTime out of range"); return false
+				end
+				zlo = el; zhi = eh
+			elseif parsed.has_offset ~= 0 then
+				if d < -100000000 or d > 100000000 then
+					obj.throw_range_error(vm, "relativeTo wall-clock date out of range"); return false
+				end
+				local clo: [2]u64; local chi: [2]i64
+				local cnt = tz_get_possible_epoch_ns(tzs, &f9[0], &clo[0], &chi[0])
+				local found = false
+				for i in 0 ..< (cnt as u64) do
+					local co = tz_get_offset_ns(tzs, clo[i], chi[i])
+					local matched = false
+					if parsed.offset_has_sec == 0 then
+						local av = co; local ng = false
+						if av < 0 then ng = true; av = 0 - av end
+						local rm2 = ((av + 30000000000) / (NS_PER_MIN as i64)) * (NS_PER_MIN as i64)
+						if ng then rm2 = 0 - rm2 end
+						if rm2 == parsed.offset_ns then matched = true end
+					else
+						if co == parsed.offset_ns then matched = true end
+					end
+					if matched then zlo = clo[i]; zhi = chi[i]; found = true; break end
+				end
+				if not found or not i128_is_valid_epoch_ns(zlo, zhi) then
+					obj.throw_range_error(vm, "Offset does not match time zone in relativeTo"); return false
+				end
+			else
+				if d < -100000000 or d > 100000000 then
+					obj.throw_range_error(vm, "relativeTo wall-clock date out of range"); return false
+				end
+				local zok: u32 = 0
+				local dl, dh = tz_disambiguate(vm, tzs, &f9[0], DISAMBIG_COMPATIBLE, &zok)
+				if zok == 0 then return false end
+				zlo = dl; zhi = dh
+			end
+			out.y = parsed.year; out.m = parsed.month; out.d = parsed.day
+			out.zdt_lo = zlo; out.zdt_hi = zhi; out.tzs = tzs
+			out.kind = 2
+			return true
+		end
 		if d < -100000001 or d > 100000000 then
 			obj.throw_range_error(vm, "relativeTo date out of range")
-			return 0, false
+			return false
 		end
-		out_y[0] = parsed.year; out_m[0] = parsed.month; out_d[0] = parsed.day
-		return 1, true
+		out.y = parsed.year; out.m = parsed.month; out.d = parsed.day
+		out.kind = 1
+		return true
 	end
 	obj.throw_type_error(vm, "Invalid relativeTo option")
-	return 0, false
+	return false
+end
+
+function _parse_relative_to(vm: *core.VmState, v: u64, out_y: *i32, out_m: *i32, out_d: *i32): (u32, bool)
+	local ri: RelToInfo
+	if not _parse_relative_to_full(vm, v, &ri) then return 0, false end
+	out_y[0] = ri.y; out_m[0] = ri.m; out_d[0] = ri.d
+	return ri.kind, true
+end
+
+function _dur_to_total_ns_rel(vm: *core.VmState, vals: *const u64, rel: *const RelToInfo, ok_out: *u32): (u64, i64)
+	local has_cal = ((vals[0] & 0x7FFFFFFFFFFFFFFF) ~= 0 or (vals[1] & 0x7FFFFFFFFFFFFFFF) ~= 0 or (vals[2] & 0x7FFFFFFFFFFFFFFF) ~= 0)
+	if has_cal and rel.kind == 0 then
+		obj.throw_range_error(vm, "relativeTo is required for durations with years, months, or weeks")
+		ok_out[0] = 0; return 0, 0
+	end
+	local tok: u32 = 0
+	local tlo, thi = dur_time_ns(vm, vals, &tok)
+	if tok == 0 or not _i128_time_dur_valid(tlo, thi) then
+		obj.throw_range_error(vm, "Duration time units out of range")
+		ok_out[0] = 0; return 0, 0
+	end
+	if rel.kind == 2 then
+		// ZonedDateTime relativeTo: add date part in wall clock, disambiguate, add time ns, check ±8.64e21!
+		local has_date = has_cal or ((vals[3] & 0x7FFFFFFFFFFFFFFF) ~= 0)
+		local cur_lo = rel.zdt_lo; local cur_hi = rel.zdt_hi
+		if has_date then
+			local ons = tz_get_offset_ns(rel.tzs, cur_lo, cur_hi)
+			local wlo = cur_lo; local whi = cur_hi
+			if ons ~= 0 then
+				local olo, ohi = i128_from_i64(ons)
+				local alo, ahi = i128_add(cur_lo, cur_hi, olo, ohi)
+				wlo = alo; whi = ahi
+			end
+			local dec: IsoParsed
+			epoch_ns_to_iso_dt(wlo, whi, &dec)
+			local ry64 = ((dec.year as i64) << 32) >> 32
+			local ny = ry64 + rt.f64_to_i64(vals[0])
+			local nm = (dec.month as i64) + rt.f64_to_i64(vals[1])
+			local q = (nm - 1) / 12
+			local r = (nm - 1) - q * 12
+			if r < 0 then q -= 1; r += 12 end
+			ny += q; nm = r + 1
+			if ny < -271821 or ny > 275760 then
+				obj.throw_range_error(vm, "Target ZonedDateTime year out of range")
+				ok_out[0] = 0; return 0, 0
+			end
+			local dim = dt.days_in_month(ny, (nm as i32) - 1) as i64
+			local nd: i64 = dec.day as i64
+			if nd > dim then nd = dim end
+			local d1 = _iso_date_to_days_core(ny as i32, nm as i32, nd as i32)
+			local wd_add = rt.f64_to_i64(vals[2]) * 7 + rt.f64_to_i64(vals[3])
+			local end_d = d1 + wd_add
+			if end_d < -100000001 or end_d > 100000000 then
+				obj.throw_range_error(vm, "Target ZonedDateTime date out of range")
+				ok_out[0] = 0; return 0, 0
+			end
+			local ey: i32 = 0; local em: i32 = 0; local ed: i32 = 0
+			days_to_iso_ymd(end_d, &ey, &em, &ed)
+			local f9: [9]i32
+			f9[0] = ey; f9[1] = em; f9[2] = ed
+			f9[3] = dec.hour; f9[4] = dec.min; f9[5] = dec.sec
+			f9[6] = dec.ms;   f9[7] = dec.us;  f9[8] = dec.ns
+			local dok: u32 = 0
+			local mlo, mhi = tz_disambiguate(vm, rel.tzs, &f9[0], DISAMBIG_COMPATIBLE, &dok)
+			if dok == 0 then ok_out[0] = 0; return 0, 0 end
+			cur_lo = mlo; cur_hi = mhi
+		end
+		local targ_lo, targ_hi = i128_add(cur_lo, cur_hi, tlo, thi)
+		if not i128_is_valid_epoch_ns(targ_lo, targ_hi) then
+			obj.throw_range_error(vm, "Target ZonedDateTime out of range")
+			ok_out[0] = 0; return 0, 0
+		end
+		local diff_lo, diff_hi = i128_sub(targ_lo, targ_hi, rel.zdt_lo, rel.zdt_hi)
+		if not _i128_time_dur_valid(diff_lo, diff_hi) then
+			obj.throw_range_error(vm, "Total duration nanoseconds out of range")
+			ok_out[0] = 0; return 0, 0
+		end
+		ok_out[0] = 1
+		return diff_lo, diff_hi
+	end
+	local total_days: i64 = rt.f64_to_i64(vals[3])
+	if rel.kind == 1 then
+		local ry64 = ((rel.y as i64) << 32) >> 32
+		local d0 = _iso_date_to_days_core(rel.y, rel.m, rel.d)
+		if has_cal then
+			local ny = ry64 + rt.f64_to_i64(vals[0])
+			local nm = (rel.m as i64) + rt.f64_to_i64(vals[1])
+			local q = (nm - 1) / 12
+			local r = (nm - 1) - q * 12
+			if r < 0 then q -= 1; r += 12 end
+			ny += q; nm = r + 1
+			if ny < -271821 or ny > 275760 then
+				obj.throw_range_error(vm, "Target date year out of range")
+				ok_out[0] = 0; return 0, 0
+			end
+			local dim = dt.days_in_month(ny, (nm as i32) - 1) as i64
+			local nd: i64 = rel.d as i64
+			if nd > dim then nd = dim end
+			local d1 = _iso_date_to_days_core(ny as i32, nm as i32, nd as i32)
+			total_days = (d1 - d0) + rt.f64_to_i64(vals[2]) * 7 + rt.f64_to_i64(vals[3])
+		end
+		// Check target date + time days is within ISO date limits & MAX_TIME_DURATION!
+		local rem_t: i64 = 0
+		local t_days_lo, t_days_hi = i128_divmod_u64(tlo, thi, NS_PER_DAY, &rem_t)
+		if t_days_hi ~= 0 and t_days_hi ~= -1 then
+			obj.throw_range_error(vm, "Duration time out of date range")
+			ok_out[0] = 0; return 0, 0
+		end
+		local end_d = d0 + total_days + (t_days_lo as i64)
+		if end_d < -100000001 or end_d > 100000000 then
+			obj.throw_range_error(vm, "Target date outside valid ISO range")
+			ok_out[0] = 0; return 0, 0
+		end
+		if end_d == -100000001 and rem_t < 0 then
+			obj.throw_range_error(vm, "Target date-time outside valid ISO range")
+			ok_out[0] = 0; return 0, 0
+		end
+	end
+	local dlo, dhi = i128_from_i64(total_days)
+	local dnlo, dnhi = i128_mul_i64(dlo, dhi, NS_PER_DAY as i64)
+	local rlo, rhi = i128_add(dnlo, dnhi, tlo, thi)
+	if not _i128_time_dur_valid(rlo, rhi) then
+		obj.throw_range_error(vm, "Total duration nanoseconds out of range")
+		ok_out[0] = 0; return 0, 0
+	end
+	ok_out[0] = 1
+	return rlo, rhi
 end
 
 // Convert a Duration (with optional relativeTo date rel_ymd[0..2]) to total nanoseconds (I128)
 function _dur_to_total_ns(vm: *core.VmState, vals: *const u64, has_rel: u32, rel_ymd: *const i32, ok_out: *u32): (u64, i64)
-	local has_cal = ((vals[0] & 0x7FFFFFFFFFFFFFFF) ~= 0 or (vals[1] & 0x7FFFFFFFFFFFFFFF) ~= 0 or (vals[2] & 0x7FFFFFFFFFFFFFFF) ~= 0)
-	if has_cal and has_rel == 0 then
-		obj.throw_range_error(vm, "relativeTo is required for durations with years, months, or weeks")
-		ok_out[0] = 0
-		return 0, 0
-	end
-	local total_days: i64 = rt.f64_to_i64(vals[3])
-	if has_cal then
-		local ry = rel_ymd[0]; local rm = rel_ymd[1]; local rd = rel_ymd[2]
-		local ny = (ry as i64) + rt.f64_to_i64(vals[0])
-		local nm = (rm as i64) + rt.f64_to_i64(vals[1])
-		local q = (nm - 1) / 12
-		local r = (nm - 1) - q * 12
-		if r < 0 then q -= 1; r += 12 end
-		ny += q
-		nm = r + 1
-		local dim = dt.days_in_month(ny, (nm as i32) - 1) as i64
-		local nd: i64 = rd as i64
-		if nd > dim then nd = dim end
-		local d0 = dt.day_from_year(ry as i64)
-		for mi in 0 ..< ((rm - 1) as u64) do d0 += dt.days_in_month(ry as i64, mi as i32) as i64 end
-		d0 += (rd - 1) as i64
-		local d1 = dt.day_from_year(ny)
-		for mi in 0 ..< ((nm - 1) as u64) do d1 += dt.days_in_month(ny, mi as i32) as i64 end
-		d1 += (nd - 1) as i64
-		total_days = (d1 - d0) + rt.f64_to_i64(vals[2]) * 7 + rt.f64_to_i64(vals[3])
-	end
-	local dlo, dhi = i128_from_i64(total_days)
-	local dnlo, dnhi = i128_mul_i64(dlo, dhi, NS_PER_DAY as i64)
-	local tok: u32 = 0
-	local tlo, thi = dur_time_ns(vm, vals, &tok)
-	if tok == 0 then
-		obj.throw_range_error(vm, "Duration out of range")
-		ok_out[0] = 0
-		return 0, 0
-	end
-	local rlo, rhi = i128_add(dnlo, dnhi, tlo, thi)
-	ok_out[0] = 1
+	local ri: RelToInfo
+	ri.kind = has_rel
+	ri.y = rel_ymd[0]; ri.m = rel_ymd[1]; ri.d = rel_ymd[2]
+	ri.zdt_lo = 0; ri.zdt_hi = 0; ri.tzs = 0 as *core.JsString
+	local rlo, rhi = _dur_to_total_ns_rel(vm, vals, &ri, ok_out)
 	return rlo, rhi
 end
 
@@ -3361,7 +4517,7 @@ function _dispatch_instant(vm: *core.VmState, nid: u32, this_val: u64, argv: *u6
 		return _instant_to_string_impl(vm, lo, hi, core.VAL_UNDEFINED, pack)
 	end
 
-	if nid == NAT_INSTANT_VALUE_OF or nid == NAT_DUR_VALUE_OF or nid == NAT_ZDT_VALUE_OF then
+	if nid == NAT_INSTANT_VALUE_OF or nid == NAT_DUR_VALUE_OF then
 		return obj.throw_type_error(vm, "Temporal objects cannot be converted to a primitive value")
 	end
 
@@ -3421,21 +4577,31 @@ function _dispatch_duration(vm: *core.VmState, nid: u32, this_val: u64, argv: *u
 		if not ook then return core.VAL_EXCEPTION end
 		local relv = temp_get_prop(vm, opts, "relativeTo")
 		if relv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
-		local ry: i32 = 1970; local rm: i32 = 1; local rd: i32 = 1
-		local has_rel, rok = _parse_relative_to(vm, relv, &ry, &rm, &rd)
-		if not rok then return core.VAL_EXCEPTION end
+		local ri: RelToInfo
+		if not _parse_relative_to_full(vm, relv, &ri) then return core.VAL_EXCEPTION end
 		// Fast path: identical durations always compare equal (even with years/months/weeks & no relativeTo!)
 		local same = true
 		for i in 0 ..< 10 do
 			if not rt.f64_cmp_eq(v1[i], v2[i]) then same = false; break end
 		end
 		if same then return core.val_from_i32(0) end
-		local rel_ymd: [3]i32
-		rel_ymd[0] = ry; rel_ymd[1] = rm; rel_ymd[2] = rd
+		// Fast path: if neither duration has years/months/weeks/days, compare exact time ns directly!
+		local any_d = false
+		for i in 0 ..< 4 do
+			if (v1[i] & 0x7FFFFFFFFFFFFFFF) ~= 0 or (v2[i] & 0x7FFFFFFFFFFFFFFF) ~= 0 then any_d = true; break end
+		end
+		if not any_d then
+			local ok1: u32 = 0; local ok2: u32 = 0
+			local t1lo, t1hi = dur_time_ns(vm, &v1[0], &ok1)
+			if ok1 == 0 then return obj.throw_range_error(vm, "Duration out of range") end
+			local t2lo, t2hi = dur_time_ns(vm, &v2[0], &ok2)
+			if ok2 == 0 then return obj.throw_range_error(vm, "Duration out of range") end
+			return core.val_from_i32(i128_cmp(t1lo, t1hi, t2lo, t2hi))
+		end
 		local ok1: u32 = 0; local ok2: u32 = 0
-		local lo1, hi1 = _dur_to_total_ns(vm, &v1[0], has_rel, &rel_ymd[0], &ok1)
+		local lo1, hi1 = _dur_to_total_ns_rel(vm, &v1[0], &ri, &ok1)
 		if ok1 == 0 then return core.VAL_EXCEPTION end
-		local lo2, hi2 = _dur_to_total_ns(vm, &v2[0], has_rel, &rel_ymd[0], &ok2)
+		local lo2, hi2 = _dur_to_total_ns_rel(vm, &v2[0], &ri, &ok2)
 		if ok2 == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_i32(i128_cmp(lo1, hi1, lo2, hi2))
 	end
@@ -3572,6 +4738,8 @@ function _dispatch_duration(vm: *core.VmState, nid: u32, this_val: u64, argv: *u
 		local rinc: u64 = 1
 		local rmode: u32 = RMODE_HALF_EXPAND
 		local relv: u64 = core.VAL_UNDEFINED
+		local ri: RelToInfo
+		ri.kind = 0; ri.y = 1970; ri.m = 1; ri.d = 1; ri.zdt_lo = 0; ri.zdt_hi = 0; ri.tzs = 0 as *core.JsString
 		if core.val_is_str(a0) then
 			local buf: [32]u8
 			local blen, aok = str_to_ascii_temporal(core.val_as_str(a0), &buf[0], 32)
@@ -3584,19 +4752,20 @@ function _dispatch_duration(vm: *core.VmState, nid: u32, this_val: u64, argv: *u
 			local opts = core.val_as_obj(a0)
 			local mark = core.gc_root_mark(vm)
 			core.gc_root_push_obj(vm, opts)
-			// Alphabetical: largestUnit, relativeTo, roundingIncrement, roundingMode, smallestUnit
+			// Alphabetical: largestUnit, relativeTo (converted immediately!), roundingIncrement, roundingMode, smallestUnit
 			local u1, ok1 = get_unit_opt(vm, opts, "largestUnit", UGRP_DATETIME, UNIT_NONE, 1)
 			if not ok1 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			relv = temp_get_prop(vm, opts, "relativeTo")
 			if relv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-			local ri, oki = get_rounding_inc_opt(vm, opts)
+			if not _parse_relative_to_full(vm, relv, &ri) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local r_inc, oki = get_rounding_inc_opt(vm, opts)
 			if not oki then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			local rm, okm = get_rounding_mode_opt(vm, opts, RMODE_HALF_EXPAND)
 			if not okm then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			local u2, ok2 = get_unit_opt(vm, opts, "smallestUnit", UGRP_DATETIME, UNIT_NONE, 0)
 			core.gc_root_restore(vm, mark)
 			if not ok2 then return core.VAL_EXCEPTION end
-			lu = u1; rinc = ri; rmode = rm; su = u2
+			lu = u1; rinc = r_inc; rmode = rm; su = u2
 		else
 			return obj.throw_type_error(vm, "Duration.prototype.round requires a string or options object")
 		end
@@ -3617,21 +4786,54 @@ function _dispatch_duration(vm: *core.VmState, nid: u32, this_val: u64, argv: *u
 		if su >= UNIT_HOUR then
 			local max_inc = max_inc_for_time_unit(su)
 			if not validate_rounding_inc(vm, rinc, max_inc, false) then return core.VAL_EXCEPTION end
+		elseif su <= UNIT_DAY and rinc > 1 and lu < su then
+			return obj.throw_range_error(vm, "Cannot round to an increment of date unit while balancing to larger unit")
 		end
-		local ry: i32 = 1970; local rm: i32 = 1; local rd: i32 = 1
-		local has_rel, rok = _parse_relative_to(vm, relv, &ry, &rm, &rd)
-		if not rok then return core.VAL_EXCEPTION end
+		local has_rel = ri.kind
 		if (lu <= UNIT_WEEK or su <= UNIT_WEEK) and has_rel == 0 then
 			return obj.throw_range_error(vm, "relativeTo is required for calendar units")
 		end
 		local rel_ymd: [3]i32
-		rel_ymd[0] = ry; rel_ymd[1] = rm; rel_ymd[2] = rd
+		rel_ymd[0] = ri.y; rel_ymd[1] = ri.m; rel_ymd[2] = ri.d
 		local tok: u32 = 0
-		local tlo, thi = _dur_to_total_ns(vm, &vals[0], has_rel, &rel_ymd[0], &tok)
+		local tlo, thi = _dur_to_total_ns_rel(vm, &vals[0], &ri, &tok)
 		if tok == 0 then return core.VAL_EXCEPTION end
+		if has_rel == 1 and (tlo ~= 0 or thi ~= 0) and _iso_date_to_days_core(ri.y, ri.m, ri.d) <= -100000001 then
+			return obj.throw_range_error(vm, "relativeTo PlainDate is outside valid DateTime range")
+		end
+		// For ZonedDateTime relativeTo with lu <= UNIT_DAY and time smallestUnit:
+		// 1. Check next-day boundary is within valid epoch ns range
+		// 2. Round only the sub-day remainder (so days are accounted separately for halfEven!)
+		if has_rel == 2 and lu <= UNIT_DAY and su >= UNIT_HOUR and (su ~= UNIT_NANOSECOND or rinc ~= 1) then
+			local nd_lo, nd_hi = i128_from_i64(NS_PER_DAY as i64)
+			local sgn_lo = nd_lo; local sgn_hi = nd_hi
+			if thi < 0 then local nl, nh = i128_neg(nd_lo, nd_hi); sgn_lo = nl; sgn_hi = nh end
+			local targ_lo, targ_hi = i128_add(ri.zdt_lo, ri.zdt_hi, tlo, thi)
+			local nxt_lo, nxt_hi = i128_add(targ_lo, targ_hi, sgn_lo, sgn_hi)
+			if not i128_is_valid_epoch_ns(nxt_lo, nxt_hi) then
+				return obj.throw_range_error(vm, "Next day boundary is out of range")
+			end
+			if lu == UNIT_DAY then
+				local rem_t: i64 = 0
+				local wd_lo, _ = i128_divmod_u64(tlo, thi, NS_PER_DAY, &rem_t)
+				local rt_lo, rt_hi = i128_from_i64(rem_t)
+				local r_rem_lo, r_rem_hi = i128_round_to_inc(rt_lo, rt_hi, unit_to_ns(su) * rinc, rmode)
+				local w_lo2, w_hi2 = i128_from_i64(wd_lo as i64)
+				local d_lo, d_hi = i128_mul_i64(w_lo2, w_hi2, NS_PER_DAY as i64)
+				local tot_lo, tot_hi = i128_add(d_lo, d_hi, r_rem_lo, r_rem_hi)
+				local out: [10]u64
+				balance_time_ns(vm, tot_lo, tot_hi, UNIT_DAY, &out[0])
+				if not dur_validate(vm, &out[0]) then return core.VAL_EXCEPTION end
+				local dur = dur_new(vm, vm.cur_realm.temporal_duration_proto, &out[0])
+				if (dur as u64) == 0 then return core.VAL_EXCEPTION end
+				return core.val_from_obj(dur)
+			end
+		end
 		local rargs: [3]u64
 		rargs[0] = tlo; rargs[1] = thi as u64; rargs[2] = rinc
-		local rpack: u64 = (lu as u64) | ((su as u64) << 8) | ((rmode as u64) << 16) | ((has_rel as u64) << 24)
+		local rel_bit: u64 = 0
+		if has_rel ~= 0 then rel_bit = 1 end
+		local rpack: u64 = (lu as u64) | ((su as u64) << 8) | ((rmode as u64) << 16) | (rel_bit << 24)
 		local out: [10]u64
 		if not round_cal_duration(vm, &rel_ymd[0], &rargs[0], rpack, &out[0]) then return core.VAL_EXCEPTION end
 		if not dur_validate(vm, &out[0]) then return core.VAL_EXCEPTION end
@@ -3646,6 +4848,8 @@ function _dispatch_duration(vm: *core.VmState, nid: u32, this_val: u64, argv: *u
 		local a0 = _arg(argv, argc, 0)
 		local unit: u32 = UNIT_NONE
 		local relv: u64 = core.VAL_UNDEFINED
+		local ri: RelToInfo
+		ri.kind = 0; ri.y = 1970; ri.m = 1; ri.d = 1; ri.zdt_lo = 0; ri.zdt_hi = 0; ri.tzs = 0 as *core.JsString
 		if core.val_is_str(a0) then
 			local buf: [32]u8
 			local blen, aok = str_to_ascii_temporal(core.val_as_str(a0), &buf[0], 32)
@@ -3658,9 +4862,10 @@ function _dispatch_duration(vm: *core.VmState, nid: u32, this_val: u64, argv: *u
 			local opts = core.val_as_obj(a0)
 			local mark = core.gc_root_mark(vm)
 			core.gc_root_push_obj(vm, opts)
-			// Alphabetical: relativeTo, unit
+			// Alphabetical: relativeTo (converted immediately!), unit
 			relv = temp_get_prop(vm, opts, "relativeTo")
 			if relv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if not _parse_relative_to_full(vm, relv, &ri) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			local u, oku = get_unit_opt(vm, opts, "unit", UGRP_DATETIME, UNIT_NONE, 4)
 			core.gc_root_restore(vm, mark)
 			if not oku then return core.VAL_EXCEPTION end
@@ -3668,26 +4873,136 @@ function _dispatch_duration(vm: *core.VmState, nid: u32, this_val: u64, argv: *u
 		else
 			return obj.throw_type_error(vm, "Duration.prototype.total requires a string or options object")
 		end
-		local ry: i32 = 1970; local rm: i32 = 1; local rd: i32 = 1
-		local has_rel, rok = _parse_relative_to(vm, relv, &ry, &rm, &rd)
-		if not rok then return core.VAL_EXCEPTION end
+		local has_rel = ri.kind
+		local ry = ri.y; local rm = ri.m; local rd = ri.d
 		if unit <= UNIT_WEEK and has_rel == 0 then
 			return obj.throw_range_error(vm, "relativeTo is required for calendar unit total")
 		end
 		local vals: [10]u64
 		dur_read_f64(o, &vals[0])
-		local rel_ymd: [3]i32
-		rel_ymd[0] = ry; rel_ymd[1] = rm; rel_ymd[2] = rd
 		local tok: u32 = 0
-		local tlo, thi = _dur_to_total_ns(vm, &vals[0], has_rel, &rel_ymd[0], &tok)
+		local tlo, thi = _dur_to_total_ns_rel(vm, &vals[0], &ri, &tok)
 		if tok == 0 then return core.VAL_EXCEPTION end
+		if has_rel == 1 and (tlo ~= 0 or thi ~= 0) and _iso_date_to_days_core(ry, rm, rd) <= -100000001 then
+			return obj.throw_range_error(vm, "relativeTo PlainDate is outside valid DateTime range")
+		end
+		// Check upper bracket date/epoch limits for calendar units (or ZDT + day)
+		if unit == UNIT_WEEK then
+			local sgn: i64 = 1
+			if thi < 0 then sgn = -1 end
+			local rem_w: i64 = 0
+			local w_lo, _ = i128_divmod_u64(tlo, thi, NS_PER_DAY * 7, &rem_w)
+			local next_w_days = ((w_lo as i64) + sgn) * 7
+			if has_rel == 2 then
+				local nw_lo, nw_hi = i128_from_i64(next_w_days)
+				local nwn_lo, nwn_hi = i128_mul_i64(nw_lo, nw_hi, NS_PER_DAY as i64)
+				local b_lo, b_hi = i128_add(ri.zdt_lo, ri.zdt_hi, nwn_lo, nwn_hi)
+				if not i128_is_valid_epoch_ns(b_lo, b_hi) then
+					return obj.throw_range_error(vm, "Upper week bracket out of ZonedDateTime range")
+				end
+			else
+				local bd = _iso_date_to_days_core(ry, rm, rd) + next_w_days
+				if bd < -100000001 or bd > 100000000 then
+					return obj.throw_range_error(vm, "Upper week bracket out of ISO date range")
+				end
+			end
+		elseif unit == UNIT_DAY and has_rel == 2 then
+			local sgn: i64 = 1
+			if thi < 0 then sgn = -1 end
+			local rem_d: i64 = 0
+			local d_lo, _ = i128_divmod_u64(tlo, thi, NS_PER_DAY, &rem_d)
+			local next_d = (d_lo as i64) + sgn
+			local nd_lo, nd_hi = i128_from_i64(next_d)
+			local ndn_lo, ndn_hi = i128_mul_i64(nd_lo, nd_hi, NS_PER_DAY as i64)
+			local b_lo, b_hi = i128_add(ri.zdt_lo, ri.zdt_hi, ndn_lo, ndn_hi)
+			if not i128_is_valid_epoch_ns(b_lo, b_hi) then
+				return obj.throw_range_error(vm, "Upper day bracket out of ZonedDateTime range")
+			end
+		end
+		if unit == UNIT_YEAR or unit == UNIT_MONTH then
+			// Exact calendar-unit fractional total relative to (ry, rm, rd)
+			if tlo == 0 and thi == 0 then return core.val_from_i32(0) end
+			local sgn: i64 = 1
+			if thi < 0 then sgn = -1 end
+			local base_days = dt.day_from_year(ry as i64) + ((rd - 1) as i64)
+			for _mi in 0 ..< ((rm - 1) as u64) do base_days += dt.days_in_month(ry as i64, _mi as i32) as i64 end
+			local bd_lo, bd_hi = i128_from_i64(base_days)
+			local base_lo, base_hi = i128_mul_i64(bd_lo, bd_hi, NS_PER_DAY as i64)
+			local end_lo, end_hi = i128_add(base_lo, base_hi, tlo, thi)
+			// Find integer k units (years or months) without overshooting end
+			local rem_ns: u64 = 0
+			local end_days_lo, _ = i128_floor_divmod_u64(end_lo, end_hi, NS_PER_DAY, &rem_ns)
+			local end_days = end_days_lo as i64
+			local ey: i32 = 1970; local em: i32 = 1; local ed: i32 = 1
+			days_to_iso_ymd(end_days, &ey, &em, &ed)
+			local k: i64 = 0
+			if unit == UNIT_YEAR then
+				k = (ey - ry) as i64
+			else
+				k = ((ey - ry) as i64) * 12 + ((em - rm) as i64)
+			end
+			// Adjust k so a_ns = ns(start + k units) is between base and end, and b_ns = ns(start + (k+sgn) units) is past end
+			local a_lo: u64 = 0; local a_hi: i64 = 0
+			local b_lo: u64 = 0; local b_hi: i64 = 0
+			for _iter in 0 ..< 4 do
+				local ay: i64 = ry as i64; local am: i64 = rm as i64
+				if unit == UNIT_YEAR then
+					ay = (ry as i64) + k
+				else
+					local tm = ((ry as i64) * 12 + ((rm - 1) as i64)) + k
+					ay = tm / 12
+					if tm < 0 and (tm % 12) ~= 0 then ay -= 1 end
+					am = (tm - ay * 12) + 1
+				end
+				local adim = dt.days_in_month(ay, (am - 1) as i32) as i64
+				local ad: i64 = rd as i64
+				if ad > adim then ad = adim end
+				local adays = dt.day_from_year(ay) + (ad - 1)
+				for _mi in 0 ..< ((am - 1) as u64) do adays += dt.days_in_month(ay, _mi as i32) as i64 end
+				local ad_lo, ad_hi = i128_from_i64(adays)
+				local alo2, ahi2 = i128_mul_i64(ad_lo, ad_hi, NS_PER_DAY as i64)
+				local acmp = i128_cmp(alo2, ahi2, end_lo, end_hi)
+				if (sgn > 0 and acmp > 0) or (sgn < 0 and acmp < 0) then
+					k -= sgn
+				else
+					a_lo = alo2; a_hi = ahi2
+					break
+				end
+			end
+			local by: i64 = ry as i64; local bm: i64 = rm as i64
+			if unit == UNIT_YEAR then
+				by = (ry as i64) + k + sgn
+			else
+				local tm = ((ry as i64) * 12 + ((rm - 1) as i64)) + k + sgn
+				by = tm / 12
+				if tm < 0 and (tm % 12) ~= 0 then by -= 1 end
+				bm = (tm - by * 12) + 1
+			end
+			local bdim = dt.days_in_month(by, (bm - 1) as i32) as i64
+			local bd: i64 = rd as i64
+			if bd > bdim then bd = bdim end
+			local bdays = dt.day_from_year(by) + (bd - 1)
+			for _mi in 0 ..< ((bm - 1) as u64) do bdays += dt.days_in_month(by, _mi as i32) as i64 end
+			if by < -271821 or by > 275760 or bdays < -100000001 or bdays > 100000000 then
+				return obj.throw_range_error(vm, "Upper calendar unit bracket out of valid ISO date range")
+			end
+			local bds_lo, bds_hi = i128_from_i64(bdays)
+			local blo2, bhi2 = i128_mul_i64(bds_lo, bds_hi, NS_PER_DAY as i64)
+			b_lo = blo2; b_hi = bhi2
+			local num_lo, num_hi = i128_sub(end_lo, end_hi, a_lo, a_hi)
+			local den_lo, den_hi = i128_sub(b_lo, b_hi, a_lo, a_hi)
+			if num_hi < 0 then local nl, nh = i128_neg(num_lo, num_hi); num_lo = nl; num_hi = nh end
+			if den_hi < 0 then local nl, nh = i128_neg(den_lo, den_hi); den_lo = nl; den_hi = nh end
+			local ak = k
+			if ak < 0 then ak = 0 - ak end
+			local kd_lo, kd_hi = i128_mul_i64(den_lo, den_hi, ak)
+			local tot_lo, tot_hi = i128_add(kd_lo, kd_hi, num_lo, num_hi)
+			if sgn < 0 then local nl, nh = i128_neg(tot_lo, tot_hi); tot_lo = nl; tot_hi = nh end
+			return core.val_from_f64_bits(_i128_div_f64_bits(tot_lo, tot_hi, den_lo, den_hi))
+		end
 		local denom = unit_to_ns(unit)
 		if denom == 0 then denom = NS_PER_DAY * 7 end
-		local rem: i64 = 0
-		local qlo, qhi = i128_divmod_u64(tlo, thi, denom, &rem)
-		local q_bits = i128_to_f64_bits(vm, qlo, qhi)
-		local r_bits = rt.f64_div(rt.f64_from_i64(rem), rt.f64_from_u64(denom))
-		return core.val_from_f64_bits(rt.f64_add(q_bits, r_bits))
+		return core.val_from_f64_bits(_i128_div_f64_bits(tlo, thi, denom, 0))
 	end
 
 	if nid == NAT_DUR_TO_STRING then
@@ -3750,6 +5065,7 @@ function _dispatch_now(vm: *core.VmState, nid: u32, argv: *u64, argc: u32): u64
 			if (z as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_obj(z)
 		end
+		offset_ns = tz_get_offset_ns(tzs, nlo, nhi)
 		if offset_ns ~= 0 then
 			local olo, ohi = i128_from_i64(offset_ns)
 			local alo, ahi = i128_add(nlo, nhi, olo, ohi)
@@ -3803,113 +5119,6 @@ function _dispatch_now(vm: *core.VmState, nid: u32, argv: *u64, argc: u32): u64
 	return core.VAL_UNDEFINED
 end
 
-function _dispatch_zdt(vm: *core.VmState, nid: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
-	if nid == NAT_ZDT_CTOR then
-		if is_ctor == 0 then
-			return obj.throw_type_error(vm, "Temporal.ZonedDateTime constructor requires 'new'")
-		end
-		local bv = to_bigint_val(vm, _arg(argv, argc, 0))
-		if (bv as u64) == 0 then return core.VAL_EXCEPTION end
-		local ok1: u32 = 0
-		local lo, hi = i128_from_bigint(bv, &ok1)
-		if ok1 == 0 or not i128_is_valid_epoch_ns(lo, hi) then
-			return obj.throw_range_error(vm, "epochNanoseconds out of range")
-		end
-		local ons: i64 = 0
-		local tzs, tok = to_timezone_id(vm, _arg(argv, argc, 1), &ons)
-		if not tok then return core.VAL_EXCEPTION end
-		local cal = core.str_intern_cstr(vm, "iso8601")
-		local a2 = _arg(argv, argc, 2)
-		if a2 ~= core.VAL_UNDEFINED then
-			if not core.val_is_str(a2) then
-				return obj.throw_type_error(vm, "Calendar must be a string")
-			end
-			cal = canon_calendar_id(vm, core.val_as_str(a2))
-			if (cal as u64) == 0 then return core.VAL_EXCEPTION end
-		end
-		local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_TEMPORAL_ZDT)
-		if not pok then return core.VAL_EXCEPTION end
-		local z = zdt_new(vm, proto, lo, hi, tzs, cal)
-		if (z as u64) == 0 then return core.VAL_EXCEPTION end
-		return core.val_from_obj(z)
-	end
-
-	if nid == NAT_ZDT_GET_EPOCH_NS then
-		local o = temp_require_obj(vm, this_val, core.CLS_TEMPORAL_ZDT)
-		if (o as u64) == 0 then return core.VAL_EXCEPTION end
-		return temp_slot_get(o, ZDT_SLOT_BI)
-	end
-
-	if nid == NAT_ZDT_GET_EPOCH_MS then
-		local o = temp_require_obj(vm, this_val, core.CLS_TEMPORAL_ZDT)
-		if (o as u64) == 0 then return core.VAL_EXCEPTION end
-		local lo, hi = instant_get_i128(o)
-		local rem: u64 = 0
-		local qlo, _ = i128_floor_divmod_u64(lo, hi, 1000000, &rem)
-		return core.val_from_f64_bits(rt.f64_from_i64(qlo as i64))
-	end
-
-	if nid == NAT_ZDT_GET_TZ_ID then
-		local o = temp_require_obj(vm, this_val, core.CLS_TEMPORAL_ZDT)
-		if (o as u64) == 0 then return core.VAL_EXCEPTION end
-		return temp_slot_get(o, ZDT_SLOT_TZ)
-	end
-
-	if nid == NAT_ZDT_GET_CAL_ID then
-		local o = temp_require_obj(vm, this_val, core.CLS_TEMPORAL_ZDT)
-		if (o as u64) == 0 then return core.VAL_EXCEPTION end
-		return temp_slot_get(o, ZDT_SLOT_CAL)
-	end
-
-	if nid == NAT_ZDT_TO_INSTANT then
-		local o = temp_require_obj(vm, this_val, core.CLS_TEMPORAL_ZDT)
-		if (o as u64) == 0 then return core.VAL_EXCEPTION end
-		local lo, hi = instant_get_i128(o)
-		local inst = instant_new(vm, vm.cur_realm.temporal_instant_proto, lo, hi)
-		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
-		return core.val_from_obj(inst)
-	end
-
-	if nid == NAT_ZDT_TO_STRING then
-		local o = temp_require_obj(vm, this_val, core.CLS_TEMPORAL_ZDT)
-		if (o as u64) == 0 then return core.VAL_EXCEPTION end
-		local lo, hi = instant_get_i128(o)
-		local tzs = core.val_as_str(temp_slot_get(o, ZDT_SLOT_TZ))
-		local cal = core.val_as_str(temp_slot_get(o, ZDT_SLOT_CAL))
-		local ons: i64 = 0
-		local tbuf: [64]u8
-		local tlen, _ = str_to_ascii_temporal(tzs, &tbuf[0], 64)
-		local _, _ = canon_timezone_id_buf(vm, &tbuf[0], tlen, &ons)
-		local dlo = lo; local dhi = hi
-		if ons ~= 0 then
-			local olo, ohi = i128_from_i64(ons)
-			local alo, ahi = i128_add(lo, hi, olo, ohi)
-			dlo = alo; dhi = ahi
-		end
-		local dec: IsoParsed
-		epoch_ns_to_iso_dt(dlo, dhi, &dec)
-		local buf: [160]u8
-		local p: u32 = 0
-		p += fmt_iso_year(&buf[p as u64], dec.year)
-		buf[p as u64] = 45; p += 1
-		p += fmt_2d(&buf[p as u64], dec.month)
-		buf[p as u64] = 45; p += 1
-		p += fmt_2d(&buf[p as u64], dec.day)
-		buf[p as u64] = 84; p += 1
-		local tf: [6]i32
-		tf[0] = dec.hour; tf[1] = dec.min; tf[2] = dec.sec
-		tf[3] = dec.ms; tf[4] = dec.us; tf[5] = dec.ns
-		p += fmt_iso_time(&buf[p as u64], &tf[0], -1)
-		p += _format_offset_hhmm(&buf[p as u64], ons)
-		buf[p as u64] = 91; p += 1
-		for i in 0 ..< (tlen as u64) do buf[p as u64] = tbuf[i]; p += 1 end
-		buf[p as u64] = 93; p += 1
-		p += fmt_cal_annot(&buf[p as u64], cal, 0)
-		return core.val_from_str(core.str_new_latin1(vm, &buf[0], p))
-	end
-	return core.VAL_UNDEFINED
-end
-
 export function dispatch_builtin_temporal_core(vm: *core.VmState, nid: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
 	if nid == NAT_DATE_TO_TEMPORAL_INSTANT then
 		if not core.val_is_obj(this_val) then
@@ -3930,7 +5139,7 @@ export function dispatch_builtin_temporal_core(vm: *core.VmState, nid: u32, this
 		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(inst)
 	end
-	if nid == NAT_INSTANT_VALUE_OF or nid == NAT_DUR_VALUE_OF or nid == NAT_ZDT_VALUE_OF then
+	if nid == NAT_INSTANT_VALUE_OF or nid == NAT_DUR_VALUE_OF then
 		return obj.throw_type_error(vm, "Temporal objects cannot be converted to a primitive value")
 	end
 	if nid >= NAT_INSTANT_CTOR and nid <= NAT_INSTANT_TO_ZDT_ISO then
@@ -3941,9 +5150,6 @@ export function dispatch_builtin_temporal_core(vm: *core.VmState, nid: u32, this
 	end
 	if nid >= NAT_NOW_TZ_ID and nid <= NAT_NOW_ZDT_ISO then
 		return _dispatch_now(vm, nid, argv, argc)
-	end
-	if nid >= NAT_ZDT_CTOR and nid <= NAT_ZDT_VALUE_OF then
-		return _dispatch_zdt(vm, nid, this_val, argv, argc, is_ctor)
 	end
 	return core.VAL_UNDEFINED
 end
@@ -4042,24 +5248,6 @@ export function init_builtin_temporal_core(vm: *core.VmState)
 	temp_add_method(vm, now_o, "plainDateTimeISO", NAT_NOW_PDT_ISO, 0)
 	temp_add_method(vm, now_o, "zonedDateTimeISO", NAT_NOW_ZDT_ISO, 0)
 	obj.obj_define_cstr(vm, temp_o, "Now", core.val_from_obj(now_o), core.ATTR_WC)
-
-	// ---- Minimal Temporal.ZonedDateTime ----
-	local zdt_proto = obj.obj_new(vm, vm.obj_proto)
-	core.gc_root_push_obj(vm, zdt_proto)
-	rl.temporal_zdt_proto = zdt_proto
-	local zdt_ctor = obj.fn_new_native(vm, NAT_ZDT_CTOR, "ZonedDateTime", 2, true)
-	core.gc_root_push_obj(vm, zdt_ctor)
-	obj.obj_define_cstr(vm, zdt_ctor, "prototype", core.val_from_obj(zdt_proto), 0)
-	obj.obj_define_cstr(vm, zdt_proto, "constructor", core.val_from_obj(zdt_ctor), core.ATTR_WC)
-	temp_set_tag(vm, zdt_proto, "Temporal.ZonedDateTime")
-	temp_add_getter(vm, zdt_proto, "epochNanoseconds", "get epochNanoseconds", NAT_ZDT_GET_EPOCH_NS)
-	temp_add_getter(vm, zdt_proto, "epochMilliseconds", "get epochMilliseconds", NAT_ZDT_GET_EPOCH_MS)
-	temp_add_getter(vm, zdt_proto, "timeZoneId", "get timeZoneId", NAT_ZDT_GET_TZ_ID)
-	temp_add_getter(vm, zdt_proto, "calendarId", "get calendarId", NAT_ZDT_GET_CAL_ID)
-	temp_add_method(vm, zdt_proto, "toInstant", NAT_ZDT_TO_INSTANT, 0)
-	temp_add_method(vm, zdt_proto, "toString", NAT_ZDT_TO_STRING, 0)
-	temp_add_method(vm, zdt_proto, "valueOf", NAT_ZDT_VALUE_OF, 0)
-	obj.obj_define_cstr(vm, temp_o, "ZonedDateTime", core.val_from_obj(zdt_ctor), core.ATTR_WC)
 
 	core.gc_root_restore(vm, mark)
 end
