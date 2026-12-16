@@ -9,6 +9,7 @@ module_version 1, 0, 0
 
 import "espresso/core.asm" as core
 import "espresso/rt.asm" as rt
+import "espresso/str.asm" as jstr
 import "std/mem.asm" as mem
 
 // ============================================================================
@@ -1378,126 +1379,10 @@ function _is_radix_digit(c: u8, base: u32): bool
 	return c == 48 or c == 49
 end
 
-// Parse clean ASCII decimal float/int buffer into IEEE-754 f64 bits (via rt.f64_*)
+// Parse clean ASCII decimal float/int buffer into exact IEEE-754 f64 bits
 function _parse_decimal_f64_bits(ptr: *const u8, len: u32): u64
-	local i: u32 = 0
-	// Fast exact integer path when no '.' and no 'e'/'E' and <= 15 digits
-	local has_dot_exp = false
-	for k in 0 ..< (len as u64) do
-		local c = ptr[k]
-		if c == 46 or c == 101 or c == 69 then
-			has_dot_exp = true
-			break
-		end
-	end
-	if not has_dot_exp and len <= 15 then
-		local acc: u64 = 0
-		for k in 0 ..< (len as u64) do
-			acc = acc * 10 + ((ptr[k] - 48) as u64)
-		end
-		return rt.f64_from_u64(acc)
-	end
-
-	local ten = rt.f64_from_u64(10)
-	local val = core.VAL_POS_ZERO
-	local sig_digits: u32 = 0
-	local exp10: i32 = 0
-
-	// Skip leading zeros
-	while i < len and ptr[i as u64] == 48 do
-		i += 1
-	end
-	// Integer part
-	while i < len and _is_ascii_digit(ptr[i as u64]) do
-		local d = (ptr[i as u64] - 48) as u64
-		if sig_digits < 19 then
-			val = rt.f64_add(rt.f64_mul(val, ten), rt.f64_from_u64(d))
-			sig_digits += 1
-		else
-			exp10 += 1
-		end
-		i += 1
-	end
-	// Fractional part
-	if i < len and ptr[i as u64] == 46 then
-		i += 1
-		while i < len and _is_ascii_digit(ptr[i as u64]) do
-			local d = (ptr[i as u64] - 48) as u64
-			if sig_digits == 0 and d == 0 then
-				exp10 -= 1
-			elseif sig_digits < 19 then
-				val = rt.f64_add(rt.f64_mul(val, ten), rt.f64_from_u64(d))
-				sig_digits += 1
-				exp10 -= 1
-			end
-			i += 1
-		end
-	end
-	// Exponent part
-	if i < len and (ptr[i as u64] == 101 or ptr[i as u64] == 69) then
-		i += 1
-		local neg_exp = false
-		if i < len and (ptr[i as u64] == 45 or ptr[i as u64] == 43) then
-			if ptr[i as u64] == 45 then
-				neg_exp = true
-			end
-			i += 1
-		end
-		local ev: i32 = 0
-		while i < len and _is_ascii_digit(ptr[i as u64]) do
-			if ev < 100000 then
-				ev = ev * 10 + ((ptr[i as u64] - 48) as i32)
-			end
-			i += 1
-		end
-		if neg_exp then
-			exp10 -= ev
-		else
-			exp10 += ev
-		end
-	end
-
-	if val == core.VAL_POS_ZERO then
-		return core.VAL_POS_ZERO
-	end
-	if exp10 > 325 then
-		return core.VAL_POS_INF
-	end
-	if exp10 < -340 then
-		return core.VAL_POS_ZERO
-	end
-
-	// Scale by 10^exp10 using binary exponentiation
-	local abs_e: i32 = exp10
-	if abs_e < 0 then
-		abs_e = -abs_e
-	end
-	// Split large negative exponents (>300) into two steps to avoid subnormal/inf overflow in 10^abs_e
-	if exp10 < 0 and abs_e > 300 then
-		local p300 = rt.f64_pow(ten, rt.f64_from_i64(300))
-		val = rt.f64_div(val, p300)
-		abs_e -= 300
-	end
-	if abs_e > 0 then
-		local scale = core.VAL_ONE_F64
-		local base10 = ten
-		local rem = abs_e as u32
-		while rem > 0 do
-			if (rem & 1) ~= 0 then
-				scale = rt.f64_mul(scale, base10)
-			end
-			rem >>= 1
-			if rem > 0 then
-				base10 = rt.f64_mul(base10, base10)
-			end
-		end
-		if exp10 > 0 then
-			val = rt.f64_mul(val, scale)
-		else
-			val = rt.f64_div(val, scale)
-		end
-	end
-	return core.val_from_f64_bits(val)
+	local bits, _ = jstr.parse_decimal_f64(ptr, len as u64, false, 0 as *u64)
+	return bits
 end
 
 // Check that a numeric literal is not immediately followed by an IdentifierStart or DecimalDigit

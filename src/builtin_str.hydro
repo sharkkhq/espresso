@@ -52,6 +52,7 @@ export const NAT_STR_P_ITERATOR:      u32 = 236
 export const NAT_STR_ITER_NEXT:       u32 = 237
 export const NAT_MATCH_ALL_NEXT:      u32 = 238
 export const NAT_ITER_SELF:           u32 = 239
+export const NAT_STR_P_NORMALIZE:     u32 = 240
 
 export const NAT_RE_CTOR:             u32 = 250
 export const NAT_RE_P_EXEC:           u32 = 251
@@ -77,6 +78,8 @@ export const NAT_RE_SPECIES:          u32 = 270
 
 export const NAT_JSON_PARSE:          u32 = 280
 export const NAT_JSON_STRINGIFY:      u32 = 281
+export const NAT_JSON_RAW_JSON:       u32 = 282
+export const NAT_JSON_IS_RAW_JSON:    u32 = 283
 
 const INT_POS_INF: i64 = 0x3FFFFFFFFFFFFFFF
 const INT_NEG_INF: i64 = -0x3FFFFFFFFFFFFFFF
@@ -108,6 +111,27 @@ struct JsonParser
 	pad2:             u32
 	kcache_hash:      [64]u32
 	kcache_str:       [64]*core.JsString
+end
+
+struct JsonParseEntry
+	key:   u64
+	child: *JsonParseNode
+end
+
+struct JsonParseNode
+	val:       u64
+	src_start: u32
+	src_end:   u32
+	kind:      u32 // 0 = prim, 1 = array, 2 = object
+	count:     u32
+	elems:     **JsonParseNode
+	entries:   *JsonParseEntry
+end
+
+struct JsonReviveCtx
+	vm:      *core.VmState
+	reviver: u64
+	src_str: *core.JsString
 end
 
 struct JsonOutBuf
@@ -1219,6 +1243,85 @@ function _call_replacer_fn(vm: *core.VmState, rep_fn: u64, ctx: *SubstCtx): (*co
 	return rs, true
 end
 
+function _str_replace_str_impl(vm: *core.VmState, src: *core.JsString, search_v: u64, rep_v: u64, replace_all: bool): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_str(vm, src)
+	core.gc_root_push(vm, search_v)
+	core.gc_root_push(vm, rep_v)
+
+	// ECMA-262: ToString(searchValue) MUST happen before ToString(replaceValue)
+	local search_s = obj.val_to_string(vm, search_v)
+	if (search_s as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_str(vm, search_s)
+
+	local is_fn = obj.val_is_callable(rep_v)
+	local rep_str = 0 as *core.JsString
+	if not is_fn then
+		rep_str = obj.val_to_string(vm, rep_v)
+		if (rep_str as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_str(vm, rep_str)
+	end
+
+	local ub: U16Buf
+	_u16b_init(&ub, vm)
+
+	local last_end: u32 = 0
+	local search_pos: u32 = 0
+	while search_pos <= src.len do
+		local found = jstr.str_index_of(src, search_s, search_pos)
+		if found < 0 then
+			break
+		end
+		local m_start = found as u32
+		local m_end = m_start + search_s.len
+		_u16b_push_substr(&ub, src, last_end, m_start)
+		local ctx: SubstCtx
+		ctx.matched = search_s
+		ctx.whole = src
+		ctx.rep_str = rep_str
+		ctx.re_data = 0 as *regex.JsRegExpData
+		ctx.caps = 0 as *i32
+		ctx.pos = m_start
+		ctx.num_groups = 0
+		if is_fn then
+			local rsub, rok = _call_replacer_fn(vm, rep_v, &ctx)
+			if not rok then
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			_u16b_push_str(&ub, rsub)
+		else
+			_apply_substitution(vm, &ub, &ctx)
+		end
+		last_end = m_end
+		if not replace_all then
+			break
+		end
+		if search_s.len == 0 then
+			if search_pos == src.len then
+				break
+			end
+			search_pos += 1
+		else
+			search_pos = m_end
+		end
+	end
+	_u16b_push_substr(&ub, src, last_end, src.len)
+	local out = _u16b_finish(&ub)
+	core.gc_root_restore(vm, mark)
+	if (out as u64) == 0 then
+		return core.VAL_EXCEPTION
+	end
+	return core.val_from_str(out)
+end
+
 function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64, rep_v: u64, replace_all: bool): u64
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_str(vm, src)
@@ -1442,6 +1545,14 @@ function _str_split_impl(vm: *core.VmState, src: *core.JsString, sep_v: u64, lim
 	end
 	core.gc_root_push_obj(vm, arr)
 
+	// ECMA-262 22.1.3.23: ToString(separator) MUST happen BEFORE checking lim == 0
+	local sep_s = obj.val_to_string(vm, sep_v)
+	if (sep_s as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_str(vm, sep_s)
+
 	if lim == 0 then
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(arr)
@@ -1453,103 +1564,7 @@ function _str_split_impl(vm: *core.VmState, src: *core.JsString, sep_v: u64, lim
 	end
 
 	local out_len: u32 = 0
-
-	// RegExp separator
-	if core.val_is_obj(sep_v) and core.val_as_obj(sep_v).gc.aux == core.CLS_REGEXP then
-		local re = core.val_as_obj(sep_v).aux_ptr as *regex.JsRegExpData
-		if (re as u64) == 0 then
-			_arr_push_elem(vm, arr, 0, core.val_from_str(src))
-			core.gc_root_restore(vm, mark)
-			return core.val_from_obj(arr)
-		end
-		local is_u = (re.flags & (regex.RE_FLAG_U | regex.RE_FLAG_V)) ~= 0
-		local ncaps = (re.num_groups + 1) * 2
-		local caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
-		if (caps as u64) == 0 then
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION
-		end
-		if src.len == 0 then
-			local z_st = regex.regex_exec(vm, re, src, 0, caps)
-			if z_st == regex.RE_ABORT then
-				core.raw_free(vm, caps as *u8)
-				core.gc_root_restore(vm, mark)
-				return core.VAL_EXCEPTION
-			end
-			if z_st == regex.RE_NO_MATCH then
-				_arr_push_elem(vm, arr, 0, core.val_from_str(src))
-			end
-			core.raw_free(vm, caps as *u8)
-			core.gc_root_restore(vm, mark)
-			return core.val_from_obj(arr)
-		end
-		local p_idx: u32 = 0
-		local q_idx: u32 = 0
-		local is_y = (re.flags & regex.RE_FLAG_Y) ~= 0
-		while q_idx < src.len do
-			local s_st = regex.regex_exec(vm, re, src, q_idx, caps)
-			if s_st == regex.RE_ABORT then
-				core.raw_free(vm, caps as *u8)
-				core.gc_root_restore(vm, mark)
-				return core.VAL_EXCEPTION
-			end
-			if s_st == regex.RE_NO_MATCH then
-				if is_y then
-					q_idx = _re_advance_idx(src, q_idx, is_u)
-					continue
-				end
-				break
-			end
-			local m_start = caps[0] as u32
-			local m_end = caps[1] as u32
-			if m_end == p_idx then
-				q_idx = _re_advance_idx(src, q_idx, is_u)
-				continue
-			end
-			local part = jstr.str_substr(vm, src, p_idx, m_start)
-			_arr_push_elem(vm, arr, out_len, core.val_from_str(part))
-			out_len += 1
-			if out_len >= lim then
-				core.raw_free(vm, caps as *u8)
-				core.gc_root_restore(vm, mark)
-				return core.val_from_obj(arr)
-			end
-			// Push capturing group results
-			for g in 1 ..< ((re.num_groups + 1) as u64) do
-				local g_start = caps[g * 2]
-				local g_end = caps[g * 2 + 1]
-				local gv = core.VAL_UNDEFINED
-				if g_start >= 0 and g_end >= g_start then
-					local sub = jstr.str_substr(vm, src, g_start as u32, g_end as u32)
-					if (sub as u64) ~= 0 then
-						gv = core.val_from_str(sub)
-					end
-				end
-				_arr_push_elem(vm, arr, out_len, gv)
-				out_len += 1
-				if out_len >= lim then
-					core.raw_free(vm, caps as *u8)
-					core.gc_root_restore(vm, mark)
-					return core.val_from_obj(arr)
-				end
-			end
-			p_idx = m_end
-			q_idx = m_end
-		end
-		local tail = jstr.str_substr(vm, src, p_idx, src.len)
-		_arr_push_elem(vm, arr, out_len, core.val_from_str(tail))
-		core.raw_free(vm, caps as *u8)
-		core.gc_root_restore(vm, mark)
-		return core.val_from_obj(arr)
-	end
-
-	// String separator
-	local sep = obj.val_to_string(vm, sep_v)
-	if (sep as u64) == 0 then
-		core.gc_root_restore(vm, mark)
-		return core.VAL_EXCEPTION
-	end
-	core.gc_root_push_str(vm, sep)
+	local sep = sep_s
 
 	if sep.len == 0 then
 		local i: u32 = 0
@@ -1585,7 +1600,8 @@ end
 // ============================================================================
 
 function _get_wks_method(vm: *core.VmState, v: u64, sym_idx: u32): (u64, bool)
-	if v == core.VAL_UNDEFINED or v == core.VAL_NULL then
+	// ES2025: only Object values look up Symbol.match/matchAll/replace/search/split
+	if not core.val_is_obj(v) then
 		return core.VAL_UNDEFINED, true
 	end
 	local sym_k = core.val_from_sym(vm.wks[sym_idx as u64])
@@ -3456,8 +3472,307 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 	return core.VAL_UNDEFINED
 end
 
-// ECMA-262 InternalizeJSONProperty(holder, name, reviver)
-function _json_revive(vm: *core.VmState, holder: *core.JsObject, key: u64, reviver: u64, depth: u32): u64
+function _jp_alloc_node(vm: *core.VmState, val: u64, src_start: u32, src_end: u32, kind: u32): *JsonParseNode
+	local n = core.raw_alloc(vm, sizeof(JsonParseNode) as u64) as *JsonParseNode
+	if (n as u64) == 0 then
+		return 0 as *JsonParseNode
+	end
+	n.val = val
+	n.src_start = src_start
+	n.src_end = src_end
+	n.kind = kind
+	n.count = 0
+	n.elems = 0 as **JsonParseNode
+	n.entries = 0 as *JsonParseEntry
+	core.gc_root_push(vm, val)
+	return n
+end
+
+function _jp_free_node(vm: *core.VmState, n: *JsonParseNode)
+	if (n as u64) == 0 then
+		return
+	end
+	if n.kind == 1 and (n.elems as u64) ~= 0 then
+		for i in 0 ..< (n.count as u64) do
+			_jp_free_node(vm, n.elems[i])
+		end
+		core.raw_free(vm, n.elems as *u8)
+	elseif n.kind == 2 and (n.entries as u64) ~= 0 then
+		for i in 0 ..< (n.count as u64) do
+			_jp_free_node(vm, n.entries[i].child)
+		end
+		core.raw_free(vm, n.entries as *u8)
+	end
+	core.raw_free(vm, n as *u8)
+end
+
+function _jp_parse_value_rec(jp: *JsonParser, out_node: **JsonParseNode): u64
+	if jp.vm.fuel_limit ~= 0 then
+		jp.vm.fuel_used += 1
+		if jp.vm.fuel_used > jp.vm.fuel_limit then
+			jp.err = 3
+			out_node.* = 0 as *JsonParseNode
+			return core.VAL_UNDEFINED
+		end
+	end
+	if jp.depth >= 512 then
+		jp.err = 2
+		out_node.* = 0 as *JsonParseNode
+		return core.VAL_UNDEFINED
+	end
+	jp.depth += 1
+	local res = _jp_parse_value_rec_inner(jp, out_node)
+	jp.depth -= 1
+	return res
+end
+
+function _jp_parse_value_rec_inner(jp: *JsonParser, out_node: **JsonParseNode): u64
+	_jp_skip_ws(jp)
+	local slen = jp.src.len
+	if jp.pos >= slen then
+		jp.err = 1
+		out_node.* = 0 as *JsonParseNode
+		return core.VAL_UNDEFINED
+	end
+	local start_pos = jp.pos
+	local cu: u16 = 0
+	if jp.is_latin1 ~= 0 then
+		cu = jp.l1[jp.pos as u64] as u16
+	else
+		cu = core.str_code_unit(jp.src, jp.pos)
+	end
+	if cu == 0x22 then // '"'
+		local s = _jp_parse_string(jp)
+		if jp.err ~= 0 or (s as u64) == 0 then
+			out_node.* = 0 as *JsonParseNode
+			return core.VAL_UNDEFINED
+		end
+		local v = core.val_from_str(s)
+		out_node.* = _jp_alloc_node(jp.vm, v, start_pos, jp.pos, 0)
+		return v
+	elseif cu == 0x7B then // '{'
+		jp.pos += 1
+		local o = obj.obj_new(jp.vm, jp.vm.obj_proto)
+		if (o as u64) == 0 then
+			jp.err = 1
+			out_node.* = 0 as *JsonParseNode
+			return core.VAL_UNDEFINED
+		end
+		local ov = core.val_from_obj(o)
+		local node = _jp_alloc_node(jp.vm, ov, start_pos, start_pos, 2)
+		if (node as u64) == 0 then
+			jp.err = 1
+			out_node.* = 0 as *JsonParseNode
+			return core.VAL_UNDEFINED
+		end
+		_jp_skip_ws(jp)
+		if jp.pos < slen and core.str_code_unit(jp.src, jp.pos) == 0x7D then
+			jp.pos += 1
+			node.src_end = jp.pos
+			out_node.* = node
+			return ov
+		end
+		local ecap: u32 = 0
+		while true do
+			_jp_skip_ws(jp)
+			if jp.pos >= slen or core.str_code_unit(jp.src, jp.pos) ~= 0x22 then
+				jp.err = 1
+				_jp_free_node(jp.vm, node)
+				out_node.* = 0 as *JsonParseNode
+				return core.VAL_UNDEFINED
+			end
+			local ks = _jp_parse_string(jp)
+			if jp.err ~= 0 or (ks as u64) == 0 then
+				_jp_free_node(jp.vm, node)
+				out_node.* = 0 as *JsonParseNode
+				return core.VAL_UNDEFINED
+			end
+			local kv = core.val_from_str(core.str_intern(jp.vm, ks))
+			core.gc_root_push(jp.vm, kv)
+			_jp_skip_ws(jp)
+			if jp.pos >= slen or core.str_code_unit(jp.src, jp.pos) ~= 0x3A then
+				jp.err = 1
+				_jp_free_node(jp.vm, node)
+				out_node.* = 0 as *JsonParseNode
+				return core.VAL_UNDEFINED
+			end
+			jp.pos += 1
+			local child: *JsonParseNode = 0 as *JsonParseNode
+			local val = _jp_parse_value_rec(jp, &child)
+			if jp.err ~= 0 then
+				_jp_free_node(jp.vm, child)
+				_jp_free_node(jp.vm, node)
+				out_node.* = 0 as *JsonParseNode
+				return core.VAL_UNDEFINED
+			end
+			obj.obj_define_data(jp.vm, o, kv, val, core.ATTR_WEC)
+			// Update existing entry if duplicate key, else append
+			local found_dup = false
+			for ei in 0 ..< (node.count as u64) do
+				if obj.key_eq(node.entries[ei].key, kv) then
+					_jp_free_node(jp.vm, node.entries[ei].child)
+					node.entries[ei].child = child
+					found_dup = true
+					break
+				end
+			end
+			if not found_dup then
+				if node.count >= ecap then
+					local ncap: u32 = ecap * 2
+					if ncap < 8 then ncap = 8 end
+					local ne = core.raw_realloc(jp.vm, node.entries as *u8, (ecap as u64) * (sizeof(JsonParseEntry) as u64), (ncap as u64) * (sizeof(JsonParseEntry) as u64)) as *JsonParseEntry
+					if (ne as u64) == 0 then
+						jp.err = 1
+						_jp_free_node(jp.vm, child)
+						_jp_free_node(jp.vm, node)
+						out_node.* = 0 as *JsonParseNode
+						return core.VAL_UNDEFINED
+					end
+					node.entries = ne
+					ecap = ncap
+				end
+				node.entries[node.count as u64].key = kv
+				node.entries[node.count as u64].child = child
+				node.count += 1
+			end
+			_jp_skip_ws(jp)
+			if jp.pos >= slen then
+				jp.err = 1
+				_jp_free_node(jp.vm, node)
+				out_node.* = 0 as *JsonParseNode
+				return core.VAL_UNDEFINED
+			end
+			local sep = core.str_code_unit(jp.src, jp.pos)
+			if sep == 0x7D then
+				jp.pos += 1
+				node.src_end = jp.pos
+				out_node.* = node
+				return ov
+			elseif sep == 0x2C then
+				jp.pos += 1
+			else
+				jp.err = 1
+				_jp_free_node(jp.vm, node)
+				out_node.* = 0 as *JsonParseNode
+				return core.VAL_UNDEFINED
+			end
+		end
+	elseif cu == 0x5B then // '['
+		jp.pos += 1
+		local arr = obj.arr_new(jp.vm, 0)
+		if (arr as u64) == 0 then
+			jp.err = 1
+			out_node.* = 0 as *JsonParseNode
+			return core.VAL_UNDEFINED
+		end
+		local av = core.val_from_obj(arr)
+		local node = _jp_alloc_node(jp.vm, av, start_pos, start_pos, 1)
+		if (node as u64) == 0 then
+			jp.err = 1
+			out_node.* = 0 as *JsonParseNode
+			return core.VAL_UNDEFINED
+		end
+		_jp_skip_ws(jp)
+		if jp.pos < slen and core.str_code_unit(jp.src, jp.pos) == 0x5D then
+			jp.pos += 1
+			node.src_end = jp.pos
+			out_node.* = node
+			return av
+		end
+		local ecap: u32 = 0
+		local idx: u32 = 0
+		while true do
+			local child: *JsonParseNode = 0 as *JsonParseNode
+			local val = _jp_parse_value_rec(jp, &child)
+			if jp.err ~= 0 then
+				_jp_free_node(jp.vm, child)
+				_jp_free_node(jp.vm, node)
+				out_node.* = 0 as *JsonParseNode
+				return core.VAL_UNDEFINED
+			end
+			_arr_push_elem(jp.vm, arr, idx, val)
+			if node.count >= ecap then
+				local ncap: u32 = ecap * 2
+				if ncap < 8 then ncap = 8 end
+				local ne = core.raw_realloc(jp.vm, node.elems as *u8, (ecap as u64) * 8, (ncap as u64) * 8) as **JsonParseNode
+				if (ne as u64) == 0 then
+					jp.err = 1
+					_jp_free_node(jp.vm, child)
+					_jp_free_node(jp.vm, node)
+					out_node.* = 0 as *JsonParseNode
+					return core.VAL_UNDEFINED
+				end
+				node.elems = ne
+				ecap = ncap
+			end
+			node.elems[node.count as u64] = child
+			node.count += 1
+			idx += 1
+			_jp_skip_ws(jp)
+			if jp.pos >= slen then
+				jp.err = 1
+				_jp_free_node(jp.vm, node)
+				out_node.* = 0 as *JsonParseNode
+				return core.VAL_UNDEFINED
+			end
+			local sep = core.str_code_unit(jp.src, jp.pos)
+			if sep == 0x5D then
+				jp.pos += 1
+				node.src_end = jp.pos
+				out_node.* = node
+				return av
+			elseif sep == 0x2C then
+				jp.pos += 1
+			else
+				jp.err = 1
+				_jp_free_node(jp.vm, node)
+				out_node.* = 0 as *JsonParseNode
+				return core.VAL_UNDEFINED
+			end
+		end
+	elseif cu == 0x74 then
+		if _jp_match_ascii(jp, "true", 4) then
+			out_node.* = _jp_alloc_node(jp.vm, core.VAL_TRUE, start_pos, jp.pos, 0)
+			return core.VAL_TRUE
+		end
+		jp.err = 1
+		out_node.* = 0 as *JsonParseNode
+		return core.VAL_UNDEFINED
+	elseif cu == 0x66 then
+		if _jp_match_ascii(jp, "false", 5) then
+			out_node.* = _jp_alloc_node(jp.vm, core.VAL_FALSE, start_pos, jp.pos, 0)
+			return core.VAL_FALSE
+		end
+		jp.err = 1
+		out_node.* = 0 as *JsonParseNode
+		return core.VAL_UNDEFINED
+	elseif cu == 0x6E then
+		if _jp_match_ascii(jp, "null", 4) then
+			out_node.* = _jp_alloc_node(jp.vm, core.VAL_NULL, start_pos, jp.pos, 0)
+			return core.VAL_NULL
+		end
+		jp.err = 1
+		out_node.* = 0 as *JsonParseNode
+		return core.VAL_UNDEFINED
+	elseif cu == 0x2D or (cu >= 0x30 and cu <= 0x39) then
+		local nv = _jp_parse_number(jp)
+		if jp.err ~= 0 then
+			out_node.* = 0 as *JsonParseNode
+			return core.VAL_UNDEFINED
+		end
+		out_node.* = _jp_alloc_node(jp.vm, nv, start_pos, jp.pos, 0)
+		return nv
+	end
+	jp.err = 1
+	out_node.* = 0 as *JsonParseNode
+	return core.VAL_UNDEFINED
+end
+
+// ECMA-262 InternalizeJSONProperty(holder, name, reviver, parseRecord)
+function _json_revive(rctx: *JsonReviveCtx, holder: *core.JsObject, key: u64, depth: u32, node_in: *JsonParseNode): u64
+	local vm = rctx.vm
+	local reviver = rctx.reviver
+	local src_str = rctx.src_str
 	if vm.fuel_limit ~= 0 then
 		vm.fuel_used += 1
 		if vm.fuel_used > vm.fuel_limit then
@@ -3479,9 +3794,19 @@ function _json_revive(vm: *core.VmState, holder: *core.JsObject, key: u64, reviv
 	end
 	core.gc_root_push(vm, val)
 
+	local node = node_in
+	if (node as u64) ~= 0 and not obj.val_same_value(val, node.val) then
+		node = 0 as *JsonParseNode
+	end
+
 	if core.val_is_obj(val) then
 		local vo = core.val_as_obj(val)
-		if (vo.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 then
+		local is_arr, ok_arr = obj.val_is_array(vm, val)
+		if not ok_arr then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if is_arr then
 			local len_v = obj.obj_get(vm, vo, core.val_from_str(core.str_intern_cstr(vm, "length")), val)
 			if len_v == core.VAL_EXCEPTION then
 				core.gc_root_restore(vm, mark)
@@ -3495,7 +3820,11 @@ function _json_revive(vm: *core.VmState, holder: *core.JsObject, key: u64, reviv
 			local alen = _clamp_u32(alen_i64, 0x7FFFFFFF)
 			for i in 0 ..< (alen as u64) do
 				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
-				local new_el = _json_revive(vm, vo, ik, reviver, depth + 1)
+				local child: *JsonParseNode = 0 as *JsonParseNode
+				if (node as u64) ~= 0 and node.kind == 1 and (i as u32) < node.count then
+					child = node.elems[i]
+				end
+				local new_el = _json_revive(rctx, vo, ik, depth + 1, child)
 				if new_el == core.VAL_EXCEPTION then
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
@@ -3513,12 +3842,25 @@ function _json_revive(vm: *core.VmState, holder: *core.JsObject, key: u64, reviv
 		else
 			local klen: u32 = 0
 			local keys = obj.obj_own_keys(vm, vo, true, false, &klen)
+			if (keys as u64) == 0 and klen == 0xFFFFFFFF then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
 			for i in 0 ..< (klen as u64) do
 				core.gc_root_push(vm, keys[i])
 			end
 			for i in 0 ..< (klen as u64) do
 				local pk = keys[i]
-				local new_el = _json_revive(vm, vo, pk, reviver, depth + 1)
+				local child: *JsonParseNode = 0 as *JsonParseNode
+				if (node as u64) ~= 0 and node.kind == 2 then
+					for ei in 0 ..< (node.count as u64) do
+						if obj.key_eq(node.entries[ei].key, pk) then
+							child = node.entries[ei].child
+							break
+						end
+					end
+				end
+				local new_el = _json_revive(rctx, vo, pk, depth + 1, child)
 				if new_el == core.VAL_EXCEPTION then
 					core.raw_free(vm, keys as *u8)
 					core.gc_root_restore(vm, mark)
@@ -3539,10 +3881,26 @@ function _json_revive(vm: *core.VmState, holder: *core.JsObject, key: u64, reviv
 		end
 	end
 
-	local args: [2]u64
+	local ctx = obj.obj_new(vm, vm.obj_proto)
+	if (ctx as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, ctx)
+	if (node as u64) ~= 0 and node.kind == 0 then
+		local slice = jstr.str_substr(vm, src_str, node.src_start, node.src_end)
+		if (slice as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		obj.obj_define_cstr(vm, ctx, "source", core.val_from_str(slice), core.ATTR_WEC)
+	end
+
+	local args: [3]u64
 	args[0] = key
 	args[1] = val
-	local res = core.vm_call(vm, reviver, core.val_from_obj(holder), &args[0], 2)
+	args[2] = core.val_from_obj(ctx)
+	local res = core.vm_call(vm, reviver, core.val_from_obj(holder), &args[0], 3)
 	core.gc_root_restore(vm, mark)
 	return res
 end
@@ -3968,6 +4326,11 @@ function _js_serialize_prop(st: *JsonStrState, holder: *core.JsObject, key_val: 
 			val = vo.aux_val
 		elseif vo.gc.aux == core.CLS_BIGINT then
 			val = vo.aux_val
+		elseif vo.gc.aux == core.CLS_RAW_JSON then
+			local raw_s = core.val_as_str(vo.aux_val)
+			_jbuf_push_str(&st.buf, raw_s)
+			core.gc_root_restore(vm, mark)
+			return true
 		end
 	end
 
@@ -4592,6 +4955,7 @@ export function init_builtin_str(vm: *core.VmState)
 	_add_method(vm, sp_o, "isWellFormed", NAT_STR_P_IS_WELL_FORM, 0)
 	_add_method(vm, sp_o, "toWellFormed", NAT_STR_P_TO_WELL_FORM, 0)
 	_add_method(vm, sp_o, "localeCompare", NAT_STR_P_LOCALE_CMP, 1)
+	_add_method(vm, sp_o, "normalize", NAT_STR_P_NORMALIZE, 0)
 
 	local str_iter_proto = obj.obj_new(vm, vm.iter_proto)
 	if (str_iter_proto as u64) ~= 0 then
@@ -4677,6 +5041,8 @@ export function init_builtin_str(vm: *core.VmState)
 	core.gc_root_push_obj(vm, json_obj)
 	_add_method(vm, json_obj, "parse", NAT_JSON_PARSE, 2)
 	_add_method(vm, json_obj, "stringify", NAT_JSON_STRINGIFY, 3)
+	_add_method(vm, json_obj, "rawJSON", NAT_JSON_RAW_JSON, 1)
+	_add_method(vm, json_obj, "isRawJSON", NAT_JSON_IS_RAW_JSON, 1)
 	obj.obj_define_data(vm, json_obj, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "JSON")), core.ATTR_C)
 	obj.obj_define_cstr(vm, g, "JSON", core.val_from_obj(json_obj), core.ATTR_WC)
 
@@ -4873,6 +5239,64 @@ function _json_stringify(vm: *core.VmState, val: u64, rep: u64, sp_arg: u64): u6
 		return core.VAL_EXCEPTION
 	end
 	return core.val_from_str(out)
+end
+
+function _json_raw_json(vm: *core.VmState, arg0: u64): u64
+	local mark = core.gc_root_mark(vm)
+	local txt = obj.val_to_string(vm, arg0)
+	if (txt as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_str(vm, txt)
+	if txt.len == 0 then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_syntax_error(vm, "JSON.rawJSON cannot be empty")
+	end
+	local first = core.str_code_unit(txt, 0)
+	local last = core.str_code_unit(txt, txt.len - 1)
+	if first == 0x09 or first == 0x0A or first == 0x0D or first == 0x20 or last == 0x09 or last == 0x0A or last == 0x0D or last == 0x20 then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_syntax_error(vm, "JSON.rawJSON cannot start or end with JSON whitespace")
+	end
+	if first == 0x7B or first == 0x5B then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_syntax_error(vm, "JSON.rawJSON must be a JSON primitive")
+	end
+	local jp: JsonParser
+	jp.vm = vm
+	jp.src = txt
+	jp.pos = 0
+	jp.err = 0
+	jp.depth = 0
+	jp.pad0 = 0
+	jp.pad1 = 0
+	jp.pad2 = 0
+	jp.kcache_root_base = 0xFFFFFFFF
+	if (txt.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		jp.is_latin1 = 1
+		jp.l1 = txt.data as *const u8
+	else
+		jp.is_latin1 = 0
+		jp.l1 = 0 as *const u8
+	end
+	local _ = _jp_parse_value(&jp)
+	if jp.err ~= 0 or jp.pos ~= txt.len then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_syntax_error(vm, "Invalid JSON text in JSON.rawJSON")
+	end
+	local ro = obj.obj_new(vm, 0 as *core.JsObject)
+	if (ro as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, ro)
+	ro.gc.aux = core.CLS_RAW_JSON
+	ro.aux_val = core.val_from_str(txt)
+	obj.obj_define_cstr(vm, ro, "rawJSON", core.val_from_str(txt), core.ATTR_ENUMERABLE)
+	ro.gc.flags = ro.gc.flags & (~core.OBJ_FLAG_EXTENSIBLE)
+	core.gc_root_restore(vm, mark)
+	return core.val_from_obj(ro)
 end
 
 export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
@@ -5474,7 +5898,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		local s = obj.val_to_string(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
-		return _str_replace_impl(vm, s, a0, a1, is_all)
+		return _str_replace_str_impl(vm, s, a0, a1, is_all)
 
 	elseif nid == NAT_STR_P_MATCH then
 		if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
@@ -5493,12 +5917,25 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_push_str(vm, s)
 		local pat = jstr.str_empty(vm)
 		if a0 ~= core.VAL_UNDEFINED then
-			pat = obj.val_to_string(vm, a0)
-			if (pat as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if core.val_is_obj(a0) and core.val_as_obj(a0).gc.aux == core.CLS_REGEXP and (core.val_as_obj(a0).aux_ptr as u64) ~= 0 then
+				pat = (core.val_as_obj(a0).aux_ptr as *regex.JsRegExpData).pattern
+			else
+				pat = obj.val_to_string(vm, a0)
+				if (pat as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
 		end
 		local re_obj = _re_new_obj(vm, pat, jstr.str_empty(vm))
 		if (re_obj as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-		local r = _re_sym_match_impl(vm, core.val_from_obj(re_obj), core.val_from_str(s))
+		core.gc_root_push_obj(vm, re_obj)
+		local rx_v = core.val_from_obj(re_obj)
+		local inv_fn = obj.val_get_prop(vm, rx_v, core.val_from_sym(vm.wks[core.WKS_MATCH as u64]))
+		if inv_fn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if not obj.val_is_callable(inv_fn) then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "RegExp[Symbol.match] is not callable")
+		end
+		local carg = core.val_from_str(s)
+		local r = core.vm_call(vm, inv_fn, rx_v, &carg, 1)
 		core.gc_root_restore(vm, mark)
 		return r
 
@@ -5539,12 +5976,25 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_push_str(vm, s)
 		local pat = jstr.str_empty(vm)
 		if a0 ~= core.VAL_UNDEFINED then
-			pat = obj.val_to_string(vm, a0)
-			if (pat as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if core.val_is_obj(a0) and core.val_as_obj(a0).gc.aux == core.CLS_REGEXP and (core.val_as_obj(a0).aux_ptr as u64) ~= 0 then
+				pat = (core.val_as_obj(a0).aux_ptr as *regex.JsRegExpData).pattern
+			else
+				pat = obj.val_to_string(vm, a0)
+				if (pat as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
 		end
 		local re_obj = _re_new_obj(vm, pat, core.str_intern_cstr(vm, "g"))
 		if (re_obj as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-		local r = _re_sym_match_all_impl(vm, core.val_from_obj(re_obj), core.val_from_str(s))
+		core.gc_root_push_obj(vm, re_obj)
+		local rx_v = core.val_from_obj(re_obj)
+		local inv_fn = obj.val_get_prop(vm, rx_v, core.val_from_sym(vm.wks[core.WKS_MATCH_ALL as u64]))
+		if inv_fn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if not obj.val_is_callable(inv_fn) then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "RegExp[Symbol.matchAll] is not callable")
+		end
+		local carg = core.val_from_str(s)
+		local r = core.vm_call(vm, inv_fn, rx_v, &carg, 1)
 		core.gc_root_restore(vm, mark)
 		return r
 
@@ -5631,12 +6081,25 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_push_str(vm, s)
 		local pat = jstr.str_empty(vm)
 		if a0 ~= core.VAL_UNDEFINED then
-			pat = obj.val_to_string(vm, a0)
-			if (pat as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if core.val_is_obj(a0) and core.val_as_obj(a0).gc.aux == core.CLS_REGEXP and (core.val_as_obj(a0).aux_ptr as u64) ~= 0 then
+				pat = (core.val_as_obj(a0).aux_ptr as *regex.JsRegExpData).pattern
+			else
+				pat = obj.val_to_string(vm, a0)
+				if (pat as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
 		end
 		local re_obj = _re_new_obj(vm, pat, jstr.str_empty(vm))
 		if (re_obj as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
-		local r = _re_sym_search_impl(vm, core.val_from_obj(re_obj), core.val_from_str(s))
+		core.gc_root_push_obj(vm, re_obj)
+		local rx_v = core.val_from_obj(re_obj)
+		local inv_fn = obj.val_get_prop(vm, rx_v, core.val_from_sym(vm.wks[core.WKS_SEARCH as u64]))
+		if inv_fn == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if not obj.val_is_callable(inv_fn) then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "RegExp[Symbol.search] is not callable")
+		end
+		local carg = core.val_from_str(s)
+		local r = core.vm_call(vm, inv_fn, rx_v, &carg, 1)
 		core.gc_root_restore(vm, mark)
 		return r
 
@@ -5710,9 +6173,64 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_str(vm, s)
 		local other = obj.val_to_string(vm, _arg(argv, argc, 0))
+		if (other as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_str(vm, other)
+		local ns = jstr.str_normalize(vm, s, 0)
+		if (ns as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_str(vm, ns)
+		local no = jstr.str_normalize(vm, other, 0)
 		core.gc_root_restore(vm, mark)
-		if (other as u64) == 0 then return core.VAL_EXCEPTION end
-		return core.val_from_i32(core.str_cmp(s, other))
+		if (no as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_i32(core.str_cmp(ns, no))
+
+	elseif nid == NAT_STR_P_NORMALIZE then
+		local s = _require_this_str(vm, this_val)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local form_id: u32 = 0 // NFC
+		local a0 = _arg(argv, argc, 0)
+		if a0 ~= core.VAL_UNDEFINED then
+			local fs = obj.val_to_string(vm, a0)
+			if (fs as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if fs.len == 3 and core.str_code_unit(fs, 0) == 0x4E and core.str_code_unit(fs, 1) == 0x46 then
+				local c2 = core.str_code_unit(fs, 2)
+				if c2 == 0x43 then
+					form_id = 0
+				elseif c2 == 0x44 then
+					form_id = 1
+				else
+					core.gc_root_restore(vm, mark)
+					return obj.throw_range_error(vm, "The normalization form should be one of NFC, NFD, NFKC, NFKD.")
+				end
+			elseif fs.len == 4 and core.str_code_unit(fs, 0) == 0x4E and core.str_code_unit(fs, 1) == 0x46 and core.str_code_unit(fs, 2) == 0x4B then
+				local c3 = core.str_code_unit(fs, 3)
+				if c3 == 0x43 then
+					form_id = 2
+				elseif c3 == 0x44 then
+					form_id = 3
+				else
+					core.gc_root_restore(vm, mark)
+					return obj.throw_range_error(vm, "The normalization form should be one of NFC, NFD, NFKC, NFKD.")
+				end
+			else
+				core.gc_root_restore(vm, mark)
+				return obj.throw_range_error(vm, "The normalization form should be one of NFC, NFD, NFKC, NFKD.")
+			end
+		end
+		local res = jstr.str_normalize(vm, s, form_id)
+		core.gc_root_restore(vm, mark)
+		if (res as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(res)
 
 	elseif nid == NAT_STR_P_ITERATOR then
 		local s = _require_this_str(vm, this_val)
@@ -6111,7 +6629,14 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 			jp.is_latin1 = 0
 			jp.l1 = 0 as *const u8
 		end
-		local parsed = _jp_parse_value(&jp)
+		local has_reviver = obj.val_is_callable(reviver)
+		local root_node: *JsonParseNode = 0 as *JsonParseNode
+		local parsed: u64 = core.VAL_UNDEFINED
+		if has_reviver then
+			parsed = _jp_parse_value_rec(&jp, &root_node)
+		else
+			parsed = _jp_parse_value(&jp)
+		end
 		if jp.err == 0 then
 			_jp_skip_ws(&jp)
 			if jp.pos ~= txt.len then
@@ -6119,6 +6644,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 			end
 		end
 		if jp.err ~= 0 then
+			_jp_free_node(vm, root_node)
 			core.gc_root_restore(vm, mark)
 			if jp.err == 3 then
 				return core.VAL_EXCEPTION
@@ -6127,17 +6653,23 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 			end
 			return obj.throw_syntax_error(vm, "Unexpected token in JSON")
 		end
-		if obj.val_is_callable(reviver) then
+		if has_reviver then
 			core.gc_root_push(vm, parsed)
 			local root = obj.obj_new(vm, vm.obj_proto)
 			if (root as u64) == 0 then
+				_jp_free_node(vm, root_node)
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
 			core.gc_root_push_obj(vm, root)
 			local empty_k = core.val_from_str(jstr.str_empty(vm))
 			obj.obj_define_data(vm, root, empty_k, parsed, core.ATTR_WEC)
-			local revived = _json_revive(vm, root, empty_k, reviver, 0)
+			local rctx: JsonReviveCtx
+			rctx.vm = vm
+			rctx.reviver = reviver
+			rctx.src_str = txt
+			local revived = _json_revive(&rctx, root, empty_k, 0, root_node)
+			_jp_free_node(vm, root_node)
 			core.gc_root_restore(vm, mark)
 			return revived
 		end
@@ -6146,6 +6678,16 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 
 	elseif nid == NAT_JSON_STRINGIFY then
 		return _json_stringify(vm, _arg(argv, argc, 0), _arg(argv, argc, 1), _arg(argv, argc, 2))
+
+	elseif nid == NAT_JSON_RAW_JSON then
+		return _json_raw_json(vm, _arg(argv, argc, 0))
+
+	elseif nid == NAT_JSON_IS_RAW_JSON then
+		local v = _arg(argv, argc, 0)
+		if core.val_is_obj(v) and core.val_as_obj(v).gc.aux == core.CLS_RAW_JSON then
+			return core.VAL_TRUE
+		end
+		return core.VAL_FALSE
 	end
 
 	return core.VAL_UNDEFINED

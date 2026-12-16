@@ -219,6 +219,23 @@ function _write_pad(dst: *u8, pos: u32, val: i32, width: u32): u32
 	return pos + width
 end
 
+function _write_year(dst: *u8, pos: u32, year: i32): u32
+	local p = pos
+	local y = year
+	if y < 0 then
+		dst[p as u64] = 0x2D
+		p += 1
+		y = 0 - y
+	end
+	local w: u32 = 4
+	local tmp = y
+	while tmp >= 10000 do
+		w += 1
+		tmp /= 10
+	end
+	return _write_pad(dst, p, y, w)
+end
+
 export function date_to_iso_string(vm: *core.VmState, time_bits: u64): *core.JsString
 	local f: DateFields
 	if not date_decompose(time_bits, &f) then
@@ -311,13 +328,7 @@ export function date_to_utc_string(vm: *core.VmState, time_bits: u64): *core.JsS
 	p = _write_3ch(&buf[0], p, _mon_str(f.month))
 	buf[p as u64] = 0x20
 	p += 1
-	if f.year < 0 then
-		buf[p as u64] = 0x2D
-		p += 1
-		p = _write_pad(&buf[0], p, 0 - f.year, 4)
-	else
-		p = _write_pad(&buf[0], p, f.year, 4)
-	end
+	p = _write_year(&buf[0], p, f.year)
 	buf[p as u64] = 0x20
 	p += 1
 	p = _write_pad(&buf[0], p, f.hour, 2)
@@ -351,13 +362,7 @@ export function date_to_date_string(vm: *core.VmState, time_bits: u64): *core.Js
 	p = _write_pad(&buf[0], p, f.day, 2)
 	buf[p as u64] = 0x20
 	p += 1
-	if f.year < 0 then
-		buf[p as u64] = 0x2D
-		p += 1
-		p = _write_pad(&buf[0], p, 0 - f.year, 4)
-	else
-		p = _write_pad(&buf[0], p, f.year, 4)
-	end
+	p = _write_year(&buf[0], p, f.year)
 	return core.str_new_latin1(vm, &buf[0] as *const u8, p)
 end
 
@@ -399,13 +404,7 @@ export function date_to_string(vm: *core.VmState, time_bits: u64): *core.JsStrin
 	p = _write_pad(&buf[0], p, f.day, 2)
 	buf[p as u64] = 0x20
 	p += 1
-	if f.year < 0 then
-		buf[p as u64] = 0x2D
-		p += 1
-		p = _write_pad(&buf[0], p, 0 - f.year, 4)
-	else
-		p = _write_pad(&buf[0], p, f.year, 4)
-	end
+	p = _write_year(&buf[0], p, f.year)
 	buf[p as u64] = 0x20
 	p += 1
 	p = _write_pad(&buf[0], p, f.hour, 2)

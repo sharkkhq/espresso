@@ -157,6 +157,21 @@ contract _write_pad
     stack_net 0
 end
 end
+if_abi win64_x64
+    contract _write_year
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
+contract _write_year
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    stack_net 0
+end
+end
 // hydro: function date_to_iso_string(vm: *core.VmState, time_bits: u64): *core.JsString
 contract date_to_iso_string
     inputs    abi.arg0, abi.arg1
@@ -1578,12 +1593,104 @@ _write_pad:
         ret
     end
 
-// @hydro-local date_to_iso_string vm *core.VmState date.hydro 222 1 1 0 8 7
-// @hydro-local date_to_iso_string time_bits u64 date.hydro 222 1 2 0 8 7
-// @hydro-local date_to_iso_string f DateFields date.hydro 223 0 0 0 32 2
-// @hydro-local date_to_iso_string buf [36]u8 date.hydro 227 0 0 32 36 2
-// @hydro-local date_to_iso_string p u32 date.hydro 228 1 0 0 4 6
+// @hydro-local _write_year dst *u8 date.hydro 222 1 4 0 8 7
+// @hydro-local _write_year pos u32 date.hydro 222 0 0 0 4 3
+// @hydro-local _write_year year i32 date.hydro 222 0 0 8 4 3
+// @hydro-local _write_year p u32 date.hydro 223 1 3 0 4 6
+// @hydro-local _write_year y i32 date.hydro 224 1 2 0 4 6
+// @hydro-local _write_year w u32 date.hydro 230 1 1 0 4 6
+// @hydro-local _write_year tmp i32 date.hydro 231 1 0 0 4 6
 // @loc date.hydro:222
+align 4
+_write_year:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64), align 16
+            r_s4 := a0
+            t0 := a1
+            t0:32 := t0:32
+            mem64[stack + frame.l1] = t0
+            t0 := a2
+            t0 = sext32(t0)
+            mem64[stack + frame.l2] = t0
+        // @loc date.hydro:223
+            r_s3 = mem64[stack + frame.l1]
+        // @loc date.hydro:224
+            r_s2 = mem64[stack + frame.l2]
+        // @loc date.hydro:225
+            if r_s2 <s 0 then
+        // @loc date.hydro:226
+            t0 := r_s3
+            t1 := t0
+            t0 = 45
+            mem8[r_s4 + t1] = t0
+        // @loc date.hydro:227
+            r_s3 += 1
+            r_s3:32 := r_s3:32
+        // @loc date.hydro:228
+            t0 = 0
+            t0 -= r_s2
+            t0 = sext32(t0)
+            r_s2 := t0
+            end
+        // @loc date.hydro:230
+            r_s1 = 4
+        // @loc date.hydro:231
+            r_s0 := r_s2
+        // @loc date.hydro:232
+            .L52:
+            t0 = 10000
+            if r_s0 <s t0 then
+                goto .L53
+            end
+        // @loc date.hydro:233
+            r_s1 += 1
+            r_s1:32 := r_s1:32
+        // @loc date.hydro:234
+            t0 := r_s0
+            t1 = 10
+            if t1 == 0 then
+                t0 = 0
+            else
+                if_arch x86
+                    cmp @t1, -1
+                    je .L54
+                    mov rax, @t0
+                    cqo
+                    idiv @t1
+                    mov @t0, rax
+                    jmp .L55
+                .L54:
+                    neg @t0
+                .L55:
+                elseif_arch aarch64
+                    sdiv @t0, @t0, @t1
+                end
+            end
+            t0 = sext32(t0)
+            r_s0 := t0
+            goto .L52
+            .L53:
+        // @loc date.hydro:236
+            a0 := r_s4
+            a1 := r_s3
+            a2 := r_s2
+            a3 := r_s1
+            invoke _write_pad
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local date_to_iso_string vm *core.VmState date.hydro 239 1 1 0 8 7
+// @hydro-local date_to_iso_string time_bits u64 date.hydro 239 1 2 0 8 7
+// @hydro-local date_to_iso_string f DateFields date.hydro 240 0 0 0 32 2
+// @hydro-local date_to_iso_string buf [36]u8 date.hydro 244 0 0 32 36 2
+// @hydro-local date_to_iso_string p u32 date.hydro 245 1 0 0 4 6
+// @loc date.hydro:239
 align 4
 date_to_iso_string:
     do
@@ -1594,29 +1701,29 @@ date_to_iso_string:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l2: u8[32], l3: u8[40], e0: u64), align 16
             r_s1 := a0
             r_s2 := a1
-        // @loc date.hydro:223
-        // @loc date.hydro:224
+        // @loc date.hydro:240
+        // @loc date.hydro:241
             a0 := r_s2
             addr_stack @t0, frame.l2
             a1 := t0
             invoke date_decompose
             t0 := r0
             if t0 ~= 0 then
-                goto .L52
+                goto .L56
             end
-        // @loc date.hydro:225
+        // @loc date.hydro:242
             t0 = 0
             r0 := t0
             goto .ret
-            .L52:
-        // @loc date.hydro:227
-        // @loc date.hydro:228
+            .L56:
+        // @loc date.hydro:244
+        // @loc date.hydro:245
             r_s0 = 0
-        // @loc date.hydro:229
+        // @loc date.hydro:246
             addr_stack @t0, frame.l2
             t0 = smem32[t0]
             if t0 <s 0 then
-        // @loc date.hydro:230
+        // @loc date.hydro:247
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1626,10 +1733,10 @@ date_to_iso_string:
             t0 = 45
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:231
+        // @loc date.hydro:248
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:232
+        // @loc date.hydro:249
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1652,12 +1759,12 @@ date_to_iso_string:
             t0:32 := t0:32
             r_s0 := t0
             else
-        // @loc date.hydro:233
+        // @loc date.hydro:250
             addr_stack @t0, frame.l2
             t0 = smem32[t0]
             t1 = 9999
             if t0 >s t1 then
-        // @loc date.hydro:234
+        // @loc date.hydro:251
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1667,10 +1774,10 @@ date_to_iso_string:
             t0 = 43
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:235
+        // @loc date.hydro:252
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:236
+        // @loc date.hydro:253
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1687,7 +1794,7 @@ date_to_iso_string:
             t0:32 := t0:32
             r_s0 := t0
             else
-        // @loc date.hydro:238
+        // @loc date.hydro:255
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1705,7 +1812,7 @@ date_to_iso_string:
             r_s0 := t0
             end
             end
-        // @loc date.hydro:240
+        // @loc date.hydro:257
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1715,10 +1822,10 @@ date_to_iso_string:
             t0 = 45
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:241
+        // @loc date.hydro:258
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:242
+        // @loc date.hydro:259
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1736,7 +1843,7 @@ date_to_iso_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:243
+        // @loc date.hydro:260
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1746,10 +1853,10 @@ date_to_iso_string:
             t0 = 45
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:244
+        // @loc date.hydro:261
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:245
+        // @loc date.hydro:262
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1765,7 +1872,7 @@ date_to_iso_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:246
+        // @loc date.hydro:263
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1775,10 +1882,10 @@ date_to_iso_string:
             t0 = 84
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:247
+        // @loc date.hydro:264
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:248
+        // @loc date.hydro:265
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1794,7 +1901,7 @@ date_to_iso_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:249
+        // @loc date.hydro:266
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1804,10 +1911,10 @@ date_to_iso_string:
             t0 = 58
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:250
+        // @loc date.hydro:267
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:251
+        // @loc date.hydro:268
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1823,7 +1930,7 @@ date_to_iso_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:252
+        // @loc date.hydro:269
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1833,10 +1940,10 @@ date_to_iso_string:
             t0 = 58
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:253
+        // @loc date.hydro:270
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:254
+        // @loc date.hydro:271
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1852,7 +1959,7 @@ date_to_iso_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:255
+        // @loc date.hydro:272
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1862,10 +1969,10 @@ date_to_iso_string:
             t0 = 46
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:256
+        // @loc date.hydro:273
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:257
+        // @loc date.hydro:274
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1881,7 +1988,7 @@ date_to_iso_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:258
+        // @loc date.hydro:275
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1891,10 +1998,10 @@ date_to_iso_string:
             t0 = 90
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:259
+        // @loc date.hydro:276
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:260
+        // @loc date.hydro:277
             a0 := r_s1
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
@@ -1909,10 +2016,10 @@ date_to_iso_string:
         ret
     end
 
-// @hydro-local _write_3ch dst *u8 date.hydro 263 1 1 0 8 7
-// @hydro-local _write_3ch pos u32 date.hydro 263 1 0 0 4 7
-// @hydro-local _write_3ch s const*u8 date.hydro 263 1 2 0 8 7
-// @loc date.hydro:263
+// @hydro-local _write_3ch dst *u8 date.hydro 280 1 1 0 8 7
+// @hydro-local _write_3ch pos u32 date.hydro 280 1 0 0 4 7
+// @hydro-local _write_3ch s const*u8 date.hydro 280 1 2 0 8 7
+// @loc date.hydro:280
 align 4
 _write_3ch:
     do
@@ -1925,7 +2032,7 @@ _write_3ch:
             r_s0 := a1
             r_s0:32 := r_s0:32
             r_s2 := a2
-        // @loc date.hydro:264
+        // @loc date.hydro:281
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1935,7 +2042,7 @@ _write_3ch:
             t0 = mem8[r_s2]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:265
+        // @loc date.hydro:282
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1947,7 +2054,7 @@ _write_3ch:
             t0 = mem8[r_s2 + 1]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:266
+        // @loc date.hydro:283
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1959,7 +2066,7 @@ _write_3ch:
             t0 = mem8[r_s2 + 2]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:267
+        // @loc date.hydro:284
             t0 := r_s0
             t0 += 3
             t0:32 := t0:32
@@ -1969,8 +2076,8 @@ _write_3ch:
         ret
     end
 
-// @hydro-local _wday_str w i32 date.hydro 270 1 0 0 4 7
-// @loc date.hydro:270
+// @hydro-local _wday_str w i32 date.hydro 287 1 0 0 4 7
+// @loc date.hydro:287
 align 4
 _wday_str:
     do
@@ -1981,39 +2088,39 @@ _wday_str:
         frame save abi.s0, align 16
             r_s0 := a0
             r_s0 = sext32(r_s0)
-        // @loc date.hydro:271
+        // @loc date.hydro:288
             if r_s0 == 0 then
-            addr.near @t0, _hstr_1224
+            addr.near @t0, _hstr_1281
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:272
+        // @loc date.hydro:289
             if r_s0 == 1 then
-            addr.near @t0, _hstr_1230
+            addr.near @t0, _hstr_1287
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:273
+        // @loc date.hydro:290
             if r_s0 == 2 then
-            addr.near @t0, _hstr_1236
+            addr.near @t0, _hstr_1293
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:274
+        // @loc date.hydro:291
             if r_s0 == 3 then
-            addr.near @t0, _hstr_1242
+            addr.near @t0, _hstr_1299
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:275
+        // @loc date.hydro:292
             if r_s0 == 4 then
-            addr.near @t0, _hstr_1248
+            addr.near @t0, _hstr_1305
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:276
+        // @loc date.hydro:293
             if r_s0 == 5 then
-            addr.near @t0, _hstr_1254
+            addr.near @t0, _hstr_1311
             r0 := t0
             goto .ret
             end
@@ -2022,16 +2129,16 @@ _wday_str:
             end
             end
             end
-        // @loc date.hydro:278
-            addr.near @t0, _hstr_1262
+        // @loc date.hydro:295
+            addr.near @t0, _hstr_1319
             r0 := t0
         .ret:
         end
         ret
     end
 
-// @hydro-local _mon_str m i32 date.hydro 281 1 0 0 4 7
-// @loc date.hydro:281
+// @hydro-local _mon_str m i32 date.hydro 298 1 0 0 4 7
+// @loc date.hydro:298
 align 4
 _mon_str:
     do
@@ -2042,69 +2149,69 @@ _mon_str:
         frame save abi.s0, align 16
             r_s0 := a0
             r_s0 = sext32(r_s0)
-        // @loc date.hydro:282
+        // @loc date.hydro:299
             if r_s0 == 0 then
-            addr.near @t0, _hstr_1274
+            addr.near @t0, _hstr_1331
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:283
+        // @loc date.hydro:300
             if r_s0 == 1 then
-            addr.near @t0, _hstr_1280
+            addr.near @t0, _hstr_1337
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:284
+        // @loc date.hydro:301
             if r_s0 == 2 then
-            addr.near @t0, _hstr_1286
+            addr.near @t0, _hstr_1343
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:285
+        // @loc date.hydro:302
             if r_s0 == 3 then
-            addr.near @t0, _hstr_1292
+            addr.near @t0, _hstr_1349
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:286
+        // @loc date.hydro:303
             if r_s0 == 4 then
-            addr.near @t0, _hstr_1298
+            addr.near @t0, _hstr_1355
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:287
+        // @loc date.hydro:304
             if r_s0 == 5 then
-            addr.near @t0, _hstr_1304
+            addr.near @t0, _hstr_1361
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:288
+        // @loc date.hydro:305
             if r_s0 == 6 then
-            addr.near @t0, _hstr_1310
+            addr.near @t0, _hstr_1367
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:289
+        // @loc date.hydro:306
             if r_s0 == 7 then
-            addr.near @t0, _hstr_1316
+            addr.near @t0, _hstr_1373
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:290
+        // @loc date.hydro:307
             if r_s0 == 8 then
-            addr.near @t0, _hstr_1322
+            addr.near @t0, _hstr_1379
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:291
+        // @loc date.hydro:308
             if r_s0 == 9 then
-            addr.near @t0, _hstr_1328
+            addr.near @t0, _hstr_1385
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:292
+        // @loc date.hydro:309
             if r_s0 == 10 then
-            addr.near @t0, _hstr_1334
+            addr.near @t0, _hstr_1391
             r0 := t0
             goto .ret
             end
@@ -2118,20 +2225,20 @@ _mon_str:
             end
             end
             end
-        // @loc date.hydro:294
-            addr.near @t0, _hstr_1347
+        // @loc date.hydro:311
+            addr.near @t0, _hstr_1404
             r0 := t0
         .ret:
         end
         ret
     end
 
-// @hydro-local date_to_utc_string vm *core.VmState date.hydro 297 1 1 0 8 7
-// @hydro-local date_to_utc_string time_bits u64 date.hydro 297 1 2 0 8 7
-// @hydro-local date_to_utc_string f DateFields date.hydro 298 0 0 0 32 2
-// @hydro-local date_to_utc_string buf [48]u8 date.hydro 302 0 0 32 48 2
-// @hydro-local date_to_utc_string p u32 date.hydro 303 1 0 0 4 6
-// @loc date.hydro:297
+// @hydro-local date_to_utc_string vm *core.VmState date.hydro 314 1 1 0 8 7
+// @hydro-local date_to_utc_string time_bits u64 date.hydro 314 1 2 0 8 7
+// @hydro-local date_to_utc_string f DateFields date.hydro 315 0 0 0 32 2
+// @hydro-local date_to_utc_string buf [48]u8 date.hydro 319 0 0 32 48 2
+// @hydro-local date_to_utc_string p u32 date.hydro 320 1 0 0 4 6
+// @loc date.hydro:314
 align 4
 date_to_utc_string:
     do
@@ -2142,27 +2249,27 @@ date_to_utc_string:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l2: u8[32], l3: u8[48], e0: u64, e1: u64), align 16
             r_s1 := a0
             r_s2 := a1
-        // @loc date.hydro:298
-        // @loc date.hydro:299
+        // @loc date.hydro:315
+        // @loc date.hydro:316
             a0 := r_s2
             addr_stack @t0, frame.l2
             a1 := t0
             invoke date_decompose
             t0 := r0
             if t0 ~= 0 then
-                goto .L53
+                goto .L57
             end
-        // @loc date.hydro:300
+        // @loc date.hydro:317
             a0 := r_s1
-            addr.near @t0, _hstr_1372
+            addr.near @t0, _hstr_1429
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
-            .L53:
-        // @loc date.hydro:302
-        // @loc date.hydro:303
+            .L57:
+        // @loc date.hydro:319
+        // @loc date.hydro:320
             r_s0 = 0
-        // @loc date.hydro:304
+        // @loc date.hydro:321
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2183,7 +2290,7 @@ date_to_utc_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:305
+        // @loc date.hydro:322
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2193,7 +2300,7 @@ date_to_utc_string:
             t0 = 44
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:306
+        // @loc date.hydro:323
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2205,10 +2312,10 @@ date_to_utc_string:
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:307
+        // @loc date.hydro:324
             r_s0 += 2
             r_s0:32 := r_s0:32
-        // @loc date.hydro:308
+        // @loc date.hydro:325
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2224,7 +2331,7 @@ date_to_utc_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:309
+        // @loc date.hydro:326
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2234,10 +2341,10 @@ date_to_utc_string:
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:310
+        // @loc date.hydro:327
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:311
+        // @loc date.hydro:328
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2258,7 +2365,7 @@ date_to_utc_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:312
+        // @loc date.hydro:329
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2268,50 +2375,10 @@ date_to_utc_string:
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:313
+        // @loc date.hydro:330
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:314
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0]
-            if t0 <s 0 then
-        // @loc date.hydro:315
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 45
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-        // @loc date.hydro:316
-            r_s0 += 1
-            r_s0:32 := r_s0:32
-        // @loc date.hydro:317
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            a0 := t0
-            a1 := r_s0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 -= t1
-            t0 = sext32(t0)
-            a2 := t0
-            a3 = 4
-            invoke _write_pad
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 := t0
-            else
-        // @loc date.hydro:319
+        // @loc date.hydro:331
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2322,13 +2389,11 @@ date_to_utc_string:
             addr_stack @t0, frame.l2
             t0 = smem32[t0]
             a2 := t0
-            a3 = 4
-            invoke _write_pad
+            invoke _write_year
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-            end
-        // @loc date.hydro:321
+        // @loc date.hydro:332
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2338,10 +2403,10 @@ date_to_utc_string:
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:322
+        // @loc date.hydro:333
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:323
+        // @loc date.hydro:334
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2357,7 +2422,7 @@ date_to_utc_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:324
+        // @loc date.hydro:335
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2367,10 +2432,10 @@ date_to_utc_string:
             t0 = 58
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:325
+        // @loc date.hydro:336
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:326
+        // @loc date.hydro:337
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2386,7 +2451,7 @@ date_to_utc_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:327
+        // @loc date.hydro:338
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2396,10 +2461,10 @@ date_to_utc_string:
             t0 = 58
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:328
+        // @loc date.hydro:339
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:329
+        // @loc date.hydro:340
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2415,7 +2480,7 @@ date_to_utc_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:330
+        // @loc date.hydro:341
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2425,7 +2490,7 @@ date_to_utc_string:
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:331
+        // @loc date.hydro:342
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2437,7 +2502,7 @@ date_to_utc_string:
             t0 = 71
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:332
+        // @loc date.hydro:343
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2449,7 +2514,7 @@ date_to_utc_string:
             t0 = 77
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:333
+        // @loc date.hydro:344
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2461,10 +2526,10 @@ date_to_utc_string:
             t0 = 84
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:334
+        // @loc date.hydro:345
             r_s0 += 4
             r_s0:32 := r_s0:32
-        // @loc date.hydro:335
+        // @loc date.hydro:346
             a0 := r_s1
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
@@ -2479,12 +2544,12 @@ date_to_utc_string:
         ret
     end
 
-// @hydro-local date_to_date_string vm *core.VmState date.hydro 338 1 1 0 8 7
-// @hydro-local date_to_date_string time_bits u64 date.hydro 338 1 2 0 8 7
-// @hydro-local date_to_date_string f DateFields date.hydro 339 0 0 0 32 2
-// @hydro-local date_to_date_string buf [32]u8 date.hydro 343 0 0 32 32 2
-// @hydro-local date_to_date_string p u32 date.hydro 344 1 0 0 4 6
-// @loc date.hydro:338
+// @hydro-local date_to_date_string vm *core.VmState date.hydro 349 1 1 0 8 7
+// @hydro-local date_to_date_string time_bits u64 date.hydro 349 1 2 0 8 7
+// @hydro-local date_to_date_string f DateFields date.hydro 350 0 0 0 32 2
+// @hydro-local date_to_date_string buf [32]u8 date.hydro 354 0 0 32 32 2
+// @hydro-local date_to_date_string p u32 date.hydro 355 1 0 0 4 6
+// @loc date.hydro:349
 align 4
 date_to_date_string:
     do
@@ -2495,27 +2560,27 @@ date_to_date_string:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l2: u8[32], l3: u8[32], e0: u64, e1: u64), align 16
             r_s1 := a0
             r_s2 := a1
-        // @loc date.hydro:339
-        // @loc date.hydro:340
+        // @loc date.hydro:350
+        // @loc date.hydro:351
             a0 := r_s2
             addr_stack @t0, frame.l2
             a1 := t0
             invoke date_decompose
             t0 := r0
             if t0 ~= 0 then
-                goto .L54
+                goto .L58
             end
-        // @loc date.hydro:341
+        // @loc date.hydro:352
             a0 := r_s1
-            addr.near @t0, _hstr_1642
+            addr.near @t0, _hstr_1667
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
-            .L54:
-        // @loc date.hydro:343
-        // @loc date.hydro:344
+            .L58:
+        // @loc date.hydro:354
+        // @loc date.hydro:355
             r_s0 = 0
-        // @loc date.hydro:345
+        // @loc date.hydro:356
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2536,7 +2601,7 @@ date_to_date_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:346
+        // @loc date.hydro:357
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2546,10 +2611,10 @@ date_to_date_string:
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:347
+        // @loc date.hydro:358
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:348
+        // @loc date.hydro:359
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2570,7 +2635,7 @@ date_to_date_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:349
+        // @loc date.hydro:360
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2580,10 +2645,10 @@ date_to_date_string:
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:350
+        // @loc date.hydro:361
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:351
+        // @loc date.hydro:362
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2599,7 +2664,7 @@ date_to_date_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:352
+        // @loc date.hydro:363
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -2609,50 +2674,10 @@ date_to_date_string:
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:353
+        // @loc date.hydro:364
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:354
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0]
-            if t0 <s 0 then
-        // @loc date.hydro:355
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 45
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-        // @loc date.hydro:356
-            r_s0 += 1
-            r_s0:32 := r_s0:32
-        // @loc date.hydro:357
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            a0 := t0
-            a1 := r_s0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 -= t1
-            t0 = sext32(t0)
-            a2 := t0
-            a3 = 4
-            invoke _write_pad
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 := t0
-            else
-        // @loc date.hydro:359
+        // @loc date.hydro:365
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2663,13 +2688,11 @@ date_to_date_string:
             addr_stack @t0, frame.l2
             t0 = smem32[t0]
             a2 := t0
-            a3 = 4
-            invoke _write_pad
+            invoke _write_year
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-            end
-        // @loc date.hydro:361
+        // @loc date.hydro:366
             a0 := r_s1
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
@@ -2684,14 +2707,14 @@ date_to_date_string:
         ret
     end
 
-// @hydro-local date_to_time_string vm *core.VmState date.hydro 364 1 3 0 8 7
-// @hydro-local date_to_time_string time_bits u64 date.hydro 364 1 4 0 8 7
-// @hydro-local date_to_time_string f DateFields date.hydro 365 0 0 0 32 2
-// @hydro-local date_to_time_string buf [36]u8 date.hydro 369 0 0 32 36 2
-// @hydro-local date_to_time_string p u32 date.hydro 370 1 0 0 4 6
-// @hydro-local date_to_time_string tz const*u8 date.hydro 378 1 2 0 8 6
-// @hydro-local date_to_time_string i u64 date.hydro 379 1 1 0 8 4
-// @loc date.hydro:364
+// @hydro-local date_to_time_string vm *core.VmState date.hydro 369 1 3 0 8 7
+// @hydro-local date_to_time_string time_bits u64 date.hydro 369 1 4 0 8 7
+// @hydro-local date_to_time_string f DateFields date.hydro 370 0 0 0 32 2
+// @hydro-local date_to_time_string buf [36]u8 date.hydro 374 0 0 32 36 2
+// @hydro-local date_to_time_string p u32 date.hydro 375 1 0 0 4 6
+// @hydro-local date_to_time_string tz const*u8 date.hydro 383 1 2 0 8 6
+// @hydro-local date_to_time_string i u64 date.hydro 384 1 1 0 8 4
+// @loc date.hydro:369
 align 4
 date_to_time_string:
     do
@@ -2702,172 +2725,8 @@ date_to_time_string:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u8[32], l3: u8[40], e0: u64, e1: u64, e2: u64), align 16
             r_s3 := a0
             r_s4 := a1
-        // @loc date.hydro:365
-        // @loc date.hydro:366
-            a0 := r_s4
-            addr_stack @t0, frame.l2
-            a1 := t0
-            invoke date_decompose
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L55
-            end
-        // @loc date.hydro:367
-            a0 := r_s3
-            addr.near @t0, _hstr_1800
-            a1 := t0
-            invoke core.str_intern_cstr
-            goto .ret
-            .L55:
-        // @loc date.hydro:369
         // @loc date.hydro:370
-            r_s0 = 0
         // @loc date.hydro:371
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            a0 := t0
-            a1 := r_s0
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0 + 16]
-            a2 := t0
-            a3 = 2
-            invoke _write_pad
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 := t0
-        // @loc date.hydro:372
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 58
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-        // @loc date.hydro:373
-            r_s0 += 1
-            r_s0:32 := r_s0:32
-        // @loc date.hydro:374
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            a0 := t0
-            a1 := r_s0
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0 + 20]
-            a2 := t0
-            a3 = 2
-            invoke _write_pad
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 := t0
-        // @loc date.hydro:375
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 58
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-        // @loc date.hydro:376
-            r_s0 += 1
-            r_s0:32 := r_s0:32
-        // @loc date.hydro:377
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            a0 := t0
-            a1 := r_s0
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0 + 24]
-            a2 := t0
-            a3 = 2
-            invoke _write_pad
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 := t0
-        // @loc date.hydro:378
-            addr.near @t0, _hstr_1867
-            r_s2 := t0
-        // @loc date.hydro:379
-            t0 = 0
-            r_s1 := t0
-            t0 = 15
-            mem64[stack + frame.e0] = t0
-            .L56:
-            t1 = mem64[stack + frame.e0]
-            if r_s1 >=u t1 then
-                goto .L58
-            end
-        // @loc date.hydro:380
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e1] = t0
-            t0 := r_s0
-            mem64[stack + frame.e2] = t0
-            t0 := r_s1
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e2]
-            t0 += t1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem8[r_s2 + r_s1]
-            t1 = mem64[stack + frame.e1]
-            mem8[t1] = t0
-            .L57:
-            r_s1 += 1
-            goto .L56
-            .L58:
-        // @loc date.hydro:382
-            r_s0 += 15
-            r_s0:32 := r_s0:32
-        // @loc date.hydro:383
-            a0 := r_s3
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            a1 := t0
-            a2 := r_s0
-            invoke core.str_new_latin1
-        .ret:
-        end
-        ret
-    end
-
-// @hydro-local date_to_string vm *core.VmState date.hydro 386 1 3 0 8 7
-// @hydro-local date_to_string time_bits u64 date.hydro 386 1 4 0 8 7
-// @hydro-local date_to_string f DateFields date.hydro 387 0 0 0 32 2
-// @hydro-local date_to_string buf [64]u8 date.hydro 391 0 0 32 64 2
-// @hydro-local date_to_string p u32 date.hydro 392 1 0 0 4 6
-// @hydro-local date_to_string tz const*u8 date.hydro 418 1 2 0 8 6
-// @hydro-local date_to_string i u64 date.hydro 419 1 1 0 8 4
-// @loc date.hydro:386
-align 4
-date_to_string:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u8[32], l3: u8[64], e0: u64, e1: u64, e2: u64), align 16
-            r_s3 := a0
-            r_s4 := a1
-        // @loc date.hydro:387
-        // @loc date.hydro:388
             a0 := r_s4
             addr_stack @t0, frame.l2
             a1 := t0
@@ -2876,184 +2735,17 @@ date_to_string:
             if t0 ~= 0 then
                 goto .L59
             end
-        // @loc date.hydro:389
+        // @loc date.hydro:372
             a0 := r_s3
-            addr.near @t0, _hstr_1925
+            addr.near @t0, _hstr_1793
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             .L59:
-        // @loc date.hydro:391
-        // @loc date.hydro:392
+        // @loc date.hydro:374
+        // @loc date.hydro:375
             r_s0 = 0
-        // @loc date.hydro:393
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            mem64[stack + frame.e1] = t0
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0 + 12]
-            a0 := t0
-            invoke _wday_str
-            t0 := r0
-            a2 := t0
-            a0 = mem64[stack + frame.e0]
-            a1 = mem64[stack + frame.e1]
-            invoke _write_3ch
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 := t0
-        // @loc date.hydro:394
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 32
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-        // @loc date.hydro:395
-            r_s0 += 1
-            r_s0:32 := r_s0:32
-        // @loc date.hydro:396
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            mem64[stack + frame.e1] = t0
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0 + 4]
-            a0 := t0
-            invoke _mon_str
-            t0 := r0
-            a2 := t0
-            a0 = mem64[stack + frame.e0]
-            a1 = mem64[stack + frame.e1]
-            invoke _write_3ch
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 := t0
-        // @loc date.hydro:397
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 32
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-        // @loc date.hydro:398
-            r_s0 += 1
-            r_s0:32 := r_s0:32
-        // @loc date.hydro:399
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            a0 := t0
-            a1 := r_s0
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0 + 8]
-            a2 := t0
-            a3 = 2
-            invoke _write_pad
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 := t0
-        // @loc date.hydro:400
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 32
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-        // @loc date.hydro:401
-            r_s0 += 1
-            r_s0:32 := r_s0:32
-        // @loc date.hydro:402
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0]
-            if t0 <s 0 then
-        // @loc date.hydro:403
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 45
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-        // @loc date.hydro:404
-            r_s0 += 1
-            r_s0:32 := r_s0:32
-        // @loc date.hydro:405
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            a0 := t0
-            a1 := r_s0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 -= t1
-            t0 = sext32(t0)
-            a2 := t0
-            a3 = 4
-            invoke _write_pad
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 := t0
-            else
-        // @loc date.hydro:407
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            a0 := t0
-            a1 := r_s0
-            addr_stack @t0, frame.l2
-            t0 = smem32[t0]
-            a2 := t0
-            a3 = 4
-            invoke _write_pad
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 := t0
-            end
-        // @loc date.hydro:409
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 32
-            t1 = mem64[stack + frame.e0]
-            mem8[t1] = t0
-        // @loc date.hydro:410
-            r_s0 += 1
-            r_s0:32 := r_s0:32
-        // @loc date.hydro:411
+        // @loc date.hydro:376
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -3069,7 +2761,7 @@ date_to_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:412
+        // @loc date.hydro:377
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -3079,10 +2771,10 @@ date_to_string:
             t0 = 58
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:413
+        // @loc date.hydro:378
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:414
+        // @loc date.hydro:379
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -3098,7 +2790,7 @@ date_to_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:415
+        // @loc date.hydro:380
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -3108,10 +2800,10 @@ date_to_string:
             t0 = 58
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc date.hydro:416
+        // @loc date.hydro:381
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:417
+        // @loc date.hydro:382
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -3127,10 +2819,10 @@ date_to_string:
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:418
-            addr.near @t0, _hstr_2113
+        // @loc date.hydro:383
+            addr.near @t0, _hstr_1860
             r_s2 := t0
-        // @loc date.hydro:419
+        // @loc date.hydro:384
             t0 = 0
             r_s1 := t0
             t0 = 15
@@ -3140,7 +2832,7 @@ date_to_string:
             if r_s1 >=u t1 then
                 goto .L62
             end
-        // @loc date.hydro:420
+        // @loc date.hydro:385
             addr_stack @t0, frame.l3
             mem64[stack + frame.e1] = t0
             t0 := r_s0
@@ -3161,10 +2853,10 @@ date_to_string:
             r_s1 += 1
             goto .L60
             .L62:
-        // @loc date.hydro:422
+        // @loc date.hydro:387
             r_s0 += 15
             r_s0:32 := r_s0:32
-        // @loc date.hydro:423
+        // @loc date.hydro:388
             a0 := r_s3
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
@@ -3179,13 +2871,302 @@ date_to_string:
         ret
     end
 
-// @hydro-local _read_ndig s *core.JsString date.hydro 430 1 3 0 8 7
-// @hydro-local _read_ndig pos u32 date.hydro 430 1 4 0 4 7
-// @hydro-local _read_ndig n u32 date.hydro 430 0 0 0 4 3
-// @hydro-local _read_ndig acc i32 date.hydro 434 1 2 0 4 6
-// @hydro-local _read_ndig i u64 date.hydro 435 1 1 0 8 4
-// @hydro-local _read_ndig c u16 date.hydro 436 1 0 0 2 6
-// @loc date.hydro:430
+// @hydro-local date_to_string vm *core.VmState date.hydro 391 1 3 0 8 7
+// @hydro-local date_to_string time_bits u64 date.hydro 391 1 4 0 8 7
+// @hydro-local date_to_string f DateFields date.hydro 392 0 0 0 32 2
+// @hydro-local date_to_string buf [64]u8 date.hydro 396 0 0 32 64 2
+// @hydro-local date_to_string p u32 date.hydro 397 1 0 0 4 6
+// @hydro-local date_to_string tz const*u8 date.hydro 417 1 2 0 8 6
+// @hydro-local date_to_string i u64 date.hydro 418 1 1 0 8 4
+// @loc date.hydro:391
+align 4
+date_to_string:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u8[32], l3: u8[64], e0: u64, e1: u64, e2: u64), align 16
+            r_s3 := a0
+            r_s4 := a1
+        // @loc date.hydro:392
+        // @loc date.hydro:393
+            a0 := r_s4
+            addr_stack @t0, frame.l2
+            a1 := t0
+            invoke date_decompose
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L63
+            end
+        // @loc date.hydro:394
+            a0 := r_s3
+            addr.near @t0, _hstr_1918
+            a1 := t0
+            invoke core.str_intern_cstr
+            goto .ret
+            .L63:
+        // @loc date.hydro:396
+        // @loc date.hydro:397
+            r_s0 = 0
+        // @loc date.hydro:398
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            mem64[stack + frame.e1] = t0
+            addr_stack @t0, frame.l2
+            t0 = smem32[t0 + 12]
+            a0 := t0
+            invoke _wday_str
+            t0 := r0
+            a2 := t0
+            a0 = mem64[stack + frame.e0]
+            a1 = mem64[stack + frame.e1]
+            invoke _write_3ch
+            t0 := r0
+            t0:32 := t0:32
+            r_s0 := t0
+        // @loc date.hydro:399
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 32
+            t1 = mem64[stack + frame.e0]
+            mem8[t1] = t0
+        // @loc date.hydro:400
+            r_s0 += 1
+            r_s0:32 := r_s0:32
+        // @loc date.hydro:401
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            mem64[stack + frame.e1] = t0
+            addr_stack @t0, frame.l2
+            t0 = smem32[t0 + 4]
+            a0 := t0
+            invoke _mon_str
+            t0 := r0
+            a2 := t0
+            a0 = mem64[stack + frame.e0]
+            a1 = mem64[stack + frame.e1]
+            invoke _write_3ch
+            t0 := r0
+            t0:32 := t0:32
+            r_s0 := t0
+        // @loc date.hydro:402
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 32
+            t1 = mem64[stack + frame.e0]
+            mem8[t1] = t0
+        // @loc date.hydro:403
+            r_s0 += 1
+            r_s0:32 := r_s0:32
+        // @loc date.hydro:404
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            a0 := t0
+            a1 := r_s0
+            addr_stack @t0, frame.l2
+            t0 = smem32[t0 + 8]
+            a2 := t0
+            a3 = 2
+            invoke _write_pad
+            t0 := r0
+            t0:32 := t0:32
+            r_s0 := t0
+        // @loc date.hydro:405
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 32
+            t1 = mem64[stack + frame.e0]
+            mem8[t1] = t0
+        // @loc date.hydro:406
+            r_s0 += 1
+            r_s0:32 := r_s0:32
+        // @loc date.hydro:407
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            a0 := t0
+            a1 := r_s0
+            addr_stack @t0, frame.l2
+            t0 = smem32[t0]
+            a2 := t0
+            invoke _write_year
+            t0 := r0
+            t0:32 := t0:32
+            r_s0 := t0
+        // @loc date.hydro:408
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 32
+            t1 = mem64[stack + frame.e0]
+            mem8[t1] = t0
+        // @loc date.hydro:409
+            r_s0 += 1
+            r_s0:32 := r_s0:32
+        // @loc date.hydro:410
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            a0 := t0
+            a1 := r_s0
+            addr_stack @t0, frame.l2
+            t0 = smem32[t0 + 16]
+            a2 := t0
+            a3 = 2
+            invoke _write_pad
+            t0 := r0
+            t0:32 := t0:32
+            r_s0 := t0
+        // @loc date.hydro:411
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 58
+            t1 = mem64[stack + frame.e0]
+            mem8[t1] = t0
+        // @loc date.hydro:412
+            r_s0 += 1
+            r_s0:32 := r_s0:32
+        // @loc date.hydro:413
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            a0 := t0
+            a1 := r_s0
+            addr_stack @t0, frame.l2
+            t0 = smem32[t0 + 20]
+            a2 := t0
+            a3 = 2
+            invoke _write_pad
+            t0 := r0
+            t0:32 := t0:32
+            r_s0 := t0
+        // @loc date.hydro:414
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.e0] = t0
+            t0 = 58
+            t1 = mem64[stack + frame.e0]
+            mem8[t1] = t0
+        // @loc date.hydro:415
+            r_s0 += 1
+            r_s0:32 := r_s0:32
+        // @loc date.hydro:416
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            a0 := t0
+            a1 := r_s0
+            addr_stack @t0, frame.l2
+            t0 = smem32[t0 + 24]
+            a2 := t0
+            a3 = 2
+            invoke _write_pad
+            t0 := r0
+            t0:32 := t0:32
+            r_s0 := t0
+        // @loc date.hydro:417
+            addr.near @t0, _hstr_2074
+            r_s2 := t0
+        // @loc date.hydro:418
+            t0 = 0
+            r_s1 := t0
+            t0 = 15
+            mem64[stack + frame.e0] = t0
+            .L64:
+            t1 = mem64[stack + frame.e0]
+            if r_s1 >=u t1 then
+                goto .L66
+            end
+        // @loc date.hydro:419
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e1] = t0
+            t0 := r_s0
+            mem64[stack + frame.e2] = t0
+            t0 := r_s1
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e2]
+            t0 += t1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e1]
+            t0 += t1
+            mem64[stack + frame.e1] = t0
+            t0 = mem8[r_s2 + r_s1]
+            t1 = mem64[stack + frame.e1]
+            mem8[t1] = t0
+            .L65:
+            r_s1 += 1
+            goto .L64
+            .L66:
+        // @loc date.hydro:421
+            r_s0 += 15
+            r_s0:32 := r_s0:32
+        // @loc date.hydro:422
+            a0 := r_s3
+            addr_stack @t0, frame.l3
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            a1 := t0
+            a2 := r_s0
+            invoke core.str_new_latin1
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local _read_ndig s *core.JsString date.hydro 429 1 3 0 8 7
+// @hydro-local _read_ndig pos u32 date.hydro 429 1 4 0 4 7
+// @hydro-local _read_ndig n u32 date.hydro 429 0 0 0 4 3
+// @hydro-local _read_ndig acc i32 date.hydro 433 1 2 0 4 6
+// @hydro-local _read_ndig i u64 date.hydro 434 1 1 0 8 4
+// @hydro-local _read_ndig c u16 date.hydro 435 1 0 0 2 6
+// @loc date.hydro:429
 align 4
 _read_ndig:
     do
@@ -3200,7 +3181,7 @@ _read_ndig:
             t0 := a2
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
-        // @loc date.hydro:431
+        // @loc date.hydro:430
             t0 := r_s4
             t1 = mem64[stack + frame.l2]
             t0 += t1
@@ -3210,7 +3191,7 @@ _read_ndig:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-        // @loc date.hydro:432
+        // @loc date.hydro:431
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -3218,19 +3199,19 @@ _read_ndig:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:434
+        // @loc date.hydro:433
             r_s2 = 0
-        // @loc date.hydro:435
+        // @loc date.hydro:434
             t0 = 0
             r_s1 := t0
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
-            .L63:
+            .L67:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L65
+                goto .L69
             end
-        // @loc date.hydro:436
+        // @loc date.hydro:435
             a0 := r_s3
             t0 := r_s4
             mem64[stack + frame.e1] = t0
@@ -3245,23 +3226,23 @@ _read_ndig:
             t0 := r0
             t0 = zext16(t0)
             r_s0 := t0
-        // @loc date.hydro:437
+        // @loc date.hydro:436
             if r_s0 <u 48 then
-                goto .L67
+                goto .L71
             end
             if r_s0 <=u 57 then
-                goto .L66
+                goto .L70
             end
-            .L67:
-        // @loc date.hydro:438
+            .L71:
+        // @loc date.hydro:437
             t0 = 0
             mem64[stack + frame.e1] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e1]
             goto .ret
-            .L66:
-        // @loc date.hydro:440
+            .L70:
+        // @loc date.hydro:439
             t0 := r_s2
             t1 = 10
             t0 *= t1
@@ -3276,11 +3257,11 @@ _read_ndig:
             t0 += t1
             t0 = sext32(t0)
             r_s2 := t0
-            .L64:
+            .L68:
             r_s1 += 1
-            goto .L63
-            .L65:
-        // @loc date.hydro:442
+            goto .L67
+            .L69:
+        // @loc date.hydro:441
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -3291,8 +3272,8 @@ _read_ndig:
         ret
     end
 
-// @hydro-local _ascii_lower c u16 date.hydro 445 1 0 0 2 7
-// @loc date.hydro:445
+// @hydro-local _ascii_lower c u16 date.hydro 444 1 0 0 2 7
+// @loc date.hydro:444
 align 4
 _ascii_lower:
     do
@@ -3303,21 +3284,21 @@ _ascii_lower:
         frame save abi.s0, align 16
             r_s0 := a0
             r_s0 = zext16(r_s0)
-        // @loc date.hydro:446
+        // @loc date.hydro:445
             if r_s0 <u 65 then
-                goto .L68
+                goto .L72
             end
             if r_s0 >u 90 then
-                goto .L68
+                goto .L72
             end
-        // @loc date.hydro:447
+        // @loc date.hydro:446
             t0 := r_s0
             t0 += 32
             t0 = zext16(t0)
             r0 := t0
             goto .ret
-            .L68:
-        // @loc date.hydro:449
+            .L72:
+        // @loc date.hydro:448
             t0 := r_s0
             r0 := t0
         .ret:
@@ -3325,12 +3306,12 @@ _ascii_lower:
         ret
     end
 
-// @hydro-local _tok_eq3 s *core.JsString date.hydro 452 1 0 0 8 7
-// @hydro-local _tok_eq3 st u32 date.hydro 452 1 1 0 4 7
-// @hydro-local _tok_eq3 a u8 date.hydro 452 1 2 0 1 7
-// @hydro-local _tok_eq3 b u8 date.hydro 452 1 3 0 1 7
-// @hydro-local _tok_eq3 c u8 date.hydro 452 1 4 0 1 7
-// @loc date.hydro:452
+// @hydro-local _tok_eq3 s *core.JsString date.hydro 451 1 0 0 8 7
+// @hydro-local _tok_eq3 st u32 date.hydro 451 1 1 0 4 7
+// @hydro-local _tok_eq3 a u8 date.hydro 451 1 2 0 1 7
+// @hydro-local _tok_eq3 b u8 date.hydro 451 1 3 0 1 7
+// @hydro-local _tok_eq3 c u8 date.hydro 451 1 4 0 1 7
+// @loc date.hydro:451
 align 4
 _tok_eq3:
     do
@@ -3355,7 +3336,7 @@ _tok_eq3:
             r_s2 = zext8(r_s2)
             r_s3 := a3
             r_s3 = zext8(r_s3)
-        // @loc date.hydro:453
+        // @loc date.hydro:452
             a0 := r_s0
             a1 := r_s1
             invoke core.str_code_unit
@@ -3375,7 +3356,7 @@ _tok_eq3:
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:454
+        // @loc date.hydro:453
             a0 := r_s0
             t0 := r_s1
             t0 += 1
@@ -3398,7 +3379,7 @@ _tok_eq3:
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:455
+        // @loc date.hydro:454
             a0 := r_s0
             t0 := r_s1
             t0 += 2
@@ -3427,10 +3408,10 @@ _tok_eq3:
         ret
     end
 
-// @hydro-local _match_month_name s *core.JsString date.hydro 458 1 0 0 8 7
-// @hydro-local _match_month_name st u32 date.hydro 458 1 1 0 4 7
-// @hydro-local _match_month_name len u32 date.hydro 458 1 2 0 4 7
-// @loc date.hydro:458
+// @hydro-local _match_month_name s *core.JsString date.hydro 457 1 0 0 8 7
+// @hydro-local _match_month_name st u32 date.hydro 457 1 1 0 4 7
+// @hydro-local _match_month_name len u32 date.hydro 457 1 2 0 4 7
+// @loc date.hydro:457
 align 4
 _match_month_name:
     do
@@ -3444,7 +3425,7 @@ _match_month_name:
             r_s1:32 := r_s1:32
             r_s2 := a2
             r_s2:32 := r_s2:32
-        // @loc date.hydro:459
+        // @loc date.hydro:458
             if r_s2 <u 3 then
             t0 = 1
             t0 = -t0
@@ -3452,7 +3433,7 @@ _match_month_name:
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:460
+        // @loc date.hydro:459
             a0 := r_s0
             a1 := r_s1
             a2 = 106
@@ -3472,7 +3453,7 @@ _match_month_name:
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:461
+        // @loc date.hydro:460
             a0 := r_s0
             a1 := r_s1
             a2 = 102
@@ -3492,7 +3473,7 @@ _match_month_name:
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:462
+        // @loc date.hydro:461
             a0 := r_s0
             a1 := r_s1
             a2 = 109
@@ -3512,7 +3493,7 @@ _match_month_name:
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:463
+        // @loc date.hydro:462
             a0 := r_s0
             a1 := r_s1
             a2 = 97
@@ -3532,7 +3513,7 @@ _match_month_name:
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:464
+        // @loc date.hydro:463
             a0 := r_s0
             a1 := r_s1
             a2 = 109
@@ -3552,7 +3533,7 @@ _match_month_name:
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:465
+        // @loc date.hydro:464
             a0 := r_s0
             a1 := r_s1
             a2 = 106
@@ -3572,7 +3553,7 @@ _match_month_name:
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:466
+        // @loc date.hydro:465
             a0 := r_s0
             a1 := r_s1
             a2 = 106
@@ -3592,7 +3573,7 @@ _match_month_name:
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:467
+        // @loc date.hydro:466
             a0 := r_s0
             a1 := r_s1
             a2 = 97
@@ -3612,7 +3593,7 @@ _match_month_name:
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:468
+        // @loc date.hydro:467
             a0 := r_s0
             a1 := r_s1
             a2 = 115
@@ -3632,7 +3613,7 @@ _match_month_name:
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:469
+        // @loc date.hydro:468
             a0 := r_s0
             a1 := r_s1
             a2 = 111
@@ -3652,7 +3633,7 @@ _match_month_name:
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:470
+        // @loc date.hydro:469
             a0 := r_s0
             a1 := r_s1
             a2 = 110
@@ -3672,7 +3653,7 @@ _match_month_name:
             r0 := t0
             goto .ret
             else
-        // @loc date.hydro:471
+        // @loc date.hydro:470
             a0 := r_s0
             a1 := r_s1
             a2 = 100
@@ -3703,7 +3684,7 @@ _match_month_name:
             end
             end
             end
-        // @loc date.hydro:473
+        // @loc date.hydro:472
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -3713,10 +3694,10 @@ _match_month_name:
         ret
     end
 
-// @hydro-local _is_wday_name s *core.JsString date.hydro 476 1 0 0 8 7
-// @hydro-local _is_wday_name st u32 date.hydro 476 1 1 0 4 7
-// @hydro-local _is_wday_name len u32 date.hydro 476 1 2 0 4 7
-// @loc date.hydro:476
+// @hydro-local _is_wday_name s *core.JsString date.hydro 475 1 0 0 8 7
+// @hydro-local _is_wday_name st u32 date.hydro 475 1 1 0 4 7
+// @hydro-local _is_wday_name len u32 date.hydro 475 1 2 0 4 7
+// @loc date.hydro:475
 align 4
 _is_wday_name:
     do
@@ -3730,13 +3711,13 @@ _is_wday_name:
             r_s1:32 := r_s1:32
             r_s2 := a2
             r_s2:32 := r_s2:32
-        // @loc date.hydro:477
+        // @loc date.hydro:476
             if r_s2 <u 3 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:478
+        // @loc date.hydro:477
             a0 := r_s0
             a1 := r_s1
             a2 = 115
@@ -3756,7 +3737,7 @@ _is_wday_name:
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:479
+        // @loc date.hydro:478
             a0 := r_s0
             a1 := r_s1
             a2 = 109
@@ -3776,7 +3757,7 @@ _is_wday_name:
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:480
+        // @loc date.hydro:479
             a0 := r_s0
             a1 := r_s1
             a2 = 116
@@ -3796,7 +3777,7 @@ _is_wday_name:
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:481
+        // @loc date.hydro:480
             a0 := r_s0
             a1 := r_s1
             a2 = 119
@@ -3816,7 +3797,7 @@ _is_wday_name:
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:482
+        // @loc date.hydro:481
             a0 := r_s0
             a1 := r_s1
             a2 = 116
@@ -3836,7 +3817,7 @@ _is_wday_name:
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:483
+        // @loc date.hydro:482
             a0 := r_s0
             a1 := r_s1
             a2 = 102
@@ -3856,7 +3837,7 @@ _is_wday_name:
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:484
+        // @loc date.hydro:483
             a0 := r_s0
             a1 := r_s1
             a2 = 115
@@ -3876,7 +3857,7 @@ _is_wday_name:
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:485
+        // @loc date.hydro:484
             t0 = 0
             r0 := t0
         .ret:
@@ -3884,11 +3865,11 @@ _is_wday_name:
         ret
     end
 
-// @hydro-local _match_tz_name s *core.JsString date.hydro 488 1 0 0 8 7
-// @hydro-local _match_tz_name st u32 date.hydro 488 1 1 0 4 7
-// @hydro-local _match_tz_name len u32 date.hydro 488 1 2 0 4 7
-// @hydro-local _match_tz_name c0 u16 date.hydro 490 1 3 0 2 6
-// @loc date.hydro:488
+// @hydro-local _match_tz_name s *core.JsString date.hydro 487 1 0 0 8 7
+// @hydro-local _match_tz_name st u32 date.hydro 487 1 1 0 4 7
+// @hydro-local _match_tz_name len u32 date.hydro 487 1 2 0 4 7
+// @hydro-local _match_tz_name c0 u16 date.hydro 489 1 3 0 2 6
+// @loc date.hydro:487
 align 4
 _match_tz_name:
     do
@@ -3902,9 +3883,9 @@ _match_tz_name:
             r_s1:32 := r_s1:32
             r_s2 := a2
             r_s2:32 := r_s2:32
-        // @loc date.hydro:489
+        // @loc date.hydro:488
             if r_s2 == 1 then
-        // @loc date.hydro:490
+        // @loc date.hydro:489
             a0 := r_s0
             a1 := r_s1
             invoke core.str_code_unit
@@ -3915,7 +3896,7 @@ _match_tz_name:
             t0 := r0
             t0 = zext16(t0)
             r_s3 := t0
-        // @loc date.hydro:491
+        // @loc date.hydro:490
             if r_s3 == 122 then
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -3924,7 +3905,7 @@ _match_tz_name:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:492
+        // @loc date.hydro:491
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -3932,9 +3913,9 @@ _match_tz_name:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:494
+        // @loc date.hydro:493
             if r_s2 == 3 then
-        // @loc date.hydro:495
+        // @loc date.hydro:494
             a0 := r_s0
             a1 := r_s1
             a2 = 103
@@ -3957,7 +3938,7 @@ _match_tz_name:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:496
+        // @loc date.hydro:495
             a0 := r_s0
             a1 := r_s1
             a2 = 117
@@ -3980,7 +3961,7 @@ _match_tz_name:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:497
+        // @loc date.hydro:496
             a0 := r_s0
             a1 := r_s1
             a2 = 101
@@ -4005,7 +3986,7 @@ _match_tz_name:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:498
+        // @loc date.hydro:497
             a0 := r_s0
             a1 := r_s1
             a2 = 101
@@ -4030,7 +4011,7 @@ _match_tz_name:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:499
+        // @loc date.hydro:498
             a0 := r_s0
             a1 := r_s1
             a2 = 99
@@ -4055,7 +4036,7 @@ _match_tz_name:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:500
+        // @loc date.hydro:499
             a0 := r_s0
             a1 := r_s1
             a2 = 99
@@ -4080,7 +4061,7 @@ _match_tz_name:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:501
+        // @loc date.hydro:500
             a0 := r_s0
             a1 := r_s1
             a2 = 109
@@ -4105,7 +4086,7 @@ _match_tz_name:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:502
+        // @loc date.hydro:501
             a0 := r_s0
             a1 := r_s1
             a2 = 109
@@ -4130,7 +4111,7 @@ _match_tz_name:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:503
+        // @loc date.hydro:502
             a0 := r_s0
             a1 := r_s1
             a2 = 112
@@ -4155,7 +4136,7 @@ _match_tz_name:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:504
+        // @loc date.hydro:503
             a0 := r_s0
             a1 := r_s1
             a2 = 112
@@ -4181,7 +4162,7 @@ _match_tz_name:
             goto .ret
             end
             end
-        // @loc date.hydro:506
+        // @loc date.hydro:505
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -4192,18 +4173,18 @@ _match_tz_name:
         ret
     end
 
-// @hydro-local _parse_tz_offset s *core.JsString date.hydro 509 1 1 0 8 7
-// @hydro-local _parse_tz_offset p_in u32 date.hydro 509 0 0 0 4 3
-// @hydro-local _parse_tz_offset en u32 date.hydro 509 1 4 0 4 7
-// @hydro-local _parse_tz_offset out_p *u32 date.hydro 509 0 0 8 8 3
-// @hydro-local _parse_tz_offset p u32 date.hydro 510 1 0 0 4 6
-// @hydro-local _parse_tz_offset sign_c u16 date.hydro 512 1 2 0 2 6
-// @hydro-local _parse_tz_offset tzh i32 date.hydro 515 0 0 16 4 2
-// @hydro-local _parse_tz_offset okh bool date.hydro 515 0 0 24 1 2
-// @hydro-local _parse_tz_offset tzm i32 date.hydro 521 0 0 32 4 2
-// @hydro-local _parse_tz_offset okm bool date.hydro 521 0 0 40 1 2
-// @hydro-local _parse_tz_offset off i32 date.hydro 524 1 3 0 4 6
-// @loc date.hydro:509
+// @hydro-local _parse_tz_offset s *core.JsString date.hydro 508 1 1 0 8 7
+// @hydro-local _parse_tz_offset p_in u32 date.hydro 508 0 0 0 4 3
+// @hydro-local _parse_tz_offset en u32 date.hydro 508 1 4 0 4 7
+// @hydro-local _parse_tz_offset out_p *u32 date.hydro 508 0 0 8 8 3
+// @hydro-local _parse_tz_offset p u32 date.hydro 509 1 0 0 4 6
+// @hydro-local _parse_tz_offset sign_c u16 date.hydro 511 1 2 0 2 6
+// @hydro-local _parse_tz_offset tzh i32 date.hydro 514 0 0 16 4 2
+// @hydro-local _parse_tz_offset okh bool date.hydro 514 0 0 24 1 2
+// @hydro-local _parse_tz_offset tzm i32 date.hydro 520 0 0 32 4 2
+// @hydro-local _parse_tz_offset okm bool date.hydro 520 0 0 40 1 2
+// @hydro-local _parse_tz_offset off i32 date.hydro 523 1 3 0 4 6
+// @loc date.hydro:508
 align 4
 _parse_tz_offset:
     do
@@ -4219,9 +4200,9 @@ _parse_tz_offset:
             r_s4 := a2
             r_s4:32 := r_s4:32
             mem64[stack + frame.l3] = a3
-        // @loc date.hydro:510
+        // @loc date.hydro:509
             r_s0 = mem64[stack + frame.l1]
-        // @loc date.hydro:511
+        // @loc date.hydro:510
             if r_s0 >=u r_s4 then
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -4230,19 +4211,19 @@ _parse_tz_offset:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc date.hydro:512
+        // @loc date.hydro:511
             a0 := r_s1
             a1 := r_s0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
             r_s2 := t0
-        // @loc date.hydro:513
+        // @loc date.hydro:512
             if r_s2 == 43 then
-                goto .L69
+                goto .L73
             end
             if r_s2 == 45 then
-                goto .L69
+                goto .L73
             end
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -4250,11 +4231,11 @@ _parse_tz_offset:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L69:
-        // @loc date.hydro:514
+            .L73:
+        // @loc date.hydro:513
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:515
+        // @loc date.hydro:514
             a0 := r_s1
             a1 := r_s0
             a2 = 2
@@ -4263,29 +4244,29 @@ _parse_tz_offset:
             t0 = sext32(t0)
             mem64[stack + frame.l6] = t0
             mem64[stack + frame.l7] = r1
-        // @loc date.hydro:516
+        // @loc date.hydro:515
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
-                goto .L71
+                goto .L75
             end
             t0 = mem64[stack + frame.l6]
             if t0 <=s 23 then
-                goto .L70
+                goto .L74
             end
-            .L71:
+            .L75:
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L70:
-        // @loc date.hydro:517
+            .L74:
+        // @loc date.hydro:516
             r_s0 += 2
             r_s0:32 := r_s0:32
-        // @loc date.hydro:518
+        // @loc date.hydro:517
             if r_s0 >=u r_s4 then
-                goto .L72
+                goto .L76
             end
             a0 := r_s1
             a1 := r_s0
@@ -4293,13 +4274,13 @@ _parse_tz_offset:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 58 then
-                goto .L72
+                goto .L76
             end
-        // @loc date.hydro:519
+        // @loc date.hydro:518
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L72:
-        // @loc date.hydro:521
+            .L76:
+        // @loc date.hydro:520
             a0 := r_s1
             a1 := r_s0
             a2 = 2
@@ -4308,27 +4289,27 @@ _parse_tz_offset:
             t0 = sext32(t0)
             mem64[stack + frame.l8] = t0
             mem64[stack + frame.l9] = r1
-        // @loc date.hydro:522
+        // @loc date.hydro:521
             t0 = mem64[stack + frame.l9]
             if t0 == 0 then
-                goto .L74
+                goto .L78
             end
             t0 = mem64[stack + frame.l8]
             if t0 <=s 59 then
-                goto .L73
+                goto .L77
             end
-            .L74:
+            .L78:
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L73:
-        // @loc date.hydro:523
+            .L77:
+        // @loc date.hydro:522
             r_s0 += 2
             r_s0:32 := r_s0:32
-        // @loc date.hydro:524
+        // @loc date.hydro:523
             t0 = mem64[stack + frame.l6]
             t1 = 60
             t0 *= t1
@@ -4337,21 +4318,21 @@ _parse_tz_offset:
             t0 += t1
             t0 = sext32(t0)
             r_s3 := t0
-        // @loc date.hydro:525
+        // @loc date.hydro:524
             if r_s2 == 45 then
-        // @loc date.hydro:526
+        // @loc date.hydro:525
             t0 = 0
             t0 -= r_s3
             t0 = sext32(t0)
             r_s3 := t0
             end
-        // @loc date.hydro:528
+        // @loc date.hydro:527
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc date.hydro:529
+        // @loc date.hydro:528
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -4362,15 +4343,15 @@ _parse_tz_offset:
         ret
     end
 
-// @hydro-local _read_uint s *core.JsString date.hydro 532 1 4 0 8 7
-// @hydro-local _read_uint p_in u32 date.hydro 532 0 0 0 4 3
-// @hydro-local _read_uint en u32 date.hydro 532 0 0 8 4 3
-// @hydro-local _read_uint out_p *u32 date.hydro 532 0 0 16 8 3
-// @hydro-local _read_uint p u32 date.hydro 533 1 0 0 4 6
-// @hydro-local _read_uint acc i32 date.hydro 534 1 3 0 4 6
-// @hydro-local _read_uint digs u32 date.hydro 535 1 2 0 4 6
-// @hydro-local _read_uint c u16 date.hydro 537 1 1 0 2 6
-// @loc date.hydro:532
+// @hydro-local _read_uint s *core.JsString date.hydro 531 1 4 0 8 7
+// @hydro-local _read_uint p_in u32 date.hydro 531 0 0 0 4 3
+// @hydro-local _read_uint en u32 date.hydro 531 0 0 8 4 3
+// @hydro-local _read_uint out_p *u32 date.hydro 531 0 0 16 8 3
+// @hydro-local _read_uint p u32 date.hydro 532 1 0 0 4 6
+// @hydro-local _read_uint acc i32 date.hydro 533 1 3 0 4 6
+// @hydro-local _read_uint digs u32 date.hydro 534 1 2 0 4 6
+// @hydro-local _read_uint c u16 date.hydro 536 1 1 0 2 6
+// @loc date.hydro:531
 align 4
 _read_uint:
     do
@@ -4387,38 +4368,38 @@ _read_uint:
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
             mem64[stack + frame.l3] = a3
-        // @loc date.hydro:533
+        // @loc date.hydro:532
             r_s0 = mem64[stack + frame.l1]
-        // @loc date.hydro:534
+        // @loc date.hydro:533
             r_s3 = 0
-        // @loc date.hydro:535
+        // @loc date.hydro:534
             r_s2 = 0
-        // @loc date.hydro:536
-            .L75:
+        // @loc date.hydro:535
+            .L79:
             t0 = mem64[stack + frame.l2]
             if r_s0 >=u t0 then
-                goto .L76
+                goto .L80
             end
-        // @loc date.hydro:537
+        // @loc date.hydro:536
             a0 := r_s4
             a1 := r_s0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
             r_s1 := t0
-        // @loc date.hydro:538
+        // @loc date.hydro:537
             if r_s1 <u 48 then
-                goto .L78
+                goto .L82
             end
             if r_s1 <=u 57 then
-                goto .L77
+                goto .L81
             end
-            .L78:
-            goto .L76
-            .L77:
-        // @loc date.hydro:539
+            .L82:
+            goto .L80
+            .L81:
+        // @loc date.hydro:538
             if r_s2 <u 9 then
-        // @loc date.hydro:540
+        // @loc date.hydro:539
             t0 := r_s3
             t1 = 10
             t0 *= t1
@@ -4434,21 +4415,21 @@ _read_uint:
             t0 = sext32(t0)
             r_s3 := t0
             end
-        // @loc date.hydro:542
+        // @loc date.hydro:541
             r_s2 += 1
             r_s2:32 := r_s2:32
-        // @loc date.hydro:543
+        // @loc date.hydro:542
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L75
-            .L76:
-        // @loc date.hydro:545
+            goto .L79
+            .L80:
+        // @loc date.hydro:544
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc date.hydro:546
+        // @loc date.hydro:545
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -4459,58 +4440,58 @@ _read_uint:
         ret
     end
 
-// @hydro-local _date_parse_legacy s *core.JsString date.hydro 549 1 1 0 8 7
-// @hydro-local _date_parse_legacy st u32 date.hydro 549 0 0 0 4 3
-// @hydro-local _date_parse_legacy en u32 date.hydro 549 1 2 0 4 7
-// @hydro-local _date_parse_legacy p u32 date.hydro 550 1 0 0 4 6
-// @hydro-local _date_parse_legacy year i32 date.hydro 551 0 0 8 4 2
-// @hydro-local _date_parse_legacy has_year bool date.hydro 552 0 0 16 1 2
-// @hydro-local _date_parse_legacy month i32 date.hydro 553 0 0 24 4 2
-// @hydro-local _date_parse_legacy has_month bool date.hydro 554 0 0 32 1 2
-// @hydro-local _date_parse_legacy day i32 date.hydro 555 0 0 40 4 2
-// @hydro-local _date_parse_legacy has_day bool date.hydro 556 0 0 48 1 2
-// @hydro-local _date_parse_legacy hour i32 date.hydro 557 0 0 56 4 2
-// @hydro-local _date_parse_legacy min i32 date.hydro 558 0 0 64 4 2
-// @hydro-local _date_parse_legacy sec i32 date.hydro 559 0 0 72 4 2
-// @hydro-local _date_parse_legacy ms i32 date.hydro 560 0 0 80 4 2
-// @hydro-local _date_parse_legacy has_time bool date.hydro 561 0 0 88 1 2
-// @hydro-local _date_parse_legacy tz_min i32 date.hydro 562 0 0 96 4 2
-// @hydro-local _date_parse_legacy c u16 date.hydro 565 0 0 104 2 2
-// @hydro-local _date_parse_legacy depth i32 date.hydro 573 1 3 0 4 6
-// @hydro-local _date_parse_legacy pc u16 date.hydro 576 0 0 112 2 2
-// @hydro-local _date_parse_legacy np u32 date.hydro 589 0 0 120 4 2
-// @hydro-local _date_parse_legacy off i32 date.hydro 590 0 0 128 4 2
-// @hydro-local _date_parse_legacy ok_tz bool date.hydro 590 0 0 136 1 2
-// @hydro-local _date_parse_legacy tst u32 date.hydro 600 0 0 144 4 2
-// @hydro-local _date_parse_legacy tc u16 date.hydro 602 1 4 0 2 6
-// @hydro-local _date_parse_legacy tlen u32 date.hydro 609 0 0 152 4 2
-// @hydro-local _date_parse_legacy np u32 date.hydro 614 0 0 160 4 2
-// @hydro-local _date_parse_legacy off i32 date.hydro 615 0 0 168 4 2
-// @hydro-local _date_parse_legacy ok_tz bool date.hydro 615 0 0 176 1 2
-// @hydro-local _date_parse_legacy mn i32 date.hydro 622 0 0 184 4 2
-// @hydro-local _date_parse_legacy tzo i32 date.hydro 632 0 0 192 4 2
-// @hydro-local _date_parse_legacy ok_tzn bool date.hydro 632 0 0 200 1 2
-// @hydro-local _date_parse_legacy p1 u32 date.hydro 641 0 0 208 4 2
-// @hydro-local _date_parse_legacy n1 i32 date.hydro 642 0 0 216 4 2
-// @hydro-local _date_parse_legacy d1 u32 date.hydro 642 0 0 224 4 2
-// @hydro-local _date_parse_legacy p2 u32 date.hydro 646 0 0 232 4 2
-// @hydro-local _date_parse_legacy n2 i32 date.hydro 647 0 0 240 4 2
-// @hydro-local _date_parse_legacy d2 u32 date.hydro 647 0 0 248 4 2
-// @hydro-local _date_parse_legacy p3 u32 date.hydro 654 0 0 256 4 2
-// @hydro-local _date_parse_legacy n3 i32 date.hydro 655 0 0 264 4 2
-// @hydro-local _date_parse_legacy d3 u32 date.hydro 655 0 0 272 4 2
-// @hydro-local _date_parse_legacy mult i32 date.hydro 661 0 0 280 4 2
-// @hydro-local _date_parse_legacy fdig bool date.hydro 662 0 0 288 1 2
-// @hydro-local _date_parse_legacy fc u16 date.hydro 664 0 0 296 2 2
-// @hydro-local _date_parse_legacy p2 u32 date.hydro 685 0 0 304 4 2
-// @hydro-local _date_parse_legacy n2 i32 date.hydro 686 0 0 312 4 2
-// @hydro-local _date_parse_legacy d2 u32 date.hydro 686 0 0 320 4 2
-// @hydro-local _date_parse_legacy p3 u32 date.hydro 689 0 0 328 4 2
-// @hydro-local _date_parse_legacy n3 i32 date.hydro 690 0 0 336 4 2
-// @hydro-local _date_parse_legacy d3 u32 date.hydro 690 0 0 344 4 2
-// @hydro-local _date_parse_legacy df u64 date.hydro 738 0 0 352 8 2
-// @hydro-local _date_parse_legacy tf u64 date.hydro 739 0 0 360 8 2
-// @loc date.hydro:549
+// @hydro-local _date_parse_legacy s *core.JsString date.hydro 548 1 1 0 8 7
+// @hydro-local _date_parse_legacy st u32 date.hydro 548 0 0 0 4 3
+// @hydro-local _date_parse_legacy en u32 date.hydro 548 1 2 0 4 7
+// @hydro-local _date_parse_legacy p u32 date.hydro 549 1 0 0 4 6
+// @hydro-local _date_parse_legacy year i32 date.hydro 550 0 0 8 4 2
+// @hydro-local _date_parse_legacy has_year bool date.hydro 551 0 0 16 1 2
+// @hydro-local _date_parse_legacy month i32 date.hydro 552 0 0 24 4 2
+// @hydro-local _date_parse_legacy has_month bool date.hydro 553 0 0 32 1 2
+// @hydro-local _date_parse_legacy day i32 date.hydro 554 0 0 40 4 2
+// @hydro-local _date_parse_legacy has_day bool date.hydro 555 0 0 48 1 2
+// @hydro-local _date_parse_legacy hour i32 date.hydro 556 0 0 56 4 2
+// @hydro-local _date_parse_legacy min i32 date.hydro 557 0 0 64 4 2
+// @hydro-local _date_parse_legacy sec i32 date.hydro 558 0 0 72 4 2
+// @hydro-local _date_parse_legacy ms i32 date.hydro 559 0 0 80 4 2
+// @hydro-local _date_parse_legacy has_time bool date.hydro 560 0 0 88 1 2
+// @hydro-local _date_parse_legacy tz_min i32 date.hydro 561 0 0 96 4 2
+// @hydro-local _date_parse_legacy c u16 date.hydro 564 0 0 104 2 2
+// @hydro-local _date_parse_legacy depth i32 date.hydro 572 1 3 0 4 6
+// @hydro-local _date_parse_legacy pc u16 date.hydro 575 0 0 112 2 2
+// @hydro-local _date_parse_legacy np u32 date.hydro 588 0 0 120 4 2
+// @hydro-local _date_parse_legacy off i32 date.hydro 589 0 0 128 4 2
+// @hydro-local _date_parse_legacy ok_tz bool date.hydro 589 0 0 136 1 2
+// @hydro-local _date_parse_legacy tst u32 date.hydro 599 0 0 144 4 2
+// @hydro-local _date_parse_legacy tc u16 date.hydro 601 1 4 0 2 6
+// @hydro-local _date_parse_legacy tlen u32 date.hydro 608 0 0 152 4 2
+// @hydro-local _date_parse_legacy np u32 date.hydro 613 0 0 160 4 2
+// @hydro-local _date_parse_legacy off i32 date.hydro 614 0 0 168 4 2
+// @hydro-local _date_parse_legacy ok_tz bool date.hydro 614 0 0 176 1 2
+// @hydro-local _date_parse_legacy mn i32 date.hydro 621 0 0 184 4 2
+// @hydro-local _date_parse_legacy tzo i32 date.hydro 631 0 0 192 4 2
+// @hydro-local _date_parse_legacy ok_tzn bool date.hydro 631 0 0 200 1 2
+// @hydro-local _date_parse_legacy p1 u32 date.hydro 640 0 0 208 4 2
+// @hydro-local _date_parse_legacy n1 i32 date.hydro 641 0 0 216 4 2
+// @hydro-local _date_parse_legacy d1 u32 date.hydro 641 0 0 224 4 2
+// @hydro-local _date_parse_legacy p2 u32 date.hydro 645 0 0 232 4 2
+// @hydro-local _date_parse_legacy n2 i32 date.hydro 646 0 0 240 4 2
+// @hydro-local _date_parse_legacy d2 u32 date.hydro 646 0 0 248 4 2
+// @hydro-local _date_parse_legacy p3 u32 date.hydro 653 0 0 256 4 2
+// @hydro-local _date_parse_legacy n3 i32 date.hydro 654 0 0 264 4 2
+// @hydro-local _date_parse_legacy d3 u32 date.hydro 654 0 0 272 4 2
+// @hydro-local _date_parse_legacy mult i32 date.hydro 660 0 0 280 4 2
+// @hydro-local _date_parse_legacy fdig bool date.hydro 661 0 0 288 1 2
+// @hydro-local _date_parse_legacy fc u16 date.hydro 663 0 0 296 2 2
+// @hydro-local _date_parse_legacy p2 u32 date.hydro 684 0 0 304 4 2
+// @hydro-local _date_parse_legacy n2 i32 date.hydro 685 0 0 312 4 2
+// @hydro-local _date_parse_legacy d2 u32 date.hydro 685 0 0 320 4 2
+// @hydro-local _date_parse_legacy p3 u32 date.hydro 688 0 0 328 4 2
+// @hydro-local _date_parse_legacy n3 i32 date.hydro 689 0 0 336 4 2
+// @hydro-local _date_parse_legacy d3 u32 date.hydro 689 0 0 344 4 2
+// @hydro-local _date_parse_legacy df u64 date.hydro 737 0 0 352 8 2
+// @hydro-local _date_parse_legacy tf u64 date.hydro 738 0 0 360 8 2
+// @loc date.hydro:548
 align 4
 _date_parse_legacy:
     do
@@ -4525,139 +4506,139 @@ _date_parse_legacy:
             mem64[stack + frame.l1] = t0
             r_s2 := a2
             r_s2:32 := r_s2:32
-        // @loc date.hydro:550
+        // @loc date.hydro:549
             r_s0 = mem64[stack + frame.l1]
-        // @loc date.hydro:551
+        // @loc date.hydro:550
             t0 = 0
             mem64[stack + frame.l4] = t0
-        // @loc date.hydro:552
+        // @loc date.hydro:551
             t0 = 0
             mem64[stack + frame.l5] = t0
-        // @loc date.hydro:553
+        // @loc date.hydro:552
             t0 = 0
             mem64[stack + frame.l6] = t0
-        // @loc date.hydro:554
+        // @loc date.hydro:553
             t0 = 0
             mem64[stack + frame.l7] = t0
-        // @loc date.hydro:555
+        // @loc date.hydro:554
             t0 = 0
             mem64[stack + frame.l8] = t0
-        // @loc date.hydro:556
+        // @loc date.hydro:555
             t0 = 0
             mem64[stack + frame.l9] = t0
-        // @loc date.hydro:557
+        // @loc date.hydro:556
             t0 = 0
             mem64[stack + frame.l10] = t0
-        // @loc date.hydro:558
+        // @loc date.hydro:557
             t0 = 0
             mem64[stack + frame.l11] = t0
-        // @loc date.hydro:559
+        // @loc date.hydro:558
             t0 = 0
             mem64[stack + frame.l12] = t0
-        // @loc date.hydro:560
+        // @loc date.hydro:559
             t0 = 0
             mem64[stack + frame.l13] = t0
-        // @loc date.hydro:561
+        // @loc date.hydro:560
             t0 = 0
             mem64[stack + frame.l14] = t0
-        // @loc date.hydro:562
+        // @loc date.hydro:561
             t0 = 0
             mem64[stack + frame.l15] = t0
-        // @loc date.hydro:564
-            .L79:
+        // @loc date.hydro:563
+            .L83:
             if r_s0 >=u r_s2 then
-                goto .L80
+                goto .L84
             end
-        // @loc date.hydro:565
+        // @loc date.hydro:564
             a0 := r_s1
             a1 := r_s0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l16] = t0
-        // @loc date.hydro:567
+        // @loc date.hydro:566
             a0 = mem64[stack + frame.l16]
             invoke jstr.is_js_whitespace
             t0 := r0
             if t0 ~= 0 then
-                goto .L82
+                goto .L86
             end
             t0 = mem64[stack + frame.l16]
             if t0 ~= 44 then
-                goto .L81
+                goto .L85
             end
-            .L82:
-        // @loc date.hydro:568
+            .L86:
+        // @loc date.hydro:567
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:569
-            goto .L79
-            .L81:
-        // @loc date.hydro:572
+        // @loc date.hydro:568
+            goto .L83
+            .L85:
+        // @loc date.hydro:571
             t0 = mem64[stack + frame.l16]
             if t0 == 40 then
-        // @loc date.hydro:573
+        // @loc date.hydro:572
             r_s3 = 1
-        // @loc date.hydro:574
+        // @loc date.hydro:573
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:575
-            .L83:
+        // @loc date.hydro:574
+            .L87:
             if r_s0 >=u r_s2 then
-                goto .L84
+                goto .L88
             end
             if r_s3 <=s 0 then
-                goto .L84
+                goto .L88
             end
-        // @loc date.hydro:576
+        // @loc date.hydro:575
             a0 := r_s1
             a1 := r_s0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l18] = t0
-        // @loc date.hydro:577
+        // @loc date.hydro:576
             t0 = mem64[stack + frame.l18]
             if t0 == 40 then
             r_s3 += 1
             r_s3 = sext32(r_s3)
             else
-        // @loc date.hydro:578
+        // @loc date.hydro:577
             t0 = mem64[stack + frame.l18]
             if t0 == 41 then
             r_s3 -= 1
             r_s3 = sext32(r_s3)
             end
             end
-        // @loc date.hydro:580
+        // @loc date.hydro:579
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L83
-            .L84:
-        // @loc date.hydro:582
+            goto .L87
+            .L88:
+        // @loc date.hydro:581
             if r_s3 ~= 0 then
-        // @loc date.hydro:583
+        // @loc date.hydro:582
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:585
-            goto .L79
+        // @loc date.hydro:584
+            goto .L83
             end
-        // @loc date.hydro:588
+        // @loc date.hydro:587
             t0 = mem64[stack + frame.l16]
             if t0 == 43 then
-                goto .L86
+                goto .L90
             end
             t0 = mem64[stack + frame.l16]
             if t0 ~= 45 then
-                goto .L85
+                goto .L89
             end
-            .L86:
-        // @loc date.hydro:589
+            .L90:
+        // @loc date.hydro:588
             t0 := r_s0
             mem64[stack + frame.l19] = t0
-        // @loc date.hydro:590
+        // @loc date.hydro:589
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -4668,14 +4649,14 @@ _date_parse_legacy:
             t0 = sext32(t0)
             mem64[stack + frame.l20] = t0
             mem64[stack + frame.l21] = r1
-        // @loc date.hydro:591
+        // @loc date.hydro:590
             t0 = mem64[stack + frame.l21]
             if t0 == 0 then
-                goto .L87
+                goto .L91
             end
             t0 = mem64[stack + frame.l19]
             if t0 == r_s2 then
-                goto .L88
+                goto .L92
             end
             a0 := r_s1
             a1 = mem64[stack + frame.l19]
@@ -4686,7 +4667,7 @@ _date_parse_legacy:
             invoke jstr.is_js_whitespace
             t0 := r0
             if t0 ~= 0 then
-                goto .L88
+                goto .L92
             end
             a0 := r_s1
             a1 = mem64[stack + frame.l19]
@@ -4694,91 +4675,91 @@ _date_parse_legacy:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 40 then
-                goto .L87
+                goto .L91
             end
-            .L88:
-        // @loc date.hydro:592
+            .L92:
+        // @loc date.hydro:591
             t0 = mem64[stack + frame.l20]
             mem64[stack + frame.l15] = t0
-        // @loc date.hydro:593
+        // @loc date.hydro:592
             r_s0 = mem64[stack + frame.l19]
-        // @loc date.hydro:594
-            goto .L79
-            .L87:
-        // @loc date.hydro:596
+        // @loc date.hydro:593
+            goto .L83
+            .L91:
+        // @loc date.hydro:595
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L85:
-        // @loc date.hydro:599
+            .L89:
+        // @loc date.hydro:598
             t0 = mem64[stack + frame.l16]
             if t0 <u 65 then
-                goto .L91
+                goto .L95
             end
             t0 = mem64[stack + frame.l16]
             if t0 <=u 90 then
-                goto .L90
+                goto .L94
             end
-            .L91:
+            .L95:
             t0 = mem64[stack + frame.l16]
             if t0 <u 97 then
-                goto .L89
+                goto .L93
             end
             t0 = mem64[stack + frame.l16]
             if t0 >u 122 then
-                goto .L89
-            end
-            .L90:
-        // @loc date.hydro:600
-            t0 := r_s0
-            mem64[stack + frame.l22] = t0
-        // @loc date.hydro:601
-            .L92:
-            if r_s0 >=u r_s2 then
                 goto .L93
             end
-        // @loc date.hydro:602
+            .L94:
+        // @loc date.hydro:599
+            t0 := r_s0
+            mem64[stack + frame.l22] = t0
+        // @loc date.hydro:600
+            .L96:
+            if r_s0 >=u r_s2 then
+                goto .L97
+            end
+        // @loc date.hydro:601
             a0 := r_s1
             a1 := r_s0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
             r_s4 := t0
-        // @loc date.hydro:603
+        // @loc date.hydro:602
             if r_s4 <u 65 then
-                goto .L96
+                goto .L100
             end
             if r_s4 <=u 90 then
-                goto .L95
+                goto .L99
             end
-            .L96:
+            .L100:
             if r_s4 <u 97 then
-                goto .L94
+                goto .L98
             end
             if r_s4 >u 122 then
-                goto .L94
+                goto .L98
             end
-            .L95:
-        // @loc date.hydro:604
+            .L99:
+        // @loc date.hydro:603
             r_s0 += 1
             r_s0:32 := r_s0:32
+            goto .L101
+            .L98:
+        // @loc date.hydro:605
             goto .L97
-            .L94:
-        // @loc date.hydro:606
-            goto .L93
+            .L101:
+            goto .L96
             .L97:
-            goto .L92
-            .L93:
-        // @loc date.hydro:609
+        // @loc date.hydro:608
             t0 := r_s0
             t1 = mem64[stack + frame.l22]
             t0 -= t1
             t0:32 := t0:32
             mem64[stack + frame.l24] = t0
-        // @loc date.hydro:611
+        // @loc date.hydro:610
             t0 = mem64[stack + frame.l24]
             if t0 ~= 3 then
-                goto .L98
+                goto .L102
             end
             a0 := r_s1
             a1 = mem64[stack + frame.l22]
@@ -4795,7 +4776,7 @@ _date_parse_legacy:
             invoke _tok_eq3
             t0 := r0
             if t0 ~= 0 then
-                goto .L99
+                goto .L103
             end
             a0 := r_s1
             a1 = mem64[stack + frame.l22]
@@ -4812,15 +4793,15 @@ _date_parse_legacy:
             invoke _tok_eq3
             t0 := r0
             if t0 == 0 then
-                goto .L98
+                goto .L102
             end
-            .L99:
-        // @loc date.hydro:612
+            .L103:
+        // @loc date.hydro:611
             t0 = 0
             mem64[stack + frame.l15] = t0
-        // @loc date.hydro:613
+        // @loc date.hydro:612
             if r_s0 >=u r_s2 then
-                goto .L100
+                goto .L104
             end
             a0 := r_s1
             a1 := r_s0
@@ -4828,7 +4809,7 @@ _date_parse_legacy:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 43 then
-                goto .L101
+                goto .L105
             end
             a0 := r_s1
             a1 := r_s0
@@ -4836,13 +4817,13 @@ _date_parse_legacy:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 45 then
-                goto .L100
+                goto .L104
             end
-            .L101:
-        // @loc date.hydro:614
+            .L105:
+        // @loc date.hydro:613
             t0 := r_s0
             mem64[stack + frame.l25] = t0
-        // @loc date.hydro:615
+        // @loc date.hydro:614
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -4853,25 +4834,25 @@ _date_parse_legacy:
             t0 = sext32(t0)
             mem64[stack + frame.l26] = t0
             mem64[stack + frame.l27] = r1
-        // @loc date.hydro:616
+        // @loc date.hydro:615
             t0 = mem64[stack + frame.l27]
             if t0 ~= 0 then
-                goto .L102
+                goto .L106
             end
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L102:
-        // @loc date.hydro:617
+            .L106:
+        // @loc date.hydro:616
             t0 = mem64[stack + frame.l26]
             mem64[stack + frame.l15] = t0
-        // @loc date.hydro:618
+        // @loc date.hydro:617
             r_s0 = mem64[stack + frame.l25]
-            .L100:
-        // @loc date.hydro:620
-            goto .L79
-            .L98:
-        // @loc date.hydro:622
+            .L104:
+        // @loc date.hydro:619
+            goto .L83
+            .L102:
+        // @loc date.hydro:621
             a0 := r_s1
             a1 = mem64[stack + frame.l22]
             a2 = mem64[stack + frame.l24]
@@ -4879,36 +4860,36 @@ _date_parse_legacy:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l28] = t0
-        // @loc date.hydro:623
+        // @loc date.hydro:622
             t0 = mem64[stack + frame.l28]
             if t0 >s 0 then
-        // @loc date.hydro:624
+        // @loc date.hydro:623
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:625
+        // @loc date.hydro:624
             t0 = mem64[stack + frame.l28]
             mem64[stack + frame.l6] = t0
-        // @loc date.hydro:626
+        // @loc date.hydro:625
             t0 = 1
             mem64[stack + frame.l7] = t0
-        // @loc date.hydro:627
-            goto .L79
+        // @loc date.hydro:626
+            goto .L83
             end
-        // @loc date.hydro:629
+        // @loc date.hydro:628
             a0 := r_s1
             a1 = mem64[stack + frame.l22]
             a2 = mem64[stack + frame.l24]
             invoke _is_wday_name
             t0 := r0
             if t0 ~= 0 then
-        // @loc date.hydro:630
-            goto .L79
+        // @loc date.hydro:629
+            goto .L83
             end
-        // @loc date.hydro:632
+        // @loc date.hydro:631
             a0 := r_s1
             a1 = mem64[stack + frame.l22]
             a2 = mem64[stack + frame.l24]
@@ -4917,33 +4898,33 @@ _date_parse_legacy:
             t0 = sext32(t0)
             mem64[stack + frame.l29] = t0
             mem64[stack + frame.l30] = r1
-        // @loc date.hydro:633
+        // @loc date.hydro:632
             t0 = mem64[stack + frame.l30]
             if t0 ~= 0 then
-        // @loc date.hydro:634
+        // @loc date.hydro:633
             t0 = mem64[stack + frame.l29]
             mem64[stack + frame.l15] = t0
-        // @loc date.hydro:635
-            goto .L79
+        // @loc date.hydro:634
+            goto .L83
             end
-        // @loc date.hydro:637
+        // @loc date.hydro:636
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L89:
-        // @loc date.hydro:640
+            .L93:
+        // @loc date.hydro:639
             t0 = mem64[stack + frame.l16]
             if t0 <u 48 then
-                goto .L103
+                goto .L107
             end
             t0 = mem64[stack + frame.l16]
             if t0 >u 57 then
-                goto .L103
+                goto .L107
             end
-        // @loc date.hydro:641
+        // @loc date.hydro:640
             t0 := r_s0
             mem64[stack + frame.l31] = t0
-        // @loc date.hydro:642
+        // @loc date.hydro:641
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -4956,10 +4937,10 @@ _date_parse_legacy:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l33] = t0
-        // @loc date.hydro:643
+        // @loc date.hydro:642
             t0 = mem64[stack + frame.l31]
             if t0 >=u r_s2 then
-                goto .L104
+                goto .L108
             end
             a0 := r_s1
             a1 = mem64[stack + frame.l31]
@@ -4967,35 +4948,35 @@ _date_parse_legacy:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 58 then
-                goto .L104
+                goto .L108
             end
-        // @loc date.hydro:644
+        // @loc date.hydro:643
             t0 = mem64[stack + frame.l14]
             if t0 ~= 0 then
-                goto .L106
+                goto .L110
             end
             t0 = mem64[stack + frame.l33]
             if t0 >u 2 then
-                goto .L106
+                goto .L110
             end
             t0 = mem64[stack + frame.l32]
             if t0 <=s 24 then
-                goto .L105
+                goto .L109
             end
-            .L106:
+            .L110:
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L105:
-        // @loc date.hydro:645
+            .L109:
+        // @loc date.hydro:644
             t0 = mem64[stack + frame.l31]
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:646
+        // @loc date.hydro:645
             t0 := r_s0
             mem64[stack + frame.l34] = t0
-        // @loc date.hydro:647
+        // @loc date.hydro:646
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -5008,35 +4989,35 @@ _date_parse_legacy:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l36] = t0
-        // @loc date.hydro:648
+        // @loc date.hydro:647
             t0 = mem64[stack + frame.l36]
             if t0 == 0 then
-                goto .L108
+                goto .L112
             end
             t0 = mem64[stack + frame.l36]
             if t0 >u 2 then
-                goto .L108
+                goto .L112
             end
             t0 = mem64[stack + frame.l35]
             if t0 <=s 59 then
-                goto .L107
+                goto .L111
             end
-            .L108:
+            .L112:
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L107:
-        // @loc date.hydro:649
+            .L111:
+        // @loc date.hydro:648
             t0 = mem64[stack + frame.l32]
             mem64[stack + frame.l10] = t0
-        // @loc date.hydro:650
+        // @loc date.hydro:649
             t0 = mem64[stack + frame.l35]
             mem64[stack + frame.l11] = t0
-        // @loc date.hydro:651
+        // @loc date.hydro:650
             r_s0 = mem64[stack + frame.l34]
-        // @loc date.hydro:652
+        // @loc date.hydro:651
             if r_s0 >=u r_s2 then
-                goto .L109
+                goto .L113
             end
             a0 := r_s1
             a1 := r_s0
@@ -5044,15 +5025,15 @@ _date_parse_legacy:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 58 then
-                goto .L109
+                goto .L113
             end
-        // @loc date.hydro:653
+        // @loc date.hydro:652
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:654
+        // @loc date.hydro:653
             t0 := r_s0
             mem64[stack + frame.l37] = t0
-        // @loc date.hydro:655
+        // @loc date.hydro:654
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -5065,32 +5046,32 @@ _date_parse_legacy:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l39] = t0
-        // @loc date.hydro:656
+        // @loc date.hydro:655
             t0 = mem64[stack + frame.l39]
             if t0 == 0 then
-                goto .L111
+                goto .L115
             end
             t0 = mem64[stack + frame.l39]
             if t0 >u 2 then
-                goto .L111
+                goto .L115
             end
             t0 = mem64[stack + frame.l38]
             if t0 <=s 59 then
-                goto .L110
+                goto .L114
             end
-            .L111:
+            .L115:
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L110:
-        // @loc date.hydro:657
+            .L114:
+        // @loc date.hydro:656
             t0 = mem64[stack + frame.l38]
             mem64[stack + frame.l12] = t0
-        // @loc date.hydro:658
+        // @loc date.hydro:657
             r_s0 = mem64[stack + frame.l37]
-        // @loc date.hydro:659
+        // @loc date.hydro:658
             if r_s0 >=u r_s2 then
-                goto .L112
+                goto .L116
             end
             a0 := r_s1
             a1 := r_s0
@@ -5098,48 +5079,48 @@ _date_parse_legacy:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 46 then
-                goto .L112
+                goto .L116
             end
-        // @loc date.hydro:660
+        // @loc date.hydro:659
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:661
+        // @loc date.hydro:660
             t0 = 100
             mem64[stack + frame.l40] = t0
-        // @loc date.hydro:662
+        // @loc date.hydro:661
             t0 = 0
             mem64[stack + frame.l41] = t0
-        // @loc date.hydro:663
-            .L113:
+        // @loc date.hydro:662
+            .L117:
             if r_s0 >=u r_s2 then
-                goto .L114
+                goto .L118
             end
-        // @loc date.hydro:664
+        // @loc date.hydro:663
             a0 := r_s1
             a1 := r_s0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l42] = t0
-        // @loc date.hydro:665
+        // @loc date.hydro:664
             t0 = mem64[stack + frame.l42]
             if t0 <u 48 then
-                goto .L116
+                goto .L120
             end
             t0 = mem64[stack + frame.l42]
             if t0 <=u 57 then
-                goto .L115
+                goto .L119
             end
-            .L116:
-            goto .L114
-            .L115:
-        // @loc date.hydro:666
+            .L120:
+            goto .L118
+            .L119:
+        // @loc date.hydro:665
             t0 = 1
             mem64[stack + frame.l41] = t0
-        // @loc date.hydro:667
+        // @loc date.hydro:666
             t0 = mem64[stack + frame.l40]
             if t0 >s 0 then
-        // @loc date.hydro:668
+        // @loc date.hydro:667
             t0 = mem64[stack + frame.l42]
             t0 -= 48
             t0 = zext16(t0)
@@ -5152,7 +5133,7 @@ _date_parse_legacy:
             t0 += t1
             t0 = sext32(t0)
             mem64[stack + frame.l13] = t0
-        // @loc date.hydro:669
+        // @loc date.hydro:668
             t0 = mem64[stack + frame.l40]
             t1 = 10
             if t1 == 0 then
@@ -5160,15 +5141,15 @@ _date_parse_legacy:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L117
+                    je .L121
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L118
-                .L117:
+                    jmp .L122
+                .L121:
                     neg @t0
-                .L118:
+                .L122:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -5176,55 +5157,55 @@ _date_parse_legacy:
             t0 = sext32(t0)
             mem64[stack + frame.l40] = t0
             end
-        // @loc date.hydro:671
+        // @loc date.hydro:670
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L113
-            .L114:
-        // @loc date.hydro:673
+            goto .L117
+            .L118:
+        // @loc date.hydro:672
             t0 = mem64[stack + frame.l41]
             if t0 ~= 0 then
-                goto .L119
+                goto .L123
             end
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L119:
-            .L112:
-            .L109:
-        // @loc date.hydro:676
+            .L123:
+            .L116:
+            .L113:
+        // @loc date.hydro:675
             t0 = mem64[stack + frame.l10]
             if t0 ~= 24 then
-                goto .L120
+                goto .L124
             end
             t0 = mem64[stack + frame.l11]
             if t0 ~= 0 then
-                goto .L121
+                goto .L125
             end
             t0 = mem64[stack + frame.l12]
             if t0 ~= 0 then
-                goto .L121
+                goto .L125
             end
             t0 = mem64[stack + frame.l13]
             if t0 == 0 then
-                goto .L120
+                goto .L124
             end
-            .L121:
-        // @loc date.hydro:677
+            .L125:
+        // @loc date.hydro:676
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L120:
-        // @loc date.hydro:679
+            .L124:
+        // @loc date.hydro:678
             t0 = 1
             mem64[stack + frame.l14] = t0
-        // @loc date.hydro:680
-            goto .L79
-            .L104:
-        // @loc date.hydro:682
+        // @loc date.hydro:679
+            goto .L83
+            .L108:
+        // @loc date.hydro:681
             t0 = mem64[stack + frame.l31]
             if t0 >=u r_s2 then
-                goto .L122
+                goto .L126
             end
             a0 := r_s1
             a1 = mem64[stack + frame.l31]
@@ -5232,35 +5213,35 @@ _date_parse_legacy:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 47 then
-                goto .L122
+                goto .L126
             end
-        // @loc date.hydro:683
+        // @loc date.hydro:682
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
-                goto .L124
+                goto .L128
             end
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
-                goto .L124
+                goto .L128
             end
             t0 = mem64[stack + frame.l9]
             if t0 == 0 then
-                goto .L123
+                goto .L127
             end
-            .L124:
+            .L128:
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L123:
-        // @loc date.hydro:684
+            .L127:
+        // @loc date.hydro:683
             t0 = mem64[stack + frame.l31]
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:685
+        // @loc date.hydro:684
             t0 := r_s0
             mem64[stack + frame.l43] = t0
-        // @loc date.hydro:686
+        // @loc date.hydro:685
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -5273,14 +5254,14 @@ _date_parse_legacy:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l45] = t0
-        // @loc date.hydro:687
+        // @loc date.hydro:686
             t0 = mem64[stack + frame.l45]
             if t0 == 0 then
-                goto .L126
+                goto .L130
             end
             t0 = mem64[stack + frame.l43]
             if t0 >=u r_s2 then
-                goto .L126
+                goto .L130
             end
             a0 := r_s1
             a1 = mem64[stack + frame.l43]
@@ -5288,22 +5269,22 @@ _date_parse_legacy:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 47 then
-                goto .L125
+                goto .L129
             end
-            .L126:
+            .L130:
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L125:
-        // @loc date.hydro:688
+            .L129:
+        // @loc date.hydro:687
             t0 = mem64[stack + frame.l43]
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
-        // @loc date.hydro:689
+        // @loc date.hydro:688
             t0 := r_s0
             mem64[stack + frame.l46] = t0
-        // @loc date.hydro:690
+        // @loc date.hydro:689
             a0 := r_s1
             a1 := r_s0
             a2 := r_s2
@@ -5316,49 +5297,49 @@ _date_parse_legacy:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l48] = t0
-        // @loc date.hydro:691
+        // @loc date.hydro:690
             t0 = mem64[stack + frame.l48]
             if t0 == 0 then
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:692
+        // @loc date.hydro:691
             r_s0 = mem64[stack + frame.l46]
-        // @loc date.hydro:693
+        // @loc date.hydro:692
             t0 = mem64[stack + frame.l33]
             if t0 == 4 then
-                goto .L128
+                goto .L132
             end
             t0 = mem64[stack + frame.l32]
             if t0 <s 100 then
-                goto .L127
+                goto .L131
             end
-            .L128:
+            .L132:
+        // @loc date.hydro:693
+            t0 = mem64[stack + frame.l32]
+            mem64[stack + frame.l4] = t0
         // @loc date.hydro:694
-            t0 = mem64[stack + frame.l32]
-            mem64[stack + frame.l4] = t0
+            t0 = mem64[stack + frame.l44]
+            mem64[stack + frame.l6] = t0
         // @loc date.hydro:695
-            t0 = mem64[stack + frame.l44]
-            mem64[stack + frame.l6] = t0
-        // @loc date.hydro:696
             t0 = mem64[stack + frame.l47]
             mem64[stack + frame.l8] = t0
-            goto .L129
-            .L127:
-        // @loc date.hydro:698
+            goto .L133
+            .L131:
+        // @loc date.hydro:697
             t0 = mem64[stack + frame.l32]
             mem64[stack + frame.l6] = t0
-        // @loc date.hydro:699
+        // @loc date.hydro:698
             t0 = mem64[stack + frame.l44]
             mem64[stack + frame.l8] = t0
-        // @loc date.hydro:700
+        // @loc date.hydro:699
             t0 = mem64[stack + frame.l47]
             mem64[stack + frame.l4] = t0
-        // @loc date.hydro:701
+        // @loc date.hydro:700
             t0 = mem64[stack + frame.l48]
             if t0 == 2 then
-        // @loc date.hydro:702
+        // @loc date.hydro:701
             t0 = mem64[stack + frame.l4]
             if t0 >=s 50 then
             t0 = mem64[stack + frame.l4]
@@ -5372,67 +5353,67 @@ _date_parse_legacy:
             mem64[stack + frame.l4] = t0
             end
             end
-            .L129:
-        // @loc date.hydro:705
+            .L133:
+        // @loc date.hydro:704
             t0 = 1
             mem64[stack + frame.l5] = t0
-        // @loc date.hydro:706
+        // @loc date.hydro:705
             t0 = 1
             mem64[stack + frame.l7] = t0
-        // @loc date.hydro:707
+        // @loc date.hydro:706
             t0 = 1
             mem64[stack + frame.l9] = t0
-        // @loc date.hydro:708
-            goto .L79
-            .L122:
-        // @loc date.hydro:711
+        // @loc date.hydro:707
+            goto .L83
+            .L126:
+        // @loc date.hydro:710
             r_s0 = mem64[stack + frame.l31]
-        // @loc date.hydro:712
+        // @loc date.hydro:711
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
-                goto .L130
+                goto .L134
             end
             t0 = mem64[stack + frame.l33]
             if t0 >u 2 then
-                goto .L130
+                goto .L134
             end
             t0 = mem64[stack + frame.l32]
             if t0 <s 1 then
-                goto .L130
+                goto .L134
             end
             t0 = mem64[stack + frame.l32]
             if t0 >s 31 then
-                goto .L130
+                goto .L134
             end
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
-                goto .L131
+                goto .L135
             end
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
-                goto .L130
+                goto .L134
             end
-            .L131:
-        // @loc date.hydro:713
+            .L135:
+        // @loc date.hydro:712
             t0 = mem64[stack + frame.l32]
             mem64[stack + frame.l8] = t0
-        // @loc date.hydro:714
+        // @loc date.hydro:713
             t0 = 1
             mem64[stack + frame.l9] = t0
-            goto .L132
-            .L130:
-        // @loc date.hydro:715
+            goto .L136
+            .L134:
+        // @loc date.hydro:714
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
-                goto .L133
+                goto .L137
             end
-        // @loc date.hydro:716
+        // @loc date.hydro:715
             t0 = mem64[stack + frame.l32]
             mem64[stack + frame.l4] = t0
-        // @loc date.hydro:717
+        // @loc date.hydro:716
             t0 = mem64[stack + frame.l33]
             if t0 == 2 then
-        // @loc date.hydro:718
+        // @loc date.hydro:717
             t0 = mem64[stack + frame.l4]
             if t0 >=s 50 then
             t0 = mem64[stack + frame.l4]
@@ -5446,64 +5427,64 @@ _date_parse_legacy:
             mem64[stack + frame.l4] = t0
             end
             end
-        // @loc date.hydro:720
+        // @loc date.hydro:719
             t0 = 1
             mem64[stack + frame.l5] = t0
-            goto .L134
-            .L133:
-        // @loc date.hydro:722
+            goto .L138
+            .L137:
+        // @loc date.hydro:721
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L134:
-            .L132:
-        // @loc date.hydro:724
-            goto .L79
-            .L103:
-        // @loc date.hydro:726
+            .L138:
+            .L136:
+        // @loc date.hydro:723
+            goto .L83
+            .L107:
+        // @loc date.hydro:725
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            goto .L79
-            .L80:
-        // @loc date.hydro:729
+            goto .L83
+            .L84:
+        // @loc date.hydro:728
             t0 = mem64[stack + frame.l5]
             if t0 == 0 then
-                goto .L136
+                goto .L140
             end
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
-                goto .L136
+                goto .L140
             end
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
-                goto .L135
+                goto .L139
             end
-            .L136:
-        // @loc date.hydro:730
+            .L140:
+        // @loc date.hydro:729
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L135:
-        // @loc date.hydro:732
+            .L139:
+        // @loc date.hydro:731
             t0 = mem64[stack + frame.l6]
             if t0 <s 1 then
-                goto .L138
+                goto .L142
             end
             t0 = mem64[stack + frame.l6]
             if t0 <=s 12 then
-                goto .L137
+                goto .L141
             end
-            .L138:
-        // @loc date.hydro:733
+            .L142:
+        // @loc date.hydro:732
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L137:
-        // @loc date.hydro:735
+            .L141:
+        // @loc date.hydro:734
             t0 = mem64[stack + frame.l8]
             if t0 <s 1 then
-                goto .L140
+                goto .L144
             end
             t0 = mem64[stack + frame.l8]
             mem64[stack + frame.e0] = t0
@@ -5519,15 +5500,15 @@ _date_parse_legacy:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <=s t1 then
-                goto .L139
+                goto .L143
             end
-            .L140:
-        // @loc date.hydro:736
+            .L144:
+        // @loc date.hydro:735
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L139:
-        // @loc date.hydro:738
+            .L143:
+        // @loc date.hydro:737
             t0 = mem64[stack + frame.l4]
             a0 := t0
             invoke rt.f64_from_i64
@@ -5550,7 +5531,7 @@ _date_parse_legacy:
             invoke make_day
             t0 := r0
             mem64[stack + frame.l49] = t0
-        // @loc date.hydro:739
+        // @loc date.hydro:738
             t0 = mem64[stack + frame.l10]
             a0 := t0
             invoke rt.f64_from_i64
@@ -5580,7 +5561,7 @@ _date_parse_legacy:
             invoke make_time
             t0 := r0
             mem64[stack + frame.l50] = t0
-        // @loc date.hydro:740
+        // @loc date.hydro:739
             a0 = mem64[stack + frame.l49]
             a1 = mem64[stack + frame.l50]
             invoke make_date
@@ -5592,46 +5573,46 @@ _date_parse_legacy:
         ret
     end
 
-// @hydro-local date_parse s *core.JsString date.hydro 743 1 2 0 8 7
-// @hydro-local date_parse st u32 date.hydro 744 1 3 0 4 6
-// @hydro-local date_parse en u32 date.hydro 745 1 1 0 4 6
-// @hydro-local date_parse p u32 date.hydro 758 1 0 0 4 6
-// @hydro-local date_parse year i32 date.hydro 759 0 0 0 4 2
-// @hydro-local date_parse c0 u16 date.hydro 760 0 0 8 2 2
-// @hydro-local date_parse is_iso bool date.hydro 761 0 0 16 1 2
-// @hydro-local date_parse y6 i32 date.hydro 763 0 0 24 4 2
-// @hydro-local date_parse ok6 bool date.hydro 763 0 0 32 1 2
-// @hydro-local date_parse y4 i32 date.hydro 778 0 0 40 4 2
-// @hydro-local date_parse ok4 bool date.hydro 778 0 0 48 1 2
-// @hydro-local date_parse p4 u32 date.hydro 780 0 0 56 4 2
-// @hydro-local date_parse month i32 date.hydro 793 0 0 64 4 2
-// @hydro-local date_parse day i32 date.hydro 794 0 0 72 4 2
-// @hydro-local date_parse hour i32 date.hydro 795 0 0 80 4 2
-// @hydro-local date_parse min i32 date.hydro 796 0 0 88 4 2
-// @hydro-local date_parse sec i32 date.hydro 797 0 0 96 4 2
-// @hydro-local date_parse ms i32 date.hydro 798 0 0 104 4 2
-// @hydro-local date_parse tz_min i32 date.hydro 799 0 0 112 4 2
-// @hydro-local date_parse m2 i32 date.hydro 803 0 0 120 4 2
-// @hydro-local date_parse okm bool date.hydro 803 0 0 128 1 2
-// @hydro-local date_parse d2 i32 date.hydro 811 0 0 136 4 2
-// @hydro-local date_parse okd bool date.hydro 811 0 0 144 1 2
-// @hydro-local date_parse h2 i32 date.hydro 822 0 0 152 4 2
-// @hydro-local date_parse okh bool date.hydro 822 0 0 160 1 2
-// @hydro-local date_parse mi2 i32 date.hydro 832 0 0 168 4 2
-// @hydro-local date_parse okmi bool date.hydro 832 0 0 176 1 2
-// @hydro-local date_parse s2 i32 date.hydro 840 0 0 184 4 2
-// @hydro-local date_parse oks bool date.hydro 840 0 0 192 1 2
-// @hydro-local date_parse mult i32 date.hydro 848 1 4 0 4 6
-// @hydro-local date_parse fdig bool date.hydro 849 0 0 200 1 2
-// @hydro-local date_parse fc u16 date.hydro 851 0 0 208 2 2
-// @hydro-local date_parse tz u16 date.hydro 871 0 0 216 2 2
-// @hydro-local date_parse tzh i32 date.hydro 876 0 0 224 4 2
-// @hydro-local date_parse oktzh bool date.hydro 876 0 0 232 1 2
-// @hydro-local date_parse tzm i32 date.hydro 884 0 0 240 4 2
-// @hydro-local date_parse oktzm bool date.hydro 884 0 0 248 1 2
-// @hydro-local date_parse df u64 date.hydro 903 0 0 256 8 2
-// @hydro-local date_parse tf u64 date.hydro 904 0 0 264 8 2
-// @loc date.hydro:743
+// @hydro-local date_parse s *core.JsString date.hydro 742 1 2 0 8 7
+// @hydro-local date_parse st u32 date.hydro 743 1 3 0 4 6
+// @hydro-local date_parse en u32 date.hydro 744 1 1 0 4 6
+// @hydro-local date_parse p u32 date.hydro 757 1 0 0 4 6
+// @hydro-local date_parse year i32 date.hydro 758 0 0 0 4 2
+// @hydro-local date_parse c0 u16 date.hydro 759 0 0 8 2 2
+// @hydro-local date_parse is_iso bool date.hydro 760 0 0 16 1 2
+// @hydro-local date_parse y6 i32 date.hydro 762 0 0 24 4 2
+// @hydro-local date_parse ok6 bool date.hydro 762 0 0 32 1 2
+// @hydro-local date_parse y4 i32 date.hydro 777 0 0 40 4 2
+// @hydro-local date_parse ok4 bool date.hydro 777 0 0 48 1 2
+// @hydro-local date_parse p4 u32 date.hydro 779 0 0 56 4 2
+// @hydro-local date_parse month i32 date.hydro 792 0 0 64 4 2
+// @hydro-local date_parse day i32 date.hydro 793 0 0 72 4 2
+// @hydro-local date_parse hour i32 date.hydro 794 0 0 80 4 2
+// @hydro-local date_parse min i32 date.hydro 795 0 0 88 4 2
+// @hydro-local date_parse sec i32 date.hydro 796 0 0 96 4 2
+// @hydro-local date_parse ms i32 date.hydro 797 0 0 104 4 2
+// @hydro-local date_parse tz_min i32 date.hydro 798 0 0 112 4 2
+// @hydro-local date_parse m2 i32 date.hydro 802 0 0 120 4 2
+// @hydro-local date_parse okm bool date.hydro 802 0 0 128 1 2
+// @hydro-local date_parse d2 i32 date.hydro 810 0 0 136 4 2
+// @hydro-local date_parse okd bool date.hydro 810 0 0 144 1 2
+// @hydro-local date_parse h2 i32 date.hydro 821 0 0 152 4 2
+// @hydro-local date_parse okh bool date.hydro 821 0 0 160 1 2
+// @hydro-local date_parse mi2 i32 date.hydro 831 0 0 168 4 2
+// @hydro-local date_parse okmi bool date.hydro 831 0 0 176 1 2
+// @hydro-local date_parse s2 i32 date.hydro 839 0 0 184 4 2
+// @hydro-local date_parse oks bool date.hydro 839 0 0 192 1 2
+// @hydro-local date_parse mult i32 date.hydro 847 1 4 0 4 6
+// @hydro-local date_parse fdig bool date.hydro 848 0 0 200 1 2
+// @hydro-local date_parse fc u16 date.hydro 850 0 0 208 2 2
+// @hydro-local date_parse tz u16 date.hydro 870 0 0 216 2 2
+// @hydro-local date_parse tzh i32 date.hydro 875 0 0 224 4 2
+// @hydro-local date_parse oktzh bool date.hydro 875 0 0 232 1 2
+// @hydro-local date_parse tzm i32 date.hydro 883 0 0 240 4 2
+// @hydro-local date_parse oktzm bool date.hydro 883 0 0 248 1 2
+// @hydro-local date_parse df u64 date.hydro 902 0 0 256 8 2
+// @hydro-local date_parse tf u64 date.hydro 903 0 0 264 8 2
+// @loc date.hydro:742
 align 4
 date_parse:
     do
@@ -5641,15 +5622,15 @@ date_parse:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, e0: u64, e1: u64, e2: u64), align 16
             r_s2 := a0
-        // @loc date.hydro:744
+        // @loc date.hydro:743
             r_s3 = 0
-        // @loc date.hydro:745
+        // @loc date.hydro:744
             t0 = mem32[r_s2 + 16]
             r_s1 := t0
-        // @loc date.hydro:746
-            .L141:
+        // @loc date.hydro:745
+            .L145:
             if r_s3 >=u r_s1 then
-                goto .L142
+                goto .L146
             end
             a0 := r_s2
             a1 := r_s3
@@ -5660,17 +5641,17 @@ date_parse:
             invoke jstr.is_js_whitespace
             t0 := r0
             if t0 == 0 then
-                goto .L142
+                goto .L146
             end
-        // @loc date.hydro:747
+        // @loc date.hydro:746
             r_s3 += 1
             r_s3:32 := r_s3:32
-            goto .L141
-            .L142:
-        // @loc date.hydro:749
-            .L143:
+            goto .L145
+            .L146:
+        // @loc date.hydro:748
+            .L147:
             if r_s1 <=u r_s3 then
-                goto .L144
+                goto .L148
             end
             a0 := r_s2
             t0 := r_s1
@@ -5684,46 +5665,46 @@ date_parse:
             invoke jstr.is_js_whitespace
             t0 := r0
             if t0 == 0 then
-                goto .L144
+                goto .L148
             end
-        // @loc date.hydro:750
+        // @loc date.hydro:749
             r_s1 -= 1
             r_s1:32 := r_s1:32
-            goto .L143
-            .L144:
-        // @loc date.hydro:752
+            goto .L147
+            .L148:
+        // @loc date.hydro:751
             if r_s3 >=u r_s1 then
-        // @loc date.hydro:753
+        // @loc date.hydro:752
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:758
+        // @loc date.hydro:757
             r_s0 := r_s3
-        // @loc date.hydro:759
+        // @loc date.hydro:758
             t0 = 0
             mem64[stack + frame.l4] = t0
-        // @loc date.hydro:760
+        // @loc date.hydro:759
             a0 := r_s2
             a1 := r_s0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l5] = t0
-        // @loc date.hydro:761
+        // @loc date.hydro:760
             t0 = 0
             mem64[stack + frame.l6] = t0
-        // @loc date.hydro:762
+        // @loc date.hydro:761
             t0 = mem64[stack + frame.l5]
             if t0 == 43 then
-                goto .L146
+                goto .L150
             end
             t0 = mem64[stack + frame.l5]
             if t0 ~= 45 then
-                goto .L145
+                goto .L149
             end
-            .L146:
-        // @loc date.hydro:763
+            .L150:
+        // @loc date.hydro:762
             a0 := r_s2
             t0 := r_s0
             t0 += 1
@@ -5735,47 +5716,47 @@ date_parse:
             t0 = sext32(t0)
             mem64[stack + frame.l7] = t0
             mem64[stack + frame.l8] = r1
-        // @loc date.hydro:764
+        // @loc date.hydro:763
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-                goto .L147
+                goto .L151
             end
-        // @loc date.hydro:765
+        // @loc date.hydro:764
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L147:
-        // @loc date.hydro:767
+            .L151:
+        // @loc date.hydro:766
             t0 = 1
             mem64[stack + frame.l6] = t0
-        // @loc date.hydro:768
+        // @loc date.hydro:767
             r_s0 += 7
             r_s0:32 := r_s0:32
-        // @loc date.hydro:769
+        // @loc date.hydro:768
             t0 = mem64[stack + frame.l5]
             if t0 == 45 then
-        // @loc date.hydro:770
+        // @loc date.hydro:769
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
-        // @loc date.hydro:771
+        // @loc date.hydro:770
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:773
+        // @loc date.hydro:772
             t0 = 0
             t1 = mem64[stack + frame.l7]
             t0 -= t1
             t0 = sext32(t0)
             mem64[stack + frame.l4] = t0
             else
-        // @loc date.hydro:775
+        // @loc date.hydro:774
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.l4] = t0
             end
-            goto .L148
-            .L145:
-        // @loc date.hydro:778
+            goto .L152
+            .L149:
+        // @loc date.hydro:777
             a0 := r_s2
             a1 := r_s0
             a2 = 4
@@ -5784,18 +5765,18 @@ date_parse:
             t0 = sext32(t0)
             mem64[stack + frame.l9] = t0
             mem64[stack + frame.l10] = r1
-        // @loc date.hydro:779
+        // @loc date.hydro:778
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-        // @loc date.hydro:780
+        // @loc date.hydro:779
             t0 := r_s0
             t0 += 4
             t0:32 := t0:32
             mem64[stack + frame.l11] = t0
-        // @loc date.hydro:781
+        // @loc date.hydro:780
             t0 = mem64[stack + frame.l11]
             if t0 == r_s1 then
-                goto .L150
+                goto .L154
             end
             a0 := r_s2
             a1 = mem64[stack + frame.l11]
@@ -5803,7 +5784,7 @@ date_parse:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 45 then
-                goto .L150
+                goto .L154
             end
             a0 := r_s2
             a1 = mem64[stack + frame.l11]
@@ -5811,56 +5792,56 @@ date_parse:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 84 then
-                goto .L149
+                goto .L153
             end
-            .L150:
-        // @loc date.hydro:782
+            .L154:
+        // @loc date.hydro:781
             t0 = 1
             mem64[stack + frame.l6] = t0
-        // @loc date.hydro:783
+        // @loc date.hydro:782
             r_s0 = mem64[stack + frame.l11]
-        // @loc date.hydro:784
+        // @loc date.hydro:783
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.l4] = t0
-            .L149:
+            .L153:
             end
-            .L148:
-        // @loc date.hydro:789
+            .L152:
+        // @loc date.hydro:788
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-                goto .L151
+                goto .L155
             end
-        // @loc date.hydro:790
+        // @loc date.hydro:789
             a0 := r_s2
             a1 := r_s3
             a2 := r_s1
             invoke _date_parse_legacy
             goto .ret
-            .L151:
-        // @loc date.hydro:793
+            .L155:
+        // @loc date.hydro:792
             t0 = 1
             mem64[stack + frame.l12] = t0
-        // @loc date.hydro:794
+        // @loc date.hydro:793
             t0 = 1
             mem64[stack + frame.l13] = t0
-        // @loc date.hydro:795
+        // @loc date.hydro:794
             t0 = 0
             mem64[stack + frame.l14] = t0
-        // @loc date.hydro:796
+        // @loc date.hydro:795
             t0 = 0
             mem64[stack + frame.l15] = t0
-        // @loc date.hydro:797
+        // @loc date.hydro:796
             t0 = 0
             mem64[stack + frame.l16] = t0
-        // @loc date.hydro:798
+        // @loc date.hydro:797
             t0 = 0
             mem64[stack + frame.l17] = t0
-        // @loc date.hydro:799
+        // @loc date.hydro:798
             t0 = 0
             mem64[stack + frame.l18] = t0
-        // @loc date.hydro:801
+        // @loc date.hydro:800
             if r_s0 >=u r_s1 then
-                goto .L152
+                goto .L156
             end
             a0 := r_s2
             a1 := r_s0
@@ -5868,12 +5849,12 @@ date_parse:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 45 then
-                goto .L152
+                goto .L156
             end
-        // @loc date.hydro:802
+        // @loc date.hydro:801
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:803
+        // @loc date.hydro:802
             a0 := r_s2
             a1 := r_s0
             a2 = 2
@@ -5882,34 +5863,34 @@ date_parse:
             t0 = sext32(t0)
             mem64[stack + frame.l19] = t0
             mem64[stack + frame.l20] = r1
-        // @loc date.hydro:804
+        // @loc date.hydro:803
             t0 = mem64[stack + frame.l20]
             if t0 == 0 then
-                goto .L154
+                goto .L158
             end
             t0 = mem64[stack + frame.l19]
             if t0 <s 1 then
-                goto .L154
+                goto .L158
             end
             t0 = mem64[stack + frame.l19]
             if t0 <=s 12 then
-                goto .L153
+                goto .L157
             end
-            .L154:
-        // @loc date.hydro:805
+            .L158:
+        // @loc date.hydro:804
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L153:
-        // @loc date.hydro:807
+            .L157:
+        // @loc date.hydro:806
             t0 = mem64[stack + frame.l19]
             mem64[stack + frame.l12] = t0
-        // @loc date.hydro:808
+        // @loc date.hydro:807
             r_s0 += 2
             r_s0:32 := r_s0:32
-        // @loc date.hydro:809
+        // @loc date.hydro:808
             if r_s0 >=u r_s1 then
-                goto .L155
+                goto .L159
             end
             a0 := r_s2
             a1 := r_s0
@@ -5917,12 +5898,12 @@ date_parse:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 45 then
-                goto .L155
+                goto .L159
             end
-        // @loc date.hydro:810
+        // @loc date.hydro:809
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:811
+        // @loc date.hydro:810
             a0 := r_s2
             a1 := r_s0
             a2 = 2
@@ -5931,14 +5912,14 @@ date_parse:
             t0 = sext32(t0)
             mem64[stack + frame.l21] = t0
             mem64[stack + frame.l22] = r1
-        // @loc date.hydro:812
+        // @loc date.hydro:811
             t0 = mem64[stack + frame.l22]
             if t0 == 0 then
-                goto .L157
+                goto .L161
             end
             t0 = mem64[stack + frame.l21]
             if t0 <s 1 then
-                goto .L157
+                goto .L161
             end
             t0 = mem64[stack + frame.l21]
             mem64[stack + frame.e0] = t0
@@ -5954,25 +5935,25 @@ date_parse:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <=s t1 then
-                goto .L156
+                goto .L160
             end
-            .L157:
-        // @loc date.hydro:813
+            .L161:
+        // @loc date.hydro:812
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L156:
-        // @loc date.hydro:815
+            .L160:
+        // @loc date.hydro:814
             t0 = mem64[stack + frame.l21]
             mem64[stack + frame.l13] = t0
-        // @loc date.hydro:816
+        // @loc date.hydro:815
             r_s0 += 2
             r_s0:32 := r_s0:32
-            .L155:
-            .L152:
-        // @loc date.hydro:820
+            .L159:
+            .L156:
+        // @loc date.hydro:819
             if r_s0 >=u r_s1 then
-                goto .L158
+                goto .L162
             end
             a0 := r_s2
             a1 := r_s0
@@ -5980,7 +5961,7 @@ date_parse:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 84 then
-                goto .L159
+                goto .L163
             end
             a0 := r_s2
             a1 := r_s0
@@ -5988,13 +5969,13 @@ date_parse:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 32 then
-                goto .L158
+                goto .L162
             end
-            .L159:
-        // @loc date.hydro:821
+            .L163:
+        // @loc date.hydro:820
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:822
+        // @loc date.hydro:821
             a0 := r_s2
             a1 := r_s0
             a2 = 2
@@ -6003,30 +5984,30 @@ date_parse:
             t0 = sext32(t0)
             mem64[stack + frame.l23] = t0
             mem64[stack + frame.l24] = r1
-        // @loc date.hydro:823
+        // @loc date.hydro:822
             t0 = mem64[stack + frame.l24]
             if t0 == 0 then
-                goto .L161
+                goto .L165
             end
             t0 = mem64[stack + frame.l23]
             if t0 <=s 24 then
-                goto .L160
+                goto .L164
             end
-            .L161:
-        // @loc date.hydro:824
+            .L165:
+        // @loc date.hydro:823
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L160:
-        // @loc date.hydro:826
+            .L164:
+        // @loc date.hydro:825
             t0 = mem64[stack + frame.l23]
             mem64[stack + frame.l14] = t0
-        // @loc date.hydro:827
+        // @loc date.hydro:826
             r_s0 += 2
             r_s0:32 := r_s0:32
-        // @loc date.hydro:828
+        // @loc date.hydro:827
             if r_s0 >=u r_s1 then
-                goto .L163
+                goto .L167
             end
             a0 := r_s2
             a1 := r_s0
@@ -6034,18 +6015,18 @@ date_parse:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 58 then
-                goto .L162
+                goto .L166
             end
-            .L163:
-        // @loc date.hydro:829
+            .L167:
+        // @loc date.hydro:828
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L162:
-        // @loc date.hydro:831
+            .L166:
+        // @loc date.hydro:830
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:832
+        // @loc date.hydro:831
             a0 := r_s2
             a1 := r_s0
             a2 = 2
@@ -6054,30 +6035,30 @@ date_parse:
             t0 = sext32(t0)
             mem64[stack + frame.l25] = t0
             mem64[stack + frame.l26] = r1
-        // @loc date.hydro:833
+        // @loc date.hydro:832
             t0 = mem64[stack + frame.l26]
             if t0 == 0 then
-                goto .L165
+                goto .L169
             end
             t0 = mem64[stack + frame.l25]
             if t0 <=s 59 then
-                goto .L164
+                goto .L168
             end
-            .L165:
-        // @loc date.hydro:834
+            .L169:
+        // @loc date.hydro:833
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L164:
-        // @loc date.hydro:836
+            .L168:
+        // @loc date.hydro:835
             t0 = mem64[stack + frame.l25]
             mem64[stack + frame.l15] = t0
-        // @loc date.hydro:837
+        // @loc date.hydro:836
             r_s0 += 2
             r_s0:32 := r_s0:32
-        // @loc date.hydro:838
+        // @loc date.hydro:837
             if r_s0 >=u r_s1 then
-                goto .L166
+                goto .L170
             end
             a0 := r_s2
             a1 := r_s0
@@ -6085,12 +6066,12 @@ date_parse:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 58 then
-                goto .L166
+                goto .L170
             end
-        // @loc date.hydro:839
+        // @loc date.hydro:838
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:840
+        // @loc date.hydro:839
             a0 := r_s2
             a1 := r_s0
             a2 = 2
@@ -6099,30 +6080,30 @@ date_parse:
             t0 = sext32(t0)
             mem64[stack + frame.l27] = t0
             mem64[stack + frame.l28] = r1
-        // @loc date.hydro:841
+        // @loc date.hydro:840
             t0 = mem64[stack + frame.l28]
             if t0 == 0 then
-                goto .L168
+                goto .L172
             end
             t0 = mem64[stack + frame.l27]
             if t0 <=s 59 then
-                goto .L167
+                goto .L171
             end
-            .L168:
-        // @loc date.hydro:842
+            .L172:
+        // @loc date.hydro:841
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L167:
-        // @loc date.hydro:844
+            .L171:
+        // @loc date.hydro:843
             t0 = mem64[stack + frame.l27]
             mem64[stack + frame.l16] = t0
-        // @loc date.hydro:845
+        // @loc date.hydro:844
             r_s0 += 2
             r_s0:32 := r_s0:32
-        // @loc date.hydro:846
+        // @loc date.hydro:845
             if r_s0 >=u r_s1 then
-                goto .L169
+                goto .L173
             end
             a0 := r_s2
             a1 := r_s0
@@ -6130,47 +6111,47 @@ date_parse:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 46 then
-                goto .L169
+                goto .L173
             end
-        // @loc date.hydro:847
+        // @loc date.hydro:846
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:848
+        // @loc date.hydro:847
             r_s4 = 100
-        // @loc date.hydro:849
+        // @loc date.hydro:848
             t0 = 0
             mem64[stack + frame.l30] = t0
-        // @loc date.hydro:850
-            .L170:
+        // @loc date.hydro:849
+            .L174:
             if r_s0 >=u r_s1 then
-                goto .L171
+                goto .L175
             end
-        // @loc date.hydro:851
+        // @loc date.hydro:850
             a0 := r_s2
             a1 := r_s0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l31] = t0
-        // @loc date.hydro:852
+        // @loc date.hydro:851
             t0 = mem64[stack + frame.l31]
             if t0 <u 48 then
-                goto .L173
+                goto .L177
             end
             t0 = mem64[stack + frame.l31]
             if t0 <=u 57 then
-                goto .L172
+                goto .L176
             end
-            .L173:
-        // @loc date.hydro:853
-            goto .L171
-            .L172:
-        // @loc date.hydro:855
+            .L177:
+        // @loc date.hydro:852
+            goto .L175
+            .L176:
+        // @loc date.hydro:854
             t0 = 1
             mem64[stack + frame.l30] = t0
-        // @loc date.hydro:856
+        // @loc date.hydro:855
             if r_s4 >s 0 then
-        // @loc date.hydro:857
+        // @loc date.hydro:856
             t0 = mem64[stack + frame.l31]
             t0 -= 48
             t0 = zext16(t0)
@@ -6182,7 +6163,7 @@ date_parse:
             t0 += t1
             t0 = sext32(t0)
             mem64[stack + frame.l17] = t0
-        // @loc date.hydro:858
+        // @loc date.hydro:857
             t0 := r_s4
             t1 = 10
             if t1 == 0 then
@@ -6190,15 +6171,15 @@ date_parse:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L174
+                    je .L178
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L175
-                .L174:
+                    jmp .L179
+                .L178:
                     neg @t0
-                .L175:
+                .L179:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -6206,84 +6187,84 @@ date_parse:
             t0 = sext32(t0)
             r_s4 := t0
             end
-        // @loc date.hydro:860
+        // @loc date.hydro:859
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L170
-            .L171:
-        // @loc date.hydro:862
+            goto .L174
+            .L175:
+        // @loc date.hydro:861
             t0 = mem64[stack + frame.l30]
             if t0 ~= 0 then
-                goto .L176
+                goto .L180
             end
-        // @loc date.hydro:863
+        // @loc date.hydro:862
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L176:
-            .L169:
-            .L166:
-        // @loc date.hydro:867
+            .L180:
+            .L173:
+            .L170:
+        // @loc date.hydro:866
             t0 = mem64[stack + frame.l14]
             if t0 ~= 24 then
-                goto .L177
+                goto .L181
             end
             t0 = mem64[stack + frame.l15]
             if t0 ~= 0 then
-                goto .L178
+                goto .L182
             end
             t0 = mem64[stack + frame.l16]
             if t0 ~= 0 then
-                goto .L178
+                goto .L182
             end
             t0 = mem64[stack + frame.l17]
             if t0 == 0 then
-                goto .L177
+                goto .L181
             end
-            .L178:
-        // @loc date.hydro:868
+            .L182:
+        // @loc date.hydro:867
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L177:
-        // @loc date.hydro:870
+            .L181:
+        // @loc date.hydro:869
             if r_s0 <u r_s1 then
-        // @loc date.hydro:871
+        // @loc date.hydro:870
             a0 := r_s2
             a1 := r_s0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l32] = t0
-        // @loc date.hydro:872
+        // @loc date.hydro:871
             t0 = mem64[stack + frame.l32]
             if t0 == 90 then
-                goto .L180
+                goto .L184
             end
             t0 = mem64[stack + frame.l32]
             if t0 ~= 122 then
-                goto .L179
+                goto .L183
             end
-            .L180:
-        // @loc date.hydro:873
+            .L184:
+        // @loc date.hydro:872
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L181
-            .L179:
-        // @loc date.hydro:874
+            goto .L185
+            .L183:
+        // @loc date.hydro:873
             t0 = mem64[stack + frame.l32]
             if t0 == 43 then
-                goto .L183
+                goto .L187
             end
             t0 = mem64[stack + frame.l32]
             if t0 ~= 45 then
-                goto .L182
+                goto .L186
             end
-            .L183:
-        // @loc date.hydro:875
+            .L187:
+        // @loc date.hydro:874
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc date.hydro:876
+        // @loc date.hydro:875
             a0 := r_s2
             a1 := r_s0
             a2 = 2
@@ -6292,27 +6273,27 @@ date_parse:
             t0 = sext32(t0)
             mem64[stack + frame.l33] = t0
             mem64[stack + frame.l34] = r1
-        // @loc date.hydro:877
+        // @loc date.hydro:876
             t0 = mem64[stack + frame.l34]
             if t0 == 0 then
-                goto .L185
+                goto .L189
             end
             t0 = mem64[stack + frame.l33]
             if t0 <=s 23 then
-                goto .L184
+                goto .L188
             end
-            .L185:
-        // @loc date.hydro:878
+            .L189:
+        // @loc date.hydro:877
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L184:
-        // @loc date.hydro:880
+            .L188:
+        // @loc date.hydro:879
             r_s0 += 2
             r_s0:32 := r_s0:32
-        // @loc date.hydro:881
+        // @loc date.hydro:880
             if r_s0 >=u r_s1 then
-                goto .L186
+                goto .L190
             end
             a0 := r_s2
             a1 := r_s0
@@ -6320,13 +6301,13 @@ date_parse:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 58 then
-                goto .L186
+                goto .L190
             end
-        // @loc date.hydro:882
+        // @loc date.hydro:881
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L186:
-        // @loc date.hydro:884
+            .L190:
+        // @loc date.hydro:883
             a0 := r_s2
             a1 := r_s0
             a2 = 2
@@ -6335,25 +6316,25 @@ date_parse:
             t0 = sext32(t0)
             mem64[stack + frame.l35] = t0
             mem64[stack + frame.l36] = r1
-        // @loc date.hydro:885
+        // @loc date.hydro:884
             t0 = mem64[stack + frame.l36]
             if t0 == 0 then
-                goto .L188
+                goto .L192
             end
             t0 = mem64[stack + frame.l35]
             if t0 <=s 59 then
-                goto .L187
+                goto .L191
             end
-            .L188:
-        // @loc date.hydro:886
+            .L192:
+        // @loc date.hydro:885
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L187:
-        // @loc date.hydro:888
+            .L191:
+        // @loc date.hydro:887
             r_s0 += 2
             r_s0:32 := r_s0:32
-        // @loc date.hydro:889
+        // @loc date.hydro:888
             t0 = mem64[stack + frame.l33]
             t1 = 60
             t0 *= t1
@@ -6362,34 +6343,34 @@ date_parse:
             t0 += t1
             t0 = sext32(t0)
             mem64[stack + frame.l18] = t0
-        // @loc date.hydro:890
+        // @loc date.hydro:889
             t0 = mem64[stack + frame.l32]
             if t0 == 45 then
-        // @loc date.hydro:891
+        // @loc date.hydro:890
             t0 = 0
             t1 = mem64[stack + frame.l18]
             t0 -= t1
             t0 = sext32(t0)
             mem64[stack + frame.l18] = t0
             end
-            goto .L189
-            .L182:
-        // @loc date.hydro:894
+            goto .L193
+            .L186:
+        // @loc date.hydro:893
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
-            .L189:
-            .L181:
+            .L193:
+            .L185:
             end
-            .L158:
-        // @loc date.hydro:899
+            .L162:
+        // @loc date.hydro:898
             if r_s0 ~= r_s1 then
-        // @loc date.hydro:900
+        // @loc date.hydro:899
             movi @t0, 9221120237041090560
             r0 := t0
             goto .ret
             end
-        // @loc date.hydro:903
+        // @loc date.hydro:902
             t0 = mem64[stack + frame.l4]
             a0 := t0
             invoke rt.f64_from_i64
@@ -6412,7 +6393,7 @@ date_parse:
             invoke make_day
             t0 := r0
             mem64[stack + frame.l37] = t0
-        // @loc date.hydro:904
+        // @loc date.hydro:903
             t0 = mem64[stack + frame.l14]
             a0 := t0
             invoke rt.f64_from_i64
@@ -6442,7 +6423,7 @@ date_parse:
             invoke make_time
             t0 := r0
             mem64[stack + frame.l38] = t0
-        // @loc date.hydro:905
+        // @loc date.hydro:904
             a0 = mem64[stack + frame.l37]
             a1 = mem64[stack + frame.l38]
             invoke make_date
@@ -6457,63 +6438,64 @@ date_parse:
 end
 
 region rodata
-_hstr_1224:
+_hstr_1281:
     byte "Sun", 0
-_hstr_1230:
+_hstr_1287:
     byte "Mon", 0
-_hstr_1236:
+_hstr_1293:
     byte "Tue", 0
-_hstr_1242:
+_hstr_1299:
     byte "Wed", 0
-_hstr_1248:
+_hstr_1305:
     byte "Thu", 0
-_hstr_1254:
+_hstr_1311:
     byte "Fri", 0
-_hstr_1262:
+_hstr_1319:
     byte "Sat", 0
-_hstr_1274:
+_hstr_1331:
     byte "Jan", 0
-_hstr_1280:
+_hstr_1337:
     byte "Feb", 0
-_hstr_1286:
+_hstr_1343:
     byte "Mar", 0
-_hstr_1292:
+_hstr_1349:
     byte "Apr", 0
-_hstr_1298:
+_hstr_1355:
     byte "May", 0
-_hstr_1304:
+_hstr_1361:
     byte "Jun", 0
-_hstr_1310:
+_hstr_1367:
     byte "Jul", 0
-_hstr_1316:
+_hstr_1373:
     byte "Aug", 0
-_hstr_1322:
+_hstr_1379:
     byte "Sep", 0
-_hstr_1328:
+_hstr_1385:
     byte "Oct", 0
-_hstr_1334:
+_hstr_1391:
     byte "Nov", 0
-_hstr_1347:
+_hstr_1404:
     byte "Dec", 0
-_hstr_1372:
+_hstr_1429:
     byte "Invalid Date", 0
-_hstr_1642:
+_hstr_1667:
     byte "Invalid Date", 0
-_hstr_1800:
+_hstr_1793:
     byte "Invalid Date", 0
-_hstr_1867:
+_hstr_1860:
     byte " GMT+0000 (UTC)", 0
-_hstr_1925:
+_hstr_1918:
     byte "Invalid Date", 0
-_hstr_2113:
+_hstr_2074:
     byte " GMT+0000 (UTC)", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=hydro path=date.hydro ver=1.0.0 blake3=4e651d2043f3e9cd7f557727196a45d59367c26b8a3737555c383a911cd50877
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8c48e1d665a20e9c21d58a91334fccdb21b92a672c68e6bd0c9be0baa5483367
+// @hydro-input kind=hydro path=date.hydro ver=1.0.0 blake3=552e2474b6b2499f6dc9c4390fc74c8fd266d91a7f427d2feb2517649276aa68
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=193afd6e6721924e34f0cc7b1d70609dad72fcce9de7763d473628d1655658aa
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=fee68d17c26072aa698b2ef4b708e149e22d3440cb1e02bd4b09118b6fb6a9b4
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=8268e6224209e706f10da214abc9b93a93f95c3a1a7f16a1fa34d080b6c1725b
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=f11ae8820562429d7ed695f4523f1f31dc451eac93a548160698ebc94ae63726
+// @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3

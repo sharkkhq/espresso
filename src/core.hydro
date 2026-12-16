@@ -144,6 +144,7 @@ export const CLS_URL_PARAMS:   u32 = 31
 export const CLS_TEXT_ENC:     u32 = 32
 export const CLS_TEXT_DEC:     u32 = 33
 export const CLS_ASYNC_FROM_SYNC: u32 = 34
+export const CLS_RAW_JSON:     u32 = 35
 
 // ---- Property Descriptor Attributes ----
 export const ATTR_WRITABLE:     u32 = 1

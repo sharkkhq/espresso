@@ -1887,6 +1887,7 @@ function _date_set_fields(vm: *core.VmState, nid: u32, dobj: *core.JsObject, arg
 		dobj.aux_val = core.VAL_NAN
 		return core.VAL_NAN
 	end
+	local base_tv = dobj.aux_val
 	for i in 0 ..< (n_a as u64) do
 		local nb, ok = obj.val_to_number_bits(vm, argv[i])
 		if not ok then
@@ -1895,7 +1896,6 @@ function _date_set_fields(vm: *core.VmState, nid: u32, dobj: *core.JsObject, arg
 		vals[i] = nb
 	end
 
-	local base_tv = dobj.aux_val
 	if base_tv == core.VAL_NAN then
 		if nid == NAT_DATE_SET_FULL_YEAR then
 			base_tv = core.VAL_POS_ZERO

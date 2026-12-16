@@ -9871,10 +9871,10 @@ _date_make_from_args:
 // @hydro-local _date_set_fields vals [4]u64 builtin_bin.hydro 1872 0 0 32 32 2
 // @hydro-local _date_set_fields max_a u32 builtin_bin.hydro 1873 0 0 64 4 2
 // @hydro-local _date_set_fields n_a u32 builtin_bin.hydro 1881 1 1 0 4 6
-// @hydro-local _date_set_fields i u64 builtin_bin.hydro 1890 1 0 0 8 4
-// @hydro-local _date_set_fields nb u64 builtin_bin.hydro 1891 1 3 0 8 6
-// @hydro-local _date_set_fields ok bool builtin_bin.hydro 1891 1 4 0 1 6
-// @hydro-local _date_set_fields base_tv u64 builtin_bin.hydro 1898 0 0 72 8 2
+// @hydro-local _date_set_fields base_tv u64 builtin_bin.hydro 1890 0 0 72 8 2
+// @hydro-local _date_set_fields i u64 builtin_bin.hydro 1891 1 0 0 8 4
+// @hydro-local _date_set_fields nb u64 builtin_bin.hydro 1892 1 3 0 8 6
+// @hydro-local _date_set_fields ok bool builtin_bin.hydro 1892 1 4 0 1 6
 // @hydro-local _date_set_fields f dt.DateFields builtin_bin.hydro 1906 0 0 80 32 2
 // @hydro-local _date_set_fields yf u64 builtin_bin.hydro 1912 0 0 112 8 2
 // @hydro-local _date_set_fields mf u64 builtin_bin.hydro 1913 0 0 120 8 2
@@ -9899,7 +9899,7 @@ _date_set_fields:
         elseif_arch aarch64
             mov @t0, x4
         end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l2: u64, l3: u64, l4: u64, l5: u8[32], l6: u64, l11: u64, l12: u8[32], l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l2: u64, l3: u64, l4: u64, l5: u8[32], l6: u64, l8: u64, l12: u8[32], l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, e0: u64), align 16
             t0:32 := t0:32
             mem64[stack + frame.l4] = t0
             mem64[stack + frame.l0] = a0
@@ -9968,6 +9968,10 @@ _date_set_fields:
             goto .ret
             end
         // @loc builtin_bin.hydro:1890
+            t0 = mem64[stack + frame.l2]
+            t0 = mem64[t0 + 56]
+            mem64[stack + frame.l8] = t0
+        // @loc builtin_bin.hydro:1891
             t0 = 0
             r_s0 := t0
             t0 := r_s1
@@ -9977,7 +9981,7 @@ _date_set_fields:
             if r_s0 >=u t1 then
                 goto .L204
             end
-        // @loc builtin_bin.hydro:1891
+        // @loc builtin_bin.hydro:1892
             a0 = mem64[stack + frame.l0]
             t1 = mem64[stack + frame.l3]
             t0 = mem64[t1 + r_s0 * 8]
@@ -9985,16 +9989,16 @@ _date_set_fields:
             invoke obj.val_to_number_bits
             r_s3 := r0
             r_s4 := r1
-        // @loc builtin_bin.hydro:1892
+        // @loc builtin_bin.hydro:1893
             if r_s4 ~= 0 then
                 goto .L205
             end
-        // @loc builtin_bin.hydro:1893
+        // @loc builtin_bin.hydro:1894
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             .L205:
-        // @loc builtin_bin.hydro:1895
+        // @loc builtin_bin.hydro:1896
             t0 := r_s3
             addr_stack @t1, frame.l5
             mem64[t1 + r_s0 * 8] = t0
@@ -10002,19 +10006,15 @@ _date_set_fields:
             r_s0 += 1
             goto .L202
             .L204:
-        // @loc builtin_bin.hydro:1898
-            t0 = mem64[stack + frame.l2]
-            t0 = mem64[t0 + 56]
-            mem64[stack + frame.l11] = t0
         // @loc builtin_bin.hydro:1899
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l8]
             movi @t1, 9221120237041090560
             if t0 == t1 then
         // @loc builtin_bin.hydro:1900
             if r_s2 == 588 then
         // @loc builtin_bin.hydro:1901
             t0 = 0
-            mem64[stack + frame.l11] = t0
+            mem64[stack + frame.l8] = t0
             else
         // @loc builtin_bin.hydro:1903
             movi @t0, 9221120237041090560
@@ -10024,7 +10024,7 @@ _date_set_fields:
             end
         // @loc builtin_bin.hydro:1906
         // @loc builtin_bin.hydro:1907
-            a0 = mem64[stack + frame.l11]
+            a0 = mem64[stack + frame.l8]
             addr_stack @t0, frame.l12
             a1 := t0
             invoke dt.date_decompose
@@ -23496,13 +23496,14 @@ _hstr_19817:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=hydro path=builtin_bin.hydro ver=1.0.0 blake3=247b9c477f8854477574fcacdc9ba9bf34eb547cf0c9997260615937e83a8ba6
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=455158a8dd4adf254e4ecc7bb972c1baf322087880a5db9c1be74260f6586975
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8c48e1d665a20e9c21d58a91334fccdb21b92a672c68e6bd0c9be0baa5483367
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=14d8e0e5d387bb3a29259d24e8d2e919e05376d970c63b3f0b3c240846ce11ca
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=c6c40bca6f1dc7366bfbf561f79583e8d4e7518561f901bb5afe1938834ac432
+// @hydro-input kind=hydro path=builtin_bin.hydro ver=1.0.0 blake3=af7e6fc86527ea3375429cc66d3c30016a43365acb3c8ffa4765400128236a68
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=0168e9652e98ded5e81bb97b229bfce760cff78edd0e4c8d99f5d92eae61fa0b
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=193afd6e6721924e34f0cc7b1d70609dad72fcce9de7763d473628d1655658aa
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=8590c66cc77860426b2654a533598f6ae91c5fd4e58d2b08b8b66081029af19a
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=51eb5770217a8ad9523608a921717c34ff977b098281bb26f5c4274bbee86941
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=fee68d17c26072aa698b2ef4b708e149e22d3440cb1e02bd4b09118b6fb6a9b4
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=8268e6224209e706f10da214abc9b93a93f95c3a1a7f16a1fa34d080b6c1725b
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=f11ae8820562429d7ed695f4523f1f31dc451eac93a548160698ebc94ae63726
+// @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace

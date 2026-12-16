@@ -398,6 +398,24 @@ function _f64_sig_digits(vm: *core.VmState, abs_bits: u64, sig_count: u32): (*co
 			e10 += 1
 			ds = jstr.str_substr(vm, ds, 0, sig_count)
 		end
+	elseif ds.len == sig_count and core.str_code_unit(ds, 0) == 0x31 then
+		// Check if ds is "1000...0" because Ryū rounded x up to 10^e10 (e.g. 1e-21 = 9.999999999999999075e-22)
+		local all_zero = true
+		for i in 1 ..< (ds.len as u64) do
+			if core.str_code_unit(ds, i as u32) ~= 0x30 then
+				all_zero = false
+				break
+			end
+		end
+		if all_zero then
+			local q2 = _f64_round_scaled_bi(vm, abs_bits, scale + 1)
+			core.gc_root_push(vm, core.val_from_bigint(q2))
+			local ds2 = bi.bigint_to_string(vm, q2, 10)
+			if ds2.len == sig_count then
+				e10 -= 1
+				ds = ds2
+			end
+		end
 	end
 	core.gc_root_restore(vm, mark)
 	return ds, e10
@@ -1246,8 +1264,11 @@ export function init_builtin_num(vm: *core.VmState)
 	_add_method(vm, num_ctor, "isFinite", NAT_NUM_IS_FINITE, 1)
 	_add_method(vm, num_ctor, "isInteger", NAT_NUM_IS_INTEGER, 1)
 	_add_method(vm, num_ctor, "isSafeInteger", NAT_NUM_IS_SAFE_INT, 1)
-	_add_method(vm, num_ctor, "parseInt", NAT_NUM_PARSE_INT, 2)
-	_add_method(vm, num_ctor, "parseFloat", NAT_NUM_PARSE_FLOAT, 1)
+	// ECMA-262: Number.parseInt === globalThis.parseInt, Number.parseFloat === globalThis.parseFloat
+	local g_pi = obj.obj_get(vm, g, core.val_from_str(core.str_intern_cstr(vm, "parseInt")), core.val_from_obj(g))
+	local g_pf = obj.obj_get(vm, g, core.val_from_str(core.str_intern_cstr(vm, "parseFloat")), core.val_from_obj(g))
+	obj.obj_define_cstr(vm, num_ctor, "parseInt", g_pi, core.ATTR_WC)
+	obj.obj_define_cstr(vm, num_ctor, "parseFloat", g_pf, core.ATTR_WC)
 
 	// Number.prototype methods
 	_add_method(vm, vm.num_proto, "toString", NAT_NUM_P_TO_STR, 1)

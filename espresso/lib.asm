@@ -61,6 +61,7 @@ import "espresso/jit.asm" as jit
 import "espresso/jit_tramp.asm" as jtramp
 import "espresso/vm_fast.asm" as vmf
 import "espresso/uprops.asm" as uprops
+import "espresso/unorm.asm" as unorm
 
 ESPRESSO_VM_SIZE            = 768
 ESPRESSO_STATUS_OK          = 0
@@ -139,6 +140,7 @@ region rodata
 	emit stdre.rodata
 	emit scan.rodata
 	emit uprops.rodata
+	emit unorm.rodata
 end
 
 region text
@@ -381,4 +383,5 @@ end
 	emit fmtf.text
 	emit mem.text
 	emit uprops.text
+	emit unorm.text
 end
