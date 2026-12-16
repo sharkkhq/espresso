@@ -4621,17 +4621,228 @@ function _u128_divmod_u64(hi: u64, lo: u64, d: u64): (u64, u64)
 	return q, r
 end
 
-function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals: *u64): bool
-	if not core.val_is_obj(input) then
-		if core.val_is_str(input) then
-			obj.throw_range_error(vm, "Invalid duration string")
-		else
-			obj.throw_type_error(vm, "Duration must be an object")
+function _dur_str_to_ascii(s: *core.JsString, dst: *u8, cap: u32): (u32, bool)
+	if (s as u64) == 0 then return 0, false end
+	local n = s.len
+	if n > cap then return 0, false end
+	if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		local p = s.data as *const u8
+		for i in 0 ..< (n as u64) do
+			local c = p[i]
+			if c >= 128 then return 0, false end
+			dst[i] = c
 		end
-		return false
+	else
+		local p = s.data as *const u16
+		for i in 0 ..< (n as u64) do
+			local c = p[i]
+			if c == 8722 then
+				dst[i] = 0x1F
+			elseif c < 128 then
+				dst[i] = c as u8
+			else
+				return 0, false
+			end
+		end
 	end
+	return n, true
+end
+
+function _parse_iso_dur_str(vm: *core.VmState, buf: *const u8, len: u32, out_vals: *u64): bool
+	for i in 0 ..< 10 do out_vals[i] = 0 end
+	if len < 2 then return false end
+	local p: u32 = 0
+	local neg = false
+	if buf[0] == 43 then
+		p = 1
+	elseif buf[0] == 45 or buf[0] == 0x1F then
+		neg = true
+		p = 1
+	end
+	if p >= len or (buf[p as u64] ~= 80 and buf[p as u64] ~= 112) then return false end
+	p += 1
+	if p >= len then return false end
+	local in_time = false
+	local any_part = false
+	local last_date_idx: i32 = -1
+	local last_time_idx: i32 = -1
+	local had_frac = false
+
+	while p < len do
+		local c = buf[p as u64]
+		if c == 84 or c == 116 then
+			if in_time then return false end
+			in_time = true
+			p += 1
+			if p >= len then return false end
+			continue
+		end
+		if had_frac then return false end
+		if c < 48 or c > 57 then return false end
+		local num_start = p
+		while p < len and buf[p as u64] >= 48 and buf[p as u64] <= 57 do p += 1 end
+		local num_end = p
+		local val_bits: u64 = 0
+		if num_end - num_start <= 18 then
+			local iv: u64 = 0
+			for j in num_start ..< num_end do
+				iv = iv * 10 + ((buf[j as u64] - 48) as u64)
+			end
+			val_bits = rt.f64_from_u64(iv)
+		else
+			local bv, bok = bi.bigint_parse(vm, &buf[num_start as u64], (num_end - num_start) as u64, 10)
+			if not bok then return false end
+			val_bits = bi.bigint_to_f64_bits(bv)
+		end
+		local frac_ns: u64 = 0
+		if p < len and (buf[p as u64] == 46 or buf[p as u64] == 44) then
+			if not in_time then return false end
+			p += 1
+			local dcnt: u32 = 0
+			local mul: u64 = 100000000
+			while p < len and buf[p as u64] >= 48 and buf[p as u64] <= 57 do
+				if dcnt >= 9 then return false end
+				frac_ns += ((buf[p as u64] - 48) as u64) * mul
+				mul = mul / 10
+				dcnt += 1
+				p += 1
+			end
+			if dcnt == 0 then return false end
+			had_frac = true
+		end
+		if p >= len then return false end
+		local des = _to_ascii_lower(buf[p as u64])
+		p += 1
+		if not in_time then
+			local idx: i32 = -1
+			if des == 121 then idx = 0
+			elseif des == 109 then idx = 1
+			elseif des == 119 then idx = 2
+			elseif des == 100 then idx = 3
+			else return false end
+			if idx <= last_date_idx then return false end
+			last_date_idx = idx
+			out_vals[idx as u64] = val_bits
+		else
+			local idx: i32 = -1
+			if des == 104 then idx = 0
+			elseif des == 109 then idx = 1
+			elseif des == 115 then idx = 2
+			else return false end
+			if idx <= last_time_idx then return false end
+			last_time_idx = idx
+			out_vals[(4 + idx) as u64] = val_bits
+			if had_frac then
+				if idx == 0 then
+					local total_ns = frac_ns * 3600
+					out_vals[5] = rt.f64_from_u64(total_ns / 60000000000)
+					local r1 = total_ns % 60000000000
+					out_vals[6] = rt.f64_from_u64(r1 / 1000000000)
+					local r2 = r1 % 1000000000
+					out_vals[7] = rt.f64_from_u64(r2 / 1000000)
+					out_vals[8] = rt.f64_from_u64((r2 / 1000) % 1000)
+					out_vals[9] = rt.f64_from_u64(r2 % 1000)
+				elseif idx == 1 then
+					local total_ns = frac_ns * 60
+					out_vals[6] = rt.f64_from_u64(total_ns / 1000000000)
+					local r2 = total_ns % 1000000000
+					out_vals[7] = rt.f64_from_u64(r2 / 1000000)
+					out_vals[8] = rt.f64_from_u64((r2 / 1000) % 1000)
+					out_vals[9] = rt.f64_from_u64(r2 % 1000)
+				else
+					out_vals[7] = rt.f64_from_u64(frac_ns / 1000000)
+					out_vals[8] = rt.f64_from_u64((frac_ns / 1000) % 1000)
+					out_vals[9] = rt.f64_from_u64(frac_ns % 1000)
+				end
+			end
+		end
+		any_part = true
+	end
+	if not any_part then return false end
+	if neg then
+		for i in 0 ..< 10 do
+			if (out_vals[i] & 0x7FFFFFFFFFFFFFFF) ~= 0 then
+				out_vals[i] = out_vals[i] ^ 0x8000000000000000
+			end
+		end
+	end
+	return true
+end
+
+function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals: *u64): bool
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, input)
+	if not core.val_is_obj(input) then
+		if not core.val_is_str(input) then
+			obj.throw_type_error(vm, "Duration must be an object")
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		local s = core.val_as_str(input)
+		local sbuf: [256]u8
+		local slen, sok = _dur_str_to_ascii(s, &sbuf[0], 256)
+		if not sok or not _parse_iso_dur_str(vm, &sbuf[0], slen, fvals) then
+			obj.throw_range_error(vm, "Invalid duration string")
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		local lim_2p32 = rt.f64_from_u64(4294967296)
+		local lim_2p53 = rt.f64_from_u64(9007199254740992)
+		for ui in 0 ..< 10 do
+			local fb = fvals[ui]
+			local abs_b = fb & 0x7FFFFFFFFFFFFFFF
+			local unit_lim = lim_2p32
+			if ui == 3 then unit_lim = rt.f64_from_u64(104249991375)
+			elseif ui == 4 then unit_lim = rt.f64_from_u64(2501999792984)
+			elseif ui == 5 then unit_lim = rt.f64_from_u64(150119987579017)
+			elseif ui == 6 then unit_lim = lim_2p53
+			elseif ui == 7 then unit_lim = rt.f64_mul(lim_2p53, rt.f64_from_u64(1000))
+			elseif ui == 8 then unit_lim = rt.f64_mul(lim_2p53, rt.f64_from_u64(1000000))
+			elseif ui == 9 then unit_lim = rt.f64_mul(lim_2p53, rt.f64_from_u64(1000000000)) end
+			if abs_b >= 0x7FF0000000000000 or rt.f64_cmp_ge(abs_b, unit_lim) then
+				obj.throw_range_error(vm, "Duration field out of range")
+				core.gc_root_restore(vm, mark)
+				return false
+			end
+			local iv: i64 = 0
+			if rt.f64_cmp_lt(abs_b, lim_2p53) then
+				iv = rt.f64_to_i64(fb)
+			else
+				if ((fb >> 63) & 1) ~= 0 then iv = -9007199254740991 else iv = 9007199254740991 end
+			end
+			vals[ui] = iv
+		end
+		// Validate normalized time nanoseconds < 2^53 * 10^9
+		local t_hi: u64 = 0
+		local t_lo: u64 = 0
+		local mults: [7]u64
+		mults[0] = 86400000000000
+		mults[1] = 3600000000000
+		mults[2] = 60000000000
+		mults[3] = 1000000000
+		mults[4] = 1000000
+		mults[5] = 1000
+		mults[6] = 1
+		for k in 0 ..< 7 do
+			local fb_u = fvals[k + 3]
+			if (fb_u & 0x7FFFFFFFFFFFFFFF) ~= 0 then
+				local u_hi, u_lo = _u128_from_f64_abs(fb_u)
+				if mults[k] ~= 1 then
+					local m_hi, m_lo = _u128_mul_u64(u_hi, u_lo, mults[k])
+					u_hi = m_hi; u_lo = m_lo
+				end
+				local nt_hi, nt_lo = _u128_add(t_hi, t_lo, u_hi, u_lo)
+				t_hi = nt_hi; t_lo = nt_lo
+			end
+		end
+		if t_hi > 488281 or (t_hi == 488281 and t_lo >= 4611686018427387904) then
+			obj.throw_range_error(vm, "Duration total seconds out of range")
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		core.gc_root_restore(vm, mark)
+		return true
+	end
 	local o = core.val_as_obj(input)
 	if (o.gc.aux as u32) == core.CLS_TEMPORAL_DURATION then
 		for i in 0 ..< 10 do

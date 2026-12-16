@@ -571,7 +571,7 @@ function _zdt_to_string_impl(vm: *core.VmState, lo: u64, hi: i64, tzs: *core.JsS
 	buf[p as u64] = 84; p += 1
 	p += tc.fmt_iso_time(&buf[p as u64], &f[3], prec)
 	if off_opt == 0 then
-		p += tc.fmt_offset_exact(&buf[p as u64], ons)
+		p += tc.fmt_offset_hhmm(&buf[p as u64], ons)
 	end
 	if tz_opt ~= 1 then // 0=auto, 2=critical
 		buf[p as u64] = 91; p += 1
@@ -643,65 +643,55 @@ function _zdt_diff_with_date(vm: *core.VmState, zpair: *const u64, tzs: *core.Js
 	local _o1 = _zdt_local_fields(lo1, hi1, tzs, &f1[0])
 	local _o2 = _zdt_local_fields(lo2, hi2, tzs, &f2[0])
 
-	// Step 1: Find largest integer (years, months, weeks, days) such that adding to z1 does not overshoot z2
+	// Step 1: ES2026 DifferenceZonedDateTime — find intermediateDate & dateDifference via dayCorrection
 	local d_date: [4]i64
 	for i in 0 ..< 4 do d_date[i] = 0 end
 
-	// Compute initial calendar date difference between f1[0..2] and f2[0..2]
 	local d1_ymd: [3]i32; d1_ymd[0] = f1[0]; d1_ymd[1] = f1[1]; d1_ymd[2] = f1[2]
 	local d2_ymd: [3]i32; d2_ymd[0] = f2[0]; d2_ymd[1] = f2[1]; d2_ymd[2] = f2[2]
 
 	local z1_arr: [2]u64; z1_arr[0] = lo1; z1_arr[1] = hi1 as u64
-	// Check if wall-clock date difference has opposite sign or needs 1-day adjustment
-	local dc = tcal.iso_date_to_days(d2_ymd[0], d2_ymd[1], d2_ymd[2]) - tcal.iso_date_to_days(d1_ymd[0], d1_ymd[1], d1_ymd[2])
+	local d1_days = tcal.iso_date_to_days(d1_ymd[0], d1_ymd[1], d1_ymd[2])
+	local d2_days = tcal.iso_date_to_days(d2_ymd[0], d2_ymd[1], d2_ymd[2])
+	local dc = d2_days - d1_days
 	local mid_lo = lo1; local mid_hi = hi1
-	if (sign > 0 and dc >= 0) or (sign < 0 and dc <= 0) then
-		// Try calendar date diff first
-		if cal_id ~= cal_eng.CAL_ISO8601 then
-			cal_eng.cal_date_until(cal_id, &d1_ymd[0], &d2_ymd[0], lu, &d_date[0])
-		else
-			tcal.diff_iso_date(&d1_ymd[0], &d2_ymd[0], lu, &d_date[0])
+	if (sign > 0 and dc > 0) or (sign < 0 and dc < 0) then
+		local tcmp: i64 = 0
+		for ti in 3 ..< 9 do
+			if f2[ti] > f1[ti] then tcmp = 1; break
+			elseif f2[ti] < f1[ti] then tcmp = -1; break end
 		end
-		// Evaluate intermediate instant = z1 + d_date
-		local dv: [10]u64
-		for i in 0 ..< 10 do dv[i] = 0 end
-		for i in 0 ..< 4 do dv[i] = rt.f64_from_i64(d_date[i]) end
-		local aok: u32 = 0
-		local tlo, thi = _zdt_add_dur(vm, &z1_arr[0], tzs, &dv[0], ov_cal, &aok)
-		local overshot = false
-		if aok == 0 then
-			vm.has_exception = 0
-			overshot = true
-		else
-			mid_lo = tlo; mid_hi = thi
-			local mc = tc.i128_cmp(mid_lo, mid_hi, lo2, hi2)
-			if (sign > 0 and mc > 0) or (sign < 0 and mc < 0) then overshot = true end
-		end
-		if overshot then
-			// Back up d2_ymd by `sign` day and recompute diff
-			local adj_days = tcal.iso_date_to_days(d2_ymd[0], d2_ymd[1], d2_ymd[2]) - sign
-			local ay: i32 = 0; local am: i32 = 0; local ad: i32 = 0
-			tc.days_to_iso_ymd(adj_days, &ay, &am, &ad)
-			local d2_adj: [3]i32; d2_adj[0] = ay; d2_adj[1] = am; d2_adj[2] = ad
-			if (sign > 0 and adj_days >= tcal.iso_date_to_days(d1_ymd[0], d1_ymd[1], d1_ymd[2])) or (sign < 0 and adj_days <= tcal.iso_date_to_days(d1_ymd[0], d1_ymd[1], d1_ymd[2])) then
-				if cal_id ~= cal_eng.CAL_ISO8601 then
-					cal_eng.cal_date_until(cal_id, &d1_ymd[0], &d2_adj[0], lu, &d_date[0])
-				else
-					tcal.diff_iso_date(&d1_ymd[0], &d2_adj[0], lu, &d_date[0])
-				end
-				for i in 0 ..< 4 do dv[i] = rt.f64_from_i64(d_date[i]) end
-				local t2lo, t2hi = _zdt_add_dur(vm, &z1_arr[0], tzs, &dv[0], ov_cal, &aok)
-				if aok == 0 then return core.VAL_EXCEPTION end
-				mid_lo = t2lo; mid_hi = t2hi
-				local mc2 = tc.i128_cmp(mid_lo, mid_hi, lo2, hi2)
-				if (sign > 0 and mc2 > 0) or (sign < 0 and mc2 < 0) then
-					for i in 0 ..< 4 do d_date[i] = 0 end
-					mid_lo = lo1; mid_hi = hi1
-				end
-			else
-				for i in 0 ..< 4 do d_date[i] = 0 end
-				mid_lo = lo1; mid_hi = hi1
+		local day_corr: i64 = 0
+		if tcmp == (0 - sign) then day_corr = 1 end
+		while day_corr <= 2 do
+			local inter_days = d2_days - day_corr * sign
+			if (sign > 0 and inter_days <= d1_days) or (sign < 0 and inter_days >= d1_days) then
+				break
 			end
+			local iy: i32 = 0; local im: i32 = 0; local id: i32 = 0
+			tc.days_to_iso_ymd(inter_days, &iy, &im, &id)
+			local if9: [9]i32
+			if9[0] = iy; if9[1] = im; if9[2] = id
+			for ti in 3 ..< 9 do if9[ti] = f1[ti] end
+			local iok: u32 = 0
+			local ilo, ihi = tc.tz_disambiguate(vm, tzs, &if9[0], tc.DISAMBIG_COMPATIBLE, &iok)
+			if iok == 0 then
+				vm.has_exception = 0
+				day_corr += 1
+				continue
+			end
+			local mc = tc.i128_cmp(ilo, ihi, lo2, hi2)
+			if (sign > 0 and mc <= 0) or (sign < 0 and mc >= 0) then
+				local inter_ymd: [3]i32; inter_ymd[0] = iy; inter_ymd[1] = im; inter_ymd[2] = id
+				if cal_id ~= cal_eng.CAL_ISO8601 then
+					cal_eng.cal_date_until(cal_id, &d1_ymd[0], &inter_ymd[0], lu, &d_date[0])
+				else
+					tcal.diff_iso_date(&d1_ymd[0], &inter_ymd[0], lu, &d_date[0])
+				end
+				mid_lo = ilo; mid_hi = ihi
+				break
+			end
+			day_corr += 1
 		end
 	end
 
@@ -1406,17 +1396,29 @@ export function dispatch_builtin_temporal_zdt(vm: *core.VmState, nid: u32, this_
 		if ok2 == 0 then return core.VAL_EXCEPTION end
 		local day_lo, day_hi = tc.i128_sub(s2_lo, s2_hi, s1_lo, s1_hi)
 		local el_lo, el_hi = tc.i128_sub(lo, hi, s1_lo, s1_hi)
-		local inc_ns: u64 = 1
+		local rlo: u64 = 0; local rhi: i64 = 0
 		if su == tc.UNIT_DAY then
 			if day_hi < 0 or (day_lo == 0 and day_hi == 0) then
 				return obj.throw_range_error(vm, "Day length must be positive for rounding")
 			end
-			inc_ns = day_lo
+			if tc.i128_cmp(el_lo, el_hi, day_lo, day_hi) >= 0 then
+				// Midnight-crossing backward DST shift: local date D occurs after startOfDay(D+1)
+				if rmode == tc.RMODE_FLOOR or rmode == tc.RMODE_TRUNC then
+					rlo = s1_lo; rhi = s1_hi
+				else
+					rlo = s2_lo; rhi = s2_hi
+				end
+			else
+				local rel_lo, rel_hi = tc.i128_round_to_inc(el_lo, el_hi, day_lo, tc.unsigned_rounding_mode(rmode))
+				local alo, ahi = tc.i128_add(s1_lo, s1_hi, rel_lo, rel_hi)
+				rlo = alo; rhi = ahi
+			end
 		else
-			inc_ns = tc.unit_to_ns(su) * rinc
+			local inc_ns = tc.unit_to_ns(su) * rinc
+			local rel_lo, rel_hi = tc.i128_round_to_inc(el_lo, el_hi, inc_ns, tc.unsigned_rounding_mode(rmode))
+			local alo, ahi = tc.i128_add(s1_lo, s1_hi, rel_lo, rel_hi)
+			rlo = alo; rhi = ahi
 		end
-		local rel_lo, rel_hi = tc.i128_round_to_inc(el_lo, el_hi, inc_ns, tc.unsigned_rounding_mode(rmode))
-		local rlo, rhi = tc.i128_add(s1_lo, s1_hi, rel_lo, rel_hi)
 		if not tc.i128_is_valid_epoch_ns(rlo, rhi) then
 			return obj.throw_range_error(vm, "Rounded ZonedDateTime out of range")
 		end

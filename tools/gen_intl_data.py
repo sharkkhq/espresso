@@ -376,6 +376,14 @@ def build_timezones():
             links[k] = "UTC"
     # UTC itself is canonical, not a link!
     links.pop("utc", None)
+    # ECMA-402 / IANA backward links for legacy US 3-letter+DST zones
+    for alias, target in (
+        ("cst6cdt", "America/Chicago"),
+        ("est5edt", "America/New_York"),
+        ("mst7mdt", "America/Denver"),
+        ("pst8pdt", "America/Los_Angeles"),
+    ):
+        links[alias] = target
     canon = sorted(z for z in canon if z != "Factory" and z.lower() not in links)
     return canon, links
 
