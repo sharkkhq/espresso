@@ -49,7 +49,7 @@ ESPRESSO_ASM := \
 
 ESPRESSO_DEPS := espresso/lib.asm espresso/rt.asm espresso/vm_fast.asm espresso/jit_tramp.asm espresso/uprops.asm espresso/unorm.asm espresso/intl_data.asm $(ESPRESSO_ASM)
 
-.PHONY: all hydro cli check test test-m0 test-m0-arm64 test-conformance test-conformance-arm64 exe clean
+.PHONY: all hydro cli check test test-m0 test-m0-arm64 test-conformance test-conformance-arm64 bench exe clean
 
 all: hydro check cli test exe
 
@@ -166,6 +166,9 @@ test-conformance: $(BUILD_DIR)/espresso_x64
 
 test-conformance-arm64: $(BUILD_DIR)/espresso_a64
 	python3 tests/run_conformance.py --bin ./$(BUILD_DIR)/espresso_a64 --qemu $(QEMU_A64)
+
+bench: $(BUILD_DIR)/espresso_x64
+	python3 bench/run_bench.py --espresso-bin ./$(BUILD_DIR)/espresso_x64
 
 ifeq ($(HOST_ABI),sysv_x64)
 test: test-m0 test-m0-arm64 test-conformance test-conformance-arm64
