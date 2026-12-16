@@ -3965,6 +3965,140 @@ export function jit_typeof_val(vm: *core.VmState, v: u64): u64
 	return core.val_from_str(s)
 end
 
+export function jit_in_op(vm: *core.VmState, key_val: u64, obj_val: u64): u64
+	if not core.val_is_obj(obj_val) or not core.val_is_str(key_val) then
+		return 0
+	end
+	local cur = core.val_as_obj(obj_val)
+	while (cur as u64) ~= 0 do
+		if cur.gc.aux ~= core.CLS_ORDINARY or cur.elem_len ~= 0 then
+			return 0
+		end
+		if (cur.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+			if core.shape_find_slot(vm, cur.shape_id, key_val) >= 0 then
+				return core.VAL_TRUE
+			end
+		else
+			if obj_find_own_prop(cur, key_val) >= 0 then
+				return core.VAL_TRUE
+			end
+		end
+		cur = cur.proto
+	end
+	return core.VAL_FALSE
+end
+
+export function jit_instanceof_op(vm: *core.VmState, lhs: u64, rhs: u64): u64
+	if not core.val_is_obj(rhs) or (vm.timer_st as u64) == 0 then
+		return 0
+	end
+	local ro = core.val_as_obj(rhs)
+	if ro.gc.aux ~= core.CLS_FUNCTION or (ro.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
+		return 0
+	end
+	if ro.proto ~= vm.fn_proto then
+		return 0
+	end
+	local sym_hi = core.val_from_sym(vm.wks[core.WKS_HAS_INSTANCE as u64])
+	if obj_find_own_prop(ro, sym_hi) >= 0 then
+		return 0
+	end
+	if not core.val_is_obj(lhs) then
+		return core.VAL_FALSE
+	end
+	local k_proto = core.val_from_str(vm.timer_st.k_prototype)
+	local pslot = obj_find_own_prop(ro, k_proto)
+	if pslot < 0 then
+		return 0
+	end
+	local pe = &ro.props[pslot as u64]
+	if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 or not core.val_is_obj(pe.val) then
+		return 0
+	end
+	local target = core.val_as_obj(pe.val)
+	local cur = core.val_as_obj(lhs)
+	while (cur as u64) ~= 0 do
+		if cur.gc.aux == core.CLS_PROXY then
+			return 0
+		end
+		cur = cur.proto
+		if cur == target then
+			return core.VAL_TRUE
+		end
+	end
+	return core.VAL_FALSE
+end
+
+export function jit_get_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64): u64
+	if not core.val_is_obj(obj_val) or not core.val_is_str(key_val) then
+		return core.VAL_HOLE
+	end
+	local o = core.val_as_obj(obj_val)
+	if o.gc.aux ~= core.CLS_ORDINARY or o.elem_len ~= 0 then
+		return core.VAL_HOLE
+	end
+	if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+		local sl = core.shape_find_slot(vm, o.shape_id, key_val)
+		if sl >= 0 then
+			local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
+			return in_vals[sl as u64]
+		end
+	else
+		local sl = obj_find_own_prop(o, key_val)
+		if sl >= 0 then
+			local pe = &o.props[sl as u64]
+			if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 then
+				return core.VAL_HOLE
+			end
+			return pe.val
+		end
+	end
+	if (o.proto as u64) == 0 then
+		return core.VAL_UNDEFINED
+	end
+	return core.VAL_HOLE
+end
+
+export function jit_set_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64, val: u64): u64
+	if not core.val_is_obj(obj_val) or not core.val_is_str(key_val) then
+		return 0
+	end
+	local o = core.val_as_obj(obj_val)
+	if o.gc.aux ~= core.CLS_ORDINARY or o.elem_len ~= 0 then
+		return 0
+	end
+	if (o.gc.flags & (core.OBJ_FLAG_EXTENSIBLE | core.OBJ_FLAG_IS_PROTO)) ~= core.OBJ_FLAG_EXTENSIBLE then
+		return 0
+	end
+	if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+		local sl = core.shape_find_slot(vm, o.shape_id, key_val)
+		if sl >= 0 then
+			local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
+			in_vals[sl as u64] = val
+			return 1
+		end
+	else
+		local sl = obj_find_own_prop(o, key_val)
+		if sl >= 0 then
+			local pe = &o.props[sl as u64]
+			if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 or (pe.attrs & core.ATTR_WRITABLE) == 0 then
+				return 0
+			end
+			pe.val = val
+			return 1
+		end
+	end
+	if (o.proto as u64) ~= 0 then
+		return 0
+	end
+	local pk: u64 = (((DESC_HAS_VALUE | DESC_HAS_WRITABLE | DESC_HAS_ENUMERABLE | DESC_HAS_CONFIGURABLE) as u64) << 32) | (core.ATTR_WEC as u64)
+	local ok, no_exc = obj_define_own_prop(vm, o, key_val, val, core.VAL_UNDEFINED, pk)
+	if ok and no_exc then
+		return 1
+	end
+	return 0
+end
+
 // ============================================================================
 // 6. ECMAScript Abstract Operations (ES1..ES2025)
 // ============================================================================

@@ -859,7 +859,7 @@ export function bigint_mul(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigI
 end
 
 // Truncating division toward zero per ECMA-262. Returns (0, 0) on div-by-0.
-export function bigint_div_rem(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigInt): (*core.JsBigInt, *core.JsBigInt)
+function _bi_div_rem_impl(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigInt, want_q: bool, want_r: bool): (*core.JsBigInt, *core.JsBigInt)
 	if b.len == 0 then
 		return 0 as *core.JsBigInt, 0 as *core.JsBigInt
 	end
@@ -868,28 +868,40 @@ export function bigint_div_rem(vm: *core.VmState, a: *core.JsBigInt, b: *core.Js
 	core.gc_root_push(vm, core.val_from_bigint(b))
 
 	if a.len == 0 then
-		local q0 = bigint_zero(vm)
-		core.gc_root_push(vm, core.val_from_bigint(q0))
-		local r0 = bigint_zero(vm)
+		local q0 = 0 as *core.JsBigInt
+		local r0 = 0 as *core.JsBigInt
+		if want_q then
+			q0 = bigint_zero(vm)
+			core.gc_root_push(vm, core.val_from_bigint(q0))
+		end
+		if want_r then r0 = bigint_zero(vm) end
 		core.gc_root_restore(vm, mark)
 		return q0, r0
 	end
 
 	local cmp = _mag_cmp(a, b)
 	if cmp < 0 then
-		local q0 = bigint_zero(vm)
-		core.gc_root_push(vm, core.val_from_bigint(q0))
-		local r0 = _bi_clone(vm, a)
+		local q0 = 0 as *core.JsBigInt
+		local r0 = 0 as *core.JsBigInt
+		if want_q then
+			q0 = bigint_zero(vm)
+			core.gc_root_push(vm, core.val_from_bigint(q0))
+		end
+		if want_r then r0 = _bi_clone(vm, a) end
 		core.gc_root_restore(vm, mark)
 		return q0, r0
 	end
 	if cmp == 0 then
-		local q1 = bigint_from_u64(vm, 1)
-		if (q1 as u64) ~= 0 then
-			q1.neg = a.neg ^ b.neg
+		local q1 = 0 as *core.JsBigInt
+		local r0 = 0 as *core.JsBigInt
+		if want_q then
+			q1 = bigint_from_u64(vm, 1)
+			if (q1 as u64) ~= 0 then
+				q1.neg = a.neg ^ b.neg
+			end
+			core.gc_root_push(vm, core.val_from_bigint(q1))
 		end
-		core.gc_root_push(vm, core.val_from_bigint(q1))
-		local r0 = bigint_zero(vm)
+		if want_r then r0 = bigint_zero(vm) end
 		core.gc_root_restore(vm, mark)
 		return q1, r0
 	end
@@ -897,10 +909,13 @@ export function bigint_div_rem(vm: *core.VmState, a: *core.JsBigInt, b: *core.Js
 	// Fast path: single-limb divisor
 	if b.len == 1 then
 		local d = b.limbs[0] as u64
-		local q = _bi_alloc(vm, a.len)
-		if (q as u64) == 0 then
-			core.gc_root_restore(vm, mark)
-			return 0 as *core.JsBigInt, 0 as *core.JsBigInt
+		local q = 0 as *core.JsBigInt
+		if want_q then
+			q = _bi_alloc(vm, a.len)
+			if (q as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return 0 as *core.JsBigInt, 0 as *core.JsBigInt
+			end
 		end
 		local rem_val: u64 = 0
 		local k = a.len
@@ -911,36 +926,55 @@ export function bigint_div_rem(vm: *core.VmState, a: *core.JsBigInt, b: *core.Js
 			end
 			k -= 1
 			local cur = (rem_val << 32) | (a.limbs[k as u64] as u64)
-			q.limbs[k as u64] = (cur / d) as u32
+			if want_q then
+				q.limbs[k as u64] = (cur / d) as u32
+			end
 			rem_val = cur % d
 		end
-		q.len = a.len
-		q.neg = a.neg ^ b.neg
-		_bi_norm(q)
-		core.gc_root_push(vm, core.val_from_bigint(q))
-		local rem = bigint_from_u64(vm, rem_val)
-		if (rem as u64) ~= 0 and rem.len > 0 then
-			rem.neg = a.neg
+		if want_q then
+			q.len = a.len
+			q.neg = a.neg ^ b.neg
+			_bi_norm(q)
+			core.gc_root_push(vm, core.val_from_bigint(q))
+		end
+		local rem = 0 as *core.JsBigInt
+		if want_r then
+			rem = bigint_from_u64(vm, rem_val)
+			if (rem as u64) ~= 0 and rem.len > 0 then
+				rem.neg = a.neg
+			end
 		end
 		core.gc_root_restore(vm, mark)
 		return q, rem
 	end
 
-	// Knuth Algorithm D for multi-limb divisor (n >= 2)
+	// Knuth Algorithm D for multi-limb divisor (n >= 2) with stack buffers for <= 31-limb operands
 	local n = b.len as u64
 	local m = (a.len as u64) - n
 	local shift = 32 - _u32_bit_len(b.limbs[n - 1])
 
-	local u = core.raw_alloc(vm, (n + m + 1) * 4) as *u32
-	if (u as u64) == 0 then
-		core.gc_root_restore(vm, mark)
-		return 0 as *core.JsBigInt, 0 as *core.JsBigInt
+	local su: [32]u32
+	local sv: [32]u32
+	local u: *u32 = &su[0]
+	local v: *u32 = &sv[0]
+	local u_heap = false
+	local v_heap = false
+	if n + m + 1 > 32 then
+		u = core.raw_alloc(vm, (n + m + 1) * 4) as *u32
+		if (u as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsBigInt, 0 as *core.JsBigInt
+		end
+		u_heap = true
 	end
-	local v = core.raw_alloc(vm, n * 4) as *u32
-	if (v as u64) == 0 then
-		core.raw_free(vm, u as *u8)
-		core.gc_root_restore(vm, mark)
-		return 0 as *core.JsBigInt, 0 as *core.JsBigInt
+	if n > 32 then
+		v = core.raw_alloc(vm, n * 4) as *u32
+		if (v as u64) == 0 then
+			if u_heap then core.raw_free(vm, u as *u8) end
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsBigInt, 0 as *core.JsBigInt
+		end
+		v_heap = true
 	end
 
 	// Normalize u = a << shift, v = b << shift
@@ -966,12 +1000,15 @@ export function bigint_div_rem(vm: *core.VmState, a: *core.JsBigInt, b: *core.Js
 		end
 	end
 
-	local q = _bi_alloc(vm, (m + 1) as u32)
-	if (q as u64) == 0 then
-		core.raw_free(vm, v as *u8)
-		core.raw_free(vm, u as *u8)
-		core.gc_root_restore(vm, mark)
-		return 0 as *core.JsBigInt, 0 as *core.JsBigInt
+	local q = 0 as *core.JsBigInt
+	if want_q then
+		q = _bi_alloc(vm, (m + 1) as u32)
+		if (q as u64) == 0 then
+			if v_heap then core.raw_free(vm, v as *u8) end
+			if u_heap then core.raw_free(vm, u as *u8) end
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsBigInt, 0 as *core.JsBigInt
+		end
 	end
 
 	local vn1 = v[n - 1] as u64
@@ -979,8 +1016,8 @@ export function bigint_div_rem(vm: *core.VmState, a: *core.JsBigInt, b: *core.Js
 	local jj = m + 1
 	while jj > 0 do
 		if _bi_fuel_exceeded(vm, n) then
-			core.raw_free(vm, v as *u8)
-			core.raw_free(vm, u as *u8)
+			if v_heap then core.raw_free(vm, v as *u8) end
+			if u_heap then core.raw_free(vm, u as *u8) end
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsBigInt, 0 as *core.JsBigInt
 		end
@@ -1028,53 +1065,65 @@ export function bigint_div_rem(vm: *core.VmState, a: *core.JsBigInt, b: *core.Js
 			end
 			u[j + n] = ((u[j + n] as u64) + add_c) as u32
 		end
-		q.limbs[j] = qhat as u32
-	end
-
-	q.len = (m + 1) as u32
-	q.neg = a.neg ^ b.neg
-	_bi_norm(q)
-
-	core.gc_root_push(vm, core.val_from_bigint(q))
-	local rem = _bi_alloc(vm, n as u32)
-	if (rem as u64) == 0 then
-		core.raw_free(vm, v as *u8)
-		core.raw_free(vm, u as *u8)
-		core.gc_root_restore(vm, mark)
-		return 0 as *core.JsBigInt, 0 as *core.JsBigInt
-	end
-
-	// Unnormalize remainder: rem = u[0 .. n-1] >> shift
-	if shift == 0 then
-		mem.copy(rem.limbs as *u8, u as *const u8, (n * 4) as usize)
-	else
-		local lsh = 32 - shift
-		for i in 0 ..< n do
-			local lo = u[i] >> shift
-			local hi: u32 = 0
-			if i + 1 < n then
-				hi = u[i + 1] << lsh
-			end
-			rem.limbs[i] = lo | hi
+		if want_q then
+			q.limbs[j] = qhat as u32
 		end
 	end
-	rem.len = n as u32
-	rem.neg = a.neg
-	_bi_norm(rem)
 
-	core.raw_free(vm, v as *u8)
-	core.raw_free(vm, u as *u8)
+	if want_q then
+		q.len = (m + 1) as u32
+		q.neg = a.neg ^ b.neg
+		_bi_norm(q)
+		core.gc_root_push(vm, core.val_from_bigint(q))
+	end
+
+	local rem = 0 as *core.JsBigInt
+	if want_r then
+		rem = _bi_alloc(vm, n as u32)
+		if (rem as u64) == 0 then
+			if v_heap then core.raw_free(vm, v as *u8) end
+			if u_heap then core.raw_free(vm, u as *u8) end
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsBigInt, 0 as *core.JsBigInt
+		end
+
+		// Unnormalize remainder: rem = u[0 .. n-1] >> shift
+		if shift == 0 then
+			mem.copy(rem.limbs as *u8, u as *const u8, (n * 4) as usize)
+		else
+			local lsh = 32 - shift
+			for i in 0 ..< n do
+				local lo = u[i] >> shift
+				local hi: u32 = 0
+				if i + 1 < n then
+					hi = u[i + 1] << lsh
+				end
+				rem.limbs[i] = lo | hi
+			end
+		end
+		rem.len = n as u32
+		rem.neg = a.neg
+		_bi_norm(rem)
+	end
+
+	if v_heap then core.raw_free(vm, v as *u8) end
+	if u_heap then core.raw_free(vm, u as *u8) end
 	core.gc_root_restore(vm, mark)
 	return q, rem
 end
 
+export function bigint_div_rem(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigInt): (*core.JsBigInt, *core.JsBigInt)
+	local q, r = _bi_div_rem_impl(vm, a, b, true, true)
+	return q, r
+end
+
 export function bigint_div(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigInt): *core.JsBigInt
-	local q, _ = bigint_div_rem(vm, a, b)
+	local q, _ = _bi_div_rem_impl(vm, a, b, true, false)
 	return q
 end
 
 export function bigint_rem(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigInt): *core.JsBigInt
-	local _, r = bigint_div_rem(vm, a, b)
+	local _, r = _bi_div_rem_impl(vm, a, b, false, true)
 	return r
 end
 

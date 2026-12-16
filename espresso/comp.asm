@@ -37764,7 +37764,7 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
 // @hydro-input kind=hydro path=comp.hydro ver=1.0.0 blake3=ae24cf92b534c40bb3e88ef1c6a0c391ef20d6f660508086c873176f5362a11d
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=b664a3fcd91607f87a1ccd0e6121000a6e32ca8af7f4239b2cb51c6ce6efe46e
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=3c13b11c6d09210d823b9c75fee27ec4d02c469f0dce5e19d106d32c1e3e9bcd
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=70092e175b5bc3a5fc7c93127fa9c5e31e185bf24de403f1c2c3852334476095
 // @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=c4fab613589e523a07e31708dd82fbddf7a788a3f08d65ba85aa802606f2368b
 // @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=3080de2dd4eefa638182fb848bdb488cd3252660e69e461db216360468a5abcd
