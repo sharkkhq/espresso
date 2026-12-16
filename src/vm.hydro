@@ -50,6 +50,7 @@ const NAT_MOD_DYN_OK:       u32 = 807
 const NAT_MOD_DYN_ERR:      u32 = 808
 const NAT_MOD_DEP_OK:       u32 = 809
 const NAT_MOD_DYN_RUN:      u32 = 810
+const NAT_MOD_DEFER_STEP:   u32 = 811
 
 // ---- Frame Flags ----
 const FR_IS_CTOR:           u32 = 1
@@ -1193,6 +1194,13 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 	elseif nid == NAT_MOD_DYN_RUN then
 		if argc >= 2 and core.val_is_obj(argv[0]) and core.val_is_str(argv[1]) then
 			_finish_dynamic_import(vm, core.val_as_obj(argv[0]), core.val_as_str(argv[1]), fd.native_aux as u32)
+		end
+		return core.VAL_UNDEFINED
+	elseif nid == NAT_MOD_DEFER_STEP then
+		local md = fd.native_aux as *core.JsModuleData
+		local prom = fd.home_obj
+		if (md as u64) ~= 0 and (prom as u64) ~= 0 then
+			_mod_defer_dyn_continue(vm, md, prom)
 		end
 		return core.VAL_UNDEFINED
 	end
@@ -3154,7 +3162,19 @@ end
 // 6b. OS-Agnostic ES Module Loader, Linker & Dynamic import() Engine
 // ============================================================================
 
+function _vm_is_test262(vm: *core.VmState): bool
+	if (vm.global_obj as u64) == 0 then return false end
+	local k = core.str_intern_cstr(vm, "$262")
+	if (k as u64) == 0 then return false end
+	local pe: core.PropEntry
+	local found, _ = obj.obj_get_own_prop(vm, vm.global_obj, core.val_from_str(k), &pe)
+	return found
+end
+
 function _mod_resolve_path(vm: *core.VmState, base_ptr: *const u8, base_len: u64, spec_s: *core.JsString): *core.JsString
+	if core.str_eq_ascii(spec_s, "<module source>", 15) and _vm_is_test262(vm) then
+		return core.str_intern(vm, spec_s)
+	end
 	local sp_ptr, sp_len = jstr.str_to_utf8_alloc(vm, spec_s)
 	if (sp_ptr as u64) == 0 then return 0 as *core.JsString end
 	local is_abs = (sp_len > 0 and sp_ptr[0] == 47) // '/'
@@ -3326,6 +3346,38 @@ function _mod_load(vm: *core.VmState, canon_path: *core.JsString, mod_type: u32)
 		core.gc_root_restore(vm, mark)
 		return md, true
 	end
+	// Synthetic Test262 `<module source>` specifier for source-phase-imports
+	if core.str_eq_ascii(canon_path, "<module source>", 15) and _vm_is_test262(vm) then
+		local md = core.gc_alloc(vm, sizeof(core.JsModuleData) as u64, core.GC_MODULE, 0, 0) as *core.JsModuleData
+		if (md as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsModuleData, false
+		end
+		md.realm = vm.cur_realm
+		core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
+		md.path = canon_path
+		md.dir = core.str_intern_cstr(vm, ".")
+		local ams_proto = vm.obj_proto
+		if (vm.cur_realm as u64) ~= 0 and (vm.cur_realm.abs_mod_src_proto as u64) ~= 0 then
+			ams_proto = vm.cur_realm.abs_mod_src_proto
+		end
+		local src_o = core.obj_alloc(vm, ams_proto, core.CLS_MOD_SOURCE, core.OBJ_FLAG_EXTENSIBLE)
+		if (src_o as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsModuleData, false
+		end
+		src_o.aux_val = core.val_from_str(core.str_intern_cstr(vm, "ModuleSource"))
+		md.source_obj = src_o
+		md.status = core.MOD_EVALUATED
+		local rec = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_REC, 0)
+		if (rec as u64) ~= 0 then
+			rec.aux_ptr = md as *u8
+			core.gc_root_push_obj(vm, rec)
+			obj.obj_define_data(vm, vm.modules, pkey, core.val_from_obj(rec), core.ATTR_WEC)
+		end
+		core.gc_root_restore(vm, mark)
+		return md, true
+	end
 	if vm.module_load_fn == 0 then
 		obj.throw_type_error(vm, "Module loader hook not configured")
 		core.gc_root_restore(vm, mark)
@@ -3485,8 +3537,9 @@ struct _ModResolveCtx
 end
 
 struct _ModResolveOut
-	target_mod: *core.JsModuleData
-	target_loc: *core.JsString
+	target_mod:   *core.JsModuleData
+	target_loc:   *core.JsString
+	target_phase: u32
 end
 
 struct _ModNameCtx
@@ -3519,6 +3572,7 @@ function _mod_resolve_export(vm: *core.VmState, md: *core.JsModuleData, exp_name
 		if en == exp_name or core.str_eq(en, exp_name) then
 			out.target_mod = md
 			out.target_loc = md.local_exps[i].loc_name
+			out.target_phase = core.IMPORT_PHASE_EVAL
 			ctx.v_len = saved_vlen
 			return 1
 		end
@@ -3534,9 +3588,10 @@ function _mod_resolve_export(vm: *core.VmState, md: *core.JsModuleData, exp_name
 			if not dok then ctx.v_len = saved_vlen; return 3 end
 			local iname = md.ind_exps[i].imp_name
 			if (iname as u64) == 0 then
-				// `export * as ns from ...`
+				// `export * as ns from ...`, re-exported deferred namespace, or re-exported source-phase import
 				out.target_mod = dep
 				out.target_loc = 0 as *core.JsString
+				out.target_phase = md.ind_exps[i].phase
 				ctx.v_len = saved_vlen
 				return 1
 			end
@@ -3556,6 +3611,7 @@ function _mod_resolve_export(vm: *core.VmState, md: *core.JsModuleData, exp_name
 	local has_star = false
 	local star_mod: *core.JsModuleData = 0 as *core.JsModuleData
 	local star_loc: *core.JsString = 0 as *core.JsString
+	local star_phase: u32 = 0
 	local sub_out: _ModResolveOut
 	for i in 0 ..< (md.star_exp_len as u64) do
 		local dpath = _mod_resolve_from_mod(vm, md, md.star_exps[i].mod_spec)
@@ -3564,21 +3620,24 @@ function _mod_resolve_export(vm: *core.VmState, md: *core.JsModuleData, exp_name
 		if not dok then ctx.v_len = saved_vlen; return 3 end
 		sub_out.target_mod = 0 as *core.JsModuleData
 		sub_out.target_loc = 0 as *core.JsString
+		sub_out.target_phase = 0
 		local st = _mod_resolve_export(vm, dep, exp_name, ctx, &sub_out)
 		if st == 3 then ctx.v_len = saved_vlen; return 3 end
 		if st == 2 then ctx.v_len = saved_vlen; return 2 end
 		if st == 1 then
 			local rm = sub_out.target_mod
 			local rl = sub_out.target_loc
+			local rp = sub_out.target_phase
 			if not has_star then
 				has_star = true
 				star_mod = rm
 				star_loc = rl
+				star_phase = rp
 			else
 				local same = (rm == star_mod)
 				if same then
 					if (rl as u64) == 0 and (star_loc as u64) == 0 then
-						same = true
+						same = (rp == star_phase)
 					elseif (rl as u64) ~= 0 and (star_loc as u64) ~= 0 then
 						same = (rl == star_loc or core.str_eq(rl, star_loc))
 					else
@@ -3596,6 +3655,7 @@ function _mod_resolve_export(vm: *core.VmState, md: *core.JsModuleData, exp_name
 	if has_star then
 		out.target_mod = star_mod
 		out.target_loc = star_loc
+		out.target_phase = star_phase
 		return 1
 	end
 	return 0
@@ -3611,6 +3671,7 @@ function _mod_resolve_export_top(vm: *core.VmState, md: *core.JsModuleData, exp_
 	ctx.v_cap = 128
 	out.target_mod = 0 as *core.JsModuleData
 	out.target_loc = 0 as *core.JsString
+	out.target_phase = 0
 	return _mod_resolve_export(vm, md, exp_name, &ctx, out)
 end
 
@@ -3665,16 +3726,26 @@ function _mod_collect_exported_names(vm: *core.VmState, md: *core.JsModuleData, 
 	return true
 end
 
-function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.JsObject
-	if (md.ns_obj as u64) ~= 0 then
-		return md.ns_obj
+function _mod_get_namespace_phase(vm: *core.VmState, md: *core.JsModuleData, is_defer: bool): *core.JsObject
+	if is_defer then
+		if (md.defer_ns_obj as u64) ~= 0 then
+			return md.defer_ns_obj
+		end
+	else
+		if (md.ns_obj as u64) ~= 0 then
+			return md.ns_obj
+		end
 	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
 
 	// Pre-allocate and cache Module Namespace Exotic Object (§10.4.6) BEFORE recursing
 	// into nested `export * as ns` namespaces so self/cyclic namespace exports terminate!
-	local ns = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_NS, core.OBJ_FLAG_EXTENSIBLE)
+	local init_flags: u16 = core.OBJ_FLAG_EXTENSIBLE
+	if is_defer then
+		init_flags = init_flags | core.OBJ_FLAG_DEFER_NS
+	end
+	local ns = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_NS, init_flags)
 	if (ns as u64) == 0 then
 		core.gc_root_restore(vm, mark)
 		return 0 as *core.JsObject
@@ -3682,9 +3753,21 @@ function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.Js
 	ns.shape_id = 0
 	ns.aux_ptr = md as *u8
 	core.gc_root_push_obj(vm, ns)
-	obj.obj_define_data(vm, ns, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "Module")), 0)
-	ns.gc.flags = ns.gc.flags & (~core.OBJ_FLAG_EXTENSIBLE)
-	md.ns_obj = ns
+	if is_defer then
+		obj.obj_define_data(vm, ns, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "Deferred Module")), 0)
+		ns.gc.flags = ns.gc.flags & (~core.OBJ_FLAG_EXTENSIBLE)
+		md.defer_ns_obj = ns
+	else
+		obj.obj_define_data(vm, ns, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "Module")), 0)
+		ns.gc.flags = ns.gc.flags & (~core.OBJ_FLAG_EXTENSIBLE)
+		md.ns_obj = ns
+	end
+
+	// If resolved export table was already populated (by the other namespace phase), reuse it!
+	if (md.resolved as u64) ~= 0 then
+		core.gc_root_restore(vm, mark)
+		return ns
+	end
 
 	local seen: [128]*core.JsModuleData
 	local nc: _ModNameCtx
@@ -3695,7 +3778,7 @@ function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.Js
 	nc.slen = 0
 	nc.scap = 128
 	if not _mod_collect_exported_names(vm, md, &nc, false) then
-		md.ns_obj = 0 as *core.JsObject
+		if is_defer then md.defer_ns_obj = 0 as *core.JsObject else md.ns_obj = 0 as *core.JsObject end
 		core.raw_free(vm, nc.names as *u8)
 		core.gc_root_restore(vm, mark)
 		return 0 as *core.JsObject
@@ -3706,7 +3789,7 @@ function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.Js
 	if nlen > 0 then
 		local res_arr = core.raw_alloc(vm, (nlen as u64) * (sizeof(core.ModResolvedExp) as u64)) as *core.ModResolvedExp
 		if (res_arr as u64) == 0 then
-			md.ns_obj = 0 as *core.JsObject
+			if is_defer then md.defer_ns_obj = 0 as *core.JsObject else md.ns_obj = 0 as *core.JsObject end
 			core.raw_free(vm, nc.names as *u8)
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsObject
@@ -3720,7 +3803,7 @@ function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.Js
 			local en = nc.names[i]
 			local st = _mod_resolve_export_top(vm, md, en, &rout)
 			if st == 3 then
-				md.ns_obj = 0 as *core.JsObject
+				if is_defer then md.defer_ns_obj = 0 as *core.JsObject else md.ns_obj = 0 as *core.JsObject end
 				md.resolved = 0 as *core.ModResolvedExp
 				md.resolved_len = 0
 				md.resolved_cap = 0
@@ -3732,14 +3815,25 @@ function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.Js
 			if st == 1 then
 				local rm = rout.target_mod
 				local rl = rout.target_loc
+				local rp = rout.target_phase
 				res_arr[rlen as u64].exp_name = en
 				res_arr[rlen as u64].target_mod = rm as *u8
 				res_arr[rlen as u64].target_loc = rl
+				res_arr[rlen as u64].target_phase = rp
+				res_arr[rlen as u64].pad = 0
 				rlen += 1
 				md.resolved_len = rlen
-				// Ensure nested namespace object exists for `export * as ns`
-				if (rl as u64) == 0 and (rm as u64) ~= 0 and (rm.ns_obj as u64) == 0 then
-					local _ = _mod_get_namespace(vm, rm)
+				// Ensure nested namespace object exists for `export * as ns` or re-exported deferred ns
+				if (rl as u64) == 0 and (rm as u64) ~= 0 then
+					if rp == core.IMPORT_PHASE_DEFER then
+						if (rm.defer_ns_obj as u64) == 0 then
+							local _ = _mod_get_namespace_phase(vm, rm, true)
+						end
+					elseif rp == core.IMPORT_PHASE_EVAL then
+						if (rm.ns_obj as u64) == 0 then
+							local _ = _mod_get_namespace_phase(vm, rm, false)
+						end
+					end
 				end
 			end
 		end
@@ -3749,16 +3843,19 @@ function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.Js
 			local k_en = res_arr[si as u64].exp_name
 			local k_tm = res_arr[si as u64].target_mod
 			local k_tl = res_arr[si as u64].target_loc
+			local k_tp = res_arr[si as u64].target_phase
 			local j = si
 			while j > 0 and core.str_cmp(res_arr[(j - 1) as u64].exp_name, k_en) > 0 do
 				res_arr[j as u64].exp_name = res_arr[(j - 1) as u64].exp_name
 				res_arr[j as u64].target_mod = res_arr[(j - 1) as u64].target_mod
 				res_arr[j as u64].target_loc = res_arr[(j - 1) as u64].target_loc
+				res_arr[j as u64].target_phase = res_arr[(j - 1) as u64].target_phase
 				j -= 1
 			end
 			res_arr[j as u64].exp_name = k_en
 			res_arr[j as u64].target_mod = k_tm
 			res_arr[j as u64].target_loc = k_tl
+			res_arr[j as u64].target_phase = k_tp
 			si += 1
 		end
 		md.resolved_len = rlen
@@ -3768,19 +3865,31 @@ function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.Js
 	return ns
 end
 
-function _mod_push_req(vm: *core.VmState, md: *core.JsModuleData, dep: *core.JsModuleData): bool
+function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.JsObject
+	return _mod_get_namespace_phase(vm, md, false)
+end
+
+function _mod_push_req(vm: *core.VmState, md: *core.JsModuleData, dep: *core.JsModuleData, phase: u32): bool
 	for i in 0 ..< (md.req_mod_len as u64) do
-		if md.req_mods[i] == dep then return true end
+		if md.req_mods[i] == dep and (md.req_mod_phases[i] as u32) == phase then return true end
 	end
 	if md.req_mod_len >= md.req_mod_cap then
 		local ncap: u32 = 4
 		if md.req_mod_cap > 0 then ncap = md.req_mod_cap * 2 end
 		local np = core.raw_realloc(vm, md.req_mods as *u8, (md.req_mod_cap as u64) * 8, (ncap as u64) * 8) as **core.JsModuleData
 		if (np as u64) == 0 then return false end
+		local nph = core.raw_realloc(vm, md.req_mod_phases, md.req_mod_cap as u64, ncap as u64)
+		if (nph as u64) == 0 then
+			md.req_mods = np
+			return false
+		end
 		md.req_mods = np
+		md.req_mod_phases = nph
 		md.req_mod_cap = ncap
 	end
-	md.req_mods[md.req_mod_len as u64] = dep
+	local idx = md.req_mod_len as u64
+	md.req_mods[idx] = dep
+	md.req_mod_phases[idx] = phase as u8
 	md.req_mod_len += 1
 	return true
 end
@@ -3803,30 +3912,33 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 		end
 	end
 
-	// 2. Load & link all requested modules (imports, indirect exports, star exports)
+	// 2a. Load ALL requested modules FIRST (ECMA-262 LoadRequestedModules before Link)
 	for i in 0 ..< (md.import_len as u64) do
 		local dpath = _mod_resolve_from_mod(vm, md, md.imports[i].mod_spec)
 		if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 		local dep, dok = _mod_load(vm, dpath, md.imports[i].mod_type)
 		if not dok then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-		if not _mod_push_req(vm, md, dep) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-		if not _mod_link(vm, dep) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+		if not _mod_push_req(vm, md, dep, md.imports[i].phase) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 	end
 	for i in 0 ..< (md.ind_exp_len as u64) do
 		local dpath = _mod_resolve_from_mod(vm, md, md.ind_exps[i].mod_spec)
 		if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 		local dep, dok = _mod_load(vm, dpath, md.ind_exps[i].mod_type)
 		if not dok then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-		if not _mod_push_req(vm, md, dep) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-		if not _mod_link(vm, dep) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+		if not _mod_push_req(vm, md, dep, md.ind_exps[i].phase) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 	end
 	for i in 0 ..< (md.star_exp_len as u64) do
 		local dpath = _mod_resolve_from_mod(vm, md, md.star_exps[i].mod_spec)
 		if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 		local dep, dok = _mod_load(vm, dpath, md.star_exps[i].mod_type)
 		if not dok then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-		if not _mod_push_req(vm, md, dep) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-		if not _mod_link(vm, dep) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+		if not _mod_push_req(vm, md, dep, core.IMPORT_PHASE_EVAL) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+	end
+	// 2b. Link all non-source requested modules
+	for i in 0 ..< (md.req_mod_len as u64) do
+		if (md.req_mod_phases[i] as u32) ~= core.IMPORT_PHASE_SOURCE then
+			if not _mod_link(vm, md.req_mods[i]) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+		end
 	end
 
 	// 3. Validate all IndirectExportEntries (ECMA-262 §16.2.1.6.4 InitializeEnvironment step 1)
@@ -3851,9 +3963,20 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 			local dep, dok = _mod_load(vm, dpath, md.imports[i].mod_type)
 			if not dok then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 			local iname = md.imports[i].imp_name
-			if (iname as u64) == 0 then
-				// `import * as ns from ...`
-				local ns = _mod_get_namespace(vm, dep)
+			local iphase = md.imports[i].phase
+			if iphase == core.IMPORT_PHASE_SOURCE then
+				// `import source x from ...`
+				if (dep.source_obj as u64) == 0 then
+					obj.throw_syntax_error(vm, "Module does not have a source phase representation")
+					md.status = core.MOD_UNLINKED
+					core.gc_root_restore(vm, mark)
+					return false
+				end
+				_env_bind(vm, md.env, lname, comp.BIND_CONST)
+				_env_init(vm, md.env, lname, core.val_from_obj(dep.source_obj))
+			elseif (iname as u64) == 0 then
+				// `import * as ns from ...` or `import defer * as ns from ...`
+				local ns = _mod_get_namespace_phase(vm, dep, iphase == core.IMPORT_PHASE_DEFER)
 				if (ns as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
 				_env_bind(vm, md.env, lname, comp.BIND_CONST)
 				_env_init(vm, md.env, lname, core.val_from_obj(ns))
@@ -3868,11 +3991,23 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 				end
 				local tmod = lout.target_mod
 				local tloc = lout.target_loc
+				local tphase = lout.target_phase
 				if (tloc as u64) == 0 then
-					local ns = _mod_get_namespace(vm, tmod)
-					if (ns as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-					_env_bind(vm, md.env, lname, comp.BIND_CONST)
-					_env_init(vm, md.env, lname, core.val_from_obj(ns))
+					if tphase == core.IMPORT_PHASE_SOURCE then
+						if (tmod.source_obj as u64) == 0 then
+							obj.throw_syntax_error(vm, "Module does not have a source phase representation")
+							md.status = core.MOD_UNLINKED
+							core.gc_root_restore(vm, mark)
+							return false
+						end
+						_env_bind(vm, md.env, lname, comp.BIND_CONST)
+						_env_init(vm, md.env, lname, core.val_from_obj(tmod.source_obj))
+					else
+						local ns = _mod_get_namespace_phase(vm, tmod, tphase == core.IMPORT_PHASE_DEFER)
+						if (ns as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+						_env_bind(vm, md.env, lname, comp.BIND_CONST)
+						_env_init(vm, md.env, lname, core.val_from_obj(ns))
+					end
 				else
 					local cell = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_BIND, 0)
 					if (cell as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
@@ -3951,6 +4086,88 @@ struct _ModSccCtx
 	next_idx: i32
 end
 
+function _mod_list_contains(list: **core.JsModuleData, len: u32, m: *core.JsModuleData): bool
+	for i in 0 ..< (len as u64) do
+		if list[i] == m then return true end
+	end
+	return false
+end
+
+struct _ModGatherCtx
+	out:          **core.JsModuleData
+	out_len:      u32
+	out_cap:      u32
+	seen:         **core.JsModuleData
+	seen_len:     u32
+	seen_cap:     u32
+	include_eval: u32
+	pad:          u32
+end
+
+// ECMA-262 GatherAsynchronousTransitiveDependencies
+function _mod_gather_async_deps(md: *core.JsModuleData, g: *_ModGatherCtx)
+	if (md as u64) == 0 then return end
+	if _mod_list_contains(g.seen, g.seen_len, md) then return end
+	if g.seen_len < g.seen_cap then
+		g.seen[g.seen_len as u64] = md
+		g.seen_len += 1
+	end
+	if (md.cycle_root as u64) ~= 0 and md.cycle_root.status == core.MOD_EVALUATING then
+		if g.include_eval ~= 0 then
+			local cr = md.cycle_root
+			if not _mod_list_contains(g.out, g.out_len, cr) and g.out_len < g.out_cap then
+				g.out[g.out_len as u64] = cr
+				g.out_len += 1
+			end
+		end
+		return
+	end
+	if md.status == core.MOD_EVALUATED then return end
+	if g.include_eval == 0 and (md.status == core.MOD_EVALUATING or md.status == core.MOD_ERRORED) then
+		return
+	end
+	if md.is_async ~= 0 then
+		if not _mod_list_contains(g.out, g.out_len, md) and g.out_len < g.out_cap then
+			g.out[g.out_len as u64] = md
+			g.out_len += 1
+		end
+		return
+	end
+	for i in 0 ..< (md.req_mod_len as u64) do
+		local ph = md.req_mod_phases[i] as u32
+		if ph ~= core.IMPORT_PHASE_SOURCE then
+			_mod_gather_async_deps(md.req_mods[i], g)
+		end
+	end
+end
+
+function _mod_build_eval_list(md: *core.JsModuleData, out: **core.JsModuleData, out_cap: u32, include_eval: bool): u32
+	local seen: [128]*core.JsModuleData
+	local g: _ModGatherCtx
+	g.out = out
+	g.out_len = 0
+	g.out_cap = out_cap
+	g.seen = &seen[0]
+	g.seen_len = 0
+	g.seen_cap = 128
+	if include_eval then g.include_eval = 1 else g.include_eval = 0 end
+	g.pad = 0
+	for i in 0 ..< (md.req_mod_len as u64) do
+		local dep = md.req_mods[i]
+		local ph = md.req_mod_phases[i] as u32
+		if ph == core.IMPORT_PHASE_DEFER then
+			g.seen_len = 0
+			_mod_gather_async_deps(dep, &g)
+		elseif ph == core.IMPORT_PHASE_EVAL then
+			if not _mod_list_contains(g.out, g.out_len, dep) and g.out_len < g.out_cap then
+				g.out[g.out_len as u64] = dep
+				g.out_len += 1
+			end
+		end
+	end
+	return g.out_len
+end
+
 function _mod_tarjan(md: *core.JsModuleData, ctx: *_ModSccCtx)
 	if md.dfs_index ~= 0 or (md.cycle_root as u64) ~= 0 then return end
 	ctx.next_idx += 1
@@ -3960,8 +4177,10 @@ function _mod_tarjan(md: *core.JsModuleData, ctx: *_ModSccCtx)
 		ctx.stk[ctx.sp as u64] = md
 		ctx.sp += 1
 	end
-	for i in 0 ..< (md.req_mod_len as u64) do
-		local dep = md.req_mods[i]
+	local elist: [128]*core.JsModuleData
+	local elen = _mod_build_eval_list(md, &elist[0], 128, true)
+	for i in 0 ..< (elen as u64) do
+		local dep = elist[i]
 		if dep.dfs_index == 0 and (dep.cycle_root as u64) == 0 then
 			_mod_tarjan(dep, ctx)
 			if dep.dfs_anc < md.dfs_anc then md.dfs_anc = dep.dfs_anc end
@@ -3985,8 +4204,10 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 	core.gc_root_push_obj(vm, prom)
 
 	// Check if any dependency is errored or still pending (outside our SCC, or a forward tree edge within our SCC)
-	for i in 0 ..< (md.req_mod_len as u64) do
-		local dep = md.req_mods[i]
+	local elist: [128]*core.JsModuleData
+	local elen = _mod_build_eval_list(md, &elist[0], 128, true)
+	for i in 0 ..< (elen as u64) do
+		local dep = elist[i]
 		local wdep = dep
 		local should_wait = false
 		if (dep.cycle_root as u64) ~= 0 and dep.cycle_root ~= md.cycle_root then
@@ -4155,9 +4376,11 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 	md.eval_prom = prom
 	md.status = core.MOD_EVALUATING
 
-	// Kick off evaluation of all dependencies (post-order DFS)
-	for i in 0 ..< (md.req_mod_len as u64) do
-		local dep = md.req_mods[i]
+	// Kick off evaluation of all dependencies in evaluationList (post-order DFS)
+	local elist: [128]*core.JsModuleData
+	local elen = _mod_build_eval_list(md, &elist[0], 128, false)
+	for i in 0 ..< (elen as u64) do
+		local dep = elist[i]
 		if dep.status == core.MOD_ERRORED then
 			md.status = core.MOD_ERRORED
 			md.eval_err = dep.eval_err
@@ -4187,7 +4410,115 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 	return prom
 end
 
-function _finish_dynamic_import(vm: *core.VmState, prom: *core.JsObject, canon: *core.JsString, mod_type: u32)
+// ECMA-262 ReadyForSyncExecution(module, seen)
+function _mod_ready_for_sync_rec(md: *core.JsModuleData, seen: **core.JsModuleData, seen_len: *u32, seen_cap: u32): bool
+	if (md as u64) == 0 then return true end
+	if _mod_list_contains(seen, seen_len.*, md) then return true end
+	if seen_len.* < seen_cap then
+		seen[seen_len.* as u64] = md
+		seen_len.* += 1
+	end
+	if (md.cycle_root as u64) ~= 0 and md.cycle_root.status == core.MOD_EVALUATING then return false end
+	if md.status == core.MOD_EVALUATED or md.status == core.MOD_ERRORED then return true end
+	if md.status == core.MOD_EVALUATING then return false end
+	if md.is_async ~= 0 then return false end
+	for i in 0 ..< (md.req_mod_len as u64) do
+		local ph = md.req_mod_phases[i] as u32
+		if ph ~= core.IMPORT_PHASE_SOURCE then
+			if not _mod_ready_for_sync_rec(md.req_mods[i], seen, seen_len, seen_cap) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+// ECMA-262 EvaluateModuleSync (for deferred namespace triggers)
+function _mod_eval_sync(vm: *core.VmState, md: *core.JsModuleData): u64
+	if (md as u64) == 0 or md.status == core.MOD_EVALUATED then
+		return core.VAL_UNDEFINED
+	end
+	if md.status == core.MOD_ERRORED then
+		return core.vm_throw_val(vm, md.eval_err)
+	end
+	local seen: [128]*core.JsModuleData
+	local slen: u32 = 0
+	if not _mod_ready_for_sync_rec(md, &seen[0], &slen, 128) then
+		return obj.throw_type_error(vm, "Cannot synchronously evaluate module")
+	end
+	local ep = _mod_evaluate(vm, md)
+	if (ep as u64) == 0 then
+		return core.VAL_EXCEPTION
+	end
+	if md.status == core.MOD_ERRORED then
+		return core.vm_throw_val(vm, md.eval_err)
+	end
+	if (md.cycle_root as u64) ~= 0 and md.cycle_root.status == core.MOD_ERRORED then
+		return core.vm_throw_val(vm, md.cycle_root.eval_err)
+	end
+	return core.VAL_UNDEFINED
+end
+
+function _mod_defer_dyn_continue(vm: *core.VmState, md: *core.JsModuleData, prom: *core.JsObject)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
+	core.gc_root_push_obj(vm, prom)
+	local alist: [128]*core.JsModuleData
+	local seen: [128]*core.JsModuleData
+	local g: _ModGatherCtx
+	g.out = &alist[0]
+	g.out_len = 0
+	g.out_cap = 128
+	g.seen = &seen[0]
+	g.seen_len = 0
+	g.seen_cap = 128
+	g.include_eval = 1
+	g.pad = 0
+	_mod_gather_async_deps(md, &g)
+	for i in 0 ..< (g.out_len as u64) do
+		local ad = alist[i]
+		local wdep = ad
+		if (ad.cycle_root as u64) ~= 0 then wdep = ad.cycle_root end
+		if ad.status == core.MOD_ERRORED then
+			bcoll.promise_reject_obj(vm, prom, ad.eval_err)
+			core.gc_root_restore(vm, mark)
+			return
+		end
+		if wdep.status == core.MOD_ERRORED then
+			bcoll.promise_reject_obj(vm, prom, wdep.eval_err)
+			core.gc_root_restore(vm, mark)
+			return
+		end
+		if wdep.status == core.MOD_EVALUATING and (wdep.eval_prom as u64) ~= 0 then
+			local on_ok = obj.fn_new_native(vm, NAT_MOD_DEFER_STEP, "", 1, false)
+			local on_err = obj.fn_new_native(vm, NAT_MOD_DYN_ERR, "", 1, false)
+			if (on_ok as u64) ~= 0 and (on_err as u64) ~= 0 then
+				local ok_fd = on_ok.aux_ptr as *core.JsFuncData
+				ok_fd.home_obj = prom
+				ok_fd.native_aux = md as u64
+				local err_fd = on_err.aux_ptr as *core.JsFuncData
+				err_fd.home_obj = prom
+				core.gc_root_push_obj(vm, on_ok)
+				core.gc_root_push_obj(vm, on_err)
+				bcoll.promise_then_internal(vm, wdep.eval_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
+			end
+			core.gc_root_restore(vm, mark)
+			return
+		end
+	end
+	local ns = _mod_get_namespace_phase(vm, md, true)
+	if (ns as u64) == 0 then
+		local exc = core.vm_clear_exception(vm)
+		bcoll.promise_reject_obj(vm, prom, exc)
+	else
+		bcoll.promise_resolve_obj(vm, prom, core.val_from_obj(ns))
+	end
+	core.gc_root_restore(vm, mark)
+end
+
+function _finish_dynamic_import(vm: *core.VmState, prom: *core.JsObject, canon: *core.JsString, mod_type_and_phase: u32)
+	local mod_type = mod_type_and_phase & 0xFF
+	local phase = (mod_type_and_phase >> 8) & 0xFF
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, prom)
 	core.gc_root_push_str(vm, canon)
@@ -4205,6 +4536,18 @@ function _finish_dynamic_import(vm: *core.VmState, prom: *core.JsObject, canon: 
 	end
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
 
+	if phase == core.IMPORT_PHASE_SOURCE then
+		if (md.source_obj as u64) == 0 then
+			obj.throw_syntax_error(vm, "Module does not have a source phase representation")
+			local exc = core.vm_clear_exception(vm)
+			bcoll.promise_reject_obj(vm, prom, exc)
+		else
+			bcoll.promise_resolve_obj(vm, prom, core.val_from_obj(md.source_obj))
+		end
+		core.gc_root_restore(vm, mark)
+		return
+	end
+
 	if not _mod_link(vm, md) then
 		if _fuel_exceeded(vm) or vm.oom_flag ~= 0 then
 			core.gc_root_restore(vm, mark)
@@ -4212,6 +4555,31 @@ function _finish_dynamic_import(vm: *core.VmState, prom: *core.JsObject, canon: 
 		end
 		local exc = core.vm_clear_exception(vm)
 		bcoll.promise_reject_obj(vm, prom, exc)
+		core.gc_root_restore(vm, mark)
+		return
+	end
+
+	if phase == core.IMPORT_PHASE_DEFER then
+		// Evaluate ONLY GatherAsynchronousTransitiveDependencies(md), then resolve with deferred namespace!
+		local alist: [128]*core.JsModuleData
+		local seen: [128]*core.JsModuleData
+		local g: _ModGatherCtx
+		g.out = &alist[0]
+		g.out_len = 0
+		g.out_cap = 128
+		g.seen = &seen[0]
+		g.seen_len = 0
+		g.seen_cap = 128
+		g.include_eval = 0
+		g.pad = 0
+		_mod_gather_async_deps(md, &g)
+		for i in 0 ..< (g.out_len as u64) do
+			local ad = alist[i]
+			if ad.status == core.MOD_LINKED then
+				local _ = _mod_evaluate(vm, ad)
+			end
+		end
+		_mod_defer_dyn_continue(vm, md, prom)
 		core.gc_root_restore(vm, mark)
 		return
 	end
@@ -4259,7 +4627,7 @@ function _finish_dynamic_import(vm: *core.VmState, prom: *core.JsObject, canon: 
 	core.gc_root_restore(vm, mark)
 end
 
-function _exec_dynamic_import(vm: *core.VmState, fr: *core.JsCallFrame, spec_v: u64, opts_v: u64): (u64, bool)
+function _exec_dynamic_import(vm: *core.VmState, fr: *core.JsCallFrame, spec_v: u64, opts_v: u64, phase: u32): (u64, bool)
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, spec_v)
 	core.gc_root_push(vm, opts_v)
@@ -4432,11 +4800,18 @@ function _exec_dynamic_import(vm: *core.VmState, fr: *core.JsCallFrame, spec_v: 
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION, false
 	end
-	(run_fn.aux_ptr as *core.JsFuncData).native_aux = mod_type as u64
+	(run_fn.aux_ptr as *core.JsFuncData).native_aux = (mod_type | (phase << 8)) as u64
 	core.gc_root_push_obj(vm, run_fn)
 	core.vm_enqueue_job(vm, core.val_from_obj(run_fn), core.VAL_UNDEFINED, core.val_from_obj(prom), core.val_from_str(canon), 2)
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(prom), true
+end
+
+function _op_dynamic_import(vm: *core.VmState, fr: *core.JsCallFrame, phase: u32): (u64, bool)
+	local opts_v = _pop(vm)
+	local spec_v = _pop(vm)
+	local r, ok = _exec_dynamic_import(vm, fr, spec_v, opts_v, phase)
+	return r, ok
 end
 
 export function vm_eval_trampoline(vm: *core.VmState, desc: *core.EvalDesc): u64
@@ -4517,6 +4892,9 @@ function _validate_eval_priv_names(pr: *core.JsProto, env: *core.JsEnv, parent_p
 end
 
 function _vm_eval_trampoline_impl(vm: *core.VmState, desc: *core.EvalDesc): u64
+	if desc.is_mod == 0xFE then
+		return _mod_eval_sync(vm, desc.src_ptr as *core.JsModuleData)
+	end
 	local proto, ok = comp.compile_source(vm, desc.src_ptr, desc.src_len, desc.strict, desc.is_mod)
 	if not ok then
 		return obj.throw_syntax_error(vm, "SyntaxError in eval")
@@ -7635,9 +8013,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 			_push(vm, ns)
 		elseif op == comp.OP_DYNAMIC_IMPORT then
-			local opts_v = _pop(vm)
-			local spec_v = _pop(vm)
-			local di_v, di_ok = _exec_dynamic_import(vm, fr, spec_v, opts_v)
+			fr.pc += 1
+			local di_v, di_ok = _op_dynamic_import(vm, fr, code[(fr.pc - 1) as u64] as u32)
 			if not di_ok then
 				exc_hit = true
 			else

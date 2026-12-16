@@ -183,7 +183,7 @@ export const OP_CLASS_DEF_METHOD:  u8 = 144 // obj, key, val -> obj (ATTR_WC)
 export const OP_CLASS_DEF_GET:     u8 = 145 // obj, key, fn -> obj (ATTR_C)
 export const OP_CLASS_DEF_SET:     u8 = 146 // obj, key, fn -> obj (ATTR_C)
 export const OP_SET_FN_NAME:       u8 = 147 // u32 name_const: peeks fn, sets own "name" if empty
-export const OP_DYNAMIC_IMPORT:    u8 = 148 // spec_val -> promise
+export const OP_DYNAMIC_IMPORT:    u8 = 148 // u8 phase: spec_val, opts_val -> promise
 export const OP_GEN_INIT_DONE:     u8 = 149 // suspends generator right after parameter evaluation (GEN_SUSPENDED_START)
 export const OP_TO_PROP_KEY:       u8 = 150 // val -> ToPropertyKey(val) (computed key before value eval)
 export const OP_RESOLVE_WITH_REF:  u8 = 151 // u32 name_const -> with_obj_or_null, cur_val
@@ -4383,6 +4383,7 @@ function _compile_expr(cs: *CompState, id: u32)
 			_emit_u8(cs, OP_UNDEF)
 		end
 		_emit_u8(cs, OP_DYNAMIC_IMPORT)
+		_emit_u8(cs, nd.op as u8)
 	else
 		_emit_u8(cs, OP_UNDEF)
 	end
@@ -5455,7 +5456,7 @@ function _mod_push_local_exp(vm: *core.VmState, md: *core.JsModuleData, exp_name
 	return true
 end
 
-function _mod_push_ind_exp(vm: *core.VmState, md: *core.JsModuleData, exp_name: *core.JsString, mod_spec: *core.JsString, imp_name: *core.JsString, mod_type: u32): bool
+function _mod_push_ind_exp(vm: *core.VmState, md: *core.JsModuleData, exp_name: *core.JsString, mod_spec: *core.JsString, imp_name: *core.JsString, type_and_phase: u32): bool
 	if md.ind_exp_len >= md.ind_exp_cap then
 		local ncap: u32 = 8
 		if md.ind_exp_cap > 0 then ncap = md.ind_exp_cap * 2 end
@@ -5468,8 +5469,8 @@ function _mod_push_ind_exp(vm: *core.VmState, md: *core.JsModuleData, exp_name: 
 	md.ind_exps[i].exp_name = exp_name
 	md.ind_exps[i].mod_spec = mod_spec
 	md.ind_exps[i].imp_name = imp_name
-	md.ind_exps[i].mod_type = mod_type
-	md.ind_exps[i].pad = 0
+	md.ind_exps[i].mod_type = type_and_phase & 0xFF
+	md.ind_exps[i].phase = (type_and_phase >> 8) & 0xFF
 	md.ind_exp_len += 1
 	return true
 end
@@ -5491,7 +5492,7 @@ function _mod_push_star_exp(vm: *core.VmState, md: *core.JsModuleData, mod_spec:
 	return true
 end
 
-function _mod_push_import(vm: *core.VmState, md: *core.JsModuleData, loc_name: *core.JsString, mod_spec: *core.JsString, imp_name: *core.JsString, mod_type: u32): bool
+function _mod_push_import(vm: *core.VmState, md: *core.JsModuleData, loc_name: *core.JsString, mod_spec: *core.JsString, imp_name: *core.JsString, type_and_phase: u32): bool
 	if md.import_len >= md.import_cap then
 		local ncap: u32 = 8
 		if md.import_cap > 0 then ncap = md.import_cap * 2 end
@@ -5504,8 +5505,8 @@ function _mod_push_import(vm: *core.VmState, md: *core.JsModuleData, loc_name: *
 	md.imports[i].loc_name = loc_name
 	md.imports[i].mod_spec = mod_spec
 	md.imports[i].imp_name = imp_name
-	md.imports[i].mod_type = mod_type
-	md.imports[i].pad = 0
+	md.imports[i].mod_type = type_and_phase & 0xFF
+	md.imports[i].phase = (type_and_phase >> 8) & 0xFF
 	md.import_len += 1
 	return true
 end
@@ -5769,6 +5770,10 @@ function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: 
 					local sp = par.ast_node(arena, par.ast_item(arena, nd.a + (j as u32)))
 					if sp.op == par.IMP_NS then
 						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, 0 as *core.JsString, nd.flags) then return false end
+					elseif sp.op == par.IMP_DEFER_NS then
+						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, 0 as *core.JsString, nd.flags | (core.IMPORT_PHASE_DEFER << 8)) then return false end
+					elseif sp.op == par.IMP_SOURCE then
+						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, 0 as *core.JsString, nd.flags | (core.IMPORT_PHASE_SOURCE << 8)) then return false end
 					elseif sp.op == par.IMP_DEFAULT then
 						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, core.str_intern_cstr(vm, "default"), nd.flags) then return false end
 					else
@@ -5843,12 +5848,12 @@ function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: 
 					local ename = sp.num_val as *core.JsString
 					local lname = sp.str_val
 					if _mod_has_dup_export(md, ename) then return false end
-					// Check if lname is an import binding (named, default, OR namespace `* as ns`) -> IndirectExportEntry
+					// Check if lname is an import binding (named, default, namespace, defer-ns, or source) -> IndirectExportEntry
 					local matched_imp = false
 					for m in 0 ..< (md.import_len as u64) do
 						local il = md.imports[m].loc_name
 						if (il as u64) ~= 0 and (il == lname or core.str_eq(il, lname)) then
-							if not _mod_push_ind_exp(vm, md, ename, md.imports[m].mod_spec, md.imports[m].imp_name, md.imports[m].mod_type) then return false end
+							if not _mod_push_ind_exp(vm, md, ename, md.imports[m].mod_spec, md.imports[m].imp_name, md.imports[m].mod_type | (md.imports[m].phase << 8)) then return false end
 							matched_imp = true
 							break
 						end

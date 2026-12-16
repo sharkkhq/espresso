@@ -77,6 +77,8 @@ export const NAT_SYM_P_VAL_OF:        u32 = 64
 export const NAT_SYM_P_DESC:          u32 = 65
 export const NAT_NOOP:                u32 = 66
 export const NAT_OBJ_P_TO_LOCALE_STR: u32 = 67
+export const NAT_ABS_MOD_SRC_CTOR:    u32 = 68
+export const NAT_ABS_MOD_SRC_TAG:     u32 = 69
 
 export const NAT_ERR_CTOR:            u32 = 70
 export const NAT_ERR_TYPE_CTOR:       u32 = 71
@@ -927,6 +929,28 @@ export function init_builtin_core(vm: *core.VmState)
 			_add_method(vm, sr_proto, "importValue", NAT_SHADOW_REALM_IMPORT, 2)
 			obj.obj_define_data(vm, sr_proto, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "ShadowRealm")), core.ATTR_C)
 			obj.obj_define_cstr(vm, g, "ShadowRealm", core.val_from_obj(sr_ctor), core.ATTR_WC)
+		end
+	end
+
+	// ---- %AbstractModuleSource% & %AbstractModuleSource%.prototype (ES2026 source-phase-imports, intrinsic only) ----
+	if (vm.cur_realm as u64) ~= 0 then
+		local ams_proto = obj.obj_new(vm, vm.obj_proto)
+		if (ams_proto as u64) ~= 0 then
+			core.gc_root_push_obj(vm, ams_proto)
+			local ams_ctor = obj.fn_new_native(vm, NAT_ABS_MOD_SRC_CTOR, "AbstractModuleSource", 0, true)
+			if (ams_ctor as u64) ~= 0 then
+				core.gc_root_push_obj(vm, ams_ctor)
+				obj.obj_define_cstr(vm, ams_ctor, "prototype", core.val_from_obj(ams_proto), 0)
+				obj.obj_define_cstr(vm, ams_proto, "constructor", core.val_from_obj(ams_ctor), core.ATTR_WC)
+				local ams_tag_get = obj.fn_new_native(vm, NAT_ABS_MOD_SRC_TAG, "get [Symbol.toStringTag]", 0, false)
+				if (ams_tag_get as u64) ~= 0 then
+					core.gc_root_push_obj(vm, ams_tag_get)
+					local ams_pack: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_SET | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+					local _, _ = obj.obj_define_own_prop(vm, ams_proto, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_obj(ams_tag_get), core.VAL_UNDEFINED, ams_pack)
+				end
+				vm.cur_realm.abs_mod_src_proto = ams_proto
+				vm.cur_realm.abs_mod_src_ctor = ams_ctor
+			end
 		end
 	end
 
@@ -2296,6 +2320,17 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 	elseif nid == NAT_T262_GC then
 		core.gc_collect(vm)
 		return core.VAL_UNDEFINED
+	elseif nid == NAT_ABS_MOD_SRC_CTOR then
+		return obj.throw_type_error(vm, "AbstractModuleSource cannot be constructed")
+	elseif nid == NAT_ABS_MOD_SRC_TAG then
+		if not core.val_is_obj(this_val) then
+			return core.VAL_UNDEFINED
+		end
+		local o = core.val_as_obj(this_val)
+		if o.gc.aux ~= core.CLS_MOD_SOURCE then
+			return core.VAL_UNDEFINED
+		end
+		return o.aux_val
 	end
 
 	return core.VAL_UNDEFINED
@@ -2330,6 +2365,9 @@ export function install_test262(vm: *core.VmState)
 			_add_method(vm, agent_o, "monotonicNow", NAT_T262_AGENT_MONO_NOW, 0)
 			_add_method(vm, agent_o, "leaving", NAT_T262_AGENT_LEAVING, 0)
 			obj.obj_define_cstr(vm, t262, "agent", core.val_from_obj(agent_o), core.ATTR_WEC)
+		end
+		if (vm.cur_realm as u64) ~= 0 and (vm.cur_realm.abs_mod_src_ctor as u64) ~= 0 then
+			obj.obj_define_cstr(vm, t262, "AbstractModuleSource", core.val_from_obj(vm.cur_realm.abs_mod_src_ctor), core.ATTR_WEC)
 		end
 		obj.obj_define_cstr(vm, vm.global_obj, "$262", core.val_from_obj(t262), core.ATTR_WC)
 	end

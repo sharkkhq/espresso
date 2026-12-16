@@ -331,7 +331,8 @@ function _opcode_len(op: u8): u32
 	if op == 139 then return 2 end         // 139: PRIV_DEF (u8)
 	if op <= 146 then return 1 end         // 140..146: PRIV_GET..CLASS_DEF_SET
 	if op == 147 then return 5 end         // 147: SET_FN_NAME (u32)
-	if op <= 150 then return 1 end         // 148..150: DYNAMIC_IMPORT..TO_PROP_KEY
+	if op == 148 then return 2 end         // 148: DYNAMIC_IMPORT (u8 phase)
+	if op <= 150 then return 1 end         // 149..150: GEN_INIT_DONE, TO_PROP_KEY
 	if op == 151 then return 5 end         // 151: RESOLVE_WITH_REF (u32)
 	if op == 152 then return 6 end         // 152: SET_WITH_REF (u32, u8)
 	if op <= 154 then return 1 end         // 153..154: ASYNC_ITER_CLOSE_ABRUPT, TO_NUMERIC

@@ -131,6 +131,8 @@ export const CM_PRIVATE:          u32 = 4
 export const IMP_DEFAULT:         u32 = 0
 export const IMP_NS:              u32 = 1
 export const IMP_NAMED:           u32 = 2
+export const IMP_DEFER_NS:        u32 = 3
+export const IMP_SOURCE:          u32 = 4
 
 export const EXP_NAMED:           u32 = 0
 export const EXP_DEFAULT:         u32 = 1
@@ -1889,6 +1891,7 @@ function _parse_primary_inner(p: *Parser): u32
 
 	if k == lex.TOK_KW_IMPORT then
 		_next(p, false)
+		local imp_phase: u32 = core.IMPORT_PHASE_EVAL
 		if p.cur.kind == lex.TOK_DOT then
 			_next(p, false)
 			if _is_ctx_kw(p, "meta", 4) then
@@ -1902,9 +1905,24 @@ function _parse_primary_inner(p: *Parser): u32
 					p.arena.nodes[id as u64].op = META_IMPORT_META
 				end
 				return id
+			elseif _is_ctx_kw(p, "defer", 5) then
+				imp_phase = core.IMPORT_PHASE_DEFER
+				_next(p, false)
+				if p.cur.kind ~= lex.TOK_LPAREN then
+					_err(p, "Expected '(' after 'import.defer'")
+					return 0
+				end
+			elseif _is_ctx_kw(p, "source", 6) then
+				imp_phase = core.IMPORT_PHASE_SOURCE
+				_next(p, false)
+				if p.cur.kind ~= lex.TOK_LPAREN then
+					_err(p, "Expected '(' after 'import.source'")
+					return 0
+				end
+			else
+				_err(p, "Expected 'meta', 'defer', or 'source' after 'import.'")
+				return 0
 			end
-			_err(p, "Expected 'meta' after 'import.'")
-			return 0
 		end
 		if p.cur.kind == lex.TOK_LPAREN then
 			_next(p, true)
@@ -1925,6 +1943,7 @@ function _parse_primary_inner(p: *Parser): u32
 			_expect(p, lex.TOK_RPAREN, false)
 			local id = _alloc_node(p, AST_IMPORT_CALL, line)
 			if id ~= 0 then
+				p.arena.nodes[id as u64].op = imp_phase
 				p.arena.nodes[id as u64].a = arg
 				p.arena.nodes[id as u64].b = opt_arg
 			end
@@ -2117,6 +2136,10 @@ function _parse_new_expr(p: *Parser): u32
 		callee = _parse_new_expr(p)
 	else
 		local prim = _parse_primary(p)
+		if prim ~= 0 and p.arena.nodes[prim as u64].kind == AST_IMPORT_CALL and (p.arena.nodes[prim as u64].flags & EXPR_PAREN) == 0 then
+			_err(p, "Cannot use 'new' with import()")
+			return 0
+		end
 		callee = _parse_member_suffix(p, prim, false)
 	end
 	local astart: u32 = 0
@@ -3068,9 +3091,65 @@ function _parse_import_decl(p: *Parser): u32
 	end
 
 	local base = p.scratch_len
+	local parsed_phase = false
+
+	// Deferred namespace import: `import defer * as ns from "..."`
+	if _is_ctx_kw(p, "defer", 5) then
+		local mk: ParserMark
+		_save(p, &mk)
+		_next(p, false)
+		if p.cur.kind == lex.TOK_STAR then
+			local sline = p.cur.line
+			_next(p, false)
+			if not _is_ctx_kw(p, "as", 2) then
+				_err(p, "Expected 'as' after '*'")
+				return 0
+			end
+			_next(p, true)
+			if not _is_binding_ident(p) then
+				_err(p, "Expected namespace binding identifier")
+				return 0
+			end
+			local spec_id = _alloc_node(p, AST_IMPORT_SPEC, sline)
+			if spec_id ~= 0 then
+				p.arena.nodes[spec_id as u64].op = IMP_DEFER_NS
+				p.arena.nodes[spec_id as u64].str_val = p.cur.str_val
+			end
+			_scratch_push(p, spec_id)
+			_next(p, false)
+			parsed_phase = true
+		else
+			_restore(p, &mk)
+		end
+	end
+
+	// Source-phase import: `import source ImportedBinding from "..."`
+	if not parsed_phase and _is_ctx_kw(p, "source", 6) then
+		local mk: ParserMark
+		_save(p, &mk)
+		_next(p, true)
+		if _is_binding_ident(p) then
+			local sline = p.cur.line
+			local bname = p.cur.str_val
+			_next(p, false)
+			if _is_ctx_kw(p, "from", 4) then
+				local spec_id = _alloc_node(p, AST_IMPORT_SPEC, sline)
+				if spec_id ~= 0 then
+					p.arena.nodes[spec_id as u64].op = IMP_SOURCE
+					p.arena.nodes[spec_id as u64].str_val = bname
+				end
+				_scratch_push(p, spec_id)
+				parsed_phase = true
+			else
+				_restore(p, &mk)
+			end
+		else
+			_restore(p, &mk)
+		end
+	end
 
 	// Optional default import: `import foo ...`
-	if _is_binding_ident(p) then
+	if not parsed_phase and _is_binding_ident(p) then
 		local spec_id = _alloc_node(p, AST_IMPORT_SPEC, p.cur.line)
 		if spec_id ~= 0 then
 			p.arena.nodes[spec_id as u64].op = IMP_DEFAULT
@@ -3084,7 +3163,7 @@ function _parse_import_decl(p: *Parser): u32
 	end
 
 	// Namespace import: `* as ns`
-	if p.cur.kind == lex.TOK_STAR then
+	if not parsed_phase and p.cur.kind == lex.TOK_STAR then
 		local sline = p.cur.line
 		_next(p, false)
 		if not _is_ctx_kw(p, "as", 2) then
@@ -3103,7 +3182,7 @@ function _parse_import_decl(p: *Parser): u32
 		end
 		_scratch_push(p, spec_id)
 		_next(p, false)
-	elseif p.cur.kind == lex.TOK_LBRACE then
+	elseif not parsed_phase and p.cur.kind == lex.TOK_LBRACE then
 		// Named imports: `{ a, b as c, "str" as d }`
 		_next(p, true)
 		while p.cur.kind ~= lex.TOK_RBRACE and p.cur.kind ~= lex.TOK_EOF and p.arena.err == 0 do

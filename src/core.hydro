@@ -99,6 +99,7 @@ export const OBJ_FLAG_INLINE_SLOTS:   u16 = 256
 export const OBJ_FLAG_TA_AUTO_LEN:    u16 = 512
 export const OBJ_FLAG_IMMUTABLE_PROTO: u16 = 1024
 export const OBJ_FLAG_IS_HTMLDDA:     u16 = 2048
+export const OBJ_FLAG_DEFER_NS:       u16 = 4096
 
 // ---- ArrayBuffer Flags (GcHeader.flags) ----
 export const AB_FLAG_RESIZABLE:       u16 = 1
@@ -171,6 +172,7 @@ export const CLS_INTL_DTFMT:     u32 = 50
 export const CLS_INTL_DURFMT:    u32 = 51
 export const CLS_INTL_LISTFMT:   u32 = 52
 export const CLS_INTL_RELTIME:   u32 = 53
+export const CLS_MOD_SOURCE:     u32 = 54
 
 // ---- Property Descriptor Attributes ----
 export const ATTR_WRITABLE:     u32 = 1
@@ -576,8 +578,10 @@ export struct JsRealm
 	intl_collator_ctor:    *JsObject
 	intl_numfmt_ctor:      *JsObject
 	intl_dtfmt_ctor:       *JsObject
+	abs_mod_src_proto:     *JsObject
+	abs_mod_src_ctor:      *JsObject
 end
-const assert(sizeof(JsRealm) == 720)
+const assert(sizeof(JsRealm) == 736)
 
 export struct JsFuncData
 	proto:       *JsProto
@@ -800,6 +804,10 @@ export const MOD_TYPE_BAD:   u32 = 2
 export const MOD_TYPE_TEXT:  u32 = 3
 export const MOD_TYPE_BYTES: u32 = 4
 
+export const IMPORT_PHASE_EVAL:   u32 = 0
+export const IMPORT_PHASE_DEFER:  u32 = 1
+export const IMPORT_PHASE_SOURCE: u32 = 2
+
 export struct ModLocalExp
 	exp_name: *JsString
 	loc_name: *JsString
@@ -811,7 +819,7 @@ export struct ModIndirectExp
 	mod_spec: *JsString
 	imp_name: *JsString // null => namespace (`export * as ns from ...`)
 	mod_type: u32
-	pad:      u32
+	phase:    u32
 end
 const assert(sizeof(ModIndirectExp) == 32)
 
@@ -820,7 +828,7 @@ export struct ModImportEntry
 	mod_spec: *JsString
 	imp_name: *JsString // null => namespace (`import * as ns from "..."`)
 	mod_type: u32
-	pad:      u32
+	phase:    u32
 end
 const assert(sizeof(ModImportEntry) == 32)
 
@@ -832,11 +840,13 @@ end
 const assert(sizeof(ModStarExp) == 16)
 
 export struct ModResolvedExp
-	exp_name:   *JsString
-	target_mod: *u8       // *JsModuleData
-	target_loc: *JsString // null => namespace object of target_mod
+	exp_name:     *JsString
+	target_mod:   *u8       // *JsModuleData
+	target_loc:   *JsString // null => namespace/source object of target_mod
+	target_phase: u32
+	pad:          u32
 end
-const assert(sizeof(ModResolvedExp) == 24)
+const assert(sizeof(ModResolvedExp) == 32)
 
 export struct JsModuleData
 	gc:             GcHeader
@@ -847,6 +857,8 @@ export struct JsModuleData
 	proto:          *JsProto
 	env:            *JsEnv
 	ns_obj:         *JsObject
+	defer_ns_obj:   *JsObject
+	source_obj:     *JsObject
 	meta_obj:       *JsObject
 	eval_err:       u64
 	eval_prom:      *JsObject
@@ -867,6 +879,7 @@ export struct JsModuleData
 	resolved_len:   u32
 	resolved_cap:   u32
 	req_mods:       **JsModuleData
+	req_mod_phases: *u8
 	req_mod_len:    u32
 	req_mod_cap:    u32
 	dfs_index:      i32
@@ -875,7 +888,7 @@ export struct JsModuleData
 	init_pc:        u32
 	realm:          *JsRealm
 end
-const assert(sizeof(JsModuleData) == 216)
+const assert(sizeof(JsModuleData) == 240)
 
 export struct JsCallFrame
 	func:          *JsObject
@@ -1847,6 +1860,8 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		_gc_mark_obj(vm, md.proto as *GcHeader)
 		_gc_mark_obj(vm, md.env as *GcHeader)
 		_gc_mark_obj(vm, md.ns_obj as *GcHeader)
+		_gc_mark_obj(vm, md.defer_ns_obj as *GcHeader)
+		_gc_mark_obj(vm, md.source_obj as *GcHeader)
 		_gc_mark_obj(vm, md.meta_obj as *GcHeader)
 		_gc_mark_val(vm, md.eval_err)
 		_gc_mark_obj(vm, md.eval_prom as *GcHeader)
@@ -1974,6 +1989,8 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		_gc_mark_obj(vm, rl.intl_collator_ctor as *GcHeader)
 		_gc_mark_obj(vm, rl.intl_numfmt_ctor as *GcHeader)
 		_gc_mark_obj(vm, rl.intl_dtfmt_ctor as *GcHeader)
+		_gc_mark_obj(vm, rl.abs_mod_src_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.abs_mod_src_ctor as *GcHeader)
 		return
 	end
 	if kind == GC_GENERATOR then
@@ -2599,6 +2616,7 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		raw_free(vm, md.imports as *u8)
 		raw_free(vm, md.resolved as *u8)
 		raw_free(vm, md.req_mods as *u8)
+		raw_free(vm, md.req_mod_phases)
 	elseif kind == GC_REGEXP then
 		local re = hdr as *_ReData
 		if (re.std_cache as u64) ~= 0 then
