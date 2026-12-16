@@ -95,6 +95,7 @@ export const OBJ_FLAG_IS_PROTO:       u16 = 32
 export const OBJ_FLAG_LAZY_FN_PROPS:  u16 = 64
 export const OBJ_FLAG_INLINE_AUX:     u16 = 128
 export const OBJ_FLAG_INLINE_SLOTS:   u16 = 256
+export const OBJ_FLAG_TA_AUTO_LEN:    u16 = 512
 
 export const INLINE_SLOTS: u32 = 8
 export const PIC_SLOT_INLINE: u16 = 0x4000
@@ -221,9 +222,10 @@ export const INTR_OBJ_TO_STRING:        u64 = 14
 export const INTR_CACHE_LEN:            u32 = 16
 
 // ---- Env Kind Flags ----
-export const ENV_FLAG_NFE:       u32 = 1
-export const ENV_FLAG_FUNC:      u32 = 2
-export const ENV_FLAG_EVAL_LEX:  u32 = 4
+export const ENV_FLAG_NFE:        u32 = 1
+export const ENV_FLAG_FUNC:       u32 = 2
+export const ENV_FLAG_EVAL_LEX:   u32 = 4
+export const ENV_FLAG_EVAL_PARAM: u32 = 8
 
 // ---- Allocator Constants ----
 const BLK_USED:      u64 = 1

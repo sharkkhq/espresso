@@ -78,6 +78,7 @@ export const NAT_MATH_TAN:        u32 = 163
 export const NAT_MATH_TANH:       u32 = 164
 export const NAT_MATH_TRUNC:      u32 = 165
 export const NAT_MATH_SUM_PRECISE: u32 = 166
+export const NAT_ATOMICS_PAUSE:   u32 = 167
 
 // ---- IEEE-754 f64 Bit Constants ----
 const F64_ABS_MASK:        u64 = 0x7FFFFFFFFFFFFFFF
@@ -880,7 +881,7 @@ function _math_round_bits(x: u64): u64
 end
 
 // ECMA-262 Math.pow(base, exp) with all special cases exact
-function _math_pow_bits(base: u64, exp: u64): u64
+export function math_pow_bits(base: u64, exp: u64): u64
 	if _f64_is_nan(exp) then
 		return core.VAL_NAN
 	end
@@ -951,10 +952,11 @@ function _math_pow_bits(base: u64, exp: u64): u64
 		return mag
 	end
 
-	// Exact integer exponent fast path (e.g. Math.pow(2, 53) == 9007199254740992)
-	local tr_e = rt.f64_trunc(exp)
-	if rt.f64_cmp_eq(tr_e, exp) and rt.f64_cmp_ge(exp, 0) and rt.f64_cmp_le(exp, 0x408FF80000000000) then
-		local ei = rt.f64_to_i64(exp) as u64
+	// Exact integer exponent fast path (e.g. Math.pow(2, 53) == 9007199254740992, 2**-3 == 0.125)
+	local aexp = exp & F64_ABS_MASK
+	local tr_e = rt.f64_trunc(aexp)
+	if rt.f64_cmp_eq(tr_e, aexp) and rt.f64_cmp_le(aexp, 0x408FF80000000000) then
+		local ei = rt.f64_to_i64(aexp) as u64
 		local res: u64 = 0x3FF0000000000000 // 1.0
 		local cur: u64 = base
 		while ei > 0 do
@@ -965,6 +967,9 @@ function _math_pow_bits(base: u64, exp: u64): u64
 			if ei > 0 then
 				cur = rt.f64_mul(cur, cur)
 			end
+		end
+		if eneg then
+			return rt.f64_div(core.VAL_ONE_F64, res)
 		end
 		return res
 	end
@@ -1350,6 +1355,12 @@ export function init_builtin_num(vm: *core.VmState)
 	_add_method(vm, math_obj, "sumPrecise", NAT_MATH_SUM_PRECISE, 1)
 
 	obj.obj_define_cstr(vm, g, "Math", core.val_from_obj(math_obj), core.ATTR_WC)
+
+	// Atomics global object (with Atomics.pause)
+	local atomics_obj = obj.obj_new(vm, vm.obj_proto)
+	obj.obj_define_data(vm, atomics_obj, sym_tag, core.val_from_str(core.str_intern_cstr(vm, "Atomics")), core.ATTR_C)
+	_add_method(vm, atomics_obj, "pause", NAT_ATOMICS_PAUSE, 0)
+	obj.obj_define_cstr(vm, g, "Atomics", core.val_from_obj(atomics_obj), core.ATTR_WC)
 
 	core.gc_root_restore(vm, mark)
 end
@@ -1800,7 +1811,20 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		if not ok_b then return core.VAL_EXCEPTION end
 		local ex, ok_e = obj.val_to_number_bits(vm, _arg(argv, argc, 1))
 		if not ok_e then return core.VAL_EXCEPTION end
-		return core.val_from_number_bits(_math_pow_bits(bx, ex))
+		return core.val_from_number_bits(math_pow_bits(bx, ex))
+
+	elseif nid == NAT_ATOMICS_PAUSE then
+		if argc > 0 and argv[0] ~= core.VAL_UNDEFINED then
+			local v = argv[0]
+			if not core.val_is_number(v) then
+				return obj.throw_type_error(vm, "Atomics.pause iterationNumber must be an integral Number or undefined")
+			end
+			local nb = core.val_as_f64_bits(v)
+			if not _f64_is_finite(nb) or not rt.f64_cmp_eq(rt.f64_trunc(nb), nb) then
+				return obj.throw_type_error(vm, "Atomics.pause iterationNumber must be an integral Number or undefined")
+			end
+		end
+		return core.VAL_UNDEFINED
 
 	elseif nid == NAT_MATH_ATAN2 then
 		local y, ok_y = obj.val_to_number_bits(vm, _arg(argv, argc, 0))

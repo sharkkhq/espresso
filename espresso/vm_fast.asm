@@ -116,6 +116,7 @@ JIT_THRESHOLD     = jit.JitState.threshold
 FD_PROTO          = core.JsFuncData.proto
 FD_ENV            = core.JsFuncData.env
 FD_BOUND_THIS     = core.JsFuncData.bound_this
+FD_BOUND_FN       = core.JsFuncData.bound_fn
 
 // JsObject field offsets
 OBJ_GC_FLAGS      = core.JsObject.gc + core.GcHeader.flags
@@ -1387,6 +1388,10 @@ vm_fast_run:
 			t1 = a0
 			t1 &= core.PROTO_ARROW
 			if t1 ~= 0 then
+				t1 = mem64[a3 + FD_BOUND_FN]
+				if t1 ~= 0 then
+					goto .op_22_slow
+				end
 				a2 = mem64[a3 + FD_BOUND_THIS]
 			else
 				t1 = a0

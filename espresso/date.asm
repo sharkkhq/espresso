@@ -1064,10 +1064,13 @@ make_time:
             invoke rt.f64_add
             t0 := r0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l14]
-            a1 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l14]
+            a1 := t0
+            a0 = mem64[stack + frame.e0]
             invoke rt.f64_add
             t0 := r0
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l11]
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke rt.f64_add
@@ -6491,10 +6494,10 @@ _hstr_2074:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=hydro path=date.hydro ver=1.0.0 blake3=552e2474b6b2499f6dc9c4390fc74c8fd266d91a7f427d2feb2517649276aa68
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=852e8c34732cecfac55977a426d9c249799efe8bafa226000c6261dc5cddc8ef
+// @hydro-input kind=hydro path=date.hydro ver=1.0.0 blake3=e5bba34062f1e4c8de6c03fa9fc9d3f1a052aaf0978062eeb8f8c800777d910d
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=c890ae560c291491322d91025a914bbdfdfdc1509f6e2a5dcba661b7bc1a6b30
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=fee68d17c26072aa698b2ef4b708e149e22d3440cb1e02bd4b09118b6fb6a9b4
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=d8a7a13a4ed5fc9aa598d3c83bfc06f7c743c5ad2525dbb0f47032fb133de44e
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=642ffb46ec0363e70d8115116ce812052ce47f543dde8ccaa5fd234da414908b
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace

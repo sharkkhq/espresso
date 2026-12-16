@@ -193,6 +193,12 @@ export const OP_TO_NUMERIC:        u8 = 154 // val -> ToNumeric(val) (for postfi
 export const OP_RESOLVE_REF_ONLY:  u8 = 155 // u32 name_const -> ref (with_obj / global_obj / TAG_INTERNAL env / undefined)
 export const OP_SET_FN_NAME_KEY:   u8 = 156 // u8 prefix (0=none,1="get ",2="set "): peeks key(-2), fn(-1), sets fn.name if empty
 export const OP_FREEZE_TEMPLATE:   u8 = 157 // u32 cache_const_idx: cooked_arr, raw_arr -> cached frozen template object
+export const OP_DIRECT_EVAL_SPREAD: u8 = 158 // u16 flags: this, callee, arg_arr -> res
+export const OP_GET_VAR_CALL:      u8 = 159 // u32 name_const -> this_val (with_obj or undef), callee
+export const OP_THROW_SUPER_DEL:   u8 = 160 // throws ReferenceError("Unsupported reference to 'super'")
+export const OP_GET_SUPER_BASE:    u8 = 161 // -> sup_base (checks this_val != UNINIT, throws TypeError if null)
+export const OP_SUPER_GET_WITH_BASE: u8 = 162 // sup_base, key -> val (uses fr.this_val as receiver)
+export const OP_SUPER_SET_WITH_BASE: u8 = 163 // u8 strict: sup_base, key, val -> val (uses fr.this_val as receiver)
 
 // ---- Variable Bind Flags ----
 export const BIND_CONST: u8 = 1
@@ -223,8 +229,10 @@ struct LoopCtx
 	has_iter:   u8
 	pad0:       u16
 	try_depth:  u32
+	label_node: u32
+	pad1:       u32
 end
-const assert(sizeof(LoopCtx) == 24)
+const assert(sizeof(LoopCtx) == 32)
 
 struct ScopeVar
 	name:     *core.JsString
@@ -260,7 +268,9 @@ struct CompState
 	with_depth:  u32
 	try_depth:   u32
 	fin_depth:   u32
-	cur_label:   *core.JsString
+	cur_label:      *core.JsString
+	cur_label_node: u32
+	pad_lbl:        u32
 
 	loops:       *LoopCtx
 	loop_len:    u32
@@ -303,6 +313,76 @@ struct OptChainCtx
 end
 
 region text
+
+export function opcode_len(op: u8): u32
+	if op <= 3 then return 1 end
+	if op <= 8 then return 5 end
+	if op <= 15 then return 1 end
+	if op <= 18 then return 5 end
+	if op <= 20 then return 13 end
+	if op == 21 then return 9 end
+	if op == 22 then return 5 end
+	if op <= 24 then return 1 end
+	if op == 25 then return 2 end
+	if op == 26 then return 7 end
+	if op == 27 then return 8 end
+	if op == 28 then return 7 end
+	if op == 29 then return 5 end
+	if op <= 44 then return 1 end
+	if op == 45 then return 5 end
+	if op <= 48 then return 1 end
+	if op == 49 then return 6 end
+	if op <= 51 then return 5 end
+	if op <= 53 then return 6 end
+	if op == 54 then return 1 end
+	if op <= 56 then return 5 end
+	if op == 57 then return 1 end
+	if op == 58 then return 5 end
+	if op <= 65 then return 1 end
+	if op == 66 then return 6 end
+	if op == 67 then return 2 end
+	if op == 68 then return 5 end
+	if op == 69 then return 9 end
+	if op == 70 then return 2 end
+	if op == 71 then return 5 end
+	if op == 72 then return 1 end
+	if op == 73 then return 6 end
+	if op == 74 then return 2 end
+	if op == 75 then return 5 end
+	if op <= 98 then return 1 end
+	if op <= 100 then return 5 end
+	if op == 101 then return 1 end
+	if op == 102 then return 5 end
+	if op == 103 then return 1 end
+	if op == 104 then return 5 end
+	if op == 105 then return 1 end
+	if op == 106 then return 7 end
+	if op <= 109 then return 1 end
+	if op == 110 then return 9 end
+	if op <= 121 then return 1 end
+	if op <= 125 then return 5 end
+	if op <= 130 then return 1 end
+	if op == 131 then return 9 end
+	if op <= 134 then return 1 end
+	if op == 135 then return 2 end
+	if op <= 137 then return 1 end
+	if op == 138 then return 5 end
+	if op == 139 then return 2 end
+	if op <= 146 then return 1 end
+	if op == 147 then return 5 end
+	if op <= 150 then return 1 end
+	if op == 151 then return 5 end
+	if op == 152 then return 6 end
+	if op <= 154 then return 1 end
+	if op == 155 then return 5 end
+	if op == 156 then return 2 end
+	if op == 157 then return 5 end
+	if op == 158 then return 3 end
+	if op == 159 then return 5 end
+	if op <= 162 then return 1 end
+	if op == 163 then return 2 end
+	return 0
+end
 
 // ============================================================================
 // 3. Bytecode & Constant Pool Emitters
@@ -874,6 +954,8 @@ function _loop_push(cs: *CompState, label: *core.JsString, is_switch: u8, has_it
 	cs.loops[idx as u64].is_switch = is_switch
 	cs.loops[idx as u64].has_iter = has_iter
 	cs.loops[idx as u64].try_depth = cs.try_depth
+	cs.loops[idx as u64].label_node = cs.cur_label_node
+	cs.cur_label_node = 0
 	cs.loop_len += 1
 	return idx
 end
@@ -1409,6 +1491,44 @@ end
 // ============================================================================
 // mode: 0 = assign to existing var (OP_SET_VAR), 1 = init lexical (OP_INIT_VAR)
 
+function _emit_member_target_pre(cs: *CompState, mnd: *par.AstNode)
+	if (mnd.flags & par.MEM_PRIVATE) ~= 0 then
+		_compile_expr(cs, mnd.a)
+		local kc = _add_str_const(cs, mnd.str_val)
+		_emit_get_var_env(cs, kc)
+	elseif (mnd.flags & par.MEM_COMPUTED) ~= 0 then
+		_compile_expr(cs, mnd.a)
+		_compile_expr(cs, mnd.b)
+	else
+		_compile_expr(cs, mnd.a)
+	end
+end
+
+function _emit_member_target_post(cs: *CompState, mnd: *par.AstNode)
+	if (mnd.flags & par.MEM_PRIVATE) ~= 0 then
+		_emit_u8(cs, OP_PRIV_SET)
+		_emit_u8(cs, OP_POP)
+	elseif (mnd.flags & par.MEM_COMPUTED) ~= 0 then
+		_emit_u8(cs, OP_SET_ELEM)
+		_emit_u8(cs, cs.strict as u8)
+		_emit_u8(cs, OP_POP)
+	else
+		local kc = _add_str_const(cs, mnd.str_val)
+		_emit_set_prop(cs, kc, cs.strict as u8)
+		_emit_u8(cs, OP_POP)
+	end
+end
+
+function _emit_pat_default_if_undef(cs: *CompState, def_expr_id: u32)
+	_emit_u8(cs, OP_DUP)
+	_emit_u8(cs, OP_UNDEF)
+	_emit_u8(cs, OP_SEQ)
+	local skip_def = _emit_jmp(cs, OP_JMP_FALSE)
+	_emit_u8(cs, OP_POP)
+	_compile_expr(cs, def_expr_id)
+	_patch_jmp_here(cs, skip_def)
+end
+
 function _compile_pat_assign(cs: *CompState, pat_id: u32, is_init: bool)
 	local nd = par.ast_node(cs.arena, pat_id)
 	local k = nd.kind
@@ -1466,6 +1586,18 @@ function _compile_pat_assign(cs: *CompState, pat_id: u32, is_init: bool)
 	end
 	if k == par.AST_MEMBER then
 		// Stack: val -> evaluate obj[, key], swap, set prop!
+		if (nd.flags & par.MEM_PRIVATE) ~= 0 then
+			_compile_expr(cs, nd.a)
+			local kc = _add_str_const(cs, nd.str_val)
+			_emit_get_var_env(cs, kc)
+			// start: val, obj, sym -> SWAP -> val, sym, obj -> ROT3 -> obj, val, sym -> SWAP -> obj, sym, val
+			_emit_u8(cs, OP_SWAP)
+			_emit_u8(cs, OP_ROT3)
+			_emit_u8(cs, OP_SWAP)
+			_emit_u8(cs, OP_PRIV_SET)
+			_emit_u8(cs, OP_POP)
+			return
+		end
 		if (nd.flags & par.MEM_COMPUTED) ~= 0 then
 			_compile_expr(cs, nd.a)
 			_compile_expr(cs, nd.b)
@@ -1493,34 +1625,94 @@ function _compile_pat_assign(cs: *CompState, pat_id: u32, is_init: bool)
 		return
 	end
 	if k == par.AST_ARRAY_PAT then
-		// Stack: rhs -> OP_GET_ITER -> iter
+		// Stack: rhs -> OP_GET_ITER -> rec; save rec in synthetic env slot & wrap in abrupt-close handler!
 		_emit_u8(cs, OP_GET_ITER)
+		cs.proto.flags |= core.PROTO_NEEDS_ENV
+		local it_name = _make_synth_name(cs.vm, "!it_", cs.proto.code_len as u64)
+		local it_kc = _add_str_const(cs, it_name)
+		_emit_u8(cs, OP_BIND_VAR)
+		_emit_u32(cs, it_kc)
+		_emit_u8(cs, 0)
+		_emit_u8(cs, OP_INIT_VAR)
+		_emit_u32(cs, it_kc)
+		local try_start = cs.proto.code_len
+		cs.try_depth += 1
 		for i in 0 ..< (nd.b as u64) do
 			local eid = par.ast_item(cs.arena, nd.a + (i as u32))
 			if eid == 0 then
 				// Hole: advance iterator once and discard
-				_emit_u8(cs, OP_ITER_NEXT) // iter, val, done
-				_emit_u8(cs, OP_POP)       // iter, val
-				_emit_u8(cs, OP_POP)       // iter
+				_emit_get_var_env(cs, it_kc)
+				_emit_u8(cs, OP_ITER_NEXT) // rec, val, done
+				_emit_u8(cs, OP_POP)       // rec, val
+				_emit_u8(cs, OP_POP)       // rec
+				_emit_u8(cs, OP_POP)       // (empty)
 			else
 				local end_nd = par.ast_node(cs.arena, eid)
 				if end_nd.kind == par.AST_REST_ELEM then
-					_emit_u8(cs, OP_ITER_REST) // iter, rest_arr
-					_compile_pat_assign(cs, end_nd.a, is_init)
+					local rtn = par.ast_node(cs.arena, end_nd.a)
+					if rtn.kind == par.AST_MEMBER then
+						_emit_member_target_pre(cs, rtn)
+						_emit_get_var_env(cs, it_kc)
+						_emit_u8(cs, OP_ITER_REST) // ..., rec, rest_arr
+						_emit_u8(cs, OP_SWAP)      // ..., rest_arr, rec
+						_emit_u8(cs, OP_POP)       // ..., rest_arr
+						_emit_member_target_post(cs, rtn)
+					else
+						_emit_get_var_env(cs, it_kc)
+						_emit_u8(cs, OP_ITER_REST) // rec, rest_arr
+						_emit_u8(cs, OP_SWAP)
+						_emit_u8(cs, OP_POP)
+						_compile_pat_assign(cs, end_nd.a, is_init)
+					end
 				else
-					_emit_u8(cs, OP_ITER_NEXT) // iter, val, done
-					_emit_u8(cs, OP_POP)       // iter, val (done=true yields undefined!)
-					_compile_pat_assign(cs, eid, is_init)
+					local has_def = (end_nd.kind == par.AST_ASSIGN_PAT)
+					local lhs_id = eid
+					local def_expr: u32 = 0
+					if has_def then
+						lhs_id = end_nd.a
+						def_expr = end_nd.b
+					end
+					local lnd = par.ast_node(cs.arena, lhs_id)
+					if lnd.kind == par.AST_MEMBER then
+						_emit_member_target_pre(cs, lnd)
+						_emit_get_var_env(cs, it_kc)
+						_emit_u8(cs, OP_ITER_NEXT) // ..., rec, val, done
+						_emit_u8(cs, OP_POP)       // ..., rec, val
+						_emit_u8(cs, OP_SWAP)      // ..., val, rec
+						_emit_u8(cs, OP_POP)       // ..., val
+						if has_def then _emit_pat_default_if_undef(cs, def_expr) end
+						_emit_member_target_post(cs, lnd)
+					else
+						_emit_get_var_env(cs, it_kc)
+						_emit_u8(cs, OP_ITER_NEXT) // rec, val, done
+						_emit_u8(cs, OP_POP)       // rec, val
+						_emit_u8(cs, OP_SWAP)      // val, rec
+						_emit_u8(cs, OP_POP)       // val
+						_compile_pat_assign(cs, eid, is_init)
+					end
 				end
 			end
 		end
+		local try_end = cs.proto.code_len
+		_emit_get_var_env(cs, it_kc)
 		_emit_u8(cs, OP_ITER_CLOSE)
+		local j_done = _emit_jmp(cs, OP_JMP)
+		local fin_pc = cs.proto.code_len
+		_emit_get_var_env(cs, it_kc)
+		_emit_u8(cs, OP_ITER_CLOSE_ABRUPT)
+		local fin_end = cs.proto.code_len
+		_emit_u8(cs, OP_FINALLY_END)
+		_patch_jmp_here(cs, j_done)
+		_add_handler(cs, try_start, try_end, 0, fin_pc, cs.env_depth)
+		_add_handler(cs, fin_pc, fin_end, 0, 0, cs.env_depth)
+		cs.try_depth -= 1
 		return
 	end
 	if k == par.AST_OBJ_PAT then
 		// Stack: rhs -> check not null/undefined
 		_emit_u8(cs, OP_CHECK_NOT_NULLISH)
 		local has_rest = false
+		local has_mem_target = false
 		local rest_id: u32 = 0
 		for i in 0 ..< (nd.b as u64) do
 			local pid = par.ast_item(cs.arena, nd.a + (i as u32))
@@ -1528,7 +1720,24 @@ function _compile_pat_assign(cs: *CompState, pat_id: u32, is_init: bool)
 			if pnd.kind == par.AST_REST_ELEM then
 				has_rest = true
 				rest_id = pnd.a
+			else
+				local tid = pnd.b
+				local tnd = par.ast_node(cs.arena, tid)
+				if tnd.kind == par.AST_ASSIGN_PAT then tnd = par.ast_node(cs.arena, tnd.a) end
+				if tnd.kind == par.AST_MEMBER or (not is_init and cs.with_depth > 0 and tnd.kind == par.AST_IDENT) then has_mem_target = true end
 			end
+		end
+		local ro_kc: u32 = 0
+		if has_mem_target then
+			cs.proto.flags |= core.PROTO_NEEDS_ENV
+			local ro_name = _make_synth_name(cs.vm, "!ro_", cs.proto.code_len as u64)
+			ro_kc = _add_str_const(cs, ro_name)
+			_emit_u8(cs, OP_BIND_VAR)
+			_emit_u32(cs, ro_kc)
+			_emit_u8(cs, 0)
+			_emit_u8(cs, OP_DUP)
+			_emit_u8(cs, OP_INIT_VAR)
+			_emit_u32(cs, ro_kc)
 		end
 		if has_rest then
 			// Keep excluded keys beneath rhs: k0, ..., kN-1, rhs
@@ -1537,21 +1746,55 @@ function _compile_pat_assign(cs: *CompState, pat_id: u32, is_init: bool)
 				local pid = par.ast_item(cs.arena, nd.a + (i as u32))
 				local pnd = par.ast_node(cs.arena, pid)
 				if pnd.kind ~= par.AST_REST_ELEM then
-					if (pnd.flags & par.PROP_COMPUTED) ~= 0 or (pnd.str_val as u64) == 0 then
-						_compile_expr(cs, pnd.a) // ..., rhs, key
-						_emit_u8(cs, OP_SWAP)    // ..., key, rhs
-						_emit_u8(cs, OP_DUP2)    // ..., key, rhs, key, rhs
-						_emit_u8(cs, OP_SWAP)    // ..., key, rhs, rhs, key
-						_emit_u8(cs, OP_GET_ELEM) // ..., key, rhs, val
+					local is_comp = (pnd.flags & par.PROP_COMPUTED) ~= 0 or (pnd.str_val as u64) == 0
+					local tnd_raw = par.ast_node(cs.arena, pnd.b)
+					local has_def = (tnd_raw.kind == par.AST_ASSIGN_PAT)
+					local lnd = tnd_raw
+					if has_def then lnd = par.ast_node(cs.arena, tnd_raw.a) end
+					if lnd.kind == par.AST_MEMBER then
+						local sk_kc: u32 = 0
+						if is_comp then
+							_compile_expr(cs, pnd.a)
+							_emit_u8(cs, OP_TO_PROP_KEY)
+							local sk_name = _make_synth_name(cs.vm, "!sk_", cs.proto.code_len as u64)
+							sk_kc = _add_str_const(cs, sk_name)
+							_emit_u8(cs, OP_BIND_VAR); _emit_u32(cs, sk_kc); _emit_u8(cs, 0)
+							_emit_u8(cs, OP_DUP)
+							_emit_u8(cs, OP_INIT_VAR); _emit_u32(cs, sk_kc)
+							_emit_u8(cs, OP_SWAP) // ..., key, rhs
+						else
+							local kc = _add_str_const(cs, pnd.str_val)
+							_emit_u8(cs, OP_CONST); _emit_u32(cs, kc)
+							_emit_u8(cs, OP_SWAP) // ..., key, rhs
+						end
+						_emit_member_target_pre(cs, lnd)
+						_emit_get_var_env(cs, ro_kc)
+						if is_comp then
+							_emit_get_var_env(cs, sk_kc)
+							_emit_u8(cs, OP_GET_ELEM)
+						else
+							_emit_get_prop(cs, _add_str_const(cs, pnd.str_val))
+						end
+						if has_def then _emit_pat_default_if_undef(cs, tnd_raw.b) end
+						_emit_member_target_post(cs, lnd)
 					else
-						local kc = _add_str_const(cs, pnd.str_val)
-						_emit_u8(cs, OP_CONST)
-						_emit_u32(cs, kc)        // ..., rhs, key
-						_emit_u8(cs, OP_SWAP)    // ..., key, rhs
-						_emit_u8(cs, OP_DUP)     // ..., key, rhs, rhs
-						_emit_get_prop(cs, kc)   // ..., key, rhs, val
+						if is_comp then
+							_compile_expr(cs, pnd.a) // ..., rhs, key
+							_emit_u8(cs, OP_TO_PROP_KEY)
+							_emit_u8(cs, OP_SWAP)    // ..., key, rhs
+							_emit_u8(cs, OP_DUP2)    // ..., key, rhs, key, rhs
+							_emit_u8(cs, OP_SWAP)    // ..., key, rhs, rhs, key
+							_emit_u8(cs, OP_GET_ELEM) // ..., key, rhs, val
+						else
+							local kc = _add_str_const(cs, pnd.str_val)
+							_emit_u8(cs, OP_CONST)
+							_emit_u32(cs, kc)        // ..., rhs, key
+							_emit_u8(cs, OP_SWAP)    // ..., key, rhs
+							_emit_u8(cs, OP_DUP)     // ..., key, rhs, rhs
+							_emit_get_prop(cs, kc)   // ..., key, rhs, val
+						end
+						_compile_pat_assign(cs, pnd.b, is_init) // ..., key, rhs
 					end
-					_compile_pat_assign(cs, pnd.b, is_init) // ..., key, rhs
 					excl_count += 1
 				end
 			end
@@ -1562,15 +1805,57 @@ function _compile_pat_assign(cs: *CompState, pat_id: u32, is_init: bool)
 			for i in 0 ..< (nd.b as u64) do
 				local pid = par.ast_item(cs.arena, nd.a + (i as u32))
 				local pnd = par.ast_node(cs.arena, pid)
-				_emit_u8(cs, OP_DUP) // rhs, rhs
-				if (pnd.flags & par.PROP_COMPUTED) ~= 0 or (pnd.str_val as u64) == 0 then
-					_compile_expr(cs, pnd.a) // rhs, rhs, key
-					_emit_u8(cs, OP_GET_ELEM) // rhs, val
+				local is_comp = (pnd.flags & par.PROP_COMPUTED) ~= 0 or (pnd.str_val as u64) == 0
+				local tnd_raw = par.ast_node(cs.arena, pnd.b)
+				local has_def = (tnd_raw.kind == par.AST_ASSIGN_PAT)
+				local lnd = tnd_raw
+				if has_def then lnd = par.ast_node(cs.arena, tnd_raw.a) end
+				if lnd.kind == par.AST_MEMBER or (not is_init and cs.with_depth > 0 and lnd.kind == par.AST_IDENT) then
+					local sk_kc: u32 = 0
+					if is_comp then
+						_compile_expr(cs, pnd.a)
+						_emit_u8(cs, OP_TO_PROP_KEY)
+						local sk_name = _make_synth_name(cs.vm, "!sk_", cs.proto.code_len as u64)
+						sk_kc = _add_str_const(cs, sk_name)
+						_emit_u8(cs, OP_BIND_VAR); _emit_u32(cs, sk_kc); _emit_u8(cs, 0)
+						_emit_u8(cs, OP_INIT_VAR); _emit_u32(cs, sk_kc)
+					end
+					local id_kc: u32 = 0
+					if lnd.kind == par.AST_MEMBER then
+						_emit_member_target_pre(cs, lnd)
+					else
+						id_kc = _add_str_const(cs, lnd.str_val)
+						_emit_u8(cs, OP_RESOLVE_REF_ONLY)
+						_emit_u32(cs, id_kc)
+					end
+					_emit_get_var_env(cs, ro_kc)
+					if is_comp then
+						_emit_get_var_env(cs, sk_kc)
+						_emit_u8(cs, OP_GET_ELEM)
+					else
+						_emit_get_prop(cs, _add_str_const(cs, pnd.str_val))
+					end
+					if has_def then _emit_pat_default_if_undef(cs, tnd_raw.b) end
+					if lnd.kind == par.AST_MEMBER then
+						_emit_member_target_post(cs, lnd)
+					else
+						_emit_u8(cs, OP_SET_WITH_REF)
+						_emit_u32(cs, id_kc)
+						_emit_u8(cs, cs.strict as u8)
+						_emit_u8(cs, OP_POP)
+					end
 				else
-					local kc = _add_str_const(cs, pnd.str_val)
-					_emit_get_prop(cs, kc)
+					_emit_u8(cs, OP_DUP) // rhs, rhs
+					if is_comp then
+						_compile_expr(cs, pnd.a) // rhs, rhs, key
+						_emit_u8(cs, OP_TO_PROP_KEY)
+						_emit_u8(cs, OP_GET_ELEM) // rhs, val
+					else
+						local kc = _add_str_const(cs, pnd.str_val)
+						_emit_get_prop(cs, kc)
+					end
+					_compile_pat_assign(cs, pnd.b, is_init)
 				end
-				_compile_pat_assign(cs, pnd.b, is_init)
 			end
 			_emit_u8(cs, OP_POP)
 		end
@@ -1649,6 +1934,9 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 	sub.with_depth = cs.with_depth
 	sub.in_class = cs.in_class
 	sub.ctor_init_mode = ctor_init_mode
+	if nd.kind == par.AST_ARROW_FN and cs.ctor_init_mode == 2 then
+		sub.ctor_init_mode = 2
+	end
 	if (fproto.flags & core.PROTO_ARROW) == 0 then
 		sub.eval_ctx_flags = EVAL_CTX_NON_ARROW | EVAL_CTX_ALLOW_NEW_TARGET
 		if ctor_init_mode == 1 or ctor_init_mode == 3 then
@@ -1731,7 +2019,25 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 			if _pat_has_arguments(cs.arena, pid) then
 				has_arg_param = true
 			end
-			_hoist_pat_vars(&sub, pid, BIND_VAR | BIND_TDZ, 0, false)
+			local pnd = par.ast_node(cs.arena, pid)
+			local is_earlier_dupe = false
+			if (fproto.flags & core.PROTO_NON_SIMPLE) == 0 and pnd.kind == par.AST_IDENT then
+				for j in (i + 1) ..< (nd.b as u64) do
+					local jnd = par.ast_node(cs.arena, par.ast_item(cs.arena, nd.a + (j as u32)))
+					if jnd.kind == par.AST_IDENT and core.str_eq(jnd.str_val, pnd.str_val) then
+						is_earlier_dupe = true
+						break
+					end
+				end
+			end
+			if is_earlier_dupe then
+				local ec = _add_cstr_const(&sub, "")
+				_emit_u8(&sub, OP_BIND_VAR)
+				_emit_u32(&sub, ec)
+				_emit_u8(&sub, BIND_VAR)
+			else
+				_hoist_pat_vars(&sub, pid, BIND_VAR | BIND_TDZ, 0, false)
+			end
 		end
 		sub.eval_ctx_flags |= EVAL_CTX_IN_PARAM
 		if has_arg_param then
@@ -1941,7 +2247,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 			sub.proto = cproto
 			sub.strict = 1
 			if has_super ~= 0 then
-				cproto.flags |= core.PROTO_DERIVED_CTOR
+				cproto.flags |= core.PROTO_DERIVED_CTOR | core.PROTO_NEEDS_ENV
 				_emit_u8(&sub, OP_GET_REST_PARAMS)
 				_emit_u32(&sub, 0)
 				_emit_u8(&sub, OP_SUPER_CALL_SPREAD)
@@ -1959,7 +2265,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 		core.gc_root_push(cs.vm, core.TAG_INTERNAL | ((cproto as u64) & core.PTR_MASK))
 		cproto.flags |= core.PROTO_CLASS_CTOR
 		if has_super ~= 0 then
-			cproto.flags |= core.PROTO_DERIVED_CTOR
+			cproto.flags |= core.PROTO_DERIVED_CTOR | core.PROTO_NEEDS_ENV
 		end
 		if has_cls_name then
 			cproto.name = nd.str_val
@@ -2203,6 +2509,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 				sub.proto = blk_proto
 				sub.strict = 1
 				sub.eval_ctx_flags = EVAL_CTX_ALLOW_NEW_TARGET | EVAL_CTX_ALLOW_SUPER_PROP | EVAL_CTX_IN_FIELD_INIT
+				_hoist_vars_in_stmt(&sub, mnd.b)
 				_compile_stmt(&sub, mnd.b)
 				_emit_u8(&sub, OP_UNDEF)
 				_emit_u8(&sub, OP_RETURN)
@@ -2407,7 +2714,12 @@ function _compile_call_args_and_op(cs: *CompState, nd: *par.AstNode, is_direct_e
 				_compile_expr(cs, aid); _emit_u8(cs, OP_ARR_PUSH)
 			end
 		end
-		_emit_u8(cs, OP_CALL_SPREAD)
+		if is_direct_eval then
+			_emit_u8(cs, OP_DIRECT_EVAL_SPREAD)
+			_emit_u16(cs, (cs.strict as u16) | cs.eval_ctx_flags | EVAL_CTX_DIRECT)
+		else
+			_emit_u8(cs, OP_CALL_SPREAD)
+		end
 	else
 		for i in 0 ..< (nd.c as u64) do
 			_compile_expr(cs, par.ast_item(cs.arena, nd.b + (i as u32)))
@@ -2443,12 +2755,28 @@ function _compile_opt_chain(cs: *CompState, id: u32, ctx: *OptChainCtx)
 	if nd.kind == par.AST_CALL then
 		local cal_nd = par.ast_node(cs.arena, nd.a)
 		if cal_nd.kind == par.AST_MEMBER then
-			_compile_opt_chain(cs, cal_nd.a, ctx)
-			if (cal_nd.flags & par.MEM_OPTIONAL) ~= 0 then
-				_opt_add_jmp(cs, ctx, _emit_jmp(cs, OP_JMP_NULLISH))
+			local mbase = par.ast_node(cs.arena, cal_nd.a)
+			if mbase.kind == par.AST_SUPER then
+				_emit_u8(cs, OP_THIS)
+				if (cal_nd.flags & par.MEM_COMPUTED) ~= 0 then
+					_compile_expr(cs, cal_nd.b)
+					_emit_u8(cs, OP_GET_SUPER_BASE)
+					_emit_u8(cs, OP_SWAP)
+					_emit_u8(cs, OP_TO_PROP_KEY)
+					_emit_u8(cs, OP_SUPER_GET_WITH_BASE)
+				else
+					local kc = _add_str_const(cs, cal_nd.str_val)
+					_emit_u8(cs, OP_GET_SUPER_PROP)
+					_emit_u32(cs, kc)
+				end
+			else
+				_compile_opt_chain(cs, cal_nd.a, ctx)
+				if (cal_nd.flags & par.MEM_OPTIONAL) ~= 0 then
+					_opt_add_jmp(cs, ctx, _emit_jmp(cs, OP_JMP_NULLISH))
+				end
+				_emit_u8(cs, OP_DUP)
+				_emit_member_get(cs, cal_nd)
 			end
-			_emit_u8(cs, OP_DUP)
-			_emit_member_get(cs, cal_nd)
 		else
 			_compile_opt_chain(cs, nd.a, ctx)
 			_emit_u8(cs, OP_UNDEF)
@@ -2730,8 +3058,13 @@ function _compile_expr(cs: *CompState, id: u32)
 		local base_nd = par.ast_node(cs.arena, nd.a)
 		if base_nd.kind == par.AST_SUPER then
 			if (nd.flags & par.MEM_COMPUTED) ~= 0 then
+				_emit_u8(cs, OP_THIS)
+				_emit_u8(cs, OP_POP)
 				_compile_expr(cs, nd.b)
-				_emit_u8(cs, OP_GET_SUPER_ELEM)
+				_emit_u8(cs, OP_GET_SUPER_BASE)
+				_emit_u8(cs, OP_SWAP)
+				_emit_u8(cs, OP_TO_PROP_KEY)
+				_emit_u8(cs, OP_SUPER_GET_WITH_BASE)
 			else
 				local kc = _add_str_const(cs, nd.str_val)
 				_emit_u8(cs, OP_GET_SUPER_PROP)
@@ -2811,6 +3144,10 @@ function _compile_expr(cs: *CompState, id: u32)
 				_emit_u8(cs, OP_DUP)
 				_emit_member_get(cs, cal_nd)
 			end
+		elseif cal_nd.kind == par.AST_IDENT and cs.with_depth > 0 then
+			local kc = _add_str_const(cs, cal_nd.str_val)
+			_emit_u8(cs, OP_GET_VAR_CALL)
+			_emit_u32(cs, kc)
 		else
 			_emit_u8(cs, OP_UNDEF)
 			_compile_expr(cs, nd.a)
@@ -2895,16 +3232,27 @@ function _compile_expr(cs: *CompState, id: u32)
 					_patch_jmp_here(cs, done_j)
 					core.raw_free(cs.vm, ctx.jmps as *u8)
 				else
-					_compile_expr(cs, arg.a)
-					if (arg.flags & par.MEM_COMPUTED) ~= 0 then
-						_compile_expr(cs, arg.b)
-						_emit_u8(cs, OP_DEL_ELEM)
-						_emit_u8(cs, cs.strict as u8)
+					local dbase = par.ast_node(cs.arena, arg.a)
+					if dbase.kind == par.AST_SUPER then
+						_emit_u8(cs, OP_THIS)
+						_emit_u8(cs, OP_POP)
+						if (arg.flags & par.MEM_COMPUTED) ~= 0 then
+							_compile_expr(cs, arg.b)
+							_emit_u8(cs, OP_POP)
+						end
+						_emit_u8(cs, OP_THROW_SUPER_DEL)
 					else
-						local kc = _add_str_const(cs, arg.str_val)
-						_emit_u8(cs, OP_DEL_PROP)
-						_emit_u32(cs, kc)
-						_emit_u8(cs, cs.strict as u8)
+						_compile_expr(cs, arg.a)
+						if (arg.flags & par.MEM_COMPUTED) ~= 0 then
+							_compile_expr(cs, arg.b)
+							_emit_u8(cs, OP_DEL_ELEM)
+							_emit_u8(cs, cs.strict as u8)
+						else
+							local kc = _add_str_const(cs, arg.str_val)
+							_emit_u8(cs, OP_DEL_PROP)
+							_emit_u32(cs, kc)
+							_emit_u8(cs, cs.strict as u8)
+						end
 					end
 				end
 			elseif arg.kind == par.AST_IDENT then
@@ -2975,6 +3323,39 @@ function _compile_expr(cs: *CompState, id: u32)
 				end
 			end
 		elseif arg.kind == par.AST_MEMBER then
+			local ubase = par.ast_node(cs.arena, arg.a)
+			if ubase.kind == par.AST_SUPER then
+				_emit_u8(cs, OP_THIS)
+				_emit_u8(cs, OP_POP)
+				if (arg.flags & par.MEM_COMPUTED) ~= 0 then
+					_compile_expr(cs, arg.b)
+					_emit_u8(cs, OP_GET_SUPER_BASE)
+					_emit_u8(cs, OP_SWAP)
+					_emit_u8(cs, OP_TO_PROP_KEY)
+				else
+					_emit_u8(cs, OP_GET_SUPER_BASE)
+					local kc = _add_str_const(cs, arg.str_val)
+					_emit_u8(cs, OP_CONST)
+					_emit_u32(cs, kc)
+				end
+				// Stack: sup_base, key
+				_emit_u8(cs, OP_DUP2)
+				_emit_u8(cs, OP_SUPER_GET_WITH_BASE) // sup_base, key, old
+				if is_pre then
+					if is_inc then _emit_u8(cs, OP_INC) else _emit_u8(cs, OP_DEC) end
+					_emit_u8(cs, OP_SUPER_SET_WITH_BASE)
+					_emit_u8(cs, cs.strict as u8)
+				else
+					_emit_u8(cs, OP_TO_NUMERIC) // sup_base, key, old_num
+					_emit_u8(cs, OP_ROT3)       // old_num, sup_base, key
+					_emit_u8(cs, OP_OVER3)      // old_num, sup_base, key, old_num
+					if is_inc then _emit_u8(cs, OP_INC) else _emit_u8(cs, OP_DEC) end
+					_emit_u8(cs, OP_SUPER_SET_WITH_BASE)
+					_emit_u8(cs, cs.strict as u8) // old_num, new_num
+					_emit_u8(cs, OP_POP)          // old_num
+				end
+				return
+			end
 			_compile_expr(cs, arg.a)
 			if (arg.flags & par.MEM_PRIVATE) ~= 0 then
 				local kc = _add_str_const(cs, arg.str_val)
@@ -3096,7 +3477,11 @@ function _compile_expr(cs: *CompState, id: u32)
 			if lhs.kind == par.AST_IDENT then
 				local sl, ic = _svar_find(cs, lhs.str_val)
 				if sl >= 0 then
-					_compile_named_expr(cs, nd.b, lhs.str_val)
+					if (lhs.flags & par.EXPR_PAREN) == 0 then
+						_compile_named_expr(cs, nd.b, lhs.str_val)
+					else
+						_compile_expr(cs, nd.b)
+					end
 					if ic then
 						_emit_u8(cs, OP_THROW_CONST)
 					else
@@ -3107,7 +3492,11 @@ function _compile_expr(cs: *CompState, id: u32)
 					local kc = _add_str_const(cs, lhs.str_val)
 					_emit_u8(cs, OP_RESOLVE_REF_ONLY)
 					_emit_u32(cs, kc)
-					_compile_named_expr(cs, nd.b, lhs.str_val)
+					if (lhs.flags & par.EXPR_PAREN) == 0 then
+						_compile_named_expr(cs, nd.b, lhs.str_val)
+					else
+						_compile_expr(cs, nd.b)
+					end
 					if ic then
 						_emit_u8(cs, OP_SWAP)
 						_emit_u8(cs, OP_POP)
@@ -3121,16 +3510,25 @@ function _compile_expr(cs: *CompState, id: u32)
 			elseif lhs.kind == par.AST_MEMBER then
 				local mbase = par.ast_node(cs.arena, lhs.a)
 				if mbase.kind == par.AST_SUPER then
+					_emit_u8(cs, OP_THIS)
+					_emit_u8(cs, OP_POP)
 					if (lhs.flags & par.MEM_COMPUTED) ~= 0 then
 						_compile_expr(cs, lhs.b)
+						_emit_u8(cs, OP_GET_SUPER_BASE)
+						_emit_u8(cs, OP_SWAP)
 						_compile_expr(cs, nd.b)
-						_emit_u8(cs, OP_SET_SUPER_ELEM)
+						_emit_u8(cs, OP_SWAP)
+						_emit_u8(cs, OP_TO_PROP_KEY)
+						_emit_u8(cs, OP_SWAP)
+						_emit_u8(cs, OP_SUPER_SET_WITH_BASE)
 						_emit_u8(cs, cs.strict as u8)
 					else
-						_compile_expr(cs, nd.b)
+						_emit_u8(cs, OP_GET_SUPER_BASE)
 						local kc = _add_str_const(cs, lhs.str_val)
-						_emit_u8(cs, OP_SET_SUPER_PROP)
+						_emit_u8(cs, OP_CONST)
 						_emit_u32(cs, kc)
+						_compile_expr(cs, nd.b)
+						_emit_u8(cs, OP_SUPER_SET_WITH_BASE)
 						_emit_u8(cs, cs.strict as u8)
 					end
 				elseif (lhs.flags & par.MEM_PRIVATE) ~= 0 then
@@ -3298,6 +3696,29 @@ function _compile_expr(cs: *CompState, id: u32)
 					end
 				end
 			elseif lhs.kind == par.AST_MEMBER then
+				local cmbase = par.ast_node(cs.arena, lhs.a)
+				if cmbase.kind == par.AST_SUPER then
+					_emit_u8(cs, OP_THIS)
+					_emit_u8(cs, OP_POP)
+					if (lhs.flags & par.MEM_COMPUTED) ~= 0 then
+						_compile_expr(cs, lhs.b)
+						_emit_u8(cs, OP_GET_SUPER_BASE)
+						_emit_u8(cs, OP_SWAP)
+						_emit_u8(cs, OP_TO_PROP_KEY)
+					else
+						_emit_u8(cs, OP_GET_SUPER_BASE)
+						local kc = _add_str_const(cs, lhs.str_val)
+						_emit_u8(cs, OP_CONST)
+						_emit_u32(cs, kc)
+					end
+					_emit_u8(cs, OP_DUP2)
+					_emit_u8(cs, OP_SUPER_GET_WITH_BASE)
+					_compile_expr(cs, nd.b)
+					_emit_binary_op(cs, op)
+					_emit_u8(cs, OP_SUPER_SET_WITH_BASE)
+					_emit_u8(cs, cs.strict as u8)
+					return
+				end
 				_compile_expr(cs, lhs.a)
 				if (lhs.flags & par.MEM_PRIVATE) ~= 0 then
 					local kc = _add_str_const(cs, lhs.str_val)
@@ -3430,12 +3851,29 @@ function _compile_stmt(cs: *CompState, id: u32)
 			local dnd = par.ast_node(cs.arena, did)
 			if dnd.b ~= 0 then
 				local pnd = par.ast_node(cs.arena, dnd.a)
-				if pnd.kind == par.AST_IDENT then
-					_compile_named_expr(cs, dnd.b, pnd.str_val)
+				if not is_lex and cs.with_depth > 0 and pnd.kind == par.AST_IDENT then
+					local sl_w, _ = _svar_find(cs, pnd.str_val)
+					if sl_w < 0 then
+						local kc = _add_str_const(cs, pnd.str_val)
+						_emit_u8(cs, OP_RESOLVE_REF_ONLY)
+						_emit_u32(cs, kc)
+						_compile_named_expr(cs, dnd.b, pnd.str_val)
+						_emit_u8(cs, OP_SET_WITH_REF)
+						_emit_u32(cs, kc)
+						_emit_u8(cs, cs.strict as u8)
+						_emit_u8(cs, OP_POP)
+					else
+						_compile_named_expr(cs, dnd.b, pnd.str_val)
+						_compile_pat_assign(cs, dnd.a, is_lex)
+					end
 				else
-					_compile_expr(cs, dnd.b)
+					if pnd.kind == par.AST_IDENT then
+						_compile_named_expr(cs, dnd.b, pnd.str_val)
+					else
+						_compile_expr(cs, dnd.b)
+					end
+					_compile_pat_assign(cs, dnd.a, is_lex)
 				end
-				_compile_pat_assign(cs, dnd.a, is_lex)
 			elseif is_lex then
 				// `let x;` initializes TDZ slot to undefined!
 				_emit_u8(cs, OP_UNDEF)
@@ -3559,6 +3997,9 @@ function _compile_stmt(cs: *CompState, id: u32)
 				_hoist_pat_vars(cs, dnd.a, bf, is_c, for_needs_env)
 			end
 			_compile_stmt(cs, nd.a)
+			if for_needs_env and ind.op == par.DECL_LET then
+				_emit_u8(cs, OP_CLONE_ENV)
+			end
 		elseif nd.a ~= 0 then
 			local ind = par.ast_node(cs.arena, nd.a)
 			if ind.kind == par.AST_VAR_DECL then
@@ -3949,7 +4390,27 @@ function _compile_stmt(cs: *CompState, id: u32)
 		while li >= 0 do
 			local lc = &cs.loops[li as u64]
 			if (nd.str_val as u64) ~= 0 then
+				local matched = false
 				if (lc.label as u64) ~= 0 and core.str_eq(lc.label, nd.str_val) then
+					matched = true
+				elseif lc.label_node ~= 0 then
+					local ln = lc.label_node
+					while ln ~= 0 do
+						local lnd = par.ast_node(cs.arena, ln)
+						if lnd.kind ~= par.AST_LABELED then break end
+						if core.str_eq(lnd.str_val, nd.str_val) then
+							matched = true
+							break
+						end
+						ln = lnd.a
+					end
+				end
+				if matched then
+					if is_cont ~= 0 and lc.is_switch ~= 0 then
+						cs.err = 1
+						cs.err_msg = "illegal continue statement"
+						return
+					end
 					target = li as i32
 					break
 				end
@@ -4000,10 +4461,16 @@ function _compile_stmt(cs: *CompState, id: u32)
 		_emit_u8(cs, OP_POP_ENV)
 		return
 	elseif k == par.AST_LABELED then
-		local bnd = par.ast_node(cs.arena, nd.a)
-		if bnd.kind == par.AST_WHILE or bnd.kind == par.AST_DO_WHILE or bnd.kind == par.AST_FOR or bnd.kind == par.AST_FOR_IN or bnd.kind == par.AST_FOR_OF or bnd.kind == par.AST_SWITCH then
+		local inner_id = nd.a
+		local inner_nd = par.ast_node(cs.arena, inner_id)
+		while inner_nd.kind == par.AST_LABELED do
+			inner_id = inner_nd.a
+			inner_nd = par.ast_node(cs.arena, inner_id)
+		end
+		if inner_nd.kind == par.AST_WHILE or inner_nd.kind == par.AST_DO_WHILE or inner_nd.kind == par.AST_FOR or inner_nd.kind == par.AST_FOR_IN or inner_nd.kind == par.AST_FOR_OF or inner_nd.kind == par.AST_SWITCH then
 			cs.cur_label = nd.str_val
-			_compile_stmt(cs, nd.a)
+			cs.cur_label_node = id
+			_compile_stmt(cs, inner_id)
 		else
 			local lidx = _loop_push(cs, nd.str_val, 1, 0)
 			_compile_stmt(cs, nd.a)

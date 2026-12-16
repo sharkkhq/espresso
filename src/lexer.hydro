@@ -348,7 +348,7 @@ function _is_unicode_ident_start(cp: u32): bool
 		return _is_ascii_ident_start(cp as u8)
 	end
 	// Reject Unicode whitespace, line terminators, BOM, and surrogate code points
-	if cp == 0x00A0 or cp == 0xFEFF or cp == 0x1680 or cp == 0x2028 or cp == 0x2029 then
+	if cp == 0x00A0 or cp == 0xFEFF or cp == 0x1680 or cp == 0x180E or cp == 0x2028 or cp == 0x2029 then
 		return false
 	end
 	if cp == 0x202F or cp == 0x205F or cp == 0x3000 then

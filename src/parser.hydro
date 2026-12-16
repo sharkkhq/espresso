@@ -147,6 +147,7 @@ export const PROP_SHORTHAND:      u32 = 2
 // AST_MEMBER.flags
 export const MEM_COMPUTED:        u32 = 1
 export const MEM_OPTIONAL:        u32 = 2
+export const EXPR_PAREN:          u32 = 0x80000000
 export const MEM_PRIVATE:         u32 = 4
 
 // AST_CALL.flags
@@ -570,7 +571,7 @@ function _expr_to_pattern(p: *Parser, id: u32): bool
 	local nd = &arena.nodes[id as u64]
 	local k = nd.kind
 
-	if k == AST_IDENT or k == AST_MEMBER then
+	if k == AST_IDENT or k == AST_MEMBER or k == AST_ARRAY_PAT or k == AST_OBJ_PAT then
 		return true
 	end
 	if k == AST_ASSIGN_PAT then
@@ -1058,21 +1059,29 @@ function _parse_function(p: *Parser, kind: u32, is_async: u32, allow_anon: bool)
 		_next(p, true)
 	end
 
+	local old_async = p.in_async
+	local old_gen = p.in_gen
+	if kind == AST_FUNC_EXPR then
+		p.in_async = is_async
+		p.in_gen = is_gen
+	end
 	local name = 0 as *core.JsString
 	if _is_binding_ident(p) then
 		if p.strict ~= 0 and _is_eval_or_args(p.cur.str_val) then
+			p.in_async = old_async
+			p.in_gen = old_gen
 			_err(p, "Unexpected eval or arguments in strict mode")
 			return 0
 		end
 		name = p.cur.str_val
 		_next(p, false)
 	elseif not allow_anon then
+		p.in_async = old_async
+		p.in_gen = old_gen
 		_err(p, "Function declaration requires a name")
 		return 0
 	end
 
-	local old_async = p.in_async
-	local old_gen = p.in_gen
 	local old_in = p.allow_in
 	p.in_async = is_async
 	p.in_gen = is_gen
@@ -1277,7 +1286,7 @@ function _parse_class(p: *Parser, kind: u32, allow_anon: bool): u32
 					local mk: ParserMark
 					_save(p, &mk)
 					_next(p, true)
-					if not _is_member_terminator(p.cur.kind) then
+					if not _is_member_terminator(p.cur.kind) and p.cur.kind ~= lex.TOK_STAR then
 						mop = CM_GET
 					else
 						_restore(p, &mk)
@@ -1286,7 +1295,7 @@ function _parse_class(p: *Parser, kind: u32, allow_anon: bool): u32
 					local mk: ParserMark
 					_save(p, &mk)
 					_next(p, true)
-					if not _is_member_terminator(p.cur.kind) then
+					if not _is_member_terminator(p.cur.kind) and p.cur.kind ~= lex.TOK_STAR then
 						mop = CM_SET
 					else
 						_restore(p, &mk)
@@ -1797,6 +1806,9 @@ function _parse_primary_inner(p: *Parser): u32
 		local expr = _parse_expr(p)
 		p.allow_in = old_in
 		_expect(p, lex.TOK_RPAREN, false)
+		if expr ~= 0 then
+			p.arena.nodes[expr as u64].flags |= EXPR_PAREN
+		end
 		return expr
 	end
 

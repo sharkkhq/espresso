@@ -1518,6 +1518,10 @@ _is_unicode_ident_start:
             if r_s0 == t0 then
                 goto .L16
             end
+            t0 = 6158
+            if r_s0 == t0 then
+                goto .L16
+            end
             t0 = 8232
             if r_s0 == t0 then
                 goto .L16
@@ -2399,7 +2403,7 @@ _lookup_keyword:
             if r_s1 == 98 then
         // @loc lexer.hydro:518
             a0 := r_s0
-            addr.near @t0, _hstr_1817
+            addr.near @t0, _hstr_1821
             a1 := t0
             a2 = 5
             invoke core.str_eq_ascii
@@ -2414,7 +2418,7 @@ _lookup_keyword:
             if r_s1 == 99 then
         // @loc lexer.hydro:520
             a0 := r_s0
-            addr.near @t0, _hstr_1831
+            addr.near @t0, _hstr_1835
             a1 := t0
             a2 = 4
             invoke core.str_eq_ascii
@@ -2426,7 +2430,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:521
             a0 := r_s0
-            addr.near @t0, _hstr_1841
+            addr.near @t0, _hstr_1845
             a1 := t0
             a2 = 5
             invoke core.str_eq_ascii
@@ -2438,7 +2442,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:522
             a0 := r_s0
-            addr.near @t0, _hstr_1851
+            addr.near @t0, _hstr_1855
             a1 := t0
             a2 = 5
             invoke core.str_eq_ascii
@@ -2450,7 +2454,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:523
             a0 := r_s0
-            addr.near @t0, _hstr_1861
+            addr.near @t0, _hstr_1865
             a1 := t0
             a2 = 5
             invoke core.str_eq_ascii
@@ -2462,7 +2466,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:524
             a0 := r_s0
-            addr.near @t0, _hstr_1871
+            addr.near @t0, _hstr_1875
             a1 := t0
             a2 = 8
             invoke core.str_eq_ascii
@@ -2477,7 +2481,7 @@ _lookup_keyword:
             if r_s1 == 100 then
         // @loc lexer.hydro:526
             a0 := r_s0
-            addr.near @t0, _hstr_1885
+            addr.near @t0, _hstr_1889
             a1 := t0
             a2 = 8
             invoke core.str_eq_ascii
@@ -2489,7 +2493,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:527
             a0 := r_s0
-            addr.near @t0, _hstr_1895
+            addr.near @t0, _hstr_1899
             a1 := t0
             a2 = 7
             invoke core.str_eq_ascii
@@ -2501,7 +2505,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:528
             a0 := r_s0
-            addr.near @t0, _hstr_1905
+            addr.near @t0, _hstr_1909
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -2513,7 +2517,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:529
             a0 := r_s0
-            addr.near @t0, _hstr_1915
+            addr.near @t0, _hstr_1919
             a1 := t0
             a2 = 2
             invoke core.str_eq_ascii
@@ -2528,7 +2532,7 @@ _lookup_keyword:
             if r_s1 == 101 then
         // @loc lexer.hydro:531
             a0 := r_s0
-            addr.near @t0, _hstr_1929
+            addr.near @t0, _hstr_1933
             a1 := t0
             a2 = 4
             invoke core.str_eq_ascii
@@ -2540,7 +2544,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:532
             a0 := r_s0
-            addr.near @t0, _hstr_1939
+            addr.near @t0, _hstr_1943
             a1 := t0
             a2 = 4
             invoke core.str_eq_ascii
@@ -2552,7 +2556,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:533
             a0 := r_s0
-            addr.near @t0, _hstr_1949
+            addr.near @t0, _hstr_1953
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -2564,7 +2568,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:534
             a0 := r_s0
-            addr.near @t0, _hstr_1959
+            addr.near @t0, _hstr_1963
             a1 := t0
             a2 = 7
             invoke core.str_eq_ascii
@@ -2579,7 +2583,7 @@ _lookup_keyword:
             if r_s1 == 102 then
         // @loc lexer.hydro:536
             a0 := r_s0
-            addr.near @t0, _hstr_1973
+            addr.near @t0, _hstr_1977
             a1 := t0
             a2 = 5
             invoke core.str_eq_ascii
@@ -2591,7 +2595,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:537
             a0 := r_s0
-            addr.near @t0, _hstr_1983
+            addr.near @t0, _hstr_1987
             a1 := t0
             a2 = 7
             invoke core.str_eq_ascii
@@ -2603,7 +2607,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:538
             a0 := r_s0
-            addr.near @t0, _hstr_1993
+            addr.near @t0, _hstr_1997
             a1 := t0
             a2 = 3
             invoke core.str_eq_ascii
@@ -2615,7 +2619,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:539
             a0 := r_s0
-            addr.near @t0, _hstr_2003
+            addr.near @t0, _hstr_2007
             a1 := t0
             a2 = 8
             invoke core.str_eq_ascii
@@ -2630,7 +2634,7 @@ _lookup_keyword:
             if r_s1 == 105 then
         // @loc lexer.hydro:541
             a0 := r_s0
-            addr.near @t0, _hstr_2017
+            addr.near @t0, _hstr_2021
             a1 := t0
             a2 = 2
             invoke core.str_eq_ascii
@@ -2642,7 +2646,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:542
             a0 := r_s0
-            addr.near @t0, _hstr_2027
+            addr.near @t0, _hstr_2031
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -2654,7 +2658,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:543
             a0 := r_s0
-            addr.near @t0, _hstr_2037
+            addr.near @t0, _hstr_2041
             a1 := t0
             a2 = 2
             invoke core.str_eq_ascii
@@ -2666,7 +2670,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:544
             a0 := r_s0
-            addr.near @t0, _hstr_2047
+            addr.near @t0, _hstr_2051
             a1 := t0
             a2 = 10
             invoke core.str_eq_ascii
@@ -2681,7 +2685,7 @@ _lookup_keyword:
             if r_s1 == 110 then
         // @loc lexer.hydro:546
             a0 := r_s0
-            addr.near @t0, _hstr_2061
+            addr.near @t0, _hstr_2065
             a1 := t0
             a2 = 3
             invoke core.str_eq_ascii
@@ -2693,7 +2697,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:547
             a0 := r_s0
-            addr.near @t0, _hstr_2071
+            addr.near @t0, _hstr_2075
             a1 := t0
             a2 = 4
             invoke core.str_eq_ascii
@@ -2708,7 +2712,7 @@ _lookup_keyword:
             if r_s1 == 114 then
         // @loc lexer.hydro:549
             a0 := r_s0
-            addr.near @t0, _hstr_2085
+            addr.near @t0, _hstr_2089
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -2723,7 +2727,7 @@ _lookup_keyword:
             if r_s1 == 115 then
         // @loc lexer.hydro:551
             a0 := r_s0
-            addr.near @t0, _hstr_2099
+            addr.near @t0, _hstr_2103
             a1 := t0
             a2 = 5
             invoke core.str_eq_ascii
@@ -2735,7 +2739,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:552
             a0 := r_s0
-            addr.near @t0, _hstr_2109
+            addr.near @t0, _hstr_2113
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -2750,7 +2754,7 @@ _lookup_keyword:
             if r_s1 == 116 then
         // @loc lexer.hydro:554
             a0 := r_s0
-            addr.near @t0, _hstr_2123
+            addr.near @t0, _hstr_2127
             a1 := t0
             a2 = 4
             invoke core.str_eq_ascii
@@ -2762,7 +2766,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:555
             a0 := r_s0
-            addr.near @t0, _hstr_2133
+            addr.near @t0, _hstr_2137
             a1 := t0
             a2 = 5
             invoke core.str_eq_ascii
@@ -2774,7 +2778,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:556
             a0 := r_s0
-            addr.near @t0, _hstr_2143
+            addr.near @t0, _hstr_2147
             a1 := t0
             a2 = 4
             invoke core.str_eq_ascii
@@ -2786,7 +2790,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:557
             a0 := r_s0
-            addr.near @t0, _hstr_2153
+            addr.near @t0, _hstr_2157
             a1 := t0
             a2 = 3
             invoke core.str_eq_ascii
@@ -2798,7 +2802,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:558
             a0 := r_s0
-            addr.near @t0, _hstr_2163
+            addr.near @t0, _hstr_2167
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -2813,7 +2817,7 @@ _lookup_keyword:
             if r_s1 == 118 then
         // @loc lexer.hydro:560
             a0 := r_s0
-            addr.near @t0, _hstr_2177
+            addr.near @t0, _hstr_2181
             a1 := t0
             a2 = 3
             invoke core.str_eq_ascii
@@ -2825,7 +2829,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:561
             a0 := r_s0
-            addr.near @t0, _hstr_2187
+            addr.near @t0, _hstr_2191
             a1 := t0
             a2 = 4
             invoke core.str_eq_ascii
@@ -2840,7 +2844,7 @@ _lookup_keyword:
             if r_s1 == 119 then
         // @loc lexer.hydro:563
             a0 := r_s0
-            addr.near @t0, _hstr_2201
+            addr.near @t0, _hstr_2205
             a1 := t0
             a2 = 5
             invoke core.str_eq_ascii
@@ -2852,7 +2856,7 @@ _lookup_keyword:
             end
         // @loc lexer.hydro:564
             a0 := r_s0
-            addr.near @t0, _hstr_2211
+            addr.near @t0, _hstr_2215
             a1 := t0
             a2 = 4
             invoke core.str_eq_ascii
@@ -3821,7 +3825,7 @@ _scan_ident:
         // @loc lexer.hydro:762
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_2994
+            addr.near @t0, _hstr_2998
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:763
@@ -3876,7 +3880,7 @@ _scan_ident:
         // @loc lexer.hydro:779
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3052
+            addr.near @t0, _hstr_3056
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:780
@@ -3924,7 +3928,7 @@ _scan_ident:
         // @loc lexer.hydro:791
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3101
+            addr.near @t0, _hstr_3105
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:792
@@ -3961,7 +3965,7 @@ _scan_ident:
         // @loc lexer.hydro:800
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3129
+            addr.near @t0, _hstr_3133
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:801
@@ -3984,7 +3988,7 @@ _scan_ident:
         // @loc lexer.hydro:806
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3150
+            addr.near @t0, _hstr_3154
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:807
@@ -4006,7 +4010,7 @@ _scan_ident:
         // @loc lexer.hydro:812
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3170
+            addr.near @t0, _hstr_3174
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:813
@@ -4034,7 +4038,7 @@ _scan_ident:
         // @loc lexer.hydro:819
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3197
+            addr.near @t0, _hstr_3201
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:820
@@ -4062,7 +4066,7 @@ _scan_ident:
         // @loc lexer.hydro:827
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3225
+            addr.near @t0, _hstr_3229
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:828
@@ -4108,7 +4112,7 @@ _scan_ident:
         // @loc lexer.hydro:838
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3262
+            addr.near @t0, _hstr_3266
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:839
@@ -4146,7 +4150,7 @@ _scan_ident:
         // @loc lexer.hydro:849
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3298
+            addr.near @t0, _hstr_3302
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:850
@@ -4185,7 +4189,7 @@ _scan_ident:
         // @loc lexer.hydro:860
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3333
+            addr.near @t0, _hstr_3337
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:861
@@ -4207,7 +4211,7 @@ _scan_ident:
         // @loc lexer.hydro:869
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3355
+            addr.near @t0, _hstr_3359
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:870
@@ -4226,7 +4230,7 @@ _scan_ident:
         // @loc lexer.hydro:875
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3375
+            addr.near @t0, _hstr_3379
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:876
@@ -4416,7 +4420,7 @@ _scan_string:
         // @loc lexer.hydro:918
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3528
+            addr.near @t0, _hstr_3532
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:919
@@ -4476,7 +4480,7 @@ _scan_string:
         // @loc lexer.hydro:937
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3590
+            addr.near @t0, _hstr_3594
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:938
@@ -4513,7 +4517,7 @@ _scan_string:
         // @loc lexer.hydro:947
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3629
+            addr.near @t0, _hstr_3633
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:948
@@ -4545,7 +4549,7 @@ _scan_string:
         // @loc lexer.hydro:955
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3660
+            addr.near @t0, _hstr_3664
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:956
@@ -4590,7 +4594,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3704
+            addr.near @t0, _hstr_3708
             a2 := t0
             invoke _set_error
             goto .ret
@@ -4614,7 +4618,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3730
+            addr.near @t0, _hstr_3734
             a2 := t0
             invoke _set_error
             goto .ret
@@ -4638,7 +4642,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3756
+            addr.near @t0, _hstr_3760
             a2 := t0
             invoke _set_error
             goto .ret
@@ -4662,7 +4666,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3782
+            addr.near @t0, _hstr_3786
             a2 := t0
             invoke _set_error
             goto .ret
@@ -4686,7 +4690,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3808
+            addr.near @t0, _hstr_3812
             a2 := t0
             invoke _set_error
             goto .ret
@@ -4710,7 +4714,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3834
+            addr.near @t0, _hstr_3838
             a2 := t0
             invoke _set_error
             goto .ret
@@ -4745,7 +4749,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3870
+            addr.near @t0, _hstr_3874
             a2 := t0
             invoke _set_error
             goto .ret
@@ -4787,7 +4791,7 @@ _scan_string:
         // @loc lexer.hydro:981
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3913
+            addr.near @t0, _hstr_3917
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:982
@@ -4840,7 +4844,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3959
+            addr.near @t0, _hstr_3963
             a2 := t0
             invoke _set_error
             goto .ret
@@ -4868,7 +4872,7 @@ _scan_string:
         // @loc lexer.hydro:991
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_3985
+            addr.near @t0, _hstr_3989
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:992
@@ -4890,7 +4894,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_4007
+            addr.near @t0, _hstr_4011
             a2 := t0
             invoke _set_error
             goto .ret
@@ -4937,7 +4941,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_4054
+            addr.near @t0, _hstr_4058
             a2 := t0
             invoke _set_error
             goto .ret
@@ -4960,7 +4964,7 @@ _scan_string:
         // @loc lexer.hydro:1004
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_4081
+            addr.near @t0, _hstr_4085
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1005
@@ -5072,7 +5076,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_4192
+            addr.near @t0, _hstr_4196
             a2 := t0
             invoke _set_error
             goto .ret
@@ -5104,7 +5108,7 @@ _scan_string:
         // @loc lexer.hydro:1022
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_4227
+            addr.near @t0, _hstr_4231
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1023
@@ -5128,7 +5132,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_4251
+            addr.near @t0, _hstr_4255
             a2 := t0
             invoke _set_error
             goto .ret
@@ -5155,7 +5159,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_4279
+            addr.near @t0, _hstr_4283
             a2 := t0
             invoke _set_error
             goto .ret
@@ -5191,7 +5195,7 @@ _scan_string:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_4310
+            addr.near @t0, _hstr_4314
             a2 := t0
             invoke _set_error
             goto .ret
@@ -5241,7 +5245,7 @@ _scan_string:
         // @loc lexer.hydro:1040
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_4355
+            addr.near @t0, _hstr_4359
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1041
@@ -5297,7 +5301,7 @@ _scan_string:
         // @loc lexer.hydro:1052
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_4400
+            addr.near @t0, _hstr_4404
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1053
@@ -5315,7 +5319,7 @@ _scan_string:
         // @loc lexer.hydro:1059
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_4417
+            addr.near @t0, _hstr_4421
             a2 := t0
             invoke _set_error
         .ret:
@@ -5425,7 +5429,7 @@ _scan_template_body:
         // @loc lexer.hydro:1084
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_4494
+            addr.near @t0, _hstr_4498
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1085
@@ -5463,7 +5467,7 @@ _scan_template_body:
         // @loc lexer.hydro:1094
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_4540
+            addr.near @t0, _hstr_4544
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1095
@@ -5551,7 +5555,7 @@ _scan_template_body:
         // @loc lexer.hydro:1117
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_4637
+            addr.near @t0, _hstr_4641
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1118
@@ -5589,7 +5593,7 @@ _scan_template_body:
         // @loc lexer.hydro:1127
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_4683
+            addr.near @t0, _hstr_4687
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1128
@@ -5697,7 +5701,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_4792
+            addr.near @t0, _hstr_4796
             a2 := t0
             invoke _set_error
             goto .ret
@@ -5724,7 +5728,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_4822
+            addr.near @t0, _hstr_4826
             a2 := t0
             invoke _set_error
             goto .ret
@@ -5774,7 +5778,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_4868
+            addr.near @t0, _hstr_4872
             a2 := t0
             invoke _set_error
             goto .ret
@@ -5801,7 +5805,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_4898
+            addr.near @t0, _hstr_4902
             a2 := t0
             invoke _set_error
             goto .ret
@@ -5836,7 +5840,7 @@ _scan_template_body:
         // @loc lexer.hydro:1169
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_4932
+            addr.near @t0, _hstr_4936
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1170
@@ -5862,7 +5866,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_4960
+            addr.near @t0, _hstr_4964
             a2 := t0
             invoke _set_error
             goto .ret
@@ -5910,7 +5914,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5009
+            addr.near @t0, _hstr_5013
             a2 := t0
             invoke _set_error
             goto .ret
@@ -5957,7 +5961,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5053
+            addr.near @t0, _hstr_5057
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6001,7 +6005,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5098
+            addr.near @t0, _hstr_5102
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6041,7 +6045,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5135
+            addr.near @t0, _hstr_5139
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6068,7 +6072,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5165
+            addr.near @t0, _hstr_5169
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6102,7 +6106,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5208
+            addr.near @t0, _hstr_5212
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6132,7 +6136,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5243
+            addr.near @t0, _hstr_5247
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6162,7 +6166,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5278
+            addr.near @t0, _hstr_5282
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6192,7 +6196,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5313
+            addr.near @t0, _hstr_5317
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6222,7 +6226,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5348
+            addr.near @t0, _hstr_5352
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6252,7 +6256,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5383
+            addr.near @t0, _hstr_5387
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6328,7 +6332,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5457
+            addr.near @t0, _hstr_5461
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6355,7 +6359,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5487
+            addr.near @t0, _hstr_5491
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6400,7 +6404,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5529
+            addr.near @t0, _hstr_5533
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6465,7 +6469,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5589
+            addr.near @t0, _hstr_5593
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6498,7 +6502,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5620
+            addr.near @t0, _hstr_5624
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6560,7 +6564,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5688
+            addr.near @t0, _hstr_5692
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6605,7 +6609,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5738
+            addr.near @t0, _hstr_5742
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6657,7 +6661,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5789
+            addr.near @t0, _hstr_5793
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6686,7 +6690,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5821
+            addr.near @t0, _hstr_5825
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6744,7 +6748,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5873
+            addr.near @t0, _hstr_5877
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6771,7 +6775,7 @@ _scan_template_body:
             invoke _u16buf_free
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5903
+            addr.near @t0, _hstr_5907
             a2 := t0
             invoke _set_error
             goto .ret
@@ -6796,7 +6800,7 @@ _scan_template_body:
         // @loc lexer.hydro:1279
             a0 := r_s1
             a1 := r_s2
-            addr.near @t0, _hstr_5929
+            addr.near @t0, _hstr_5933
             a2 := t0
             invoke _set_error
         .ret:
@@ -6921,7 +6925,7 @@ _scan_regexp:
         // @loc lexer.hydro:1308
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6028
+            addr.near @t0, _hstr_6032
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1309
@@ -6962,7 +6966,7 @@ _scan_regexp:
         // @loc lexer.hydro:1316
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6064
+            addr.near @t0, _hstr_6068
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1317
@@ -6984,7 +6988,7 @@ _scan_regexp:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6086
+            addr.near @t0, _hstr_6090
             a2 := t0
             invoke _set_error
             goto .ret
@@ -7011,7 +7015,7 @@ _scan_regexp:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6112
+            addr.near @t0, _hstr_6116
             a2 := t0
             invoke _set_error
             goto .ret
@@ -7046,7 +7050,7 @@ _scan_regexp:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6145
+            addr.near @t0, _hstr_6149
             a2 := t0
             invoke _set_error
             goto .ret
@@ -7081,7 +7085,7 @@ _scan_regexp:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6178
+            addr.near @t0, _hstr_6182
             a2 := t0
             invoke _set_error
             goto .ret
@@ -7150,7 +7154,7 @@ _scan_regexp:
         // @loc lexer.hydro:1340
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6236
+            addr.near @t0, _hstr_6240
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1341
@@ -7186,7 +7190,7 @@ _scan_regexp:
         // @loc lexer.hydro:1348
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6281
+            addr.near @t0, _hstr_6285
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1349
@@ -7237,7 +7241,7 @@ _scan_regexp:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6333
+            addr.near @t0, _hstr_6337
             a2 := t0
             invoke _set_error
             goto .ret
@@ -7265,7 +7269,7 @@ _scan_regexp:
             invoke _u16buf_free
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6360
+            addr.near @t0, _hstr_6364
             a2 := t0
             invoke _set_error
             goto .ret
@@ -7285,7 +7289,7 @@ _scan_regexp:
         // @loc lexer.hydro:1366
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6380
+            addr.near @t0, _hstr_6384
             a2 := t0
             invoke _set_error
         .ret:
@@ -7446,7 +7450,7 @@ _check_num_boundary:
         // @loc lexer.hydro:1396
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6479
+            addr.near @t0, _hstr_6483
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1397
@@ -7476,7 +7480,7 @@ _check_num_boundary:
         // @loc lexer.hydro:1404
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_6507
+            addr.near @t0, _hstr_6511
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1405
@@ -7593,7 +7597,7 @@ _scan_radix_number:
         // @loc lexer.hydro:1422
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_6582
+            addr.near @t0, _hstr_6586
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1423
@@ -7651,7 +7655,7 @@ _scan_radix_number:
         // @loc lexer.hydro:1438
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_6636
+            addr.near @t0, _hstr_6640
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1439
@@ -7706,7 +7710,7 @@ _scan_radix_number:
         // @loc lexer.hydro:1449
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_6683
+            addr.near @t0, _hstr_6687
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1450
@@ -7810,7 +7814,7 @@ _scan_radix_number:
         // @loc lexer.hydro:1471
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_6772
+            addr.near @t0, _hstr_6776
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1472
@@ -7865,7 +7869,7 @@ _scan_radix_number:
         // @loc lexer.hydro:1484
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_6822
+            addr.near @t0, _hstr_6826
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1485
@@ -7913,7 +7917,7 @@ _scan_radix_number:
         // @loc lexer.hydro:1500
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_6873
+            addr.near @t0, _hstr_6877
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1501
@@ -8137,7 +8141,7 @@ _scan_number:
             invoke _u8buf_free
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7041
+            addr.near @t0, _hstr_7045
             a2 := t0
             invoke _set_error
             goto .ret
@@ -8168,7 +8172,7 @@ _scan_number:
         // @loc lexer.hydro:1547
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7071
+            addr.near @t0, _hstr_7075
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1548
@@ -8238,7 +8242,7 @@ _scan_number:
             invoke _u8buf_free
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7137
+            addr.near @t0, _hstr_7141
             a2 := t0
             invoke _set_error
             goto .ret
@@ -8271,7 +8275,7 @@ _scan_number:
         // @loc lexer.hydro:1562
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7168
+            addr.near @t0, _hstr_7172
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1563
@@ -8313,7 +8317,7 @@ _scan_number:
         // @loc lexer.hydro:1573
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7208
+            addr.near @t0, _hstr_7212
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1574
@@ -8360,7 +8364,7 @@ _scan_number:
             invoke _u8buf_free
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7251
+            addr.near @t0, _hstr_7255
             a2 := t0
             invoke _set_error
             goto .ret
@@ -8391,7 +8395,7 @@ _scan_number:
         // @loc lexer.hydro:1589
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7276
+            addr.near @t0, _hstr_7280
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1590
@@ -8424,7 +8428,7 @@ _scan_number:
         // @loc lexer.hydro:1599
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7308
+            addr.near @t0, _hstr_7312
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1600
@@ -8558,7 +8562,7 @@ _scan_number:
         // @loc lexer.hydro:1626
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7423
+            addr.near @t0, _hstr_7427
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1627
@@ -8617,7 +8621,7 @@ _scan_number:
         // @loc lexer.hydro:1644
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7489
+            addr.near @t0, _hstr_7493
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1645
@@ -8658,7 +8662,7 @@ _scan_number:
             invoke _u8buf_free
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7534
+            addr.near @t0, _hstr_7538
             a2 := t0
             invoke _set_error
             goto .ret
@@ -8689,7 +8693,7 @@ _scan_number:
         // @loc lexer.hydro:1657
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7564
+            addr.near @t0, _hstr_7568
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1658
@@ -8722,7 +8726,7 @@ _scan_number:
         // @loc lexer.hydro:1666
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7596
+            addr.near @t0, _hstr_7600
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1667
@@ -8769,7 +8773,7 @@ _scan_number:
             invoke _u8buf_free
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7639
+            addr.near @t0, _hstr_7643
             a2 := t0
             invoke _set_error
             goto .ret
@@ -8800,7 +8804,7 @@ _scan_number:
         // @loc lexer.hydro:1682
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7664
+            addr.near @t0, _hstr_7668
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1683
@@ -8847,7 +8851,7 @@ _scan_number:
             invoke _u8buf_free
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7716
+            addr.near @t0, _hstr_7720
             a2 := t0
             invoke _set_error
             goto .ret
@@ -8894,7 +8898,7 @@ _scan_number:
             invoke _u8buf_free
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7764
+            addr.near @t0, _hstr_7768
             a2 := t0
             invoke _set_error
             goto .ret
@@ -8945,7 +8949,7 @@ _scan_number:
         // @loc lexer.hydro:1704
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7808
+            addr.near @t0, _hstr_7812
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1705
@@ -8997,7 +9001,7 @@ _scan_number:
             invoke _u8buf_free
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7854
+            addr.near @t0, _hstr_7858
             a2 := t0
             invoke _set_error
             goto .ret
@@ -9035,7 +9039,7 @@ _scan_number:
         // @loc lexer.hydro:1721
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7883
+            addr.near @t0, _hstr_7887
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1722
@@ -9070,7 +9074,7 @@ _scan_number:
         // @loc lexer.hydro:1730
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7914
+            addr.near @t0, _hstr_7918
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1731
@@ -9113,7 +9117,7 @@ _scan_number:
         // @loc lexer.hydro:1740
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_7952
+            addr.near @t0, _hstr_7956
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1741
@@ -9171,7 +9175,7 @@ _scan_number:
         // @loc lexer.hydro:1757
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_8013
+            addr.near @t0, _hstr_8017
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1758
@@ -9260,7 +9264,7 @@ lexer_next:
         // @loc lexer.hydro:1778
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_8092
+            addr.near @t0, _hstr_8096
             a2 := t0
             invoke _set_error
         // @loc lexer.hydro:1779
@@ -10586,7 +10590,7 @@ lexer_next:
         // @loc lexer.hydro:2160
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_9757
+            addr.near @t0, _hstr_9761
             a2 := t0
             invoke _set_error
         .ret:
@@ -10597,316 +10601,316 @@ lexer_next:
 end
 
 region rodata
-_hstr_1817:
+_hstr_1821:
     byte "break", 0
-_hstr_1831:
+_hstr_1835:
     byte "case", 0
-_hstr_1841:
+_hstr_1845:
     byte "catch", 0
-_hstr_1851:
+_hstr_1855:
     byte "class", 0
-_hstr_1861:
+_hstr_1865:
     byte "const", 0
-_hstr_1871:
+_hstr_1875:
     byte "continue", 0
-_hstr_1885:
+_hstr_1889:
     byte "debugger", 0
-_hstr_1895:
+_hstr_1899:
     byte "default", 0
-_hstr_1905:
+_hstr_1909:
     byte "delete", 0
-_hstr_1915:
+_hstr_1919:
     byte "do", 0
-_hstr_1929:
+_hstr_1933:
     byte "else", 0
-_hstr_1939:
+_hstr_1943:
     byte "enum", 0
-_hstr_1949:
+_hstr_1953:
     byte "export", 0
-_hstr_1959:
+_hstr_1963:
     byte "extends", 0
-_hstr_1973:
+_hstr_1977:
     byte "false", 0
-_hstr_1983:
+_hstr_1987:
     byte "finally", 0
-_hstr_1993:
+_hstr_1997:
     byte "for", 0
-_hstr_2003:
+_hstr_2007:
     byte "function", 0
-_hstr_2017:
+_hstr_2021:
     byte "if", 0
-_hstr_2027:
+_hstr_2031:
     byte "import", 0
-_hstr_2037:
+_hstr_2041:
     byte "in", 0
-_hstr_2047:
+_hstr_2051:
     byte "instanceof", 0
-_hstr_2061:
+_hstr_2065:
     byte "new", 0
-_hstr_2071:
+_hstr_2075:
     byte "null", 0
-_hstr_2085:
+_hstr_2089:
     byte "return", 0
-_hstr_2099:
+_hstr_2103:
     byte "super", 0
-_hstr_2109:
+_hstr_2113:
     byte "switch", 0
-_hstr_2123:
+_hstr_2127:
     byte "this", 0
-_hstr_2133:
+_hstr_2137:
     byte "throw", 0
-_hstr_2143:
+_hstr_2147:
     byte "true", 0
-_hstr_2153:
+_hstr_2157:
     byte "try", 0
-_hstr_2163:
+_hstr_2167:
     byte "typeof", 0
-_hstr_2177:
+_hstr_2181:
     byte "var", 0
-_hstr_2187:
+_hstr_2191:
     byte "void", 0
-_hstr_2201:
+_hstr_2205:
     byte "while", 0
-_hstr_2211:
+_hstr_2215:
     byte "with", 0
-_hstr_2994:
+_hstr_2998:
     byte "Out of memory", 0
-_hstr_3052:
+_hstr_3056:
     byte "Out of memory", 0
-_hstr_3101:
+_hstr_3105:
     byte "Invalid Unicode escape sequence in identifier", 0
-_hstr_3129:
+_hstr_3133:
     byte "Invalid Unicode escape sequence in identifier", 0
-_hstr_3150:
+_hstr_3154:
     byte "Invalid escaped identifier start character", 0
-_hstr_3170:
+_hstr_3174:
     byte "Invalid escaped identifier part character", 0
-_hstr_3197:
+_hstr_3201:
     byte "Out of memory", 0
-_hstr_3225:
+_hstr_3229:
     byte "Expected identifier after '#'", 0
-_hstr_3262:
+_hstr_3266:
     byte "Out of memory", 0
-_hstr_3298:
+_hstr_3302:
     byte "Unexpected Unicode character", 0
-_hstr_3333:
+_hstr_3337:
     byte "Out of memory", 0
-_hstr_3355:
+_hstr_3359:
     byte "Expected identifier", 0
-_hstr_3375:
+_hstr_3379:
     byte "Out of memory", 0
-_hstr_3528:
+_hstr_3532:
     byte "Out of memory", 0
-_hstr_3590:
+_hstr_3594:
     byte "Out of memory", 0
-_hstr_3629:
+_hstr_3633:
     byte "Unterminated string literal", 0
-_hstr_3660:
+_hstr_3664:
     byte "Unterminated string escape", 0
-_hstr_3704:
+_hstr_3708:
     byte "Out of memory", 0
-_hstr_3730:
+_hstr_3734:
     byte "Out of memory", 0
-_hstr_3756:
+_hstr_3760:
     byte "Out of memory", 0
-_hstr_3782:
+_hstr_3786:
     byte "Out of memory", 0
-_hstr_3808:
+_hstr_3812:
     byte "Out of memory", 0
-_hstr_3834:
+_hstr_3838:
     byte "Out of memory", 0
-_hstr_3870:
+_hstr_3874:
     byte "Out of memory", 0
-_hstr_3913:
+_hstr_3917:
     byte "Invalid hex escape sequence", 0
-_hstr_3959:
+_hstr_3963:
     byte "Out of memory", 0
-_hstr_3985:
+_hstr_3989:
     byte "Invalid Unicode escape sequence", 0
-_hstr_4007:
+_hstr_4011:
     byte "Out of memory", 0
-_hstr_4054:
+_hstr_4058:
     byte "Out of memory", 0
-_hstr_4081:
+_hstr_4085:
     byte "Octal escape sequences are not allowed in strict mode", 0
-_hstr_4192:
+_hstr_4196:
     byte "Out of memory", 0
-_hstr_4227:
+_hstr_4231:
     byte "Non-octal decimal escape is not allowed in strict mode", 0
-_hstr_4251:
+_hstr_4255:
     byte "Out of memory", 0
-_hstr_4279:
+_hstr_4283:
     byte "Out of memory", 0
-_hstr_4310:
+_hstr_4314:
     byte "Out of memory", 0
-_hstr_4355:
+_hstr_4359:
     byte "Out of memory", 0
-_hstr_4400:
+_hstr_4404:
     byte "Out of memory", 0
-_hstr_4417:
+_hstr_4421:
     byte "Unterminated string literal", 0
-_hstr_4494:
+_hstr_4498:
     byte "Out of memory", 0
-_hstr_4540:
+_hstr_4544:
     byte "Out of memory", 0
-_hstr_4637:
+_hstr_4641:
     byte "Out of memory", 0
-_hstr_4683:
+_hstr_4687:
     byte "Out of memory", 0
-_hstr_4792:
+_hstr_4796:
     byte "Out of memory", 0
-_hstr_4822:
+_hstr_4826:
     byte "Out of memory", 0
-_hstr_4868:
+_hstr_4872:
     byte "Out of memory", 0
-_hstr_4898:
+_hstr_4902:
     byte "Out of memory", 0
-_hstr_4932:
+_hstr_4936:
     byte "Unterminated template literal", 0
-_hstr_4960:
+_hstr_4964:
     byte "Out of memory", 0
-_hstr_5009:
+_hstr_5013:
     byte "Out of memory", 0
-_hstr_5053:
+_hstr_5057:
     byte "Out of memory", 0
-_hstr_5098:
+_hstr_5102:
     byte "Out of memory", 0
-_hstr_5135:
+_hstr_5139:
     byte "Out of memory", 0
-_hstr_5165:
+_hstr_5169:
     byte "Out of memory", 0
-_hstr_5208:
+_hstr_5212:
     byte "Out of memory", 0
-_hstr_5243:
+_hstr_5247:
     byte "Out of memory", 0
-_hstr_5278:
+_hstr_5282:
     byte "Out of memory", 0
-_hstr_5313:
+_hstr_5317:
     byte "Out of memory", 0
-_hstr_5348:
+_hstr_5352:
     byte "Out of memory", 0
-_hstr_5383:
+_hstr_5387:
     byte "Out of memory", 0
-_hstr_5457:
+_hstr_5461:
     byte "Out of memory", 0
-_hstr_5487:
+_hstr_5491:
     byte "Out of memory", 0
-_hstr_5529:
+_hstr_5533:
     byte "Out of memory", 0
-_hstr_5589:
+_hstr_5593:
     byte "Out of memory", 0
-_hstr_5620:
+_hstr_5624:
     byte "Out of memory", 0
-_hstr_5688:
+_hstr_5692:
     byte "Out of memory", 0
-_hstr_5738:
+_hstr_5742:
     byte "Out of memory", 0
-_hstr_5789:
+_hstr_5793:
     byte "Out of memory", 0
-_hstr_5821:
+_hstr_5825:
     byte "Out of memory", 0
-_hstr_5873:
+_hstr_5877:
     byte "Out of memory", 0
-_hstr_5903:
+_hstr_5907:
     byte "Out of memory", 0
-_hstr_5929:
+_hstr_5933:
     byte "Unterminated template literal", 0
-_hstr_6028:
+_hstr_6032:
     byte "Unterminated regular expression literal", 0
-_hstr_6064:
+_hstr_6068:
     byte "Unterminated regular expression escape", 0
-_hstr_6086:
+_hstr_6090:
     byte "Out of memory", 0
-_hstr_6112:
+_hstr_6116:
     byte "Out of memory", 0
-_hstr_6145:
+_hstr_6149:
     byte "Out of memory", 0
-_hstr_6178:
+_hstr_6182:
     byte "Out of memory", 0
-_hstr_6236:
+_hstr_6240:
     byte "Out of memory", 0
-_hstr_6281:
+_hstr_6285:
     byte "Out of memory", 0
-_hstr_6333:
+_hstr_6337:
     byte "Out of memory", 0
-_hstr_6360:
+_hstr_6364:
     byte "Out of memory", 0
-_hstr_6380:
+_hstr_6384:
     byte "Unterminated regular expression literal", 0
-_hstr_6479:
+_hstr_6483:
     byte "Identifier directly after number", 0
-_hstr_6507:
+_hstr_6511:
     byte "Identifier directly after number", 0
-_hstr_6582:
+_hstr_6586:
     byte "Out of memory", 0
-_hstr_6636:
+_hstr_6640:
     byte "Invalid numeric separator", 0
-_hstr_6683:
+_hstr_6687:
     byte "Out of memory", 0
-_hstr_6772:
+_hstr_6776:
     byte "Invalid numeric literal", 0
-_hstr_6822:
+_hstr_6826:
     byte "Out of memory", 0
-_hstr_6873:
+_hstr_6877:
     byte "Out of memory", 0
-_hstr_7041:
+_hstr_7045:
     byte "Out of memory", 0
-_hstr_7071:
+_hstr_7075:
     byte "Numeric separator cannot follow leading zero", 0
-_hstr_7137:
+_hstr_7141:
     byte "Out of memory", 0
-_hstr_7168:
+_hstr_7172:
     byte "Numeric separator not allowed in legacy octal/decimal literal", 0
-_hstr_7208:
+_hstr_7212:
     byte "Consecutive numeric separators are not allowed", 0
-_hstr_7251:
+_hstr_7255:
     byte "Out of memory", 0
-_hstr_7276:
+_hstr_7280:
     byte "Trailing numeric separator is not allowed", 0
-_hstr_7308:
+_hstr_7312:
     byte "Legacy octal literals are not allowed in strict mode", 0
-_hstr_7423:
+_hstr_7427:
     byte "Out of memory", 0
-_hstr_7489:
+_hstr_7493:
     byte "Decimals with leading zeros are not allowed in strict mode", 0
-_hstr_7534:
+_hstr_7538:
     byte "Out of memory", 0
-_hstr_7564:
+_hstr_7568:
     byte "Numeric separator cannot immediately follow decimal point", 0
-_hstr_7596:
+_hstr_7600:
     byte "Consecutive numeric separators are not allowed", 0
-_hstr_7639:
+_hstr_7643:
     byte "Out of memory", 0
-_hstr_7664:
+_hstr_7668:
     byte "Trailing numeric separator is not allowed", 0
-_hstr_7716:
+_hstr_7720:
     byte "Out of memory", 0
-_hstr_7764:
+_hstr_7768:
     byte "Out of memory", 0
-_hstr_7808:
+_hstr_7812:
     byte "Invalid numeric separator in exponent", 0
-_hstr_7854:
+_hstr_7858:
     byte "Out of memory", 0
-_hstr_7883:
+_hstr_7887:
     byte "Invalid exponent in numeric literal", 0
-_hstr_7914:
+_hstr_7918:
     byte "Invalid BigInt literal", 0
-_hstr_7952:
+_hstr_7956:
     byte "Out of memory", 0
-_hstr_8013:
+_hstr_8017:
     byte "Out of memory", 0
-_hstr_8092:
+_hstr_8096:
     byte "Unterminated multi-line comment", 0
-_hstr_9757:
+_hstr_9761:
     byte "Unexpected character", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=852e8c34732cecfac55977a426d9c249799efe8bafa226000c6261dc5cddc8ef
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=c890ae560c291491322d91025a914bbdfdfdc1509f6e2a5dcba661b7bc1a6b30
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=fee68d17c26072aa698b2ef4b708e149e22d3440cb1e02bd4b09118b6fb6a9b4
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=d8a7a13a4ed5fc9aa598d3c83bfc06f7c743c5ad2525dbb0f47032fb133de44e
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=642ffb46ec0363e70d8115116ce812052ce47f543dde8ccaa5fd234da414908b
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
-// @hydro-input kind=hydro path=lexer.hydro ver=1.0.0 blake3=b3542b758a06269516a9a3529ba8151524c90e543e2cea7f5da701970cd2b260
+// @hydro-input kind=hydro path=lexer.hydro ver=1.0.0 blake3=f6b31c07810fda0944050b4d2f9761a148184bc42c415cdfb28648b63424d930
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3

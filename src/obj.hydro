@@ -892,7 +892,11 @@ function _arg_is_mapped(obj: *core.JsObject, aidx: u32): bool
 		end
 	end
 	local aenv = obj.aux_ptr as *core.JsEnv
-	return (aidx + 1) < aenv.slot_count
+	if (aidx + 1) >= aenv.slot_count then
+		return false
+	end
+	local sname = aenv.names[(aidx + 1) as u64]
+	return (sname as u64) ~= 0 and sname.len > 0
 end
 
 function _arg_unmap(obj: *core.JsObject, aidx: u32)
@@ -1797,6 +1801,8 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 			else
 				if (mask & DESC_HAS_VALUE) ~= 0 then
 					_arg_set_slot(obj, aidx, val)
+				else
+					pe.val = _arg_get_slot(obj, aidx)
 				end
 				if (mask & DESC_HAS_WRITABLE) ~= 0 and (attrs & core.ATTR_WRITABLE) == 0 then
 					_arg_unmap(obj, aidx)
@@ -2852,7 +2858,7 @@ function _ta_is_valid_int_index(ta: *core.JsObject, cni_kind: u32, idx: u32): bo
 	if cni_kind ~= CNI_VALID_INT then
 		return false
 	end
-	if idx >= ta.array_length then
+	if (ta.gc.flags & core.OBJ_FLAG_TA_AUTO_LEN) == 0 and idx >= ta.array_length then
 		return false
 	end
 	local ab_obj = ta.aux_ptr as *core.JsObject
@@ -3029,7 +3035,23 @@ function _ta_write_elem_cni(vm: *core.VmState, ta: *core.JsObject, cni_kind: u32
 	elseif kind == 5 or kind == 6 then
 		_ta_write_u32_le(ptr, f64_to_uint32(nb))
 	elseif kind == 7 then
-		_ta_write_u16_le(ptr, mf16.f32_to_f16_bits(rt.f64_to_f32_bits(nb)))
+		local abs_x = nb & 0x7FFFFFFFFFFFFFFF
+		local f32b = rt.f64_to_f32_bits(nb)
+		if abs_x > 0 and abs_x < 0x7FF0000000000000 then
+			local abs_f32 = f32b & 0x7FFFFFFF
+			if abs_f32 > 0 and abs_f32 < 0x7F800000 then
+				local back = rt.f64_from_f32_bits(f32b)
+				if back ~= nb then
+					local abs_back = back & 0x7FFFFFFFFFFFFFFF
+					if rt.f64_cmp_lt(abs_back, abs_x) then
+						f32b = f32b | 1
+					elseif (f32b & 1) == 0 then
+						f32b -= 1
+					end
+				end
+			end
+		end
+		_ta_write_u16_le(ptr, mf16.f32_to_f16_bits(f32b))
 	elseif kind == 8 then
 		_ta_write_u32_le(ptr, rt.f64_to_f32_bits(nb))
 	else
@@ -3376,9 +3398,14 @@ export function obj_priv_def(vm: *core.VmState, obj: *core.JsObject, sym_key: u6
 	if idx >= 0 then
 		local pe = &obj.props[idx as u64]
 		if (attrs & core.ATTR_ACCESSOR) ~= 0 and (pe.attrs & core.ATTR_ACCESSOR) ~= 0 then
-			if val ~= core.VAL_UNDEFINED then pe.val = val end
-			if setter ~= core.VAL_UNDEFINED then pe.setter = setter end
-			return true
+			if val ~= core.VAL_UNDEFINED and pe.val == core.VAL_UNDEFINED then
+				pe.val = val
+				return true
+			end
+			if setter ~= core.VAL_UNDEFINED and pe.setter == core.VAL_UNDEFINED then
+				pe.setter = setter
+				return true
+			end
 		end
 		throw_type_error(vm, "Cannot initialize private field twice on the same object")
 		return false

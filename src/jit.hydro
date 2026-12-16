@@ -336,6 +336,10 @@ function _opcode_len(op: u8): u32
 	if op == 155 then return 5 end         // 155: RESOLVE_REF_ONLY (u32)
 	if op == 156 then return 2 end         // 156: SET_FN_NAME_KEY (u8)
 	if op == 157 then return 5 end         // 157: FREEZE_TEMPLATE (u32)
+	if op == 158 then return 3 end         // 158: DIRECT_EVAL_SPREAD (u16)
+	if op == 159 then return 5 end         // 159: GET_VAR_CALL (u32)
+	if op <= 162 then return 1 end         // 160..162: THROW_SUPER_DEL, GET_SUPER_BASE, SUPER_GET_WITH_BASE
+	if op == 163 then return 2 end         // 163: SUPER_SET_WITH_BASE (u8)
 	return 0
 end
 

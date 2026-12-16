@@ -147,7 +147,7 @@ export function make_time(hour_f: u64, min_f: u64, sec_f: u64, ms_f: u64): u64
 	local t1 = rt.f64_mul(h, rt.f64_from_i64(MS_PER_HOUR))
 	local t2 = rt.f64_mul(m, rt.f64_from_i64(MS_PER_MINUTE))
 	local t3 = rt.f64_mul(s, rt.f64_from_i64(MS_PER_SECOND))
-	return core.val_from_f64_bits(rt.f64_add(rt.f64_add(t1, t2), rt.f64_add(t3, ms)))
+	return core.val_from_f64_bits(rt.f64_add(rt.f64_add(rt.f64_add(t1, t2), t3), ms))
 end
 
 export function make_date(day_f: u64, time_f: u64): u64
