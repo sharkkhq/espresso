@@ -16170,10 +16170,6 @@ _compile_func_node_ex:
             mem32[t1] = t0
             end
         // @loc comp.hydro:2607
-            t0 = mem64[stack + frame.l16]
-            if t0 ~= 0 then
-                goto .L445
-            end
             addr_stack @t0, frame.l15
             t0 = mem8[t0 + 1]
             if t0 ~= 0 then
@@ -16636,7 +16632,7 @@ _compile_func_node_ex:
         // @loc comp.hydro:2677
             addr_stack @t0, frame.l14
             a0 := t0
-            addr.near @t0, _hstr_13698
+            addr.near @t0, _hstr_13695
             a1 := t0
             invoke _add_cstr_const
             t0 := r0
@@ -17283,7 +17279,7 @@ _set_priv_method_name:
             mem64[stack + frame.l3] = t0
         // @loc comp.hydro:2793
             a0 := r_s0
-            addr.near @t0, _hstr_14266
+            addr.near @t0, _hstr_14263
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -17322,7 +17318,7 @@ _set_priv_method_name:
             mem64[stack + frame.l5] = t0
         // @loc comp.hydro:2799
             a0 := r_s0
-            addr.near @t0, _hstr_14309
+            addr.near @t0, _hstr_14306
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -17631,7 +17627,7 @@ _compile_class_expr:
             t0 = mem64[stack + frame.l11]
             t0 = mem64[t0 + 32]
             a0 := t0
-            addr.near @t0, _hstr_14531
+            addr.near @t0, _hstr_14528
             a1 := t0
             a2 = 11
             invoke core.str_eq_ascii
@@ -18394,7 +18390,7 @@ _compile_class_expr:
         // @loc comp.hydro:2976
             t0 = mem64[r_s1 + 32]
             a0 := t0
-            addr.near @t0, _hstr_15231
+            addr.near @t0, _hstr_15228
             a1 := t0
             a2 = 11
             invoke core.str_eq_ascii
@@ -18463,7 +18459,7 @@ _compile_class_expr:
         // @loc comp.hydro:2989
             t0 = mem64[r_s0]
             a0 := t0
-            addr.near @t0, _hstr_15300
+            addr.near @t0, _hstr_15297
             a1 := t0
             a2 = mem64[stack + frame.l32]
             invoke _make_synth_name
@@ -18581,7 +18577,7 @@ _compile_class_expr:
         // @loc comp.hydro:3013
             t0 = mem64[r_s0]
             a0 := t0
-            addr.near @t0, _hstr_15414
+            addr.near @t0, _hstr_15411
             a1 := t0
             a2 = mem64[stack + frame.l32]
             invoke _make_synth_name
@@ -19027,7 +19023,7 @@ _compile_class_expr:
         // @loc comp.hydro:3100
             t0 = mem64[r_s0]
             a0 := t0
-            addr.near @t0, _hstr_15861
+            addr.near @t0, _hstr_15858
             a1 := t0
             a2 = mem64[stack + frame.l51]
             invoke _make_synth_name
@@ -19212,7 +19208,7 @@ _compile_class_expr:
         // @loc comp.hydro:3128
             t0 = mem64[r_s0]
             a0 := t0
-            addr.near @t0, _hstr_16053
+            addr.near @t0, _hstr_16050
             a1 := t0
             a2 = mem64[stack + frame.l58]
             invoke _make_synth_name
@@ -19829,7 +19825,7 @@ _compile_class_expr:
         // @loc comp.hydro:3229
             t0 = mem64[r_s0]
             a0 := t0
-            addr.near @t0, _hstr_16717
+            addr.near @t0, _hstr_16714
             a1 := t0
             a2 = mem64[stack + frame.l66]
             invoke _make_synth_name
@@ -21506,7 +21502,7 @@ _compile_expr_tail:
             end
             t0 = mem64[r_s3 + 32]
             a0 := t0
-            addr.near @t0, _hstr_18385
+            addr.near @t0, _hstr_18382
             a1 := t0
             a2 = 4
             invoke core.str_eq_ascii
@@ -21973,7 +21969,7 @@ _compile_expr:
             t0 = 1
             mem32[r_s0 + 36] = t0
         // @loc comp.hydro:3597
-            addr.near @t0, _hstr_18732
+            addr.near @t0, _hstr_18729
             mem64[r_s0 + 40] = t0
         // @loc comp.hydro:3598
             goto .ret
@@ -22330,7 +22326,7 @@ _compile_expr:
             end
             t0 = mem64[r_s2 + 32]
             a0 := t0
-            addr.near @t0, _hstr_19074
+            addr.near @t0, _hstr_19071
             a1 := t0
             a2 = 9
             invoke core.str_eq_ascii
@@ -22904,7 +22900,7 @@ _compile_expr:
             else
         // @loc comp.hydro:3772
             a0 := r_s0
-            addr.near @t0, _hstr_19655
+            addr.near @t0, _hstr_19652
             a1 := t0
             invoke _add_cstr_const
             t0 := r0
@@ -23588,7 +23584,7 @@ _compile_expr:
             t0 = mem64[stack + frame.l60]
             t0 = mem64[t0 + 32]
             a0 := t0
-            addr.near @t0, _hstr_20286
+            addr.near @t0, _hstr_20283
             a1 := t0
             a2 = 4
             invoke core.str_eq_ascii
@@ -29187,7 +29183,7 @@ _compile_stmt:
             t0 = 1
             mem32[r_s0 + 36] = t0
         // @loc comp.hydro:5032
-            addr.near @t0, _hstr_25961
+            addr.near @t0, _hstr_25958
             mem64[r_s0 + 40] = t0
         // @loc comp.hydro:5033
             goto .ret
@@ -31318,7 +31314,7 @@ _compile_stmt:
             t0 = 1
             mem32[r_s0 + 36] = t0
         // @loc comp.hydro:5426
-            addr.near @t0, _hstr_27783
+            addr.near @t0, _hstr_27780
             mem64[r_s0 + 40] = t0
         // @loc comp.hydro:5427
             goto .ret
@@ -31363,7 +31359,7 @@ _compile_stmt:
             t0 = 1
             mem32[r_s0 + 36] = t0
         // @loc comp.hydro:5442
-            addr.near @t0, _hstr_27826
+            addr.near @t0, _hstr_27823
             mem64[r_s0 + 40] = t0
         // @loc comp.hydro:5443
             goto .ret
@@ -31732,7 +31728,7 @@ _compile_stmt:
         // @loc comp.hydro:5510
             t0 = mem64[r_s0]
             a0 := t0
-            addr.near @t0, _hstr_28167
+            addr.near @t0, _hstr_28164
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -31753,7 +31749,7 @@ _compile_stmt:
             mem64[r_s0 + 168] = t0
         // @loc comp.hydro:5515
             a0 := r_s0
-            addr.near @t0, _hstr_28189
+            addr.near @t0, _hstr_28186
             a1 := t0
             invoke _add_cstr_const
             t0 := r0
@@ -31771,7 +31767,7 @@ _compile_stmt:
         // @loc comp.hydro:5519
             t0 = mem64[r_s0]
             a0 := t0
-            addr.near @t0, _hstr_28207
+            addr.near @t0, _hstr_28204
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -31784,7 +31780,7 @@ _compile_stmt:
             invoke _compile_named_expr
         // @loc comp.hydro:5521
             a0 := r_s0
-            addr.near @t0, _hstr_28219
+            addr.near @t0, _hstr_28216
             a1 := t0
             invoke _add_cstr_const
             t0 := r0
@@ -35729,7 +35725,7 @@ _extract_module_meta:
             t0 = mem64[t0 + 32]
             mem64[stack + frame.e5] = t0
             a0 := r_s4
-            addr.near @t0, _hstr_31386
+            addr.near @t0, _hstr_31383
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -35910,7 +35906,7 @@ _extract_module_meta:
             if t0 == 1 then
         // @loc comp.hydro:6010
             a0 := r_s4
-            addr.near @t0, _hstr_31501
+            addr.near @t0, _hstr_31498
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -35927,7 +35923,7 @@ _extract_module_meta:
             end
         // @loc comp.hydro:6012
             a0 := r_s4
-            addr.near @t0, _hstr_31515
+            addr.near @t0, _hstr_31512
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -37710,66 +37706,66 @@ _hstr_12295:
     byte "!sk_", 0
 _hstr_12646:
     byte "$disp", 120, "01", 0
-_hstr_13698:
+_hstr_13695:
     byte 0
-_hstr_14266:
+_hstr_14263:
     byte "get ", 0
-_hstr_14309:
+_hstr_14306:
     byte "set ", 0
-_hstr_14531:
+_hstr_14528:
     byte "constructor", 0
-_hstr_15231:
+_hstr_15228:
     byte "constructor", 0
-_hstr_15300:
+_hstr_15297:
     byte 120, "01fk_", 0
-_hstr_15414:
+_hstr_15411:
     byte 120, "01pm_", 0
-_hstr_15861:
+_hstr_15858:
     byte 120, "01pm_", 0
-_hstr_16053:
+_hstr_16050:
     byte 120, "01fk_", 0
-_hstr_16717:
+_hstr_16714:
     byte 120, "01fk_", 0
-_hstr_18385:
+_hstr_18382:
     byte "eval", 0
-_hstr_18732:
+_hstr_18729:
     byte "invalid BigInt literal", 0
-_hstr_19074:
+_hstr_19071:
     byte "__proto__", 0
-_hstr_19655:
+_hstr_19652:
     byte 0
-_hstr_20286:
+_hstr_20283:
     byte "eval", 0
-_hstr_25961:
+_hstr_25958:
     byte "Identifier has already been declared", 0
-_hstr_27783:
+_hstr_27780:
     byte "illegal continue statement", 0
-_hstr_27826:
+_hstr_27823:
     byte "illegal break or continue statement", 0
-_hstr_28167:
+_hstr_28164:
     byte "default", 0
-_hstr_28189:
+_hstr_28186:
     byte "*default*", 0
-_hstr_28207:
+_hstr_28204:
     byte "default", 0
-_hstr_28219:
+_hstr_28216:
     byte "*default*", 0
-_hstr_31386:
+_hstr_31383:
     byte "default", 0
-_hstr_31501:
+_hstr_31498:
     byte "default", 0
-_hstr_31515:
+_hstr_31512:
     byte "*default*", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=hydro path=comp.hydro ver=1.0.0 blake3=ae24cf92b534c40bb3e88ef1c6a0c391ef20d6f660508086c873176f5362a11d
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=d8b5c1c4a196e901f4c85da5d26b02d5877d00878aa96b4b7fb78dfa03429782
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=45f6631de100dd21d7ccf30ac607aa194b2ed0e5723ca2127f26ab9e76332f99
-// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=bd03f3928dc536c7bcd002b7f813fd50129b0d1b6ffdcfb2357e38cf6f9aeb4d
-// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=f23e2ffa0236ee6bfe0e34b31b431440dced84742eee3610274e0eb27d0f87a1
+// @hydro-input kind=hydro path=comp.hydro ver=1.0.0 blake3=a31cf58f12541730e7c6cbfc6923c05d8b0e936cb39b94d1c021be5bf4fa6ece
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=2987e63fedc3822da9e9885194be0bb5758a559ca50478eddbf1834a5d2eece9
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=a6037e067ca46976b6a59a2187acead6dda4d5566d06e00cf004274ed358b520
+// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=83a2030e6d78263d55a8d8f13c94fca2e44b11f08acf7ee093e6e80de889b70a
+// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=d74ed593e34e84c4b623e56608aed6a1349bca7ba43c6f8bac4344c6f729e152
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=bc33dc3ce08d073bf9072c45d25343e7228f612d83d2d180df6ee27f3e30c336
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=aec2ef62c286981a9d28823764a744fe448f574c266502eacf619ceaeb112840
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace

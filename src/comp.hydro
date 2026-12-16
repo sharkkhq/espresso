@@ -2604,7 +2604,7 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 	if is_gen_or_async then
 		fproto.flags |= core.PROTO_NEEDS_ENV
 	end
-	if (not is_gen_or_async) and la.has_eval_or_with == 0 and (fstrict ~= 0 or la.uses_args == 0) then
+	if la.has_eval_or_with == 0 and (fstrict ~= 0 or la.uses_args == 0) then
 		sub.can_use_locals = 1
 	end
 	sub.la = &la

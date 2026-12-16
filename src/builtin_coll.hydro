@@ -1012,22 +1012,35 @@ export function promise_resolve_obj(vm: *core.VmState, prom: *core.JsObject, val
 
 	// Thenable unwrapping
 	if core.val_is_obj(val) then
-		local tkey = core.val_from_str(core.str_intern_cstr(vm, "then"))
-		local then_v = obj.obj_get(vm, core.val_as_obj(val), tkey, val)
-		if then_v == core.VAL_EXCEPTION then
-			local exc = core.vm_clear_exception(vm)
-			core.gc_root_restore(vm, mark)
-			promise_reject_obj(vm, prom, exc)
-			return
-		end
-		if obj.val_is_callable(then_v) then
-			core.gc_root_push(vm, then_v)
-			local tjob_v = _prom_get_job_fn(vm, 2, NAT_PROM_THENABLE_JOB)
-			if tjob_v ~= core.VAL_UNDEFINED then
-				core.vm_enqueue_job(vm, tjob_v, core.val_from_obj(prom), val, then_v, 2)
+		local tkey = core.val_from_str(vm.timer_st.k_then)
+		local vo = core.val_as_obj(val)
+		local skip_then = false
+		if (vo.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 and vo.proto == vm.obj_proto and (vm.obj_proto as u64) ~= 0 then
+			if core.shape_find_slot(vm, vo.shape_id, tkey) < 0 and obj.obj_find_own_prop(vm.obj_proto, tkey) < 0 then
+				skip_then = true
 			end
-			core.gc_root_restore(vm, mark)
-			return
+		elseif vo.gc.aux == core.CLS_ARRAY and vo.proto == vm.arr_proto and vo.prop_live == 0 and (vm.arr_proto as u64) ~= 0 and (vm.obj_proto as u64) ~= 0 then
+			if obj.obj_find_own_prop(vm.arr_proto, tkey) < 0 and obj.obj_find_own_prop(vm.obj_proto, tkey) < 0 then
+				skip_then = true
+			end
+		end
+		if not skip_then then
+			local then_v = obj.obj_get(vm, vo, tkey, val)
+			if then_v == core.VAL_EXCEPTION then
+				local exc = core.vm_clear_exception(vm)
+				core.gc_root_restore(vm, mark)
+				promise_reject_obj(vm, prom, exc)
+				return
+			end
+			if obj.val_is_callable(then_v) then
+				core.gc_root_push(vm, then_v)
+				local tjob_v = _prom_get_job_fn(vm, 2, NAT_PROM_THENABLE_JOB)
+				if tjob_v ~= core.VAL_UNDEFINED then
+					core.vm_enqueue_job(vm, tjob_v, core.val_from_obj(prom), val, then_v, 2)
+				end
+				core.gc_root_restore(vm, mark)
+				return
+			end
 		end
 	end
 
@@ -1093,6 +1106,16 @@ export function promise_then_internal(vm: *core.VmState, prom: *core.JsObject, o
 	end
 	core.gc_root_restore(vm, mark)
 	return child
+end
+
+// Zero-alloc direct reaction attach for internal async/await (no child Promise, no closure wrappers!)
+export function promise_then_direct(vm: *core.VmState, prom: *core.JsObject, target_obj: *core.JsObject): bool
+	return _promise_then_attach(vm, prom, target_obj, core.VAL_UNDEFINED, core.VAL_UNDEFINED)
+end
+
+// Zero-alloc direct microtask enqueue for awaiting a primitive value (1 microtask tick, no wrapper Promise!)
+export function promise_enqueue_direct_fulfill(vm: *core.VmState, target_obj: *core.JsObject, val: u64)
+	_prom_enqueue_reaction(vm, 1, target_obj, core.VAL_UNDEFINED, core.VAL_UNDEFINED, val)
 end
 
 export function is_intrinsic_prom_ctor(vm: *core.VmState, ctor_val: u64): bool
@@ -1529,10 +1552,33 @@ function _prom_combinator(vm: *core.VmState, this_val: u64, iterable: u64, mode:
 		core.gc_root_push(vm, item)
 
 		if mode ~= 3 then
-			// Pre-slot res_arr[idx] = undefined
-			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
-			core.gc_root_push(vm, ik)
-			obj.obj_define_data(vm, res_arr, ik, core.VAL_UNDEFINED, core.ATTR_WEC)
+			// Pre-slot res_arr[idx] = undefined (dense O(1) push when contiguous!)
+			if idx == res_arr.elem_len and idx == res_arr.array_length and idx < obj.DENSE_MAX_LEN then
+				if idx >= res_arr.elem_cap then
+					local ncap = res_arr.elem_cap * 2
+					if ncap < 8 then ncap = 8 end
+					local np = core.raw_realloc(vm, res_arr.elems as *u8, (res_arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+					if (np as u64) ~= 0 then
+						local old_c = res_arr.elem_cap
+						res_arr.elems = np
+						res_arr.elem_cap = ncap
+						for hi in (old_c as u64) ..< (ncap as u64) do np[hi] = core.VAL_HOLE end
+					end
+				end
+				if idx < res_arr.elem_cap then
+					res_arr.elems[idx as u64] = core.VAL_UNDEFINED
+					res_arr.elem_len = idx + 1
+					res_arr.array_length = idx + 1
+				else
+					local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
+					core.gc_root_push(vm, ik)
+					obj.obj_define_data(vm, res_arr, ik, core.VAL_UNDEFINED, core.ATTR_WEC)
+				end
+			else
+				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
+				core.gc_root_push(vm, ik)
+				obj.obj_define_data(vm, res_arr, ik, core.VAL_UNDEFINED, core.ATTR_WEC)
+			end
 		end
 
 		local next_p = core.vm_call(vm, resolve_fn, this_val, &item, 1)
@@ -5153,8 +5199,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_push_obj(vm, st)
 		core.gc_root_push_obj(vm, cap_arr)
 		core.gc_root_push(vm, val)
-		local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
-		core.gc_root_push(vm, ik)
+		local ts = vm.timer_st
 
 		if mode == 1 or mode == 5 then
 			// allSettled / allSettledKeyed: { status: "fulfilled", value } or { status: "rejected", reason }
@@ -5162,17 +5207,16 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			if (entry as u64) ~= 0 then
 				core.gc_root_push_obj(vm, entry)
 				if native_id == NAT_PROM_COMB_FULF then
-					obj.obj_define_cstr(vm, entry, "status", core.val_from_str(core.str_intern_cstr(vm, "fulfilled")), core.ATTR_WEC)
-					obj.obj_define_cstr(vm, entry, "value", val, core.ATTR_WEC)
+					obj.obj_define_data(vm, entry, core.val_from_str(ts.k_status), core.val_from_str(core.str_intern_cstr(vm, "fulfilled")), core.ATTR_WEC)
+					obj.obj_define_data(vm, entry, core.val_from_str(ts.k_value), val, core.ATTR_WEC)
 				else
-					obj.obj_define_cstr(vm, entry, "status", core.val_from_str(core.str_intern_cstr(vm, "rejected")), core.ATTR_WEC)
-					obj.obj_define_cstr(vm, entry, "reason", val, core.ATTR_WEC)
+					obj.obj_define_data(vm, entry, core.val_from_str(ts.k_status), core.val_from_str(core.str_intern_cstr(vm, "rejected")), core.ATTR_WEC)
+					obj.obj_define_data(vm, entry, core.val_from_str(ts.k_reason), val, core.ATTR_WEC)
 				end
-				if mode == 5 then
-					if idx < res_arr.elem_len then
-						res_arr.elems[idx as u64] = core.val_from_obj(entry)
-					end
-				else
+				if idx < res_arr.elem_len then
+					res_arr.elems[idx as u64] = core.val_from_obj(entry)
+				elseif mode ~= 5 then
+					local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
 					obj.obj_define_data(vm, res_arr, ik, core.val_from_obj(entry), core.ATTR_WEC)
 				end
 			end
@@ -5181,7 +5225,12 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 				res_arr.elems[idx as u64] = val
 			end
 		else
-			obj.obj_define_data(vm, res_arr, ik, val, core.ATTR_WEC)
+			if idx < res_arr.elem_len then
+				res_arr.elems[idx as u64] = val
+			else
+				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
+				obj.obj_define_data(vm, res_arr, ik, val, core.ATTR_WEC)
+			end
 		end
 
 		if st.array_length > 0 then

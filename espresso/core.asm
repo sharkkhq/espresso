@@ -1415,7 +1415,7 @@ struct JsGeneratorData, layout=c
     req_head: u64 // hydro: *AsyncGenReq
     req_tail: u64 // hydro: *AsyncGenReq
     delegate_mode: u32
-    pad1: u32
+    saved_comp_cap: u32
     realm: u64 // hydro: *JsRealm
 end
 assert JsGeneratorData.SIZE == 192
@@ -1434,7 +1434,7 @@ assert JsGeneratorData.await_mode == 156
 assert JsGeneratorData.req_head == 160
 assert JsGeneratorData.req_tail == 168
 assert JsGeneratorData.delegate_mode == 176
-assert JsGeneratorData.pad1 == 180
+assert JsGeneratorData.saved_comp_cap == 180
 assert JsGeneratorData.realm == 184
 
 struct CallDesc, layout=c
@@ -22462,7 +22462,7 @@ _hstr_19001:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=hydro path=core.hydro ver=1.0.0 blake3=f95a913883c74f886581b476818c0bfbb7c2e991a38b8c89995709eb797e915c
+// @hydro-input kind=hydro path=core.hydro ver=1.0.0 blake3=23b3930b873c53dc65c8599353e183fc3d4e01e4eb78da7231a9233eef3bc53d
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3

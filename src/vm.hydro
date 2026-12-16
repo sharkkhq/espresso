@@ -1227,6 +1227,20 @@ end
 // ============================================================================
 
 function _make_iter_result(vm: *core.VmState, val: u64, done: bool): u64
+	local ts = vm.timer_st
+	if (ts as u64) ~= 0 and ts.iter_result_shape ~= 0 and (vm.cur_realm as u64) ~= 0 and vm.cur_realm.empty_obj_shape == core.SHAPE_EMPTY_OBJ then
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, val)
+		local o = core.obj_alloc_ordinary(vm, vm.obj_proto)
+		core.gc_root_restore(vm, mark)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		o.shape_id = ts.iter_result_shape
+		o.prop_live = 2
+		local slots = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
+		slots[0] = val
+		slots[1] = core.val_from_bool(done)
+		return core.val_from_obj(o)
+	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, val)
 	local o = obj.obj_new(vm, vm.obj_proto)
@@ -1240,7 +1254,7 @@ end
 
 function _gen_save_state(vm: *core.VmState, gd: *core.JsGeneratorData, fr: *core.JsCallFrame)
 	mem.copy((&gd.frame) as *u8, fr as *const u8, sizeof(core.JsCallFrame))
-	local sp_n = vm.stack_top - fr.stack_base
+	local sp_n = vm.stack_top - fr.local_base
 	if sp_n > gd.saved_cap then
 		local np = core.raw_realloc(vm, gd.saved_stack as *u8, (gd.saved_cap as u64) * 8, (sp_n as u64) * 8) as *u64
 		if (np as u64) ~= 0 then
@@ -1249,21 +1263,24 @@ function _gen_save_state(vm: *core.VmState, gd: *core.JsGeneratorData, fr: *core
 		end
 	end
 	if sp_n > 0 and (gd.saved_stack as u64) ~= 0 then
-		mem.copy(gd.saved_stack as *u8, (&vm.stack[fr.stack_base as u64]) as *const u8, ((sp_n as u64) * 8) as usize)
+		mem.copy(gd.saved_stack as *u8, (&vm.stack[fr.local_base as u64]) as *const u8, ((sp_n as u64) * 8) as usize)
 	end
 	gd.saved_sp = sp_n
 
 	local cn = vm.comp_top - fr.completion_sp
-	core.raw_free(vm, gd.saved_comp as *u8)
-	gd.saved_comp = 0 as *core.CompletionRec
-	gd.saved_comp_n = 0
-	if cn > 0 then
-		local cp = core.raw_alloc(vm, (cn as u64) * (sizeof(core.CompletionRec) as u64)) as *core.CompletionRec
+	if cn > gd.saved_comp_cap then
+		local csz = sizeof(core.CompletionRec) as u64
+		local cp = core.raw_realloc(vm, gd.saved_comp as *u8, (gd.saved_comp_cap as u64) * csz, (cn as u64) * csz) as *core.CompletionRec
 		if (cp as u64) ~= 0 then
-			mem.copy(cp as *u8, (&vm.comp_stack[fr.completion_sp as u64]) as *const u8, ((cn as u64) * (sizeof(core.CompletionRec) as u64)) as usize)
 			gd.saved_comp = cp
-			gd.saved_comp_n = cn
+			gd.saved_comp_cap = cn
 		end
+	end
+	if cn > 0 and (gd.saved_comp as u64) ~= 0 then
+		mem.copy(gd.saved_comp as *u8, (&vm.comp_stack[fr.completion_sp as u64]) as *const u8, ((cn as u64) * (sizeof(core.CompletionRec) as u64)) as usize)
+		gd.saved_comp_n = cn
+	else
+		gd.saved_comp_n = 0
 	end
 	vm.stack_top = fr.arg_base
 	vm.comp_top = fr.completion_sp
@@ -1274,15 +1291,26 @@ function _promise_resolve_intrinsic(vm: *core.VmState, val: u64): *core.JsObject
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, val)
 	if core.val_is_obj(val) and core.val_as_obj(val).gc.aux == core.CLS_PROMISE then
-		local k_ctor = core.val_from_str(core.str_intern_cstr(vm, "constructor"))
-		local ctor_v = obj.obj_get(vm, core.val_as_obj(val), k_ctor, val)
+		local po = core.val_as_obj(val)
+		local k_ctor = core.val_from_str(vm.timer_st.k_constructor)
+		if po.proto == vm.prom_proto and po.prop_live == 0 and (vm.prom_proto as u64) ~= 0 then
+			local cidx = obj.obj_find_own_prop(vm.prom_proto, k_ctor)
+			if cidx >= 0 then
+				local cpe = &vm.prom_proto.props[cidx as u64]
+				if (cpe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 and bcoll.is_intrinsic_prom_ctor(vm, cpe.val) then
+					core.gc_root_restore(vm, mark)
+					return po
+				end
+			end
+		end
+		local ctor_v = obj.obj_get(vm, po, k_ctor, val)
 		if ctor_v == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsObject
 		end
 		if bcoll.is_intrinsic_prom_ctor(vm, ctor_v) then
 			core.gc_root_restore(vm, mark)
-			return core.val_as_obj(val)
+			return po
 		end
 	end
 	local p = bcoll.promise_new(vm)
@@ -1610,6 +1638,11 @@ function _async_gen_pop_req(vm: *core.VmState, gd: *core.JsGeneratorData): *core
 end
 
 function _async_gen_attach_await(vm: *core.VmState, gobj: *core.JsObject, val: u64)
+	if not core.val_is_obj(val) then
+		// Primitive await/async-yield: 1 microtask tick, zero Promise/closure allocations!
+		bcoll.promise_enqueue_direct_fulfill(vm, gobj, val)
+		return
+	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, gobj)
 	core.gc_root_push(vm, val)
@@ -1627,19 +1660,7 @@ function _async_gen_attach_await(vm: *core.VmState, gobj: *core.JsObject, val: u
 	else
 		core.gc_root_push_obj(vm, aw_prom)
 	end
-	local on_ok = obj.fn_new_native(vm, NAT_ASYNC_FULFILL, "", 1, false)
-	if (on_ok as u64) == 0 then core.gc_root_restore(vm, mark); return end
-	local ok_fd = on_ok.aux_ptr as *core.JsFuncData
-	ok_fd.native_aux = gobj as u64
-	ok_fd.home_obj = gobj
-	core.gc_root_push_obj(vm, on_ok)
-	local on_err = obj.fn_new_native(vm, NAT_ASYNC_REJECT, "", 1, false)
-	if (on_err as u64) == 0 then core.gc_root_restore(vm, mark); return end
-	local err_fd = on_err.aux_ptr as *core.JsFuncData
-	err_fd.native_aux = gobj as u64
-	err_fd.home_obj = gobj
-	core.gc_root_push_obj(vm, on_err)
-	bcoll.promise_then_internal(vm, aw_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
+	bcoll.promise_then_direct(vm, aw_prom, gobj)
 	core.gc_root_restore(vm, mark)
 end
 
@@ -1848,12 +1869,10 @@ function _gen_resume(vm: *core.VmState, gen_val: u64, send_val: u64, mode: u32):
 	mem.copy(fr as *u8, (&gd.frame) as *const u8, sizeof(core.JsCallFrame))
 	fr.arg_base = arg_base
 	fr.call_base = arg_base
-	if gd.state == 0 then
-		fr.stack_base = arg_base + fr.argc
-	else
-		fr.stack_base = arg_base
-	end
-	fr.local_base = fr.stack_base
+	local nloc: u32 = 0
+	if (fr.proto as u64) ~= 0 then nloc = fr.proto.local_count end
+	fr.local_base = arg_base
+	fr.stack_base = arg_base + nloc
 	fr.pad_l = 0
 	fr.completion_sp = comp_base
 	fr.flags = fr.flags | FR_IS_GEN
@@ -1962,12 +1981,36 @@ function _async_step_mode(vm: *core.VmState, gobj: *core.JsObject, val: u64, mod
 	fr.arg_base = arg_base
 	fr.call_base = arg_base
 	local was_suspended = (gd.state ~= 0)
-	if not was_suspended then
-		fr.stack_base = arg_base + fr.argc
+	local nloc: u32 = 0
+	if (fr.proto as u64) ~= 0 then nloc = fr.proto.local_count end
+	if (not was_suspended) and gobj.gc.aux ~= core.CLS_ASYNC_GEN then
+		// First entry into non-generator async function / top-level-await module: init locals after args
+		local lbase = arg_base + fr.argc
+		local sbase = lbase + nloc
+		if not core.vm_ensure_stack(vm, sbase + 4) then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_UNDEFINED
+		end
+		local copy_n: u32 = 0
+		if (fr.proto as u64) ~= 0 and (fr.proto.flags & core.PROTO_FAST_PARAMS) ~= 0 then
+			copy_n = fr.argc
+			if fr.proto.param_count < copy_n then copy_n = fr.proto.param_count end
+			if nloc < copy_n then copy_n = nloc end
+			for pi in 0 ..< (copy_n as u64) do
+				vm.stack[(lbase as u64) + pi] = vm.stack[(arg_base as u64) + pi]
+			end
+		end
+		for li in (copy_n as u64) ..< (nloc as u64) do
+			vm.stack[(lbase as u64) + li] = core.VAL_UNDEFINED
+		end
+		fr.local_base = lbase
+		fr.stack_base = sbase
+		vm.stack_top = sbase
 	else
-		fr.stack_base = arg_base
+		// Resuming suspended async function or async generator (locals already in saved_stack[0..nloc))
+		fr.local_base = arg_base
+		fr.stack_base = arg_base + nloc
 	end
-	fr.local_base = fr.stack_base
 	fr.pad_l = 0
 	fr.completion_sp = comp_base
 	fr.flags = fr.flags | FR_IS_ASYNC
@@ -2930,7 +2973,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		gd.frame.pc = 0
 		gd.frame.env_depth = 0
 		gd.state = 0
-		if (pr.flags & core.PROTO_ARROW) == 0 then
+		if (pr.flags & core.PROTO_ARROW) == 0 and (pr.flags & core.PROTO_USES_ARGS) ~= 0 then
 			local is_unm = (pr.flags & (core.PROTO_STRICT | core.PROTO_NON_SIMPLE)) ~= 0
 			local aobj = _build_arguments_obj_from_ptr(vm, argv, argc, fn_obj, is_unm)
 			if (aobj as u64) ~= 0 then
@@ -2957,7 +3000,9 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 			return core.VAL_EXCEPTION
 		end
 		local arg_base = vm.stack_top
-		local stack_base = arg_base + argc
+		local local_base = arg_base + argc
+		local nloc = pr.local_count
+		local stack_base = local_base + nloc
 		if not core.vm_ensure_stack(vm, stack_base + 64) then
 			core.vm_switch_realm(vm, prev_realm)
 			core.gc_root_restore(vm, mark)
@@ -2966,13 +3011,25 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		if argc > 0 then
 			mem.copy((&vm.stack[arg_base as u64]) as *u8, argv as *const u8, ((argc as u64) * 8) as usize)
 		end
+		local copy_n: u32 = 0
+		if (pr.flags & core.PROTO_FAST_PARAMS) ~= 0 then
+			copy_n = argc
+			if pr.param_count < copy_n then copy_n = pr.param_count end
+			if nloc < copy_n then copy_n = nloc end
+			for pi in 0 ..< (copy_n as u64) do
+				vm.stack[(local_base as u64) + pi] = vm.stack[(arg_base as u64) + pi]
+			end
+		end
+		for li in (copy_n as u64) ..< (nloc as u64) do
+			vm.stack[(local_base as u64) + li] = core.VAL_UNDEFINED
+		end
 		vm.stack_top = stack_base
 		local gfr = &vm.frames[vm.frame_top as u64]
 		mem.copy(gfr as *u8, (&gd.frame) as *const u8, sizeof(core.JsCallFrame))
 		gfr.arg_base = arg_base
 		gfr.call_base = arg_base
+		gfr.local_base = local_base
 		gfr.stack_base = stack_base
-		gfr.local_base = stack_base
 		gfr.pad_l = 0
 		gfr.completion_sp = vm.comp_top
 		if (pr.flags & core.PROTO_ASYNC) ~= 0 then
@@ -3033,7 +3090,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		gd.frame.pc = 0
 		gd.frame.env_depth = 0
 		gd.state = 0
-		if (pr.flags & core.PROTO_ARROW) == 0 then
+		if (pr.flags & core.PROTO_ARROW) == 0 and (pr.flags & core.PROTO_USES_ARGS) ~= 0 then
 			local is_unm = (pr.flags & (core.PROTO_STRICT | core.PROTO_NON_SIMPLE)) ~= 0
 			local aobj = _build_arguments_obj_from_ptr(vm, argv, argc, fn_obj, is_unm)
 			if (aobj as u64) ~= 0 then
@@ -6189,7 +6246,12 @@ function _exec_cold_iter_spread_op(vm: *core.VmState, op: u8): bool
 		core.gc_root_push_obj(vm, rec)
 		core.gc_root_push(vm, it)
 		core.gc_root_push(vm, nfn)
-		local step = _call_js(vm, nfn, it, 0 as *u64, 0)
+		local step: u64 = core.VAL_UNDEFINED
+		if core.val_is_obj(it) and core.val_as_obj(it).gc.aux == core.CLS_GENERATOR and core.val_is_obj(nfn) and core.val_as_obj(nfn).gc.aux == core.CLS_NATIVE_FN and (core.val_as_obj(nfn).aux_ptr as u64) ~= 0 and (core.val_as_obj(nfn).aux_ptr as *core.JsFuncData).native_id == NAT_GEN_NEXT then
+			step = _gen_resume(vm, it, core.VAL_UNDEFINED, 0)
+		else
+			step = _call_js(vm, nfn, it, 0 as *u64, 0)
+		end
 		if step == core.VAL_EXCEPTION then
 			rec.elems[0] = core.VAL_UNDEFINED
 			exc_hit = true
@@ -6198,23 +6260,36 @@ function _exec_cold_iter_spread_op(vm: *core.VmState, op: u8): bool
 			obj.throw_type_error(vm, "Iterator result is not an object")
 			exc_hit = true
 		else
-			core.gc_root_push(vm, step)
-			local done = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "done")), step)
-			if done == core.VAL_EXCEPTION then
-				rec.elems[0] = core.VAL_UNDEFINED
-				exc_hit = true
-			elseif obj.val_to_boolean(done) then
-				rec.elems[0] = core.VAL_UNDEFINED
-				_push(vm, core.VAL_UNDEFINED)
-				_push(vm, core.VAL_TRUE)
+			local so = core.val_as_obj(step)
+			if (vm.timer_st as u64) ~= 0 and vm.timer_st.iter_result_shape ~= 0 and so.shape_id == vm.timer_st.iter_result_shape then
+				local slots = ((so as u64) + (sizeof(core.JsObject) as u64)) as *u64
+				if obj.val_to_boolean(slots[1]) then
+					rec.elems[0] = core.VAL_UNDEFINED
+					_push(vm, core.VAL_UNDEFINED)
+					_push(vm, core.VAL_TRUE)
+				else
+					_push(vm, slots[0])
+					_push(vm, core.VAL_FALSE)
+				end
 			else
-				local val = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "value")), step)
-				if val == core.VAL_EXCEPTION then
+				core.gc_root_push(vm, step)
+				local done = obj.obj_get(vm, so, core.val_from_str(vm.timer_st.k_done), step)
+				if done == core.VAL_EXCEPTION then
 					rec.elems[0] = core.VAL_UNDEFINED
 					exc_hit = true
+				elseif obj.val_to_boolean(done) then
+					rec.elems[0] = core.VAL_UNDEFINED
+					_push(vm, core.VAL_UNDEFINED)
+					_push(vm, core.VAL_TRUE)
 				else
-					_push(vm, val)
-					_push(vm, core.VAL_FALSE)
+					local val = obj.obj_get(vm, so, core.val_from_str(vm.timer_st.k_value), step)
+					if val == core.VAL_EXCEPTION then
+						rec.elems[0] = core.VAL_UNDEFINED
+						exc_hit = true
+					else
+						_push(vm, val)
+						_push(vm, core.VAL_FALSE)
+					end
 				end
 			end
 		end
@@ -8342,7 +8417,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			if ait == core.VAL_EXCEPTION then exc_hit = true else _push(vm, ait) end
 		elseif op == comp.OP_ITER_NEXT_RAW then
 			local it = _peek(vm)
-			local nfn = obj.val_get_prop(vm, it, core.val_from_str(core.str_intern_cstr(vm, "next")))
+			local nfn = obj.val_get_prop(vm, it, core.val_from_str(vm.timer_st.k_next))
 			if nfn == core.VAL_EXCEPTION then exc_hit = true else
 				local step = _call_js(vm, nfn, it, 0 as *u64, 0)
 				if step == core.VAL_EXCEPTION then exc_hit = true else _push(vm, step) end
@@ -8352,10 +8427,19 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			if not core.val_is_obj(step) then
 				obj.throw_type_error(vm, "Iterator result is not an object")
 				exc_hit = true
+			elseif (vm.timer_st as u64) ~= 0 and vm.timer_st.iter_result_shape ~= 0 and core.val_as_obj(step).shape_id == vm.timer_st.iter_result_shape then
+				local slots = ((core.val_as_obj(step) as u64) + (sizeof(core.JsObject) as u64)) as *u64
+				if obj.val_to_boolean(slots[1]) then
+					_push(vm, core.VAL_UNDEFINED)
+					_push(vm, core.VAL_TRUE)
+				else
+					_push(vm, slots[0])
+					_push(vm, core.VAL_FALSE)
+				end
 			else
 				local smark = core.gc_root_mark(vm)
 				core.gc_root_push(vm, step)
-				local done = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "done")), step)
+				local done = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(vm.timer_st.k_done), step)
 				if done == core.VAL_EXCEPTION then
 					core.gc_root_restore(vm, smark)
 					exc_hit = true
@@ -8364,7 +8448,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					_push(vm, core.VAL_UNDEFINED)
 					_push(vm, core.VAL_TRUE)
 				else
-					local val = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(core.str_intern_cstr(vm, "value")), step)
+					local val = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(vm.timer_st.k_value), step)
 					core.gc_root_restore(vm, smark)
 					if val == core.VAL_EXCEPTION then exc_hit = true else
 						_push(vm, val)
@@ -8753,7 +8837,38 @@ export function vm_run_jobs(vm: *core.VmState): i32
 			else
 				core.raw_free(vm, job as *u8)
 			end
-			local r = _call_js(vm, cb, tv, &args[0], job_argc)
+			local r: u64 = core.VAL_UNDEFINED
+			local direct_done = false
+			if core.val_is_obj(tv) and core.val_is_obj(cb) then
+				local tvo = core.val_as_obj(tv)
+				local cbo = core.val_as_obj(cb)
+				if (tvo.gc.aux == core.CLS_GENERATOR or tvo.gc.aux == core.CLS_ASYNC_GEN) and cbo.gc.aux == core.CLS_NATIVE_FN and (cbo.aux_ptr as u64) ~= 0 then
+					local nid = (cbo.aux_ptr as *core.JsFuncData).native_id
+					if nid == bcoll.NAT_PROM_REACTION_FULF or nid == bcoll.NAT_PROM_REACTION_REJ then
+						local gd = tvo.aux_ptr as *core.JsGeneratorData
+						local prev_rl = vm.cur_realm
+						local sw_rl = false
+						local rmark: u32 = 0
+						if (gd as u64) ~= 0 and (gd.realm as u64) ~= 0 and gd.realm ~= prev_rl then
+							sw_rl = true
+							rmark = core.gc_root_mark(vm)
+							if (prev_rl as u64) ~= 0 then
+								core.gc_root_push(vm, core.TAG_INTERNAL | ((prev_rl as u64) & core.PTR_MASK))
+							end
+							core.vm_switch_realm(vm, gd.realm)
+						end
+						r = _async_on_settled(vm, tvo, args[1], nid == bcoll.NAT_PROM_REACTION_REJ)
+						if sw_rl then
+							core.vm_switch_realm(vm, prev_rl)
+							core.gc_root_restore(vm, rmark)
+						end
+						direct_done = true
+					end
+				end
+			end
+			if not direct_done then
+				r = _call_js(vm, cb, tv, &args[0], job_argc)
+			end
 			if r == core.VAL_EXCEPTION then
 				vm.frame_top = base_depth
 				vm.stack_top = base_sp

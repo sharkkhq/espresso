@@ -1009,9 +1009,9 @@ export struct JsGeneratorData
 	await_mode:    u32  // 0=normal await, 1=yield_await, 2=yield_return_await, 3=completed_return_await
 	req_head:      *AsyncGenReq
 	req_tail:      *AsyncGenReq
-	delegate_mode: u32
-	pad1:          u32
-	realm:         *JsRealm
+	delegate_mode:  u32
+	saved_comp_cap: u32
+	realm:          *JsRealm
 end
 const assert(sizeof(JsGeneratorData) == 192)
 
