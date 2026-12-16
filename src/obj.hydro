@@ -307,21 +307,15 @@ export function proxy_new(vm: *core.VmState, target: *core.JsObject, handler: *c
 	if (target.gc.flags & core.OBJ_FLAG_CONSTRUCT) ~= 0 then
 		flg = flg | core.OBJ_FLAG_CONSTRUCT
 	end
-	local px_obj = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_PROXY, flg)
+	local px_obj = core.obj_alloc_inline_aux(vm, 0 as *core.JsObject, core.CLS_PROXY, flg, sizeof(core.JsProxyData) as u64)
 	if (px_obj as u64) == 0 then
 		core.gc_root_restore(vm, mark)
 		return px_obj
 	end
-	core.gc_root_push_obj(vm, px_obj)
-	local pd = core.gc_alloc(vm, sizeof(core.JsProxyData) as u64, core.GC_PROXY, 0, 0) as *core.JsProxyData
-	if (pd as u64) == 0 then
-		core.gc_root_restore(vm, mark)
-		return 0 as *core.JsObject
-	end
+	local pd = px_obj.aux_ptr as *core.JsProxyData
 	pd.target = target
 	pd.handler = handler
 	pd.revoked = 0
-	px_obj.aux_ptr = pd as *u8
 	core.gc_root_restore(vm, mark)
 	return px_obj
 end
@@ -500,12 +494,132 @@ export function make_error_str(vm: *core.VmState, kind: u32, msg: *core.JsString
 	if (msg as u64) ~= 0 then
 		obj_define_cstr(vm, err, "message", core.val_from_str(msg), core.ATTR_WC)
 	end
-	local stack_s = build_error_stack(vm, name_s, msg, 0 as *core.JsObject)
-	if (stack_s as u64) ~= 0 then
-		err.aux_val = core.val_from_str(stack_s)
+	// Lazy stack capture: store raw frame name pointers; format string only when .stack is read!
+	local nfr: u64 = 0
+	if (vm.frames as u64) ~= 0 and vm.frame_top > 0 then
+		nfr = vm.frame_top as u64
+	end
+	local es = core.raw_alloc(vm, (3 + nfr) * 8) as *u64
+	if (es as u64) ~= 0 then
+		es[0] = nfr
+		es[1] = name_s as u64
+		es[2] = msg as u64
+		local fi: i64 = (nfr as i64) - 1
+		local oi: u64 = 0
+		while fi >= 0 do
+			local fr = &vm.frames[fi as u64]
+			if (fr.proto as u64) ~= 0 and (fr.proto.name as u64) ~= 0 and fr.proto.name.len > 0 then
+				es[oi + 3] = fr.proto.name as u64
+			else
+				es[oi + 3] = 0
+			end
+			oi += 1
+			fi -= 1
+		end
+		err.aux_ptr = es as *u8
 	end
 	core.gc_root_restore(vm, mark)
 	return err
+end
+
+export function error_materialize_stack(vm: *core.VmState, o: *core.JsObject): u64
+	if core.val_is_str(o.aux_val) then
+		return o.aux_val
+	end
+	if (o.aux_ptr as u64) == 0 then
+		return core.val_from_str(core.str_intern_cstr(vm, ""))
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, o)
+	local es = o.aux_ptr as *u64
+	local nfr = es[0]
+	local name_s = es[1] as *core.JsString
+	local msg = es[2] as *core.JsString
+	if (name_s as u64) == 0 then
+		name_s = core.str_intern_cstr(vm, "Error")
+	end
+	local total_len: u64 = name_s.len as u64
+	local need_u16 = (name_s.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	if (msg as u64) ~= 0 and msg.len > 0 then
+		total_len += 2 + (msg.len as u64)
+		if (msg.gc.flags & core.STR_FLAG_UTF16) ~= 0 then need_u16 = true end
+	end
+	for i in (0 as u64) ..< nfr do
+		local fn_s = es[i + 3] as *core.JsString
+		total_len += 8 // "\n    at "
+		if (fn_s as u64) ~= 0 and fn_s.len > 0 then
+			total_len += fn_s.len as u64
+			if (fn_s.gc.flags & core.STR_FLAG_UTF16) ~= 0 then need_u16 = true end
+		else
+			total_len += 11 // "<anonymous>"
+		end
+	end
+	local at_c: *const u8 = "\n    at "
+	local anon_c: *const u8 = "<anonymous>"
+	local res = name_s
+	if not need_u16 then
+		local buf = core.raw_alloc(vm, total_len + 1)
+		if (buf as u64) ~= 0 then
+			local pos: u64 = 0
+			if name_s.len > 0 then
+				mem.copy(&buf[pos], name_s.data as *const u8, name_s.len as usize)
+				pos += name_s.len as u64
+			end
+			if (msg as u64) ~= 0 and msg.len > 0 then
+				buf[pos] = 0x3A; buf[pos + 1] = 0x20; pos += 2
+				mem.copy(&buf[pos], msg.data as *const u8, msg.len as usize)
+				pos += msg.len as u64
+			end
+			for i in (0 as u64) ..< nfr do
+				mem.copy(&buf[pos], at_c, 8); pos += 8
+				local fn_s = es[i + 3] as *core.JsString
+				if (fn_s as u64) ~= 0 and fn_s.len > 0 then
+					mem.copy(&buf[pos], fn_s.data as *const u8, fn_s.len as usize)
+					pos += fn_s.len as u64
+				else
+					mem.copy(&buf[pos], anon_c, 11); pos += 11
+				end
+			end
+			local s = core.str_new_latin1(vm, buf as *const u8, pos as u32)
+			core.raw_free(vm, buf)
+			if (s as u64) ~= 0 then res = s end
+		end
+	else
+		local ubuf = core.raw_alloc(vm, (total_len + 1) * 2) as *u16
+		if (ubuf as u64) ~= 0 then
+			local pos: u64 = 0
+			for k in 0 ..< (name_s.len as u64) do
+				ubuf[pos] = core.str_code_unit(name_s, k as u32); pos += 1
+			end
+			if (msg as u64) ~= 0 and msg.len > 0 then
+				ubuf[pos] = 0x3A; ubuf[pos + 1] = 0x20; pos += 2
+				for k in 0 ..< (msg.len as u64) do
+					ubuf[pos] = core.str_code_unit(msg, k as u32); pos += 1
+				end
+			end
+			for i in (0 as u64) ..< nfr do
+				for k in 0 ..< 8 do ubuf[pos] = at_c[k] as u16; pos += 1 end
+				local fn_s = es[i + 3] as *core.JsString
+				if (fn_s as u64) ~= 0 and fn_s.len > 0 then
+					for k in 0 ..< (fn_s.len as u64) do
+						ubuf[pos] = core.str_code_unit(fn_s, k as u32); pos += 1
+					end
+				else
+					for k in 0 ..< 11 do ubuf[pos] = anon_c[k] as u16; pos += 1 end
+				end
+			end
+			local s = core.str_new_utf16(vm, ubuf as *const u16, pos as u32)
+			core.raw_free(vm, ubuf as *u8)
+			if (s as u64) ~= 0 then res = s end
+		end
+	end
+	if (o.aux_ptr as u64) ~= 0 then
+		core.raw_free(vm, o.aux_ptr)
+		o.aux_ptr = 0 as *u8
+	end
+	o.aux_val = core.val_from_str(res)
+	core.gc_root_restore(vm, mark)
+	return o.aux_val
 end
 
 export function throw_error_str(vm: *core.VmState, kind: u32, msg: *core.JsString): u64
@@ -818,6 +932,20 @@ function _proxy_check(vm: *core.VmState, px: *core.JsObject): *core.JsProxyData
 		return 0 as *core.JsProxyData
 	end
 	return pd
+end
+
+function _proxy_get_trap(vm: *core.VmState, handler: *core.JsObject, tkey: u64): u64
+	if handler.gc.aux == core.CLS_ORDINARY and (handler.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+		local sl = core.shape_find_slot(vm, handler.shape_id, tkey)
+		if sl >= 0 then
+			local slots = ((handler as u64) + (sizeof(core.JsObject) as u64)) as *u64
+			return slots[sl as u64]
+		end
+		if handler.proto == vm.obj_proto and (vm.obj_proto as u64) ~= 0 and obj_find_own_prop(vm.obj_proto, tkey) < 0 then
+			return core.VAL_UNDEFINED
+		end
+	end
+	return obj_get(vm, handler, tkey, core.val_from_obj(handler))
 end
 
 function _mod_ns_find(md: *core.JsModuleData, key: *core.JsString): i32
@@ -1168,8 +1296,8 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 		core.gc_root_push_obj(vm, target)
 		core.gc_root_push_obj(vm, handler)
 		core.gc_root_push(vm, key)
-		local tkey = core.val_from_str(core.str_intern_cstr(vm, "getOwnPropertyDescriptor"))
-		local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
+		local tkey = core.val_from_str(vm.timer_st.k_getOwnPropDesc)
+		local trap = _proxy_get_trap(vm, handler, tkey)
 		if trap == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return false, false
@@ -1533,8 +1661,8 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 		local handler = pd.handler
 		core.gc_root_push_obj(vm, target)
 		core.gc_root_push_obj(vm, handler)
-		local tkey = core.val_from_str(core.str_intern_cstr(vm, "defineProperty"))
-		local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
+		local tkey = core.val_from_str(vm.timer_st.k_defineProperty)
+		local trap = _proxy_get_trap(vm, handler, tkey)
 		if trap == core.VAL_EXCEPTION then
 			return false, false
 		end
@@ -2045,8 +2173,8 @@ export function obj_has_prop(vm: *core.VmState, obj: *core.JsObject, key: u64): 
 			core.gc_root_push_obj(vm, target)
 			core.gc_root_push_obj(vm, handler)
 			core.gc_root_push(vm, key)
-			local tkey = core.val_from_str(core.str_intern_cstr(vm, "has"))
-			local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
+			local tkey = core.val_from_str(vm.timer_st.k_has)
+			local trap = _proxy_get_trap(vm, handler, tkey)
 			if trap == core.VAL_EXCEPTION then
 				core.gc_root_restore(vm, mark)
 				return false, false
@@ -2118,6 +2246,13 @@ end
 
 // ECMA-262 [[Get]](P, Receiver)
 export function obj_get(vm: *core.VmState, obj: *core.JsObject, key: u64, receiver: u64): u64
+	if (obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+		local sl = core.shape_find_slot(vm, obj.shape_id, key)
+		if sl >= 0 then
+			local slots = ((obj as u64) + (sizeof(core.JsObject) as u64)) as *u64
+			return slots[sl as u64]
+		end
+	end
 	if (obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
 		local lmark = core.gc_root_mark(vm)
 		core.gc_root_push(vm, key)
@@ -2156,8 +2291,8 @@ export function obj_get(vm: *core.VmState, obj: *core.JsObject, key: u64, receiv
 			core.gc_root_push_obj(vm, handler)
 			core.gc_root_push(vm, key)
 			core.gc_root_push(vm, receiver)
-			local tkey = core.val_from_str(core.str_intern_cstr(vm, "get"))
-			local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
+			local tkey = core.val_from_str(vm.timer_st.k_get)
+			local trap = _proxy_get_trap(vm, handler, tkey)
 			if trap == core.VAL_EXCEPTION then
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
@@ -2179,6 +2314,10 @@ export function obj_get(vm: *core.VmState, obj: *core.JsObject, key: u64, receiv
 			if res == core.VAL_EXCEPTION then
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
+			end
+			if target.gc.aux == core.CLS_ORDINARY and (target.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+				core.gc_root_restore(vm, mark)
+				return res
 			end
 			core.gc_root_push(vm, res)
 			local tdesc: core.PropEntry
@@ -2320,8 +2459,8 @@ export function obj_set(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u
 			local handler = pd.handler
 			core.gc_root_push_obj(vm, target)
 			core.gc_root_push_obj(vm, handler)
-			local tkey = core.val_from_str(core.str_intern_cstr(vm, "set"))
-			local trap = obj_get(vm, handler, tkey, core.val_from_obj(handler))
+			local tkey = core.val_from_str(vm.timer_st.k_set)
+			local trap = _proxy_get_trap(vm, handler, tkey)
 			if trap == core.VAL_EXCEPTION then
 				core.gc_root_restore(vm, mark)
 				return false
@@ -2352,6 +2491,10 @@ export function obj_set(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u
 					throw_type_error(vm, "Proxy set trap returned falsy")
 					return false
 				end
+				return true
+			end
+			if target.gc.aux == core.CLS_ORDINARY and (target.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+				core.gc_root_restore(vm, mark)
 				return true
 			end
 			local tdesc: core.PropEntry
@@ -3912,7 +4055,16 @@ export function jit_new_instance(vm: *core.VmState, ctor_val: u64): u64
 		return 0
 	end
 	local k_proto = core.val_from_str(vm.timer_st.k_prototype)
-	local pslot = obj_find_own_prop(ctor_obj, k_proto)
+	local pslot: i32 = -1
+	if (ctor_obj.props as u64) ~= 0 then
+		if ctor_obj.prop_len > 0 and ctor_obj.props[0].key == k_proto and (ctor_obj.props[0].attrs & core.ATTR_DELETED) == 0 then
+			pslot = 0
+		elseif ctor_obj.prop_len > 1 and ctor_obj.props[1].key == k_proto and (ctor_obj.props[1].attrs & core.ATTR_DELETED) == 0 then
+			pslot = 1
+		else
+			pslot = obj_find_own_prop(ctor_obj, k_proto)
+		end
+	end
 	if pslot < 0 then
 		return 0
 	end
@@ -3924,7 +4076,7 @@ export function jit_new_instance(vm: *core.VmState, ctor_val: u64): u64
 	if core.val_is_obj(pe.val) then
 		inst_proto = core.val_as_obj(pe.val)
 	end
-	local o = obj_new(vm, inst_proto)
+	local o = core.obj_alloc_ordinary(vm, inst_proto)
 	if (o as u64) == 0 then
 		return 0
 	end
@@ -4147,10 +4299,84 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 	end
 	local dst = core.val_as_obj(dst_v)
 	local src = core.val_as_obj(src_v)
-	if dst.gc.aux ~= core.CLS_ARRAY or src.gc.aux ~= core.CLS_ARRAY then
+	if dst.gc.aux ~= core.CLS_ARRAY then
 		return 0
 	end
 	if (dst.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 or (dst.priv_aux & 1) ~= 0 or dst.array_length ~= dst.elem_len then
+		return 0
+	end
+	if src.gc.aux == core.CLS_SET then
+		if src.proto ~= vm.set_proto or src.prop_live ~= 0 or (src.aux_ptr as u64) == 0 or (vm.set_proto as u64) == 0 or (vm.timer_st as u64) == 0 then
+			return 0
+		end
+		// Verify Set.prototype[Symbol.iterator] === NAT_SET_VALUES (421)
+		local sit_idx = obj_find_own_prop(vm.set_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
+		if sit_idx < 0 then return 0 end
+		local sit_pe = &vm.set_proto.props[sit_idx as u64]
+		if (sit_pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 or not core.val_is_obj(sit_pe.val) then
+			return 0
+		end
+		local sit_fo = core.val_as_obj(sit_pe.val)
+		if sit_fo.gc.aux ~= core.CLS_NATIVE_FN or (sit_fo.aux_ptr as u64) == 0 or (sit_fo.aux_ptr as *core.JsFuncData).native_id ~= 421 then
+			return 0
+		end
+		// Verify %SetIteratorPrototype%.next === NAT_SET_ITER_NEXT (424)
+		if (vm.iter_proto as u64) == 0 or not core.val_is_obj(vm.iter_proto.aux_val) then return 0 end
+		local sicache = core.val_as_obj(vm.iter_proto.aux_val)
+		if (core.INTR_SET_ITER_PROTO as u64) >= (sicache.elem_len as u64) or not core.val_is_obj(sicache.elems[core.INTR_SET_ITER_PROTO as u64]) then return 0 end
+		local sip = core.val_as_obj(sicache.elems[core.INTR_SET_ITER_PROTO as u64])
+		local snk = core.val_from_str(vm.timer_st.k_next)
+		local snval: u64 = core.VAL_HOLE
+		if (sip.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+			local snsl = core.shape_find_slot(vm, sip.shape_id, snk)
+			if snsl >= 0 then
+				local slots = ((sip as u64) + (sizeof(core.JsObject) as u64)) as *u64
+				snval = slots[snsl as u64]
+			end
+		else
+			local snidx = obj_find_own_prop(sip, snk)
+			if snidx >= 0 then
+				local snpe = &sip.props[snidx as u64]
+				if (snpe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+					snval = snpe.val
+				end
+			end
+		end
+		if not core.val_is_obj(snval) then return 0 end
+		local snfo = core.val_as_obj(snval)
+		if snfo.gc.aux ~= core.CLS_NATIVE_FN or (snfo.aux_ptr as u64) == 0 or (snfo.aux_ptr as *core.JsFuncData).native_id ~= 424 then
+			return 0
+		end
+		local md = src.aux_ptr as *core.JsMapData
+		local need = (dst.elem_len as u64) + (md.live as u64)
+		if need > (DENSE_MAX_LEN as u64) then return 0 end
+		if need > (dst.elem_cap as u64) then
+			local ncap = dst.elem_cap * 2
+			if ncap < 8 then ncap = 8 end
+			while (ncap as u64) < need do ncap = ncap * 2 end
+			local np = core.raw_realloc(vm, dst.elems as *u8, (dst.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+			if (np as u64) == 0 then return 0 end
+			local old_cap = dst.elem_cap
+			dst.elems = np
+			dst.elem_cap = ncap
+			for hi in (old_cap as u64) ..< (ncap as u64) do
+				np[hi] = core.VAL_HOLE
+			end
+		end
+		local out_i = dst.elem_len as u64
+		if (md.entries as u64) ~= 0 then
+			for mi in 0 ..< (md.len as u64) do
+				if md.entries[mi].alive ~= 0 then
+					dst.elems[out_i] = md.entries[mi].key
+					out_i += 1
+				end
+			end
+		end
+		dst.elem_len = out_i as u32
+		dst.array_length = out_i as u32
+		return 1
+	end
+	if src.gc.aux ~= core.CLS_ARRAY then
 		return 0
 	end
 	if src.proto ~= vm.arr_proto or src.prop_live ~= 0 or src.array_length > src.elem_len then

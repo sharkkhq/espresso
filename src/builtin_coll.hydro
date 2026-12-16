@@ -533,14 +533,48 @@ function _mapdata_find(md: *core.JsMapData, key_in: u64): i32
 	if md.live == 0 or (md.entries as u64) == 0 then
 		return -1
 	end
-	local key = _canon_svz_key(key_in)
-	local h = _hash_svz(key)
+	local tag = key_in >> 48
+	local key = key_in
+	local h: u32
+	if tag == 0xFFFB then
+		h = core.str_hash(core.val_as_str(key_in))
+	elseif tag == 0xFFFA then
+		local v32 = (key_in & 0xFFFFFFFF) as u32
+		if v32 == 0 then
+			h = 0
+		else
+			local hh = (v32 ^ (v32 >> 16)) * 0x85EBCA6B
+			h = hh ^ (hh >> 13)
+		end
+	elseif tag == 0xFFFE then
+		h = (((key_in ^ (key_in >> 32)) * 2654435761) & 0xFFFFFFFF) as u32
+	else
+		key = _canon_svz_key(key_in)
+		h = _hash_svz(key)
+	end
 	return _mapdata_find_h(md, key, h)
 end
 
 function _mapdata_set(vm: *core.VmState, owner: *core.JsObject, md: *core.JsMapData, key_in: u64, val: u64): bool
-	local key = _canon_svz_key(key_in)
-	local h = _hash_svz(key)
+	local tag = key_in >> 48
+	local key = key_in
+	local h: u32
+	if tag == 0xFFFB then
+		h = core.str_hash(core.val_as_str(key_in))
+	elseif tag == 0xFFFA then
+		local v32 = (key_in & 0xFFFFFFFF) as u32
+		if v32 == 0 then
+			h = 0
+		else
+			local hh = (v32 ^ (v32 >> 16)) * 0x85EBCA6B
+			h = hh ^ (hh >> 13)
+		end
+	elseif tag == 0xFFFE then
+		h = (((key_in ^ (key_in >> 32)) * 2654435761) & 0xFFFFFFFF) as u32
+	else
+		key = _canon_svz_key(key_in)
+		h = _hash_svz(key)
+	end
 	if md.live > 0 then
 		local existing = _mapdata_find_h(md, key, h)
 		if existing >= 0 then
@@ -1896,7 +1930,7 @@ function _reflect_set(vm: *core.VmState, target: *core.JsObject, key: u64, val: 
 				core.gc_root_restore(vm, mark)
 				return false, false
 			end
-			local tkey = core.val_from_str(core.str_intern_cstr(vm, "set"))
+			local tkey = core.val_from_str(vm.timer_st.k_set)
 			local trap = obj.obj_get(vm, pd.handler, tkey, core.val_from_obj(pd.handler))
 			if trap == core.VAL_EXCEPTION then
 				core.gc_root_restore(vm, mark)

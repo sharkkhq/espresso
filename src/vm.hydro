@@ -5277,7 +5277,7 @@ function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_
 		fr.args_obj = aobj
 		_env_init(vm, fenv, core.str_intern_cstr(vm, "arguments"), core.val_from_obj(aobj))
 	end
-	if (pr.jit_base as u64) == 0 and (vm.jit as u64) ~= 0 and pr.handler_len == 0 then
+	if (pr.jit_base as u64) == 0 and (vm.jit as u64) ~= 0 then
 		if (pr.flags & (core.PROTO_JIT_SKIP | core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR)) == 0 then
 			local ju32 = vm.jit as *u32
 			if ju32[10] ~= 0 then
@@ -6832,6 +6832,43 @@ export function vm_call_spread_fast(vm: *core.VmState, call_base: u32, stop_dept
 		return 0, 1
 	end
 	return r, 0
+end
+
+export function vm_proxy_get_fast(vm: *core.VmState, base_slot: u32, key: u64, stop_depth: u32): (u64, u32)
+	local base = vm.stack[base_slot as u64]
+	local r = obj.obj_get(vm, core.val_as_obj(base), key, base)
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		vm.stack_top = base_slot
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if r == core.VAL_EXCEPTION or vm.has_exception ~= 0 then
+		vm.stack_top = base_slot
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return r, 0
+end
+
+export function vm_proxy_set_fast(vm: *core.VmState, base_slot: u32, key: u64, strict_and_depth: u64): (u64, u32)
+	local base = vm.stack[base_slot as u64]
+	local val = vm.stack[(base_slot + 1) as u64]
+	local strict = (strict_and_depth >> 32) ~= 0
+	local stop_depth = (strict_and_depth & 0xFFFFFFFF) as u32
+	local ok = obj.obj_set(vm, core.val_as_obj(base), key, val, base, strict)
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		vm.stack_top = base_slot
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if not ok or vm.has_exception ~= 0 then
+		vm.stack_top = base_slot
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return val, 0
 end
 
 function _exec_new_regexp_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core.JsProto): bool

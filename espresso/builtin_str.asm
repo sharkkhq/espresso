@@ -41614,12 +41614,12 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
 // @hydro-input kind=hydro path=builtin_str.hydro ver=1.0.0 blake3=581f084e550e743f4413818889a0d1ab2f957b73dd3b6453f8eb3e96e955dcf4
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=2987e63fedc3822da9e9885194be0bb5758a559ca50478eddbf1834a5d2eece9
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=a6037e067ca46976b6a59a2187acead6dda4d5566d06e00cf004274ed358b520
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=e0cdd75a732cb577ce3668c8cb39d95b85d248e8d7170baed2e412945409f54b
-// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=0ab5b59b27524685df2844cfbc2098da3344f5150636f72b284574455af6b7dd
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=ea3c206ad743e3c5d22f1a9db0fcc61612a00bb63f9ed87528fe18fd5a950523
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=1c2f48dc778501572019bc3b4a2557d0088ab51856bbe3ca65af4d4c154167d8
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=509a0bd80022f4456a452d49ec6a246cacf494f556315a3851f51ea7bc0665f3
+// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=63e50881e8f8df4baaa80f606e0fc5165085a1725092a4c4e82ac25b9dff9fae
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=aec2ef62c286981a9d28823764a744fe448f574c266502eacf619ceaeb112840
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=673d79fa3d45db0a822180c766815586f0961fbe8b9b0e43ef23d73b6344b7ad
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=espresso/uprops.asm ver=1.0.0 blake3=5301d5112bfee88d03529e77543ffeb554a916b355f983f1b973d80c475487ac
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43

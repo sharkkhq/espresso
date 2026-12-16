@@ -338,6 +338,10 @@ espresso_enable_jit:
 				mem64[a0 + jit.JitState.new_call_fn] = a1
 				addr @a1, vm.vm_call_spread_fast
 				mem64[a0 + jit.JitState.spread_call_fn] = a1
+				addr @a1, vm.vm_proxy_get_fast
+				mem64[a0 + jit.JitState.proxy_get_fn] = a1
+				addr @a1, vm.vm_proxy_set_fast
+				mem64[a0 + jit.JitState.proxy_set_fn] = a1
 			end
 		end
 		ret
@@ -367,6 +371,10 @@ espresso_enable_jit:
 				mem64[a0 + jit.JitState.new_call_fn] = a1
 				addr @a1, vm.vm_call_spread_fast
 				mem64[a0 + jit.JitState.spread_call_fn] = a1
+				addr @a1, vm.vm_proxy_get_fast
+				mem64[a0 + jit.JitState.proxy_get_fn] = a1
+				addr @a1, vm.vm_proxy_set_fast
+				mem64[a0 + jit.JitState.proxy_set_fn] = a1
 			end
 		end
 		ret

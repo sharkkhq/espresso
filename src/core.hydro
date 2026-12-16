@@ -118,6 +118,8 @@ export const SHAPE_EMPTY_SET:  u32 = 4
 export const SHAPE_EMPTY_PROM: u32 = 5
 export const SHAPE_EMPTY_FN:   u32 = 6
 export const SHAPE_EMPTY_NULL: u32 = 7
+export const SHAPE_EMPTY_WM:   u32 = 8
+export const SHAPE_EMPTY_WS:   u32 = 9
 
 // ---- Object Class IDs (GcHeader.aux) ----
 export const CLS_ORDINARY:     u32 = 0
@@ -611,9 +613,11 @@ export struct JsRealm
 	re_legacy_src:             *JsString
 	re_legacy_off:             [22]i32
 	re_legacy_lazy:            u32
+	empty_wm_shape:            u32
+	empty_ws_shape:            u32
 	_re_leg_pad:               u32
 end
-const assert(sizeof(JsRealm) == 920)
+const assert(sizeof(JsRealm) == 928)
 
 export struct JsFuncData
 	proto:       *JsProto
@@ -1858,7 +1862,19 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 					_gc_mark_obj(vm, r.child_prom as *GcHeader)
 					r = r.next
 				end
-			elseif cid == CLS_PROXY or cid == CLS_MAP or cid == CLS_SET then
+			elseif cid == CLS_PROXY then
+				local pd = obj.aux_ptr as *JsProxyData
+				_gc_mark_obj(vm, pd.target as *GcHeader)
+				_gc_mark_obj(vm, pd.handler as *GcHeader)
+			elseif cid == CLS_ERROR then
+				local es = obj.aux_ptr as *u64
+				local ecnt = es[0]
+				_gc_mark_obj(vm, es[1] as *GcHeader)
+				_gc_mark_obj(vm, es[2] as *GcHeader)
+				for ei in (0 as u64) ..< ecnt do
+					_gc_mark_obj(vm, es[ei + 3] as *GcHeader)
+				end
+			elseif cid == CLS_MAP or cid == CLS_SET then
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
 			elseif cid == CLS_WEAKMAP or cid == CLS_WEAKSET or cid == CLS_WEAKREF or cid == CLS_FINREG then
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
@@ -2700,6 +2716,8 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		elseif hdr.aux == CLS_BOUND_FN and (o.aux_ptr as u64) ~= 0 then
 			local fd = o.aux_ptr as *JsFuncData
 			raw_free(vm, fd.bound_args as *u8)
+		elseif hdr.aux == CLS_ERROR and (o.aux_ptr as u64) ~= 0 then
+			raw_free(vm, o.aux_ptr)
 		end
 		raw_free(vm, o.props as *u8)
 		raw_free(vm, o.prop_index as *u8)
@@ -3654,6 +3672,10 @@ export function obj_alloc(vm: *VmState, proto: *JsObject, class_id: u32, extra_f
 		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_map_shape else obj.shape_id = SHAPE_EMPTY_MAP end
 	elseif class_id == CLS_SET and proto == vm.set_proto then
 		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_set_shape else obj.shape_id = SHAPE_EMPTY_SET end
+	elseif class_id == CLS_WEAKMAP and proto == vm.weakmap_proto then
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_wm_shape else obj.shape_id = SHAPE_EMPTY_WM end
+	elseif class_id == CLS_WEAKSET and proto == vm.weakset_proto then
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_ws_shape else obj.shape_id = SHAPE_EMPTY_WS end
 	elseif class_id == CLS_PROMISE and proto == vm.prom_proto then
 		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_prom_shape else obj.shape_id = SHAPE_EMPTY_PROM end
 	elseif (class_id == CLS_FUNCTION or class_id == CLS_NATIVE_FN) and proto == vm.fn_proto then
@@ -3665,11 +3687,16 @@ export function obj_alloc(vm: *VmState, proto: *JsObject, class_id: u32, extra_f
 end
 
 export function obj_alloc_ordinary(vm: *VmState, proto: *JsObject): *JsObject
-	local mark = gc_root_mark(vm)
-	gc_root_push_obj(vm, proto)
 	local sz = (sizeof(JsObject) as u64) + ((INLINE_SLOTS as u64) * 8)
-	local obj = gc_alloc(vm, sz, GC_OBJECT, OBJ_FLAG_EXTENSIBLE, CLS_ORDINARY) as *JsObject
-	gc_root_restore(vm, mark)
+	local obj: *JsObject
+	if vm.bytes_used + sz < vm.gc_threshold and ((proto as u64) == 0 or (proto.gc.flags & OBJ_FLAG_IS_PROTO) ~= 0) then
+		obj = gc_alloc(vm, sz, GC_OBJECT, OBJ_FLAG_EXTENSIBLE, CLS_ORDINARY) as *JsObject
+	else
+		local mark = gc_root_mark(vm)
+		gc_root_push_obj(vm, proto)
+		obj = gc_alloc(vm, sz, GC_OBJECT, OBJ_FLAG_EXTENSIBLE, CLS_ORDINARY) as *JsObject
+		gc_root_restore(vm, mark)
+	end
 	if (obj as u64) == 0 then
 		return obj
 	end
@@ -3679,7 +3706,7 @@ export function obj_alloc_ordinary(vm: *VmState, proto: *JsObject): *JsObject
 	for i in 0 ..< (INLINE_SLOTS as u64) do
 		in_vals[i] = VAL_UNDEFINED
 	end
-	if (proto as u64) ~= 0 then
+	if (proto as u64) ~= 0 and (proto.gc.flags & OBJ_FLAG_IS_PROTO) == 0 then
 		if (proto.gc.flags & OBJ_FLAG_INLINE_SLOTS) ~= 0 then
 			obj_spill_inline_to_props(vm, proto)
 		end
@@ -3692,6 +3719,8 @@ export function obj_alloc_ordinary(vm: *VmState, proto: *JsObject): *JsObject
 		if (rl as u64) ~= 0 then sid = rl.empty_null_shape else sid = SHAPE_EMPTY_NULL end
 	elseif proto == vm.obj_proto then
 		if (rl as u64) ~= 0 then sid = rl.empty_obj_shape else sid = SHAPE_EMPTY_OBJ end
+	elseif proto.inst_shape ~= 0 then
+		sid = proto.inst_shape
 	else
 		sid = _alloc_inst_shape(vm, proto)
 	end
@@ -3732,6 +3761,10 @@ export function obj_alloc_inline_aux(vm: *VmState, proto: *JsObject, class_id: u
 		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_map_shape else obj.shape_id = SHAPE_EMPTY_MAP end
 	elseif class_id == CLS_SET and proto == vm.set_proto then
 		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_set_shape else obj.shape_id = SHAPE_EMPTY_SET end
+	elseif class_id == CLS_WEAKMAP and proto == vm.weakmap_proto then
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_wm_shape else obj.shape_id = SHAPE_EMPTY_WM end
+	elseif class_id == CLS_WEAKSET and proto == vm.weakset_proto then
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_ws_shape else obj.shape_id = SHAPE_EMPTY_WS end
 	elseif class_id == CLS_PROMISE and proto == vm.prom_proto then
 		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_prom_shape else obj.shape_id = SHAPE_EMPTY_PROM end
 	elseif (class_id == CLS_FUNCTION or class_id == CLS_NATIVE_FN) and proto == vm.fn_proto then
@@ -4067,6 +4100,8 @@ export function core_realm_alloc(vm: *VmState): *JsRealm
 		rl.empty_prom_shape = SHAPE_EMPTY_PROM
 		rl.empty_fn_shape   = SHAPE_EMPTY_FN
 		rl.empty_null_shape = SHAPE_EMPTY_NULL
+		rl.empty_wm_shape   = SHAPE_EMPTY_WM
+		rl.empty_ws_shape   = SHAPE_EMPTY_WS
 		rl.realm_id = 1
 	else
 		rl.empty_obj_shape  = _alloc_root_shape(vm, 1)
@@ -4076,6 +4111,8 @@ export function core_realm_alloc(vm: *VmState): *JsRealm
 		rl.empty_prom_shape = _alloc_root_shape(vm, 0)
 		rl.empty_fn_shape   = _alloc_root_shape(vm, 0)
 		rl.empty_null_shape = _alloc_root_shape(vm, 1)
+		rl.empty_wm_shape   = _alloc_root_shape(vm, 0)
+		rl.empty_ws_shape   = _alloc_root_shape(vm, 0)
 		rl.realm_id = rl.empty_obj_shape
 	end
 

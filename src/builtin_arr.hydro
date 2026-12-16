@@ -1394,6 +1394,12 @@ function _sort_compare(vm: *core.VmState, a: u64, b: u64, cmp_fn: u64): (i32, bo
 		if r == core.VAL_EXCEPTION then
 			return 0, false
 		end
+		if core.val_is_int32(r) then
+			local iv = (r & 0xFFFFFFFF) as i32
+			if iv < 0 then return -1, true end
+			if iv > 0 then return 1, true end
+			return 0, true
+		end
 		local nb, ok = obj.val_to_number_bits(vm, r)
 		if not ok then
 			return 0, false
@@ -1428,6 +1434,97 @@ function _sort_compare(vm: *core.VmState, a: u64, b: u64, cmp_fn: u64): (i32, bo
 	return c, true
 end
 
+function _sort_cmp_jit(vm: *core.VmState, cb_obj: *core.JsObject, eff_this: u64, va: u64, vb: u64): (i32, bool)
+	local cfd = cb_obj.aux_ptr as *core.JsFuncData
+	local fpr = cfd.proto
+	local enter_fn = (vm.jit as *jit.JitState).enter_fn
+	if (fpr.jit_code as u64) == 0 or (vm.max_call_depth ~= 0 and (vm.frame_top + 1) >= vm.max_call_depth) then
+		local c, ok = _sort_compare(vm, va, vb, core.val_from_obj(cb_obj))
+		return c, ok
+	end
+	if not core.vm_ensure_frames(vm, vm.frame_top + 1) or not core.vm_ensure_stack(vm, vm.stack_top + 2 + fpr.local_count + 64) then
+		local c, ok = _sort_compare(vm, va, vb, core.val_from_obj(cb_obj))
+		return c, ok
+	end
+	local fbase_depth = vm.frame_top
+	local fbase_sp = vm.stack_top
+	local fbase_cp = vm.comp_top
+	local local_base = fbase_sp + 2
+	local stack_base = local_base + fpr.local_count
+	vm.stack[fbase_sp as u64] = va
+	vm.stack[(fbase_sp + 1) as u64] = vb
+	local fast_params = (fpr.flags & core.PROTO_FAST_PARAMS) ~= 0
+	local copy_n: u32 = 0
+	if fast_params then
+		copy_n = 2
+		if fpr.param_count < copy_n then copy_n = fpr.param_count end
+		if fpr.local_count < copy_n then copy_n = fpr.local_count end
+		if copy_n >= 1 then vm.stack[local_base as u64] = va end
+		if copy_n >= 2 then vm.stack[(local_base + 1) as u64] = vb end
+	end
+	for li in (copy_n as u64) ..< (fpr.local_count as u64) do
+		vm.stack[(local_base as u64) + li] = core.VAL_UNDEFINED
+	end
+	local fr = &vm.frames[fbase_depth as u64]
+	fr.func = cb_obj
+	fr.proto = fpr
+	fr.env = cfd.env
+	fr.this_val = eff_this
+	fr.new_target = core.VAL_UNDEFINED
+	fr.args_obj = 0 as *core.JsObject
+	fr.pc = 0
+	fr.stack_base = stack_base
+	fr.arg_base = fbase_sp
+	fr.argc = 2
+	fr.flags = 0
+	fr.completion_sp = fbase_cp
+	fr.call_base = fbase_sp
+	fr.env_depth = 0
+	fr.local_base = local_base
+	fr.pad_l = 0
+	vm.frame_top = fbase_depth + 1
+	vm.stack_top = stack_base
+
+	local r, st = rt.call3_ret2(enter_fn, vm as u64, fpr.jit_code as u64, 0)
+	if st == 1 then
+		if vm.frame_top > 0 then
+			local top_pr = vm.frames[(vm.frame_top - 1) as u64].proto
+			top_pr.deopt_count += 1
+			if top_pr.deopt_count >= 96 then
+				top_pr.flags |= core.PROTO_JIT_SKIP
+				top_pr.jit_code = 0 as *u8
+			end
+		end
+		local rv, rtag = _hof_run_from_depth(vm, fbase_depth)
+		vm.frame_top = fbase_depth
+		vm.stack_top = fbase_sp
+		vm.comp_top = fbase_cp
+		if rtag == 1 then return 0, false end
+		r = rv
+	elseif st ~= 0 then
+		if vm.frame_top > fbase_depth then vm.frame_top = fbase_depth end
+		vm.stack_top = fbase_sp
+		vm.comp_top = fbase_cp
+		return 0, false
+	else
+		vm.frame_top = fbase_depth
+		vm.stack_top = fbase_sp
+		vm.comp_top = fbase_cp
+	end
+	if core.val_is_int32(r) then
+		local iv = (r & 0xFFFFFFFF) as i32
+		if iv < 0 then return -1, true end
+		if iv > 0 then return 1, true end
+		return 0, true
+	end
+	local nb, ok = obj.val_to_number_bits(vm, r)
+	if not ok then return 0, false end
+	if nb == core.VAL_NAN then return 0, true end
+	if rt.f64_cmp_lt(nb, core.VAL_POS_ZERO) then return -1, true end
+	if rt.f64_cmp_gt(nb, core.VAL_POS_ZERO) then return 1, true end
+	return 0, true
+end
+
 // Bottom-up stable merge sort on bo.elems[0 ..< bo.elem_len]
 function _stable_merge_sort(vm: *core.VmState, bo: *core.JsObject, cmp_fn: u64): bool
 	local n = bo.elem_len
@@ -1445,6 +1542,45 @@ function _stable_merge_sort(vm: *core.VmState, bo: *core.JsObject, cmp_fn: u64):
 	tmp.elem_len = n
 	core.gc_root_push_obj(vm, tmp)
 
+	local use_jit = false
+	local cb_obj = 0 as *core.JsObject
+	local cfd = 0 as *core.JsFuncData
+	local fpr = 0 as *core.JsProto
+	local eff_this = core.VAL_UNDEFINED
+	local enter_fn: u64 = 0
+	if cmp_fn ~= core.VAL_UNDEFINED and core.val_is_obj(cmp_fn) and (vm.jit as u64) ~= 0 then
+		local jt = vm.jit as *jit.JitState
+		if jt.enabled ~= 0 and jt.enter_fn ~= 0 then
+			local co = core.val_as_obj(cmp_fn)
+			if co.gc.aux == core.CLS_FUNCTION then
+				local fd = co.aux_ptr as *core.JsFuncData
+				if (fd as u64) ~= 0 and fd.realm == vm.cur_realm then
+					local pr = fd.proto
+					local forbid: u32 = core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS | core.PROTO_JIT_SKIP
+					if pr.handler_len == 0 and (pr.flags & forbid) == 0 then
+						if (pr.jit_code as u64) == 0 and n >= jt.threshold then
+							jit.jit_try_compile(vm, pr)
+						end
+						if (pr.jit_code as u64) ~= 0 then
+							local et = core.VAL_UNDEFINED
+							if (pr.flags & core.PROTO_ARROW) ~= 0 then
+								et = fd.bound_this
+							elseif (pr.flags & core.PROTO_STRICT) == 0 then
+								et = core.val_from_obj(vm.global_obj)
+							end
+							use_jit = true
+							cb_obj = co
+							cfd = fd
+							fpr = pr
+							eff_this = et
+							enter_fn = jt.enter_fn
+						end
+					end
+				end
+			end
+		end
+	end
+
 	local src = bo
 	local dst = tmp
 	local width: u32 = 1
@@ -1461,7 +1597,17 @@ function _stable_merge_sort(vm: *core.VmState, bo: *core.JsObject, cmp_fn: u64):
 			while idx_l < mid and idx_r < right do
 				local va = src.elems[idx_l as u64]
 				local vb = src.elems[idx_r as u64]
-				local cmp, cok = _sort_compare(vm, va, vb, cmp_fn)
+				local cmp: i32 = 0
+				local cok = false
+				if use_jit and (fpr.jit_code as u64) ~= 0 then
+					local c, ok = _sort_cmp_jit(vm, cb_obj, eff_this, va, vb)
+					cmp = c
+					cok = ok
+				else
+					local c, ok = _sort_compare(vm, va, vb, cmp_fn)
+					cmp = c
+					cok = ok
+				end
 				if not cok then
 					core.gc_root_restore(vm, mark)
 					return false

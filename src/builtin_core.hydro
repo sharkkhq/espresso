@@ -2171,10 +2171,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		if o.gc.aux ~= core.CLS_ERROR then
 			return core.VAL_UNDEFINED
 		end
-		if core.val_is_str(o.aux_val) then
-			return o.aux_val
-		end
-		return core.val_from_str(core.str_intern_cstr(vm, ""))
+		return obj.error_materialize_stack(vm, o)
 	elseif nid == NAT_ERR_P_SET_STACK then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "set Error.prototype.stack requires an object receiver")

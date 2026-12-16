@@ -518,20 +518,17 @@ vm_fast_run:
 						a3 = core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR | core.PROTO_JIT_SKIP
 						a2 &= a3
 						if a2 == 0 then
-							a2 = mem32[pr + PR_HANDLER_LEN]
-							if a2 == 0 then
-								a3 = mem32[pr + PR_HOT_COUNT]
-								a3 += 1
-								mem32[pr + PR_HOT_COUNT] = a3
-								t1 = mem32[t0 + JIT_THRESHOLD]
-								if a3 >=u t1 then
-									a0 := vm_p
-									a1 := pr
-									invoke jit.jit_try_compile
-									if r0 ~= 0 then
-										a1 := r0
-										goto .vmf_entry_jit
-									end
+							a3 = mem32[pr + PR_HOT_COUNT]
+							a3 += 1
+							mem32[pr + PR_HOT_COUNT] = a3
+							t1 = mem32[t0 + JIT_THRESHOLD]
+							if a3 >=u t1 then
+								a0 := vm_p
+								a1 := pr
+								invoke jit.jit_try_compile
+								if r0 ~= 0 then
+									a1 := r0
+									goto .vmf_entry_jit
 								end
 							end
 						end
