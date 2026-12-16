@@ -97,6 +97,9 @@ export const OBJ_FLAG_INLINE_AUX:     u16 = 128
 export const OBJ_FLAG_INLINE_SLOTS:   u16 = 256
 export const OBJ_FLAG_TA_AUTO_LEN:    u16 = 512
 
+// ---- ArrayBuffer Flags (GcHeader.flags) ----
+export const AB_FLAG_RESIZABLE:       u16 = 1
+
 export const INLINE_SLOTS: u32 = 8
 export const PIC_SLOT_INLINE: u16 = 0x4000
 

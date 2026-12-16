@@ -5583,7 +5583,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				elseif o.gc.aux == core.CLS_TYPEDARRAY then
 					if iv >= 0 and (iv as u32) < o.array_length and (o.aux_ptr as u64) ~= 0 then
 						local abd = (o.aux_ptr as *core.JsObject).aux_ptr as *core.JsArrayBufData
-						if (abd as u64) ~= 0 and abd.detached == 0 then
+						if (abd as u64) ~= 0 and abd.detached == 0 and (abd.gc.flags & core.AB_FLAG_RESIZABLE) == 0 then
 							if o.priv_aux == bbin.TA_U8 then
 								local boff = (o.elem_cap as u64) + (iv as u64)
 								if boff < abd.byte_len then
@@ -5649,7 +5649,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					elseif o.gc.aux == core.CLS_TYPEDARRAY then
 						if core.val_is_int32(val) and iv >= 0 and (iv as u32) < o.array_length and (o.aux_ptr as u64) ~= 0 then
 							local abd = (o.aux_ptr as *core.JsObject).aux_ptr as *core.JsArrayBufData
-							if (abd as u64) ~= 0 and abd.detached == 0 then
+							if (abd as u64) ~= 0 and abd.detached == 0 and (abd.gc.flags & core.AB_FLAG_RESIZABLE) == 0 then
 								if o.priv_aux == bbin.TA_U8 then
 									local boff = (o.elem_cap as u64) + (iv as u64)
 									if boff < abd.byte_len then

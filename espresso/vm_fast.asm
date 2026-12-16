@@ -1634,6 +1634,11 @@ vm_fast_run:
 				if t1 ~= 0 then
 					goto vmf_slow
 				end
+				t1 = mem16[t0 + OBJ_GC_FLAGS]
+				t1 &= core.AB_FLAG_RESIZABLE
+				if t1 ~= 0 then
+					goto vmf_slow
+				end
 				a3 = mem32[a1 + OBJ_PRIV_AUX]
 				t1 = mem32[a1 + OBJ_ELEM_CAP]
 				if a3 == bbin.TA_U8 then
@@ -1764,6 +1769,11 @@ vm_fast_run:
 					goto vmf_slow
 				end
 				t1 = mem32[t0 + ABD_DETACHED]
+				if t1 ~= 0 then
+					goto vmf_slow
+				end
+				t1 = mem16[t0 + OBJ_GC_FLAGS]
+				t1 &= core.AB_FLAG_RESIZABLE
 				if t1 ~= 0 then
 					goto vmf_slow
 				end

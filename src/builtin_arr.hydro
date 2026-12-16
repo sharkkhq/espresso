@@ -3193,16 +3193,11 @@ function _arr_iter_next(vm: *core.VmState, this_val: u64): u64
 	local idx = it.array_length as i64
 	local len: i64 = 0
 	if target.gc.aux == core.CLS_TYPEDARRAY then
-		local ab_obj = target.aux_ptr as *core.JsObject
-		local abd = 0 as *core.JsArrayBufData
-		if (ab_obj as u64) ~= 0 then
-			abd = ab_obj.aux_ptr as *core.JsArrayBufData
-		end
-		if (abd as u64) == 0 or abd.detached ~= 0 then
+		if obj.ta_is_oob(target) then
 			core.gc_root_restore(vm, mark)
-			return obj.throw_type_error(vm, "Cannot iterate a detached TypedArray")
+			return obj.throw_type_error(vm, "Cannot iterate an out-of-bounds or detached TypedArray")
 		end
-		len = target.array_length as i64
+		len = obj.ta_current_len(target) as i64
 	else
 		local l2, lok = _get_length(vm, target)
 		if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
