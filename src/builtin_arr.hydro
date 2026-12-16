@@ -89,6 +89,9 @@ export const NAT_ITER_P_WINDOWS:      u32 = 383
 export const NAT_ITER_P_INCLUDES:     u32 = 384
 export const NAT_ITER_P_JOIN:         u32 = 385
 export const NAT_ITER_CONCAT:         u32 = 386
+export const NAT_ITER_ZIP:            u32 = 387
+export const NAT_ITER_ZIP_KEYED:      u32 = 388
+export const NAT_ITER_P_DISPOSE:      u32 = 389
 
 // Internal constants
 const MAX_SAFE_INT:      i64 = 9007199254740991
@@ -112,6 +115,9 @@ const IH_KIND_FLAT_MAP:  u32 = 5
 const IH_KIND_CHUNKS:    u32 = 6
 const IH_KIND_WINDOWS:   u32 = 7
 const IH_KIND_CONCAT:    u32 = 8
+const IH_KIND_ZIP:       u32 = 9
+const IH_KIND_ZIP_KEYED: u32 = 10
+const IH_FLAG_STARTED:   u32 = 64
 const IH_FLAG_DONE:      u32 = 256
 const IH_FLAG_EXEC:      u32 = 512
 
@@ -3837,6 +3843,135 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 			core.gc_root_restore(vm, mark)
 			return res
 		end
+	elseif kind == IH_KIND_ZIP or kind == IH_KIND_ZIP_KEYED then
+		st.priv_aux = st.priv_aux | IH_FLAG_STARTED
+		local mode = core.val_as_i32(st.elems[0])
+		local cnt = core.val_as_i32(st.elems[1]) as u32
+		if cnt == 0 then
+			st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+			core.gc_root_restore(vm, mark)
+			return _iter_result(vm, core.VAL_UNDEFINED, true)
+		end
+		local stride: u32 = 3
+		if kind == IH_KIND_ZIP_KEYED then
+			stride = 4
+		end
+		local res_buf = _buf_obj_new(vm, cnt)
+		if (res_buf as u64) == 0 then
+			st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_obj(vm, res_buf)
+		local any_open = false
+		for i in 0 ..< (cnt as u64) do
+			local slot = (5 + (i as u32) * stride) as u64
+			local it = st.elems[slot]
+			if it == core.VAL_UNDEFINED then
+				res_buf.elems[i] = st.elems[slot + 2]
+				res_buf.elem_len = (i as u32) + 1
+			else
+				local nxt = st.elems[slot + 1]
+				local val, status = _iter_step(vm, it, nxt)
+				if status < 0 then
+					st.elems[slot] = core.VAL_UNDEFINED
+					_iter_close_all_buf(vm, st.elems, cnt, stride, 5, true)
+					st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if status == 0 then
+					st.elems[slot] = core.VAL_UNDEFINED
+					if mode == 0 then
+						local ok_c = _iter_close_all_buf(vm, st.elems, cnt, stride, 5, false)
+						st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+						core.gc_root_restore(vm, mark)
+						if not ok_c then
+							return core.VAL_EXCEPTION
+						end
+						return _iter_result(vm, core.VAL_UNDEFINED, true)
+					elseif mode == 2 then
+						if i ~= 0 then
+							obj.throw_type_error(vm, "Iterator.zip strict mode: iterators have different lengths")
+							_iter_close_all_buf(vm, st.elems, cnt, stride, 5, true)
+							st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+							core.gc_root_restore(vm, mark)
+							return core.VAL_EXCEPTION
+						end
+						for k in 1 ..< (cnt as u64) do
+							local kslot = (5 + (k as u32) * stride) as u64
+							local kit = st.elems[kslot]
+							local knxt = st.elems[kslot + 1]
+							local kst = _iter_step_done_only(vm, kit, knxt)
+							if kst < 0 then
+								st.elems[kslot] = core.VAL_UNDEFINED
+								_iter_close_all_buf(vm, st.elems, cnt, stride, 5, true)
+								st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+								core.gc_root_restore(vm, mark)
+								return core.VAL_EXCEPTION
+							end
+							if kst == 0 then
+								st.elems[kslot] = core.VAL_UNDEFINED
+							else
+								obj.throw_type_error(vm, "Iterator.zip strict mode: iterators have different lengths")
+								_iter_close_all_buf(vm, st.elems, cnt, stride, 5, true)
+								st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+								core.gc_root_restore(vm, mark)
+								return core.VAL_EXCEPTION
+							end
+						end
+						st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+						core.gc_root_restore(vm, mark)
+						return _iter_result(vm, core.VAL_UNDEFINED, true)
+					else
+						res_buf.elems[i] = st.elems[slot + 2]
+						res_buf.elem_len = (i as u32) + 1
+					end
+				else
+					any_open = true
+					res_buf.elems[i] = val
+					res_buf.elem_len = (i as u32) + 1
+				end
+			end
+		end
+		if mode == 1 and not any_open then
+			st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+			core.gc_root_restore(vm, mark)
+			return _iter_result(vm, core.VAL_UNDEFINED, true)
+		end
+		local out_val = core.VAL_UNDEFINED
+		if kind == IH_KIND_ZIP then
+			local arr = obj.arr_new(vm, cnt)
+			if (arr as u64) == 0 then
+				st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			for i in 0 ..< (cnt as u64) do
+				arr.elems[i] = res_buf.elems[i]
+			end
+			arr.elem_len = cnt
+			arr.array_length = cnt
+			out_val = core.val_from_obj(arr)
+		else
+			local out_o = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_ORDINARY, 0)
+			if (out_o as u64) == 0 then
+				st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			core.gc_root_push_obj(vm, out_o)
+			for i in 0 ..< (cnt as u64) do
+				local slot = (5 + (i as u32) * stride) as u64
+				local ky = st.elems[slot + 3]
+				obj.obj_define_data(vm, out_o, ky, res_buf.elems[i], core.ATTR_WEC)
+			end
+			out_val = core.val_from_obj(out_o)
+		end
+		st.priv_aux = st.priv_aux & (~IH_FLAG_EXEC)
+		local res = _iter_result(vm, out_val, false)
+		core.gc_root_restore(vm, mark)
+		return res
 	end
 
 	st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
@@ -3887,10 +4022,348 @@ function _iter_helper_return(vm: *core.VmState, this_val: u64): u64
 		end
 		return _iter_result(vm, core.VAL_UNDEFINED, true)
 	end
+	if kind == IH_KIND_ZIP or kind == IH_KIND_ZIP_KEYED then
+		local cnt = core.val_as_i32(st.elems[1]) as u32
+		local stride: u32 = 3
+		if kind == IH_KIND_ZIP_KEYED then
+			stride = 4
+		end
+		local was_started = (st.priv_aux & IH_FLAG_STARTED) ~= 0
+		if was_started then
+			st.priv_aux = st.priv_aux | IH_FLAG_EXEC
+		end
+		local ok_c = _iter_close_all_buf(vm, st.elems, cnt, stride, 5, false)
+		if was_started then
+			st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+		end
+		if not ok_c then
+			return core.VAL_EXCEPTION
+		end
+		return _iter_result(vm, core.VAL_UNDEFINED, true)
+	end
 	if not _iter_close(vm, st.elems[0], false) then
 		return core.VAL_EXCEPTION
 	end
 	return _iter_result(vm, core.VAL_UNDEFINED, true)
+end
+
+// ES2026 Iterator.zip / Iterator.zipKeyed helpers
+function _iter_close_all_buf(vm: *core.VmState, elems: *u64, count: u32, stride: u32, base_off: u32, is_abrupt: bool): bool
+	local has_err = is_abrupt
+	local i = count
+	while i > 0 do
+		i -= 1
+		local slot = (base_off + i * stride) as u64
+		local it = elems[slot]
+		if it ~= core.VAL_UNDEFINED then
+			elems[slot] = core.VAL_UNDEFINED
+			if has_err then
+				_iter_close(vm, it, true)
+			else
+				if not _iter_close(vm, it, false) then
+					has_err = true
+				end
+			end
+		end
+	end
+	return not has_err
+end
+
+function _iter_get_flattenable(vm: *core.VmState, v: u64): (u64, u64)
+	if not core.val_is_obj(v) then
+		obj.throw_type_error(vm, "Iterator.zip iterable must be an object")
+		return core.VAL_EXCEPTION, core.VAL_UNDEFINED
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, v)
+	local it, nxt = _get_iterator(vm, v)
+	if it == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.VAL_UNDEFINED
+	end
+	if it == core.VAL_UNINIT then
+		it = v
+		local nkey = core.val_from_str(core.str_intern_cstr(vm, "next"))
+		nxt = obj.obj_get(vm, core.val_as_obj(it), nkey, it)
+		if nxt == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION, core.VAL_UNDEFINED
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	return it, nxt
+end
+
+// Returns (mode: 0=shortest, 1=longest, 2=strict, -1=exception; padding_opt)
+function _iter_zip_parse_options(vm: *core.VmState, options: u64): (i32, u64)
+	if options == core.VAL_UNDEFINED then
+		return 0, core.VAL_UNDEFINED
+	end
+	if not core.val_is_obj(options) then
+		obj.throw_type_error(vm, "Iterator.zip options must be an object or undefined")
+		return -1, core.VAL_UNDEFINED
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, options)
+	local opt_o = core.val_as_obj(options)
+	local k_mode = core.val_from_str(core.str_intern_cstr(vm, "mode"))
+	local mode_v = obj.obj_get(vm, opt_o, k_mode, options)
+	if mode_v == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return -1, core.VAL_UNDEFINED
+	end
+	local mode: i32 = 0
+	if mode_v == core.VAL_UNDEFINED then
+		mode = 0
+	elseif core.val_is_str(mode_v) then
+		local ms = core.val_as_str(mode_v)
+		if core.str_eq_ascii(ms, "shortest", 8) then
+			mode = 0
+		elseif core.str_eq_ascii(ms, "longest", 7) then
+			mode = 1
+		elseif core.str_eq_ascii(ms, "strict", 6) then
+			mode = 2
+		else
+			obj.throw_type_error(vm, "Invalid Iterator.zip mode")
+			core.gc_root_restore(vm, mark)
+			return -1, core.VAL_UNDEFINED
+		end
+	else
+		obj.throw_type_error(vm, "Invalid Iterator.zip mode")
+		core.gc_root_restore(vm, mark)
+		return -1, core.VAL_UNDEFINED
+	end
+	local pad_opt = core.VAL_UNDEFINED
+	if mode == 1 then
+		local k_pad = core.val_from_str(core.str_intern_cstr(vm, "padding"))
+		pad_opt = obj.obj_get(vm, opt_o, k_pad, options)
+		if pad_opt == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return -1, core.VAL_UNDEFINED
+		end
+		if pad_opt ~= core.VAL_UNDEFINED and not core.val_is_obj(pad_opt) then
+			obj.throw_type_error(vm, "Iterator.zip padding must be an object or undefined")
+			core.gc_root_restore(vm, mark)
+			return -1, core.VAL_UNDEFINED
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	return mode, pad_opt
+end
+
+// ES2026 Iterator.zip(iterables [, options])
+function _iter_zip(vm: *core.VmState, argv: *u64, argc: u32): u64
+	local iterables = _arg(argv, argc, 0)
+	if not core.val_is_obj(iterables) then
+		return obj.throw_type_error(vm, "Iterator.zip requires an iterable object")
+	end
+	local options = _arg(argv, argc, 1)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, iterables)
+	core.gc_root_push(vm, options)
+	local mode, pad_opt = _iter_zip_parse_options(vm, options)
+	if mode < 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push(vm, pad_opt)
+
+	local st = _buf_obj_new(vm, 17)
+	if (st as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+	core.gc_root_push_obj(vm, st)
+	_buf_obj_push(vm, st, core.val_from_i32(mode))
+	_buf_obj_push(vm, st, core.val_from_i32(0))
+	_buf_obj_push(vm, st, core.VAL_UNDEFINED)
+	_buf_obj_push(vm, st, core.VAL_UNDEFINED)
+	_buf_obj_push(vm, st, core.VAL_UNDEFINED)
+	st.priv_aux = IH_KIND_ZIP
+
+	local in_it, in_nxt = _get_iterator(vm, iterables)
+	if in_it == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if in_it == core.VAL_UNINIT then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "Iterator.zip iterables is not iterable")
+	end
+	core.gc_root_push(vm, in_it)
+	core.gc_root_push(vm, in_nxt)
+
+	local cnt: u32 = 0
+	while true do
+		local next_v, status = _iter_step(vm, in_it, in_nxt)
+		if status < 0 then
+			_iter_close_all_buf(vm, st.elems, cnt, 3, 5, true)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if status == 0 then
+			break
+		end
+		local it, nxt = _iter_get_flattenable(vm, next_v)
+		if it == core.VAL_EXCEPTION then
+			_iter_close_all_buf(vm, st.elems, cnt, 3, 5, true)
+			_iter_close(vm, in_it, true)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		_buf_obj_push(vm, st, it)
+		_buf_obj_push(vm, st, nxt)
+		_buf_obj_push(vm, st, core.VAL_UNDEFINED)
+		cnt += 1
+	end
+	st.elems[1] = core.val_from_i32(cnt as i32)
+
+	if mode == 1 and pad_opt ~= core.VAL_UNDEFINED then
+		local pad_it, pad_nxt = _get_iterator(vm, pad_opt)
+		if pad_it == core.VAL_EXCEPTION or pad_it == core.VAL_UNINIT then
+			if pad_it == core.VAL_UNINIT then
+				obj.throw_type_error(vm, "Iterator.zip padding is not iterable")
+			end
+			_iter_close_all_buf(vm, st.elems, cnt, 3, 5, true)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push(vm, pad_it)
+		core.gc_root_push(vm, pad_nxt)
+		local using_iter = true
+		for i in 0 ..< (cnt as u64) do
+			if using_iter then
+				local pv, pst = _iter_step(vm, pad_it, pad_nxt)
+				if pst < 0 then
+					_iter_close_all_buf(vm, st.elems, cnt, 3, 5, true)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if pst == 0 then
+					using_iter = false
+				else
+					st.elems[(5 + (i as u32) * 3 + 2) as u64] = pv
+				end
+			end
+		end
+		if using_iter then
+			if not _iter_close(vm, pad_it, false) then
+				_iter_close_all_buf(vm, st.elems, cnt, 3, 5, true)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+		end
+	end
+
+	local proto = _get_sub_proto(vm, "", NAT_ITER_HELPER_NEXT, NAT_ITER_HELPER_RETURN, "")
+	local helper = core.obj_alloc(vm, proto, core.CLS_ITERATOR, 0)
+	core.gc_root_restore(vm, mark)
+	if (helper as u64) == 0 then return core.VAL_EXCEPTION end
+	helper.aux_val = core.val_from_obj(st)
+	return core.val_from_obj(helper)
+end
+
+// ES2026 Iterator.zipKeyed(iterables [, options])
+function _iter_zip_keyed(vm: *core.VmState, argv: *u64, argc: u32): u64
+	local iterables = _arg(argv, argc, 0)
+	if not core.val_is_obj(iterables) then
+		return obj.throw_type_error(vm, "Iterator.zipKeyed requires an object")
+	end
+	local options = _arg(argv, argc, 1)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, iterables)
+	core.gc_root_push(vm, options)
+	local mode, pad_opt = _iter_zip_parse_options(vm, options)
+	if mode < 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push(vm, pad_opt)
+
+	local st = _buf_obj_new(vm, 21)
+	if (st as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+	core.gc_root_push_obj(vm, st)
+	_buf_obj_push(vm, st, core.val_from_i32(mode))
+	_buf_obj_push(vm, st, core.val_from_i32(0))
+	_buf_obj_push(vm, st, core.VAL_UNDEFINED)
+	_buf_obj_push(vm, st, core.VAL_UNDEFINED)
+	_buf_obj_push(vm, st, core.VAL_UNDEFINED)
+	st.priv_aux = IH_KIND_ZIP_KEYED
+
+	local it_obj = core.val_as_obj(iterables)
+	local nkeys: u32 = 0
+	local raw_keys = obj.obj_own_keys(vm, it_obj, false, true, &nkeys)
+	if (raw_keys as u64) == 0 and vm.has_exception ~= 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	// Copy keys into a GC-rooted buffer so raw_keys can be freed safely
+	local key_buf = _buf_obj_new(vm, nkeys + 1)
+	if (key_buf as u64) == 0 then
+		if (raw_keys as u64) ~= 0 then core.raw_free(vm, raw_keys as *u8) end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, key_buf)
+	for i in 0 ..< (nkeys as u64) do
+		_buf_obj_push(vm, key_buf, raw_keys[i])
+	end
+	if (raw_keys as u64) ~= 0 then
+		core.raw_free(vm, raw_keys as *u8)
+	end
+
+	local cnt: u32 = 0
+	local desc: core.PropEntry
+	for i in 0 ..< (nkeys as u64) do
+		local ky = key_buf.elems[i]
+		local found, ok_d = obj.obj_get_own_prop(vm, it_obj, ky, &desc)
+		if not ok_d then
+			_iter_close_all_buf(vm, st.elems, cnt, 4, 5, true)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if found and (desc.attrs & core.ATTR_ENUMERABLE) ~= 0 then
+			local vv = obj.obj_get(vm, it_obj, ky, iterables)
+			if vv == core.VAL_EXCEPTION then
+				_iter_close_all_buf(vm, st.elems, cnt, 4, 5, true)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if vv ~= core.VAL_UNDEFINED then
+				local it, nxt = _iter_get_flattenable(vm, vv)
+				if it == core.VAL_EXCEPTION then
+					_iter_close_all_buf(vm, st.elems, cnt, 4, 5, true)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				_buf_obj_push(vm, st, it)
+				_buf_obj_push(vm, st, nxt)
+				_buf_obj_push(vm, st, core.VAL_UNDEFINED)
+				_buf_obj_push(vm, st, ky)
+				cnt += 1
+			end
+		end
+	end
+	st.elems[1] = core.val_from_i32(cnt as i32)
+
+	if mode == 1 and pad_opt ~= core.VAL_UNDEFINED then
+		local pad_o = core.val_as_obj(pad_opt)
+		for i in 0 ..< (cnt as u64) do
+			local slot = (5 + (i as u32) * 4) as u64
+			local ky = st.elems[slot + 3]
+			local pv = obj.obj_get(vm, pad_o, ky, pad_opt)
+			if pv == core.VAL_EXCEPTION then
+				_iter_close_all_buf(vm, st.elems, cnt, 4, 5, true)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			st.elems[slot + 2] = pv
+		end
+	end
+
+	local proto = _get_sub_proto(vm, "", NAT_ITER_HELPER_NEXT, NAT_ITER_HELPER_RETURN, "")
+	local helper = core.obj_alloc(vm, proto, core.CLS_ITERATOR, 0)
+	core.gc_root_restore(vm, mark)
+	if (helper as u64) == 0 then return core.VAL_EXCEPTION end
+	helper.aux_val = core.val_from_obj(st)
+	return core.val_from_obj(helper)
 end
 
 // ES2026 Iterator.concat(...items)
@@ -4561,11 +5034,17 @@ export function init_builtin_arr(vm: *core.VmState)
 	obj.obj_define_cstr(vm, vm.global_obj, "Iterator", core.val_from_obj(iter_ctor), core.ATTR_WC)
 	_add_method(vm, iter_ctor, "from", NAT_ITER_FROM, 1)
 	_add_method(vm, iter_ctor, "concat", NAT_ITER_CONCAT, 0)
+	_add_method(vm, iter_ctor, "zip", NAT_ITER_ZIP, 1)
+	_add_method(vm, iter_ctor, "zipKeyed", NAT_ITER_ZIP_KEYED, 1)
 
 	local sym_it2 = core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64])
 	local self_fn = obj.fn_new_native(vm, NAT_ITER_P_SELF, "[Symbol.iterator]", 0, false)
 	if (self_fn as u64) ~= 0 then
 		obj.obj_define_data(vm, vm.iter_proto, sym_it2, core.val_from_obj(self_fn), core.ATTR_WC)
+	end
+	local disp_fn = obj.fn_new_native(vm, NAT_ITER_P_DISPOSE, "[Symbol.dispose]", 0, false)
+	if (disp_fn as u64) ~= 0 then
+		obj.obj_define_data(vm, vm.iter_proto, core.val_from_sym(vm.wks[core.WKS_DISPOSE as u64]), core.val_from_obj(disp_fn), core.ATTR_WC)
 	end
 	local sym_tag = core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64])
 	// ES2025 Iterator.prototype.constructor accessor (ATTR_ACCESSOR | ATTR_CONFIGURABLE)
@@ -4786,8 +5265,34 @@ export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val
 		return _iter_from(vm, argv, argc)
 	elseif native_id == NAT_ITER_CONCAT then
 		return _iter_concat(vm, argv, argc)
+	elseif native_id == NAT_ITER_ZIP then
+		return _iter_zip(vm, argv, argc)
+	elseif native_id == NAT_ITER_ZIP_KEYED then
+		return _iter_zip_keyed(vm, argv, argc)
 	elseif native_id == NAT_ITER_P_SELF then
 		return this_val
+	elseif native_id == NAT_ITER_P_DISPOSE then
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, this_val)
+		local rkey = core.val_from_str(core.str_intern_cstr(vm, "return"))
+		local rfn = obj.val_get_prop(vm, this_val, rkey)
+		if rfn == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if rfn ~= core.VAL_UNDEFINED and rfn ~= core.VAL_NULL then
+			if not obj.val_is_callable(rfn) then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "Iterator return is not callable")
+			end
+			local res = core.vm_call(vm, rfn, this_val, 0 as *u64, 0)
+			if res == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_UNDEFINED
 	elseif native_id == NAT_ITER_P_MAP then
 		return _iter_p_lazy_cb(vm, this_val, argv, argc, IH_KIND_MAP)
 	elseif native_id == NAT_ITER_P_FILTER then

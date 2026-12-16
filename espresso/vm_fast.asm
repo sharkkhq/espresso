@@ -1780,7 +1780,7 @@ vm_fast_run:
 					goto vmf_slow
 				end
 				t1 = mem16[t0 + OBJ_GC_FLAGS]
-				t1 &= core.AB_FLAG_RESIZABLE
+				t1 &= core.AB_FLAG_RESIZABLE | core.AB_FLAG_IMMUTABLE
 				if t1 ~= 0 then
 					goto vmf_slow
 				end

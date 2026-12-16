@@ -117,6 +117,26 @@ export const NAT_ARR_FROM_ASYNC:       u32 = 496
 export const NAT_ARR_FROM_ASYNC_FULF:  u32 = 497
 export const NAT_ARR_FROM_ASYNC_REJ:   u32 = 498
 
+// Explicit Resource Management (850..867)
+export const NAT_DISP_STACK_CTOR:      u32 = 850
+export const NAT_DISP_STACK_DISPOSED:  u32 = 851
+export const NAT_DISP_STACK_DISPOSE:   u32 = 852
+export const NAT_DISP_STACK_USE:       u32 = 853
+export const NAT_DISP_STACK_ADOPT:     u32 = 854
+export const NAT_DISP_STACK_DEFER:     u32 = 855
+export const NAT_DISP_STACK_MOVE:      u32 = 856
+export const NAT_ADISP_STACK_CTOR:     u32 = 857
+export const NAT_ADISP_STACK_DISPOSED: u32 = 858
+export const NAT_ADISP_STACK_DISPOSE:  u32 = 859
+export const NAT_ADISP_STACK_USE:      u32 = 860
+export const NAT_ADISP_STACK_ADOPT:    u32 = 861
+export const NAT_ADISP_STACK_DEFER:    u32 = 862
+export const NAT_ADISP_STACK_MOVE:     u32 = 863
+export const NAT_ASYNC_ITER_P_DISPOSE: u32 = 864
+export const NAT_ASYNC_ITER_DISP_CB:   u32 = 865
+export const NAT_DISP_ASYNC_FULF:      u32 = 866
+export const NAT_DISP_ASYNC_REJ:       u32 = 867
+
 region text
 
 // ============================================================================
@@ -1813,6 +1833,9 @@ function _reflect_set(vm: *core.VmState, target: *core.JsObject, key: u64, val: 
 		elseif ta_st == 2 then
 			core.gc_root_restore(vm, mark)
 			return false, false
+		elseif ta_st == 3 then
+			core.gc_root_restore(vm, mark)
+			return false, true
 		end
 	end
 
@@ -1864,6 +1887,9 @@ function _reflect_set(vm: *core.VmState, target: *core.JsObject, key: u64, val: 
 			elseif ta_st == 2 then
 				core.gc_root_restore(vm, mark)
 				return false, false
+			elseif ta_st == 3 then
+				core.gc_root_restore(vm, mark)
+				return false, true
 			end
 		end
 		local f, ok = obj.obj_get_own_prop(vm, cur, key, &desc)
@@ -3007,11 +3033,692 @@ export function init_builtin_coll(vm: *core.VmState)
 	_set_to_string_tag(vm, refl, "Reflect")
 	obj.obj_define_cstr(vm, g, "Reflect", core.val_from_obj(refl), core.ATTR_WC)
 
+	// ---- %AsyncIteratorPrototype%[Symbol.asyncDispose] ----
+	if (vm.async_gen_proto as u64) ~= 0 and (vm.async_gen_proto.proto as u64) ~= 0 then
+		local ai_proto = vm.async_gen_proto.proto
+		local ai_disp = obj.fn_new_native(vm, NAT_ASYNC_ITER_P_DISPOSE, "[Symbol.asyncDispose]", 0, false)
+		if (ai_disp as u64) ~= 0 then
+			obj.obj_define_data(vm, ai_proto, core.val_from_sym(vm.wks[core.WKS_ASYNC_DISPOSE as u64]), core.val_from_obj(ai_disp), core.ATTR_WC)
+		end
+	end
+
+	// ---- DisposableStack & AsyncDisposableStack (ES2026) ----
+	if (vm.cur_realm as u64) ~= 0 and (vm.cur_realm.disp_stack_proto as u64) ~= 0 then
+		local ds_proto = vm.cur_realm.disp_stack_proto
+		local ds_ctor = obj.fn_new_native(vm, NAT_DISP_STACK_CTOR, "DisposableStack", 0, true)
+		if (ds_ctor as u64) ~= 0 then
+			core.gc_root_push_obj(vm, ds_ctor)
+			obj.obj_define_cstr(vm, ds_ctor, "prototype", core.val_from_obj(ds_proto), 0)
+			obj.obj_define_cstr(vm, ds_proto, "constructor", core.val_from_obj(ds_ctor), core.ATTR_WC)
+			_add_getter(vm, ds_proto, "disposed", "get disposed", NAT_DISP_STACK_DISPOSED)
+			local disp_fn = obj.fn_new_native(vm, NAT_DISP_STACK_DISPOSE, "dispose", 0, false)
+			if (disp_fn as u64) ~= 0 then
+				core.gc_root_push_obj(vm, disp_fn)
+				obj.obj_define_cstr(vm, ds_proto, "dispose", core.val_from_obj(disp_fn), core.ATTR_WC)
+				obj.obj_define_data(vm, ds_proto, core.val_from_sym(vm.wks[core.WKS_DISPOSE as u64]), core.val_from_obj(disp_fn), core.ATTR_WC)
+			end
+			_add_method(vm, ds_proto, "use", NAT_DISP_STACK_USE, 1)
+			_add_method(vm, ds_proto, "adopt", NAT_DISP_STACK_ADOPT, 2)
+			_add_method(vm, ds_proto, "defer", NAT_DISP_STACK_DEFER, 1)
+			_add_method(vm, ds_proto, "move", NAT_DISP_STACK_MOVE, 0)
+			_set_to_string_tag(vm, ds_proto, "DisposableStack")
+			obj.obj_define_cstr(vm, g, "DisposableStack", core.val_from_obj(ds_ctor), core.ATTR_WC)
+		end
+	end
+	if (vm.cur_realm as u64) ~= 0 and (vm.cur_realm.async_disp_stack_proto as u64) ~= 0 then
+		local ads_proto = vm.cur_realm.async_disp_stack_proto
+		local ads_ctor = obj.fn_new_native(vm, NAT_ADISP_STACK_CTOR, "AsyncDisposableStack", 0, true)
+		if (ads_ctor as u64) ~= 0 then
+			core.gc_root_push_obj(vm, ads_ctor)
+			obj.obj_define_cstr(vm, ads_ctor, "prototype", core.val_from_obj(ads_proto), 0)
+			obj.obj_define_cstr(vm, ads_proto, "constructor", core.val_from_obj(ads_ctor), core.ATTR_WC)
+			_add_getter(vm, ads_proto, "disposed", "get disposed", NAT_ADISP_STACK_DISPOSED)
+			local adisp_fn = obj.fn_new_native(vm, NAT_ADISP_STACK_DISPOSE, "disposeAsync", 0, false)
+			if (adisp_fn as u64) ~= 0 then
+				core.gc_root_push_obj(vm, adisp_fn)
+				obj.obj_define_cstr(vm, ads_proto, "disposeAsync", core.val_from_obj(adisp_fn), core.ATTR_WC)
+				obj.obj_define_data(vm, ads_proto, core.val_from_sym(vm.wks[core.WKS_ASYNC_DISPOSE as u64]), core.val_from_obj(adisp_fn), core.ATTR_WC)
+			end
+			_add_method(vm, ads_proto, "use", NAT_ADISP_STACK_USE, 1)
+			_add_method(vm, ads_proto, "adopt", NAT_ADISP_STACK_ADOPT, 2)
+			_add_method(vm, ads_proto, "defer", NAT_ADISP_STACK_DEFER, 1)
+			_add_method(vm, ads_proto, "move", NAT_ADISP_STACK_MOVE, 0)
+			_set_to_string_tag(vm, ads_proto, "AsyncDisposableStack")
+			obj.obj_define_cstr(vm, g, "AsyncDisposableStack", core.val_from_obj(ads_ctor), core.ATTR_WC)
+		end
+	end
+
 	core.gc_root_restore(vm, mark)
 end
 
 // ============================================================================
-// 7. Native Dispatch (IDs 400..499)
+// 6b. Explicit Resource Management (ES2026)
+// ============================================================================
+
+export function make_suppressed_error(vm: *core.VmState, err: u64, suppressed: u64): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, err)
+	core.gc_root_push(vm, suppressed)
+	local msg = core.str_intern_cstr(vm, "An error was suppressed during disposal.")
+	core.gc_root_push_str(vm, msg)
+	local eobj = obj.make_error_str(vm, 0, msg)
+	if (eobj as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return err
+	end
+	core.gc_root_push_obj(vm, eobj)
+	if (vm.cur_realm as u64) ~= 0 and (vm.cur_realm.suppressed_err_proto as u64) ~= 0 then
+		eobj.proto = vm.cur_realm.suppressed_err_proto
+	end
+	obj.obj_define_cstr(vm, eobj, "error", err, core.ATTR_WC)
+	obj.obj_define_cstr(vm, eobj, "suppressed", suppressed, core.ATTR_WC)
+	core.gc_root_restore(vm, mark)
+	return core.val_from_obj(eobj)
+end
+
+export function disp_buf_new(vm: *core.VmState): *core.JsObject
+	local bo = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_ORDINARY, 0)
+	if (bo as u64) == 0 then
+		return 0 as *core.JsObject
+	end
+	bo.elems = 0 as *u64
+	bo.elem_len = 0
+	bo.elem_cap = 0
+	return bo
+end
+
+function _disp_buf_push3(vm: *core.VmState, buf: *core.JsObject, v0: u64, v1: u64, flags: i32): bool
+	local need = buf.elem_len + 3
+	if need > buf.elem_cap then
+		local ncap: u32 = 12
+		if buf.elem_cap > 0 then
+			ncap = buf.elem_cap * 2
+		end
+		while ncap < need do
+			ncap *= 2
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, buf)
+		core.gc_root_push(vm, v0)
+		core.gc_root_push(vm, v1)
+		local ne = core.raw_realloc(vm, buf.elems as *u8, (buf.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+		core.gc_root_restore(vm, mark)
+		if (ne as u64) == 0 then
+			return false
+		end
+		buf.elems = ne
+		buf.elem_cap = ncap
+	end
+	local i = buf.elem_len as u64
+	buf.elems[i] = v0
+	buf.elems[i + 1] = v1
+	buf.elems[i + 2] = core.val_from_i32(flags)
+	buf.elem_len = need
+	return true
+end
+
+// ECMA-262 AddDisposableResource(disposeCapability, V, hint)
+export function disp_add_resource(vm: *core.VmState, buf: *core.JsObject, val: u64, is_async: bool): bool
+	if val == core.VAL_UNDEFINED or val == core.VAL_NULL then
+		if is_async then
+			return _disp_buf_push3(vm, buf, core.VAL_UNDEFINED, core.VAL_UNDEFINED, 1)
+		end
+		return true
+	end
+	if not core.val_is_obj(val) then
+		obj.throw_type_error(vm, "Disposable resource must be an object, null, or undefined")
+		return false
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, buf)
+	core.gc_root_push(vm, val)
+	local vo = core.val_as_obj(val)
+	if not is_async then
+		local sym_d = core.val_from_sym(vm.wks[core.WKS_DISPOSE as u64])
+		local m = obj.obj_get(vm, vo, sym_d, val)
+		if m == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		if m == core.VAL_UNDEFINED or m == core.VAL_NULL then
+			obj.throw_type_error(vm, "Object is not disposable")
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		if not obj.val_is_callable(m) then
+			obj.throw_type_error(vm, "Symbol.dispose is not callable")
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		local ok = _disp_buf_push3(vm, buf, val, m, 0)
+		core.gc_root_restore(vm, mark)
+		return ok
+	end
+	local sym_ad = core.val_from_sym(vm.wks[core.WKS_ASYNC_DISPOSE as u64])
+	local am = obj.obj_get(vm, vo, sym_ad, val)
+	if am == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	if am ~= core.VAL_UNDEFINED and am ~= core.VAL_NULL then
+		if not obj.val_is_callable(am) then
+			obj.throw_type_error(vm, "Symbol.asyncDispose is not callable")
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		local ok = _disp_buf_push3(vm, buf, val, am, 1)
+		core.gc_root_restore(vm, mark)
+		return ok
+	end
+	local sym_d2 = core.val_from_sym(vm.wks[core.WKS_DISPOSE as u64])
+	local sm = obj.obj_get(vm, vo, sym_d2, val)
+	if sm == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	if sm == core.VAL_UNDEFINED or sm == core.VAL_NULL then
+		obj.throw_type_error(vm, "Object is not async disposable")
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	if not obj.val_is_callable(sm) then
+		obj.throw_type_error(vm, "Symbol.dispose is not callable")
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	// flag 5 = is_async (1) | sync_to_async (4)
+	local ok = _disp_buf_push3(vm, buf, val, sm, 5)
+	core.gc_root_restore(vm, mark)
+	return ok
+end
+
+// ECMA-262 DisposeResources (sync)
+export function disp_sync_drain(vm: *core.VmState, buf: *core.JsObject, has_init_err: bool, init_err: u64): bool
+	local has_err = has_init_err
+	local cur_err = init_err
+	local mark = core.gc_root_mark(vm)
+	if (buf as u64) ~= 0 then
+		core.gc_root_push_obj(vm, buf)
+	end
+	core.gc_root_push(vm, cur_err)
+	if (buf as u64) ~= 0 and buf.elem_len >= 3 then
+		local n = buf.elem_len / 3
+		local i = n
+		while i > 0 do
+			i -= 1
+			local slot = (i * 3) as u64
+			local rval = buf.elems[slot]
+			local rmethod = buf.elems[slot + 1]
+			local rflags = core.val_as_i32(buf.elems[slot + 2])
+			if rmethod ~= core.VAL_UNDEFINED then
+				local res = core.VAL_UNDEFINED
+				if (rflags & 2) ~= 0 then
+					local cargs: [1]u64
+					cargs[0] = rval
+					res = core.vm_call(vm, rmethod, core.VAL_UNDEFINED, &cargs[0], 1)
+				else
+					res = core.vm_call(vm, rmethod, rval, 0 as *u64, 0)
+				end
+				if res == core.VAL_EXCEPTION then
+					local ne = core.vm_clear_exception(vm)
+					if has_err then
+						cur_err = make_suppressed_error(vm, ne, cur_err)
+					else
+						has_err = true
+						cur_err = ne
+					end
+					core.gc_root_push(vm, cur_err)
+				end
+			end
+		end
+	end
+	core.gc_root_restore(vm, mark)
+	if has_err then
+		vm.exception = cur_err
+		vm.has_exception = 1
+		return false
+	end
+	return true
+end
+
+function _disp_async_await_val(vm: *core.VmState, st: *core.JsObject, await_v: u64)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, st)
+	core.gc_root_push(vm, await_v)
+	local p = _prom_resolve_static(vm, await_v)
+	if (p as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return
+	end
+	core.gc_root_push_obj(vm, p)
+	local ff = obj.fn_new_native(vm, NAT_DISP_ASYNC_FULF, "", 1, false)
+	if (ff as u64) == 0 then core.gc_root_restore(vm, mark); return end
+	core.gc_root_push_obj(vm, ff)
+	local rf = obj.fn_new_native(vm, NAT_DISP_ASYNC_REJ, "", 1, false)
+	if (rf as u64) == 0 then core.gc_root_restore(vm, mark); return end
+	core.gc_root_push_obj(vm, rf)
+	local ffd = ff.aux_ptr as *core.JsFuncData
+	ffd.home_obj = st
+	local rfd = rf.aux_ptr as *core.JsFuncData
+	rfd.home_obj = st
+	promise_then_internal(vm, p, core.val_from_obj(ff), core.val_from_obj(rf))
+	core.gc_root_restore(vm, mark)
+end
+
+// st.elems: [0]=out_prom, [1]=buf, [2]=idx_i32, [3]=flags_i32(1=has_err,2=needs_await,4=has_awaited), [4]=cur_err
+function _disp_async_step(vm: *core.VmState, st: *core.JsObject)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, st)
+	local out_prom = core.val_as_obj(st.elems[0])
+	local buf_v = st.elems[1]
+	local buf = 0 as *core.JsObject
+	if core.val_is_obj(buf_v) then
+		buf = core.val_as_obj(buf_v)
+	end
+	while true do
+		local idx = core.val_as_i32(st.elems[2])
+		local flg = core.val_as_i32(st.elems[3])
+		if idx <= 0 or (buf as u64) == 0 then
+			if (flg & 2) ~= 0 and (flg & 4) == 0 then
+				st.elems[3] = core.val_from_i32((flg & (~2)) | 4)
+				_disp_async_await_val(vm, st, core.VAL_UNDEFINED)
+				core.gc_root_restore(vm, mark)
+				return
+			end
+			if (flg & 1) ~= 0 then
+				promise_reject_obj(vm, out_prom, st.elems[4])
+			else
+				promise_resolve_obj(vm, out_prom, core.VAL_UNDEFINED)
+			end
+			core.gc_root_restore(vm, mark)
+			return
+		end
+		local slot = ((idx - 1) * 3) as u64
+		local rval = buf.elems[slot]
+		local rmethod = buf.elems[slot + 1]
+		local rflags = core.val_as_i32(buf.elems[slot + 2])
+		local is_async_e = (rflags & 1) ~= 0
+		if not is_async_e and (flg & 2) ~= 0 and (flg & 4) == 0 then
+			st.elems[3] = core.val_from_i32((flg & (~2)) | 4)
+			_disp_async_await_val(vm, st, core.VAL_UNDEFINED)
+			core.gc_root_restore(vm, mark)
+			return
+		end
+		st.elems[2] = core.val_from_i32(idx - 1)
+		if rmethod == core.VAL_UNDEFINED then
+			st.elems[3] = core.val_from_i32(flg | 2)
+			continue
+		end
+		local res = core.VAL_UNDEFINED
+		if (rflags & 2) ~= 0 then
+			local cargs: [1]u64
+			cargs[0] = rval
+			res = core.vm_call(vm, rmethod, core.VAL_UNDEFINED, &cargs[0], 1)
+		else
+			res = core.vm_call(vm, rmethod, rval, 0 as *u64, 0)
+		end
+		if res == core.VAL_EXCEPTION then
+			local ne = core.vm_clear_exception(vm)
+			if (flg & 1) ~= 0 then
+				st.elems[4] = make_suppressed_error(vm, ne, st.elems[4])
+			else
+				st.elems[4] = ne
+				st.elems[3] = core.val_from_i32(flg | 1)
+			end
+			continue
+		end
+		if is_async_e then
+			st.elems[3] = core.val_from_i32((flg & (~2)) | 4)
+			local await_v = res
+			if (rflags & 4) ~= 0 then
+				await_v = core.VAL_UNDEFINED
+			end
+			_disp_async_await_val(vm, st, await_v)
+			core.gc_root_restore(vm, mark)
+			return
+		end
+	end
+end
+
+export function disp_async_drain(vm: *core.VmState, buf: *core.JsObject, has_init_err: bool, init_err: u64): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	if (buf as u64) ~= 0 then core.gc_root_push_obj(vm, buf) end
+	core.gc_root_push(vm, init_err)
+	local out_prom = promise_new(vm)
+	if (out_prom as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	core.gc_root_push_obj(vm, out_prom)
+	local st = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_ORDINARY, 0)
+	if (st as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	core.gc_root_push_obj(vm, st)
+	local se = core.raw_alloc(vm, 5 * 8) as *u64
+	if (se as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	st.elems = se
+	st.elem_cap = 5
+	st.elem_len = 5
+	st.elems[0] = core.val_from_obj(out_prom)
+	if (buf as u64) ~= 0 then
+		st.elems[1] = core.val_from_obj(buf)
+		st.elems[2] = core.val_from_i32((buf.elem_len / 3) as i32)
+	else
+		st.elems[1] = core.VAL_UNDEFINED
+		st.elems[2] = core.val_from_i32(0)
+	end
+	local flg: i32 = 0
+	if has_init_err then flg = 1 end
+	st.elems[3] = core.val_from_i32(flg)
+	st.elems[4] = init_err
+	_disp_async_step(vm, st)
+	core.gc_root_restore(vm, mark)
+	return out_prom
+end
+
+function _check_disp_stack(vm: *core.VmState, this_val: u64, cls: u32, msg: *const u8): *core.JsObject
+	if not core.val_is_obj(this_val) then
+		obj.throw_type_error(vm, msg)
+		return 0 as *core.JsObject
+	end
+	local o = core.val_as_obj(this_val)
+	if o.gc.aux ~= cls then
+		obj.throw_type_error(vm, msg)
+		return 0 as *core.JsObject
+	end
+	return o
+end
+
+function _dispatch_erm(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
+	if native_id == NAT_DISP_STACK_CTOR then
+		if is_ctor == 0 then
+			return obj.throw_type_error(vm, "Constructor DisposableStack requires 'new'")
+		end
+		local mark = core.gc_root_mark(vm)
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_DISP_STACK)
+		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, proto)
+		local ds = core.obj_alloc(vm, proto, core.CLS_DISP_STACK, 0)
+		if (ds as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, ds)
+		local buf = disp_buf_new(vm)
+		if (buf as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		ds.aux_val = core.val_from_obj(buf)
+		ds.priv_aux = 0
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(ds)
+
+	elseif native_id == NAT_DISP_STACK_DISPOSED then
+		local ds = _check_disp_stack(vm, this_val, core.CLS_DISP_STACK, "get DisposableStack.prototype.disposed requires a DisposableStack")
+		if (ds as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_bool(ds.priv_aux ~= 0)
+
+	elseif native_id == NAT_DISP_STACK_DISPOSE then
+		local ds = _check_disp_stack(vm, this_val, core.CLS_DISP_STACK, "DisposableStack.prototype.dispose requires a DisposableStack")
+		if (ds as u64) == 0 then return core.VAL_EXCEPTION end
+		if ds.priv_aux ~= 0 then
+			return core.VAL_UNDEFINED
+		end
+		ds.priv_aux = 1
+		local bv = ds.aux_val
+		ds.aux_val = core.VAL_UNDEFINED
+		if core.val_is_obj(bv) then
+			if not disp_sync_drain(vm, core.val_as_obj(bv), false, core.VAL_UNDEFINED) then
+				return core.VAL_EXCEPTION
+			end
+		end
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_DISP_STACK_USE then
+		local ds = _check_disp_stack(vm, this_val, core.CLS_DISP_STACK, "DisposableStack.prototype.use requires a DisposableStack")
+		if (ds as u64) == 0 then return core.VAL_EXCEPTION end
+		if ds.priv_aux ~= 0 then
+			return obj.throw_ref_error(vm, "DisposableStack has already been disposed")
+		end
+		local val = _arg(argv, argc, 0)
+		if not disp_add_resource(vm, core.val_as_obj(ds.aux_val), val, false) then
+			return core.VAL_EXCEPTION
+		end
+		return val
+
+	elseif native_id == NAT_DISP_STACK_ADOPT then
+		local ds = _check_disp_stack(vm, this_val, core.CLS_DISP_STACK, "DisposableStack.prototype.adopt requires a DisposableStack")
+		if (ds as u64) == 0 then return core.VAL_EXCEPTION end
+		if ds.priv_aux ~= 0 then
+			return obj.throw_ref_error(vm, "DisposableStack has already been disposed")
+		end
+		local val = _arg(argv, argc, 0)
+		local cb = _arg(argv, argc, 1)
+		if not obj.val_is_callable(cb) then
+			return obj.throw_type_error(vm, "DisposableStack.prototype.adopt onDispose is not callable")
+		end
+		if not _disp_buf_push3(vm, core.val_as_obj(ds.aux_val), val, cb, 2) then
+			return core.VAL_EXCEPTION
+		end
+		return val
+
+	elseif native_id == NAT_DISP_STACK_DEFER then
+		local ds = _check_disp_stack(vm, this_val, core.CLS_DISP_STACK, "DisposableStack.prototype.defer requires a DisposableStack")
+		if (ds as u64) == 0 then return core.VAL_EXCEPTION end
+		if ds.priv_aux ~= 0 then
+			return obj.throw_ref_error(vm, "DisposableStack has already been disposed")
+		end
+		local cb = _arg(argv, argc, 0)
+		if not obj.val_is_callable(cb) then
+			return obj.throw_type_error(vm, "DisposableStack.prototype.defer onDispose is not callable")
+		end
+		if not _disp_buf_push3(vm, core.val_as_obj(ds.aux_val), core.VAL_UNDEFINED, cb, 0) then
+			return core.VAL_EXCEPTION
+		end
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_DISP_STACK_MOVE then
+		local ds = _check_disp_stack(vm, this_val, core.CLS_DISP_STACK, "DisposableStack.prototype.move requires a DisposableStack")
+		if (ds as u64) == 0 then return core.VAL_EXCEPTION end
+		if ds.priv_aux ~= 0 then
+			return obj.throw_ref_error(vm, "DisposableStack has already been disposed")
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, ds)
+		local nds = core.obj_alloc(vm, vm.cur_realm.disp_stack_proto, core.CLS_DISP_STACK, 0)
+		core.gc_root_restore(vm, mark)
+		if (nds as u64) == 0 then return core.VAL_EXCEPTION end
+		nds.aux_val = ds.aux_val
+		nds.priv_aux = 0
+		ds.aux_val = core.VAL_UNDEFINED
+		ds.priv_aux = 1
+		return core.val_from_obj(nds)
+
+	elseif native_id == NAT_ADISP_STACK_CTOR then
+		if is_ctor == 0 then
+			return obj.throw_type_error(vm, "Constructor AsyncDisposableStack requires 'new'")
+		end
+		local mark = core.gc_root_mark(vm)
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_ASYNC_DISP_STACK)
+		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, proto)
+		local ds = core.obj_alloc(vm, proto, core.CLS_ASYNC_DISP_STACK, 0)
+		if (ds as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, ds)
+		local buf = disp_buf_new(vm)
+		if (buf as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		ds.aux_val = core.val_from_obj(buf)
+		ds.priv_aux = 0
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(ds)
+
+	elseif native_id == NAT_ADISP_STACK_DISPOSED then
+		local ds = _check_disp_stack(vm, this_val, core.CLS_ASYNC_DISP_STACK, "get AsyncDisposableStack.prototype.disposed requires an AsyncDisposableStack")
+		if (ds as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_bool(ds.priv_aux ~= 0)
+
+	elseif native_id == NAT_ADISP_STACK_DISPOSE then
+		if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_ASYNC_DISP_STACK then
+			local p = promise_new(vm)
+			if (p as u64) == 0 then return core.VAL_EXCEPTION end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, p)
+			obj.throw_type_error(vm, "AsyncDisposableStack.prototype.disposeAsync requires an AsyncDisposableStack")
+			local exc = core.vm_clear_exception(vm)
+			promise_reject_obj(vm, p, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(p)
+		end
+		local ds = core.val_as_obj(this_val)
+		if ds.priv_aux ~= 0 then
+			local p = promise_new(vm)
+			if (p as u64) == 0 then return core.VAL_EXCEPTION end
+			promise_resolve_obj(vm, p, core.VAL_UNDEFINED)
+			return core.val_from_obj(p)
+		end
+		ds.priv_aux = 1
+		local bv = ds.aux_val
+		ds.aux_val = core.VAL_UNDEFINED
+		local buf = 0 as *core.JsObject
+		if core.val_is_obj(bv) then
+			buf = core.val_as_obj(bv)
+		end
+		local p = disp_async_drain(vm, buf, false, core.VAL_UNDEFINED)
+		if (p as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(p)
+
+	elseif native_id == NAT_ADISP_STACK_USE then
+		local ds = _check_disp_stack(vm, this_val, core.CLS_ASYNC_DISP_STACK, "AsyncDisposableStack.prototype.use requires an AsyncDisposableStack")
+		if (ds as u64) == 0 then return core.VAL_EXCEPTION end
+		if ds.priv_aux ~= 0 then
+			return obj.throw_ref_error(vm, "AsyncDisposableStack has already been disposed")
+		end
+		local val = _arg(argv, argc, 0)
+		if not disp_add_resource(vm, core.val_as_obj(ds.aux_val), val, true) then
+			return core.VAL_EXCEPTION
+		end
+		return val
+
+	elseif native_id == NAT_ADISP_STACK_ADOPT then
+		local ds = _check_disp_stack(vm, this_val, core.CLS_ASYNC_DISP_STACK, "AsyncDisposableStack.prototype.adopt requires an AsyncDisposableStack")
+		if (ds as u64) == 0 then return core.VAL_EXCEPTION end
+		if ds.priv_aux ~= 0 then
+			return obj.throw_ref_error(vm, "AsyncDisposableStack has already been disposed")
+		end
+		local val = _arg(argv, argc, 0)
+		local cb = _arg(argv, argc, 1)
+		if not obj.val_is_callable(cb) then
+			return obj.throw_type_error(vm, "AsyncDisposableStack.prototype.adopt onDisposeAsync is not callable")
+		end
+		if not _disp_buf_push3(vm, core.val_as_obj(ds.aux_val), val, cb, 3) then
+			return core.VAL_EXCEPTION
+		end
+		return val
+
+	elseif native_id == NAT_ADISP_STACK_DEFER then
+		local ds = _check_disp_stack(vm, this_val, core.CLS_ASYNC_DISP_STACK, "AsyncDisposableStack.prototype.defer requires an AsyncDisposableStack")
+		if (ds as u64) == 0 then return core.VAL_EXCEPTION end
+		if ds.priv_aux ~= 0 then
+			return obj.throw_ref_error(vm, "AsyncDisposableStack has already been disposed")
+		end
+		local cb = _arg(argv, argc, 0)
+		if not obj.val_is_callable(cb) then
+			return obj.throw_type_error(vm, "AsyncDisposableStack.prototype.defer onDisposeAsync is not callable")
+		end
+		if not _disp_buf_push3(vm, core.val_as_obj(ds.aux_val), core.VAL_UNDEFINED, cb, 1) then
+			return core.VAL_EXCEPTION
+		end
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_ADISP_STACK_MOVE then
+		local ds = _check_disp_stack(vm, this_val, core.CLS_ASYNC_DISP_STACK, "AsyncDisposableStack.prototype.move requires an AsyncDisposableStack")
+		if (ds as u64) == 0 then return core.VAL_EXCEPTION end
+		if ds.priv_aux ~= 0 then
+			return obj.throw_ref_error(vm, "AsyncDisposableStack has already been disposed")
+		end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, ds)
+		local nds = core.obj_alloc(vm, vm.cur_realm.async_disp_stack_proto, core.CLS_ASYNC_DISP_STACK, 0)
+		core.gc_root_restore(vm, mark)
+		if (nds as u64) == 0 then return core.VAL_EXCEPTION end
+		nds.aux_val = ds.aux_val
+		nds.priv_aux = 0
+		ds.aux_val = core.VAL_UNDEFINED
+		ds.priv_aux = 1
+		return core.val_from_obj(nds)
+
+	elseif native_id == NAT_ASYNC_ITER_P_DISPOSE then
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, this_val)
+		local out_p = promise_new(vm)
+		if (out_p as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, out_p)
+		local rkey = core.val_from_str(core.str_intern_cstr(vm, "return"))
+		local rfn = obj.val_get_prop(vm, this_val, rkey)
+		if rfn == core.VAL_EXCEPTION then
+			local exc = core.vm_clear_exception(vm)
+			promise_reject_obj(vm, out_p, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(out_p)
+		end
+		if rfn == core.VAL_UNDEFINED or rfn == core.VAL_NULL then
+			promise_resolve_obj(vm, out_p, core.VAL_UNDEFINED)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(out_p)
+		end
+		if not obj.val_is_callable(rfn) then
+			obj.throw_type_error(vm, "AsyncIterator return is not callable")
+			local exc = core.vm_clear_exception(vm)
+			promise_reject_obj(vm, out_p, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(out_p)
+		end
+		local res = core.vm_call(vm, rfn, this_val, 0 as *u64, 0)
+		if res == core.VAL_EXCEPTION then
+			local exc = core.vm_clear_exception(vm)
+			promise_reject_obj(vm, out_p, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(out_p)
+		end
+		core.gc_root_push(vm, res)
+		local wrap_p = _prom_resolve_static(vm, res)
+		if (wrap_p as u64) == 0 then
+			local exc = core.vm_clear_exception(vm)
+			promise_reject_obj(vm, out_p, exc)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(out_p)
+		end
+		core.gc_root_push_obj(vm, wrap_p)
+		local cb = obj.fn_new_native(vm, NAT_ASYNC_ITER_DISP_CB, "", 0, false)
+		if (cb as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, cb)
+		local child = promise_then_internal(vm, wrap_p, core.val_from_obj(cb), core.VAL_UNDEFINED)
+		core.gc_root_restore(vm, mark)
+		if (child as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(child)
+
+	elseif native_id == NAT_ASYNC_ITER_DISP_CB then
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_DISP_ASYNC_FULF then
+		local fd = _current_callee_fd(vm)
+		if (fd as u64) ~= 0 and (fd.home_obj as u64) ~= 0 then
+			_disp_async_step(vm, fd.home_obj)
+		end
+		return core.VAL_UNDEFINED
+
+	elseif native_id == NAT_DISP_ASYNC_REJ then
+		local fd = _current_callee_fd(vm)
+		if (fd as u64) ~= 0 and (fd.home_obj as u64) ~= 0 then
+			local st = fd.home_obj
+			local ne = _arg(argv, argc, 0)
+			local flg = core.val_as_i32(st.elems[3])
+			if (flg & 1) ~= 0 then
+				st.elems[4] = make_suppressed_error(vm, ne, st.elems[4])
+			else
+				st.elems[4] = ne
+				st.elems[3] = core.val_from_i32(flg | 1)
+			end
+			_disp_async_step(vm, st)
+		end
+		return core.VAL_UNDEFINED
+	end
+	return core.VAL_UNDEFINED
+end
+
+// ============================================================================
+// 7. Native Dispatch (IDs 400..499, 800..849)
 // ============================================================================
 
 function _map_get_or_insert(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_comp: bool): u64
@@ -3195,6 +3902,9 @@ function _finreg_unregister(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 end
 
 export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
+	if native_id >= 850 then
+		return _dispatch_erm(vm, native_id, this_val, argv, argc, is_ctor)
+	end
 	if native_id == NAT_ITER_SELF then
 		return this_val
 

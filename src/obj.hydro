@@ -1305,7 +1305,11 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 				out.key = key
 				out.val = _ta_read_elem(vm, obj, tidx)
 				out.setter = core.VAL_UNDEFINED
-				out.attrs = core.ATTR_WEC
+				if _ta_is_immutable(obj) then
+					out.attrs = core.ATTR_ENUMERABLE
+				else
+					out.attrs = core.ATTR_WEC
+				end
 				out.hash = ks.hash
 				return true, true
 			end
@@ -1581,6 +1585,24 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 			end
 			if (mask & (DESC_HAS_GET | DESC_HAS_SET)) ~= 0 then
 				return false, true
+			end
+			if _ta_is_immutable(obj) then
+				if (mask & DESC_HAS_CONFIGURABLE) ~= 0 and (attrs & core.ATTR_CONFIGURABLE) ~= 0 then
+					return false, true
+				end
+				if (mask & DESC_HAS_ENUMERABLE) ~= 0 and (attrs & core.ATTR_ENUMERABLE) == 0 then
+					return false, true
+				end
+				if (mask & DESC_HAS_WRITABLE) ~= 0 and (attrs & core.ATTR_WRITABLE) ~= 0 then
+					return false, true
+				end
+				if (mask & DESC_HAS_VALUE) ~= 0 then
+					local cur_v = _ta_read_elem(vm, obj, tidx)
+					if not val_same_value(val, cur_v) then
+						return false, true
+					end
+				end
+				return true, true
 			end
 			if (mask & DESC_HAS_CONFIGURABLE) ~= 0 and (attrs & core.ATTR_CONFIGURABLE) == 0 then
 				return false, true
@@ -2148,6 +2170,13 @@ export function obj_set(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u
 	if obj.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
 		local cni, tidx = _canonical_numeric_index_string(vm, core.val_as_str(key))
 		if cni ~= CNI_NONE then
+			if _ta_is_immutable(obj) then
+				if strict then
+					throw_type_error(vm, "Cannot assign to read only property of TypedArray backed by an immutable ArrayBuffer")
+					return false
+				end
+				return true
+			end
 			if receiver == core.val_from_obj(obj) then
 				return _ta_write_elem_cni(vm, obj, cni, tidx, val)
 			end
@@ -2238,6 +2267,14 @@ export function obj_set(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u
 		if cur ~= obj and cur.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
 			local cni, tidx = _canonical_numeric_index_string(vm, core.val_as_str(key))
 			if cni ~= CNI_NONE then
+				if _ta_is_immutable(cur) then
+					core.gc_root_restore(vm, mark)
+					if strict then
+						throw_type_error(vm, "Cannot assign to read only property of TypedArray backed by an immutable ArrayBuffer")
+						return false
+					end
+					return true
+				end
 				if not _ta_is_valid_int_index(cur, cni, tidx) then
 					core.gc_root_restore(vm, mark)
 					return true
@@ -3042,6 +3079,18 @@ export function ta_current_byte_len(ta: *core.JsObject): u64
 	return cur_len * bpe
 end
 
+function _ta_is_immutable(ta: *core.JsObject): bool
+	local ab_obj = ta.aux_ptr as *core.JsObject
+	if (ab_obj as u64) == 0 then
+		return false
+	end
+	local abd = ab_obj.aux_ptr as *core.JsArrayBufData
+	if (abd as u64) == 0 then
+		return false
+	end
+	return (abd.gc.flags & core.AB_FLAG_IMMUTABLE) ~= 0
+end
+
 function _ta_is_valid_int_index(ta: *core.JsObject, cni_kind: u32, idx: u32): bool
 	if cni_kind ~= CNI_VALID_INT then
 		return false
@@ -3239,7 +3288,7 @@ function _ta_write_elem_cni(vm: *core.VmState, ta: *core.JsObject, cni_kind: u32
 end
 
 // Reflect.set helper for CLS_TYPEDARRAY:
-// Returns (status: 0=not handled, 1=handled & returned true, 2=exception)
+// Returns (status: 0=not handled, 1=handled & returned true, 2=exception, 3=handled & returned false)
 export function obj_ta_reflect_set(vm: *core.VmState, target: *core.JsObject, key: u64, val: u64, receiver: u64): u32
 	if target.gc.aux ~= core.CLS_TYPEDARRAY or not core.val_is_str(key) then
 		return 0
@@ -3247,6 +3296,9 @@ export function obj_ta_reflect_set(vm: *core.VmState, target: *core.JsObject, ke
 	local cni, tidx = _canonical_numeric_index_string(vm, core.val_as_str(key))
 	if cni == CNI_NONE then
 		return 0
+	end
+	if _ta_is_immutable(target) then
+		return 3
 	end
 	if receiver == core.val_from_obj(target) then
 		if not _ta_write_elem_cni(vm, target, cni, tidx, val) then

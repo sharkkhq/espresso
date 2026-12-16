@@ -101,6 +101,7 @@ export const OBJ_FLAG_IMMUTABLE_PROTO: u16 = 1024
 
 // ---- ArrayBuffer Flags (GcHeader.flags) ----
 export const AB_FLAG_RESIZABLE:       u16 = 1
+export const AB_FLAG_IMMUTABLE:       u16 = 2
 
 export const INLINE_SLOTS: u32 = 8
 export const PIC_SLOT_INLINE: u16 = 0x4000
@@ -155,6 +156,8 @@ export const CLS_MODULE_BIND:  u32 = 36
 export const CLS_MODULE_REC:   u32 = 37
 export const CLS_SHADOW_REALM: u32 = 38
 export const CLS_WRAPPED_FN:   u32 = 39
+export const CLS_DISP_STACK:   u32 = 40
+export const CLS_ASYNC_DISP_STACK: u32 = 41
 
 // ---- Property Descriptor Attributes ----
 export const ATTR_WRITABLE:     u32 = 1
@@ -268,6 +271,9 @@ export const INTR_PROTO_SHADOW_REALM:   u32 = 33
 export const INTR_PROTO_GEN_FN:         u32 = 34
 export const INTR_PROTO_ASYNC_FN:       u32 = 35
 export const INTR_PROTO_ASYNC_GEN_FN:   u32 = 36
+export const INTR_PROTO_SUPPRESSED_ERR: u32 = 37
+export const INTR_PROTO_DISP_STACK:     u32 = 38
+export const INTR_PROTO_ASYNC_DISP_STACK: u32 = 39
 export const INTR_PROTO_TA_BASE:        u32 = 40
 
 // ---- Env Kind Flags ----
@@ -510,6 +516,9 @@ export struct JsRealm
 	modules:               *JsObject
 	sab_proto:             *JsObject
 	shadow_realm_proto:    *JsObject
+	suppressed_err_proto:  *JsObject
+	disp_stack_proto:      *JsObject
+	async_disp_stack_proto: *JsObject
 	empty_obj_shape:       u32
 	empty_arr_shape:       u32
 	empty_map_shape:       u32
@@ -520,7 +529,7 @@ export struct JsRealm
 	realm_id:              u32
 	ta_protos:             [12]*JsObject
 end
-const assert(sizeof(JsRealm) == 440)
+const assert(sizeof(JsRealm) == 464)
 
 export struct JsFuncData
 	proto:       *JsProto
@@ -1798,6 +1807,9 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		_gc_mark_obj(vm, rl.modules as *GcHeader)
 		_gc_mark_obj(vm, rl.sab_proto as *GcHeader)
 		_gc_mark_obj(vm, rl.shadow_realm_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.suppressed_err_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.disp_stack_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.async_disp_stack_proto as *GcHeader)
 		for i in 0 ..< 12 do
 			_gc_mark_obj(vm, rl.ta_protos[i] as *GcHeader)
 		end
@@ -3653,6 +3665,9 @@ export function core_realm_alloc(vm: *VmState): *JsRealm
 	rl.async_gen_proto       = obj_alloc(vm, async_iter_proto, CLS_ORDINARY, 0)
 	rl.async_from_sync_proto = obj_alloc(vm, async_iter_proto, CLS_ORDINARY, 0)
 	rl.shadow_realm_proto    = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.suppressed_err_proto  = obj_alloc(vm, rl.err_proto, CLS_ORDINARY, 0)
+	rl.disp_stack_proto      = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.async_disp_stack_proto = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
 
 	// Mark all intrinsic prototypes as OBJ_FLAG_IS_PROTO with shape_id = 0
 	if (rl.obj_proto as u64) ~= 0 then rl.obj_proto.gc.flags |= (OBJ_FLAG_IS_PROTO | OBJ_FLAG_IMMUTABLE_PROTO); rl.obj_proto.shape_id = 0 end
@@ -3688,6 +3703,9 @@ export function core_realm_alloc(vm: *VmState): *JsRealm
 	if (rl.async_gen_proto as u64) ~= 0 then rl.async_gen_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.async_gen_proto.shape_id = 0 end
 	if (rl.async_from_sync_proto as u64) ~= 0 then rl.async_from_sync_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.async_from_sync_proto.shape_id = 0 end
 	if (rl.shadow_realm_proto as u64) ~= 0 then rl.shadow_realm_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.shadow_realm_proto.shape_id = 0 end
+	if (rl.suppressed_err_proto as u64) ~= 0 then rl.suppressed_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.suppressed_err_proto.shape_id = 0 end
+	if (rl.disp_stack_proto as u64) ~= 0 then rl.disp_stack_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.disp_stack_proto.shape_id = 0 end
+	if (rl.async_disp_stack_proto as u64) ~= 0 then rl.async_disp_stack_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.async_disp_stack_proto.shape_id = 0 end
 
 	rl.global_obj = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
 	rl.global_env = env_alloc(vm, 0 as *JsEnv, 0)
@@ -3762,6 +3780,9 @@ export function realm_get_intrinsic_proto(vm: *VmState, realm: *JsRealm, intr_id
 	if intr_id == INTR_PROTO_ITER then return rl.iter_proto end
 	if intr_id == INTR_PROTO_ASYNC_FROM_SYNC then return rl.async_from_sync_proto end
 	if intr_id == INTR_PROTO_SHADOW_REALM then return rl.shadow_realm_proto end
+	if intr_id == INTR_PROTO_SUPPRESSED_ERR then return rl.suppressed_err_proto end
+	if intr_id == INTR_PROTO_DISP_STACK then return rl.disp_stack_proto end
+	if intr_id == INTR_PROTO_ASYNC_DISP_STACK then return rl.async_disp_stack_proto end
 	if intr_id == INTR_PROTO_GEN_FN or intr_id == INTR_PROTO_ASYNC_FN or intr_id == INTR_PROTO_ASYNC_GEN_FN then
 		local ip = rl.iter_proto
 		if (ip as u64) ~= 0 and val_is_obj(ip.aux_val) then

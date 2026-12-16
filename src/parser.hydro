@@ -2697,8 +2697,22 @@ function _parse_for(p: *Parser): u32
 		has_decl = true
 		decl_op = DECL_AWAIT_USING
 	elseif _is_using_decl_start(p) then
-		has_decl = true
-		decl_op = DECL_USING
+		// ECMA-262: `for (using of ...)` is identifier `using` followed by `of`, EXCEPT `for (using of = ...)`!
+		local mk_u: ParserMark
+		_save(p, &mk_u)
+		_next(p, true)
+		local next_is_of_loop = false
+		if _is_ctx_kw(p, "of", 2) then
+			_next(p, true)
+			if p.cur.kind ~= lex.TOK_ASSIGN then
+				next_is_of_loop = true
+			end
+		end
+		_restore(p, &mk_u)
+		if not next_is_of_loop then
+			has_decl = true
+			decl_op = DECL_USING
+		end
 	end
 
 	local init_id: u32 = 0
@@ -3460,6 +3474,13 @@ export function parse_program(arena: *AstArena, src: *const u8, len: u64, strict
 		local dir_str = p.cur.str_val
 		local st = _parse_stmt_or_decl(&p)
 		if st ~= 0 then
+			if is_module == 0 then
+				local st_chk = &arena.nodes[st as u64]
+				if st_chk.kind == AST_VAR_DECL and (st_chk.op == DECL_USING or st_chk.op == DECL_AWAIT_USING) then
+					_err(&p, "'using' declaration is not allowed at script top level")
+					break
+				end
+			end
 			_scratch_push(&p, st)
 			if is_dir_cand then
 				local st_nd = &arena.nodes[st as u64]

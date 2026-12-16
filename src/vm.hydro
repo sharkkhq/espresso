@@ -778,7 +778,7 @@ end
 
 function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
 	local nid = fd.native_id
-	if nid >= 1 and nid < 95 then
+	if (nid >= 1 and nid < 95) or nid == bcore.NAT_ERR_SUPPRESSED_CTOR then
 		return bcore.dispatch_builtin_core(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid == bcore.NAT_T262_CREATE_REALM then
 		return _t262_create_realm(vm)
@@ -794,7 +794,7 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		return bstr.dispatch_builtin_str(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid >= 300 and nid < 400 then
 		return barr.dispatch_builtin_arr(vm, nid, this_val, argv, argc, is_ctor)
-	elseif nid >= 400 and nid < 500 then
+	elseif (nid >= 400 and nid < 500) or (nid >= 850 and nid < 900) then
 		return bcoll.dispatch_builtin_coll(vm, nid, this_val, argv, argc, is_ctor)
 	elseif (nid >= 500 and nid < 600) or (nid >= 610 and nid < 700) then
 		return bbin.dispatch_builtin_bin(vm, nid, this_val, argv, argc, is_ctor)
@@ -1996,6 +1996,73 @@ function _vm_unwind_exception(vm: *core.VmState, stop_depth: u32): bool
 		vm.stack_top = fr.call_base
 		vm.comp_top = fr.completion_sp
 		vm.frame_top -= 1
+	end
+	return false
+end
+
+function _exec_disp_op(vm: *core.VmState, op: u8): bool
+	local fr = &vm.frames[(vm.frame_top - 1) as u64]
+	local code = fr.proto.code
+	if op == comp.OP_DISP_NEW then
+		local db = bcoll.disp_buf_new(vm)
+		if (db as u64) == 0 then return true end
+		_push(vm, core.val_from_obj(db))
+		return false
+	elseif op == comp.OP_DISP_ADD then
+		local is_a = code[fr.pc as u64] ~= 0
+		fr.pc += 1
+		local db_v = _pop(vm)
+		local rv = _peek(vm)
+		if core.val_is_obj(db_v) then
+			if not bcoll.disp_add_resource(vm, core.val_as_obj(db_v), rv, is_a) then
+				return true
+			end
+		end
+		return false
+	elseif op == comp.OP_DISP_DISPOSE then
+		local dflags = code[fr.pc as u64]
+		fr.pc += 1
+		local is_a = (dflags & 1) ~= 0
+		local is_abrupt = (dflags & 2) ~= 0
+		local db_v = _pop(vm)
+		local has_ie = false
+		local ie_v = core.VAL_UNDEFINED
+		if is_abrupt and vm.comp_top > fr.completion_sp then
+			local cp = &vm.comp_stack[(vm.comp_top - 1) as u64]
+			if (cp.kind & 0xFF) == COMP_THROW then
+				has_ie = true
+				ie_v = cp.val
+			end
+		end
+		local db = 0 as *core.JsObject
+		if core.val_is_obj(db_v) then
+			db = core.val_as_obj(db_v)
+		end
+		local need_async = false
+		if is_a and (db as u64) ~= 0 and db.elem_len >= 3 then
+			local di: u32 = 0
+			while di + 2 < db.elem_len do
+				if (core.val_as_i32(db.elems[(di + 2) as u64]) & 1) ~= 0 then
+					need_async = true
+					break
+				end
+				di += 3
+			end
+		end
+		if need_async then
+			local dp = bcoll.disp_async_drain(vm, db, has_ie, ie_v)
+			if (dp as u64) == 0 then return true end
+			_push(vm, core.val_from_obj(dp))
+			return false
+		else
+			if not bcoll.disp_sync_drain(vm, db, has_ie, ie_v) then
+				return true
+			end
+			if is_a then
+				fr.pc += 2
+			end
+			return false
+		end
 	end
 	return false
 end
@@ -5829,28 +5896,33 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 							fast_done = true
 						end
 					elseif o.gc.aux == core.CLS_TYPEDARRAY then
-						if core.val_is_int32(val) and iv >= 0 and (iv as u32) < o.array_length and (o.aux_ptr as u64) ~= 0 then
+						local ta_imm = false
+						if (o.aux_ptr as u64) ~= 0 then
 							local abd = (o.aux_ptr as *core.JsObject).aux_ptr as *core.JsArrayBufData
-							if (abd as u64) ~= 0 and abd.detached == 0 and (abd.gc.flags & core.AB_FLAG_RESIZABLE) == 0 then
-								if o.priv_aux == bbin.TA_U8 then
-									local boff = (o.elem_cap as u64) + (iv as u64)
-									if boff < abd.byte_len then
-										abd.bytes[boff] = (core.val_as_i32(val) & 0xFF) as u8
-										_push(vm, val)
-										fast_done = true
-									end
-								elseif o.priv_aux == bbin.TA_I32 then
-									local boff = (o.elem_cap as u64) + (iv as u64) * 4
-									if boff + 4 <= abd.byte_len then
-										local ip = (&abd.bytes[boff]) as *i32
-										ip[0] = core.val_as_i32(val)
-										_push(vm, val)
-										fast_done = true
+							if (abd as u64) ~= 0 then
+								if (abd.gc.flags & core.AB_FLAG_IMMUTABLE) ~= 0 then
+									ta_imm = true
+								elseif core.val_is_int32(val) and iv >= 0 and (iv as u32) < o.array_length and abd.detached == 0 and (abd.gc.flags & core.AB_FLAG_RESIZABLE) == 0 then
+									if o.priv_aux == bbin.TA_U8 then
+										local boff = (o.elem_cap as u64) + (iv as u64)
+										if boff < abd.byte_len then
+											abd.bytes[boff] = (core.val_as_i32(val) & 0xFF) as u8
+											_push(vm, val)
+											fast_done = true
+										end
+									elseif o.priv_aux == bbin.TA_I32 then
+										local boff = (o.elem_cap as u64) + (iv as u64) * 4
+										if boff + 4 <= abd.byte_len then
+											local ip = (&abd.bytes[boff]) as *i32
+											ip[0] = core.val_as_i32(val)
+											_push(vm, val)
+											fast_done = true
+										end
 									end
 								end
 							end
 						end
-						if not fast_done then
+						if not fast_done and not ta_imm then
 							if iv >= 0 then
 								if not bbin.typed_array_set_elem(vm, o, iv as u32, val) then exc_hit = true else _push(vm, val) end
 							else
@@ -6859,6 +6931,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			if vm.comp_top > fr.completion_sp then
 				vm.comp_top -= 1
 			end
+		elseif op == comp.OP_DISP_NEW or op == comp.OP_DISP_ADD or op == comp.OP_DISP_DISPOSE then
+			exc_hit = _exec_disp_op(vm, op)
 
 		// ---- Iteration, Generators, Async ----
 		elseif op == comp.OP_FOR_IN_INIT then

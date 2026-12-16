@@ -342,6 +342,8 @@ function _opcode_len(op: u8): u32
 	if op == 159 then return 5 end         // 159: GET_VAR_CALL (u32)
 	if op <= 162 then return 1 end         // 160..162: THROW_SUPER_DEL, GET_SUPER_BASE, SUPER_GET_WITH_BASE
 	if op == 163 then return 2 end         // 163: SUPER_SET_WITH_BASE (u8)
+	if op == 164 then return 1 end         // 164: DISP_NEW
+	if op <= 166 then return 2 end         // 165..166: DISP_ADD (u8), DISP_DISPOSE (u8)
 	return 0
 end
 
@@ -1189,7 +1191,7 @@ function _emit_set_elem(b: *JitBuf, pc: u32)
 	_jcc_deopt(b, CC_E, pc)
 	_cmp_mi32(b, X_RCX, ABD_DETACHED, 0)
 	_jcc_deopt(b, CC_NE, pc)
-	_test_mi16(b, X_RCX, OBJ_GC_FLAGS, core.AB_FLAG_RESIZABLE)
+	_test_mi16(b, X_RCX, OBJ_GC_FLAGS, core.AB_FLAG_RESIZABLE | core.AB_FLAG_IMMUTABLE)
 	_jcc_deopt(b, CC_NE, pc)
 	_mov_rm32(b, X_RAX, X_R8, OBJ_PRIV_AUX)
 	_mov_rm32(b, X_R9, X_R8, OBJ_ELEM_CAP)
@@ -4491,7 +4493,7 @@ function _a64_emit_set_elem(b: *JitBuf, pc: u32)
 	_a64_ldr32(b, A_X0, A_X11, ABD_DETACHED)
 	_a64_cbnz32_deopt(b, A_X0, pc)
 	_a64_ldrh(b, A_X0, A_X11, OBJ_GC_FLAGS)
-	_a64_movz32(b, A_X1, core.AB_FLAG_RESIZABLE, 0)
+	_a64_movz32(b, A_X1, core.AB_FLAG_RESIZABLE | core.AB_FLAG_IMMUTABLE, 0)
 	_a64_tst_rr32(b, A_X0, A_X1)
 	_a64_bcond_deopt(b, A_NE, pc)
 	_a64_ldr32(b, A_X9, A_X8, OBJ_PRIV_AUX)

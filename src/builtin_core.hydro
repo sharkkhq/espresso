@@ -107,6 +107,7 @@ export const NAT_T262_CREATE_REALM:   u32 = 95
 export const NAT_SHADOW_REALM_CTOR:   u32 = 96
 export const NAT_SHADOW_REALM_EVAL:   u32 = 97
 export const NAT_SHADOW_REALM_IMPORT: u32 = 98
+export const NAT_ERR_SUPPRESSED_CTOR: u32 = 99
 
 region text
 
@@ -901,6 +902,9 @@ export function init_builtin_core(vm: *core.VmState)
 	_init_err_ctor(vm, g, "URIError", vm.uri_err_proto, NAT_ERR_URI_CTOR, err_ctor)
 	_init_err_ctor(vm, g, "EvalError", vm.eval_err_proto, NAT_ERR_EVAL_CTOR, err_ctor)
 	_init_err_ctor(vm, g, "AggregateError", vm.agg_err_proto, NAT_ERR_AGG_CTOR, err_ctor)
+	if (vm.cur_realm as u64) ~= 0 and (vm.cur_realm.suppressed_err_proto as u64) ~= 0 then
+		_init_err_ctor(vm, g, "SuppressedError", vm.cur_realm.suppressed_err_proto, NAT_ERR_SUPPRESSED_CTOR, err_ctor)
+	end
 
 	// ---- ShadowRealm & ShadowRealm.prototype ----
 	if (vm.cur_realm as u64) ~= 0 and (vm.cur_realm.shadow_realm_proto as u64) ~= 0 then
@@ -923,7 +927,9 @@ end
 function _init_err_ctor(vm: *core.VmState, g: *core.JsObject, name: *const u8, proto: *core.JsObject, nid: u32, parent_ctor: *core.JsObject): *core.JsObject
 	local mark = core.gc_root_mark(vm)
 	local arity: i32 = 1
-	if nid == NAT_ERR_AGG_CTOR then arity = 2 end
+	if nid == NAT_ERR_AGG_CTOR then arity = 2
+	elseif nid == NAT_ERR_SUPPRESSED_CTOR then arity = 3
+	end
 	local ctor = obj.fn_new_native(vm, nid, name, arity, true)
 	core.gc_root_push_obj(vm, ctor)
 	if (parent_ctor as u64) ~= 0 then
@@ -2097,6 +2103,25 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			if (errs_arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			obj.obj_define_cstr(vm, eobj, "errors", core.val_from_obj(errs_arr), core.ATTR_WC)
 		end
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(eobj)
+	elseif nid == NAT_ERR_SUPPRESSED_CTOR then
+		local mark = core.gc_root_mark(vm)
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_SUPPRESSED_ERR)
+		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, proto)
+		local msg = 0 as *core.JsString
+		if argc > 2 and argv[2] ~= core.VAL_UNDEFINED then
+			msg = obj.val_to_string(vm, argv[2])
+			if (msg as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		end
+		core.gc_root_push_str(vm, msg)
+		local eobj = obj.make_error_str(vm, 0, msg)
+		if (eobj as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		core.gc_root_push_obj(vm, eobj)
+		if proto ~= eobj.proto then eobj.proto = proto end
+		obj.obj_define_cstr(vm, eobj, "error", _arg(argv, argc, 0), core.ATTR_WC)
+		obj.obj_define_cstr(vm, eobj, "suppressed", _arg(argv, argc, 1), core.ATTR_WC)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(eobj)
 	elseif nid == NAT_ERR_P_GET_STACK then

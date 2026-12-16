@@ -199,6 +199,9 @@ export const OP_THROW_SUPER_DEL:   u8 = 160 // throws ReferenceError("Unsupporte
 export const OP_GET_SUPER_BASE:    u8 = 161 // -> sup_base (checks this_val != UNINIT, throws TypeError if null)
 export const OP_SUPER_GET_WITH_BASE: u8 = 162 // sup_base, key -> val (uses fr.this_val as receiver)
 export const OP_SUPER_SET_WITH_BASE: u8 = 163 // u8 strict: sup_base, key, val -> val (uses fr.this_val as receiver)
+export const OP_DISP_NEW:          u8 = 164 // -> disp_buf
+export const OP_DISP_ADD:          u8 = 165 // u8 is_async: val, disp_buf -> val
+export const OP_DISP_DISPOSE:      u8 = 166 // u8 flags (bit0=async,bit1=abrupt): disp_buf -> (promise if async & needed)
 
 // ---- Variable Bind Flags ----
 export const BIND_CONST: u8 = 1
@@ -296,6 +299,8 @@ struct CompState
 	la:               *LocalAnalysis
 	inferred_name:    *core.JsString
 	meta_obj:         *core.JsObject
+	cur_disp_slot_p1: u32
+	disp_seq:         u32
 end
 
 const EVAL_CTX_IN_PARAM:         u16 = 2
@@ -383,6 +388,8 @@ export function opcode_len(op: u8): u32
 	if op == 159 then return 5 end
 	if op <= 162 then return 1 end
 	if op == 163 then return 2 end
+	if op == 164 then return 1 end
+	if op <= 166 then return 2 end
 	return 0
 end
 
@@ -1910,6 +1917,84 @@ end
 // 6. Function & Class Compilation
 // ============================================================================
 
+function _stmts_using_kind(arena: *par.AstArena, start: u32, len: u32): u32
+	local kind: u32 = 0
+	for i in 0 ..< (len as u64) do
+		local s = par.ast_node(arena, par.ast_item(arena, start + (i as u32)))
+		if s.kind == par.AST_VAR_DECL then
+			if s.op == par.DECL_AWAIT_USING then
+				return 2
+			elseif s.op == par.DECL_USING then
+				kind = 1
+			end
+		end
+	end
+	return kind
+end
+
+function _switch_using_kind(arena: *par.AstArena, nd: *par.AstNode): u32
+	local kind: u32 = 0
+	for i in 0 ..< (nd.c as u64) do
+		local cnd = par.ast_node(arena, par.ast_item(arena, nd.b + (i as u32)))
+		local ck = _stmts_using_kind(arena, cnd.b, cnd.c)
+		if ck == 2 then return 2 end
+		if ck == 1 then kind = 1 end
+	end
+	return kind
+end
+
+function _disp_scope_enter(cs: *CompState): (u32, u32)
+	cs.proto.flags |= core.PROTO_NEEDS_ENV
+	local seq = cs.disp_seq
+	cs.disp_seq += 1
+	local dname = _make_synth_name(cs.vm, "$disp\x01", seq as u64)
+	local dconst = _add_str_const(cs, dname)
+	_emit_u8(cs, OP_BIND_VAR)
+	_emit_u32(cs, dconst)
+	_emit_u8(cs, 0)
+	_emit_u8(cs, OP_DISP_NEW)
+	_emit_u8(cs, OP_INIT_VAR)
+	_emit_u32(cs, dconst)
+	cs.cur_disp_slot_p1 = dconst + 1
+	cs.try_depth += 1
+	local try_start = cs.proto.code_len
+	return dconst, try_start
+end
+
+function _disp_scope_exit(cs: *CompState, dconst: u32, try_start: u32, using_kind: u32, outer_env_depth: u32)
+	local try_end = cs.proto.code_len
+	cs.try_depth -= 1
+	local is_a: u8 = 0
+	if using_kind == 2 then is_a = 1 end
+	// Normal exit disposal
+	_emit_u8(cs, OP_GET_VAR)
+	_emit_u32(cs, dconst)
+	_emit_u16(cs, 0)
+	_emit_u8(cs, OP_DISP_DISPOSE)
+	_emit_u8(cs, is_a)
+	if is_a ~= 0 then
+		_emit_u8(cs, OP_AWAIT)
+		_emit_u8(cs, OP_POP)
+	end
+	local j_done = _emit_jmp(cs, OP_JMP)
+	// Abrupt exit disposal
+	local fin_pc = cs.proto.code_len
+	_emit_u8(cs, OP_GET_VAR)
+	_emit_u32(cs, dconst)
+	_emit_u16(cs, 0)
+	_emit_u8(cs, OP_DISP_DISPOSE)
+	_emit_u8(cs, is_a | 2)
+	if is_a ~= 0 then
+		_emit_u8(cs, OP_AWAIT)
+		_emit_u8(cs, OP_POP)
+	end
+	local fin_end = cs.proto.code_len
+	_emit_u8(cs, OP_FINALLY_END)
+	_patch_jmp_here(cs, j_done)
+	_add_handler(cs, try_start, try_end, 0, fin_pc, outer_env_depth)
+	_add_handler(cs, fin_pc, fin_end, 0, 0, outer_env_depth)
+end
+
 function _compile_func_node(cs: *CompState, fn_id: u32): *core.JsProto
 	local res = _compile_func_node_ex(cs, fn_id, 0)
 	return res
@@ -2133,9 +2218,23 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 			end
 			_hoist_vars_in_stmt(&sub, nd.c)
 			_hoist_block_lexicals(&sub, body.a, body.b, true)
+			local fn_uk = _stmts_using_kind(cs.arena, body.a, body.b)
+			local fn_dslot: u32 = 0
+			local fn_try_s: u32 = 0
+			local fn_outer_env = sub.env_depth
+			local fn_prev_disp = sub.cur_disp_slot_p1
+			if fn_uk > 0 then
+				local ds, ts = _disp_scope_enter(&sub)
+				fn_dslot = ds
+				fn_try_s = ts
+			end
 			for i in 0 ..< (body.b as u64) do
 				_compile_stmt(&sub, par.ast_item(cs.arena, body.a + (i as u32)))
 				if sub.err ~= 0 then break end
+			end
+			if fn_uk > 0 then
+				sub.cur_disp_slot_p1 = fn_prev_disp
+				_disp_scope_exit(&sub, fn_dslot, fn_try_s, fn_uk, fn_outer_env)
 			end
 		end
 		_emit_u8(&sub, OP_UNDEF)
@@ -3955,6 +4054,17 @@ function _compile_stmt(cs: *CompState, id: u32)
 					else
 						_compile_expr(cs, dnd.b)
 					end
+					if (nd.op == par.DECL_USING or nd.op == par.DECL_AWAIT_USING) and cs.cur_disp_slot_p1 > 0 then
+						_emit_u8(cs, OP_GET_VAR)
+						_emit_u32(cs, cs.cur_disp_slot_p1 - 1)
+						_emit_u16(cs, 0)
+						_emit_u8(cs, OP_DISP_ADD)
+						if nd.op == par.DECL_AWAIT_USING then
+							_emit_u8(cs, 1)
+						else
+							_emit_u8(cs, 0)
+						end
+					end
 					_compile_pat_assign(cs, dnd.a, is_lex)
 				end
 			elseif is_lex then
@@ -3973,6 +4083,16 @@ function _compile_stmt(cs: *CompState, id: u32)
 				has_lex = true
 				break
 			end
+		end
+		local blk_uk = _stmts_using_kind(cs.arena, nd.a, nd.b)
+		local blk_dslot: u32 = 0
+		local blk_try_s: u32 = 0
+		local blk_outer_env = cs.env_depth
+		local blk_prev_disp = cs.cur_disp_slot_p1
+		if blk_uk > 0 then
+			local ds, ts = _disp_scope_enter(cs)
+			blk_dslot = ds
+			blk_try_s = ts
 		end
 		local blk_env = false
 		if has_lex then
@@ -3997,6 +4117,10 @@ function _compile_stmt(cs: *CompState, id: u32)
 				cs.env_depth -= 1
 				_emit_u8(cs, OP_POP_ENV)
 			end
+		end
+		if blk_uk > 0 then
+			cs.cur_disp_slot_p1 = blk_prev_disp
+			_disp_scope_exit(cs, blk_dslot, blk_try_s, blk_uk, blk_outer_env)
 		end
 		return
 	elseif k == par.AST_IF then
@@ -4055,11 +4179,24 @@ function _compile_stmt(cs: *CompState, id: u32)
 		local lbl = cs.cur_label
 		cs.cur_label = 0 as *core.JsString
 		local has_lex_init = false
+		local for_uk: u32 = 0
 		if nd.a ~= 0 then
 			local ind = par.ast_node(cs.arena, nd.a)
 			if ind.kind == par.AST_VAR_DECL and ind.op ~= par.DECL_VAR then
 				has_lex_init = true
+				if ind.op == par.DECL_USING then for_uk = 1
+				elseif ind.op == par.DECL_AWAIT_USING then for_uk = 2
+				end
 			end
+		end
+		local for_dslot: u32 = 0
+		local for_try_s: u32 = 0
+		local for_outer_env = cs.env_depth
+		local for_prev_disp = cs.cur_disp_slot_p1
+		if for_uk > 0 then
+			local ds, ts = _disp_scope_enter(cs)
+			for_dslot = ds
+			for_try_s = ts
 		end
 		local for_needs_env = false
 		if has_lex_init then
@@ -4074,7 +4211,7 @@ function _compile_stmt(cs: *CompState, id: u32)
 			local ind = par.ast_node(cs.arena, nd.a)
 			local is_c: u8 = 0
 			local bf: u8 = BIND_TDZ
-			if ind.op == par.DECL_CONST then is_c = 1; bf = BIND_TDZ | BIND_CONST end
+			if ind.op == par.DECL_CONST or ind.op == par.DECL_USING or ind.op == par.DECL_AWAIT_USING then is_c = 1; bf = BIND_TDZ | BIND_CONST end
 			for i in 0 ..< (ind.b as u64) do
 				local dnd = par.ast_node(cs.arena, par.ast_item(cs.arena, ind.a + (i as u32)))
 				_hoist_pat_vars(cs, dnd.a, bf, is_c, for_needs_env)
@@ -4148,6 +4285,10 @@ function _compile_stmt(cs: *CompState, id: u32)
 				_emit_u8(cs, OP_POP_ENV)
 			end
 		end
+		if for_uk > 0 then
+			cs.cur_disp_slot_p1 = for_prev_disp
+			_disp_scope_exit(cs, for_dslot, for_try_s, for_uk, for_outer_env)
+		end
 		return
 	elseif k == par.AST_FOR_IN or k == par.AST_FOR_OF then
 		local lbl = cs.cur_label
@@ -4162,9 +4303,23 @@ function _compile_stmt(cs: *CompState, id: u32)
 			_emit_u32(cs, 0)
 			cs.env_depth += 1
 			local hdnd = par.ast_node(cs.arena, par.ast_item(cs.arena, head_lhs.a))
+			if head_lhs.op == par.DECL_USING or head_lhs.op == par.DECL_AWAIT_USING then
+				local hdn: _ModDeclNames
+				hdn.names = 0 as **core.JsString
+				hdn.len = 0
+				hdn.cap = 0
+				_mdn_collect_pat(cs.vm, cs.arena, hdnd.a, &hdn, false)
+				local ok_v = _mdn_check_vars_in_stmt(cs.arena, nd.c, &hdn)
+				core.raw_free(cs.vm, hdn.names as *u8)
+				if not ok_v then
+					cs.err = 1
+					cs.err_msg = "Identifier has already been declared"
+					return
+				end
+			end
 			local h_ic: u8 = 0
 			local h_bf: u8 = BIND_TDZ
-			if head_lhs.op == par.DECL_CONST then h_ic = 1; h_bf = BIND_TDZ | BIND_CONST end
+			if head_lhs.op == par.DECL_CONST or head_lhs.op == par.DECL_USING or head_lhs.op == par.DECL_AWAIT_USING then h_ic = 1; h_bf = BIND_TDZ | BIND_CONST end
 			_hoist_pat_vars(cs, hdnd.a, h_bf, h_ic, true)
 		end
 		_compile_expr(cs, nd.b)
@@ -4210,6 +4365,21 @@ function _compile_stmt(cs: *CompState, id: u32)
 		// Bind LHS (fresh lexical env per iteration for let/const only if captured!)
 		local lhs_nd = par.ast_node(cs.arena, nd.a)
 		local is_lex = (lhs_nd.kind == par.AST_VAR_DECL and lhs_nd.op ~= par.DECL_VAR)
+		local fo_uk: u32 = 0
+		if lhs_nd.kind == par.AST_VAR_DECL then
+			if lhs_nd.op == par.DECL_USING then fo_uk = 1
+			elseif lhs_nd.op == par.DECL_AWAIT_USING then fo_uk = 2
+			end
+		end
+		local fo_dslot: u32 = 0
+		local fo_try_s: u32 = 0
+		local fo_outer_env = cs.env_depth
+		local fo_prev_disp = cs.cur_disp_slot_p1
+		if fo_uk > 0 then
+			local ds, ts = _disp_scope_enter(cs)
+			fo_dslot = ds
+			fo_try_s = ts
+		end
 		local fio_needs_env = false
 		if is_lex then
 			cs.scope_depth += 1
@@ -4223,8 +4393,15 @@ function _compile_stmt(cs: *CompState, id: u32)
 			local dnd = par.ast_node(cs.arena, par.ast_item(cs.arena, lhs_nd.a))
 			local is_c: u8 = 0
 			local bf: u8 = BIND_TDZ
-			if lhs_nd.op == par.DECL_CONST then is_c = 1; bf = BIND_TDZ | BIND_CONST end
+			if lhs_nd.op == par.DECL_CONST or lhs_nd.op == par.DECL_USING or lhs_nd.op == par.DECL_AWAIT_USING then is_c = 1; bf = BIND_TDZ | BIND_CONST end
 			_hoist_pat_vars(cs, dnd.a, bf, is_c, fio_needs_env)
+			if fo_uk > 0 then
+				_emit_u8(cs, OP_GET_VAR)
+				_emit_u32(cs, fo_dslot)
+				_emit_u16(cs, 0)
+				_emit_u8(cs, OP_DISP_ADD)
+				if fo_uk == 2 then _emit_u8(cs, 1) else _emit_u8(cs, 0) end
+			end
 			_compile_pat_assign(cs, dnd.a, true)
 		elseif lhs_nd.kind == par.AST_VAR_DECL then
 			local dnd = par.ast_node(cs.arena, par.ast_item(cs.arena, lhs_nd.a))
@@ -4233,6 +4410,7 @@ function _compile_stmt(cs: *CompState, id: u32)
 			_compile_pat_assign(cs, nd.a, false)
 		end
 		_compile_stmt(cs, nd.c)
+		local cont_tramp = cs.proto.code_len
 		if is_lex then
 			_svar_pop_scope(cs)
 			cs.scope_depth -= 1
@@ -4241,8 +4419,11 @@ function _compile_stmt(cs: *CompState, id: u32)
 				_emit_u8(cs, OP_POP_ENV)
 			end
 		end
+		if fo_uk > 0 then
+			cs.cur_disp_slot_p1 = fo_prev_disp
+			_disp_scope_exit(cs, fo_dslot, fo_try_s, fo_uk, fo_outer_env)
+		end
 		// Continue trampoline INSIDE [try_start, loop_try_end) so `continue` does NOT close the iterator!
-		local cont_tramp = cs.proto.code_len
 		local jback = _emit_jmp(cs, OP_JMP)
 		_patch_jmp_to(cs, jback, step_pc)
 		local loop_try_end = cs.proto.code_len
@@ -4311,6 +4492,16 @@ function _compile_stmt(cs: *CompState, id: u32)
 				_hoist_block_lexicals(cs, cnd.b, cnd.c, false)
 			end
 		end
+		local sw_uk = _switch_using_kind(cs.arena, nd)
+		local sw_dslot: u32 = 0
+		local sw_disp_try_s: u32 = 0
+		local sw_disp_outer_env = cs.env_depth
+		local sw_prev_disp = cs.cur_disp_slot_p1
+		if sw_uk > 0 then
+			local ds, ts = _disp_scope_enter(cs)
+			sw_dslot = ds
+			sw_disp_try_s = ts
+		end
 		local case_jmps = core.raw_alloc(cs.vm, ((ncases + 1) as u64) * 4) as *u32
 		local def_idx: i32 = -1
 		// Emit comparison chain (strict === per ECMA-262!)
@@ -4345,6 +4536,11 @@ function _compile_stmt(cs: *CompState, id: u32)
 			_patch_jmp_to(cs, j_def_or_end, def_pc)
 		else
 			_patch_jmp_to(cs, j_def_or_end, sw_try_end)
+		end
+		if sw_uk > 0 then
+			cs.cur_disp_slot_p1 = sw_prev_disp
+			_disp_scope_exit(cs, sw_dslot, sw_disp_try_s, sw_uk, sw_disp_outer_env)
+			sw_try_end = cs.proto.code_len
 		end
 		if sw_has_lex then
 			_svar_pop_scope(cs)
@@ -4835,6 +5031,7 @@ function _ast_has_top_level_await(arena: *par.AstArena, id: u32): bool
 	local k = nd.kind
 	if k == par.AST_AWAIT then return true end
 	if k == par.AST_FOR_OF and (nd.flags & 1) ~= 0 then return true end
+	if k == par.AST_VAR_DECL and nd.op == par.DECL_AWAIT_USING then return true end
 	if k == par.AST_FUNC_DECL or k == par.AST_FUNC_EXPR or k == par.AST_ARROW_FN then
 		return false
 	end
@@ -5258,9 +5455,22 @@ function _compile_program(vm: *core.VmState, src: *const u8, len: u64, strict_an
 	if is_module ~= 0 and (md as u64) ~= 0 then
 		_emit_u8(&cs, OP_GEN_INIT_DONE)
 	end
+	local top_uk = _stmts_using_kind(&arena, root.a, root.b)
+	local top_dslot: u32 = 0
+	local top_try_s: u32 = 0
+	local top_outer_env = cs.env_depth
+	if top_uk > 0 then
+		local ds, ts = _disp_scope_enter(&cs)
+		top_dslot = ds
+		top_try_s = ts
+	end
 	for i in 0 ..< (root.b as u64) do
 		_compile_stmt(&cs, par.ast_item(&arena, root.a + (i as u32)))
 		if cs.err ~= 0 then break end
+	end
+	if top_uk > 0 then
+		cs.cur_disp_slot_p1 = 0
+		_disp_scope_exit(&cs, top_dslot, top_try_s, top_uk, top_outer_env)
 	end
 
 	_emit_u8(&cs, OP_GET_COMPLETION)
