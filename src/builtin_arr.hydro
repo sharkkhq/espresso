@@ -88,6 +88,7 @@ export const NAT_ITER_P_CHUNKS:       u32 = 382
 export const NAT_ITER_P_WINDOWS:      u32 = 383
 export const NAT_ITER_P_INCLUDES:     u32 = 384
 export const NAT_ITER_P_JOIN:         u32 = 385
+export const NAT_ITER_CONCAT:         u32 = 386
 
 // Internal constants
 const MAX_SAFE_INT:      i64 = 9007199254740991
@@ -110,6 +111,7 @@ const IH_KIND_DROP:      u32 = 4
 const IH_KIND_FLAT_MAP:  u32 = 5
 const IH_KIND_CHUNKS:    u32 = 6
 const IH_KIND_WINDOWS:   u32 = 7
+const IH_KIND_CONCAT:    u32 = 8
 const IH_FLAG_DONE:      u32 = 256
 const IH_FLAG_EXEC:      u32 = 512
 
@@ -3775,6 +3777,57 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 				return res
 			end
 		end
+	elseif kind == IH_KIND_CONCAT then
+		local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
+		core.gc_root_push(vm, k_next)
+		while true do
+			if st.elems[0] == core.VAL_UNDEFINED then
+				local cur_idx = core.val_as_i32(st.elems[2]) as u32
+				local cnt = core.val_as_i32(st.elems[3]) as u32
+				if cur_idx >= cnt then
+					break
+				end
+				local item = st.elems[(5 + cur_idx * 2) as u64]
+				local method = st.elems[(5 + cur_idx * 2 + 1) as u64]
+				st.elems[2] = core.val_from_i32((cur_idx + 1) as i32)
+				local inner = core.vm_call(vm, method, item, 0 as *u64, 0)
+				if inner == core.VAL_EXCEPTION then
+					st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if not core.val_is_obj(inner) then
+					st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+					core.gc_root_restore(vm, mark)
+					return obj.throw_type_error(vm, "Iterator.concat iterable did not return an iterator object")
+				end
+				local inner_next = obj.obj_get(vm, core.val_as_obj(inner), k_next, inner)
+				if inner_next == core.VAL_EXCEPTION then
+					st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				st.elems[0] = inner
+				st.elems[1] = inner_next
+			end
+			local val, status = _iter_step(vm, st.elems[0], st.elems[1])
+			if status < 0 then
+				st.elems[0] = core.VAL_UNDEFINED
+				st.elems[1] = core.VAL_UNDEFINED
+				st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if status == 0 then
+				st.elems[0] = core.VAL_UNDEFINED
+				st.elems[1] = core.VAL_UNDEFINED
+				continue
+			end
+			st.priv_aux = st.priv_aux & (~IH_FLAG_EXEC)
+			local res = _iter_result(vm, val, false)
+			core.gc_root_restore(vm, mark)
+			return res
+		end
 	end
 
 	st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
@@ -3811,10 +3864,66 @@ function _iter_helper_return(vm: *core.VmState, this_val: u64): u64
 			return core.VAL_EXCEPTION
 		end
 	end
+	if kind == IH_KIND_CONCAT then
+		local inner = st.elems[0]
+		st.elems[0] = core.VAL_UNDEFINED
+		st.elems[1] = core.VAL_UNDEFINED
+		if inner ~= core.VAL_UNDEFINED then
+			st.priv_aux = st.priv_aux | IH_FLAG_EXEC
+			local ok_c = _iter_close(vm, inner, false)
+			st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+			if not ok_c then
+				return core.VAL_EXCEPTION
+			end
+		end
+		return _iter_result(vm, core.VAL_UNDEFINED, true)
+	end
 	if not _iter_close(vm, st.elems[0], false) then
 		return core.VAL_EXCEPTION
 	end
 	return _iter_result(vm, core.VAL_UNDEFINED, true)
+end
+
+// ES2026 Iterator.concat(...items)
+function _iter_concat(vm: *core.VmState, argv: *u64, argc: u32): u64
+	local mark = core.gc_root_mark(vm)
+	local sym_it = core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64])
+	local total = 5 + argc * 2
+	local st = _buf_obj_new(vm, total)
+	if (st as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+	core.gc_root_push_obj(vm, st)
+	st.elems[0] = core.VAL_UNDEFINED
+	st.elems[1] = core.VAL_UNDEFINED
+	st.elems[2] = core.val_from_i32(0)
+	st.elems[3] = core.val_from_i32(argc as i32)
+	st.elems[4] = core.VAL_UNDEFINED
+	st.elem_len = 5
+	st.priv_aux = IH_KIND_CONCAT
+	for i in 0 ..< (argc as u64) do
+		local item = argv[i]
+		if not core.val_is_obj(item) then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "Iterator.concat requires iterable objects")
+		end
+		local method = obj.obj_get(vm, core.val_as_obj(item), sym_it, item)
+		if method == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if method == core.VAL_UNDEFINED or method == core.VAL_NULL or not obj.val_is_callable(method) then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "Iterator.concat argument is not iterable")
+		end
+		st.elems[(5 as u64) + i * 2] = item
+		st.elems[(5 as u64) + i * 2 + 1] = method
+		st.elem_len = 5 + ((i as u32) + 1) * 2
+	end
+	local proto = _get_sub_proto(vm, "", NAT_ITER_HELPER_NEXT, NAT_ITER_HELPER_RETURN, "")
+	local helper = core.obj_alloc(vm, proto, core.CLS_ITERATOR, 0)
+	core.gc_root_restore(vm, mark)
+	if (helper as u64) == 0 then return core.VAL_EXCEPTION end
+	helper.aux_val = core.val_from_obj(st)
+	return core.val_from_obj(helper)
 end
 
 function _iter_p_lazy_cb(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, kind: u32): u64
@@ -4442,6 +4551,7 @@ export function init_builtin_arr(vm: *core.VmState)
 	obj.obj_define_cstr(vm, iter_ctor, "prototype", core.val_from_obj(vm.iter_proto), 0)
 	obj.obj_define_cstr(vm, vm.global_obj, "Iterator", core.val_from_obj(iter_ctor), core.ATTR_WC)
 	_add_method(vm, iter_ctor, "from", NAT_ITER_FROM, 1)
+	_add_method(vm, iter_ctor, "concat", NAT_ITER_CONCAT, 0)
 
 	local sym_it2 = core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64])
 	local self_fn = obj.fn_new_native(vm, NAT_ITER_P_SELF, "[Symbol.iterator]", 0, false)
@@ -4671,6 +4781,8 @@ export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val
 		return core.val_from_obj(io)
 	elseif native_id == NAT_ITER_FROM then
 		return _iter_from(vm, argv, argc)
+	elseif native_id == NAT_ITER_CONCAT then
+		return _iter_concat(vm, argv, argc)
 	elseif native_id == NAT_ITER_P_SELF then
 		return this_val
 	elseif native_id == NAT_ITER_P_MAP then

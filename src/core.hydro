@@ -472,6 +472,26 @@ export struct JsWeakRefData
 end
 const assert(sizeof(JsWeakRefData) == 24)
 
+export struct JsFinRegCell
+	target:    u64
+	held_val:  u64
+	unreg_tok: u64
+	alive:     u8
+	pad0:      u8
+	pad1:      u16
+	pad2:      u32
+end
+const assert(sizeof(JsFinRegCell) == 32)
+
+export struct JsFinRegData
+	gc:       GcHeader
+	callback: u64
+	cells:    *JsFinRegCell
+	len:      u32
+	cap:      u32
+end
+const assert(sizeof(JsFinRegData) == 40)
+
 export struct JsArrayBufData
 	gc:       GcHeader
 	bytes:    *u8
@@ -1670,6 +1690,18 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		end
 		return
 	end
+	if kind == GC_FINREG then
+		local fr = hdr as *JsFinRegData
+		_gc_mark_val(vm, fr.callback)
+		if (fr.cells as u64) ~= 0 then
+			for i in 0 ..< (fr.len as u64) do
+				if fr.cells[i].alive ~= 0 then
+					_gc_mark_val(vm, fr.cells[i].held_val)
+				end
+			end
+		end
+		return
+	end
 	// GC_WEAKMAP, GC_WEAKSET, GC_WEAKREF handled in fixed-point ephemeron phase!
 end
 
@@ -1757,6 +1789,49 @@ function _gc_ephemeron_fixpoint(vm: *VmState)
 				local wr = cur as *JsWeakRefData
 				if val_is_gc_ptr(wr.target) and val_as_gc(wr.target).mark == GC_WHITE then
 					wr.target = VAL_UNDEFINED
+				end
+			elseif cur.kind == GC_FINREG then
+				local fr = cur as *JsFinRegData
+				if (fr.cells as u64) ~= 0 then
+					for i in 0 ..< (fr.len as u64) do
+						local cell = &fr.cells[i]
+						if cell.alive ~= 0 then
+							if val_is_gc_ptr(cell.unreg_tok) and val_as_gc(cell.unreg_tok).mark == GC_WHITE then
+								cell.unreg_tok = VAL_UNDEFINED
+							end
+							if val_is_gc_ptr(cell.target) and val_as_gc(cell.target).mark == GC_WHITE then
+								local hv = cell.held_val
+								cell.alive = 0
+								cell.target = VAL_UNDEFINED
+								cell.held_val = VAL_UNDEFINED
+								cell.unreg_tok = VAL_UNDEFINED
+								// Enqueue cleanup callback job without triggering nested GC
+								local job: *JsJob = 0 as *JsJob
+								if (vm.prom_proto as u64) ~= 0 and (vm.prom_proto.aux_ptr as u64) ~= 0 then
+									job = vm.prom_proto.aux_ptr as *JsJob
+									vm.prom_proto.aux_ptr = job.next as *u8
+								else
+									job = raw_alloc_no_gc(vm, sizeof(JsJob) as u64) as *JsJob
+								end
+								if (job as u64) ~= 0 then
+									job.next = 0 as *JsJob
+									job.callback = fr.callback
+									job.this_val = VAL_UNDEFINED
+									job.arg0 = hv
+									job.arg1 = VAL_UNDEFINED
+									job.argc = 1
+									job.pad0 = 0
+									if (vm.job_tail as u64) ~= 0 then
+										vm.job_tail.next = job
+										vm.job_tail = job
+									else
+										vm.job_head = job
+										vm.job_tail = job
+									end
+								end
+							end
+						end
+					end
 				end
 			end
 		end
@@ -2169,6 +2244,9 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		local md = hdr as *JsMapData
 		raw_free(vm, md.entries as *u8)
 		raw_free(vm, md.index as *u8)
+	elseif kind == GC_FINREG then
+		local fr = hdr as *JsFinRegData
+		raw_free(vm, fr.cells as *u8)
 	elseif kind == GC_ARRAYBUF then
 		local ab = hdr as *JsArrayBufData
 		raw_free(vm, ab.bytes)

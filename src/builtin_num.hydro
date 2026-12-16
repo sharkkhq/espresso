@@ -1045,7 +1045,31 @@ function _math_f16round_bits(x: u64): u64
 	return rt.f64_from_f32_bits(out32)
 end
 
-// ES2025 Math.sumPrecise(items) — Shewchuk exact adaptive floating-point expansion
+// Helper: IteratorClose(iterator, ThrowCompletion) preserving the pending exception
+function _num_iter_close_abrupt(vm: *core.VmState, iter: u64)
+	local saved_exc = vm.exception
+	local saved_has = vm.has_exception
+	vm.has_exception = 0
+	vm.exception = core.VAL_UNDEFINED
+	if core.val_is_obj(iter) then
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, saved_exc)
+		core.gc_root_push(vm, iter)
+		local io = core.val_as_obj(iter)
+		local k_ret = core.val_from_str(core.str_intern_cstr(vm, "return"))
+		local ret_fn = obj.obj_get(vm, io, k_ret, iter)
+		if ret_fn ~= core.VAL_EXCEPTION and ret_fn ~= core.VAL_UNDEFINED and ret_fn ~= core.VAL_NULL then
+			if obj.val_is_callable(ret_fn) then
+				local _ = core.vm_call(vm, ret_fn, iter, 0 as *u64, 0)
+			end
+		end
+		core.gc_root_restore(vm, mark)
+	end
+	vm.exception = saved_exc
+	vm.has_exception = saved_has
+end
+
+// ES2025 Math.sumPrecise(items) — exact 2176-bit fixed-point superaccumulator ([68]u32 on stack)
 function _math_sum_precise(vm: *core.VmState, items: u64): u64
 	if items == core.VAL_UNDEFINED or items == core.VAL_NULL then
 		return obj.throw_type_error(vm, "Math.sumPrecise requires an iterable")
@@ -1088,30 +1112,26 @@ function _math_sum_precise(vm: *core.VmState, items: u64): u64
 	end
 	core.gc_root_push(vm, next_fn)
 
-	// Growable Shewchuk partial sums array
-	local pcap: u32 = 32
-	local plen: u32 = 0
-	local partials = core.raw_alloc(vm, (pcap as u64) * 8) as *u64
-	if (partials as u64) == 0 then
-		core.gc_root_restore(vm, mark)
-		return core.VAL_EXCEPTION
+	// 2176-bit signed two's-complement superaccumulator (bit 0 = 2^-1074)
+	local acc: [68]u32
+	for zi in 0 ..< 68 do
+		acc[zi] = 0
 	end
 
 	local has_nan = false
 	local has_pos_inf = false
 	local has_neg_inf = false
 	local has_pos_zero = false
+	local has_finite_nz = false
 
 	while true do
 		local imark = core.gc_root_mark(vm)
 		local step = core.vm_call(vm, next_fn, iter, 0 as *u64, 0)
 		if step == core.VAL_EXCEPTION then
-			core.raw_free(vm, partials as *u8)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
 		if not core.val_is_obj(step) then
-			core.raw_free(vm, partials as *u8)
 			core.gc_root_restore(vm, mark)
 			return obj.throw_type_error(vm, "Iterator step is not an object")
 		end
@@ -1119,7 +1139,6 @@ function _math_sum_precise(vm: *core.VmState, items: u64): u64
 		local so = core.val_as_obj(step)
 		local dv = obj.obj_get(vm, so, k_done, step)
 		if dv == core.VAL_EXCEPTION then
-			core.raw_free(vm, partials as *u8)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
@@ -1130,14 +1149,14 @@ function _math_sum_precise(vm: *core.VmState, items: u64): u64
 		local elem = obj.obj_get(vm, so, k_val, step)
 		core.gc_root_restore(vm, imark)
 		if elem == core.VAL_EXCEPTION then
-			core.raw_free(vm, partials as *u8)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
 		if not core.val_is_number(elem) then
-			core.raw_free(vm, partials as *u8)
+			local _ = obj.throw_type_error(vm, "Math.sumPrecise requires all elements to be numbers")
+			_num_iter_close_abrupt(vm, iter)
 			core.gc_root_restore(vm, mark)
-			return obj.throw_type_error(vm, "Math.sumPrecise requires all elements to be numbers")
+			return core.VAL_EXCEPTION
 		end
 		local x = core.val_as_f64_bits(elem)
 		if _f64_is_nan(x) then
@@ -1149,45 +1168,84 @@ function _math_sum_precise(vm: *core.VmState, items: u64): u64
 		elseif x == core.VAL_POS_ZERO then
 			has_pos_zero = true
 		elseif x == core.VAL_NEG_ZERO then
-			// -0 contributes nothing to finite sum and leaves sign -0 if all -0
+			// -0 leaves state at -0 if no +0 or non-zero finite value seen
 		elseif not has_nan and not has_pos_inf and not has_neg_inf then
-			// TwoSum insertion into non-overlapping partials
-			local cur = x
-			local w: u32 = 0
-			for i in 0 ..< (plen as u64) do
-				local y = partials[i]
-				local a = cur
-				local b = y
-				if rt.f64_cmp_lt(a & F64_ABS_MASK, b & F64_ABS_MASK) then
-					a = y
-					b = cur
-				end
-				local hi = rt.f64_add(a, b)
-				local lo = rt.f64_sub(b, rt.f64_sub(hi, a))
-				if not _f64_is_zero(lo) then
-					partials[w as u64] = lo
-					w += 1
-				end
-				cur = hi
+			has_finite_nz = true
+			local neg = (x >> 63) ~= 0
+			local exp = (x >> 52) & 0x7FF
+			local frac = x & 0x000FFFFFFFFFFFFF
+			local mant: u64 = frac
+			local sh: u64 = 0
+			if exp > 0 then
+				mant = frac | 0x0010000000000000
+				sh = exp - 1
 			end
-			if w >= pcap then
-				local ncap = pcap * 2
-				local np = core.raw_realloc(vm, partials as *u8, (pcap as u64) * 8, (ncap as u64) * 8) as *u64
-				if (np as u64) == 0 then
-					core.raw_free(vm, partials as *u8)
-					core.gc_root_restore(vm, mark)
-					return core.VAL_EXCEPTION
-				end
-				partials = np
-				pcap = ncap
+			local w = sh >> 5
+			local b = sh & 31
+			local shifted = mant << b
+			local c0 = shifted & 0xFFFFFFFF
+			local c1 = shifted >> 32
+			local c2: u64 = 0
+			if b > 11 then
+				c2 = mant >> (64 - b)
 			end
-			if not _f64_is_zero(cur) then
-				partials[w as u64] = cur
-				w += 1
+			if not neg then
+				local s0 = (acc[w] as u64) + c0
+				acc[w] = (s0 & 0xFFFFFFFF) as u32
+				local carry = s0 >> 32
+				local s1 = (acc[w + 1] as u64) + c1 + carry
+				acc[w + 1] = (s1 & 0xFFFFFFFF) as u32
+				carry = s1 >> 32
+				local s2 = (acc[w + 2] as u64) + c2 + carry
+				acc[w + 2] = (s2 & 0xFFFFFFFF) as u32
+				carry = s2 >> 32
+				local idx = w + 3
+				while carry ~= 0 and idx < 68 do
+					local si = (acc[idx] as u64) + carry
+					acc[idx] = (si & 0xFFFFFFFF) as u32
+					carry = si >> 32
+					idx += 1
+				end
 			else
-				has_pos_zero = true
+				local borrow: u64 = 0
+				local a0 = acc[w] as u64
+				if a0 >= c0 then
+					acc[w] = (a0 - c0) as u32
+				else
+					acc[w] = ((a0 + 0x100000000) - c0) as u32
+					borrow = 1
+				end
+				local a1 = acc[w + 1] as u64
+				local sub1 = c1 + borrow
+				if a1 >= sub1 then
+					acc[w + 1] = (a1 - sub1) as u32
+					borrow = 0
+				else
+					acc[w + 1] = ((a1 + 0x100000000) - sub1) as u32
+					borrow = 1
+				end
+				local a2 = acc[w + 2] as u64
+				local sub2 = c2 + borrow
+				if a2 >= sub2 then
+					acc[w + 2] = (a2 - sub2) as u32
+					borrow = 0
+				else
+					acc[w + 2] = ((a2 + 0x100000000) - sub2) as u32
+					borrow = 1
+				end
+				local idx = w + 3
+				while borrow ~= 0 and idx < 68 do
+					local ai = acc[idx] as u64
+					if ai >= borrow then
+						acc[idx] = (ai - borrow) as u32
+						borrow = 0
+					else
+						acc[idx] = ((ai + 0x100000000) - borrow) as u32
+						borrow = 1
+					end
+					idx += 1
+				end
 			end
-			plen = w
 		end
 	end
 
@@ -1198,43 +1256,102 @@ function _math_sum_precise(vm: *core.VmState, items: u64): u64
 		res = core.VAL_POS_INF
 	elseif has_neg_inf then
 		res = core.VAL_NEG_INF
-	elseif plen == 0 then
+	elseif not has_finite_nz then
 		if has_pos_zero then
 			res = core.VAL_POS_ZERO
 		else
 			res = core.VAL_NEG_ZERO
 		end
 	else
-		// Sum partials from largest to smallest (Shewchuk exact rounding)
-		local n = plen
-		local hi = partials[(n - 1) as u64]
-		local lo: u64 = core.VAL_POS_ZERO
-		local k = n - 1
-		while k > 0 do
-			k -= 1
-			local y = partials[k as u64]
-			local s = rt.f64_add(hi, y)
-			lo = rt.f64_sub(y, rt.f64_sub(s, hi))
-			hi = s
-			if not _f64_is_zero(lo) then
-				if k > 0 then
-					local prev = partials[(k - 1) as u64]
-					// Tie-breaking check when lo is exact half-ULP
-					if (rt.f64_cmp_lt(lo, core.VAL_POS_ZERO) and rt.f64_cmp_lt(prev, core.VAL_POS_ZERO)) or (rt.f64_cmp_gt(lo, core.VAL_POS_ZERO) and rt.f64_cmp_gt(prev, core.VAL_POS_ZERO)) then
-						local adj = rt.f64_mul(lo, F64_TWO)
-						local s2 = rt.f64_add(hi, adj)
-						if rt.f64_cmp_eq(rt.f64_sub(s2, hi), adj) then
-							hi = s2
+		local is_neg = (acc[67] & 0x80000000) ~= 0
+		if is_neg then
+			local carry: u64 = 1
+			for i in 0 ..< 68 do
+				local v = ((acc[i] ^ 0xFFFFFFFF) as u64) + carry
+				acc[i] = (v & 0xFFFFFFFF) as u32
+				carry = v >> 32
+			end
+		end
+		local top: i64 = 67
+		while top >= 0 and acc[top as u64] == 0 do
+			top -= 1
+		end
+		if top < 0 then
+			// Exact cancellation of finite numbers -> +0 per ES2025 spec
+			res = core.VAL_POS_ZERO
+		else
+			local tw = acc[top as u64]
+			local msb: u64 = 31
+			while msb > 0 and ((tw >> (msb as u32)) & 1) == 0 do
+				msb -= 1
+			end
+			local bit_pos = ((top as u64) << 5) + msb
+			local sign_bit: u64 = 0
+			if is_neg then
+				sign_bit = 0x8000000000000000
+			end
+			if bit_pos >= 2098 then
+				res = sign_bit | core.VAL_POS_INF
+			elseif bit_pos < 52 then
+				// Exact subnormal (no bits below 2^-1074)
+				local mant = ((acc[1] as u64) << 32) | (acc[0] as u64)
+				res = sign_bit | mant
+			else
+				local shift = bit_pos - 52
+				local sw = shift >> 5
+				local sb = shift & 31
+				local lo = (acc[sw] as u64) >> sb
+				local mid: u64 = 0
+				if sb > 0 then
+					mid = (acc[sw + 1] as u64) << (32 - sb)
+				else
+					mid = (acc[sw + 1] as u64) << 32
+				end
+				local hi: u64 = 0
+				if sb > 11 then
+					hi = (acc[sw + 2] as u64) << (64 - sb)
+				end
+				local sig = (lo | mid | hi) & 0x001FFFFFFFFFFFFF
+				if shift > 0 then
+					local rpos = shift - 1
+					local rw = rpos >> 5
+					local rb = rpos & 31
+					local round_bit = ((acc[rw] as u64) >> rb) & 1
+					if round_bit ~= 0 then
+						local sticky = false
+						if rb > 0 then
+							local mask = (((1 as u64) << rb) - 1) as u32
+							if (acc[rw] & mask) ~= 0 then
+								sticky = true
+							end
+						end
+						if not sticky then
+							for si in 0 ..< rw do
+								if acc[si] ~= 0 then
+									sticky = true
+									break
+								end
+							end
+						end
+						if sticky or (sig & 1) ~= 0 then
+							sig += 1
+							if sig == 0x0020000000000000 then
+								sig = 0x0010000000000000
+								shift += 1
+							end
 						end
 					end
 				end
-				break
+				local biased_e = shift + 1
+				if biased_e >= 2047 then
+					res = sign_bit | core.VAL_POS_INF
+				else
+					res = sign_bit | (biased_e << 52) | (sig & 0x000FFFFFFFFFFFFF)
+				end
 			end
 		end
-		res = hi
 	end
 
-	core.raw_free(vm, partials as *u8)
 	core.gc_root_restore(vm, mark)
 	return core.val_from_number_bits(res)
 end

@@ -57,6 +57,14 @@ const ROP_CP:          u8 = 30  // u32 Unicode code point (/u, /v)
 const ROP_CP_CI:       u8 = 31  // u32 folded Unicode code point (/u, /v)
 const ROP_NAMED_BACKREF: u8 = 32 // u32 representative group_idx (resolves participating duplicate named group)
 const ROP_FAIL:        u8 = 33  // unconditional backtrack (e.g. impossible {2^53} min)
+const ROP_BOL_M:       u8 = 34  // '^' with local /m flag
+const ROP_EOL_M:       u8 = 35  // '$' with local /m flag
+const ROP_BACKREF_CI:  u8 = 36  // u32 group_idx with local /i flag
+const ROP_NAMED_BACKREF_CI: u8 = 37 // u32 representative group_idx with local /i flag
+const ROP_CLASS_W_UCI: u8 = 38  // \w with /u and local /i flag
+const ROP_CLASS_NW_UCI: u8 = 39 // \W with /u and local /i flag
+const ROP_WORD_BOUND_UCI: u8 = 40  // \b with /u and local /i flag
+const ROP_NWORD_BOUND_UCI: u8 = 41 // \B with /u and local /i flag
 
 export struct CharRange
 	lo: u32
@@ -69,7 +77,7 @@ export struct CharClass
 	len:      u32
 	cap:      u32
 	negated:  u8
-	pad0:     u8
+	ci:       u8
 	pad1:     u16
 end
 const assert(sizeof(CharClass) == 24)
@@ -360,6 +368,11 @@ function _alloc_cclass(rc: *ReCompiler): u32
 	cc.len = 0
 	cc.cap = 0
 	cc.negated = 0
+	if (rc.flags & RE_FLAG_I) ~= 0 then
+		cc.ci = 1
+	else
+		cc.ci = 0
+	end
 	return idx
 end
 
@@ -839,6 +852,13 @@ function _prescan_groups(rc: *ReCompiler)
 						end
 					elseif nc == 0x3A or nc == 0x3D or nc == 0x21 then // '(?:', '(?=', '(?!'
 						i += 1
+					elseif nc == 0x69 or nc == 0x6D or nc == 0x73 or nc == 0x2D then // ES2025 '(?ims-ims:'
+						while i < plen and core.str_code_unit(pat, i) ~= 0x3A do
+							i += 1
+						end
+						if i < plen then
+							i += 1 // consume ':'
+						end
 					end
 				end
 			else
@@ -939,8 +959,14 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 	elseif c == 0x44 then // \D
 		return 1, ROP_CLASS_ND as u32
 	elseif c == 0x77 then // \w
+		if not in_class and (rc.flags & (RE_FLAG_U | RE_FLAG_I)) == (RE_FLAG_U | RE_FLAG_I) then
+			return 1, ROP_CLASS_W_UCI as u32
+		end
 		return 1, ROP_CLASS_W as u32
 	elseif c == 0x57 then // \W
+		if not in_class and (rc.flags & (RE_FLAG_U | RE_FLAG_I)) == (RE_FLAG_U | RE_FLAG_I) then
+			return 1, ROP_CLASS_NW_UCI as u32
+		end
 		return 1, ROP_CLASS_NW as u32
 	elseif c == 0x73 then // \s
 		return 1, ROP_CLASS_S as u32
@@ -950,8 +976,14 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 		if in_class then
 			return 0, 0x08
 		end
+		if (rc.flags & (RE_FLAG_U | RE_FLAG_I)) == (RE_FLAG_U | RE_FLAG_I) then
+			return 3, ROP_WORD_BOUND_UCI as u32
+		end
 		return 3, ROP_WORD_BOUND as u32
 	elseif c == 0x42 and not in_class then // \B
+		if (rc.flags & (RE_FLAG_U | RE_FLAG_I)) == (RE_FLAG_U | RE_FLAG_I) then
+			return 3, ROP_NWORD_BOUND_UCI as u32
+		end
 		return 3, ROP_NWORD_BOUND as u32
 	elseif c == 0x6E then return 0, 0x0A
 	elseif c == 0x72 then return 0, 0x0D
@@ -1492,11 +1524,19 @@ function _compile_alt(rc: *ReCompiler)
 
 		if c == 0x5E then // '^'
 			rc.pos += 1
-			_emit_u8(rc, ROP_BOL)
+			if (rc.flags & RE_FLAG_M) ~= 0 then
+				_emit_u8(rc, ROP_BOL_M)
+			else
+				_emit_u8(rc, ROP_BOL)
+			end
 			quantifiable = false
 		elseif c == 0x24 then // '$'
 			rc.pos += 1
-			_emit_u8(rc, ROP_EOL)
+			if (rc.flags & RE_FLAG_M) ~= 0 then
+				_emit_u8(rc, ROP_EOL_M)
+			else
+				_emit_u8(rc, ROP_EOL)
+			end
 			quantifiable = false
 		elseif c == 0x2E then // '.'
 			rc.pos += 1
@@ -1519,10 +1559,18 @@ function _compile_alt(rc: *ReCompiler)
 			elseif ek == 1 then
 				_emit_u8(rc, ev as u8)
 			elseif ek == 2 then
-				_emit_u8(rc, ROP_BACKREF)
+				if (rc.flags & RE_FLAG_I) ~= 0 then
+					_emit_u8(rc, ROP_BACKREF_CI)
+				else
+					_emit_u8(rc, ROP_BACKREF)
+				end
 				_emit_u32(rc, ev)
 			elseif ek == 4 then
-				_emit_u8(rc, ROP_NAMED_BACKREF)
+				if (rc.flags & RE_FLAG_I) ~= 0 then
+					_emit_u8(rc, ROP_NAMED_BACKREF_CI)
+				else
+					_emit_u8(rc, ROP_NAMED_BACKREF)
+				end
 				_emit_u32(rc, ev)
 			elseif ek == 3 then
 				_emit_u8(rc, ev as u8)
@@ -1629,6 +1677,72 @@ function _compile_alt(rc: *ReCompiler)
 						is_cap = false
 						look_op = 255 // handled
 					end
+				elseif nc == 0x69 or nc == 0x6D or nc == 0x73 or nc == 0x2D then // ES2025 '(?ims-ims:...)'
+					local add_f: u32 = 0
+					local rem_f: u32 = 0
+					local in_rem = false
+					while rc.pos < pat.len do
+						local mc = core.str_code_unit(pat, rc.pos)
+						if mc == 0x3A then // ':'
+							break
+						elseif mc == 0x2D then // '-'
+							if in_rem then
+								rc.err = 1
+								core.raw_free(rc.vm, atom_spans as *u8)
+								return
+							end
+							in_rem = true
+							rc.pos += 1
+						else
+							local bit: u32 = 0
+							if mc == 0x69 then bit = RE_FLAG_I
+							elseif mc == 0x6D then bit = RE_FLAG_M
+							elseif mc == 0x73 then bit = RE_FLAG_S
+							else
+								rc.err = 1
+								core.raw_free(rc.vm, atom_spans as *u8)
+								return
+							end
+							if in_rem then
+								if ((rem_f | add_f) & bit) ~= 0 then
+									rc.err = 1
+									core.raw_free(rc.vm, atom_spans as *u8)
+									return
+								end
+								rem_f |= bit
+							else
+								if (add_f & bit) ~= 0 then
+									rc.err = 1
+									core.raw_free(rc.vm, atom_spans as *u8)
+									return
+								end
+								add_f |= bit
+							end
+							rc.pos += 1
+						end
+					end
+					if rc.pos >= pat.len or core.str_code_unit(pat, rc.pos) ~= 0x3A or (add_f == 0 and rem_f == 0) then
+						rc.err = 1
+						core.raw_free(rc.vm, atom_spans as *u8)
+						return
+					end
+					rc.pos += 1 // consume ':'
+					local saved_flags = rc.flags
+					rc.flags = (rc.flags | add_f) & (~rem_f)
+					_compile_disjunction(rc)
+					rc.flags = saved_flags
+					if rc.err ~= 0 then
+						core.raw_free(rc.vm, atom_spans as *u8)
+						return
+					end
+					if rc.pos >= pat.len or core.str_code_unit(pat, rc.pos) ~= 0x29 then
+						rc.err = 1
+						core.raw_free(rc.vm, atom_spans as *u8)
+						return
+					end
+					rc.pos += 1
+					is_cap = false
+					look_op = 255 // handled
 				else
 					rc.err = 1
 					core.raw_free(rc.vm, atom_spans as *u8)
@@ -2004,8 +2118,8 @@ function _is_std_regex_eligible(pat: *core.JsString, flags: u32, num_groups: u32
 		end
 		if c == 0x28 and i + 2 < n and pat.data[(i + 1) as u64] == 0x3F then // '(?'
 			local nx = pat.data[(i + 2) as u64]
-			// Reject lookahead (?= / (?! and lookbehind (?<= / (?<!
-			if nx == 0x3D or nx == 0x21 then return false end
+			// Reject lookahead (?= / (?!, lookbehind (?<= / (?<!, and ES2025 inline modifiers (?ims-ims:
+			if nx ~= 0x3A and nx ~= 0x3C then return false end
 			if nx == 0x3C and i + 3 < n then
 				local n3 = pat.data[(i + 3) as u64]
 				if n3 == 0x3D or n3 == 0x21 then return false end
@@ -2374,10 +2488,12 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 		elseif op == ROP_CCLASS then
 			local cidx = _read_u32(code, pc + 1)
 			pc += 5
+			local cc_p = &re.cclasses[cidx as u64]
+			local cc_ci = cc_p.ci ~= 0
 			if is_rev then
 				if spos > 0 then
 					local cp, step = _decode_cp_prev(input, spos, is_u)
-					if _cclass_matches(&re.cclasses[cidx as u64], cp, ci) then
+					if _cclass_matches(cc_p, cp, cc_ci) then
 						spos -= step
 					else
 						fail = true
@@ -2388,7 +2504,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			else
 				if spos < input.len then
 					local cp, step = _decode_cp(input, spos, is_u)
-					if _cclass_matches(&re.cclasses[cidx as u64], cp, ci) then
+					if _cclass_matches(cc_p, cp, cc_ci) then
 						spos += step
 					else
 						fail = true
@@ -2424,13 +2540,15 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					fail = true
 				end
 			end
-		elseif op == ROP_CLASS_W or op == ROP_CLASS_NW then
+		elseif op == ROP_CLASS_W or op == ROP_CLASS_NW or op == ROP_CLASS_W_UCI or op == ROP_CLASS_NW_UCI then
 			pc += 1
+			local uci = (op == ROP_CLASS_W_UCI or op == ROP_CLASS_NW_UCI)
+			local want_w = (op == ROP_CLASS_W or op == ROP_CLASS_W_UCI)
 			if is_rev then
 				if spos > 0 then
 					local cp, step = _decode_cp_prev(input, spos, is_u)
-					local isw = cp <= 0xFFFF and _is_word_char(cp as u16)
-					if (op == ROP_CLASS_W and isw) or (op == ROP_CLASS_NW and not isw) then
+					local isw = (cp <= 0xFFFF and _is_word_char(cp as u16)) or (uci and (cp == 0x017F or cp == 0x212A))
+					if (want_w and isw) or (not want_w and not isw) then
 						spos -= step
 					else
 						fail = true
@@ -2441,8 +2559,8 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			else
 				if spos < input.len then
 					local cp, step = _decode_cp(input, spos, is_u)
-					local isw = cp <= 0xFFFF and _is_word_char(cp as u16)
-					if (op == ROP_CLASS_W and isw) or (op == ROP_CLASS_NW and not isw) then
+					local isw = (cp <= 0xFFFF and _is_word_char(cp as u16)) or (uci and (cp == 0x017F or cp == 0x212A))
+					if (want_w and isw) or (not want_w and not isw) then
 						spos += step
 					else
 						fail = true
@@ -2480,34 +2598,48 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 		elseif op == ROP_BOL then
 			pc += 1
+			if spos ~= 0 then
+				fail = true
+			end
+		elseif op == ROP_BOL_M then
+			pc += 1
 			if spos == 0 then
 				// ok
-			elseif ml and _is_line_term(core.str_code_unit(input, spos - 1)) then
+			elseif _is_line_term(core.str_code_unit(input, spos - 1)) then
 				// ok
 			else
 				fail = true
 			end
 		elseif op == ROP_EOL then
 			pc += 1
+			if spos ~= input.len then
+				fail = true
+			end
+		elseif op == ROP_EOL_M then
+			pc += 1
 			if spos == input.len then
 				// ok
-			elseif ml and _is_line_term(core.str_code_unit(input, spos)) then
+			elseif _is_line_term(core.str_code_unit(input, spos)) then
 				// ok
 			else
 				fail = true
 			end
-		elseif op == ROP_WORD_BOUND or op == ROP_NWORD_BOUND then
+		elseif op == ROP_WORD_BOUND or op == ROP_NWORD_BOUND or op == ROP_WORD_BOUND_UCI or op == ROP_NWORD_BOUND_UCI then
 			pc += 1
+			local uci = (op == ROP_WORD_BOUND_UCI or op == ROP_NWORD_BOUND_UCI)
+			local want_b = (op == ROP_WORD_BOUND or op == ROP_WORD_BOUND_UCI)
 			local left_w = false
 			if spos > 0 then
-				left_w = _is_word_char(core.str_code_unit(input, spos - 1))
+				local lc = core.str_code_unit(input, spos - 1)
+				left_w = _is_word_char(lc) or (uci and (lc == 0x017F or lc == 0x212A))
 			end
 			local right_w = false
 			if spos < input.len then
-				right_w = _is_word_char(core.str_code_unit(input, spos))
+				local rc_ch = core.str_code_unit(input, spos)
+				right_w = _is_word_char(rc_ch) or (uci and (rc_ch == 0x017F or rc_ch == 0x212A))
 			end
 			local is_b = left_w ~= right_w
-			if (op == ROP_WORD_BOUND and not is_b) or (op == ROP_NWORD_BOUND and is_b) then
+			if (want_b and not is_b) or (not want_b and is_b) then
 				fail = true
 			end
 		elseif op == ROP_SAVE_START then
@@ -2584,10 +2716,11 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			if loop_arr[lid as u64] == (spos as i32) then
 				fail = true
 			end
-		elseif op == ROP_BACKREF or op == ROP_NAMED_BACKREF then
+		elseif op == ROP_BACKREF or op == ROP_NAMED_BACKREF or op == ROP_BACKREF_CI or op == ROP_NAMED_BACKREF_CI then
 			local g = _read_u32(code, pc + 1)
 			pc += 5
-			if op == ROP_NAMED_BACKREF and (re.group_names as u64) ~= 0 and g < re.group_names_cap then
+			local br_ci = (op == ROP_BACKREF_CI or op == ROP_NAMED_BACKREF_CI)
+			if (op == ROP_NAMED_BACKREF or op == ROP_NAMED_BACKREF_CI) and (re.group_names as u64) ~= 0 and g < re.group_names_cap then
 				local tname = re.group_names[g as u64]
 				if (tname as u64) ~= 0 then
 					local glim = re.num_groups + 1
@@ -2636,7 +2769,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 									fail = true
 									break
 								end
-								if ci then
+								if br_ci then
 									if _fold_cp(cpa) ~= _fold_cp(cpb) then
 										fail = true
 										break
@@ -2654,7 +2787,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 							while k < glen do
 								local ca = core.str_code_unit(input, (gs as u32) + k)
 								local cb = core.str_code_unit(input, cmp_start + k)
-								if ci then
+								if br_ci then
 									if _fold_char(ca) ~= _fold_char(cb) then
 										fail = true
 										break
@@ -2897,7 +3030,7 @@ function _try_fast_anchored_repeat(vm: *core.VmState, re: *JsRegExpData, input: 
 		end
 		local ok = false
 		if atom_op == ROP_CCLASS then
-			ok = _cclass_matches(cc, cp, ci)
+			ok = _cclass_matches(cc, cp, cc.ci ~= 0)
 		elseif atom_op == ROP_CLASS_D then
 			ok = cp >= 0x30 and cp <= 0x39
 		elseif atom_op == ROP_CLASS_ND then

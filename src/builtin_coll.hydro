@@ -25,6 +25,8 @@ export const NAT_MAP_SIZE:             u32 = 410
 export const NAT_MAP_GROUP_BY:         u32 = 411
 export const NAT_MAP_ITER_NEXT:        u32 = 412
 export const NAT_ITER_SELF:            u32 = 413
+export const NAT_MAP_GET_OR_INSERT:    u32 = 414
+export const NAT_MAP_GET_OR_INSERT_COMP: u32 = 432
 
 // Set (415..434)
 export const NAT_SET_CTOR:             u32 = 415
@@ -57,6 +59,11 @@ export const NAT_WSET_HAS:             u32 = 442
 export const NAT_WSET_DELETE:          u32 = 443
 export const NAT_WREF_CTOR:            u32 = 444
 export const NAT_WREF_DEREF:           u32 = 445
+export const NAT_WMAP_GET_OR_INSERT:   u32 = 446
+export const NAT_WMAP_GET_OR_INSERT_COMP: u32 = 447
+export const NAT_FINREG_CTOR:          u32 = 448
+export const NAT_FINREG_REGISTER:      u32 = 449
+export const NAT_FINREG_UNREGISTER:    u32 = 474
 
 // Promise & Microtask Helpers (450..474)
 export const NAT_PROM_CTOR:            u32 = 450
@@ -2831,6 +2838,8 @@ export function init_builtin_coll(vm: *core.VmState)
 	_add_species_getter(vm, map_ctor, NAT_COLL_SPECIES)
 	_add_method(vm, vm.map_proto, "get", NAT_MAP_GET, 1)
 	_add_method(vm, vm.map_proto, "set", NAT_MAP_SET, 2)
+	_add_method(vm, vm.map_proto, "getOrInsert", NAT_MAP_GET_OR_INSERT, 2)
+	_add_method(vm, vm.map_proto, "getOrInsertComputed", NAT_MAP_GET_OR_INSERT_COMP, 2)
 	_add_method(vm, vm.map_proto, "has", NAT_MAP_HAS, 1)
 	_add_method(vm, vm.map_proto, "delete", NAT_MAP_DELETE, 1)
 	_add_method(vm, vm.map_proto, "clear", NAT_MAP_CLEAR, 0)
@@ -2884,10 +2893,22 @@ export function init_builtin_coll(vm: *core.VmState)
 	obj.obj_define_cstr(vm, vm.weakmap_proto, "constructor", core.val_from_obj(wmap_ctor), core.ATTR_WC)
 	_add_method(vm, vm.weakmap_proto, "get", NAT_WMAP_GET, 1)
 	_add_method(vm, vm.weakmap_proto, "set", NAT_WMAP_SET, 2)
+	_add_method(vm, vm.weakmap_proto, "getOrInsert", NAT_WMAP_GET_OR_INSERT, 2)
+	_add_method(vm, vm.weakmap_proto, "getOrInsertComputed", NAT_WMAP_GET_OR_INSERT_COMP, 2)
 	_add_method(vm, vm.weakmap_proto, "has", NAT_WMAP_HAS, 1)
 	_add_method(vm, vm.weakmap_proto, "delete", NAT_WMAP_DELETE, 1)
 	_set_to_string_tag(vm, vm.weakmap_proto, "WeakMap")
 	obj.obj_define_cstr(vm, g, "WeakMap", core.val_from_obj(wmap_ctor), core.ATTR_WC)
+
+	// ---- FinalizationRegistry & FinalizationRegistry.prototype ----
+	local finreg_ctor = obj.fn_new_native(vm, NAT_FINREG_CTOR, "FinalizationRegistry", 1, true)
+	core.gc_root_push_obj(vm, finreg_ctor)
+	obj.obj_define_cstr(vm, finreg_ctor, "prototype", core.val_from_obj(vm.finreg_proto), 0)
+	obj.obj_define_cstr(vm, vm.finreg_proto, "constructor", core.val_from_obj(finreg_ctor), core.ATTR_WC)
+	_add_method(vm, vm.finreg_proto, "register", NAT_FINREG_REGISTER, 2)
+	_add_method(vm, vm.finreg_proto, "unregister", NAT_FINREG_UNREGISTER, 1)
+	_set_to_string_tag(vm, vm.finreg_proto, "FinalizationRegistry")
+	obj.obj_define_cstr(vm, g, "FinalizationRegistry", core.val_from_obj(finreg_ctor), core.ATTR_WC)
 
 	// ---- WeakSet & WeakSet.prototype ----
 	local wset_ctor = obj.fn_new_native(vm, NAT_WSET_CTOR, "WeakSet", 0, true)
@@ -2993,6 +3014,186 @@ end
 // 7. Native Dispatch (IDs 400..499)
 // ============================================================================
 
+function _map_get_or_insert(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_comp: bool): u64
+	local mo, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.getOrInsert requires a Map")
+	if (md as u64) == 0 then return core.VAL_EXCEPTION end
+	local k = _arg(argv, argc, 0)
+	local a1 = _arg(argv, argc, 1)
+	if is_comp and not obj.val_is_callable(a1) then
+		return obj.throw_type_error(vm, "Map.prototype.getOrInsertComputed callback is not a function")
+	end
+	if k == core.VAL_NEG_ZERO then k = core.val_from_i32(0) end
+	local idx = _mapdata_find(md, k)
+	if idx >= 0 then
+		return md.entries[idx as u64].val
+	end
+	local v = a1
+	if is_comp then
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, mo)
+		core.gc_root_push(vm, k)
+		local cargs: [1]u64
+		cargs[0] = k
+		v = core.vm_call(vm, a1, core.VAL_UNDEFINED, &cargs[0], 1)
+		if v == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push(vm, v)
+		local ok_s = _mapdata_set(vm, mo, md, k, v)
+		core.gc_root_restore(vm, mark)
+		if not ok_s then return core.VAL_EXCEPTION end
+		return v
+	end
+	if not _mapdata_set(vm, mo, md, k, v) then return core.VAL_EXCEPTION end
+	return v
+end
+
+function _wmap_get_or_insert(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_comp: bool): u64
+	local wm, md = _check_coll(vm, this_val, core.CLS_WEAKMAP, "WeakMap.prototype.getOrInsert requires a WeakMap")
+	if (md as u64) == 0 then return core.VAL_EXCEPTION end
+	local k = _arg(argv, argc, 0)
+	local a1 = _arg(argv, argc, 1)
+	if not _can_be_held_weakly(k) then
+		return obj.throw_type_error(vm, "Invalid value used as weak map key")
+	end
+	if is_comp and not obj.val_is_callable(a1) then
+		return obj.throw_type_error(vm, "WeakMap.prototype.getOrInsertComputed callback is not a function")
+	end
+	local idx = _mapdata_find(md, k)
+	if idx >= 0 then
+		return md.entries[idx as u64].val
+	end
+	local v = a1
+	if is_comp then
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, wm)
+		core.gc_root_push(vm, k)
+		local cargs: [1]u64
+		cargs[0] = k
+		v = core.vm_call(vm, a1, core.VAL_UNDEFINED, &cargs[0], 1)
+		if v == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push(vm, v)
+		local ok_s = _mapdata_set(vm, wm, md, k, v)
+		core.gc_root_restore(vm, mark)
+		if not ok_s then return core.VAL_EXCEPTION end
+		return v
+	end
+	if not _mapdata_set(vm, wm, md, k, v) then return core.VAL_EXCEPTION end
+	return v
+end
+
+function _finreg_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: u32): u64
+	if is_ctor == 0 then
+		return obj.throw_type_error(vm, "Constructor FinalizationRegistry requires 'new'")
+	end
+	local cb = _arg(argv, argc, 0)
+	if not obj.val_is_callable(cb) then
+		return obj.throw_type_error(vm, "FinalizationRegistry cleanupCallback must be a function")
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, cb)
+	local proto, ok_p = obj.proto_from_new_target(vm, vm.finreg_proto)
+	if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+	core.gc_root_push_obj(vm, proto)
+	local fo = core.obj_alloc(vm, proto, core.CLS_FINREG, 0)
+	if (fo as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+	core.gc_root_push_obj(vm, fo)
+	local fd = core.gc_alloc(vm, sizeof(core.JsFinRegData) as u64, core.GC_FINREG, 0, 0) as *core.JsFinRegData
+	core.gc_root_restore(vm, mark)
+	if (fd as u64) == 0 then return core.VAL_EXCEPTION end
+	fd.callback = cb
+	fd.cells = 0 as *core.JsFinRegCell
+	fd.len = 0
+	fd.cap = 0
+	fo.aux_ptr = fd as *u8
+	return core.val_from_obj(fo)
+end
+
+function _finreg_register(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
+	if not core.val_is_obj(this_val) then
+		return obj.throw_type_error(vm, "FinalizationRegistry.prototype.register requires a FinalizationRegistry")
+	end
+	local fo = core.val_as_obj(this_val)
+	if fo.gc.aux ~= core.CLS_FINREG or (fo.aux_ptr as u64) == 0 then
+		return obj.throw_type_error(vm, "FinalizationRegistry.prototype.register requires a FinalizationRegistry")
+	end
+	local tgt = _arg(argv, argc, 0)
+	local hv = _arg(argv, argc, 1)
+	local tok = _arg(argv, argc, 2)
+	if not _can_be_held_weakly(tgt) then
+		return obj.throw_type_error(vm, "FinalizationRegistry.prototype.register: target must be an object or unregistered symbol")
+	end
+	if obj.val_same_value(tgt, hv) then
+		return obj.throw_type_error(vm, "FinalizationRegistry.prototype.register: target and heldValue cannot be the same")
+	end
+	if tok ~= core.VAL_UNDEFINED and not _can_be_held_weakly(tok) then
+		return obj.throw_type_error(vm, "FinalizationRegistry.prototype.register: unregisterToken must be an object, unregistered symbol, or undefined")
+	end
+	local fd = fo.aux_ptr as *core.JsFinRegData
+	for i in 0 ..< (fd.len as u64) do
+		if fd.cells[i].alive == 0 then
+			fd.cells[i].target = tgt
+			fd.cells[i].held_val = hv
+			fd.cells[i].unreg_tok = tok
+			fd.cells[i].alive = 1
+			return core.VAL_UNDEFINED
+		end
+	end
+	if fd.len >= fd.cap then
+		local ncap: u32 = 8
+		if fd.cap > 0 then ncap = fd.cap * 2 end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, fo)
+		core.gc_root_push(vm, tgt)
+		core.gc_root_push(vm, hv)
+		core.gc_root_push(vm, tok)
+		local nc = core.raw_realloc(vm, fd.cells as *u8, (fd.cap as u64) * (sizeof(core.JsFinRegCell) as u64), (ncap as u64) * (sizeof(core.JsFinRegCell) as u64)) as *core.JsFinRegCell
+		core.gc_root_restore(vm, mark)
+		if (nc as u64) == 0 then return core.VAL_EXCEPTION end
+		fd.cells = nc
+		fd.cap = ncap
+	end
+	local idx = fd.len as u64
+	fd.cells[idx].target = tgt
+	fd.cells[idx].held_val = hv
+	fd.cells[idx].unreg_tok = tok
+	fd.cells[idx].alive = 1
+	fd.len += 1
+	return core.VAL_UNDEFINED
+end
+
+function _finreg_unregister(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
+	if not core.val_is_obj(this_val) then
+		return obj.throw_type_error(vm, "FinalizationRegistry.prototype.unregister requires a FinalizationRegistry")
+	end
+	local fo = core.val_as_obj(this_val)
+	if fo.gc.aux ~= core.CLS_FINREG or (fo.aux_ptr as u64) == 0 then
+		return obj.throw_type_error(vm, "FinalizationRegistry.prototype.unregister requires a FinalizationRegistry")
+	end
+	local tok = _arg(argv, argc, 0)
+	if not _can_be_held_weakly(tok) then
+		return obj.throw_type_error(vm, "FinalizationRegistry.prototype.unregister: unregisterToken must be an object or unregistered symbol")
+	end
+	local fd = fo.aux_ptr as *core.JsFinRegData
+	local removed = false
+	if (fd.cells as u64) ~= 0 then
+		for i in 0 ..< (fd.len as u64) do
+			if fd.cells[i].alive ~= 0 and fd.cells[i].unreg_tok ~= core.VAL_UNDEFINED and obj.val_same_value(fd.cells[i].unreg_tok, tok) then
+				fd.cells[i].alive = 0
+				fd.cells[i].target = core.VAL_UNDEFINED
+				fd.cells[i].held_val = core.VAL_UNDEFINED
+				fd.cells[i].unreg_tok = core.VAL_UNDEFINED
+				removed = true
+			end
+		end
+	end
+	return core.val_from_bool(removed)
+end
+
 export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
 	if native_id == NAT_ITER_SELF then
 		return this_val
@@ -3081,6 +3282,12 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			return core.VAL_EXCEPTION
 		end
 		return this_val
+
+	elseif native_id == NAT_MAP_GET_OR_INSERT then
+		return _map_get_or_insert(vm, this_val, argv, argc, false)
+
+	elseif native_id == NAT_MAP_GET_OR_INSERT_COMP then
+		return _map_get_or_insert(vm, this_val, argv, argc, true)
 
 	elseif native_id == NAT_MAP_HAS then
 		local _, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.has requires a Map")
@@ -3728,6 +3935,12 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if not _mapdata_set(vm, wm, md, k, _arg(argv, argc, 1)) then return core.VAL_EXCEPTION end
 		return this_val
 
+	elseif native_id == NAT_WMAP_GET_OR_INSERT then
+		return _wmap_get_or_insert(vm, this_val, argv, argc, false)
+
+	elseif native_id == NAT_WMAP_GET_OR_INSERT_COMP then
+		return _wmap_get_or_insert(vm, this_val, argv, argc, true)
+
 	elseif native_id == NAT_WMAP_HAS then
 		local _, md = _check_coll(vm, this_val, core.CLS_WEAKMAP, "WeakMap.prototype.has requires a WeakMap")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
@@ -3840,6 +4053,15 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		end
 		local wr = o.aux_ptr as *core.JsWeakRefData
 		return wr.target
+
+	elseif native_id == NAT_FINREG_CTOR then
+		return _finreg_ctor(vm, argv, argc, is_ctor)
+
+	elseif native_id == NAT_FINREG_REGISTER then
+		return _finreg_register(vm, this_val, argv, argc)
+
+	elseif native_id == NAT_FINREG_UNREGISTER then
+		return _finreg_unregister(vm, this_val, argv, argc)
 
 	// ====================================================================
 	// Promise & Microtask Handlers (450..472)
