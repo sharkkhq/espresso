@@ -60174,7 +60174,7 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
 // @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=aedd290f5ef569cd4f0e861bde2975209085d24d9becf958fa7171a6a419aa5b
-// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=6e5829332c4812d4bf2b80e6b88a1467af45db13d3938cc4f11dfdced601d968
+// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=1c4afc8854437a5401aba3c6a54228511ba944cdec18f7ebdc4404c5640384d1
 // @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=06db3b7d42ae204d17bb7a5f95cf176375170421c976c81e63049afb1b9d4327
 // @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=e90619bc72eeea10891e9a25ee7cdc535c6ef6ca6f1f933682467a65deb894ed
 // @hydro-input kind=asm path=espresso/builtin_core.asm ver=1.0.0 blake3=c708e05221a92980d57caa92da623c5bbf0ce80d2d8b89484b618bf8d6031de8
@@ -60190,7 +60190,7 @@ end
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=7a8f80826fc6fd11bffa1af900341dbcd05ee3bcc5f4d63475e3e13b44f0a417
 // @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=23249eadf31797b8e4ef17109b955cbffb45c4a0b989075e462fd6256a1763ab
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=dedd9ceac4df6a2156889b81ad960b97dd40b436bcf41fea234c1c92803e95a1
+// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=54238a595e4464c548c1d190e790f8ea3a2cf0b92eb7b53c9e13986df47f7cb2
 // @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=1ed495a987b67681b584dce836af9a73c7def3b1788a0492bed3feeb89fe3c1d
 // @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=bc085b79ff7499578e1959cf8016c3b04fd0234abab67833a99fc5a2c5c8901a
 // @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=346e5633ffa640a5b09c90af452ac22d3331ffe60d9a2ae17f1636aa7a1c1f6c
