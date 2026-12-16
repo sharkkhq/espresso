@@ -222,6 +222,8 @@ export const INTR_CACHE_LEN:            u32 = 16
 
 // ---- Env Kind Flags ----
 export const ENV_FLAG_NFE:       u32 = 1
+export const ENV_FLAG_FUNC:      u32 = 2
+export const ENV_FLAG_EVAL_LEX:  u32 = 4
 
 // ---- Allocator Constants ----
 const BLK_USED:      u64 = 1

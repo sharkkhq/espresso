@@ -938,7 +938,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
-		local r = core.vm_eval_source(vm, u8b as *const u8, ulen, vm.global_env, core.val_from_obj(vm.global_obj), 0)
+		local r = core.vm_eval_source(vm, u8b as *const u8, ulen, vm.global_env, core.val_from_obj(vm.global_obj), 512)
 		core.raw_free(vm, u8b)
 		core.gc_root_restore(vm, mark)
 		return r

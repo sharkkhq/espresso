@@ -680,6 +680,35 @@ function _parse_prop_key(p: *Parser): (u32, *core.JsString)
 	return 0, 0 as *core.JsString
 end
 
+function _is_eval_or_args(s: *core.JsString): bool
+	return (s as u64) ~= 0 and (core.str_eq_ascii(s, "eval", 4) or core.str_eq_ascii(s, "arguments", 9))
+end
+
+function _check_strict_assign_target(p: *Parser, node_id: u32)
+	if p.strict == 0 or node_id == 0 then return end
+	local nd = &p.arena.nodes[node_id as u64]
+	local k = nd.kind
+	if k == AST_IDENT then
+		if _is_eval_or_args(nd.str_val) then
+			_err(p, "Unexpected eval or arguments in strict mode")
+		end
+	elseif k == AST_ASSIGN_PAT or k == AST_REST_ELEM then
+		_check_strict_assign_target(p, nd.a)
+	elseif k == AST_ARRAY_PAT or k == AST_OBJ_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			local eid = p.arena.items[(nd.a + (i as u32)) as u64]
+			if eid ~= 0 then
+				local end_nd = &p.arena.nodes[eid as u64]
+				if end_nd.kind == AST_PROP then
+					_check_strict_assign_target(p, end_nd.b)
+				else
+					_check_strict_assign_target(p, eid)
+				end
+			end
+		end
+	end
+end
+
 function _parse_binding_pattern(p: *Parser): u32
 	local line = p.cur.line
 	if p.cur.kind == lex.TOK_LBRACKET then
@@ -802,6 +831,10 @@ function _parse_binding_pattern(p: *Parser): u32
 	end
 
 	if _is_binding_ident(p) then
+		if p.strict ~= 0 and _is_eval_or_args(p.cur.str_val) then
+			_err(p, "Unexpected eval or arguments in strict mode")
+			return 0
+		end
 		local id = _alloc_node(p, AST_IDENT, line)
 		if id ~= 0 then
 			p.arena.nodes[id as u64].str_val = p.cur.str_val
@@ -1003,6 +1036,9 @@ function _parse_func_body(p: *Parser, fn_id: u32, is_async: u32, is_gen: u32, al
 	end
 	if fn_id ~= 0 and body_strict ~= 0 then
 		p.arena.nodes[fn_id as u64].flags = p.arena.nodes[fn_id as u64].flags | FN_STRICT
+		if _is_eval_or_args(p.arena.nodes[fn_id as u64].str_val) then
+			_err(p, "Unexpected eval or arguments in strict mode")
+		end
 		_validate_strict_params(p, p.arena.nodes[fn_id as u64].a, p.arena.nodes[fn_id as u64].b)
 	end
 	return bid
@@ -1024,6 +1060,10 @@ function _parse_function(p: *Parser, kind: u32, is_async: u32, allow_anon: bool)
 
 	local name = 0 as *core.JsString
 	if _is_binding_ident(p) then
+		if p.strict ~= 0 and _is_eval_or_args(p.cur.str_val) then
+			_err(p, "Unexpected eval or arguments in strict mode")
+			return 0
+		end
 		name = p.cur.str_val
 		_next(p, false)
 	elseif not allow_anon then
@@ -1640,6 +1680,10 @@ function _parse_primary_inner(p: *Parser): u32
 			end
 			_restore(p, &mk)
 		end
+		if p.strict ~= 0 and not _is_binding_ident(p) then
+			_err(p, "Unexpected strict mode reserved word")
+			return 0
+		end
 		local id = _alloc_node(p, AST_IDENT, line)
 		if id ~= 0 then
 			p.arena.nodes[id as u64].str_val = p.cur.str_val
@@ -1761,6 +1805,10 @@ function _parse_primary_inner(p: *Parser): u32
 		if p.cur.kind == lex.TOK_DOT then
 			_next(p, false)
 			if _is_ctx_kw(p, "meta", 4) then
+				if p.is_module == 0 then
+					_err(p, "import.meta is only valid in module code")
+					return 0
+				end
 				_next(p, false)
 				local id = _alloc_node(p, AST_META_PROP, line)
 				if id ~= 0 then
@@ -2017,6 +2065,7 @@ function _parse_update(p: *Parser): u32
 	if k == lex.TOK_PLUS_PLUS or k == lex.TOK_MINUS_MINUS then
 		_next(p, true)
 		local arg = _parse_unary(p)
+		_check_strict_assign_target(p, arg)
 		local uid = _alloc_node(p, AST_UPDATE, line)
 		if uid ~= 0 then
 			local u = &p.arena.nodes[uid as u64]
@@ -2030,6 +2079,7 @@ function _parse_update(p: *Parser): u32
 	if p.cur.had_newline == 0 and (p.cur.kind == lex.TOK_PLUS_PLUS or p.cur.kind == lex.TOK_MINUS_MINUS) then
 		local uop = p.cur.kind
 		local uline = p.cur.line
+		_check_strict_assign_target(p, expr)
 		_next(p, false)
 		local uid = _alloc_node(p, AST_UPDATE, uline)
 		if uid ~= 0 then
@@ -2338,6 +2388,7 @@ function _parse_assign(p: *Parser): u32
 				return 0
 			end
 		end
+		_check_strict_assign_target(p, lhs)
 		_next(p, true)
 		local rhs = _parse_assign(p)
 		local aid = _alloc_node(p, AST_ASSIGN, aline)
@@ -3194,6 +3245,10 @@ function _parse_stmt_or_decl_inner(p: *Parser): u32
 		return tid
 	end
 	if k == lex.TOK_KW_RETURN then
+		if p.in_func == 0 then
+			_err(p, "Illegal return statement")
+			return 0
+		end
 		_next(p, true)
 		local arg: u32 = 0
 		if p.cur.had_newline == 0 and p.cur.kind ~= lex.TOK_SEMI and p.cur.kind ~= lex.TOK_RBRACE and p.cur.kind ~= lex.TOK_EOF then

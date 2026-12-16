@@ -139,56 +139,168 @@ function _env_find_slot(env: *core.JsEnv, name: *core.JsString): i32
 	return -1
 end
 
+function _find_var_env(vm: *core.VmState, env: *core.JsEnv): *core.JsEnv
+	local cur = env
+	while (cur as u64) ~= 0 do
+		if cur == vm.global_env or (cur.env_kind & core.ENV_FLAG_FUNC) ~= 0 then
+			return cur
+		end
+		cur = cur.parent
+	end
+	return vm.global_env
+end
+
+function _can_declare_global_var(vm: *core.VmState, key: u64): bool
+	local pe: core.PropEntry
+	local found, ok = obj.obj_get_own_prop(vm, vm.global_obj, key, &pe)
+	if not ok then return false end
+	if found then return true end
+	return (vm.global_obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0
+end
+
+function _can_declare_global_func(vm: *core.VmState, key: u64): bool
+	local pe: core.PropEntry
+	local found, ok = obj.obj_get_own_prop(vm, vm.global_obj, key, &pe)
+	if not ok then return false end
+	if not found then
+		return (vm.global_obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0
+	end
+	if (pe.attrs & core.ATTR_CONFIGURABLE) ~= 0 then return true end
+	if (pe.attrs & core.ATTR_ACCESSOR) == 0 and (pe.attrs & core.ATTR_WRITABLE) ~= 0 and (pe.attrs & core.ATTR_ENUMERABLE) ~= 0 then
+		return true
+	end
+	return false
+end
+
+function _has_restricted_global_prop(vm: *core.VmState, key: u64): bool
+	local pe: core.PropEntry
+	local found, ok = obj.obj_get_own_prop(vm, vm.global_obj, key, &pe)
+	if not ok or not found then return false end
+	return (pe.attrs & core.ATTR_CONFIGURABLE) == 0
+end
+
+function _create_global_func_binding(vm: *core.VmState, name: *core.JsString, val: u64, configurable: bool)
+	local key = core.val_from_str(name)
+	local pe: core.PropEntry
+	local found, _ = obj.obj_get_own_prop(vm, vm.global_obj, key, &pe)
+	if (not found) or (pe.attrs & core.ATTR_CONFIGURABLE) ~= 0 then
+		local attrs: u32 = core.ATTR_WRITABLE | core.ATTR_ENUMERABLE
+		if configurable then attrs |= core.ATTR_CONFIGURABLE end
+		obj.obj_define_data(vm, vm.global_obj, key, val, attrs)
+	else
+		obj.obj_set(vm, vm.global_obj, key, val, core.val_from_obj(vm.global_obj), false)
+	end
+end
+
 function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, flags: u8): bool
+	local key = core.val_from_str(name)
+	// Phase 1 pre-checks (GlobalDeclarationInstantiation / EvalDeclarationInstantiation)
+	if (flags & comp.BIND_CHECK) ~= 0 then
+		if (flags & comp.BIND_VAR) ~= 0 then
+			local target = env
+			if (env.env_kind & core.ENV_FLAG_EVAL_LEX) ~= 0 then
+				target = _find_var_env(vm, env.parent)
+				// Check collision with enclosing lexical bindings between eval's caller env and varEnv
+				local cur = env.parent
+				while (cur as u64) ~= 0 and cur ~= target do
+					if (cur.with_obj as u64) == 0 and (cur.env_kind & core.ENV_FLAG_NFE) == 0 then
+						if _env_find_slot(cur, name) >= 0 then
+							obj.throw_syntax_error(vm, "Identifier has already been declared")
+							return false
+						end
+					end
+					cur = cur.parent
+				end
+			end
+			if target == vm.global_env then
+				if _env_find_slot(vm.global_env, name) >= 0 then
+					obj.throw_syntax_error(vm, "Identifier has already been declared")
+					return false
+				end
+				if (flags & comp.BIND_FUNC) ~= 0 then
+					if not _can_declare_global_func(vm, key) then
+						obj.throw_type_error(vm, "Cannot declare global function")
+						return false
+					end
+				else
+					if not _can_declare_global_var(vm, key) then
+						obj.throw_type_error(vm, "Cannot declare global variable")
+						return false
+					end
+				end
+			end
+			return true
+		else
+			// Global script lexical (let/const/class) pre-check
+			if env == vm.global_env then
+				if _env_find_slot(vm.global_env, name) >= 0 or _has_restricted_global_prop(vm, key) then
+					obj.throw_syntax_error(vm, "Identifier has already been declared")
+					return false
+				end
+			end
+			return true
+		end
+	end
+
+	// Sloppy eval `var` / top-level `function` binds into varEnv, not lexEnv!
+	local bind_env = env
+	if (flags & comp.BIND_VAR) ~= 0 and (env.env_kind & core.ENV_FLAG_EVAL_LEX) ~= 0 then
+		bind_env = _find_var_env(vm, env.parent)
+	end
+
 	// Global var bindings go straight onto global_obj!
-	if (flags & comp.BIND_VAR) ~= 0 and env == vm.global_env then
-		local key = core.val_from_str(name)
+	if (flags & comp.BIND_VAR) ~= 0 and bind_env == vm.global_env then
+		if (flags & comp.BIND_FUNC) ~= 0 then
+			return true
+		end
 		local pe: core.PropEntry
 		local found, _ = obj.obj_get_own_prop(vm, vm.global_obj, key, &pe)
 		if not found then
-			obj.obj_define_data(vm, vm.global_obj, key, core.VAL_UNDEFINED, core.ATTR_WRITABLE | core.ATTR_ENUMERABLE)
+			local attrs: u32 = core.ATTR_WRITABLE | core.ATTR_ENUMERABLE
+			if (flags & comp.BIND_EVAL) ~= 0 then attrs |= core.ATTR_CONFIGURABLE end
+			obj.obj_define_data(vm, vm.global_obj, key, core.VAL_UNDEFINED, attrs)
 		end
 		return true
 	end
-	local existing = _env_find_slot(env, name)
+	local existing = _env_find_slot(bind_env, name)
 	if existing >= 0 then
 		// Re-hoisting `var` keeps existing value!
 		return true
 	end
 	local mark = core.gc_root_mark(vm)
-	core.gc_root_push(vm, core.TAG_INTERNAL | ((env as u64) & core.PTR_MASK))
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((bind_env as u64) & core.PTR_MASK))
 	core.gc_root_push_str(vm, name)
-	if env.slot_count >= env.slot_cap then
+	if bind_env.slot_count >= bind_env.slot_cap then
 		local ncap: u32 = 8
-		if env.slot_cap > 0 then
-			ncap = env.slot_cap * 2
+		if bind_env.slot_cap > 0 then
+			ncap = bind_env.slot_cap * 2
 		end
-		local ns = core.raw_realloc(vm, env.slots as *u8, (env.slot_cap as u64) * 8, (ncap as u64) * 8) as *u64
+		local ns = core.raw_realloc(vm, bind_env.slots as *u8, (bind_env.slot_cap as u64) * 8, (ncap as u64) * 8) as *u64
 		if (ns as u64) == 0 then core.gc_root_restore(vm, mark); return false end
-		env.slots = ns
-		local nn = core.raw_realloc(vm, env.names as *u8, (env.slot_cap as u64) * 8, (ncap as u64) * 8) as **core.JsString
+		bind_env.slots = ns
+		local nn = core.raw_realloc(vm, bind_env.names as *u8, (bind_env.slot_cap as u64) * 8, (ncap as u64) * 8) as **core.JsString
 		if (nn as u64) == 0 then core.gc_root_restore(vm, mark); return false end
-		env.names = nn
-		local nf = core.raw_realloc(vm, env.slot_flags, env.slot_cap as u64, ncap as u64)
+		bind_env.names = nn
+		local nf = core.raw_realloc(vm, bind_env.slot_flags, bind_env.slot_cap as u64, ncap as u64)
 		if (nf as u64) == 0 then core.gc_root_restore(vm, mark); return false end
-		mem.zero(((nf as u64) + (env.slot_cap as u64)) as *u8, ((ncap - env.slot_cap) as u64) as usize)
-		env.slot_flags = nf
-		env.slot_cap = ncap
+		mem.zero(((nf as u64) + (bind_env.slot_cap as u64)) as *u8, ((ncap - bind_env.slot_cap) as u64) as usize)
+		bind_env.slot_flags = nf
+		bind_env.slot_cap = ncap
 	end
-	local idx = env.slot_count
-	env.names[idx as u64] = name
+	local idx = bind_env.slot_count
+	bind_env.names[idx as u64] = name
 	if (flags & comp.BIND_TDZ) ~= 0 then
-		env.slots[idx as u64] = core.VAL_UNINIT
+		bind_env.slots[idx as u64] = core.VAL_UNINIT
 	else
-		env.slots[idx as u64] = core.VAL_UNDEFINED
+		bind_env.slots[idx as u64] = core.VAL_UNDEFINED
 	end
-	if (env.slot_flags as u64) ~= 0 then
-		env.slot_flags[idx as u64] = flags & comp.BIND_CONST
+	if (bind_env.slot_flags as u64) ~= 0 then
+		bind_env.slot_flags[idx as u64] = flags & (comp.BIND_CONST | comp.BIND_EVAL)
 	end
 	if (flags & comp.BIND_CONST) ~= 0 and idx < 32 then
-		env.flags = env.flags | ((1 as u32) << idx)
+		bind_env.flags = bind_env.flags | ((1 as u32) << idx)
 	end
-	env.slot_count += 1
+	bind_env.slot_count += 1
 	core.gc_root_restore(vm, mark)
 	return true
 end
@@ -199,10 +311,26 @@ function _env_init(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, va
 		env.slots[idx as u64] = val
 		return
 	end
-	// Global var init
+	if (env.env_kind & core.ENV_FLAG_EVAL_LEX) ~= 0 then
+		local venv = _find_var_env(vm, env.parent)
+		if venv == vm.global_env then
+			_create_global_func_binding(vm, name, val, true)
+			return
+		end
+		local vidx = _env_find_slot(venv, name)
+		if vidx >= 0 then
+			venv.slots[vidx as u64] = val
+			return
+		end
+		if _env_bind(vm, venv, name, comp.BIND_EVAL) then
+			local vidx2 = _env_find_slot(venv, name)
+			if vidx2 >= 0 then venv.slots[vidx2 as u64] = val end
+		end
+		return
+	end
+	// Global var/function init
 	if env == vm.global_env then
-		local key = core.val_from_str(name)
-		obj.obj_set(vm, vm.global_obj, key, val, core.val_from_obj(vm.global_obj), false)
+		_create_global_func_binding(vm, name, val, false)
 		return
 	end
 	if _env_bind(vm, env, name, 0) then
@@ -213,27 +341,45 @@ function _env_init(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, va
 	end
 end
 
-function _env_get(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsString, for_typeof: bool): u64
+function _with_has_binding(vm: *core.VmState, wo: *core.JsObject, key: u64): (bool, bool)
+	local has, ok = obj.obj_has_prop(vm, wo, key)
+	if not ok then return false, false end
+	if not has then return false, true end
+	local us = obj.obj_get(vm, wo, core.val_from_sym(vm.wks[core.WKS_UNSCOPABLES as u64]), core.val_from_obj(wo))
+	if us == core.VAL_EXCEPTION then return false, false end
+	if core.val_is_obj(us) then
+		local bv = obj.obj_get(vm, core.val_as_obj(us), key, us)
+		if bv == core.VAL_EXCEPTION then return false, false end
+		if obj.val_to_boolean(bv) then return false, true end
+	end
+	return true, true
+end
+
+function _env_get(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsString, for_typeof: bool, strict: bool): u64
 	local key = core.val_from_str(name)
 	local cur = start_env
 	while (cur as u64) ~= 0 do
 		if (cur.with_obj as u64) ~= 0 then
 			local wo = cur.with_obj
-			local has, ok = obj.obj_has_prop(vm, wo, key)
-			if not ok then return core.VAL_EXCEPTION end
-			if has then
-				// Check @@unscopables for `with` objects (not global_env)
-				local blocked = false
-				if cur ~= vm.global_env then
-					local us = obj.obj_get(vm, wo, core.val_from_sym(vm.wks[core.WKS_UNSCOPABLES as u64]), core.val_from_obj(wo))
-					if us == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
-					if core.val_is_obj(us) then
-						local bv = obj.obj_get(vm, core.val_as_obj(us), key, us)
-						if bv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
-						if obj.val_to_boolean(bv) then blocked = true end
+			if cur ~= vm.global_env then
+				local has, ok = _with_has_binding(vm, wo, key)
+				if not ok then return core.VAL_EXCEPTION end
+				if has then
+					// ECMA-262 9.1.1.2.6 GetBindingValue(N, S)
+					local still, ok2 = obj.obj_has_prop(vm, wo, key)
+					if not ok2 then return core.VAL_EXCEPTION end
+					if not still then
+						if strict then
+							return obj.throw_ref_error(vm, "Identifier is not defined")
+						end
+						return core.VAL_UNDEFINED
 					end
+					return obj.obj_get(vm, wo, key, core.val_from_obj(wo))
 				end
-				if not blocked then
+			else
+				local has, ok = obj.obj_has_prop(vm, wo, key)
+				if not ok then return core.VAL_EXCEPTION end
+				if has then
 					return obj.obj_get(vm, wo, key, core.val_from_obj(wo))
 				end
 			end
@@ -254,31 +400,60 @@ function _env_get(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsStrin
 	return obj.throw_ref_error(vm, "Identifier is not defined")
 end
 
-function _env_resolve_with_get(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsString): (u64, u64)
+function _env_resolve_ref_only(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsString): (u64, bool)
 	local key = core.val_from_str(name)
 	local cur = start_env
 	while (cur as u64) ~= 0 do
 		if (cur.with_obj as u64) ~= 0 and cur ~= vm.global_env then
 			local wo = cur.with_obj
-			local has, ok = obj.obj_has_prop(vm, wo, key)
-			if not ok then return core.VAL_NULL, core.VAL_EXCEPTION end
+			local has, ok = _with_has_binding(vm, wo, key)
+			if not ok then return core.VAL_UNDEFINED, false end
 			if has then
-				local blocked = false
-				local us = obj.obj_get(vm, wo, core.val_from_sym(vm.wks[core.WKS_UNSCOPABLES as u64]), core.val_from_obj(wo))
-				if us == core.VAL_EXCEPTION then return core.VAL_NULL, core.VAL_EXCEPTION end
-				if core.val_is_obj(us) then
-					local bv = obj.obj_get(vm, core.val_as_obj(us), key, us)
-					if bv == core.VAL_EXCEPTION then return core.VAL_NULL, core.VAL_EXCEPTION end
-					if obj.val_to_boolean(bv) then blocked = true end
-				end
-				if not blocked then
-					local wv = core.val_from_obj(wo)
-					local rmark = core.gc_root_mark(vm)
-					core.gc_root_push(vm, wv)
-					local v = obj.obj_get(vm, wo, key, wv)
+				return core.val_from_obj(wo), true
+			end
+		end
+		local idx = _env_find_slot(cur, name)
+		if idx >= 0 then
+			return core.TAG_INTERNAL | ((cur as u64) & core.PTR_MASK), true
+		end
+		cur = cur.parent
+	end
+	local has_g, ok_g = obj.obj_has_prop(vm, vm.global_obj, key)
+	if not ok_g then return core.VAL_UNDEFINED, false end
+	if has_g then
+		return core.val_from_obj(vm.global_obj), true
+	end
+	return core.VAL_UNDEFINED, true
+end
+
+function _env_resolve_with_get(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsString, strict: bool): (u64, u64)
+	local key = core.val_from_str(name)
+	local cur = start_env
+	while (cur as u64) ~= 0 do
+		if (cur.with_obj as u64) ~= 0 and cur ~= vm.global_env then
+			local wo = cur.with_obj
+			local has, ok = _with_has_binding(vm, wo, key)
+			if not ok then return core.VAL_UNDEFINED, core.VAL_EXCEPTION end
+			if has then
+				local wv = core.val_from_obj(wo)
+				local rmark = core.gc_root_mark(vm)
+				core.gc_root_push(vm, wv)
+				local still, ok2 = obj.obj_has_prop(vm, wo, key)
+				if not ok2 then
 					core.gc_root_restore(vm, rmark)
-					return wv, v
+					return core.VAL_UNDEFINED, core.VAL_EXCEPTION
 				end
+				if not still then
+					core.gc_root_restore(vm, rmark)
+					if strict then
+						local err_v = obj.throw_ref_error(vm, "Identifier is not defined")
+						return core.VAL_UNDEFINED, err_v
+					end
+					return wv, core.VAL_UNDEFINED
+				end
+				local v = obj.obj_get(vm, wo, key, wv)
+				core.gc_root_restore(vm, rmark)
+				return wv, v
 			end
 		end
 		local idx = _env_find_slot(cur, name)
@@ -286,14 +461,76 @@ function _env_resolve_with_get(vm: *core.VmState, start_env: *core.JsEnv, name: 
 			local v = cur.slots[idx as u64]
 			if v == core.VAL_UNINIT then
 				local err_v = obj.throw_ref_error(vm, "Cannot access variable before initialization")
-				return core.VAL_NULL, err_v
+				return core.VAL_UNDEFINED, err_v
 			end
-			return core.VAL_NULL, v
+			return core.TAG_INTERNAL | ((cur as u64) & core.PTR_MASK), v
 		end
 		cur = cur.parent
 	end
-	local gv = _env_get(vm, vm.global_env, name, false)
-	return core.VAL_NULL, gv
+	local has_g, ok_g = obj.obj_has_prop(vm, vm.global_obj, key)
+	if not ok_g then return core.VAL_UNDEFINED, core.VAL_EXCEPTION end
+	if has_g then
+		local gv_obj = core.val_from_obj(vm.global_obj)
+		local gv = obj.obj_get(vm, vm.global_obj, key, gv_obj)
+		return gv_obj, gv
+	end
+	local err_v = obj.throw_ref_error(vm, "Identifier is not defined")
+	return core.VAL_UNDEFINED, err_v
+end
+
+function _env_set_slot(vm: *core.VmState, cur: *core.JsEnv, idx: i32, val: u64, strict: bool): bool
+	if cur.slots[idx as u64] == core.VAL_UNINIT then
+		obj.throw_ref_error(vm, "Cannot access variable before initialization")
+		return false
+	end
+	local is_const = false
+	if (cur.slot_flags as u64) ~= 0 then
+		is_const = (cur.slot_flags[idx as u64] & comp.BIND_CONST) ~= 0
+	elseif (idx as u32) < 32 then
+		is_const = (cur.flags & ((1 as u32) << (idx as u32))) ~= 0
+	end
+	if is_const then
+		if cur.env_kind == core.ENV_FLAG_NFE then
+			if strict then
+				obj.throw_type_error(vm, "Assignment to constant variable")
+				return false
+			end
+			return true
+		end
+		obj.throw_type_error(vm, "Assignment to constant variable")
+		return false
+	end
+	cur.slots[idx as u64] = val
+	return true
+end
+
+function _env_set_resolved(vm: *core.VmState, ref: u64, name: *core.JsString, val: u64, strict: bool): bool
+	local key = core.val_from_str(name)
+	if ref == core.VAL_UNDEFINED then
+		if strict then
+			obj.throw_ref_error(vm, "Assignment to undeclared variable in strict mode")
+			return false
+		end
+		return obj.obj_set(vm, vm.global_obj, key, val, core.val_from_obj(vm.global_obj), false)
+	end
+	if core.val_is_obj(ref) then
+		local wo = core.val_as_obj(ref)
+		local still, ok = obj.obj_has_prop(vm, wo, key)
+		if not ok then return false end
+		if not still and strict then
+			obj.throw_ref_error(vm, "Identifier is not defined")
+			return false
+		end
+		return obj.obj_set(vm, wo, key, val, ref, strict)
+	end
+	if (ref & core.TAG_MASK) == core.TAG_INTERNAL then
+		local cur = (ref & core.PTR_MASK) as *core.JsEnv
+		local idx = _env_find_slot(cur, name)
+		if idx >= 0 then
+			return _env_set_slot(vm, cur, idx, val, strict)
+		end
+	end
+	return _env_set(vm, vm.frames[(vm.frame_top - 1) as u64].env, name, val, strict)
 end
 
 function _env_set(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsString, val: u64, strict: bool): bool
@@ -301,37 +538,22 @@ function _env_set(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsStrin
 	local cur = start_env
 	while (cur as u64) ~= 0 do
 		if (cur.with_obj as u64) ~= 0 and cur ~= vm.global_env then
-			local has, ok = obj.obj_has_prop(vm, cur.with_obj, key)
+			local wo = cur.with_obj
+			local has, ok = _with_has_binding(vm, wo, key)
 			if not ok then return false end
 			if has then
-				return obj.obj_set(vm, cur.with_obj, key, val, core.val_from_obj(cur.with_obj), strict)
+				local still, ok2 = obj.obj_has_prop(vm, wo, key)
+				if not ok2 then return false end
+				if not still and strict then
+					obj.throw_ref_error(vm, "Identifier is not defined")
+					return false
+				end
+				return obj.obj_set(vm, wo, key, val, core.val_from_obj(wo), strict)
 			end
 		end
 		local idx = _env_find_slot(cur, name)
 		if idx >= 0 then
-			if cur.slots[idx as u64] == core.VAL_UNINIT then
-				obj.throw_ref_error(vm, "Cannot access variable before initialization")
-				return false
-			end
-			local is_const = false
-			if (cur.slot_flags as u64) ~= 0 then
-				is_const = (cur.slot_flags[idx as u64] & comp.BIND_CONST) ~= 0
-			elseif (idx as u32) < 32 then
-				is_const = (cur.flags & ((1 as u32) << (idx as u32))) ~= 0
-			end
-			if is_const then
-				if cur.env_kind == core.ENV_FLAG_NFE then
-					if strict then
-						obj.throw_type_error(vm, "Assignment to constant variable")
-						return false
-					end
-					return true
-				end
-				obj.throw_type_error(vm, "Assignment to constant variable")
-				return false
-			end
-			cur.slots[idx as u64] = val
-			return true
+			return _env_set_slot(vm, cur, idx, val, strict)
 		end
 		cur = cur.parent
 	end
@@ -1565,9 +1787,9 @@ function _vm_try_jump_finally(vm: *core.VmState, fr: *core.JsCallFrame, dest_pc:
 	_vm_unwind_env(fr, h.env_depth)
 	vm.stack_top = fr.stack_base + h.stack_depth
 	local c = &vm.comp_stack[vm.comp_top as u64]
-	c.kind = COMP_JUMP
+	c.kind = COMP_JUMP | (target_env_depth << 8)
 	c.target_pc = dest_pc
-	c.val = target_env_depth as u64
+	c.val = vm.last_result
 	vm.comp_top += 1
 	fr.pc = h.finally_pc
 	return true
@@ -2038,6 +2260,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 	if (pr.flags & core.PROTO_NEEDS_ENV) ~= 0 then
 		fenv = core.env_alloc(vm, fd.env, 0)
 		if (fenv as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		fenv.env_kind = core.ENV_FLAG_FUNC
 		core.gc_root_push(vm, core.TAG_INTERNAL | ((fenv as u64) & core.PTR_MASK))
 	end
 
@@ -2298,6 +2521,22 @@ function _vm_eval_trampoline_impl(vm: *core.VmState, desc: *core.EvalDesc): u64
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((proto as u64) & core.PTR_MASK))
 	local env = desc.env
 	if (env as u64) == 0 then env = vm.global_env end
+	// Every eval (direct or indirect) runs in a fresh distinct lexical environment;
+	// strict eval ALSO isolates var/function declarations in that fresh environment!
+	if (desc.strict & (32 | 512)) ~= 0 then
+		local eenv = core.env_alloc(vm, env, 0)
+		if (eenv as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if (proto.flags & core.PROTO_STRICT) ~= 0 then
+			eenv.env_kind = core.ENV_FLAG_FUNC
+		else
+			eenv.env_kind = core.ENV_FLAG_EVAL_LEX
+		end
+		core.gc_root_push(vm, core.TAG_INTERNAL | ((eenv as u64) & core.PTR_MASK))
+		env = eenv
+	end
 	local base_depth = vm.frame_top
 	local base_cp = vm.comp_top
 	if vm.max_call_depth ~= 0 and vm.frame_top >= vm.max_call_depth then
@@ -2489,6 +2728,7 @@ function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_
 	if (pr.flags & core.PROTO_NEEDS_ENV) ~= 0 then
 		fenv = core.env_alloc(vm, fd.env, 0)
 		if (fenv as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+		fenv.env_kind = core.ENV_FLAG_FUNC
 	end
 
 	local fr = &vm.frames[vm.frame_top as u64]
@@ -4003,16 +4243,21 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				end
 			end
 			if not fast_done then
-				local emark = core.gc_root_mark(vm)
-				core.gc_root_push(vm, base)
-				core.gc_root_push(vm, kv)
-				local key = obj.val_to_prop_key(vm, kv)
-				if key == core.VAL_EXCEPTION then exc_hit = true else
-					core.gc_root_push(vm, key)
-					local r = obj.val_get_prop(vm, base, key)
-					if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
+				if base == core.VAL_UNDEFINED or base == core.VAL_NULL then
+					obj.throw_type_error(vm, "Cannot read properties of null or undefined")
+					exc_hit = true
+				else
+					local emark = core.gc_root_mark(vm)
+					core.gc_root_push(vm, base)
+					core.gc_root_push(vm, kv)
+					local key = obj.val_to_prop_key(vm, kv)
+					if key == core.VAL_EXCEPTION then exc_hit = true else
+						core.gc_root_push(vm, key)
+						local r = obj.val_get_prop(vm, base, key)
+						if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
+					end
+					core.gc_root_restore(vm, emark)
 				end
-				core.gc_root_restore(vm, emark)
 			end
 		elseif op == comp.OP_SET_ELEM then
 			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
@@ -4282,7 +4527,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				end
 			end
 			if not hit then
-				local r = _env_get(vm, fr.env, name, false)
+				local is_st = (pr.flags & core.PROTO_STRICT) ~= 0
+				local r = _env_get(vm, fr.env, name, false, is_st)
 				if r == core.VAL_EXCEPTION then
 					exc_hit = true
 				else
@@ -4402,7 +4648,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local flg = code[fr.pc as u64]; fr.pc += 1
 			local name = core.val_as_str(pr.consts[nc as u64])
-			_env_bind(vm, fr.env, name, flg)
+			if not _env_bind(vm, fr.env, name, flg) then exc_hit = true end
 		elseif op == comp.OP_INIT_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local val = _pop(vm)
@@ -4411,7 +4657,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 		elseif op == comp.OP_GET_VAR_TYPEOF then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local name = core.val_as_str(pr.consts[nc as u64])
-			local r = _env_get(vm, fr.env, name, true)
+			local is_st = (pr.flags & core.PROTO_STRICT) ~= 0
+			local r = _env_get(vm, fr.env, name, true, is_st)
 			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 		elseif op == comp.OP_SET_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
@@ -4423,17 +4670,41 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
 			local name = core.val_as_str(pr.consts[nc as u64])
-			// Check global object delete (lexical bindings return false)
+			local key = core.val_from_str(name)
 			local cur = fr.env
-			local found_lex = false
-			while (cur as u64) ~= 0 and cur ~= vm.global_env do
-				if _env_find_slot(cur, name) >= 0 then found_lex = true; break end
+			local handled = false
+			while (cur as u64) ~= 0 do
+				if (cur.with_obj as u64) ~= 0 and cur ~= vm.global_env then
+					local has_w, ok_w = _with_has_binding(vm, cur.with_obj, key)
+					if not ok_w then
+						exc_hit = true
+						handled = true
+						break
+					end
+					if has_w then
+						local del_w, ok_dw = obj.obj_delete(vm, cur.with_obj, key, st)
+						if not ok_dw then exc_hit = true else _push(vm, core.val_from_bool(del_w)) end
+						handled = true
+						break
+					end
+				end
+				local didx = _env_find_slot(cur, name)
+				if didx >= 0 then
+					if (cur.slot_flags as u64) ~= 0 and (cur.slot_flags[didx as u64] & comp.BIND_EVAL) ~= 0 then
+						cur.names[didx as u64] = 0 as *core.JsString
+						cur.slots[didx as u64] = core.VAL_UNDEFINED
+						cur.slot_flags[didx as u64] = 0
+						_push(vm, core.VAL_TRUE)
+					else
+						_push(vm, core.VAL_FALSE)
+					end
+					handled = true
+					break
+				end
 				cur = cur.parent
 			end
-			if found_lex then
-				_push(vm, core.VAL_FALSE)
-			else
-				local del, ok = obj.obj_delete(vm, vm.global_obj, core.val_from_str(name), st)
+			if not handled then
+				local del, ok = obj.obj_delete(vm, vm.global_obj, key, st)
 				if not ok then exc_hit = true else _push(vm, core.val_from_bool(del)) end
 			end
 		elseif op == comp.OP_THROW_CONST then
@@ -4844,7 +5115,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				local c = &vm.comp_stack[vm.comp_top as u64]
 				c.kind = COMP_NORMAL
 				c.target_pc = 0
-				c.val = core.VAL_UNDEFINED
+				c.val = vm.last_result
 				vm.comp_top += 1
 			end
 		elseif op == comp.OP_JMP_FINALLY then
@@ -4862,9 +5133,12 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				vm.comp_top -= 1
 				local cp = &vm.comp_stack[vm.comp_top as u64]
 				local c_kind = cp.kind
+				local c_tag = c_kind & 0xFF
 				local c_target = cp.target_pc
 				local c_val = cp.val
-				if c_kind == COMP_RETURN then
+				if c_tag == COMP_NORMAL then
+					vm.last_result = c_val
+				elseif c_tag == COMP_RETURN then
 					if not _vm_try_return_finally(vm, fr, c_val) then
 						local fr_flags = fr.flags
 						local fr_this = fr.this_val
@@ -4893,11 +5167,12 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 							_push(vm, c_val)
 						end
 					end
-				elseif c_kind == COMP_THROW then
+				elseif c_tag == COMP_THROW then
 					core.vm_throw_val(vm, c_val)
 					exc_hit = true
-				elseif c_kind == COMP_JUMP then
-					local target_env_depth = c_val as u32
+				elseif c_tag == COMP_JUMP then
+					vm.last_result = c_val
+					local target_env_depth = c_kind >> 8
 					if not _vm_try_jump_finally(vm, fr, c_target, target_env_depth) then
 						_vm_unwind_env(fr, target_env_depth)
 						fr.pc = c_target
@@ -5076,12 +5351,26 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			return core.VAL_UNDEFINED, RUN_YIELDED + 1
 		elseif op == comp.OP_TO_PROP_KEY then
 			local kv = _pop(vm)
-			local key = obj.val_to_prop_key(vm, kv)
-			if key == core.VAL_EXCEPTION then exc_hit = true else _push(vm, key) end
+			if core.val_is_int32(kv) or core.val_is_str(kv) or core.val_is_sym(kv) then
+				_push(vm, kv)
+			else
+				local key = obj.val_to_prop_key(vm, kv)
+				if key == core.VAL_EXCEPTION then exc_hit = true else _push(vm, key) end
+			end
+		elseif op == comp.OP_RESOLVE_REF_ONLY then
+			local nc = _read_u32(code, fr.pc); fr.pc += 4
+			local name = core.val_as_str(pr.consts[nc as u64])
+			local rref, rok = _env_resolve_ref_only(vm, fr.env, name)
+			if not rok then
+				exc_hit = true
+			else
+				_push(vm, rref)
+			end
 		elseif op == comp.OP_RESOLVE_WITH_REF then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local name = core.val_as_str(pr.consts[nc as u64])
-			local rref, rval = _env_resolve_with_get(vm, fr.env, name)
+			local is_st = (pr.flags & core.PROTO_STRICT) ~= 0
+			local rref, rval = _env_resolve_with_get(vm, fr.env, name, is_st)
 			if rval == core.VAL_EXCEPTION then
 				exc_hit = true
 			else
@@ -5097,21 +5386,91 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local wmark = core.gc_root_mark(vm)
 			core.gc_root_push(vm, val)
 			core.gc_root_push(vm, wref)
-			if core.val_is_obj(wref) then
-				local wo = core.val_as_obj(wref)
-				if not obj.obj_set(vm, wo, core.val_from_str(name), val, wref, st) then
-					exc_hit = true
-				else
-					_push(vm, val)
-				end
+			if not _env_set_resolved(vm, wref, name, val, st) then
+				exc_hit = true
 			else
-				if not _env_set(vm, fr.env, name, val, st) then
-					exc_hit = true
-				else
-					_push(vm, val)
-				end
+				_push(vm, val)
 			end
 			core.gc_root_restore(vm, wmark)
+		elseif op == comp.OP_SET_FN_NAME_KEY then
+			local pfx = code[fr.pc as u64]; fr.pc += 1
+			local fn_v = vm.stack[(vm.stack_top - 1) as u64]
+			local key_v = vm.stack[(vm.stack_top - 2) as u64]
+			if core.val_is_obj(fn_v) then
+				local fo = core.val_as_obj(fn_v)
+				if fo.gc.aux == core.CLS_FUNCTION then
+					local nmark = core.gc_root_mark(vm)
+					core.gc_root_push(vm, fn_v)
+					core.gc_root_push(vm, key_v)
+					if (fo.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
+						obj.fn_materialize_lazy_props(vm, fo)
+					end
+					local name_key = core.val_from_str(core.str_intern_cstr(vm, "name"))
+					core.gc_root_push(vm, name_key)
+					local nidx = obj.obj_find_own_prop(fo, name_key)
+					local should_set = false
+					if nidx < 0 then
+						should_set = true
+					else
+						local pe = &fo.props[nidx as u64]
+						if (pe.attrs & core.ATTR_ACCESSOR) == 0 and core.val_is_str(pe.val) and core.val_as_str(pe.val).len == 0 then
+							should_set = true
+						end
+					end
+					if should_set then
+						local bstr = 0 as *core.JsString
+						if core.val_is_sym(key_v) then
+							local sym = core.val_as_sym(key_v)
+							if (sym.desc as u64) == 0 then
+								bstr = core.str_intern_cstr(vm, "")
+							else
+								local lb = core.str_intern_cstr(vm, "[")
+								local rb = core.str_intern_cstr(vm, "]")
+								local t1 = jstr.str_concat(vm, lb, sym.desc)
+								if (t1 as u64) ~= 0 then
+									core.gc_root_push_str(vm, t1)
+									bstr = jstr.str_concat(vm, t1, rb)
+								end
+							end
+						else
+							bstr = obj.val_to_string(vm, key_v)
+						end
+						if (bstr as u64) == 0 then
+							exc_hit = true
+						else
+							core.gc_root_push_str(vm, bstr)
+							if pfx == 1 then
+								bstr = jstr.str_concat(vm, core.str_intern_cstr(vm, "get "), bstr)
+							elseif pfx == 2 then
+								bstr = jstr.str_concat(vm, core.str_intern_cstr(vm, "set "), bstr)
+							end
+							if (bstr as u64) == 0 then
+								exc_hit = true
+							else
+								obj.obj_define_data(vm, fo, name_key, core.val_from_str(bstr), core.ATTR_C)
+							end
+						end
+					end
+					core.gc_root_restore(vm, nmark)
+				end
+			end
+		elseif op == comp.OP_FREEZE_TEMPLATE then
+			local cci = _read_u32(code, fr.pc); fr.pc += 4
+			local raw_v = _pop(vm)
+			local cooked_v = _pop(vm)
+			local tmark = core.gc_root_mark(vm)
+			core.gc_root_push(vm, cooked_v)
+			core.gc_root_push(vm, raw_v)
+			local cooked_o = core.val_as_obj(cooked_v)
+			local raw_o = core.val_as_obj(raw_v)
+			obj.obj_seal_or_freeze(vm, raw_o, true)
+			local rk = core.val_from_str(core.str_intern_cstr(vm, "raw"))
+			core.gc_root_push(vm, rk)
+			obj.obj_define_data(vm, cooked_o, rk, raw_v, 0)
+			obj.obj_seal_or_freeze(vm, cooked_o, true)
+			pr.consts[cci as u64] = cooked_v
+			_push(vm, cooked_v)
+			core.gc_root_restore(vm, tmark)
 		end
 
 	if exc_hit or vm.has_exception ~= 0 then

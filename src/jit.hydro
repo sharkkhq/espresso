@@ -333,6 +333,9 @@ function _opcode_len(op: u8): u32
 	if op == 151 then return 5 end         // 151: RESOLVE_WITH_REF (u32)
 	if op == 152 then return 6 end         // 152: SET_WITH_REF (u32, u8)
 	if op <= 154 then return 1 end         // 153..154: ASYNC_ITER_CLOSE_ABRUPT, TO_NUMERIC
+	if op == 155 then return 5 end         // 155: RESOLVE_REF_ONLY (u32)
+	if op == 156 then return 2 end         // 156: SET_FN_NAME_KEY (u8)
+	if op == 157 then return 5 end         // 157: FREEZE_TEMPLATE (u32)
 	return 0
 end
 

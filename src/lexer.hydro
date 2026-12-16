@@ -948,6 +948,7 @@ function _scan_string(lex: *Lexer, tok: *Token, quote: u8)
 			return
 		end
 		if c == 92 then // '\'
+			tok.had_escape = 1
 			lex.pos += 1
 			if lex.pos >= n then
 				_u16buf_free(vm, &buf)
