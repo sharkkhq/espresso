@@ -107,6 +107,7 @@ export const AB_FLAG_IMMUTABLE:       u16 = 2
 
 export const INLINE_SLOTS: u32 = 8
 export const PIC_SLOT_INLINE: u16 = 0x4000
+export const PIC_SLOT_TRANS:  u16 = 0x8000
 
 // ---- Built-in Root Shape IDs ----
 export const SHAPE_EMPTY_OBJ:  u32 = 1
@@ -817,11 +818,14 @@ export struct TimerState
 	gc_weak_overflow:  u8
 	_gc_pad2:          u16
 	gc_weaks:          **GcHeader
-	gc_weak_len:       u32
-	gc_weak_cap:       u32
-	ascii_chars:       **JsString
+	gc_weak_len:          u32
+	gc_weak_cap:          u32
+	ascii_chars:          **JsString
+	k_prototype:          *JsString
+	proto_has_index_prop: u32
+	_ts_pad4:             u32
 end
-const assert(sizeof(TimerState) == 168)
+const assert(sizeof(TimerState) == 184)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -2452,7 +2456,11 @@ export function obj_spill_inline_to_props(vm: *VmState, o: *JsObject)
 	end
 	o.gc.flags = o.gc.flags & (~OBJ_FLAG_INLINE_SLOTS)
 	local sid = o.shape_id
-	o.shape_id = 0
+	local new_sid: u32 = 0
+	if sid ~= 0 and (o.gc.flags & OBJ_FLAG_IS_PROTO) == 0 and (o.gc.flags & OBJ_FLAG_EXTENSIBLE) ~= 0 then
+		new_sid = shape_transition(vm, sid, VAL_NULL, 0)
+	end
+	o.shape_id = new_sid
 	local in_vals = ((o as u64) + (sizeof(JsObject) as u64)) as *u64
 	if sid ~= 0 and (vm.shape_tbl as u64) ~= 0 then
 		local tbl = vm.shape_tbl
@@ -2498,14 +2506,14 @@ export function obj_spill_inline_to_props(vm: *VmState, o: *JsObject)
 end
 
 export function shape_transition(vm: *VmState, parent_shape: u32, key: u64, attrs: u32): u32
-	if parent_shape == 0 or attrs ~= ATTR_WEC then
+	if parent_shape == 0 or (attrs & (ATTR_ACCESSOR | ATTR_PRIVATE | ATTR_DELETED)) ~= 0 then
 		return 0
 	end
 	if val_is_str(key) then
 		if (val_as_str(key).gc.flags & STR_FLAG_INTERNED) == 0 then
 			return 0
 		end
-	elseif not val_is_sym(key) then
+	elseif not val_is_sym(key) and not (key == VAL_NULL and attrs == 0) then
 		return 0
 	end
 	if (vm.shape_tbl as u64) == 0 then
@@ -2541,7 +2549,7 @@ export function shape_transition(vm: *VmState, parent_shape: u32, key: u64, attr
 			cd.key = key
 			cd.parent_shape = parent_shape
 			cd.slot = p_cnt
-			if p_inline ~= 0 and (p_cnt as u32) < INLINE_SLOTS then
+			if attrs == ATTR_WEC and p_inline ~= 0 and (p_cnt as u32) < INLINE_SLOTS then
 				cd.prop_count = p_cnt + 1
 				cd.is_inline = 1
 			else
@@ -2844,6 +2852,7 @@ export function gc_collect(vm: *VmState)
 	// Active timers, pending Atomics.waitAsync waiters, & cached 1-char ASCII strings
 	if (vm.timer_st as u64) ~= 0 then
 		local ts = vm.timer_st
+		_gc_mark_obj(vm, ts.k_prototype as *GcHeader)
 		if (ts.ascii_chars as u64) ~= 0 then
 			for i in 0 ..< 128 do
 				_gc_mark_obj(vm, ts.ascii_chars[i] as *GcHeader)
@@ -4288,6 +4297,8 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	if (vm.re_cfg as u64) ~= 0 then
 		mem.zero(vm.re_cfg, 80)
 	end
+
+	vm.timer_st.k_prototype = str_intern_cstr(vm, "prototype")
 
 	// Pre-populate immortal interned 1-char ASCII cache (0..127)
 	local ac = raw_alloc_no_gc(vm, 128 * 8) as **JsString

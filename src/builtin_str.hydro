@@ -904,8 +904,12 @@ function _arr_push_elem(vm: *core.VmState, arr: *core.JsObject, idx: u32, val: u
 			if (np as u64) == 0 then
 				return false
 			end
+			local old_cap = arr.elem_cap
 			arr.elems = np
 			arr.elem_cap = ncap
+			for hi in (old_cap as u64) ..< (ncap as u64) do
+				np[hi] = core.VAL_HOLE
+			end
 		end
 		arr.elems[idx as u64] = val
 		arr.elem_len = idx + 1

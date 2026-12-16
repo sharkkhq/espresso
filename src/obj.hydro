@@ -652,6 +652,9 @@ function _prop_append(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64
 	local h = key_hash(key)
 	if core.val_is_str(key) and jstr.str_to_array_index(core.val_as_str(key)) ~= jstr.ARRAY_IDX_NONE then
 		obj.gc.flags = obj.gc.flags | core.OBJ_FLAG_HAS_INDEX_PROP
+		if (obj.gc.flags & core.OBJ_FLAG_IS_PROTO) ~= 0 and (vm.timer_st as u64) ~= 0 then
+			vm.timer_st.proto_has_index_prop = 1
+		end
 	end
 	local idx = obj.prop_len
 	local clean_attrs = attrs & (~core.ATTR_DELETED)
@@ -665,7 +668,7 @@ function _prop_append(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64
 	_bump_proto_if_needed(vm, obj)
 	if obj.shape_id ~= 0 then
 		local cid = obj.gc.aux
-		if clean_attrs == core.ATTR_WEC and cid ~= core.CLS_PROXY and cid ~= core.CLS_ARGUMENTS and cid ~= core.CLS_TYPEDARRAY and cid ~= core.CLS_STRING and (obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0 then
+		if (clean_attrs & (core.ATTR_ACCESSOR | core.ATTR_PRIVATE)) == 0 and cid ~= core.CLS_PROXY and cid ~= core.CLS_ARGUMENTS and cid ~= core.CLS_TYPEDARRAY and cid ~= core.CLS_STRING and (obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0 then
 			obj.shape_id = core.shape_transition(vm, obj.shape_id, key, clean_attrs)
 		else
 			obj.shape_id = 0
@@ -1854,6 +1857,9 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 					end
 					obj.elems[aidx as u64] = val
 					_bump_proto_if_needed(vm, obj)
+					if (obj.gc.flags & core.OBJ_FLAG_IS_PROTO) ~= 0 and (vm.timer_st as u64) ~= 0 then
+						vm.timer_st.proto_has_index_prop = 1
+					end
 					if aidx >= obj.elem_len then
 						obj.elem_len = aidx + 1
 					end

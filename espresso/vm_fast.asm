@@ -2161,6 +2161,42 @@ vm_fast_run:
 			if t0 == t1 then
 				goto vmf_slow
 			end
+			movi @t1, core.PIC_SLOT_TRANS
+			t1 &= t0
+			if t1 ~= 0 then
+				t1 = mem32[a2 + PIC_PROTO_EPOCH]
+				a3 = mem32[vm_p + VM_PROTO_EPOCH]
+				if t1 ~= a3 then
+					goto vmf_slow
+				end
+				t1 = mem16[a1 + OBJ_GC_FLAGS]
+				movi @a3, core.OBJ_FLAG_INLINE_SLOTS | core.OBJ_FLAG_EXTENSIBLE
+				t1 &= a3
+				if t1 ~= a3 then
+					goto vmf_slow
+				end
+				t0 &= 7
+				t0 <<= 3
+				t1 = a1
+				t1 += t0
+				t0 = mem64[stk - 8]
+				mem64[t1 + 104] = t0
+				a3 = mem32[a2 + PIC_PROTO_VAL]
+				mem32[a1 + OBJ_SHAPE_ID] = a3
+				mem64[stk - 16] = t0
+				stk -= 8
+				ip += 7
+				a0 = mem8[ip]
+				ip += 1
+				addr.near @t0, vmf_jt
+				t1 = smem32[t0 + a0 * 4]
+				t1 += t0
+				if_arch x86
+					jmp @t1  // advise:jumptable vmf_jt
+				elseif_arch aarch64
+					br @t1  // advise:jumptable vmf_jt
+				end
+			end
 			t1 := t0
 			t1 &= core.PIC_SLOT_INLINE
 			if t1 ~= 0 then

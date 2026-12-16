@@ -5104,8 +5104,23 @@ function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_
 		if (pr.flags & core.PROTO_DERIVED_CTOR) == 0 then
 			local nt_obj = fn_obj
 			if core.val_is_obj(new_target) then nt_obj = core.val_as_obj(new_target) end
-			local pv = obj.obj_get(vm, nt_obj, core.val_from_str(core.str_intern_cstr(vm, "prototype")), core.val_from_obj(nt_obj))
-			if pv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false end
+			local k_proto = core.val_from_str(vm.timer_st.k_prototype)
+			local pv = core.VAL_UNDEFINED
+			local got_pv = false
+			if nt_obj.gc.aux == core.CLS_FUNCTION and (nt_obj.props as u64) ~= 0 then
+				local pslot = obj.obj_find_own_prop(nt_obj, k_proto)
+				if pslot >= 0 then
+					local pe = &nt_obj.props[pslot as u64]
+					if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+						pv = pe.val
+						got_pv = true
+					end
+				end
+			end
+			if not got_pv then
+				pv = obj.obj_get(vm, nt_obj, k_proto, core.val_from_obj(nt_obj))
+				if pv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false end
+			end
 			core.gc_root_push(vm, pv)
 			local inst_proto = vm.obj_proto
 			if core.val_is_obj(pv) then
@@ -5765,6 +5780,51 @@ function _exec_super_prop_op(vm: *core.VmState, op: u8): bool
 	return false
 end
 
+function _dense_arr_push(vm: *core.VmState, arr: *core.JsObject, val: u64): bool
+	local idx = arr.array_length
+	if arr.gc.aux == core.CLS_ARRAY and (arr.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0 and (arr.priv_aux & 1) == 0 and idx == arr.elem_len and idx < obj.DENSE_MAX_LEN then
+		if idx >= arr.elem_cap then
+			local ncap: u32 = 8
+			if arr.elem_cap > 0 then ncap = arr.elem_cap * 2 end
+			if ncap <= idx then ncap = idx + 1 end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, arr)
+			core.gc_root_push(vm, val)
+			local np = core.raw_realloc(vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+			core.gc_root_restore(vm, mark)
+			if (np as u64) == 0 then return false end
+			local old_cap = arr.elem_cap
+			arr.elems = np
+			arr.elem_cap = ncap
+			for hi in (old_cap as u64) ..< (ncap as u64) do
+				np[hi] = core.VAL_HOLE
+			end
+		end
+		arr.elems[idx as u64] = val
+		arr.elem_len = idx + 1
+		arr.array_length = idx + 1
+		return true
+	end
+	local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
+	return obj.obj_define_data(vm, arr, ik, val, core.ATTR_WEC)
+end
+
+function _iter_proto_next_is(vm: *core.VmState, intr_slot: u64, expect_nid: u32): bool
+	if not core.val_is_obj(vm.iter_proto.aux_val) then return false end
+	local icache = core.val_as_obj(vm.iter_proto.aux_val)
+	if intr_slot >= (icache.elem_len as u64) or not core.val_is_obj(icache.elems[intr_slot]) then return false end
+	local iproto = core.val_as_obj(icache.elems[intr_slot])
+	local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
+	local slot = obj.obj_find_own_prop(iproto, k_next)
+	if slot < 0 then return false end
+	local pe = &iproto.props[slot as u64]
+	if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 then return false end
+	if not core.val_is_obj(pe.val) then return false end
+	local fn_o = core.val_as_obj(pe.val)
+	if fn_o.gc.aux ~= core.CLS_NATIVE_FN or (fn_o.aux_ptr as u64) == 0 then return false end
+	return (fn_o.aux_ptr as *core.JsFuncData).native_id == expect_nid
+end
+
 function _exec_obj_spread_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core.JsProto, op: u8): bool
 	local code = pr.code
 	local exc_hit = false
@@ -5778,38 +5838,108 @@ function _exec_obj_spread_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core
 			if it_fn ~= core.VAL_EXCEPTION then obj.throw_type_error(vm, "Spread target is not iterable") end
 			exc_hit = true
 		else
-			core.gc_root_push(vm, it_fn)
-			local iter = _call_js(vm, it_fn, itbl, 0 as *u64, 0)
-			if iter == core.VAL_EXCEPTION or not core.val_is_obj(iter) then
-				if iter ~= core.VAL_EXCEPTION then obj.throw_type_error(vm, "Iterator is not an object") end
-				exc_hit = true
-			else
-				core.gc_root_push(vm, iter)
-				local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
-				core.gc_root_push(vm, k_next)
-				local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
-				core.gc_root_push(vm, k_done)
-				local k_val  = core.val_from_str(core.str_intern_cstr(vm, "value"))
-				core.gc_root_push(vm, k_val)
-				while true do
-					if _fuel_exceeded(vm) then exc_hit = true; break end
-					local lmark = core.gc_root_mark(vm)
+			local fast_spread = false
+			if core.val_is_obj(itbl) and core.val_is_obj(it_fn) and core.val_as_obj(it_fn).gc.aux == core.CLS_NATIVE_FN and arr.gc.aux == core.CLS_ARRAY and (arr.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0 and (arr.priv_aux & 1) == 0 and arr.array_length == arr.elem_len then
+				local src_o = core.val_as_obj(itbl)
+				local nid = (core.val_as_obj(it_fn).aux_ptr as *core.JsFuncData).native_id
+				if src_o.gc.aux == core.CLS_SET and nid == bcoll.NAT_SET_VALUES and (src_o.aux_ptr as u64) ~= 0 and _iter_proto_next_is(vm, core.INTR_SET_ITER_PROTO, bcoll.NAT_SET_ITER_NEXT) then
+					local md = src_o.aux_ptr as *core.JsMapData
+					local need = (arr.elem_len as u64) + (md.live as u64)
+					if need <= (obj.DENSE_MAX_LEN as u64) then
+						if need > (arr.elem_cap as u64) then
+							local ncap = need as u32
+							if ncap < 8 then ncap = 8 end
+							local np = core.raw_realloc(vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+							if (np as u64) ~= 0 then
+								local old_cap = arr.elem_cap
+								arr.elems = np
+								arr.elem_cap = ncap
+								for hi in (old_cap as u64) ..< (ncap as u64) do
+									np[hi] = core.VAL_HOLE
+								end
+							end
+						end
+						if need <= (arr.elem_cap as u64) then
+							local out_i = arr.elem_len as u64
+							for si in 0 ..< (md.len as u64) do
+								if md.entries[si].alive ~= 0 then
+									arr.elems[out_i] = md.entries[si].key
+									out_i += 1
+								end
+							end
+							arr.elem_len = out_i as u32
+							arr.array_length = out_i as u32
+							fast_spread = true
+						end
+					end
+				elseif src_o.gc.aux == core.CLS_ARRAY and nid == barr.NAT_ARR_P_VALUES and src_o.proto == vm.arr_proto and vm.timer_st.proto_has_index_prop == 0 and src_o.array_length <= src_o.elem_len and _iter_proto_next_is(vm, core.INTR_ARR_ITER_PROTO, barr.NAT_ARR_ITER_NEXT) then
+					local slen = src_o.array_length as u64
+					local need = (arr.elem_len as u64) + slen
+					if need <= (obj.DENSE_MAX_LEN as u64) then
+						if need > (arr.elem_cap as u64) then
+							local ncap = need as u32
+							if ncap < 8 then ncap = 8 end
+							local np = core.raw_realloc(vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+							if (np as u64) ~= 0 then
+								local old_cap = arr.elem_cap
+								arr.elems = np
+								arr.elem_cap = ncap
+								for hi in (old_cap as u64) ..< (ncap as u64) do
+									np[hi] = core.VAL_HOLE
+								end
+							end
+						end
+						if need <= (arr.elem_cap as u64) then
+							local out_i = arr.elem_len as u64
+							for si in 0 ..< slen do
+								local ev = src_o.elems[si]
+								if ev == core.VAL_HOLE then ev = core.VAL_UNDEFINED end
+								arr.elems[out_i] = ev
+								out_i += 1
+							end
+							arr.elem_len = out_i as u32
+							arr.array_length = out_i as u32
+							fast_spread = true
+						end
+					end
+				end
+			end
+			if not fast_spread then
+				core.gc_root_push(vm, it_fn)
+				local iter = _call_js(vm, it_fn, itbl, 0 as *u64, 0)
+				if iter == core.VAL_EXCEPTION or not core.val_is_obj(iter) then
+					if iter ~= core.VAL_EXCEPTION then obj.throw_type_error(vm, "Iterator is not an object") end
+					exc_hit = true
+				else
+					core.gc_root_push(vm, iter)
+					local k_next = core.val_from_str(core.str_intern_cstr(vm, "next"))
+					core.gc_root_push(vm, k_next)
+					local k_done = core.val_from_str(core.str_intern_cstr(vm, "done"))
+					core.gc_root_push(vm, k_done)
+					local k_val  = core.val_from_str(core.str_intern_cstr(vm, "value"))
+					core.gc_root_push(vm, k_val)
 					local nfn = obj.obj_get(vm, core.val_as_obj(iter), k_next, iter)
-					if nfn == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
-					core.gc_root_push(vm, nfn)
-					local step = _call_js(vm, nfn, iter, 0 as *u64, 0)
-					if step == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
-					if not core.val_is_obj(step) then obj.throw_type_error(vm, "Iterator result is not an object"); core.gc_root_restore(vm, lmark); exc_hit = true; break end
-					core.gc_root_push(vm, step)
-					local done = obj.obj_get(vm, core.val_as_obj(step), k_done, step)
-					if done == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
-					if obj.val_to_boolean(done) then core.gc_root_restore(vm, lmark); break end
-					local ev = obj.obj_get(vm, core.val_as_obj(step), k_val, step)
-					if ev == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
-					core.gc_root_push(vm, ev)
-					local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, arr.array_length as i32)))
-					obj.obj_define_data(vm, arr, ik, ev, core.ATTR_WEC)
-					core.gc_root_restore(vm, lmark)
+					if nfn == core.VAL_EXCEPTION then
+						exc_hit = true
+					else
+						core.gc_root_push(vm, nfn)
+						while true do
+							if _fuel_exceeded(vm) then exc_hit = true; break end
+							local lmark = core.gc_root_mark(vm)
+							local step = _call_js(vm, nfn, iter, 0 as *u64, 0)
+							if step == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
+							if not core.val_is_obj(step) then obj.throw_type_error(vm, "Iterator result is not an object"); core.gc_root_restore(vm, lmark); exc_hit = true; break end
+							core.gc_root_push(vm, step)
+							local done = obj.obj_get(vm, core.val_as_obj(step), k_done, step)
+							if done == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
+							if obj.val_to_boolean(done) then core.gc_root_restore(vm, lmark); break end
+							local ev = obj.obj_get(vm, core.val_as_obj(step), k_val, step)
+							if ev == core.VAL_EXCEPTION then core.gc_root_restore(vm, lmark); exc_hit = true; break end
+							core.gc_root_push(vm, ev)
+							_dense_arr_push(vm, arr, ev)
+							core.gc_root_restore(vm, lmark)
+						end
+					end
 				end
 			end
 		end
@@ -6268,6 +6398,135 @@ function _ic_insert_proto(ic: *core.PropIC, shape: u32, epoch: u32, pval: u64)
 		ic.proto_val = pval
 	end
 	_ic_insert_own(ic, shape, 0xFFFF)
+end
+
+function _ic_insert_trans(ic: *core.PropIC, from_shape: u32, to_shape: u32, slot: u16, epoch: u32)
+	for w in 0 ..< 4 do
+		if (ic.slots[w] & core.PIC_SLOT_TRANS) ~= 0 then
+			ic.shapes[w] = 0
+		end
+	end
+	ic.proto_epoch = epoch
+	ic.proto_val = to_shape as u64
+	_ic_insert_own(ic, from_shape, slot | core.PIC_SLOT_TRANS)
+end
+
+function _exec_dense_arr_set_fast(vm: *core.VmState, o: *core.JsObject, iv: i32, val: u64): bool
+	if iv < 0 or (o.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 or (o.priv_aux & 1) ~= 0 then
+		return false
+	end
+	local uiv = iv as u32
+	if uiv < o.elem_len then
+		if o.elems[uiv as u64] ~= core.VAL_HOLE then
+			o.elems[uiv as u64] = val
+			return true
+		end
+		if o.proto == vm.arr_proto and vm.timer_st.proto_has_index_prop == 0 then
+			o.elems[uiv as u64] = val
+			return true
+		end
+		return false
+	end
+	if uiv == o.elem_len and uiv < obj.DENSE_MAX_LEN and o.proto == vm.arr_proto and vm.timer_st.proto_has_index_prop == 0 then
+		if uiv >= o.elem_cap then
+			local ncap: u32 = 8
+			if o.elem_cap > 0 then ncap = o.elem_cap * 2 end
+			if ncap <= uiv then ncap = uiv + 1 end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, o)
+			core.gc_root_push(vm, val)
+			local np = core.raw_realloc(vm, o.elems as *u8, (o.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+			core.gc_root_restore(vm, mark)
+			if (np as u64) == 0 then return false end
+			local old_cap = o.elem_cap
+			o.elems = np
+			o.elem_cap = ncap
+			for hi in (old_cap as u64) ..< (ncap as u64) do
+				np[hi] = core.VAL_HOLE
+			end
+		end
+		o.elems[uiv as u64] = val
+		o.elem_len = uiv + 1
+		if uiv + 1 > o.array_length then o.array_length = uiv + 1 end
+		return true
+	end
+	return false
+end
+
+function _exec_set_prop_ic(vm: *core.VmState, pr: *core.JsProto, ic_st: u32, base: u64, key: u64, val: u64): bool
+	local ic_idx = (ic_st & 0xFFFF) as u16
+	local st = (ic_st & 0x10000) ~= 0
+	local o = core.val_as_obj(base)
+	if o.shape_id ~= 0 and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
+		local ic = &pr.ic_slots[ic_idx as u64]
+		local sid = o.shape_id
+		for w in 0 ..< 4 do
+			if ic.shapes[w] == sid then
+				local slot = ic.slots[w]
+				if slot ~= 0xFFFF then
+					if (slot & core.PIC_SLOT_TRANS) ~= 0 then
+						if ic.proto_epoch == vm.proto_epoch and (o.gc.flags & (core.OBJ_FLAG_INLINE_SLOTS | core.OBJ_FLAG_EXTENSIBLE)) == (core.OBJ_FLAG_INLINE_SLOTS | core.OBJ_FLAG_EXTENSIBLE) then
+							local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
+							in_vals[(slot & 7) as u64] = val
+							o.shape_id = ic.proto_val as u32
+							vm.stack[(vm.stack_top - 2) as u64] = val
+							vm.stack_top -= 1
+							return false
+						end
+					elseif (slot & core.PIC_SLOT_INLINE) ~= 0 then
+						local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
+						in_vals[(slot & 7) as u64] = val
+						vm.stack[(vm.stack_top - 2) as u64] = val
+						vm.stack_top -= 1
+						return false
+					else
+						o.props[slot as u64].val = val
+						vm.stack[(vm.stack_top - 2) as u64] = val
+						vm.stack_top -= 1
+						return false
+					end
+				end
+				break
+			end
+		end
+	end
+	local pre_sid = o.shape_id
+	local pre_inline = (o.gc.flags & (core.OBJ_FLAG_INLINE_SLOTS | core.OBJ_FLAG_EXTENSIBLE)) == (core.OBJ_FLAG_INLINE_SLOTS | core.OBJ_FLAG_EXTENSIBLE)
+	if not obj.obj_set(vm, o, key, val, base, st) then
+		vm.stack_top -= 2
+		return true
+	end
+	if o.shape_id ~= 0 and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
+		if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+			local islot = core.shape_find_slot(vm, o.shape_id, key)
+			if islot >= 0 then
+				if pre_inline and pre_sid ~= 0 and pre_sid ~= o.shape_id and o.gc.aux == core.CLS_ORDINARY then
+					local no_proxy = true
+					local p = o.proto
+					while (p as u64) ~= 0 do
+						if p.gc.aux == core.CLS_PROXY then no_proxy = false; break end
+						p = p.proto
+					end
+					if no_proxy then
+						_ic_insert_trans(&pr.ic_slots[ic_idx as u64], pre_sid, o.shape_id, islot as u16, vm.proto_epoch)
+					end
+				else
+					_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, (islot as u16) | core.PIC_SLOT_INLINE)
+				end
+			end
+		else
+			local pslot = obj.obj_find_own_prop(o, key)
+			if pslot >= 0 and pslot < 0x4000 then
+				local pe = &o.props[pslot as u64]
+				if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_WRITABLE)) == core.ATTR_WRITABLE then
+					_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, pslot as u16)
+				end
+			end
+		end
+	end
+	vm.stack[(vm.stack_top - 2) as u64] = val
+	vm.stack_top -= 1
+	return false
 end
 
 export function vm_make_closure_fast(vm: *core.VmState, cproto: *core.JsProto): u64
@@ -6849,9 +7108,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				local fast_done = false
 				if core.val_is_int32(kv) then
 					local iv = core.val_as_i32(kv)
-					if o.gc.aux == core.CLS_ARRAY and iv >= 0 and (o.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0 and (iv as u32) < o.elem_len then
-						if o.elems[iv as u64] ~= core.VAL_HOLE then
-							o.elems[iv as u64] = val
+					if o.gc.aux == core.CLS_ARRAY then
+						if _exec_dense_arr_set_fast(vm, o, iv, val) then
 							_push(vm, val)
 							fast_done = true
 						end
@@ -7043,54 +7301,9 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				obj.throw_type_error(vm, "Cannot set properties of null or undefined")
 				exc_hit = true
 			elseif core.val_is_obj(base) then
-				local o = core.val_as_obj(base)
-				local hit = false
-				if o.shape_id ~= 0 and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
-					local ic = &pr.ic_slots[ic_idx as u64]
-					local sid = o.shape_id
-					for w in 0 ..< 4 do
-						if ic.shapes[w] == sid then
-							local slot = ic.slots[w]
-							if slot ~= 0xFFFF then
-								if (slot & core.PIC_SLOT_INLINE) ~= 0 then
-									local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
-									in_vals[(slot & 7) as u64] = val
-								else
-									o.props[slot as u64].val = val
-								end
-								vm.stack[(vm.stack_top - 2) as u64] = val
-								vm.stack_top -= 1
-								hit = true
-							end
-							break
-						end
-					end
-				end
-				if not hit then
-					if not obj.obj_set(vm, o, key, val, base, st) then
-						vm.stack_top -= 2
-						exc_hit = true
-					else
-						if o.shape_id ~= 0 and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
-							if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
-								local islot = core.shape_find_slot(vm, o.shape_id, key)
-								if islot >= 0 then
-									_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, (islot as u16) | core.PIC_SLOT_INLINE)
-								end
-							else
-								local pslot = obj.obj_find_own_prop(o, key)
-								if pslot >= 0 and pslot < 0x4000 then
-									local pe = &o.props[pslot as u64]
-									if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_WRITABLE)) == core.ATTR_WRITABLE then
-										_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, pslot as u16)
-									end
-								end
-							end
-						end
-						vm.stack[(vm.stack_top - 2) as u64] = val
-						vm.stack_top -= 1
-					end
-				end
+				local ic_st: u32 = ic_idx as u32
+				if st then ic_st |= 0x10000 end
+				exc_hit = _exec_set_prop_ic(vm, pr, ic_st, base, key, val)
 			else
 				local pmark = core.gc_root_mark(vm)
 				core.gc_root_push(vm, base)

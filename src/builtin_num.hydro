@@ -223,7 +223,9 @@ function _bi_pow10(vm: *core.VmState, k: u32): *core.JsBigInt
 	end
 	local mark = core.gc_root_mark(vm)
 	local base = bi.bigint_from_u64(vm, 10)
+	core.gc_root_push(vm, core.val_from_bigint(base))
 	local res = bi.bigint_from_u64(vm, 1)
+	core.gc_root_push(vm, core.val_from_bigint(res))
 	local exp = k
 	while exp > 0 do
 		local imark = core.gc_root_mark(vm)
@@ -268,8 +270,8 @@ function _f64_round_scaled_bi(vm: *core.VmState, abs_bits: u64, scale: i32): *co
 
 	local mark = core.gc_root_mark(vm)
 	local num = bi.bigint_from_u64(vm, mant)
-	local den = bi.bigint_from_u64(vm, 1)
 	core.gc_root_push(vm, core.val_from_bigint(num))
+	local den = bi.bigint_from_u64(vm, 1)
 	core.gc_root_push(vm, core.val_from_bigint(den))
 
 	// Apply * 2^e2
