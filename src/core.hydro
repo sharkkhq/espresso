@@ -860,8 +860,9 @@ export struct TimerState
 	k_typeof:             [8]*JsString // 0=undefined,1=object,2=boolean,3=number,4=string,5=symbol,6=bigint,7=function
 	iter_result_shape:    u32
 	_ts_pad3:             u32
+	json_scan_u16_fn:     u64
 end
-const assert(sizeof(TimerState) == 616)
+const assert(sizeof(TimerState) == 624)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1

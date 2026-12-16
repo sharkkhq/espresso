@@ -243,12 +243,24 @@ _wire_json_simd:
 			if t0 ~= 0 then
 				addr @t0, scan.scan_json_str_avx2
 				addr @t1, scan.skip_json_ws_avx2
+				mem64[vm_p + core.VmState.json_scan_fn] = t0
+				mem64[vm_p + core.VmState.json_ws_fn] = t1
+				t0 = mem64[vm_p + core.VmState.timer_st]
+				if t0 ~= 0 then
+					addr @t1, scan.scan_json_str_u16_avx2
+					mem64[t0 + core.TimerState.json_scan_u16_fn] = t1
+				end
 			else
 				addr @t0, scan.scan_json_str_simd
 				addr @t1, scan.skip_json_ws_simd
+				mem64[vm_p + core.VmState.json_scan_fn] = t0
+				mem64[vm_p + core.VmState.json_ws_fn] = t1
+				t0 = mem64[vm_p + core.VmState.timer_st]
+				if t0 ~= 0 then
+					addr @t1, scan.scan_json_str_u16_simd
+					mem64[t0 + core.TimerState.json_scan_u16_fn] = t1
+				end
 			end
-			mem64[vm_p + core.VmState.json_scan_fn] = t0
-			mem64[vm_p + core.VmState.json_ws_fn] = t1
 		end
 		ret
 	end
@@ -260,6 +272,11 @@ _wire_json_simd:
 		addr @t1, scan.skip_json_ws_simd
 		mem64[a0 + core.VmState.json_scan_fn] = t0
 		mem64[a0 + core.VmState.json_ws_fn] = t1
+		t0 = mem64[a0 + core.VmState.timer_st]
+		if t0 ~= 0 then
+			addr @t1, scan.scan_json_str_u16_simd
+			mem64[t0 + core.TimerState.json_scan_u16_fn] = t1
+		end
 		ret
 	end
 else
@@ -270,6 +287,11 @@ _wire_json_simd:
 		addr @t1, scan.skip_json_ws
 		mem64[a0 + core.VmState.json_scan_fn] = t0
 		mem64[a0 + core.VmState.json_ws_fn] = t1
+		t0 = mem64[a0 + core.VmState.timer_st]
+		if t0 ~= 0 then
+			addr @t1, scan.scan_json_str_u16
+			mem64[t0 + core.TimerState.json_scan_u16_fn] = t1
+		end
 		ret
 	end
 end

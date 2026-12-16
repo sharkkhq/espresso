@@ -2473,31 +2473,55 @@ function _parse_assign(p: *Parser): u32
 			_restore(p, &mk)
 		end
 
-		// Single-identifier arrow: `x => ...`
-		local mk: ParserMark
-		_save(p, &mk)
-		local pname = p.cur.str_val
-		_next(p, false)
-		if p.cur.kind == lex.TOK_ARROW and p.cur.had_newline == 0 then
-			_next(p, true)
-			local pid = _alloc_node(p, AST_IDENT, line)
-			if pid ~= 0 then
-				p.arena.nodes[pid as u64].str_val = pname
+		// Single-identifier arrow: `x => ...` (raw-byte peek skips save/lex/restore for 99.9% of identifiers!)
+		local ps = p.lx.src
+		local pn = p.lx.len
+		local pp = p.lx.pos
+		while pp < pn do
+			local cb = ps[pp]
+			if cb == 32 or cb == 9 or cb == 11 or cb == 12 then
+				pp += 1
+			else
+				break
 			end
-			local base = p.scratch_len
-			_scratch_push(p, pid)
-			local pstart, plen = _flush_scratch(p, base)
-			return _parse_arrow_body(p, pstart, plen, 0, line, mk.cur.start)
 		end
-		_restore(p, &mk)
+		local may_arrow = false
+		if pp < pn then
+			local c1 = ps[pp]
+			if c1 == 61 and pp + 1 < pn and ps[pp + 1] == 62 then
+				may_arrow = true
+			elseif c1 == 47 or c1 >= 0x80 then
+				may_arrow = true
+			end
+		end
+		if may_arrow then
+			local mk: ParserMark
+			_save(p, &mk)
+			local pname = p.cur.str_val
+			_next(p, false)
+			if p.cur.kind == lex.TOK_ARROW and p.cur.had_newline == 0 then
+				_next(p, true)
+				local pid = _alloc_node(p, AST_IDENT, line)
+				if pid ~= 0 then
+					p.arena.nodes[pid as u64].str_val = pname
+				end
+				local base = p.scratch_len
+				_scratch_push(p, pid)
+				local pstart, plen = _flush_scratch(p, base)
+				return _parse_arrow_body(p, pstart, plen, 0, line, mk.cur.start)
+			end
+			_restore(p, &mk)
+		end
 	elseif p.cur.kind == lex.TOK_LPAREN then
-		local mk: ParserMark
-		_save(p, &mk)
-		local fn_id, ok = _try_parse_arrow_parens(p, 0, line, mk.cur.start)
-		if ok then
-			return fn_id
+		if _can_be_arrow_parens(p) then
+			local mk: ParserMark
+			_save(p, &mk)
+			local fn_id, ok = _try_parse_arrow_parens(p, 0, line, mk.cur.start)
+			if ok then
+				return fn_id
+			end
+			_restore(p, &mk)
 		end
-		_restore(p, &mk)
 	end
 
 	local lhs = _parse_cond(p)

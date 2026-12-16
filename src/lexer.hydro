@@ -758,12 +758,11 @@ function _scan_ident(lex: *Lexer, tok: *Token, is_private: bool)
 		if p >= n or (s[p] < 0x80 and s[p] ~= 92) then // no non-ASCII and no '\'
 			lex.pos = p
 			local slen = (p - start_p) as u32
-			local js_str = core.str_new_latin1(vm, ((s as u64) + start_p) as *const u8, slen)
+			local js_str = core.str_intern_latin1(vm, ((s as u64) + start_p) as *const u8, slen)
 			if (js_str as u64) == 0 then
 				_set_error(lex, tok, "Out of memory")
 				return
 			end
-			js_str = core.str_intern(vm, js_str)
 			tok.str_val = js_str
 			tok.kind = _lookup_keyword(js_str)
 			tok.end_pos = lex.pos as u32
@@ -1496,13 +1495,9 @@ function _scan_radix_number(lex: *Lexer, tok: *Token, base: u32, prefix_char: u8
 		return
 	end
 
-	local str_v = _u8buf_finish(vm, &buf)
-	if (str_v as u64) == 0 then
-		_set_error(lex, tok, "Out of memory")
-		return
-	end
+	_u8buf_free(vm, &buf)
 	tok.kind = TOK_NUMBER
-	tok.str_val = str_v
+	tok.str_val = 0 as *core.JsString
 	if use_f64 then
 		tok.num_bits = core.val_from_f64_bits(acc_f64)
 	else
@@ -1516,6 +1511,50 @@ function _scan_number(lex: *Lexer, tok: *Token)
 	local n = lex.len
 	local vm = lex.vm
 	local p = lex.pos
+
+	// Zero-alloc inline fast path for plain decimal integers (0 or [1-9][0-9]{0,14})
+	local c0 = s[p]
+	if c0 == 48 then
+		if p + 1 >= n then
+			lex.pos = p + 1
+			tok.kind = TOK_NUMBER
+			tok.num_bits = 0
+			tok.end_pos = lex.pos as u32
+			return
+		end
+		local c1 = s[p + 1]
+		if c1 ~= 120 and c1 ~= 88 and c1 ~= 98 and c1 ~= 66 and c1 ~= 111 and c1 ~= 79 and c1 ~= 46 and c1 ~= 101 and c1 ~= 69 and c1 ~= 95 and c1 ~= 110 and not _is_ascii_digit(c1) and c1 < 0x80 and not _is_ascii_ident_part(c1) and c1 ~= 92 then
+			lex.pos = p + 1
+			tok.kind = TOK_NUMBER
+			tok.num_bits = 0
+			tok.end_pos = lex.pos as u32
+			return
+		end
+	elseif c0 >= 49 and c0 <= 57 then
+		local q = p + 1
+		local acc: u64 = (c0 - 48) as u64
+		while q < n and (q - p) < 15 do
+			local d = s[q]
+			if d < 48 or d > 57 then break end
+			acc = acc * 10 + ((d - 48) as u64)
+			q += 1
+		end
+		if q >= n then
+			lex.pos = q
+			tok.kind = TOK_NUMBER
+			tok.num_bits = rt.f64_from_u64(acc)
+			tok.end_pos = q as u32
+			return
+		end
+		local cn = s[q]
+		if cn < 0x80 and cn ~= 46 and cn ~= 101 and cn ~= 69 and cn ~= 95 and cn ~= 110 and cn ~= 92 and not _is_ascii_ident_part(cn) then
+			lex.pos = q
+			tok.kind = TOK_NUMBER
+			tok.num_bits = rt.f64_from_u64(acc)
+			tok.end_pos = q as u32
+			return
+		end
+	end
 
 	// Check for 0x/0X, 0b/0B, 0o/0O
 	if s[p] == 48 and p + 1 < n then
@@ -1753,13 +1792,9 @@ function _scan_number(lex: *Lexer, tok: *Token)
 	end
 
 	local bits = _parse_decimal_f64_bits(buf.data as *const u8, buf.len)
-	local str_v = _u8buf_finish(vm, &buf)
-	if (str_v as u64) == 0 then
-		_set_error(lex, tok, "Out of memory")
-		return
-	end
+	_u8buf_free(vm, &buf)
 	tok.kind = TOK_NUMBER
-	tok.str_val = str_v
+	tok.str_val = 0 as *core.JsString
 	tok.num_bits = bits
 	tok.end_pos = lex.pos as u32
 end
