@@ -168,6 +168,9 @@ export const CLS_INTL_SEG_ITER:  u32 = 47
 export const CLS_INTL_DISPNAMES: u32 = 48
 export const CLS_INTL_NUMFMT:    u32 = 49
 export const CLS_INTL_DTFMT:     u32 = 50
+export const CLS_INTL_DURFMT:    u32 = 51
+export const CLS_INTL_LISTFMT:   u32 = 52
+export const CLS_INTL_RELTIME:   u32 = 53
 
 // ---- Property Descriptor Attributes ----
 export const ATTR_WRITABLE:     u32 = 1
@@ -292,6 +295,9 @@ export const INTR_PROTO_INTL_SEGMENTER: u32 = 55
 export const INTR_PROTO_INTL_DISPNAMES: u32 = 56
 export const INTR_PROTO_INTL_NUMFMT:    u32 = 57
 export const INTR_PROTO_INTL_DTFMT:     u32 = 58
+export const INTR_PROTO_INTL_DURFMT:    u32 = 59
+export const INTR_PROTO_INTL_LISTFMT:   u32 = 60
+export const INTR_PROTO_INTL_RELTIME:   u32 = 61
 
 // ---- Env Kind Flags ----
 export const ENV_FLAG_NFE:        u32 = 1
@@ -1779,7 +1785,7 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 			elseif cid == CLS_ARGUMENTS or cid == CLS_MODULE_BIND or cid == CLS_MODULE_NS or cid == CLS_MODULE_REC or cid == CLS_SHADOW_REALM then
 				// aux_ptr points to JsEnv, JsModuleData, or JsRealm
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
-			elseif cid >= CLS_INTL_LOCALE and cid <= CLS_INTL_DTFMT then
+			elseif cid >= CLS_INTL_LOCALE and cid <= CLS_INTL_RELTIME then
 				// aux_ptr points to internal slots JsObject (hidden JsArray)
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
 			end
@@ -3960,6 +3966,9 @@ export function realm_get_intrinsic_proto(vm: *VmState, realm: *JsRealm, intr_id
 	if intr_id == INTR_PROTO_INTL_DISPNAMES then return rl.intl_dispnames_proto end
 	if intr_id == INTR_PROTO_INTL_NUMFMT then return rl.intl_numfmt_proto end
 	if intr_id == INTR_PROTO_INTL_DTFMT then return rl.intl_dtfmt_proto end
+	if intr_id == INTR_PROTO_INTL_DURFMT then return rl.intl_durfmt_proto end
+	if intr_id == INTR_PROTO_INTL_LISTFMT then return rl.intl_listfmt_proto end
+	if intr_id == INTR_PROTO_INTL_RELTIME then return rl.intl_reltime_proto end
 	if intr_id == INTR_PROTO_GEN_FN or intr_id == INTR_PROTO_ASYNC_FN or intr_id == INTR_PROTO_ASYNC_GEN_FN then
 		local ip = rl.iter_proto
 		if (ip as u64) ~= 0 and val_is_obj(ip.aux_val) then

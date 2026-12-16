@@ -1701,7 +1701,7 @@ function _arr_p_concat(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 	return core.val_from_obj(out_arr)
 end
 
-function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, use_locale: bool): u64
+function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, use_locale: bool, loc_argv: *u64, loc_argc: u32): u64
 	local is_arr_cls = (o.gc.aux == core.CLS_ARRAY)
 	if is_arr_cls and (o.priv_aux & PRIV_JOIN_ACTIVE) ~= 0 then
 		return core.val_from_str(jstr.str_empty(vm))
@@ -1709,6 +1709,11 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, o)
 	core.gc_root_push(vm, sep_val)
+	if use_locale and (loc_argv as u64) ~= 0 then
+		for ai in 0 ..< (loc_argc as u64) do
+			core.gc_root_push(vm, loc_argv[ai])
+		end
+	end
 
 	local len, lok = _get_length(vm, o)
 	if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -1765,7 +1770,10 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 					core.gc_root_restore(vm, mark)
 					return obj.throw_type_error(vm, "toLocaleString is not callable")
 				end
-				local lr = core.vm_call(vm, lfn, elem, 0 as *u64, 0)
+				local la: [2]u64
+				la[0] = _arg(loc_argv, loc_argc, 0)
+				la[1] = _arg(loc_argv, loc_argc, 1)
+				local lr = core.vm_call(vm, lfn, elem, &la[0], 2)
 				if lr == core.VAL_EXCEPTION then
 					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 					core.gc_root_restore(vm, mark)
@@ -1800,13 +1808,13 @@ end
 function _arr_p_join(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
 	local o = obj.val_to_object(vm, this_val)
 	if (o as u64) == 0 then return core.VAL_EXCEPTION end
-	return _arr_p_join_impl(vm, o, _arg(argv, argc, 0), false)
+	return _arr_p_join_impl(vm, o, _arg(argv, argc, 0), false, 0 as *u64, 0)
 end
 
-function _arr_p_to_locale_string(vm: *core.VmState, this_val: u64): u64
+function _arr_p_to_locale_string(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
 	local o = obj.val_to_object(vm, this_val)
 	if (o as u64) == 0 then return core.VAL_EXCEPTION end
-	return _arr_p_join_impl(vm, o, core.VAL_UNDEFINED, true)
+	return _arr_p_join_impl(vm, o, core.VAL_UNDEFINED, true, argv, argc)
 end
 
 function _arr_p_to_string(vm: *core.VmState, this_val: u64): u64
@@ -5194,7 +5202,7 @@ export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val
 	elseif native_id == NAT_ARR_P_TO_STRING then
 		return _arr_p_to_string(vm, this_val)
 	elseif native_id == NAT_ARR_P_TO_LOCALE_STR then
-		return _arr_p_to_locale_string(vm, this_val)
+		return _arr_p_to_locale_string(vm, this_val, argv, argc)
 	elseif native_id == NAT_ARR_P_INDEX_OF then
 		return _arr_p_index_of(vm, this_val, argv, argc)
 	elseif native_id == NAT_ARR_P_LAST_INDEX_OF then

@@ -63,6 +63,7 @@ import "espresso/builtin_coll.asm" as bcoll
 import "espresso/builtin_bin.asm" as bbin
 import "espresso/builtin_web.asm" as bweb
 import "espresso/builtin_intl.asm" as bintl
+import "espresso/builtin_intl_fmt.asm" as bintlf
 import "espresso/vm.asm" as vm
 import "espresso/jit.asm" as jit
 import "espresso/jit_tramp.asm" as jtramp
@@ -364,12 +365,14 @@ end
 	emit jtramp.text
 	emit bweb.text
 	emit bintl.text
+	emit bintlf.text
 	emit bbin.text
 	emit bcoll.text
 	emit barr.text
 	align 8
 	emit bweb.rodata
 	emit bintl.rodata
+	emit bintlf.rodata
 	emit bbin.rodata
 	emit bcoll.rodata
 	emit barr.rodata

@@ -5628,43 +5628,93 @@ export function init_builtin_intl(vm: *core.VmState)
 	obj.obj_define_cstr(vm, dn_p, "constructor", core.val_from_obj(dn_c), core.ATTR_WC)
 	obj.obj_define_cstr(vm, intl, "DisplayNames", core.val_from_obj(dn_c), core.ATTR_WC)
 
-	// ---- Bootstrap Intl.NumberFormat & Intl.DateTimeFormat ----
-	local nf_p = obj.obj_new(vm, vm.obj_proto)
-	core.gc_root_push_obj(vm, nf_p)
-	rl.intl_numfmt_proto = nf_p
-	_set_to_string_tag(vm, nf_p, "Intl.NumberFormat")
-	_add_intl_getter(vm, nf_p, "format", "get format", NAT_NUMFMT_GET_FORMAT)
-	_add_method(vm, nf_p, "resolvedOptions", NAT_NUMFMT_RESOLVED, 0)
-
-	local nf_c = obj.fn_new_native(vm, NAT_NUMFMT_CTOR, "NumberFormat", 0, true)
-	core.gc_root_push_obj(vm, nf_c)
-	rl.intl_numfmt_ctor = nf_c
-	obj.obj_define_cstr(vm, nf_c, "prototype", core.val_from_obj(nf_p), 0)
-	_add_method(vm, nf_c, "supportedLocalesOf", NAT_NUMFMT_SUPPORTED, 1)
-	obj.obj_define_cstr(vm, nf_p, "constructor", core.val_from_obj(nf_c), core.ATTR_WC)
-	obj.obj_define_cstr(vm, intl, "NumberFormat", core.val_from_obj(nf_c), core.ATTR_WC)
-
-	local dtf_p = obj.obj_new(vm, vm.obj_proto)
-	core.gc_root_push_obj(vm, dtf_p)
-	rl.intl_dtfmt_proto = dtf_p
-	_set_to_string_tag(vm, dtf_p, "Intl.DateTimeFormat")
-	_add_intl_getter(vm, dtf_p, "format", "get format", NAT_DTFMT_GET_FORMAT)
-	_add_method(vm, dtf_p, "resolvedOptions", NAT_DTFMT_RESOLVED, 0)
-
-	local dtf_c = obj.fn_new_native(vm, NAT_DTFMT_CTOR, "DateTimeFormat", 0, true)
-	core.gc_root_push_obj(vm, dtf_c)
-	rl.intl_dtfmt_ctor = dtf_c
-	obj.obj_define_cstr(vm, dtf_c, "prototype", core.val_from_obj(dtf_p), 0)
-	_add_method(vm, dtf_c, "supportedLocalesOf", NAT_DTFMT_SUPPORTED, 1)
-	obj.obj_define_cstr(vm, dtf_p, "constructor", core.val_from_obj(dtf_c), core.ATTR_WC)
-	obj.obj_define_cstr(vm, intl, "DateTimeFormat", core.val_from_obj(dtf_c), core.ATTR_WC)
-
 	// ---- String.prototype locale hooks ----
 	_add_method(vm, vm.str_proto, "localeCompare", NAT_STR_LOCALE_COMPARE, 1)
 	_add_method(vm, vm.str_proto, "toLocaleLowerCase", NAT_STR_TO_LOCALE_LOWER, 0)
 	_add_method(vm, vm.str_proto, "toLocaleUpperCase", NAT_STR_TO_LOCALE_UPPER, 0)
 
 	core.gc_root_restore(vm, mark)
+end
+
+// ---- Exported shared helpers for builtin_intl_fmt.hydro ----
+export function intl_tbl_list_find(tid: u32, key: *const u8, klen: u32): i32
+	return _tbl_list_find(tid, key, klen)
+end
+
+export function intl_tbl_map_find(tid: u32, key: *const u8, klen: u32): (*const u8, u32)
+	local p, n = _tbl_map_find(tid, key, klen)
+	return p, n
+end
+
+export function intl_slots_new(vm: *core.VmState, count: u32): *core.JsObject
+	return _slots_new(vm, count)
+end
+
+export function intl_slot_get(inst: *core.JsObject, idx: u32): u64
+	return _slot_get(inst, idx)
+end
+
+export function intl_slot_set(inst: *core.JsObject, idx: u32, v: u64)
+	_slot_set(inst, idx, v)
+end
+
+export function intl_add_method(vm: *core.VmState, target: *core.JsObject, name: *const u8, nid: u32, arity: i32)
+	_add_method(vm, target, name, nid, arity)
+end
+
+export function intl_add_getter(vm: *core.VmState, target: *core.JsObject, prop_name: *const u8, fn_name: *const u8, get_nid: u32)
+	_add_intl_getter(vm, target, prop_name, fn_name, get_nid)
+end
+
+export function intl_set_to_string_tag(vm: *core.VmState, target: *core.JsObject, tag_cstr: *const u8)
+	_set_to_string_tag(vm, target, tag_cstr)
+end
+
+export function intl_unwrap_receiver(vm: *core.VmState, this_val: u64, cls_id: u32, ctor_o: *core.JsObject): *core.JsObject
+	return _unwrap_intl_receiver(vm, this_val, cls_id, ctor_o)
+end
+
+export function intl_maybe_attach_fallback(vm: *core.VmState, inst: *core.JsObject, this_val: u64, is_ctor: bool, proto_target: *core.JsObject): u64
+	return _maybe_attach_fallback(vm, inst, this_val, is_ctor, proto_target)
+end
+
+export function intl_coerce_options_to_object(vm: *core.VmState, opts_val: u64): *core.JsObject
+	return _coerce_options_to_object(vm, opts_val)
+end
+
+export function intl_get_string_option(vm: *core.VmState, opts: *core.JsObject, prop: *const u8, allowed: *const u8, fallback: *const u8): *core.JsString
+	return _get_string_option(vm, opts, prop, allowed, fallback)
+end
+
+export function intl_get_bool_option(vm: *core.VmState, opts: *core.JsObject, prop: *const u8, fallback: bool): (bool, bool)
+	local v, p = _get_bool_option(vm, opts, prop, fallback)
+	return v, p
+end
+
+export function intl_get_number_option(vm: *core.VmState, opts: *core.JsObject, prop: *const u8, min_v: i32, max_v: i32, fallback: i32): i32
+	return _get_number_option(vm, opts, prop, min_v, max_v, fallback)
+end
+
+export function intl_canonicalize_locale_list(vm: *core.VmState, locales_val: u64): *core.JsObject
+	return _canonicalize_locale_list(vm, locales_val)
+end
+
+export function intl_supported_locales(vm: *core.VmState, locales_val: u64, opts_val: u64): u64
+	return _supported_locales(vm, locales_val, opts_val)
+end
+
+export function intl_extract_uext(tag: *const u8, tlen: u32, k0: u8, k1: u8, dst: *u8, cap: u32): (u32, bool)
+	local n, f = _extract_uext(tag, tlen, k0, k1, dst, cap)
+	return n, f
+end
+
+export function intl_resolve_locale_simple(vm: *core.VmState, req: *core.JsObject): (*core.JsString, *core.JsString)
+	local a, b = _resolve_locale_simple(vm, req)
+	return a, b
+end
+
+export function intl_is_valid_uext_type(p: *const u8, n: u32): bool
+	return _is_valid_uext_type(p, n)
 end
 
 end

@@ -1264,6 +1264,220 @@ contract init_builtin_intl
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+// hydro: function intl_tbl_list_find(tid: u32, key: *const u8, klen: u32): i32
+contract intl_tbl_list_find
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+// hydro: function intl_tbl_map_find(tid: u32, key: *const u8, klen: u32): (*const u8, u32)
+contract intl_tbl_map_find
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+// hydro: function intl_slots_new(vm: *core.VmState, count: u32): *core.JsObject
+contract intl_slots_new
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+// hydro: function intl_slot_get(inst: *core.JsObject, idx: u32): u64
+if_abi win64_x64
+    contract intl_slot_get
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
+contract intl_slot_get
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    stack_net 0
+end
+end
+// hydro: function intl_slot_set(inst: *core.JsObject, idx: u32, v: u64)
+if_abi win64_x64
+    contract intl_slot_set
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
+contract intl_slot_set
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   none
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    stack_net 0
+end
+end
+// hydro: function intl_add_method(vm: *core.VmState, target: *core.JsObject, name: *const u8, nid: u32, arity: i32)
+if_abi win64_x64
+    contract intl_add_method
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
+contract intl_add_method
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+end
+// hydro: function intl_add_getter(vm: *core.VmState, target: *core.JsObject, prop_name: *const u8, fn_name: *const u8, get_nid: u32)
+if_abi win64_x64
+    contract intl_add_getter
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
+contract intl_add_getter
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+end
+// hydro: function intl_set_to_string_tag(vm: *core.VmState, target: *core.JsObject, tag_cstr: *const u8)
+contract intl_set_to_string_tag
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+// hydro: function intl_unwrap_receiver(vm: *core.VmState, this_val: u64, cls_id: u32, ctor_o: *core.JsObject): *core.JsObject
+contract intl_unwrap_receiver
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+// hydro: function intl_maybe_attach_fallback(vm: *core.VmState, inst: *core.JsObject, this_val: u64, is_ctor: bool, proto_target: *core.JsObject): u64
+if_abi win64_x64
+    contract intl_maybe_attach_fallback
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
+contract intl_maybe_attach_fallback
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+end
+// hydro: function intl_coerce_options_to_object(vm: *core.VmState, opts_val: u64): *core.JsObject
+contract intl_coerce_options_to_object
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+// hydro: function intl_get_string_option(vm: *core.VmState, opts: *core.JsObject, prop: *const u8, allowed: *const u8, fallback: *const u8): *core.JsString
+if_abi win64_x64
+    contract intl_get_string_option
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
+contract intl_get_string_option
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+end
+// hydro: function intl_get_bool_option(vm: *core.VmState, opts: *core.JsObject, prop: *const u8, fallback: bool): (bool, bool)
+contract intl_get_bool_option
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+// hydro: function intl_get_number_option(vm: *core.VmState, opts: *core.JsObject, prop: *const u8, min_v: i32, max_v: i32, fallback: i32): i32
+if_abi win64_x64
+    contract intl_get_number_option
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
+contract intl_get_number_option
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+end
+// hydro: function intl_canonicalize_locale_list(vm: *core.VmState, locales_val: u64): *core.JsObject
+contract intl_canonicalize_locale_list
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+// hydro: function intl_supported_locales(vm: *core.VmState, locales_val: u64, opts_val: u64): u64
+contract intl_supported_locales
+    inputs    abi.arg0, abi.arg1, abi.arg2
+    outputs   abi.ret0
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+// hydro: function intl_extract_uext(tag: *const u8, tlen: u32, k0: u8, k1: u8, dst: *u8, cap: u32): (u32, bool)
+if_abi win64_x64
+    contract intl_extract_uext
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0, abi.ret1
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
+contract intl_extract_uext
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    stack_net 0
+end
+end
+// hydro: function intl_resolve_locale_simple(vm: *core.VmState, req: *core.JsObject): (*core.JsString, *core.JsString)
+contract intl_resolve_locale_simple
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0, abi.ret1
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+// hydro: function intl_is_valid_uext_type(p: *const u8, n: u32): bool
+if_abi win64_x64
+    contract intl_is_valid_uext_type
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
+contract intl_is_valid_uext_type
+    inputs    abi.arg0, abi.arg1
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    stack_net 0
+end
+end
 region text
 // @hydro-local _arg argv *u64 builtin_intl.hydro 180 1 1 0 8 7
 // @hydro-local _arg argc u32 builtin_intl.hydro 180 1 2 0 4 7
@@ -39511,9 +39725,9 @@ dispatch_builtin_intl:
 
 // @hydro-local init_builtin_intl vm *core.VmState builtin_intl.hydro 5501 1 0 0 8 7
 // @hydro-local init_builtin_intl mark u32 builtin_intl.hydro 5502 0 0 0 4 2
-// @hydro-local init_builtin_intl rl *core.JsRealm builtin_intl.hydro 5503 1 2 0 8 6
+// @hydro-local init_builtin_intl rl *core.JsRealm builtin_intl.hydro 5503 1 3 0 8 6
 // @hydro-local init_builtin_intl fb_desc *core.JsString builtin_intl.hydro 5506 0 0 8 8 2
-// @hydro-local init_builtin_intl intl *core.JsObject builtin_intl.hydro 5510 1 3 0 8 6
+// @hydro-local init_builtin_intl intl *core.JsObject builtin_intl.hydro 5510 1 2 0 8 6
 // @hydro-local init_builtin_intl loc_p *core.JsObject builtin_intl.hydro 5520 1 1 0 8 6
 // @hydro-local init_builtin_intl loc_c *core.JsObject builtin_intl.hydro 5547 0 0 16 8 2
 // @hydro-local init_builtin_intl col_p *core.JsObject builtin_intl.hydro 5554 0 0 24 8 2
@@ -39527,10 +39741,6 @@ dispatch_builtin_intl:
 // @hydro-local init_builtin_intl seg_c *core.JsObject builtin_intl.hydro 5609 0 0 80 8 2
 // @hydro-local init_builtin_intl dn_p *core.JsObject builtin_intl.hydro 5617 0 0 88 8 2
 // @hydro-local init_builtin_intl dn_c *core.JsObject builtin_intl.hydro 5624 0 0 96 8 2
-// @hydro-local init_builtin_intl nf_p *core.JsObject builtin_intl.hydro 5632 0 0 104 8 2
-// @hydro-local init_builtin_intl nf_c *core.JsObject builtin_intl.hydro 5639 0 0 112 8 2
-// @hydro-local init_builtin_intl dtf_p *core.JsObject builtin_intl.hydro 5647 0 0 120 8 2
-// @hydro-local init_builtin_intl dtf_c *core.JsObject builtin_intl.hydro 5654 0 0 128 8 2
 // @loc builtin_intl.hydro:5501
 align 4
 init_builtin_intl:
@@ -39539,7 +39749,7 @@ init_builtin_intl:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l3: u64, l6: u64, l7: u64, l8: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, e0: u64, e1: u64, e2: u64, e3: u64), outargs 48, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l3: u64, l6: u64, l7: u64, l8: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, e0: u64, e1: u64, e2: u64, e3: u64), outargs 48, align 16
             r_s0 := a0
         // @loc builtin_intl.hydro:5502
             a0 := r_s0
@@ -39549,7 +39759,7 @@ init_builtin_intl:
             mem64[stack + frame.l1] = t0
         // @loc builtin_intl.hydro:5503
             t0 = mem64[r_s0 + 760]
-            r_s2 := t0
+            r_s3 := t0
         // @loc builtin_intl.hydro:5506
             a0 := r_s0
             addr.near @t0, _hstr_31094
@@ -39563,16 +39773,16 @@ init_builtin_intl:
             a2 = 0
             invoke core.sym_new
             t0 := r0
-            mem64[r_s2 + 688] = t0
+            mem64[r_s3 + 688] = t0
         // @loc builtin_intl.hydro:5510
             a0 := r_s0
             t0 = mem64[r_s0 + 264]
             a1 := t0
             invoke obj.obj_new
             t0 := r0
-            r_s3 := t0
+            r_s2 := t0
         // @loc builtin_intl.hydro:5511
-            t0 := r_s3
+            t0 := r_s2
             if t0 == 0 then
             a0 := r_s0
             a1 = mem64[stack + frame.l1]
@@ -39581,20 +39791,20 @@ init_builtin_intl:
             end
         // @loc builtin_intl.hydro:5512
             a0 := r_s0
-            a1 := r_s3
+            a1 := r_s2
             invoke core.gc_root_push_obj
         // @loc builtin_intl.hydro:5513
-            t0 := r_s3
-            mem64[r_s2 + 584] = t0
+            t0 := r_s2
+            mem64[r_s3 + 584] = t0
         // @loc builtin_intl.hydro:5514
             a0 := r_s0
-            a1 := r_s3
+            a1 := r_s2
             addr.near @t0, _hstr_31140
             a2 := t0
             invoke _set_to_string_tag
         // @loc builtin_intl.hydro:5515
             a0 := r_s0
-            a1 := r_s3
+            a1 := r_s2
             addr.near @t0, _hstr_31146
             a2 := t0
             a3 = 900
@@ -39609,7 +39819,7 @@ init_builtin_intl:
             invoke _add_method
         // @loc builtin_intl.hydro:5516
             a0 := r_s0
-            a1 := r_s3
+            a1 := r_s2
             addr.near @t0, _hstr_31154
             a2 := t0
             a3 = 901
@@ -39629,7 +39839,7 @@ init_builtin_intl:
             mem64[stack + frame.e1] = t0
             addr.near @t0, _hstr_31164
             mem64[stack + frame.e2] = t0
-            a0 := r_s3
+            a0 := r_s2
             invoke core.val_from_obj
             t0 := r0
             mem64[stack + frame.e3] = t0
@@ -39660,7 +39870,7 @@ init_builtin_intl:
             invoke core.gc_root_push_obj
         // @loc builtin_intl.hydro:5522
             t0 := r_s1
-            mem64[r_s2 + 592] = t0
+            mem64[r_s3 + 592] = t0
         // @loc builtin_intl.hydro:5523
             a0 := r_s0
             a1 := r_s1
@@ -40083,7 +40293,7 @@ init_builtin_intl:
         // @loc builtin_intl.hydro:5551
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 := r_s2
             mem64[stack + frame.e1] = t0
             addr.near @t0, _hstr_31416
             mem64[stack + frame.e2] = t0
@@ -40118,7 +40328,7 @@ init_builtin_intl:
             invoke core.gc_root_push_obj
         // @loc builtin_intl.hydro:5556
             t0 = mem64[stack + frame.l7]
-            mem64[r_s2 + 600] = t0
+            mem64[r_s3 + 600] = t0
         // @loc builtin_intl.hydro:5557
             a0 := r_s0
             a1 = mem64[stack + frame.l7]
@@ -40179,7 +40389,7 @@ init_builtin_intl:
             invoke core.gc_root_push_obj
         // @loc builtin_intl.hydro:5563
             t0 = mem64[stack + frame.l8]
-            mem64[r_s2 + 696] = t0
+            mem64[r_s3 + 696] = t0
         // @loc builtin_intl.hydro:5564
             t0 := r_s0
             mem64[stack + frame.e0] = t0
@@ -40248,7 +40458,7 @@ init_builtin_intl:
         // @loc builtin_intl.hydro:5567
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 := r_s2
             mem64[stack + frame.e1] = t0
             addr.near @t0, _hstr_31520
             mem64[stack + frame.e2] = t0
@@ -40283,7 +40493,7 @@ init_builtin_intl:
             invoke core.gc_root_push_obj
         // @loc builtin_intl.hydro:5572
             t0 := r_s4
-            mem64[r_s2 + 608] = t0
+            mem64[r_s3 + 608] = t0
         // @loc builtin_intl.hydro:5573
             a0 := r_s0
             a1 := r_s4
@@ -40424,7 +40634,7 @@ init_builtin_intl:
         // @loc builtin_intl.hydro:5583
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 := r_s2
             mem64[stack + frame.e1] = t0
             addr.near @t0, _hstr_31628
             mem64[stack + frame.e2] = t0
@@ -40459,7 +40669,7 @@ init_builtin_intl:
             invoke core.gc_root_push_obj
         // @loc builtin_intl.hydro:5588
             t0 = mem64[stack + frame.l11]
-            mem64[r_s2 + 616] = t0
+            mem64[r_s3 + 616] = t0
         // @loc builtin_intl.hydro:5589
             a0 := r_s0
             a1 = mem64[stack + frame.l11]
@@ -40509,7 +40719,7 @@ init_builtin_intl:
             invoke core.gc_root_push_obj
         // @loc builtin_intl.hydro:5595
             t0 = mem64[stack + frame.l12]
-            mem64[r_s2 + 624] = t0
+            mem64[r_s3 + 624] = t0
         // @loc builtin_intl.hydro:5596
             a0 := r_s0
             a1 = mem64[stack + frame.l12]
@@ -40597,7 +40807,7 @@ init_builtin_intl:
             invoke core.gc_root_push_obj
         // @loc builtin_intl.hydro:5605
             t0 = mem64[stack + frame.l14]
-            mem64[r_s2 + 632] = t0
+            mem64[r_s3 + 632] = t0
         // @loc builtin_intl.hydro:5606
             a0 := r_s0
             a1 = mem64[stack + frame.l14]
@@ -40708,7 +40918,7 @@ init_builtin_intl:
         // @loc builtin_intl.hydro:5614
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 := r_s2
             mem64[stack + frame.e1] = t0
             addr.near @t0, _hstr_31828
             mem64[stack + frame.e2] = t0
@@ -40743,7 +40953,7 @@ init_builtin_intl:
             invoke core.gc_root_push_obj
         // @loc builtin_intl.hydro:5619
             t0 = mem64[stack + frame.l16]
-            mem64[r_s2 + 640] = t0
+            mem64[r_s3 + 640] = t0
         // @loc builtin_intl.hydro:5620
             a0 := r_s0
             a1 = mem64[stack + frame.l16]
@@ -40869,7 +41079,7 @@ init_builtin_intl:
         // @loc builtin_intl.hydro:5629
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 := r_s2
             mem64[stack + frame.e1] = t0
             addr.near @t0, _hstr_31928
             mem64[stack + frame.e2] = t0
@@ -40893,339 +41103,9 @@ init_builtin_intl:
             t0 := r0
         // @loc builtin_intl.hydro:5632
             a0 := r_s0
-            t0 = mem64[r_s0 + 264]
-            a1 := t0
-            invoke obj.obj_new
-            t0 := r0
-            mem64[stack + frame.l18] = t0
-        // @loc builtin_intl.hydro:5633
-            a0 := r_s0
-            a1 = mem64[stack + frame.l18]
-            invoke core.gc_root_push_obj
-        // @loc builtin_intl.hydro:5634
-            t0 = mem64[stack + frame.l18]
-            mem64[r_s2 + 648] = t0
-        // @loc builtin_intl.hydro:5635
-            a0 := r_s0
-            a1 = mem64[stack + frame.l18]
-            addr.near @t0, _hstr_31957
-            a2 := t0
-            invoke _set_to_string_tag
-        // @loc builtin_intl.hydro:5636
-            a0 := r_s0
-            a1 = mem64[stack + frame.l18]
-            addr.near @t0, _hstr_31963
-            a2 := t0
-            addr.near @t0, _hstr_31964
-            a3 := t0
-            t0 = 949
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke _add_intl_getter
-        // @loc builtin_intl.hydro:5637
-            a0 := r_s0
-            a1 = mem64[stack + frame.l18]
-            addr.near @t0, _hstr_31971
-            a2 := t0
-            a3 = 948
-            t0 = 0
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke _add_method
-        // @loc builtin_intl.hydro:5639
-            a0 := r_s0
-            a1 = 946
-            addr.near @t0, _hstr_31980
-            a2 := t0
-            a3 = 0
-            t0 = 1
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke obj.fn_new_native
-            t0 := r0
-            mem64[stack + frame.l19] = t0
-        // @loc builtin_intl.hydro:5640
-            a0 := r_s0
-            a1 = mem64[stack + frame.l19]
-            invoke core.gc_root_push_obj
-        // @loc builtin_intl.hydro:5641
-            t0 = mem64[stack + frame.l19]
-            mem64[r_s2 + 704] = t0
-        // @loc builtin_intl.hydro:5642
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l19]
-            mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_31999
-            mem64[stack + frame.e2] = t0
-            a0 = mem64[stack + frame.l18]
-            invoke core.val_from_obj
-            t0 := r0
-            mem64[stack + frame.e3] = t0
-            t0 = 0
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            a0 = mem64[stack + frame.e0]
-            a1 = mem64[stack + frame.e1]
-            a2 = mem64[stack + frame.e2]
-            a3 = mem64[stack + frame.e3]
-            invoke obj.obj_define_cstr
-            t0 := r0
-        // @loc builtin_intl.hydro:5643
-            a0 := r_s0
-            a1 = mem64[stack + frame.l19]
-            addr.near @t0, _hstr_32010
-            a2 := t0
-            a3 = 947
-            t0 = 1
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke _add_method
-        // @loc builtin_intl.hydro:5644
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l18]
-            mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_32019
-            mem64[stack + frame.e2] = t0
-            a0 = mem64[stack + frame.l19]
-            invoke core.val_from_obj
-            t0 := r0
-            mem64[stack + frame.e3] = t0
-            t0 = 5
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            a0 = mem64[stack + frame.e0]
-            a1 = mem64[stack + frame.e1]
-            a2 = mem64[stack + frame.e2]
-            a3 = mem64[stack + frame.e3]
-            invoke obj.obj_define_cstr
-            t0 := r0
-        // @loc builtin_intl.hydro:5645
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
-            t0 := r_s3
-            mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_32032
-            mem64[stack + frame.e2] = t0
-            a0 = mem64[stack + frame.l19]
-            invoke core.val_from_obj
-            t0 := r0
-            mem64[stack + frame.e3] = t0
-            t0 = 5
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            a0 = mem64[stack + frame.e0]
-            a1 = mem64[stack + frame.e1]
-            a2 = mem64[stack + frame.e2]
-            a3 = mem64[stack + frame.e3]
-            invoke obj.obj_define_cstr
-            t0 := r0
-        // @loc builtin_intl.hydro:5647
-            a0 := r_s0
-            t0 = mem64[r_s0 + 264]
-            a1 := t0
-            invoke obj.obj_new
-            t0 := r0
-            mem64[stack + frame.l20] = t0
-        // @loc builtin_intl.hydro:5648
-            a0 := r_s0
-            a1 = mem64[stack + frame.l20]
-            invoke core.gc_root_push_obj
-        // @loc builtin_intl.hydro:5649
-            t0 = mem64[stack + frame.l20]
-            mem64[r_s2 + 656] = t0
-        // @loc builtin_intl.hydro:5650
-            a0 := r_s0
-            a1 = mem64[stack + frame.l20]
-            addr.near @t0, _hstr_32061
-            a2 := t0
-            invoke _set_to_string_tag
-        // @loc builtin_intl.hydro:5651
-            a0 := r_s0
-            a1 = mem64[stack + frame.l20]
-            addr.near @t0, _hstr_32067
-            a2 := t0
-            addr.near @t0, _hstr_32068
-            a3 := t0
-            t0 = 954
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke _add_intl_getter
-        // @loc builtin_intl.hydro:5652
-            a0 := r_s0
-            a1 = mem64[stack + frame.l20]
-            addr.near @t0, _hstr_32075
-            a2 := t0
-            a3 = 953
-            t0 = 0
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke _add_method
-        // @loc builtin_intl.hydro:5654
-            a0 := r_s0
-            a1 = 951
-            addr.near @t0, _hstr_32084
-            a2 := t0
-            a3 = 0
-            t0 = 1
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke obj.fn_new_native
-            t0 := r0
-            mem64[stack + frame.l21] = t0
-        // @loc builtin_intl.hydro:5655
-            a0 := r_s0
-            a1 = mem64[stack + frame.l21]
-            invoke core.gc_root_push_obj
-        // @loc builtin_intl.hydro:5656
-            t0 = mem64[stack + frame.l21]
-            mem64[r_s2 + 712] = t0
-        // @loc builtin_intl.hydro:5657
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l21]
-            mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_32103
-            mem64[stack + frame.e2] = t0
-            a0 = mem64[stack + frame.l20]
-            invoke core.val_from_obj
-            t0 := r0
-            mem64[stack + frame.e3] = t0
-            t0 = 0
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            a0 = mem64[stack + frame.e0]
-            a1 = mem64[stack + frame.e1]
-            a2 = mem64[stack + frame.e2]
-            a3 = mem64[stack + frame.e3]
-            invoke obj.obj_define_cstr
-            t0 := r0
-        // @loc builtin_intl.hydro:5658
-            a0 := r_s0
-            a1 = mem64[stack + frame.l21]
-            addr.near @t0, _hstr_32114
-            a2 := t0
-            a3 = 952
-            t0 = 1
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke _add_method
-        // @loc builtin_intl.hydro:5659
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l20]
-            mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_32123
-            mem64[stack + frame.e2] = t0
-            a0 = mem64[stack + frame.l21]
-            invoke core.val_from_obj
-            t0 := r0
-            mem64[stack + frame.e3] = t0
-            t0 = 5
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            a0 = mem64[stack + frame.e0]
-            a1 = mem64[stack + frame.e1]
-            a2 = mem64[stack + frame.e2]
-            a3 = mem64[stack + frame.e3]
-            invoke obj.obj_define_cstr
-            t0 := r0
-        // @loc builtin_intl.hydro:5660
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
-            t0 := r_s3
-            mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_32136
-            mem64[stack + frame.e2] = t0
-            a0 = mem64[stack + frame.l21]
-            invoke core.val_from_obj
-            t0 := r0
-            mem64[stack + frame.e3] = t0
-            t0 = 5
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            a0 = mem64[stack + frame.e0]
-            a1 = mem64[stack + frame.e1]
-            a2 = mem64[stack + frame.e2]
-            a3 = mem64[stack + frame.e3]
-            invoke obj.obj_define_cstr
-            t0 := r0
-        // @loc builtin_intl.hydro:5663
-            a0 := r_s0
             t0 = mem64[r_s0 + 288]
             a1 := t0
-            addr.near @t0, _hstr_32149
+            addr.near @t0, _hstr_31941
             a2 := t0
             a3 = 956
             t0 = 1
@@ -41237,11 +41117,11 @@ init_builtin_intl:
                 mov x4, @t0
             end
             invoke _add_method
-        // @loc builtin_intl.hydro:5664
+        // @loc builtin_intl.hydro:5633
             a0 := r_s0
             t0 = mem64[r_s0 + 288]
             a1 := t0
-            addr.near @t0, _hstr_32158
+            addr.near @t0, _hstr_31950
             a2 := t0
             a3 = 957
             t0 = 0
@@ -41253,11 +41133,11 @@ init_builtin_intl:
                 mov x4, @t0
             end
             invoke _add_method
-        // @loc builtin_intl.hydro:5665
+        // @loc builtin_intl.hydro:5634
             a0 := r_s0
             t0 = mem64[r_s0 + 288]
             a1 := t0
-            addr.near @t0, _hstr_32167
+            addr.near @t0, _hstr_31959
             a2 := t0
             a3 = 958
             t0 = 0
@@ -41269,10 +41149,684 @@ init_builtin_intl:
                 mov x4, @t0
             end
             invoke _add_method
-        // @loc builtin_intl.hydro:5667
+        // @loc builtin_intl.hydro:5636
             a0 := r_s0
             a1 = mem64[stack + frame.l1]
             invoke core.gc_root_restore
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_tbl_list_find tid u32 builtin_intl.hydro 5640 1 0 0 4 7
+// @hydro-local intl_tbl_list_find key const*u8 builtin_intl.hydro 5640 1 1 0 8 7
+// @hydro-local intl_tbl_list_find klen u32 builtin_intl.hydro 5640 1 2 0 4 7
+// @loc builtin_intl.hydro:5640
+align 4
+intl_tbl_list_find:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            r_s0 := a0
+            r_s0:32 := r_s0:32
+            r_s1 := a1
+            r_s2 := a2
+            r_s2:32 := r_s2:32
+        // @loc builtin_intl.hydro:5641
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            invoke _tbl_list_find
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_tbl_map_find tid u32 builtin_intl.hydro 5644 1 0 0 4 7
+// @hydro-local intl_tbl_map_find key const*u8 builtin_intl.hydro 5644 1 1 0 8 7
+// @hydro-local intl_tbl_map_find klen u32 builtin_intl.hydro 5644 1 2 0 4 7
+// @hydro-local intl_tbl_map_find p const*u8 builtin_intl.hydro 5645 1 3 0 8 6
+// @hydro-local intl_tbl_map_find n u32 builtin_intl.hydro 5645 1 4 0 4 6
+// @loc builtin_intl.hydro:5644
+align 4
+intl_tbl_map_find:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
+            r_s0 := a0
+            r_s0:32 := r_s0:32
+            r_s1 := a1
+            r_s2 := a2
+            r_s2:32 := r_s2:32
+        // @loc builtin_intl.hydro:5645
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            invoke _tbl_map_find
+            r_s3 := r0
+            t0 := r1
+            t0:32 := t0:32
+            r_s4 := t0
+        // @loc builtin_intl.hydro:5646
+            t0 := r_s3
+            mem64[stack + frame.e0] = t0
+            t0 := r_s4
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_slots_new vm *core.VmState builtin_intl.hydro 5649 1 0 0 8 7
+// @hydro-local intl_slots_new count u32 builtin_intl.hydro 5649 1 1 0 4 7
+// @loc builtin_intl.hydro:5649
+align 4
+intl_slots_new:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1
+        frame save abi.lr, abi.s0, abi.s1, align 16
+            r_s0 := a0
+            r_s1 := a1
+            r_s1:32 := r_s1:32
+        // @loc builtin_intl.hydro:5650
+            a0 := r_s0
+            a1 := r_s1
+            invoke _slots_new
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_slot_get inst *core.JsObject builtin_intl.hydro 5653 1 0 0 8 7
+// @hydro-local intl_slot_get idx u32 builtin_intl.hydro 5653 1 1 0 4 7
+// @loc builtin_intl.hydro:5653
+align 4
+intl_slot_get:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1
+        frame save abi.lr, abi.s0, abi.s1, align 16
+            r_s0 := a0
+            r_s1 := a1
+            r_s1:32 := r_s1:32
+        // @loc builtin_intl.hydro:5654
+            a0 := r_s0
+            a1 := r_s1
+            invoke _slot_get
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_slot_set inst *core.JsObject builtin_intl.hydro 5657 1 0 0 8 7
+// @hydro-local intl_slot_set idx u32 builtin_intl.hydro 5657 1 1 0 4 7
+// @hydro-local intl_slot_set v u64 builtin_intl.hydro 5657 1 2 0 8 7
+// @loc builtin_intl.hydro:5657
+align 4
+intl_slot_set:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            r_s0 := a0
+            r_s1 := a1
+            r_s1:32 := r_s1:32
+            r_s2 := a2
+        // @loc builtin_intl.hydro:5658
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            invoke _slot_set
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_add_method vm *core.VmState builtin_intl.hydro 5661 1 0 0 8 7
+// @hydro-local intl_add_method target *core.JsObject builtin_intl.hydro 5661 1 1 0 8 7
+// @hydro-local intl_add_method name const*u8 builtin_intl.hydro 5661 1 2 0 8 7
+// @hydro-local intl_add_method nid u32 builtin_intl.hydro 5661 1 3 0 4 7
+// @hydro-local intl_add_method arity i32 builtin_intl.hydro 5661 1 4 0 4 7
+// @loc builtin_intl.hydro:5661
+align 4
+intl_add_method:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, outargs 48, align 16
+            t0 = sext32(t0)
+            r_s4 := t0
+            r_s0 := a0
+            r_s1 := a1
+            r_s2 := a2
+            r_s3 := a3
+            r_s3:32 := r_s3:32
+        // @loc builtin_intl.hydro:5662
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            a3 := r_s3
+            t0 := r_s4
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke _add_method
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_add_getter vm *core.VmState builtin_intl.hydro 5665 1 0 0 8 7
+// @hydro-local intl_add_getter target *core.JsObject builtin_intl.hydro 5665 1 1 0 8 7
+// @hydro-local intl_add_getter prop_name const*u8 builtin_intl.hydro 5665 1 2 0 8 7
+// @hydro-local intl_add_getter fn_name const*u8 builtin_intl.hydro 5665 1 3 0 8 7
+// @hydro-local intl_add_getter get_nid u32 builtin_intl.hydro 5665 1 4 0 4 7
+// @loc builtin_intl.hydro:5665
+align 4
+intl_add_getter:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, outargs 48, align 16
+            t0:32 := t0:32
+            r_s4 := t0
+            r_s0 := a0
+            r_s1 := a1
+            r_s2 := a2
+            r_s3 := a3
+        // @loc builtin_intl.hydro:5666
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            a3 := r_s3
+            t0 := r_s4
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke _add_intl_getter
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_set_to_string_tag vm *core.VmState builtin_intl.hydro 5669 1 0 0 8 7
+// @hydro-local intl_set_to_string_tag target *core.JsObject builtin_intl.hydro 5669 1 1 0 8 7
+// @hydro-local intl_set_to_string_tag tag_cstr const*u8 builtin_intl.hydro 5669 1 2 0 8 7
+// @loc builtin_intl.hydro:5669
+align 4
+intl_set_to_string_tag:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            r_s0 := a0
+            r_s1 := a1
+            r_s2 := a2
+        // @loc builtin_intl.hydro:5670
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            invoke _set_to_string_tag
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_unwrap_receiver vm *core.VmState builtin_intl.hydro 5673 1 0 0 8 7
+// @hydro-local intl_unwrap_receiver this_val u64 builtin_intl.hydro 5673 1 1 0 8 7
+// @hydro-local intl_unwrap_receiver cls_id u32 builtin_intl.hydro 5673 1 2 0 4 7
+// @hydro-local intl_unwrap_receiver ctor_o *core.JsObject builtin_intl.hydro 5673 1 3 0 8 7
+// @loc builtin_intl.hydro:5673
+align 4
+intl_unwrap_receiver:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+            r_s0 := a0
+            r_s1 := a1
+            r_s2 := a2
+            r_s2:32 := r_s2:32
+            r_s3 := a3
+        // @loc builtin_intl.hydro:5674
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            a3 := r_s3
+            invoke _unwrap_intl_receiver
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_maybe_attach_fallback vm *core.VmState builtin_intl.hydro 5677 1 0 0 8 7
+// @hydro-local intl_maybe_attach_fallback inst *core.JsObject builtin_intl.hydro 5677 1 1 0 8 7
+// @hydro-local intl_maybe_attach_fallback this_val u64 builtin_intl.hydro 5677 1 2 0 8 7
+// @hydro-local intl_maybe_attach_fallback is_ctor bool builtin_intl.hydro 5677 1 3 0 1 7
+// @hydro-local intl_maybe_attach_fallback proto_target *core.JsObject builtin_intl.hydro 5677 1 4 0 8 7
+// @loc builtin_intl.hydro:5677
+align 4
+intl_maybe_attach_fallback:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, outargs 48, align 16
+            r_s4 := t0
+            r_s0 := a0
+            r_s1 := a1
+            r_s2 := a2
+            r_s3 := a3
+        // @loc builtin_intl.hydro:5678
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            a3 := r_s3
+            t0 := r_s4
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke _maybe_attach_fallback
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_coerce_options_to_object vm *core.VmState builtin_intl.hydro 5681 1 0 0 8 7
+// @hydro-local intl_coerce_options_to_object opts_val u64 builtin_intl.hydro 5681 1 1 0 8 7
+// @loc builtin_intl.hydro:5681
+align 4
+intl_coerce_options_to_object:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1
+        frame save abi.lr, abi.s0, abi.s1, align 16
+            r_s0 := a0
+            r_s1 := a1
+        // @loc builtin_intl.hydro:5682
+            a0 := r_s0
+            a1 := r_s1
+            invoke _coerce_options_to_object
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_get_string_option vm *core.VmState builtin_intl.hydro 5685 1 0 0 8 7
+// @hydro-local intl_get_string_option opts *core.JsObject builtin_intl.hydro 5685 1 1 0 8 7
+// @hydro-local intl_get_string_option prop const*u8 builtin_intl.hydro 5685 1 2 0 8 7
+// @hydro-local intl_get_string_option allowed const*u8 builtin_intl.hydro 5685 1 3 0 8 7
+// @hydro-local intl_get_string_option fallback const*u8 builtin_intl.hydro 5685 1 4 0 8 7
+// @loc builtin_intl.hydro:5685
+align 4
+intl_get_string_option:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, outargs 48, align 16
+            r_s4 := t0
+            r_s0 := a0
+            r_s1 := a1
+            r_s2 := a2
+            r_s3 := a3
+        // @loc builtin_intl.hydro:5686
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            a3 := r_s3
+            t0 := r_s4
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke _get_string_option
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_get_bool_option vm *core.VmState builtin_intl.hydro 5689 1 0 0 8 7
+// @hydro-local intl_get_bool_option opts *core.JsObject builtin_intl.hydro 5689 1 1 0 8 7
+// @hydro-local intl_get_bool_option prop const*u8 builtin_intl.hydro 5689 1 2 0 8 7
+// @hydro-local intl_get_bool_option fallback bool builtin_intl.hydro 5689 1 3 0 1 7
+// @hydro-local intl_get_bool_option v bool builtin_intl.hydro 5690 1 4 0 1 6
+// @hydro-local intl_get_bool_option p bool builtin_intl.hydro 5690 0 0 0 1 2
+// @loc builtin_intl.hydro:5689
+align 4
+intl_get_bool_option:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, e0: u64), align 16
+            r_s0 := a0
+            r_s1 := a1
+            r_s2 := a2
+            r_s3 := a3
+        // @loc builtin_intl.hydro:5690
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            a3 := r_s3
+            invoke _get_bool_option
+            r_s4 := r0
+            mem64[stack + frame.l5] = r1
+        // @loc builtin_intl.hydro:5691
+            t0 := r_s4
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l5]
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_get_number_option vm *core.VmState builtin_intl.hydro 5694 1 0 0 8 7
+// @hydro-local intl_get_number_option opts *core.JsObject builtin_intl.hydro 5694 1 1 0 8 7
+// @hydro-local intl_get_number_option prop const*u8 builtin_intl.hydro 5694 1 2 0 8 7
+// @hydro-local intl_get_number_option min_v i32 builtin_intl.hydro 5694 1 3 0 4 7
+// @hydro-local intl_get_number_option max_v i32 builtin_intl.hydro 5694 1 4 0 4 7
+// @hydro-local intl_get_number_option fallback i32 builtin_intl.hydro 5694 0 0 0 4 3
+// @loc builtin_intl.hydro:5694
+align 4
+intl_get_number_option:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+            mov @t1, [rsp + 48]
+        elseif_arch x86_64
+            mov @t0, r8
+            mov @t1, r9
+        elseif_arch aarch64
+            mov @t0, x4
+            mov @t1, x5
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64), outargs 48, align 16
+            t0 = sext32(t0)
+            r_s4 := t0
+            t0 := t1
+            t0 = sext32(t0)
+            mem64[stack + frame.l5] = t0
+            r_s0 := a0
+            r_s1 := a1
+            r_s2 := a2
+            r_s3 := a3
+            r_s3 = sext32(r_s3)
+        // @loc builtin_intl.hydro:5695
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            a3 := r_s3
+            t0 := r_s4
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            t0 = mem64[stack + frame.l5]
+            if_abi win64_x64
+                mov [rsp + 40], @t0
+            elseif_arch x86_64
+                mov r9, @t0
+            elseif_arch aarch64
+                mov x5, @t0
+            end
+            invoke _get_number_option
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_canonicalize_locale_list vm *core.VmState builtin_intl.hydro 5698 1 0 0 8 7
+// @hydro-local intl_canonicalize_locale_list locales_val u64 builtin_intl.hydro 5698 1 1 0 8 7
+// @loc builtin_intl.hydro:5698
+align 4
+intl_canonicalize_locale_list:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1
+        frame save abi.lr, abi.s0, abi.s1, align 16
+            r_s0 := a0
+            r_s1 := a1
+        // @loc builtin_intl.hydro:5699
+            a0 := r_s0
+            a1 := r_s1
+            invoke _canonicalize_locale_list
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_supported_locales vm *core.VmState builtin_intl.hydro 5702 1 0 0 8 7
+// @hydro-local intl_supported_locales locales_val u64 builtin_intl.hydro 5702 1 1 0 8 7
+// @hydro-local intl_supported_locales opts_val u64 builtin_intl.hydro 5702 1 2 0 8 7
+// @loc builtin_intl.hydro:5702
+align 4
+intl_supported_locales:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            r_s0 := a0
+            r_s1 := a1
+            r_s2 := a2
+        // @loc builtin_intl.hydro:5703
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            invoke _supported_locales
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_extract_uext tag const*u8 builtin_intl.hydro 5706 1 0 0 8 7
+// @hydro-local intl_extract_uext tlen u32 builtin_intl.hydro 5706 1 1 0 4 7
+// @hydro-local intl_extract_uext k0 u8 builtin_intl.hydro 5706 1 2 0 1 7
+// @hydro-local intl_extract_uext k1 u8 builtin_intl.hydro 5706 1 3 0 1 7
+// @hydro-local intl_extract_uext dst *u8 builtin_intl.hydro 5706 1 4 0 8 7
+// @hydro-local intl_extract_uext cap u32 builtin_intl.hydro 5706 0 0 0 4 3
+// @hydro-local intl_extract_uext n u32 builtin_intl.hydro 5707 0 0 8 4 2
+// @hydro-local intl_extract_uext f bool builtin_intl.hydro 5707 0 0 16 1 2
+// @loc builtin_intl.hydro:5706
+align 4
+intl_extract_uext:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+            mov @t1, [rsp + 48]
+        elseif_arch x86_64
+            mov @t0, r8
+            mov @t1, r9
+        elseif_arch aarch64
+            mov @t0, x4
+            mov @t1, x5
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l6: u64, l7: u64, e0: u64), outargs 48, align 16
+            r_s4 := t0
+            t0 := t1
+            t0:32 := t0:32
+            mem64[stack + frame.l5] = t0
+            r_s0 := a0
+            r_s1 := a1
+            r_s1:32 := r_s1:32
+            r_s2 := a2
+            r_s2 = zext8(r_s2)
+            r_s3 := a3
+            r_s3 = zext8(r_s3)
+        // @loc builtin_intl.hydro:5707
+            a0 := r_s0
+            a1 := r_s1
+            a2 := r_s2
+            a3 := r_s3
+            t0 := r_s4
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            t0 = mem64[stack + frame.l5]
+            if_abi win64_x64
+                mov [rsp + 40], @t0
+            elseif_arch x86_64
+                mov r9, @t0
+            elseif_arch aarch64
+                mov x5, @t0
+            end
+            invoke _extract_uext
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l6] = t0
+            mem64[stack + frame.l7] = r1
+        // @loc builtin_intl.hydro:5708
+            t0 = mem64[stack + frame.l6]
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l7]
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_resolve_locale_simple vm *core.VmState builtin_intl.hydro 5711 1 0 0 8 7
+// @hydro-local intl_resolve_locale_simple req *core.JsObject builtin_intl.hydro 5711 1 1 0 8 7
+// @hydro-local intl_resolve_locale_simple a *core.JsString builtin_intl.hydro 5712 1 2 0 8 6
+// @hydro-local intl_resolve_locale_simple b *core.JsString builtin_intl.hydro 5712 1 3 0 8 6
+// @loc builtin_intl.hydro:5711
+align 4
+intl_resolve_locale_simple:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
+            r_s0 := a0
+            r_s1 := a1
+        // @loc builtin_intl.hydro:5712
+            a0 := r_s0
+            a1 := r_s1
+            invoke _resolve_locale_simple
+            r_s2 := r0
+            r_s3 := r1
+        // @loc builtin_intl.hydro:5713
+            t0 := r_s2
+            mem64[stack + frame.e0] = t0
+            t0 := r_s3
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local intl_is_valid_uext_type p const*u8 builtin_intl.hydro 5716 1 0 0 8 7
+// @hydro-local intl_is_valid_uext_type n u32 builtin_intl.hydro 5716 1 1 0 4 7
+// @loc builtin_intl.hydro:5716
+align 4
+intl_is_valid_uext_type:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1
+        frame save abi.lr, abi.s0, abi.s1, align 16
+            r_s0 := a0
+            r_s1 := a1
+            r_s1:32 := r_s1:32
+        // @loc builtin_intl.hydro:5717
+            a0 := r_s0
+            a1 := r_s1
+            invoke _is_valid_uext_type
         .ret:
         end
         ret
@@ -42467,58 +43021,22 @@ _hstr_31915:
     byte "constructor", 0
 _hstr_31928:
     byte "DisplayNames", 0
-_hstr_31957:
-    byte "Intl.NumberFormat", 0
-_hstr_31963:
-    byte "format", 0
-_hstr_31964:
-    byte "get format", 0
-_hstr_31971:
-    byte "resolvedOptions", 0
-_hstr_31980:
-    byte "NumberFormat", 0
-_hstr_31999:
-    byte "prototype", 0
-_hstr_32010:
-    byte "supportedLocalesOf", 0
-_hstr_32019:
-    byte "constructor", 0
-_hstr_32032:
-    byte "NumberFormat", 0
-_hstr_32061:
-    byte "Intl.DateTimeFormat", 0
-_hstr_32067:
-    byte "format", 0
-_hstr_32068:
-    byte "get format", 0
-_hstr_32075:
-    byte "resolvedOptions", 0
-_hstr_32084:
-    byte "DateTimeFormat", 0
-_hstr_32103:
-    byte "prototype", 0
-_hstr_32114:
-    byte "supportedLocalesOf", 0
-_hstr_32123:
-    byte "constructor", 0
-_hstr_32136:
-    byte "DateTimeFormat", 0
-_hstr_32149:
+_hstr_31941:
     byte "localeCompare", 0
-_hstr_32158:
+_hstr_31950:
     byte "toLocaleLowerCase", 0
-_hstr_32167:
+_hstr_31959:
     byte "toLocaleUpperCase", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=hydro path=builtin_intl.hydro ver=1.0.0 blake3=b041cd7a60cbc142f71086f8aca42629002f410cddc603a972e92f224837a52f
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=fe6cd24c92914e8cefab7143e66d5203cfbc26aad9286464ea7291aa59650291
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=945b2907871bfd071cd0c620ac58daf421af079792896517162f7ce47c9e037c
-// @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=a7da9e8f5cdcd51b18bbc3238abbd77a6eb4f251976dc4e2872669faf99f2770
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=4a04d692e5a5e7610df8023301829da7220f932797c5b90bb5f29df2467de65c
+// @hydro-input kind=hydro path=builtin_intl.hydro ver=1.0.0 blake3=759247aee894637160a0179c53e53671ea7a55a4c1bba63dccdbee533d38d4f6
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=c21d84455de1667da21abddc0fe5a41bd78bd916a9e49af10deaa9978e05562f
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=6e877f9a53c98a4d8ff4d902b0efdbd338c65a081bdc5cc1dc8ffc8b7d3456a8
+// @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=263566580e205a342d5b5b652ff6763c7f5a9f851884e0b65f0403f1b1e8b72d
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=8953090eeca58de532caf6ba97d9f93d52acf0d75f49bd6fd8c9d5d739950163
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=8c0b40408a6ae0298f7f3e6bed5ae1cdbf0110ff62684f4be995c2630d858771
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=d2e2726a1f9414c9676a9e3f698786b8a1e5b7e24651aecde15f0b0df528635c
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba

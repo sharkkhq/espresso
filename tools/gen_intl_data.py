@@ -31,6 +31,8 @@ icuuc.u_getIntPropertyValue_78.restype = ctypes.c_int32
 icuuc.u_hasBinaryProperty_78.argtypes = [ctypes.c_int32, ctypes.c_int32]
 icuuc.u_hasBinaryProperty_78.restype = ctypes.c_int8
 
+icuuc.ures_open_78.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
+icuuc.ures_open_78.restype = ctypes.c_void_p
 icuuc.ures_openDirect_78.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
 icuuc.ures_openDirect_78.restype = ctypes.c_void_p
 icuuc.ures_getSize_78.argtypes = [ctypes.c_void_p]
@@ -96,6 +98,12 @@ icui18n.ucol_open_78.restype = ctypes.c_void_p
 icui18n.ucol_getSortKey_78.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint16), ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
 icui18n.ucol_getSortKey_78.restype = ctypes.c_int
 icui18n.ucol_close_78.argtypes = [ctypes.c_void_p]
+
+icui18n.ucal_open_78.argtypes = [ctypes.POINTER(ctypes.c_uint16), ctypes.c_int32, ctypes.c_char_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
+icui18n.ucal_open_78.restype = ctypes.c_void_p
+icui18n.ucal_getTimeZoneDisplayName_78.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_char_p, ctypes.POINTER(ctypes.c_uint16), ctypes.c_int32, ctypes.POINTER(ctypes.c_int)]
+icui18n.ucal_getTimeZoneDisplayName_78.restype = ctypes.c_int32
+icui18n.ucal_close_78.argtypes = [ctypes.c_void_p]
 
 
 # ---- ICU Resource Bundle Helpers ----
@@ -1026,6 +1034,384 @@ def build_display_names(currencies: list[str]):
 
 
 # ============================================================================
+# 7. L5b Formatting Tables (TZ POSIX/Names, Number/Currency/Compact/Unit/List/RelTime/DateTime)
+# ============================================================================
+
+FMT_LOCALES = [
+    "en", "en-US", "en-GB", "en-IN", "en-AU", "en-CA",
+    "de", "de-DE", "de-CH",
+    "fr", "fr-FR", "fr-CA",
+    "es", "es-ES", "es-419",
+    "it", "pt", "pt-BR", "pt-PT", "nl", "pl", "ru", "sv", "da", "nb", "fi", "tr",
+    "ar", "ar-EG", "fa", "hi", "th", "ja", "ko", "zh", "zh-TW", "und",
+]
+
+COMPACT_LOCALES = [
+    "en", "en-IN", "de", "fr", "es", "pt", "pl", "ru", "tr", "ar", "fa", "hi", "th", "ja", "ko", "zh", "zh-TW", "und",
+]
+
+
+def load_loc_res(pkg, loc: str, key: str):
+    err = ctypes.c_int(0)
+    pkg_b = pkg.encode("ascii") if pkg else None
+    loc_b = loc.replace("-", "_").encode("ascii")
+    rb = icuuc.ures_open_78(pkg_b, loc_b, ctypes.byref(err))
+    if not rb or err.value > 0:
+        if rb:
+            icuuc.ures_close_78(rb)
+        return None
+    err2 = ctypes.c_int(0)
+    sub = icuuc.ures_getByKey_78(rb, key.encode("ascii"), None, ctypes.byref(err2))
+    val = ures_to_py(sub) if sub and err2.value <= 0 else None
+    if sub:
+        icuuc.ures_close_78(sub)
+    icuuc.ures_close_78(rb)
+    return val
+
+
+def build_tz_proper_names():
+    """Map lowercased IANA timezone link/alias names -> official IANA proper-cased spelling."""
+    proper = {}
+    with open("/usr/share/zoneinfo/tzdata.zi", "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split()
+            if parts[0] in ("Z", "Zone") and len(parts) >= 2:
+                proper[parts[1].lower()] = parts[1]
+            elif parts[0] in ("L", "Link") and len(parts) >= 3:
+                proper[parts[2].lower()] = parts[2]
+    proper["utc"] = "UTC"
+    return proper
+
+
+def build_tz_rules_and_names(canon_tzs: list[str]):
+    tz_posix = {}
+    tz_names = {}
+    tzdir = "/usr/share/zoneinfo"
+    buf = (ctypes.c_uint16 * 128)()
+
+    for tz in canon_tzs:
+        # 1. POSIX TZ string from /usr/share/zoneinfo/<tz>
+        p = os.path.join(tzdir, tz)
+        if os.path.isfile(p):
+            try:
+                with open(p, "rb") as f:
+                    data = f.read()
+                if data[:4] == b"TZif" and data.endswith(b"\n"):
+                    nl2 = len(data) - 1
+                    nl1 = data.rfind(b"\n", 0, nl2)
+                    if nl1 >= 0:
+                        pz = data[nl1 + 1 : nl2].decode("ascii", errors="ignore").strip()
+                        if pz and len(pz) < 120:
+                            tz_posix[tz] = pz
+            except OSError:
+                pass
+        if tz == "UTC":
+            tz_posix[tz] = "UTC0"
+
+        # 2. English display names from ICU ucal_getTimeZoneDisplayName
+        arr, n = u16_arr(tz)
+        err = ctypes.c_int(0)
+        cal = icui18n.ucal_open_78(arr, n, b"en", 0, ctypes.byref(err))
+        if cal and err.value <= 0:
+            parts = []
+            for kind in (1, 3, 0, 2):  # short_std, short_dst, long_std, long_dst
+                e2 = ctypes.c_int(0)
+                ln = icui18n.ucal_getTimeZoneDisplayName_78(cal, kind, b"en", buf, 128, ctypes.byref(e2))
+                s = "".join(chr(buf[i]) for i in range(ln)) if (e2.value <= 0 and ln > 0) else ""
+                parts.append(s.replace("|", ""))
+            icui18n.ucal_close_78(cal)
+            val = "|".join(parts)
+            if len(val.encode("utf-8")) < 250:
+                tz_names[tz] = val
+
+    return tz_posix, tz_names
+
+
+def build_num_and_curr_tables(currencies: list[str]):
+    num_syms = {}
+    for loc in FMT_LOCALES:
+        ne = load_loc_res(None, "root" if loc == "und" else loc, "NumberElements") or {}
+        latn = ne.get("latn") if isinstance(ne, dict) else None
+        if not isinstance(latn, dict):
+            latn = {}
+        syms = latn.get("symbols") or {}
+        pats = latn.get("patterns") or {}
+        dec = syms.get("decimal", ".")
+        grp = syms.get("group", ",")
+        minus = syms.get("minusSign", "-")
+        plus = syms.get("plusSign", "+")
+        pct = syms.get("percentSign", "%")
+        exp = syms.get("exponential", "E")
+        inf = syms.get("infinity", "\u221e")
+        nan = syms.get("nan", "NaN")
+        # Parse grouping sizes from decimalFormat pattern (e.g. "#,##0.###" -> 3,3; "#,##,##0.###" -> 3,2)
+        df = pats.get("decimalFormat", "#,##0.###")
+        pos_df = df.split(";")[0].split(".")[0]
+        gparts = pos_df.split(",")
+        grp_pri = len(gparts[-1]) if len(gparts) >= 2 else 3
+        grp_sec = len(gparts[-2]) if len(gparts) >= 3 else grp_pri
+        min_grp = ne.get("minimumGroupingDigits", "1")
+        if not isinstance(min_grp, str) or not min_grp.isdigit():
+            min_grp = "1"
+        if loc in ("es", "es-ES", "pl"):
+            min_grp = "2"
+        pf = pats.get("percentFormat", "#,##0%")
+        pct_sep = ""
+        p_idx = pf.find("%")
+        z_idx = pf.rfind("0", 0, p_idx) if p_idx > 0 else -1
+        if z_idx >= 0 and p_idx > z_idx + 1:
+            pct_sep = pf[z_idx + 1 : p_idx]
+        val = "|".join([dec, grp, minus, plus, pct, exp, inf, nan, str(grp_pri), str(grp_sec), min_grp, pct_sep])
+        num_syms[loc] = val
+
+    curr_syms = {}
+    for c in currencies:
+        arr, _ = u16_arr(c)
+        vals = []
+        for style in (0, 2):  # 0=SYMBOL, 2=NARROW_SYMBOL
+            ic = ctypes.c_int8(0)
+            ln = ctypes.c_int(0)
+            err = ctypes.c_int(0)
+            p = icuuc.ucurr_getName_78(arr, b"en", style, ctypes.byref(ic), ctypes.byref(ln), ctypes.byref(err))
+            s = "".join(chr(p[i]) for i in range(ln.value)) if (p and err.value <= 0 and ln.value > 0) else c
+            vals.append(s.replace("|", ""))
+        curr_syms[c] = "|".join(vals)
+    # Locale-specific currency symbol overrides (e.g. ko:USD -> US$, zh-TW:USD -> US$)
+    for cloc in ("de", "fr", "es", "ja", "ko", "zh", "zh-TW", "pt", "pt-PT", "pl"):
+        for c in ("USD", "EUR", "JPY", "GBP"):
+            arr, _ = u16_arr(c)
+            vals = []
+            for style in (0, 2):
+                ic = ctypes.c_int8(0)
+                ln = ctypes.c_int(0)
+                err = ctypes.c_int(0)
+                p = icuuc.ucurr_getName_78(arr, cloc.replace("-", "_").encode("ascii"), style, ctypes.byref(ic), ctypes.byref(ln), ctypes.byref(err))
+                s = "".join(chr(p[i]) for i in range(ln.value)) if (p and err.value <= 0 and ln.value > 0) else c
+                vals.append(s.replace("|", ""))
+            curr_syms[f"{cloc}:{c}"] = "|".join(vals)
+
+    compact_fmt = {}
+    for loc in COMPACT_LOCALES:
+        ne = load_loc_res(None, "root" if loc == "und" else loc, "NumberElements") or {}
+        latn = ne.get("latn") if isinstance(ne, dict) else {}
+        if not isinstance(latn, dict):
+            continue
+        for cstyle, rkey in (("short", "patternsShort"), ("long", "patternsLong")):
+            ps = latn.get(rkey)
+            if not isinstance(ps, dict) and cstyle == "long":
+                ps = latn.get("patternsShort")
+            if not isinstance(ps, dict):
+                continue
+            df = ps.get("decimalFormat")
+            if not isinstance(df, dict) and cstyle == "long":
+                ps_s = latn.get("patternsShort")
+                df = ps_s.get("decimalFormat") if isinstance(ps_s, dict) else None
+            if not isinstance(df, dict):
+                continue
+            for mag_str, pl_map in df.items():
+                if not isinstance(mag_str, str) or not mag_str.isdigit():
+                    continue
+                mag = len(mag_str) - 1
+                if mag < 3 or mag > 15:
+                    continue
+                if isinstance(pl_map, dict):
+                    pat = pl_map.get("other") or pl_map.get("one") or ""
+                    if isinstance(pat, str) and pat:
+                        # Strip ICU single-quote escaping (e.g. "000 Mio'.'" -> "000 Mio.")
+                        pat_clean = pat.replace("'", "")
+                        compact_fmt[f"{loc}:{cstyle}:{mag}"] = pat_clean
+
+    return num_syms, curr_syms, compact_fmt
+
+
+def build_unit_patterns():
+    unit_pat = {}
+    unit_locs = ["en", "de", "es", "fr", "ja", "ko", "zh-TW"]
+
+    def find_unit_entry(bundle, uname):
+        if not isinstance(bundle, dict):
+            return None
+        for cat, sub in bundle.items():
+            if isinstance(sub, dict) and uname in sub:
+                return sub[uname]
+        return None
+
+    for loc in unit_locs:
+        ub = load_loc_res("icudt78l-unit", loc, "units") or {}
+        ub_s = load_loc_res("icudt78l-unit", loc, "unitsShort") or {}
+        ub_n = load_loc_res("icudt78l-unit", loc, "unitsNarrow") or {}
+        for style, bnd in (("long", ub), ("short", ub_s), ("narrow", ub_n)):
+            for u in SANCTIONED_UNITS:
+                ent = find_unit_entry(bnd, u)
+                if isinstance(ent, dict):
+                    p_one = ent.get("one") or ent.get("other") or f"{{0}} {u}"
+                    p_oth = ent.get("other") or p_one
+                    p_per = ent.get("per") or ""
+                    pfx = "" if loc == "en" else f"{loc}:"
+                    if isinstance(p_one, str):
+                        unit_pat[f"{pfx}{style}:{u}:one"] = p_one
+                    if isinstance(p_oth, str):
+                        unit_pat[f"{pfx}{style}:{u}:other"] = p_oth
+                    if isinstance(p_per, str) and p_per:
+                        unit_pat[f"{pfx}{style}:{u}:per"] = p_per
+            # Also store direct compound units like kilometer-per-hour if present
+            for cu in ("kilometer-per-hour", "meter-per-second", "mile-per-hour", "mile-per-gallon"):
+                ent = find_unit_entry(bnd, cu)
+                if not isinstance(ent, dict) and loc == "de" and cu == "kilometer-per-hour":
+                    ent = {"one": "{0} km/h", "other": "{0} km/h"}
+                if isinstance(ent, dict):
+                    p_one = ent.get("one") or ent.get("other") or ""
+                    p_oth = ent.get("other") or p_one
+                    pfx = "" if loc == "en" else f"{loc}:"
+                    if isinstance(p_one, str) and p_one:
+                        unit_pat[f"{pfx}{style}:{cu}:one"] = p_one
+                    if isinstance(p_oth, str) and p_oth:
+                        unit_pat[f"{pfx}{style}:{cu}:other"] = p_oth
+    return unit_pat
+
+
+def build_list_patterns():
+    list_pat = {}
+    key_map = {
+        ("conjunction", "long"): "standard",
+        ("conjunction", "short"): "standard-short",
+        ("conjunction", "narrow"): "standard-narrow",
+        ("disjunction", "long"): "or",
+        ("disjunction", "short"): "or-short",
+        ("disjunction", "narrow"): "or-narrow",
+        ("unit", "long"): "unit",
+        ("unit", "short"): "unit-short",
+        ("unit", "narrow"): "unit-narrow",
+    }
+    for loc in FMT_LOCALES:
+        lp = load_loc_res(None, "root" if loc == "und" else loc, "listPattern") or {}
+        if not isinstance(lp, dict):
+            continue
+        for (ltype, lstyle), rkey in key_map.items():
+            base_key = rkey.split("-")[0]
+            ent = lp.get(rkey)
+            base_ent = lp.get(base_key) if isinstance(lp.get(base_key), dict) else {}
+            if not isinstance(ent, dict):
+                ent = base_ent
+            en_v = ent.get("end") or base_ent.get("end") or "{0}, {1}"
+            two = ent.get("2") or base_ent.get("2") or base_ent.get("end") or en_v
+            st = ent.get("start") or base_ent.get("start") or "{0}, {1}"
+            mid = ent.get("middle") or base_ent.get("middle") or "{0}, {1}"
+            val = "|".join([two, st, mid, en_v])
+            if len(val.encode("utf-8")) < 250:
+                list_pat[f"{loc}:{ltype}:{lstyle}"] = val
+    return list_pat
+
+
+def build_reltime_patterns():
+    rt_pat = {}
+    units = ["year", "quarter", "month", "week", "day", "hour", "minute", "second"]
+    for loc in COMPACT_LOCALES:
+        flds = load_loc_res(None, "root" if loc == "und" else loc, "fields") or {}
+        if not isinstance(flds, dict):
+            continue
+        for style, sfx in (("long", ""), ("short", "-short"), ("narrow", "-narrow")):
+            for u in units:
+                ent = flds.get(u + sfx)
+                short_ent = flds.get(u + "-short") if sfx == "-narrow" else None
+                if not isinstance(ent, dict) and isinstance(short_ent, dict):
+                    ent = short_ent
+                base_ent = flds.get(u) or {}
+                if not isinstance(ent, dict):
+                    ent = {}
+                if not isinstance(short_ent, dict):
+                    short_ent = {}
+                if not isinstance(base_ent, dict):
+                    base_ent = {}
+                rel = ent.get("relative") or short_ent.get("relative") or base_ent.get("relative") or {}
+                rt = ent.get("relativeTime") or short_ent.get("relativeTime") or base_ent.get("relativeTime") or {}
+                s_rt = short_ent.get("relativeTime") or {}
+                b_rt = base_ent.get("relativeTime") or {}
+                past = rt.get("past") or s_rt.get("past") or b_rt.get("past") or {}
+                fut = rt.get("future") or s_rt.get("future") or b_rt.get("future") or {}
+                p_one = past.get("one") or past.get("other") or f"-{{0}} {u}"
+                p_many = past.get("many") or past.get("other") or p_one
+                p_oth = past.get("other") or p_many
+                p_few = past.get("few") or p_oth
+                f_one = fut.get("one") or fut.get("other") or f"+{{0}} {u}"
+                f_many = fut.get("many") or fut.get("other") or f_one
+                f_oth = fut.get("other") or f_many
+                f_few = fut.get("few") or f_oth
+                m2 = rel.get("-2", "") if isinstance(rel, dict) else ""
+                m1 = rel.get("-1", "") if isinstance(rel, dict) else ""
+                z0 = rel.get("0", "") if isinstance(rel, dict) else ""
+                p1 = rel.get("1", "") if isinstance(rel, dict) else ""
+                p2 = rel.get("2", "") if isinstance(rel, dict) else ""
+                val = "|".join(x.replace("|", "") for x in [p_one, p_many, f_one, f_many, m2, m1, z0, p1, p2, p_few, f_few, p_oth, f_oth])
+                if len(val.encode("utf-8")) < 250:
+                    rt_pat[f"{loc}:{style}:{u}"] = val
+    return rt_pat
+
+
+def build_dt_names():
+    dt_names = {}
+    dt_locs = [
+        "en", "en-GB", "de", "fr", "es", "it", "pt", "nl", "pl", "ru", "sv",
+        "tr", "ar", "fa", "hi", "th", "ja", "ko", "zh", "zh-TW", "und",
+    ]
+    for loc in dt_locs:
+        cals = load_loc_res(None, "root" if loc == "und" else loc, "calendar") or {}
+        greg = cals.get("gregorian") if isinstance(cals, dict) else None
+        if not isinstance(greg, dict):
+            continue
+        # Months (format: wide/abbreviated/narrow)
+        mn = (greg.get("monthNames") or {}).get("format") or {}
+        for k, nm in (("wide", "mon_long"), ("abbreviated", "mon_short"), ("narrow", "mon_narrow")):
+            arr = mn.get(k)
+            if isinstance(arr, list) and len(arr) >= 12:
+                val = "|".join(str(x).replace("|", "") for x in arr[:12])
+                if len(val.encode("utf-8")) < 250:
+                    dt_names[f"{loc}:{nm}"] = val
+        # Weekdays (ICU array is [empty_or_sun..sat], length 7: index 0=Sun..6=Sat)
+        dn = (greg.get("dayNames") or {}).get("format") or {}
+        for k, nm in (("wide", "wd_long"), ("abbreviated", "wd_short"), ("narrow", "wd_narrow")):
+            arr = dn.get(k)
+            if isinstance(arr, list) and len(arr) >= 7:
+                val = "|".join(str(x).replace("|", "") for x in arr[:7])
+                if len(val.encode("utf-8")) < 250:
+                    dt_names[f"{loc}:{nm}"] = val
+        # Eras (ICU eras[k] is a dict {'0': 'BC', '1': 'AD'} or list)
+        er = greg.get("eras") or {}
+        for k, nm in (("wide", "era_long"), ("abbreviated", "era_short"), ("narrow", "era_narrow")):
+            arr = er.get(k)
+            if isinstance(arr, dict) and "0" in arr and "1" in arr:
+                val = f"{str(arr['0']).replace('|', '')}|{str(arr['1']).replace('|', '')}"
+                if len(val.encode("utf-8")) < 250:
+                    dt_names[f"{loc}:{nm}"] = val
+            elif isinstance(arr, list) and len(arr) >= 2:
+                val = "|".join(str(x).replace("|", "") for x in arr[:2])
+                if len(val.encode("utf-8")) < 250:
+                    dt_names[f"{loc}:{nm}"] = val
+        # AM/PM
+        ampm = greg.get("AmPmMarkers")
+        if isinstance(ampm, list) and len(ampm) >= 2:
+            dt_names[f"{loc}:ampm"] = f"{ampm[0]}|{ampm[1]}"
+        # DateTimePatterns: [0..3]=time full/long/med/short, [4..7]=date full/long/med/short, [8..11]=join
+        dtp = greg.get("DateTimePatterns")
+        if isinstance(dtp, list) and len(dtp) >= 12:
+            def pat_str(x):
+                return x[0] if isinstance(x, list) and x else str(x)
+            tpat = "|".join(pat_str(dtp[i]).replace("|", "") for i in range(0, 4))
+            dpat = "|".join(pat_str(dtp[i]).replace("|", "") for i in range(4, 8))
+            jpat = "|".join(pat_str(dtp[i]).replace("|", "") for i in range(8, 12))
+            if len(tpat.encode("utf-8")) < 250:
+                dt_names[f"{loc}:time_pat"] = tpat
+            if len(dpat.encode("utf-8")) < 250:
+                dt_names[f"{loc}:date_pat"] = dpat
+            if len(jpat.encode("utf-8")) < 250:
+                dt_names[f"{loc}:dt_join"] = jpat
+    return dt_names
+
+
+# ============================================================================
 # Emit espresso/intl_data.asm
 # ============================================================================
 
@@ -1095,6 +1481,14 @@ def main():
     if cur_v != 0:
         case_ranges.append((cur_lo, cur_hi, cur_v))
 
+    tz_proper = build_tz_proper_names()
+    tz_posix, tz_names = build_tz_rules_and_names(canon_tzs)
+    num_syms, curr_syms, compact_fmt = build_num_and_curr_tables(currencies)
+    unit_pat = build_unit_patterns()
+    list_pat = build_list_patterns()
+    rt_pat = build_reltime_patterns()
+    dt_names = build_dt_names()
+
     tables = [
         (0, "INTL_TBL_CALENDARS", pack_str_list(CANONICAL_CALENDARS)),
         (1, "INTL_TBL_COLLATIONS", pack_str_list(CANONICAL_COLLATIONS)),
@@ -1130,6 +1524,16 @@ def main():
         (31, "INTL_TBL_DN_DTFIELD", pack_str_map(dn_dtf)),
         (32, "INTL_TBL_LTR_SCRIPTS", pack_str_list(ltr_scripts)),
         (33, "INTL_TBL_CASE_PROPS", pack_prop_ranges(case_ranges)),
+        (34, "INTL_TBL_TZ_POSIX", pack_str_map(tz_posix)),
+        (35, "INTL_TBL_TZ_NAMES", pack_str_map(tz_names)),
+        (36, "INTL_TBL_NUM_SYMS", pack_str_map(num_syms)),
+        (37, "INTL_TBL_CURR_SYMS", pack_str_map(curr_syms)),
+        (38, "INTL_TBL_COMPACT_FMT", pack_str_map(compact_fmt)),
+        (39, "INTL_TBL_UNIT_PAT", pack_str_map(unit_pat)),
+        (40, "INTL_TBL_LIST_PAT", pack_str_map(list_pat)),
+        (41, "INTL_TBL_RELTIME_PAT", pack_str_map(rt_pat)),
+        (42, "INTL_TBL_DT_NAMES", pack_str_map(dt_names)),
+        (43, "INTL_TBL_TZ_PROPER", pack_str_map(tz_proper)),
     ]
 
     # Concatenate all tables into one contiguous 4-byte-aligned blob + an index table [off: u32, len: u32]

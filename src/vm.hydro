@@ -20,6 +20,7 @@ import "espresso/builtin_coll.asm" as bcoll
 import "espresso/builtin_bin.asm" as bbin
 import "espresso/builtin_web.asm" as bweb
 import "espresso/builtin_intl.asm" as bintl
+import "espresso/builtin_intl_fmt.asm" as bintlf
 import "std/mem.asm" as mem
 
 // ---- Completion Kinds ----
@@ -1083,6 +1084,8 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		return bweb.dispatch_builtin_web(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid >= 900 and nid < 1000 then
 		return bintl.dispatch_builtin_intl(vm, nid, this_val, argv, argc, is_ctor)
+	elseif nid >= 1000 and nid < 1100 then
+		return bintlf.dispatch_builtin_intl_fmt(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid == NAT_GEN_NEXT or nid == NAT_GEN_RETURN or nid == NAT_GEN_THROW then
 		local arg0 = core.VAL_UNDEFINED
 		if argc > 0 then arg0 = argv[0] end
@@ -8134,6 +8137,7 @@ function _vm_init_current_realm(vm: *core.VmState, install_web: bool)
 		bweb.init_builtin_web(vm)
 	end
 	bintl.init_builtin_intl(vm)
+	bintlf.init_builtin_intl_fmt(vm)
 
 	core.gc_root_restore(vm, mark)
 end
