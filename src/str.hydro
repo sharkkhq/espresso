@@ -23,6 +23,12 @@ export function str_empty(vm: *core.VmState): *core.JsString
 end
 
 export function str_from_char(vm: *core.VmState, cu: u16): *core.JsString
+	if cu < 128 then
+		local ts = vm.timer_st
+		if (ts as u64) ~= 0 and (ts.ascii_chars as u64) ~= 0 then
+			return ts.ascii_chars[cu as u64]
+		end
+	end
 	if cu <= 0xFF then
 		local b: u8 = cu as u8
 		return core.str_new_latin1(vm, &b as *const u8, 1)
@@ -63,7 +69,6 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 			core.gc_root_restore(vm, mark)
 			res.len = total as u32
 			res.data = buf
-			res.hash = core.hash_latin1(buf as *const u8, res.len)
 			return res
 		end
 		local buf = core.raw_alloc(vm, total)
@@ -81,7 +86,6 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 		end
 		res.len = total as u32
 		res.data = buf
-		res.hash = core.hash_latin1(buf as *const u8, res.len)
 		return res
 	end
 
@@ -114,7 +118,6 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 	end
 	res.len = total as u32
 	res.data = buf
-	res.hash = core.hash_utf16(dst as *const u16, res.len)
 	return res
 end
 
@@ -158,6 +161,41 @@ export function str_index_of(hay: *core.JsString, needle: *core.JsString, from: 
 		return -1
 	end
 	local limit = hay.len - needle.len
+	if (hay.gc.flags & core.STR_FLAG_UTF16) == 0 and (needle.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		local hp = hay.data
+		local np = needle.data
+		local nlen = needle.len as u64
+		local first_b = np[0]
+		local i = f as u64
+		local lim = limit as u64
+		if nlen == 1 then
+			while i <= lim do
+				if hp[i] == first_b then
+					return i as i32
+				end
+				i += 1
+			end
+			return -1
+		end
+		while i <= lim do
+			if hp[i] == first_b then
+				local ok = true
+				local j: u64 = 1
+				while j < nlen do
+					if hp[i + j] ~= np[j] then
+						ok = false
+						break
+					end
+					j += 1
+				end
+				if ok then
+					return i as i32
+				end
+			end
+			i += 1
+		end
+		return -1
+	end
 	local first = core.str_code_unit(needle, 0)
 	local i = f
 	while i <= limit do

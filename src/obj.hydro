@@ -37,7 +37,7 @@ region text
 export function key_hash(key: u64): u32
 	if core.val_is_str(key) then
 		local s = core.val_as_str(key)
-		return s.hash
+		return core.str_hash(s)
 	end
 	if core.val_is_sym(key) then
 		local sym = core.val_as_sym(key)
@@ -1367,7 +1367,7 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 				else
 					out.attrs = core.ATTR_WEC
 				end
-				out.hash = ks.hash
+				out.hash = core.str_hash(ks)
 				return true, true
 			end
 			return false, true
@@ -1387,7 +1387,7 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 			else
 				out.attrs = 0
 			end
-			out.hash = ks.hash
+			out.hash = core.str_hash(ks)
 			return true, true
 		end
 	end
@@ -1405,7 +1405,7 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 				out.val = ev
 				out.setter = core.VAL_UNDEFINED
 				out.attrs = core.ATTR_WEC
-				out.hash = core.val_as_str(key).hash
+				out.hash = core.str_hash(core.val_as_str(key))
 				return true, true
 			end
 		end
@@ -1420,7 +1420,7 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 			out.val = core.val_from_i32(prim.len as i32)
 			out.setter = core.VAL_UNDEFINED
 			out.attrs = 0
-			out.hash = ks.hash
+			out.hash = core.str_hash(ks)
 			return true, true
 		end
 		local sidx = jstr.str_to_array_index(ks)
@@ -1429,7 +1429,7 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 			out.val = core.val_from_str(jstr.str_from_char(vm, core.str_code_unit(prim, sidx)))
 			out.setter = core.VAL_UNDEFINED
 			out.attrs = core.ATTR_ENUMERABLE
-			out.hash = ks.hash
+			out.hash = core.str_hash(ks)
 			return true, true
 		end
 	end

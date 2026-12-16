@@ -887,6 +887,33 @@ function _hex_val(cu: u16): i32
 end
 
 function _arr_push_elem(vm: *core.VmState, arr: *core.JsObject, idx: u32, val: u64): bool
+	if arr.gc.aux == core.CLS_ARRAY and (arr.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0 and idx == arr.elem_len and idx < obj.DENSE_MAX_LEN then
+		if idx >= arr.elem_cap then
+			local ncap: u32 = 8
+			if arr.elem_cap > 0 then
+				ncap = arr.elem_cap * 2
+			end
+			if ncap <= idx then
+				ncap = idx + 1
+			end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, arr)
+			core.gc_root_push(vm, val)
+			local np = core.raw_realloc(vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+			core.gc_root_restore(vm, mark)
+			if (np as u64) == 0 then
+				return false
+			end
+			arr.elems = np
+			arr.elem_cap = ncap
+		end
+		arr.elems[idx as u64] = val
+		arr.elem_len = idx + 1
+		if idx + 1 > arr.array_length then
+			arr.array_length = idx + 1
+		end
+		return true
+	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, arr)
 	core.gc_root_push(vm, val)
@@ -3439,7 +3466,7 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 						o.props[slot].val = val
 						o.props[slot].setter = core.VAL_UNDEFINED
 						o.props[slot].attrs = core.ATTR_WEC
-						o.props[slot].hash = ks.hash
+						o.props[slot].hash = core.str_hash(ks)
 						o.prop_len += 1
 						o.prop_live += 1
 						o.shape_id = core.shape_transition(jp.vm, o.shape_id, kv, core.ATTR_WEC)
@@ -3588,6 +3615,7 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 end
 
 function _jp_alloc_node(vm: *core.VmState, val: u64, src_start: u32, src_end: u32, kind: u32): *JsonParseNode
+	core.gc_root_push(vm, val)
 	local n = core.raw_alloc(vm, sizeof(JsonParseNode) as u64) as *JsonParseNode
 	if (n as u64) == 0 then
 		return 0 as *JsonParseNode
@@ -3599,7 +3627,6 @@ function _jp_alloc_node(vm: *core.VmState, val: u64, src_start: u32, src_end: u3
 	n.count = 0
 	n.elems = 0 as **JsonParseNode
 	n.entries = 0 as *JsonParseEntry
-	core.gc_root_push(vm, val)
 	return n
 end
 
@@ -3934,7 +3961,9 @@ function _json_revive(rctx: *JsonReviveCtx, holder: *core.JsObject, key: u64, de
 			end
 			local alen = _clamp_u32(alen_i64, 0x7FFFFFFF)
 			for i in 0 ..< (alen as u64) do
+				local emark = core.gc_root_mark(vm)
 				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+				core.gc_root_push(vm, ik)
 				local child: *JsonParseNode = 0 as *JsonParseNode
 				if (node as u64) ~= 0 and node.kind == 1 and (i as u32) < node.count then
 					child = node.elems[i]
@@ -3944,6 +3973,7 @@ function _json_revive(rctx: *JsonReviveCtx, holder: *core.JsObject, key: u64, de
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
 				end
+				core.gc_root_push(vm, new_el)
 				if new_el == core.VAL_UNDEFINED then
 					local _, dok = obj.obj_delete(vm, vo, ik, false)
 					if not dok then
@@ -3953,6 +3983,7 @@ function _json_revive(rctx: *JsonReviveCtx, holder: *core.JsObject, key: u64, de
 				else
 					obj.obj_define_data(vm, vo, ik, new_el, core.ATTR_WEC)
 				end
+				core.gc_root_restore(vm, emark)
 			end
 		else
 			local klen: u32 = 0
@@ -3975,12 +4006,14 @@ function _json_revive(rctx: *JsonReviveCtx, holder: *core.JsObject, key: u64, de
 						end
 					end
 				end
+				local emark = core.gc_root_mark(vm)
 				local new_el = _json_revive(rctx, vo, pk, depth + 1, child)
 				if new_el == core.VAL_EXCEPTION then
 					core.raw_free(vm, keys as *u8)
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
 				end
+				core.gc_root_push(vm, new_el)
 				if new_el == core.VAL_UNDEFINED then
 					local _, dok = obj.obj_delete(vm, vo, pk, false)
 					if not dok then
@@ -3991,6 +4024,7 @@ function _json_revive(rctx: *JsonReviveCtx, holder: *core.JsObject, key: u64, de
 				else
 					obj.obj_define_data(vm, vo, pk, new_el, core.ATTR_WEC)
 				end
+				core.gc_root_restore(vm, emark)
 			end
 			core.raw_free(vm, keys as *u8)
 		end
@@ -4008,6 +4042,7 @@ function _json_revive(rctx: *JsonReviveCtx, holder: *core.JsObject, key: u64, de
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
+		core.gc_root_push_str(vm, slice)
 		obj.obj_define_cstr(vm, ctx, "source", core.val_from_str(slice), core.ATTR_WEC)
 	end
 

@@ -819,8 +819,9 @@ export struct TimerState
 	gc_weaks:          **GcHeader
 	gc_weak_len:       u32
 	gc_weak_cap:       u32
+	ascii_chars:       **JsString
 end
-const assert(sizeof(TimerState) == 160)
+const assert(sizeof(TimerState) == 168)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -2436,7 +2437,7 @@ end
 
 function _inline_key_hash(key: u64): u32
 	if val_is_str(key) then
-		return val_as_str(key).hash
+		return str_hash(val_as_str(key))
 	end
 	if val_is_sym(key) then
 		local sym = val_as_sym(key)
@@ -2602,7 +2603,7 @@ function _intern_sweep(vm: *VmState)
 		for i in 0 ..< (vm.intern_cap as u64) do
 			local s = vm.intern_buckets[i]
 			if (s as u64) ~= 0 then
-				local slot = (s.hash as u64) & mask
+				local slot = (str_hash(s) as u64) & mask
 				while (tmp[slot] as u64) ~= 0 do
 					slot = (slot + 1) & mask
 				end
@@ -2840,9 +2841,14 @@ export function gc_collect(vm: *VmState)
 		job = job.next
 	end
 
-	// Active timers & pending Atomics.waitAsync waiters
+	// Active timers, pending Atomics.waitAsync waiters, & cached 1-char ASCII strings
 	if (vm.timer_st as u64) ~= 0 then
 		local ts = vm.timer_st
+		if (ts.ascii_chars as u64) ~= 0 then
+			for i in 0 ..< 128 do
+				_gc_mark_obj(vm, ts.ascii_chars[i] as *GcHeader)
+			end
+		end
 		if (ts.timers as u64) ~= 0 then
 			for i in 0 ..< (ts.timers_len as u64) do
 				local tm = &ts.timers[i]
@@ -3022,6 +3028,9 @@ export function hash_latin1(ptr: *const u8, len: u32): u32
 	for i in 0 ..< (len as u64) do
 		h = (h ^ (ptr[i] as u32)) * 16777619
 	end
+	if h == 0 then
+		return 1
+	end
 	return h
 end
 
@@ -3030,6 +3039,25 @@ export function hash_utf16(ptr: *const u16, len: u32): u32
 	for i in 0 ..< (len as u64) do
 		h = (h ^ (ptr[i] as u32)) * 16777619
 	end
+	if h == 0 then
+		return 1
+	end
+	return h
+end
+
+export function str_hash(s: *JsString): u32
+	if s.hash ~= 0 then
+		return s.hash
+	end
+	local h: u32 = 2166136261
+	if s.len > 0 then
+		if (s.gc.flags & STR_FLAG_UTF16) == 0 then
+			h = hash_latin1(s.data as *const u8, s.len)
+		else
+			h = hash_utf16(s.data as *const u16, s.len)
+		end
+	end
+	s.hash = h
 	return h
 end
 
@@ -3037,7 +3065,10 @@ export function str_eq(a: *JsString, b: *JsString): bool
 	if a == b then
 		return true
 	end
-	if a.len ~= b.len or a.hash ~= b.hash then
+	if a.len ~= b.len then
+		return false
+	end
+	if a.hash ~= 0 and b.hash ~= 0 and a.hash ~= b.hash then
 		return false
 	end
 	local a16 = (a.gc.flags & STR_FLAG_UTF16) ~= 0
@@ -3095,6 +3126,12 @@ export function str_cmp(a: *JsString, b: *JsString): i32
 end
 
 export function str_new_latin1(vm: *VmState, ptr: *const u8, len: u32): *JsString
+	if len == 1 and (ptr as u64) ~= 0 and ptr[0] < 128 then
+		local ts = vm.timer_st
+		if (ts as u64) ~= 0 and (ts.ascii_chars as u64) ~= 0 then
+			return ts.ascii_chars[ptr[0] as u64]
+		end
+	end
 	if len <= 48 then
 		local s = gc_alloc(vm, (sizeof(JsString) as u64) + (len as u64) + 1, GC_STRING, STR_FLAG_INLINE, 0) as *JsString
 		if (s as u64) == 0 then
@@ -3107,11 +3144,6 @@ export function str_new_latin1(vm: *VmState, ptr: *const u8, len: u32): *JsStrin
 		buf[len as u64] = 0
 		s.len = len
 		s.data = buf
-		if len > 0 then
-			s.hash = hash_latin1(buf as *const u8, len)
-		else
-			s.hash = 2166136261
-		end
 		return s
 	end
 	local buf = raw_alloc(vm, len as u64)
@@ -3128,7 +3160,6 @@ export function str_new_latin1(vm: *VmState, ptr: *const u8, len: u32): *JsStrin
 	end
 	s.len = len
 	s.data = buf
-	s.hash = hash_latin1(buf as *const u8, len)
 	return s
 end
 
@@ -3158,11 +3189,6 @@ export function str_new_utf16(vm: *VmState, ptr: *const u16, len: u32): *JsStrin
 			buf[len as u64] = 0
 			s.len = len
 			s.data = buf
-			if len > 0 then
-				s.hash = hash_latin1(buf as *const u8, len)
-			else
-				s.hash = 2166136261
-			end
 			return s
 		end
 		local buf = raw_alloc(vm, len as u64)
@@ -3179,7 +3205,6 @@ export function str_new_utf16(vm: *VmState, ptr: *const u16, len: u32): *JsStrin
 		end
 		s.len = len
 		s.data = buf
-		s.hash = hash_latin1(buf as *const u8, len)
 		return s
 	end
 
@@ -3197,7 +3222,6 @@ export function str_new_utf16(vm: *VmState, ptr: *const u16, len: u32): *JsStrin
 	end
 	s.len = len
 	s.data = buf
-	s.hash = hash_utf16(buf as *const u16, len)
 	return s
 end
 
@@ -3272,11 +3296,6 @@ export function str_new_utf8(vm: *VmState, ptr: *const u8, byte_len: u64): *JsSt
 			buf[u16_len as u64] = 0
 			s.len = u16_len
 			s.data = buf
-			if u16_len > 0 then
-				s.hash = hash_latin1(buf as *const u8, u16_len)
-			else
-				s.hash = 2166136261
-			end
 			return s
 		end
 		local buf = raw_alloc(vm, u16_len as u64)
@@ -3305,7 +3324,6 @@ export function str_new_utf8(vm: *VmState, ptr: *const u8, byte_len: u64): *JsSt
 		end
 		s.len = u16_len
 		s.data = buf
-		s.hash = hash_latin1(buf as *const u8, u16_len)
 		return s
 	end
 
@@ -3356,7 +3374,6 @@ export function str_new_utf8(vm: *VmState, ptr: *const u8, byte_len: u64): *JsSt
 	end
 	s.len = u16_len
 	s.data = buf
-	s.hash = hash_utf16(u16p as *const u16, u16_len)
 	return s
 end
 
@@ -3383,7 +3400,7 @@ function _intern_grow(vm: *VmState): bool
 		for i in 0 ..< (vm.intern_cap as u64) do
 			local s = vm.intern_buckets[i]
 			if (s as u64) ~= 0 then
-				local slot = (s.hash as u64) & mask
+				local slot = (str_hash(s) as u64) & mask
 				while (nb[slot] as u64) ~= 0 do
 					slot = (slot + 1) & mask
 				end
@@ -3410,7 +3427,8 @@ export function str_intern(vm: *VmState, s: *JsString): *JsString
 		end
 	end
 	local mask = (vm.intern_cap - 1) as u64
-	local slot = (s.hash as u64) & mask
+	local h = str_hash(s)
+	local slot = (h as u64) & mask
 	while true do
 		local cur = vm.intern_buckets[slot]
 		if (cur as u64) == 0 then
@@ -3425,6 +3443,35 @@ export function str_intern(vm: *VmState, s: *JsString): *JsString
 		slot = (slot + 1) & mask
 	end
 	return s
+end
+
+export function str_intern_latin1(vm: *VmState, ptr: *const u8, len: u32): *JsString
+	if len == 1 and (ptr as u64) ~= 0 and ptr[0] < 128 then
+		local ts = vm.timer_st
+		if (ts as u64) ~= 0 and (ts.ascii_chars as u64) ~= 0 then
+			return ts.ascii_chars[ptr[0] as u64]
+		end
+	end
+	if vm.intern_cap > 0 then
+		local h = hash_latin1(ptr, len)
+		local mask = (vm.intern_cap - 1) as u64
+		local slot = (h as u64) & mask
+		while true do
+			local cur = vm.intern_buckets[slot]
+			if (cur as u64) == 0 then
+				break
+			end
+			if cur.hash == h and str_eq_ascii(cur, ptr, len) then
+				return cur
+			end
+			slot = (slot + 1) & mask
+		end
+	end
+	local s = str_new_latin1(vm, ptr, len)
+	if (s as u64) == 0 then
+		return s
+	end
+	return str_intern(vm, s)
 end
 
 export function str_intern_cstr(vm: *VmState, cstr: *const u8): *JsString
@@ -4240,6 +4287,24 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	vm.re_cfg = raw_alloc_no_gc(vm, 80)
 	if (vm.re_cfg as u64) ~= 0 then
 		mem.zero(vm.re_cfg, 80)
+	end
+
+	// Pre-populate immortal interned 1-char ASCII cache (0..127)
+	local ac = raw_alloc_no_gc(vm, 128 * 8) as **JsString
+	if (ac as u64) ~= 0 then
+		local ok_ac = true
+		for i in 0 ..< 128 do
+			local ch: u8 = i as u8
+			local cs = str_new_latin1(vm, &ch as *const u8, 1)
+			if (cs as u64) == 0 then
+				ok_ac = false
+				break
+			end
+			ac[i] = str_intern(vm, cs)
+		end
+		if ok_ac then
+			vm.timer_st.ascii_chars = ac
+		end
 	end
 
 	vm.gc_disabled = 0

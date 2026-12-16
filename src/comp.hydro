@@ -261,7 +261,10 @@ struct LocalAnalysis
 	pad0:             u8
 	cap_len:          u32
 	cap_cap:          u32
+	bound_len:        u32
+	bound_cap:        u32
 	cap_names:        **core.JsString
+	bound_names:      **core.JsString
 end
 
 struct CompState
@@ -684,6 +687,144 @@ function _la_is_captured(la: *LocalAnalysis, name: *core.JsString): bool
 	return false
 end
 
+function _la_push_bound(vm: *core.VmState, la: *LocalAnalysis, name: *core.JsString)
+	if (name as u64) == 0 then return end
+	if la.bound_len >= la.bound_cap then
+		local ncap: u32 = 32
+		if la.bound_cap > 0 then ncap = la.bound_cap * 2 end
+		local np = core.raw_realloc(vm, la.bound_names as *u8, (la.bound_cap as u64) * 8, (ncap as u64) * 8)
+		if (np as u64) == 0 then return end
+		la.bound_names = np as **core.JsString
+		la.bound_cap = ncap
+	end
+	la.bound_names[la.bound_len as u64] = name
+	la.bound_len += 1
+end
+
+function _la_is_bound(la: *LocalAnalysis, name: *core.JsString): bool
+	for i in 0 ..< (la.bound_len as u64) do
+		if la.bound_names[i] == name or core.str_eq(la.bound_names[i], name) then
+			return true
+		end
+	end
+	return false
+end
+
+function _la_bind_pat(vm: *core.VmState, arena: *par.AstArena, pat_id: u32, la: *LocalAnalysis)
+	if pat_id == 0 then return end
+	local nd = par.ast_node(arena, pat_id)
+	local k = nd.kind
+	if k == par.AST_IDENT then
+		_la_push_bound(vm, la, nd.str_val)
+	elseif k == par.AST_ASSIGN_PAT or k == par.AST_REST_ELEM then
+		_la_bind_pat(vm, arena, nd.a, la)
+	elseif k == par.AST_ARRAY_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			_la_bind_pat(vm, arena, par.ast_item(arena, nd.a + (i as u32)), la)
+		end
+	elseif k == par.AST_OBJ_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			local pid = par.ast_item(arena, nd.a + (i as u32))
+			local pnd = par.ast_node(arena, pid)
+			if pnd.kind == par.AST_REST_ELEM then
+				_la_bind_pat(vm, arena, pnd.a, la)
+			elseif pnd.kind == par.AST_PROP then
+				_la_bind_pat(vm, arena, pnd.b, la)
+			end
+		end
+	end
+end
+
+function _la_walk_pat_exprs(vm: *core.VmState, arena: *par.AstArena, pat_id: u32, la: *LocalAnalysis, inner_mode: u32)
+	if pat_id == 0 then return end
+	local nd = par.ast_node(arena, pat_id)
+	local k = nd.kind
+	if k == par.AST_ASSIGN_PAT then
+		_la_walk_pat_exprs(vm, arena, nd.a, la, inner_mode)
+		_analyze_walk(vm, arena, nd.b, la, inner_mode)
+	elseif k == par.AST_REST_ELEM then
+		_la_walk_pat_exprs(vm, arena, nd.a, la, inner_mode)
+	elseif k == par.AST_ARRAY_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			_la_walk_pat_exprs(vm, arena, par.ast_item(arena, nd.a + (i as u32)), la, inner_mode)
+		end
+	elseif k == par.AST_OBJ_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			local pid = par.ast_item(arena, nd.a + (i as u32))
+			local pnd = par.ast_node(arena, pid)
+			if pnd.kind == par.AST_REST_ELEM then
+				_la_walk_pat_exprs(vm, arena, pnd.a, la, inner_mode)
+			elseif pnd.kind == par.AST_PROP then
+				if (pnd.flags & par.PROP_COMPUTED) ~= 0 then
+					_analyze_walk(vm, arena, pnd.a, la, inner_mode)
+				end
+				_la_walk_pat_exprs(vm, arena, pnd.b, la, inner_mode)
+			end
+		end
+	end
+end
+
+function _la_collect_body_vars(vm: *core.VmState, arena: *par.AstArena, stmt_id: u32, la: *LocalAnalysis)
+	if stmt_id == 0 then return end
+	local nd = par.ast_node(arena, stmt_id)
+	local k = nd.kind
+	if k == par.AST_VAR_DECL then
+		if nd.op == par.DECL_VAR then
+			for i in 0 ..< (nd.b as u64) do
+				local dnd = par.ast_node(arena, par.ast_item(arena, nd.a + (i as u32)))
+				_la_bind_pat(vm, arena, dnd.a, la)
+			end
+		end
+	elseif k == par.AST_BLOCK or k == par.AST_PROGRAM then
+		for i in 0 ..< (nd.b as u64) do
+			_la_collect_body_vars(vm, arena, par.ast_item(arena, nd.a + (i as u32)), la)
+		end
+	elseif k == par.AST_IF then
+		_la_collect_body_vars(vm, arena, nd.b, la)
+		_la_collect_body_vars(vm, arena, nd.c, la)
+	elseif k == par.AST_WHILE then
+		_la_collect_body_vars(vm, arena, nd.b, la)
+	elseif k == par.AST_DO_WHILE then
+		_la_collect_body_vars(vm, arena, nd.a, la)
+	elseif k == par.AST_FOR then
+		_la_collect_body_vars(vm, arena, nd.a, la)
+		_la_collect_body_vars(vm, arena, nd.d, la)
+	elseif k == par.AST_FOR_IN or k == par.AST_FOR_OF then
+		_la_collect_body_vars(vm, arena, nd.a, la)
+		_la_collect_body_vars(vm, arena, nd.c, la)
+	elseif k == par.AST_SWITCH then
+		for i in 0 ..< (nd.c as u64) do
+			local cnd = par.ast_node(arena, par.ast_item(arena, nd.b + (i as u32)))
+			for j in 0 ..< (cnd.c as u64) do
+				_la_collect_body_vars(vm, arena, par.ast_item(arena, cnd.b + (j as u32)), la)
+			end
+		end
+	elseif k == par.AST_TRY then
+		_la_collect_body_vars(vm, arena, nd.a, la)
+		_la_collect_body_vars(vm, arena, nd.c, la)
+		_la_collect_body_vars(vm, arena, nd.d, la)
+	elseif k == par.AST_LABELED then
+		_la_collect_body_vars(vm, arena, nd.a, la)
+	end
+end
+
+function _la_collect_block_lex(vm: *core.VmState, arena: *par.AstArena, list_start: u32, list_len: u32, la: *LocalAnalysis)
+	for i in 0 ..< (list_len as u64) do
+		local sid = par.ast_item(arena, list_start + (i as u32))
+		if sid ~= 0 then
+			local snd = par.ast_node(arena, sid)
+			if snd.kind == par.AST_VAR_DECL and snd.op ~= par.DECL_VAR then
+				for j in 0 ..< (snd.b as u64) do
+					local dnd = par.ast_node(arena, par.ast_item(arena, snd.a + (j as u32)))
+					_la_bind_pat(vm, arena, dnd.a, la)
+				end
+			elseif snd.kind == par.AST_CLASS_DECL or snd.kind == par.AST_FUNC_DECL then
+				_la_push_bound(vm, la, snd.str_val)
+			end
+		end
+	end
+end
+
 // inner_mode: 0 = current function, 1 = inside nested arrow chain, 2 = inside nested non-arrow fn/class
 function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *LocalAnalysis, inner_mode: u32)
 	if id == 0 then return end
@@ -696,9 +837,11 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 					la.uses_args = 1
 				end
 			else
-				_la_add_cap(vm, la, nd.str_val)
-				if inner_mode == 1 and core.str_eq_ascii(nd.str_val, "arguments", 9) then
-					la.uses_args = 1
+				if not _la_is_bound(la, nd.str_val) then
+					_la_add_cap(vm, la, nd.str_val)
+					if inner_mode == 1 and core.str_eq_ascii(nd.str_val, "arguments", 9) then
+						la.uses_args = 1
+					end
 				end
 			end
 		end
@@ -735,13 +878,25 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 		if k == par.AST_ARROW_FN and inner_mode <= 1 then
 			child_mode = 1
 		end
-		for i in 0 ..< (nd.b as u64) do
-			_analyze_walk(vm, arena, par.ast_item(arena, nd.a + (i as u32)), la, child_mode)
+		local saved_bound = la.bound_len
+		if k == par.AST_FUNC_EXPR and (nd.str_val as u64) ~= 0 then
+			_la_push_bound(vm, la, nd.str_val)
 		end
+		for i in 0 ..< (nd.b as u64) do
+			local pid = par.ast_item(arena, nd.a + (i as u32))
+			_la_walk_pat_exprs(vm, arena, pid, la, child_mode)
+			_la_bind_pat(vm, arena, pid, la)
+		end
+		_la_collect_body_vars(vm, arena, nd.c, la)
 		_analyze_walk(vm, arena, nd.c, la, child_mode)
+		la.bound_len = saved_bound
 		return
 	elseif k == par.AST_CLASS_DECL or k == par.AST_CLASS_EXPR then
 		_analyze_walk(vm, arena, nd.a, la, inner_mode)
+		local saved_bound = la.bound_len
+		if (nd.str_val as u64) ~= 0 and inner_mode > 0 then
+			_la_push_bound(vm, la, nd.str_val)
+		end
 		for i in 0 ..< (nd.c as u64) do
 			local mid = par.ast_item(arena, nd.b + (i as u32))
 			local mnd = par.ast_node(arena, mid)
@@ -754,8 +909,19 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 			end
 			_analyze_walk(vm, arena, mnd.b, la, 2)
 		end
+		la.bound_len = saved_bound
 		return
-	elseif k == par.AST_PROGRAM or k == par.AST_BLOCK or k == par.AST_ARRAY_EXPR or k == par.AST_OBJ_EXPR or k == par.AST_SEQ or k == par.AST_ARRAY_PAT or k == par.AST_OBJ_PAT or k == par.AST_VAR_DECL then
+	elseif k == par.AST_BLOCK then
+		local saved_bound = la.bound_len
+		if inner_mode > 0 then
+			_la_collect_block_lex(vm, arena, nd.a, nd.b, la)
+		end
+		for i in 0 ..< (nd.b as u64) do
+			_analyze_walk(vm, arena, par.ast_item(arena, nd.a + (i as u32)), la, inner_mode)
+		end
+		la.bound_len = saved_bound
+		return
+	elseif k == par.AST_PROGRAM or k == par.AST_ARRAY_EXPR or k == par.AST_OBJ_EXPR or k == par.AST_SEQ or k == par.AST_ARRAY_PAT or k == par.AST_OBJ_PAT or k == par.AST_VAR_DECL then
 		for i in 0 ..< (nd.b as u64) do
 			_analyze_walk(vm, arena, par.ast_item(arena, nd.a + (i as u32)), la, inner_mode)
 		end
@@ -766,19 +932,67 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 			_analyze_walk(vm, arena, par.ast_item(arena, nd.a + (i as u32)), la, inner_mode)
 		end
 		return
-	elseif k == par.AST_VAR_DECLARATOR or k == par.AST_WHILE or k == par.AST_DO_WHILE or k == par.AST_BINARY or k == par.AST_LOGICAL or k == par.AST_ASSIGN or k == par.AST_ASSIGN_PAT then
+	elseif k == par.AST_VAR_DECLARATOR then
+		if inner_mode > 0 then
+			_la_walk_pat_exprs(vm, arena, nd.a, la, inner_mode)
+		else
+			_analyze_walk(vm, arena, nd.a, la, inner_mode)
+		end
+		_analyze_walk(vm, arena, nd.b, la, inner_mode)
+		return
+	elseif k == par.AST_WHILE or k == par.AST_DO_WHILE or k == par.AST_BINARY or k == par.AST_LOGICAL or k == par.AST_ASSIGN or k == par.AST_ASSIGN_PAT then
 		_analyze_walk(vm, arena, nd.a, la, inner_mode)
 		_analyze_walk(vm, arena, nd.b, la, inner_mode)
 		return
-	elseif k == par.AST_IF or k == par.AST_COND or k == par.AST_FOR_IN or k == par.AST_FOR_OF then
+	elseif k == par.AST_IF or k == par.AST_COND then
 		_analyze_walk(vm, arena, nd.a, la, inner_mode)
 		_analyze_walk(vm, arena, nd.b, la, inner_mode)
 		_analyze_walk(vm, arena, nd.c, la, inner_mode)
 		return
-	elseif k == par.AST_FOR or k == par.AST_TRY then
+	elseif k == par.AST_FOR_IN or k == par.AST_FOR_OF then
+		local saved_bound = la.bound_len
+		if inner_mode > 0 and nd.a ~= 0 then
+			local init_nd = par.ast_node(arena, nd.a)
+			if init_nd.kind == par.AST_VAR_DECL and init_nd.op ~= par.DECL_VAR then
+				for j in 0 ..< (init_nd.b as u64) do
+					local dnd = par.ast_node(arena, par.ast_item(arena, init_nd.a + (j as u32)))
+					_la_bind_pat(vm, arena, dnd.a, la)
+				end
+			end
+		end
 		_analyze_walk(vm, arena, nd.a, la, inner_mode)
 		_analyze_walk(vm, arena, nd.b, la, inner_mode)
 		_analyze_walk(vm, arena, nd.c, la, inner_mode)
+		la.bound_len = saved_bound
+		return
+	elseif k == par.AST_FOR then
+		local saved_bound = la.bound_len
+		if inner_mode > 0 and nd.a ~= 0 then
+			local init_nd = par.ast_node(arena, nd.a)
+			if init_nd.kind == par.AST_VAR_DECL and init_nd.op ~= par.DECL_VAR then
+				for j in 0 ..< (init_nd.b as u64) do
+					local dnd = par.ast_node(arena, par.ast_item(arena, init_nd.a + (j as u32)))
+					_la_bind_pat(vm, arena, dnd.a, la)
+				end
+			end
+		end
+		_analyze_walk(vm, arena, nd.a, la, inner_mode)
+		_analyze_walk(vm, arena, nd.b, la, inner_mode)
+		_analyze_walk(vm, arena, nd.c, la, inner_mode)
+		_analyze_walk(vm, arena, nd.d, la, inner_mode)
+		la.bound_len = saved_bound
+		return
+	elseif k == par.AST_TRY then
+		_analyze_walk(vm, arena, nd.a, la, inner_mode)
+		local saved_bound = la.bound_len
+		if inner_mode > 0 and nd.b ~= 0 then
+			_la_walk_pat_exprs(vm, arena, nd.b, la, inner_mode)
+			_la_bind_pat(vm, arena, nd.b, la)
+		else
+			_analyze_walk(vm, arena, nd.b, la, inner_mode)
+		end
+		_analyze_walk(vm, arena, nd.c, la, inner_mode)
+		la.bound_len = saved_bound
 		_analyze_walk(vm, arena, nd.d, la, inner_mode)
 		return
 	elseif k == par.AST_SWITCH then
@@ -2553,6 +2767,7 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 		cs.err_msg = sub.err_msg
 	end
 	core.raw_free(cs.vm, la.cap_names as *u8)
+	core.raw_free(cs.vm, la.bound_names as *u8)
 	core.raw_free(cs.vm, sub.loops as *u8)
 	core.raw_free(cs.vm, sub.patches as *u8)
 	core.raw_free(cs.vm, sub.svars as *u8)
@@ -6014,6 +6229,7 @@ function _compile_program(vm: *core.VmState, src: *const u8, len: u64, strict_an
 		_proto_set_mod_dir(proto, md.dir)
 	end
 	core.raw_free(vm, la.cap_names as *u8)
+	core.raw_free(vm, la.bound_names as *u8)
 	core.raw_free(vm, cs.loops as *u8)
 	core.raw_free(vm, cs.patches as *u8)
 	core.raw_free(vm, cs.svars as *u8)

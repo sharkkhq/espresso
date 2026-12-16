@@ -79,6 +79,8 @@ VM_MAX_CALL_DEPTH = core.VmState.max_call_depth
 VM_PROTO_EPOCH    = core.VmState.proto_epoch
 VM_JIT            = core.VmState.jit
 VM_CUR_REALM      = core.VmState.cur_realm
+VM_TIMER_ST       = core.VmState.timer_st
+TS_ASCII_CHARS    = core.TimerState.ascii_chars
 
 // JsCallFrame field offsets
 FR_FUNC           = core.JsCallFrame.func
@@ -1584,6 +1586,58 @@ vm_fast_run:
 			t0 := a1
 			t0 = ~t0
 			t0 >>= 48
+			if t0 == 4 then
+				// Fast path for Latin-1 ASCII string indexing s[i] via 128-entry ascii_chars cache
+				t0 := a2
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					goto vmf_slow
+				end
+				a2 = sext32(a2)
+				if a2 <s 0 then
+					goto vmf_slow
+				end
+				a1 <<= 16
+				a1 >>= 16
+				t0 = mem32[a1 + STR_LEN]
+				if a2 >=u t0 then
+					goto vmf_slow
+				end
+				t0 = mem16[a1 + OBJ_GC_FLAGS]
+				t0 &= core.STR_FLAG_UTF16
+				if t0 ~= 0 then
+					goto vmf_slow
+				end
+				t1 = mem64[a1 + STR_DATA]
+				t0 = mem8[t1 + a2]
+				if t0 >=u 128 then
+					goto vmf_slow
+				end
+				t1 = mem64[vm_p + VM_TIMER_ST]
+				if t1 == 0 then
+					goto vmf_slow
+				end
+				t1 = mem64[t1 + TS_ASCII_CHARS]
+				if t1 == 0 then
+					goto vmf_slow
+				end
+				t0 = mem64[t1 + t0 * 8]
+				movi @t1, core.TAG_STRING
+				t0 |= t1
+				mem64[stk - 16] = t0
+				stk -= 8
+				a0 = mem8[ip]
+				ip += 1
+				addr.near @t0, vmf_jt
+				t1 = smem32[t0 + a0 * 4]
+				t1 += t0
+				if_arch x86
+					jmp @t1  // advise:jumptable vmf_jt
+				elseif_arch aarch64
+					br @t1  // advise:jumptable vmf_jt
+				end
+			end
 			if t0 ~= 1 then
 				goto vmf_slow
 			end
@@ -1843,6 +1897,58 @@ vm_fast_run:
 			t0 := a1
 			t0 = ~t0
 			t0 >>= 48
+			if t0 == 4 then
+				// Fast path for primitive String .length
+				a1 <<= 16
+				a1 >>= 16
+				t0 = mem32[ip]
+				t1 = mem64[pr + PR_CONSTS]
+				a3 = mem64[t1 + t0 * 8]
+				t0 := a3
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 4 then
+					goto vmf_slow
+				end
+				t0 = a3
+				t0 <<= 16
+				t0 >>= 16
+				t1 = mem16[t0 + OBJ_GC_FLAGS]
+				t1 &= core.STR_FLAG_UTF16
+				if t1 ~= 0 then
+					goto vmf_slow
+				end
+				t1 = mem32[t0 + STR_LEN]
+				if t1 ~= 6 then
+					goto vmf_slow
+				end
+				t0 = mem64[t0 + STR_DATA]
+				t1 = mem32[t0]
+				movi @a2, 0x676E656C
+				if t1 ~= a2 then
+					goto vmf_slow
+				end
+				t1 = mem16[t0 + 4]
+				movi @a2, 0x6874
+				if t1 ~= a2 then
+					goto vmf_slow
+				end
+				t0 = mem32[a1 + STR_LEN]
+				movi @t1, core.TAG_INT32
+				t0 |= t1
+				mem64[stk - 8] = t0
+				ip += 6
+				a0 = mem8[ip]
+				ip += 1
+				addr.near @t0, vmf_jt
+				t1 = smem32[t0 + a0 * 4]
+				t1 += t0
+				if_arch x86
+					jmp @t1  // advise:jumptable vmf_jt
+				elseif_arch aarch64
+					br @t1  // advise:jumptable vmf_jt
+				end
+			end
 			if t0 ~= 1 then
 				goto vmf_slow
 			end

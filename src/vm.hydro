@@ -751,6 +751,12 @@ function _exec_add(vm: *core.VmState, a_in: u64, b_in: u64): u64
 		local sum: i64 = (core.val_as_i32(a_in) as i64) + (core.val_as_i32(b_in) as i64)
 		return core.val_from_i64(sum)
 	end
+	// Fast path: string + string (direct concat without val_to_primitive/val_to_string)
+	if core.val_is_str(a_in) and core.val_is_str(b_in) then
+		local s = jstr.str_concat(vm, core.val_as_str(a_in), core.val_as_str(b_in))
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(s)
+	end
 	// Fast path: string + int32 (single-pass Latin-1 concat)
 	if core.val_is_str(a_in) and core.val_is_int32(b_in) then
 		local s = jstr.str_concat_i32(vm, core.val_as_str(a_in), core.val_as_i32(b_in))
@@ -6768,7 +6774,13 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local kv = _pop(vm)
 			local base = _pop(vm)
 			local fast_done = false
-			if core.val_is_obj(base) and core.val_is_int32(kv) then
+			if core.val_is_str(base) and core.val_is_int32(kv) then
+				if core.val_as_i32(kv) >= 0 and (core.val_as_i32(kv) as u32) < core.val_as_str(base).len then
+					local ch = jstr.str_from_char(vm, core.str_code_unit(core.val_as_str(base), core.val_as_i32(kv) as u32))
+					if (ch as u64) == 0 then exc_hit = true else _push(vm, core.val_from_str(ch)) end
+					fast_done = true
+				end
+			elseif core.val_is_obj(base) and core.val_is_int32(kv) then
 				local o = core.val_as_obj(base)
 				local iv = core.val_as_i32(kv)
 				if o.gc.aux == core.CLS_ARRAY and iv >= 0 and (iv as u32) < o.elem_len then
@@ -6921,7 +6933,12 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local base = _peek(vm)
 			local key = pr.consts[kc as u64]
 			local hit = false
-			if core.val_is_obj(base) then
+			if core.val_is_str(base) then
+				if core.val_is_str(key) and core.str_eq_ascii(core.val_as_str(key), "length", 6) then
+					vm.stack[(vm.stack_top - 1) as u64] = core.val_from_i32(core.val_as_str(base).len as i32)
+					hit = true
+				end
+			elseif core.val_is_obj(base) then
 				local o = core.val_as_obj(base)
 				if o.gc.aux == core.CLS_ARRAY and core.val_is_str(key) and core.str_eq_ascii(core.val_as_str(key), "length", 6) then
 					vm.stack[(vm.stack_top - 1) as u64] = core.val_from_i64(o.array_length as i64)

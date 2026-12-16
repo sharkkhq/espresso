@@ -897,8 +897,8 @@ key_hash:
             t0 := r0
             r_s1 := t0
         // @loc obj.hydro:40
-            t0 = mem32[r_s1 + 20]
-            r0 := t0
+            a0 := r_s1
+            invoke core.str_hash
             goto .ret
             end
         // @loc obj.hydro:42
@@ -1235,7 +1235,7 @@ fn_new_native:
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_374
+            addr.near @t0, _hstr_376
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l3]
             invoke core.val_from_i32
@@ -1269,7 +1269,7 @@ fn_new_native:
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_398
+            addr.near @t0, _hstr_400
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l9]
             invoke core.val_from_str
@@ -1382,7 +1382,7 @@ fn_materialize_lazy_props:
             else
         // @loc obj.hydro:131
             a0 := r_s0
-            addr.near @t0, _hstr_506
+            addr.near @t0, _hstr_508
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -1400,7 +1400,7 @@ fn_materialize_lazy_props:
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_520
+            addr.near @t0, _hstr_522
             mem64[stack + frame.e2] = t0
             t0 = mem32[r_s4 + 104]
             t0 = sext32(t0)
@@ -1425,7 +1425,7 @@ fn_materialize_lazy_props:
         // @loc obj.hydro:135
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_535
+            addr.near @t0, _hstr_537
             a2 := t0
             a3 := r_s2
             t0 = 4
@@ -1625,7 +1625,7 @@ fn_new_closure:
             .L7:
         // @loc obj.hydro:170
             a0 := r_s0
-            addr.near @t0, _hstr_735
+            addr.near @t0, _hstr_737
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -1648,7 +1648,7 @@ fn_new_closure:
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_757
+            addr.near @t0, _hstr_759
             mem64[stack + frame.e2] = t0
             t0 = mem32[r_s2 + 104]
             t0 = sext32(t0)
@@ -1673,7 +1673,7 @@ fn_new_closure:
         // @loc obj.hydro:175
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_772
+            addr.near @t0, _hstr_774
             a2 := t0
             a3 = mem64[stack + frame.l8]
             t0 = 4
@@ -1737,7 +1737,7 @@ fn_new_closure:
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_849
+            addr.near @t0, _hstr_851
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l9]
             invoke core.val_from_obj
@@ -1782,7 +1782,7 @@ fn_new_closure:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l10]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_887
+            addr.near @t0, _hstr_889
             mem64[stack + frame.e2] = t0
             a0 := r_s1
             invoke core.val_from_obj
@@ -1807,7 +1807,7 @@ fn_new_closure:
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_899
+            addr.near @t0, _hstr_901
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l10]
             invoke core.val_from_obj
@@ -2081,7 +2081,7 @@ fn_new_bound:
             mem64[stack + frame.l13] = t0
         // @loc obj.hydro:246
             a0 := r_s0
-            addr.near @t0, _hstr_1155
+            addr.near @t0, _hstr_1157
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -2224,7 +2224,7 @@ fn_new_bound:
         // @loc obj.hydro:275
             a0 := r_s0
             a1 = mem64[stack + frame.l10]
-            addr.near @t0, _hstr_1309
+            addr.near @t0, _hstr_1311
             a2 := t0
             a3 = mem64[stack + frame.l18]
             t0 = 4
@@ -2239,7 +2239,7 @@ fn_new_bound:
             t0 := r0
         // @loc obj.hydro:277
             a0 := r_s0
-            addr.near @t0, _hstr_1320
+            addr.near @t0, _hstr_1322
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -2270,7 +2270,7 @@ fn_new_bound:
             end
         // @loc obj.hydro:283
             a0 := r_s0
-            addr.near @t0, _hstr_1352
+            addr.near @t0, _hstr_1354
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -2294,7 +2294,7 @@ fn_new_bound:
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_1379
+            addr.near @t0, _hstr_1381
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -2323,7 +2323,7 @@ fn_new_bound:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l10]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_1406
+            addr.near @t0, _hstr_1408
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l26]
             invoke core.val_from_str
@@ -2652,7 +2652,7 @@ build_error_stack:
             if t0 == 0 then
         // @loc obj.hydro:358
             a0 = mem64[stack + frame.l0]
-            addr.near @t0, _hstr_1708
+            addr.near @t0, _hstr_1710
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -2853,10 +2853,10 @@ build_error_stack:
             goto .L20
             .L21:
         // @loc obj.hydro:401
-            addr.near @t0, _hstr_1917
+            addr.near @t0, _hstr_1919
             mem64[stack + frame.l11] = t0
         // @loc obj.hydro:402
-            addr.near @t0, _hstr_1921
+            addr.near @t0, _hstr_1923
             mem64[stack + frame.l12] = t0
         // @loc obj.hydro:403
             t0 = mem64[stack + frame.l1]
@@ -3329,7 +3329,7 @@ make_error_str:
             t0 = mem64[r_s0 + 328]
             r_s1 := t0
         // @loc obj.hydro:466
-            addr.near @t0, _hstr_2404
+            addr.near @t0, _hstr_2406
             r_s2 := t0
         // @loc obj.hydro:467
             if r_s3 == 1 then
@@ -3337,7 +3337,7 @@ make_error_str:
             t0 = mem64[r_s0 + 336]
             r_s1 := t0
         // @loc obj.hydro:469
-            addr.near @t0, _hstr_2416
+            addr.near @t0, _hstr_2418
             r_s2 := t0
             else
         // @loc obj.hydro:470
@@ -3346,7 +3346,7 @@ make_error_str:
             t0 = mem64[r_s0 + 344]
             r_s1 := t0
         // @loc obj.hydro:472
-            addr.near @t0, _hstr_2428
+            addr.near @t0, _hstr_2430
             r_s2 := t0
             else
         // @loc obj.hydro:473
@@ -3355,7 +3355,7 @@ make_error_str:
             t0 = mem64[r_s0 + 352]
             r_s1 := t0
         // @loc obj.hydro:475
-            addr.near @t0, _hstr_2440
+            addr.near @t0, _hstr_2442
             r_s2 := t0
             else
         // @loc obj.hydro:476
@@ -3364,7 +3364,7 @@ make_error_str:
             t0 = mem64[r_s0 + 360]
             r_s1 := t0
         // @loc obj.hydro:478
-            addr.near @t0, _hstr_2452
+            addr.near @t0, _hstr_2454
             r_s2 := t0
             else
         // @loc obj.hydro:479
@@ -3373,7 +3373,7 @@ make_error_str:
             t0 = mem64[r_s0 + 368]
             r_s1 := t0
         // @loc obj.hydro:481
-            addr.near @t0, _hstr_2464
+            addr.near @t0, _hstr_2466
             r_s2 := t0
             else
         // @loc obj.hydro:482
@@ -3382,7 +3382,7 @@ make_error_str:
             t0 = mem64[r_s0 + 376]
             r_s1 := t0
         // @loc obj.hydro:484
-            addr.near @t0, _hstr_2476
+            addr.near @t0, _hstr_2478
             r_s2 := t0
             else
         // @loc obj.hydro:485
@@ -3391,7 +3391,7 @@ make_error_str:
             t0 = mem64[r_s0 + 384]
             r_s1 := t0
         // @loc obj.hydro:487
-            addr.near @t0, _hstr_2488
+            addr.near @t0, _hstr_2490
             r_s2 := t0
             end
             end
@@ -3449,7 +3449,7 @@ make_error_str:
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_2553
+            addr.near @t0, _hstr_2555
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l7]
             invoke core.val_from_str
@@ -3477,7 +3477,7 @@ make_error_str:
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_2571
+            addr.near @t0, _hstr_2573
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l2]
             invoke core.val_from_str
@@ -5177,7 +5177,7 @@ _proxy_check:
             .L102:
         // @loc obj.hydro:814
             a0 := r_s1
-            addr.near @t0, _hstr_4059
+            addr.near @t0, _hstr_4061
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -5314,7 +5314,7 @@ _mod_ns_is_sym_like:
             invoke core.val_as_str
             t0 := r0
             mem64[stack + frame.e0] = t0
-            addr.near @t0, _hstr_4163
+            addr.near @t0, _hstr_4165
             mem64[stack + frame.e1] = t0
             a2 = 4
             a0 = mem64[stack + frame.e0]
@@ -5590,7 +5590,7 @@ _mod_ns_read:
             .L112:
         // @loc obj.hydro:898
             a0 = mem64[stack + frame.l0]
-            addr.near @t0, _hstr_4427
+            addr.near @t0, _hstr_4429
             a1 := t0
             invoke throw_ref_error
             goto .ret
@@ -5639,7 +5639,7 @@ _mod_ns_read:
             if r_s3 == t0 then
         // @loc obj.hydro:906
             a0 = mem64[stack + frame.l0]
-            addr.near @t0, _hstr_4473
+            addr.near @t0, _hstr_4475
             a1 := t0
             invoke throw_ref_error
             goto .ret
@@ -5655,7 +5655,7 @@ _mod_ns_read:
             .L115:
         // @loc obj.hydro:911
             a0 = mem64[stack + frame.l0]
-            addr.near @t0, _hstr_4483
+            addr.near @t0, _hstr_4485
             a1 := t0
             invoke throw_ref_error
         .ret:
@@ -5740,7 +5740,7 @@ obj_get_proto:
             invoke core.gc_root_push_obj
         // @loc obj.hydro:926
             a0 := r_s0
-            addr.near @t0, _hstr_4560
+            addr.near @t0, _hstr_4562
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -5817,7 +5817,7 @@ obj_get_proto:
             end
         // @loc obj.hydro:938
             a0 := r_s0
-            addr.near @t0, _hstr_4626
+            addr.near @t0, _hstr_4628
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -5896,7 +5896,7 @@ obj_get_proto:
             invoke core.gc_root_restore
         // @loc obj.hydro:950
             a0 := r_s0
-            addr.near @t0, _hstr_4699
+            addr.near @t0, _hstr_4701
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -5990,7 +5990,7 @@ obj_get_proto:
             invoke core.gc_root_restore
         // @loc obj.hydro:971
             a0 := r_s0
-            addr.near @t0, _hstr_4799
+            addr.near @t0, _hstr_4801
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -6423,7 +6423,7 @@ obj_set_proto:
             invoke core.gc_root_push_obj
         // @loc obj.hydro:1036
             a0 := r_s0
-            addr.near @t0, _hstr_5116
+            addr.near @t0, _hstr_5118
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -6504,7 +6504,7 @@ obj_set_proto:
             end
         // @loc obj.hydro:1048
             a0 := r_s0
-            addr.near @t0, _hstr_5179
+            addr.near @t0, _hstr_5181
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -6698,7 +6698,7 @@ obj_set_proto:
             if t0 ~= r_s3 then
         // @loc obj.hydro:1084
             a0 := r_s0
-            addr.near @t0, _hstr_5329
+            addr.near @t0, _hstr_5331
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -7125,7 +7125,7 @@ obj_get_own_prop:
             invoke core.gc_root_push
         // @loc obj.hydro:1168
             a0 := r_s0
-            addr.near @t0, _hstr_5696
+            addr.near @t0, _hstr_5698
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -7207,7 +7207,7 @@ obj_get_own_prop:
             end
         // @loc obj.hydro:1180
             a0 := r_s0
-            addr.near @t0, _hstr_5760
+            addr.near @t0, _hstr_5762
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -7309,7 +7309,7 @@ obj_get_own_prop:
             end
         // @loc obj.hydro:1193
             a0 := r_s0
-            addr.near @t0, _hstr_5833
+            addr.near @t0, _hstr_5835
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -7371,7 +7371,7 @@ obj_get_own_prop:
             if t0 == 0 then
         // @loc obj.hydro:1207
             a0 := r_s0
-            addr.near @t0, _hstr_5894
+            addr.near @t0, _hstr_5896
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -7417,7 +7417,7 @@ obj_get_own_prop:
             end
         // @loc obj.hydro:1217
             a0 := r_s0
-            addr.near @t0, _hstr_5931
+            addr.near @t0, _hstr_5933
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -7488,7 +7488,7 @@ obj_get_own_prop:
             mem64[stack + frame.l28] = t0
         // @loc obj.hydro:1235
             a0 := r_s0
-            addr.near @t0, _hstr_6001
+            addr.near @t0, _hstr_6003
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -7556,7 +7556,7 @@ obj_get_own_prop:
             end
         // @loc obj.hydro:1243
             a0 := r_s0
-            addr.near @t0, _hstr_6064
+            addr.near @t0, _hstr_6066
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -7624,7 +7624,7 @@ obj_get_own_prop:
             end
         // @loc obj.hydro:1251
             a0 := r_s0
-            addr.near @t0, _hstr_6127
+            addr.near @t0, _hstr_6129
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -7689,7 +7689,7 @@ obj_get_own_prop:
             end
         // @loc obj.hydro:1260
             a0 := r_s0
-            addr.near @t0, _hstr_6191
+            addr.near @t0, _hstr_6193
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -7757,7 +7757,7 @@ obj_get_own_prop:
             end
         // @loc obj.hydro:1268
             a0 := r_s0
-            addr.near @t0, _hstr_6254
+            addr.near @t0, _hstr_6256
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -7826,7 +7826,7 @@ obj_get_own_prop:
             end
         // @loc obj.hydro:1275
             a0 := r_s0
-            addr.near @t0, _hstr_6314
+            addr.near @t0, _hstr_6316
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -7852,7 +7852,7 @@ obj_get_own_prop:
             end
         // @loc obj.hydro:1282
             a0 := r_s0
-            addr.near @t0, _hstr_6343
+            addr.near @t0, _hstr_6345
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -7921,7 +7921,7 @@ obj_get_own_prop:
             end
         // @loc obj.hydro:1289
             a0 := r_s0
-            addr.near @t0, _hstr_6403
+            addr.near @t0, _hstr_6405
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -7966,7 +7966,7 @@ obj_get_own_prop:
             .L157:
         // @loc obj.hydro:1297
             a0 := r_s0
-            addr.near @t0, _hstr_6437
+            addr.near @t0, _hstr_6439
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -8019,7 +8019,7 @@ obj_get_own_prop:
             end
         // @loc obj.hydro:1309
             a0 := r_s0
-            addr.near @t0, _hstr_6477
+            addr.near @t0, _hstr_6479
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -8042,7 +8042,7 @@ obj_get_own_prop:
             if t0 == 0 then
         // @loc obj.hydro:1314
             a0 := r_s0
-            addr.near @t0, _hstr_6499
+            addr.near @t0, _hstr_6501
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -8073,7 +8073,7 @@ obj_get_own_prop:
             if t0 ~= 0 then
         // @loc obj.hydro:1321
             a0 := r_s0
-            addr.near @t0, _hstr_6530
+            addr.near @t0, _hstr_6532
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -8118,7 +8118,7 @@ obj_get_own_prop:
             end
         // @loc obj.hydro:1326
             a0 := r_s0
-            addr.near @t0, _hstr_6575
+            addr.near @t0, _hstr_6577
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -8177,7 +8177,7 @@ obj_get_own_prop:
             .L165:
         // @loc obj.hydro:1333
             a0 := r_s0
-            addr.near @t0, _hstr_6628
+            addr.near @t0, _hstr_6630
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -8223,7 +8223,7 @@ obj_get_own_prop:
             .L167:
         // @loc obj.hydro:1339
             a0 := r_s0
-            addr.near @t0, _hstr_6667
+            addr.near @t0, _hstr_6669
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -8266,7 +8266,7 @@ obj_get_own_prop:
             .L169:
         // @loc obj.hydro:1345
             a0 := r_s0
-            addr.near @t0, _hstr_6705
+            addr.near @t0, _hstr_6707
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -8362,8 +8362,10 @@ obj_get_own_prop:
             mem32[r_s1 + 24] = t0
             end
         // @loc obj.hydro:1370
-            t0 = mem64[stack + frame.l53]
-            t0 = mem32[t0 + 20]
+            a0 = mem64[stack + frame.l53]
+            invoke core.str_hash
+            t0 := r0
+            t0:32 := t0:32
             mem32[r_s1 + 28] = t0
         // @loc obj.hydro:1371
             t0 = 1
@@ -8403,7 +8405,7 @@ obj_get_own_prop:
             mem64[stack + frame.l56] = t0
         // @loc obj.hydro:1380
             a0 = mem64[stack + frame.l56]
-            addr.near @t0, _hstr_6834
+            addr.near @t0, _hstr_6838
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -8435,8 +8437,10 @@ obj_get_own_prop:
             mem32[r_s1 + 24] = t0
             end
         // @loc obj.hydro:1390
-            t0 = mem64[stack + frame.l56]
-            t0 = mem32[t0 + 20]
+            a0 = mem64[stack + frame.l56]
+            invoke core.str_hash
+            t0 := r0
+            t0:32 := t0:32
             mem32[r_s1 + 28] = t0
         // @loc obj.hydro:1391
             t0 = 1
@@ -8523,7 +8527,10 @@ obj_get_own_prop:
             a0 := r_s4
             invoke core.val_as_str
             t0 := r0
-            t0 = mem32[t0 + 20]
+            a0 := t0
+            invoke core.str_hash
+            t0 := r0
+            t0:32 := t0:32
             mem32[r_s1 + 28] = t0
         // @loc obj.hydro:1409
             t0 = 1
@@ -8567,7 +8574,7 @@ obj_get_own_prop:
             mem64[stack + frame.l60] = t0
         // @loc obj.hydro:1418
             a0 = mem64[stack + frame.l60]
-            addr.near @t0, _hstr_7001
+            addr.near @t0, _hstr_7009
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -8591,8 +8598,10 @@ obj_get_own_prop:
             t0 = 0
             mem32[r_s1 + 24] = t0
         // @loc obj.hydro:1423
-            t0 = mem64[stack + frame.l60]
-            t0 = mem32[t0 + 20]
+            a0 = mem64[stack + frame.l60]
+            invoke core.str_hash
+            t0 := r0
+            t0:32 := t0:32
             mem32[r_s1 + 28] = t0
         // @loc obj.hydro:1424
             t0 = 1
@@ -8649,8 +8658,10 @@ obj_get_own_prop:
             t0 = 2
             mem32[r_s1 + 24] = t0
         // @loc obj.hydro:1432
-            t0 = mem64[stack + frame.l60]
-            t0 = mem32[t0 + 20]
+            a0 = mem64[stack + frame.l60]
+            invoke core.str_hash
+            t0 := r0
+            t0:32 := t0:32
             mem32[r_s1 + 28] = t0
         // @loc obj.hydro:1433
             t0 = 1
@@ -9282,7 +9293,7 @@ _obj_define_own_prop_impl:
             invoke core.gc_root_push_obj
         // @loc obj.hydro:1533
             a0 := r_s2
-            addr.near @t0, _hstr_7578
+            addr.near @t0, _hstr_7590
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -9372,7 +9383,7 @@ _obj_define_own_prop_impl:
             end
         // @loc obj.hydro:1543
             a0 := r_s2
-            addr.near @t0, _hstr_7632
+            addr.near @t0, _hstr_7644
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -9417,7 +9428,7 @@ _obj_define_own_prop_impl:
             if t0 ~= 0 then
             a0 := r_s2
             a1 = mem64[stack + frame.l19]
-            addr.near @t0, _hstr_7676
+            addr.near @t0, _hstr_7688
             a2 := t0
             a3 = mem64[stack + frame.l3]
             t0 = 7
@@ -9440,7 +9451,7 @@ _obj_define_own_prop_impl:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l19]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7692
+            addr.near @t0, _hstr_7704
             mem64[stack + frame.e2] = t0
             t0 := r_s3
             t1 = 1
@@ -9477,7 +9488,7 @@ _obj_define_own_prop_impl:
             if t0 ~= 0 then
             a0 := r_s2
             a1 = mem64[stack + frame.l19]
-            addr.near @t0, _hstr_7716
+            addr.near @t0, _hstr_7728
             a2 := t0
             a3 = mem64[stack + frame.l3]
             t0 = 7
@@ -9498,7 +9509,7 @@ _obj_define_own_prop_impl:
             if t0 ~= 0 then
             a0 := r_s2
             a1 = mem64[stack + frame.l19]
-            addr.near @t0, _hstr_7732
+            addr.near @t0, _hstr_7744
             a2 := t0
             a3 = mem64[stack + frame.l4]
             t0 = 7
@@ -9521,7 +9532,7 @@ _obj_define_own_prop_impl:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l19]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7748
+            addr.near @t0, _hstr_7760
             mem64[stack + frame.e2] = t0
             t0 := r_s3
             t1 = 2
@@ -9560,7 +9571,7 @@ _obj_define_own_prop_impl:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l19]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_7772
+            addr.near @t0, _hstr_7784
             mem64[stack + frame.e2] = t0
             t0 := r_s3
             t1 = 4
@@ -9764,7 +9775,7 @@ _obj_define_own_prop_impl:
             end
         // @loc obj.hydro:1581
             a0 := r_s2
-            addr.near @t0, _hstr_7898
+            addr.near @t0, _hstr_7910
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -9781,7 +9792,7 @@ _obj_define_own_prop_impl:
             if t0 ~= 0 then
         // @loc obj.hydro:1585
             a0 := r_s2
-            addr.near @t0, _hstr_7909
+            addr.near @t0, _hstr_7921
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -9809,7 +9820,7 @@ _obj_define_own_prop_impl:
             end
         // @loc obj.hydro:1590
             a0 := r_s2
-            addr.near @t0, _hstr_7929
+            addr.near @t0, _hstr_7941
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -9906,7 +9917,7 @@ _obj_define_own_prop_impl:
             end
         // @loc obj.hydro:1601
             a0 := r_s2
-            addr.near @t0, _hstr_7991
+            addr.near @t0, _hstr_8003
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -9938,7 +9949,7 @@ _obj_define_own_prop_impl:
             end
         // @loc obj.hydro:1605
             a0 := r_s2
-            addr.near @t0, _hstr_8013
+            addr.near @t0, _hstr_8025
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -9968,7 +9979,7 @@ _obj_define_own_prop_impl:
             .L198:
         // @loc obj.hydro:1610
             a0 := r_s2
-            addr.near @t0, _hstr_8034
+            addr.near @t0, _hstr_8046
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -10011,7 +10022,7 @@ _obj_define_own_prop_impl:
             .L200:
         // @loc obj.hydro:1614
             a0 := r_s2
-            addr.near @t0, _hstr_8061
+            addr.near @t0, _hstr_8073
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -10036,7 +10047,7 @@ _obj_define_own_prop_impl:
             .L203:
         // @loc obj.hydro:1619
             a0 := r_s2
-            addr.near @t0, _hstr_8075
+            addr.near @t0, _hstr_8087
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -10067,7 +10078,7 @@ _obj_define_own_prop_impl:
             end
         // @loc obj.hydro:1624
             a0 := r_s2
-            addr.near @t0, _hstr_8101
+            addr.near @t0, _hstr_8113
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -10108,7 +10119,7 @@ _obj_define_own_prop_impl:
             .L206:
         // @loc obj.hydro:1629
             a0 := r_s2
-            addr.near @t0, _hstr_8129
+            addr.near @t0, _hstr_8141
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -10438,7 +10449,7 @@ _obj_define_own_prop_impl:
             mem64[stack + frame.l38] = t0
         // @loc obj.hydro:1689
             a0 = mem64[stack + frame.l38]
-            addr.near @t0, _hstr_8382
+            addr.near @t0, _hstr_8394
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -10723,7 +10734,7 @@ _obj_define_own_prop_impl:
             mem64[stack + frame.l41] = t0
         // @loc obj.hydro:1714
             a0 = mem64[stack + frame.l41]
-            addr.near @t0, _hstr_8610
+            addr.near @t0, _hstr_8622
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -10802,7 +10813,7 @@ _obj_define_own_prop_impl:
             end
         // @loc obj.hydro:1727
             a0 := r_s2
-            addr.near @t0, _hstr_8666
+            addr.near @t0, _hstr_8678
             a1 := t0
             invoke throw_range_error
             t0 := r0
@@ -12895,7 +12906,7 @@ obj_has_prop:
             invoke core.gc_root_push
         // @loc obj.hydro:2042
             a0 := r_s0
-            addr.near @t0, _hstr_10316
+            addr.near @t0, _hstr_10328
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -12976,7 +12987,7 @@ obj_has_prop:
             end
         // @loc obj.hydro:2054
             a0 := r_s0
-            addr.near @t0, _hstr_10379
+            addr.near @t0, _hstr_10391
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -13112,7 +13123,7 @@ obj_has_prop:
             if t0 == 0 then
         // @loc obj.hydro:2076
             a0 := r_s0
-            addr.near @t0, _hstr_10483
+            addr.near @t0, _hstr_10495
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -13158,7 +13169,7 @@ obj_has_prop:
             end
         // @loc obj.hydro:2086
             a0 := r_s0
-            addr.near @t0, _hstr_10520
+            addr.near @t0, _hstr_10532
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -13492,7 +13503,7 @@ obj_get:
             invoke core.gc_root_push
         // @loc obj.hydro:2153
             a0 := r_s0
-            addr.near @t0, _hstr_10815
+            addr.near @t0, _hstr_10827
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -13572,7 +13583,7 @@ obj_get:
             invoke core.gc_root_restore
         // @loc obj.hydro:2166
             a0 := r_s0
-            addr.near @t0, _hstr_10883
+            addr.near @t0, _hstr_10895
             a1 := t0
             invoke throw_type_error
             goto .ret
@@ -13726,7 +13737,7 @@ obj_get:
             invoke core.gc_root_restore
         // @loc obj.hydro:2188
             a0 := r_s0
-            addr.near @t0, _hstr_11011
+            addr.near @t0, _hstr_11023
             a1 := t0
             invoke throw_type_error
             goto .ret
@@ -13750,7 +13761,7 @@ obj_get:
             invoke core.gc_root_restore
         // @loc obj.hydro:2193
             a0 := r_s0
-            addr.near @t0, _hstr_11035
+            addr.near @t0, _hstr_11047
             a1 := t0
             invoke throw_type_error
             goto .ret
@@ -13906,7 +13917,7 @@ obj_get:
             invoke core.val_as_str
             t0 := r0
             mem64[stack + frame.e0] = t0
-            addr.near @t0, _hstr_11170
+            addr.near @t0, _hstr_11182
             mem64[stack + frame.e1] = t0
             a2 = 6
             a0 = mem64[stack + frame.e0]
@@ -14175,7 +14186,7 @@ obj_set:
             if t0 ~= 0 then
         // @loc obj.hydro:2265
             a0 := r_s0
-            addr.near @t0, _hstr_11401
+            addr.near @t0, _hstr_11413
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -14262,7 +14273,7 @@ obj_set:
             if t0 ~= 0 then
         // @loc obj.hydro:2283
             a0 := r_s0
-            addr.near @t0, _hstr_11487
+            addr.near @t0, _hstr_11499
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -14391,7 +14402,7 @@ obj_set:
             invoke core.gc_root_push_obj
         // @loc obj.hydro:2317
             a0 := r_s0
-            addr.near @t0, _hstr_11616
+            addr.near @t0, _hstr_11628
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -14480,7 +14491,7 @@ obj_set:
             end
         // @loc obj.hydro:2329
             a0 := r_s0
-            addr.near @t0, _hstr_11679
+            addr.near @t0, _hstr_11691
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -14600,7 +14611,7 @@ obj_set:
             if t0 ~= 0 then
         // @loc obj.hydro:2346
             a0 := r_s0
-            addr.near @t0, _hstr_11762
+            addr.near @t0, _hstr_11774
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -14675,7 +14686,7 @@ obj_set:
             end
         // @loc obj.hydro:2360
             a0 := r_s0
-            addr.near @t0, _hstr_11830
+            addr.near @t0, _hstr_11842
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -14696,7 +14707,7 @@ obj_set:
             if t0 == t1 then
         // @loc obj.hydro:2366
             a0 := r_s0
-            addr.near @t0, _hstr_11851
+            addr.near @t0, _hstr_11863
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -14768,7 +14779,7 @@ obj_set:
             if t0 ~= 0 then
         // @loc obj.hydro:2381
             a0 := r_s0
-            addr.near @t0, _hstr_11917
+            addr.near @t0, _hstr_11929
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -14873,7 +14884,7 @@ obj_set:
             if t0 ~= 0 then
         // @loc obj.hydro:2409
             a0 := r_s0
-            addr.near @t0, _hstr_12009
+            addr.near @t0, _hstr_12021
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -14939,7 +14950,7 @@ obj_set:
             if t0 ~= 0 then
         // @loc obj.hydro:2422
             a0 := r_s0
-            addr.near @t0, _hstr_12061
+            addr.near @t0, _hstr_12073
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -14970,7 +14981,7 @@ obj_set:
             if t0 ~= 0 then
         // @loc obj.hydro:2433
             a0 := r_s0
-            addr.near @t0, _hstr_12087
+            addr.near @t0, _hstr_12099
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -15041,7 +15052,7 @@ obj_set:
             if t0 ~= 0 then
         // @loc obj.hydro:2449
             a0 := r_s0
-            addr.near @t0, _hstr_12153
+            addr.near @t0, _hstr_12165
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -15108,7 +15119,7 @@ obj_set:
             end
         // @loc obj.hydro:2461
             a0 := r_s0
-            addr.near @t0, _hstr_12199
+            addr.near @t0, _hstr_12211
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -15180,7 +15191,7 @@ obj_set:
             end
         // @loc obj.hydro:2475
             a0 := r_s0
-            addr.near @t0, _hstr_12250
+            addr.near @t0, _hstr_12262
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -15333,7 +15344,7 @@ obj_delete:
             if r_s4 ~= 0 then
         // @loc obj.hydro:2500
             a0 := r_s0
-            addr.near @t0, _hstr_12369
+            addr.near @t0, _hstr_12381
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -15414,7 +15425,7 @@ obj_delete:
             invoke core.gc_root_push
         // @loc obj.hydro:2519
             a0 := r_s0
-            addr.near @t0, _hstr_12446
+            addr.near @t0, _hstr_12458
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -15496,7 +15507,7 @@ obj_delete:
             end
         // @loc obj.hydro:2531
             a0 := r_s0
-            addr.near @t0, _hstr_12510
+            addr.near @t0, _hstr_12522
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -15602,7 +15613,7 @@ obj_delete:
             if r_s4 ~= 0 then
         // @loc obj.hydro:2547
             a0 := r_s0
-            addr.near @t0, _hstr_12587
+            addr.near @t0, _hstr_12599
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -15660,7 +15671,7 @@ obj_delete:
             if t0 == 0 then
         // @loc obj.hydro:2560
             a0 := r_s0
-            addr.near @t0, _hstr_12635
+            addr.near @t0, _hstr_12647
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -15706,7 +15717,7 @@ obj_delete:
             end
         // @loc obj.hydro:2570
             a0 := r_s0
-            addr.near @t0, _hstr_12672
+            addr.near @t0, _hstr_12684
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -15786,7 +15797,7 @@ obj_delete:
             if r_s4 ~= 0 then
         // @loc obj.hydro:2587
             a0 := r_s0
-            addr.near @t0, _hstr_12736
+            addr.near @t0, _hstr_12748
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -15845,7 +15856,7 @@ obj_delete:
             mem64[stack + frame.l28] = t0
         // @loc obj.hydro:2599
             a0 = mem64[stack + frame.l27]
-            addr.near @t0, _hstr_12785
+            addr.near @t0, _hstr_12797
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -15872,7 +15883,7 @@ obj_delete:
             if r_s4 ~= 0 then
         // @loc obj.hydro:2601
             a0 := r_s0
-            addr.near @t0, _hstr_12803
+            addr.near @t0, _hstr_12815
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -15912,7 +15923,7 @@ obj_delete:
             invoke core.val_as_str
             t0 := r0
             mem64[stack + frame.e0] = t0
-            addr.near @t0, _hstr_12835
+            addr.near @t0, _hstr_12847
             mem64[stack + frame.e1] = t0
             a2 = 6
             a0 = mem64[stack + frame.e0]
@@ -15924,7 +15935,7 @@ obj_delete:
             if r_s4 ~= 0 then
         // @loc obj.hydro:2612
             a0 := r_s0
-            addr.near @t0, _hstr_12843
+            addr.near @t0, _hstr_12855
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -16090,7 +16101,7 @@ obj_delete:
             if r_s4 ~= 0 then
         // @loc obj.hydro:2648
             a0 := r_s0
-            addr.near @t0, _hstr_12987
+            addr.near @t0, _hstr_12999
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -16831,7 +16842,7 @@ obj_own_keys:
             invoke core.gc_root_push_obj
         // @loc obj.hydro:2776
             a0 := r_s0
-            addr.near @t0, _hstr_13552
+            addr.near @t0, _hstr_13564
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -16921,7 +16932,7 @@ obj_own_keys:
             end
         // @loc obj.hydro:2789
             a0 := r_s0
-            addr.near @t0, _hstr_13621
+            addr.near @t0, _hstr_13633
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -16990,7 +17001,7 @@ obj_own_keys:
             if t0 ~= t1 then
         // @loc obj.hydro:2798
             a0 := r_s0
-            addr.near @t0, _hstr_13676
+            addr.near @t0, _hstr_13688
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -17025,7 +17036,7 @@ obj_own_keys:
             t0 = mem64[stack + frame.l30]
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_13715
+            addr.near @t0, _hstr_13727
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -17242,7 +17253,7 @@ obj_own_keys:
             end
         // @loc obj.hydro:2844
             a0 := r_s0
-            addr.near @t0, _hstr_13918
+            addr.near @t0, _hstr_13930
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -17334,7 +17345,7 @@ obj_own_keys:
             if t0 == t1 then
         // @loc obj.hydro:2860
             a0 := r_s0
-            addr.near @t0, _hstr_13980
+            addr.near @t0, _hstr_13992
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -17525,7 +17536,7 @@ obj_own_keys:
             end
         // @loc obj.hydro:2902
             a0 := r_s0
-            addr.near @t0, _hstr_14131
+            addr.near @t0, _hstr_14143
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -17552,7 +17563,7 @@ obj_own_keys:
             end
         // @loc obj.hydro:2909
             a0 := r_s0
-            addr.near @t0, _hstr_14150
+            addr.near @t0, _hstr_14162
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -17599,7 +17610,7 @@ obj_own_keys:
             end
         // @loc obj.hydro:2919
             a0 := r_s0
-            addr.near @t0, _hstr_14193
+            addr.near @t0, _hstr_14205
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -18372,7 +18383,7 @@ obj_own_keys:
             .L446:
         // @loc obj.hydro:3089
             a0 := r_s0
-            addr.near @t0, _hstr_14958
+            addr.near @t0, _hstr_14970
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -19908,7 +19919,7 @@ _ta_write_elem_cni:
                 goto .L476
             end
             a0 := r_s3
-            addr.near @t0, _hstr_16242
+            addr.near @t0, _hstr_16254
             a1 := t0
             invoke throw_syntax_error
             t0 := r0
@@ -19922,7 +19933,7 @@ _ta_write_elem_cni:
             else
         // @loc obj.hydro:3357
             a0 := r_s3
-            addr.near @t0, _hstr_16254
+            addr.near @t0, _hstr_16266
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -20461,7 +20472,7 @@ obj_is_extensible:
             invoke core.gc_root_push_obj
         // @loc obj.hydro:3449
             a0 := r_s0
-            addr.near @t0, _hstr_16717
+            addr.near @t0, _hstr_16729
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -20542,7 +20553,7 @@ obj_is_extensible:
             invoke core.gc_root_restore
         // @loc obj.hydro:3462
             a0 := r_s0
-            addr.near @t0, _hstr_16785
+            addr.near @t0, _hstr_16797
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -20635,7 +20646,7 @@ obj_is_extensible:
             if t0 ~= t1 then
         // @loc obj.hydro:3478
             a0 := r_s0
-            addr.near @t0, _hstr_16854
+            addr.near @t0, _hstr_16866
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -20763,7 +20774,7 @@ obj_prevent_extensions:
             invoke core.gc_root_push_obj
         // @loc obj.hydro:3501
             a0 := r_s0
-            addr.near @t0, _hstr_16958
+            addr.near @t0, _hstr_16970
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -20844,7 +20855,7 @@ obj_prevent_extensions:
             invoke core.gc_root_restore
         // @loc obj.hydro:3514
             a0 := r_s0
-            addr.near @t0, _hstr_17026
+            addr.near @t0, _hstr_17038
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -20939,7 +20950,7 @@ obj_prevent_extensions:
             if t0 ~= 0 then
         // @loc obj.hydro:3531
             a0 := r_s0
-            addr.near @t0, _hstr_17095
+            addr.near @t0, _hstr_17107
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -21128,7 +21139,7 @@ obj_seal_or_freeze:
             end
         // @loc obj.hydro:3566
             a0 := r_s0
-            addr.near @t0, _hstr_17251
+            addr.near @t0, _hstr_17263
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -21282,7 +21293,7 @@ obj_seal_or_freeze:
             invoke core.gc_root_restore
         // @loc obj.hydro:3593
             a0 := r_s0
-            addr.near @t0, _hstr_17399
+            addr.near @t0, _hstr_17411
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -21400,7 +21411,7 @@ obj_seal_or_freeze:
             invoke core.gc_root_restore
         // @loc obj.hydro:3617
             a0 := r_s0
-            addr.near @t0, _hstr_17516
+            addr.near @t0, _hstr_17528
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -22124,7 +22135,7 @@ proto_from_new_target:
             invoke core.gc_root_push
         // @loc obj.hydro:3742
             a0 := r_s0
-            addr.near @t0, _hstr_18124
+            addr.near @t0, _hstr_18136
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -22310,7 +22321,7 @@ obj_priv_def:
             if t0 == 0 then
         // @loc obj.hydro:3771
             a0 := r_s2
-            addr.near @t0, _hstr_18282
+            addr.near @t0, _hstr_18294
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -22401,7 +22412,7 @@ obj_priv_def:
             .L548:
         // @loc obj.hydro:3790
             a0 := r_s2
-            addr.near @t0, _hstr_18375
+            addr.near @t0, _hstr_18387
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -22467,7 +22478,7 @@ obj_priv_get:
             if r_s3 <s 0 then
         // @loc obj.hydro:3799
             a0 := r_s1
-            addr.near @t0, _hstr_18417
+            addr.near @t0, _hstr_18429
             a1 := t0
             invoke throw_type_error
             goto .ret
@@ -22492,7 +22503,7 @@ obj_priv_get:
             if t0 == t1 then
         // @loc obj.hydro:3804
             a0 := r_s1
-            addr.near @t0, _hstr_18445
+            addr.near @t0, _hstr_18457
             a1 := t0
             invoke throw_type_error
             goto .ret
@@ -22563,7 +22574,7 @@ obj_priv_set:
             if r_s4 <s 0 then
         // @loc obj.hydro:3814
             a0 := r_s1
-            addr.near @t0, _hstr_18495
+            addr.near @t0, _hstr_18507
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -22592,7 +22603,7 @@ obj_priv_set:
             if t0 == t1 then
         // @loc obj.hydro:3820
             a0 := r_s1
-            addr.near @t0, _hstr_18525
+            addr.near @t0, _hstr_18537
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -22648,7 +22659,7 @@ obj_priv_set:
             if t0 == 0 then
         // @loc obj.hydro:3828
             a0 := r_s1
-            addr.near @t0, _hstr_18564
+            addr.near @t0, _hstr_18576
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -22863,19 +22874,19 @@ ordinary_to_primitive:
             a1 := r_s2
             invoke core.gc_root_push
         // @loc obj.hydro:3873
-            addr.near @t0, _hstr_18730
+            addr.near @t0, _hstr_18742
             mem64[stack + frame.l5] = t0
         // @loc obj.hydro:3874
-            addr.near @t0, _hstr_18734
+            addr.near @t0, _hstr_18746
             mem64[stack + frame.l6] = t0
         // @loc obj.hydro:3875
             t0 = mem64[stack + frame.l2]
             if t0 == 2 then
         // @loc obj.hydro:3876
-            addr.near @t0, _hstr_18741
+            addr.near @t0, _hstr_18753
             mem64[stack + frame.l5] = t0
         // @loc obj.hydro:3877
-            addr.near @t0, _hstr_18744
+            addr.near @t0, _hstr_18756
             mem64[stack + frame.l6] = t0
             end
         // @loc obj.hydro:3880
@@ -23055,7 +23066,7 @@ ordinary_to_primitive:
             invoke core.gc_root_restore
         // @loc obj.hydro:3915
             a0 := r_s0
-            addr.near @t0, _hstr_18907
+            addr.near @t0, _hstr_18919
             a1 := t0
             invoke throw_type_error
         .ret:
@@ -23169,7 +23180,7 @@ val_to_primitive:
             invoke core.gc_root_restore
         // @loc obj.hydro:3936
             a0 := r_s0
-            addr.near @t0, _hstr_19002
+            addr.near @t0, _hstr_19014
             a1 := t0
             invoke throw_type_error
             goto .ret
@@ -23179,16 +23190,16 @@ val_to_primitive:
             a1 := r_s2
             invoke core.gc_root_push
         // @loc obj.hydro:3939
-            addr.near @t0, _hstr_19014
+            addr.near @t0, _hstr_19026
             mem64[stack + frame.l7] = t0
         // @loc obj.hydro:3940
             if r_s4 == 1 then
-            addr.near @t0, _hstr_19021
+            addr.near @t0, _hstr_19033
             mem64[stack + frame.l7] = t0
             else
         // @loc obj.hydro:3941
             if r_s4 == 2 then
-            addr.near @t0, _hstr_19028
+            addr.near @t0, _hstr_19040
             mem64[stack + frame.l7] = t0
             end
             end
@@ -23238,7 +23249,7 @@ val_to_primitive:
             if t0 ~= 0 then
         // @loc obj.hydro:3950
             a0 := r_s0
-            addr.near @t0, _hstr_19073
+            addr.near @t0, _hstr_19085
             a1 := t0
             invoke throw_type_error
             goto .ret
@@ -23390,7 +23401,7 @@ val_to_number_bits:
             if t0 ~= 0 then
         // @loc obj.hydro:3985
             a0 := r_s1
-            addr.near @t0, _hstr_19197
+            addr.near @t0, _hstr_19209
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -23409,7 +23420,7 @@ val_to_number_bits:
             if t0 ~= 0 then
         // @loc obj.hydro:3989
             a0 := r_s1
-            addr.near @t0, _hstr_19212
+            addr.near @t0, _hstr_19224
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -23772,7 +23783,7 @@ val_to_string:
             if r_s0 == t0 then
         // @loc obj.hydro:4063
             a0 := r_s1
-            addr.near @t0, _hstr_19495
+            addr.near @t0, _hstr_19507
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
@@ -23782,7 +23793,7 @@ val_to_string:
             if r_s0 == t0 then
         // @loc obj.hydro:4066
             a0 := r_s1
-            addr.near @t0, _hstr_19507
+            addr.near @t0, _hstr_19519
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
@@ -23792,7 +23803,7 @@ val_to_string:
             if r_s0 == t0 then
         // @loc obj.hydro:4069
             a0 := r_s1
-            addr.near @t0, _hstr_19519
+            addr.near @t0, _hstr_19531
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
@@ -23802,7 +23813,7 @@ val_to_string:
             if r_s0 == t0 then
         // @loc obj.hydro:4072
             a0 := r_s1
-            addr.near @t0, _hstr_19531
+            addr.near @t0, _hstr_19543
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
@@ -23843,7 +23854,7 @@ val_to_string:
             if t0 ~= 0 then
         // @loc obj.hydro:4081
             a0 := r_s1
-            addr.near @t0, _hstr_19570
+            addr.near @t0, _hstr_19582
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -23880,7 +23891,7 @@ val_to_string:
             end
         // @loc obj.hydro:4091
             a0 := r_s1
-            addr.near @t0, _hstr_19612
+            addr.near @t0, _hstr_19624
             a1 := t0
             invoke core.str_intern_cstr
         .ret:
@@ -24028,7 +24039,7 @@ val_to_object:
             .L567:
         // @loc obj.hydro:4123
             a0 := r_s0
-            addr.near @t0, _hstr_19740
+            addr.near @t0, _hstr_19752
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -24201,7 +24212,7 @@ val_get_prop:
             .L569:
         // @loc obj.hydro:4153
             a0 := r_s1
-            addr.near @t0, _hstr_19910
+            addr.near @t0, _hstr_19922
             a1 := t0
             invoke throw_type_error
             goto .ret
@@ -24231,7 +24242,7 @@ val_get_prop:
             mem64[stack + frame.l4] = t0
         // @loc obj.hydro:4158
             a0 = mem64[stack + frame.l4]
-            addr.near @t0, _hstr_19937
+            addr.near @t0, _hstr_19949
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
@@ -26373,7 +26384,7 @@ val_typeof:
             movi @t0, 18444773748872577024
             if r_s1 == t0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21805
+            addr.near @t0, _hstr_21817
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
@@ -26382,7 +26393,7 @@ val_typeof:
             movi @t0, 18444773748872577025
             if r_s1 == t0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21817
+            addr.near @t0, _hstr_21829
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
@@ -26393,7 +26404,7 @@ val_typeof:
             t0 := r0
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21829
+            addr.near @t0, _hstr_21841
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
@@ -26404,7 +26415,7 @@ val_typeof:
             t0 := r0
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21841
+            addr.near @t0, _hstr_21853
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
@@ -26415,7 +26426,7 @@ val_typeof:
             t0 := r0
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21853
+            addr.near @t0, _hstr_21865
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
@@ -26426,7 +26437,7 @@ val_typeof:
             t0 := r0
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21865
+            addr.near @t0, _hstr_21877
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
@@ -26437,7 +26448,7 @@ val_typeof:
             t0 := r0
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21877
+            addr.near @t0, _hstr_21889
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
@@ -26460,7 +26471,7 @@ val_typeof:
             end
         // @loc obj.hydro:4479
             a0 := r_s0
-            addr.near @t0, _hstr_21901
+            addr.near @t0, _hstr_21913
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
@@ -26471,14 +26482,14 @@ val_typeof:
             t0 := r0
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21912
+            addr.near @t0, _hstr_21924
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
         // @loc obj.hydro:4482
             a0 := r_s0
-            addr.near @t0, _hstr_21919
+            addr.near @t0, _hstr_21931
             a1 := t0
             invoke core.str_intern_cstr
         .ret:
@@ -26600,7 +26611,7 @@ val_ordinary_has_instance:
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_22012
+            addr.near @t0, _hstr_22024
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -26641,7 +26652,7 @@ val_ordinary_has_instance:
             end
         // @loc obj.hydro:4507
             a0 := r_s0
-            addr.near @t0, _hstr_22041
+            addr.near @t0, _hstr_22053
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -26774,7 +26785,7 @@ val_instanceof:
             end
         // @loc obj.hydro:4532
             a0 := r_s0
-            addr.near @t0, _hstr_22155
+            addr.near @t0, _hstr_22167
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -26858,7 +26869,7 @@ val_instanceof:
             end
         // @loc obj.hydro:4549
             a0 := r_s0
-            addr.near @t0, _hstr_22234
+            addr.near @t0, _hstr_22246
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -26929,7 +26940,7 @@ val_instanceof:
             end
         // @loc obj.hydro:4563
             a0 := r_s0
-            addr.near @t0, _hstr_22287
+            addr.near @t0, _hstr_22299
             a1 := t0
             invoke throw_type_error
             t0 := r0
@@ -26970,387 +26981,387 @@ val_instanceof:
 end
 
 region rodata
-_hstr_374:
+_hstr_376:
     byte "length", 0
-_hstr_398:
+_hstr_400:
     byte "name", 0
-_hstr_506:
+_hstr_508:
     byte 0
-_hstr_520:
+_hstr_522:
     byte "length", 0
-_hstr_535:
+_hstr_537:
     byte "name", 0
-_hstr_735:
+_hstr_737:
     byte 0
-_hstr_757:
+_hstr_759:
     byte "length", 0
-_hstr_772:
+_hstr_774:
     byte "name", 0
-_hstr_849:
+_hstr_851:
     byte "prototype", 0
-_hstr_887:
+_hstr_889:
     byte "constructor", 0
-_hstr_899:
+_hstr_901:
     byte "prototype", 0
-_hstr_1155:
+_hstr_1157:
     byte "length", 0
-_hstr_1309:
+_hstr_1311:
     byte "length", 0
-_hstr_1320:
+_hstr_1322:
     byte "name", 0
-_hstr_1352:
+_hstr_1354:
     byte 0
-_hstr_1379:
+_hstr_1381:
     byte "bound ", 0
-_hstr_1406:
+_hstr_1408:
     byte "name", 0
-_hstr_1708:
+_hstr_1710:
     byte "Error", 0
-_hstr_1917:
+_hstr_1919:
     byte 10, "    at ", 0
-_hstr_1921:
+_hstr_1923:
     byte "<anonymous>", 0
-_hstr_2404:
+_hstr_2406:
     byte "Error", 0
-_hstr_2416:
+_hstr_2418:
     byte "TypeError", 0
-_hstr_2428:
+_hstr_2430:
     byte "ReferenceError", 0
-_hstr_2440:
+_hstr_2442:
     byte "RangeError", 0
-_hstr_2452:
+_hstr_2454:
     byte "SyntaxError", 0
-_hstr_2464:
+_hstr_2466:
     byte "URIError", 0
-_hstr_2476:
+_hstr_2478:
     byte "EvalError", 0
-_hstr_2488:
+_hstr_2490:
     byte "AggregateError", 0
-_hstr_2553:
+_hstr_2555:
     byte "name", 0
-_hstr_2571:
+_hstr_2573:
     byte "message", 0
-_hstr_4059:
+_hstr_4061:
     byte "Cannot perform operation on a Proxy that has been revoked", 0
-_hstr_4163:
+_hstr_4165:
     byte "then", 0
-_hstr_4427:
+_hstr_4429:
     byte "Cannot access uninitialized module binding", 0
-_hstr_4473:
+_hstr_4475:
     byte "Cannot access uninitialized module binding", 0
-_hstr_4483:
+_hstr_4485:
     byte "Cannot access uninitialized module binding", 0
-_hstr_4560:
+_hstr_4562:
     byte "getPrototypeOf", 0
-_hstr_4626:
+_hstr_4628:
     byte "Proxy trap is not callable", 0
-_hstr_4699:
+_hstr_4701:
     byte "Proxy getPrototypeOf trap returned non-object", 0
-_hstr_4799:
+_hstr_4801:
     byte "'getPrototypeOf' on proxy: proxy target is non-extensible but the trap did not return its actual prototype", 0
-_hstr_5116:
+_hstr_5118:
     byte "setPrototypeOf", 0
-_hstr_5179:
+_hstr_5181:
     byte "Proxy trap is not callable", 0
-_hstr_5329:
+_hstr_5331:
     byte "'setPrototypeOf' on proxy: trap returned truish for setting a new prototype on the non-extensible proxy target", 0
-_hstr_5696:
+_hstr_5698:
     byte "getOwnPropertyDescriptor", 0
-_hstr_5760:
+_hstr_5762:
     byte "'getOwnPropertyDescriptor' on proxy: trap is not a function", 0
-_hstr_5833:
+_hstr_5835:
     byte "Proxy getOwnPropertyDescriptor trap returned non-object", 0
-_hstr_5894:
+_hstr_5896:
     byte "'getOwnPropertyDescriptor' on proxy: trap returned undefined for non-configurable property", 0
-_hstr_5931:
+_hstr_5933:
     byte "'getOwnPropertyDescriptor' on proxy: trap returned undefined for property of non-extensible target", 0
-_hstr_6001:
+_hstr_6003:
     byte "enumerable", 0
-_hstr_6064:
+_hstr_6066:
     byte "configurable", 0
-_hstr_6127:
+_hstr_6129:
     byte "value", 0
-_hstr_6191:
+_hstr_6193:
     byte "writable", 0
-_hstr_6254:
+_hstr_6256:
     byte "get", 0
-_hstr_6314:
+_hstr_6316:
     byte "Getter must be a function", 0
-_hstr_6343:
+_hstr_6345:
     byte "set", 0
-_hstr_6403:
+_hstr_6405:
     byte "Setter must be a function", 0
-_hstr_6437:
+_hstr_6439:
     byte "Invalid property descriptor: cannot specify both accessors and value/writable", 0
-_hstr_6477:
+_hstr_6479:
     byte "'getOwnPropertyDescriptor' on proxy: trap reported non-existent property for non-extensible target", 0
-_hstr_6499:
+_hstr_6501:
     byte "'getOwnPropertyDescriptor' on proxy: trap reported non-configurability for non-existent property", 0
-_hstr_6530:
+_hstr_6532:
     byte "'getOwnPropertyDescriptor' on proxy: trap reported non-configurability for configurable target property", 0
-_hstr_6575:
+_hstr_6577:
     byte "'getOwnPropertyDescriptor' on proxy: trap reported non-writable for writable non-configurable target property", 0
-_hstr_6628:
+_hstr_6630:
     byte "'getOwnPropertyDescriptor' on proxy: trap returned incompatible descriptor for non-configurable property", 0
-_hstr_6667:
+_hstr_6669:
     byte "'getOwnPropertyDescriptor' on proxy: trap returned incompatible accessor for non-configurable property", 0
-_hstr_6705:
+_hstr_6707:
     byte "'getOwnPropertyDescriptor' on proxy: trap returned incompatible value for non-configurable non-writable property", 0
-_hstr_6834:
+_hstr_6838:
     byte "length", 0
-_hstr_7001:
+_hstr_7009:
     byte "length", 0
-_hstr_7578:
+_hstr_7590:
     byte "defineProperty", 0
-_hstr_7632:
+_hstr_7644:
     byte "'defineProperty' on proxy: trap is not a function", 0
-_hstr_7676:
+_hstr_7688:
     byte "value", 0
-_hstr_7692:
+_hstr_7704:
     byte "writable", 0
-_hstr_7716:
+_hstr_7728:
     byte "get", 0
-_hstr_7732:
+_hstr_7744:
     byte "set", 0
-_hstr_7748:
+_hstr_7760:
     byte "enumerable", 0
-_hstr_7772:
+_hstr_7784:
     byte "configurable", 0
-_hstr_7898:
+_hstr_7910:
     byte "'defineProperty' on proxy: trap returned truish for defining non-existent property which is non-extensible", 0
-_hstr_7909:
+_hstr_7921:
     byte "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is non-existent", 0
-_hstr_7929:
+_hstr_7941:
     byte "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is configurable in target", 0
-_hstr_7991:
+_hstr_8003:
     byte "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is incompatible with target", 0
-_hstr_8013:
+_hstr_8025:
     byte "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is incompatible with target", 0
-_hstr_8034:
+_hstr_8046:
     byte "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is incompatible with target", 0
-_hstr_8061:
+_hstr_8073:
     byte "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is incompatible with target", 0
-_hstr_8075:
+_hstr_8087:
     byte "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is incompatible with target", 0
-_hstr_8101:
+_hstr_8113:
     byte "'defineProperty' on proxy: trap returned truish for defining non-writable property which is writable in target", 0
-_hstr_8129:
+_hstr_8141:
     byte "'defineProperty' on proxy: trap returned truish for defining non-configurable property which is incompatible with target", 0
-_hstr_8382:
+_hstr_8394:
     byte "length", 0
-_hstr_8610:
+_hstr_8622:
     byte "length", 0
-_hstr_8666:
+_hstr_8678:
     byte "Invalid array length", 0
-_hstr_10316:
+_hstr_10328:
     byte "has", 0
-_hstr_10379:
+_hstr_10391:
     byte "'has' on proxy: trap is not a function", 0
-_hstr_10483:
+_hstr_10495:
     byte "'has' on proxy: trap returned falsish for non-configurable property", 0
-_hstr_10520:
+_hstr_10532:
     byte "'has' on proxy: trap returned falsish for property of non-extensible target", 0
-_hstr_10815:
+_hstr_10827:
     byte "get", 0
-_hstr_10883:
+_hstr_10895:
     byte "Proxy get trap is not callable", 0
-_hstr_11011:
+_hstr_11023:
     byte "'get' on proxy: property is a read-only and non-configurable data property on the proxy target but the proxy did not return its actual value", 0
-_hstr_11035:
+_hstr_11047:
     byte "'get' on proxy: property is a non-configurable accessor property with undefined getter on the proxy target but the proxy did not return undefined", 0
-_hstr_11170:
+_hstr_11182:
     byte "caller", 0
-_hstr_11401:
+_hstr_11413:
     byte "Cannot assign to read only property of module namespace", 0
-_hstr_11487:
+_hstr_11499:
     byte "Cannot assign to read only property of TypedArray backed by an immutable ArrayBuffer", 0
-_hstr_11616:
+_hstr_11628:
     byte "set", 0
-_hstr_11679:
+_hstr_11691:
     byte "'set' on proxy: trap is not a function", 0
-_hstr_11762:
+_hstr_11774:
     byte "Proxy set trap returned falsy", 0
-_hstr_11830:
+_hstr_11842:
     byte "'set' on proxy: trap returned truish for property which exists in the proxy target as a non-configurable and non-writable data property with a different value", 0
-_hstr_11851:
+_hstr_11863:
     byte "'set' on proxy: trap returned truish for property which exists in the proxy target as a non-configurable and non-writable accessor property without a setter", 0
-_hstr_11917:
+_hstr_11929:
     byte "Cannot assign to read only property of TypedArray backed by an immutable ArrayBuffer", 0
-_hstr_12009:
+_hstr_12021:
     byte "Cannot set property with only a getter", 0
-_hstr_12061:
+_hstr_12073:
     byte "Cannot assign to read-only property", 0
-_hstr_12087:
+_hstr_12099:
     byte "Cannot create property on primitive", 0
-_hstr_12153:
+_hstr_12165:
     byte "Cannot assign to read-only property", 0
-_hstr_12199:
+_hstr_12211:
     byte "Failed to assign property", 0
-_hstr_12250:
+_hstr_12262:
     byte "Cannot add property to non-extensible object", 0
-_hstr_12369:
+_hstr_12381:
     byte "Cannot delete property of module namespace", 0
-_hstr_12446:
+_hstr_12458:
     byte "deleteProperty", 0
-_hstr_12510:
+_hstr_12522:
     byte "'deleteProperty' on proxy: trap is not a function", 0
-_hstr_12587:
+_hstr_12599:
     byte "Proxy deleteProperty trap returned falsy", 0
-_hstr_12635:
+_hstr_12647:
     byte "'deleteProperty' on proxy: trap returned truish for property which is non-configurable in the proxy target", 0
-_hstr_12672:
+_hstr_12684:
     byte "'deleteProperty' on proxy: trap returned truish for property of non-extensible proxy target", 0
-_hstr_12736:
+_hstr_12748:
     byte "Cannot delete property of a TypedArray", 0
-_hstr_12785:
+_hstr_12797:
     byte "length", 0
-_hstr_12803:
+_hstr_12815:
     byte "Cannot delete non-configurable property of String", 0
-_hstr_12835:
+_hstr_12847:
     byte "length", 0
-_hstr_12843:
+_hstr_12855:
     byte "Cannot delete property 'length'", 0
-_hstr_12987:
+_hstr_12999:
     byte "Cannot delete non-configurable property", 0
-_hstr_13552:
+_hstr_13564:
     byte "ownKeys", 0
-_hstr_13621:
+_hstr_13633:
     byte "'ownKeys' on proxy: trap is not a function", 0
-_hstr_13676:
+_hstr_13688:
     byte "Proxy ownKeys trap returned non-object", 0
-_hstr_13715:
+_hstr_13727:
     byte "length", 0
-_hstr_13918:
+_hstr_13930:
     byte "Proxy ownKeys trap returned non-string/symbol key", 0
-_hstr_13980:
+_hstr_13992:
     byte "'ownKeys' on proxy: trap returned duplicate entries", 0
-_hstr_14131:
+_hstr_14143:
     byte "'ownKeys' on proxy: trap result did not include non-configurable property", 0
-_hstr_14150:
+_hstr_14162:
     byte "'ownKeys' on proxy: trap result did not include property of non-extensible target", 0
-_hstr_14193:
+_hstr_14205:
     byte "'ownKeys' on proxy: trap returned extra keys but proxy target is non-extensible", 0
-_hstr_14958:
+_hstr_14970:
     byte "length", 0
-_hstr_16242:
-    byte "Cannot convert string to a BigInt", 0
 _hstr_16254:
+    byte "Cannot convert string to a BigInt", 0
+_hstr_16266:
     byte "Cannot convert value to a BigInt", 0
-_hstr_16717:
+_hstr_16729:
     byte "isExtensible", 0
-_hstr_16785:
+_hstr_16797:
     byte "Proxy isExtensible trap is not callable", 0
-_hstr_16854:
+_hstr_16866:
     byte "'isExtensible' on proxy: trap result does not reflect extensibility of proxy target", 0
-_hstr_16958:
+_hstr_16970:
     byte "preventExtensions", 0
-_hstr_17026:
+_hstr_17038:
     byte "Proxy preventExtensions trap is not callable", 0
-_hstr_17095:
+_hstr_17107:
     byte "'preventExtensions' on proxy: trap returned truish but the proxy target is extensible", 0
-_hstr_17251:
+_hstr_17263:
     byte "Cannot prevent extensions", 0
-_hstr_17399:
+_hstr_17411:
     byte "Cannot seal property", 0
-_hstr_17516:
+_hstr_17528:
     byte "Cannot freeze property", 0
-_hstr_18124:
+_hstr_18136:
     byte "prototype", 0
-_hstr_18282:
+_hstr_18294:
     byte "Cannot add private field to a non-extensible object", 0
-_hstr_18375:
+_hstr_18387:
     byte "Cannot initialize private field twice on the same object", 0
-_hstr_18417:
+_hstr_18429:
     byte "Cannot read private member from an object whose class did not declare it", 0
-_hstr_18445:
+_hstr_18457:
     byte "Private field was defined without a getter", 0
-_hstr_18495:
+_hstr_18507:
     byte "Cannot write private member to an object whose class did not declare it", 0
-_hstr_18525:
+_hstr_18537:
     byte "Private field was defined without a setter", 0
-_hstr_18564:
+_hstr_18576:
     byte "Private method is not writable", 0
-_hstr_18730:
+_hstr_18742:
     byte "valueOf", 0
-_hstr_18734:
+_hstr_18746:
     byte "toString", 0
-_hstr_18741:
+_hstr_18753:
     byte "toString", 0
-_hstr_18744:
+_hstr_18756:
     byte "valueOf", 0
-_hstr_18907:
+_hstr_18919:
     byte "Cannot convert object to primitive value", 0
-_hstr_19002:
-    byte "@@toPrimitive is not callable", 0
 _hstr_19014:
+    byte "@@toPrimitive is not callable", 0
+_hstr_19026:
     byte "default", 0
-_hstr_19021:
+_hstr_19033:
     byte "number", 0
-_hstr_19028:
+_hstr_19040:
     byte "string", 0
-_hstr_19073:
+_hstr_19085:
     byte "@@toPrimitive returned an object", 0
-_hstr_19197:
+_hstr_19209:
     byte "Cannot convert a Symbol value to a number", 0
-_hstr_19212:
+_hstr_19224:
     byte "Cannot convert a BigInt value to a number", 0
-_hstr_19495:
-    byte "undefined", 0
 _hstr_19507:
-    byte "null", 0
+    byte "undefined", 0
 _hstr_19519:
-    byte "true", 0
+    byte "null", 0
 _hstr_19531:
+    byte "true", 0
+_hstr_19543:
     byte "false", 0
-_hstr_19570:
+_hstr_19582:
     byte "Cannot convert a Symbol value to a string", 0
-_hstr_19612:
+_hstr_19624:
     byte 0
-_hstr_19740:
+_hstr_19752:
     byte "Cannot convert undefined or null to object", 0
-_hstr_19910:
+_hstr_19922:
     byte "Cannot read properties of null or undefined", 0
-_hstr_19937:
+_hstr_19949:
     byte "length", 0
-_hstr_21805:
-    byte "undefined", 0
 _hstr_21817:
-    byte "object", 0
-_hstr_21829:
-    byte "boolean", 0
-_hstr_21841:
-    byte "number", 0
-_hstr_21853:
-    byte "bigint", 0
-_hstr_21865:
-    byte "string", 0
-_hstr_21877:
-    byte "symbol", 0
-_hstr_21901:
     byte "undefined", 0
-_hstr_21912:
-    byte "function", 0
-_hstr_21919:
+_hstr_21829:
     byte "object", 0
-_hstr_22012:
+_hstr_21841:
+    byte "boolean", 0
+_hstr_21853:
+    byte "number", 0
+_hstr_21865:
+    byte "bigint", 0
+_hstr_21877:
+    byte "string", 0
+_hstr_21889:
+    byte "symbol", 0
+_hstr_21913:
+    byte "undefined", 0
+_hstr_21924:
+    byte "function", 0
+_hstr_21931:
+    byte "object", 0
+_hstr_22024:
     byte "prototype", 0
-_hstr_22041:
+_hstr_22053:
     byte "Function has non-object prototype in instanceof check", 0
-_hstr_22155:
+_hstr_22167:
     byte "Right-hand side of 'instanceof' is not an object", 0
-_hstr_22234:
+_hstr_22246:
     byte "@@hasInstance is not callable", 0
-_hstr_22287:
+_hstr_22299:
     byte "Right-hand side of 'instanceof' is not callable", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=17ef2551b86ecfde8a0e93a085d5db9c01a3431ca896b0079c059e65aac89f21
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=709ba47ecb2580c5ae184ccd7b928b125d6c05ca5477dabe922da0430d9cb63a
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=10b6d0ef9e36a76d6762c622efab5b62e8e3db20b0ebafcad95fb530cba61cca
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=a48a1d57edf41f8245e6ab2e014bf6693186dde56ae78dced579462af17c0d26
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=4b2710b60f14985cd972da048478112260bda74fda11dd8b58550cb07e66575b
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=478870f82d8ca824e640f0472b35f580f8d50f3e45f0b6c8080e9cf3edd5178d
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
-// @hydro-input kind=hydro path=obj.hydro ver=1.0.0 blake3=f74b69c723c41ecd95cf95aa218489768de0ae7e3e0a3a8a048583539a89412a
+// @hydro-input kind=hydro path=obj.hydro ver=1.0.0 blake3=b4ea0b63000c5e8c4c6a89dcdfb142b49a0c224ee27a27c4cee1d794bd752760
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace

@@ -832,13 +832,13 @@ function _find_global_lex(ge: *core.JsEnv, key_str: *core.JsString): i32
 	if (ge.names as u64) == 0 then
 		return -2
 	end
-	local kh = key_str.hash
+	local kh = core.str_hash(key_str)
 	for i in 0 ..< (cnt as u64) do
 		local nm = ge.names[i]
 		if nm == key_str then
 			return i as i32
 		end
-		if (nm as u64) ~= 0 and nm.hash == kh then
+		if (nm as u64) ~= 0 and core.str_hash(nm) == kh then
 			return -2
 		end
 	end

@@ -394,7 +394,7 @@ function _hash_svz(v: u64): u32
 	end
 	if core.val_is_str(v) then
 		local str_p = core.val_as_str(v)
-		return str_p.hash
+		return core.str_hash(str_p)
 	end
 	if core.val_is_sym(v) then
 		local sym = core.val_as_sym(v)
