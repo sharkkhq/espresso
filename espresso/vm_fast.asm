@@ -503,6 +503,7 @@ vm_fast_run:
 			pr = mem64[fr + FR_PROTO]
 			t0 = mem32[fr + FR_PC]
 			t1 = mem32[fr + FR_FLAGS]
+			t1 >>= 1 // allow FR_IS_CTOR (1), reject all other frame flags
 			t0 |= t1
 			if t0 == 0 then
 				t0 = mem64[fr + FR_FUNC]
@@ -514,7 +515,7 @@ vm_fast_run:
 					t0 = mem64[vm_p + VM_JIT]
 					if t0 ~= 0 then
 						a2 = mem32[pr + PR_FLAGS]
-						a3 = PROTO_SLOW_MASK | core.PROTO_JIT_SKIP
+						a3 = core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR | core.PROTO_JIT_SKIP
 						a2 &= a3
 						if a2 == 0 then
 							a2 = mem32[pr + PR_HANDLER_LEN]
@@ -3359,7 +3360,7 @@ vm_fast_run:
 				t0 = mem16[a1 + PR_DEOPT_COUNT]
 				t0 += 1
 				mem16[a1 + PR_DEOPT_COUNT] = t0
-				if t0 >=u 48 then
+				if t0 >=u 96 then
 					t1 = 0
 					mem64[a1 + PR_JIT_CODE] = t1
 					t0 = mem32[a1 + PR_FLAGS]

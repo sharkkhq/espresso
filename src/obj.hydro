@@ -3838,6 +3838,133 @@ export function obj_priv_set(vm: *core.VmState, obj: *core.JsObject, sym_key: u6
 	return true
 end
 
+// ---- Baseline JIT Fast Helpers (return 0 on slow/OOM path so JIT deopts cleanly) ----
+
+export function jit_new_obj(vm: *core.VmState): u64
+	local o = obj_new(vm, vm.obj_proto)
+	if (o as u64) == 0 then
+		return 0
+	end
+	return core.val_from_obj(o)
+end
+
+export function jit_new_arr(vm: *core.VmState, init_len: u32): u64
+	local a = arr_new(vm, init_len)
+	if (a as u64) == 0 then
+		return 0
+	end
+	return core.val_from_obj(a)
+end
+
+export function jit_arr_push(vm: *core.VmState, arr_val: u64, val: u64): u64
+	if not core.val_is_obj(arr_val) then
+		return 0
+	end
+	local arr = core.val_as_obj(arr_val)
+	if arr.gc.aux ~= core.CLS_ARRAY or (arr.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 then
+		return 0
+	end
+	local idx = arr.array_length
+	if idx ~= arr.elem_len or idx >= DENSE_MAX_LEN or arr.prop_live ~= 0 then
+		return 0
+	end
+	if idx >= arr.elem_cap then
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, arr_val)
+		core.gc_root_push(vm, val)
+		local ok = _elem_ensure(vm, arr, idx)
+		core.gc_root_restore(vm, mark)
+		if not ok then
+			return 0
+		end
+	end
+	arr.elems[idx as u64] = val
+	arr.elem_len = idx + 1
+	arr.array_length = idx + 1
+	return 1
+end
+
+export function jit_obj_def_prop(vm: *core.VmState, obj_val: u64, key_val: u64, val: u64): u64
+	if not core.val_is_obj(obj_val) then
+		return 0
+	end
+	if not core.val_is_str(key_val) and not core.val_is_sym(key_val) then
+		return 0
+	end
+	local o = core.val_as_obj(obj_val)
+	if o.gc.aux ~= core.CLS_ORDINARY or (o.gc.flags & (core.OBJ_FLAG_EXTENSIBLE | core.OBJ_FLAG_IS_PROTO)) ~= core.OBJ_FLAG_EXTENSIBLE then
+		return 0
+	end
+	local pk: u64 = (((DESC_HAS_VALUE | DESC_HAS_WRITABLE | DESC_HAS_ENUMERABLE | DESC_HAS_CONFIGURABLE) as u64) << 32) | (core.ATTR_WEC as u64)
+	local ok, no_exc = obj_define_own_prop(vm, o, key_val, val, core.VAL_UNDEFINED, pk)
+	if ok and no_exc then
+		return 1
+	end
+	return 0
+end
+
+export function jit_new_instance(vm: *core.VmState, ctor_val: u64): u64
+	if not core.val_is_obj(ctor_val) or (vm.timer_st as u64) == 0 then
+		return 0
+	end
+	local ctor_obj = core.val_as_obj(ctor_val)
+	if (ctor_obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
+		return 0
+	end
+	local k_proto = core.val_from_str(vm.timer_st.k_prototype)
+	local pslot = obj_find_own_prop(ctor_obj, k_proto)
+	if pslot < 0 then
+		return 0
+	end
+	local pe = &ctor_obj.props[pslot as u64]
+	if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 then
+		return 0
+	end
+	local inst_proto = vm.obj_proto
+	if core.val_is_obj(pe.val) then
+		inst_proto = core.val_as_obj(pe.val)
+	end
+	local o = obj_new(vm, inst_proto)
+	if (o as u64) == 0 then
+		return 0
+	end
+	return core.val_from_obj(o)
+end
+
+export function jit_typeof_val(vm: *core.VmState, v: u64): u64
+	local s = 0 as *core.JsString
+	if v == core.VAL_UNDEFINED then
+		s = core.str_intern_cstr(vm, "undefined")
+	elseif v == core.VAL_NULL then
+		s = core.str_intern_cstr(vm, "object")
+	elseif v == core.VAL_TRUE or v == core.VAL_FALSE then
+		s = core.str_intern_cstr(vm, "boolean")
+	elseif core.val_is_number(v) then
+		s = core.str_intern_cstr(vm, "number")
+	elseif core.val_is_str(v) then
+		s = core.str_intern_cstr(vm, "string")
+	elseif core.val_is_sym(v) then
+		s = core.str_intern_cstr(vm, "symbol")
+	elseif core.val_is_bigint(v) then
+		s = core.str_intern_cstr(vm, "bigint")
+	elseif core.val_is_obj(v) then
+		local o = core.val_as_obj(v)
+		if (o.gc.flags & core.OBJ_FLAG_IS_HTMLDDA) ~= 0 then
+			s = core.str_intern_cstr(vm, "undefined")
+		elseif val_is_callable(v) then
+			s = core.str_intern_cstr(vm, "function")
+		else
+			s = core.str_intern_cstr(vm, "object")
+		end
+	else
+		s = core.str_intern_cstr(vm, "undefined")
+	end
+	if (s as u64) == 0 then
+		return 0
+	end
+	return core.val_from_str(s)
+end
+
 // ============================================================================
 // 6. ECMAScript Abstract Operations (ES1..ES2025)
 // ============================================================================

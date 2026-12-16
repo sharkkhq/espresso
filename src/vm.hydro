@@ -5220,6 +5220,22 @@ function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_
 		fr.args_obj = aobj
 		_env_init(vm, fenv, core.str_intern_cstr(vm, "arguments"), core.val_from_obj(aobj))
 	end
+	if (pr.jit_base as u64) == 0 and (vm.jit as u64) ~= 0 and pr.handler_len == 0 then
+		if (pr.flags & (core.PROTO_JIT_SKIP | core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR)) == 0 then
+			local ju32 = vm.jit as *u32
+			if ju32[10] ~= 0 then
+				pr.hot_count += 1
+				if pr.hot_count >= ju32[11] then
+					local cfn = (vm.jit as *u64)[3]
+					if cfn ~= 0 then
+						if rt.call2(cfn, vm as u64, pr as u64) == 0 then
+							pr.flags |= core.PROTO_JIT_SKIP
+						end
+					end
+				end
+			end
+		end
+	end
 	return true
 end
 
@@ -7583,12 +7599,15 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			if (a as u64) == 0 then exc_hit = true else _push(vm, core.val_from_obj(a)) end
 		elseif op == comp.OP_ARR_PUSH then
 			local v = _pop(vm)
-			local arr = core.val_as_obj(_peek(vm))
-			local amark = core.gc_root_mark(vm)
-			core.gc_root_push(vm, v)
-			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, arr.array_length as i32)))
-			obj.obj_define_data(vm, arr, ik, v, core.ATTR_WEC)
-			core.gc_root_restore(vm, amark)
+			local av = _peek(vm)
+			if obj.jit_arr_push(vm, av, v) == 0 then
+				local arr = core.val_as_obj(av)
+				local amark = core.gc_root_mark(vm)
+				core.gc_root_push(vm, v)
+				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, arr.array_length as i32)))
+				obj.obj_define_data(vm, arr, ik, v, core.ATTR_WEC)
+				core.gc_root_restore(vm, amark)
+			end
 		elseif op == comp.OP_ARR_HOLE then
 			local arr = core.val_as_obj(_peek(vm))
 			arr.array_length += 1
