@@ -3330,6 +3330,7 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 				else
 					local cell = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_BIND, 0)
 					if (cell as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+					core.gc_root_push_obj(vm, cell)
 					cell.aux_ptr = tmod.env as *u8
 					cell.aux_val = core.val_from_str(tloc)
 					_env_bind(vm, md.env, lname, comp.BIND_CONST | comp.BIND_INDIRECT)
@@ -3458,7 +3459,9 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 		end
 		if should_wait and wdep.status == core.MOD_EVALUATING and (wdep.eval_prom as u64) ~= 0 then
 			local on_ok = obj.fn_new_native(vm, NAT_MOD_DEP_OK, "", 1, false)
+			if (on_ok as u64) ~= 0 then core.gc_root_push_obj(vm, on_ok) end
 			local on_err = obj.fn_new_native(vm, NAT_MOD_EVAL_ERR, "", 1, false)
+			if (on_err as u64) ~= 0 then core.gc_root_push_obj(vm, on_err) end
 			if (on_ok as u64) ~= 0 and (on_err as u64) ~= 0 then
 				local ok_fd = on_ok.aux_ptr as *core.JsFuncData
 				ok_fd.home_obj = prom
@@ -3466,8 +3469,6 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 				local err_fd = on_err.aux_ptr as *core.JsFuncData
 				err_fd.home_obj = prom
 				err_fd.native_aux = md as u64
-				core.gc_root_push_obj(vm, on_ok)
-				core.gc_root_push_obj(vm, on_err)
 				bcoll.promise_then_internal(vm, wdep.eval_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
 			end
 			core.gc_root_restore(vm, mark)
@@ -3478,9 +3479,7 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 	if md.is_async ~= 0 then
 		// Run async module body directly in md.env (no child function env!) so all exports bind in md.env!
 		local gobj = core.obj_alloc(vm, vm.obj_proto, core.CLS_GENERATOR, 0)
-		local gd = core.gc_alloc(vm, sizeof(core.JsGeneratorData) as u64, core.GC_GENERATOR, 0, 0) as *core.JsGeneratorData
-		local ap = bcoll.promise_new(vm)
-		if (gobj as u64) == 0 or (gd as u64) == 0 or (ap as u64) == 0 then
+		if (gobj as u64) == 0 then
 			local exc = core.vm_clear_exception(vm)
 			md.status = core.MOD_ERRORED
 			md.eval_err = exc
@@ -3490,8 +3489,28 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 			return
 		end
 		core.gc_root_push_obj(vm, gobj)
-		core.gc_root_push_obj(vm, ap)
+		local gd = core.gc_alloc(vm, sizeof(core.JsGeneratorData) as u64, core.GC_GENERATOR, 0, 0) as *core.JsGeneratorData
+		if (gd as u64) == 0 then
+			local exc = core.vm_clear_exception(vm)
+			md.status = core.MOD_ERRORED
+			md.eval_err = exc
+			md.has_eval_err = 1
+			bcoll.promise_reject_obj(vm, prom, exc)
+			core.gc_root_restore(vm, mark)
+			return
+		end
 		gobj.aux_ptr = gd as *u8
+		local ap = bcoll.promise_new(vm)
+		if (ap as u64) == 0 then
+			local exc = core.vm_clear_exception(vm)
+			md.status = core.MOD_ERRORED
+			md.eval_err = exc
+			md.has_eval_err = 1
+			bcoll.promise_reject_obj(vm, prom, exc)
+			core.gc_root_restore(vm, mark)
+			return
+		end
+		core.gc_root_push_obj(vm, ap)
 		gd.async_prom = ap
 		gd.is_async = 1
 		gd.frame.func = 0 as *core.JsObject
@@ -3506,7 +3525,9 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 		gd.state = 0
 		_async_step_mode(vm, gobj, core.VAL_UNDEFINED, 0)
 		local on_ok = obj.fn_new_native(vm, NAT_MOD_EVAL_OK, "", 1, false)
+		if (on_ok as u64) ~= 0 then core.gc_root_push_obj(vm, on_ok) end
 		local on_err = obj.fn_new_native(vm, NAT_MOD_EVAL_ERR, "", 1, false)
+		if (on_err as u64) ~= 0 then core.gc_root_push_obj(vm, on_err) end
 		if (on_ok as u64) ~= 0 and (on_err as u64) ~= 0 then
 			local ok_fd = on_ok.aux_ptr as *core.JsFuncData
 			ok_fd.home_obj = prom
@@ -3514,8 +3535,6 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 			local err_fd = on_err.aux_ptr as *core.JsFuncData
 			err_fd.home_obj = prom
 			err_fd.native_aux = md as u64
-			core.gc_root_push_obj(vm, on_ok)
-			core.gc_root_push_obj(vm, on_err)
 			bcoll.promise_then_internal(vm, ap, core.val_from_obj(on_ok), core.val_from_obj(on_err))
 		end
 		core.gc_root_restore(vm, mark)

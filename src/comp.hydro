@@ -238,7 +238,7 @@ const assert(sizeof(LoopCtx) == 32)
 struct ScopeVar
 	name:     *core.JsString
 	is_const: u8
-	pad0:     u8
+	is_lex:   u8
 	pad1:     u16
 	depth:    u32
 	slot:     i32
@@ -828,9 +828,23 @@ function _svar_push(cs: *CompState, name: *core.JsString, is_const: u8, slot: i3
 	end
 	cs.svars[cs.svar_len as u64].name = name
 	cs.svars[cs.svar_len as u64].is_const = is_const
+	cs.svars[cs.svar_len as u64].is_lex = 0
 	cs.svars[cs.svar_len as u64].depth = cs.scope_depth
 	cs.svars[cs.svar_len as u64].slot = slot
 	cs.svar_len += 1
+end
+
+function _svar_is_fixed_let(cs: *CompState, name: *core.JsString): bool
+	if cs.with_depth ~= 0 or cs.is_eval ~= 0 or cs.is_module ~= 0 then return false end
+	if (cs.la as u64) == 0 or cs.la.has_eval_or_with ~= 0 then return false end
+	local i: i64 = (cs.svar_len as i64) - 1
+	while i >= 0 do
+		if core.str_eq(cs.svars[i as u64].name, name) then
+			return cs.svars[i as u64].is_const == 0 and cs.svars[i as u64].is_lex ~= 0
+		end
+		i -= 1
+	end
+	return false
 end
 
 function _svar_pop_scope(cs: *CompState)
@@ -1048,6 +1062,9 @@ function _hoist_pat_vars(cs: *CompState, pat_id: u32, bind_flags: u8, is_const: 
 				_emit_u32(cs, kc)
 			end
 			_svar_push(cs, nd.str_val, is_const, -1)
+			if (bind_flags & BIND_VAR) == 0 and cs.svar_len > 0 then
+				cs.svars[(cs.svar_len - 1) as u64].is_lex = 1
+			end
 		end
 	elseif nd.kind == par.AST_ASSIGN_PAT then
 		_hoist_pat_vars(cs, nd.a, bind_flags, is_const, force_env)
@@ -3336,6 +3353,20 @@ function _compile_expr(cs: *CompState, id: u32)
 				if not is_pre then
 					_emit_u8(cs, OP_POP)
 				end
+			elseif _svar_is_fixed_let(cs, arg.str_val) then
+				local kc = _add_str_const(cs, arg.str_val)
+				_emit_get_var_env(cs, kc)
+				if not is_pre then
+					_emit_u8(cs, OP_TO_NUMERIC)
+					_emit_u8(cs, OP_DUP)
+				end
+				if is_inc then _emit_u8(cs, OP_INC) else _emit_u8(cs, OP_DEC) end
+				_emit_u8(cs, OP_SET_VAR)
+				_emit_u32(cs, kc)
+				_emit_u8(cs, cs.strict as u8)
+				if not is_pre then
+					_emit_u8(cs, OP_POP)
+				end
 			else
 				local kc = _add_str_const(cs, arg.str_val)
 				_emit_u8(cs, OP_RESOLVE_WITH_REF)
@@ -3522,6 +3553,16 @@ function _compile_expr(cs: *CompState, id: u32)
 						_emit_u8(cs, OP_SET_LOCAL)
 						_emit_u32(cs, sl as u32)
 					end
+				elseif _svar_is_fixed_let(cs, lhs.str_val) then
+					local kc = _add_str_const(cs, lhs.str_val)
+					if (lhs.flags & par.EXPR_PAREN) == 0 then
+						_compile_named_expr(cs, nd.b, lhs.str_val)
+					else
+						_compile_expr(cs, nd.b)
+					end
+					_emit_u8(cs, OP_SET_VAR)
+					_emit_u32(cs, kc)
+					_emit_u8(cs, cs.strict as u8)
 				else
 					local kc = _add_str_const(cs, lhs.str_val)
 					_emit_u8(cs, OP_RESOLVE_REF_ONLY)
@@ -3713,6 +3754,14 @@ function _compile_expr(cs: *CompState, id: u32)
 						_emit_u8(cs, OP_SET_LOCAL)
 						_emit_u32(cs, sl as u32)
 					end
+				elseif _svar_is_fixed_let(cs, lhs.str_val) then
+					local kc = _add_str_const(cs, lhs.str_val)
+					_emit_get_var_env(cs, kc)
+					_compile_expr(cs, nd.b)
+					_emit_binary_op(cs, op)
+					_emit_u8(cs, OP_SET_VAR)
+					_emit_u32(cs, kc)
+					_emit_u8(cs, cs.strict as u8)
 				else
 					local kc = _add_str_const(cs, lhs.str_val)
 					_emit_u8(cs, OP_RESOLVE_WITH_REF)
