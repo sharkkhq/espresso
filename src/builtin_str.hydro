@@ -5322,7 +5322,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if is_ctor ~= 0 then
 			local mark = core.gc_root_mark(vm)
 			core.gc_root_push_str(vm, res_s)
-			local proto, ok_p = obj.proto_from_new_target(vm, vm.str_proto)
+			local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_STR)
 			if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			core.gc_root_push_obj(vm, proto)
 			local so = core.obj_alloc(vm, proto, core.CLS_STRING, 0)
@@ -6364,7 +6364,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_push_obj(vm, ro)
 		if is_ctor ~= 0 then
-			local proto, ok_p = obj.proto_from_new_target(vm, vm.regexp_proto)
+			local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_REGEXP)
 			if not ok_p then
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION

@@ -8752,8 +8752,7 @@ dispatch_builtin_num:
             if t0 ~= 0 then
         // @loc builtin_num.hydro:1509
             a0 := r_s2
-            t0 = mem64[r_s2 + 296]
-            a1 := t0
+            a1 = 4
             invoke obj.proto_from_new_target
             mem64[stack + frame.l9] = r0
             mem64[stack + frame.l10] = r1
@@ -12587,12 +12586,12 @@ _hstr_8440:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=hydro path=builtin_num.hydro ver=1.0.0 blake3=a20995bd9d8aae0ea541ab51350429738bec21cbe403c9767c6a9a09acbe5f5e
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=7fbd3b10965d764cf2f6fe5650faf39effa54b1118d2ae5642246abae4885306
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=de46af908b97902a9073fb49450d008ed8f5ab1571398c02eb0cc969a34a12e9
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=cf25553425713ff3456c8ecb5a12e2a58e98409f7dbbbcb2cc1788d3e649a4f5
+// @hydro-input kind=hydro path=builtin_num.hydro ver=1.0.0 blake3=b738c9bcf2684ce4352c6c90777dd5b005f7f6a578108488cf1fc75c3eea25ab
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=0e2259392daa27bf329fd9a7d85fa9eb8d2fc8aff2a3bedf1ddaa587ac9a0284
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=6330b0f066a774a1d5f84c577d5879f3675dab44d086c9996ed8374d6443d9a3
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=944111343ffd8c3cee3f52c9607eb26568b909c7eadddc84ff65ec0ac2f9fb31
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=fee68d17c26072aa698b2ef4b708e149e22d3440cb1e02bd4b09118b6fb6a9b4
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=9dcb826065f4131ada42d66935e3c3521c3026ec66eeb77b7e332ea5c482156c
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=b952c05780073a5389a724d99bbe65468f54f4a815919c0858620cb6bb67af4e
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba

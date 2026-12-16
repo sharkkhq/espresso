@@ -78,6 +78,7 @@ VM_GLOBAL_ENV     = core.VmState.global_env
 VM_MAX_CALL_DEPTH = core.VmState.max_call_depth
 VM_PROTO_EPOCH    = core.VmState.proto_epoch
 VM_JIT            = core.VmState.jit
+VM_CUR_REALM      = core.VmState.cur_realm
 
 // JsCallFrame field offsets
 FR_FUNC           = core.JsCallFrame.func
@@ -117,6 +118,7 @@ FD_PROTO          = core.JsFuncData.proto
 FD_ENV            = core.JsFuncData.env
 FD_BOUND_THIS     = core.JsFuncData.bound_this
 FD_BOUND_FN       = core.JsFuncData.bound_fn
+FD_REALM          = core.JsFuncData.realm
 
 // JsObject field offsets
 OBJ_GC_FLAGS      = core.JsObject.gc + core.GcHeader.flags
@@ -1351,6 +1353,11 @@ vm_fast_run:
 			a3 = mem64[a2 + OBJ_AUX_PTR]
 			if a3 == 0 then
 				goto vmf_slow
+			end
+			t0 = mem64[a3 + FD_REALM]
+			a0 = mem64[vm_p + VM_CUR_REALM]
+			if t0 ~= a0 then
+				goto .op_22_slow
 			end
 			t0 = mem64[a3 + FD_PROTO]
 			mem64[stack + frame.call_fn] = a2

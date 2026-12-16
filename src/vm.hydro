@@ -778,8 +778,16 @@ end
 
 function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
 	local nid = fd.native_id
-	if nid >= 1 and nid < 100 then
+	if nid >= 1 and nid < 95 then
 		return bcore.dispatch_builtin_core(vm, nid, this_val, argv, argc, is_ctor)
+	elseif nid == bcore.NAT_T262_CREATE_REALM then
+		return _t262_create_realm(vm)
+	elseif nid == bcore.NAT_SHADOW_REALM_CTOR then
+		return _sr_ctor(vm, is_ctor)
+	elseif nid == bcore.NAT_SHADOW_REALM_EVAL then
+		return _sr_evaluate(vm, this_val, argv, argc)
+	elseif nid == bcore.NAT_SHADOW_REALM_IMPORT then
+		return _sr_import_value(vm, this_val, argv, argc)
 	elseif nid >= 100 and nid < 200 then
 		return bnum.dispatch_builtin_num(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid >= 200 and nid < 300 then
@@ -963,7 +971,7 @@ function _promise_resolve_intrinsic(vm: *core.VmState, val: u64): *core.JsObject
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsObject
 		end
-		if bcoll.is_intrinsic_prom_ctor(ctor_v) then
+		if bcoll.is_intrinsic_prom_ctor(vm, ctor_v) then
 			core.gc_root_restore(vm, mark)
 			return core.val_as_obj(val)
 		end
@@ -1577,7 +1585,17 @@ function _gen_resume(vm: *core.VmState, gen_val: u64, send_val: u64, mode: u32):
 		end
 	end
 
+	local prev_realm = vm.cur_realm
+	if (gd.realm as u64) ~= 0 and gd.realm ~= prev_realm then
+		if (prev_realm as u64) ~= 0 then
+			core.gc_root_push(vm, core.TAG_INTERNAL | ((prev_realm as u64) & core.PTR_MASK))
+		end
+		core.vm_switch_realm(vm, gd.realm)
+	end
 	local rval, rtag = _vm_run(vm, base_depth)
+	if (prev_realm as u64) ~= 0 and vm.cur_realm ~= prev_realm then
+		core.vm_switch_realm(vm, prev_realm)
+	end
 	if rtag == RUN_YIELDED or rtag == RUN_YIELDED_RAW then
 		local top_fr = &vm.frames[(vm.frame_top - 1) as u64]
 		_gen_save_state(vm, gd, top_fr)
@@ -1759,7 +1777,17 @@ function _async_step_mode(vm: *core.VmState, gobj: *core.JsObject, val: u64, mod
 		end
 	end
 
+	local prev_realm = vm.cur_realm
+	if (gd.realm as u64) ~= 0 and gd.realm ~= prev_realm then
+		if (prev_realm as u64) ~= 0 then
+			core.gc_root_push(vm, core.TAG_INTERNAL | ((prev_realm as u64) & core.PTR_MASK))
+		end
+		core.vm_switch_realm(vm, gd.realm)
+	end
 	local rval, rtag = _vm_run(vm, base_depth)
+	if (prev_realm as u64) ~= 0 and vm.cur_realm ~= prev_realm then
+		core.vm_switch_realm(vm, prev_realm)
+	end
 	if rtag == RUN_YIELDED then
 		local top_fr = &vm.frames[(vm.frame_top - 1) as u64]
 		_gen_save_state(vm, gd, top_fr)
@@ -2159,7 +2187,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		local ffd = fn_obj.aux_ptr as *core.JsFuncData
 		local fpr = ffd.proto
 		local fflags = fpr.flags
-		if (fflags & (core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS)) == 0 then
+		if ffd.realm == vm.cur_realm and (fflags & (core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS)) == 0 then
 			local feff_this = this_val
 			local need_box = false
 			if (fflags & core.PROTO_ARROW) ~= 0 then
@@ -2354,6 +2382,13 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		return r
 	end
 
+	// ShadowRealm WrappedFunction exotic [[Call]]
+	if cid == core.CLS_WRAPPED_FN then
+		local wr = _sr_call_wrapped(vm, fn_obj, argv, argc)
+		core.gc_root_restore(vm, mark)
+		return wr
+	end
+
 	// Native built-in function (push lightweight CallFrame so native closures can read fd.native_aux via active frame!)
 	if cid == core.CLS_NATIVE_FN then
 		if (fd as u64) == 0 then
@@ -2389,7 +2424,17 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		nfr.flags = 0
 		nfr.env_depth = 0
 		vm.frame_top += 1
+		local prev_realm = vm.cur_realm
+		if (fd.realm as u64) ~= 0 and fd.realm ~= prev_realm then
+			if (prev_realm as u64) ~= 0 then
+				core.gc_root_push(vm, core.TAG_INTERNAL | ((prev_realm as u64) & core.PTR_MASK))
+			end
+			core.vm_switch_realm(vm, fd.realm)
+		end
 		local nr = _dispatch_native(vm, fd, this_val, argv, argc, is_ctor)
+		if (prev_realm as u64) ~= 0 and vm.cur_realm ~= prev_realm then
+			core.vm_switch_realm(vm, prev_realm)
+		end
 		vm.frame_top = base_depth
 		if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
 			vm.stack_top = base_sp
@@ -2402,8 +2447,11 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 	// JS Closure execution
 	local pr = fd.proto
 	if is_ctor == 0 and (pr.flags & core.PROTO_CLASS_CTOR) ~= 0 then
+		local prev_r = core.vm_switch_realm(vm, fd.realm)
+		obj.throw_type_error(vm, "Class constructor cannot be invoked without 'new'")
+		core.vm_switch_realm(vm, prev_r)
 		core.gc_root_restore(vm, mark)
-		return obj.throw_type_error(vm, "Class constructor cannot be invoked without 'new'")
+		return core.VAL_EXCEPTION
 	end
 
 	local eff_this = this_val
@@ -2419,7 +2467,9 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 			if core.val_is_obj(pv) then
 				inst_proto = core.val_as_obj(pv)
 			else
-				if not obj.obj_check_fn_realm(vm, nt_obj) then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				local rl, rok = obj.obj_get_fn_realm(vm, nt_obj)
+				if not rok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				inst_proto = core.realm_get_intrinsic_proto(vm, rl, core.INTR_PROTO_OBJ)
 			end
 			ctor_obj = obj.obj_new(vm, inst_proto)
 			if (ctor_obj as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -2428,15 +2478,28 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		else
 			eff_this = core.VAL_UNINIT // initialized by super(...)
 		end
-	elseif (pr.flags & core.PROTO_ARROW) ~= 0 then
-		// Arrow function inherits lexical `this` from enclosing JsEnv (stored as special slot or captured)
-		eff_this = fd.bound_this
-	elseif (pr.flags & core.PROTO_STRICT) == 0 then
-		if eff_this == core.VAL_UNDEFINED or eff_this == core.VAL_NULL then
-			eff_this = core.val_from_obj(vm.global_obj)
-		elseif not core.val_is_obj(eff_this) then
-			local boxed = obj.val_to_object(vm, eff_this)
-			if (boxed as u64) ~= 0 then eff_this = core.val_from_obj(boxed) end
+	end
+
+	// Enter callee's realm BEFORE sloppy `this` boxing, env/arguments/generator/async creation!
+	local prev_realm = vm.cur_realm
+	if (fd.realm as u64) ~= 0 and fd.realm ~= prev_realm then
+		if (prev_realm as u64) ~= 0 then
+			core.gc_root_push(vm, core.TAG_INTERNAL | ((prev_realm as u64) & core.PTR_MASK))
+		end
+		core.vm_switch_realm(vm, fd.realm)
+	end
+
+	if is_ctor == 0 then
+		if (pr.flags & core.PROTO_ARROW) ~= 0 then
+			// Arrow function inherits lexical `this` from enclosing JsEnv (stored as special slot or captured)
+			eff_this = fd.bound_this
+		elseif (pr.flags & core.PROTO_STRICT) == 0 then
+			if eff_this == core.VAL_UNDEFINED or eff_this == core.VAL_NULL then
+				eff_this = core.val_from_obj(vm.global_obj)
+			elseif not core.val_is_obj(eff_this) then
+				local boxed = obj.val_to_object(vm, eff_this)
+				if (boxed as u64) ~= 0 then eff_this = core.val_from_obj(boxed) end
+			end
 		end
 	end
 
@@ -2447,7 +2510,11 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 	local fenv = fd.env
 	if (pr.flags & core.PROTO_NEEDS_ENV) ~= 0 then
 		fenv = core.env_alloc(vm, fd.env, 0)
-		if (fenv as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if (fenv as u64) == 0 then
+			core.vm_switch_realm(vm, prev_realm)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
 		fenv.env_kind = core.ENV_FLAG_FUNC
 		core.gc_root_push(vm, core.TAG_INTERNAL | ((fenv as u64) & core.PTR_MASK))
 		if is_ctor ~= 0 and (pr.flags & core.PROTO_DERIVED_CTOR) ~= 0 then
@@ -2465,15 +2532,18 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		end
 		local gobj = core.obj_alloc(vm, gproto, gcls, 0)
 		if (gobj as u64) == 0 then
+			core.vm_switch_realm(vm, prev_realm)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
 		core.gc_root_push_obj(vm, gobj)
 		local gd = core.gc_alloc(vm, sizeof(core.JsGeneratorData) as u64, core.GC_GENERATOR, 0, 0) as *core.JsGeneratorData
 		if (gd as u64) == 0 then
+			core.vm_switch_realm(vm, prev_realm)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
+		gd.realm = vm.cur_realm
 		gobj.aux_ptr = gd as *u8
 		gd.frame.func = fn_obj
 		gd.frame.proto = pr
@@ -2501,16 +2571,19 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		local base_depth = vm.frame_top
 		local base_cp = vm.comp_top
 		if vm.max_call_depth ~= 0 and vm.frame_top >= vm.max_call_depth then
+			core.vm_switch_realm(vm, prev_realm)
 			core.gc_root_restore(vm, mark)
 			return obj.throw_range_error(vm, "Maximum call stack size exceeded")
 		end
 		if not core.vm_ensure_frames(vm, vm.frame_top + 1) then
+			core.vm_switch_realm(vm, prev_realm)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
 		local arg_base = vm.stack_top
 		local stack_base = arg_base + argc
 		if not core.vm_ensure_stack(vm, stack_base + 64) then
+			core.vm_switch_realm(vm, prev_realm)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
@@ -2538,6 +2611,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 			vm.frame_top = base_depth
 			vm.stack_top = arg_base
 			vm.comp_top = base_cp
+			core.vm_switch_realm(vm, prev_realm)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		elseif grtag == RUN_YIELDED then
@@ -2548,6 +2622,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 			// §15.5.3 / §15.6.3: OrdinaryCreateFromConstructor runs AFTER FunctionDeclarationInstantiation!
 			local gproto_v = obj.obj_get(vm, fn_obj, core.val_from_str(core.str_intern_cstr(vm, "prototype")), callee)
 			if gproto_v == core.VAL_EXCEPTION then
+				core.vm_switch_realm(vm, prev_realm)
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
@@ -2557,6 +2632,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		else
 			gd.state = 3
 		end
+		core.vm_switch_realm(vm, prev_realm)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(gobj)
 	end
@@ -2566,6 +2642,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		local gobj = core.obj_alloc(vm, vm.obj_proto, core.CLS_GENERATOR, 0)
 		core.gc_root_push_obj(vm, gobj)
 		local gd = core.gc_alloc(vm, sizeof(core.JsGeneratorData) as u64, core.GC_GENERATOR, 0, 0) as *core.JsGeneratorData
+		gd.realm = vm.cur_realm
 		gobj.aux_ptr = gd as *u8
 		local prom = bcoll.promise_new(vm)
 		core.gc_root_push_obj(vm, prom)
@@ -2602,6 +2679,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 			gd.saved_cap = argc
 		end
 		_async_step_mode(vm, gobj, core.VAL_UNDEFINED, 0)
+		core.vm_switch_realm(vm, prev_realm)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(prom)
 	end
@@ -2611,10 +2689,12 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 	local base_sp = vm.stack_top
 	local base_cp = vm.comp_top
 	if vm.max_call_depth ~= 0 and vm.frame_top >= vm.max_call_depth then
+		core.vm_switch_realm(vm, prev_realm)
 		core.gc_root_restore(vm, mark)
 		return obj.throw_range_error(vm, "Maximum call stack size exceeded")
 	end
 	if not core.vm_ensure_frames(vm, vm.frame_top + 1) then
+		core.vm_switch_realm(vm, prev_realm)
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
@@ -2622,6 +2702,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 	local local_base = arg_base + argc
 	local stack_base = local_base + pr.local_count
 	if not core.vm_ensure_stack(vm, stack_base + 64) then
+		core.vm_switch_realm(vm, prev_realm)
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
@@ -2668,6 +2749,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 			vm.frame_top = base_depth
 			vm.stack_top = base_sp
 			vm.comp_top = base_cp
+			core.vm_switch_realm(vm, prev_realm)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
@@ -2688,6 +2770,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 	if final_this == core.VAL_UNINIT and is_ctor ~= 0 and (pr.flags & core.PROTO_DERIVED_CTOR) ~= 0 then
 		final_this = _derived_get_this(vm, vm.frames[base_depth as u64].env)
 	end
+	core.vm_switch_realm(vm, prev_realm)
 	core.gc_root_restore(vm, mark)
 	if rtag == RUN_EXC then
 		vm.frame_top = base_depth
@@ -2905,6 +2988,7 @@ function _mod_load(vm: *core.VmState, canon_path: *core.JsString): (*core.JsModu
 		core.gc_root_restore(vm, mark)
 		return 0 as *core.JsModuleData, false
 	end
+	md.realm = vm.cur_realm
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
 	md.path = canon_path
 	md.dir = _mod_dirname(vm, canon_path)
@@ -3499,6 +3583,7 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 			core.gc_root_restore(vm, mark)
 			return
 		end
+		gd.realm = vm.cur_realm
 		gobj.aux_ptr = gd as *u8
 		local ap = bcoll.promise_new(vm)
 		if (ap as u64) == 0 then
@@ -4045,7 +4130,9 @@ function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_
 			if core.val_is_obj(pv) then
 				inst_proto = core.val_as_obj(pv)
 			else
-				if not obj.obj_check_fn_realm(vm, nt_obj) then core.gc_root_restore(vm, mark); return false end
+				local rl, rok = obj.obj_get_fn_realm(vm, nt_obj)
+				if not rok then core.gc_root_restore(vm, mark); return false end
+				inst_proto = core.realm_get_intrinsic_proto(vm, rl, core.INTR_PROTO_OBJ)
 			end
 			local ctor_obj = obj.obj_new(vm, inst_proto)
 			if (ctor_obj as u64) == 0 then core.gc_root_restore(vm, mark); return false end
@@ -5250,7 +5337,22 @@ export function vm_call_native_fast(vm: *core.VmState, call_base: u32, argc: u32
 	nfr.env_depth = 0
 	vm.frame_top = base_depth + 1
 	vm.native_depth += 1
+	local prev_realm = vm.cur_realm
+	local swapped_realm = false
+	local rmark: u32 = 0
+	if (fd.realm as u64) ~= 0 and fd.realm ~= prev_realm then
+		swapped_realm = true
+		rmark = core.gc_root_mark(vm)
+		if (prev_realm as u64) ~= 0 then
+			core.gc_root_push(vm, core.TAG_INTERNAL | ((prev_realm as u64) & core.PTR_MASK))
+		end
+		core.vm_switch_realm(vm, fd.realm)
+	end
 	local nr = _dispatch_native(vm, fd, this_val, &fast_args[0], argc, 0)
+	if swapped_realm then
+		core.vm_switch_realm(vm, prev_realm)
+		core.gc_root_restore(vm, rmark)
+	end
 	vm.native_depth -= 1
 	vm.frame_top = base_depth
 	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
@@ -5526,11 +5628,17 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local base = vm.stack_top - argc
 			local callee = vm.stack[(base - 1) as u64]
 			local tval = vm.stack[(base - 2) as u64]
-			local is_direct_eval = (op == comp.OP_DIRECT_EVAL and core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_NATIVE_FN and (core.val_as_obj(callee).aux_ptr as *core.JsFuncData).native_id == bcore.NAT_GLOBAL_EVAL)
+			local is_direct_eval = false
+			if op == comp.OP_DIRECT_EVAL and core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_NATIVE_FN then
+				local efd = core.val_as_obj(callee).aux_ptr as *core.JsFuncData
+				if (efd as u64) ~= 0 and efd.native_id == bcore.NAT_GLOBAL_EVAL and efd.realm == vm.cur_realm then
+					is_direct_eval = true
+				end
+			end
 			local fast_js = false
 			if not is_direct_eval and obj.val_is_callable(callee) and core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_FUNCTION then
 				local cfd = core.val_as_obj(callee).aux_ptr as *core.JsFuncData
-				if (cfd.proto.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC)) == 0 then
+				if (cfd as u64) ~= 0 and cfd.realm == vm.cur_realm and (cfd.proto.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC)) == 0 then
 					fast_js = true
 				end
 			end
@@ -6489,7 +6597,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					local fast_ok = false
 					if sup_ctor.gc.aux == core.CLS_FUNCTION then
 						local sfd = sup_ctor.aux_ptr as *core.JsFuncData
-						if (sfd.proto.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC)) == 0 then
+						if (sfd as u64) ~= 0 and sfd.realm == vm.cur_realm and (sfd.proto.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC)) == 0 then
 							fast_ok = true
 						end
 					end
@@ -6642,7 +6750,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local fast_new = false
 			if obj.val_is_constructor(callee) and core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_FUNCTION then
 				local cfd = core.val_as_obj(callee).aux_ptr as *core.JsFuncData
-				if (cfd.proto.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC)) == 0 then
+				if (cfd as u64) ~= 0 and cfd.realm == vm.cur_realm and (cfd.proto.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC)) == 0 then
 					fast_new = true
 				end
 			end
@@ -6939,7 +7047,13 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			core.gc_root_push_obj(vm, sarr)
 			core.gc_root_push(vm, callee)
 			core.gc_root_push(vm, tval)
-			local is_de = (core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_NATIVE_FN and (core.val_as_obj(callee).aux_ptr as *core.JsFuncData).native_id == bcore.NAT_GLOBAL_EVAL)
+			local is_de = false
+			if core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_NATIVE_FN then
+				local efd = core.val_as_obj(callee).aux_ptr as *core.JsFuncData
+				if (efd as u64) ~= 0 and efd.native_id == bcore.NAT_GLOBAL_EVAL and efd.realm == vm.cur_realm then
+					is_de = true
+				end
+			end
 			local argc = sarr.array_length
 			local r: u64 = core.VAL_UNDEFINED
 			if is_de then
@@ -7216,13 +7330,13 @@ export function vm_run_jobs(vm: *core.VmState): i32
 			local args: [2]u64
 			args[0] = job.arg0
 			args[1] = job.arg1
-			if (vm.prom_proto as u64) ~= 0 then
+			if (vm.timer_st as u64) ~= 0 then
 				job.callback = 0
 				job.this_val = 0
 				job.arg0 = 0
 				job.arg1 = 0
-				job.next = vm.prom_proto.aux_ptr as *core.JsJob
-				vm.prom_proto.aux_ptr = job as *u8
+				job.next = vm.timer_st.job_free_head
+				vm.timer_st.job_free_head = job
 			else
 				core.raw_free(vm, job as *u8)
 			end
@@ -7376,13 +7490,8 @@ export function vm_run_jobs(vm: *core.VmState): i32
 	return core.STATUS_OK
 end
 
-export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_fn: u64, eval_fn: u64): i32
-	local rc = core.core_init(vm, heap_ptr, heap_bytes)
-	if rc ~= core.STATUS_OK then
-		return rc
-	end
-	vm.call_fn = call_fn
-	vm.eval_fn = eval_fn
+function _vm_init_current_realm(vm: *core.VmState, install_web: bool)
+	local mark = core.gc_root_mark(vm)
 
 	// Install Generator.prototype, AsyncIteratorPrototype, AsyncGenerator.prototype & AsyncFromSyncIteratorPrototype methods
 	local gn = obj.fn_new_native(vm, NAT_GEN_NEXT, "next", 1, false)
@@ -7395,6 +7504,16 @@ export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_
 	local afn = obj.fn_new_native(vm, NAT_AFSI_NEXT, "next", 1, false)
 	local afr = obj.fn_new_native(vm, NAT_AFSI_RETURN, "return", 1, false)
 	local aft = obj.fn_new_native(vm, NAT_AFSI_THROW, "throw", 1, false)
+	if (gn as u64) ~= 0 then core.gc_root_push_obj(vm, gn) end
+	if (gr as u64) ~= 0 then core.gc_root_push_obj(vm, gr) end
+	if (gt as u64) ~= 0 then core.gc_root_push_obj(vm, gt) end
+	if (agn as u64) ~= 0 then core.gc_root_push_obj(vm, agn) end
+	if (agr as u64) ~= 0 then core.gc_root_push_obj(vm, agr) end
+	if (agt as u64) ~= 0 then core.gc_root_push_obj(vm, agt) end
+	if (gai as u64) ~= 0 then core.gc_root_push_obj(vm, gai) end
+	if (afn as u64) ~= 0 then core.gc_root_push_obj(vm, afn) end
+	if (afr as u64) ~= 0 then core.gc_root_push_obj(vm, afr) end
+	if (aft as u64) ~= 0 then core.gc_root_push_obj(vm, aft) end
 	obj.obj_define_cstr(vm, vm.gen_proto, "next", core.val_from_obj(gn), core.ATTR_WC)
 	obj.obj_define_cstr(vm, vm.gen_proto, "return", core.val_from_obj(gr), core.ATTR_WC)
 	obj.obj_define_cstr(vm, vm.gen_proto, "throw", core.val_from_obj(gt), core.ATTR_WC)
@@ -7413,6 +7532,7 @@ export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_
 	// GeneratorFunction.prototype & AsyncGeneratorFunction.prototype (stored in gen_proto.aux_val / async_gen_proto.aux_val)
 	local gfp = obj.obj_new(vm, vm.fn_proto)
 	if (gfp as u64) ~= 0 then
+		core.gc_root_push_obj(vm, gfp)
 		gfp.gc.flags = gfp.gc.flags | core.OBJ_FLAG_IS_PROTO
 		gfp.shape_id = 0
 		vm.gen_proto.aux_val = core.val_from_obj(gfp)
@@ -7423,6 +7543,7 @@ export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_
 	end
 	local agfp = obj.obj_new(vm, vm.fn_proto)
 	if (agfp as u64) ~= 0 then
+		core.gc_root_push_obj(vm, agfp)
 		agfp.gc.flags = agfp.gc.flags | core.OBJ_FLAG_IS_PROTO
 		agfp.shape_id = 0
 		vm.async_gen_proto.aux_val = core.val_from_obj(agfp)
@@ -7439,7 +7560,524 @@ export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_
 	barr.init_builtin_arr(vm)
 	bcoll.init_builtin_coll(vm)
 	bbin.init_builtin_bin(vm)
-	bweb.init_builtin_web(vm)
+	if install_web then
+		bweb.init_builtin_web(vm)
+	end
+
+	core.gc_root_restore(vm, mark)
+end
+
+export function vm_realm_create(vm: *core.VmState, install_web: bool): *core.JsRealm
+	local mark = core.gc_root_mark(vm)
+	local prev = vm.cur_realm
+	if (prev as u64) ~= 0 then
+		core.gc_root_push(vm, core.TAG_INTERNAL | ((prev as u64) & core.PTR_MASK))
+	end
+	local rl = core.core_realm_alloc(vm)
+	if (rl as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsRealm
+	end
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((rl as u64) & core.PTR_MASK))
+	core.vm_switch_realm(vm, rl)
+	_vm_init_current_realm(vm, install_web)
+	core.vm_switch_realm(vm, prev)
+	core.gc_root_restore(vm, mark)
+	return rl
+end
+
+function _t262_create_realm(vm: *core.VmState): u64
+	local mark = core.gc_root_mark(vm)
+	local prev = vm.cur_realm
+	if (prev as u64) ~= 0 then
+		core.gc_root_push(vm, core.TAG_INTERNAL | ((prev as u64) & core.PTR_MASK))
+	end
+	local rl = vm_realm_create(vm, true)
+	if (rl as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((rl as u64) & core.PTR_MASK))
+	core.vm_switch_realm(vm, rl)
+	bcore.install_test262(vm)
+	local k_262 = core.val_from_str(core.str_intern_cstr(vm, "$262"))
+	local t262_v = obj.obj_get(vm, vm.global_obj, k_262, core.val_from_obj(vm.global_obj))
+	core.vm_switch_realm(vm, prev)
+	core.gc_root_restore(vm, mark)
+	return t262_v
+end
+
+// ---- ES2025 ShadowRealm & WrappedFunction Exotic Objects ----
+
+function _sr_copy_name_and_length(vm: *core.VmState, wrapped: *core.JsObject, target: *core.JsObject): bool
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, wrapped)
+	core.gc_root_push_obj(vm, target)
+	local tv = core.val_from_obj(target)
+
+	// 1. Copy `length` (ECMA-262 CopyNameAndLength)
+	local k_len = core.val_from_str(core.str_intern_cstr(vm, "length"))
+	local lpe: core.PropEntry
+	local has_len, lok = obj.obj_get_own_prop(vm, target, k_len, &lpe)
+	if not lok then
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	local l_val = core.val_from_i32(0)
+	if has_len then
+		local tlen = obj.obj_get(vm, target, k_len, tv)
+		if tlen == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+		if core.val_is_number(tlen) then
+			if tlen == core.VAL_POS_INF then
+				l_val = core.VAL_POS_INF
+			elseif tlen == core.VAL_NEG_INF or tlen == core.VAL_NAN then
+				l_val = core.val_from_i32(0)
+			else
+				local fb = core.val_as_f64_bits(tlen)
+				local tr = rt.f64_trunc(fb)
+				if rt.f64_cmp_lt(tr, core.VAL_POS_ZERO) or tr == core.VAL_NEG_ZERO then
+					l_val = core.val_from_i32(0)
+				else
+					l_val = core.val_from_number_bits(tr)
+				end
+			end
+		end
+	end
+	obj.obj_define_cstr(vm, wrapped, "length", l_val, core.ATTR_C)
+
+	// 2. Copy `name`
+	local k_name = core.val_from_str(core.str_intern_cstr(vm, "name"))
+	local tname = obj.obj_get(vm, target, k_name, tv)
+	if tname == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+	if not core.val_is_str(tname) then
+		tname = core.val_from_str(core.str_intern_cstr(vm, ""))
+	end
+	obj.obj_define_cstr(vm, wrapped, "name", tname, core.ATTR_C)
+
+	core.gc_root_restore(vm, mark)
+	return true
+end
+
+function _sr_wrapped_fn_create(vm: *core.VmState, caller_realm: *core.JsRealm, target: *core.JsObject): u64
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((caller_realm as u64) & core.PTR_MASK))
+	core.gc_root_push_obj(vm, target)
+	local prev = vm.cur_realm
+	if (prev as u64) ~= 0 then
+		core.gc_root_push(vm, core.TAG_INTERNAL | ((prev as u64) & core.PTR_MASK))
+	end
+	core.vm_switch_realm(vm, caller_realm)
+
+	local wobj = core.obj_alloc_inline_aux(vm, caller_realm.fn_proto, core.CLS_WRAPPED_FN, core.OBJ_FLAG_CALLABLE, sizeof(core.JsFuncData) as u64)
+	if (wobj as u64) == 0 then
+		core.vm_switch_realm(vm, prev)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, wobj)
+	local wfd = wobj.aux_ptr as *core.JsFuncData
+	wfd.bound_fn = target
+	wfd.bound_this = core.VAL_UNDEFINED
+	wfd.realm = caller_realm
+
+	if not _sr_copy_name_and_length(vm, wobj, target) then
+		core.vm_clear_exception(vm)
+		core.vm_switch_realm(vm, caller_realm)
+		obj.throw_type_error(vm, "WrappedFunctionCreate: CopyNameAndLength failed")
+		core.vm_switch_realm(vm, prev)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+
+	core.vm_switch_realm(vm, prev)
+	core.gc_root_restore(vm, mark)
+	return core.val_from_obj(wobj)
+end
+
+function _sr_get_wrapped_value(vm: *core.VmState, caller_realm: *core.JsRealm, val: u64): u64
+	if core.val_is_obj(val) then
+		if not obj.val_is_callable(val) then
+			local prev = core.vm_switch_realm(vm, caller_realm)
+			obj.throw_type_error(vm, "ShadowRealm cannot wrap non-callable object")
+			core.vm_switch_realm(vm, prev)
+			return core.VAL_EXCEPTION
+		end
+		return _sr_wrapped_fn_create(vm, caller_realm, core.val_as_obj(val))
+	end
+	return val
+end
+
+function _sr_call_wrapped(vm: *core.VmState, fn_obj: *core.JsObject, argv: *u64, argc: u32): u64
+	local fd = fn_obj.aux_ptr as *core.JsFuncData
+	local target = fd.bound_fn
+	local caller_realm = fd.realm
+	if (caller_realm as u64) == 0 then caller_realm = vm.cur_realm end
+
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, fn_obj)
+	core.gc_root_push_obj(vm, target)
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((caller_realm as u64) & core.PTR_MASK))
+	local orig_realm = vm.cur_realm
+	if (orig_realm as u64) ~= 0 then
+		core.gc_root_push(vm, core.TAG_INTERNAL | ((orig_realm as u64) & core.PTR_MASK))
+	end
+
+	// Step 3-5: Any exception produced after this point is associated with callerRealm.
+	core.vm_switch_realm(vm, caller_realm)
+	local target_realm, tok = obj.obj_get_fn_realm(vm, target)
+	if not tok then
+		core.vm_switch_realm(vm, orig_realm)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((target_realm as u64) & core.PTR_MASK))
+
+	// Step 6-7: Wrap each argument into targetRealm (errors throw callerRealm TypeError!)
+	local wargs: *u64 = 0 as *u64
+	if argc > 0 then
+		wargs = core.raw_alloc(vm, (argc as u64) * 8) as *u64
+		if (wargs as u64) == 0 then
+			core.vm_switch_realm(vm, orig_realm)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		for i in 0 ..< (argc as u64) do
+			local wv = _sr_get_wrapped_value(vm, target_realm, argv[i])
+			if wv == core.VAL_EXCEPTION then
+				core.vm_clear_exception(vm)
+				core.vm_switch_realm(vm, caller_realm)
+				obj.throw_type_error(vm, "ShadowRealm wrapped function argument cannot be wrapped")
+				core.raw_free(vm, wargs as *u8)
+				core.vm_switch_realm(vm, orig_realm)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			wargs[i] = wv
+			core.gc_root_push(vm, wv)
+		end
+	end
+
+	// Step 8: Call target with undefined receiver inside targetRealm
+	core.vm_switch_realm(vm, target_realm)
+	local cd: core.CallDesc
+	cd.callee = core.val_from_obj(target)
+	cd.this_val = core.VAL_UNDEFINED
+	cd.new_target = core.VAL_UNDEFINED
+	cd.argv = wargs
+	cd.argc = argc
+	cd.is_ctor = 0
+	local res = vm_call_trampoline(vm, &cd)
+	if (wargs as u64) ~= 0 then
+		core.raw_free(vm, wargs as *u8)
+	end
+
+	// Step 9: Exceptional exit -> callerRealm TypeError
+	core.vm_switch_realm(vm, caller_realm)
+	if res == core.VAL_EXCEPTION or vm.has_exception ~= 0 then
+		core.vm_clear_exception(vm)
+		obj.throw_type_error(vm, "Wrapped function threw an exception")
+		core.vm_switch_realm(vm, orig_realm)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+
+	// Step 10: Wrap return value into callerRealm
+	local wres = _sr_get_wrapped_value(vm, caller_realm, res)
+	core.vm_switch_realm(vm, orig_realm)
+	core.gc_root_restore(vm, mark)
+	return wres
+end
+
+function _sr_ctor(vm: *core.VmState, is_ctor: u32): u64
+	if is_ctor == 0 then
+		return obj.throw_type_error(vm, "Constructor ShadowRealm requires 'new'")
+	end
+	local mark = core.gc_root_mark(vm)
+	local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_SHADOW_REALM)
+	if not ok_p then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, proto)
+	local inner = vm_realm_create(vm, false)
+	if (inner as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((inner as u64) & core.PTR_MASK))
+	local sr_obj = core.obj_alloc(vm, proto, core.CLS_SHADOW_REALM, 0)
+	core.gc_root_restore(vm, mark)
+	if (sr_obj as u64) == 0 then
+		return core.VAL_EXCEPTION
+	end
+	sr_obj.aux_ptr = inner as *u8
+	return core.val_from_obj(sr_obj)
+end
+
+function _sr_evaluate(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
+	if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_SHADOW_REALM or (core.val_as_obj(this_val).aux_ptr as u64) == 0 then
+		return obj.throw_type_error(vm, "ShadowRealm.prototype.evaluate called on incompatible receiver")
+	end
+	if argc == 0 or not core.val_is_str(argv[0]) then
+		return obj.throw_type_error(vm, "ShadowRealm.prototype.evaluate requires a string argument")
+	end
+	local caller_realm = vm.cur_realm
+	local inner_realm = core.val_as_obj(this_val).aux_ptr as *core.JsRealm
+	local src_s = core.val_as_str(argv[0])
+
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((caller_realm as u64) & core.PTR_MASK))
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((inner_realm as u64) & core.PTR_MASK))
+	core.gc_root_push_str(vm, src_s)
+
+	local u8b, ulen = jstr.str_to_utf8_alloc(vm, src_s)
+	if (u8b as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+
+	core.vm_switch_realm(vm, inner_realm)
+	local saved_strict = vm.strict_default
+	vm.strict_default = 0
+	local proto, ok = comp.compile_source(vm, u8b as *const u8, ulen, 512, 0)
+	vm.strict_default = saved_strict
+	core.raw_free(vm, u8b)
+	if not ok or not _validate_eval_priv_names(proto, vm.global_env, 0 as *core.JsProto) then
+		core.vm_clear_exception(vm)
+		core.vm_switch_realm(vm, caller_realm)
+		core.gc_root_restore(vm, mark)
+		return obj.throw_syntax_error(vm, "SyntaxError in ShadowRealm.prototype.evaluate")
+	end
+
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((proto as u64) & core.PTR_MASK))
+	local eenv = core.env_alloc(vm, vm.global_env, 0)
+	if (eenv as u64) == 0 then
+		core.vm_switch_realm(vm, caller_realm)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if (proto.flags & core.PROTO_STRICT) ~= 0 then
+		eenv.env_kind = core.ENV_FLAG_FUNC
+	else
+		eenv.env_kind = core.ENV_FLAG_EVAL_LEX
+	end
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((eenv as u64) & core.PTR_MASK))
+
+	local base_depth = vm.frame_top
+	local base_sp = vm.stack_top
+	local base_cp = vm.comp_top
+	if vm.max_call_depth ~= 0 and vm.frame_top >= vm.max_call_depth then
+		core.vm_switch_realm(vm, caller_realm)
+		core.gc_root_restore(vm, mark)
+		return obj.throw_range_error(vm, "Maximum call stack size exceeded")
+	end
+	if not core.vm_ensure_frames(vm, vm.frame_top + 1) then
+		core.vm_switch_realm(vm, caller_realm)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	local local_base = vm.stack_top
+	local stack_base = local_base + proto.local_count
+	if not core.vm_ensure_stack(vm, stack_base + 64) then
+		core.vm_switch_realm(vm, caller_realm)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	for li in 0 ..< (proto.local_count as u64) do
+		vm.stack[(local_base as u64) + li] = core.VAL_UNDEFINED
+	end
+	vm.stack_top = stack_base
+	local fr = &vm.frames[vm.frame_top as u64]
+	fr.func = 0 as *core.JsObject
+	fr.proto = proto
+	fr.env = eenv
+	fr.this_val = core.val_from_obj(vm.global_obj)
+	fr.new_target = core.VAL_UNDEFINED
+	fr.args_obj = 0 as *core.JsObject
+	fr.pc = 0
+	fr.arg_base = local_base
+	fr.call_base = local_base
+	fr.local_base = local_base
+	fr.pad_l = 0
+	fr.stack_base = stack_base
+	fr.argc = 0
+	fr.completion_sp = base_cp
+	fr.flags = 0
+	fr.env_depth = 0
+	vm.frame_top += 1
+
+	local rval, rtag = _vm_run(vm, base_depth)
+	core.vm_switch_realm(vm, caller_realm)
+	if rtag == RUN_EXC or vm.has_exception ~= 0 then
+		vm.frame_top = base_depth
+		vm.stack_top = base_sp
+		vm.comp_top = base_cp
+		core.vm_clear_exception(vm)
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "ShadowRealm evaluation threw an error")
+	end
+
+	local wrapped = _sr_get_wrapped_value(vm, caller_realm, rval)
+	core.gc_root_restore(vm, mark)
+	return wrapped
+end
+
+function _sr_make_type_err(vm: *core.VmState, msg: *const u8): u64
+	local ms = core.str_intern_cstr(vm, msg)
+	local eo = obj.make_error_str(vm, core.ERR_TYPE, ms)
+	if (eo as u64) == 0 then return core.VAL_UNDEFINED end
+	return core.val_from_obj(eo)
+end
+
+function _sr_import_value(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
+	if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_SHADOW_REALM or (core.val_as_obj(this_val).aux_ptr as u64) == 0 then
+		return obj.throw_type_error(vm, "ShadowRealm.prototype.importValue called on incompatible receiver")
+	end
+	local caller_realm = vm.cur_realm
+	local inner_realm = core.val_as_obj(this_val).aux_ptr as *core.JsRealm
+
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((caller_realm as u64) & core.PTR_MASK))
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((inner_realm as u64) & core.PTR_MASK))
+
+	local spec_v = core.VAL_UNDEFINED
+	if argc > 0 then spec_v = argv[0] end
+	local spec_s = obj.val_to_string(vm, spec_v)
+	if (spec_s as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_str(vm, spec_s)
+
+	if argc < 2 or not core.val_is_str(argv[1]) then
+		core.gc_root_restore(vm, mark)
+		return obj.throw_type_error(vm, "ShadowRealm.prototype.importValue exportName must be a string")
+	end
+	local exp_s = core.val_as_str(argv[1])
+	core.gc_root_push_str(vm, exp_s)
+
+	// Create returned Promise in callerRealm
+	local out_prom = bcoll.promise_new(vm)
+	if (out_prom as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	core.gc_root_push_obj(vm, out_prom)
+
+	// Resolve specifier relative to caller's module directory or host base_dir
+	local base_s: *core.JsString = 0 as *core.JsString
+	local fi = vm.frame_top
+	while fi > 0 do
+		fi -= 1
+		local cfr = &vm.frames[fi as u64]
+		if (cfr.proto as u64) ~= 0 and (cfr.proto.mod_dir as u64) ~= 0 then
+			base_s = cfr.proto.mod_dir
+			break
+		end
+	end
+	local canon_path: *core.JsString = 0 as *core.JsString
+	if (base_s as u64) ~= 0 then
+		local bp, bl = jstr.str_to_utf8_alloc(vm, base_s)
+		if (bp as u64) ~= 0 then
+			canon_path = _mod_resolve_path(vm, bp as *const u8, bl, spec_s)
+			core.raw_free(vm, bp)
+		end
+	elseif (vm.timer_st as u64) ~= 0 and (vm.timer_st.base_dir_ptr as u64) ~= 0 and vm.timer_st.base_dir_len > 0 then
+		canon_path = _mod_resolve_path(vm, vm.timer_st.base_dir_ptr as *const u8, vm.timer_st.base_dir_len as u64, spec_s)
+	else
+		canon_path = _mod_resolve_path(vm, "." as *const u8, 1, spec_s)
+	end
+	if (canon_path as u64) == 0 then
+		bcoll.promise_reject_obj(vm, out_prom, _sr_make_type_err(vm, "ShadowRealm.prototype.importValue failed to resolve specifier"))
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(out_prom)
+	end
+	core.gc_root_push_str(vm, canon_path)
+
+	// Load, link, and evaluate module inside innerRealm
+	core.vm_switch_realm(vm, inner_realm)
+	local md, lok = _mod_load(vm, canon_path)
+	if not lok or (md as u64) == 0 then
+		core.vm_clear_exception(vm)
+		core.vm_switch_realm(vm, caller_realm)
+		bcoll.promise_reject_obj(vm, out_prom, _sr_make_type_err(vm, "ShadowRealm.prototype.importValue failed to load module"))
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(out_prom)
+	end
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
+	if md.status == core.MOD_UNLINKED then
+		if not _mod_link(vm, md) then
+			core.vm_clear_exception(vm)
+			core.vm_switch_realm(vm, caller_realm)
+			bcoll.promise_reject_obj(vm, out_prom, _sr_make_type_err(vm, "ShadowRealm.prototype.importValue failed to link module"))
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(out_prom)
+		end
+	end
+	local ep = _mod_evaluate(vm, md)
+	if (ep as u64) == 0 or md.status == core.MOD_ERRORED or vm.has_exception ~= 0 then
+		core.vm_clear_exception(vm)
+		core.vm_switch_realm(vm, caller_realm)
+		bcoll.promise_reject_obj(vm, out_prom, _sr_make_type_err(vm, "ShadowRealm.prototype.importValue module evaluation failed"))
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(out_prom)
+	end
+
+	// Look up exportName on module namespace object
+	local ns = _mod_get_namespace(vm, md)
+	if (ns as u64) == 0 then
+		core.vm_clear_exception(vm)
+		core.vm_switch_realm(vm, caller_realm)
+		bcoll.promise_reject_obj(vm, out_prom, _sr_make_type_err(vm, "ShadowRealm.prototype.importValue failed to get module namespace"))
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(out_prom)
+	end
+	core.gc_root_push_obj(vm, ns)
+	local ek = core.val_from_str(core.str_intern(vm, exp_s))
+	local epe: core.PropEntry
+	local has_exp, hok = obj.obj_get_own_prop(vm, ns, ek, &epe)
+	if not hok or not has_exp then
+		core.vm_clear_exception(vm)
+		core.vm_switch_realm(vm, caller_realm)
+		bcoll.promise_reject_obj(vm, out_prom, _sr_make_type_err(vm, "ShadowRealm.prototype.importValue: export not found"))
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(out_prom)
+	end
+	local ev = obj.obj_get(vm, ns, ek, core.val_from_obj(ns))
+	core.vm_switch_realm(vm, caller_realm)
+	if ev == core.VAL_EXCEPTION or vm.has_exception ~= 0 then
+		core.vm_clear_exception(vm)
+		bcoll.promise_reject_obj(vm, out_prom, _sr_make_type_err(vm, "ShadowRealm.prototype.importValue: failed reading export"))
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(out_prom)
+	end
+	local wv = _sr_get_wrapped_value(vm, caller_realm, ev)
+	if wv == core.VAL_EXCEPTION or vm.has_exception ~= 0 then
+		local exc = core.vm_clear_exception(vm)
+		bcoll.promise_reject_obj(vm, out_prom, exc)
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(out_prom)
+	end
+	bcoll.promise_resolve_obj(vm, out_prom, wv)
+	core.gc_root_restore(vm, mark)
+	return core.val_from_obj(out_prom)
+end
+
+export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_fn: u64, eval_fn: u64): i32
+	local rc = core.core_init(vm, heap_ptr, heap_bytes)
+	if rc ~= core.STATUS_OK then
+		return rc
+	end
+	vm.call_fn = call_fn
+	vm.eval_fn = eval_fn
+
+	_vm_init_current_realm(vm, true)
 
 	if vm.oom_flag ~= 0 then
 		return core.STATUS_OOM
@@ -7454,6 +8092,7 @@ function _vm_eval_module(vm: *core.VmState, src_ptr: *const u8, src_len: u64): (
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION, core.STATUS_OOM
 	end
+	md.realm = vm.cur_realm
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
 	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.entry_path_ptr as u64) ~= 0 and vm.timer_st.entry_path_len > 0 then
 		local ep_s = core.str_new_utf8(vm, vm.timer_st.entry_path_ptr as *const u8, vm.timer_st.entry_path_len as u64)

@@ -79,6 +79,7 @@ const VM_GLOBAL_ENV:     i32 = 256
 const VM_LAST_RESULT:    i32 = 648
 const VM_PROTO_EPOCH:    i32 = 700
 const VM_JIT:            i32 = 720
+const VM_CUR_REALM:      i32 = 760
 
 const JIT_FRAME_LIMIT:   i32 = 32
 const JIT_MIN_FRAME_TOP: i32 = 36
@@ -109,6 +110,7 @@ const PR_JIT_CODE:       i32 = 136
 const FD_PROTO:          i32 = 0
 const FD_ENV:            i32 = 8
 const FD_BOUND_THIS:     i32 = 24
+const FD_REALM:          i32 = 72
 
 const OBJ_GC_FLAGS:      i32 = 10
 const OBJ_GC_AUX:        i32 = 12
@@ -2099,6 +2101,9 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 	_mov_rm64(b, X_RCX, X_R9, OBJ_AUX_PTR) // rcx = fd
 	_test_rr64(b, X_RCX, X_RCX)
 	_jcc_deopt(b, CC_E, pc)
+	_mov_rm64(b, X_RAX, X_RCX, FD_REALM)
+	_cmp_rm64(b, X_RAX, X_RBX, VM_CUR_REALM)
+	_jcc_deopt(b, CC_NE, pc)
 	_mov_rm64(b, X_RDX, X_RCX, FD_PROTO)   // rdx = callee_pr
 	_mov_rm64(b, X_R10, X_RDX, PR_JIT_CODE) // r10 = callee_jit
 	_test_rr64(b, X_R10, X_R10)
@@ -5459,6 +5464,10 @@ function _a64_emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 	end
 	_a64_ldr64(b, A_X11, A_X9, OBJ_AUX_PTR) // x11 = fd
 	_a64_cbz64_deopt(b, A_X11, pc)
+	_a64_ldr64(b, A_X0, A_X11, FD_REALM)
+	_a64_ldr64(b, A_X1, A_VM, VM_CUR_REALM)
+	_a64_cmp_rr64(b, A_X0, A_X1)
+	_a64_bcond_deopt(b, A_NE, pc)
 	_a64_ldr64(b, A_X12, A_X11, FD_PROTO)   // x12 = callee_pr
 	_a64_ldr64(b, A_X10, A_X12, PR_JIT_CODE) // x10 = callee_jit
 	_a64_cbz64_deopt(b, A_X10, pc)

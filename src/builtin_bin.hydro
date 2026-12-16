@@ -565,17 +565,11 @@ function _ab_ctor_impl(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: u32, s
 		end
 	end
 	local mark = core.gc_root_mark(vm)
-	local def_proto = vm.ab_proto
+	local intr_id: u32 = core.INTR_PROTO_AB
 	if shared then
-		local sab_v = obj.obj_get(vm, vm.global_obj, core.val_from_str(core.str_intern_cstr(vm, "SharedArrayBuffer")), core.val_from_obj(vm.global_obj))
-		if core.val_is_obj(sab_v) then
-			local sab_p = obj.obj_get(vm, core.val_as_obj(sab_v), core.val_from_str(core.str_intern_cstr(vm, "prototype")), sab_v)
-			if core.val_is_obj(sab_p) then
-				def_proto = core.val_as_obj(sab_p)
-			end
-		end
+		intr_id = core.INTR_PROTO_SAB
 	end
-	local proto, ok_p = obj.proto_from_new_target(vm, def_proto)
+	local proto, ok_p = obj.proto_from_new_target(vm, intr_id)
 	if not ok_p then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
@@ -962,7 +956,7 @@ end
 function _ta_create_from_ctor(vm: *core.VmState, ctor_v: u64, len: u32): *core.JsObject
 	if core.val_is_obj(ctor_v) and core.val_as_obj(ctor_v).gc.aux == core.CLS_NATIVE_FN then
 		local cfd = core.val_as_obj(ctor_v).aux_ptr as *core.JsFuncData
-		if cfd.native_id >= NAT_TA_CTOR_BASE and cfd.native_id < NAT_TA_CTOR_BASE + TA_COUNT then
+		if (cfd as u64) ~= 0 and cfd.realm == vm.cur_realm and cfd.native_id >= NAT_TA_CTOR_BASE and cfd.native_id < NAT_TA_CTOR_BASE + TA_COUNT then
 			return _ta_alloc_new(vm, cfd.native_id - NAT_TA_CTOR_BASE, len)
 		end
 	end
@@ -1030,7 +1024,7 @@ function _ta_species_create(vm: *core.VmState, exemplar: *core.JsObject, args: *
 	// Fast-path for intrinsic TypedArray constructors
 	if core.val_is_obj(s) and core.val_as_obj(s).gc.aux == core.CLS_NATIVE_FN then
 		local sfd = core.val_as_obj(s).aux_ptr as *core.JsFuncData
-		if (sfd as u64) ~= 0 and sfd.native_id >= NAT_TA_CTOR_BASE and sfd.native_id < NAT_TA_CTOR_BASE + TA_COUNT then
+		if (sfd as u64) ~= 0 and sfd.realm == vm.cur_realm and sfd.native_id >= NAT_TA_CTOR_BASE and sfd.native_id < NAT_TA_CTOR_BASE + TA_COUNT then
 			local nkind = sfd.native_id - NAT_TA_CTOR_BASE
 			if argc == 1 then
 				local nta = _ta_alloc_new(vm, nkind, min_len)
@@ -1370,7 +1364,7 @@ function _ta_ctor_impl(vm: *core.VmState, kind: u32, argv: *u64, argc: u32, is_c
 			return core.VAL_EXCEPTION
 		end
 		local pmark = core.gc_root_mark(vm)
-		local proto, ok_p = obj.proto_from_new_target(vm, _ta_proto_for_kind(vm, kind))
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_TA_BASE + kind)
 		if not ok_p then
 			core.gc_root_restore(vm, pmark)
 			return core.VAL_EXCEPTION
@@ -1390,7 +1384,7 @@ function _ta_ctor_impl(vm: *core.VmState, kind: u32, argv: *u64, argc: u32, is_c
 	end
 
 	local pmark = core.gc_root_mark(vm)
-	local proto, ok_p = obj.proto_from_new_target(vm, _ta_proto_for_kind(vm, kind))
+	local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_TA_BASE + kind)
 	if not ok_p then
 		core.gc_root_restore(vm, pmark)
 		return core.VAL_EXCEPTION
@@ -2566,6 +2560,9 @@ function _init_one_ta(vm: *core.VmState, g: *core.JsObject, ta_super_ctor: *core
 	end
 
 	obj.obj_define_cstr(vm, g, name, core.val_from_obj(ctor), core.ATTR_WC)
+	if (vm.cur_realm as u64) ~= 0 and kind < 12 then
+		vm.cur_realm.ta_protos[kind as u64] = sub_proto
+	end
 	if core.val_is_obj(vm.ta_proto.aux_val) then
 		local cache = core.val_as_obj(vm.ta_proto.aux_val)
 		if ((TA_COUNT + kind) as u64) < (cache.elem_len as u64) then
@@ -2601,6 +2598,9 @@ export function init_builtin_bin(vm: *core.VmState)
 	// ---- SharedArrayBuffer & SharedArrayBuffer.prototype ----
 	local sab_proto = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, sab_proto)
+	if (vm.cur_realm as u64) ~= 0 then
+		vm.cur_realm.sab_proto = sab_proto
+	end
 	local sab_ctor = obj.fn_new_native(vm, NAT_SAB_CTOR, "SharedArrayBuffer", 1, true)
 	core.gc_root_push_obj(vm, sab_ctor)
 	obj.obj_define_cstr(vm, sab_ctor, "prototype", core.val_from_obj(sab_proto), 0)
@@ -2890,7 +2890,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		local use_fast = false
 		if core.val_is_obj(sp_ctor) and core.val_as_obj(sp_ctor).gc.aux == core.CLS_NATIVE_FN then
 			local sfd = core.val_as_obj(sp_ctor).aux_ptr as *core.JsFuncData
-			if (sfd as u64) ~= 0 and ((not is_sh and sfd.native_id == NAT_AB_CTOR) or (is_sh and sfd.native_id == NAT_SAB_CTOR)) then
+			if (sfd as u64) ~= 0 and sfd.realm == vm.cur_realm and ((not is_sh and sfd.native_id == NAT_AB_CTOR) or (is_sh and sfd.native_id == NAT_SAB_CTOR)) then
 				use_fast = true
 			end
 		end
@@ -3023,7 +3023,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push(vm, a0)
-		local proto, ok_p = obj.proto_from_new_target(vm, vm.dv_proto)
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_DV)
 		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		if abd.detached ~= 0 then
 			core.gc_root_restore(vm, mark)
@@ -4280,7 +4280,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			if not ok then return core.VAL_EXCEPTION end
 			tv = ct
 		end
-		local proto, ok_p = obj.proto_from_new_target(vm, vm.date_proto)
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_DATE)
 		if not ok_p then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, proto)

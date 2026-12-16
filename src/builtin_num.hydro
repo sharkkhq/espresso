@@ -1506,7 +1506,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			end
 		end
 		if is_ctor ~= 0 then
-			local proto, ok_p = obj.proto_from_new_target(vm, vm.num_proto)
+			local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_NUM)
 			if not ok_p then return core.VAL_EXCEPTION end
 			local mark = core.gc_root_mark(vm)
 			core.gc_root_push_obj(vm, proto)

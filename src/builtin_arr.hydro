@@ -293,6 +293,20 @@ function _array_species_create(vm: *core.VmState, orig: *core.JsObject, len: i64
 		return 0 as *core.JsObject
 	end
 	core.gc_root_push(vm, c)
+	if obj.val_is_constructor(c) then
+		local co_r = core.val_as_obj(c)
+		local rc, rok = obj.obj_get_fn_realm(vm, co_r)
+		if not rok then
+			core.gc_root_restore(vm, mark)
+			return 0 as *core.JsObject
+		end
+		if rc ~= vm.cur_realm and co_r.gc.aux == core.CLS_NATIVE_FN then
+			local rfd = co_r.aux_ptr as *core.JsFuncData
+			if (rfd as u64) ~= 0 and rfd.native_id == NAT_ARR_CTOR and rfd.realm == rc then
+				c = core.VAL_UNDEFINED
+			end
+		end
+	end
 	if core.val_is_obj(c) then
 		local sym_sp = core.val_from_sym(vm.wks[core.WKS_SPECIES as u64])
 		c = obj.obj_get(vm, core.val_as_obj(c), sym_sp, c)
@@ -316,7 +330,7 @@ function _array_species_create(vm: *core.VmState, orig: *core.JsObject, len: i64
 	local co = core.val_as_obj(c)
 	if co.gc.aux == core.CLS_NATIVE_FN then
 		local fd = co.aux_ptr as *core.JsFuncData
-		if (fd as u64) ~= 0 and fd.native_id == NAT_ARR_CTOR then
+		if (fd as u64) ~= 0 and fd.native_id == NAT_ARR_CTOR and fd.realm == vm.cur_realm then
 			core.gc_root_restore(vm, mark)
 			return _arr_new_checked(vm, len)
 		end
@@ -572,7 +586,7 @@ end
 // ============================================================================
 
 function _arr_ctor(vm: *core.VmState, argv: *u64, argc: u32): u64
-	local proto, ok_p = obj.proto_from_new_target(vm, vm.arr_proto)
+	local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_ARR)
 	if not ok_p then return core.VAL_EXCEPTION end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, proto)
@@ -2222,7 +2236,7 @@ function _arr_hof_try_batch(vm: *core.VmState, ctx: *_HofRunCtx): (i64, u32)
 		return k_start, 2
 	end
 	local cfd = cb_obj.aux_ptr as *core.JsFuncData
-	if (cfd as u64) == 0 then
+	if (cfd as u64) == 0 or cfd.realm ~= vm.cur_realm then
 		return k_start, 2
 	end
 	local fpr = cfd.proto
@@ -4756,21 +4770,15 @@ export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Abstract class Iterator cannot be called without 'new'")
 		end
-		local proto = vm.iter_proto
 		if vm.frame_top > 0 then
 			local fr = &vm.frames[(vm.frame_top - 1) as u64]
 			local nt = fr.new_target
-			if core.val_is_obj(nt) then
-				if core.val_as_obj(nt) == fr.func then
-					return obj.throw_type_error(vm, "Abstract class Iterator not directly constructable")
-				end
-				local pv = obj.obj_get(vm, core.val_as_obj(nt), core.val_from_str(core.str_intern_cstr(vm, "prototype")), nt)
-				if pv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
-				if core.val_is_obj(pv) then
-					proto = core.val_as_obj(pv)
-				end
+			if core.val_is_obj(nt) and core.val_as_obj(nt) == fr.func then
+				return obj.throw_type_error(vm, "Abstract class Iterator not directly constructable")
 			end
 		end
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_ITER)
+		if not ok_p then return core.VAL_EXCEPTION end
 		local io = obj.obj_new(vm, proto)
 		if (io as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(io)

@@ -1075,16 +1075,16 @@ export function promise_then_internal(vm: *core.VmState, prom: *core.JsObject, o
 	return child
 end
 
-export function is_intrinsic_prom_ctor(ctor_val: u64): bool
+export function is_intrinsic_prom_ctor(vm: *core.VmState, ctor_val: u64): bool
 	if not core.val_is_obj(ctor_val) then return false end
 	local co = core.val_as_obj(ctor_val)
 	if co.gc.aux ~= core.CLS_NATIVE_FN or (co.aux_ptr as u64) == 0 then return false end
 	local cfd = co.aux_ptr as *core.JsFuncData
-	return cfd.native_id == NAT_PROM_CTOR
+	return cfd.native_id == NAT_PROM_CTOR and cfd.realm == vm.cur_realm
 end
 
-function _is_intrinsic_prom_ctor(ctor_val: u64): bool
-	return is_intrinsic_prom_ctor(ctor_val)
+function _is_intrinsic_prom_ctor(vm: *core.VmState, ctor_val: u64): bool
+	return is_intrinsic_prom_ctor(vm, ctor_val)
 end
 
 function _prom_resolve_with_ctor(vm: *core.VmState, ctor_val: u64, val: u64): u64
@@ -1106,7 +1106,7 @@ function _prom_resolve_with_ctor(vm: *core.VmState, ctor_val: u64, val: u64): u6
 			return val
 		end
 	end
-	if _is_intrinsic_prom_ctor(ctor_val) then
+	if _is_intrinsic_prom_ctor(vm, ctor_val) then
 		local p = promise_new(vm)
 		if (p as u64) == 0 then
 			core.gc_root_restore(vm, mark)
@@ -1255,7 +1255,7 @@ function _prom_reject_impl(vm: *core.VmState, this_val: u64, r: u64): u64
 	if not core.val_is_obj(this_val) then
 		return obj.throw_type_error(vm, "Promise.reject requires an object receiver")
 	end
-	if _is_intrinsic_prom_ctor(this_val) then
+	if _is_intrinsic_prom_ctor(vm, this_val) then
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push(vm, r)
 		local p = promise_new(vm)
@@ -1372,7 +1372,7 @@ function _new_promise_capability(vm: *core.VmState, ctor_val: u64): *core.JsObje
 	local co = core.val_as_obj(ctor_val)
 	if co.gc.aux == core.CLS_NATIVE_FN and (co.aux_ptr as u64) ~= 0 then
 		local cfd = co.aux_ptr as *core.JsFuncData
-		if cfd.native_id == NAT_PROM_CTOR then
+		if cfd.native_id == NAT_PROM_CTOR and cfd.realm == vm.cur_realm then
 			local out_prom = promise_new(vm)
 			if (out_prom as u64) == 0 then
 				core.gc_root_restore(vm, mark)
@@ -3096,7 +3096,7 @@ function _finreg_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: u32): u
 	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, cb)
-	local proto, ok_p = obj.proto_from_new_target(vm, vm.finreg_proto)
+	local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_FINREG)
 	if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	core.gc_root_push_obj(vm, proto)
 	local fo = core.obj_alloc(vm, proto, core.CLS_FINREG, 0)
@@ -3206,7 +3206,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			return obj.throw_type_error(vm, "Constructor Map requires 'new'")
 		end
 		local mark = core.gc_root_mark(vm)
-		local proto, ok_p = obj.proto_from_new_target(vm, vm.map_proto)
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_MAP)
 		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, proto)
 		local mo = core.obj_alloc(vm, proto, core.CLS_MAP, 0)
@@ -3455,7 +3455,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			return obj.throw_type_error(vm, "Constructor Set requires 'new'")
 		end
 		local mark = core.gc_root_mark(vm)
-		local proto, ok_p = obj.proto_from_new_target(vm, vm.set_proto)
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_SET)
 		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, proto)
 		local so, md = _set_new_empty(vm)
@@ -3856,7 +3856,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			return obj.throw_type_error(vm, "Constructor WeakMap requires 'new'")
 		end
 		local mark = core.gc_root_mark(vm)
-		local proto, ok_p = obj.proto_from_new_target(vm, vm.weakmap_proto)
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_WEAKMAP)
 		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, proto)
 		local wm = core.obj_alloc(vm, proto, core.CLS_WEAKMAP, 0)
@@ -3960,7 +3960,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 			return obj.throw_type_error(vm, "Constructor WeakSet requires 'new'")
 		end
 		local mark = core.gc_root_mark(vm)
-		local proto, ok_p = obj.proto_from_new_target(vm, vm.weakset_proto)
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_WEAKSET)
 		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, proto)
 		local ws = core.obj_alloc(vm, proto, core.CLS_WEAKSET, 0)
@@ -4030,7 +4030,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		end
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push(vm, tgt)
-		local proto, ok_p = obj.proto_from_new_target(vm, vm.weakref_proto)
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_WEAKREF)
 		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, proto)
 		local wr_obj = core.obj_alloc(vm, proto, core.CLS_WEAKREF, 0)
@@ -4079,7 +4079,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		local prom = promise_new(vm)
 		if (prom as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, prom)
-		local proto, ok_p = obj.proto_from_new_target(vm, vm.prom_proto)
+		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_PROM)
 		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		if proto ~= prom.proto then
 			local _, _ = obj.obj_set_proto(vm, prom, proto)

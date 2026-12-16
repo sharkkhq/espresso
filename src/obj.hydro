@@ -103,6 +103,7 @@ export function fn_new_native(vm: *core.VmState, native_id: u32, name_cstr: *con
 	local fd = fn_obj.aux_ptr as *core.JsFuncData
 	fd.native_id = native_id
 	fd.bound_this = core.VAL_UNDEFINED
+	fd.realm = vm.cur_realm
 
 	obj_define_cstr(vm, fn_obj, "length", core.val_from_i32(arity), core.ATTR_C)
 	if (name_cstr as u64) ~= 0 then
@@ -156,6 +157,7 @@ export function fn_new_closure(vm: *core.VmState, proto: *core.JsProto, env: *co
 	fd.proto = proto
 	fd.env = env
 	fd.bound_this = core.VAL_UNDEFINED
+	fd.realm = vm.cur_realm
 
 	local has_proto_prop = (proto.flags & core.PROTO_ARROW) == 0 and (proto.flags & (core.PROTO_GENERATOR | core.PROTO_CONSTRUCTOR)) ~= 0
 	if not has_proto_prop then
@@ -228,6 +230,7 @@ export function fn_new_bound(vm: *core.VmState, target: *core.JsObject, bound_th
 	fd.bound_fn = target
 	fd.bound_this = bound_this
 	fd.bound_argc = argc
+	fd.realm = vm.cur_realm
 	if argc > 0 then
 		local copy = core.raw_alloc(vm, (argc as u64) * 8) as *u64
 		if (copy as u64) == 0 then
@@ -1033,7 +1036,7 @@ export function obj_set_proto(vm: *core.VmState, obj: *core.JsObject, new_proto:
 		end
 		return true, true
 	end
-	if obj == vm.obj_proto then
+	if (obj.gc.flags & core.OBJ_FLAG_IMMUTABLE_PROTO) ~= 0 then
 		return obj.proto == new_proto, true
 	end
 	if obj.proto == new_proto then
@@ -3524,28 +3527,44 @@ export function val_is_array(vm: *core.VmState, v: u64): (bool, bool)
 	return (cur.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 or cur.gc.aux == core.CLS_ARRAY, true
 end
 
-export function obj_check_fn_realm(vm: *core.VmState, o: *core.JsObject): bool
+export function obj_get_fn_realm(vm: *core.VmState, o: *core.JsObject): (*core.JsRealm, bool)
 	local cur = o
-	while (cur as u64) ~= 0 and cur.gc.aux == core.CLS_BOUND_FN do
-		local fd = cur.aux_ptr as *core.JsFuncData
-		if (fd as u64) == 0 then break end
-		cur = fd.bound_fn
+	while (cur as u64) ~= 0 do
+		local cid = cur.gc.aux
+		if cid == core.CLS_BOUND_FN then
+			local fd = cur.aux_ptr as *core.JsFuncData
+			if (fd as u64) == 0 then break end
+			cur = fd.bound_fn
+		elseif cid == core.CLS_PROXY then
+			local pd = _proxy_check(vm, cur)
+			if (pd as u64) == 0 then
+				return 0 as *core.JsRealm, false
+			end
+			cur = pd.target
+		elseif cid == core.CLS_FUNCTION or cid == core.CLS_NATIVE_FN or cid == core.CLS_WRAPPED_FN then
+			local fd = cur.aux_ptr as *core.JsFuncData
+			if (fd as u64) ~= 0 and (fd.realm as u64) ~= 0 then
+				return fd.realm, true
+			end
+			return vm.cur_realm, true
+		else
+			return vm.cur_realm, true
+		end
 	end
-	if (cur as u64) ~= 0 and cur.gc.aux == core.CLS_PROXY then
-		local pd = _proxy_check(vm, cur)
-		if (pd as u64) == 0 then return false end
-		return obj_check_fn_realm(vm, pd.target)
-	end
-	return true
+	return vm.cur_realm, true
 end
 
-export function proto_from_new_target(vm: *core.VmState, fallback: *core.JsObject): (*core.JsObject, bool)
+export function obj_check_fn_realm(vm: *core.VmState, o: *core.JsObject): bool
+	local _rl, ok = obj_get_fn_realm(vm, o)
+	return ok
+end
+
+export function proto_from_new_target(vm: *core.VmState, intr_id: u32): (*core.JsObject, bool)
 	if vm.frame_top > 0 then
 		local fr = &vm.frames[(vm.frame_top - 1) as u64]
 		local nt = fr.new_target
 		if core.val_is_obj(nt) and core.val_as_obj(nt) ~= fr.func then
 			local mark = core.gc_root_mark(vm)
-			if (fallback as u64) ~= 0 then core.gc_root_push_obj(vm, fallback) end
 			core.gc_root_push(vm, nt)
 			local pk = core.val_from_str(core.str_intern_cstr(vm, "prototype"))
 			local pv = obj_get(vm, core.val_as_obj(nt), pk, nt)
@@ -3563,14 +3582,15 @@ export function proto_from_new_target(vm: *core.VmState, fallback: *core.JsObjec
 				core.gc_root_restore(vm, mark)
 				return po, true
 			end
-			local realm_ok = obj_check_fn_realm(vm, core.val_as_obj(nt))
+			local rl, realm_ok = obj_get_fn_realm(vm, core.val_as_obj(nt))
 			core.gc_root_restore(vm, mark)
 			if not realm_ok then
 				return 0 as *core.JsObject, false
 			end
+			return core.realm_get_intrinsic_proto(vm, rl, intr_id), true
 		end
 	end
-	return fallback, true
+	return core.realm_get_intrinsic_proto(vm, vm.cur_realm, intr_id), true
 end
 
 export function obj_priv_def(vm: *core.VmState, obj: *core.JsObject, sym_key: u64, val: u64, setter: u64, attrs: u32): bool

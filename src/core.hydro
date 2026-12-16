@@ -69,6 +69,7 @@ export const GC_WEAKREF:   u8 = 14
 export const GC_FINREG:    u8 = 15
 export const GC_GENERATOR: u8 = 16
 export const GC_MODULE:    u8 = 17
+export const GC_REALM:     u8 = 18
 export const GC_PROXY:     u8 = 19
 
 // ---- GC Mark States ----
@@ -96,6 +97,7 @@ export const OBJ_FLAG_LAZY_FN_PROPS:  u16 = 64
 export const OBJ_FLAG_INLINE_AUX:     u16 = 128
 export const OBJ_FLAG_INLINE_SLOTS:   u16 = 256
 export const OBJ_FLAG_TA_AUTO_LEN:    u16 = 512
+export const OBJ_FLAG_IMMUTABLE_PROTO: u16 = 1024
 
 // ---- ArrayBuffer Flags (GcHeader.flags) ----
 export const AB_FLAG_RESIZABLE:       u16 = 1
@@ -151,6 +153,8 @@ export const CLS_ASYNC_FROM_SYNC: u32 = 34
 export const CLS_RAW_JSON:     u32 = 35
 export const CLS_MODULE_BIND:  u32 = 36
 export const CLS_MODULE_REC:   u32 = 37
+export const CLS_SHADOW_REALM: u32 = 38
+export const CLS_WRAPPED_FN:   u32 = 39
 
 // ---- Property Descriptor Attributes ----
 export const ATTR_WRITABLE:     u32 = 1
@@ -225,6 +229,46 @@ export const INTR_GEN_FN_CTOR:          u64 = 12
 export const INTR_ASYNC_GEN_FN_CTOR:    u64 = 13
 export const INTR_OBJ_TO_STRING:        u64 = 14
 export const INTR_CACHE_LEN:            u32 = 16
+
+// ---- Realm Intrinsic Prototype IDs (for proto_from_new_target / realm_get_intrinsic_proto) ----
+export const INTR_PROTO_OBJ:            u32 = 0
+export const INTR_PROTO_FN:             u32 = 1
+export const INTR_PROTO_ARR:            u32 = 2
+export const INTR_PROTO_STR:            u32 = 3
+export const INTR_PROTO_NUM:            u32 = 4
+export const INTR_PROTO_BOOL:           u32 = 5
+export const INTR_PROTO_SYM:            u32 = 6
+export const INTR_PROTO_BIGINT:         u32 = 7
+export const INTR_PROTO_ERR:            u32 = 8
+export const INTR_PROTO_TYPE_ERR:       u32 = 9
+export const INTR_PROTO_REF_ERR:        u32 = 10
+export const INTR_PROTO_RNG_ERR:        u32 = 11
+export const INTR_PROTO_SYN_ERR:        u32 = 12
+export const INTR_PROTO_URI_ERR:        u32 = 13
+export const INTR_PROTO_EVAL_ERR:       u32 = 14
+export const INTR_PROTO_AGG_ERR:        u32 = 15
+export const INTR_PROTO_REGEXP:         u32 = 16
+export const INTR_PROTO_DATE:           u32 = 17
+export const INTR_PROTO_PROM:           u32 = 18
+export const INTR_PROTO_MAP:            u32 = 19
+export const INTR_PROTO_SET:            u32 = 20
+export const INTR_PROTO_WEAKMAP:        u32 = 21
+export const INTR_PROTO_WEAKSET:        u32 = 22
+export const INTR_PROTO_WEAKREF:        u32 = 23
+export const INTR_PROTO_FINREG:         u32 = 24
+export const INTR_PROTO_AB:             u32 = 25
+export const INTR_PROTO_SAB:            u32 = 26
+export const INTR_PROTO_DV:             u32 = 27
+export const INTR_PROTO_TA:             u32 = 28
+export const INTR_PROTO_GEN:            u32 = 29
+export const INTR_PROTO_ASYNC_GEN:      u32 = 30
+export const INTR_PROTO_ITER:           u32 = 31
+export const INTR_PROTO_ASYNC_FROM_SYNC: u32 = 32
+export const INTR_PROTO_SHADOW_REALM:   u32 = 33
+export const INTR_PROTO_GEN_FN:         u32 = 34
+export const INTR_PROTO_ASYNC_FN:       u32 = 35
+export const INTR_PROTO_ASYNC_GEN_FN:   u32 = 36
+export const INTR_PROTO_TA_BASE:        u32 = 40
 
 // ---- Env Kind Flags ----
 export const ENV_FLAG_NFE:        u32 = 1
@@ -427,6 +471,57 @@ export struct JsProto
 end
 const assert(sizeof(JsProto) == 184)
 
+export struct JsRealm
+	gc:                    GcHeader
+	global_obj:            *JsObject
+	global_env:            *JsEnv
+	obj_proto:             *JsObject
+	fn_proto:              *JsObject
+	arr_proto:             *JsObject
+	str_proto:             *JsObject
+	num_proto:             *JsObject
+	bool_proto:            *JsObject
+	sym_proto:             *JsObject
+	bigint_proto:          *JsObject
+	err_proto:             *JsObject
+	type_err_proto:        *JsObject
+	ref_err_proto:         *JsObject
+	rng_err_proto:         *JsObject
+	syn_err_proto:         *JsObject
+	uri_err_proto:         *JsObject
+	eval_err_proto:        *JsObject
+	agg_err_proto:         *JsObject
+	regexp_proto:          *JsObject
+	date_proto:            *JsObject
+	prom_proto:            *JsObject
+	map_proto:             *JsObject
+	set_proto:             *JsObject
+	weakmap_proto:         *JsObject
+	weakset_proto:         *JsObject
+	weakref_proto:         *JsObject
+	finreg_proto:          *JsObject
+	ab_proto:              *JsObject
+	dv_proto:              *JsObject
+	ta_proto:              *JsObject
+	gen_proto:             *JsObject
+	async_gen_proto:       *JsObject
+	iter_proto:            *JsObject
+	async_from_sync_proto: *JsObject
+	modules:               *JsObject
+	sab_proto:             *JsObject
+	shadow_realm_proto:    *JsObject
+	empty_obj_shape:       u32
+	empty_arr_shape:       u32
+	empty_map_shape:       u32
+	empty_set_shape:       u32
+	empty_prom_shape:      u32
+	empty_fn_shape:        u32
+	empty_null_shape:      u32
+	realm_id:              u32
+	ta_protos:             [12]*JsObject
+end
+const assert(sizeof(JsRealm) == 440)
+
 export struct JsFuncData
 	proto:       *JsProto
 	env:         *JsEnv
@@ -438,8 +533,9 @@ export struct JsFuncData
 	native_aux:  u64
 	bound_fn:    *JsObject
 	fields_fn:   *JsObject
+	realm:       *JsRealm
 end
-const assert(sizeof(JsFuncData) == 72)
+const assert(sizeof(JsFuncData) == 80)
 
 export struct JsProxyData
 	gc:      GcHeader
@@ -567,8 +663,9 @@ export struct TimerState
 	entry_path_ptr:    *u8    // host entry module file path for top-level --module
 	entry_path_len:    u32
 	entry_path_pad:    u32
+	job_free_head:     *JsJob // VM-global JsJob free list
 end
-const assert(sizeof(TimerState) == 104)
+const assert(sizeof(TimerState) == 112)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -639,8 +736,9 @@ export struct JsModuleData
 	dfs_anc:        i32
 	has_eval_err:   u32
 	init_pc:        u32
+	realm:          *JsRealm
 end
-const assert(sizeof(JsModuleData) == 208)
+const assert(sizeof(JsModuleData) == 216)
 
 export struct JsCallFrame
 	func:          *JsObject
@@ -695,8 +793,9 @@ export struct JsGeneratorData
 	req_tail:      *AsyncGenReq
 	delegate_mode: u32
 	pad1:          u32
+	realm:         *JsRealm
 end
-const assert(sizeof(JsGeneratorData) == 184)
+const assert(sizeof(JsGeneratorData) == 192)
 
 // Descriptor passed through rt.call2(vm.call_fn, vm, &desc) for re-entrant JS calls
 export struct CallDesc
@@ -862,8 +961,9 @@ export struct VmState
 	bin_mask:         u32
 	_alloc_pad:       u32
 
-	// ---- AsyncFromSyncIteratorPrototype (8 bytes; appended at tail to preserve JIT VmState offsets!) ----
+	// ---- AsyncFromSyncIteratorPrototype & Current Realm (appended at tail to preserve JIT VmState offsets!) ----
 	async_from_sync_proto: *JsObject
+	cur_realm:             *JsRealm
 end
 const assert(sizeof(VmState) <= 768)
 
@@ -1508,13 +1608,14 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		// Class-specific GC payload in aux_ptr
 		local cid = hdr.aux
 		if (obj.aux_ptr as u64) ~= 0 then
-			if cid == CLS_FUNCTION or cid == CLS_NATIVE_FN or cid == CLS_BOUND_FN then
+			if cid == CLS_FUNCTION or cid == CLS_NATIVE_FN or cid == CLS_BOUND_FN or cid == CLS_WRAPPED_FN then
 				local fd = obj.aux_ptr as *JsFuncData
 				_gc_mark_obj(vm, fd.proto as *GcHeader)
 				_gc_mark_obj(vm, fd.env as *GcHeader)
 				_gc_mark_obj(vm, fd.home_obj as *GcHeader)
 				_gc_mark_obj(vm, fd.bound_fn as *GcHeader)
 				_gc_mark_obj(vm, fd.fields_fn as *GcHeader)
+				_gc_mark_obj(vm, fd.realm as *GcHeader)
 				_gc_mark_val(vm, fd.bound_this)
 				if (fd.bound_args as u64) ~= 0 then
 					for i in 0 ..< (fd.bound_argc as u64) do
@@ -1542,8 +1643,8 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 			elseif cid == CLS_TYPEDARRAY or cid == CLS_DATAVIEW or cid == CLS_ASYNC_FROM_SYNC then
 				// aux_ptr points directly to backing ArrayBuffer / sync iterator JsObject
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
-			elseif cid == CLS_ARGUMENTS or cid == CLS_MODULE_BIND or cid == CLS_MODULE_NS or cid == CLS_MODULE_REC then
-				// aux_ptr points to JsEnv or JsModuleData
+			elseif cid == CLS_ARGUMENTS or cid == CLS_MODULE_BIND or cid == CLS_MODULE_NS or cid == CLS_MODULE_REC or cid == CLS_SHADOW_REALM then
+				// aux_ptr points to JsEnv, JsModuleData, or JsRealm
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
 			end
 		end
@@ -1596,6 +1697,7 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 	end
 	if kind == GC_MODULE then
 		local md = hdr as *JsModuleData
+		_gc_mark_obj(vm, md.realm as *GcHeader)
 		_gc_mark_obj(vm, md.path as *GcHeader)
 		_gc_mark_obj(vm, md.dir as *GcHeader)
 		_gc_mark_obj(vm, md.proto as *GcHeader)
@@ -1657,8 +1759,53 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		end
 		return
 	end
+	if kind == GC_REALM then
+		local rl = hdr as *JsRealm
+		_gc_mark_obj(vm, rl.global_obj as *GcHeader)
+		_gc_mark_obj(vm, rl.global_env as *GcHeader)
+		_gc_mark_obj(vm, rl.obj_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.fn_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.arr_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.str_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.num_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.bool_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.sym_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.bigint_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.err_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.type_err_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.ref_err_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.rng_err_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.syn_err_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.uri_err_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.eval_err_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.agg_err_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.regexp_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.date_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.prom_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.map_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.set_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.weakmap_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.weakset_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.weakref_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.finreg_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.ab_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.dv_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.ta_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.gen_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.async_gen_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.iter_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.async_from_sync_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.modules as *GcHeader)
+		_gc_mark_obj(vm, rl.sab_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.shadow_realm_proto as *GcHeader)
+		for i in 0 ..< 12 do
+			_gc_mark_obj(vm, rl.ta_protos[i] as *GcHeader)
+		end
+		return
+	end
 	if kind == GC_GENERATOR then
 		local gd = hdr as *JsGeneratorData
+		_gc_mark_obj(vm, gd.realm as *GcHeader)
 		_gc_mark_obj(vm, gd.frame.func as *GcHeader)
 		_gc_mark_obj(vm, gd.frame.proto as *GcHeader)
 		_gc_mark_obj(vm, gd.frame.env as *GcHeader)
@@ -1813,9 +1960,9 @@ function _gc_ephemeron_fixpoint(vm: *VmState)
 								cell.unreg_tok = VAL_UNDEFINED
 								// Enqueue cleanup callback job without triggering nested GC
 								local job: *JsJob = 0 as *JsJob
-								if (vm.prom_proto as u64) ~= 0 and (vm.prom_proto.aux_ptr as u64) ~= 0 then
-									job = vm.prom_proto.aux_ptr as *JsJob
-									vm.prom_proto.aux_ptr = job.next as *u8
+								if (vm.timer_st as u64) ~= 0 and (vm.timer_st.job_free_head as u64) ~= 0 then
+									job = vm.timer_st.job_free_head
+									vm.timer_st.job_free_head = job.next
 								else
 									job = raw_alloc_no_gc(vm, sizeof(JsJob) as u64) as *JsJob
 								end
@@ -2302,6 +2449,7 @@ export function gc_collect(vm: *VmState)
 	vm.gray_len = 0
 
 	// 1. Mark all roots
+	_gc_mark_obj(vm, vm.cur_realm as *GcHeader)
 	_gc_mark_obj(vm, vm.global_obj as *GcHeader)
 	_gc_mark_obj(vm, vm.global_env as *GcHeader)
 	_gc_mark_obj(vm, vm.sym_registry as *GcHeader)
@@ -2438,10 +2586,10 @@ export function gc_collect(vm: *VmState)
 		cur = nx
 	end
 
-	// 5b. Drain idle JsJob free list stored in vm.prom_proto.aux_ptr
-	if (vm.prom_proto as u64) ~= 0 and (vm.prom_proto.aux_ptr as u64) ~= 0 then
-		local fj = vm.prom_proto.aux_ptr as *JsJob
-		vm.prom_proto.aux_ptr = 0 as *u8
+	// 5b. Drain idle JsJob free list stored in vm.timer_st.job_free_head
+	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.job_free_head as u64) ~= 0 then
+		local fj = vm.timer_st.job_free_head
+		vm.timer_st.job_free_head = 0 as *JsJob
 		while (fj as u64) ~= 0 do
 			local nx = fj.next
 			raw_free(vm, fj as *u8)
@@ -3028,18 +3176,19 @@ export function obj_alloc(vm: *VmState, proto: *JsObject, class_id: u32, extra_f
 		proto.gc.flags = proto.gc.flags | OBJ_FLAG_IS_PROTO
 		proto.shape_id = 0
 	end
+	local rl = vm.cur_realm
 	if class_id == CLS_PROXY or class_id == CLS_ARGUMENTS or class_id == CLS_TYPEDARRAY or class_id == CLS_STRING or class_id == CLS_ORDINARY then
 		obj.shape_id = 0
 	elseif class_id == CLS_ARRAY and proto == vm.arr_proto then
-		obj.shape_id = SHAPE_EMPTY_ARR
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_arr_shape else obj.shape_id = SHAPE_EMPTY_ARR end
 	elseif class_id == CLS_MAP and proto == vm.map_proto then
-		obj.shape_id = SHAPE_EMPTY_MAP
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_map_shape else obj.shape_id = SHAPE_EMPTY_MAP end
 	elseif class_id == CLS_SET and proto == vm.set_proto then
-		obj.shape_id = SHAPE_EMPTY_SET
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_set_shape else obj.shape_id = SHAPE_EMPTY_SET end
 	elseif class_id == CLS_PROMISE and proto == vm.prom_proto then
-		obj.shape_id = SHAPE_EMPTY_PROM
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_prom_shape else obj.shape_id = SHAPE_EMPTY_PROM end
 	elseif class_id == CLS_FUNCTION and proto == vm.fn_proto then
-		obj.shape_id = SHAPE_EMPTY_FN
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_fn_shape else obj.shape_id = SHAPE_EMPTY_FN end
 	else
 		obj.shape_id = 0
 	end
@@ -3069,10 +3218,11 @@ export function obj_alloc_ordinary(vm: *VmState, proto: *JsObject): *JsObject
 		proto.shape_id = 0
 	end
 	local sid: u32 = 0
+	local rl = vm.cur_realm
 	if (proto as u64) == 0 then
-		sid = SHAPE_EMPTY_NULL
+		if (rl as u64) ~= 0 then sid = rl.empty_null_shape else sid = SHAPE_EMPTY_NULL end
 	elseif proto == vm.obj_proto then
-		sid = SHAPE_EMPTY_OBJ
+		if (rl as u64) ~= 0 then sid = rl.empty_obj_shape else sid = SHAPE_EMPTY_OBJ end
 	else
 		sid = _alloc_inst_shape(vm, proto)
 	end
@@ -3104,18 +3254,19 @@ export function obj_alloc_inline_aux(vm: *VmState, proto: *JsObject, class_id: u
 		proto.gc.flags = proto.gc.flags | OBJ_FLAG_IS_PROTO
 		proto.shape_id = 0
 	end
+	local rl = vm.cur_realm
 	if class_id == CLS_PROXY or class_id == CLS_ARGUMENTS or class_id == CLS_TYPEDARRAY or class_id == CLS_STRING or class_id == CLS_ORDINARY then
 		obj.shape_id = 0
 	elseif class_id == CLS_ARRAY and proto == vm.arr_proto then
-		obj.shape_id = SHAPE_EMPTY_ARR
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_arr_shape else obj.shape_id = SHAPE_EMPTY_ARR end
 	elseif class_id == CLS_MAP and proto == vm.map_proto then
-		obj.shape_id = SHAPE_EMPTY_MAP
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_map_shape else obj.shape_id = SHAPE_EMPTY_MAP end
 	elseif class_id == CLS_SET and proto == vm.set_proto then
-		obj.shape_id = SHAPE_EMPTY_SET
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_set_shape else obj.shape_id = SHAPE_EMPTY_SET end
 	elseif class_id == CLS_PROMISE and proto == vm.prom_proto then
-		obj.shape_id = SHAPE_EMPTY_PROM
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_prom_shape else obj.shape_id = SHAPE_EMPTY_PROM end
 	elseif class_id == CLS_FUNCTION and proto == vm.fn_proto then
-		obj.shape_id = SHAPE_EMPTY_FN
+		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_fn_shape else obj.shape_id = SHAPE_EMPTY_FN end
 	else
 		obj.shape_id = 0
 	end
@@ -3351,9 +3502,9 @@ end
 
 export function vm_enqueue_job(vm: *VmState, callback: u64, this_val: u64, arg0: u64, arg1: u64, argc: u32): bool
 	local job: *JsJob = 0 as *JsJob
-	if (vm.prom_proto as u64) ~= 0 and (vm.prom_proto.aux_ptr as u64) ~= 0 then
-		job = vm.prom_proto.aux_ptr as *JsJob
-		vm.prom_proto.aux_ptr = job.next as *u8
+	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.job_free_head as u64) ~= 0 then
+		job = vm.timer_st.job_free_head
+		vm.timer_st.job_free_head = job.next
 	else
 		local mark = gc_root_mark(vm)
 		gc_root_push(vm, callback)
@@ -3410,6 +3561,227 @@ function _init_well_known_symbols(vm: *VmState): bool
 	wks[WKS_DISPOSE as u64]          = sym_new(vm, str_intern_cstr(vm, "Symbol.dispose"), false)
 	wks[WKS_ASYNC_DISPOSE as u64]    = sym_new(vm, str_intern_cstr(vm, "Symbol.asyncDispose"), false)
 	return vm.oom_flag == 0
+end
+
+function _alloc_root_shape(vm: *VmState, is_inline: u8): u32
+	if vm.next_shape_id ~= 0xFFFFFFFF and (vm.shape_tbl as u64) ~= 0 then
+		local sid = vm.next_shape_id
+		if _shape_descs_ensure(vm, vm.shape_tbl, sid) then
+			vm.next_shape_id += 1
+			local d = &vm.shape_tbl.descs[sid as u64]
+			d.key = 0
+			d.parent_shape = 0
+			d.slot = 0
+			d.prop_count = 0
+			d.is_inline = is_inline
+			d._pad = 0
+			return sid
+		end
+	end
+	return 0
+end
+
+export function core_realm_alloc(vm: *VmState): *JsRealm
+	local mark = gc_root_mark(vm)
+	local rl = gc_alloc(vm, sizeof(JsRealm) as u64, GC_REALM, 0, 0) as *JsRealm
+	if (rl as u64) == 0 then
+		gc_root_restore(vm, mark)
+		return rl
+	end
+	gc_root_push(vm, TAG_INTERNAL | ((rl as u64) & PTR_MASK))
+
+	if (vm.cur_realm as u64) == 0 then
+		rl.empty_obj_shape  = SHAPE_EMPTY_OBJ
+		rl.empty_arr_shape  = SHAPE_EMPTY_ARR
+		rl.empty_map_shape  = SHAPE_EMPTY_MAP
+		rl.empty_set_shape  = SHAPE_EMPTY_SET
+		rl.empty_prom_shape = SHAPE_EMPTY_PROM
+		rl.empty_fn_shape   = SHAPE_EMPTY_FN
+		rl.empty_null_shape = SHAPE_EMPTY_NULL
+		rl.realm_id = 1
+	else
+		rl.empty_obj_shape  = _alloc_root_shape(vm, 1)
+		rl.empty_arr_shape  = _alloc_root_shape(vm, 0)
+		rl.empty_map_shape  = _alloc_root_shape(vm, 0)
+		rl.empty_set_shape  = _alloc_root_shape(vm, 0)
+		rl.empty_prom_shape = _alloc_root_shape(vm, 0)
+		rl.empty_fn_shape   = _alloc_root_shape(vm, 0)
+		rl.empty_null_shape = _alloc_root_shape(vm, 1)
+		rl.realm_id = rl.empty_obj_shape
+	end
+
+	rl.obj_proto       = obj_alloc(vm, 0 as *JsObject, CLS_ORDINARY, 0)
+	rl.fn_proto        = obj_alloc_inline_aux(vm, rl.obj_proto, CLS_NATIVE_FN, OBJ_FLAG_CALLABLE, sizeof(JsFuncData) as u64)
+	if (rl.fn_proto as u64) ~= 0 and (rl.fn_proto.aux_ptr as u64) ~= 0 then
+		local ffd = rl.fn_proto.aux_ptr as *JsFuncData
+		ffd.realm = rl
+	end
+	rl.arr_proto       = obj_alloc(vm, rl.obj_proto, CLS_ARRAY, OBJ_FLAG_IS_ARRAY)
+	rl.str_proto       = obj_alloc(vm, rl.obj_proto, CLS_STRING, 0)
+	rl.num_proto       = obj_alloc(vm, rl.obj_proto, CLS_NUMBER, 0)
+	rl.bool_proto      = obj_alloc(vm, rl.obj_proto, CLS_BOOLEAN, 0)
+	rl.sym_proto       = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.bigint_proto    = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.err_proto       = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.type_err_proto  = obj_alloc(vm, rl.err_proto, CLS_ORDINARY, 0)
+	rl.ref_err_proto   = obj_alloc(vm, rl.err_proto, CLS_ORDINARY, 0)
+	rl.rng_err_proto   = obj_alloc(vm, rl.err_proto, CLS_ORDINARY, 0)
+	rl.syn_err_proto   = obj_alloc(vm, rl.err_proto, CLS_ORDINARY, 0)
+	rl.uri_err_proto   = obj_alloc(vm, rl.err_proto, CLS_ORDINARY, 0)
+	rl.eval_err_proto  = obj_alloc(vm, rl.err_proto, CLS_ORDINARY, 0)
+	rl.agg_err_proto   = obj_alloc(vm, rl.err_proto, CLS_ORDINARY, 0)
+	rl.regexp_proto    = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.date_proto      = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.prom_proto      = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.map_proto       = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.set_proto       = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.weakmap_proto   = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.weakset_proto   = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.weakref_proto   = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.finreg_proto    = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.ab_proto        = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.dv_proto        = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.ta_proto        = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.iter_proto      = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.gen_proto       = obj_alloc(vm, rl.iter_proto, CLS_ORDINARY, 0)
+	local async_iter_proto = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	if (async_iter_proto as u64) ~= 0 then
+		gc_root_push_obj(vm, async_iter_proto)
+		async_iter_proto.gc.flags |= OBJ_FLAG_IS_PROTO
+		async_iter_proto.shape_id = 0
+	end
+	rl.async_gen_proto       = obj_alloc(vm, async_iter_proto, CLS_ORDINARY, 0)
+	rl.async_from_sync_proto = obj_alloc(vm, async_iter_proto, CLS_ORDINARY, 0)
+	rl.shadow_realm_proto    = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+
+	// Mark all intrinsic prototypes as OBJ_FLAG_IS_PROTO with shape_id = 0
+	if (rl.obj_proto as u64) ~= 0 then rl.obj_proto.gc.flags |= (OBJ_FLAG_IS_PROTO | OBJ_FLAG_IMMUTABLE_PROTO); rl.obj_proto.shape_id = 0 end
+	if (rl.fn_proto as u64) ~= 0 then rl.fn_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.fn_proto.shape_id = 0 end
+	if (rl.arr_proto as u64) ~= 0 then rl.arr_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.arr_proto.shape_id = 0 end
+	if (rl.str_proto as u64) ~= 0 then rl.str_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.str_proto.shape_id = 0 end
+	if (rl.num_proto as u64) ~= 0 then rl.num_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.num_proto.shape_id = 0 end
+	if (rl.bool_proto as u64) ~= 0 then rl.bool_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.bool_proto.shape_id = 0 end
+	if (rl.sym_proto as u64) ~= 0 then rl.sym_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.sym_proto.shape_id = 0 end
+	if (rl.bigint_proto as u64) ~= 0 then rl.bigint_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.bigint_proto.shape_id = 0 end
+	if (rl.err_proto as u64) ~= 0 then rl.err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.err_proto.shape_id = 0 end
+	if (rl.type_err_proto as u64) ~= 0 then rl.type_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.type_err_proto.shape_id = 0 end
+	if (rl.ref_err_proto as u64) ~= 0 then rl.ref_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.ref_err_proto.shape_id = 0 end
+	if (rl.rng_err_proto as u64) ~= 0 then rl.rng_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.rng_err_proto.shape_id = 0 end
+	if (rl.syn_err_proto as u64) ~= 0 then rl.syn_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.syn_err_proto.shape_id = 0 end
+	if (rl.uri_err_proto as u64) ~= 0 then rl.uri_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.uri_err_proto.shape_id = 0 end
+	if (rl.eval_err_proto as u64) ~= 0 then rl.eval_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.eval_err_proto.shape_id = 0 end
+	if (rl.agg_err_proto as u64) ~= 0 then rl.agg_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.agg_err_proto.shape_id = 0 end
+	if (rl.regexp_proto as u64) ~= 0 then rl.regexp_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.regexp_proto.shape_id = 0 end
+	if (rl.date_proto as u64) ~= 0 then rl.date_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.date_proto.shape_id = 0 end
+	if (rl.prom_proto as u64) ~= 0 then rl.prom_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.prom_proto.shape_id = 0 end
+	if (rl.map_proto as u64) ~= 0 then rl.map_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.map_proto.shape_id = 0 end
+	if (rl.set_proto as u64) ~= 0 then rl.set_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.set_proto.shape_id = 0 end
+	if (rl.weakmap_proto as u64) ~= 0 then rl.weakmap_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.weakmap_proto.shape_id = 0 end
+	if (rl.weakset_proto as u64) ~= 0 then rl.weakset_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.weakset_proto.shape_id = 0 end
+	if (rl.weakref_proto as u64) ~= 0 then rl.weakref_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.weakref_proto.shape_id = 0 end
+	if (rl.finreg_proto as u64) ~= 0 then rl.finreg_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.finreg_proto.shape_id = 0 end
+	if (rl.ab_proto as u64) ~= 0 then rl.ab_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.ab_proto.shape_id = 0 end
+	if (rl.dv_proto as u64) ~= 0 then rl.dv_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.dv_proto.shape_id = 0 end
+	if (rl.ta_proto as u64) ~= 0 then rl.ta_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.ta_proto.shape_id = 0 end
+	if (rl.iter_proto as u64) ~= 0 then rl.iter_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.iter_proto.shape_id = 0 end
+	if (rl.gen_proto as u64) ~= 0 then rl.gen_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.gen_proto.shape_id = 0 end
+	if (rl.async_gen_proto as u64) ~= 0 then rl.async_gen_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.async_gen_proto.shape_id = 0 end
+	if (rl.async_from_sync_proto as u64) ~= 0 then rl.async_from_sync_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.async_from_sync_proto.shape_id = 0 end
+	if (rl.shadow_realm_proto as u64) ~= 0 then rl.shadow_realm_proto.gc.flags |= OBJ_FLAG_IS_PROTO; rl.shadow_realm_proto.shape_id = 0 end
+
+	rl.global_obj = obj_alloc(vm, rl.obj_proto, CLS_ORDINARY, 0)
+	rl.global_env = env_alloc(vm, 0 as *JsEnv, 0)
+	rl.modules    = obj_alloc(vm, 0 as *JsObject, CLS_ORDINARY, 0)
+	if (rl.global_env as u64) ~= 0 then
+		rl.global_env.with_obj = rl.global_obj
+	end
+
+	gc_root_restore(vm, mark)
+	return rl
+end
+
+export function vm_switch_realm(vm: *VmState, target: *JsRealm): *JsRealm
+	local prev = vm.cur_realm
+	if (target as u64) == 0 or target == prev then
+		return prev
+	end
+	if (prev as u64) ~= 0 then
+		mem.copy((&prev.global_obj) as *u8, (&vm.global_obj) as *const u8, (33 * 8) as usize)
+		prev.async_from_sync_proto = vm.async_from_sync_proto
+		prev.modules = vm.modules
+	end
+	mem.copy((&vm.global_obj) as *u8, (&target.global_obj) as *const u8, (33 * 8) as usize)
+	vm.async_from_sync_proto = target.async_from_sync_proto
+	vm.modules = target.modules
+	vm.cur_realm = target
+	return prev
+end
+
+export function realm_get_intrinsic_proto(vm: *VmState, realm: *JsRealm, intr_id: u32): *JsObject
+	local rl = realm
+	if (rl as u64) == 0 then
+		rl = vm.cur_realm
+	end
+	if (rl as u64) == 0 then
+		return vm.obj_proto
+	end
+	if intr_id >= INTR_PROTO_TA_BASE and intr_id < INTR_PROTO_TA_BASE + 12 then
+		return rl.ta_protos[(intr_id - INTR_PROTO_TA_BASE) as u64]
+	end
+	if intr_id == INTR_PROTO_OBJ then return rl.obj_proto end
+	if intr_id == INTR_PROTO_FN then return rl.fn_proto end
+	if intr_id == INTR_PROTO_ARR then return rl.arr_proto end
+	if intr_id == INTR_PROTO_STR then return rl.str_proto end
+	if intr_id == INTR_PROTO_NUM then return rl.num_proto end
+	if intr_id == INTR_PROTO_BOOL then return rl.bool_proto end
+	if intr_id == INTR_PROTO_SYM then return rl.sym_proto end
+	if intr_id == INTR_PROTO_BIGINT then return rl.bigint_proto end
+	if intr_id == INTR_PROTO_ERR then return rl.err_proto end
+	if intr_id == INTR_PROTO_TYPE_ERR then return rl.type_err_proto end
+	if intr_id == INTR_PROTO_REF_ERR then return rl.ref_err_proto end
+	if intr_id == INTR_PROTO_RNG_ERR then return rl.rng_err_proto end
+	if intr_id == INTR_PROTO_SYN_ERR then return rl.syn_err_proto end
+	if intr_id == INTR_PROTO_URI_ERR then return rl.uri_err_proto end
+	if intr_id == INTR_PROTO_EVAL_ERR then return rl.eval_err_proto end
+	if intr_id == INTR_PROTO_AGG_ERR then return rl.agg_err_proto end
+	if intr_id == INTR_PROTO_REGEXP then return rl.regexp_proto end
+	if intr_id == INTR_PROTO_DATE then return rl.date_proto end
+	if intr_id == INTR_PROTO_PROM then return rl.prom_proto end
+	if intr_id == INTR_PROTO_MAP then return rl.map_proto end
+	if intr_id == INTR_PROTO_SET then return rl.set_proto end
+	if intr_id == INTR_PROTO_WEAKMAP then return rl.weakmap_proto end
+	if intr_id == INTR_PROTO_WEAKSET then return rl.weakset_proto end
+	if intr_id == INTR_PROTO_WEAKREF then return rl.weakref_proto end
+	if intr_id == INTR_PROTO_FINREG then return rl.finreg_proto end
+	if intr_id == INTR_PROTO_AB then return rl.ab_proto end
+	if intr_id == INTR_PROTO_SAB then return rl.sab_proto end
+	if intr_id == INTR_PROTO_DV then return rl.dv_proto end
+	if intr_id == INTR_PROTO_TA then return rl.ta_proto end
+	if intr_id == INTR_PROTO_GEN then return rl.gen_proto end
+	if intr_id == INTR_PROTO_ASYNC_GEN then return rl.async_gen_proto end
+	if intr_id == INTR_PROTO_ITER then return rl.iter_proto end
+	if intr_id == INTR_PROTO_ASYNC_FROM_SYNC then return rl.async_from_sync_proto end
+	if intr_id == INTR_PROTO_SHADOW_REALM then return rl.shadow_realm_proto end
+	if intr_id == INTR_PROTO_GEN_FN or intr_id == INTR_PROTO_ASYNC_FN or intr_id == INTR_PROTO_ASYNC_GEN_FN then
+		local ip = rl.iter_proto
+		if (ip as u64) ~= 0 and val_is_obj(ip.aux_val) then
+			local arr = val_as_obj(ip.aux_val)
+			local slot = INTR_GEN_FN_PROTO
+			if intr_id == INTR_PROTO_ASYNC_FN then
+				slot = INTR_ASYNC_FN_PROTO
+			elseif intr_id == INTR_PROTO_ASYNC_GEN_FN then
+				slot = INTR_ASYNC_GEN_FN_PROTO
+			end
+			if (arr.elems as u64) ~= 0 and slot < (arr.elem_len as u64) then
+				local v = arr.elems[slot]
+				if val_is_obj(v) then
+					return val_as_obj(v)
+				end
+			end
+		end
+		return rl.fn_proto
+	end
+	return rl.obj_proto
 end
 
 export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
@@ -3480,83 +3852,14 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	vm.shape_tbl.descs[SHAPE_EMPTY_NULL as u64].is_inline = 1
 	vm.shape_tbl.descs[SHAPE_EMPTY_NULL as u64].prop_count = 0
 
-	// Core prototype chain & global object
-	vm.obj_proto       = obj_alloc(vm, 0 as *JsObject, CLS_ORDINARY, 0)
-	vm.fn_proto        = obj_alloc_inline_aux(vm, vm.obj_proto, CLS_NATIVE_FN, OBJ_FLAG_CALLABLE, sizeof(JsFuncData) as u64)
-	vm.arr_proto       = obj_alloc(vm, vm.obj_proto, CLS_ARRAY, OBJ_FLAG_IS_ARRAY)
-	vm.str_proto       = obj_alloc(vm, vm.obj_proto, CLS_STRING, 0)
-	vm.num_proto       = obj_alloc(vm, vm.obj_proto, CLS_NUMBER, 0)
-	vm.bool_proto      = obj_alloc(vm, vm.obj_proto, CLS_BOOLEAN, 0)
-	vm.sym_proto       = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.bigint_proto    = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.err_proto       = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.type_err_proto  = obj_alloc(vm, vm.err_proto, CLS_ORDINARY, 0)
-	vm.ref_err_proto   = obj_alloc(vm, vm.err_proto, CLS_ORDINARY, 0)
-	vm.rng_err_proto   = obj_alloc(vm, vm.err_proto, CLS_ORDINARY, 0)
-	vm.syn_err_proto   = obj_alloc(vm, vm.err_proto, CLS_ORDINARY, 0)
-	vm.uri_err_proto   = obj_alloc(vm, vm.err_proto, CLS_ORDINARY, 0)
-	vm.eval_err_proto  = obj_alloc(vm, vm.err_proto, CLS_ORDINARY, 0)
-	vm.agg_err_proto   = obj_alloc(vm, vm.err_proto, CLS_ORDINARY, 0)
-	vm.regexp_proto    = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.date_proto      = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.prom_proto      = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.map_proto       = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.set_proto       = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.weakmap_proto   = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.weakset_proto   = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.weakref_proto   = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.finreg_proto    = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.ab_proto        = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.dv_proto        = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.ta_proto        = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.iter_proto      = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.gen_proto       = obj_alloc(vm, vm.iter_proto, CLS_ORDINARY, 0)
-	local async_iter_proto = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	if (async_iter_proto as u64) ~= 0 then async_iter_proto.gc.flags |= OBJ_FLAG_IS_PROTO; async_iter_proto.shape_id = 0 end
-	vm.async_gen_proto = obj_alloc(vm, async_iter_proto, CLS_ORDINARY, 0)
-	vm.async_from_sync_proto = obj_alloc(vm, async_iter_proto, CLS_ORDINARY, 0)
-
-	// Mark all intrinsic prototypes as OBJ_FLAG_IS_PROTO with shape_id = 0
-	if (vm.obj_proto as u64) ~= 0 then vm.obj_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.obj_proto.shape_id = 0 end
-	if (vm.fn_proto as u64) ~= 0 then vm.fn_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.fn_proto.shape_id = 0 end
-	if (vm.arr_proto as u64) ~= 0 then vm.arr_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.arr_proto.shape_id = 0 end
-	if (vm.str_proto as u64) ~= 0 then vm.str_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.str_proto.shape_id = 0 end
-	if (vm.num_proto as u64) ~= 0 then vm.num_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.num_proto.shape_id = 0 end
-	if (vm.bool_proto as u64) ~= 0 then vm.bool_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.bool_proto.shape_id = 0 end
-	if (vm.sym_proto as u64) ~= 0 then vm.sym_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.sym_proto.shape_id = 0 end
-	if (vm.bigint_proto as u64) ~= 0 then vm.bigint_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.bigint_proto.shape_id = 0 end
-	if (vm.err_proto as u64) ~= 0 then vm.err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.err_proto.shape_id = 0 end
-	if (vm.type_err_proto as u64) ~= 0 then vm.type_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.type_err_proto.shape_id = 0 end
-	if (vm.ref_err_proto as u64) ~= 0 then vm.ref_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.ref_err_proto.shape_id = 0 end
-	if (vm.rng_err_proto as u64) ~= 0 then vm.rng_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.rng_err_proto.shape_id = 0 end
-	if (vm.syn_err_proto as u64) ~= 0 then vm.syn_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.syn_err_proto.shape_id = 0 end
-	if (vm.uri_err_proto as u64) ~= 0 then vm.uri_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.uri_err_proto.shape_id = 0 end
-	if (vm.eval_err_proto as u64) ~= 0 then vm.eval_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.eval_err_proto.shape_id = 0 end
-	if (vm.agg_err_proto as u64) ~= 0 then vm.agg_err_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.agg_err_proto.shape_id = 0 end
-	if (vm.regexp_proto as u64) ~= 0 then vm.regexp_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.regexp_proto.shape_id = 0 end
-	if (vm.date_proto as u64) ~= 0 then vm.date_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.date_proto.shape_id = 0 end
-	if (vm.prom_proto as u64) ~= 0 then vm.prom_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.prom_proto.shape_id = 0 end
-	if (vm.map_proto as u64) ~= 0 then vm.map_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.map_proto.shape_id = 0 end
-	if (vm.set_proto as u64) ~= 0 then vm.set_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.set_proto.shape_id = 0 end
-	if (vm.weakmap_proto as u64) ~= 0 then vm.weakmap_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.weakmap_proto.shape_id = 0 end
-	if (vm.weakset_proto as u64) ~= 0 then vm.weakset_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.weakset_proto.shape_id = 0 end
-	if (vm.weakref_proto as u64) ~= 0 then vm.weakref_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.weakref_proto.shape_id = 0 end
-	if (vm.finreg_proto as u64) ~= 0 then vm.finreg_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.finreg_proto.shape_id = 0 end
-	if (vm.ab_proto as u64) ~= 0 then vm.ab_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.ab_proto.shape_id = 0 end
-	if (vm.dv_proto as u64) ~= 0 then vm.dv_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.dv_proto.shape_id = 0 end
-	if (vm.ta_proto as u64) ~= 0 then vm.ta_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.ta_proto.shape_id = 0 end
-	if (vm.iter_proto as u64) ~= 0 then vm.iter_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.iter_proto.shape_id = 0 end
-	if (vm.gen_proto as u64) ~= 0 then vm.gen_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.gen_proto.shape_id = 0 end
-	if (vm.async_gen_proto as u64) ~= 0 then vm.async_gen_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.async_gen_proto.shape_id = 0 end
-	if (vm.async_from_sync_proto as u64) ~= 0 then vm.async_from_sync_proto.gc.flags |= OBJ_FLAG_IS_PROTO; vm.async_from_sync_proto.shape_id = 0 end
-
-	vm.global_obj   = obj_alloc(vm, vm.obj_proto, CLS_ORDINARY, 0)
-	vm.global_env   = env_alloc(vm, 0 as *JsEnv, 0)
-	vm.sym_registry = obj_alloc(vm, 0 as *JsObject, CLS_ORDINARY, 0)
-	vm.modules      = obj_alloc(vm, 0 as *JsObject, CLS_ORDINARY, 0)
-	if (vm.global_env as u64) ~= 0 then
-		vm.global_env.with_obj = vm.global_obj
+	// Core prototype chain & global object (Realm 0)
+	local r0 = core_realm_alloc(vm)
+	if (r0 as u64) == 0 then
+		vm.gc_disabled = 0
+		return STATUS_OOM
 	end
+	local _ = vm_switch_realm(vm, r0)
+	vm.sym_registry = obj_alloc(vm, 0 as *JsObject, CLS_ORDINARY, 0)
 
 	if not _init_well_known_symbols(vm) then
 		vm.gc_disabled = 0

@@ -103,6 +103,10 @@ export const NAT_ASYNC_GEN_FN_CTOR:   u32 = 91
 export const NAT_T262_EVAL_SCRIPT:    u32 = 92
 export const NAT_T262_DETACH_AB:      u32 = 93
 export const NAT_T262_GC:             u32 = 94
+export const NAT_T262_CREATE_REALM:   u32 = 95
+export const NAT_SHADOW_REALM_CTOR:   u32 = 96
+export const NAT_SHADOW_REALM_EVAL:   u32 = 97
+export const NAT_SHADOW_REALM_IMPORT: u32 = 98
 
 region text
 
@@ -898,6 +902,21 @@ export function init_builtin_core(vm: *core.VmState)
 	_init_err_ctor(vm, g, "EvalError", vm.eval_err_proto, NAT_ERR_EVAL_CTOR, err_ctor)
 	_init_err_ctor(vm, g, "AggregateError", vm.agg_err_proto, NAT_ERR_AGG_CTOR, err_ctor)
 
+	// ---- ShadowRealm & ShadowRealm.prototype ----
+	if (vm.cur_realm as u64) ~= 0 and (vm.cur_realm.shadow_realm_proto as u64) ~= 0 then
+		local sr_proto = vm.cur_realm.shadow_realm_proto
+		local sr_ctor = obj.fn_new_native(vm, NAT_SHADOW_REALM_CTOR, "ShadowRealm", 0, true)
+		if (sr_ctor as u64) ~= 0 then
+			core.gc_root_push_obj(vm, sr_ctor)
+			obj.obj_define_cstr(vm, sr_ctor, "prototype", core.val_from_obj(sr_proto), 0)
+			obj.obj_define_cstr(vm, sr_proto, "constructor", core.val_from_obj(sr_ctor), core.ATTR_WC)
+			_add_method(vm, sr_proto, "evaluate", NAT_SHADOW_REALM_EVAL, 1)
+			_add_method(vm, sr_proto, "importValue", NAT_SHADOW_REALM_IMPORT, 2)
+			obj.obj_define_data(vm, sr_proto, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "ShadowRealm")), core.ATTR_C)
+			obj.obj_define_cstr(vm, g, "ShadowRealm", core.val_from_obj(sr_ctor), core.ATTR_WC)
+		end
+	end
+
 	core.gc_root_restore(vm, mark)
 end
 
@@ -1100,7 +1119,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		if vm.frame_top > 0 then
 			local fr = &vm.frames[(vm.frame_top - 1) as u64]
 			if core.val_is_obj(fr.new_target) and core.val_as_obj(fr.new_target) ~= fr.func then
-				local proto, ok_p = obj.proto_from_new_target(vm, vm.obj_proto)
+				local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_OBJ)
 				if not ok_p then return core.VAL_EXCEPTION end
 				local o = obj.obj_new(vm, proto)
 				if (o as u64) == 0 then return core.VAL_EXCEPTION end
@@ -1816,7 +1835,12 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		core.raw_free(vm, u8_buf)
 		if fn_res ~= core.VAL_EXCEPTION and core.val_is_obj(fn_res) then
 			core.gc_root_push(vm, fn_res)
-			local proto, ok_p = obj.proto_from_new_target(vm, def_proto)
+			local intr_fn: u32 = core.INTR_PROTO_FN
+			if nid == NAT_ASYNC_FN_CTOR then intr_fn = core.INTR_PROTO_ASYNC_FN
+			elseif nid == NAT_GEN_FN_CTOR then intr_fn = core.INTR_PROTO_GEN_FN
+			elseif nid == NAT_ASYNC_GEN_FN_CTOR then intr_fn = core.INTR_PROTO_ASYNC_GEN_FN
+			end
+			local proto, ok_p = obj.proto_from_new_target(vm, intr_fn)
 			if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 			local fno = core.val_as_obj(fn_res)
 			if proto ~= fno.proto then local _, _ = obj.obj_set_proto(vm, fno, proto) end
@@ -1919,7 +1943,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 				core.gc_root_restore(vm, mark)
 				return core.val_from_str(out_s)
 			end
-		elseif fo.gc.aux == core.CLS_NATIVE_FN then
+		elseif fo.gc.aux == core.CLS_NATIVE_FN or fo.gc.aux == core.CLS_WRAPPED_FN then
 			local k_name = core.val_from_str(core.str_intern_cstr(vm, "name"))
 			local nidx = obj.obj_find_own_prop(fo, k_name)
 			if nidx >= 0 and core.val_is_str(fo.props[nidx as u64].val) then
@@ -1946,7 +1970,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local b = obj.val_to_boolean(_arg(argv, argc, 0))
 		local bv = core.val_from_bool(b)
 		if is_ctor ~= 0 then
-			local proto, ok_p = obj.proto_from_new_target(vm, vm.bool_proto)
+			local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_BOOL)
 			if not ok_p then return core.VAL_EXCEPTION end
 			local mark = core.gc_root_mark(vm)
 			core.gc_root_push_obj(vm, proto)
@@ -2036,18 +2060,10 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		if nid == NAT_ERR_AGG_CTOR then
 			msg_idx = 1
 		end
-		local def_proto = vm.err_proto
-		if ekind == core.ERR_TYPE then def_proto = vm.type_err_proto
-		elseif ekind == core.ERR_REFERENCE then def_proto = vm.ref_err_proto
-		elseif ekind == core.ERR_RANGE then def_proto = vm.rng_err_proto
-		elseif ekind == core.ERR_SYNTAX then def_proto = vm.syn_err_proto
-		elseif ekind == core.ERR_URI then def_proto = vm.uri_err_proto
-		elseif ekind == core.ERR_EVAL then def_proto = vm.eval_err_proto
-		elseif ekind == core.ERR_AGGREGATE then def_proto = vm.agg_err_proto
-		end
+		local intr_err: u32 = core.INTR_PROTO_ERR + ekind
 		local mark = core.gc_root_mark(vm)
 		// Step 1: OrdinaryCreateFromConstructor(newTarget, defaultProto)
-		local proto, ok_p = obj.proto_from_new_target(vm, def_proto)
+		local proto, ok_p = obj.proto_from_new_target(vm, intr_err)
 		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, proto)
 		// Step 2: ToString(message) if message !== undefined
@@ -2255,6 +2271,7 @@ export function install_test262(vm: *core.VmState)
 		_add_method(vm, t262, "evalScript", NAT_T262_EVAL_SCRIPT, 1)
 		_add_method(vm, t262, "detachArrayBuffer", NAT_T262_DETACH_AB, 1)
 		_add_method(vm, t262, "gc", NAT_T262_GC, 0)
+		_add_method(vm, t262, "createRealm", NAT_T262_CREATE_REALM, 0)
 		obj.obj_define_cstr(vm, vm.global_obj, "$262", core.val_from_obj(t262), core.ATTR_WC)
 	end
 	core.gc_root_restore(vm, mark)
