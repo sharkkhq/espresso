@@ -10923,9 +10923,9 @@ _hstr_9785:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=70092e175b5bc3a5fc7c93127fa9c5e31e185bf24de403f1c2c3852334476095
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=db634041f36d26216af5ae57f128ee3736cc5ed99c5433f0dcb803e68fdb9d48
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=237ccbe9672e657d87b25c308b014f8213e839f22caaa19e5b5a2ddb0e21fef7
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=ef9a0840fce4e13d0801773e9a6b6be54e2dd1f5e2e43550ec1e65a0d96654ec
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=hydro path=lexer.hydro ver=1.0.0 blake3=6c05224fc41ff6362fb52eaf73180db208af4e556fb6d158fecf5921e19734e9
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
@@ -10933,7 +10933,7 @@ end
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
 // @hydro-input kind=asm path=std/regex.asm ver=1.0.0 blake3=33c4ddbbf7b00f471f819476bc1a73042769b4cda3f7503702f68ca55c27d053
 // @hydro-input kind=asm path=std/regex/compile.asm ver=1.0.0 blake3=c193f86ecdff8d1481227635b954b723fff5289c7a53fb22e75ff23bff76fd5d
-// @hydro-input kind=asm path=std/regex/exec.asm ver=1.0.0 blake3=0b376593aaff2a2a65a6d293c91c9f99523fb53c142fbcb8cd928de3cb9c62cc
+// @hydro-input kind=asm path=std/regex/exec.asm ver=1.0.0 blake3=1ed1e4afbab6bb169942f953709118376c900a70a912b8acdf744d51e1d96acf
 // @hydro-input kind=asm path=std/regex/types.asm ver=1.0.0 blake3=e0e8e1eca86a8de073961e1a0bc315e0b3d00e340fd9cb2c1ee831f765860e33
-// @hydro-input kind=asm path=std/simd/scan.asm ver=1.0.0 blake3=1b5ba468cc926f4a0dd49d3630b90c5371099ab0015b928717de82db0a8720dc
+// @hydro-input kind=asm path=std/simd/scan.asm ver=1.0.0 blake3=f7d2f65e5b6ec668a2cfe5774fc85a8bded97133884b3fc124d9d1595d32fd6e
 // @hydro-provenance-end

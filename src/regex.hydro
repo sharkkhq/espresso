@@ -694,7 +694,7 @@ function _register_group_name(rc: *ReCompiler, grp_idx: u32, name: *core.JsStrin
 		re.group_names_cap = ncap
 		rc.group_cap = ncap
 	end
-	re.group_names[grp_idx as u64] = name
+	re.group_names[grp_idx as u64] = core.str_intern(rc.vm, name)
 	return true
 end
 
@@ -3041,8 +3041,12 @@ function _is_std_regex_eligible(pat: *core.JsString, flags: u32, num_groups: u32
 	local i: u32 = 0
 	local n = pat.len
 	local in_cls = false
-	local has_alt = false
-	local has_brace_range = false
+	local cap_at_open: [32]u32
+	local grp_nullable: [32]u8
+	local depth: u32 = 0
+	local seen_caps: u32 = 0
+	local last_atom_has_cap = false
+	local last_atom_nullable = false
 	while i < n do
 		local c = pat.data[i as u64]
 		if c == 0x5C then // '\'
@@ -3058,11 +3062,19 @@ function _is_std_regex_eligible(pat: *core.JsString, flags: u32, num_groups: u32
 					return false
 				end
 			end
+			if not in_cls then
+				last_atom_has_cap = false
+				last_atom_nullable = false
+			end
 			i += 2
 			continue
 		end
 		if in_cls then
-			if c == 0x5D then in_cls = false end
+			if c == 0x5D then
+				in_cls = false
+				last_atom_has_cap = false
+				last_atom_nullable = false
+			end
 			i += 1
 			continue
 		end
@@ -3074,15 +3086,49 @@ function _is_std_regex_eligible(pat: *core.JsString, flags: u32, num_groups: u32
 			i += 1
 			continue
 		end
-		if c == 0x28 and i + 2 < n and pat.data[(i + 1) as u64] == 0x3F then // '(?'
-			local nx = pat.data[(i + 2) as u64]
-			// Reject lookahead (?= / (?!, lookbehind (?<= / (?<!, and ES2025 inline modifiers (?ims-ims:
-			if nx ~= 0x3A and nx ~= 0x3C then return false end
-			if nx == 0x3C and i + 3 < n then
-				local n3 = pat.data[(i + 3) as u64]
-				if n3 == 0x3D or n3 == 0x21 then return false end
+		if c == 0x28 then // '('
+			if depth >= 32 then return false end
+			cap_at_open[depth as u64] = seen_caps
+			grp_nullable[depth as u64] = 0
+			depth += 1
+			last_atom_has_cap = false
+			last_atom_nullable = false
+			if i + 2 < n and pat.data[(i + 1) as u64] == 0x3F then // '(?'
+				local nx = pat.data[(i + 2) as u64]
+				// Reject lookahead (?= / (?!, lookbehind (?<= / (?<!, and ES2025 inline modifiers (?ims-ims:
+				if nx ~= 0x3A and nx ~= 0x3C then return false end
+				if nx == 0x3C then
+					if i + 3 < n then
+						local n3 = pat.data[(i + 3) as u64]
+						if n3 == 0x3D or n3 == 0x21 then return false end
+					end
+					// Named capturing group (?<name>...)
+					seen_caps += 1
+					i += 3
+					while i < n and pat.data[i as u64] ~= 0x3E do
+						i += 1
+					end
+					if i < n then i += 1 end
+					continue
+				end
+				// Non-capturing group (?:...)
+				i += 3
+				continue
 			end
-			i += 2
+			// Plain capturing group (...)
+			seen_caps += 1
+			i += 1
+			continue
+		end
+		if c == 0x29 then // ')'
+			if depth == 0 then return false end
+			depth -= 1
+			last_atom_has_cap = seen_caps > cap_at_open[depth as u64]
+			last_atom_nullable = grp_nullable[depth as u64] ~= 0
+			if last_atom_nullable and depth > 0 then
+				grp_nullable[(depth - 1) as u64] = 1
+			end
+			i += 1
 			continue
 		end
 		if c == 0x7B then // '{' — reject huge {m,n} quantifiers (> 3 digits) from std/regex NFA unrolling
@@ -3100,33 +3146,48 @@ function _is_std_regex_eligible(pat: *core.JsString, flags: u32, num_groups: u32
 				end
 				k += 1
 			end
+			local is_zero_min = i + 1 < n and pat.data[(i + 1) as u64] == 0x30
+			if is_zero_min and depth > 0 then
+				grp_nullable[(depth - 1) as u64] = 1
+			end
+			if num_groups > 0 and last_atom_has_cap then
+				if is_zero_min or last_atom_nullable then
+					return false
+				end
+			end
+			i = k
+			if i < n then i += 1 end
+			continue
 		end
-		if num_groups > 0 then
-			// Conservatively route nullable/optional quantifiers with capture groups to ECMA-262 fallback VM
-			if c == 0x2A or c == 0x3F then // '*' or '?'
+		if c == 0x2A or c == 0x3F then // '*' or '?'
+			if depth > 0 then
+				grp_nullable[(depth - 1) as u64] = 1
+			end
+			if num_groups > 0 and last_atom_has_cap then
 				return false
 			end
-			if c == 0x7C then // '|'
-				has_alt = true
-			end
-			if c == 0x7B then // '{'
-				if i + 2 < n and pat.data[(i + 1) as u64] == 0x30 and pat.data[(i + 2) as u64] == 0x2C then
-					return false // '{0,'
-				end
-				local k = i + 1
-				while k < n and pat.data[k as u64] ~= 0x7D do
-					if pat.data[k as u64] == 0x2C then
-						has_brace_range = true
-						break
-					end
-					k += 1
-				end
-			end
+			i += 1
+			continue
 		end
+		if c == 0x2B then // '+'
+			if num_groups > 0 and last_atom_has_cap and last_atom_nullable then
+				return false
+			end
+			i += 1
+			continue
+		end
+		if c == 0x7C then // '|'
+			if depth > 0 then
+				grp_nullable[(depth - 1) as u64] = 1
+			end
+			last_atom_has_cap = false
+			last_atom_nullable = false
+			i += 1
+			continue
+		end
+		last_atom_has_cap = false
+		last_atom_nullable = false
 		i += 1
-	end
-	if num_groups > 0 and has_brace_range and has_alt then
-		return false
 	end
 	return true
 end

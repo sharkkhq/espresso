@@ -989,9 +989,12 @@ function _re_has_named_groups(re: *regex.JsRegExpData): bool
 	return false
 end
 
-function _re_build_groups_obj(vm: *core.VmState, re: *regex.JsRegExpData, src: *core.JsString, caps: *i32): *core.JsObject
+function _re_build_groups_obj(vm: *core.VmState, re: *regex.JsRegExpData, src: *core.JsString, caps: *i32, arr: *core.JsObject): *core.JsObject
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_str(vm, src)
+	if (arr as u64) ~= 0 then
+		core.gc_root_push_obj(vm, arr)
+	end
 	local grp_obj = obj.obj_new(vm, 0 as *core.JsObject)
 	if (grp_obj as u64) == 0 then
 		core.gc_root_restore(vm, mark)
@@ -1005,14 +1008,18 @@ function _re_build_groups_obj(vm: *core.VmState, re: *regex.JsRegExpData, src: *
 	for g in 1 ..< (lim as u64) do
 		local gname = re.group_names[g]
 		if (gname as u64) ~= 0 then
-			local gkey = core.val_from_str(core.str_intern(vm, gname))
+			local gkey = core.val_from_str(gname)
 			local g_start = caps[g * 2]
 			local g_end = caps[g * 2 + 1]
 			if g_start >= 0 and g_end >= g_start then
 				local gv = core.VAL_UNDEFINED
-				local sub = jstr.str_substr(vm, src, g_start as u32, g_end as u32)
-				if (sub as u64) ~= 0 then
-					gv = core.val_from_str(sub)
+				if (arr as u64) ~= 0 and g < (arr.elem_len as u64) then
+					gv = arr.elems[g]
+				else
+					local sub = jstr.str_substr(vm, src, g_start as u32, g_end as u32)
+					if (sub as u64) ~= 0 then
+						gv = core.val_from_str(sub)
+					end
 				end
 				obj.obj_define_data(vm, grp_obj, gkey, gv, core.ATTR_WEC)
 			elseif ((grp_obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 and core.shape_find_slot(vm, grp_obj.shape_id, gkey) < 0) or ((grp_obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) == 0 and obj.obj_find_own_prop(grp_obj, gkey) < 0) then
@@ -1197,21 +1204,44 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 
 	local is_g = (re.flags & regex.RE_FLAG_G) ~= 0
 	local is_y = (re.flags & regex.RE_FLAG_Y) ~= 0
-	local li_key = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
-	local li_val = obj.obj_get(vm, re_obj, li_key, core.val_from_obj(re_obj))
-	if li_val == core.VAL_EXCEPTION then
-		core.gc_root_restore(vm, mark)
-		return core.VAL_EXCEPTION
+	local ts = vm.timer_st
+	local li_key = core.val_from_str(ts.k_lastIndex)
+	local last_i64: i64 = 0
+	local li_fast = false
+	if (re_obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) == 0 and re_obj.prop_len > 0 then
+		local pe0 = &re_obj.props[0]
+		if pe0.key == li_key and (pe0.attrs & (core.ATTR_DELETED | core.ATTR_ACCESSOR)) == 0 then
+			local sv = pe0.val
+			if core.val_is_int32(sv) then
+				local iv = core.val_as_i32(sv)
+				if iv < 0 then
+					last_i64 = 0
+				else
+					last_i64 = iv as i64
+				end
+				li_fast = true
+			end
+		end
 	end
-	local last_i64, ok_li = _to_length(vm, li_val)
-	if not ok_li then
-		core.gc_root_restore(vm, mark)
-		return core.VAL_EXCEPTION
+	if not li_fast then
+		local li_val = obj.obj_get(vm, re_obj, li_key, core.val_from_obj(re_obj))
+		if li_val == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local ltmp, ok_li = _to_length(vm, li_val)
+		if not ok_li then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		last_i64 = ltmp
 	end
 	local start_idx: u32 = 0
 	if is_g or is_y then
 		if last_i64 > (src.len as i64) then
-			if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
+			if li_fast and (re_obj.props[0].attrs & core.ATTR_WRITABLE) ~= 0 then
+				re_obj.props[0].val = core.val_from_i32(0)
+			elseif not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
@@ -1242,7 +1272,9 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 	if match_st == regex.RE_NO_MATCH then
 		if caps_heap then core.raw_free(vm, caps as *u8) end
 		if is_g or is_y then
-			if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
+			if li_fast and (re_obj.props[0].attrs & core.ATTR_WRITABLE) ~= 0 then
+				re_obj.props[0].val = core.val_from_i32(0)
+			elseif not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
@@ -1254,7 +1286,9 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 	local m_start = caps[0] as u32
 	local m_end = caps[1] as u32
 	if is_g or is_y then
-		if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(m_end as i32), core.val_from_obj(re_obj), true) then
+		if li_fast and (re_obj.props[0].attrs & core.ATTR_WRITABLE) ~= 0 then
+			re_obj.props[0].val = core.val_from_i32(m_end as i32)
+		elseif not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(m_end as i32), core.val_from_obj(re_obj), true) then
 			if caps_heap then core.raw_free(vm, caps as *u8) end
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
@@ -1285,17 +1319,17 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 		_arr_push_elem(vm, arr, g as u32, gv)
 	end
 
-	obj.obj_define_cstr(vm, arr, "index", core.val_from_i32(m_start as i32), core.ATTR_WEC)
-	obj.obj_define_cstr(vm, arr, "input", core.val_from_str(src), core.ATTR_WEC)
+	obj.obj_define_data(vm, arr, core.val_from_str(ts.k_index), core.val_from_i32(m_start as i32), core.ATTR_WEC)
+	obj.obj_define_data(vm, arr, core.val_from_str(ts.k_input), core.val_from_str(src), core.ATTR_WEC)
 
 	local has_named = _re_has_named_groups(re)
 	if has_named then
-		local grp_obj = _re_build_groups_obj(vm, re, src, caps)
+		local grp_obj = _re_build_groups_obj(vm, re, src, caps, arr)
 		if (grp_obj as u64) ~= 0 then
-			obj.obj_define_cstr(vm, arr, "groups", core.val_from_obj(grp_obj), core.ATTR_WEC)
+			obj.obj_define_data(vm, arr, core.val_from_str(ts.k_groups), core.val_from_obj(grp_obj), core.ATTR_WEC)
 		end
 	else
-		obj.obj_define_cstr(vm, arr, "groups", core.VAL_UNDEFINED, core.ATTR_WEC)
+		obj.obj_define_data(vm, arr, core.val_from_str(ts.k_groups), core.VAL_UNDEFINED, core.ATTR_WEC)
 	end
 
 	// /d flag (hasIndices): attach .indices array (+ .indices.groups)
@@ -1326,27 +1360,26 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 					for g in 1 ..< (lim as u64) do
 						local gname = re.group_names[g]
 						if (gname as u64) ~= 0 then
-							local gkey = core.val_from_str(core.str_intern(vm, gname))
+							local gkey = core.val_from_str(gname)
 							local g_start = caps[g * 2]
 							local g_end = caps[g * 2 + 1]
 							if g_start >= 0 and g_end >= g_start then
-								local pair = obj.arr_new(vm, 2)
-								if (pair as u64) ~= 0 then
-									_arr_push_elem(vm, pair, 0, core.val_from_i32(g_start))
-									_arr_push_elem(vm, pair, 1, core.val_from_i32(g_end))
-									obj.obj_define_data(vm, ig, gkey, core.val_from_obj(pair), core.ATTR_WEC)
+								local pv = core.VAL_UNDEFINED
+								if g < (ind_arr.elem_len as u64) then
+									pv = ind_arr.elems[g]
 								end
+								obj.obj_define_data(vm, ig, gkey, pv, core.ATTR_WEC)
 							elseif ((ig.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 and core.shape_find_slot(vm, ig.shape_id, gkey) < 0) or ((ig.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) == 0 and obj.obj_find_own_prop(ig, gkey) < 0) then
 								obj.obj_define_data(vm, ig, gkey, core.VAL_UNDEFINED, core.ATTR_WEC)
 							end
 						end
 					end
-					obj.obj_define_cstr(vm, ind_arr, "groups", core.val_from_obj(ig), core.ATTR_WEC)
+					obj.obj_define_data(vm, ind_arr, core.val_from_str(ts.k_groups), core.val_from_obj(ig), core.ATTR_WEC)
 				end
 			else
-				obj.obj_define_cstr(vm, ind_arr, "groups", core.VAL_UNDEFINED, core.ATTR_WEC)
+				obj.obj_define_data(vm, ind_arr, core.val_from_str(ts.k_groups), core.VAL_UNDEFINED, core.ATTR_WEC)
 			end
-			obj.obj_define_cstr(vm, arr, "indices", core.val_from_obj(ind_arr), core.ATTR_WEC)
+			obj.obj_define_data(vm, arr, core.val_from_str(ts.k_indices), core.val_from_obj(ind_arr), core.ATTR_WEC)
 		end
 	end
 
@@ -1480,7 +1513,7 @@ function _call_replacer_fn(vm: *core.VmState, rep_fn: u64, ctx: *SubstCtx): (*co
 	args[idx_off] = core.val_from_i32(ctx.pos as i32)
 	args[idx_off + 1] = core.val_from_str(ctx.whole)
 	if has_named then
-		local grp_obj = _re_build_groups_obj(vm, ctx.re_data, ctx.whole, ctx.caps)
+		local grp_obj = _re_build_groups_obj(vm, ctx.re_data, ctx.whole, ctx.caps, 0 as *core.JsObject)
 		if (grp_obj as u64) == 0 then
 			core.raw_free(vm, args as *u8)
 			core.gc_root_restore(vm, mark)

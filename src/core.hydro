@@ -831,8 +831,31 @@ export struct TimerState
 	re_cache_pat:         [8]*JsString
 	re_cache_flg:         [8]*JsString
 	re_cache_data:        [8]*GcHeader
+	k_lastIndex:          *JsString
+	k_index:              *JsString
+	k_input:              *JsString
+	k_groups:             *JsString
+	k_indices:            *JsString
+	k_value:              *JsString
+	k_done:               *JsString
+	k_next:               *JsString
+	k_then:               *JsString
+	k_constructor:        *JsString
+	k_status:             *JsString
+	k_reason:             *JsString
+	k_promise:            *JsString
+	k_resolve:            *JsString
+	k_reject:             *JsString
+	k_get:                *JsString
+	k_set:                *JsString
+	k_has:                *JsString
+	k_deleteProperty:     *JsString
+	k_getOwnPropDesc:     *JsString
+	k_defineProperty:     *JsString
+	iter_result_shape:    u32
+	_ts_pad3:             u32
 end
-const assert(sizeof(TimerState) == 376)
+const assert(sizeof(TimerState) == 552)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -2861,6 +2884,27 @@ export function gc_collect(vm: *VmState)
 	if (vm.timer_st as u64) ~= 0 then
 		local ts = vm.timer_st
 		_gc_mark_obj(vm, ts.k_prototype as *GcHeader)
+		_gc_mark_obj(vm, ts.k_lastIndex as *GcHeader)
+		_gc_mark_obj(vm, ts.k_index as *GcHeader)
+		_gc_mark_obj(vm, ts.k_input as *GcHeader)
+		_gc_mark_obj(vm, ts.k_groups as *GcHeader)
+		_gc_mark_obj(vm, ts.k_indices as *GcHeader)
+		_gc_mark_obj(vm, ts.k_value as *GcHeader)
+		_gc_mark_obj(vm, ts.k_done as *GcHeader)
+		_gc_mark_obj(vm, ts.k_next as *GcHeader)
+		_gc_mark_obj(vm, ts.k_then as *GcHeader)
+		_gc_mark_obj(vm, ts.k_constructor as *GcHeader)
+		_gc_mark_obj(vm, ts.k_status as *GcHeader)
+		_gc_mark_obj(vm, ts.k_reason as *GcHeader)
+		_gc_mark_obj(vm, ts.k_promise as *GcHeader)
+		_gc_mark_obj(vm, ts.k_resolve as *GcHeader)
+		_gc_mark_obj(vm, ts.k_reject as *GcHeader)
+		_gc_mark_obj(vm, ts.k_get as *GcHeader)
+		_gc_mark_obj(vm, ts.k_set as *GcHeader)
+		_gc_mark_obj(vm, ts.k_has as *GcHeader)
+		_gc_mark_obj(vm, ts.k_deleteProperty as *GcHeader)
+		_gc_mark_obj(vm, ts.k_getOwnPropDesc as *GcHeader)
+		_gc_mark_obj(vm, ts.k_defineProperty as *GcHeader)
 		for ri in 0 ..< 8 do
 			_gc_mark_obj(vm, ts.re_cache_pat[ri] as *GcHeader)
 			_gc_mark_obj(vm, ts.re_cache_flg[ri] as *GcHeader)
@@ -4311,7 +4355,35 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 		mem.zero(vm.re_cfg, 80)
 	end
 
-	vm.timer_st.k_prototype = str_intern_cstr(vm, "prototype")
+	local ts_init = vm.timer_st
+	ts_init.k_prototype      = str_intern_cstr(vm, "prototype")
+	ts_init.k_lastIndex      = str_intern_cstr(vm, "lastIndex")
+	ts_init.k_index          = str_intern_cstr(vm, "index")
+	ts_init.k_input          = str_intern_cstr(vm, "input")
+	ts_init.k_groups         = str_intern_cstr(vm, "groups")
+	ts_init.k_indices        = str_intern_cstr(vm, "indices")
+	ts_init.k_value          = str_intern_cstr(vm, "value")
+	ts_init.k_done           = str_intern_cstr(vm, "done")
+	ts_init.k_next           = str_intern_cstr(vm, "next")
+	ts_init.k_then           = str_intern_cstr(vm, "then")
+	ts_init.k_constructor    = str_intern_cstr(vm, "constructor")
+	ts_init.k_status         = str_intern_cstr(vm, "status")
+	ts_init.k_reason         = str_intern_cstr(vm, "reason")
+	ts_init.k_promise        = str_intern_cstr(vm, "promise")
+	ts_init.k_resolve        = str_intern_cstr(vm, "resolve")
+	ts_init.k_reject         = str_intern_cstr(vm, "reject")
+	ts_init.k_get            = str_intern_cstr(vm, "get")
+	ts_init.k_set            = str_intern_cstr(vm, "set")
+	ts_init.k_has            = str_intern_cstr(vm, "has")
+	ts_init.k_deleteProperty = str_intern_cstr(vm, "deleteProperty")
+	ts_init.k_getOwnPropDesc = str_intern_cstr(vm, "getOwnPropertyDescriptor")
+	ts_init.k_defineProperty = str_intern_cstr(vm, "defineProperty")
+	if (ts_init.k_value as u64) ~= 0 and (ts_init.k_done as u64) ~= 0 then
+		local s1 = shape_transition(vm, SHAPE_EMPTY_OBJ, val_from_str(ts_init.k_value), ATTR_WEC)
+		if s1 ~= 0 then
+			ts_init.iter_result_shape = shape_transition(vm, s1, val_from_str(ts_init.k_done), ATTR_WEC)
+		end
+	end
 
 	// Pre-populate immortal interned 1-char ASCII cache (0..127)
 	local ac = raw_alloc_no_gc(vm, 128 * 8) as **JsString
