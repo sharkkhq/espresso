@@ -166,10 +166,9 @@ end
 struct BtFrame
 	pc:       u32
 	str_pos:  u32
-	cap_snap: *i32
-	loop_pos: *i32
+	snap_off: u32
 end
-const assert(sizeof(BtFrame) == 24)
+const assert(sizeof(BtFrame) == 12)
 
 region text
 
@@ -3278,11 +3277,25 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 	local is_rev = (pos_pack >> 63) ~= 0
 	local ncaps = (re.num_groups + 1) * 2
 	local nloops = re.num_loops
+	local frame_words = ncaps + nloops
+	local stack_loops: [16]i32
+	local stack_bt: [32]BtFrame
+	local stack_snap: [256]i32
+	local snap: *i32 = &stack_snap[0]
+	local snap_cap: u32 = 256
+	local snap_top: u32 = 0
+	local snap_heap = false
 	local loop_arr = 0 as *i32
+	local loops_heap = false
 	if nloops > 0 then
-		loop_arr = core.raw_alloc(vm, (nloops as u64) * 4) as *i32
-		if (loop_arr as u64) == 0 then
-			return RE_ABORT
+		if nloops <= 16 then
+			loop_arr = &stack_loops[0]
+		else
+			loop_arr = core.raw_alloc(vm, (nloops as u64) * 4) as *i32
+			if (loop_arr as u64) == 0 then
+				return RE_ABORT
+			end
+			loops_heap = true
 		end
 		for i in 0 ..< (nloops as u64) do
 			loop_arr[i] = -1
@@ -3291,11 +3304,8 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 
 	local bt_cap: u32 = 32
 	local bt_len: u32 = 0
-	local bt = core.raw_alloc(vm, (bt_cap as u64) * (sizeof(BtFrame) as u64)) as *BtFrame
-	if (bt as u64) == 0 then
-		core.raw_free(vm, loop_arr as *u8)
-		return RE_ABORT
-	end
+	local bt: *BtFrame = &stack_bt[0]
+	local bt_heap = false
 
 	local pc = start_pc
 	local spos = start_pos
@@ -3603,28 +3613,46 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				while ai >= 1 do
 					if bt_len >= bt_cap then
 						local ncap = bt_cap * 2
-						local np = core.raw_realloc(vm, bt as *u8, (bt_cap as u64) * (sizeof(BtFrame) as u64), (ncap as u64) * (sizeof(BtFrame) as u64))
+						local np = 0 as *u8
+						if bt_heap then
+							np = core.raw_realloc(vm, bt as *u8, (bt_cap as u64) * (sizeof(BtFrame) as u64), (ncap as u64) * (sizeof(BtFrame) as u64))
+						else
+							np = core.raw_alloc(vm, (ncap as u64) * (sizeof(BtFrame) as u64))
+							if (np as u64) ~= 0 then
+								mem.copy(np, bt as *const u8, ((bt_cap as u64) * (sizeof(BtFrame) as u64)) as usize)
+								bt_heap = true
+							end
+						end
 						if (np as u64) == 0 then aborted = true; break end
 						bt = np as *BtFrame
 						bt_cap = ncap
 					end
-					local csnap = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
-					if (csnap as u64) == 0 then aborted = true; break end
-					mem.copy(csnap as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
-					local lsnap = 0 as *i32
-					if nloops > 0 then
-						lsnap = core.raw_alloc(vm, (nloops as u64) * 4) as *i32
-						if (lsnap as u64) == 0 then
-							core.raw_free(vm, csnap as *u8)
-							aborted = true
-							break
+					if snap_top + frame_words > snap_cap then
+						local nscap = snap_cap * 2
+						while nscap < snap_top + frame_words do nscap = nscap * 2 end
+						local nsp = 0 as *u8
+						if snap_heap then
+							nsp = core.raw_realloc(vm, snap as *u8, (snap_cap as u64) * 4, (nscap as u64) * 4)
+						else
+							nsp = core.raw_alloc(vm, (nscap as u64) * 4)
+							if (nsp as u64) ~= 0 then
+								mem.copy(nsp, snap as *const u8, ((snap_top as u64) * 4) as usize)
+								snap_heap = true
+							end
 						end
-						mem.copy(lsnap as *u8, loop_arr as *const u8, ((nloops as u64) * 4) as usize)
+						if (nsp as u64) == 0 then aborted = true; break end
+						snap = nsp as *i32
+						snap_cap = nscap
 					end
+					local off = snap_top
+					mem.copy((&snap[off as u64]) as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
+					if nloops > 0 then
+						mem.copy((&snap[(off + ncaps) as u64]) as *u8, loop_arr as *const u8, ((nloops as u64) * 4) as usize)
+					end
+					snap_top += frame_words
 					bt[bt_len as u64].pc = pc
 					bt[bt_len as u64].str_pos = ends[ai as u64]
-					bt[bt_len as u64].cap_snap = csnap
-					bt[bt_len as u64].loop_pos = lsnap
+					bt[bt_len as u64].snap_off = off
 					bt_len += 1
 					ai -= 1
 				end
@@ -3805,7 +3833,16 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			// Push backtrack frame with snapshot of captures & loop positions
 			if bt_len >= bt_cap then
 				local ncap = bt_cap * 2
-				local np = core.raw_realloc(vm, bt as *u8, (bt_cap as u64) * (sizeof(BtFrame) as u64), (ncap as u64) * (sizeof(BtFrame) as u64))
+				local np = 0 as *u8
+				if bt_heap then
+					np = core.raw_realloc(vm, bt as *u8, (bt_cap as u64) * (sizeof(BtFrame) as u64), (ncap as u64) * (sizeof(BtFrame) as u64))
+				else
+					np = core.raw_alloc(vm, (ncap as u64) * (sizeof(BtFrame) as u64))
+					if (np as u64) ~= 0 then
+						mem.copy(np, bt as *const u8, ((bt_cap as u64) * (sizeof(BtFrame) as u64)) as usize)
+						bt_heap = true
+					end
+				end
 				if (np as u64) == 0 then
 					aborted = true
 					break
@@ -3813,26 +3850,35 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				bt = np as *BtFrame
 				bt_cap = ncap
 			end
-			local csnap = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
-			if (csnap as u64) == 0 then
-				aborted = true
-				break
-			end
-			mem.copy(csnap as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
-			local lsnap = 0 as *i32
-			if nloops > 0 then
-				lsnap = core.raw_alloc(vm, (nloops as u64) * 4) as *i32
-				if (lsnap as u64) == 0 then
-					core.raw_free(vm, csnap as *u8)
+			if snap_top + frame_words > snap_cap then
+				local nscap = snap_cap * 2
+				while nscap < snap_top + frame_words do nscap = nscap * 2 end
+				local nsp = 0 as *u8
+				if snap_heap then
+					nsp = core.raw_realloc(vm, snap as *u8, (snap_cap as u64) * 4, (nscap as u64) * 4)
+				else
+					nsp = core.raw_alloc(vm, (nscap as u64) * 4)
+					if (nsp as u64) ~= 0 then
+						mem.copy(nsp, snap as *const u8, ((snap_top as u64) * 4) as usize)
+						snap_heap = true
+					end
+				end
+				if (nsp as u64) == 0 then
 					aborted = true
 					break
 				end
-				mem.copy(lsnap as *u8, loop_arr as *const u8, ((nloops as u64) * 4) as usize)
+				snap = nsp as *i32
+				snap_cap = nscap
 			end
+			local off = snap_top
+			mem.copy((&snap[off as u64]) as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
+			if nloops > 0 then
+				mem.copy((&snap[(off + ncaps) as u64]) as *u8, loop_arr as *const u8, ((nloops as u64) * 4) as usize)
+			end
+			snap_top += frame_words
 			bt[bt_len as u64].pc = push_pc
 			bt[bt_len as u64].str_pos = spos
-			bt[bt_len as u64].cap_snap = csnap
-			bt[bt_len as u64].loop_pos = lsnap
+			bt[bt_len as u64].snap_off = off
 			bt_len += 1
 			pc = go_pc
 		elseif op == ROP_BEGIN_LOOP then
@@ -4019,22 +4065,18 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			local fr = &bt[bt_len as u64]
 			pc = fr.pc
 			spos = fr.str_pos
-			mem.copy(caps as *u8, fr.cap_snap as *const u8, ((ncaps as u64) * 4) as usize)
-			core.raw_free(vm, fr.cap_snap as *u8)
-			if nloops > 0 and (fr.loop_pos as u64) ~= 0 then
-				mem.copy(loop_arr as *u8, fr.loop_pos as *const u8, ((nloops as u64) * 4) as usize)
-				core.raw_free(vm, fr.loop_pos as *u8)
+			local off = fr.snap_off
+			mem.copy(caps as *u8, (&snap[off as u64]) as *const u8, ((ncaps as u64) * 4) as usize)
+			if nloops > 0 then
+				mem.copy(loop_arr as *u8, (&snap[(off + ncaps) as u64]) as *const u8, ((nloops as u64) * 4) as usize)
 			end
+			snap_top = off
 		end
 	end
 
-	// Free remaining backtrack snapshots
-	for i in 0 ..< (bt_len as u64) do
-		core.raw_free(vm, bt[i].cap_snap as *u8)
-		core.raw_free(vm, bt[i].loop_pos as *u8)
-	end
-	core.raw_free(vm, bt as *u8)
-	core.raw_free(vm, loop_arr as *u8)
+	if snap_heap then core.raw_free(vm, snap as *u8) end
+	if bt_heap then core.raw_free(vm, bt as *u8) end
+	if loops_heap then core.raw_free(vm, loop_arr as *u8) end
 	if aborted then
 		return RE_ABORT
 	end
@@ -4263,15 +4305,21 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 					out_caps[1] = mat.end_off as i32
 				end
 			else
-				local slots = core.raw_alloc(vm, (ncaps as u64) * 8) as *i64
-				if (slots as u64) == 0 then
-					if use_temp then
-						stdre.cache_free(cache)
-					else
-						re.std_in_use = 0
+				local stack_slots: [32]i64
+				local slots: *i64 = &stack_slots[0]
+				local slots_heap = false
+				if ncaps > 32 then
+					slots = core.raw_alloc(vm, (ncaps as u64) * 8) as *i64
+					if (slots as u64) == 0 then
+						if use_temp then
+							stdre.cache_free(cache)
+						else
+							re.std_in_use = 0
+						end
+						core.gc_root_restore(vm, rmark)
+						return RE_ABORT
 					end
-					core.gc_root_restore(vm, rmark)
-					return RE_ABORT
+					slots_heap = true
 				end
 				st = stdre.captures(re.std_re as *const u8, cache, (&inp) as *u8, slots)
 				if st == 1 then
@@ -4279,7 +4327,9 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 						out_caps[i] = slots[i] as i32
 					end
 				end
-				core.raw_free(vm, slots as *u8)
+				if slots_heap then
+					core.raw_free(vm, slots as *u8)
+				end
 			end
 
 			if init_fuel ~= 0 then
@@ -4310,6 +4360,10 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 	end
 
 	local is_u = (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0
+	local bol_anchored = (re.flags & RE_FLAG_M) == 0 and re.code_len >= 6 and re.code[0] == ROP_SAVE_START and _read_u32(re.code, 1) == 0 and re.code[5] == ROP_BOL
+	if bol_anchored and start_idx > 0 then
+		return RE_NO_MATCH
+	end
 	local pos = start_idx
 	// Per ECMA-262 RegExpBuiltinExec: in fullUnicode (/u or /v) mode, if lastIndex is mid-surrogate pair, back up to lead surrogate
 	if is_u and pos > 0 and pos < input.len then
@@ -4335,7 +4389,7 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 		elseif st == RE_ABORT then
 			return RE_ABORT
 		end
-		if sticky then
+		if sticky or bol_anchored then
 			return RE_NO_MATCH
 		end
 		if is_u and pos + 1 < input.len then

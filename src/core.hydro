@@ -607,8 +607,12 @@ export struct JsRealm
 	temporal_plain_ym_proto:   *JsObject
 	temporal_plain_md_proto:   *JsObject
 	temporal_zdt_proto:        *JsObject
+	re_legacy_src:             *JsString
+	re_legacy_off:             [22]i32
+	re_legacy_lazy:            u32
+	_re_leg_pad:               u32
 end
-const assert(sizeof(JsRealm) == 816)
+const assert(sizeof(JsRealm) == 920)
 
 export struct JsFuncData
 	proto:       *JsProto
@@ -823,9 +827,12 @@ export struct TimerState
 	ascii_chars:          **JsString
 	k_prototype:          *JsString
 	proto_has_index_prop: u32
-	_ts_pad4:             u32
+	re_cache_next:        u32
+	re_cache_pat:         [8]*JsString
+	re_cache_flg:         [8]*JsString
+	re_cache_data:        [8]*GcHeader
 end
-const assert(sizeof(TimerState) == 184)
+const assert(sizeof(TimerState) == 376)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -2005,6 +2012,7 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		end
 		_gc_mark_obj(vm, rl.re_legacy_ctor as *GcHeader)
 		_gc_mark_obj(vm, rl.re_legacy_input as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_src as *GcHeader)
 		_gc_mark_obj(vm, rl.re_legacy_last_match as *GcHeader)
 		_gc_mark_obj(vm, rl.re_legacy_last_paren as *GcHeader)
 		_gc_mark_obj(vm, rl.re_legacy_left_ctx as *GcHeader)
@@ -2853,6 +2861,11 @@ export function gc_collect(vm: *VmState)
 	if (vm.timer_st as u64) ~= 0 then
 		local ts = vm.timer_st
 		_gc_mark_obj(vm, ts.k_prototype as *GcHeader)
+		for ri in 0 ..< 8 do
+			_gc_mark_obj(vm, ts.re_cache_pat[ri] as *GcHeader)
+			_gc_mark_obj(vm, ts.re_cache_flg[ri] as *GcHeader)
+			_gc_mark_obj(vm, ts.re_cache_data[ri])
+		end
 		if (ts.ascii_chars as u64) ~= 0 then
 			for i in 0 ..< 128 do
 				_gc_mark_obj(vm, ts.ascii_chars[i] as *GcHeader)

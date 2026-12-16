@@ -1036,6 +1036,154 @@ function _re_advance_idx(src: *core.JsString, idx: u32, is_unicode: bool): u32
 	return idx + 1
 end
 
+function _re_record_legacy_lazy(re_obj: *core.JsObject, src: *core.JsString, re: *regex.JsRegExpData, caps: *i32)
+	if not core.val_is_obj(re_obj.aux_val) then return end
+	local rc_o = core.val_as_obj(re_obj.aux_val)
+	if (rc_o.aux_ptr as u64) == 0 then return end
+	local rl = (rc_o.aux_ptr as *core.JsFuncData).realm
+	if (rl as u64) == 0 then return end
+	rl.re_legacy_input = src
+	rl.re_legacy_src = src
+	rl.re_legacy_off[0] = caps[0]
+	rl.re_legacy_off[1] = caps[1]
+	for gi in 1 ..< 10 do
+		if (gi as u32) <= re.num_groups then
+			rl.re_legacy_off[gi * 2] = caps[gi * 2]
+			rl.re_legacy_off[gi * 2 + 1] = caps[gi * 2 + 1]
+		else
+			rl.re_legacy_off[gi * 2] = -1
+			rl.re_legacy_off[gi * 2 + 1] = -1
+		end
+	end
+	if re.num_groups > 0 then
+		local ng = re.num_groups as u64
+		rl.re_legacy_off[20] = caps[ng * 2]
+		rl.re_legacy_off[21] = caps[ng * 2 + 1]
+	else
+		rl.re_legacy_off[20] = -1
+		rl.re_legacy_off[21] = -1
+	end
+	rl.re_legacy_lazy = 1
+end
+
+function _re_materialize_legacy(vm: *core.VmState, rl: *core.JsRealm)
+	if rl.re_legacy_lazy == 0 then return end
+	rl.re_legacy_lazy = 0
+	local src = rl.re_legacy_src
+	local emp = jstr.str_empty(vm)
+	if (src as u64) == 0 then
+		rl.re_legacy_last_match = emp
+		rl.re_legacy_left_ctx = emp
+		rl.re_legacy_right_ctx = emp
+		rl.re_legacy_last_paren = emp
+		for i in 0 ..< 9 do rl.re_legacy_caps[i] = emp end
+		return
+	end
+	local ms = rl.re_legacy_off[0] as u32
+	local me = rl.re_legacy_off[1] as u32
+	local lm = jstr.str_substr(vm, src, ms, me)
+	if (lm as u64) ~= 0 then rl.re_legacy_last_match = lm else rl.re_legacy_last_match = emp end
+	local lc = jstr.str_substr(vm, src, 0, ms)
+	if (lc as u64) ~= 0 then rl.re_legacy_left_ctx = lc else rl.re_legacy_left_ctx = emp end
+	local rc_s = jstr.str_substr(vm, src, me, src.len)
+	if (rc_s as u64) ~= 0 then rl.re_legacy_right_ctx = rc_s else rl.re_legacy_right_ctx = emp end
+	for gi in 1 ..< 10 do
+		local gs = rl.re_legacy_off[gi * 2]
+		local ge = rl.re_legacy_off[gi * 2 + 1]
+		if gs >= 0 and ge >= gs then
+			local sub = jstr.str_substr(vm, src, gs as u32, ge as u32)
+			if (sub as u64) ~= 0 then rl.re_legacy_caps[gi - 1] = sub else rl.re_legacy_caps[gi - 1] = emp end
+		else
+			rl.re_legacy_caps[gi - 1] = emp
+		end
+	end
+	rl.re_legacy_last_paren = emp
+	local lps = rl.re_legacy_off[20]
+	local lpe = rl.re_legacy_off[21]
+	if lps >= 0 and lpe >= lps then
+		local sub = jstr.str_substr(vm, src, lps as u32, lpe as u32)
+		if (sub as u64) ~= 0 then rl.re_legacy_last_paren = sub end
+	end
+end
+
+function _re_test_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core.JsString): u64
+	if re_obj.gc.aux ~= core.CLS_REGEXP or (re_obj.aux_ptr as u64) == 0 then
+		return obj.throw_type_error(vm, "Method RegExp.prototype.exec called on incompatible receiver")
+	end
+	local re = re_obj.aux_ptr as *regex.JsRegExpData
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, re_obj)
+	core.gc_root_push_str(vm, src)
+
+	local is_g = (re.flags & regex.RE_FLAG_G) ~= 0
+	local is_y = (re.flags & regex.RE_FLAG_Y) ~= 0
+	local li_key = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
+	local li_val = obj.obj_get(vm, re_obj, li_key, core.val_from_obj(re_obj))
+	if li_val == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	local last_i64, ok_li = _to_length(vm, li_val)
+	if not ok_li then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	local start_idx: u32 = 0
+	if is_g or is_y then
+		if last_i64 > (src.len as i64) then
+			if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			core.gc_root_restore(vm, mark)
+			return core.VAL_FALSE
+		end
+		start_idx = last_i64 as u32
+	end
+
+	local ncaps = (re.num_groups + 1) * 2
+	local fast_caps: [32]i32
+	local caps: *i32 = &fast_caps[0]
+	local caps_heap = false
+	if ncaps > 32 then
+		caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
+		if (caps as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		caps_heap = true
+	end
+	local match_st = regex.regex_exec(vm, re, src, start_idx, caps)
+	if match_st == regex.RE_ABORT then
+		if caps_heap then core.raw_free(vm, caps as *u8) end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
+	if match_st == regex.RE_NO_MATCH then
+		if caps_heap then core.raw_free(vm, caps as *u8) end
+		if is_g or is_y then
+			if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_FALSE
+	end
+	local m_end = caps[1] as u32
+	if is_g or is_y then
+		if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(m_end as i32), core.val_from_obj(re_obj), true) then
+			if caps_heap then core.raw_free(vm, caps as *u8) end
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+	end
+	_re_record_legacy_lazy(re_obj, src, re, caps)
+	if caps_heap then core.raw_free(vm, caps as *u8) end
+	core.gc_root_restore(vm, mark)
+	return core.VAL_TRUE
+end
+
 function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core.JsString): u64
 	if re_obj.gc.aux ~= core.CLS_REGEXP or (re_obj.aux_ptr as u64) == 0 then
 		return obj.throw_type_error(vm, "Method RegExp.prototype.exec called on incompatible receiver")
@@ -1072,19 +1220,25 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 	end
 
 	local ncaps = (re.num_groups + 1) * 2
-	local caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
-	if (caps as u64) == 0 then
-		core.gc_root_restore(vm, mark)
-		return core.VAL_EXCEPTION
+	local fast_caps: [32]i32
+	local caps: *i32 = &fast_caps[0]
+	local caps_heap = false
+	if ncaps > 32 then
+		caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
+		if (caps as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		caps_heap = true
 	end
 	local match_st = regex.regex_exec(vm, re, src, start_idx, caps)
 	if match_st == regex.RE_ABORT then
-		core.raw_free(vm, caps as *u8)
+		if caps_heap then core.raw_free(vm, caps as *u8) end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
 	if match_st == regex.RE_NO_MATCH then
-		core.raw_free(vm, caps as *u8)
+		if caps_heap then core.raw_free(vm, caps as *u8) end
 		if is_g or is_y then
 			if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
 				core.gc_root_restore(vm, mark)
@@ -1099,57 +1253,18 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 	local m_end = caps[1] as u32
 	if is_g or is_y then
 		if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(m_end as i32), core.val_from_obj(re_obj), true) then
-			core.raw_free(vm, caps as *u8)
+			if caps_heap then core.raw_free(vm, caps as *u8) end
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
 	end
 
-	// Update legacy RegExp static properties on the RegExp's owning realm (iff legacyFeaturesEnabled)
-	if core.val_is_obj(re_obj.aux_val) then
-		local rc_o = core.val_as_obj(re_obj.aux_val)
-		if (rc_o.aux_ptr as u64) ~= 0 then
-			local rl = (rc_o.aux_ptr as *core.JsFuncData).realm
-			if (rl as u64) ~= 0 then
-				local emp = jstr.str_empty(vm)
-				rl.re_legacy_input = src
-				local lm = jstr.str_substr(vm, src, m_start, m_end)
-				if (lm as u64) ~= 0 then rl.re_legacy_last_match = lm else rl.re_legacy_last_match = emp end
-				local lc = jstr.str_substr(vm, src, 0, m_start)
-				if (lc as u64) ~= 0 then rl.re_legacy_left_ctx = lc else rl.re_legacy_left_ctx = emp end
-				local rc_s = jstr.str_substr(vm, src, m_end, src.len)
-				if (rc_s as u64) ~= 0 then rl.re_legacy_right_ctx = rc_s else rl.re_legacy_right_ctx = emp end
-				for gi in 1 ..< 10 do
-					if (gi as u32) <= re.num_groups then
-						local gs = caps[gi * 2]
-						local ge = caps[gi * 2 + 1]
-						if gs >= 0 and ge >= gs then
-							local sub = jstr.str_substr(vm, src, gs as u32, ge as u32)
-							if (sub as u64) ~= 0 then rl.re_legacy_caps[gi - 1] = sub else rl.re_legacy_caps[gi - 1] = emp end
-						else
-							rl.re_legacy_caps[gi - 1] = emp
-						end
-					else
-						rl.re_legacy_caps[gi - 1] = emp
-					end
-				end
-				rl.re_legacy_last_paren = emp
-				if re.num_groups > 0 then
-					local ng = re.num_groups as u64
-					local gs = caps[ng * 2]
-					local ge = caps[ng * 2 + 1]
-					if gs >= 0 and ge >= gs then
-						local sub = jstr.str_substr(vm, src, gs as u32, ge as u32)
-						if (sub as u64) ~= 0 then rl.re_legacy_last_paren = sub end
-					end
-				end
-			end
-		end
-	end
+	// Record legacy RegExp static offsets lazily (avoids O(N^2) leftContext/rightContext copying!)
+	_re_record_legacy_lazy(re_obj, src, re, caps)
 
 	local arr = obj.arr_new(vm, re.num_groups + 1)
 	if (arr as u64) == 0 then
-		core.raw_free(vm, caps as *u8)
+		if caps_heap then core.raw_free(vm, caps as *u8) end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
@@ -1233,7 +1348,7 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 		end
 	end
 
-	core.raw_free(vm, caps as *u8)
+	if caps_heap then core.raw_free(vm, caps as *u8) end
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(arr)
 end
@@ -6685,6 +6800,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
 			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
 		end
+		_re_materialize_legacy(vm, vm.cur_realm)
 		if (vm.cur_realm.re_legacy_last_match as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
 		return core.val_from_str(vm.cur_realm.re_legacy_last_match)
 
@@ -6692,6 +6808,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
 			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
 		end
+		_re_materialize_legacy(vm, vm.cur_realm)
 		if (vm.cur_realm.re_legacy_last_paren as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
 		return core.val_from_str(vm.cur_realm.re_legacy_last_paren)
 
@@ -6699,6 +6816,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
 			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
 		end
+		_re_materialize_legacy(vm, vm.cur_realm)
 		if (vm.cur_realm.re_legacy_left_ctx as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
 		return core.val_from_str(vm.cur_realm.re_legacy_left_ctx)
 
@@ -6706,6 +6824,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
 			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
 		end
+		_re_materialize_legacy(vm, vm.cur_realm)
 		if (vm.cur_realm.re_legacy_right_ctx as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
 		return core.val_from_str(vm.cur_realm.re_legacy_right_ctx)
 
@@ -6713,6 +6832,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
 			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
 		end
+		_re_materialize_legacy(vm, vm.cur_realm)
 		local idx = (nid - NAT_RE_LEG_G_1) as u64
 		local cs = vm.cur_realm.re_legacy_caps[idx]
 		if (cs as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
@@ -6750,6 +6870,12 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if exec_fn == core.VAL_EXCEPTION then
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
+		end
+		// Zero-allocation fast path when exec is the built-in RegExp.prototype.exec
+		if ro.gc.aux == core.CLS_REGEXP and _is_intrinsic_re_exec(exec_fn) then
+			local bres = _re_test_internal(vm, ro, s)
+			core.gc_root_restore(vm, mark)
+			return bres
 		end
 		local res = core.VAL_NULL
 		if obj.val_is_callable(exec_fn) then

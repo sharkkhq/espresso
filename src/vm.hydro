@@ -6658,6 +6658,56 @@ export function vm_call_native_fast(vm: *core.VmState, call_base: u32, argc: u32
 	return nr, 0
 end
 
+function _exec_new_regexp_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core.JsProto): bool
+	local code = pr.code
+	local pat_c = _read_u32(code, fr.pc); fr.pc += 4
+	local flg_c = _read_u32(code, fr.pc); fr.pc += 4
+	local pat_s = core.val_as_str(pr.consts[pat_c as u64])
+	local flg_s = core.val_as_str(pr.consts[flg_c as u64])
+	local rdata = 0 as *re.JsRegExpData
+	local rok = false
+	local ts = vm.timer_st
+	if (ts as u64) ~= 0 then
+		for ri in 0 ..< 8 do
+			if ts.re_cache_pat[ri] == pat_s and ts.re_cache_flg[ri] == flg_s and (ts.re_cache_data[ri] as u64) ~= 0 then
+				rdata = ts.re_cache_data[ri] as *re.JsRegExpData
+				rok = true
+				break
+			end
+		end
+	end
+	if not rok then
+		local rd, ok = re.regex_compile(vm, pat_s, flg_s)
+		rdata = rd
+		rok = ok
+		if rok and (ts as u64) ~= 0 then
+			local slot = (ts.re_cache_next & 7) as u64
+			ts.re_cache_next += 1
+			ts.re_cache_pat[slot] = pat_s
+			ts.re_cache_flg[slot] = flg_s
+			ts.re_cache_data[slot] = rdata as *core.GcHeader
+		end
+	end
+	if not rok then
+		obj.throw_syntax_error(vm, "Invalid regular expression")
+		return true
+	end
+	local rmark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((rdata as u64) & core.PTR_MASK))
+	local ro = core.obj_alloc(vm, vm.regexp_proto, core.CLS_REGEXP, 0)
+	if (ro as u64) == 0 then
+		core.gc_root_restore(vm, rmark)
+		return true
+	end
+	ro.aux_ptr = rdata as *u8
+	ro.aux_val = vm.regexp_proto.aux_val
+	core.gc_root_push_obj(vm, ro)
+	obj.obj_define_cstr(vm, ro, "lastIndex", core.val_from_i32(0), core.ATTR_WRITABLE)
+	core.gc_root_restore(vm, rmark)
+	_push(vm, core.val_from_obj(ro))
+	return false
+end
+
 export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (u64, u32)
 	local fr = &vm.frames[(vm.frame_top - 1) as u64]
 	local pr = fr.proto
@@ -7704,30 +7754,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				end
 			end
 		elseif op == comp.OP_NEW_REGEXP then
-			local pat_c = _read_u32(code, fr.pc); fr.pc += 4
-			local flg_c = _read_u32(code, fr.pc); fr.pc += 4
-			local pat_s = core.val_as_str(pr.consts[pat_c as u64])
-			local flg_s = core.val_as_str(pr.consts[flg_c as u64])
-			local rdata, rok = re.regex_compile(vm, pat_s, flg_s)
-			if not rok then
-				obj.throw_syntax_error(vm, "Invalid regular expression")
-				exc_hit = true
-			else
-				local rmark = core.gc_root_mark(vm)
-				core.gc_root_push(vm, core.TAG_INTERNAL | ((rdata as u64) & core.PTR_MASK))
-				local ro = core.obj_alloc(vm, vm.regexp_proto, core.CLS_REGEXP, 0)
-				if (ro as u64) == 0 then
-					core.gc_root_restore(vm, rmark)
-					exc_hit = true
-				else
-					ro.aux_ptr = rdata as *u8
-					ro.aux_val = vm.regexp_proto.aux_val
-					core.gc_root_push_obj(vm, ro)
-					obj.obj_define_cstr(vm, ro, "lastIndex", core.val_from_i32(0), core.ATTR_WRITABLE)
-					core.gc_root_restore(vm, rmark)
-					_push(vm, core.val_from_obj(ro))
-				end
-			end
+			exc_hit = _exec_new_regexp_op(vm, fr, pr)
 		elseif op == comp.OP_CLASS_SETUP then
 			local has_super = code[fr.pc as u64] ~= 0; fr.pc += 1
 			local ctor_v = _pop(vm)
