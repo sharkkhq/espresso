@@ -56,6 +56,23 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 	local a16 = (a.gc.flags & core.STR_FLAG_UTF16) ~= 0
 	local b16 = (b.gc.flags & core.STR_FLAG_UTF16) ~= 0
 	if not a16 and not b16 then
+		// Fast path: in-place append into a's over-allocated shared Latin-1 buffer (O(1) amortized!)
+		if (a.gc.flags & core.STR_FLAG_SHARED_BUF) ~= 0 then
+			local hdr = ((a.data as u64) - 16) as *u32
+			if hdr[1] == a.len and total <= (hdr[0] as u64) and hdr[2] < 0xFFFFFFFE then
+				local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, core.STR_FLAG_SHARED_BUF, 0) as *core.JsString
+				core.gc_root_restore(vm, mark)
+				if (res as u64) == 0 then
+					return 0 as *core.JsString
+				end
+				mem.copy(((a.data as u64) + (a.len as u64)) as *u8, b.data as *const u8, b.len as usize)
+				hdr[1] = total as u32
+				hdr[2] += 1
+				res.len = total as u32
+				res.data = a.data
+				return res
+			end
+		end
 		if total <= 48 then
 			local res = core.gc_alloc(vm, (sizeof(core.JsString) as u64) + total + 1, core.GC_STRING, core.STR_FLAG_INLINE, 0) as *core.JsString
 			if (res as u64) == 0 then
@@ -71,17 +88,26 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 			res.data = buf
 			return res
 		end
-		local buf = core.raw_alloc(vm, total)
-		if (buf as u64) == 0 then
+		local cap = total * 2
+		if cap < 128 then cap = 128 end
+		if cap > 0x7FFFFFFF then cap = total end
+		local raw = core.raw_alloc(vm, 16 + cap)
+		if (raw as u64) == 0 then
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsString
 		end
+		local hdr = raw as *u32
+		hdr[0] = cap as u32
+		hdr[1] = total as u32
+		hdr[2] = 1
+		hdr[3] = 0
+		local buf = ((raw as u64) + 16) as *u8
 		mem.copy(buf, a.data as *const u8, a.len as usize)
 		mem.copy(((buf as u64) + (a.len as u64)) as *u8, b.data as *const u8, b.len as usize)
-		local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, 0, 0) as *core.JsString
+		local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, core.STR_FLAG_SHARED_BUF, 0) as *core.JsString
 		core.gc_root_restore(vm, mark)
 		if (res as u64) == 0 then
-			core.raw_free(vm, buf)
+			core.raw_free(vm, raw)
 			return 0 as *core.JsString
 		end
 		res.len = total as u32
@@ -89,11 +115,46 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 		return res
 	end
 
-	local buf = core.raw_alloc(vm, total * 2)
-	if (buf as u64) == 0 then
+	// Fast path: in-place append into a's over-allocated shared UTF-16 buffer (O(1) amortized!)
+	if a16 and (a.gc.flags & core.STR_FLAG_SHARED_BUF) ~= 0 then
+		local hdr = ((a.data as u64) - 16) as *u32
+		if hdr[1] == a.len and total <= (hdr[0] as u64) and hdr[2] < 0xFFFFFFFE then
+			local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, core.STR_FLAG_UTF16 | core.STR_FLAG_SHARED_BUF, 0) as *core.JsString
+			core.gc_root_restore(vm, mark)
+			if (res as u64) == 0 then
+				return 0 as *core.JsString
+			end
+			local dst = a.data as *u16
+			local off = a.len as u64
+			if b16 then
+				mem.copy(((a.data as u64) + off * 2) as *u8, b.data as *const u8, ((b.len as u64) * 2) as usize)
+			else
+				for i in 0 ..< (b.len as u64) do
+					dst[off + i] = b.data[i] as u16
+				end
+			end
+			hdr[1] = total as u32
+			hdr[2] += 1
+			res.len = total as u32
+			res.data = a.data
+			return res
+		end
+	end
+
+	local cap = total * 2
+	if cap < 64 then cap = 64 end
+	if cap > 0x3FFFFFFF then cap = total end
+	local raw = core.raw_alloc(vm, 16 + cap * 2)
+	if (raw as u64) == 0 then
 		core.gc_root_restore(vm, mark)
 		return 0 as *core.JsString
 	end
+	local hdr = raw as *u32
+	hdr[0] = cap as u32
+	hdr[1] = total as u32
+	hdr[2] = 1
+	hdr[3] = 0
+	local buf = ((raw as u64) + 16) as *u8
 	local dst = buf as *u16
 	if a16 then
 		mem.copy(buf, a.data as *const u8, ((a.len as u64) * 2) as usize)
@@ -110,10 +171,10 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 			dst[off + i] = b.data[i] as u16
 		end
 	end
-	local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, core.STR_FLAG_UTF16, 0) as *core.JsString
+	local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, core.STR_FLAG_UTF16 | core.STR_FLAG_SHARED_BUF, 0) as *core.JsString
 	core.gc_root_restore(vm, mark)
 	if (res as u64) == 0 then
-		core.raw_free(vm, buf)
+		core.raw_free(vm, raw)
 		return 0 as *core.JsString
 	end
 	res.len = total as u32

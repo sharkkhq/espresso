@@ -1738,26 +1738,74 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 
 	if is_arr_cls then o.priv_aux = o.priv_aux | PRIV_JOIN_ACTIVE end
 	local ov = core.val_from_obj(o)
-	local acc = jstr.str_empty(vm)
-	core.gc_root_push_str(vm, acc)
-	local acc_slot = (vm.root_len - 1) as u64
+
+	// Linear O(N) growable buffer for Array.prototype.join (starts Latin-1, widens to UTF-16 on demand)
+	local b_u16: bool = (sep_s.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local b_cap: u64 = 64
+	if len > 16 and len < 1048576 then
+		b_cap = (len as u64) * 4
+	end
+	local b_len: u64 = 0
+	local init_bytes = b_cap
+	if b_u16 then init_bytes = b_cap * 2 end
+	local b_ptr: *u8 = core.raw_alloc(vm, init_bytes)
+	if (b_ptr as u64) == 0 then
+		if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
+	end
 
 	local k: i64 = 0
 	while k < len do
 		if k > 0 and sep_s.len > 0 then
-			acc = jstr.str_concat(vm, acc, sep_s)
-			if (acc as u64) == 0 then
+			local sl = sep_s.len as u64
+			local need = b_len + sl
+			if need > 0x7FFFFFFF then
+				core.raw_free(vm, b_ptr)
+				if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
+				core.gc_root_restore(vm, mark)
+				vm.oom_flag = 1
+				return core.VAL_EXCEPTION
+			end
+			if need > b_cap then
+				local ncap = b_cap * 2
+				while ncap < need do ncap = ncap * 2 end
+				local scale: u64 = 1
+				if b_u16 then scale = 2 end
+				local np = core.raw_realloc(vm, b_ptr, b_cap * scale, ncap * scale)
+				if (np as u64) == 0 then
+					core.raw_free(vm, b_ptr)
+					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				b_ptr = np
+				b_cap = ncap
+			end
+			if b_u16 then
+				local dst = b_ptr as *u16
+				if (sep_s.gc.flags & core.STR_FLAG_UTF16) ~= 0 then
+					mem.copy(((b_ptr as u64) + b_len * 2) as *u8, sep_s.data as *const u8, (sl * 2) as usize)
+				else
+					for si in 0 ..< sl do dst[b_len + si] = sep_s.data[si] as u16 end
+				end
+			else
+				mem.copy(((b_ptr as u64) + b_len) as *u8, sep_s.data as *const u8, sl as usize)
+			end
+			b_len = need
+		end
+		local elem: u64 = core.VAL_HOLE
+		if is_arr_cls and k < (o.elem_len as i64) then
+			elem = o.elems[k as u64]
+		end
+		if elem == core.VAL_HOLE then
+			elem = obj.obj_get(vm, o, _idx_key(vm, k), ov)
+			if elem == core.VAL_EXCEPTION then
+				core.raw_free(vm, b_ptr)
 				if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
-			vm.roots[acc_slot] = core.val_from_str(acc)
-		end
-		local elem = obj.obj_get(vm, o, _idx_key(vm, k), ov)
-		if elem == core.VAL_EXCEPTION then
-			if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION
 		end
 		if elem ~= core.VAL_UNDEFINED and elem ~= core.VAL_NULL then
 			local part = 0 as *core.JsString
@@ -1765,11 +1813,13 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 				local lkey = core.val_from_str(core.str_intern_cstr(vm, "toLocaleString"))
 				local lfn = obj.val_get_prop(vm, elem, lkey)
 				if lfn == core.VAL_EXCEPTION then
+					core.raw_free(vm, b_ptr)
 					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
 				end
 				if not obj.val_is_callable(lfn) then
+					core.raw_free(vm, b_ptr)
 					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 					core.gc_root_restore(vm, mark)
 					return obj.throw_type_error(vm, "toLocaleString is not callable")
@@ -1779,34 +1829,93 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 				la[1] = _arg(loc_argv, loc_argc, 1)
 				local lr = core.vm_call(vm, lfn, elem, &la[0], 2)
 				if lr == core.VAL_EXCEPTION then
+					core.raw_free(vm, b_ptr)
 					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
 				end
 				part = obj.val_to_string(vm, lr)
+			elseif core.val_is_str(elem) then
+				part = core.val_as_str(elem)
 			else
 				part = obj.val_to_string(vm, elem)
 			end
 			if (part as u64) == 0 then
+				core.raw_free(vm, b_ptr)
 				if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
 			if part.len > 0 then
-				acc = jstr.str_concat(vm, acc, part)
-				if (acc as u64) == 0 then
+				local pl = part.len as u64
+				local need = b_len + pl
+				if need > 0x7FFFFFFF then
+					core.raw_free(vm, b_ptr)
 					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 					core.gc_root_restore(vm, mark)
+					vm.oom_flag = 1
 					return core.VAL_EXCEPTION
 				end
-				vm.roots[acc_slot] = core.val_from_str(acc)
+				local p16 = (part.gc.flags & core.STR_FLAG_UTF16) ~= 0
+				if p16 and not b_u16 then
+					local ncap = b_cap
+					while ncap < need do ncap = ncap * 2 end
+					local np = core.raw_alloc(vm, ncap * 2)
+					if (np as u64) == 0 then
+						core.raw_free(vm, b_ptr)
+						if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
+					local dst = np as *u16
+					for wi in 0 ..< b_len do dst[wi] = b_ptr[wi] as u16 end
+					core.raw_free(vm, b_ptr)
+					b_ptr = np
+					b_cap = ncap
+					b_u16 = true
+				elseif need > b_cap then
+					local ncap = b_cap * 2
+					while ncap < need do ncap = ncap * 2 end
+					local scale: u64 = 1
+					if b_u16 then scale = 2 end
+					local np = core.raw_realloc(vm, b_ptr, b_cap * scale, ncap * scale)
+					if (np as u64) == 0 then
+						core.raw_free(vm, b_ptr)
+						if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
+						core.gc_root_restore(vm, mark)
+						return core.VAL_EXCEPTION
+					end
+					b_ptr = np
+					b_cap = ncap
+				end
+				if b_u16 then
+					local dst = b_ptr as *u16
+					if p16 then
+						mem.copy(((b_ptr as u64) + b_len * 2) as *u8, part.data as *const u8, (pl * 2) as usize)
+					else
+						for pi in 0 ..< pl do dst[b_len + pi] = part.data[pi] as u16 end
+					end
+				else
+					mem.copy(((b_ptr as u64) + b_len) as *u8, part.data as *const u8, pl as usize)
+				end
+				b_len = need
 			end
 		end
 		k += 1
 	end
 	if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
+	local out_s = 0 as *core.JsString
+	if b_u16 then
+		out_s = core.str_new_utf16(vm, b_ptr as *const u16, b_len as u32)
+	else
+		out_s = core.str_new_latin1(vm, b_ptr as *const u8, b_len as u32)
+	end
+	core.raw_free(vm, b_ptr)
 	core.gc_root_restore(vm, mark)
-	return core.val_from_str(acc)
+	if (out_s as u64) == 0 then
+		return core.VAL_EXCEPTION
+	end
+	return core.val_from_str(out_s)
 end
 
 function _arr_p_join(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64

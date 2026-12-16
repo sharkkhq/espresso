@@ -78,10 +78,11 @@ export const GC_GRAY:  u8 = 1
 export const GC_BLACK: u8 = 2
 
 // ---- String Flags (GcHeader.flags) ----
-export const STR_FLAG_UTF16:    u16 = 1
-export const STR_FLAG_INTERNED: u16 = 2
-export const STR_FLAG_EXTERNAL: u16 = 4
-export const STR_FLAG_INLINE:   u16 = 8
+export const STR_FLAG_UTF16:      u16 = 1
+export const STR_FLAG_INTERNED:   u16 = 2
+export const STR_FLAG_EXTERNAL:   u16 = 4
+export const STR_FLAG_INLINE:     u16 = 8
+export const STR_FLAG_SHARED_BUF: u16 = 16
 
 // ---- Symbol Flags (GcHeader.flags) ----
 export const SYM_FLAG_REGISTERED: u16 = 1
@@ -2668,7 +2669,15 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 	local kind = hdr.kind
 	if kind == GC_STRING then
 		local s = hdr as *JsString
-		if (s.gc.flags & (STR_FLAG_EXTERNAL | STR_FLAG_INLINE)) == 0 and (s.data as u64) ~= 0 then
+		if (s.gc.flags & STR_FLAG_SHARED_BUF) ~= 0 then
+			if (s.data as u64) ~= 0 then
+				local shdr = ((s.data as u64) - 16) as *u32
+				shdr[2] -= 1
+				if shdr[2] == 0 then
+					raw_free(vm, shdr as *u8)
+				end
+			end
+		elseif (s.gc.flags & (STR_FLAG_EXTERNAL | STR_FLAG_INLINE)) == 0 and (s.data as u64) ~= 0 then
 			raw_free(vm, s.data)
 		end
 	elseif kind == GC_BIGINT then

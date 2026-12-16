@@ -4099,6 +4099,84 @@ export function jit_set_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64, 
 	return 0
 end
 
+// JIT helper for OP_TO_STRING: converts primitive values without running JS; returns VAL_HOLE for Object/Symbol (safe deopt)
+export function jit_to_string(vm: *core.VmState, v: u64): u64
+	if core.val_is_str(v) then
+		return v
+	end
+	if core.val_is_obj(v) or core.val_is_sym(v) then
+		return core.VAL_HOLE
+	end
+	local s = val_to_string(vm, v)
+	if (s as u64) == 0 then
+		return core.VAL_HOLE
+	end
+	return core.val_from_str(s)
+end
+
+// JIT helper for TAG_STRING s[i] slow cases (UTF-16, non-ASCII Latin-1, or OOB >= s.len)
+// Returns VAL_HOLE only on negative index or OOM (triggering safe deopt)
+export function jit_str_get_elem(vm: *core.VmState, sv: u64, idx: i32): u64
+	if idx < 0 or not core.val_is_str(sv) then
+		return core.VAL_HOLE
+	end
+	local s = core.val_as_str(sv)
+	local ui = idx as u32
+	if ui >= s.len then
+		if (vm.timer_st as u64) ~= 0 and vm.timer_st.proto_has_index_prop ~= 0 then
+			return core.VAL_HOLE
+		end
+		return core.VAL_UNDEFINED
+	end
+	local cu = core.str_code_unit(s, ui)
+	local cs = 0 as *core.JsString
+	if cu < 128 and (vm.timer_st as u64) ~= 0 and (vm.timer_st.ascii_chars as u64) ~= 0 then
+		cs = vm.timer_st.ascii_chars[cu as u64]
+	elseif cu <= 0xFF then
+		local b: u8 = cu as u8
+		cs = core.str_new_latin1(vm, &b as *const u8, 1)
+	else
+		cs = core.str_new_utf16(vm, &cu as *const u16, 1)
+	end
+	if (cs as u64) == 0 then
+		return core.VAL_HOLE
+	end
+	return core.val_from_str(cs)
+end
+
+// Compile-time lookup for non-index own data property on vm.str_proto (for TAG_STRING method IC)
+export function jit_lookup_str_proto_method(vm: *core.VmState, key: u64): u64
+	if not core.val_is_str(key) or (vm.str_proto as u64) == 0 then
+		return core.VAL_HOLE
+	end
+	local ks = core.val_as_str(key)
+	if ks.len == 0 then
+		return core.VAL_HOLE
+	end
+	local c0 = core.str_code_unit(ks, 0)
+	if c0 >= 0x30 and c0 <= 0x39 then
+		return core.VAL_HOLE
+	end
+	local sp = vm.str_proto
+	if (sp.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+		local sl = core.shape_find_slot(vm, sp.shape_id, key)
+		if sl >= 0 then
+			local slots = ((sp as u64) + (sizeof(core.JsObject) as u64)) as *u64
+			return slots[sl as u64]
+		end
+		return core.VAL_HOLE
+	end
+	local idx = obj_find_own_prop(sp, key)
+	if idx < 0 then
+		return core.VAL_HOLE
+	end
+	local pe = &sp.props[idx as u64]
+	if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 then
+		return core.VAL_HOLE
+	end
+	return pe.val
+end
+
 // ============================================================================
 // 6. ECMAScript Abstract Operations (ES1..ES2025)
 // ============================================================================
