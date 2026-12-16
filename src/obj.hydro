@@ -499,7 +499,7 @@ export function make_error_str(vm: *core.VmState, kind: u32, msg: *core.JsString
 	end
 	local stack_s = build_error_stack(vm, name_s, msg, 0 as *core.JsObject)
 	if (stack_s as u64) ~= 0 then
-		obj_define_cstr(vm, err, "stack", core.val_from_str(stack_s), core.ATTR_WC)
+		err.aux_val = core.val_from_str(stack_s)
 	end
 	core.gc_root_restore(vm, mark)
 	return err
@@ -881,6 +881,41 @@ export function obj_get_proto(vm: *core.VmState, obj: *core.JsObject): (*core.Js
 	return obj.proto, true
 end
 
+function _arg_is_mapped(obj: *core.JsObject, aidx: u32): bool
+	if obj.gc.aux ~= core.CLS_ARGUMENTS or (obj.aux_ptr as u64) == 0 or aidx >= obj.priv_aux then
+		return false
+	end
+	if aidx < 31 and core.val_is_int32(obj.aux_val) then
+		local mask = core.val_as_i32(obj.aux_val) as u32
+		if (mask & (1 << aidx)) ~= 0 then
+			return false
+		end
+	end
+	local aenv = obj.aux_ptr as *core.JsEnv
+	return (aidx + 1) < aenv.slot_count
+end
+
+function _arg_unmap(obj: *core.JsObject, aidx: u32)
+	if aidx < 31 then
+		local mask: u32 = 0
+		if core.val_is_int32(obj.aux_val) then
+			mask = core.val_as_i32(obj.aux_val) as u32
+		end
+		mask = mask | (1 << aidx)
+		obj.aux_val = core.val_from_i32(mask as i32)
+	end
+end
+
+function _arg_get_slot(obj: *core.JsObject, aidx: u32): u64
+	local aenv = obj.aux_ptr as *core.JsEnv
+	return aenv.slots[(aidx + 1) as u64]
+end
+
+function _arg_set_slot(obj: *core.JsObject, aidx: u32, v: u64)
+	local aenv = obj.aux_ptr as *core.JsEnv
+	aenv.slots[(aidx + 1) as u64] = v
+end
+
 export function obj_set_proto(vm: *core.VmState, obj: *core.JsObject, new_proto: *core.JsObject): (bool, bool)
 	if obj.gc.aux == core.CLS_PROXY then
 		local pd = _proxy_check(vm, obj)
@@ -918,11 +953,37 @@ export function obj_set_proto(vm: *core.VmState, obj: *core.JsObject, new_proto:
 			args[1] = core.val_from_obj(new_proto)
 		end
 		local res = core.vm_call(vm, trap, core.val_from_obj(handler), &args[0], 2)
-		core.gc_root_restore(vm, mark)
 		if res == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
 			return false, false
 		end
-		return val_to_boolean(res), true
+		local bres = val_to_boolean(res)
+		if not bres then
+			core.gc_root_restore(vm, mark)
+			return false, true
+		end
+		local ext, ext_ok = obj_is_extensible(vm, target)
+		if not ext_ok then
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		if ext then
+			core.gc_root_restore(vm, mark)
+			return true, true
+		end
+		local tproto, tp_ok = obj_get_proto(vm, target)
+		core.gc_root_restore(vm, mark)
+		if not tp_ok then
+			return false, false
+		end
+		if tproto ~= new_proto then
+			throw_type_error(vm, "'setPrototypeOf' on proxy: trap returned truish for setting a new prototype on the non-extensible proxy target")
+			return false, false
+		end
+		return true, true
+	end
+	if obj == vm.obj_proto then
+		return obj.proto == new_proto, true
 	end
 	if obj.proto == new_proto then
 		return true, true
@@ -988,6 +1049,11 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 			core.gc_root_restore(vm, mark)
 			return r1, r2
 		end
+		if not val_is_callable(trap) then
+			throw_type_error(vm, "'getOwnPropertyDescriptor' on proxy: trap is not a function")
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
 		local args: [2]u64
 		args[0] = core.val_from_obj(target)
 		args[1] = key
@@ -996,82 +1062,166 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 			core.gc_root_restore(vm, mark)
 			return false, false
 		end
-		if res == core.VAL_UNDEFINED then
-			core.gc_root_restore(vm, mark)
-			return false, true
-		end
-		if not core.val_is_obj(res) then
+		if res ~= core.VAL_UNDEFINED and not core.val_is_obj(res) then
 			throw_type_error(vm, "Proxy getOwnPropertyDescriptor trap returned non-object")
 			core.gc_root_restore(vm, mark)
 			return false, false
 		end
+		core.gc_root_push(vm, res)
+		local tdesc: core.PropEntry
+		local has_td, td_ok = obj_get_own_prop(vm, target, key, &tdesc)
+		if not td_ok then
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
+		if res == core.VAL_UNDEFINED then
+			if has_td then
+				if (tdesc.attrs & core.ATTR_CONFIGURABLE) == 0 then
+					throw_type_error(vm, "'getOwnPropertyDescriptor' on proxy: trap returned undefined for non-configurable property")
+					core.gc_root_restore(vm, mark)
+					return false, false
+				end
+				local ext, ext_ok = obj_is_extensible(vm, target)
+				if not ext_ok then
+					core.gc_root_restore(vm, mark)
+					return false, false
+				end
+				if not ext then
+					throw_type_error(vm, "'getOwnPropertyDescriptor' on proxy: trap returned undefined for property of non-extensible target")
+					core.gc_root_restore(vm, mark)
+					return false, false
+				end
+			end
+			core.gc_root_restore(vm, mark)
+			return false, true
+		end
+		local ext, ext_ok = obj_is_extensible(vm, target)
+		if not ext_ok then
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
 		local dobj = core.val_as_obj(res)
-		core.gc_root_push_obj(vm, dobj)
 		out.key = key
 		out.val = core.VAL_UNDEFINED
 		out.setter = core.VAL_UNDEFINED
 		local attrs: u32 = 0
-		local k_get = core.val_from_str(core.str_intern_cstr(vm, "get"))
-		local k_set = core.val_from_str(core.str_intern_cstr(vm, "set"))
-		local has_g, ok_g = obj_has_prop(vm, dobj, k_get)
-		if not ok_g then
-			core.gc_root_restore(vm, mark)
-			return false, false
+		local k_enum = core.val_from_str(core.str_intern_cstr(vm, "enumerable"))
+		local has_e, ok_e = obj_has_prop(vm, dobj, k_enum)
+		if not ok_e then core.gc_root_restore(vm, mark); return false, false end
+		if has_e then
+			local ev = obj_get(vm, dobj, k_enum, res)
+			if ev == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false, false end
+			if val_to_boolean(ev) then attrs |= core.ATTR_ENUMERABLE end
 		end
+		local k_cfg = core.val_from_str(core.str_intern_cstr(vm, "configurable"))
+		local has_c, ok_c = obj_has_prop(vm, dobj, k_cfg)
+		if not ok_c then core.gc_root_restore(vm, mark); return false, false end
+		if has_c then
+			local cv = obj_get(vm, dobj, k_cfg, res)
+			if cv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false, false end
+			if val_to_boolean(cv) then attrs |= core.ATTR_CONFIGURABLE end
+		end
+		local k_val = core.val_from_str(core.str_intern_cstr(vm, "value"))
+		local has_v, ok_v = obj_has_prop(vm, dobj, k_val)
+		if not ok_v then core.gc_root_restore(vm, mark); return false, false end
+		if has_v then
+			local vv = obj_get(vm, dobj, k_val, res)
+			if vv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false, false end
+			core.gc_root_push(vm, vv)
+			out.val = vv
+		end
+		local k_wr = core.val_from_str(core.str_intern_cstr(vm, "writable"))
+		local has_w, ok_w = obj_has_prop(vm, dobj, k_wr)
+		if not ok_w then core.gc_root_restore(vm, mark); return false, false end
+		if has_w then
+			local wv = obj_get(vm, dobj, k_wr, res)
+			if wv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false, false end
+			if val_to_boolean(wv) then attrs |= core.ATTR_WRITABLE end
+		end
+		local k_get = core.val_from_str(core.str_intern_cstr(vm, "get"))
+		local has_g, ok_g = obj_has_prop(vm, dobj, k_get)
+		if not ok_g then core.gc_root_restore(vm, mark); return false, false end
+		if has_g then
+			local gv = obj_get(vm, dobj, k_get, res)
+			if gv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false, false end
+			if gv ~= core.VAL_UNDEFINED and not val_is_callable(gv) then
+				throw_type_error(vm, "Getter must be a function")
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+			core.gc_root_push(vm, gv)
+			out.val = gv
+		end
+		local k_set = core.val_from_str(core.str_intern_cstr(vm, "set"))
 		local has_s, ok_s = obj_has_prop(vm, dobj, k_set)
-		if not ok_s then
+		if not ok_s then core.gc_root_restore(vm, mark); return false, false end
+		if has_s then
+			local sv = obj_get(vm, dobj, k_set, res)
+			if sv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return false, false end
+			if sv ~= core.VAL_UNDEFINED and not val_is_callable(sv) then
+				throw_type_error(vm, "Setter must be a function")
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+			core.gc_root_push(vm, sv)
+			out.setter = sv
+		end
+		if (has_g or has_s) and (has_v or has_w) then
+			throw_type_error(vm, "Invalid property descriptor: cannot specify both accessors and value/writable")
 			core.gc_root_restore(vm, mark)
 			return false, false
 		end
 		if has_g or has_s then
 			attrs |= core.ATTR_ACCESSOR
-			if has_g then
-				local gv = obj_get(vm, dobj, k_get, res)
-				if gv == core.VAL_EXCEPTION then
-					core.gc_root_restore(vm, mark)
-					return false, false
-				end
-				core.gc_root_push(vm, gv)
-				out.val = gv
-			end
-			if has_s then
-				local sv = obj_get(vm, dobj, k_set, res)
-				if sv == core.VAL_EXCEPTION then
-					core.gc_root_restore(vm, mark)
-					return false, false
-				end
-				core.gc_root_push(vm, sv)
-				out.setter = sv
-			end
-		else
-			local vv = obj_get(vm, dobj, core.val_from_str(core.str_intern_cstr(vm, "value")), res)
-			if vv == core.VAL_EXCEPTION then
-				core.gc_root_restore(vm, mark)
-				return false, false
-			end
-			core.gc_root_push(vm, vv)
-			out.val = vv
-			local w = obj_get(vm, dobj, core.val_from_str(core.str_intern_cstr(vm, "writable")), res)
-			if w == core.VAL_EXCEPTION then
-				core.gc_root_restore(vm, mark)
-				return false, false
-			end
-			if val_to_boolean(w) then attrs |= core.ATTR_WRITABLE end
 		end
-		local e = obj_get(vm, dobj, core.val_from_str(core.str_intern_cstr(vm, "enumerable")), res)
-		if e == core.VAL_EXCEPTION then
-			core.gc_root_restore(vm, mark)
-			return false, false
-		end
-		local c = obj_get(vm, dobj, core.val_from_str(core.str_intern_cstr(vm, "configurable")), res)
-		if c == core.VAL_EXCEPTION then
-			core.gc_root_restore(vm, mark)
-			return false, false
-		end
-		if val_to_boolean(e) then attrs |= core.ATTR_ENUMERABLE end
-		if val_to_boolean(c) then attrs |= core.ATTR_CONFIGURABLE end
 		out.attrs = attrs
 		out.hash = key_hash(key)
+		// Validate IsCompatiblePropertyDescriptor(ext, resultDesc, targetDesc) + Proxy invariants
+		if not has_td then
+			if not ext then
+				throw_type_error(vm, "'getOwnPropertyDescriptor' on proxy: trap reported non-existent property for non-extensible target")
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+			if (attrs & core.ATTR_CONFIGURABLE) == 0 then
+				throw_type_error(vm, "'getOwnPropertyDescriptor' on proxy: trap reported non-configurability for non-existent property")
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+		else
+			if (attrs & core.ATTR_CONFIGURABLE) == 0 then
+				if (tdesc.attrs & core.ATTR_CONFIGURABLE) ~= 0 then
+					throw_type_error(vm, "'getOwnPropertyDescriptor' on proxy: trap reported non-configurability for configurable target property")
+					core.gc_root_restore(vm, mark)
+					return false, false
+				end
+				if (attrs & core.ATTR_ACCESSOR) == 0 and (attrs & core.ATTR_WRITABLE) == 0 and (tdesc.attrs & core.ATTR_ACCESSOR) == 0 and (tdesc.attrs & core.ATTR_WRITABLE) ~= 0 then
+					throw_type_error(vm, "'getOwnPropertyDescriptor' on proxy: trap reported non-writable for writable non-configurable target property")
+					core.gc_root_restore(vm, mark)
+					return false, false
+				end
+			end
+			if (tdesc.attrs & core.ATTR_CONFIGURABLE) == 0 then
+				if (attrs & core.ATTR_CONFIGURABLE) ~= 0 or ((attrs & core.ATTR_ENUMERABLE) ~= (tdesc.attrs & core.ATTR_ENUMERABLE)) or ((attrs & core.ATTR_ACCESSOR) ~= (tdesc.attrs & core.ATTR_ACCESSOR)) then
+					throw_type_error(vm, "'getOwnPropertyDescriptor' on proxy: trap returned incompatible descriptor for non-configurable property")
+					core.gc_root_restore(vm, mark)
+					return false, false
+				end
+				if (tdesc.attrs & core.ATTR_ACCESSOR) ~= 0 then
+					if not val_same_value(out.val, tdesc.val) or not val_same_value(out.setter, tdesc.setter) then
+						throw_type_error(vm, "'getOwnPropertyDescriptor' on proxy: trap returned incompatible accessor for non-configurable property")
+						core.gc_root_restore(vm, mark)
+						return false, false
+					end
+				elseif (tdesc.attrs & core.ATTR_WRITABLE) == 0 then
+					if (attrs & core.ATTR_WRITABLE) ~= 0 or not val_same_value(out.val, tdesc.val) then
+						throw_type_error(vm, "'getOwnPropertyDescriptor' on proxy: trap returned incompatible value for non-configurable non-writable property")
+						core.gc_root_restore(vm, mark)
+						return false, false
+					end
+				end
+			end
+		end
 		core.gc_root_restore(vm, mark)
 		return true, true
 	end
@@ -1117,11 +1267,8 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 		if aidx ~= jstr.ARRAY_IDX_NONE and aidx < obj.elem_len then
 			local ev = obj.elems[aidx as u64]
 			if ev ~= core.VAL_HOLE then
-				if obj.gc.aux == core.CLS_ARGUMENTS and (obj.aux_ptr as u64) ~= 0 and aidx < obj.priv_aux then
-					local aenv = obj.aux_ptr as *core.JsEnv
-					if (aidx + 1) < aenv.slot_count then
-						ev = aenv.slots[(aidx + 1) as u64]
-					end
+				if _arg_is_mapped(obj, aidx) then
+					ev = _arg_get_slot(obj, aidx)
 				end
 				out.key = key
 				out.val = ev
@@ -1175,6 +1322,12 @@ export function obj_get_own_prop(vm: *core.VmState, obj: *core.JsObject, key: u6
 		return false, true
 	end
 	mem.copy(out as *u8, (&obj.props[idx as u64]) as *const u8, sizeof(core.PropEntry))
+	if obj.gc.aux == core.CLS_ARGUMENTS and core.val_is_str(key) and (out.attrs & core.ATTR_ACCESSOR) == 0 then
+		local aidx = jstr.str_to_array_index(core.val_as_str(key))
+		if aidx ~= jstr.ARRAY_IDX_NONE and _arg_is_mapped(obj, aidx) then
+			out.val = _arg_get_slot(obj, aidx)
+		end
+	end
 	return true, true
 end
 
@@ -1348,10 +1501,53 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 		end
 	end
 
-	// Array exotic `length` handling
+	// String exotic [[DefineOwnProperty]] for character indices & length (ECMA-262 §10.4.3.2)
+	if obj.gc.aux == core.CLS_STRING and core.val_is_str(obj.aux_val) and core.val_is_str(key) then
+		local prim = core.val_as_str(obj.aux_val)
+		local ks = core.val_as_str(key)
+		if core.str_eq_ascii(ks, "length", 6) then
+			if (mask & (DESC_HAS_GET | DESC_HAS_SET)) ~= 0 then return false, true end
+			if (mask & DESC_HAS_CONFIGURABLE) ~= 0 and (attrs & core.ATTR_CONFIGURABLE) ~= 0 then return false, true end
+			if (mask & DESC_HAS_ENUMERABLE) ~= 0 and (attrs & core.ATTR_ENUMERABLE) ~= 0 then return false, true end
+			if (mask & DESC_HAS_WRITABLE) ~= 0 and (attrs & core.ATTR_WRITABLE) ~= 0 then return false, true end
+			if (mask & DESC_HAS_VALUE) ~= 0 and not val_same_value(val, core.val_from_i32(prim.len as i32)) then return false, true end
+			return true, true
+		end
+		local sidx = jstr.str_to_array_index(ks)
+		if sidx ~= jstr.ARRAY_IDX_NONE and sidx < prim.len then
+			if (mask & (DESC_HAS_GET | DESC_HAS_SET)) ~= 0 then return false, true end
+			if (mask & DESC_HAS_CONFIGURABLE) ~= 0 and (attrs & core.ATTR_CONFIGURABLE) ~= 0 then return false, true end
+			if (mask & DESC_HAS_ENUMERABLE) ~= 0 and (attrs & core.ATTR_ENUMERABLE) == 0 then return false, true end
+			if (mask & DESC_HAS_WRITABLE) ~= 0 and (attrs & core.ATTR_WRITABLE) ~= 0 then return false, true end
+			if (mask & DESC_HAS_VALUE) ~= 0 then
+				local ch_v = core.val_from_str(jstr.str_from_char(vm, core.str_code_unit(prim, sidx)))
+				if not val_same_value(val, ch_v) then return false, true end
+			end
+			return true, true
+		end
+	end
+
+	// Array exotic `length` handling (ECMA-262 §10.4.2.4 ArraySetLength)
 	if (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and core.val_is_str(key) then
 		local ks = core.val_as_str(key)
 		if core.str_eq_ascii(ks, "length", 6) then
+			local has_val = (mask & DESC_HAS_VALUE) ~= 0
+			local new_u32: u32 = obj.array_length
+			if has_val then
+				local u32_v, ok_u = val_to_uint32(vm, val)
+				if not ok_u then
+					return false, false
+				end
+				local num_bits, ok_n = val_to_number_bits(vm, val)
+				if not ok_n then
+					return false, false
+				end
+				if not rt.f64_cmp_eq(rt.f64_from_u64(u32_v as u64), num_bits) then
+					throw_range_error(vm, "Invalid array length")
+					return false, false
+				end
+				new_u32 = u32_v
+			end
 			if (mask & (DESC_HAS_GET | DESC_HAS_SET)) ~= 0 then
 				return false, true
 			end
@@ -1362,19 +1558,7 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 				return false, true
 			end
 			local len_writable = (obj.priv_aux & 1) == 0
-			if (mask & DESC_HAS_VALUE) ~= 0 then
-				local new_u32, ok_u = val_to_uint32(vm, val)
-				if not ok_u then
-					return false, false
-				end
-				local num_bits, ok_n = val_to_number_bits(vm, val)
-				if not ok_n then
-					return false, false
-				end
-				if not rt.f64_cmp_eq(rt.f64_from_u64(new_u32 as u64), num_bits) then
-					throw_range_error(vm, "Invalid array length")
-					return false, false
-				end
+			if has_val then
 				if not len_writable then
 					if new_u32 ~= obj.array_length then
 						return false, true
@@ -1459,6 +1643,9 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 			// If currently dense and being redefined with custom attrs/accessor, promote to props!
 			if aidx < obj.elem_len and obj.elems[aidx as u64] ~= core.VAL_HOLE then
 				if is_accessor_desc or (mask & (DESC_HAS_WRITABLE | DESC_HAS_ENUMERABLE | DESC_HAS_CONFIGURABLE)) ~= 0 and (attrs & core.ATTR_WEC) ~= core.ATTR_WEC then
+					if _arg_is_mapped(obj, aidx) then
+						obj.elems[aidx as u64] = _arg_get_slot(obj, aidx)
+					end
 					if not _elem_promote_to_prop(vm, obj, aidx) then
 						return false, false
 					end
@@ -1466,11 +1653,8 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 					if (mask & DESC_HAS_VALUE) ~= 0 then
 						obj.elems[aidx as u64] = val
 						_bump_proto_if_needed(vm, obj)
-						if obj.gc.aux == core.CLS_ARGUMENTS and (obj.aux_ptr as u64) ~= 0 and aidx < obj.priv_aux then
-							local aenv = obj.aux_ptr as *core.JsEnv
-							if (aidx + 1) < aenv.slot_count then
-								aenv.slots[(aidx + 1) as u64] = val
-							end
+						if _arg_is_mapped(obj, aidx) then
+							_arg_set_slot(obj, aidx, val)
 						end
 					end
 					if (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and aidx >= obj.array_length then
@@ -1605,6 +1789,21 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 	if pe.attrs ~= core.ATTR_WEC then
 		obj.shape_id = 0
 	end
+	if obj.gc.aux == core.CLS_ARGUMENTS and core.val_is_str(key) then
+		local aidx = jstr.str_to_array_index(core.val_as_str(key))
+		if aidx ~= jstr.ARRAY_IDX_NONE and _arg_is_mapped(obj, aidx) then
+			if is_accessor_desc then
+				_arg_unmap(obj, aidx)
+			else
+				if (mask & DESC_HAS_VALUE) ~= 0 then
+					_arg_set_slot(obj, aidx, val)
+				end
+				if (mask & DESC_HAS_WRITABLE) ~= 0 and (attrs & core.ATTR_WRITABLE) == 0 then
+					_arg_unmap(obj, aidx)
+				end
+			end
+		end
+	end
 	return true, true
 end
 
@@ -1657,15 +1856,47 @@ export function obj_has_prop(vm: *core.VmState, obj: *core.JsObject, key: u64): 
 				core.gc_root_restore(vm, mark)
 				return r1, r2
 			end
+			if not val_is_callable(trap) then
+				throw_type_error(vm, "'has' on proxy: trap is not a function")
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
 			local args: [2]u64
 			args[0] = core.val_from_obj(target)
 			args[1] = key
 			local res = core.vm_call(vm, trap, core.val_from_obj(handler), &args[0], 2)
-			core.gc_root_restore(vm, mark)
 			if res == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
 				return false, false
 			end
-			return val_to_boolean(res), true
+			local bres = val_to_boolean(res)
+			if not bres then
+				local tdesc: core.PropEntry
+				local has_td, td_ok = obj_get_own_prop(vm, target, key, &tdesc)
+				if not td_ok then
+					core.gc_root_restore(vm, mark)
+					return false, false
+				end
+				if has_td then
+					if (tdesc.attrs & core.ATTR_CONFIGURABLE) == 0 then
+						throw_type_error(vm, "'has' on proxy: trap returned falsish for non-configurable property")
+						core.gc_root_restore(vm, mark)
+						return false, false
+					end
+					local ext, ext_ok = obj_is_extensible(vm, target)
+					if not ext_ok then
+						core.gc_root_restore(vm, mark)
+						return false, false
+					end
+					if not ext then
+						throw_type_error(vm, "'has' on proxy: trap returned falsish for property of non-extensible target")
+						core.gc_root_restore(vm, mark)
+						return false, false
+					end
+				end
+			end
+			core.gc_root_restore(vm, mark)
+			return bres, true
 		end
 		if cur.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
 			local cni, tidx = _canonical_numeric_index_string(vm, core.val_as_str(key))
@@ -1730,6 +1961,30 @@ export function obj_get(vm: *core.VmState, obj: *core.JsObject, key: u64, receiv
 			args[1] = key
 			args[2] = receiver
 			local res = core.vm_call(vm, trap, core.val_from_obj(handler), &args[0], 3)
+			if res == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			core.gc_root_push(vm, res)
+			local tdesc: core.PropEntry
+			local has_td, td_ok = obj_get_own_prop(vm, target, key, &tdesc)
+			if not td_ok then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if has_td and (tdesc.attrs & core.ATTR_CONFIGURABLE) == 0 then
+				if (tdesc.attrs & core.ATTR_ACCESSOR) == 0 then
+					if (tdesc.attrs & core.ATTR_WRITABLE) == 0 and not val_same_value(res, tdesc.val) then
+						core.gc_root_restore(vm, mark)
+						return throw_type_error(vm, "'get' on proxy: property is a read-only and non-configurable data property on the proxy target but the proxy did not return its actual value")
+					end
+				else
+					if tdesc.val == core.VAL_UNDEFINED and res ~= core.VAL_UNDEFINED then
+						core.gc_root_restore(vm, mark)
+						return throw_type_error(vm, "'get' on proxy: property is a non-configurable accessor property with undefined getter on the proxy target but the proxy did not return undefined")
+					end
+				end
+			end
 			core.gc_root_restore(vm, mark)
 			return res
 		end
@@ -1813,20 +2068,51 @@ export function obj_set(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u
 				core.gc_root_restore(vm, mark)
 				return r
 			end
+			if not val_is_callable(trap) then
+				throw_type_error(vm, "'set' on proxy: trap is not a function")
+				core.gc_root_restore(vm, mark)
+				return false
+			end
 			local args: [4]u64
 			args[0] = core.val_from_obj(target)
 			args[1] = key
 			args[2] = val
 			args[3] = receiver
 			local res = core.vm_call(vm, trap, core.val_from_obj(handler), &args[0], 4)
-			core.gc_root_restore(vm, mark)
 			if res == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
 				return false
 			end
-			if not val_to_boolean(res) and strict then
-				throw_type_error(vm, "Proxy set trap returned falsy")
+			if not val_to_boolean(res) then
+				core.gc_root_restore(vm, mark)
+				if strict then
+					throw_type_error(vm, "Proxy set trap returned falsy")
+					return false
+				end
+				return true
+			end
+			local tdesc: core.PropEntry
+			local has_td, td_ok = obj_get_own_prop(vm, target, key, &tdesc)
+			if not td_ok then
+				core.gc_root_restore(vm, mark)
 				return false
 			end
+			if has_td and (tdesc.attrs & core.ATTR_CONFIGURABLE) == 0 then
+				if (tdesc.attrs & core.ATTR_ACCESSOR) == 0 then
+					if (tdesc.attrs & core.ATTR_WRITABLE) == 0 and not val_same_value(val, tdesc.val) then
+						throw_type_error(vm, "'set' on proxy: trap returned truish for property which exists in the proxy target as a non-configurable and non-writable data property with a different value")
+						core.gc_root_restore(vm, mark)
+						return false
+					end
+				else
+					if tdesc.setter == core.VAL_UNDEFINED then
+						throw_type_error(vm, "'set' on proxy: trap returned truish for property which exists in the proxy target as a non-configurable and non-writable accessor property without a setter")
+						core.gc_root_restore(vm, mark)
+						return false
+					end
+				end
+			end
+			core.gc_root_restore(vm, mark)
 			return true
 		end
 		if cur ~= obj and cur.gc.aux == core.CLS_TYPEDARRAY and core.val_is_str(key) then
@@ -1958,20 +2244,53 @@ export function obj_delete(vm: *core.VmState, obj: *core.JsObject, key: u64, str
 			core.gc_root_restore(vm, mark)
 			return r1, r2
 		end
+		if not val_is_callable(trap) then
+			throw_type_error(vm, "'deleteProperty' on proxy: trap is not a function")
+			core.gc_root_restore(vm, mark)
+			return false, false
+		end
 		local args: [2]u64
 		args[0] = core.val_from_obj(target)
 		args[1] = key
 		local res = core.vm_call(vm, trap, core.val_from_obj(handler), &args[0], 2)
-		core.gc_root_restore(vm, mark)
 		if res == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
 			return false, false
 		end
 		local b = val_to_boolean(res)
-		if not b and strict then
-			throw_type_error(vm, "Proxy deleteProperty trap returned falsy")
+		if not b then
+			core.gc_root_restore(vm, mark)
+			if strict then
+				throw_type_error(vm, "Proxy deleteProperty trap returned falsy")
+				return false, false
+			end
+			return false, true
+		end
+		local tdesc: core.PropEntry
+		local has_td, td_ok = obj_get_own_prop(vm, target, key, &tdesc)
+		if not td_ok then
+			core.gc_root_restore(vm, mark)
 			return false, false
 		end
-		return b, true
+		if has_td then
+			if (tdesc.attrs & core.ATTR_CONFIGURABLE) == 0 then
+				throw_type_error(vm, "'deleteProperty' on proxy: trap returned truish for property which is non-configurable in the proxy target")
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+			local ext, ext_ok = obj_is_extensible(vm, target)
+			if not ext_ok then
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+			if not ext then
+				throw_type_error(vm, "'deleteProperty' on proxy: trap returned truish for property of non-extensible proxy target")
+				core.gc_root_restore(vm, mark)
+				return false, false
+			end
+		end
+		core.gc_root_restore(vm, mark)
+		return true, true
 	end
 
 	// TypedArray exotic [[Delete]] (ECMA-262 §10.4.5.6)
@@ -1983,6 +2302,20 @@ export function obj_delete(vm: *core.VmState, obj: *core.JsObject, key: u64, str
 			end
 			if strict then
 				throw_type_error(vm, "Cannot delete property of a TypedArray")
+				return false, false
+			end
+			return false, true
+		end
+	end
+
+	// String exotic `length` & character indices are non-configurable
+	if obj.gc.aux == core.CLS_STRING and core.val_is_str(obj.aux_val) and core.val_is_str(key) then
+		local prim = core.val_as_str(obj.aux_val)
+		local ks = core.val_as_str(key)
+		local sidx = jstr.str_to_array_index(ks)
+		if core.str_eq_ascii(ks, "length", 6) or (sidx ~= jstr.ARRAY_IDX_NONE and sidx < prim.len) then
+			if strict then
+				throw_type_error(vm, "Cannot delete non-configurable property of String")
 				return false, false
 			end
 			return false, true
@@ -2006,6 +2339,9 @@ export function obj_delete(vm: *core.VmState, obj: *core.JsObject, key: u64, str
 		if aidx ~= jstr.ARRAY_IDX_NONE and aidx < obj.elem_len then
 			if obj.elems[aidx as u64] ~= core.VAL_HOLE then
 				obj.elems[aidx as u64] = core.VAL_HOLE
+				if _arg_is_mapped(obj, aidx) then
+					_arg_unmap(obj, aidx)
+				end
 				_bump_proto_if_needed(vm, obj)
 				return true, true
 			end
@@ -2034,6 +2370,12 @@ export function obj_delete(vm: *core.VmState, obj: *core.JsObject, key: u64, str
 	pe.attrs = pe.attrs | core.ATTR_DELETED
 	pe.val = core.VAL_UNDEFINED
 	pe.setter = core.VAL_UNDEFINED
+	if obj.gc.aux == core.CLS_ARGUMENTS and core.val_is_str(key) then
+		local aidx = jstr.str_to_array_index(core.val_as_str(key))
+		if aidx ~= jstr.ARRAY_IDX_NONE and _arg_is_mapped(obj, aidx) then
+			_arg_unmap(obj, aidx)
+		end
+	end
 	obj.shape_id = 0
 	_bump_proto_if_needed(vm, obj)
 	if obj.prop_live > 0 then
@@ -2128,6 +2470,12 @@ export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: 
 			core.gc_root_restore(vm, mark_p)
 			return r
 		end
+		if not val_is_callable(trap) then
+			throw_type_error(vm, "'ownKeys' on proxy: trap is not a function")
+			core.gc_root_restore(vm, mark_p)
+			out_len.* = 0
+			return 0 as *u64
+		end
 		local targ = core.val_from_obj(target)
 		local kres = core.vm_call(vm, trap, core.val_from_obj(handler), &targ, 1)
 		if kres == core.VAL_EXCEPTION or not core.val_is_obj(kres) then
@@ -2146,13 +2494,19 @@ export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: 
 			core.gc_root_restore(vm, mark_p)
 			return 0 as *u64
 		end
+		local n_bits, n_ok = val_to_number_bits(vm, lv)
+		if not n_ok then
+			out_len.* = 0
+			core.gc_root_restore(vm, mark_p)
+			return 0 as *u64
+		end
 		local n: u64 = 0
-		if core.val_is_int32(lv) then
-			local iv = core.val_as_i32(lv)
-			if iv > 0 then n = iv as u64 end
-		elseif core.val_is_f64(lv) then
-			local iv = rt.f64_to_i64(lv)
-			if iv > 0 then n = iv as u64 end
+		if n_bits ~= core.VAL_NAN and rt.f64_cmp_gt(n_bits, core.VAL_POS_ZERO) then
+			if n_bits == core.VAL_POS_INF or rt.f64_cmp_gt(n_bits, 0x41BFFFFFFE000000) then
+				n = 0x10000000
+			else
+				n = rt.f64_to_u64(rt.f64_trunc(n_bits))
+			end
 		end
 		if n > 0x0FFFFFFF then
 			vm.oom_flag = 1
@@ -2160,19 +2514,111 @@ export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: 
 			core.gc_root_restore(vm, mark_p)
 			return 0 as *u64
 		end
+		local all_keys = core.raw_alloc(vm, (n + 1) * 8) as *u64
+		if (all_keys as u64) == 0 then
+			out_len.* = 0
+			core.gc_root_restore(vm, mark_p)
+			return 0 as *u64
+		end
+		local err = false
+		for i in 0 ..< n do
+			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+			local kv = obj_get(vm, kobj, ik, kres)
+			if kv == core.VAL_EXCEPTION then err = true; break end
+			if not core.val_is_str(kv) and not core.val_is_sym(kv) then
+				throw_type_error(vm, "Proxy ownKeys trap returned non-string/symbol key")
+				err = true
+				break
+			end
+			if core.val_is_str(kv) then
+				kv = core.val_from_str(core.str_intern(vm, core.val_as_str(kv)))
+			end
+			core.gc_root_push(vm, kv)
+			all_keys[i] = kv
+		end
+		// Check for duplicate keys in trapResult
+		if not err then
+			for i in 0 ..< n do
+				local ki = all_keys[i]
+				for j in (i + 1) ..< n do
+					if all_keys[j] == ki then
+						throw_type_error(vm, "'ownKeys' on proxy: trap returned duplicate entries")
+						err = true
+						break
+					end
+				end
+				if err then break end
+			end
+		end
+		// Enforce ES6 [[OwnPropertyKeys]] invariants against target
+		if not err then
+			local ext, ext_ok = obj_is_extensible(vm, target)
+			if not ext_ok then
+				err = true
+			else
+				local tklen: u32 = 0
+				local tkeys = obj_own_keys(vm, target, false, true, &tklen)
+				if vm.has_exception ~= 0 then
+					if (tkeys as u64) ~= 0 then core.raw_free(vm, tkeys as *u8) end
+					err = true
+				else
+					local matched_count: u64 = 0
+					local tdesc: core.PropEntry
+					for ti in 0 ..< (tklen as u64) do
+						local tk = tkeys[ti]
+						if core.val_is_str(tk) then
+							tk = core.val_from_str(core.str_intern(vm, core.val_as_str(tk)))
+						end
+						local has_td, td_ok = obj_get_own_prop(vm, target, tk, &tdesc)
+						if not td_ok then
+							err = true
+							break
+						end
+						if has_td then
+							local in_res = false
+							for ri in 0 ..< n do
+								if all_keys[ri] == tk then
+									in_res = true
+									break
+								end
+							end
+							if (tdesc.attrs & core.ATTR_CONFIGURABLE) == 0 then
+								if not in_res then
+									throw_type_error(vm, "'ownKeys' on proxy: trap result did not include non-configurable property")
+									err = true
+									break
+								end
+								matched_count += 1
+							elseif not ext then
+								if not in_res then
+									throw_type_error(vm, "'ownKeys' on proxy: trap result did not include property of non-extensible target")
+									err = true
+									break
+								end
+								matched_count += 1
+							end
+						end
+					end
+					if (tkeys as u64) ~= 0 then core.raw_free(vm, tkeys as *u8) end
+					if (not err) and (not ext) and n > matched_count then
+						throw_type_error(vm, "'ownKeys' on proxy: trap returned extra keys but proxy target is non-extensible")
+						err = true
+					end
+				end
+			end
+		end
+		if err then
+			core.raw_free(vm, all_keys as *u8)
+			out_len.* = 0
+			core.gc_root_restore(vm, mark_p)
+			return 0 as *u64
+		end
+		// Filter all_keys by include_syms (and enum_only if requested)
 		local buf = core.raw_alloc(vm, (n + 1) * 8) as *u64
 		local cnt: u32 = 0
-		local err = false
 		if (buf as u64) ~= 0 then
 			for i in 0 ..< n do
-				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
-				local kv = obj_get(vm, kobj, ik, kres)
-				if kv == core.VAL_EXCEPTION then err = true; break end
-				if not core.val_is_str(kv) and not core.val_is_sym(kv) then
-					throw_type_error(vm, "Proxy ownKeys trap returned non-string/symbol key")
-					err = true
-					break
-				end
+				local kv = all_keys[i]
 				if include_syms or core.val_is_str(kv) then
 					local keep = true
 					if enum_only then
@@ -2187,13 +2633,13 @@ export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: 
 						end
 					end
 					if keep then
-						core.gc_root_push(vm, kv)
 						buf[cnt as u64] = kv
 						cnt += 1
 					end
 				end
 			end
 		end
+		core.raw_free(vm, all_keys as *u8)
 		if err then
 			core.raw_free(vm, buf as *u8)
 			out_len.* = 0
@@ -2851,6 +3297,39 @@ export function obj_priv_find(obj: *core.JsObject, sym_key: u64): i32
 	return -1
 end
 
+export function val_is_array(vm: *core.VmState, v: u64): (bool, bool)
+	if not core.val_is_obj(v) then
+		return false, true
+	end
+	local cur = core.val_as_obj(v)
+	while (cur as u64) ~= 0 and cur.gc.aux == core.CLS_PROXY do
+		local pd = _proxy_check(vm, cur)
+		if (pd as u64) == 0 then
+			return false, false
+		end
+		cur = pd.target
+	end
+	if (cur as u64) == 0 then
+		return false, true
+	end
+	return (cur.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 or cur.gc.aux == core.CLS_ARRAY, true
+end
+
+export function obj_check_fn_realm(vm: *core.VmState, o: *core.JsObject): bool
+	local cur = o
+	while (cur as u64) ~= 0 and cur.gc.aux == core.CLS_BOUND_FN do
+		local fd = cur.aux_ptr as *core.JsFuncData
+		if (fd as u64) == 0 then break end
+		cur = fd.bound_fn
+	end
+	if (cur as u64) ~= 0 and cur.gc.aux == core.CLS_PROXY then
+		local pd = _proxy_check(vm, cur)
+		if (pd as u64) == 0 then return false end
+		return obj_check_fn_realm(vm, pd.target)
+	end
+	return true
+end
+
 export function proto_from_new_target(vm: *core.VmState, fallback: *core.JsObject): (*core.JsObject, bool)
 	if vm.frame_top > 0 then
 		local fr = &vm.frames[(vm.frame_top - 1) as u64]
@@ -2861,8 +3340,8 @@ export function proto_from_new_target(vm: *core.VmState, fallback: *core.JsObjec
 			core.gc_root_push(vm, nt)
 			local pk = core.val_from_str(core.str_intern_cstr(vm, "prototype"))
 			local pv = obj_get(vm, core.val_as_obj(nt), pk, nt)
-			core.gc_root_restore(vm, mark)
 			if pv == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
 				return 0 as *core.JsObject, false
 			end
 			if core.val_is_obj(pv) then
@@ -2872,7 +3351,13 @@ export function proto_from_new_target(vm: *core.VmState, fallback: *core.JsObjec
 				end
 				po.gc.flags = po.gc.flags | core.OBJ_FLAG_IS_PROTO
 				po.shape_id = 0
+				core.gc_root_restore(vm, mark)
 				return po, true
+			end
+			local realm_ok = obj_check_fn_realm(vm, core.val_as_obj(nt))
+			core.gc_root_restore(vm, mark)
+			if not realm_ok then
+				return 0 as *core.JsObject, false
 			end
 		end
 	end
@@ -3574,6 +4059,51 @@ export function val_typeof(vm: *core.VmState, v: u64): *core.JsString
 	return core.str_intern_cstr(vm, "object")
 end
 
+export function val_ordinary_has_instance(vm: *core.VmState, c_val: u64, lhs: u64): (bool, bool)
+	if not val_is_callable(c_val) then
+		return false, true
+	end
+	local cobj = core.val_as_obj(c_val)
+	if cobj.gc.aux == core.CLS_BOUND_FN then
+		local fd = cobj.aux_ptr as *core.JsFuncData
+		local res, ok = val_instanceof(vm, lhs, core.val_from_obj(fd.bound_fn))
+		return res, ok
+	end
+	if not core.val_is_obj(lhs) then
+		return false, true
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, c_val)
+	core.gc_root_push(vm, lhs)
+	local fproto = obj_get(vm, cobj, core.val_from_str(core.str_intern_cstr(vm, "prototype")), c_val)
+	if fproto == core.VAL_EXCEPTION then
+		core.gc_root_restore(vm, mark)
+		return false, false
+	end
+	if not core.val_is_obj(fproto) then
+		throw_type_error(vm, "Function has non-object prototype in instanceof check")
+		core.gc_root_restore(vm, mark)
+		return false, false
+	end
+	local want = core.val_as_obj(fproto)
+	core.gc_root_push_obj(vm, want)
+	local cur, ok = obj_get_proto(vm, core.val_as_obj(lhs))
+	while ok and (cur as u64) ~= 0 do
+		if cur == want then
+			core.gc_root_restore(vm, mark)
+			return true, true
+		end
+		local cmark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, cur)
+		local nx, nok = obj_get_proto(vm, cur)
+		core.gc_root_restore(vm, cmark)
+		cur = nx
+		ok = nok
+	end
+	core.gc_root_restore(vm, mark)
+	return false, ok
+end
+
 export function val_instanceof(vm: *core.VmState, lhs: u64, rhs: u64): (bool, bool)
 	if not core.val_is_obj(rhs) then
 		throw_type_error(vm, "Right-hand side of 'instanceof' is not an object")
@@ -3611,43 +4141,9 @@ export function val_instanceof(vm: *core.VmState, lhs: u64, rhs: u64): (bool, bo
 		core.gc_root_restore(vm, mark)
 		return false, false
 	end
-	// Unwrap bound function target
-	local target_fn = robj
-	while target_fn.gc.aux == core.CLS_BOUND_FN do
-		local fd = target_fn.aux_ptr as *core.JsFuncData
-		target_fn = fd.bound_fn
-	end
-	if not core.val_is_obj(lhs) then
-		core.gc_root_restore(vm, mark)
-		return false, true
-	end
-	local fproto = obj_get(vm, target_fn, core.val_from_str(core.str_intern_cstr(vm, "prototype")), core.val_from_obj(target_fn))
-	if fproto == core.VAL_EXCEPTION then
-		core.gc_root_restore(vm, mark)
-		return false, false
-	end
-	if not core.val_is_obj(fproto) then
-		throw_type_error(vm, "Function has non-object prototype in instanceof check")
-		core.gc_root_restore(vm, mark)
-		return false, false
-	end
-	local want = core.val_as_obj(fproto)
-	core.gc_root_push_obj(vm, want)
-	local cur, ok = obj_get_proto(vm, core.val_as_obj(lhs))
-	while ok and (cur as u64) ~= 0 do
-		if cur == want then
-			core.gc_root_restore(vm, mark)
-			return true, true
-		end
-		local cmark = core.gc_root_mark(vm)
-		core.gc_root_push_obj(vm, cur)
-		local nx, nok = obj_get_proto(vm, cur)
-		core.gc_root_restore(vm, cmark)
-		cur = nx
-		ok = nok
-	end
+	local r_ok, no_exc = val_ordinary_has_instance(vm, rhs, lhs)
 	core.gc_root_restore(vm, mark)
-	return false, ok
+	return r_ok, no_exc
 end
 
 end

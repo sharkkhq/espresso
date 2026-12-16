@@ -152,7 +152,9 @@ exe: $(ESPRESSO_DEPS) tests/exe_smoke.asm | $(BUILD_DIR)
 
 check: hydro
 	$(SAPPHIRE) check --emit exe --prune --target sysv_x64,aapcs64,darwin_a64 --contracts tests/exe_smoke.asm
-	$(SAPPHIRE) check --target sysv_x64,aapcs64,darwin_a64 --contracts cli/espresso.asm
+	$(SAPPHIRE) check --target sysv_x64 --contracts cli/espresso.asm
+	$(SAPPHIRE) check --target aapcs64 --contracts cli/espresso.asm
+	$(SAPPHIRE) check --target darwin_a64 --contracts cli/espresso.asm
 
 clean:
 	rm -rf $(BUILD_DIR)

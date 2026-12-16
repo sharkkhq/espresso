@@ -271,7 +271,7 @@ struct CompState
 	loop_stack_depth: u32
 	ctor_init_mode:   u32 // 0=normal, 1=base ctor, 2=derived ctor
 	can_use_locals:   u8
-	pad_la1:          u8
+	in_class:         u8
 	eval_ctx_flags:   u16
 	la:               *LocalAnalysis
 	inferred_name:    *core.JsString
@@ -1608,6 +1608,7 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 	sub.is_script = 0
 	sub.is_module = 0
 	sub.with_depth = cs.with_depth
+	sub.in_class = cs.in_class
 	sub.ctor_init_mode = ctor_init_mode
 	if (fproto.flags & core.PROTO_ARROW) == 0 then
 		sub.eval_ctx_flags = EVAL_CTX_NON_ARROW | EVAL_CTX_ALLOW_NEW_TARGET
@@ -1641,6 +1642,16 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 	// Base class constructor initializes per-instance fields before body
 	if ctor_init_mode == 1 then
 		_emit_u8(&sub, OP_INIT_FIELDS)
+	end
+
+	// Detect non-simple parameter list (defaults, rest, destructuring) for unmapped arguments
+	for i in 0 ..< (nd.b as u64) do
+		local pid = par.ast_item(cs.arena, nd.a + (i as u32))
+		local pnd = par.ast_node(cs.arena, pid)
+		if pnd.kind ~= par.AST_IDENT then
+			fproto.flags |= core.PROTO_NON_SIMPLE
+			break
+		end
 	end
 
 	// Check if all parameters qualify for PROTO_FAST_PARAMS (direct argv -> local[0..param_count-1] copy!)
@@ -1791,6 +1802,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 	cs.inferred_name = 0 as *core.JsString
 	local saved_strict = cs.strict
 	cs.strict = 1 // Class bodies are ALWAYS strict mode!
+	cs.in_class += 1
 
 	// Pre-scan members for constructor, private brands, computed fields, and per-instance fields
 	local ctor_member_id: u32 = 0
@@ -2240,6 +2252,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 		cs.env_depth -= 1
 		_emit_u8(cs, OP_POP_ENV)
 	end
+	cs.in_class -= 1
 	cs.strict = saved_strict
 end
 
@@ -2312,6 +2325,10 @@ end
 
 function _emit_member_get(cs: *CompState, mnd: *par.AstNode)
 	if (mnd.flags & par.MEM_PRIVATE) ~= 0 then
+		if cs.in_class == 0 and (cs.eval_ctx_flags & EVAL_CTX_ALLOW_SUPER_PROP) == 0 then
+			cs.err = 1
+			return
+		end
 		local kc = _add_str_const(cs, mnd.str_val)
 		_emit_get_var_env(cs, kc)
 		_emit_u8(cs, OP_PRIV_GET)
@@ -2628,6 +2645,10 @@ function _compile_expr(cs: *CompState, id: u32)
 			_emit_u8(cs, OP_UNDEF)
 		end
 	elseif k == par.AST_PRIVATE_IDENT then
+		if cs.in_class == 0 and (cs.eval_ctx_flags & EVAL_CTX_ALLOW_SUPER_PROP) == 0 then
+			cs.err = 1
+			return
+		end
 		local ci = _add_str_const(cs, nd.str_val)
 		_emit_get_var_env(cs, ci)
 	elseif k == par.AST_CLASS_EXPR then

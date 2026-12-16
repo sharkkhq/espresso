@@ -4593,6 +4593,18 @@ export function init_builtin_str(vm: *core.VmState)
 	_add_method(vm, sp_o, "toWellFormed", NAT_STR_P_TO_WELL_FORM, 0)
 	_add_method(vm, sp_o, "localeCompare", NAT_STR_P_LOCALE_CMP, 1)
 
+	local str_iter_proto = obj.obj_new(vm, vm.iter_proto)
+	if (str_iter_proto as u64) ~= 0 then
+		core.gc_root_push_obj(vm, str_iter_proto)
+		_add_method(vm, str_iter_proto, "next", NAT_STR_ITER_NEXT, 0)
+		obj.obj_define_data(vm, str_iter_proto, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "String Iterator")), core.ATTR_C)
+		if core.val_is_obj(vm.iter_proto.aux_val) then
+			local icache = core.val_as_obj(vm.iter_proto.aux_val)
+			if core.INTR_STR_ITER_PROTO < (icache.elem_len as u64) then
+				icache.elems[core.INTR_STR_ITER_PROTO] = core.val_from_obj(str_iter_proto)
+			end
+		end
+	end
 	local str_iter_fn = obj.fn_new_native(vm, NAT_STR_P_ITERATOR, "[Symbol.iterator]", 0, false)
 	if (str_iter_fn as u64) ~= 0 then
 		obj.obj_define_data(vm, sp_o, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]), core.val_from_obj(str_iter_fn), core.ATTR_WC)
@@ -5707,12 +5719,18 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_str(vm, s)
-		local iter = core.obj_alloc(vm, vm.iter_proto, core.CLS_ITERATOR, 0)
+		local sproto = vm.iter_proto
+		if core.val_is_obj(vm.iter_proto.aux_val) then
+			local icache = core.val_as_obj(vm.iter_proto.aux_val)
+			if core.INTR_STR_ITER_PROTO < (icache.elem_len as u64) and core.val_is_obj(icache.elems[core.INTR_STR_ITER_PROTO]) then
+				sproto = core.val_as_obj(icache.elems[core.INTR_STR_ITER_PROTO])
+			end
+		end
+		local iter = core.obj_alloc(vm, sproto, core.CLS_ITERATOR, 0)
 		if (iter as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		iter.aux_val = core.val_from_str(s)
 		iter.priv_aux = 0
-		core.gc_root_push_obj(vm, iter)
-		_add_method(vm, iter, "next", NAT_STR_ITER_NEXT, 0)
+		iter.array_length = 0x53545249
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(iter)
 
@@ -5721,12 +5739,16 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 			return obj.throw_type_error(vm, "StringIterator.prototype.next requires an object")
 		end
 		local iter = core.val_as_obj(this_val)
+		if iter.gc.aux ~= core.CLS_ITERATOR or iter.array_length ~= 0x53545249 then
+			return obj.throw_type_error(vm, "StringIterator.prototype.next requires a String Iterator")
+		end
 		if not core.val_is_str(iter.aux_val) then
 			return _make_iter_result(vm, core.VAL_UNDEFINED, true)
 		end
 		local s = core.val_as_str(iter.aux_val)
 		local idx = iter.priv_aux
 		if idx >= s.len then
+			iter.aux_val = core.VAL_UNDEFINED
 			return _make_iter_result(vm, core.VAL_UNDEFINED, true)
 		end
 		local mark = core.gc_root_mark(vm)

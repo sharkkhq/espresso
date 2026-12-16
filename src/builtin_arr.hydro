@@ -677,20 +677,23 @@ function _arr_from(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
 	core.gc_root_push(vm, mapfn)
 	core.gc_root_push(vm, this_arg)
 
-	// Check if items is iterable
-	local iter_val, next_fn = _get_iterator(vm, items)
-	if iter_val == core.VAL_EXCEPTION then
+	// Check if items is iterable (GetMethod(items, @@iterator) BEFORE constructing A!)
+	local sym_it = core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64])
+	local using_iter = obj.val_get_prop(vm, items, sym_it)
+	if using_iter == core.VAL_EXCEPTION then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
-	if iter_val ~= core.VAL_UNINIT then
-		core.gc_root_push(vm, iter_val)
-		core.gc_root_push(vm, next_fn)
+	if using_iter ~= core.VAL_UNDEFINED and using_iter ~= core.VAL_NULL then
+		if not obj.val_is_callable(using_iter) then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "Symbol.iterator is not a function")
+		end
+		core.gc_root_push(vm, using_iter)
 		local out_obj = 0 as *core.JsObject
 		if obj.val_is_constructor(this_val) then
 			local r = core.vm_construct(vm, this_val, this_val, 0 as *u64, 0)
 			if r == core.VAL_EXCEPTION then
-				_iter_close(vm, iter_val, true)
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
@@ -699,11 +702,26 @@ function _arr_from(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
 			out_obj = obj.arr_new(vm, 0)
 		end
 		if (out_obj as u64) == 0 then
-			_iter_close(vm, iter_val, true)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
 		core.gc_root_push_obj(vm, out_obj)
+		local iter_val = core.vm_call(vm, using_iter, items, 0 as *u64, 0)
+		if iter_val == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		if not core.val_is_obj(iter_val) then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "Iterator is not an object")
+		end
+		core.gc_root_push(vm, iter_val)
+		local next_fn = obj.obj_get(vm, core.val_as_obj(iter_val), core.val_from_str(core.str_intern_cstr(vm, "next")), iter_val)
+		if next_fn == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push(vm, next_fn)
 		local k: i64 = 0
 		while true do
 			local nv, st = _iter_step(vm, iter_val, next_fn)
@@ -1527,9 +1545,13 @@ function _arr_p_sort(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u
 	end
 	while j < len do
 		local del_ok, no_exc = obj.obj_delete(vm, o, _idx_key(vm, j), true)
-		if not no_exc or not del_ok then
+		if not no_exc then
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
+		end
+		if not del_ok then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_type_error(vm, "Cannot delete property")
 		end
 		j += 1
 	end
@@ -1782,13 +1804,14 @@ function _arr_p_to_string(vm: *core.VmState, this_val: u64): u64
 		core.gc_root_restore(vm, mark)
 		return r
 	end
-	// Fallback: Object.prototype.toString.call(o)
-	local ts_key = core.val_from_str(core.str_intern_cstr(vm, "toString"))
-	local ots = obj.obj_get(vm, vm.obj_proto, ts_key, core.val_from_obj(vm.obj_proto))
-	if obj.val_is_callable(ots) then
-		local r = core.vm_call(vm, ots, ov, 0 as *u64, 0)
-		core.gc_root_restore(vm, mark)
-		return r
+	// Fallback: intrinsic %Object.prototype.toString%.call(o)
+	if core.val_is_obj(vm.iter_proto.aux_val) then
+		local ic = core.val_as_obj(vm.iter_proto.aux_val)
+		if core.INTR_OBJ_TO_STRING < (ic.elem_len as u64) and obj.val_is_callable(ic.elems[core.INTR_OBJ_TO_STRING]) then
+			local r = core.vm_call(vm, ic.elems[core.INTR_OBJ_TO_STRING], ov, 0 as *u64, 0)
+			core.gc_root_restore(vm, mark)
+			return r
+		end
 	end
 	core.gc_root_restore(vm, mark)
 	return core.val_from_str(core.str_intern_cstr(vm, "[object Object]"))
@@ -3156,7 +3179,7 @@ function _arr_iter_next(vm: *core.VmState, this_val: u64): u64
 		return obj.throw_type_error(vm, "Array Iterator.prototype.next requires an Array Iterator")
 	end
 	local it = core.val_as_obj(this_val)
-	if it.gc.aux ~= core.CLS_ITERATOR then
+	if it.gc.aux ~= core.CLS_ITERATOR or (it.priv_aux & 0xFFFF0000) ~= 0 or it.array_length == 0x53545249 then
 		return obj.throw_type_error(vm, "Array Iterator.prototype.next requires an Array Iterator")
 	end
 	if (it.priv_aux & ARR_ITER_DONE) ~= 0 or not core.val_is_obj(it.aux_val) then
@@ -4405,6 +4428,9 @@ export function init_builtin_arr(vm: *core.VmState)
 		obj.obj_define_cstr(vm, unscop, "flatMap", core.VAL_TRUE, core.ATTR_WEC)
 		obj.obj_define_cstr(vm, unscop, "includes", core.VAL_TRUE, core.ATTR_WEC)
 		obj.obj_define_cstr(vm, unscop, "keys", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "toReversed", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "toSorted", core.VAL_TRUE, core.ATTR_WEC)
+		obj.obj_define_cstr(vm, unscop, "toSpliced", core.VAL_TRUE, core.ATTR_WEC)
 		obj.obj_define_cstr(vm, unscop, "values", core.VAL_TRUE, core.ATTR_WEC)
 		local sym_unscop = core.val_from_sym(vm.wks[core.WKS_UNSCOPABLES as u64])
 		obj.obj_define_data(vm, vm.arr_proto, sym_unscop, core.val_from_obj(unscop), core.ATTR_C)
@@ -4476,14 +4502,24 @@ export function init_builtin_arr(vm: *core.VmState)
 	_add_method(vm, wrap_proto, "next", NAT_ITER_WRAP_NEXT, 0)
 	_add_method(vm, wrap_proto, "return", NAT_ITER_WRAP_RETURN, 0)
 
-	local cache = _buf_obj_new(vm, 4)
+	local cache = 0 as *core.JsObject
+	if core.val_is_obj(vm.iter_proto.aux_val) then
+		cache = core.val_as_obj(vm.iter_proto.aux_val)
+	else
+		cache = _buf_obj_new(vm, core.INTR_CACHE_LEN)
+		if (cache as u64) ~= 0 then
+			for ci in 0 ..< (core.INTR_CACHE_LEN as u64) do
+				cache.elems[ci] = core.VAL_UNDEFINED
+			end
+			cache.elem_len = core.INTR_CACHE_LEN
+			vm.iter_proto.aux_val = core.val_from_obj(cache)
+		end
+	end
 	if (cache as u64) ~= 0 then
-		cache.elems[0] = core.val_from_obj(arr_iter_proto)
-		cache.elems[1] = core.val_from_obj(helper_proto)
-		cache.elems[2] = core.val_from_obj(wrap_proto)
-		cache.elems[3] = core.val_from_obj(iter_ctor)
-		cache.elem_len = 4
-		vm.iter_proto.aux_val = core.val_from_obj(cache)
+		cache.elems[core.INTR_ARR_ITER_PROTO] = core.val_from_obj(arr_iter_proto)
+		cache.elems[core.INTR_ITER_HELPER_PROTO] = core.val_from_obj(helper_proto)
+		cache.elems[core.INTR_ITER_WRAP_PROTO] = core.val_from_obj(wrap_proto)
+		cache.elems[core.INTR_ITER_CTOR] = core.val_from_obj(iter_ctor)
 	end
 
 	core.gc_root_restore(vm, mark)

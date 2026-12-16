@@ -199,6 +199,25 @@ export const PROTO_USES_ARGS:    u32 = 1024
 export const PROTO_NEEDS_ENV:    u32 = 2048
 export const PROTO_FAST_PARAMS:  u32 = 4096
 export const PROTO_JIT_SKIP:     u32 = 8192
+export const PROTO_NON_SIMPLE:   u32 = 16384
+
+// ---- Intrinsic Cache Slots (stored in vm.iter_proto.aux_val array) ----
+export const INTR_ARR_ITER_PROTO:       u64 = 0
+export const INTR_ITER_HELPER_PROTO:    u64 = 1
+export const INTR_ITER_WRAP_PROTO:      u64 = 2
+export const INTR_ITER_CTOR:            u64 = 3
+export const INTR_STR_ITER_PROTO:       u64 = 4
+export const INTR_MAP_ITER_PROTO:       u64 = 5
+export const INTR_SET_ITER_PROTO:       u64 = 6
+export const INTR_THROW_TYPE_ERROR:     u64 = 7
+export const INTR_ASYNC_FN_PROTO:       u64 = 8
+export const INTR_GEN_FN_PROTO:         u64 = 9
+export const INTR_ASYNC_GEN_FN_PROTO:   u64 = 10
+export const INTR_ASYNC_FN_CTOR:        u64 = 11
+export const INTR_GEN_FN_CTOR:          u64 = 12
+export const INTR_ASYNC_GEN_FN_CTOR:    u64 = 13
+export const INTR_OBJ_TO_STRING:        u64 = 14
+export const INTR_CACHE_LEN:            u32 = 16
 
 // ---- Env Kind Flags ----
 export const ENV_FLAG_NFE:       u32 = 1

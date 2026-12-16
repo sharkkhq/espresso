@@ -1213,7 +1213,7 @@ console.log(
   err.stack.includes("TypeError: kaboom"),
   err.stack.includes("innerFn"),
   err.stack.includes("outerFn"),
-  Object.getOwnPropertyDescriptor(err, "stack").enumerable
+  (Object.getOwnPropertyDescriptor(err, "stack") || Object.getOwnPropertyDescriptor(Error.prototype, "stack")).enumerable
 );
 console.log(
   Error.isError(err),
