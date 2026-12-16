@@ -1517,6 +1517,10 @@ function _arr_p_sort(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u
 	core.gc_root_push(vm, cmp_fn)
 	local len, lok = _get_length(vm, o)
 	if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+	if len <= 1 then
+		core.gc_root_restore(vm, mark)
+		return core.val_from_obj(o)
+	end
 
 	local bo = _buf_obj_new(vm, 16)
 	if (bo as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -3452,7 +3456,7 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, helper)
 	core.gc_root_push_obj(vm, st)
-	st.priv_aux = st.priv_aux | IH_FLAG_EXEC
+	st.priv_aux = st.priv_aux | IH_FLAG_EXEC | IH_FLAG_STARTED
 
 	local kind = st.priv_aux & 15
 	local underlying = st.elems[0]
@@ -4005,7 +4009,12 @@ function _iter_helper_return(vm: *core.VmState, this_val: u64): u64
 	if (st.priv_aux & IH_FLAG_DONE) ~= 0 then
 		return _iter_result(vm, core.VAL_UNDEFINED, true)
 	end
-	st.priv_aux = st.priv_aux | IH_FLAG_DONE
+	local was_started = (st.priv_aux & IH_FLAG_STARTED) ~= 0
+	if was_started then
+		st.priv_aux = st.priv_aux | IH_FLAG_EXEC
+	else
+		st.priv_aux = st.priv_aux | IH_FLAG_DONE
+	end
 	local kind = st.priv_aux & 15
 	if kind == IH_KIND_FLAT_MAP and st.elems[3] ~= core.VAL_UNDEFINED then
 		local inner = st.elems[3]
@@ -4013,6 +4022,7 @@ function _iter_helper_return(vm: *core.VmState, this_val: u64): u64
 		st.elems[4] = core.VAL_UNDEFINED
 		if not _iter_close(vm, inner, false) then
 			_iter_close(vm, st.elems[0], true)
+			st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
 			return core.VAL_EXCEPTION
 		end
 	end
@@ -4028,6 +4038,7 @@ function _iter_helper_return(vm: *core.VmState, this_val: u64): u64
 				return core.VAL_EXCEPTION
 			end
 		end
+		st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
 		return _iter_result(vm, core.VAL_UNDEFINED, true)
 	end
 	if kind == IH_KIND_ZIP or kind == IH_KIND_ZIP_KEYED then
@@ -4036,20 +4047,16 @@ function _iter_helper_return(vm: *core.VmState, this_val: u64): u64
 		if kind == IH_KIND_ZIP_KEYED then
 			stride = 4
 		end
-		local was_started = (st.priv_aux & IH_FLAG_STARTED) ~= 0
-		if was_started then
-			st.priv_aux = st.priv_aux | IH_FLAG_EXEC
-		end
 		local ok_c = _iter_close_all_buf(vm, st.elems, cnt, stride, 5, false)
-		if was_started then
-			st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
-		end
+		st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
 		if not ok_c then
 			return core.VAL_EXCEPTION
 		end
 		return _iter_result(vm, core.VAL_UNDEFINED, true)
 	end
-	if not _iter_close(vm, st.elems[0], false) then
+	local ok_close = _iter_close(vm, st.elems[0], false)
+	st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
+	if not ok_close then
 		return core.VAL_EXCEPTION
 	end
 	return _iter_result(vm, core.VAL_UNDEFINED, true)

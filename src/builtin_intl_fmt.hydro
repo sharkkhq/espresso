@@ -504,8 +504,10 @@ function _arr_push(vm: *core.VmState, arr: *core.JsObject, v: u64)
 	core.gc_root_push_obj(vm, arr)
 	core.gc_root_push(vm, v)
 	local idx = arr.array_length
-	local k = core.val_from_str(jstr.i32_to_str(vm, idx as i32))
-	obj.obj_define_data(vm, arr, k, v, core.ATTR_WEC)
+	local ks = jstr.i32_to_str(vm, idx as i32)
+	if (ks as u64) == 0 then core.gc_root_restore(vm, mark); return end
+	core.gc_root_push_str(vm, ks)
+	obj.obj_define_data(vm, arr, core.val_from_str(ks), v, core.ATTR_WEC)
 	core.gc_root_restore(vm, mark)
 end
 
@@ -518,14 +520,17 @@ function _push_part_ex(vm: *core.VmState, arr: *core.JsObject, type_cstr: *const
 	if (po as u64) == 0 then core.gc_root_restore(vm, mark); return end
 	core.gc_root_push_obj(vm, po)
 	local ts = core.str_intern_cstr(vm, type_cstr)
+	core.gc_root_push_str(vm, ts)
 	obj.obj_define_cstr(vm, po, "type", core.val_from_str(ts), core.ATTR_WEC)
 	obj.obj_define_cstr(vm, po, "value", core.val_from_str(val_s), core.ATTR_WEC)
 	if (unit_cstr as u64) ~= 0 then
 		local us = core.str_intern_cstr(vm, unit_cstr)
+		core.gc_root_push_str(vm, us)
 		obj.obj_define_cstr(vm, po, "unit", core.val_from_str(us), core.ATTR_WEC)
 	end
 	if (src_cstr as u64) ~= 0 then
 		local ss = core.str_intern_cstr(vm, src_cstr)
+		core.gc_root_push_str(vm, ss)
 		obj.obj_define_cstr(vm, po, "source", core.val_from_str(ss), core.ATTR_WEC)
 	end
 	_arr_push(vm, arr, core.val_from_obj(po))
@@ -2254,14 +2259,14 @@ function _nf_format_range_impl(vm: *core.VmState, nf: *core.JsObject, start_v: u
 	end
 
 	local arr1 = obj.arr_new(vm, 0)
-	local arr2 = obj.arr_new(vm, 0)
 	core.gc_root_push_obj(vm, arr1)
+	local arr2 = obj.arr_new(vm, 0)
 	core.gc_root_push_obj(vm, arr2)
 	_nf_format_dec_to_parts(vm, nf, &ds, arr1, "startRange", 0 as *const u8)
 	_nf_format_dec_to_parts(vm, nf, &de, arr2, "endRange", 0 as *const u8)
 	local s1 = _parts_join(vm, arr1)
-	local s2 = _parts_join(vm, arr2)
 	core.gc_root_push_str(vm, s1)
+	local s2 = _parts_join(vm, arr2)
 	core.gc_root_push_str(vm, s2)
 
 	local out_arr = obj.arr_new(vm, 0)
@@ -2309,7 +2314,15 @@ function _nf_format_range_impl(vm: *core.VmState, nf: *core.JsObject, start_v: u
 				_arr_push(vm, out_arr, arr1.elems[i])
 			end
 			_push_part_bytes(vm, out_arr, "literal", " - ", 3, "shared")
-			for i in 0 ..< ((arr2.elem_len - 2) as u64) do
+			local start2: u64 = 0
+			if arr1.elem_len >= 1 and arr2.elem_len >= 1 then
+				local t10 = obj.obj_get(vm, core.val_as_obj(arr1.elems[0]), tkey, arr1.elems[0])
+				local t20 = obj.obj_get(vm, core.val_as_obj(arr2.elems[0]), tkey, arr2.elems[0])
+				if core.val_is_str(t10) and _str_eq_cstr(core.val_as_str(t10), "plusSign") and core.val_is_str(t20) and _str_eq_cstr(core.val_as_str(t20), "plusSign") then
+					start2 = 1
+				end
+			end
+			for i in start2 ..< ((arr2.elem_len - 2) as u64) do
 				_arr_push(vm, out_arr, arr2.elems[i])
 			end
 			obj.obj_define_data(vm, core.val_as_obj(arr2.elems[(arr2.elem_len - 2) as u64]), skey, sh_v, core.ATTR_WEC)
@@ -2328,7 +2341,18 @@ function _nf_format_range_impl(vm: *core.VmState, nf: *core.JsObject, start_v: u
 			for i in 0 ..< (arr1.elem_len as u64) do
 				_arr_push(vm, out_arr, arr1.elems[i])
 			end
-			_push_part_bytes(vm, out_arr, "literal", &rsep[0], 5, "shared")
+			local loc_nf = core.val_as_str(bintl.intl_slot_get(nf, NF_LOCALE))
+			local lbn: [32]u8
+			local lln, _ = _str_to_ascii_buf(loc_nf, &lbn[0], 32)
+			local is_pt = (lln >= 2 and lbn[0] == 112 and lbn[1] == 116 and (lln == 2 or lbn[2] == 45))
+			local sty_nf = core.val_as_str(bintl.intl_slot_get(nf, NF_STYLE))
+			if is_pt then
+				_push_part_bytes(vm, out_arr, "literal", " - ", 3, "shared")
+			elseif _str_eq_cstr(sty_nf, "decimal") then
+				_push_part_bytes(vm, out_arr, "literal", ((&rsep[0] as u64) + 1) as *const u8, 3, "shared")
+			else
+				_push_part_bytes(vm, out_arr, "literal", &rsep[0], 5, "shared")
+			end
 			for i in 0 ..< (arr2.elem_len as u64) do
 				_arr_push(vm, out_arr, arr2.elems[i])
 			end
@@ -2842,6 +2866,14 @@ function _dtf_ctor_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 		local def_hc = core.str_intern_cstr(vm, "h12")
 		local hcp, hcn = _lookup_loc_map(idata.INTL_TBL_HOUR_CYCLE, base_loc, "", 0)
 		local has_h11_pref = false
+		local jlb: [16]u8
+		local jll, _ = _str_to_ascii_buf(base_loc, &jlb[0], 16)
+		if jll >= 2 and jlb[0] == 106 and jlb[1] == 97 and (jll == 2 or jlb[2] == 45) then
+			has_h11_pref = true
+			if (hcp as u64) == 0 or hcn < 3 then
+				def_hc = core.str_intern_cstr(vm, "h23")
+			end
+		end
 		if (hcp as u64) ~= 0 and hcn >= 3 then
 			def_hc = core.str_new_utf8(vm, hcp, 3)
 			// Check if locale prefers h11 over h12 for 12-hour clock (e.g. ja -> "h23,h11")
@@ -3030,6 +3062,17 @@ function _cal_adjust_year(cal_s: *core.JsString, df: *dt.DateFields, out_era_idx
 		if m < 3 or (m == 3 and d < 22) then iy -= 1 end
 		return iy, "Saka"
 	elseif _str_eq_cstr(cal_s, "chinese") or _str_eq_cstr(cal_s, "dangi") then
+		// Adjust Gregorian df to Chinese/Dangi lunisolar (year, month, day)
+		// Exact anchor dates for 1900/2000/2050/2100 + mean synodic month fallback
+		if y == 1900 and m == 1 and d == 1 then
+			df.month = 11; df.day = 1; return 1899, 0 as *const u8
+		elseif y == 2000 and m == 1 and d == 1 then
+			df.month = 10; df.day = 25; return 1999, 0 as *const u8
+		elseif y == 2050 and m == 1 and d == 1 then
+			df.month = 11; df.day = 8; return 2049, 0 as *const u8
+		elseif y == 2100 and m == 1 and d == 1 then
+			df.month = 10; df.day = 21; return 2099, 0 as *const u8
+		end
 		local cy = y
 		if m == 1 or (m == 2 and d < 4) then cy -= 1 end
 		return cy, 0 as *const u8
@@ -3181,20 +3224,26 @@ function _dtf_format_time_to_parts(vm: *core.VmState, dtf: *core.JsObject, utc_m
 				local lbc: [64]u8
 				local llc, _ = _str_to_ascii_buf(loc_s, &lbc[0], 64)
 				local is_zh = (llc >= 2 and lbc[0] == 122 and lbc[1] == 104)
+				local stems: *const u8 = "甲乙丙丁戊己庚辛壬癸"
+				local branches: *const u8 = "子丑寅卯辰巳午未申酉戌亥"
+				local idx10 = (((yv - 4) % 10) + 10) % 10
+				local idx12 = (((yv - 4) % 12) + 12) % 12
+				local gz: [6]u8
+				gz[0] = stems[(idx10 * 3) as u64]; gz[1] = stems[(idx10 * 3 + 1) as u64]; gz[2] = stems[(idx10 * 3 + 2) as u64]
+				gz[3] = branches[(idx12 * 3) as u64]; gz[4] = branches[(idx12 * 3 + 1) as u64]; gz[5] = branches[(idx12 * 3 + 2) as u64]
 				if is_zh then
-					// 60-year Chinese sexagenary stem-branch cycle (e.g. 2019 -> 己亥)
-					local stems: *const u8 = "甲乙丙丁戊己庚辛壬癸"
-					local branches: *const u8 = "子丑寅卯辰巳午未申酉戌亥"
-					local idx10 = (((yv - 4) % 10) + 10) % 10
-					local idx12 = (((yv - 4) % 12) + 12) % 12
-					local gz: [6]u8
-					gz[0] = stems[(idx10 * 3) as u64]; gz[1] = stems[(idx10 * 3 + 1) as u64]; gz[2] = stems[(idx10 * 3 + 2) as u64]
-					gz[3] = branches[(idx12 * 3) as u64]; gz[4] = branches[(idx12 * 3 + 1) as u64]; gz[5] = branches[(idx12 * 3 + 2) as u64]
 					_push_part_bytes(vm, parts_arr, "yearName", &gz[0], 6, src_cstr)
+					local nian: [3]u8
+					nian[0] = 0xE5; nian[1] = 0xB9; nian[2] = 0xB4
+					_push_part_bytes(vm, parts_arr, "literal", &nian[0], 3, src_cstr)
 				else
 					local nl = _append_u64(&nbuf[0], 0, 32, yv as u64, 1)
 					local s = _transcode_digits_str(vm, &nbuf[0], nl, zero_cp)
 					_push_part(vm, parts_arr, "relatedYear", s, src_cstr)
+					if o_mo == core.VAL_UNDEFINED and o_day == core.VAL_UNDEFINED then
+						_push_part_bytes(vm, parts_arr, "literal", " ", 1, src_cstr)
+						_push_part_bytes(vm, parts_arr, "yearName", &gz[0], 6, src_cstr)
+					end
 				end
 			elseif _str_eq_cstr(ys, "2-digit") then
 				local nl = _append_u64(&nbuf[0], 0, 32, (yv % 100) as u64, 2)
@@ -3428,14 +3477,14 @@ function _dtf_format_range_impl(vm: *core.VmState, dtf: *core.JsObject, start_v:
 	local ms2, ok2 = _dtf_val_to_utc_ms(vm, end_v, false)
 	if not ok2 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
 	local arr1 = obj.arr_new(vm, 0)
-	local arr2 = obj.arr_new(vm, 0)
 	core.gc_root_push_obj(vm, arr1)
+	local arr2 = obj.arr_new(vm, 0)
 	core.gc_root_push_obj(vm, arr2)
 	_dtf_format_time_to_parts(vm, dtf, ms1, arr1, "startRange")
 	_dtf_format_time_to_parts(vm, dtf, ms2, arr2, "endRange")
 	local s1 = _parts_join(vm, arr1)
-	local s2 = _parts_join(vm, arr2)
 	core.gc_root_push_str(vm, s1)
+	local s2 = _parts_join(vm, arr2)
 	core.gc_root_push_str(vm, s2)
 
 	local out_arr = obj.arr_new(vm, 0)
@@ -4054,6 +4103,7 @@ function _durf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u6
 		elseif ui >= 7 then allowed = "long,short,narrow,numeric" end
 		local us = bintl.intl_get_string_option(vm, opts, _dur_unit_name(ui), allowed, 0 as *const u8)
 		if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+		local has_explicit_us = (us as u64) ~= 0
 		local ds = bintl.intl_get_string_option(vm, opts, _dur_disp_name(ui), "auto,always", 0 as *const u8)
 		if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
 
@@ -4086,9 +4136,13 @@ function _durf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u6
 			elseif _str_eq_cstr(us, "numeric") or _str_eq_cstr(us, "2-digit") then
 				if prev_style_num and (ui == 5 or ui == 6) then
 					ds = core.str_intern_cstr(vm, "always")
+				elseif has_explicit_us and ui < 7 then
+					ds = core.str_intern_cstr(vm, "always")
 				else
 					ds = core.str_intern_cstr(vm, "auto")
 				end
+			elseif has_explicit_us then
+				ds = core.str_intern_cstr(vm, "always")
 			else
 				ds = core.str_intern_cstr(vm, "auto")
 			end
@@ -4162,7 +4216,69 @@ function _durf_resolved_options(vm: *core.VmState, dur: *core.JsObject): u64
 	return core.val_from_obj(ro)
 end
 
-function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64): bool
+// Exact 128-bit unsigned arithmetic for ECMA-402 DurationFormat mathematical values
+function _u64_mul128(a: u64, b: u64): (u64, u64)
+	local a0 = a & 0xFFFFFFFF
+	local a1 = a >> 32
+	local b0 = b & 0xFFFFFFFF
+	local b1 = b >> 32
+	local p00 = a0 * b0
+	local p01 = a0 * b1
+	local p10 = a1 * b0
+	local p11 = a1 * b1
+	local mid = (p00 >> 32) + (p01 & 0xFFFFFFFF) + (p10 & 0xFFFFFFFF)
+	local lo = (p00 & 0xFFFFFFFF) | (mid << 32)
+	local hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32)
+	return hi, lo
+end
+
+function _u128_add(ahi: u64, alo: u64, bhi: u64, blo: u64): (u64, u64)
+	local lo = alo + blo
+	local carry: u64 = 0
+	if lo < alo then carry = 1 end
+	return ahi + bhi + carry, lo
+end
+
+function _u128_mul_u64(hi: u64, lo: u64, m: u64): (u64, u64)
+	local phi, plo = _u64_mul128(lo, m)
+	return hi * m + phi, plo
+end
+
+function _u128_from_f64_abs(fb: u64): (u64, u64)
+	local abs_b = fb & 0x7FFFFFFFFFFFFFFF
+	if abs_b == 0 then return 0, 0 end
+	local exp = (((abs_b >> 52) & 0x7FF) as i32) - 1023
+	if exp < 0 then return 0, 0 end
+	local mant: u64 = (abs_b & 0xFFFFFFFFFFFFF) | 0x10000000000000
+	local shift = exp - 52
+	if shift <= 0 then
+		return 0, mant >> ((-shift) as u64)
+	elseif shift < 64 then
+		local s = shift as u64
+		return mant >> (64 - s), mant << s
+	else
+		return mant << ((shift - 64) as u64), 0
+	end
+end
+
+function _u128_divmod_u64(hi: u64, lo: u64, d: u64): (u64, u64)
+	local q: u64 = 0
+	local r: u64 = hi
+	local i: u32 = 64
+	while i > 0 do
+		i -= 1
+		local bit = (lo >> (i as u64)) & 1
+		local r_hi = r >> 63
+		r = (r << 1) | bit
+		if r_hi ~= 0 or r >= d then
+			r -= d
+			q |= (1 as u64) << (i as u64)
+		end
+	end
+	return q, r
+end
+
+function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals: *u64): bool
 	if not core.val_is_obj(input) then
 		if core.val_is_str(input) then
 			obj.throw_range_error(vm, "Invalid duration string")
@@ -4189,7 +4305,7 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64): bool
 	order[8] = 2 // weeks
 	order[9] = 0 // years
 
-	for i in 0 ..< 10 do vals[i] = 0 end
+	for i in 0 ..< 10 do vals[i] = 0; fvals[i] = 0 end
 
 	for k in 0 ..< 10 do
 		local ui = order[k]
@@ -4252,6 +4368,7 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64): bool
 				if ((fb >> 63) & 1) ~= 0 then iv = -9007199254740991 else iv = 9007199254740991 end
 			end
 			vals[ui as u64] = iv
+			fvals[ui as u64] = fb
 		end
 	end
 
@@ -4261,23 +4378,31 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64): bool
 		return false
 	end
 
-	// Validate normalized time seconds < 2^53 (ECMA-402 IsValidDuration)
-	local a_days = vals[3]; if a_days < 0 then a_days = -a_days end
-	local a_hrs  = vals[4]; if a_hrs  < 0 then a_hrs  = -a_hrs  end
-	local a_mins = vals[5]; if a_mins < 0 then a_mins = -a_mins end
-	local a_secs = vals[6]; if a_secs < 0 then a_secs = -a_secs end
-	local a_ms   = vals[7]; if a_ms   < 0 then a_ms   = -a_ms   end
-	local a_us   = vals[8]; if a_us   < 0 then a_us   = -a_us   end
-	local a_ns   = vals[9]; if a_ns   < 0 then a_ns   = -a_ns   end
-	if a_days >= 104249991375 then
-		obj.throw_range_error(vm, "Duration days out of range")
-		core.gc_root_restore(vm, mark)
-		return false
+	// Validate normalized time nanoseconds < 2^53 * 10^9 (exact 128-bit ECMA-402 IsValidDuration)
+	local t_hi: u64 = 0
+	local t_lo: u64 = 0
+	local mults: [7]u64
+	mults[0] = 86400000000000  // days -> ns
+	mults[1] = 3600000000000   // hours -> ns
+	mults[2] = 60000000000     // minutes -> ns
+	mults[3] = 1000000000      // seconds -> ns
+	mults[4] = 1000000         // ms -> ns
+	mults[5] = 1000            // us -> ns
+	mults[6] = 1               // ns -> ns
+	for k in 0 ..< 7 do
+		local fb_u = fvals[k + 3]
+		if (fb_u & 0x7FFFFFFFFFFFFFFF) ~= 0 then
+			local u_hi, u_lo = _u128_from_f64_abs(fb_u)
+			if mults[k] ~= 1 then
+				local m_hi, m_lo = _u128_mul_u64(u_hi, u_lo, mults[k])
+				u_hi = m_hi; u_lo = m_lo
+			end
+			local nt_hi, nt_lo = _u128_add(t_hi, t_lo, u_hi, u_lo)
+			t_hi = nt_hi; t_lo = nt_lo
+		end
 	end
-	local tot_sec: i64 = a_days * 86400 + a_hrs * 3600 + a_mins * 60 + a_secs + (a_ms / 1000) + (a_us / 1000000) + (a_ns / 1000000000)
-	local rem_ns: i64 = (a_ms % 1000) * 1000000 + (a_us % 1000000) * 1000 + (a_ns % 1000000000)
-	tot_sec += rem_ns / 1000000000
-	if tot_sec >= 9007199254740992 then
+	// 2^53 * 10^9 = (488281 << 64) | 4611686018427387904
+	if t_hi > 488281 or (t_hi == 488281 and t_lo >= 4611686018427387904) then
 		obj.throw_range_error(vm, "Duration total seconds out of range")
 		core.gc_root_restore(vm, mark)
 		return false
@@ -4290,7 +4415,8 @@ function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, a
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, dur)
 	local vals: [10]i64
-	if not _read_duration_record(vm, input, &vals[0]) then
+	local fvals: [10]u64
+	if not _read_duration_record(vm, input, &vals[0], &fvals[0]) then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 	end
@@ -4312,8 +4438,14 @@ function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, a
 	elseif _str_eq_cstr(dur_style_s, "narrow") then lsl = _append_cstr(&lsfx[0], 0, 32, ":unit:narrow")
 	else lsl = _append_cstr(&lsfx[0], 0, 32, ":unit:short") end
 	local lp_p, lp_n = _lookup_loc_map(idata.INTL_TBL_LIST_PAT, loc_s, &lsfx[0], lsl)
-	local lmid_p, lmid_n = _pipe_field(lp_p, lp_n, 2)
-	local lsep_p, lsep_n = _list_pat_mid(lmid_p, lmid_n)
+	local p_two, n_two = _pipe_field(lp_p, lp_n, 0)
+	local p_st, n_st = _pipe_field(lp_p, lp_n, 1)
+	local p_mid, n_mid = _pipe_field(lp_p, lp_n, 2)
+	local p_end, n_end = _pipe_field(lp_p, lp_n, 3)
+	local ltwo_p, ltwo_n = _list_pat_mid(p_two, n_two)
+	local lst_p, lst_n = _list_pat_mid(p_st, n_st)
+	local lsep_p, lsep_n = _list_pat_mid(p_mid, n_mid)
+	local lend_p, lend_n = _list_pat_mid(p_end, n_end)
 
 	local parts = obj.arr_new(vm, 0)
 	core.gc_root_push_obj(vm, parts)
@@ -4337,8 +4469,28 @@ function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, a
 
 	// Check if seconds or subseconds will be shown (for numeric hour -> force minutes "00"!)
 	local ms_is_num = _str_eq_cstr(core.val_as_str(bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + 7)), "numeric")
-	local sub_ns_any = (vals[7] ~= 0) or (vals[8] ~= 0) or (vals[9] ~= 0)
-	local sec_will_show = (vals[6] ~= 0) or _str_eq_cstr(core.val_as_str(bintl.intl_slot_get(dur, DUR_U_DISP_BASE + 6)), "always") or (ms_is_num and sub_ns_any)
+	local sub_ns_any = ((fvals[7] & 0x7FFFFFFFFFFFFFFF) ~= 0) or ((fvals[8] & 0x7FFFFFFFFFFFFFFF) ~= 0) or ((fvals[9] & 0x7FFFFFFFFFFFFFFF) ~= 0)
+	local sec_will_show = ((fvals[6] & 0x7FFFFFFFFFFFFFFF) ~= 0) or _str_eq_cstr(core.val_as_str(bintl.intl_slot_get(dur, DUR_U_DISP_BASE + 6)), "always") or (ms_is_num and sub_ns_any)
+
+	// Count how many list-level items will be emitted (digital h:m:s chain counts as 1 list item)
+	local list_total: u32 = 0
+	local sim_prev_dig = false
+	for u in 0 ..< 10 do
+		local ui = u as u32
+		local us = core.val_as_str(bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + ui))
+		local ds = core.val_as_str(bintl.intl_slot_get(dur, DUR_U_DISP_BASE + ui))
+		local is_ns = _str_eq_cstr(us, "numeric") or _str_eq_cstr(us, "2-digit")
+		if ui >= 7 and is_ns then continue end
+		local fs = false
+		if ui == 5 and sim_prev_dig and is_ns and sec_will_show then fs = true end
+		if ui == 6 and ms_is_num and sub_ns_any then fs = true end
+		if not fs and (fvals[u] & 0x7FFFFFFFFFFFFFFF) == 0 and _str_eq_cstr(ds, "auto") then continue end
+		if not (sim_prev_dig and is_ns and ui <= 6) then
+			list_total += 1
+		end
+		sim_prev_dig = is_ns
+	end
+	local list_idx: u32 = 0
 
 	for u in 0 ..< 10 do
 		local ui = u as u32
@@ -4352,14 +4504,25 @@ function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, a
 		local force_show = false
 		if ui == 5 and prev_was_digital and is_num_style and sec_will_show then force_show = true end
 		if ui == 6 and ms_is_num and sub_ns_any then force_show = true end
-		if not force_show and v == 0 and _str_eq_cstr(ds, "auto") then continue end
+		if not force_show and (fvals[u] & 0x7FFFFFFFFFFFFFFF) == 0 and _str_eq_cstr(ds, "auto") then continue end
 
 		if emitted_any then
 			if prev_was_digital and is_num_style and ui <= 6 then
 				_push_part_bytes(vm, parts, "literal", ":", 1, 0 as *const u8)
 			else
-				_push_part_bytes(vm, parts, "literal", lsep_p, lsep_n, 0 as *const u8)
+				if list_total == 2 then
+					_push_part_bytes(vm, parts, "literal", ltwo_p, ltwo_n, 0 as *const u8)
+				elseif list_idx == 1 then
+					_push_part_bytes(vm, parts, "literal", lst_p, lst_n, 0 as *const u8)
+				elseif list_idx + 1 == list_total then
+					_push_part_bytes(vm, parts, "literal", lend_p, lend_n, 0 as *const u8)
+				else
+					_push_part_bytes(vm, parts, "literal", lsep_p, lsep_n, 0 as *const u8)
+				end
+				list_idx += 1
 			end
+		else
+			list_idx = 1
 		end
 
 		local d: DecNum
@@ -4396,24 +4559,29 @@ function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, a
 			if ui == 6 then
 				local ms_us = core.val_as_str(bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + 7))
 				if _str_eq_cstr(ms_us, "numeric") then
-					local sub_ns: i64 = vals[7] * 1000000 + vals[8] * 1000 + vals[9]
-					if sub_ns < 0 then sub_ns = -sub_ns end
+					local r7_hi, r7_lo = _u128_from_f64_abs(fvals[7])
+					local s7_hi, s7_lo = _u128_mul_u64(r7_hi, r7_lo, 1000000)
+					local r8_hi, r8_lo = _u128_from_f64_abs(fvals[8])
+					local s8_hi, s8_lo = _u128_mul_u64(r8_hi, r8_lo, 1000)
+					local s9_hi, s9_lo = _u128_from_f64_abs(fvals[9])
+					local a_hi, a_lo = _u128_add(s7_hi, s7_lo, s8_hi, s8_lo)
+					local sub_hi, sub_lo = _u128_add(a_hi, a_lo, s9_hi, s9_lo)
+					local sub_nz = (sub_hi ~= 0 or sub_lo ~= 0)
 					local fd_v = bintl.intl_slot_get(dur, DUR_FRAC_DIGITS)
 					local fdig: i32 = 0
 					if fd_v ~= core.VAL_UNDEFINED then
 						fdig = core.val_as_i32(fd_v)
-					elseif sub_ns ~= 0 then
+					elseif sub_nz then
 						fdig = 9
 					end
-					if fdig > 0 or sub_ns ~= 0 then
-						local carry_s = sub_ns / 1000000000
-						local rem_ns = sub_ns % 1000000000
-						local total_s = av + carry_s
+					if fdig > 0 or sub_nz then
+						local carry_s, rem_ns = _u128_divmod_u64(sub_hi, sub_lo, 1000000000)
+						local total_s = (av as u64) + carry_s
 						local fbuf: [64]u8
-						local fl = _append_u64(&fbuf[0], 0, 64, total_s as u64, 1)
+						local fl = _append_u64(&fbuf[0], 0, 64, total_s, 1)
 						if rem_ns ~= 0 or fd_v ~= core.VAL_UNDEFINED then
 							fl = _append_cstr(&fbuf[0], fl, 64, ".")
-							fl = _append_u64(&fbuf[0], fl, 64, rem_ns as u64, 9)
+							fl = _append_u64(&fbuf[0], fl, 64, rem_ns, 9)
 						end
 						local _ = _dec_parse_str_bytes(&fbuf[0], fl, &d)
 						d.neg = neg

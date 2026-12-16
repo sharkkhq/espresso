@@ -1362,10 +1362,16 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			cargs[0] = item
 			cargs[1] = core.val_from_i64(idx)
 			local gk_raw = core.vm_call(vm, cb, core.VAL_UNDEFINED, &cargs[0], 2)
-			if gk_raw == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if gk_raw == core.VAL_EXCEPTION then
+				_iter_close_abrupt_core(vm, iter)
+				core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+			end
 			core.gc_root_push(vm, gk_raw)
 			local gk = obj.val_to_prop_key(vm, gk_raw)
-			if gk == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if gk == core.VAL_EXCEPTION then
+				_iter_close_abrupt_core(vm, iter)
+				core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+			end
 			core.gc_root_push(vm, gk)
 			local existing = obj.obj_get(vm, res, gk, core.val_from_obj(res))
 			local grp = 0 as *core.JsObject

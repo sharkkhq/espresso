@@ -797,6 +797,8 @@ export const MOD_ERRORED:    u32 = 5
 export const MOD_TYPE_JS:    u32 = 0
 export const MOD_TYPE_JSON:  u32 = 1
 export const MOD_TYPE_BAD:   u32 = 2
+export const MOD_TYPE_TEXT:  u32 = 3
+export const MOD_TYPE_BYTES: u32 = 4
 
 export struct ModLocalExp
 	exp_name: *JsString

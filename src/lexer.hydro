@@ -128,6 +128,7 @@ export const TOK_AND_ASSIGN:       u32 = 113 // &&=
 export const TOK_OR_ASSIGN:        u32 = 114 // ||=
 export const TOK_NULLISH_ASSIGN:   u32 = 115 // ??=
 export const TOK_ARROW:            u32 = 116 // =>
+export const TOK_AT:               u32 = 117 // @
 
 // Token Flags
 export const TOK_FLAG_LEGACY_OCTAL:  u32 = 1
@@ -1837,6 +1838,7 @@ export function lexer_next(lex: *Lexer, tok: *Token, allow_regexp: bool)
 	if c == 44 then lex.pos += 1 tok.kind = TOK_COMMA tok.end_pos = lex.pos as u32 return end
 	if c == 58 then lex.pos += 1 tok.kind = TOK_COLON tok.end_pos = lex.pos as u32 return end
 	if c == 126 then lex.pos += 1 tok.kind = TOK_TILDE tok.end_pos = lex.pos as u32 return end
+	if c == 64 then lex.pos += 1 tok.kind = TOK_AT tok.end_pos = lex.pos as u32 return end
 
 	// '.' | '...' | '.5'
 	if c == 46 then

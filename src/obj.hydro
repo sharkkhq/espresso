@@ -2145,6 +2145,40 @@ export function obj_get(vm: *core.VmState, obj: *core.JsObject, key: u64, receiv
 			end
 			return desc.val
 		end
+		// Legacy non-strict ordinary Function .caller (preserves %ThrowTypeError% on Function.prototype!)
+		if cur.gc.aux == core.CLS_FUNCTION and core.val_is_str(key) and core.str_eq_ascii(core.val_as_str(key), "caller", 6) then
+			local fd = cur.aux_ptr as *core.JsFuncData
+			if (fd as u64) ~= 0 and (fd.proto as u64) ~= 0 and fd.native_id == 0 and (fd.bound_fn as u64) == 0 then
+				local pf = fd.proto.flags
+				if (pf & (core.PROTO_STRICT | core.PROTO_ARROW | core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR)) == 0 then
+					local fi = vm.frame_top
+					while fi > 0 do
+						fi -= 1
+						if vm.frames[fi as u64].func == cur then
+							if fi == 0 then
+								return core.VAL_NULL
+							end
+							local cfn = vm.frames[(fi - 1) as u64].func
+							if (cfn as u64) == 0 or cfn.gc.aux ~= core.CLS_FUNCTION then
+								return core.VAL_NULL
+							end
+							local cfd = cfn.aux_ptr as *core.JsFuncData
+							if (cfd as u64) == 0 or (cfd.proto as u64) == 0 or cfd.native_id ~= 0 or (cfd.bound_fn as u64) ~= 0 then
+								return core.VAL_NULL
+							end
+							if cfd.realm ~= fd.realm then
+								return core.VAL_NULL
+							end
+							if (cfd.proto.flags & (core.PROTO_STRICT | core.PROTO_GENERATOR | core.PROTO_ASYNC)) ~= 0 then
+								return core.VAL_NULL
+							end
+							return core.val_from_obj(cfn)
+						end
+					end
+					return core.VAL_NULL
+				end
+			end
+		end
 		cur = cur.proto
 	end
 	return core.VAL_UNDEFINED

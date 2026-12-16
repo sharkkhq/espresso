@@ -344,6 +344,10 @@ function _opcode_len(op: u8): u32
 	if op == 163 then return 2 end         // 163: SUPER_SET_WITH_BASE (u8)
 	if op == 164 then return 1 end         // 164: DISP_NEW
 	if op <= 166 then return 2 end         // 165..166: DISP_ADD (u8), DISP_DISPOSE (u8)
+	if op == 167 then return 5 end         // 167: TAIL_CALL (u32)
+	if op == 168 then return 1 end         // 168: TAIL_CALL_SPREAD
+	if op == 169 then return 7 end         // 169: TAIL_DIRECT_EVAL (u32, u16)
+	if op == 170 then return 3 end         // 170: TAIL_DIRECT_EVAL_SPREAD (u16)
 	return 0
 end
 

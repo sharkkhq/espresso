@@ -1187,6 +1187,59 @@ function _is_member_terminator(kind: u32): bool
 	return is_t
 end
 
+// TC39 Decorators: DecoratorList -> (@ DecoratorMemberExpr [Arguments] | @ ( Expression ))+
+function _parse_decorator_list(p: *Parser)
+	while p.cur.kind == lex.TOK_AT and p.arena.err == 0 do
+		_next(p, true) // consume '@'
+		if p.cur.kind == lex.TOK_LPAREN then
+			_next(p, true)
+			local old_in = p.allow_in
+			p.allow_in = 1
+			local _ = _parse_expr(p)
+			p.allow_in = old_in
+			_expect(p, lex.TOK_RPAREN, true)
+		elseif _is_binding_ident(p) then
+			_next(p, false)
+			while p.cur.kind == lex.TOK_DOT and p.arena.err == 0 do
+				_next(p, false)
+				if lex.tok_is_ident_name(p.cur.kind) then
+					_next(p, false)
+				elseif p.cur.kind == lex.TOK_PRIVATE_IDENT then
+					if p.in_class == 0 then
+						_err(p, "Private identifier in decorator outside class")
+						return
+					end
+					_next(p, false)
+				else
+					_err(p, "Expected property name in decorator member expression")
+					return
+				end
+			end
+			if p.cur.kind == lex.TOK_LPAREN then
+				_next(p, true)
+				local old_in = p.allow_in
+				p.allow_in = 1
+				while p.cur.kind ~= lex.TOK_RPAREN and p.cur.kind ~= lex.TOK_EOF and p.arena.err == 0 do
+					if p.cur.kind == lex.TOK_ELLIPSIS then
+						_next(p, true)
+					end
+					local _ = _parse_assign(p)
+					if p.cur.kind == lex.TOK_COMMA then
+						_next(p, true)
+					else
+						break
+					end
+				end
+				p.allow_in = old_in
+				_expect(p, lex.TOK_RPAREN, true)
+			end
+		else
+			_err(p, "Invalid decorator expression")
+			return
+		end
+	end
+end
+
 function _parse_class(p: *Parser, kind: u32, allow_anon: bool): u32
 	local line = p.cur.line
 	local src_start = p.cur.start
@@ -1225,6 +1278,16 @@ function _parse_class(p: *Parser, kind: u32, allow_anon: bool): u32
 		if p.cur.kind == lex.TOK_SEMI then
 			_next(p, true)
 		else
+			local has_deco = false
+			if p.cur.kind == lex.TOK_AT then
+				has_deco = true
+				_parse_decorator_list(p)
+				if p.arena.err ~= 0 then break end
+				if p.cur.kind == lex.TOK_SEMI or p.cur.kind == lex.TOK_RBRACE then
+					_err(p, "Invalid decorator target in class body")
+					break
+				end
+			end
 			local mline = p.cur.line
 			local mflags: u32 = 0
 			local mop: u32 = CM_METHOD
@@ -1237,6 +1300,10 @@ function _parse_class(p: *Parser, kind: u32, allow_anon: bool): u32
 				_save(p, &mk)
 				_next(p, true)
 				if p.cur.kind == lex.TOK_LBRACE then
+					if has_deco then
+						_err(p, "Decorators cannot be applied to class static blocks")
+						break
+					end
 					// ES2022 static initialization block
 					local bid = _parse_func_body(p, 0, 0, 0, true)
 					local mid = _alloc_node(p, AST_CLASS_MEMBER, mline)
@@ -1799,7 +1866,11 @@ function _parse_primary_inner(p: *Parser): u32
 		return _parse_function(p, AST_FUNC_EXPR, 0, true)
 	end
 
-	if k == lex.TOK_KW_CLASS then
+	if k == lex.TOK_KW_CLASS or k == lex.TOK_AT then
+		if k == lex.TOK_AT then
+			_parse_decorator_list(p)
+			if p.arena.err ~= 0 then return 0 end
+		end
 		return _parse_class(p, AST_CLASS_EXPR, true)
 	end
 
@@ -2945,6 +3016,14 @@ function _parse_import_attributes(p: *Parser): u32
 							if mtype == core.MOD_TYPE_JS then
 								mtype = core.MOD_TYPE_JSON
 							end
+						elseif core.str_eq_ascii(vstr, "text", 4) then
+							if mtype == core.MOD_TYPE_JS then
+								mtype = core.MOD_TYPE_TEXT
+							end
+						elseif core.str_eq_ascii(vstr, "bytes", 5) then
+							if mtype == core.MOD_TYPE_JS then
+								mtype = core.MOD_TYPE_BYTES
+							end
 						else
 							mtype = core.MOD_TYPE_BAD
 						end
@@ -3101,7 +3180,11 @@ function _parse_export_decl(p: *Parser): u32
 		local decl_id: u32 = 0
 		if p.cur.kind == lex.TOK_KW_FUNCTION then
 			decl_id = _parse_function(p, AST_FUNC_DECL, 0, true)
-		elseif p.cur.kind == lex.TOK_KW_CLASS then
+		elseif p.cur.kind == lex.TOK_KW_CLASS or p.cur.kind == lex.TOK_AT then
+			if p.cur.kind == lex.TOK_AT then
+				_parse_decorator_list(p)
+				if p.arena.err ~= 0 then return 0 end
+			end
 			decl_id = _parse_class(p, AST_CLASS_DECL, true)
 		elseif _is_ctx_kw(p, "async", 5) then
 			local mk: ParserMark
@@ -3283,7 +3366,14 @@ function _parse_stmt_or_decl_inner(p: *Parser): u32
 	if k == lex.TOK_KW_FUNCTION then
 		return _parse_function(p, AST_FUNC_DECL, 0, false)
 	end
-	if k == lex.TOK_KW_CLASS then
+	if k == lex.TOK_KW_CLASS or k == lex.TOK_AT then
+		if k == lex.TOK_AT then
+			_parse_decorator_list(p)
+			if p.arena.err ~= 0 then return 0 end
+			if p.cur.kind == lex.TOK_KW_EXPORT and p.is_module ~= 0 then
+				return _parse_export_decl(p)
+			end
+		end
 		return _parse_class(p, AST_CLASS_DECL, false)
 	end
 	if k == lex.TOK_KW_IF then

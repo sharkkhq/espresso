@@ -66,6 +66,7 @@ const ROP_CLASS_NW_UCI: u8 = 39 // \W with /u and local /i flag
 const ROP_WORD_BOUND_UCI: u8 = 40  // \b with /u and local /i flag
 const ROP_NWORD_BOUND_UCI: u8 = 41 // \B with /u and local /i flag
 const ROP_VCLASS:      u8 = 42  // u32 cclass_idx (/v class with strings or empty)
+const ROP_EOL_Z:       u8 = 43  // '\Z' (end of input or before single trailing LineTerminator / CRLF)
 
 export struct CharRange
 	lo: u32
@@ -1009,6 +1010,12 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 			return 3, ROP_NWORD_BOUND_UCI as u32
 		end
 		return 3, ROP_NWORD_BOUND as u32
+	elseif c == 0x41 and is_u and not in_class then // \A
+		return 3, ROP_BOL as u32
+	elseif c == 0x7A and is_u and not in_class then // \z
+		return 3, ROP_EOL as u32
+	elseif c == 0x5A and is_u and not in_class then // \Z
+		return 3, ROP_EOL_Z as u32
 	elseif c == 0x6E then return 0, 0x0A
 	elseif c == 0x72 then return 0, 0x0D
 	elseif c == 0x74 then return 0, 0x09
@@ -3731,6 +3738,17 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			if spos == input.len then
 				// ok
 			elseif _is_line_term(core.str_code_unit(input, spos)) then
+				// ok
+			else
+				fail = true
+			end
+		elseif op == ROP_EOL_Z then
+			pc += 1
+			if spos == input.len then
+				// ok
+			elseif spos + 1 == input.len and _is_line_term(core.str_code_unit(input, spos)) then
+				// ok
+			elseif spos + 2 == input.len and core.str_code_unit(input, spos) == 0x0D and core.str_code_unit(input, spos + 1) == 0x0A then
 				// ok
 			else
 				fail = true

@@ -1137,8 +1137,18 @@ def build_num_and_curr_tables(currencies: list[str]):
         latn = ne.get("latn") if isinstance(ne, dict) else None
         if not isinstance(latn, dict):
             latn = {}
-        syms = latn.get("symbols") or {}
-        pats = latn.get("patterns") or {}
+        syms = dict(latn.get("symbols") or {})
+        pats = dict(latn.get("patterns") or {})
+        if "-" in loc:
+            p_ne = load_loc_res(None, loc.split("-")[0], "NumberElements") or {}
+            p_latn = p_ne.get("latn") if isinstance(p_ne, dict) else None
+            if isinstance(p_latn, dict):
+                for pk, pv in (p_latn.get("symbols") or {}).items():
+                    if pk not in syms:
+                        syms[pk] = pv
+                for pk, pv in (p_latn.get("patterns") or {}).items():
+                    if pk not in pats:
+                        pats[pk] = pv
         dec = syms.get("decimal", ".")
         grp = syms.get("group", ",")
         minus = syms.get("minusSign", "-")
