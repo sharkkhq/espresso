@@ -295,6 +295,7 @@ struct CompState
 	pad_ev1:          u16
 	la:               *LocalAnalysis
 	inferred_name:    *core.JsString
+	meta_obj:         *core.JsObject
 end
 
 const EVAL_CTX_IN_PARAM:         u16 = 2
@@ -1957,6 +1958,7 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 	sub.is_module = 0
 	sub.with_depth = cs.with_depth
 	sub.in_class = cs.in_class
+	sub.meta_obj = cs.meta_obj
 	sub.ctor_init_mode = ctor_init_mode
 	if nd.kind == par.AST_ARROW_FN and cs.ctor_init_mode == 2 then
 		sub.ctor_init_mode = 2
@@ -2270,6 +2272,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 			sub.arena = cs.arena
 			sub.proto = cproto
 			sub.strict = 1
+			sub.meta_obj = cs.meta_obj
 			if has_super ~= 0 then
 				cproto.flags |= core.PROTO_DERIVED_CTOR | core.PROTO_NEEDS_ENV
 				_emit_u8(&sub, OP_GET_REST_PARAMS)
@@ -2445,6 +2448,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 			fsub.arena = cs.arena
 			fsub.proto = fproto
 			fsub.strict = 1
+			fsub.meta_obj = cs.meta_obj
 			fsub.eval_ctx_flags = EVAL_CTX_ALLOW_NEW_TARGET | EVAL_CTX_ALLOW_SUPER_PROP | EVAL_CTX_IN_FIELD_INIT
 			// First: install shared instance private methods/accessors (brands) before field initializers
 			for i in 0 ..< (nd.c as u64) do
@@ -2532,6 +2536,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 				sub.arena = cs.arena
 				sub.proto = blk_proto
 				sub.strict = 1
+				sub.meta_obj = cs.meta_obj
 				sub.eval_ctx_flags = EVAL_CTX_ALLOW_NEW_TARGET | EVAL_CTX_ALLOW_SUPER_PROP | EVAL_CTX_IN_FIELD_INIT
 				_hoist_vars_in_stmt(&sub, mnd.b)
 				_compile_stmt(&sub, mnd.b)
@@ -2572,6 +2577,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 				sub.arena = cs.arena
 				sub.proto = sf_proto
 				sub.strict = 1
+				sub.meta_obj = cs.meta_obj
 				sub.eval_ctx_flags = EVAL_CTX_ALLOW_NEW_TARGET | EVAL_CTX_ALLOW_SUPER_PROP | EVAL_CTX_IN_FIELD_INIT
 				_emit_u8(&sub, OP_THIS)
 				if is_priv then
@@ -2879,8 +2885,12 @@ function _compile_expr(cs: *CompState, id: u32)
 	elseif k == par.AST_META_PROP then
 		if nd.op == par.META_NEW_TARGET then
 			_emit_u8(cs, OP_NEW_TARGET)
+		elseif (cs.meta_obj as u64) ~= 0 then
+			local mc = _add_const(cs, core.val_from_obj(cs.meta_obj))
+			_emit_u8(cs, OP_CONST)
+			_emit_u32(cs, mc)
 		else
-			_emit_u8(cs, OP_NEW_OBJ) // import.meta
+			_emit_u8(cs, OP_NEW_OBJ) // fallback
 		end
 	elseif k == par.AST_ARRAY_EXPR then
 		_emit_u8(cs, OP_NEW_ARR)
@@ -4825,9 +4835,156 @@ function _ast_has_top_level_await(arena: *par.AstArena, id: u32): bool
 	return false
 end
 
+struct _ModDeclNames
+	names: **core.JsString
+	len:   u32
+	cap:   u32
+end
+
+function _mdn_has(dn: *_ModDeclNames, s: *core.JsString): bool
+	for i in 0 ..< (dn.len as u64) do
+		local cur = dn.names[i]
+		if cur == s or core.str_eq(cur, s) then return true end
+	end
+	return false
+end
+
+function _mdn_push(vm: *core.VmState, dn: *_ModDeclNames, s: *core.JsString): bool
+	if (s as u64) == 0 then return true end
+	if dn.len >= dn.cap then
+		local ncap: u32 = 16
+		if dn.cap > 0 then ncap = dn.cap * 2 end
+		local np = core.raw_realloc(vm, dn.names as *u8, (dn.cap as u64) * 8, (ncap as u64) * 8) as **core.JsString
+		if (np as u64) == 0 then return false end
+		dn.names = np
+		dn.cap = ncap
+	end
+	dn.names[dn.len as u64] = s
+	dn.len += 1
+	return true
+end
+
+function _mdn_collect_pat(vm: *core.VmState, arena: *par.AstArena, pat_id: u32, dn: *_ModDeclNames, reject_dup: bool): bool
+	if pat_id == 0 then return true end
+	local nd = par.ast_node(arena, pat_id)
+	local k = nd.kind
+	if k == par.AST_IDENT then
+		if reject_dup and _mdn_has(dn, nd.str_val) then return false end
+		return _mdn_push(vm, dn, nd.str_val)
+	elseif k == par.AST_ASSIGN_PAT or k == par.AST_REST_ELEM then
+		return _mdn_collect_pat(vm, arena, nd.a, dn, reject_dup)
+	elseif k == par.AST_ARRAY_PAT or k == par.AST_OBJ_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			local eid = par.ast_item(arena, nd.a + (i as u32))
+			if eid ~= 0 then
+				local end_nd = par.ast_node(arena, eid)
+				local sub_id = eid
+				if end_nd.kind == par.AST_PROP then sub_id = end_nd.b end
+				if not _mdn_collect_pat(vm, arena, sub_id, dn, reject_dup) then return false end
+			end
+		end
+	end
+	return true
+end
+
+function _mdn_check_vars_in_stmt(arena: *par.AstArena, stmt_id: u32, lex_dn: *_ModDeclNames): bool
+	if stmt_id == 0 then return true end
+	local nd = par.ast_node(arena, stmt_id)
+	local k = nd.kind
+	if k == par.AST_VAR_DECL and nd.op == par.DECL_VAR then
+		for i in 0 ..< (nd.b as u64) do
+			local dnd = par.ast_node(arena, par.ast_item(arena, nd.a + (i as u32)))
+			local pnd = par.ast_node(arena, dnd.a)
+			if pnd.kind == par.AST_IDENT then
+				if _mdn_has(lex_dn, pnd.str_val) then return false end
+			else
+				// Check destructuring var pattern against lex_dn
+				local tmp: _ModDeclNames
+				tmp.names = 0 as **core.JsString
+				tmp.len = 0
+				tmp.cap = 0
+				local ok = _mdn_collect_pat(arena.vm, arena, dnd.a, &tmp, false)
+				for j in 0 ..< (tmp.len as u64) do
+					if _mdn_has(lex_dn, tmp.names[j]) then ok = false; break end
+				end
+				core.raw_free(arena.vm, tmp.names as *u8)
+				if not ok then return false end
+			end
+		end
+	elseif k == par.AST_EXPORT_DECL or k == par.AST_LABELED or k == par.AST_DO_WHILE then
+		return _mdn_check_vars_in_stmt(arena, nd.a, lex_dn)
+	elseif k == par.AST_BLOCK or k == par.AST_PROGRAM then
+		for i in 0 ..< (nd.b as u64) do
+			if not _mdn_check_vars_in_stmt(arena, par.ast_item(arena, nd.a + (i as u32)), lex_dn) then return false end
+		end
+	elseif k == par.AST_IF then
+		return _mdn_check_vars_in_stmt(arena, nd.b, lex_dn) and _mdn_check_vars_in_stmt(arena, nd.c, lex_dn)
+	elseif k == par.AST_WHILE then
+		return _mdn_check_vars_in_stmt(arena, nd.b, lex_dn)
+	elseif k == par.AST_FOR then
+		return _mdn_check_vars_in_stmt(arena, nd.a, lex_dn) and _mdn_check_vars_in_stmt(arena, nd.d, lex_dn)
+	elseif k == par.AST_FOR_IN or k == par.AST_FOR_OF then
+		return _mdn_check_vars_in_stmt(arena, nd.a, lex_dn) and _mdn_check_vars_in_stmt(arena, nd.c, lex_dn)
+	elseif k == par.AST_SWITCH then
+		for i in 0 ..< (nd.c as u64) do
+			local cnd = par.ast_node(arena, par.ast_item(arena, nd.b + (i as u32)))
+			for j in 0 ..< (cnd.c as u64) do
+				if not _mdn_check_vars_in_stmt(arena, par.ast_item(arena, cnd.b + (j as u32)), lex_dn) then return false end
+			end
+		end
+	elseif k == par.AST_TRY then
+		return _mdn_check_vars_in_stmt(arena, nd.a, lex_dn) and _mdn_check_vars_in_stmt(arena, nd.c, lex_dn) and _mdn_check_vars_in_stmt(arena, nd.d, lex_dn)
+	end
+	return true
+end
+
+function _check_module_early_errors(vm: *core.VmState, arena: *par.AstArena, root_id: u32, md: *core.JsModuleData): bool
+	local root = par.ast_node(arena, root_id)
+	local lex_dn: _ModDeclNames
+	lex_dn.names = 0 as **core.JsString
+	lex_dn.len = 0
+	lex_dn.cap = 0
+	local ok = true
+
+	// Import bindings are LexicallyDeclaredNames
+	for i in 0 ..< (md.import_len as u64) do
+		local ln = md.imports[i].loc_name
+		if (ln as u64) ~= 0 then
+			if _mdn_has(&lex_dn, ln) or not _mdn_push(vm, &lex_dn, ln) then ok = false; break end
+		end
+	end
+
+	// Top-level let/const/using/class/function (including exported) are LexicallyDeclaredNames
+	if ok then
+		for i in 0 ..< (root.b as u64) do
+			local nd = par.ast_node(arena, par.ast_item(arena, root.a + (i as u32)))
+			local target = nd
+			if nd.kind == par.AST_EXPORT_DECL and nd.a ~= 0 then
+				target = par.ast_node(arena, nd.a)
+			end
+			if target.kind == par.AST_VAR_DECL and target.op ~= par.DECL_VAR then
+				for j in 0 ..< (target.b as u64) do
+					local dnd = par.ast_node(arena, par.ast_item(arena, target.a + (j as u32)))
+					if not _mdn_collect_pat(vm, arena, dnd.a, &lex_dn, true) then ok = false; break end
+				end
+			elseif (target.kind == par.AST_FUNC_DECL or target.kind == par.AST_CLASS_DECL) and (target.str_val as u64) ~= 0 then
+				if _mdn_has(&lex_dn, target.str_val) or not _mdn_push(vm, &lex_dn, target.str_val) then ok = false; break end
+			end
+			if not ok then break end
+		end
+	end
+
+	if ok and lex_dn.len > 0 then
+		ok = _mdn_check_vars_in_stmt(arena, root_id, &lex_dn)
+	end
+
+	core.raw_free(vm, lex_dn.names as *u8)
+	return ok
+end
+
 function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: u32, md: *core.JsModuleData): bool
 	local root = par.ast_node(arena, root_id)
-	// Pass 1: collect all imports
+	// Pass 1: collect all imports & module requests in EXACT source order (ECMA-262 ModuleRequests)
 	for i in 0 ..< (root.b as u64) do
 		local sid = par.ast_item(arena, root.a + (i as u32))
 		local nd = par.ast_node(arena, sid)
@@ -4846,6 +5003,9 @@ function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: 
 					end
 				end
 			end
+		elseif nd.kind == par.AST_EXPORT_DECL and (nd.str_val as u64) ~= 0 then
+			// Record re-export module request in source order (also handles `export {} from '...'`)!
+			if not _mod_push_import(vm, md, 0 as *core.JsString, nd.str_val, 0 as *core.JsString) then return false end
 		end
 	end
 	// Pass 2: collect all exports & validate no duplicate export names
@@ -4910,11 +5070,11 @@ function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: 
 					local ename = sp.num_val as *core.JsString
 					local lname = sp.str_val
 					if _mod_has_dup_export(md, ename) then return false end
-					// Check if lname is a named/default import binding -> IndirectExportEntry
+					// Check if lname is an import binding (named, default, OR namespace `* as ns`) -> IndirectExportEntry
 					local matched_imp = false
 					for m in 0 ..< (md.import_len as u64) do
 						local il = md.imports[m].loc_name
-						if (il as u64) ~= 0 and (md.imports[m].imp_name as u64) ~= 0 and (il == lname or core.str_eq(il, lname)) then
+						if (il as u64) ~= 0 and (il == lname or core.str_eq(il, lname)) then
 							if not _mod_push_ind_exp(vm, md, ename, md.imports[m].mod_spec, md.imports[m].imp_name) then return false end
 							matched_imp = true
 							break
@@ -4927,7 +5087,7 @@ function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: 
 			end
 		end
 	end
-	return true
+	return _check_module_early_errors(vm, arena, root_id, md)
 end
 
 function _proto_set_mod_dir(pr: *core.JsProto, dir: *core.JsString)
@@ -5021,6 +5181,12 @@ function _compile_program(vm: *core.VmState, src: *const u8, len: u64, strict_an
 	cs.strict = eff_strict
 	cs.is_script = 1
 	cs.is_module = is_module
+	if (md as u64) ~= 0 then
+		if (md.meta_obj as u64) == 0 then
+			md.meta_obj = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_ORDINARY, core.OBJ_FLAG_EXTENSIBLE)
+		end
+		cs.meta_obj = md.meta_obj
+	end
 	cs.eval_ctx_flags = eval_flags & (~(EVAL_CTX_DIRECT | EVAL_CTX_IS_EVAL))
 	if (eval_flags & (EVAL_CTX_DIRECT | EVAL_CTX_IS_EVAL)) ~= 0 then
 		cs.is_eval = 1
@@ -5040,6 +5206,9 @@ function _compile_program(vm: *core.VmState, src: *const u8, len: u64, strict_an
 	_emit_top_decl_checks(&cs, root_id)
 	_hoist_vars_in_stmt(&cs, root_id)
 	_hoist_block_lexicals(&cs, root.a, root.b, true)
+	if is_module ~= 0 and (md as u64) ~= 0 then
+		_emit_u8(&cs, OP_GEN_INIT_DONE)
+	end
 	for i in 0 ..< (root.b as u64) do
 		_compile_stmt(&cs, par.ast_item(&arena, root.a + (i as u32)))
 		if cs.err ~= 0 then break end

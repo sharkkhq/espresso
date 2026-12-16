@@ -47,6 +47,7 @@ const NAT_MOD_EVAL_ERR:     u32 = 806
 const NAT_MOD_DYN_OK:       u32 = 807
 const NAT_MOD_DYN_ERR:      u32 = 808
 const NAT_MOD_DEP_OK:       u32 = 809
+const NAT_MOD_DYN_RUN:      u32 = 810
 
 // ---- Frame Flags ----
 const FR_IS_CTOR:           u32 = 1
@@ -318,7 +319,7 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 		bind_env.slots[idx as u64] = core.VAL_UNDEFINED
 	end
 	if (bind_env.slot_flags as u64) ~= 0 then
-		local sf = flags & (comp.BIND_CONST | comp.BIND_EVAL)
+		local sf = flags & (comp.BIND_CONST | comp.BIND_EVAL | comp.BIND_INDIRECT)
 		if (flags & comp.BIND_VAR) == 0 and (flags & comp.BIND_TDZ) ~= 0 then
 			sf = sf | comp.BIND_TDZ
 		end
@@ -893,6 +894,11 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		local prom = fd.home_obj
 		if (md as u64) ~= 0 and md.status == core.MOD_EVALUATING then
 			_mod_continue_eval(vm, md, prom)
+		end
+		return core.VAL_UNDEFINED
+	elseif nid == NAT_MOD_DYN_RUN then
+		if argc >= 2 and core.val_is_obj(argv[0]) and core.val_is_str(argv[1]) then
+			_finish_dynamic_import(vm, core.val_as_obj(argv[0]), core.val_as_str(argv[1]))
 		end
 		return core.VAL_UNDEFINED
 	end
@@ -3077,6 +3083,7 @@ function _mod_name_push_unique(vm: *core.VmState, nc: *_ModNameCtx, en: *core.Js
 	end
 	nc.names[nc.nlen as u64] = en
 	nc.nlen += 1
+	core.gc_root_push_str(vm, en)
 	return true
 end
 
@@ -3119,6 +3126,20 @@ function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.Js
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
 
+	// Pre-allocate and cache Module Namespace Exotic Object (§10.4.6) BEFORE recursing
+	// into nested `export * as ns` namespaces so self/cyclic namespace exports terminate!
+	local ns = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_NS, core.OBJ_FLAG_EXTENSIBLE)
+	if (ns as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
+	ns.shape_id = 0
+	ns.aux_ptr = md as *u8
+	core.gc_root_push_obj(vm, ns)
+	obj.obj_define_data(vm, ns, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "Module")), 0)
+	ns.gc.flags = ns.gc.flags & (~core.OBJ_FLAG_EXTENSIBLE)
+	md.ns_obj = ns
+
 	local seen: [128]*core.JsModuleData
 	local nc: _ModNameCtx
 	nc.names = 0 as **core.JsString
@@ -3128,6 +3149,7 @@ function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.Js
 	nc.slen = 0
 	nc.scap = 128
 	if not _mod_collect_exported_names(vm, md, &nc, false) then
+		md.ns_obj = 0 as *core.JsObject
 		core.raw_free(vm, nc.names as *u8)
 		core.gc_root_restore(vm, mark)
 		return 0 as *core.JsObject
@@ -3138,16 +3160,24 @@ function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.Js
 	if nlen > 0 then
 		local res_arr = core.raw_alloc(vm, (nlen as u64) * (sizeof(core.ModResolvedExp) as u64)) as *core.ModResolvedExp
 		if (res_arr as u64) == 0 then
+			md.ns_obj = 0 as *core.JsObject
 			core.raw_free(vm, nc.names as *u8)
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsObject
 		end
 		local rlen: u32 = 0
+		md.resolved = res_arr
+		md.resolved_len = 0
+		md.resolved_cap = nlen
 		local rout: _ModResolveOut
 		for i in 0 ..< (nlen as u64) do
 			local en = nc.names[i]
 			local st = _mod_resolve_export_top(vm, md, en, &rout)
 			if st == 3 then
+				md.ns_obj = 0 as *core.JsObject
+				md.resolved = 0 as *core.ModResolvedExp
+				md.resolved_len = 0
+				md.resolved_cap = 0
 				core.raw_free(vm, res_arr as *u8)
 				core.raw_free(vm, nc.names as *u8)
 				core.gc_root_restore(vm, mark)
@@ -3160,6 +3190,7 @@ function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.Js
 				res_arr[rlen as u64].target_mod = rm as *u8
 				res_arr[rlen as u64].target_loc = rl
 				rlen += 1
+				md.resolved_len = rlen
 				// Ensure nested namespace object exists for `export * as ns`
 				if (rl as u64) == 0 and (rm as u64) ~= 0 and (rm.ns_obj as u64) == 0 then
 					local _ = _mod_get_namespace(vm, rm)
@@ -3184,24 +3215,9 @@ function _mod_get_namespace(vm: *core.VmState, md: *core.JsModuleData): *core.Js
 			res_arr[j as u64].target_loc = k_tl
 			si += 1
 		end
-		md.resolved = res_arr
 		md.resolved_len = rlen
-		md.resolved_cap = nlen
 	end
 	core.raw_free(vm, nc.names as *u8)
-
-	// Create Module Namespace Exotic Object (§10.4.6): proto=null, non-extensible, [Symbol.toStringTag]="Module"
-	local ns = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_NS, core.OBJ_FLAG_EXTENSIBLE)
-	if (ns as u64) == 0 then
-		core.gc_root_restore(vm, mark)
-		return 0 as *core.JsObject
-	end
-	ns.shape_id = 0
-	ns.aux_ptr = md as *u8
-	core.gc_root_push_obj(vm, ns)
-	obj.obj_define_data(vm, ns, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "Module")), 0)
-	ns.gc.flags = ns.gc.flags & (~core.OBJ_FLAG_EXTENSIBLE)
-	md.ns_obj = ns
 	core.gc_root_restore(vm, mark)
 	return ns
 end
@@ -3233,7 +3249,7 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 
 	// 1. Allocate module lexical environment before recursing so cycles can bind to md.env!
 	if (md.env as u64) == 0 then
-		md.env = core.env_alloc(vm, vm.global_env, 8)
+		md.env = core.env_alloc(vm, vm.global_env, 0)
 		if (md.env as u64) == 0 then
 			md.status = core.MOD_UNLINKED
 			core.gc_root_restore(vm, mark)
@@ -3323,12 +3339,19 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 		end
 	end
 
+	// 5. Initialize module environment (hoist var/let/const/class/function bindings per ECMA-262 §16.2.1.6.4)
+	if not _mod_exec_body(vm, md, 0, true) then
+		md.status = core.MOD_UNLINKED
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+
 	md.status = core.MOD_LINKED
 	core.gc_root_restore(vm, mark)
 	return true
 end
 
-function _mod_exec_body_sync(vm: *core.VmState, md: *core.JsModuleData): bool
+function _mod_exec_body(vm: *core.VmState, md: *core.JsModuleData, start_pc: u32, save_init_pc: bool): bool
 	local pr = md.proto
 	local base_depth = vm.frame_top
 	local base_sp = vm.stack_top
@@ -3343,7 +3366,7 @@ function _mod_exec_body_sync(vm: *core.VmState, md: *core.JsModuleData): bool
 	fr.this_val = core.VAL_UNDEFINED
 	fr.new_target = core.VAL_UNDEFINED
 	fr.args_obj = 0 as *core.JsObject
-	fr.pc = 0
+	fr.pc = start_pc
 	fr.arg_base = base_sp
 	fr.call_base = base_sp
 	fr.local_base = base_sp
@@ -3359,11 +3382,17 @@ function _mod_exec_body_sync(vm: *core.VmState, md: *core.JsModuleData): bool
 	vm.stack_top = fr.stack_base
 	vm.frame_top = base_depth + 1
 	local _, rtag = _vm_run(vm, base_depth)
-	if rtag == RUN_EXC then
+	local end_pc = vm.frames[base_depth as u64].pc
+	if save_init_pc or rtag == RUN_EXC then
 		vm.frame_top = base_depth
 		vm.stack_top = base_sp
 		vm.comp_top = base_cp
+	end
+	if rtag == RUN_EXC then
 		return false
+	end
+	if save_init_pc then
+		md.init_pc = end_pc
 	end
 	return true
 end
@@ -3408,18 +3437,26 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
 	core.gc_root_push_obj(vm, prom)
 
-	// Check if any dependency is errored or still pending (outside our own SCC)
+	// Check if any dependency is errored or still pending (outside our SCC, or a forward tree edge within our SCC)
 	for i in 0 ..< (md.req_mod_len as u64) do
 		local dep = md.req_mods[i]
-		if dep.status == core.MOD_ERRORED then
+		local wdep = dep
+		local should_wait = false
+		if (dep.cycle_root as u64) ~= 0 and dep.cycle_root ~= md.cycle_root then
+			wdep = dep.cycle_root
+			should_wait = true
+		elseif dep.cycle_root == md.cycle_root and dep.dfs_index > md.dfs_index then
+			should_wait = true
+		end
+		if wdep.status == core.MOD_ERRORED then
 			md.status = core.MOD_ERRORED
-			md.eval_err = dep.eval_err
+			md.eval_err = wdep.eval_err
 			md.has_eval_err = 1
-			bcoll.promise_reject_obj(vm, prom, dep.eval_err)
+			bcoll.promise_reject_obj(vm, prom, wdep.eval_err)
 			core.gc_root_restore(vm, mark)
 			return
 		end
-		if dep.status == core.MOD_EVALUATING and (dep.eval_prom as u64) ~= 0 and dep.cycle_root ~= md.cycle_root then
+		if should_wait and wdep.status == core.MOD_EVALUATING and (wdep.eval_prom as u64) ~= 0 then
 			local on_ok = obj.fn_new_native(vm, NAT_MOD_DEP_OK, "", 1, false)
 			local on_err = obj.fn_new_native(vm, NAT_MOD_EVAL_ERR, "", 1, false)
 			if (on_ok as u64) ~= 0 and (on_err as u64) ~= 0 then
@@ -3431,7 +3468,7 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 				err_fd.native_aux = md as u64
 				core.gc_root_push_obj(vm, on_ok)
 				core.gc_root_push_obj(vm, on_err)
-				bcoll.promise_then_internal(vm, dep.eval_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
+				bcoll.promise_then_internal(vm, wdep.eval_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
 			end
 			core.gc_root_restore(vm, mark)
 			return
@@ -3439,8 +3476,11 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 	end
 
 	if md.is_async ~= 0 then
-		local fn_obj = obj.fn_new_closure(vm, md.proto, md.env)
-		if (fn_obj as u64) == 0 then
+		// Run async module body directly in md.env (no child function env!) so all exports bind in md.env!
+		local gobj = core.obj_alloc(vm, vm.obj_proto, core.CLS_GENERATOR, 0)
+		local gd = core.gc_alloc(vm, sizeof(core.JsGeneratorData) as u64, core.GC_GENERATOR, 0, 0) as *core.JsGeneratorData
+		local ap = bcoll.promise_new(vm)
+		if (gobj as u64) == 0 or (gd as u64) == 0 or (ap as u64) == 0 then
 			local exc = core.vm_clear_exception(vm)
 			md.status = core.MOD_ERRORED
 			md.eval_err = exc
@@ -3449,44 +3489,41 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 			core.gc_root_restore(vm, mark)
 			return
 		end
-		core.gc_root_push_obj(vm, fn_obj)
-		local ap_val = _call_js(vm, core.val_from_obj(fn_obj), core.VAL_UNDEFINED, 0 as *u64, 0)
-		if ap_val == core.VAL_EXCEPTION then
-			local exc = core.vm_clear_exception(vm)
-			md.status = core.MOD_ERRORED
-			md.eval_err = exc
-			md.has_eval_err = 1
-			bcoll.promise_reject_obj(vm, prom, exc)
-			core.gc_root_restore(vm, mark)
-			return
+		core.gc_root_push_obj(vm, gobj)
+		core.gc_root_push_obj(vm, ap)
+		gobj.aux_ptr = gd as *u8
+		gd.async_prom = ap
+		gd.is_async = 1
+		gd.frame.func = 0 as *core.JsObject
+		gd.frame.proto = md.proto
+		gd.frame.env = md.env
+		gd.frame.this_val = core.VAL_UNDEFINED
+		gd.frame.new_target = core.VAL_UNDEFINED
+		gd.frame.args_obj = 0 as *core.JsObject
+		gd.frame.argc = 0
+		gd.frame.pc = md.init_pc
+		gd.frame.env_depth = 0
+		gd.state = 0
+		_async_step_mode(vm, gobj, core.VAL_UNDEFINED, 0)
+		local on_ok = obj.fn_new_native(vm, NAT_MOD_EVAL_OK, "", 1, false)
+		local on_err = obj.fn_new_native(vm, NAT_MOD_EVAL_ERR, "", 1, false)
+		if (on_ok as u64) ~= 0 and (on_err as u64) ~= 0 then
+			local ok_fd = on_ok.aux_ptr as *core.JsFuncData
+			ok_fd.home_obj = prom
+			ok_fd.native_aux = md as u64
+			local err_fd = on_err.aux_ptr as *core.JsFuncData
+			err_fd.home_obj = prom
+			err_fd.native_aux = md as u64
+			core.gc_root_push_obj(vm, on_ok)
+			core.gc_root_push_obj(vm, on_err)
+			bcoll.promise_then_internal(vm, ap, core.val_from_obj(on_ok), core.val_from_obj(on_err))
 		end
-		if core.val_is_obj(ap_val) and core.val_as_obj(ap_val).gc.aux == core.CLS_PROMISE then
-			local ap = core.val_as_obj(ap_val)
-			core.gc_root_push_obj(vm, ap)
-			local on_ok = obj.fn_new_native(vm, NAT_MOD_EVAL_OK, "", 1, false)
-			local on_err = obj.fn_new_native(vm, NAT_MOD_EVAL_ERR, "", 1, false)
-			if (on_ok as u64) ~= 0 and (on_err as u64) ~= 0 then
-				local ok_fd = on_ok.aux_ptr as *core.JsFuncData
-				ok_fd.home_obj = prom
-				ok_fd.native_aux = md as u64
-				local err_fd = on_err.aux_ptr as *core.JsFuncData
-				err_fd.home_obj = prom
-				err_fd.native_aux = md as u64
-				core.gc_root_push_obj(vm, on_ok)
-				core.gc_root_push_obj(vm, on_err)
-				bcoll.promise_then_internal(vm, ap, core.val_from_obj(on_ok), core.val_from_obj(on_err))
-			end
-			core.gc_root_restore(vm, mark)
-			return
-		end
-		md.status = core.MOD_EVALUATED
-		bcoll.promise_resolve_obj(vm, prom, core.VAL_UNDEFINED)
 		core.gc_root_restore(vm, mark)
 		return
 	end
 
 	// Synchronous module body evaluation
-	local ok = _mod_exec_body_sync(vm, md)
+	local ok = _mod_exec_body(vm, md, md.init_pc, false)
 	if not ok then
 		local exc = core.vm_clear_exception(vm)
 		md.status = core.MOD_ERRORED
@@ -3584,6 +3621,78 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 	return prom
 end
 
+function _finish_dynamic_import(vm: *core.VmState, prom: *core.JsObject, canon: *core.JsString)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, prom)
+	core.gc_root_push_str(vm, canon)
+
+	local md, lok = _mod_load(vm, canon)
+	if not lok then
+		if _fuel_exceeded(vm) or vm.oom_flag ~= 0 then
+			core.gc_root_restore(vm, mark)
+			return
+		end
+		local exc = core.vm_clear_exception(vm)
+		bcoll.promise_reject_obj(vm, prom, exc)
+		core.gc_root_restore(vm, mark)
+		return
+	end
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
+
+	if not _mod_link(vm, md) then
+		if _fuel_exceeded(vm) or vm.oom_flag ~= 0 then
+			core.gc_root_restore(vm, mark)
+			return
+		end
+		local exc = core.vm_clear_exception(vm)
+		bcoll.promise_reject_obj(vm, prom, exc)
+		core.gc_root_restore(vm, mark)
+		return
+	end
+
+	local ep = _mod_evaluate(vm, md)
+	if (ep as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return
+	end
+	core.gc_root_push_obj(vm, ep)
+
+	if (md.cycle_root as u64) ~= 0 and md.cycle_root.status == core.MOD_ERRORED then
+		bcoll.promise_reject_obj(vm, prom, md.cycle_root.eval_err)
+		core.gc_root_restore(vm, mark)
+		return
+	elseif md.status == core.MOD_EVALUATED then
+		local ns = _mod_get_namespace(vm, md)
+		if (ns as u64) == 0 then
+			local exc = core.vm_clear_exception(vm)
+			bcoll.promise_reject_obj(vm, prom, exc)
+		else
+			bcoll.promise_resolve_obj(vm, prom, core.val_from_obj(ns))
+		end
+		core.gc_root_restore(vm, mark)
+		return
+	elseif md.status == core.MOD_ERRORED then
+		bcoll.promise_reject_obj(vm, prom, md.eval_err)
+		core.gc_root_restore(vm, mark)
+		return
+	end
+
+	// Async module evaluation pending: resolve/reject `prom` when `ep` settles!
+	local on_ok = obj.fn_new_native(vm, NAT_MOD_DYN_OK, "", 1, false)
+	local on_err = obj.fn_new_native(vm, NAT_MOD_DYN_ERR, "", 1, false)
+	if (on_ok as u64) ~= 0 and (on_err as u64) ~= 0 then
+		local ok_fd = on_ok.aux_ptr as *core.JsFuncData
+		ok_fd.home_obj = prom
+		ok_fd.native_aux = md as u64
+		local err_fd = on_err.aux_ptr as *core.JsFuncData
+		err_fd.home_obj = prom
+		core.gc_root_push_obj(vm, on_ok)
+		core.gc_root_push_obj(vm, on_err)
+		bcoll.promise_then_internal(vm, ep, core.val_from_obj(on_ok), core.val_from_obj(on_err))
+	end
+	core.gc_root_restore(vm, mark)
+end
+
 function _exec_dynamic_import(vm: *core.VmState, fr: *core.JsCallFrame, spec_v: u64): (u64, bool)
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, spec_v)
@@ -3637,71 +3746,17 @@ function _exec_dynamic_import(vm: *core.VmState, fr: *core.JsCallFrame, spec_v: 
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION, false
 	end
+	core.gc_root_push_str(vm, canon)
 
-	local md, lok = _mod_load(vm, canon)
-	if not lok then
-		if _fuel_exceeded(vm) or vm.oom_flag ~= 0 then
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION, false
-		end
-		local exc = core.vm_clear_exception(vm)
-		bcoll.promise_reject_obj(vm, prom, exc)
-		core.gc_root_restore(vm, mark)
-		return core.val_from_obj(prom), true
-	end
-	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
-
-	if not _mod_link(vm, md) then
-		if _fuel_exceeded(vm) or vm.oom_flag ~= 0 then
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION, false
-		end
-		local exc = core.vm_clear_exception(vm)
-		bcoll.promise_reject_obj(vm, prom, exc)
-		core.gc_root_restore(vm, mark)
-		return core.val_from_obj(prom), true
-	end
-
-	local ep = _mod_evaluate(vm, md)
-	if (ep as u64) == 0 then
+	// Per ECMA-262 HostLoadImportedModule, finish loading/linking/evaluating asynchronously
+	// so dynamic import() never preempts synchronous DFS module evaluation order!
+	local run_fn = obj.fn_new_native(vm, NAT_MOD_DYN_RUN, "", 2, false)
+	if (run_fn as u64) == 0 then
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION, false
 	end
-	core.gc_root_push_obj(vm, ep)
-
-	if (md.cycle_root as u64) ~= 0 and md.cycle_root.status == core.MOD_ERRORED then
-		bcoll.promise_reject_obj(vm, prom, md.cycle_root.eval_err)
-		core.gc_root_restore(vm, mark)
-		return core.val_from_obj(prom), true
-	elseif md.status == core.MOD_EVALUATED then
-		local ns = _mod_get_namespace(vm, md)
-		if (ns as u64) == 0 then
-			local exc = core.vm_clear_exception(vm)
-			bcoll.promise_reject_obj(vm, prom, exc)
-		else
-			bcoll.promise_resolve_obj(vm, prom, core.val_from_obj(ns))
-		end
-		core.gc_root_restore(vm, mark)
-		return core.val_from_obj(prom), true
-	elseif md.status == core.MOD_ERRORED then
-		bcoll.promise_reject_obj(vm, prom, md.eval_err)
-		core.gc_root_restore(vm, mark)
-		return core.val_from_obj(prom), true
-	end
-
-	// Async module evaluation pending: resolve/reject `prom` when `ep` settles!
-	local on_ok = obj.fn_new_native(vm, NAT_MOD_DYN_OK, "", 1, false)
-	local on_err = obj.fn_new_native(vm, NAT_MOD_DYN_ERR, "", 1, false)
-	if (on_ok as u64) ~= 0 and (on_err as u64) ~= 0 then
-		local ok_fd = on_ok.aux_ptr as *core.JsFuncData
-		ok_fd.home_obj = prom
-		ok_fd.native_aux = md as u64
-		local err_fd = on_err.aux_ptr as *core.JsFuncData
-		err_fd.home_obj = prom
-		core.gc_root_push_obj(vm, on_ok)
-		core.gc_root_push_obj(vm, on_err)
-		bcoll.promise_then_internal(vm, ep, core.val_from_obj(on_ok), core.val_from_obj(on_err))
-	end
+	core.gc_root_push_obj(vm, run_fn)
+	core.vm_enqueue_job(vm, core.val_from_obj(run_fn), core.VAL_UNDEFINED, core.val_from_obj(prom), core.val_from_str(canon), 2)
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(prom), true
 end
@@ -7373,11 +7428,132 @@ export function vm_init(vm: *core.VmState, heap_ptr: *u8, heap_bytes: u64, call_
 	return core.STATUS_OK
 end
 
+function _vm_eval_module(vm: *core.VmState, src_ptr: *const u8, src_len: u64): (u64, i32)
+	local mark = core.gc_root_mark(vm)
+	local md = core.gc_alloc(vm, sizeof(core.JsModuleData) as u64, core.GC_MODULE, 0, 0) as *core.JsModuleData
+	if (md as u64) == 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.STATUS_OOM
+	end
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
+	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.entry_path_ptr as u64) ~= 0 and vm.timer_st.entry_path_len > 0 then
+		local ep_s = core.str_new_utf8(vm, vm.timer_st.entry_path_ptr as *const u8, vm.timer_st.entry_path_len as u64)
+		md.path = _mod_resolve_path(vm, 0 as *const u8, 0, ep_s)
+		if (md.path as u64) == 0 then
+			md.path = core.str_intern(vm, ep_s)
+		end
+		md.dir = _mod_dirname(vm, md.path)
+	else
+		if (vm.timer_st as u64) ~= 0 and (vm.timer_st.base_dir_ptr as u64) ~= 0 and vm.timer_st.base_dir_len > 0 then
+			md.dir = core.str_intern(vm, core.str_new_utf8(vm, vm.timer_st.base_dir_ptr as *const u8, vm.timer_st.base_dir_len as u64))
+		else
+			md.dir = core.str_intern_cstr(vm, ".")
+		end
+		md.path = _mod_resolve_from_mod(vm, md, core.str_intern_cstr(vm, "./<entry>.mjs"))
+		if (md.path as u64) == 0 then
+			md.path = core.str_intern_cstr(vm, "<entry>.mjs")
+		end
+	end
+	md.status = core.MOD_UNLINKED
+
+	local proto, ok = comp.compile_module(vm, src_ptr, src_len, md)
+	if not ok then
+		obj.throw_syntax_error(vm, "SyntaxError")
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.STATUS_SYNTAX_ERR
+	end
+	md.proto = proto
+
+	// Register entry module in vm.modules so self-imports resolve to this exact module record!
+	local rec = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_REC, 0)
+	if (rec as u64) ~= 0 then
+		rec.aux_ptr = md as *u8
+		core.gc_root_push_obj(vm, rec)
+		obj.obj_define_data(vm, vm.modules, core.val_from_str(md.path), core.val_from_obj(rec), core.ATTR_WEC)
+	end
+
+	if not _mod_link(vm, md) then
+		_drain_jobs(vm)
+		core.gc_root_restore(vm, mark)
+		if vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit then
+			vm.has_exception = 0
+			vm.exception = core.VAL_UNDEFINED
+			return core.VAL_EXCEPTION, core.STATUS_FUEL
+		end
+		if vm.oom_flag ~= 0 then
+			return core.VAL_EXCEPTION, core.STATUS_OOM
+		end
+		return core.VAL_EXCEPTION, core.STATUS_RUNTIME_ERR
+	end
+
+	local ep = _mod_evaluate(vm, md)
+	if (ep as u64) == 0 then
+		_drain_jobs(vm)
+		core.gc_root_restore(vm, mark)
+		if vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit then
+			vm.has_exception = 0
+			vm.exception = core.VAL_UNDEFINED
+			return core.VAL_EXCEPTION, core.STATUS_FUEL
+		end
+		if vm.oom_flag ~= 0 then
+			return core.VAL_EXCEPTION, core.STATUS_OOM
+		end
+		return core.VAL_EXCEPTION, core.STATUS_RUNTIME_ERR
+	end
+	core.gc_root_push_obj(vm, ep)
+
+	local jrc = vm_run_jobs(vm)
+	if jrc ~= core.STATUS_OK then
+		_drain_jobs(vm)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, jrc
+	end
+
+	if vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit then
+		vm.has_exception = 0
+		vm.exception = core.VAL_UNDEFINED
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.STATUS_FUEL
+	end
+	if vm.oom_flag ~= 0 then
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.STATUS_OOM
+	end
+
+	local pd = ep.aux_ptr as *core.JsPromiseData
+	if (md.cycle_root as u64) ~= 0 and md.cycle_root.status == core.MOD_ERRORED then
+		vm.exception = md.cycle_root.eval_err
+		vm.has_exception = 1
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.STATUS_RUNTIME_ERR
+	end
+	if md.status == core.MOD_ERRORED then
+		vm.exception = md.eval_err
+		vm.has_exception = 1
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.STATUS_RUNTIME_ERR
+	end
+	if (pd as u64) ~= 0 and pd.state == 2 then
+		vm.exception = pd.result
+		vm.has_exception = 1
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION, core.STATUS_RUNTIME_ERR
+	end
+
+	core.gc_root_restore(vm, mark)
+	vm.last_result = core.VAL_UNDEFINED
+	return core.VAL_UNDEFINED, core.STATUS_OK
+end
+
 export function vm_eval(vm: *core.VmState, src_ptr: *const u8, src_len: u64, strict: u32, is_module: u32): (u64, i32)
 	vm.has_exception = 0
 	vm.exception = core.VAL_UNDEFINED
 	vm.oom_flag = 0
 	vm.fuel_used = 0
+	if is_module ~= 0 then
+		local mv, mrc = _vm_eval_module(vm, src_ptr, src_len)
+		return mv, mrc
+	end
 	local proto, ok = comp.compile_source(vm, src_ptr, src_len, strict, is_module)
 	if not ok then
 		obj.throw_syntax_error(vm, "SyntaxError")

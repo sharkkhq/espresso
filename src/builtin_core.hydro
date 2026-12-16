@@ -1517,7 +1517,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local ext, eok = obj.obj_is_extensible(vm, o)
 		if not eok then return core.VAL_EXCEPTION end
 		if ext then return core.VAL_FALSE end
-		if o.gc.aux == core.CLS_PROXY then
+		if o.gc.aux == core.CLS_PROXY or o.gc.aux == core.CLS_MODULE_NS then
 			local mark = core.gc_root_mark(vm)
 			core.gc_root_push_obj(vm, o)
 			local klen: u32 = 0

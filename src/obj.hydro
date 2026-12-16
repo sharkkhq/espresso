@@ -841,7 +841,7 @@ function _mod_ns_read(vm: *core.VmState, md: *core.JsModuleData, idx: u32): u64
 		return core.VAL_UNDEFINED
 	end
 	local env = tmod.env
-	if (env as u64) == 0 then
+	if (env as u64) == 0 or (env.names as u64) == 0 then
 		return throw_ref_error(vm, "Cannot access uninitialized module binding")
 	end
 	local tname = rex.target_loc
@@ -855,7 +855,7 @@ function _mod_ns_read(vm: *core.VmState, md: *core.JsModuleData, idx: u32): u64
 			return v
 		end
 	end
-	return core.VAL_UNDEFINED
+	return throw_ref_error(vm, "Cannot access uninitialized module binding")
 end
 
 export function obj_get_proto(vm: *core.VmState, obj: *core.JsObject): (*core.JsObject, bool)
@@ -3390,7 +3390,7 @@ export function obj_seal_or_freeze(vm: *core.VmState, obj: *core.JsObject, freez
 		throw_type_error(vm, "Cannot prevent extensions")
 		return false
 	end
-	if obj.gc.aux == core.CLS_PROXY then
+	if obj.gc.aux == core.CLS_PROXY or obj.gc.aux == core.CLS_MODULE_NS then
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, obj)
 		local klen: u32 = 0

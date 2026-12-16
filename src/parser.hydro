@@ -2077,6 +2077,12 @@ function _parse_update(p: *Parser): u32
 	if k == lex.TOK_PLUS_PLUS or k == lex.TOK_MINUS_MINUS then
 		_next(p, true)
 		local arg = _parse_unary(p)
+		if arg ~= 0 then
+			local ak = p.arena.nodes[arg as u64].kind
+			if ak ~= AST_IDENT and ak ~= AST_MEMBER and not (ak == AST_CALL and p.strict == 0) then
+				_err(p, "Invalid left-hand side expression in prefix operation")
+			end
+		end
 		_check_strict_assign_target(p, arg)
 		local uid = _alloc_node(p, AST_UPDATE, line)
 		if uid ~= 0 then
@@ -2091,6 +2097,12 @@ function _parse_update(p: *Parser): u32
 	if p.cur.had_newline == 0 and (p.cur.kind == lex.TOK_PLUS_PLUS or p.cur.kind == lex.TOK_MINUS_MINUS) then
 		local uop = p.cur.kind
 		local uline = p.cur.line
+		if expr ~= 0 then
+			local ek = p.arena.nodes[expr as u64].kind
+			if ek ~= AST_IDENT and ek ~= AST_MEMBER and not (ek == AST_CALL and p.strict == 0) then
+				_err(p, "Invalid left-hand side expression in postfix operation")
+			end
+		end
 		_check_strict_assign_target(p, expr)
 		_next(p, false)
 		local uid = _alloc_node(p, AST_UPDATE, uline)
@@ -3331,10 +3343,18 @@ function _parse_stmt_or_decl_inner(p: *Parser): u32
 		local is_expr_import = p.cur.kind == lex.TOK_LPAREN or p.cur.kind == lex.TOK_DOT
 		_restore(p, &mk)
 		if not is_expr_import then
+			if p.is_module == 0 then
+				_err(p, "Cannot use import statement outside a module")
+				return 0
+			end
 			return _parse_import_decl(p)
 		end
 	end
 	if k == lex.TOK_KW_EXPORT then
+		if p.is_module == 0 then
+			_err(p, "Cannot use export statement outside a module")
+			return 0
+		end
 		return _parse_export_decl(p)
 	end
 

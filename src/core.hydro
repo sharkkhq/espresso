@@ -564,8 +564,11 @@ export struct TimerState
 	base_dir_ptr:      *u8    // host base directory for relative dynamic import()
 	base_dir_len:      u32
 	base_dir_pad:      u32
+	entry_path_ptr:    *u8    // host entry module file path for top-level --module
+	entry_path_len:    u32
+	entry_path_pad:    u32
 end
-const assert(sizeof(TimerState) == 88)
+const assert(sizeof(TimerState) == 104)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -635,7 +638,7 @@ export struct JsModuleData
 	dfs_index:      i32
 	dfs_anc:        i32
 	has_eval_err:   u32
-	_pad:           u32
+	init_pc:        u32
 end
 const assert(sizeof(JsModuleData) == 208)
 
@@ -3704,6 +3707,22 @@ export function core_set_base_dir(vm: *VmState, dir_ptr: *const u8, dir_len: u32
 	buf[dir_len as u64] = 0
 	vm.timer_st.base_dir_ptr = buf
 	vm.timer_st.base_dir_len = dir_len
+end
+
+export function core_set_module_path(vm: *VmState, path_ptr: *const u8, path_len: u32)
+	if (vm.timer_st as u64) == 0 then return end
+	if (vm.timer_st.entry_path_ptr as u64) ~= 0 then
+		raw_free(vm, vm.timer_st.entry_path_ptr)
+		vm.timer_st.entry_path_ptr = 0 as *u8
+		vm.timer_st.entry_path_len = 0
+	end
+	if (path_ptr as u64) == 0 or path_len == 0 then return end
+	local buf = raw_alloc(vm, (path_len as u64) + 1)
+	if (buf as u64) == 0 then return end
+	mem.copy(buf, path_ptr, path_len as usize)
+	buf[path_len as u64] = 0
+	vm.timer_st.entry_path_ptr = buf
+	vm.timer_st.entry_path_len = path_len
 end
 
 // Grow VM operand stack to accommodate at least `needed` total slots

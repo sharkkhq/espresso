@@ -28,6 +28,7 @@
 // hydro: function espresso_set_max_memory(vm: *u8, max_bytes: u64)
 // hydro: function espresso_set_module_hook(vm: *u8, load_mod_fn: u64)
 // hydro: function espresso_set_base_dir(vm: *u8, dir_ptr: *const u8, dir_len: u32)
+// hydro: function espresso_set_module_path(vm: *u8, path_ptr: *const u8, path_len: u32)
 // hydro: function espresso_gc_collect(vm: *u8)
 // hydro: function espresso_format_value(vm: *u8, val: u64, dst: *u8, cap: u64): u64
 // hydro: function espresso_format_exception(vm: *u8, dst: *u8, cap: u64): u64
@@ -93,6 +94,7 @@ alias espresso_set_fuel        = core.core_set_fuel
 alias espresso_set_max_memory  = core.core_set_max_memory
 alias espresso_set_module_hook = core.core_set_module_hook
 alias espresso_set_base_dir    = core.core_set_base_dir
+alias espresso_set_module_path = core.core_set_module_path
 alias espresso_gc_collect      = core.gc_collect
 alias espresso_install_test262 = bcore.install_test262
 

@@ -510,7 +510,7 @@ main:
 		let src_ptr @ abi.s3, src_len @ abi.s4
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
 		let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(strict: u64, is_mod: u64, fuel: u64, from_stdin: u64, file_path: u64, heap_ptr: u64, no_jit: u64, max_mem: u64, base_dir: u64, t262: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(strict: u64, is_mod: u64, fuel: u64, from_stdin: u64, file_path: u64, heap_ptr: u64, no_jit: u64, max_mem: u64, base_dir: u64, t262: u64, preload_ptr: u64, preload_len: u64, preload_path: u64), align 16
 			argc := a0
 			argv := a1
 			t0 = 0
@@ -523,6 +523,9 @@ main:
 			mem64[stack + frame.max_mem] = t0
 			mem64[stack + frame.base_dir] = t0
 			mem64[stack + frame.t262] = t0
+			mem64[stack + frame.preload_ptr] = t0
+			mem64[stack + frame.preload_len] = t0
+			mem64[stack + frame.preload_path] = t0
 			src_ptr = 0
 			src_len = 0
 
@@ -643,6 +646,23 @@ main:
 					arg_i += 1
 					continue
 				end
+				// Check --preload <file>
+				t0 := arg_i
+				t0 <<= 3
+				a0 = mem64[argv + t0]
+				addr @a1, s_flag_preload
+				invoke cstr_eq
+				if r0 ~= 0 then
+					arg_i += 1
+					if arg_i <u argc then
+						t0 := arg_i
+						t0 <<= 3
+						t1 = mem64[argv + t0]
+						mem64[stack + frame.preload_path] = t1
+					end
+					arg_i += 1
+					continue
+				end
 				// Check -e <code>
 				t0 := arg_i
 				t0 <<= 3
@@ -680,6 +700,43 @@ main:
 				t1 = mem64[argv + t0]
 				mem64[stack + frame.file_path] = t1
 				arg_i += 1
+			end
+
+			// If both -e <code> and a file/stdin are given, treat -e as preload script!
+			if src_ptr ~= 0 then
+				t0 = mem64[stack + frame.from_stdin]
+				t1 = mem64[stack + frame.file_path]
+				if t0 ~= 0 then
+					mem64[stack + frame.preload_ptr] = src_ptr
+					mem64[stack + frame.preload_len] = src_len
+					src_ptr = 0
+					src_len = 0
+				elseif t1 ~= 0 then
+					mem64[stack + frame.preload_ptr] = src_ptr
+					mem64[stack + frame.preload_len] = src_len
+					src_ptr = 0
+					src_len = 0
+				end
+			end
+
+			// Load --preload <file> if specified
+			t1 = mem64[stack + frame.preload_path]
+			if t1 ~= 0 then
+				a0 := t1
+				invoke osfs.open_ro
+				if r0 <s 0 then
+					movi @a0, STDERR_FD
+					addr @a1, msg_open_err
+					movi @a2, 26
+					invoke _write_fd
+					r0 = 1
+					goto .exit
+				end
+				t0 := r0
+				a0 := t0
+				invoke read_all_fd
+				mem64[stack + frame.preload_ptr] = r0
+				mem64[stack + frame.preload_len] = r1
 			end
 
 			// Load source from stdin or file if not provided via -e
@@ -807,6 +864,16 @@ main:
 			end
 			.base_dir_done:
 
+			t0 = mem64[stack + frame.file_path]
+			if t0 ~= 0 then
+				a0 := t0
+				invoke cstr_len
+				a2 := r0
+				addr @a0, cli_vm
+				a1 = mem64[stack + frame.file_path]
+				invoke espresso.espresso_set_module_path
+			end
+
 			t0 = mem64[stack + frame.max_mem]
 			if t0 ~= 0 then
 				addr @a0, cli_vm
@@ -836,6 +903,21 @@ main:
 				invoke espresso.espresso_install_test262
 			end
 
+			// Evaluate optional preload script (normal Script) before main source
+			t0 = mem64[stack + frame.preload_ptr]
+			if t0 ~= 0 then
+				addr @a0, cli_vm
+				a1 := t0
+				a2 = mem64[stack + frame.preload_len]
+				a3 = 0
+				a4 = 0
+				invoke espresso.espresso_eval
+				arg_i := r1
+				if arg_i ~= 0 then
+					goto .report_err
+				end
+			end
+
 			// Evaluate JavaScript source!
 			addr @a0, cli_vm
 			a1 := src_ptr
@@ -845,6 +927,7 @@ main:
 			invoke espresso.espresso_eval
 			// r1 = status code (0=OK, 1=SyntaxError, 2=RuntimeError, 3=Fuel, 4=OOM)
 			arg_i := r1
+			.report_err:
 
 			if arg_i == 1 then
 				movi @a0, STDERR_FD
@@ -913,6 +996,7 @@ s_flag_test262: byte "--test262", 0
 s_flag_fuel:   byte "--fuel", 0
 s_flag_maxmem: byte "--max-memory", 0
 s_flag_basedir: byte "--base-dir", 0
+s_flag_preload: byte "--preload", 0
 s_flag_e:      byte "-e", 0
 s_flag_dash:   byte "-", 0
 s_dot:         byte ".", 0
