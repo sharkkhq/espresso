@@ -6294,6 +6294,9 @@ export function vm_make_closure_fast(vm: *core.VmState, cproto: *core.JsProto): 
 	if (cproto.flags & core.PROTO_ARROW) ~= 0 then
 		local cfd = clo.aux_ptr as *core.JsFuncData
 		cfd.bound_this = fr.this_val
+		if core.val_is_obj(fr.new_target) then
+			cfd.bound_fn = core.val_as_obj(fr.new_target)
+		end
 		if (fr.func as u64) ~= 0 then
 			cfd.home_obj = (fr.func.aux_ptr as *core.JsFuncData).home_obj
 		end

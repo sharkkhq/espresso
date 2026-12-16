@@ -110,6 +110,7 @@ const PR_JIT_CODE:       i32 = 136
 const FD_PROTO:          i32 = 0
 const FD_ENV:            i32 = 8
 const FD_BOUND_THIS:     i32 = 24
+const FD_BOUND_FN:       i32 = 56
 const FD_REALM:          i32 = 72
 
 const OBJ_GC_FLAGS:      i32 = 10
@@ -1121,8 +1122,11 @@ function _emit_get_elem(b: *JitBuf, pc: u32)
 	_mov_rm32(b, X_RAX, X_R8, OBJ_PRIV_AUX)
 	_mov_rm32(b, X_R9, X_R8, OBJ_ELEM_CAP)
 	_alu_ri32(b, 7, X_RAX, bbin.TA_U8 as i32)
+	local p_is_u8 = _jcc_rel32_stub(b, CC_E)
+	_alu_ri32(b, 7, X_RAX, bbin.TA_U8C as i32)
 	local p_not_u8 = _jcc_rel32_stub(b, CC_NE)
-	// TA_U8
+	_patch_here(b, p_is_u8)
+	// TA_U8 / TA_U8C
 	_alu_rr64(b, 0x01, X_R9, X_RDX)
 	_cmp_rm64(b, X_R9, X_RCX, ABD_BYTE_LEN)
 	_jcc_deopt(b, CC_AE, pc)
@@ -1993,6 +1997,9 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 		_mov_rm64(b, X_RCX, X_R9, OBJ_AUX_PTR)
 		// Compile-time specialized eff_this into rdi
 		if (pr.flags & core.PROTO_ARROW) ~= 0 then
+			_mov_rm64(b, X_RAX, X_RCX, FD_BOUND_FN)
+			_test_rr64(b, X_RAX, X_RAX)
+			_jcc_deopt(b, CC_NE, pc)
 			_mov_rm64(b, X_RDI, X_RCX, FD_BOUND_THIS)
 		elseif (pr.flags & core.PROTO_STRICT) ~= 0 then
 			_mov_rm64(b, X_RDI, X_R8, -16)
@@ -2131,6 +2138,9 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 	_mov_rm32(b, X_RSI, X_RDX, PR_FLAGS) // esi = callee_flags
 	_test_ri32(b, X_RSI, core.PROTO_ARROW)
 	local p_not_arrow = _jcc_rel32_stub(b, CC_E)
+	_mov_rm64(b, X_RAX, X_RCX, FD_BOUND_FN)
+	_test_rr64(b, X_RAX, X_RAX)
+	_jcc_deopt(b, CC_NE, pc)
 	_mov_rm64(b, X_RDI, X_RCX, FD_BOUND_THIS)
 	local p_this_ok1 = _jmp_rel32_stub(b)
 	_patch_here(b, p_not_arrow)
@@ -4421,8 +4431,11 @@ function _a64_emit_get_elem(b: *JitBuf, pc: u32)
 	_a64_ldr32(b, A_X9, A_X8, OBJ_PRIV_AUX)
 	_a64_ldr32(b, A_X12, A_X8, OBJ_ELEM_CAP)
 	_a64_cmp_imm32(b, A_X9, bbin.TA_U8)
+	local p_is_u8 = _a64_bcond_stub(b, A_EQ)
+	_a64_cmp_imm32(b, A_X9, bbin.TA_U8C)
 	local p_not_u8 = _a64_bcond_stub(b, A_NE)
-	// TA_U8
+	_a64_patch_here(b, p_is_u8)
+	// TA_U8 / TA_U8C
 	_a64_add_rr64(b, A_X12, A_X12, A_X10)
 	_a64_ldr64(b, A_X0, A_X11, ABD_BYTE_LEN)
 	_a64_cmp_rr64(b, A_X12, A_X0)
@@ -5341,6 +5354,8 @@ function _a64_emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 		_a64_ldr64(b, A_X11, A_X9, OBJ_AUX_PTR)
 		// Compile-time specialized eff_this into x7
 		if (pr.flags & core.PROTO_ARROW) ~= 0 then
+			_a64_ldr64(b, A_X0, A_X11, FD_BOUND_FN)
+			_a64_cbnz64_deopt(b, A_X0, pc)
 			_a64_ldr64(b, A_X7, A_X11, FD_BOUND_THIS)
 		elseif (pr.flags & core.PROTO_STRICT) ~= 0 then
 			_a64_ldr64(b, A_X7, A_X8, -16)
@@ -5496,6 +5511,8 @@ function _a64_emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 	_a64_movz32(b, A_X0, core.PROTO_ARROW as u16, 0)
 	_a64_tst_rr32(b, A_X14, A_X0)
 	local p_not_arrow = _a64_bcond_stub(b, A_EQ)
+	_a64_ldr64(b, A_X0, A_X11, FD_BOUND_FN)
+	_a64_cbnz64_deopt(b, A_X0, pc)
 	_a64_ldr64(b, A_X7, A_X11, FD_BOUND_THIS)
 	local p_this_ok1 = _a64_b_stub(b)
 	_a64_patch_here(b, p_not_arrow)

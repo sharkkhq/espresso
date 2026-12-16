@@ -269,9 +269,16 @@ jit_array_hof_batch:
 	cmp ecx, 0xFFFA
 	je .hof_flt_i32
 	cmp ecx, 0xFFFE
-	je .hof_flt_truthy
+	je .hof_flt_obj
 	mov [r9 + jit.HofBatchDesc.acc], rax
 	jmp .hof_ret_filter_bool
+.hof_flt_obj:
+	mov rcx, 0x0000FFFFFFFFFFFF
+	and rcx, rax
+	movzx ecx, word [rcx + core.GcHeader.flags]
+	test ecx, core.OBJ_FLAG_IS_HTMLDDA
+	jnz .hof_next_k
+	jmp .hof_flt_truthy
 .hof_flt_special:
 	cmp eax, 3
 	je .hof_flt_truthy
@@ -602,9 +609,15 @@ jit_array_hof_batch:
 	b.eq .hof_flt_i32_a64
 	movz w4, #0xFFFE
 	cmp w3, w4
-	b.eq .hof_flt_truthy_a64
+	b.eq .hof_flt_obj_a64
 	str x0, [x26, #jit.HofBatchDesc.acc]
 	b .hof_ret_filter_bool_a64
+.hof_flt_obj_a64:
+	and x3, x0, #0x0000FFFFFFFFFFFF
+	ldrh w4, [x3, #core.GcHeader.flags]
+	tst w4, #core.OBJ_FLAG_IS_HTMLDDA
+	b.ne .hof_next_k_a64
+	b .hof_flt_truthy_a64
 .hof_flt_special_a64:
 	cmp w0, #3
 	b.eq .hof_flt_truthy_a64

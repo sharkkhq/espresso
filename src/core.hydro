@@ -425,7 +425,7 @@ export struct ShapeDesc
 	slot:         u8      // +12 (0..7)
 	prop_count:   u8      // +13 (0..8)
 	is_inline:    u8      // +14 (1 iff valid for OBJ_FLAG_INLINE_SLOTS objects!)
-	_pad:         u8      // +15
+	gc_mark:      u8      // +15 (per-GC mark bit so ShapeDesc key chains are traced once per GC)
 end
 const assert(sizeof(ShapeDesc) == 16)
 
@@ -813,9 +813,14 @@ export struct TimerState
 	async_waiters_len: u32
 	async_waiters_cap: u32
 	can_block:         u32
-	agent_pad:         u32
+	gc_gray_overflow:  u8
+	gc_weak_overflow:  u8
+	_gc_pad2:          u16
+	gc_weaks:          **GcHeader
+	gc_weak_len:       u32
+	gc_weak_cap:       u32
 end
-const assert(sizeof(TimerState) == 144)
+const assert(sizeof(TimerState) == 160)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -1721,6 +1726,9 @@ function _gc_mark_obj(vm: *VmState, hdr: *GcHeader)
 			vm.gray_cap = new_cap
 		else
 			// OOM fallback: leave hdr.mark == GC_GRAY; drain loop will scan gc_objects
+			if (vm.timer_st as u64) ~= 0 then
+				vm.timer_st.gc_gray_overflow = 1
+			end
 			return
 		end
 	end
@@ -1755,13 +1763,14 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 					for i in 0 ..< (cnt as u64) do
 						_gc_mark_val(vm, in_vals[i])
 					end
-					// Mark every key along the ShapeDesc chain so _intern_sweep never collects live inline keys!
+					// Mark every key along the ShapeDesc chain ONCE per GC so _intern_sweep never collects live inline keys!
 					local s = obj.shape_id
 					while s ~= 0 and s < tbl.descs_cap do
 						local d = &tbl.descs[s as u64]
-						if d.prop_count == 0 then
+						if d.gc_mark ~= 0 or d.prop_count == 0 then
 							break
 						end
+						d.gc_mark = 1
 						_gc_mark_val(vm, d.key)
 						s = d.parent_shape
 					end
@@ -2085,13 +2094,20 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 end
 
 function _gc_drain_gray(vm: *VmState)
+	local ts = vm.timer_st
 	while true do
 		while vm.gray_len > 0 do
 			vm.gray_len -= 1
 			local h = vm.gray[vm.gray_len as u64]
 			_gc_trace_one(vm, h)
 		end
-		// Check for any straggler gray objects (from OOM gray-stack fallback)
+		if (ts as u64) ~= 0 and ts.gc_gray_overflow == 0 then
+			break
+		end
+		// OOM gray-stack fallback: scan gc_objects for any straggler gray objects
+		if (ts as u64) ~= 0 then
+			ts.gc_gray_overflow = 0
+		end
 		local found = false
 		local cur = vm.gc_objects
 		while (cur as u64) ~= 0 do
@@ -2107,33 +2123,147 @@ function _gc_drain_gray(vm: *VmState)
 	end
 end
 
-function _gc_ephemeron_fixpoint(vm: *VmState)
-	// Fixed-point loop: for every marked WeakMap, if a live entry's key is marked
-	// (object or unregistered symbol) and its value is unmarked, mark the value
-	// and drain the gray stack. Repeat until no new objects become marked.
-	while true do
-		local changed = false
-		local cur = vm.gc_objects
-		while (cur as u64) ~= 0 do
-			if cur.mark == GC_BLACK and cur.kind == GC_WEAKMAP then
-				local md = cur as *JsMapData
-				if (md.entries as u64) ~= 0 then
-					for i in 0 ..< (md.len as u64) do
-						local me = &md.entries[i]
-						if me.alive ~= 0 and val_is_gc_ptr(me.key) then
-							local kh = val_as_gc(me.key)
-							if kh.mark ~= GC_WHITE then
-								if val_is_gc_ptr(me.val) then
-									local vh = val_as_gc(me.val)
-									if vh.mark == GC_WHITE then
-										_gc_mark_obj(vm, vh)
-										changed = true
-									end
-								end
+function _gc_ephemeron_mark_weakmap(vm: *VmState, cur: *GcHeader): bool
+	if cur.mark ~= GC_BLACK or cur.kind ~= GC_WEAKMAP then
+		return false
+	end
+	local changed = false
+	local md = cur as *JsMapData
+	if (md.entries as u64) ~= 0 then
+		for i in 0 ..< (md.len as u64) do
+			local me = &md.entries[i]
+			if me.alive ~= 0 and val_is_gc_ptr(me.key) then
+				local kh = val_as_gc(me.key)
+				if kh.mark ~= GC_WHITE then
+					if val_is_gc_ptr(me.val) then
+						local vh = val_as_gc(me.val)
+						if vh.mark == GC_WHITE then
+							_gc_mark_obj(vm, vh)
+							changed = true
+						end
+					end
+				end
+			end
+		end
+	end
+	return changed
+end
+
+function _gc_clear_weak_one(vm: *VmState, cur: *GcHeader)
+	if cur.mark ~= GC_BLACK then
+		return
+	end
+	if cur.kind == GC_WEAKMAP or cur.kind == GC_WEAKSET then
+		local md = cur as *JsMapData
+		if (md.entries as u64) ~= 0 then
+			for i in 0 ..< (md.len as u64) do
+				local me = &md.entries[i]
+				if me.alive ~= 0 and val_is_gc_ptr(me.key) then
+					if val_as_gc(me.key).mark == GC_WHITE then
+						me.alive = 0
+						me.key = VAL_UNDEFINED
+						me.val = VAL_UNDEFINED
+						if md.live > 0 then
+							md.live -= 1
+						end
+					end
+				end
+			end
+		end
+	elseif cur.kind == GC_WEAKREF then
+		local wr = cur as *JsWeakRefData
+		if val_is_gc_ptr(wr.target) and val_as_gc(wr.target).mark == GC_WHITE then
+			wr.target = VAL_UNDEFINED
+		end
+	elseif cur.kind == GC_FINREG then
+		local fr = cur as *JsFinRegData
+		if (fr.cells as u64) ~= 0 then
+			for i in 0 ..< (fr.len as u64) do
+				local cell = &fr.cells[i]
+				if cell.alive ~= 0 then
+					if val_is_gc_ptr(cell.unreg_tok) and val_as_gc(cell.unreg_tok).mark == GC_WHITE then
+						cell.unreg_tok = VAL_UNDEFINED
+					end
+					if val_is_gc_ptr(cell.target) and val_as_gc(cell.target).mark == GC_WHITE then
+						local hv = cell.held_val
+						cell.alive = 0
+						cell.target = VAL_UNDEFINED
+						cell.held_val = VAL_UNDEFINED
+						cell.unreg_tok = VAL_UNDEFINED
+						// Enqueue cleanup callback job without triggering nested GC
+						local job: *JsJob = 0 as *JsJob
+						if (vm.timer_st as u64) ~= 0 and (vm.timer_st.job_free_head as u64) ~= 0 then
+							job = vm.timer_st.job_free_head
+							vm.timer_st.job_free_head = job.next
+						else
+							job = raw_alloc_no_gc(vm, sizeof(JsJob) as u64) as *JsJob
+						end
+						if (job as u64) ~= 0 then
+							job.next = 0 as *JsJob
+							job.callback = fr.callback
+							job.this_val = VAL_UNDEFINED
+							job.arg0 = hv
+							job.arg1 = VAL_UNDEFINED
+							job.argc = 1
+							job.pad0 = 0
+							if (vm.job_tail as u64) ~= 0 then
+								vm.job_tail.next = job
+								vm.job_tail = job
+							else
+								vm.job_head = job
+								vm.job_tail = job
 							end
 						end
 					end
 				end
+			end
+		end
+	end
+end
+
+function _gc_ephemeron_fixpoint(vm: *VmState)
+	local ts = vm.timer_st
+	// Fast path: zero weak containers exist in the entire heap!
+	if (ts as u64) ~= 0 and ts.gc_weak_len == 0 and ts.gc_weak_overflow == 0 then
+		return
+	end
+
+	// Fast tracked-list path (normal non-OOM case): O(weak_count) instead of O(all_objects)
+	if (ts as u64) ~= 0 and ts.gc_weak_overflow == 0 then
+		while true do
+			local changed = false
+			for i in 0 ..< (ts.gc_weak_len as u64) do
+				if _gc_ephemeron_mark_weakmap(vm, ts.gc_weaks[i]) then
+					changed = true
+				end
+			end
+			if not changed then
+				break
+			end
+			_gc_drain_gray(vm)
+		end
+
+		// Clear dead entries & compact out unmarked (GC_WHITE) weak containers
+		local out: u32 = 0
+		for i in 0 ..< (ts.gc_weak_len as u64) do
+			local h = ts.gc_weaks[i]
+			if h.mark == GC_BLACK then
+				_gc_clear_weak_one(vm, h)
+				ts.gc_weaks[out as u64] = h
+				out += 1
+			end
+		end
+		ts.gc_weak_len = out
+		return
+	end
+
+	// OOM fallback: scan entire gc_objects list
+	while true do
+		local changed = false
+		local cur = vm.gc_objects
+		while (cur as u64) ~= 0 do
+			if _gc_ephemeron_mark_weakmap(vm, cur) then
+				changed = true
 			end
 			cur = cur.next
 		end
@@ -2143,77 +2273,9 @@ function _gc_ephemeron_fixpoint(vm: *VmState)
 		_gc_drain_gray(vm)
 	end
 
-	// Clear dead WeakMap/WeakSet/WeakRef entries before sweep
 	local cur = vm.gc_objects
 	while (cur as u64) ~= 0 do
-		if cur.mark == GC_BLACK then
-			if cur.kind == GC_WEAKMAP or cur.kind == GC_WEAKSET then
-				local md = cur as *JsMapData
-				if (md.entries as u64) ~= 0 then
-					for i in 0 ..< (md.len as u64) do
-						local me = &md.entries[i]
-						if me.alive ~= 0 and val_is_gc_ptr(me.key) then
-							if val_as_gc(me.key).mark == GC_WHITE then
-								me.alive = 0
-								me.key = VAL_UNDEFINED
-								me.val = VAL_UNDEFINED
-								if md.live > 0 then
-									md.live -= 1
-								end
-							end
-						end
-					end
-				end
-			elseif cur.kind == GC_WEAKREF then
-				local wr = cur as *JsWeakRefData
-				if val_is_gc_ptr(wr.target) and val_as_gc(wr.target).mark == GC_WHITE then
-					wr.target = VAL_UNDEFINED
-				end
-			elseif cur.kind == GC_FINREG then
-				local fr = cur as *JsFinRegData
-				if (fr.cells as u64) ~= 0 then
-					for i in 0 ..< (fr.len as u64) do
-						local cell = &fr.cells[i]
-						if cell.alive ~= 0 then
-							if val_is_gc_ptr(cell.unreg_tok) and val_as_gc(cell.unreg_tok).mark == GC_WHITE then
-								cell.unreg_tok = VAL_UNDEFINED
-							end
-							if val_is_gc_ptr(cell.target) and val_as_gc(cell.target).mark == GC_WHITE then
-								local hv = cell.held_val
-								cell.alive = 0
-								cell.target = VAL_UNDEFINED
-								cell.held_val = VAL_UNDEFINED
-								cell.unreg_tok = VAL_UNDEFINED
-								// Enqueue cleanup callback job without triggering nested GC
-								local job: *JsJob = 0 as *JsJob
-								if (vm.timer_st as u64) ~= 0 and (vm.timer_st.job_free_head as u64) ~= 0 then
-									job = vm.timer_st.job_free_head
-									vm.timer_st.job_free_head = job.next
-								else
-									job = raw_alloc_no_gc(vm, sizeof(JsJob) as u64) as *JsJob
-								end
-								if (job as u64) ~= 0 then
-									job.next = 0 as *JsJob
-									job.callback = fr.callback
-									job.this_val = VAL_UNDEFINED
-									job.arg0 = hv
-									job.arg1 = VAL_UNDEFINED
-									job.argc = 1
-									job.pad0 = 0
-									if (vm.job_tail as u64) ~= 0 then
-										vm.job_tail.next = job
-										vm.job_tail = job
-									else
-										vm.job_head = job
-										vm.job_tail = job
-									end
-								end
-							end
-						end
-					end
-				end
-			end
-		end
+		_gc_clear_weak_one(vm, cur)
 		cur = cur.next
 	end
 end
@@ -2485,7 +2547,7 @@ export function shape_transition(vm: *VmState, parent_shape: u32, key: u64, attr
 				cd.prop_count = 0
 				cd.is_inline = 0
 			end
-			cd._pad = 0
+			cd.gc_mark = 0
 			entries[slot].parent_shape = parent_shape
 			entries[slot].child_shape = child
 			entries[slot].key = key
@@ -2680,6 +2742,9 @@ export function gc_collect(vm: *VmState)
 	end
 	vm.gc_count += 1
 	vm.gray_len = 0
+	if (vm.timer_st as u64) ~= 0 then
+		vm.timer_st.gc_gray_overflow = 0
+	end
 
 	// 1. Mark all roots
 	_gc_mark_obj(vm, vm.cur_realm as *GcHeader)
@@ -2811,6 +2876,18 @@ export function gc_collect(vm: *VmState)
 	// 4. Sweep weak string intern table BEFORE freeing unmarked strings
 	_intern_sweep(vm)
 
+	// 4b. Clear per-GC shape key mark bits
+	if (vm.shape_tbl as u64) ~= 0 and (vm.shape_tbl.descs as u64) ~= 0 then
+		local tbl = vm.shape_tbl
+		local dlim = vm.next_shape_id
+		if dlim > tbl.descs_cap then
+			dlim = tbl.descs_cap
+		end
+		for i in 0 ..< (dlim as u64) do
+			tbl.descs[i].gc_mark = 0
+		end
+	end
+
 	// 5. Sweep GC object list
 	local prev = 0 as *GcHeader
 	local cur = vm.gc_objects
@@ -2841,10 +2918,10 @@ export function gc_collect(vm: *VmState)
 		end
 	end
 
-	// Adaptive next GC threshold: max(1 MiB, 2 * bytes_used), capped at max_memory
+	// Adaptive next GC threshold: max(2 MiB, 2 * bytes_used), capped at max_memory
 	local next_thresh = vm.bytes_used * 2
-	if next_thresh < 1048576 then
-		next_thresh = 1048576
+	if next_thresh < 2097152 then
+		next_thresh = 2097152
 	end
 	if vm.max_memory ~= 0 and next_thresh > vm.max_memory then
 		next_thresh = vm.max_memory
@@ -2903,6 +2980,28 @@ export function gc_alloc(vm: *VmState, size: u64, kind: u8, flags: u16, aux: u32
 	hdr.flags = flags
 	hdr.aux = aux
 	vm.gc_objects = hdr
+	if kind == GC_WEAKMAP or kind == GC_WEAKSET or kind == GC_WEAKREF or kind == GC_FINREG then
+		local ts = vm.timer_st
+		if (ts as u64) ~= 0 and ts.gc_weak_overflow == 0 then
+			if ts.gc_weak_len >= ts.gc_weak_cap then
+				local ncap: u32 = 16
+				if ts.gc_weak_cap > 0 then
+					ncap = ts.gc_weak_cap * 2
+				end
+				local np = raw_realloc_no_gc(vm, ts.gc_weaks as *u8, (ts.gc_weak_cap as u64) * 8, (ncap as u64) * 8)
+				if (np as u64) ~= 0 then
+					ts.gc_weaks = np as **GcHeader
+					ts.gc_weak_cap = ncap
+				else
+					ts.gc_weak_overflow = 1
+				end
+			end
+			if ts.gc_weak_overflow == 0 then
+				ts.gc_weaks[ts.gc_weak_len as u64] = hdr
+				ts.gc_weak_len += 1
+			end
+		end
+	end
 	return hdr
 end
 
@@ -3394,7 +3493,7 @@ function _alloc_inst_shape(vm: *VmState, proto: *JsObject): u32
 				d.slot = 0
 				d.prop_count = 0
 				d.is_inline = 1
-				d._pad = 0
+				d.gc_mark = 0
 				proto.inst_shape = sid
 			end
 		end
@@ -3818,7 +3917,7 @@ function _alloc_root_shape(vm: *VmState, is_inline: u8): u32
 			d.slot = 0
 			d.prop_count = 0
 			d.is_inline = is_inline
-			d._pad = 0
+			d.gc_mark = 0
 			return sid
 		end
 	end
@@ -4064,7 +4163,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	vm.max_call_depth = 16384
 	vm.native_depth = 0
 	vm.max_native_depth = 256
-	vm.gc_threshold = 1048576
+	vm.gc_threshold = 2097152
 	vm.next_shape_id = 16
 	vm.proto_epoch = 1
 	// Default non-zero xoshiro256** seed (can be overridden via random_fn)
