@@ -100,6 +100,9 @@ export const NAT_FN_P_HAS_INST:       u32 = 88
 export const NAT_ASYNC_FN_CTOR:       u32 = 89
 export const NAT_GEN_FN_CTOR:         u32 = 90
 export const NAT_ASYNC_GEN_FN_CTOR:   u32 = 91
+export const NAT_T262_EVAL_SCRIPT:    u32 = 92
+export const NAT_T262_DETACH_AB:      u32 = 93
+export const NAT_T262_GC:             u32 = 94
 
 region text
 
@@ -2200,9 +2203,61 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
+	elseif nid == NAT_T262_EVAL_SCRIPT then
+		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, s)
+		local u8b, ulen = jstr.str_to_utf8_alloc(vm, s)
+		if (u8b as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local r = core.vm_eval_source(vm, u8b as *const u8, ulen, vm.global_env, core.val_from_obj(vm.global_obj), 0)
+		core.raw_free(vm, u8b)
+		core.gc_root_restore(vm, mark)
+		return r
+	elseif nid == NAT_T262_DETACH_AB then
+		local a0 = _arg(argv, argc, 0)
+		if not core.val_is_obj(a0) then
+			return obj.throw_type_error(vm, "Expected an ArrayBuffer")
+		end
+		local ab = core.val_as_obj(a0)
+		if ab.gc.aux ~= core.CLS_ARRAYBUF then
+			return obj.throw_type_error(vm, "Expected an ArrayBuffer")
+		end
+		local abd = ab.aux_ptr as *core.JsArrayBufData
+		if (abd as u64) ~= 0 and abd.detached == 0 then
+			if (abd.bytes as u64) ~= 0 then
+				core.raw_free(vm, abd.bytes)
+			end
+			abd.bytes = 0 as *u8
+			abd.byte_len = 0
+			abd.max_len = 0
+			abd.detached = 1
+		end
+		return core.VAL_UNDEFINED
+	elseif nid == NAT_T262_GC then
+		core.gc_collect(vm)
+		return core.VAL_UNDEFINED
 	end
 
 	return core.VAL_UNDEFINED
+end
+
+// Opt-in Test262 host object ($262): only installed when CLI passes --test262.
+export function install_test262(vm: *core.VmState)
+	local mark = core.gc_root_mark(vm)
+	local t262 = obj.obj_new(vm, vm.obj_proto)
+	if (t262 as u64) ~= 0 then
+		core.gc_root_push_obj(vm, t262)
+		obj.obj_define_cstr(vm, t262, "global", core.val_from_obj(vm.global_obj), core.ATTR_WEC)
+		_add_method(vm, t262, "evalScript", NAT_T262_EVAL_SCRIPT, 1)
+		_add_method(vm, t262, "detachArrayBuffer", NAT_T262_DETACH_AB, 1)
+		_add_method(vm, t262, "gc", NAT_T262_GC, 0)
+		obj.obj_define_cstr(vm, vm.global_obj, "$262", core.val_from_obj(t262), core.ATTR_WC)
+	end
+	core.gc_root_restore(vm, mark)
 end
 
 end

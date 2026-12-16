@@ -2782,11 +2782,168 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 	return RE_NO_MATCH
 end
 
+function _fast_atom_len(op: u8): u32
+	if op == ROP_ANY or op == ROP_ANY_ALL or op == ROP_CLASS_D or op == ROP_CLASS_ND or op == ROP_CLASS_W or op == ROP_CLASS_NW or op == ROP_CLASS_S or op == ROP_CLASS_NS then
+		return 1
+	elseif op == ROP_CHAR or op == ROP_CHAR_CI then
+		return 3
+	elseif op == ROP_CCLASS or op == ROP_CP or op == ROP_CP_CI then
+		return 5
+	end
+	return 0
+end
+
+// Zero-allocation, zero-backtrack linear fast path for anchored ^ATOM+$ and ^ATOM*$
+// (with RE_FLAG_M == 0 and no capture groups). Eliminates O(N) backtrack stack &
+// snapshot allocations on 1M+ code point strings (property escapes, \D/\W/\S, etc.).
+function _try_fast_anchored_repeat(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_caps: *i32): i32
+	if re.num_groups ~= 0 or (re.flags & RE_FLAG_M) ~= 0 or re.code_len < 34 then
+		return 2
+	end
+	local code = re.code
+	if code[0] ~= ROP_SAVE_START or _read_u32(code, 1) ~= 0 or code[5] ~= ROP_BOL then
+		return 2
+	end
+	local is_plus = false
+	local atom_len: u32 = 0
+	local split_pc: u32 = 6
+	if code[6] ~= ROP_SPLIT_FIRST then
+		is_plus = true
+		atom_len = _fast_atom_len(code[6])
+		if atom_len == 0 then
+			return 2
+		end
+		split_pc = 6 + atom_len
+		if split_pc + 28 > re.code_len or code[split_pc as u64] ~= ROP_SPLIT_FIRST then
+			return 2
+		end
+	end
+	local begin_pc = split_pc + 5
+	if code[begin_pc as u64] ~= ROP_BEGIN_LOOP then
+		return 2
+	end
+	local body_pc = begin_pc + 5
+	local body_len = _fast_atom_len(code[body_pc as u64])
+	if body_len == 0 then
+		return 2
+	end
+	if is_plus then
+		if body_len ~= atom_len then
+			return 2
+		end
+		for bi in 0 ..< (atom_len as u64) do
+			if code[(6 as u64) + bi] ~= code[(body_pc as u64) + bi] then
+				return 2
+			end
+		end
+	end
+	local chk_pc = body_pc + body_len
+	if chk_pc + 17 ~= re.code_len then
+		return 2
+	end
+	if code[chk_pc as u64] ~= ROP_CHECK_EMPTY or code[(chk_pc + 5) as u64] ~= ROP_JMP then
+		return 2
+	end
+	local eol_pc = chk_pc + 10
+	local split_tgt = ((split_pc + 5) as i32 + (_read_u32(code, split_pc + 1) as i32)) as u32
+	local jmp_tgt = ((chk_pc + 10) as i32 + (_read_u32(code, chk_pc + 6) as i32)) as u32
+	if split_tgt ~= eol_pc or jmp_tgt ~= split_pc then
+		return 2
+	end
+	if code[eol_pc as u64] ~= ROP_EOL or code[(eol_pc + 1) as u64] ~= ROP_SAVE_END or _read_u32(code, eol_pc + 2) ~= 0 or code[(eol_pc + 6) as u64] ~= ROP_MATCH then
+		return 2
+	end
+
+	// Pattern verified! Non-multiline '^' can only match at index 0.
+	if start_idx > 0 then
+		return RE_NO_MATCH
+	end
+	if is_plus and input.len == 0 then
+		return RE_NO_MATCH
+	end
+
+	local atom_op = code[body_pc as u64]
+	local is_u = (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0
+	local ci = (re.flags & RE_FLAG_I) ~= 0
+	local cc = 0 as *CharClass
+	local want16: u16 = 0
+	local want32: u32 = 0
+	if atom_op == ROP_CCLASS then
+		local cidx = _read_u32(code, body_pc + 1)
+		cc = &re.cclasses[cidx as u64]
+	elseif atom_op == ROP_CHAR or atom_op == ROP_CHAR_CI then
+		want16 = _read_u16(code, body_pc + 1)
+	elseif atom_op == ROP_CP or atom_op == ROP_CP_CI then
+		want32 = _read_u32(code, body_pc + 1)
+	end
+
+	local spos: u32 = 0
+	local flimit = vm.fuel_limit
+	while spos < input.len do
+		if flimit ~= 0 and (spos & 63) == 0 then
+			vm.fuel_used += 1
+			if vm.fuel_used > flimit then
+				return RE_ABORT
+			end
+		end
+		local cp: u32 = 0
+		local step: u32 = 1
+		if atom_op == ROP_CHAR or atom_op == ROP_CHAR_CI then
+			cp = core.str_code_unit(input, spos) as u32
+		else
+			local dcp, dstep = _decode_cp(input, spos, is_u)
+			cp = dcp
+			step = dstep
+		end
+		local ok = false
+		if atom_op == ROP_CCLASS then
+			ok = _cclass_matches(cc, cp, ci)
+		elseif atom_op == ROP_CLASS_D then
+			ok = cp >= 0x30 and cp <= 0x39
+		elseif atom_op == ROP_CLASS_ND then
+			ok = cp < 0x30 or cp > 0x39
+		elseif atom_op == ROP_CLASS_W then
+			ok = cp <= 0xFFFF and _is_word_char(cp as u16)
+		elseif atom_op == ROP_CLASS_NW then
+			ok = cp > 0xFFFF or (not _is_word_char(cp as u16))
+		elseif atom_op == ROP_CLASS_S then
+			ok = cp <= 0xFFFF and jstr.is_js_whitespace(cp as u16)
+		elseif atom_op == ROP_CLASS_NS then
+			ok = cp > 0xFFFF or (not jstr.is_js_whitespace(cp as u16))
+		elseif atom_op == ROP_ANY then
+			ok = cp > 0xFFFF or (not _is_line_term(cp as u16))
+		elseif atom_op == ROP_ANY_ALL then
+			ok = true
+		elseif atom_op == ROP_CHAR then
+			ok = (cp as u16) == want16
+		elseif atom_op == ROP_CHAR_CI then
+			ok = _fold_char(cp as u16) == want16
+		elseif atom_op == ROP_CP then
+			ok = cp == want32
+		elseif atom_op == ROP_CP_CI then
+			ok = _fold_cp(cp) == want32
+		end
+		if not ok then
+			return RE_NO_MATCH
+		end
+		spos += step
+	end
+	out_caps[0] = 0
+	out_caps[1] = input.len as i32
+	return RE_MATCH
+end
+
 export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_caps: *i32): i32
 	local ncaps = (re.num_groups + 1) * 2
 	local sticky = (re.flags & RE_FLAG_Y) ~= 0
 	if start_idx > input.len then
 		return RE_NO_MATCH
+	end
+
+	// Fast path 0: zero-allocation linear scan for anchored ^ATOM+$ / ^ATOM*$
+	local fast_rc = _try_fast_anchored_repeat(vm, re, input, start_idx, out_caps)
+	if fast_rc ~= 2 then
+		return fast_rc
 	end
 
 	// Fast path: zero-copy Sapphire std/regex (SIMD prefilters + Hybrid Lazy DFA + PikeVM)!

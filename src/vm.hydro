@@ -6332,8 +6332,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					sup_base = home_obj.proto
 				end
 				if (sup_base as u64) == 0 then
-					obj.throw_type_error(vm, "Cannot access properties of null (super)")
-					exc_hit = true
+					_push(vm, core.VAL_NULL)
 				else
 					_push(vm, core.val_from_obj(sup_base))
 				end
@@ -6353,6 +6352,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				end
 				if key == core.VAL_EXCEPTION then
 					core.gc_root_restore(vm, smark)
+					exc_hit = true
+				elseif not core.val_is_obj(sb_v) then
+					core.gc_root_restore(vm, smark)
+					obj.throw_type_error(vm, "Cannot access properties of null (super)")
 					exc_hit = true
 				else
 					core.gc_root_push(vm, key)
@@ -6379,6 +6382,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				end
 				if key == core.VAL_EXCEPTION then
 					core.gc_root_restore(vm, smark)
+					exc_hit = true
+				elseif not core.val_is_obj(sb_v) then
+					core.gc_root_restore(vm, smark)
+					obj.throw_type_error(vm, "Cannot set properties of null (super)")
 					exc_hit = true
 				else
 					core.gc_root_push(vm, key)

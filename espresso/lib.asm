@@ -32,6 +32,7 @@
 // hydro: function espresso_format_value(vm: *u8, val: u64, dst: *u8, cap: u64): u64
 // hydro: function espresso_format_exception(vm: *u8, dst: *u8, cap: u64): u64
 // hydro: function espresso_enable_jit(vm: *u8, publish_fn: u64, free_fn: u64, ctx: u64)
+// hydro: function espresso_install_test262(vm: *u8)
 
 module_version 1, 0, 0
 
@@ -93,6 +94,7 @@ alias espresso_set_max_memory  = core.core_set_max_memory
 alias espresso_set_module_hook = core.core_set_module_hook
 alias espresso_set_base_dir    = core.core_set_base_dir
 alias espresso_gc_collect      = core.gc_collect
+alias espresso_install_test262 = bcore.install_test262
 
 contract espresso_init
 	inputs    abi.arg0, abi.arg1, abi.arg2
