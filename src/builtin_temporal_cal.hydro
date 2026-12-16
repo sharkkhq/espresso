@@ -1,0 +1,2997 @@
+// src/builtin_temporal_cal.hydro — Freestanding ES2026 Temporal Calendar & Plain Types (Native IDs 1200..1349)
+// L6b-1 Module 2: ISO-8601 Calendar Engine, Temporal.PlainTime, Temporal.PlainDate,
+// Temporal.PlainDateTime, Temporal.PlainYearMonth, Temporal.PlainMonthDay.
+
+module_version 1, 0, 0
+
+import "espresso/core.asm" as core
+import "espresso/rt.asm" as rt
+import "espresso/str.asm" as jstr
+import "espresso/bigint.asm" as bi
+import "espresso/date.asm" as dt
+import "espresso/obj.asm" as obj
+import "espresso/builtin_temporal_core.asm" as tc
+import "std/mem.asm" as mem
+
+// ---- Native IDs 1200..1349 ----
+// PlainTime (1200..1219)
+const NAT_PT_CTOR:          u32 = 1200
+const NAT_PT_FROM:          u32 = 1201
+const NAT_PT_COMPARE:       u32 = 1202
+const NAT_PT_GET_HOUR:      u32 = 1203
+const NAT_PT_GET_MIN:       u32 = 1204
+const NAT_PT_GET_SEC:       u32 = 1205
+const NAT_PT_GET_MS:        u32 = 1206
+const NAT_PT_GET_US:        u32 = 1207
+const NAT_PT_GET_NS:        u32 = 1208
+const NAT_PT_ADD:           u32 = 1209
+const NAT_PT_SUBTRACT:      u32 = 1210
+const NAT_PT_WITH:          u32 = 1211
+const NAT_PT_UNTIL:         u32 = 1212
+const NAT_PT_SINCE:         u32 = 1213
+const NAT_PT_ROUND:         u32 = 1214
+const NAT_PT_EQUALS:        u32 = 1215
+const NAT_PT_TO_STRING:     u32 = 1216
+const NAT_PT_TO_JSON:       u32 = 1217
+const NAT_PT_TO_LOCALE_STR: u32 = 1218
+const NAT_PT_VALUE_OF:      u32 = 1219
+
+// PlainDate (1220..1254)
+const NAT_PD_CTOR:          u32 = 1220
+const NAT_PD_FROM:          u32 = 1221
+const NAT_PD_COMPARE:       u32 = 1222
+const NAT_PD_GET_CAL_ID:    u32 = 1223
+const NAT_PD_GET_ERA:       u32 = 1224
+const NAT_PD_GET_ERA_YEAR:  u32 = 1225
+const NAT_PD_GET_YEAR:      u32 = 1226
+const NAT_PD_GET_MONTH:     u32 = 1227
+const NAT_PD_GET_MONTH_CODE: u32 = 1228
+const NAT_PD_GET_DAY:       u32 = 1229
+const NAT_PD_GET_DOW:       u32 = 1230
+const NAT_PD_GET_DOY:       u32 = 1231
+const NAT_PD_GET_WOY:       u32 = 1232
+const NAT_PD_GET_YOW:       u32 = 1233
+const NAT_PD_GET_DIW:       u32 = 1234
+const NAT_PD_GET_DIM:       u32 = 1235
+const NAT_PD_GET_DIY:       u32 = 1236
+const NAT_PD_GET_MIY:       u32 = 1237
+const NAT_PD_GET_LEAP:      u32 = 1238
+const NAT_PD_TO_PYM:        u32 = 1239
+const NAT_PD_TO_PMD:        u32 = 1240
+const NAT_PD_ADD:           u32 = 1241
+const NAT_PD_SUBTRACT:      u32 = 1242
+const NAT_PD_WITH:          u32 = 1243
+const NAT_PD_WITH_CAL:      u32 = 1244
+const NAT_PD_UNTIL:         u32 = 1245
+const NAT_PD_SINCE:         u32 = 1246
+const NAT_PD_EQUALS:        u32 = 1247
+const NAT_PD_TO_PDT:        u32 = 1248
+const NAT_PD_TO_ZDT:        u32 = 1249
+const NAT_PD_TO_STRING:     u32 = 1250
+const NAT_PD_TO_JSON:       u32 = 1251
+const NAT_PD_TO_LOCALE_STR: u32 = 1252
+const NAT_PD_VALUE_OF:      u32 = 1253
+
+// PlainDateTime (1255..1296)
+const NAT_PDT_CTOR:         u32 = 1255
+const NAT_PDT_FROM:         u32 = 1256
+const NAT_PDT_COMPARE:      u32 = 1257
+const NAT_PDT_GET_CAL_ID:   u32 = 1258
+const NAT_PDT_GET_ERA:      u32 = 1259
+const NAT_PDT_GET_ERA_YEAR: u32 = 1260
+const NAT_PDT_GET_YEAR:     u32 = 1261
+const NAT_PDT_GET_MONTH:    u32 = 1262
+const NAT_PDT_GET_MCODE:    u32 = 1263
+const NAT_PDT_GET_DAY:      u32 = 1264
+const NAT_PDT_GET_HOUR:     u32 = 1265
+const NAT_PDT_GET_MIN:      u32 = 1266
+const NAT_PDT_GET_SEC:      u32 = 1267
+const NAT_PDT_GET_MS:       u32 = 1268
+const NAT_PDT_GET_US:       u32 = 1269
+const NAT_PDT_GET_NS:       u32 = 1270
+const NAT_PDT_GET_DOW:      u32 = 1271
+const NAT_PDT_GET_DOY:      u32 = 1272
+const NAT_PDT_GET_WOY:      u32 = 1273
+const NAT_PDT_GET_YOW:      u32 = 1274
+const NAT_PDT_GET_DIW:      u32 = 1275
+const NAT_PDT_GET_DIM:      u32 = 1276
+const NAT_PDT_GET_DIY:      u32 = 1277
+const NAT_PDT_GET_MIY:      u32 = 1278
+const NAT_PDT_GET_LEAP:     u32 = 1279
+const NAT_PDT_WITH:         u32 = 1280
+const NAT_PDT_WITH_PT:      u32 = 1281
+const NAT_PDT_WITH_CAL:     u32 = 1282
+const NAT_PDT_ADD:          u32 = 1283
+const NAT_PDT_SUBTRACT:     u32 = 1284
+const NAT_PDT_UNTIL:        u32 = 1285
+const NAT_PDT_SINCE:        u32 = 1286
+const NAT_PDT_ROUND:        u32 = 1287
+const NAT_PDT_EQUALS:       u32 = 1288
+const NAT_PDT_TO_PD:        u32 = 1289
+const NAT_PDT_TO_PT:        u32 = 1290
+const NAT_PDT_TO_ZDT:       u32 = 1291
+const NAT_PDT_TO_STRING:    u32 = 1292
+const NAT_PDT_TO_JSON:      u32 = 1293
+const NAT_PDT_TO_LOCALE:    u32 = 1294
+const NAT_PDT_VALUE_OF:     u32 = 1295
+
+// PlainYearMonth (1300..1324)
+const NAT_PYM_CTOR:         u32 = 1300
+const NAT_PYM_FROM:         u32 = 1301
+const NAT_PYM_COMPARE:      u32 = 1302
+const NAT_PYM_GET_CAL_ID:   u32 = 1303
+const NAT_PYM_GET_ERA:      u32 = 1304
+const NAT_PYM_GET_ERA_YEAR: u32 = 1305
+const NAT_PYM_GET_YEAR:     u32 = 1306
+const NAT_PYM_GET_MONTH:    u32 = 1307
+const NAT_PYM_GET_MCODE:    u32 = 1308
+const NAT_PYM_GET_DIY:      u32 = 1309
+const NAT_PYM_GET_DIM:      u32 = 1310
+const NAT_PYM_GET_MIY:      u32 = 1311
+const NAT_PYM_GET_LEAP:     u32 = 1312
+const NAT_PYM_WITH:         u32 = 1313
+const NAT_PYM_ADD:          u32 = 1314
+const NAT_PYM_SUBTRACT:     u32 = 1315
+const NAT_PYM_UNTIL:        u32 = 1316
+const NAT_PYM_SINCE:        u32 = 1317
+const NAT_PYM_EQUALS:       u32 = 1318
+const NAT_PYM_TO_PD:        u32 = 1319
+const NAT_PYM_TO_STRING:    u32 = 1320
+const NAT_PYM_TO_JSON:      u32 = 1321
+const NAT_PYM_TO_LOCALE:    u32 = 1322
+const NAT_PYM_VALUE_OF:     u32 = 1323
+
+// PlainMonthDay (1325..1339)
+const NAT_PMD_CTOR:         u32 = 1325
+const NAT_PMD_FROM:         u32 = 1326
+const NAT_PMD_GET_CAL_ID:   u32 = 1327
+const NAT_PMD_GET_MCODE:    u32 = 1328
+const NAT_PMD_GET_DAY:      u32 = 1329
+const NAT_PMD_WITH:         u32 = 1330
+const NAT_PMD_EQUALS:       u32 = 1331
+const NAT_PMD_TO_PD:        u32 = 1332
+const NAT_PMD_TO_STRING:    u32 = 1333
+const NAT_PMD_TO_JSON:      u32 = 1334
+const NAT_PMD_TO_LOCALE:    u32 = 1335
+const NAT_PMD_VALUE_OF:     u32 = 1336
+
+region text
+
+// ============================================================================
+// 1. ISO-8601 Calendar Math Helpers
+// ============================================================================
+
+function _slot_i32(o: *core.JsObject, idx: u32): i32
+	local raw = (tc.temp_slot_get(o, idx) as u32) as i64
+	if (raw & 0x80000000) ~= 0 then
+		raw = raw | (0xFFFFFFFF00000000 as i64)
+	end
+	return raw as i32
+end
+
+function _arg(argv: *u64, argc: u32, idx: u32): u64
+	if idx < argc then
+		local v = argv[idx as u64]
+		return v
+	end
+	return core.VAL_UNDEFINED
+end
+
+function _floor_div(a: i64, b: i64): i64
+	local q = a / b
+	local r = a - q * b
+	if r < 0 then q -= 1 end
+	return q
+end
+
+function _floor_mod(a: i64, b: i64): i64
+	local r = a - _floor_div(a, b) * b
+	return r
+end
+
+function _iso_date_to_days(y: i32, m: i32, d: i32): i64
+	local days = dt.day_from_year(y as i64)
+	for mi in 0 ..< ((m - 1) as u64) do
+		days += dt.days_in_month(y as i64, mi as i32) as i64
+	end
+	days += (d - 1) as i64
+	return days
+end
+
+function _days_to_iso_date(days: i64, oy: *i32, om: *i32, od: *i32)
+	tc.days_to_iso_ymd(days, oy, om, od)
+end
+
+function _iso_date_within_limits(y: i32, m: i32, d: i32): bool
+	if y < -271821 or y > 275760 then return false end
+	if m < 1 or m > 12 then return false end
+	local dim = dt.days_in_month(y as i64, m - 1)
+	if d < 1 or d > dim then return false end
+	local days = _iso_date_to_days(y, m, d)
+	// Valid ISO date range: -271821-04-19 (-100000001) .. +275760-09-13 (+100000000)
+	return days >= -100000001 and days <= 100000000
+end
+
+function _iso_dt_within_limits(f: *const i32): bool
+	local y = f[0]; local m = f[1]; local d = f[2]
+	local h = f[3]; local min = f[4]; local s = f[5]
+	local ms = f[6]; local us = f[7]; local ns = f[8]
+	if y < -271821 or y > 275760 then return false end
+	if m < 1 or m > 12 then return false end
+	local dim = dt.days_in_month(y as i64, m - 1)
+	if d < 1 or d > dim then return false end
+	local days = _iso_date_to_days(y, m, d)
+	if days < -100000001 or days > 100000000 then return false end
+	if days == -100000001 and h == 0 and min == 0 and s == 0 and ms == 0 and us == 0 and ns == 0 then
+		return false
+	end
+	return true
+end
+
+function _iso_ym_within_limits(y: i32, m: i32): bool
+	if y < -271821 or y > 275760 then return false end
+	if m < 1 or m > 12 then return false end
+	// ISODateWithinLimits(y, m, 1): -271821-04-01 is before -271821-04-19, so min PlainYearMonth is -271821-05!
+	if y == -271821 and m < 5 then return false end
+	if y == 275760 and m > 9 then return false end
+	return true
+end
+
+function _iso_day_of_week(y: i32, m: i32, d: i32): i32
+	// 1 = Monday .. 7 = Sunday; 1970-01-01 (day 0) = Thursday (4)
+	local days = _iso_date_to_days(y, m, d)
+	return (_floor_mod(days + 3, 7) + 1) as i32
+end
+
+function _iso_day_of_year(y: i32, m: i32, d: i32): i32
+	local doy: i32 = 0
+	for mi in 0 ..< ((m - 1) as u64) do
+		doy += dt.days_in_month(y as i64, mi as i32)
+	end
+	return doy + d
+end
+
+function _iso_weeks_in_year(y: i32): i32
+	local jan1 = _iso_day_of_week(y, 1, 1)
+	if jan1 == 4 then return 53 end
+	if dt.is_leap_year(y as i64) and jan1 == 3 then return 53 end
+	return 52
+end
+
+function _iso_week_and_year(y: i32, m: i32, d: i32): (i32, i32)
+	local doy = _iso_day_of_year(y, m, d)
+	local dow = _iso_day_of_week(y, m, d)
+	local w = _floor_div((doy - dow + 10) as i64, 7) as i32
+	if w < 1 then
+		return _iso_weeks_in_year(y - 1), y - 1
+	end
+	if w > _iso_weeks_in_year(y) then
+		return 1, y + 1
+	end
+	return w, y
+end
+
+function _month_code_str(vm: *core.VmState, m: i32): *core.JsString
+	local buf: [4]u8
+	buf[0] = 77 // 'M'
+	buf[1] = (48 + (m / 10)) as u8
+	buf[2] = (48 + (m % 10)) as u8
+	return core.str_new_latin1(vm, &buf[0], 3)
+end
+
+function _parse_month_code(vm: *core.VmState, v: u64): (i32, bool)
+	local prim = obj.val_to_primitive(vm, v, obj.HINT_STRING)
+	if prim == core.VAL_EXCEPTION then return 0, false end
+	if not core.val_is_str(prim) then
+		obj.throw_type_error(vm, "monthCode must be a string")
+		return 0, false
+	end
+	local s = core.val_as_str(prim)
+	local buf: [16]u8
+	local blen, aok = tc.str_to_ascii_temporal(s, &buf[0], 16)
+	if not aok or blen ~= 3 or buf[0] ~= 77 then
+		obj.throw_range_error(vm, "Invalid monthCode")
+		return 0, false
+	end
+	if buf[1] < 48 or buf[1] > 57 or buf[2] < 48 or buf[2] > 57 then
+		obj.throw_range_error(vm, "Invalid monthCode")
+		return 0, false
+	end
+	local m = ((buf[1] - 48) as i32) * 10 + ((buf[2] - 48) as i32)
+	if m < 1 or m > 12 then
+		obj.throw_range_error(vm, "Invalid monthCode")
+		return 0, false
+	end
+	return m, true
+end
+
+function _regulate_iso_date(vm: *core.VmState, ymd: *const i64, overflow: u32, out_ymd: *i32): bool
+	local y = ymd[0]
+	local mm = ymd[1]
+	local dd = ymd[2]
+	if overflow == 1 then
+		if mm < 1 or mm > 12 then
+			obj.throw_range_error(vm, "Month out of range")
+			return false
+		end
+		local dim = dt.days_in_month(y, (mm as i32) - 1) as i64
+		if dd < 1 or dd > dim then
+			obj.throw_range_error(vm, "Day out of range")
+			return false
+		end
+	else
+		if mm < 1 or dd < 1 then
+			obj.throw_range_error(vm, "Month and day must be positive")
+			return false
+		end
+		if mm > 12 then mm = 12 end
+		local dim = dt.days_in_month(y, (mm as i32) - 1) as i64
+		if dd > dim then dd = dim end
+	end
+	if not _iso_date_within_limits(y as i32, mm as i32, dd as i32) then
+		obj.throw_range_error(vm, "ISO date out of range")
+		return false
+	end
+	out_ymd[0] = y as i32; out_ymd[1] = mm as i32; out_ymd[2] = dd as i32
+	return true
+end
+
+function _regulate_time(vm: *core.VmState, vals: *const i64, overflow: u32, out: *i32): bool
+	local maxv: [6]i64
+	maxv[0] = 23; maxv[1] = 59; maxv[2] = 59; maxv[3] = 999; maxv[4] = 999; maxv[5] = 999
+	for i in 0 ..< 6 do
+		local v = vals[i]
+		if v < 0 or v > maxv[i] then
+			if overflow == 1 then
+				obj.throw_range_error(vm, "Time field out of range")
+				return false
+			end
+			if v < 0 then v = 0 else v = maxv[i] end
+		end
+		out[i] = v as i32
+	end
+	return true
+end
+
+function _add_iso_date(vm: *core.VmState, ymd: *const i32, delta: *const i64, overflow: u32, out_ymd: *i32): bool
+	local y = ymd[0]; local m = ymd[1]; local d = ymd[2]
+	local dy = delta[0]; local dmo = delta[1]; local dw = delta[2]; local dd = delta[3]
+	local ny = (y as i64) + dy
+	local nm = (m as i64) + dmo
+	local q = _floor_div(nm - 1, 12)
+	ny += q
+	nm = (nm - 1) - q * 12 + 1
+	if ny < -300000 or ny > 300000 then
+		obj.throw_range_error(vm, "Resulting year out of range")
+		return false
+	end
+	local dim = dt.days_in_month(ny, (nm as i32) - 1) as i64
+	local nd: i64 = d as i64
+	if nd > dim then
+		if overflow == 1 then
+			obj.throw_range_error(vm, "Day out of range after adding years/months")
+			return false
+		end
+		nd = dim
+	end
+	local days = _iso_date_to_days(ny as i32, nm as i32, nd as i32) + dw * 7 + dd
+	if days < -100000001 or days > 100000000 then
+		obj.throw_range_error(vm, "Resulting ISO date out of range")
+		return false
+	end
+	local oy: i32 = 0; local om: i32 = 0; local od: i32 = 0
+	_days_to_iso_date(days, &oy, &om, &od)
+	out_ymd[0] = oy; out_ymd[1] = om; out_ymd[2] = od
+	return true
+end
+
+function _cmp_iso_date(y1: i32, m1: i32, d1: i32, y2: i32, m2: i32, d2: i32): i32
+	if y1 < y2 then return -1 elseif y1 > y2 then return 1 end
+	if m1 < m2 then return -1 elseif m1 > m2 then return 1 end
+	if d1 < d2 then return -1 elseif d1 > d2 then return 1 end
+	return 0
+end
+
+function _diff_iso_date(d1: *const i32, d2: *const i32, largest_unit: u32, out: *i64)
+	out[0] = 0; out[1] = 0; out[2] = 0; out[3] = 0
+	local y1 = d1[0]; local m1 = d1[1]; local day1 = d1[2]
+	local y2 = d2[0]; local m2 = d2[1]; local day2 = d2[2]
+	local c = _cmp_iso_date(y1, m1, day1, y2, m2, day2)
+	if c == 0 then return end
+	if largest_unit == tc.UNIT_DAY or largest_unit == tc.UNIT_WEEK then
+		local dd = _iso_date_to_days(y2, m2, day2) - _iso_date_to_days(y1, m1, day1)
+		if largest_unit == tc.UNIT_WEEK then
+			out[2] = dd / 7
+			out[3] = dd - out[2] * 7
+		else
+			out[3] = dd
+		end
+		return
+	end
+	local sign: i64 = 1
+	if c > 0 then sign = -1 end
+	local months: i64 = ((y2 as i64) - (y1 as i64)) * 12 + ((m2 as i64) - (m1 as i64))
+	local ny = (y1 as i64) + _floor_div((m1 as i64) - 1 + months, 12)
+	local nm = _floor_mod((m1 as i64) - 1 + months, 12) + 1
+	local dim = dt.days_in_month(ny, (nm as i32) - 1) as i32
+	local nd = day1
+	if nd > dim then nd = dim end
+	if (sign > 0 and _cmp_iso_date(ny as i32, nm as i32, nd, y2, m2, day2) > 0) or (sign < 0 and _cmp_iso_date(ny as i32, nm as i32, nd, y2, m2, day2) < 0) then
+		months -= sign
+		ny = (y1 as i64) + _floor_div((m1 as i64) - 1 + months, 12)
+		nm = _floor_mod((m1 as i64) - 1 + months, 12) + 1
+		dim = dt.days_in_month(ny, (nm as i32) - 1) as i32
+		nd = day1
+		if nd > dim then nd = dim end
+	end
+	local rem_days = _iso_date_to_days(y2, m2, day2) - _iso_date_to_days(ny as i32, nm as i32, nd)
+	if largest_unit == tc.UNIT_YEAR then
+		out[0] = months / 12
+		out[1] = months - out[0] * 12
+	else
+		out[1] = months
+	end
+	out[3] = rem_days
+end
+
+function _cal_is_iso(cal: *core.JsString): bool
+	if (cal as u64) == 0 then return true end
+	if (cal.gc.flags & core.STR_FLAG_UTF16) ~= 0 or cal.len ~= 7 then return false end
+	local p = cal.data as *const u8
+	return p[0] == 105 and p[1] == 115 and p[2] == 111 and p[3] == 56 and p[4] == 48 and p[5] == 48 and p[6] == 49 // wait: "iso8601" -> 56='8', 54='6', 48='0', 49='1'!
+end
+
+function _cal_is_iso8601(cal: *core.JsString): bool
+	if (cal as u64) == 0 then return true end
+	if (cal.gc.flags & core.STR_FLAG_UTF16) ~= 0 or cal.len ~= 7 then return false end
+	local p = cal.data as *const u8
+	return p[0] == 105 and p[1] == 115 and p[2] == 111 and p[3] == 56 and p[4] == 54 and p[5] == 48 and p[6] == 49
+end
+
+function _cal_equals(a: *core.JsString, b: *core.JsString): bool
+	if (a as u64) == (b as u64) then return true end
+	if (a as u64) == 0 or (b as u64) == 0 then return false end
+	if a.len ~= b.len then return false end
+	local pa = a.data as *const u8
+	local pb = b.data as *const u8
+	for i in 0 ..< (a.len as u64) do
+		if pa[i] ~= pb[i] then return false end
+	end
+	return true
+end
+
+function _to_cal_from_val(vm: *core.VmState, v: u64): *core.JsString
+	if v == core.VAL_UNDEFINED then
+		return core.str_intern_cstr(vm, "iso8601")
+	end
+	if core.val_is_obj(v) then
+		local o = core.val_as_obj(v)
+		local cid = o.gc.aux as u32
+		if cid == core.CLS_TEMPORAL_PD then return core.val_as_str(tc.temp_slot_get(o, tc.PD_SLOT_CAL)) end
+		if cid == core.CLS_TEMPORAL_PDT then return core.val_as_str(tc.temp_slot_get(o, tc.PDT_SLOT_CAL)) end
+		if cid == core.CLS_TEMPORAL_PYM then return core.val_as_str(tc.temp_slot_get(o, tc.PYM_SLOT_CAL)) end
+		if cid == core.CLS_TEMPORAL_PMD then return core.val_as_str(tc.temp_slot_get(o, tc.PMD_SLOT_CAL)) end
+		if cid == core.CLS_TEMPORAL_ZDT then return core.val_as_str(tc.temp_slot_get(o, tc.ZDT_SLOT_CAL)) end
+		obj.throw_type_error(vm, "Calendar must be a string or Temporal object")
+		return 0 as *core.JsString
+	end
+	if not core.val_is_str(v) then
+		obj.throw_type_error(vm, "Calendar must be a string")
+		return 0 as *core.JsString
+	end
+	local s = core.val_as_str(v)
+	local buf: [256]u8
+	local blen, aok = tc.str_to_ascii_temporal(s, &buf[0], 256)
+	if not aok then
+		obj.throw_range_error(vm, "Invalid calendar string")
+		return 0 as *core.JsString
+	end
+	// Try ISO string (ZDT, YM, MD, TIME) to extract [u-ca=...] annotation
+	local parsed: tc.IsoParsed
+	if tc.parse_iso_datetime(&buf[0], blen, tc.PARSE_ZDT, &parsed) or tc.parse_iso_datetime(&buf[0], blen, tc.PARSE_YM, &parsed) or tc.parse_iso_datetime(&buf[0], blen, tc.PARSE_MD, &parsed) or tc.parse_iso_datetime(&buf[0], blen, tc.PARSE_TIME, &parsed) then
+		if parsed.has_cal_annot ~= 0 then
+			return tc.canon_calendar_id_buf(vm, &buf[parsed.cal_start as u64], parsed.cal_len)
+		end
+		return core.str_intern_cstr(vm, "iso8601")
+	end
+	return tc.canon_calendar_id_buf(vm, &buf[0], blen)
+end
+
+// ============================================================================
+// 2. Constructors & Object Creators for all 5 Plain Types
+// ============================================================================
+
+function _pt_new(vm: *core.VmState, proto: *core.JsObject, tf: *const i32): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, proto)
+	local inst = obj.obj_new(vm, proto)
+	if (inst as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	core.gc_root_push_obj(vm, inst)
+	inst.gc.aux = core.CLS_TEMPORAL_PT as u32
+	local slots = tc.temp_slots_new(vm, tc.PT_SLOT_COUNT)
+	if (slots as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	inst.aux_ptr = slots as *u8
+	for i in 0 ..< 6 do
+		slots.elems[i] = core.val_from_i32(tf[i])
+	end
+	core.gc_root_restore(vm, mark)
+	return inst
+end
+
+function _pd_new(vm: *core.VmState, proto: *core.JsObject, y: i32, m: i32, d: i32, cal: *core.JsString): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, proto)
+	core.gc_root_push_str(vm, cal)
+	local inst = obj.obj_new(vm, proto)
+	if (inst as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	core.gc_root_push_obj(vm, inst)
+	inst.gc.aux = core.CLS_TEMPORAL_PD as u32
+	local slots = tc.temp_slots_new(vm, tc.PD_SLOT_COUNT)
+	if (slots as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	inst.aux_ptr = slots as *u8
+	slots.elems[tc.PD_SLOT_Y as u64] = core.val_from_i32(y)
+	slots.elems[tc.PD_SLOT_M as u64] = core.val_from_i32(m)
+	slots.elems[tc.PD_SLOT_D as u64] = core.val_from_i32(d)
+	slots.elems[tc.PD_SLOT_CAL as u64] = core.val_from_str(cal)
+	core.gc_root_restore(vm, mark)
+	return inst
+end
+
+function _pdt_read_fields(o: *core.JsObject, out: *i32)
+	for i in 0 ..< 9 do
+		out[i] = core.val_as_i32(tc.temp_slot_get(o, i as u32))
+	end
+end
+
+function _pdt_new(vm: *core.VmState, proto: *core.JsObject, f: *const i32, cal: *core.JsString): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, proto)
+	core.gc_root_push_str(vm, cal)
+	local inst = obj.obj_new(vm, proto)
+	if (inst as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	core.gc_root_push_obj(vm, inst)
+	inst.gc.aux = core.CLS_TEMPORAL_PDT as u32
+	local slots = tc.temp_slots_new(vm, tc.PDT_SLOT_COUNT)
+	if (slots as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	inst.aux_ptr = slots as *u8
+	for i in 0 ..< 9 do
+		slots.elems[i] = core.val_from_i32(f[i])
+	end
+	slots.elems[tc.PDT_SLOT_CAL as u64] = core.val_from_str(cal)
+	core.gc_root_restore(vm, mark)
+	return inst
+end
+
+function _pym_new(vm: *core.VmState, proto: *core.JsObject, y: i32, m: i32, refd: i32, cal: *core.JsString): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, proto)
+	core.gc_root_push_str(vm, cal)
+	local inst = obj.obj_new(vm, proto)
+	if (inst as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	core.gc_root_push_obj(vm, inst)
+	inst.gc.aux = core.CLS_TEMPORAL_PYM as u32
+	local slots = tc.temp_slots_new(vm, tc.PYM_SLOT_COUNT)
+	if (slots as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	inst.aux_ptr = slots as *u8
+	slots.elems[tc.PYM_SLOT_Y as u64] = core.val_from_i32(y)
+	slots.elems[tc.PYM_SLOT_M as u64] = core.val_from_i32(m)
+	slots.elems[tc.PYM_SLOT_REFD as u64] = core.val_from_i32(refd)
+	slots.elems[tc.PYM_SLOT_CAL as u64] = core.val_from_str(cal)
+	core.gc_root_restore(vm, mark)
+	return inst
+end
+
+function _pmd_new(vm: *core.VmState, proto: *core.JsObject, refy: i32, m: i32, d: i32, cal: *core.JsString): *core.JsObject
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, proto)
+	core.gc_root_push_str(vm, cal)
+	local inst = obj.obj_new(vm, proto)
+	if (inst as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	core.gc_root_push_obj(vm, inst)
+	inst.gc.aux = core.CLS_TEMPORAL_PMD as u32
+	local slots = tc.temp_slots_new(vm, tc.PMD_SLOT_COUNT)
+	if (slots as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	inst.aux_ptr = slots as *u8
+	slots.elems[tc.PMD_SLOT_REFY as u64] = core.val_from_i32(refy)
+	slots.elems[tc.PMD_SLOT_M as u64] = core.val_from_i32(m)
+	slots.elems[tc.PMD_SLOT_D as u64] = core.val_from_i32(d)
+	slots.elems[tc.PMD_SLOT_CAL as u64] = core.val_from_str(cal)
+	core.gc_root_restore(vm, mark)
+	return inst
+end
+
+// ============================================================================
+// 3. Conversion Helpers (ToTemporalPlainTime / Date / DateTime / YM / MD)
+// ============================================================================
+
+function _pt_to_ns(o: *core.JsObject): i64
+	local h = core.val_as_i32(tc.temp_slot_get(o, tc.PT_SLOT_H)) as i64
+	local m = core.val_as_i32(tc.temp_slot_get(o, tc.PT_SLOT_M)) as i64
+	local s = core.val_as_i32(tc.temp_slot_get(o, tc.PT_SLOT_S)) as i64
+	local ms = core.val_as_i32(tc.temp_slot_get(o, tc.PT_SLOT_MS)) as i64
+	local us = core.val_as_i32(tc.temp_slot_get(o, tc.PT_SLOT_US)) as i64
+	local ns = core.val_as_i32(tc.temp_slot_get(o, tc.PT_SLOT_NS)) as i64
+	return h * (tc.NS_PER_HOUR as i64) + m * (tc.NS_PER_MIN as i64) + s * (tc.NS_PER_SEC as i64) + ms * 1000000 + us * 1000 + ns
+end
+
+function _ns_to_pt_fields(tns: i64, out: *i32)
+	local v = _floor_mod(tns, tc.NS_PER_DAY as i64) as u64
+	out[0] = (v / tc.NS_PER_HOUR) as i32
+	local r1 = v % tc.NS_PER_HOUR
+	out[1] = (r1 / tc.NS_PER_MIN) as i32
+	local r2 = r1 % tc.NS_PER_MIN
+	out[2] = (r2 / tc.NS_PER_SEC) as i32
+	local r3 = r2 % tc.NS_PER_SEC
+	out[3] = (r3 / 1000000) as i32
+	out[4] = ((r3 / 1000) % 1000) as i32
+	out[5] = (r3 % 1000) as i32
+end
+
+function _to_plain_time(vm: *core.VmState, v: u64, opts_v: u64, out: *i32): bool
+	if core.val_is_obj(v) then
+		local o = core.val_as_obj(v)
+		local cid = o.gc.aux as u32
+		if cid == core.CLS_TEMPORAL_PT then
+			local opts, ook = tc.get_options_obj(vm, opts_v)
+			if not ook then return false end
+			local _, ovok = tc.get_overflow_opt(vm, opts)
+			if not ovok then return false end
+			for i in 0 ..< 6 do out[i] = core.val_as_i32(tc.temp_slot_get(o, i as u32)) end
+			return true
+		elseif cid == core.CLS_TEMPORAL_PDT then
+			local opts, ook = tc.get_options_obj(vm, opts_v)
+			if not ook then return false end
+			local _, ovok = tc.get_overflow_opt(vm, opts)
+			if not ovok then return false end
+			for i in 0 ..< 6 do out[i] = core.val_as_i32(tc.temp_slot_get(o, (tc.PDT_SLOT_H + (i as u32)))) end
+			return true
+		elseif cid == core.CLS_TEMPORAL_ZDT then
+			local opts, ook = tc.get_options_obj(vm, opts_v)
+			if not ook then return false end
+			local _, ovok = tc.get_overflow_opt(vm, opts)
+			if not ovok then return false end
+			local lo, hi = tc.instant_get_i128(o)
+			local tzs = core.val_as_str(tc.temp_slot_get(o, tc.ZDT_SLOT_TZ))
+			local ons: i64 = 0
+			local tbuf: [64]u8
+			local tlen, tok = tc.str_to_ascii_temporal(tzs, &tbuf[0], 64)
+			if tok then local _, _ = tc.canon_timezone_id_buf(vm, &tbuf[0], tlen, &ons) end
+			if ons ~= 0 then
+				local olo, ohi = tc.i128_from_i64(ons)
+				local alo, ahi = tc.i128_add(lo, hi, olo, ohi)
+				lo = alo; hi = ahi
+			end
+			local dec: tc.IsoParsed
+			tc.epoch_ns_to_iso_dt(lo, hi, &dec)
+			out[0] = dec.hour; out[1] = dec.min; out[2] = dec.sec
+			out[3] = dec.ms; out[4] = dec.us; out[5] = dec.ns
+			return true
+		end
+		// Property bag (alphabetical: hour, microsecond, millisecond, minute, nanosecond, second)
+		local names: [6]*const u8
+		local midx: [6]u32
+		names[0] = "hour";        midx[0] = 0
+		names[1] = "microsecond"; midx[1] = 4
+		names[2] = "millisecond"; midx[2] = 3
+		names[3] = "minute";      midx[3] = 1
+		names[4] = "nanosecond";  midx[4] = 5
+		names[5] = "second";      midx[5] = 2
+		local raw: [6]i64
+		for i in 0 ..< 6 do raw[i] = 0 end
+		local any_def = false
+		for i in 0 ..< 6 do
+			local pv = tc.temp_get_prop(vm, o, names[i])
+			if pv == core.VAL_EXCEPTION then return false end
+			if pv ~= core.VAL_UNDEFINED then
+				local iv, ok = tc.to_int_with_trunc(vm, pv)
+				if not ok then return false end
+				raw[midx[i] as u64] = iv
+				any_def = true
+			end
+		end
+		if not any_def then
+			obj.throw_type_error(vm, "PlainTime object must have at least one time property")
+			return false
+		end
+		local opts, ook = tc.get_options_obj(vm, opts_v)
+		if not ook then return false end
+		local ov, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then return false end
+		return _regulate_time(vm, &raw[0], ov, out)
+	end
+	if not core.val_is_str(v) then
+		obj.throw_type_error(vm, "Temporal.PlainTime.from requires a string or object")
+		return false
+	end
+	local s = core.val_as_str(v)
+	local buf: [256]u8
+	local blen, aok = tc.str_to_ascii_temporal(s, &buf[0], 256)
+	if not aok then
+		obj.throw_range_error(vm, "Invalid ISO-8601 time string")
+		return false
+	end
+	local parsed: tc.IsoParsed
+	if not tc.parse_iso_datetime(&buf[0], blen, tc.PARSE_TIME, &parsed) then
+		obj.throw_range_error(vm, "Invalid ISO-8601 time string")
+		return false
+	end
+	local opts, ook = tc.get_options_obj(vm, opts_v)
+	if not ook then return false end
+	local _, ovok = tc.get_overflow_opt(vm, opts)
+	if not ovok then return false end
+	out[0] = parsed.hour; out[1] = parsed.min; out[2] = parsed.sec
+	out[3] = parsed.ms; out[4] = parsed.us; out[5] = parsed.ns
+	return true
+end
+
+function _to_plain_date(vm: *core.VmState, v: u64, opts_v: u64, oy: *i32, om: *i32, od: *i32): (*core.JsString, bool)
+	if core.val_is_obj(v) then
+		local o = core.val_as_obj(v)
+		local cid = o.gc.aux as u32
+		if cid == core.CLS_TEMPORAL_PD or cid == core.CLS_TEMPORAL_PDT then
+			local opts, ook = tc.get_options_obj(vm, opts_v)
+			if not ook then return 0 as *core.JsString, false end
+			local _, ovok = tc.get_overflow_opt(vm, opts)
+			if not ovok then return 0 as *core.JsString, false end
+			oy[0] = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_Y))
+			om[0] = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_M))
+			od[0] = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_D))
+			local cal_slot: u32 = tc.PD_SLOT_CAL
+			if cid == core.CLS_TEMPORAL_PDT then cal_slot = tc.PDT_SLOT_CAL end
+			return core.val_as_str(tc.temp_slot_get(o, cal_slot)), true
+		elseif cid == core.CLS_TEMPORAL_ZDT then
+			local opts, ook = tc.get_options_obj(vm, opts_v)
+			if not ook then return 0 as *core.JsString, false end
+			local _, ovok = tc.get_overflow_opt(vm, opts)
+			if not ovok then return 0 as *core.JsString, false end
+			local lo, hi = tc.instant_get_i128(o)
+			local tzs = core.val_as_str(tc.temp_slot_get(o, tc.ZDT_SLOT_TZ))
+			local ons: i64 = 0
+			local tbuf: [64]u8
+			local tlen, tok = tc.str_to_ascii_temporal(tzs, &tbuf[0], 64)
+			if tok then local _, _ = tc.canon_timezone_id_buf(vm, &tbuf[0], tlen, &ons) end
+			if ons ~= 0 then
+				local olo, ohi = tc.i128_from_i64(ons)
+				local alo, ahi = tc.i128_add(lo, hi, olo, ohi)
+				lo = alo; hi = ahi
+			end
+			local dec: tc.IsoParsed
+			tc.epoch_ns_to_iso_dt(lo, hi, &dec)
+			oy[0] = dec.year; om[0] = dec.month; od[0] = dec.day
+			return core.val_as_str(tc.temp_slot_get(o, tc.ZDT_SLOT_CAL)), true
+		end
+		// Property bag (alphabetical: calendar, day, month, monthCode, year)
+		local calv = tc.temp_get_prop(vm, o, "calendar")
+		if calv == core.VAL_EXCEPTION then return 0 as *core.JsString, false end
+		local cal = _to_cal_from_val(vm, calv)
+		if (cal as u64) == 0 then return 0 as *core.JsString, false end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, cal)
+		local dv = tc.temp_get_prop(vm, o, "day")
+		if dv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local mv = tc.temp_get_prop(vm, o, "month")
+		if mv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local mcv = tc.temp_get_prop(vm, o, "monthCode")
+		if mcv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local yv = tc.temp_get_prop(vm, o, "year")
+		if yv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local opts, ook = tc.get_options_obj(vm, opts_v)
+		if not ook then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local ov, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		if yv == core.VAL_UNDEFINED or dv == core.VAL_UNDEFINED or (mv == core.VAL_UNDEFINED and mcv == core.VAL_UNDEFINED) then
+			core.gc_root_restore(vm, mark)
+			obj.throw_type_error(vm, "PlainDate object missing required year/month/day properties")
+			return 0 as *core.JsString, false
+		end
+		local yi, oky = tc.to_int_with_trunc(vm, yv)
+		if not oky then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local di, okd = tc.to_pos_int_with_trunc(vm, dv)
+		if not okd then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local mi: i64 = 0
+		if mv ~= core.VAL_UNDEFINED then
+			local m2, okm = tc.to_pos_int_with_trunc(vm, mv)
+			if not okm then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+			mi = m2
+		end
+		if mcv ~= core.VAL_UNDEFINED then
+			local mc, okmc = _parse_month_code(vm, mcv)
+			if not okmc then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+			if mv ~= core.VAL_UNDEFINED and mi ~= (mc as i64) then
+				core.gc_root_restore(vm, mark)
+				obj.throw_range_error(vm, "Conflicting month and monthCode")
+				return 0 as *core.JsString, false
+			end
+			mi = mc as i64
+		end
+		local _ymd_in: [3]i64; _ymd_in[0] = yi; _ymd_in[1] = mi; _ymd_in[2] = di
+		local _ymd_out: [3]i32
+		local reg_ok = _regulate_iso_date(vm, &_ymd_in[0], ov, &_ymd_out[0])
+		oy[0] = _ymd_out[0]; om[0] = _ymd_out[1]; od[0] = _ymd_out[2]
+		core.gc_root_restore(vm, mark)
+		if not reg_ok then return 0 as *core.JsString, false end
+		return cal, true
+	end
+	if not core.val_is_str(v) then
+		obj.throw_type_error(vm, "Temporal.PlainDate.from requires a string or object")
+		return 0 as *core.JsString, false
+	end
+	local s = core.val_as_str(v)
+	local buf: [256]u8
+	local blen, aok = tc.str_to_ascii_temporal(s, &buf[0], 256)
+	if not aok then
+		obj.throw_range_error(vm, "Invalid ISO-8601 date string")
+		return 0 as *core.JsString, false
+	end
+	local parsed: tc.IsoParsed
+	if not tc.parse_iso_datetime(&buf[0], blen, tc.PARSE_DATE, &parsed) then
+		obj.throw_range_error(vm, "Invalid ISO-8601 date string")
+		return 0 as *core.JsString, false
+	end
+	local cal = core.str_intern_cstr(vm, "iso8601")
+	if parsed.has_cal_annot ~= 0 then
+		cal = tc.canon_calendar_id_buf(vm, &buf[parsed.cal_start as u64], parsed.cal_len)
+		if (cal as u64) == 0 then return 0 as *core.JsString, false end
+	end
+	local opts, ook = tc.get_options_obj(vm, opts_v)
+	if not ook then return 0 as *core.JsString, false end
+	local _, ovok = tc.get_overflow_opt(vm, opts)
+	if not ovok then return 0 as *core.JsString, false end
+	if not _iso_date_within_limits(parsed.year, parsed.month, parsed.day) then
+		obj.throw_range_error(vm, "ISO date out of range")
+		return 0 as *core.JsString, false
+	end
+	oy[0] = parsed.year; om[0] = parsed.month; od[0] = parsed.day
+	return cal, true
+end
+
+function _to_plain_dt(vm: *core.VmState, v: u64, opts_v: u64, out: *i32): (*core.JsString, bool)
+	// out[0..8] = y, m, d, h, min, s, ms, us, ns
+	if core.val_is_obj(v) then
+		local o = core.val_as_obj(v)
+		local cid = o.gc.aux as u32
+		if cid == core.CLS_TEMPORAL_PDT then
+			local opts, ook = tc.get_options_obj(vm, opts_v)
+			if not ook then return 0 as *core.JsString, false end
+			local _, ovok = tc.get_overflow_opt(vm, opts)
+			if not ovok then return 0 as *core.JsString, false end
+			for i in 0 ..< 9 do out[i] = core.val_as_i32(tc.temp_slot_get(o, i as u32)) end
+			return core.val_as_str(tc.temp_slot_get(o, tc.PDT_SLOT_CAL)), true
+		elseif cid == core.CLS_TEMPORAL_PD then
+			local opts, ook = tc.get_options_obj(vm, opts_v)
+			if not ook then return 0 as *core.JsString, false end
+			local _, ovok = tc.get_overflow_opt(vm, opts)
+			if not ovok then return 0 as *core.JsString, false end
+			out[0] = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_Y))
+			out[1] = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_M))
+			out[2] = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_D))
+			for i in 3 ..< 9 do out[i] = 0 end
+			return core.val_as_str(tc.temp_slot_get(o, tc.PD_SLOT_CAL)), true
+		elseif cid == core.CLS_TEMPORAL_ZDT then
+			local opts, ook = tc.get_options_obj(vm, opts_v)
+			if not ook then return 0 as *core.JsString, false end
+			local _, ovok = tc.get_overflow_opt(vm, opts)
+			if not ovok then return 0 as *core.JsString, false end
+			local lo, hi = tc.instant_get_i128(o)
+			local tzs = core.val_as_str(tc.temp_slot_get(o, tc.ZDT_SLOT_TZ))
+			local ons: i64 = 0
+			local tbuf: [64]u8
+			local tlen, tok = tc.str_to_ascii_temporal(tzs, &tbuf[0], 64)
+			if tok then local _, _ = tc.canon_timezone_id_buf(vm, &tbuf[0], tlen, &ons) end
+			if ons ~= 0 then
+				local olo, ohi = tc.i128_from_i64(ons)
+				local alo, ahi = tc.i128_add(lo, hi, olo, ohi)
+				lo = alo; hi = ahi
+			end
+			local dec: tc.IsoParsed
+			tc.epoch_ns_to_iso_dt(lo, hi, &dec)
+			out[0] = dec.year; out[1] = dec.month; out[2] = dec.day
+			out[3] = dec.hour; out[4] = dec.min; out[5] = dec.sec
+			out[6] = dec.ms; out[7] = dec.us; out[8] = dec.ns
+			return core.val_as_str(tc.temp_slot_get(o, tc.ZDT_SLOT_CAL)), true
+		end
+		// Property bag (alphabetical: calendar, day, hour, microsecond, millisecond, minute, month, monthCode, nanosecond, second, year)
+		local calv = tc.temp_get_prop(vm, o, "calendar")
+		if calv == core.VAL_EXCEPTION then return 0 as *core.JsString, false end
+		local cal = _to_cal_from_val(vm, calv)
+		if (cal as u64) == 0 then return 0 as *core.JsString, false end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, cal)
+		local dv = tc.temp_get_prop(vm, o, "day")
+		if dv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local hv = tc.temp_get_prop(vm, o, "hour")
+		if hv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local usv = tc.temp_get_prop(vm, o, "microsecond")
+		if usv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local msv = tc.temp_get_prop(vm, o, "millisecond")
+		if msv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local minv = tc.temp_get_prop(vm, o, "minute")
+		if minv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local mv = tc.temp_get_prop(vm, o, "month")
+		if mv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local mcv = tc.temp_get_prop(vm, o, "monthCode")
+		if mcv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local nsv = tc.temp_get_prop(vm, o, "nanosecond")
+		if nsv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local sv = tc.temp_get_prop(vm, o, "second")
+		if sv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local yv = tc.temp_get_prop(vm, o, "year")
+		if yv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local opts, ook = tc.get_options_obj(vm, opts_v)
+		if not ook then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local ov, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		if yv == core.VAL_UNDEFINED or dv == core.VAL_UNDEFINED or (mv == core.VAL_UNDEFINED and mcv == core.VAL_UNDEFINED) then
+			core.gc_root_restore(vm, mark)
+			obj.throw_type_error(vm, "PlainDateTime object missing required date fields")
+			return 0 as *core.JsString, false
+		end
+		local yi, oky = tc.to_int_with_trunc(vm, yv)
+		if not oky then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local di, okd = tc.to_pos_int_with_trunc(vm, dv)
+		if not okd then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local mi: i64 = 0
+		if mv ~= core.VAL_UNDEFINED then
+			local m2, okm = tc.to_pos_int_with_trunc(vm, mv)
+			if not okm then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+			mi = m2
+		end
+		if mcv ~= core.VAL_UNDEFINED then
+			local mc, okmc = _parse_month_code(vm, mcv)
+			if not okmc then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+			if mv ~= core.VAL_UNDEFINED and mi ~= (mc as i64) then
+				core.gc_root_restore(vm, mark)
+				obj.throw_range_error(vm, "Conflicting month and monthCode")
+				return 0 as *core.JsString, false
+			end
+			mi = mc as i64
+		end
+		local tvs: [6]u64
+		tvs[0] = hv; tvs[1] = minv; tvs[2] = sv; tvs[3] = msv; tvs[4] = usv; tvs[5] = nsv
+		local tr: [6]i64
+		for i in 0 ..< 6 do
+			if tvs[i] == core.VAL_UNDEFINED then
+				tr[i] = 0
+			else
+				local iv, oki = tc.to_int_with_trunc(vm, tvs[i])
+				if not oki then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+				tr[i] = iv
+			end
+		end
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local _yi: [3]i64; _yi[0] = yi; _yi[1] = mi; _yi[2] = di; local _yo: [3]i32
+		if not _regulate_iso_date(vm, &_yi[0], ov, &_yo[0]) then
+			core.gc_root_restore(vm, mark); return 0 as *core.JsString, false
+		end
+		ry = _yo[0]; rm = _yo[1]; rd = _yo[2]
+		local tf: [6]i32
+		if not _regulate_time(vm, &tr[0], ov, &tf[0]) then
+			core.gc_root_restore(vm, mark); return 0 as *core.JsString, false
+		end
+		local _dt9: [9]i32; _dt9[0] = ry; _dt9[1] = rm; _dt9[2] = rd; for _k in 0 ..< 6 do _dt9[(3 as u64) + (_k as u64)] = tf[_k] end
+		if not _iso_dt_within_limits(&_dt9[0]) then
+			core.gc_root_restore(vm, mark)
+			obj.throw_range_error(vm, "PlainDateTime out of range")
+			return 0 as *core.JsString, false
+		end
+		out[0] = ry; out[1] = rm; out[2] = rd
+		for i in 0 ..< 6 do out[(3 as u64) + (i as u64)] = tf[i] end
+		core.gc_root_restore(vm, mark)
+		return cal, true
+	end
+	if not core.val_is_str(v) then
+		obj.throw_type_error(vm, "Temporal.PlainDateTime.from requires a string or object")
+		return 0 as *core.JsString, false
+	end
+	local s = core.val_as_str(v)
+	local buf: [256]u8
+	local blen, aok = tc.str_to_ascii_temporal(s, &buf[0], 256)
+	if not aok then
+		obj.throw_range_error(vm, "Invalid ISO-8601 date-time string")
+		return 0 as *core.JsString, false
+	end
+	local parsed: tc.IsoParsed
+	if not tc.parse_iso_datetime(&buf[0], blen, tc.PARSE_DT, &parsed) then
+		obj.throw_range_error(vm, "Invalid ISO-8601 date-time string")
+		return 0 as *core.JsString, false
+	end
+	local cal = core.str_intern_cstr(vm, "iso8601")
+	if parsed.has_cal_annot ~= 0 then
+		cal = tc.canon_calendar_id_buf(vm, &buf[parsed.cal_start as u64], parsed.cal_len)
+		if (cal as u64) == 0 then return 0 as *core.JsString, false end
+	end
+	local opts, ook = tc.get_options_obj(vm, opts_v)
+	if not ook then return 0 as *core.JsString, false end
+	local _, ovok = tc.get_overflow_opt(vm, opts)
+	if not ovok then return 0 as *core.JsString, false end
+	local _dt9: [9]i32; _dt9[0] = parsed.year; _dt9[1] = parsed.month; _dt9[2] = parsed.day; _dt9[3] = parsed.hour; _dt9[4] = parsed.min; _dt9[5] = parsed.sec; _dt9[6] = parsed.ms; _dt9[7] = parsed.us; _dt9[8] = parsed.ns
+	if not _iso_dt_within_limits(&_dt9[0]) then
+		obj.throw_range_error(vm, "PlainDateTime out of range")
+		return 0 as *core.JsString, false
+	end
+	out[0] = parsed.year; out[1] = parsed.month; out[2] = parsed.day
+	out[3] = parsed.hour; out[4] = parsed.min; out[5] = parsed.sec
+	out[6] = parsed.ms; out[7] = parsed.us; out[8] = parsed.ns
+	return cal, true
+end
+
+function _to_plain_ym(vm: *core.VmState, v: u64, opts_v: u64, oy: *i32, om: *i32, orefd: *i32): (*core.JsString, bool)
+	if core.val_is_obj(v) then
+		local o = core.val_as_obj(v)
+		if (o.gc.aux as u32) == core.CLS_TEMPORAL_PYM then
+			local opts, ook = tc.get_options_obj(vm, opts_v)
+			if not ook then return 0 as *core.JsString, false end
+			local _, ovok = tc.get_overflow_opt(vm, opts)
+			if not ovok then return 0 as *core.JsString, false end
+			oy[0] = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_Y))
+			om[0] = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_M))
+			orefd[0] = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_REFD))
+			return core.val_as_str(tc.temp_slot_get(o, tc.PYM_SLOT_CAL)), true
+		end
+		local calv = tc.temp_get_prop(vm, o, "calendar")
+		if calv == core.VAL_EXCEPTION then return 0 as *core.JsString, false end
+		local cal = _to_cal_from_val(vm, calv)
+		if (cal as u64) == 0 then return 0 as *core.JsString, false end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, cal)
+		local mv = tc.temp_get_prop(vm, o, "month")
+		if mv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local mcv = tc.temp_get_prop(vm, o, "monthCode")
+		if mcv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local yv = tc.temp_get_prop(vm, o, "year")
+		if yv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local opts, ook = tc.get_options_obj(vm, opts_v)
+		if not ook then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local ov, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		if yv == core.VAL_UNDEFINED or (mv == core.VAL_UNDEFINED and mcv == core.VAL_UNDEFINED) then
+			core.gc_root_restore(vm, mark)
+			obj.throw_type_error(vm, "PlainYearMonth object missing year/month")
+			return 0 as *core.JsString, false
+		end
+		local yi, oky = tc.to_int_with_trunc(vm, yv)
+		if not oky then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local mi: i64 = 0
+		if mv ~= core.VAL_UNDEFINED then
+			local m2, okm = tc.to_pos_int_with_trunc(vm, mv)
+			if not okm then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+			mi = m2
+		end
+		if mcv ~= core.VAL_UNDEFINED then
+			local mc, okmc = _parse_month_code(vm, mcv)
+			if not okmc then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+			if mv ~= core.VAL_UNDEFINED and mi ~= (mc as i64) then
+				core.gc_root_restore(vm, mark)
+				obj.throw_range_error(vm, "Conflicting month and monthCode")
+				return 0 as *core.JsString, false
+			end
+			mi = mc as i64
+		end
+		if mi > 12 then
+			if ov == 1 then
+				core.gc_root_restore(vm, mark)
+				obj.throw_range_error(vm, "Month out of range")
+				return 0 as *core.JsString, false
+			end
+			mi = 12
+		end
+		if not _iso_ym_within_limits(yi as i32, mi as i32) then
+			core.gc_root_restore(vm, mark)
+			obj.throw_range_error(vm, "PlainYearMonth out of range")
+			return 0 as *core.JsString, false
+		end
+		oy[0] = yi as i32; om[0] = mi as i32; orefd[0] = 1
+		core.gc_root_restore(vm, mark)
+		return cal, true
+	end
+	if not core.val_is_str(v) then
+		obj.throw_type_error(vm, "Temporal.PlainYearMonth.from requires a string or object")
+		return 0 as *core.JsString, false
+	end
+	local s = core.val_as_str(v)
+	local buf: [256]u8
+	local blen, aok = tc.str_to_ascii_temporal(s, &buf[0], 256)
+	if not aok then
+		obj.throw_range_error(vm, "Invalid ISO-8601 year-month string")
+		return 0 as *core.JsString, false
+	end
+	local parsed: tc.IsoParsed
+	if not tc.parse_iso_datetime(&buf[0], blen, tc.PARSE_YM, &parsed) then
+		obj.throw_range_error(vm, "Invalid ISO-8601 year-month string")
+		return 0 as *core.JsString, false
+	end
+	local cal = core.str_intern_cstr(vm, "iso8601")
+	if parsed.has_cal_annot ~= 0 then
+		cal = tc.canon_calendar_id_buf(vm, &buf[parsed.cal_start as u64], parsed.cal_len)
+		if (cal as u64) == 0 then return 0 as *core.JsString, false end
+		if parsed.is_ym_only ~= 0 and not _cal_is_iso8601(cal) then
+			obj.throw_range_error(vm, "Non-ISO calendar requires full date string for PlainYearMonth")
+			return 0 as *core.JsString, false
+		end
+	end
+	local opts, ook = tc.get_options_obj(vm, opts_v)
+	if not ook then return 0 as *core.JsString, false end
+	local _, ovok = tc.get_overflow_opt(vm, opts)
+	if not ovok then return 0 as *core.JsString, false end
+	if not _iso_ym_within_limits(parsed.year, parsed.month) then
+		obj.throw_range_error(vm, "PlainYearMonth out of range")
+		return 0 as *core.JsString, false
+	end
+	oy[0] = parsed.year; om[0] = parsed.month; orefd[0] = 1
+	if not _cal_is_iso8601(cal) then orefd[0] = parsed.day end
+	return cal, true
+end
+
+function _to_plain_md(vm: *core.VmState, v: u64, opts_v: u64, orefy: *i32, om: *i32, od: *i32): (*core.JsString, bool)
+	if core.val_is_obj(v) then
+		local o = core.val_as_obj(v)
+		if (o.gc.aux as u32) == core.CLS_TEMPORAL_PMD then
+			local opts, ook = tc.get_options_obj(vm, opts_v)
+			if not ook then return 0 as *core.JsString, false end
+			local _, ovok = tc.get_overflow_opt(vm, opts)
+			if not ovok then return 0 as *core.JsString, false end
+			orefy[0] = core.val_as_i32(tc.temp_slot_get(o, tc.PMD_SLOT_REFY))
+			om[0] = core.val_as_i32(tc.temp_slot_get(o, tc.PMD_SLOT_M))
+			od[0] = core.val_as_i32(tc.temp_slot_get(o, tc.PMD_SLOT_D))
+			return core.val_as_str(tc.temp_slot_get(o, tc.PMD_SLOT_CAL)), true
+		end
+		local calv = tc.temp_get_prop(vm, o, "calendar")
+		if calv == core.VAL_EXCEPTION then return 0 as *core.JsString, false end
+		local cal = _to_cal_from_val(vm, calv)
+		if (cal as u64) == 0 then return 0 as *core.JsString, false end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_str(vm, cal)
+		local dv = tc.temp_get_prop(vm, o, "day")
+		if dv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local mv = tc.temp_get_prop(vm, o, "month")
+		if mv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local mcv = tc.temp_get_prop(vm, o, "monthCode")
+		if mcv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local yv = tc.temp_get_prop(vm, o, "year")
+		if yv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local opts, ook = tc.get_options_obj(vm, opts_v)
+		if not ook then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local ov, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		if dv == core.VAL_UNDEFINED or (mv == core.VAL_UNDEFINED and mcv == core.VAL_UNDEFINED) then
+			core.gc_root_restore(vm, mark)
+			obj.throw_type_error(vm, "PlainMonthDay object missing required month/day properties")
+			return 0 as *core.JsString, false
+		end
+		local di, okd = tc.to_pos_int_with_trunc(vm, dv)
+		if not okd then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+		local mi: i64 = 0
+		if mv ~= core.VAL_UNDEFINED then
+			local m2, okm = tc.to_pos_int_with_trunc(vm, mv)
+			if not okm then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+			mi = m2
+		end
+		if mcv ~= core.VAL_UNDEFINED then
+			local mc, okmc = _parse_month_code(vm, mcv)
+			if not okmc then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+			if mv ~= core.VAL_UNDEFINED and mi ~= (mc as i64) then
+				core.gc_root_restore(vm, mark)
+				obj.throw_range_error(vm, "Conflicting month and monthCode")
+				return 0 as *core.JsString, false
+			end
+			mi = mc as i64
+		end
+		local ry: i64 = 1972
+		if yv ~= core.VAL_UNDEFINED then
+			local y2, oky = tc.to_int_with_trunc(vm, yv)
+			if not oky then core.gc_root_restore(vm, mark); return 0 as *core.JsString, false end
+			ry = y2
+		end
+		// In PlainMonthDay.from({year, month, day}), year is ONLY used for leap-year / daysInMonth validation, NOT ISO range limits!
+		if mi < 1 or di < 1 then
+			core.gc_root_restore(vm, mark)
+			obj.throw_range_error(vm, "Month and day must be positive")
+			return 0 as *core.JsString, false
+		end
+		if mi > 12 then
+			if ov == 1 then core.gc_root_restore(vm, mark); obj.throw_range_error(vm, "Month out of range"); return 0 as *core.JsString, false end
+			mi = 12
+		end
+		local dim = dt.days_in_month(ry, (mi as i32) - 1) as i64
+		if di > dim then
+			if ov == 1 then core.gc_root_restore(vm, mark); obj.throw_range_error(vm, "Day out of range"); return 0 as *core.JsString, false end
+			di = dim
+		end
+		core.gc_root_restore(vm, mark)
+		orefy[0] = 1972; om[0] = mi as i32; od[0] = di as i32
+		return cal, true
+	end
+	if not core.val_is_str(v) then
+		obj.throw_type_error(vm, "Temporal.PlainMonthDay.from requires a string or object")
+		return 0 as *core.JsString, false
+	end
+	local s = core.val_as_str(v)
+	local buf: [256]u8
+	local blen, aok = tc.str_to_ascii_temporal(s, &buf[0], 256)
+	if not aok then
+		obj.throw_range_error(vm, "Invalid ISO-8601 month-day string")
+		return 0 as *core.JsString, false
+	end
+	local parsed: tc.IsoParsed
+	if not tc.parse_iso_datetime(&buf[0], blen, tc.PARSE_MD, &parsed) then
+		obj.throw_range_error(vm, "Invalid ISO-8601 month-day string")
+		return 0 as *core.JsString, false
+	end
+	local cal = core.str_intern_cstr(vm, "iso8601")
+	if parsed.has_cal_annot ~= 0 then
+		cal = tc.canon_calendar_id_buf(vm, &buf[parsed.cal_start as u64], parsed.cal_len)
+		if (cal as u64) == 0 then return 0 as *core.JsString, false end
+		if parsed.is_md_only ~= 0 and not _cal_is_iso8601(cal) then
+			obj.throw_range_error(vm, "Non-ISO calendar requires full date string for PlainMonthDay")
+			return 0 as *core.JsString, false
+		end
+	end
+	local opts, ook = tc.get_options_obj(vm, opts_v)
+	if not ook then return 0 as *core.JsString, false end
+	local _, ovok = tc.get_overflow_opt(vm, opts)
+	if not ovok then return 0 as *core.JsString, false end
+	orefy[0] = 1972
+	if not _cal_is_iso8601(cal) then orefy[0] = parsed.year end
+	om[0] = parsed.month; od[0] = parsed.day
+	return cal, true
+end
+
+// ============================================================================
+// 4. Native Dispatcher (IDs 1200..1349)
+// ============================================================================
+
+function _dispatch_pt(vm: *core.VmState, nid: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
+	if nid == NAT_PT_CTOR then
+		if is_ctor == 0 then return obj.throw_type_error(vm, "Temporal.PlainTime constructor requires 'new'") end
+		local raw: [6]i64
+		for i in 0 ..< 6 do
+			local a = _arg(argv, argc, i as u32)
+			if a == core.VAL_UNDEFINED then
+				raw[i] = 0
+			else
+				local iv, ok = tc.to_int_with_trunc(vm, a)
+				if not ok then return core.VAL_EXCEPTION end
+				raw[i] = iv
+			end
+		end
+		local tf: [6]i32
+		if not _regulate_time(vm, &raw[0], 1, &tf[0]) then
+			return core.VAL_EXCEPTION
+		end
+		local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_TEMPORAL_PT)
+		if not pok then return core.VAL_EXCEPTION end
+		local inst = _pt_new(vm, proto, &tf[0])
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PT_FROM then
+		local tf: [6]i32
+		if not _to_plain_time(vm, _arg(argv, argc, 0), _arg(argv, argc, 1), &tf[0]) then return core.VAL_EXCEPTION end
+		local inst = _pt_new(vm, vm.cur_realm.temporal_plain_time_proto, &tf[0])
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PT_COMPARE then
+		local t1: [6]i32; local t2: [6]i32
+		if not _to_plain_time(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &t1[0]) then return core.VAL_EXCEPTION end
+		if not _to_plain_time(vm, _arg(argv, argc, 1), core.VAL_UNDEFINED, &t2[0]) then return core.VAL_EXCEPTION end
+		for i in 0 ..< 6 do
+			if t1[i] < t2[i] then return core.val_from_i32(-1) end
+			if t1[i] > t2[i] then return core.val_from_i32(1) end
+		end
+		return core.val_from_i32(0)
+	end
+
+	if nid >= NAT_PT_GET_HOUR and nid <= NAT_PT_GET_NS then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		return tc.temp_slot_get(o, nid - NAT_PT_GET_HOUR)
+	end
+
+	if nid == NAT_PT_ADD or nid == NAT_PT_SUBTRACT then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local dvals: [10]u64
+		if not tc.to_duration_record(vm, _arg(argv, argc, 0), &dvals[0]) then return core.VAL_EXCEPTION end
+		local dok: u32 = 0
+		local dlo, dhi = tc.dur_time_ns(vm, &dvals[0], &dok)
+		if dok == 0 then return obj.throw_range_error(vm, "Duration out of range") end
+		local rem: u64 = 0
+		local _, _ = tc.i128_floor_divmod_u64(dlo, dhi, tc.NS_PER_DAY, &rem)
+		local base = _pt_to_ns(o)
+		local total: i64 = 0
+		if nid == NAT_PT_ADD then total = base + (rem as i64)
+		else total = base - (rem as i64) end
+		local tf: [6]i32
+		_ns_to_pt_fields(total, &tf[0])
+		local inst = _pt_new(vm, vm.cur_realm.temporal_plain_time_proto, &tf[0])
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PT_WITH then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local a0 = _arg(argv, argc, 0)
+		if not core.val_is_obj(a0) then
+			return obj.throw_type_error(vm, "PlainTime.prototype.with requires an object")
+		end
+		local bag = core.val_as_obj(a0)
+		local bcid = bag.gc.aux as u32
+		if bcid >= core.CLS_TEMPORAL_INSTANT and bcid <= core.CLS_TEMPORAL_ZDT then
+			return obj.throw_type_error(vm, "PlainTime.prototype.with does not accept a Temporal object")
+		end
+		// Reject calendar/timeZone properties on bag
+		local cv = tc.temp_get_prop(vm, bag, "calendar")
+		if cv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if cv ~= core.VAL_UNDEFINED then return obj.throw_type_error(vm, "PlainTime.with cannot have calendar property") end
+		local tzv = tc.temp_get_prop(vm, bag, "timeZone")
+		if tzv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if tzv ~= core.VAL_UNDEFINED then return obj.throw_type_error(vm, "PlainTime.with cannot have timeZone property") end
+		local raw: [6]i64
+		for i in 0 ..< 6 do raw[i] = core.val_as_i32(tc.temp_slot_get(o, i as u32)) as i64 end
+		local names: [6]*const u8; local midx: [6]u32
+		names[0] = "hour"; midx[0] = 0
+		names[1] = "microsecond"; midx[1] = 4
+		names[2] = "millisecond"; midx[2] = 3
+		names[3] = "minute"; midx[3] = 1
+		names[4] = "nanosecond"; midx[4] = 5
+		names[5] = "second"; midx[5] = 2
+		local any_def = false
+		for i in 0 ..< 6 do
+			local pv = tc.temp_get_prop(vm, bag, names[i])
+			if pv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+			if pv ~= core.VAL_UNDEFINED then
+				local iv, ok = tc.to_int_with_trunc(vm, pv)
+				if not ok then return core.VAL_EXCEPTION end
+				raw[midx[i] as u64] = iv
+				any_def = true
+			end
+		end
+		if not any_def then return obj.throw_type_error(vm, "PlainTime.with requires at least one time property") end
+		local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 1))
+		if not ook then return core.VAL_EXCEPTION end
+		local ov, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then return core.VAL_EXCEPTION end
+		local tf: [6]i32
+		if not _regulate_time(vm, &raw[0], ov, &tf[0]) then return core.VAL_EXCEPTION end
+		local inst = _pt_new(vm, vm.cur_realm.temporal_plain_time_proto, &tf[0])
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PT_UNTIL or nid == NAT_PT_SINCE then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local t2: [6]i32
+		if not _to_plain_time(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &t2[0]) then return core.VAL_EXCEPTION end
+		local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 1))
+		if not ook then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, opts)
+		local lu, okl = tc.get_unit_opt_raw(vm, opts, "largestUnit", tc.UNIT_AUTO, true)
+		if not okl then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local rinc, oki = tc.get_rounding_inc_opt(vm, opts)
+		if not oki then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local rmode, okm = tc.get_rounding_mode_opt(vm, opts, tc.RMODE_TRUNC)
+		if not okm then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local su, oks = tc.get_unit_opt_raw(vm, opts, "smallestUnit", tc.UNIT_NANOSECOND, false)
+		core.gc_root_restore(vm, mark)
+		if not oks then return core.VAL_EXCEPTION end
+		if not tc.unit_in_group(lu, tc.UGRP_TIME, true, false) or not tc.unit_in_group(su, tc.UGRP_TIME, false, false) then
+			return obj.throw_range_error(vm, "Invalid Temporal unit for PlainTime difference")
+		end
+		if lu == tc.UNIT_AUTO then
+			lu = tc.UNIT_HOUR
+			if su < lu then lu = su end
+		end
+		if lu > su then return obj.throw_range_error(vm, "largestUnit must be >= smallestUnit") end
+		if not tc.validate_rounding_inc(vm, rinc, tc.max_inc_for_time_unit(su), false) then return core.VAL_EXCEPTION end
+		local ns1 = _pt_to_ns(o)
+		local ns2: i64 = (t2[0] as i64) * (tc.NS_PER_HOUR as i64) + (t2[1] as i64) * (tc.NS_PER_MIN as i64) + (t2[2] as i64) * (tc.NS_PER_SEC as i64) + (t2[3] as i64) * 1000000 + (t2[4] as i64) * 1000 + (t2[5] as i64)
+		local diff = ns2 - ns1
+		local eff_mode = rmode
+		if nid == NAT_PT_SINCE then eff_mode = tc.negate_rounding_mode(rmode) end
+		local dlo, dhi = tc.i128_from_i64(diff)
+		local rlo, rhi = tc.i128_round_to_inc(dlo, dhi, tc.unit_to_ns(su) * rinc, eff_mode)
+		if nid == NAT_PT_SINCE then
+			local nlo, nhi = tc.i128_neg(rlo, rhi)
+			rlo = nlo; rhi = nhi
+		end
+		local dvals: [10]u64
+		tc.balance_time_ns(vm, rlo, rhi, lu, &dvals[0])
+		local dur = tc.dur_new(vm, vm.cur_realm.temporal_duration_proto, &dvals[0])
+		if (dur as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(dur)
+	end
+
+	if nid == NAT_PT_ROUND then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local a0 = _arg(argv, argc, 0)
+		local su: u32 = tc.UNIT_NONE
+		local rinc: u64 = 1
+		local rmode: u32 = tc.RMODE_HALF_EXPAND
+		if core.val_is_str(a0) then
+			local buf: [32]u8
+			local blen, aok = tc.str_to_ascii_temporal(core.val_as_str(a0), &buf[0], 32)
+			if not aok then return obj.throw_range_error(vm, "Invalid smallestUnit") end
+			su = tc.parse_unit_str(&buf[0], blen)
+			if su < tc.UNIT_HOUR or su > tc.UNIT_NANOSECOND then
+				return obj.throw_range_error(vm, "Invalid smallestUnit for PlainTime.round")
+			end
+		elseif core.val_is_obj(a0) then
+			local opts = core.val_as_obj(a0)
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, opts)
+			local ri, oki = tc.get_rounding_inc_opt(vm, opts)
+			if not oki then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local rm, okm = tc.get_rounding_mode_opt(vm, opts, tc.RMODE_HALF_EXPAND)
+			if not okm then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local u, oku = tc.get_unit_opt(vm, opts, "smallestUnit", tc.UGRP_TIME, tc.UNIT_NONE, 4)
+			core.gc_root_restore(vm, mark)
+			if not oku then return core.VAL_EXCEPTION end
+			rinc = ri; rmode = rm; su = u
+		else
+			return obj.throw_type_error(vm, "PlainTime.prototype.round requires a string or options object")
+		end
+		if not tc.validate_rounding_inc(vm, rinc, tc.max_inc_for_time_unit(su), false) then return core.VAL_EXCEPTION end
+		local tlo, thi = tc.i128_from_i64(_pt_to_ns(o))
+		local rlo, rhi = tc.i128_round_to_inc(tlo, thi, tc.unit_to_ns(su) * rinc, tc.unsigned_rounding_mode(rmode))
+		local tf: [6]i32
+		_ns_to_pt_fields(rlo as i64, &tf[0])
+		local inst = _pt_new(vm, vm.cur_realm.temporal_plain_time_proto, &tf[0])
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PT_EQUALS then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local t2: [6]i32
+		if not _to_plain_time(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &t2[0]) then return core.VAL_EXCEPTION end
+		for i in 0 ..< 6 do
+			if core.val_as_i32(tc.temp_slot_get(o, i as u32)) ~= t2[i] then return core.VAL_FALSE end
+		end
+		return core.VAL_TRUE
+	end
+
+	if nid == NAT_PT_TO_STRING or nid == NAT_PT_TO_JSON or nid == NAT_PT_TO_LOCALE_STR then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local fsd: i32 = -1; local rmode: u32 = tc.RMODE_TRUNC; local su: u32 = tc.UNIT_NONE
+		if nid == NAT_PT_TO_STRING then
+			local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 0))
+			if not ook then return core.VAL_EXCEPTION end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, opts)
+			local f, okf = tc.get_frac_sec_digits_opt(vm, opts)
+			if not okf then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local rm, okm = tc.get_rounding_mode_opt(vm, opts, tc.RMODE_TRUNC)
+			if not okm then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local u, oku = tc.get_unit_opt(vm, opts, "smallestUnit", tc.UGRP_TIME, tc.UNIT_NONE, 0)
+			core.gc_root_restore(vm, mark)
+			if not oku then return core.VAL_EXCEPTION end
+			if u == tc.UNIT_HOUR then return obj.throw_range_error(vm, "smallestUnit 'hour' is not valid for PlainTime.toString") end
+			fsd = f; rmode = rm; su = u
+		end
+		local inc: u64 = 1; local prec: i32 = fsd
+		if su ~= tc.UNIT_NONE then
+			inc = tc.unit_to_ns(su)
+			if su == tc.UNIT_MINUTE then prec = -2
+			elseif su == tc.UNIT_SECOND then prec = 0
+			elseif su == tc.UNIT_MILLISECOND then prec = 3
+			elseif su == tc.UNIT_MICROSECOND then prec = 6
+			elseif su == tc.UNIT_NANOSECOND then prec = 9 end
+		elseif fsd >= 0 then
+			local p10: u64 = 1
+			for _ in 0 ..< ((9 - fsd) as u64) do p10 = p10 * 10 end
+			inc = p10
+		end
+		local tlo, thi = tc.i128_from_i64(_pt_to_ns(o))
+		local rlo, _ = tc.i128_round_to_inc(tlo, thi, inc, tc.unsigned_rounding_mode(rmode))
+		local tf: [6]i32
+		_ns_to_pt_fields(rlo as i64, &tf[0])
+		local buf: [32]u8
+		local p = tc.fmt_iso_time(&buf[0], &tf[0], prec)
+		return core.val_from_str(core.str_new_latin1(vm, &buf[0], p))
+	end
+	return core.VAL_UNDEFINED
+end
+
+function _dispatch_pd(vm: *core.VmState, nid: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
+	if nid == NAT_PD_CTOR then
+		if is_ctor == 0 then return obj.throw_type_error(vm, "Temporal.PlainDate constructor requires 'new'") end
+		local yi, oky = tc.to_int_with_trunc(vm, _arg(argv, argc, 0))
+		if not oky then return core.VAL_EXCEPTION end
+		local mi, okm = tc.to_int_with_trunc(vm, _arg(argv, argc, 1))
+		if not okm then return core.VAL_EXCEPTION end
+		local di, okd = tc.to_int_with_trunc(vm, _arg(argv, argc, 2))
+		if not okd then return core.VAL_EXCEPTION end
+		local cal = core.str_intern_cstr(vm, "iso8601")
+		local a3 = _arg(argv, argc, 3)
+		if a3 ~= core.VAL_UNDEFINED then
+			if not core.val_is_str(a3) then return obj.throw_type_error(vm, "Calendar must be a string") end
+			cal = tc.canon_calendar_id(vm, core.val_as_str(a3))
+			if (cal as u64) == 0 then return core.VAL_EXCEPTION end
+		end
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local _yi: [3]i64; _yi[0] = yi; _yi[1] = mi; _yi[2] = di; local _yo: [3]i32
+		if not _regulate_iso_date(vm, &_yi[0], 1, &_yo[0]) then return core.VAL_EXCEPTION end
+		ry = _yo[0]; rm = _yo[1]; rd = _yo[2]
+		local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_TEMPORAL_PD)
+		if not pok then return core.VAL_EXCEPTION end
+		local inst = _pd_new(vm, proto, ry, rm, rd, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PD_FROM then
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local cal, ok = _to_plain_date(vm, _arg(argv, argc, 0), _arg(argv, argc, 1), &ry, &rm, &rd)
+		if not ok then return core.VAL_EXCEPTION end
+		local inst = _pd_new(vm, vm.cur_realm.temporal_plain_date_proto, ry, rm, rd, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PD_COMPARE then
+		local y1: i32 = 0; local m1: i32 = 0; local d1: i32 = 0
+		local y2: i32 = 0; local m2: i32 = 0; local d2: i32 = 0
+		local _, ok1 = _to_plain_date(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &y1, &m1, &d1)
+		if not ok1 then return core.VAL_EXCEPTION end
+		local _, ok2 = _to_plain_date(vm, _arg(argv, argc, 1), core.VAL_UNDEFINED, &y2, &m2, &d2)
+		if not ok2 then return core.VAL_EXCEPTION end
+		return core.val_from_i32(_cmp_iso_date(y1, m1, d1, y2, m2, d2))
+	end
+
+	if nid >= NAT_PD_GET_CAL_ID and nid <= NAT_PD_GET_LEAP then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local y = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_Y))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_M))
+		local d = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_D))
+		if nid == NAT_PD_GET_CAL_ID then return tc.temp_slot_get(o, tc.PD_SLOT_CAL) end
+		if nid == NAT_PD_GET_ERA or nid == NAT_PD_GET_ERA_YEAR then return core.VAL_UNDEFINED end
+		if nid == NAT_PD_GET_YEAR then return core.val_from_i32(y) end
+		if nid == NAT_PD_GET_MONTH then return core.val_from_i32(m) end
+		if nid == NAT_PD_GET_MONTH_CODE then return core.val_from_str(_month_code_str(vm, m)) end
+		if nid == NAT_PD_GET_DAY then return core.val_from_i32(d) end
+		if nid == NAT_PD_GET_DOW then return core.val_from_i32(_iso_day_of_week(y, m, d)) end
+		if nid == NAT_PD_GET_DOY then return core.val_from_i32(_iso_day_of_year(y, m, d)) end
+		if nid == NAT_PD_GET_WOY then
+			local w, _ = _iso_week_and_year(y, m, d)
+			return core.val_from_i32(w)
+		end
+		if nid == NAT_PD_GET_YOW then
+			local _, wy = _iso_week_and_year(y, m, d)
+			return core.val_from_i32(wy)
+		end
+		if nid == NAT_PD_GET_DIW then return core.val_from_i32(7) end
+		if nid == NAT_PD_GET_DIM then return core.val_from_i32(dt.days_in_month(y as i64, m - 1)) end
+		if nid == NAT_PD_GET_DIY then
+			if dt.is_leap_year(y as i64) then return core.val_from_i32(366) end
+			return core.val_from_i32(365)
+		end
+		if nid == NAT_PD_GET_MIY then return core.val_from_i32(12) end
+		if dt.is_leap_year(y as i64) then return core.VAL_TRUE end
+		return core.VAL_FALSE
+	end
+
+	if nid == NAT_PD_TO_PYM then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local y = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_Y))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_M))
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PD_SLOT_CAL))
+		local inst = _pym_new(vm, vm.cur_realm.temporal_plain_ym_proto, y, m, 1, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PD_TO_PMD then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_M))
+		local d = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_D))
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PD_SLOT_CAL))
+		local inst = _pmd_new(vm, vm.cur_realm.temporal_plain_md_proto, 1972, m, d, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PD_ADD or nid == NAT_PD_SUBTRACT then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local dvals: [10]u64
+		if not tc.to_duration_record(vm, _arg(argv, argc, 0), &dvals[0]) then return core.VAL_EXCEPTION end
+		local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 1))
+		if not ook then return core.VAL_EXCEPTION end
+		local ov, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then return core.VAL_EXCEPTION end
+		local sign: i64 = 1
+		if nid == NAT_PD_SUBTRACT then sign = -1 end
+		local tok: u32 = 0
+		local tlo, thi = tc.dur_time_ns(vm, &dvals[0], &tok)
+		if tok == 0 then return obj.throw_range_error(vm, "Duration out of range") end
+		local rem: i64 = 0
+		local extra_days_lo, _ = tc.i128_divmod_u64(tlo, thi, tc.NS_PER_DAY, &rem)
+		local dy = sign * rt.f64_to_i64(dvals[0])
+		local dmo = sign * rt.f64_to_i64(dvals[1])
+		local dw = sign * rt.f64_to_i64(dvals[2])
+		local dd = sign * (rt.f64_to_i64(dvals[3]) + (extra_days_lo as i64))
+		local y = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_Y))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_M))
+		local d = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_D))
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PD_SLOT_CAL))
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local _ay: [3]i32; _ay[0] = y; _ay[1] = m; _ay[2] = d; local _ad: [4]i64; _ad[0] = dy; _ad[1] = dmo; _ad[2] = dw; _ad[3] = dd; local _ao: [3]i32
+		if not _add_iso_date(vm, &_ay[0], &_ad[0], ov, &_ao[0]) then return core.VAL_EXCEPTION end
+		ry = _ao[0]; rm = _ao[1]; rd = _ao[2]
+		local inst = _pd_new(vm, vm.cur_realm.temporal_plain_date_proto, ry, rm, rd, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PD_WITH then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local a0 = _arg(argv, argc, 0)
+		if not core.val_is_obj(a0) then return obj.throw_type_error(vm, "PlainDate.prototype.with requires an object") end
+		local bag = core.val_as_obj(a0)
+		local bcid = bag.gc.aux as u32
+		if bcid >= core.CLS_TEMPORAL_INSTANT and bcid <= core.CLS_TEMPORAL_ZDT then
+			return obj.throw_type_error(vm, "PlainDate.prototype.with does not accept a Temporal object")
+		end
+		local cv = tc.temp_get_prop(vm, bag, "calendar")
+		if cv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if cv ~= core.VAL_UNDEFINED then return obj.throw_type_error(vm, "PlainDate.with cannot have calendar property") end
+		local tzv = tc.temp_get_prop(vm, bag, "timeZone")
+		if tzv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if tzv ~= core.VAL_UNDEFINED then return obj.throw_type_error(vm, "PlainDate.with cannot have timeZone property") end
+		local dv = tc.temp_get_prop(vm, bag, "day")
+		if dv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local mv = tc.temp_get_prop(vm, bag, "month")
+		if mv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local mcv = tc.temp_get_prop(vm, bag, "monthCode")
+		if mcv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local yv = tc.temp_get_prop(vm, bag, "year")
+		if yv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if dv == core.VAL_UNDEFINED and mv == core.VAL_UNDEFINED and mcv == core.VAL_UNDEFINED and yv == core.VAL_UNDEFINED then
+			return obj.throw_type_error(vm, "PlainDate.with requires at least one date property")
+		end
+		local yi: i64 = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_Y)) as i64
+		local mi: i64 = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_M)) as i64
+		local di: i64 = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_D)) as i64
+		if yv ~= core.VAL_UNDEFINED then
+			local t, ok = tc.to_int_with_trunc(vm, yv)
+			if not ok then return core.VAL_EXCEPTION end
+			yi = t
+		end
+		if mv ~= core.VAL_UNDEFINED then
+			local t, ok = tc.to_pos_int_with_trunc(vm, mv)
+			if not ok then return core.VAL_EXCEPTION end
+			mi = t
+		end
+		if mcv ~= core.VAL_UNDEFINED then
+			local mc, ok = _parse_month_code(vm, mcv)
+			if not ok then return core.VAL_EXCEPTION end
+			if mv ~= core.VAL_UNDEFINED and mi ~= (mc as i64) then
+				return obj.throw_range_error(vm, "Conflicting month and monthCode")
+			end
+			mi = mc as i64
+		end
+		if dv ~= core.VAL_UNDEFINED then
+			local t, ok = tc.to_pos_int_with_trunc(vm, dv)
+			if not ok then return core.VAL_EXCEPTION end
+			di = t
+		end
+		local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 1))
+		if not ook then return core.VAL_EXCEPTION end
+		local ov, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then return core.VAL_EXCEPTION end
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local _yi: [3]i64; _yi[0] = yi; _yi[1] = mi; _yi[2] = di; local _yo: [3]i32
+		if not _regulate_iso_date(vm, &_yi[0], ov, &_yo[0]) then return core.VAL_EXCEPTION end
+		ry = _yo[0]; rm = _yo[1]; rd = _yo[2]
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PD_SLOT_CAL))
+		local inst = _pd_new(vm, vm.cur_realm.temporal_plain_date_proto, ry, rm, rd, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PD_WITH_CAL then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local a0 = _arg(argv, argc, 0)
+		if a0 == core.VAL_UNDEFINED then return obj.throw_type_error(vm, "withCalendar requires a calendar argument") end
+		local cal = _to_cal_from_val(vm, a0)
+		if (cal as u64) == 0 then return core.VAL_EXCEPTION end
+		local y = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_Y))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_M))
+		local d = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_D))
+		local inst = _pd_new(vm, vm.cur_realm.temporal_plain_date_proto, y, m, d, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PD_UNTIL or nid == NAT_PD_SINCE then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local y2: i32 = 0; local m2: i32 = 0; local d2: i32 = 0
+		local cal2, ok2 = _to_plain_date(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &y2, &m2, &d2)
+		if not ok2 then return core.VAL_EXCEPTION end
+		local cal1 = core.val_as_str(tc.temp_slot_get(o, tc.PD_SLOT_CAL))
+		if not _cal_equals(cal1, cal2) then
+			return obj.throw_range_error(vm, "Calendars must match for PlainDate difference")
+		end
+		local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 1))
+		if not ook then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, opts)
+		local lu, okl = tc.get_unit_opt_raw(vm, opts, "largestUnit", tc.UNIT_AUTO, true)
+		if not okl then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local rinc, oki = tc.get_rounding_inc_opt(vm, opts)
+		if not oki then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local rmode, okm = tc.get_rounding_mode_opt(vm, opts, tc.RMODE_TRUNC)
+		if not okm then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local su, oks = tc.get_unit_opt_raw(vm, opts, "smallestUnit", tc.UNIT_DAY, false)
+		core.gc_root_restore(vm, mark)
+		if not oks then return core.VAL_EXCEPTION end
+		if not tc.unit_in_group(lu, tc.UGRP_DATE, true, false) or not tc.unit_in_group(su, tc.UGRP_DATE, false, false) then
+			return obj.throw_range_error(vm, "Invalid Temporal unit for PlainDate difference")
+		end
+		if lu == tc.UNIT_AUTO then
+			lu = tc.UNIT_DAY
+			if su < lu then lu = su end
+		end
+		if lu > su then return obj.throw_range_error(vm, "largestUnit must be >= smallestUnit") end
+		local y1 = _slot_i32(o, tc.PD_SLOT_Y)
+		local m1 = _slot_i32(o, tc.PD_SLOT_M)
+		local d1 = _slot_i32(o, tc.PD_SLOT_D)
+		local days_diff = _iso_date_to_days(y2, m2, d2) - _iso_date_to_days(y1, m1, d1)
+		local dlo, dhi = tc.i128_from_i64(days_diff)
+		local tlo, thi = tc.i128_mul_i64(dlo, dhi, tc.NS_PER_DAY as i64)
+		local eff = rmode
+		local neg_res: u64 = 0
+		if nid == NAT_PD_SINCE then
+			eff = tc.negate_rounding_mode(rmode)
+			neg_res = 1
+		end
+		local rel_ymd: [3]i32; rel_ymd[0] = y1; rel_ymd[1] = m1; rel_ymd[2] = d1
+		local rargs: [3]u64; rargs[0] = tlo; rargs[1] = thi as u64; rargs[2] = rinc
+		local rpack: u64 = (lu as u64) | ((su as u64) << 8) | ((eff as u64) << 16) | (1 << 24) | (neg_res << 25)
+		local dvals: [10]u64
+		if not tc.round_cal_duration(vm, &rel_ymd[0], &rargs[0], rpack, &dvals[0]) then return core.VAL_EXCEPTION end
+		local dur = tc.dur_new(vm, vm.cur_realm.temporal_duration_proto, &dvals[0])
+		if (dur as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(dur)
+	end
+
+	if nid == NAT_PD_EQUALS then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local y2: i32 = 0; local m2: i32 = 0; local d2: i32 = 0
+		local cal2, ok2 = _to_plain_date(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &y2, &m2, &d2)
+		if not ok2 then return core.VAL_EXCEPTION end
+		local y1 = _slot_i32(o, tc.PD_SLOT_Y)
+		local m1 = _slot_i32(o, tc.PD_SLOT_M)
+		local d1 = _slot_i32(o, tc.PD_SLOT_D)
+		local cal1 = core.val_as_str(tc.temp_slot_get(o, tc.PD_SLOT_CAL))
+		if (y1 as u32) == (y2 as u32) and m1 == m2 and d1 == d2 and _cal_equals(cal1, cal2) then return core.VAL_TRUE end
+		return core.VAL_FALSE
+	end
+
+	if nid == NAT_PD_TO_PDT then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local tf: [6]i32
+		for i in 0 ..< 6 do tf[i] = 0 end
+		local a0 = _arg(argv, argc, 0)
+		if a0 ~= core.VAL_UNDEFINED then
+			if not _to_plain_time(vm, a0, core.VAL_UNDEFINED, &tf[0]) then return core.VAL_EXCEPTION end
+		end
+		local y = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_Y))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_M))
+		local d = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_D))
+		local _dt9: [9]i32; _dt9[0] = y; _dt9[1] = m; _dt9[2] = d; for _k in 0 ..< 6 do _dt9[(3 as u64) + (_k as u64)] = tf[_k] end
+		if not _iso_dt_within_limits(&_dt9[0]) then
+			return obj.throw_range_error(vm, "PlainDateTime out of range")
+		end
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PD_SLOT_CAL))
+		local inst = _pdt_new(vm, vm.cur_realm.temporal_plain_dt_proto, &_dt9[0], cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PD_TO_ZDT then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local a0 = _arg(argv, argc, 0)
+		local tzs: *core.JsString = 0 as *core.JsString
+		local ons: i64 = 0
+		local tf: [6]i32
+		for i in 0 ..< 6 do tf[i] = 0 end
+		if core.val_is_obj(a0) and (core.val_as_obj(a0).gc.aux as u32) ~= core.CLS_TEMPORAL_ZDT then
+			local bag = core.val_as_obj(a0)
+			local ptv = tc.temp_get_prop(vm, bag, "plainTime")
+			if ptv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+			local tzv = tc.temp_get_prop(vm, bag, "timeZone")
+			if tzv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+			local s2, ok2 = tc.to_timezone_id(vm, tzv, &ons)
+			if not ok2 then return core.VAL_EXCEPTION end
+			tzs = s2
+			if ptv ~= core.VAL_UNDEFINED then
+				if not _to_plain_time(vm, ptv, core.VAL_UNDEFINED, &tf[0]) then return core.VAL_EXCEPTION end
+			end
+		else
+			local s2, ok2 = tc.to_timezone_id(vm, a0, &ons)
+			if not ok2 then return core.VAL_EXCEPTION end
+			tzs = s2
+		end
+		local y = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_Y))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_M))
+		local d = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_D))
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PD_SLOT_CAL))
+		local _dt9: [9]i32; _dt9[0] = y; _dt9[1] = m; _dt9[2] = d; for _k in 0 ..< 6 do _dt9[(3 as u64) + (_k as u64)] = tf[_k] end
+		local nlo, nhi = tc.iso_dt_to_epoch_ns(&_dt9[0])
+		if ons ~= 0 then
+			local olo, ohi = tc.i128_from_i64(ons)
+			local slo, shi = tc.i128_sub(nlo, nhi, olo, ohi)
+			nlo = slo; nhi = shi
+		end
+		if not tc.i128_is_valid_epoch_ns(nlo, nhi) then
+			return obj.throw_range_error(vm, "ZonedDateTime out of range")
+		end
+		local z = tc.zdt_new(vm, vm.cur_realm.temporal_zdt_proto, nlo, nhi, tzs, cal)
+		if (z as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(z)
+	end
+
+	if nid == NAT_PD_TO_STRING or nid == NAT_PD_TO_JSON or nid == NAT_PD_TO_LOCALE_STR then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local cal_opt: u32 = 0
+		if nid == NAT_PD_TO_STRING then
+			local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 0))
+			if not ook then return core.VAL_EXCEPTION end
+			local co, cok = tc.get_cal_name_opt(vm, opts)
+			if not cok then return core.VAL_EXCEPTION end
+			cal_opt = co
+		end
+		local y = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_Y))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_M))
+		local d = core.val_as_i32(tc.temp_slot_get(o, tc.PD_SLOT_D))
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PD_SLOT_CAL))
+		local buf: [64]u8
+		local p: u32 = 0
+		p += tc.fmt_iso_year(&buf[p as u64], y)
+		buf[p as u64] = 45; p += 1
+		p += tc.fmt_2d(&buf[p as u64], m)
+		buf[p as u64] = 45; p += 1
+		p += tc.fmt_2d(&buf[p as u64], d)
+		p += tc.fmt_cal_annot(&buf[p as u64], cal, cal_opt)
+		return core.val_from_str(core.str_new_latin1(vm, &buf[0], p))
+	end
+	return core.VAL_UNDEFINED
+end
+
+function _dispatch_pdt(vm: *core.VmState, nid: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
+	if nid == NAT_PDT_CTOR then
+		if is_ctor == 0 then return obj.throw_type_error(vm, "Temporal.PlainDateTime constructor requires 'new'") end
+		local yi, oky = tc.to_int_with_trunc(vm, _arg(argv, argc, 0))
+		if not oky then return core.VAL_EXCEPTION end
+		local mi, okm = tc.to_int_with_trunc(vm, _arg(argv, argc, 1))
+		if not okm then return core.VAL_EXCEPTION end
+		local di, okd = tc.to_int_with_trunc(vm, _arg(argv, argc, 2))
+		if not okd then return core.VAL_EXCEPTION end
+		local tr: [6]i64
+		for i in 0 ..< 6 do
+			local a = _arg(argv, argc, (3 + i) as u32)
+			if a == core.VAL_UNDEFINED then tr[i] = 0
+			else
+				local iv, ok = tc.to_int_with_trunc(vm, a)
+				if not ok then return core.VAL_EXCEPTION end
+				tr[i] = iv
+			end
+		end
+		local cal = core.str_intern_cstr(vm, "iso8601")
+		local a9 = _arg(argv, argc, 9)
+		if a9 ~= core.VAL_UNDEFINED then
+			if not core.val_is_str(a9) then return obj.throw_type_error(vm, "Calendar must be a string") end
+			cal = tc.canon_calendar_id(vm, core.val_as_str(a9))
+			if (cal as u64) == 0 then return core.VAL_EXCEPTION end
+		end
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local _yi: [3]i64; _yi[0] = yi; _yi[1] = mi; _yi[2] = di; local _yo: [3]i32
+		if not _regulate_iso_date(vm, &_yi[0], 1, &_yo[0]) then return core.VAL_EXCEPTION end
+		ry = _yo[0]; rm = _yo[1]; rd = _yo[2]
+		local tf: [6]i32
+		if not _regulate_time(vm, &tr[0], 1, &tf[0]) then return core.VAL_EXCEPTION end
+		local _dt9: [9]i32; _dt9[0] = ry; _dt9[1] = rm; _dt9[2] = rd; for _k in 0 ..< 6 do _dt9[(3 as u64) + (_k as u64)] = tf[_k] end
+		if not _iso_dt_within_limits(&_dt9[0]) then
+			return obj.throw_range_error(vm, "PlainDateTime out of range")
+		end
+		local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_TEMPORAL_PDT)
+		if not pok then return core.VAL_EXCEPTION end
+		local inst = _pdt_new(vm, proto, &_dt9[0], cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PDT_FROM then
+		local f: [9]i32
+		local cal, ok = _to_plain_dt(vm, _arg(argv, argc, 0), _arg(argv, argc, 1), &f[0])
+		if not ok then return core.VAL_EXCEPTION end
+		local inst = _pdt_new(vm, vm.cur_realm.temporal_plain_dt_proto, &f[0], cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PDT_COMPARE then
+		local f1: [9]i32; local f2: [9]i32
+		local _, ok1 = _to_plain_dt(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &f1[0])
+		if not ok1 then return core.VAL_EXCEPTION end
+		local _, ok2 = _to_plain_dt(vm, _arg(argv, argc, 1), core.VAL_UNDEFINED, &f2[0])
+		if not ok2 then return core.VAL_EXCEPTION end
+		for i in 0 ..< 9 do
+			if f1[i] < f2[i] then return core.val_from_i32(-1) end
+			if f1[i] > f2[i] then return core.val_from_i32(1) end
+		end
+		return core.val_from_i32(0)
+	end
+
+	if nid >= NAT_PDT_GET_CAL_ID and nid <= NAT_PDT_GET_LEAP then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PDT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local y = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_Y))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_M))
+		local d = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_D))
+		if nid == NAT_PDT_GET_CAL_ID then return tc.temp_slot_get(o, tc.PDT_SLOT_CAL) end
+		if nid == NAT_PDT_GET_ERA or nid == NAT_PDT_GET_ERA_YEAR then return core.VAL_UNDEFINED end
+		if nid == NAT_PDT_GET_YEAR then return core.val_from_i32(y) end
+		if nid == NAT_PDT_GET_MONTH then return core.val_from_i32(m) end
+		if nid == NAT_PDT_GET_MCODE then return core.val_from_str(_month_code_str(vm, m)) end
+		if nid == NAT_PDT_GET_DAY then return core.val_from_i32(d) end
+		if nid >= NAT_PDT_GET_HOUR and nid <= NAT_PDT_GET_NS then
+			return tc.temp_slot_get(o, tc.PDT_SLOT_H + (nid - NAT_PDT_GET_HOUR))
+		end
+		if nid == NAT_PDT_GET_DOW then return core.val_from_i32(_iso_day_of_week(y, m, d)) end
+		if nid == NAT_PDT_GET_DOY then return core.val_from_i32(_iso_day_of_year(y, m, d)) end
+		if nid == NAT_PDT_GET_WOY then local w, _ = _iso_week_and_year(y, m, d); return core.val_from_i32(w) end
+		if nid == NAT_PDT_GET_YOW then local _, wy = _iso_week_and_year(y, m, d); return core.val_from_i32(wy) end
+		if nid == NAT_PDT_GET_DIW then return core.val_from_i32(7) end
+		if nid == NAT_PDT_GET_DIM then return core.val_from_i32(dt.days_in_month(y as i64, m - 1)) end
+		if nid == NAT_PDT_GET_DIY then
+			if dt.is_leap_year(y as i64) then return core.val_from_i32(366) end
+			return core.val_from_i32(365)
+		end
+		if nid == NAT_PDT_GET_MIY then return core.val_from_i32(12) end
+		if dt.is_leap_year(y as i64) then return core.VAL_TRUE end
+		return core.VAL_FALSE
+	end
+
+	if nid == NAT_PDT_WITH then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PDT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local a0 = _arg(argv, argc, 0)
+		if not core.val_is_obj(a0) then return obj.throw_type_error(vm, "PlainDateTime.prototype.with requires an object") end
+		local bag = core.val_as_obj(a0)
+		local bcid = bag.gc.aux as u32
+		if bcid >= core.CLS_TEMPORAL_INSTANT and bcid <= core.CLS_TEMPORAL_ZDT then
+			return obj.throw_type_error(vm, "PlainDateTime.prototype.with does not accept a Temporal object")
+		end
+		local cv = tc.temp_get_prop(vm, bag, "calendar")
+		if cv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if cv ~= core.VAL_UNDEFINED then return obj.throw_type_error(vm, "PlainDateTime.with cannot have calendar property") end
+		local tzv = tc.temp_get_prop(vm, bag, "timeZone")
+		if tzv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if tzv ~= core.VAL_UNDEFINED then return obj.throw_type_error(vm, "PlainDateTime.with cannot have timeZone property") end
+		// Alphabetical: day, hour, microsecond, millisecond, minute, month, monthCode, nanosecond, second, year
+		local dv = tc.temp_get_prop(vm, bag, "day"); if dv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local hv = tc.temp_get_prop(vm, bag, "hour"); if hv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local usv = tc.temp_get_prop(vm, bag, "microsecond"); if usv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local msv = tc.temp_get_prop(vm, bag, "millisecond"); if msv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local minv = tc.temp_get_prop(vm, bag, "minute"); if minv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local mv = tc.temp_get_prop(vm, bag, "month"); if mv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local mcv = tc.temp_get_prop(vm, bag, "monthCode"); if mcv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local nsv = tc.temp_get_prop(vm, bag, "nanosecond"); if nsv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local sv = tc.temp_get_prop(vm, bag, "second"); if sv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local yv = tc.temp_get_prop(vm, bag, "year"); if yv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if dv == core.VAL_UNDEFINED and hv == core.VAL_UNDEFINED and usv == core.VAL_UNDEFINED and msv == core.VAL_UNDEFINED and minv == core.VAL_UNDEFINED and mv == core.VAL_UNDEFINED and mcv == core.VAL_UNDEFINED and nsv == core.VAL_UNDEFINED and sv == core.VAL_UNDEFINED and yv == core.VAL_UNDEFINED then
+			return obj.throw_type_error(vm, "PlainDateTime.with requires at least one date-time property")
+		end
+		local yi: i64 = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_Y)) as i64
+		local mi: i64 = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_M)) as i64
+		local di: i64 = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_D)) as i64
+		local tr: [6]i64
+		for i in 0 ..< 6 do tr[i] = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_H + (i as u32))) as i64 end
+		if yv ~= core.VAL_UNDEFINED then local t, ok = tc.to_int_with_trunc(vm, yv); if not ok then return core.VAL_EXCEPTION end; yi = t end
+		if mv ~= core.VAL_UNDEFINED then local t, ok = tc.to_pos_int_with_trunc(vm, mv); if not ok then return core.VAL_EXCEPTION end; mi = t end
+		if mcv ~= core.VAL_UNDEFINED then
+			local mc, ok = _parse_month_code(vm, mcv); if not ok then return core.VAL_EXCEPTION end
+			if mv ~= core.VAL_UNDEFINED and mi ~= (mc as i64) then return obj.throw_range_error(vm, "Conflicting month and monthCode") end
+			mi = mc as i64
+		end
+		if dv ~= core.VAL_UNDEFINED then local t, ok = tc.to_pos_int_with_trunc(vm, dv); if not ok then return core.VAL_EXCEPTION end; di = t end
+		local tvs: [6]u64
+		tvs[0] = hv; tvs[1] = minv; tvs[2] = sv; tvs[3] = msv; tvs[4] = usv; tvs[5] = nsv
+		for i in 0 ..< 6 do
+			if tvs[i] ~= core.VAL_UNDEFINED then
+				local t, ok = tc.to_int_with_trunc(vm, tvs[i]); if not ok then return core.VAL_EXCEPTION end
+				tr[i] = t
+			end
+		end
+		local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 1))
+		if not ook then return core.VAL_EXCEPTION end
+		local ov, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then return core.VAL_EXCEPTION end
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local _yi: [3]i64; _yi[0] = yi; _yi[1] = mi; _yi[2] = di; local _yo: [3]i32
+		if not _regulate_iso_date(vm, &_yi[0], ov, &_yo[0]) then return core.VAL_EXCEPTION end
+		ry = _yo[0]; rm = _yo[1]; rd = _yo[2]
+		local tf: [6]i32
+		if not _regulate_time(vm, &tr[0], ov, &tf[0]) then return core.VAL_EXCEPTION end
+		local _dt9: [9]i32; _dt9[0] = ry; _dt9[1] = rm; _dt9[2] = rd; for _k in 0 ..< 6 do _dt9[(3 as u64) + (_k as u64)] = tf[_k] end
+		if not _iso_dt_within_limits(&_dt9[0]) then
+			return obj.throw_range_error(vm, "PlainDateTime out of range")
+		end
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PDT_SLOT_CAL))
+		local inst = _pdt_new(vm, vm.cur_realm.temporal_plain_dt_proto, &_dt9[0], cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PDT_WITH_PT then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PDT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local tf: [6]i32
+		for i in 0 ..< 6 do tf[i] = 0 end
+		local a0 = _arg(argv, argc, 0)
+		if a0 ~= core.VAL_UNDEFINED then
+			if not _to_plain_time(vm, a0, core.VAL_UNDEFINED, &tf[0]) then return core.VAL_EXCEPTION end
+		end
+		local y = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_Y))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_M))
+		local d = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_D))
+		local _dt9: [9]i32; _dt9[0] = y; _dt9[1] = m; _dt9[2] = d; for _k in 0 ..< 6 do _dt9[(3 as u64) + (_k as u64)] = tf[_k] end
+		if not _iso_dt_within_limits(&_dt9[0]) then
+			return obj.throw_range_error(vm, "PlainDateTime out of range")
+		end
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PDT_SLOT_CAL))
+		local inst = _pdt_new(vm, vm.cur_realm.temporal_plain_dt_proto, &_dt9[0], cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PDT_WITH_CAL then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PDT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local a0 = _arg(argv, argc, 0)
+		if a0 == core.VAL_UNDEFINED then return obj.throw_type_error(vm, "withCalendar requires a calendar argument") end
+		local cal = _to_cal_from_val(vm, a0)
+		if (cal as u64) == 0 then return core.VAL_EXCEPTION end
+		local _pf: [9]i32; _pdt_read_fields(o, &_pf[0])
+		local inst = _pdt_new(vm, vm.cur_realm.temporal_plain_dt_proto, &_pf[0], cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PDT_ADD or nid == NAT_PDT_SUBTRACT then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PDT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local dvals: [10]u64
+		if not tc.to_duration_record(vm, _arg(argv, argc, 0), &dvals[0]) then return core.VAL_EXCEPTION end
+		local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 1))
+		if not ook then return core.VAL_EXCEPTION end
+		local ov, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then return core.VAL_EXCEPTION end
+		local sign: i64 = 1
+		if nid == NAT_PDT_SUBTRACT then sign = -1 end
+		local tok: u32 = 0
+		local tlo, thi = tc.dur_time_ns(vm, &dvals[0], &tok)
+		if tok == 0 then return obj.throw_range_error(vm, "Duration out of range") end
+		if sign < 0 then
+			local nlo, nhi = tc.i128_neg(tlo, thi)
+			tlo = nlo; thi = nhi
+		end
+		// Add current time_ns
+		local cur_tns: i64 = (core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_H)) as i64) * (tc.NS_PER_HOUR as i64) +
+			(core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_MIN)) as i64) * (tc.NS_PER_MIN as i64) +
+			(core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_S)) as i64) * (tc.NS_PER_SEC as i64) +
+			(core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_MS)) as i64) * 1000000 +
+			(core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_US)) as i64) * 1000 +
+			(core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_NS)) as i64)
+		local clo, chi = tc.i128_from_i64(cur_tns)
+		local slo, shi = tc.i128_add(clo, chi, tlo, thi)
+		local day_rem: u64 = 0
+		local extra_days_lo, _ = tc.i128_floor_divmod_u64(slo, shi, tc.NS_PER_DAY, &day_rem)
+		local tf: [6]i32
+		_ns_to_pt_fields(day_rem as i64, &tf[0])
+		local dy = sign * rt.f64_to_i64(dvals[0])
+		local dmo = sign * rt.f64_to_i64(dvals[1])
+		local dw = sign * rt.f64_to_i64(dvals[2])
+		local dd = sign * rt.f64_to_i64(dvals[3]) + (extra_days_lo as i64)
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local _ay: [3]i32; _ay[0] = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_Y)); _ay[1] = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_M)); _ay[2] = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_D))
+		local _ad: [4]i64; _ad[0] = dy; _ad[1] = dmo; _ad[2] = dw; _ad[3] = dd; local _ao: [3]i32
+		if not _add_iso_date(vm, &_ay[0], &_ad[0], ov, &_ao[0]) then return core.VAL_EXCEPTION end
+		ry = _ao[0]; rm = _ao[1]; rd = _ao[2]
+		local _dt9: [9]i32; _dt9[0] = ry; _dt9[1] = rm; _dt9[2] = rd; for _k in 0 ..< 6 do _dt9[(3 as u64) + (_k as u64)] = tf[_k] end
+		if not _iso_dt_within_limits(&_dt9[0]) then
+			return obj.throw_range_error(vm, "PlainDateTime out of range")
+		end
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PDT_SLOT_CAL))
+		local inst = _pdt_new(vm, vm.cur_realm.temporal_plain_dt_proto, &_dt9[0], cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PDT_UNTIL or nid == NAT_PDT_SINCE then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PDT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local f2: [9]i32
+		local cal2, ok2 = _to_plain_dt(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &f2[0])
+		if not ok2 then return core.VAL_EXCEPTION end
+		local cal1 = core.val_as_str(tc.temp_slot_get(o, tc.PDT_SLOT_CAL))
+		if not _cal_equals(cal1, cal2) then return obj.throw_range_error(vm, "Calendars must match") end
+		local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 1))
+		if not ook then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, opts)
+		local lu, okl = tc.get_unit_opt_raw(vm, opts, "largestUnit", tc.UNIT_AUTO, true)
+		if not okl then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local rinc, oki = tc.get_rounding_inc_opt(vm, opts)
+		if not oki then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local rmode, okm = tc.get_rounding_mode_opt(vm, opts, tc.RMODE_TRUNC)
+		if not okm then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local su, oks = tc.get_unit_opt_raw(vm, opts, "smallestUnit", tc.UNIT_NANOSECOND, false)
+		core.gc_root_restore(vm, mark)
+		if not oks then return core.VAL_EXCEPTION end
+		if not tc.unit_in_group(lu, tc.UGRP_DATETIME, true, false) or not tc.unit_in_group(su, tc.UGRP_DATETIME, false, false) then
+			return obj.throw_range_error(vm, "Invalid Temporal unit for PlainDateTime difference")
+		end
+		if lu == tc.UNIT_AUTO then
+			lu = tc.UNIT_DAY
+			if su < lu then lu = su end
+		end
+		if lu > su then return obj.throw_range_error(vm, "largestUnit must be >= smallestUnit") end
+		if su >= tc.UNIT_HOUR then
+			if not tc.validate_rounding_inc(vm, rinc, tc.max_inc_for_time_unit(su), false) then return core.VAL_EXCEPTION end
+		end
+		local _pf: [9]i32; _pdt_read_fields(o, &_pf[0])
+		local lo1, hi1 = tc.iso_dt_to_epoch_ns(&_pf[0])
+		local lo2, hi2 = tc.iso_dt_to_epoch_ns(&f2[0])
+		local dlo, dhi = tc.i128_sub(lo2, hi2, lo1, hi1)
+		local eff = rmode
+		local neg_res: u64 = 0
+		if nid == NAT_PDT_SINCE then
+			eff = tc.negate_rounding_mode(rmode)
+			neg_res = 1
+		end
+		local rel_ymd: [3]i32; rel_ymd[0] = _pf[0]; rel_ymd[1] = _pf[1]; rel_ymd[2] = _pf[2]
+		local rargs: [3]u64; rargs[0] = dlo; rargs[1] = dhi as u64; rargs[2] = rinc
+		local rpack: u64 = (lu as u64) | ((su as u64) << 8) | ((eff as u64) << 16) | (1 << 24) | (neg_res << 25)
+		local dvals: [10]u64
+		if not tc.round_cal_duration(vm, &rel_ymd[0], &rargs[0], rpack, &dvals[0]) then return core.VAL_EXCEPTION end
+		local dur = tc.dur_new(vm, vm.cur_realm.temporal_duration_proto, &dvals[0])
+		if (dur as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(dur)
+	end
+
+	if nid == NAT_PDT_ROUND then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PDT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local a0 = _arg(argv, argc, 0)
+		local su: u32 = tc.UNIT_NONE; local rinc: u64 = 1; local rmode: u32 = tc.RMODE_HALF_EXPAND
+		if core.val_is_str(a0) then
+			local buf: [32]u8
+			local blen, aok = tc.str_to_ascii_temporal(core.val_as_str(a0), &buf[0], 32)
+			if not aok then return obj.throw_range_error(vm, "Invalid smallestUnit") end
+			su = tc.parse_unit_str(&buf[0], blen)
+			if su < tc.UNIT_DAY or su > tc.UNIT_NANOSECOND then
+				return obj.throw_range_error(vm, "Invalid smallestUnit for PlainDateTime.round")
+			end
+		elseif core.val_is_obj(a0) then
+			local opts = core.val_as_obj(a0)
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, opts)
+			local ri, oki = tc.get_rounding_inc_opt(vm, opts)
+			if not oki then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local rm, okm = tc.get_rounding_mode_opt(vm, opts, tc.RMODE_HALF_EXPAND)
+			if not okm then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local u, oku = tc.get_unit_opt(vm, opts, "smallestUnit", tc.UGRP_TIME, tc.UNIT_NONE, 6) // allow day + required
+			core.gc_root_restore(vm, mark)
+			if not oku then return core.VAL_EXCEPTION end
+			rinc = ri; rmode = rm; su = u
+		else
+			return obj.throw_type_error(vm, "PlainDateTime.prototype.round requires a string or options object")
+		end
+		if su == tc.UNIT_DAY then
+			if rinc ~= 1 then return obj.throw_range_error(vm, "roundingIncrement must be 1 for day") end
+		else
+			if not tc.validate_rounding_inc(vm, rinc, tc.max_inc_for_time_unit(su), false) then return core.VAL_EXCEPTION end
+		end
+		local _pf: [9]i32; _pdt_read_fields(o, &_pf[0])
+		local lo, hi = tc.iso_dt_to_epoch_ns(&_pf[0])
+		local rlo, rhi = tc.i128_round_to_inc(lo, hi, tc.unit_to_ns(su) * rinc, tc.unsigned_rounding_mode(rmode))
+		local dec: tc.IsoParsed
+		tc.epoch_ns_to_iso_dt(rlo, rhi, &dec)
+		local _dt9: [9]i32; _dt9[0] = dec.year; _dt9[1] = dec.month; _dt9[2] = dec.day; _dt9[3] = dec.hour; _dt9[4] = dec.min; _dt9[5] = dec.sec; _dt9[6] = dec.ms; _dt9[7] = dec.us; _dt9[8] = dec.ns
+		if not _iso_dt_within_limits(&_dt9[0]) then
+			return obj.throw_range_error(vm, "Rounded PlainDateTime out of range")
+		end
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PDT_SLOT_CAL))
+		local inst = _pdt_new(vm, vm.cur_realm.temporal_plain_dt_proto, &_dt9[0], cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PDT_EQUALS then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PDT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local f2: [9]i32
+		local cal2, ok2 = _to_plain_dt(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &f2[0])
+		if not ok2 then return core.VAL_EXCEPTION end
+		for i in 0 ..< 9 do
+			if (_slot_i32(o, i as u32) as u32) ~= (f2[i] as u32) then return core.VAL_FALSE end
+		end
+		local cal1 = core.val_as_str(tc.temp_slot_get(o, tc.PDT_SLOT_CAL))
+		if _cal_equals(cal1, cal2) then return core.VAL_TRUE end
+		return core.VAL_FALSE
+	end
+
+	if nid == NAT_PDT_TO_PD then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PDT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local inst = _pd_new(vm, vm.cur_realm.temporal_plain_date_proto,
+			core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_Y)),
+			core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_M)),
+			core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_D)),
+			core.val_as_str(tc.temp_slot_get(o, tc.PDT_SLOT_CAL)))
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PDT_TO_PT then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PDT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local _tf: [6]i32; for i in 0 ..< 6 do _tf[i] = core.val_as_i32(tc.temp_slot_get(o, tc.PDT_SLOT_H + (i as u32))) end
+		local inst = _pt_new(vm, vm.cur_realm.temporal_plain_time_proto, &_tf[0])
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PDT_TO_ZDT then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PDT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local ons: i64 = 0
+		local tzs, tok = tc.to_timezone_id(vm, _arg(argv, argc, 0), &ons)
+		if not tok then return core.VAL_EXCEPTION end
+		local _pf: [9]i32; _pdt_read_fields(o, &_pf[0])
+		local lo, hi = tc.iso_dt_to_epoch_ns(&_pf[0])
+		if ons ~= 0 then
+			local olo, ohi = tc.i128_from_i64(ons)
+			local slo, shi = tc.i128_sub(lo, hi, olo, ohi)
+			lo = slo; hi = shi
+		end
+		if not tc.i128_is_valid_epoch_ns(lo, hi) then
+			return obj.throw_range_error(vm, "ZonedDateTime out of range")
+		end
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PDT_SLOT_CAL))
+		local z = tc.zdt_new(vm, vm.cur_realm.temporal_zdt_proto, lo, hi, tzs, cal)
+		if (z as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(z)
+	end
+
+	if nid == NAT_PDT_TO_STRING or nid == NAT_PDT_TO_JSON or nid == NAT_PDT_TO_LOCALE then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PDT)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local cal_opt: u32 = 0; local fsd: i32 = -1; local rmode: u32 = tc.RMODE_TRUNC; local su: u32 = tc.UNIT_NONE
+		if nid == NAT_PDT_TO_STRING then
+			local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 0))
+			if not ook then return core.VAL_EXCEPTION end
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push_obj(vm, opts)
+			local co, cok = tc.get_cal_name_opt(vm, opts)
+			if not cok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local f, okf = tc.get_frac_sec_digits_opt(vm, opts)
+			if not okf then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local rm, okm = tc.get_rounding_mode_opt(vm, opts, tc.RMODE_TRUNC)
+			if not okm then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			local u, oku = tc.get_unit_opt(vm, opts, "smallestUnit", tc.UGRP_TIME, tc.UNIT_NONE, 0)
+			core.gc_root_restore(vm, mark)
+			if not oku then return core.VAL_EXCEPTION end
+			if u == tc.UNIT_HOUR then return obj.throw_range_error(vm, "smallestUnit 'hour' not valid for PlainDateTime.toString") end
+			cal_opt = co; fsd = f; rmode = rm; su = u
+		end
+		local inc: u64 = 1; local prec: i32 = fsd
+		if su ~= tc.UNIT_NONE then
+			inc = tc.unit_to_ns(su)
+			if su == tc.UNIT_MINUTE then prec = -2
+			elseif su == tc.UNIT_SECOND then prec = 0
+			elseif su == tc.UNIT_MILLISECOND then prec = 3
+			elseif su == tc.UNIT_MICROSECOND then prec = 6
+			elseif su == tc.UNIT_NANOSECOND then prec = 9 end
+		elseif fsd >= 0 then
+			local p10: u64 = 1
+			for _ in 0 ..< ((9 - fsd) as u64) do p10 = p10 * 10 end
+			inc = p10
+		end
+		local _pf: [9]i32; _pdt_read_fields(o, &_pf[0])
+		local lo, hi = tc.iso_dt_to_epoch_ns(&_pf[0])
+		local rlo, rhi = tc.i128_round_to_inc(lo, hi, inc, tc.unsigned_rounding_mode(rmode))
+		local dec: tc.IsoParsed
+		tc.epoch_ns_to_iso_dt(rlo, rhi, &dec)
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PDT_SLOT_CAL))
+		local buf: [96]u8
+		local p: u32 = 0
+		p += tc.fmt_iso_year(&buf[p as u64], dec.year)
+		buf[p as u64] = 45; p += 1
+		p += tc.fmt_2d(&buf[p as u64], dec.month)
+		buf[p as u64] = 45; p += 1
+		p += tc.fmt_2d(&buf[p as u64], dec.day)
+		buf[p as u64] = 84; p += 1
+		local _tf6: [6]i32; _tf6[0] = dec.hour; _tf6[1] = dec.min; _tf6[2] = dec.sec; _tf6[3] = dec.ms; _tf6[4] = dec.us; _tf6[5] = dec.ns
+		p += tc.fmt_iso_time(&buf[p as u64], &_tf6[0], prec)
+		p += tc.fmt_cal_annot(&buf[p as u64], cal, cal_opt)
+		return core.val_from_str(core.str_new_latin1(vm, &buf[0], p))
+	end
+	return core.VAL_UNDEFINED
+end
+
+function _dispatch_pym(vm: *core.VmState, nid: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
+	if nid == NAT_PYM_CTOR then
+		if is_ctor == 0 then return obj.throw_type_error(vm, "Temporal.PlainYearMonth constructor requires 'new'") end
+		local yi, oky = tc.to_int_with_trunc(vm, _arg(argv, argc, 0))
+		if not oky then return core.VAL_EXCEPTION end
+		local mi, okm = tc.to_int_with_trunc(vm, _arg(argv, argc, 1))
+		if not okm then return core.VAL_EXCEPTION end
+		local cal = core.str_intern_cstr(vm, "iso8601")
+		local a2 = _arg(argv, argc, 2)
+		if a2 ~= core.VAL_UNDEFINED then
+			if not core.val_is_str(a2) then return obj.throw_type_error(vm, "Calendar must be a string") end
+			cal = tc.canon_calendar_id(vm, core.val_as_str(a2))
+			if (cal as u64) == 0 then return core.VAL_EXCEPTION end
+		end
+		local refd: i64 = 1
+		local a3 = _arg(argv, argc, 3)
+		if a3 ~= core.VAL_UNDEFINED then
+			local rd2, okr = tc.to_int_with_trunc(vm, a3)
+			if not okr then return core.VAL_EXCEPTION end
+			refd = rd2
+		end
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local _yi: [3]i64; _yi[0] = yi; _yi[1] = mi; _yi[2] = refd; local _yo: [3]i32
+		if not _regulate_iso_date(vm, &_yi[0], 1, &_yo[0]) then return core.VAL_EXCEPTION end
+		ry = _yo[0]; rm = _yo[1]; rd = _yo[2]
+		if not _iso_ym_within_limits(ry, rm) then return obj.throw_range_error(vm, "PlainYearMonth out of range") end
+		local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_TEMPORAL_PYM)
+		if not pok then return core.VAL_EXCEPTION end
+		local inst = _pym_new(vm, proto, ry, rm, rd, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PYM_FROM then
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 1
+		local cal, ok = _to_plain_ym(vm, _arg(argv, argc, 0), _arg(argv, argc, 1), &ry, &rm, &rd)
+		if not ok then return core.VAL_EXCEPTION end
+		local inst = _pym_new(vm, vm.cur_realm.temporal_plain_ym_proto, ry, rm, rd, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PYM_COMPARE then
+		local y1: i32 = 0; local m1: i32 = 0; local d1: i32 = 1
+		local y2: i32 = 0; local m2: i32 = 0; local d2: i32 = 1
+		local _, ok1 = _to_plain_ym(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &y1, &m1, &d1)
+		if not ok1 then return core.VAL_EXCEPTION end
+		local _, ok2 = _to_plain_ym(vm, _arg(argv, argc, 1), core.VAL_UNDEFINED, &y2, &m2, &d2)
+		if not ok2 then return core.VAL_EXCEPTION end
+		return core.val_from_i32(_cmp_iso_date(y1, m1, d1, y2, m2, d2))
+	end
+
+	if nid >= NAT_PYM_GET_CAL_ID and nid <= NAT_PYM_GET_LEAP then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PYM)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local y = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_Y))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_M))
+		if nid == NAT_PYM_GET_CAL_ID then return tc.temp_slot_get(o, tc.PYM_SLOT_CAL) end
+		if nid == NAT_PYM_GET_ERA or nid == NAT_PYM_GET_ERA_YEAR then return core.VAL_UNDEFINED end
+		if nid == NAT_PYM_GET_YEAR then return core.val_from_i32(y) end
+		if nid == NAT_PYM_GET_MONTH then return core.val_from_i32(m) end
+		if nid == NAT_PYM_GET_MCODE then return core.val_from_str(_month_code_str(vm, m)) end
+		if nid == NAT_PYM_GET_DIY then
+			if dt.is_leap_year(y as i64) then return core.val_from_i32(366) end
+			return core.val_from_i32(365)
+		end
+		if nid == NAT_PYM_GET_DIM then return core.val_from_i32(dt.days_in_month(y as i64, m - 1)) end
+		if nid == NAT_PYM_GET_MIY then return core.val_from_i32(12) end
+		if dt.is_leap_year(y as i64) then return core.VAL_TRUE end
+		return core.VAL_FALSE
+	end
+
+	if nid == NAT_PYM_WITH then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PYM)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local a0 = _arg(argv, argc, 0)
+		if not core.val_is_obj(a0) then return obj.throw_type_error(vm, "PlainYearMonth.with requires an object") end
+		local bag = core.val_as_obj(a0)
+		local bcid = bag.gc.aux as u32
+		if bcid >= core.CLS_TEMPORAL_INSTANT and bcid <= core.CLS_TEMPORAL_ZDT then
+			return obj.throw_type_error(vm, "PlainYearMonth.with does not accept a Temporal object")
+		end
+		local cv = tc.temp_get_prop(vm, bag, "calendar"); if cv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if cv ~= core.VAL_UNDEFINED then return obj.throw_type_error(vm, "PlainYearMonth.with cannot have calendar") end
+		local tzv = tc.temp_get_prop(vm, bag, "timeZone"); if tzv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if tzv ~= core.VAL_UNDEFINED then return obj.throw_type_error(vm, "PlainYearMonth.with cannot have timeZone") end
+		local mv = tc.temp_get_prop(vm, bag, "month"); if mv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local mcv = tc.temp_get_prop(vm, bag, "monthCode"); if mcv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local yv = tc.temp_get_prop(vm, bag, "year"); if yv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if mv == core.VAL_UNDEFINED and mcv == core.VAL_UNDEFINED and yv == core.VAL_UNDEFINED then
+			return obj.throw_type_error(vm, "PlainYearMonth.with requires at least one property")
+		end
+		local yi: i64 = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_Y)) as i64
+		local mi: i64 = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_M)) as i64
+		if yv ~= core.VAL_UNDEFINED then local t, ok = tc.to_int_with_trunc(vm, yv); if not ok then return core.VAL_EXCEPTION end; yi = t end
+		if mv ~= core.VAL_UNDEFINED then local t, ok = tc.to_pos_int_with_trunc(vm, mv); if not ok then return core.VAL_EXCEPTION end; mi = t end
+		if mcv ~= core.VAL_UNDEFINED then
+			local mc, ok = _parse_month_code(vm, mcv); if not ok then return core.VAL_EXCEPTION end
+			if mv ~= core.VAL_UNDEFINED and mi ~= (mc as i64) then return obj.throw_range_error(vm, "Conflicting month and monthCode") end
+			mi = mc as i64
+		end
+		local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 1))
+		if not ook then return core.VAL_EXCEPTION end
+		local ov, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then return core.VAL_EXCEPTION end
+		if mi > 12 then
+			if ov == 1 then return obj.throw_range_error(vm, "Month out of range") end
+			mi = 12
+		end
+		if not _iso_ym_within_limits(yi as i32, mi as i32) then return obj.throw_range_error(vm, "PlainYearMonth out of range") end
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PYM_SLOT_CAL))
+		local inst = _pym_new(vm, vm.cur_realm.temporal_plain_ym_proto, yi as i32, mi as i32, 1, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PYM_ADD or nid == NAT_PYM_SUBTRACT then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PYM)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local dvals: [10]u64
+		if not tc.to_duration_record(vm, _arg(argv, argc, 0), &dvals[0]) then return core.VAL_EXCEPTION end
+		local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 1))
+		if not ook then return core.VAL_EXCEPTION end
+		local _, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then return core.VAL_EXCEPTION end
+		// ES2026: PlainYearMonth.add/subtract forbids weeks, days, and all time units!
+		for i in 2 ..< 10 do
+			if (dvals[i] & 0x7FFFFFFFFFFFFFFF) ~= 0 then
+				return obj.throw_range_error(vm, "PlainYearMonth.add/subtract only supports years and months")
+			end
+		end
+		local sign: i64 = 1
+		if nid == NAT_PYM_SUBTRACT then sign = -1 end
+		local y = _slot_i32(o, tc.PYM_SLOT_Y)
+		local m = _slot_i32(o, tc.PYM_SLOT_M)
+		local dy = sign * rt.f64_to_i64(dvals[0])
+		local dmo = sign * rt.f64_to_i64(dvals[1])
+		local ny = (y as i64) + dy
+		local nm = (m as i64) + dmo
+		local q = _floor_div(nm - 1, 12)
+		ny += q
+		nm = (nm - 1) - q * 12 + 1
+		if not _iso_ym_within_limits(ny as i32, nm as i32) then return obj.throw_range_error(vm, "PlainYearMonth out of range") end
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PYM_SLOT_CAL))
+		local inst = _pym_new(vm, vm.cur_realm.temporal_plain_ym_proto, ny as i32, nm as i32, 1, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PYM_UNTIL or nid == NAT_PYM_SINCE then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PYM)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local y2: i32 = 0; local m2: i32 = 0; local d2: i32 = 1
+		local cal2, ok2 = _to_plain_ym(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &y2, &m2, &d2)
+		if not ok2 then return core.VAL_EXCEPTION end
+		local cal1 = core.val_as_str(tc.temp_slot_get(o, tc.PYM_SLOT_CAL))
+		if not _cal_equals(cal1, cal2) then return obj.throw_range_error(vm, "Calendars must match") end
+		local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 1))
+		if not ook then return core.VAL_EXCEPTION end
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, opts)
+		local lu, okl = tc.get_unit_opt_raw(vm, opts, "largestUnit", tc.UNIT_AUTO, true)
+		if not okl then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local rinc, oki = tc.get_rounding_inc_opt(vm, opts)
+		if not oki then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local rmode, okm = tc.get_rounding_mode_opt(vm, opts, tc.RMODE_TRUNC)
+		if not okm then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		local su, oks = tc.get_unit_opt_raw(vm, opts, "smallestUnit", tc.UNIT_MONTH, false)
+		core.gc_root_restore(vm, mark)
+		if not oks then return core.VAL_EXCEPTION end
+		if su ~= tc.UNIT_YEAR and su ~= tc.UNIT_MONTH then
+			return obj.throw_range_error(vm, "PlainYearMonth difference only supports year and month units")
+		end
+		if lu ~= tc.UNIT_AUTO and lu ~= tc.UNIT_YEAR and lu ~= tc.UNIT_MONTH then
+			return obj.throw_range_error(vm, "PlainYearMonth difference only supports year and month units")
+		end
+		if lu == tc.UNIT_AUTO then lu = tc.UNIT_YEAR end
+		if lu > su then return obj.throw_range_error(vm, "largestUnit must be >= smallestUnit") end
+		local y1 = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_Y))
+		local m1 = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_M))
+		local total_m: i64 = ((y2 as i64) - (y1 as i64)) * 12 + ((m2 as i64) - (m1 as i64))
+		local eff = rmode
+		if nid == NAT_PYM_SINCE then eff = tc.negate_rounding_mode(rmode) end
+		local step: u64 = rinc
+		if su == tc.UNIT_YEAR then step = rinc * 12 end
+		local tlo, thi = tc.i128_from_i64(total_m)
+		local rlo, _ = tc.i128_round_to_inc(tlo, thi, step, eff)
+		total_m = rlo as i64
+		if nid == NAT_PYM_SINCE then total_m = 0 - total_m end
+		local dvals: [10]u64
+		for i in 0 ..< 10 do dvals[i] = 0 end
+		if lu == tc.UNIT_YEAR then
+			dvals[0] = rt.f64_from_i64(total_m / 12)
+			dvals[1] = rt.f64_from_i64(total_m % 12)
+		else
+			dvals[1] = rt.f64_from_i64(total_m)
+		end
+		local dur = tc.dur_new(vm, vm.cur_realm.temporal_duration_proto, &dvals[0])
+		if (dur as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(dur)
+	end
+
+	if nid == NAT_PYM_EQUALS then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PYM)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local y2: i32 = 0; local m2: i32 = 0; local d2: i32 = 1
+		local cal2, ok2 = _to_plain_ym(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &y2, &m2, &d2)
+		if not ok2 then return core.VAL_EXCEPTION end
+		local y1 = _slot_i32(o, tc.PYM_SLOT_Y)
+		local m1 = _slot_i32(o, tc.PYM_SLOT_M)
+		local d1 = _slot_i32(o, tc.PYM_SLOT_REFD)
+		local cal1 = core.val_as_str(tc.temp_slot_get(o, tc.PYM_SLOT_CAL))
+		if (y1 as u32) == (y2 as u32) and m1 == m2 and d1 == d2 and _cal_equals(cal1, cal2) then return core.VAL_TRUE end
+		return core.VAL_FALSE
+	end
+
+	if nid == NAT_PYM_TO_PD then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PYM)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local a0 = _arg(argv, argc, 0)
+		if not core.val_is_obj(a0) then return obj.throw_type_error(vm, "PlainYearMonth.toPlainDate requires an object with day") end
+		local dv = tc.temp_get_prop(vm, core.val_as_obj(a0), "day")
+		if dv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if dv == core.VAL_UNDEFINED then return obj.throw_type_error(vm, "day property is required") end
+		local di, okd = tc.to_pos_int_with_trunc(vm, dv)
+		if not okd then return core.VAL_EXCEPTION end
+		local y = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_Y))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_M))
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local _yi: [3]i64; _yi[0] = y as i64; _yi[1] = m as i64; _yi[2] = di; local _yo: [3]i32
+		if not _regulate_iso_date(vm, &_yi[0], 0, &_yo[0]) then return core.VAL_EXCEPTION end
+		ry = _yo[0]; rm = _yo[1]; rd = _yo[2]
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PYM_SLOT_CAL))
+		local inst = _pd_new(vm, vm.cur_realm.temporal_plain_date_proto, ry, rm, rd, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PYM_TO_STRING or nid == NAT_PYM_TO_JSON or nid == NAT_PYM_TO_LOCALE then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PYM)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local cal_opt: u32 = 0
+		if nid == NAT_PYM_TO_STRING then
+			local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 0))
+			if not ook then return core.VAL_EXCEPTION end
+			local co, cok = tc.get_cal_name_opt(vm, opts)
+			if not cok then return core.VAL_EXCEPTION end
+			cal_opt = co
+		end
+		local y = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_Y))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_M))
+		local refd = core.val_as_i32(tc.temp_slot_get(o, tc.PYM_SLOT_REFD))
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PYM_SLOT_CAL))
+		local buf: [64]u8
+		local p: u32 = 0
+		p += tc.fmt_iso_year(&buf[p as u64], y)
+		buf[p as u64] = 45; p += 1
+		p += tc.fmt_2d(&buf[p as u64], m)
+		if cal_opt == 1 or cal_opt == 3 or not _cal_is_iso8601(cal) then
+			buf[p as u64] = 45; p += 1
+			p += tc.fmt_2d(&buf[p as u64], refd)
+		end
+		p += tc.fmt_cal_annot(&buf[p as u64], cal, cal_opt)
+		return core.val_from_str(core.str_new_latin1(vm, &buf[0], p))
+	end
+	return core.VAL_UNDEFINED
+end
+
+function _dispatch_pmd(vm: *core.VmState, nid: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
+	if nid == NAT_PMD_CTOR then
+		if is_ctor == 0 then return obj.throw_type_error(vm, "Temporal.PlainMonthDay constructor requires 'new'") end
+		local mi, okm = tc.to_int_with_trunc(vm, _arg(argv, argc, 0))
+		if not okm then return core.VAL_EXCEPTION end
+		local di, okd = tc.to_int_with_trunc(vm, _arg(argv, argc, 1))
+		if not okd then return core.VAL_EXCEPTION end
+		local cal = core.str_intern_cstr(vm, "iso8601")
+		local a2 = _arg(argv, argc, 2)
+		if a2 ~= core.VAL_UNDEFINED then
+			if not core.val_is_str(a2) then return obj.throw_type_error(vm, "Calendar must be a string") end
+			cal = tc.canon_calendar_id(vm, core.val_as_str(a2))
+			if (cal as u64) == 0 then return core.VAL_EXCEPTION end
+		end
+		local refy: i64 = 1972
+		local a3 = _arg(argv, argc, 3)
+		if a3 ~= core.VAL_UNDEFINED then
+			local ry2, okr = tc.to_int_with_trunc(vm, a3)
+			if not okr then return core.VAL_EXCEPTION end
+			refy = ry2
+		end
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local _yi: [3]i64; _yi[0] = refy; _yi[1] = mi; _yi[2] = di; local _yo: [3]i32
+		if not _regulate_iso_date(vm, &_yi[0], 1, &_yo[0]) then return core.VAL_EXCEPTION end
+		ry = _yo[0]; rm = _yo[1]; rd = _yo[2]
+		local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_TEMPORAL_PMD)
+		if not pok then return core.VAL_EXCEPTION end
+		local inst = _pmd_new(vm, proto, ry, rm, rd, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PMD_FROM then
+		local ry: i32 = 1972; local rm: i32 = 0; local rd: i32 = 0
+		local cal, ok = _to_plain_md(vm, _arg(argv, argc, 0), _arg(argv, argc, 1), &ry, &rm, &rd)
+		if not ok then return core.VAL_EXCEPTION end
+		local inst = _pmd_new(vm, vm.cur_realm.temporal_plain_md_proto, ry, rm, rd, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PMD_GET_CAL_ID then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PMD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		return tc.temp_slot_get(o, tc.PMD_SLOT_CAL)
+	end
+
+	if nid == NAT_PMD_GET_MCODE then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PMD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_str(_month_code_str(vm, core.val_as_i32(tc.temp_slot_get(o, tc.PMD_SLOT_M))))
+	end
+
+	if nid == NAT_PMD_GET_DAY then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PMD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		return tc.temp_slot_get(o, tc.PMD_SLOT_D)
+	end
+
+	if nid == NAT_PMD_WITH then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PMD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local a0 = _arg(argv, argc, 0)
+		if not core.val_is_obj(a0) then return obj.throw_type_error(vm, "PlainMonthDay.with requires an object") end
+		local bag = core.val_as_obj(a0)
+		local bcid = bag.gc.aux as u32
+		if bcid >= core.CLS_TEMPORAL_INSTANT and bcid <= core.CLS_TEMPORAL_ZDT then
+			return obj.throw_type_error(vm, "PlainMonthDay.with does not accept a Temporal object")
+		end
+		local cv = tc.temp_get_prop(vm, bag, "calendar"); if cv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if cv ~= core.VAL_UNDEFINED then return obj.throw_type_error(vm, "PlainMonthDay.with cannot have calendar") end
+		local tzv = tc.temp_get_prop(vm, bag, "timeZone"); if tzv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if tzv ~= core.VAL_UNDEFINED then return obj.throw_type_error(vm, "PlainMonthDay.with cannot have timeZone") end
+		local dv = tc.temp_get_prop(vm, bag, "day"); if dv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local mv = tc.temp_get_prop(vm, bag, "month"); if mv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local mcv = tc.temp_get_prop(vm, bag, "monthCode"); if mcv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		local yv = tc.temp_get_prop(vm, bag, "year"); if yv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if dv == core.VAL_UNDEFINED and mv == core.VAL_UNDEFINED and mcv == core.VAL_UNDEFINED and yv == core.VAL_UNDEFINED then
+			return obj.throw_type_error(vm, "PlainMonthDay.with requires at least one property")
+		end
+		local mi: i64 = core.val_as_i32(tc.temp_slot_get(o, tc.PMD_SLOT_M)) as i64
+		local di: i64 = core.val_as_i32(tc.temp_slot_get(o, tc.PMD_SLOT_D)) as i64
+		if mv ~= core.VAL_UNDEFINED then local t, ok = tc.to_pos_int_with_trunc(vm, mv); if not ok then return core.VAL_EXCEPTION end; mi = t end
+		if mcv ~= core.VAL_UNDEFINED then
+			local mc, ok = _parse_month_code(vm, mcv); if not ok then return core.VAL_EXCEPTION end
+			if mv ~= core.VAL_UNDEFINED and mi ~= (mc as i64) then return obj.throw_range_error(vm, "Conflicting month and monthCode") end
+			mi = mc as i64
+		end
+		if dv ~= core.VAL_UNDEFINED then local t, ok = tc.to_pos_int_with_trunc(vm, dv); if not ok then return core.VAL_EXCEPTION end; di = t end
+		local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 1))
+		if not ook then return core.VAL_EXCEPTION end
+		local ov, ovok = tc.get_overflow_opt(vm, opts)
+		if not ovok then return core.VAL_EXCEPTION end
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local _yi: [3]i64; _yi[0] = 1972; _yi[1] = mi; _yi[2] = di; local _yo: [3]i32
+		if not _regulate_iso_date(vm, &_yi[0], ov, &_yo[0]) then return core.VAL_EXCEPTION end
+		ry = _yo[0]; rm = _yo[1]; rd = _yo[2]
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PMD_SLOT_CAL))
+		local inst = _pmd_new(vm, vm.cur_realm.temporal_plain_md_proto, 1972, rm, rd, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PMD_EQUALS then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PMD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local y2: i32 = 1972; local m2: i32 = 0; local d2: i32 = 0
+		local cal2, ok2 = _to_plain_md(vm, _arg(argv, argc, 0), core.VAL_UNDEFINED, &y2, &m2, &d2)
+		if not ok2 then return core.VAL_EXCEPTION end
+		local y1 = _slot_i32(o, tc.PMD_SLOT_REFY)
+		local m1 = _slot_i32(o, tc.PMD_SLOT_M)
+		local d1 = _slot_i32(o, tc.PMD_SLOT_D)
+		local cal1 = core.val_as_str(tc.temp_slot_get(o, tc.PMD_SLOT_CAL))
+		if (y1 as u32) == (y2 as u32) and m1 == m2 and d1 == d2 and _cal_equals(cal1, cal2) then return core.VAL_TRUE end
+		return core.VAL_FALSE
+	end
+
+	if nid == NAT_PMD_TO_PD then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PMD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local a0 = _arg(argv, argc, 0)
+		if not core.val_is_obj(a0) then return obj.throw_type_error(vm, "PlainMonthDay.toPlainDate requires an object with year") end
+		local yv = tc.temp_get_prop(vm, core.val_as_obj(a0), "year")
+		if yv == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
+		if yv == core.VAL_UNDEFINED then return obj.throw_type_error(vm, "year property is required") end
+		local yi, oky = tc.to_int_with_trunc(vm, yv)
+		if not oky then return core.VAL_EXCEPTION end
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PMD_SLOT_M))
+		local d = core.val_as_i32(tc.temp_slot_get(o, tc.PMD_SLOT_D))
+		local ry: i32 = 0; local rm: i32 = 0; local rd: i32 = 0
+		local _yi: [3]i64; _yi[0] = yi; _yi[1] = m as i64; _yi[2] = d as i64; local _yo: [3]i32
+		if not _regulate_iso_date(vm, &_yi[0], 0, &_yo[0]) then return core.VAL_EXCEPTION end
+		ry = _yo[0]; rm = _yo[1]; rd = _yo[2]
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PMD_SLOT_CAL))
+		local inst = _pd_new(vm, vm.cur_realm.temporal_plain_date_proto, ry, rm, rd, cal)
+		if (inst as u64) == 0 then return core.VAL_EXCEPTION end
+		return core.val_from_obj(inst)
+	end
+
+	if nid == NAT_PMD_TO_STRING or nid == NAT_PMD_TO_JSON or nid == NAT_PMD_TO_LOCALE then
+		local o = tc.temp_require_obj(vm, this_val, core.CLS_TEMPORAL_PMD)
+		if (o as u64) == 0 then return core.VAL_EXCEPTION end
+		local cal_opt: u32 = 0
+		if nid == NAT_PMD_TO_STRING then
+			local opts, ook = tc.get_options_obj(vm, _arg(argv, argc, 0))
+			if not ook then return core.VAL_EXCEPTION end
+			local co, cok = tc.get_cal_name_opt(vm, opts)
+			if not cok then return core.VAL_EXCEPTION end
+			cal_opt = co
+		end
+		local refy = core.val_as_i32(tc.temp_slot_get(o, tc.PMD_SLOT_REFY))
+		local m = core.val_as_i32(tc.temp_slot_get(o, tc.PMD_SLOT_M))
+		local d = core.val_as_i32(tc.temp_slot_get(o, tc.PMD_SLOT_D))
+		local cal = core.val_as_str(tc.temp_slot_get(o, tc.PMD_SLOT_CAL))
+		local buf: [64]u8
+		local p: u32 = 0
+		if cal_opt == 1 or cal_opt == 3 or not _cal_is_iso8601(cal) then
+			p += tc.fmt_iso_year(&buf[p as u64], refy)
+			buf[p as u64] = 45; p += 1
+		end
+		p += tc.fmt_2d(&buf[p as u64], m)
+		buf[p as u64] = 45; p += 1
+		p += tc.fmt_2d(&buf[p as u64], d)
+		p += tc.fmt_cal_annot(&buf[p as u64], cal, cal_opt)
+		return core.val_from_str(core.str_new_latin1(vm, &buf[0], p))
+	end
+	return core.VAL_UNDEFINED
+end
+
+export function dispatch_builtin_temporal_cal(vm: *core.VmState, nid: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
+	if nid == NAT_PT_VALUE_OF or nid == NAT_PD_VALUE_OF or nid == NAT_PDT_VALUE_OF or nid == NAT_PYM_VALUE_OF or nid == NAT_PMD_VALUE_OF then
+		return obj.throw_type_error(vm, "Temporal objects cannot be converted to a primitive value")
+	end
+	if nid >= NAT_PT_CTOR and nid <= NAT_PT_VALUE_OF then
+		return _dispatch_pt(vm, nid, this_val, argv, argc, is_ctor)
+	end
+	if nid >= NAT_PD_CTOR and nid <= NAT_PD_VALUE_OF then
+		return _dispatch_pd(vm, nid, this_val, argv, argc, is_ctor)
+	end
+	if nid >= NAT_PDT_CTOR and nid <= NAT_PDT_VALUE_OF then
+		return _dispatch_pdt(vm, nid, this_val, argv, argc, is_ctor)
+	end
+	if nid >= NAT_PYM_CTOR and nid <= NAT_PYM_VALUE_OF then
+		return _dispatch_pym(vm, nid, this_val, argv, argc, is_ctor)
+	end
+	if nid >= NAT_PMD_CTOR and nid <= NAT_PMD_VALUE_OF then
+		return _dispatch_pmd(vm, nid, this_val, argv, argc, is_ctor)
+	end
+	return core.VAL_UNDEFINED
+end
+
+// ============================================================================
+// 5. Initialization (PlainTime, PlainDate, PlainDateTime, PlainYearMonth, PlainMonthDay)
+// ============================================================================
+
+export function init_builtin_temporal_cal(vm: *core.VmState)
+	local mark = core.gc_root_mark(vm)
+	local rl = vm.cur_realm
+	local temp_o = rl.temporal_obj
+
+	// ---- Temporal.PlainTime ----
+	local pt_proto = obj.obj_new(vm, vm.obj_proto)
+	core.gc_root_push_obj(vm, pt_proto)
+	rl.temporal_plain_time_proto = pt_proto
+	local pt_ctor = obj.fn_new_native(vm, NAT_PT_CTOR, "PlainTime", 0, true)
+	core.gc_root_push_obj(vm, pt_ctor)
+	obj.obj_define_cstr(vm, pt_ctor, "prototype", core.val_from_obj(pt_proto), 0)
+	obj.obj_define_cstr(vm, pt_proto, "constructor", core.val_from_obj(pt_ctor), core.ATTR_WC)
+	tc.temp_set_tag(vm, pt_proto, "Temporal.PlainTime")
+	tc.temp_add_method(vm, pt_ctor, "from", NAT_PT_FROM, 1)
+	tc.temp_add_method(vm, pt_ctor, "compare", NAT_PT_COMPARE, 2)
+	tc.temp_add_getter(vm, pt_proto, "hour", "get hour", NAT_PT_GET_HOUR)
+	tc.temp_add_getter(vm, pt_proto, "minute", "get minute", NAT_PT_GET_MIN)
+	tc.temp_add_getter(vm, pt_proto, "second", "get second", NAT_PT_GET_SEC)
+	tc.temp_add_getter(vm, pt_proto, "millisecond", "get millisecond", NAT_PT_GET_MS)
+	tc.temp_add_getter(vm, pt_proto, "microsecond", "get microsecond", NAT_PT_GET_US)
+	tc.temp_add_getter(vm, pt_proto, "nanosecond", "get nanosecond", NAT_PT_GET_NS)
+	tc.temp_add_method(vm, pt_proto, "add", NAT_PT_ADD, 1)
+	tc.temp_add_method(vm, pt_proto, "subtract", NAT_PT_SUBTRACT, 1)
+	tc.temp_add_method(vm, pt_proto, "with", NAT_PT_WITH, 1)
+	tc.temp_add_method(vm, pt_proto, "until", NAT_PT_UNTIL, 1)
+	tc.temp_add_method(vm, pt_proto, "since", NAT_PT_SINCE, 1)
+	tc.temp_add_method(vm, pt_proto, "round", NAT_PT_ROUND, 1)
+	tc.temp_add_method(vm, pt_proto, "equals", NAT_PT_EQUALS, 1)
+	tc.temp_add_method(vm, pt_proto, "toString", NAT_PT_TO_STRING, 0)
+	tc.temp_add_method(vm, pt_proto, "toJSON", NAT_PT_TO_JSON, 0)
+	tc.temp_add_method(vm, pt_proto, "toLocaleString", NAT_PT_TO_LOCALE_STR, 0)
+	tc.temp_add_method(vm, pt_proto, "valueOf", NAT_PT_VALUE_OF, 0)
+	obj.obj_define_cstr(vm, temp_o, "PlainTime", core.val_from_obj(pt_ctor), core.ATTR_WC)
+
+	// ---- Temporal.PlainDate ----
+	local pd_proto = obj.obj_new(vm, vm.obj_proto)
+	core.gc_root_push_obj(vm, pd_proto)
+	rl.temporal_plain_date_proto = pd_proto
+	local pd_ctor = obj.fn_new_native(vm, NAT_PD_CTOR, "PlainDate", 3, true)
+	core.gc_root_push_obj(vm, pd_ctor)
+	obj.obj_define_cstr(vm, pd_ctor, "prototype", core.val_from_obj(pd_proto), 0)
+	obj.obj_define_cstr(vm, pd_proto, "constructor", core.val_from_obj(pd_ctor), core.ATTR_WC)
+	tc.temp_set_tag(vm, pd_proto, "Temporal.PlainDate")
+	tc.temp_add_method(vm, pd_ctor, "from", NAT_PD_FROM, 1)
+	tc.temp_add_method(vm, pd_ctor, "compare", NAT_PD_COMPARE, 2)
+	tc.temp_add_getter(vm, pd_proto, "calendarId", "get calendarId", NAT_PD_GET_CAL_ID)
+	tc.temp_add_getter(vm, pd_proto, "era", "get era", NAT_PD_GET_ERA)
+	tc.temp_add_getter(vm, pd_proto, "eraYear", "get eraYear", NAT_PD_GET_ERA_YEAR)
+	tc.temp_add_getter(vm, pd_proto, "year", "get year", NAT_PD_GET_YEAR)
+	tc.temp_add_getter(vm, pd_proto, "month", "get month", NAT_PD_GET_MONTH)
+	tc.temp_add_getter(vm, pd_proto, "monthCode", "get monthCode", NAT_PD_GET_MONTH_CODE)
+	tc.temp_add_getter(vm, pd_proto, "day", "get day", NAT_PD_GET_DAY)
+	tc.temp_add_getter(vm, pd_proto, "dayOfWeek", "get dayOfWeek", NAT_PD_GET_DOW)
+	tc.temp_add_getter(vm, pd_proto, "dayOfYear", "get dayOfYear", NAT_PD_GET_DOY)
+	tc.temp_add_getter(vm, pd_proto, "weekOfYear", "get weekOfYear", NAT_PD_GET_WOY)
+	tc.temp_add_getter(vm, pd_proto, "yearOfWeek", "get yearOfWeek", NAT_PD_GET_YOW)
+	tc.temp_add_getter(vm, pd_proto, "daysInWeek", "get daysInWeek", NAT_PD_GET_DIW)
+	tc.temp_add_getter(vm, pd_proto, "daysInMonth", "get daysInMonth", NAT_PD_GET_DIM)
+	tc.temp_add_getter(vm, pd_proto, "daysInYear", "get daysInYear", NAT_PD_GET_DIY)
+	tc.temp_add_getter(vm, pd_proto, "monthsInYear", "get monthsInYear", NAT_PD_GET_MIY)
+	tc.temp_add_getter(vm, pd_proto, "inLeapYear", "get inLeapYear", NAT_PD_GET_LEAP)
+	tc.temp_add_method(vm, pd_proto, "toPlainYearMonth", NAT_PD_TO_PYM, 0)
+	tc.temp_add_method(vm, pd_proto, "toPlainMonthDay", NAT_PD_TO_PMD, 0)
+	tc.temp_add_method(vm, pd_proto, "add", NAT_PD_ADD, 1)
+	tc.temp_add_method(vm, pd_proto, "subtract", NAT_PD_SUBTRACT, 1)
+	tc.temp_add_method(vm, pd_proto, "with", NAT_PD_WITH, 1)
+	tc.temp_add_method(vm, pd_proto, "withCalendar", NAT_PD_WITH_CAL, 1)
+	tc.temp_add_method(vm, pd_proto, "until", NAT_PD_UNTIL, 1)
+	tc.temp_add_method(vm, pd_proto, "since", NAT_PD_SINCE, 1)
+	tc.temp_add_method(vm, pd_proto, "equals", NAT_PD_EQUALS, 1)
+	tc.temp_add_method(vm, pd_proto, "toPlainDateTime", NAT_PD_TO_PDT, 0)
+	tc.temp_add_method(vm, pd_proto, "toZonedDateTime", NAT_PD_TO_ZDT, 1)
+	tc.temp_add_method(vm, pd_proto, "toString", NAT_PD_TO_STRING, 0)
+	tc.temp_add_method(vm, pd_proto, "toJSON", NAT_PD_TO_JSON, 0)
+	tc.temp_add_method(vm, pd_proto, "toLocaleString", NAT_PD_TO_LOCALE_STR, 0)
+	tc.temp_add_method(vm, pd_proto, "valueOf", NAT_PD_VALUE_OF, 0)
+	obj.obj_define_cstr(vm, temp_o, "PlainDate", core.val_from_obj(pd_ctor), core.ATTR_WC)
+
+	// ---- Temporal.PlainDateTime ----
+	local pdt_proto = obj.obj_new(vm, vm.obj_proto)
+	core.gc_root_push_obj(vm, pdt_proto)
+	rl.temporal_plain_dt_proto = pdt_proto
+	local pdt_ctor = obj.fn_new_native(vm, NAT_PDT_CTOR, "PlainDateTime", 3, true)
+	core.gc_root_push_obj(vm, pdt_ctor)
+	obj.obj_define_cstr(vm, pdt_ctor, "prototype", core.val_from_obj(pdt_proto), 0)
+	obj.obj_define_cstr(vm, pdt_proto, "constructor", core.val_from_obj(pdt_ctor), core.ATTR_WC)
+	tc.temp_set_tag(vm, pdt_proto, "Temporal.PlainDateTime")
+	tc.temp_add_method(vm, pdt_ctor, "from", NAT_PDT_FROM, 1)
+	tc.temp_add_method(vm, pdt_ctor, "compare", NAT_PDT_COMPARE, 2)
+	tc.temp_add_getter(vm, pdt_proto, "calendarId", "get calendarId", NAT_PDT_GET_CAL_ID)
+	tc.temp_add_getter(vm, pdt_proto, "era", "get era", NAT_PDT_GET_ERA)
+	tc.temp_add_getter(vm, pdt_proto, "eraYear", "get eraYear", NAT_PDT_GET_ERA_YEAR)
+	tc.temp_add_getter(vm, pdt_proto, "year", "get year", NAT_PDT_GET_YEAR)
+	tc.temp_add_getter(vm, pdt_proto, "month", "get month", NAT_PDT_GET_MONTH)
+	tc.temp_add_getter(vm, pdt_proto, "monthCode", "get monthCode", NAT_PDT_GET_MCODE)
+	tc.temp_add_getter(vm, pdt_proto, "day", "get day", NAT_PDT_GET_DAY)
+	tc.temp_add_getter(vm, pdt_proto, "hour", "get hour", NAT_PDT_GET_HOUR)
+	tc.temp_add_getter(vm, pdt_proto, "minute", "get minute", NAT_PDT_GET_MIN)
+	tc.temp_add_getter(vm, pdt_proto, "second", "get second", NAT_PDT_GET_SEC)
+	tc.temp_add_getter(vm, pdt_proto, "millisecond", "get millisecond", NAT_PDT_GET_MS)
+	tc.temp_add_getter(vm, pdt_proto, "microsecond", "get microsecond", NAT_PDT_GET_US)
+	tc.temp_add_getter(vm, pdt_proto, "nanosecond", "get nanosecond", NAT_PDT_GET_NS)
+	tc.temp_add_getter(vm, pdt_proto, "dayOfWeek", "get dayOfWeek", NAT_PDT_GET_DOW)
+	tc.temp_add_getter(vm, pdt_proto, "dayOfYear", "get dayOfYear", NAT_PDT_GET_DOY)
+	tc.temp_add_getter(vm, pdt_proto, "weekOfYear", "get weekOfYear", NAT_PDT_GET_WOY)
+	tc.temp_add_getter(vm, pdt_proto, "yearOfWeek", "get yearOfWeek", NAT_PDT_GET_YOW)
+	tc.temp_add_getter(vm, pdt_proto, "daysInWeek", "get daysInWeek", NAT_PDT_GET_DIW)
+	tc.temp_add_getter(vm, pdt_proto, "daysInMonth", "get daysInMonth", NAT_PDT_GET_DIM)
+	tc.temp_add_getter(vm, pdt_proto, "daysInYear", "get daysInYear", NAT_PDT_GET_DIY)
+	tc.temp_add_getter(vm, pdt_proto, "monthsInYear", "get monthsInYear", NAT_PDT_GET_MIY)
+	tc.temp_add_getter(vm, pdt_proto, "inLeapYear", "get inLeapYear", NAT_PDT_GET_LEAP)
+	tc.temp_add_method(vm, pdt_proto, "with", NAT_PDT_WITH, 1)
+	tc.temp_add_method(vm, pdt_proto, "withPlainTime", NAT_PDT_WITH_PT, 0)
+	tc.temp_add_method(vm, pdt_proto, "withCalendar", NAT_PDT_WITH_CAL, 1)
+	tc.temp_add_method(vm, pdt_proto, "add", NAT_PDT_ADD, 1)
+	tc.temp_add_method(vm, pdt_proto, "subtract", NAT_PDT_SUBTRACT, 1)
+	tc.temp_add_method(vm, pdt_proto, "until", NAT_PDT_UNTIL, 1)
+	tc.temp_add_method(vm, pdt_proto, "since", NAT_PDT_SINCE, 1)
+	tc.temp_add_method(vm, pdt_proto, "round", NAT_PDT_ROUND, 1)
+	tc.temp_add_method(vm, pdt_proto, "equals", NAT_PDT_EQUALS, 1)
+	tc.temp_add_method(vm, pdt_proto, "toPlainDate", NAT_PDT_TO_PD, 0)
+	tc.temp_add_method(vm, pdt_proto, "toPlainTime", NAT_PDT_TO_PT, 0)
+	tc.temp_add_method(vm, pdt_proto, "toZonedDateTime", NAT_PDT_TO_ZDT, 1)
+	tc.temp_add_method(vm, pdt_proto, "toString", NAT_PDT_TO_STRING, 0)
+	tc.temp_add_method(vm, pdt_proto, "toJSON", NAT_PDT_TO_JSON, 0)
+	tc.temp_add_method(vm, pdt_proto, "toLocaleString", NAT_PDT_TO_LOCALE, 0)
+	tc.temp_add_method(vm, pdt_proto, "valueOf", NAT_PDT_VALUE_OF, 0)
+	obj.obj_define_cstr(vm, temp_o, "PlainDateTime", core.val_from_obj(pdt_ctor), core.ATTR_WC)
+
+	// ---- Temporal.PlainYearMonth ----
+	local pym_proto = obj.obj_new(vm, vm.obj_proto)
+	core.gc_root_push_obj(vm, pym_proto)
+	rl.temporal_plain_ym_proto = pym_proto
+	local pym_ctor = obj.fn_new_native(vm, NAT_PYM_CTOR, "PlainYearMonth", 2, true)
+	core.gc_root_push_obj(vm, pym_ctor)
+	obj.obj_define_cstr(vm, pym_ctor, "prototype", core.val_from_obj(pym_proto), 0)
+	obj.obj_define_cstr(vm, pym_proto, "constructor", core.val_from_obj(pym_ctor), core.ATTR_WC)
+	tc.temp_set_tag(vm, pym_proto, "Temporal.PlainYearMonth")
+	tc.temp_add_method(vm, pym_ctor, "from", NAT_PYM_FROM, 1)
+	tc.temp_add_method(vm, pym_ctor, "compare", NAT_PYM_COMPARE, 2)
+	tc.temp_add_getter(vm, pym_proto, "calendarId", "get calendarId", NAT_PYM_GET_CAL_ID)
+	tc.temp_add_getter(vm, pym_proto, "era", "get era", NAT_PYM_GET_ERA)
+	tc.temp_add_getter(vm, pym_proto, "eraYear", "get eraYear", NAT_PYM_GET_ERA_YEAR)
+	tc.temp_add_getter(vm, pym_proto, "year", "get year", NAT_PYM_GET_YEAR)
+	tc.temp_add_getter(vm, pym_proto, "month", "get month", NAT_PYM_GET_MONTH)
+	tc.temp_add_getter(vm, pym_proto, "monthCode", "get monthCode", NAT_PYM_GET_MCODE)
+	tc.temp_add_getter(vm, pym_proto, "daysInYear", "get daysInYear", NAT_PYM_GET_DIY)
+	tc.temp_add_getter(vm, pym_proto, "daysInMonth", "get daysInMonth", NAT_PYM_GET_DIM)
+	tc.temp_add_getter(vm, pym_proto, "monthsInYear", "get monthsInYear", NAT_PYM_GET_MIY)
+	tc.temp_add_getter(vm, pym_proto, "inLeapYear", "get inLeapYear", NAT_PYM_GET_LEAP)
+	tc.temp_add_method(vm, pym_proto, "with", NAT_PYM_WITH, 1)
+	tc.temp_add_method(vm, pym_proto, "add", NAT_PYM_ADD, 1)
+	tc.temp_add_method(vm, pym_proto, "subtract", NAT_PYM_SUBTRACT, 1)
+	tc.temp_add_method(vm, pym_proto, "until", NAT_PYM_UNTIL, 1)
+	tc.temp_add_method(vm, pym_proto, "since", NAT_PYM_SINCE, 1)
+	tc.temp_add_method(vm, pym_proto, "equals", NAT_PYM_EQUALS, 1)
+	tc.temp_add_method(vm, pym_proto, "toPlainDate", NAT_PYM_TO_PD, 1)
+	tc.temp_add_method(vm, pym_proto, "toString", NAT_PYM_TO_STRING, 0)
+	tc.temp_add_method(vm, pym_proto, "toJSON", NAT_PYM_TO_JSON, 0)
+	tc.temp_add_method(vm, pym_proto, "toLocaleString", NAT_PYM_TO_LOCALE, 0)
+	tc.temp_add_method(vm, pym_proto, "valueOf", NAT_PYM_VALUE_OF, 0)
+	obj.obj_define_cstr(vm, temp_o, "PlainYearMonth", core.val_from_obj(pym_ctor), core.ATTR_WC)
+
+	// ---- Temporal.PlainMonthDay ----
+	local pmd_proto = obj.obj_new(vm, vm.obj_proto)
+	core.gc_root_push_obj(vm, pmd_proto)
+	rl.temporal_plain_md_proto = pmd_proto
+	local pmd_ctor = obj.fn_new_native(vm, NAT_PMD_CTOR, "PlainMonthDay", 2, true)
+	core.gc_root_push_obj(vm, pmd_ctor)
+	obj.obj_define_cstr(vm, pmd_ctor, "prototype", core.val_from_obj(pmd_proto), 0)
+	obj.obj_define_cstr(vm, pmd_proto, "constructor", core.val_from_obj(pmd_ctor), core.ATTR_WC)
+	tc.temp_set_tag(vm, pmd_proto, "Temporal.PlainMonthDay")
+	tc.temp_add_method(vm, pmd_ctor, "from", NAT_PMD_FROM, 1)
+	tc.temp_add_getter(vm, pmd_proto, "calendarId", "get calendarId", NAT_PMD_GET_CAL_ID)
+	tc.temp_add_getter(vm, pmd_proto, "monthCode", "get monthCode", NAT_PMD_GET_MCODE)
+	tc.temp_add_getter(vm, pmd_proto, "day", "get day", NAT_PMD_GET_DAY)
+	tc.temp_add_method(vm, pmd_proto, "with", NAT_PMD_WITH, 1)
+	tc.temp_add_method(vm, pmd_proto, "equals", NAT_PMD_EQUALS, 1)
+	tc.temp_add_method(vm, pmd_proto, "toPlainDate", NAT_PMD_TO_PD, 1)
+	tc.temp_add_method(vm, pmd_proto, "toString", NAT_PMD_TO_STRING, 0)
+	tc.temp_add_method(vm, pmd_proto, "toJSON", NAT_PMD_TO_JSON, 0)
+	tc.temp_add_method(vm, pmd_proto, "toLocaleString", NAT_PMD_TO_LOCALE, 0)
+	tc.temp_add_method(vm, pmd_proto, "valueOf", NAT_PMD_VALUE_OF, 0)
+	obj.obj_define_cstr(vm, temp_o, "PlainMonthDay", core.val_from_obj(pmd_ctor), core.ATTR_WC)
+
+	core.gc_root_restore(vm, mark)
+end
+
+end

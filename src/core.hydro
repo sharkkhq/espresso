@@ -173,6 +173,14 @@ export const CLS_INTL_DURFMT:    u32 = 51
 export const CLS_INTL_LISTFMT:   u32 = 52
 export const CLS_INTL_RELTIME:   u32 = 53
 export const CLS_MOD_SOURCE:     u32 = 54
+export const CLS_TEMPORAL_INSTANT:  u32 = 55
+export const CLS_TEMPORAL_DURATION: u32 = 56
+export const CLS_TEMPORAL_PD:       u32 = 57
+export const CLS_TEMPORAL_PT:       u32 = 58
+export const CLS_TEMPORAL_PDT:      u32 = 59
+export const CLS_TEMPORAL_PYM:      u32 = 60
+export const CLS_TEMPORAL_PMD:      u32 = 61
+export const CLS_TEMPORAL_ZDT:      u32 = 62
 
 // ---- Property Descriptor Attributes ----
 export const ATTR_WRITABLE:     u32 = 1
@@ -300,6 +308,14 @@ export const INTR_PROTO_INTL_DTFMT:     u32 = 58
 export const INTR_PROTO_INTL_DURFMT:    u32 = 59
 export const INTR_PROTO_INTL_LISTFMT:   u32 = 60
 export const INTR_PROTO_INTL_RELTIME:   u32 = 61
+export const INTR_PROTO_TEMPORAL_INSTANT:  u32 = 62
+export const INTR_PROTO_TEMPORAL_DURATION: u32 = 63
+export const INTR_PROTO_TEMPORAL_PD:       u32 = 64
+export const INTR_PROTO_TEMPORAL_PT:       u32 = 65
+export const INTR_PROTO_TEMPORAL_PDT:      u32 = 66
+export const INTR_PROTO_TEMPORAL_PYM:      u32 = 67
+export const INTR_PROTO_TEMPORAL_PMD:      u32 = 68
+export const INTR_PROTO_TEMPORAL_ZDT:      u32 = 69
 
 // ---- Env Kind Flags ----
 export const ENV_FLAG_NFE:        u32 = 1
@@ -580,8 +596,18 @@ export struct JsRealm
 	intl_dtfmt_ctor:       *JsObject
 	abs_mod_src_proto:     *JsObject
 	abs_mod_src_ctor:      *JsObject
+	temporal_obj:              *JsObject
+	temporal_now_obj:          *JsObject
+	temporal_instant_proto:    *JsObject
+	temporal_duration_proto:   *JsObject
+	temporal_plain_date_proto: *JsObject
+	temporal_plain_time_proto: *JsObject
+	temporal_plain_dt_proto:   *JsObject
+	temporal_plain_ym_proto:   *JsObject
+	temporal_plain_md_proto:   *JsObject
+	temporal_zdt_proto:        *JsObject
 end
-const assert(sizeof(JsRealm) == 736)
+const assert(sizeof(JsRealm) == 816)
 
 export struct JsFuncData
 	proto:       *JsProto
@@ -1800,7 +1826,7 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 			elseif cid == CLS_ARGUMENTS or cid == CLS_MODULE_BIND or cid == CLS_MODULE_NS or cid == CLS_MODULE_REC or cid == CLS_SHADOW_REALM then
 				// aux_ptr points to JsEnv, JsModuleData, or JsRealm
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
-			elseif cid >= CLS_INTL_LOCALE and cid <= CLS_INTL_RELTIME then
+			elseif (cid >= CLS_INTL_LOCALE and cid <= CLS_INTL_RELTIME) or (cid >= CLS_TEMPORAL_INSTANT and cid <= CLS_TEMPORAL_ZDT) then
 				// aux_ptr points to internal slots JsObject (hidden JsArray)
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
 			end
@@ -1991,6 +2017,16 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		_gc_mark_obj(vm, rl.intl_dtfmt_ctor as *GcHeader)
 		_gc_mark_obj(vm, rl.abs_mod_src_proto as *GcHeader)
 		_gc_mark_obj(vm, rl.abs_mod_src_ctor as *GcHeader)
+		_gc_mark_obj(vm, rl.temporal_obj as *GcHeader)
+		_gc_mark_obj(vm, rl.temporal_now_obj as *GcHeader)
+		_gc_mark_obj(vm, rl.temporal_instant_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.temporal_duration_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.temporal_plain_date_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.temporal_plain_time_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.temporal_plain_dt_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.temporal_plain_ym_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.temporal_plain_md_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.temporal_zdt_proto as *GcHeader)
 		return
 	end
 	if kind == GC_GENERATOR then
@@ -3989,6 +4025,14 @@ export function realm_get_intrinsic_proto(vm: *VmState, realm: *JsRealm, intr_id
 	if intr_id == INTR_PROTO_INTL_DURFMT then return rl.intl_durfmt_proto end
 	if intr_id == INTR_PROTO_INTL_LISTFMT then return rl.intl_listfmt_proto end
 	if intr_id == INTR_PROTO_INTL_RELTIME then return rl.intl_reltime_proto end
+	if intr_id == INTR_PROTO_TEMPORAL_INSTANT then return rl.temporal_instant_proto end
+	if intr_id == INTR_PROTO_TEMPORAL_DURATION then return rl.temporal_duration_proto end
+	if intr_id == INTR_PROTO_TEMPORAL_PD then return rl.temporal_plain_date_proto end
+	if intr_id == INTR_PROTO_TEMPORAL_PT then return rl.temporal_plain_time_proto end
+	if intr_id == INTR_PROTO_TEMPORAL_PDT then return rl.temporal_plain_dt_proto end
+	if intr_id == INTR_PROTO_TEMPORAL_PYM then return rl.temporal_plain_ym_proto end
+	if intr_id == INTR_PROTO_TEMPORAL_PMD then return rl.temporal_plain_md_proto end
+	if intr_id == INTR_PROTO_TEMPORAL_ZDT then return rl.temporal_zdt_proto end
 	if intr_id == INTR_PROTO_GEN_FN or intr_id == INTR_PROTO_ASYNC_FN or intr_id == INTR_PROTO_ASYNC_GEN_FN then
 		local ip = rl.iter_proto
 		if (ip as u64) ~= 0 and val_is_obj(ip.aux_val) then

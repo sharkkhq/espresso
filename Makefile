@@ -40,6 +40,8 @@ ESPRESSO_ASM := \
 	espresso/builtin_web.asm \
 	espresso/builtin_intl.asm \
 	espresso/builtin_intl_fmt.asm \
+	espresso/builtin_temporal_core.asm \
+	espresso/builtin_temporal_cal.asm \
 	espresso/vm.asm \
 	espresso/jit.asm
 
@@ -106,6 +108,12 @@ espresso/builtin_intl.asm: src/builtin_intl.hydro espresso/core.asm espresso/str
 	$(HYDRO) compile -t portable $< -o $@
 
 espresso/builtin_intl_fmt.asm: src/builtin_intl_fmt.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/intl_data.asm espresso/builtin_intl.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/builtin_temporal_core.asm: src/builtin_temporal_core.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/intl_data.asm
+	$(HYDRO) compile -t portable $< -o $@
+
+espresso/builtin_temporal_cal.asm: src/builtin_temporal_cal.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/intl_data.asm espresso/builtin_temporal_core.asm
 	$(HYDRO) compile -t portable $< -o $@
 
 espresso/vm.asm: src/vm.hydro $(filter-out espresso/vm.asm espresso/jit.asm,$(ESPRESSO_ASM))

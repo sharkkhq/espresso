@@ -64,6 +64,8 @@ import "espresso/builtin_bin.asm" as bbin
 import "espresso/builtin_web.asm" as bweb
 import "espresso/builtin_intl.asm" as bintl
 import "espresso/builtin_intl_fmt.asm" as bintlf
+import "espresso/builtin_temporal_core.asm" as btcore
+import "espresso/builtin_temporal_cal.asm" as btcal
 import "espresso/vm.asm" as vm
 import "espresso/jit.asm" as jit
 import "espresso/jit_tramp.asm" as jtramp
@@ -366,6 +368,8 @@ end
 	emit bweb.text
 	emit bintl.text
 	emit bintlf.text
+	emit btcore.text
+	emit btcal.text
 	emit bbin.text
 	emit bcoll.text
 	emit barr.text
@@ -373,6 +377,8 @@ end
 	emit bweb.rodata
 	emit bintl.rodata
 	emit bintlf.rodata
+	emit btcore.rodata
+	emit btcal.rodata
 	emit bbin.rodata
 	emit bcoll.rodata
 	emit barr.rodata
