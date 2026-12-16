@@ -159,6 +159,15 @@ export const CLS_SHADOW_REALM: u32 = 38
 export const CLS_WRAPPED_FN:   u32 = 39
 export const CLS_DISP_STACK:   u32 = 40
 export const CLS_ASYNC_DISP_STACK: u32 = 41
+export const CLS_INTL_LOCALE:    u32 = 42
+export const CLS_INTL_COLLATOR:  u32 = 43
+export const CLS_INTL_PLURAL:    u32 = 44
+export const CLS_INTL_SEGMENTER: u32 = 45
+export const CLS_INTL_SEGMENTS:  u32 = 46
+export const CLS_INTL_SEG_ITER:  u32 = 47
+export const CLS_INTL_DISPNAMES: u32 = 48
+export const CLS_INTL_NUMFMT:    u32 = 49
+export const CLS_INTL_DTFMT:     u32 = 50
 
 // ---- Property Descriptor Attributes ----
 export const ATTR_WRITABLE:     u32 = 1
@@ -276,6 +285,13 @@ export const INTR_PROTO_SUPPRESSED_ERR: u32 = 37
 export const INTR_PROTO_DISP_STACK:     u32 = 38
 export const INTR_PROTO_ASYNC_DISP_STACK: u32 = 39
 export const INTR_PROTO_TA_BASE:        u32 = 40
+export const INTR_PROTO_INTL_LOCALE:    u32 = 52
+export const INTR_PROTO_INTL_COLLATOR:  u32 = 53
+export const INTR_PROTO_INTL_PLURAL:    u32 = 54
+export const INTR_PROTO_INTL_SEGMENTER: u32 = 55
+export const INTR_PROTO_INTL_DISPNAMES: u32 = 56
+export const INTR_PROTO_INTL_NUMFMT:    u32 = 57
+export const INTR_PROTO_INTL_DTFMT:     u32 = 58
 
 // ---- Env Kind Flags ----
 export const ENV_FLAG_NFE:        u32 = 1
@@ -537,8 +553,25 @@ export struct JsRealm
 	re_legacy_left_ctx:    *JsString
 	re_legacy_right_ctx:   *JsString
 	re_legacy_caps:        [9]*JsString
+	intl_obj:              *JsObject
+	intl_locale_proto:     *JsObject
+	intl_collator_proto:   *JsObject
+	intl_plural_proto:     *JsObject
+	intl_segmenter_proto:  *JsObject
+	intl_segments_proto:   *JsObject
+	intl_seg_iter_proto:   *JsObject
+	intl_dispnames_proto:  *JsObject
+	intl_numfmt_proto:     *JsObject
+	intl_dtfmt_proto:      *JsObject
+	intl_durfmt_proto:     *JsObject
+	intl_listfmt_proto:    *JsObject
+	intl_reltime_proto:    *JsObject
+	intl_fallback_sym:     *JsSymbol
+	intl_collator_ctor:    *JsObject
+	intl_numfmt_ctor:      *JsObject
+	intl_dtfmt_ctor:       *JsObject
 end
-const assert(sizeof(JsRealm) == 584)
+const assert(sizeof(JsRealm) == 720)
 
 export struct JsFuncData
 	proto:       *JsProto
@@ -1746,6 +1779,9 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 			elseif cid == CLS_ARGUMENTS or cid == CLS_MODULE_BIND or cid == CLS_MODULE_NS or cid == CLS_MODULE_REC or cid == CLS_SHADOW_REALM then
 				// aux_ptr points to JsEnv, JsModuleData, or JsRealm
 				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
+			elseif cid >= CLS_INTL_LOCALE and cid <= CLS_INTL_DTFMT then
+				// aux_ptr points to internal slots JsObject (hidden JsArray)
+				_gc_mark_obj(vm, obj.aux_ptr as *GcHeader)
 			end
 		end
 		return
@@ -1913,6 +1949,23 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		for i in 0 ..< 9 do
 			_gc_mark_obj(vm, rl.re_legacy_caps[i] as *GcHeader)
 		end
+		_gc_mark_obj(vm, rl.intl_obj as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_locale_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_collator_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_plural_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_segmenter_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_segments_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_seg_iter_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_dispnames_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_numfmt_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_dtfmt_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_durfmt_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_listfmt_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_reltime_proto as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_fallback_sym as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_collator_ctor as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_numfmt_ctor as *GcHeader)
+		_gc_mark_obj(vm, rl.intl_dtfmt_ctor as *GcHeader)
 		return
 	end
 	if kind == GC_GENERATOR then
@@ -3900,6 +3953,13 @@ export function realm_get_intrinsic_proto(vm: *VmState, realm: *JsRealm, intr_id
 	if intr_id == INTR_PROTO_SUPPRESSED_ERR then return rl.suppressed_err_proto end
 	if intr_id == INTR_PROTO_DISP_STACK then return rl.disp_stack_proto end
 	if intr_id == INTR_PROTO_ASYNC_DISP_STACK then return rl.async_disp_stack_proto end
+	if intr_id == INTR_PROTO_INTL_LOCALE then return rl.intl_locale_proto end
+	if intr_id == INTR_PROTO_INTL_COLLATOR then return rl.intl_collator_proto end
+	if intr_id == INTR_PROTO_INTL_PLURAL then return rl.intl_plural_proto end
+	if intr_id == INTR_PROTO_INTL_SEGMENTER then return rl.intl_segmenter_proto end
+	if intr_id == INTR_PROTO_INTL_DISPNAMES then return rl.intl_dispnames_proto end
+	if intr_id == INTR_PROTO_INTL_NUMFMT then return rl.intl_numfmt_proto end
+	if intr_id == INTR_PROTO_INTL_DTFMT then return rl.intl_dtfmt_proto end
 	if intr_id == INTR_PROTO_GEN_FN or intr_id == INTR_PROTO_ASYNC_FN or intr_id == INTR_PROTO_ASYNC_GEN_FN then
 		local ip = rl.iter_proto
 		if (ip as u64) ~= 0 and val_is_obj(ip.aux_val) then

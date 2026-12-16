@@ -62,12 +62,14 @@ import "espresso/builtin_arr.asm" as barr
 import "espresso/builtin_coll.asm" as bcoll
 import "espresso/builtin_bin.asm" as bbin
 import "espresso/builtin_web.asm" as bweb
+import "espresso/builtin_intl.asm" as bintl
 import "espresso/vm.asm" as vm
 import "espresso/jit.asm" as jit
 import "espresso/jit_tramp.asm" as jtramp
 import "espresso/vm_fast.asm" as vmf
 import "espresso/uprops.asm" as uprops
 import "espresso/unorm.asm" as unorm
+import "espresso/intl_data.asm" as idata
 
 ESPRESSO_VM_SIZE            = 768
 ESPRESSO_STATUS_OK          = 0
@@ -148,6 +150,7 @@ region rodata
 	emit scan.rodata
 	emit uprops.rodata
 	emit unorm.rodata
+	emit idata.rodata
 end
 
 region text
@@ -360,11 +363,13 @@ end
 	emit vmf.text
 	emit jtramp.text
 	emit bweb.text
+	emit bintl.text
 	emit bbin.text
 	emit bcoll.text
 	emit barr.text
 	align 8
 	emit bweb.rodata
+	emit bintl.rodata
 	emit bbin.rodata
 	emit bcoll.rodata
 	emit barr.rodata
@@ -398,4 +403,5 @@ end
 	emit mem.text
 	emit uprops.text
 	emit unorm.text
+	emit idata.text
 end
