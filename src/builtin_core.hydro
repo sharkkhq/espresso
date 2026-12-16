@@ -108,6 +108,14 @@ export const NAT_SHADOW_REALM_CTOR:   u32 = 96
 export const NAT_SHADOW_REALM_EVAL:   u32 = 97
 export const NAT_SHADOW_REALM_IMPORT: u32 = 98
 export const NAT_ERR_SUPPRESSED_CTOR: u32 = 99
+export const NAT_T262_AGENT_START:      u32 = 990
+export const NAT_T262_AGENT_BROADCAST:  u32 = 991
+export const NAT_T262_AGENT_RECV_BCAST: u32 = 992
+export const NAT_T262_AGENT_REPORT:     u32 = 993
+export const NAT_T262_AGENT_GET_REPORT: u32 = 994
+export const NAT_T262_AGENT_SLEEP:      u32 = 995
+export const NAT_T262_AGENT_MONO_NOW:   u32 = 996
+export const NAT_T262_AGENT_LEAVING:    u32 = 997
 export const NAT_T262_IS_HTMLDDA:     u32 = 999
 
 region text
@@ -2303,6 +2311,19 @@ export function install_test262(vm: *core.VmState)
 			hdda.gc.flags |= core.OBJ_FLAG_IS_HTMLDDA
 			core.gc_root_push_obj(vm, hdda)
 			obj.obj_define_cstr(vm, t262, "IsHTMLDDA", core.val_from_obj(hdda), core.ATTR_WEC)
+		end
+		local agent_o = obj.obj_new(vm, vm.obj_proto)
+		if (agent_o as u64) ~= 0 then
+			core.gc_root_push_obj(vm, agent_o)
+			_add_method(vm, agent_o, "start", NAT_T262_AGENT_START, 1)
+			_add_method(vm, agent_o, "broadcast", NAT_T262_AGENT_BROADCAST, 2)
+			_add_method(vm, agent_o, "receiveBroadcast", NAT_T262_AGENT_RECV_BCAST, 1)
+			_add_method(vm, agent_o, "report", NAT_T262_AGENT_REPORT, 1)
+			_add_method(vm, agent_o, "getReport", NAT_T262_AGENT_GET_REPORT, 0)
+			_add_method(vm, agent_o, "sleep", NAT_T262_AGENT_SLEEP, 1)
+			_add_method(vm, agent_o, "monotonicNow", NAT_T262_AGENT_MONO_NOW, 0)
+			_add_method(vm, agent_o, "leaving", NAT_T262_AGENT_LEAVING, 0)
+			obj.obj_define_cstr(vm, t262, "agent", core.val_from_obj(agent_o), core.ATTR_WEC)
 		end
 		obj.obj_define_cstr(vm, vm.global_obj, "$262", core.val_from_obj(t262), core.ATTR_WC)
 	end

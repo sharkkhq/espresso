@@ -663,6 +663,63 @@ export struct JsTimer
 end
 const assert(sizeof(JsTimer) == 48)
 
+export struct SharedBufBlock
+	refcount:   u64
+	byte_len:   u64
+	max_len:    u64
+	alloc_size: u64
+end
+const assert(sizeof(SharedBufBlock) == 32)
+
+export struct AtomicWaitReq
+	addr:       *u8
+	expected:   u64
+	timeout_ns: u64
+	is_i64:     u32
+	pad:        u32
+	waiter_id:  u64
+end
+const assert(sizeof(AtomicWaitReq) == 40)
+
+export struct AgentBroadcastReq
+	blk:          *SharedBufBlock
+	extra_val:    u64
+	extra_is_big: u32
+	pad:          u32
+end
+const assert(sizeof(AgentBroadcastReq) == 24)
+
+export struct AgentHooks
+	ctx:                  u64
+	os_alloc_fn:          u64
+	os_free_fn:           u64
+	wait_sync_fn:         u64
+	notify_fn:            u64
+	wait_async_reg_fn:    u64
+	wait_async_poll_fn:   u64
+	wait_async_cancel_fn: u64
+	wait_vm_event_fn:     u64
+	agent_start_fn:       u64
+	agent_broadcast_fn:   u64
+	agent_recv_bcast_fn:  u64
+	agent_report_fn:      u64
+	agent_get_report_fn:  u64
+	agent_leaving_fn:     u64
+	can_block:            u64
+end
+const assert(sizeof(AgentHooks) == 128)
+
+export struct AsyncWaiter
+	active:      u32
+	is_host:     u32
+	waiter_id:   u64
+	addr:        *u8
+	deadline_ns: u64
+	promise:     *JsObject
+	resolve_fn:  u64
+end
+const assert(sizeof(AsyncWaiter) == 48)
+
 export struct TimerState
 	timers:            *JsTimer
 	timers_len:        u32
@@ -682,8 +739,14 @@ export struct TimerState
 	entry_path_len:    u32
 	entry_path_pad:    u32
 	job_free_head:     *JsJob // VM-global JsJob free list
+	agent_hooks:       *AgentHooks
+	async_waiters:     *AsyncWaiter
+	async_waiters_len: u32
+	async_waiters_cap: u32
+	can_block:         u32
+	agent_pad:         u32
 end
-const assert(sizeof(TimerState) == 112)
+const assert(sizeof(TimerState) == 144)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -2451,7 +2514,12 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		raw_free(vm, fr.cells as *u8)
 	elseif kind == GC_ARRAYBUF then
 		local ab = hdr as *JsArrayBufData
-		raw_free(vm, ab.bytes)
+		if ab.shared ~= 0 and (ab.bytes as u64) ~= 0 then
+			shared_buf_release(vm, ((ab.bytes as u64) - 32) as *SharedBufBlock)
+			ab.bytes = 0 as *u8
+		else
+			raw_free(vm, ab.bytes)
+		end
 	elseif kind == GC_GENERATOR then
 		local gd = hdr as *JsGeneratorData
 		raw_free(vm, gd.saved_stack as *u8)
@@ -2592,17 +2660,28 @@ export function gc_collect(vm: *VmState)
 		job = job.next
 	end
 
-	// Active timers
-	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.timers as u64) ~= 0 then
+	// Active timers & pending Atomics.waitAsync waiters
+	if (vm.timer_st as u64) ~= 0 then
 		local ts = vm.timer_st
-		for i in 0 ..< (ts.timers_len as u64) do
-			local tm = &ts.timers[i]
-			if tm.active ~= 0 then
-				_gc_mark_val(vm, tm.callback)
-				if (tm.args as u64) ~= 0 then
-					for j in 0 ..< (tm.argc as u64) do
-						_gc_mark_val(vm, tm.args[j])
+		if (ts.timers as u64) ~= 0 then
+			for i in 0 ..< (ts.timers_len as u64) do
+				local tm = &ts.timers[i]
+				if tm.active ~= 0 then
+					_gc_mark_val(vm, tm.callback)
+					if (tm.args as u64) ~= 0 then
+						for j in 0 ..< (tm.argc as u64) do
+							_gc_mark_val(vm, tm.args[j])
+						end
 					end
+				end
+			end
+		end
+		if (ts.async_waiters as u64) ~= 0 then
+			for i in 0 ..< (ts.async_waiters_len as u64) do
+				local aw = &ts.async_waiters[i]
+				if aw.active ~= 0 then
+					_gc_mark_obj(vm, aw.promise as *GcHeader)
+					_gc_mark_val(vm, aw.resolve_fn)
 				end
 			end
 		end
@@ -3892,6 +3971,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	end
 	mem.zero(vm.timer_st as *u8, sizeof(TimerState))
 	vm.timer_st.next_timer_id = 1
+	vm.timer_st.can_block = 1
 	vm.shape_tbl.cap = 128
 	vm.shape_tbl.len = 0
 	vm.shape_tbl.descs_cap = 64
@@ -3967,6 +4047,32 @@ export function core_destroy(vm: *VmState)
 			end
 		end
 		vm.jit = 0 as *u8
+	end
+	// Release any refcounted SharedArrayBuffer blocks before freeing heap segments
+	local ab_hdr = vm.gc_objects
+	while (ab_hdr as u64) ~= 0 do
+		if ab_hdr.kind == GC_ARRAYBUF then
+			local ab = ab_hdr as *JsArrayBufData
+			if ab.shared ~= 0 and (ab.bytes as u64) ~= 0 then
+				shared_buf_release(vm, ((ab.bytes as u64) - 32) as *SharedBufBlock)
+				ab.bytes = 0 as *u8
+			end
+		end
+		ab_hdr = ab_hdr.next
+	end
+	// Cancel any pending host async waiters so host coordinator doesn't hold dangling refs
+	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.async_waiters as u64) ~= 0 then
+		local ts = vm.timer_st
+		local ah = ts.agent_hooks
+		if (ah as u64) ~= 0 and ah.wait_async_cancel_fn ~= 0 then
+			for i in 0 ..< (ts.async_waiters_len as u64) do
+				local aw = &ts.async_waiters[i]
+				if aw.active ~= 0 and aw.is_host ~= 0 then
+					local _ = rt.call2(ah.wait_async_cancel_fn, ah.ctx, aw.waiter_id)
+					aw.active = 0
+				end
+			end
+		end
 	end
 	// Free all host-allocated heap segments cleanly
 	local seg = vm.segments
@@ -4069,6 +4175,81 @@ export function core_set_base_dir(vm: *VmState, dir_ptr: *const u8, dir_len: u32
 	buf[dir_len as u64] = 0
 	vm.timer_st.base_dir_ptr = buf
 	vm.timer_st.base_dir_len = dir_len
+end
+
+export function shared_buf_alloc(vm: *VmState, byte_len: u64, max_len: u64): *SharedBufBlock
+	if max_len > 0x7FFFFF00 then
+		return 0 as *SharedBufBlock
+	end
+	local total = 32 + max_len
+	local raw = 0 as *u8
+	local from_host = false
+	if (vm.timer_st as u64) ~= 0 then
+		local ah = vm.timer_st.agent_hooks
+		if (ah as u64) ~= 0 and ah.os_alloc_fn ~= 0 then
+			raw = rt.call2(ah.os_alloc_fn, ah.ctx, total) as *u8
+			from_host = true
+		end
+	end
+	if not from_host then
+		raw = raw_alloc(vm, total)
+	end
+	if (raw as u64) == 0 then
+		return 0 as *SharedBufBlock
+	end
+	if not from_host then
+		mem.zero(raw, total as usize)
+	else
+		mem.zero(raw, 32)
+	end
+	local blk = raw as *SharedBufBlock
+	blk.refcount = 1
+	blk.byte_len = byte_len
+	blk.max_len = max_len
+	blk.alloc_size = total
+	return blk
+end
+
+export function shared_buf_release(vm: *VmState, blk: *SharedBufBlock)
+	if (blk as u64) == 0 then
+		return
+	end
+	local old_rc = rt.atomic_add_u64(blk as *u8, 0xFFFFFFFFFFFFFFFF)
+	if old_rc == 1 then
+		local sz = blk.alloc_size & 0x7FFFFFFFFFFFFFFF
+		if (vm.timer_st as u64) ~= 0 then
+			local ah = vm.timer_st.agent_hooks
+			if (ah as u64) ~= 0 and ah.os_free_fn ~= 0 then
+				local _ = rt.call3(ah.os_free_fn, ah.ctx, blk as u64, sz)
+				return
+			end
+		end
+		raw_free(vm, blk as *u8)
+	end
+end
+
+export function ab_get_byte_len(abd: *JsArrayBufData): u64
+	if abd.shared ~= 0 and (abd.bytes as u64) ~= 0 then
+		local bl = rt.atomic_load_u64(((abd.bytes as u64) - 24) as *u8)
+		abd.byte_len = bl
+		return bl
+	end
+	return abd.byte_len
+end
+
+export function core_set_agent_hooks(vm: *VmState, hooks: *const u8)
+	if (vm.timer_st as u64) == 0 then return end
+	local ah = hooks as *AgentHooks
+	vm.timer_st.agent_hooks = ah
+	if (ah as u64) ~= 0 then
+		vm.timer_st.can_block = ah.can_block as u32
+	end
+end
+
+export function core_set_can_block(vm: *VmState, can_block: u32)
+	if (vm.timer_st as u64) ~= 0 then
+		vm.timer_st.can_block = can_block
+	end
 end
 
 export function core_set_module_path(vm: *VmState, path_ptr: *const u8, path_len: u32)

@@ -50,7 +50,7 @@ all: hydro check cli test exe
 $(BUILD_DIR):
 	@mkdir -p $(BUILD_DIR)
 
-hydro: $(ESPRESSO_ASM) tests/m0_core_test.asm
+hydro: $(ESPRESSO_ASM) tests/m0_core_test.asm cli/agent_host.asm
 
 espresso/core.asm: src/core.hydro espresso/rt.asm
 	$(HYDRO) compile -t portable $< -o $@
@@ -94,7 +94,7 @@ espresso/builtin_arr.asm: src/builtin_arr.hydro espresso/core.asm espresso/str.a
 espresso/builtin_coll.asm: src/builtin_coll.hydro espresso/core.asm espresso/str.asm espresso/obj.asm
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_bin.asm: src/builtin_bin.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm
+espresso/builtin_bin.asm: src/builtin_bin.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/builtin_coll.asm
 	$(HYDRO) compile -t portable $< -o $@
 
 espresso/builtin_web.asm: src/builtin_web.hydro espresso/core.asm espresso/str.asm espresso/regex.asm espresso/obj.asm espresso/builtin_coll.asm espresso/builtin_bin.asm
@@ -109,14 +109,17 @@ espresso/jit.asm: src/jit.hydro espresso/core.asm espresso/str.asm espresso/obj.
 tests/m0_core_test.asm: tests/m0_core_test.hydro espresso/core.asm
 	$(HYDRO) compile -t portable $< -o $@
 
+cli/agent_host.asm: cli/agent_host.hydro espresso/lib.asm espresso/core.asm espresso/rt.asm
+	$(HYDRO) compile -t portable $< -o $@
+
 # Standalone cross-OS CLI binaries
 cli: $(BUILD_DIR)/espresso_x64 $(BUILD_DIR)/espresso_a64
 
-$(BUILD_DIR)/espresso_x64: cli/espresso.asm $(ESPRESSO_DEPS) | $(BUILD_DIR)
+$(BUILD_DIR)/espresso_x64: cli/espresso.asm cli/agent_host.asm $(ESPRESSO_DEPS) | $(BUILD_DIR)
 	$(SAPPHIRE) build --target sysv_x64 -o $@ cli/espresso.asm
 	@chmod +x $@
 
-$(BUILD_DIR)/espresso_a64: cli/espresso.asm $(ESPRESSO_DEPS) | $(BUILD_DIR)
+$(BUILD_DIR)/espresso_a64: cli/espresso.asm cli/agent_host.asm $(ESPRESSO_DEPS) | $(BUILD_DIR)
 	$(SAPPHIRE) build --target aapcs64 -o $@ cli/espresso.asm
 	@chmod +x $@
 

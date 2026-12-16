@@ -13,9 +13,13 @@ import "std/os/io.asm" as osio
 import "std/os/time.asm" as ostime
 import "std/os/fs.asm" as osfs
 import "std/os/vm.asm" as osvm
+import "std/atomic.asm" as atom
+import "std/os/sync.asm" as sync
+import "std/os/thread.asm" as thread
 import "std/mem.asm" as mem
 import "std/crypto/random.asm" as osrand
 import "espresso/lib.asm" as espresso
+import "cli/agent_host.asm" as aghost
 
 STDIN_FD        = 0
 STDOUT_FD       = 1
@@ -145,7 +149,7 @@ end
 contract main
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
@@ -510,7 +514,7 @@ main:
 		let src_ptr @ abi.s3, src_len @ abi.s4
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
 		let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(strict: u64, is_mod: u64, fuel: u64, from_stdin: u64, file_path: u64, heap_ptr: u64, no_jit: u64, max_mem: u64, base_dir: u64, t262: u64, preload_ptr: u64, preload_len: u64, preload_path: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(strict: u64, is_mod: u64, fuel: u64, from_stdin: u64, file_path: u64, heap_ptr: u64, no_jit: u64, max_mem: u64, base_dir: u64, t262: u64, preload_ptr: u64, preload_len: u64, preload_path: u64, no_can_block: u64, main_ag: u64), align 16
 			argc := a0
 			argv := a1
 			t0 = 0
@@ -526,6 +530,8 @@ main:
 			mem64[stack + frame.preload_ptr] = t0
 			mem64[stack + frame.preload_len] = t0
 			mem64[stack + frame.preload_path] = t0
+			mem64[stack + frame.no_can_block] = t0
+			mem64[stack + frame.main_ag] = t0
 			src_ptr = 0
 			src_len = 0
 
@@ -590,6 +596,18 @@ main:
 				if r0 ~= 0 then
 					t0 = 1
 					mem64[stack + frame.t262] = t0
+					arg_i += 1
+					continue
+				end
+				// Check --no-can-block
+				t0 := arg_i
+				t0 <<= 3
+				a0 = mem64[argv + t0]
+				addr @a1, s_flag_nocanblock
+				invoke cstr_eq
+				if r0 ~= 0 then
+					t0 = 1
+					mem64[stack + frame.no_can_block] = t0
 					arg_i += 1
 					continue
 				end
@@ -903,6 +921,74 @@ main:
 				invoke espresso.espresso_install_test262
 			end
 
+			// Initialize multi-threaded AgentCoordinator & wire AgentHooks
+			addr @a0, cli_host_fns
+			addr @t0, host_alloc_pages
+			mem64[a0 + aghost.CliHostFns.alloc_pages_fn] = t0
+			addr @t0, host_free_pages
+			mem64[a0 + aghost.CliHostFns.free_pages_fn] = t0
+			addr @t0, host_write_stdout
+			mem64[a0 + aghost.CliHostFns.write_fn] = t0
+			addr @t0, host_now_ms
+			mem64[a0 + aghost.CliHostFns.now_ms_fn] = t0
+			addr @t0, host_mono_ns
+			mem64[a0 + aghost.CliHostFns.mono_ns_fn] = t0
+			addr @t0, host_sleep_ms
+			mem64[a0 + aghost.CliHostFns.sleep_ms_fn] = t0
+			addr @t0, host_sleep_ns
+			mem64[a0 + aghost.CliHostFns.sleep_ns_fn] = t0
+			addr @t0, host_random_u64
+			mem64[a0 + aghost.CliHostFns.random_fn] = t0
+			addr @t0, aghost.worker_thread_entry
+			mem64[a0 + aghost.CliHostFns.worker_tramp] = t0
+			addr @t0, aghost.cb_os_alloc
+			mem64[a0 + aghost.CliHostFns.os_alloc_fn] = t0
+			addr @t0, aghost.cb_os_free
+			mem64[a0 + aghost.CliHostFns.os_free_fn] = t0
+			addr @t0, aghost.cb_wait_sync
+			mem64[a0 + aghost.CliHostFns.wait_sync_fn] = t0
+			addr @t0, aghost.cb_notify
+			mem64[a0 + aghost.CliHostFns.notify_fn] = t0
+			addr @t0, aghost.cb_wait_async_reg
+			mem64[a0 + aghost.CliHostFns.wait_areg_fn] = t0
+			addr @t0, aghost.cb_wait_async_poll
+			mem64[a0 + aghost.CliHostFns.wait_apoll_fn] = t0
+			addr @t0, aghost.cb_wait_async_cancel
+			mem64[a0 + aghost.CliHostFns.wait_acanc_fn] = t0
+			addr @t0, aghost.cb_wait_vm_event
+			mem64[a0 + aghost.CliHostFns.wait_vmev_fn] = t0
+			addr @t0, aghost.cb_agent_start
+			mem64[a0 + aghost.CliHostFns.ag_start_fn] = t0
+			addr @t0, aghost.cb_agent_broadcast
+			mem64[a0 + aghost.CliHostFns.ag_bcast_fn] = t0
+			addr @t0, aghost.cb_agent_recv_bcast
+			mem64[a0 + aghost.CliHostFns.ag_recv_fn] = t0
+			addr @t0, aghost.cb_agent_report
+			mem64[a0 + aghost.CliHostFns.ag_report_fn] = t0
+			addr @t0, aghost.cb_agent_get_report
+			mem64[a0 + aghost.CliHostFns.ag_getrep_fn] = t0
+			addr @t0, aghost.cb_agent_leaving
+			mem64[a0 + aghost.CliHostFns.ag_leave_fn] = t0
+			t0 = mem64[stack + frame.max_mem]
+			mem64[a0 + aghost.CliHostFns.max_memory] = t0
+			t0 = mem64[stack + frame.fuel]
+			mem64[a0 + aghost.CliHostFns.fuel_limit] = t0
+			t0 = mem64[stack + frame.no_can_block]
+			if t0 ~= 0 then
+				t1 = 0
+			else
+				t1 = 1
+			end
+			mem64[a0 + aghost.CliHostFns.can_block] = t1
+			invoke aghost.agent_host_init
+			mem64[stack + frame.main_ag] = r0
+			if r0 ~= 0 then
+				a1 := r0
+				a1 += aghost.AgentCtx.hooks
+				addr @a0, cli_vm
+				invoke espresso.espresso_set_agent_hooks
+			end
+
 			// Evaluate optional preload script (normal Script) before main source
 			t0 = mem64[stack + frame.preload_ptr]
 			if t0 ~= 0 then
@@ -965,6 +1051,12 @@ main:
 				invoke _write_fd
 			end
 
+			// Join any remaining worker threads before destroying main VM
+			a0 = mem64[stack + frame.main_ag]
+			if a0 ~= 0 then
+				invoke aghost.agent_host_shutdown
+			end
+
 			// Clean up host segments & initial arena
 			addr @a0, cli_vm
 			invoke espresso.espresso_destroy
@@ -979,6 +1071,7 @@ main:
 		ret
 	end
 
+emit aghost.text
 emit espresso.text
 emit osio.text
 emit osfs.text
@@ -986,6 +1079,9 @@ emit osvm.text
 emit osvm.text_jit
 emit ostime.text
 emit osrand.text
+emit sync.text
+emit thread.text
+emit atom.text
 
 align 8
 s_flag_ver:    byte "--version", 0
@@ -993,6 +1089,7 @@ s_flag_strict: byte "--strict", 0
 s_flag_module: byte "--module", 0
 s_flag_nojit:  byte "--no-jit", 0
 s_flag_test262: byte "--test262", 0
+s_flag_nocanblock: byte "--no-can-block", 0
 s_flag_fuel:   byte "--fuel", 0
 s_flag_maxmem: byte "--max-memory", 0
 s_flag_basedir: byte "--base-dir", 0
@@ -1015,8 +1112,9 @@ emit host.footer
 
 region bss, nobits
 	align 16
-	cli_vm:  reserve u8[espresso.ESPRESSO_VM_SIZE]
-	err_buf: reserve u8[512]
+	cli_vm:       reserve u8[espresso.ESPRESSO_VM_SIZE]
+	cli_host_fns: reserve u8[aghost.CliHostFns.SIZE]
+	err_buf:      reserve u8[512]
 mem_end:
 end
 emit bss

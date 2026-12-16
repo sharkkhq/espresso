@@ -1,0 +1,711 @@
+// cli/agent_host.hydro — Multi-Threaded OS Agent Coordinator for Espresso CLI
+// Uses std/os/thread.asm, std/os/sync.asm, std/os/vm.asm, std/os/time.asm.
+// ONLY imported by cli/espresso.asm — NEVER by espresso/lib.asm or src/*.hydro!
+
+module_version 1, 0, 0
+
+import "std/mem.asm" as mem
+import "std/os/vm.asm" as osvm
+import "std/os/time.asm" as ostime
+import "std/os/sync.asm" as sync
+import "std/os/thread.asm" as thread
+import "espresso/rt.asm" as rt
+import "espresso/core.asm" as core
+import "espresso/lib.asm" as espresso
+
+const WORKER_STACK_SIZE: u64 = 2097152 // 2 MiB per worker thread
+const WORKER_HEAP_SIZE:  u64 = 1048576 // 1 MiB initial arena per worker VM
+
+export struct CliHostFns
+	alloc_pages_fn: u64
+	free_pages_fn:  u64
+	write_fn:       u64
+	now_ms_fn:      u64
+	mono_ns_fn:     u64
+	sleep_ms_fn:    u64
+	sleep_ns_fn:    u64
+	random_fn:      u64
+	worker_tramp:   u64 // address of worker_thread_entry
+	os_alloc_fn:    u64
+	os_free_fn:     u64
+	wait_sync_fn:   u64
+	notify_fn:      u64
+	wait_areg_fn:   u64
+	wait_apoll_fn:  u64
+	wait_acanc_fn:  u64
+	wait_vmev_fn:   u64
+	ag_start_fn:    u64
+	ag_bcast_fn:    u64
+	ag_recv_fn:     u64
+	ag_report_fn:   u64
+	ag_getrep_fn:   u64
+	ag_leave_fn:    u64
+	max_memory:     u64
+	fuel_limit:     u64
+	can_block:      u64
+end
+
+struct WaiterNode
+	next:        *WaiterNode
+	prev:        *WaiterNode
+	addr:        *u8
+	owner_cv:    *sync.Condvar
+	owner_agent: *AgentCtx
+	cv:          sync.Condvar
+	status:      u32 // 0=pending, 1=ok, 2=timed-out
+	is_async:    u32
+	in_list:     u32
+	pad:         u32
+end
+const assert(sizeof(WaiterNode) == 64)
+
+struct ReportNode
+	next:      *ReportNode
+	msg_ptr:   *u8
+	msg_len:   u64
+	alloc_sz:  u64
+end
+const assert(sizeof(ReportNode) == 32)
+
+export struct AgentCtx
+	coord:          *AgentCoordinator
+	hooks:          core.AgentHooks
+	event_cv:       sync.Condvar
+	woken_flag:     u32
+	is_worker:      u32
+	is_active:      u32
+	started_flag:   u32
+	last_bcast_seq: u64
+	next_worker:    *AgentCtx
+	th:             thread.Thread
+	stack_base:     *u8
+	stack_size:     u64
+	src_ptr:        *u8
+	src_len:        u64
+	src_alloc_sz:   u64
+end
+
+export struct AgentCoordinator
+	lock:              sync.Mutex
+	bcast_cv:          sync.Condvar
+	bcast_done_cv:     sync.Condvar
+	started_cv:        sync.Condvar
+	active_agents:     u64
+	shutting_down:     u32
+	pad0:              u32
+	bcast_seq:         u64
+	bcast_blk:         *core.SharedBufBlock
+	bcast_extra_val:   u64
+	bcast_extra_is_big: u32
+	pad1:              u32
+	bcast_expected:    u64
+	bcast_acked:       u64
+	waiter_head:       *WaiterNode
+	waiter_tail:       *WaiterNode
+	async_free_head:   *WaiterNode
+	report_head:       *ReportNode
+	report_tail:       *ReportNode
+	workers_head:      *AgentCtx
+	main_agent:        *AgentCtx
+	host_fns:          *CliHostFns
+end
+
+region text
+
+function _round_page(sz: u64): u64
+	if sz == 0 then
+		return 4096
+	end
+	return (sz + 4095) & 0xFFFFFFFFFFFFF000
+end
+
+function _fill_hooks(hooks: *core.AgentHooks, ctx: *AgentCtx, fns: *CliHostFns, can_block: u64)
+	hooks.ctx = ctx as u64
+	hooks.os_alloc_fn = fns.os_alloc_fn
+	hooks.os_free_fn = fns.os_free_fn
+	hooks.wait_sync_fn = fns.wait_sync_fn
+	hooks.notify_fn = fns.notify_fn
+	hooks.wait_async_reg_fn = fns.wait_areg_fn
+	hooks.wait_async_poll_fn = fns.wait_apoll_fn
+	hooks.wait_async_cancel_fn = fns.wait_acanc_fn
+	hooks.wait_vm_event_fn = fns.wait_vmev_fn
+	hooks.agent_start_fn = fns.ag_start_fn
+	hooks.agent_broadcast_fn = fns.ag_bcast_fn
+	hooks.agent_recv_bcast_fn = fns.ag_recv_fn
+	hooks.agent_report_fn = fns.ag_report_fn
+	hooks.agent_get_report_fn = fns.ag_getrep_fn
+	hooks.agent_leaving_fn = fns.ag_leave_fn
+	hooks.can_block = can_block
+end
+
+function _waiter_unlink(coord: *AgentCoordinator, node: *WaiterNode)
+	if node.in_list == 0 then
+		return
+	end
+	local p = node.prev
+	local n = node.next
+	if (p as u64) ~= 0 then
+		p.next = n
+	else
+		coord.waiter_head = n
+	end
+	if (n as u64) ~= 0 then
+		n.prev = p
+	else
+		coord.waiter_tail = p
+	end
+	node.prev = 0 as *WaiterNode
+	node.next = 0 as *WaiterNode
+	node.in_list = 0
+end
+
+function _waiter_append(coord: *AgentCoordinator, node: *WaiterNode)
+	node.prev = coord.waiter_tail
+	node.next = 0 as *WaiterNode
+	if (coord.waiter_tail as u64) ~= 0 then
+		coord.waiter_tail.next = node
+	else
+		coord.waiter_head = node
+	end
+	coord.waiter_tail = node
+	node.in_list = 1
+end
+
+function _async_node_alloc(coord: *AgentCoordinator): *WaiterNode
+	if (coord.async_free_head as u64) == 0 then
+		local page = osvm.alloc_rw(4096)
+		if (page as u64) == 0 then
+			return 0 as *WaiterNode
+		end
+		local nodes = page as *WaiterNode
+		for i in 0 ..< 64 do
+			local nd = &nodes[i]
+			nd.next = coord.async_free_head
+			coord.async_free_head = nd
+		end
+	end
+	local res = coord.async_free_head
+	coord.async_free_head = res.next
+	mem.zero(res as *u8, sizeof(WaiterNode))
+	return res
+end
+
+function _async_node_free(coord: *AgentCoordinator, node: *WaiterNode)
+	node.next = coord.async_free_head
+	node.prev = 0 as *WaiterNode
+	coord.async_free_head = node
+end
+
+// ---- Exported Coordinator Init / Shutdown ----
+
+export function agent_host_init(fns: *CliHostFns): *AgentCtx
+	local c_sz = _round_page(sizeof(AgentCoordinator) as u64)
+	local coord = osvm.alloc_rw(c_sz as usize) as *AgentCoordinator
+	if (coord as u64) == 0 then
+		return 0 as *AgentCtx
+	end
+	local a_sz = _round_page(sizeof(AgentCtx) as u64)
+	local main_ag = osvm.alloc_rw(a_sz as usize) as *AgentCtx
+	if (main_ag as u64) == 0 then
+		local _ = osvm.free(coord as *u8, c_sz as usize)
+		return 0 as *AgentCtx
+	end
+	sync.mutex_init(&coord.lock)
+	sync.cond_init(&coord.bcast_cv)
+	sync.cond_init(&coord.bcast_done_cv)
+	sync.cond_init(&coord.started_cv)
+	coord.main_agent = main_ag
+	coord.host_fns = fns
+
+	main_ag.coord = coord
+	sync.cond_init(&main_ag.event_cv)
+	main_ag.is_worker = 0
+	main_ag.is_active = 0
+	_fill_hooks(&main_ag.hooks, main_ag, fns, fns.can_block)
+	return main_ag
+end
+
+export function agent_host_shutdown(main_ag: *AgentCtx)
+	if (main_ag as u64) == 0 then
+		return
+	end
+	local coord = main_ag.coord
+	if (coord as u64) == 0 then
+		return
+	end
+	// Signal any workers still blocked in receiveBroadcast so they can exit
+	sync.mutex_lock(&coord.lock)
+	coord.shutting_down = 1
+	sync.cond_broadcast(&coord.bcast_cv)
+	local w = coord.workers_head
+	coord.workers_head = 0 as *AgentCtx
+	sync.mutex_unlock(&coord.lock)
+
+	// Join all worker threads and free their stacks & AgentCtx records
+	while (w as u64) ~= 0 do
+		local nxt = w.next_worker
+		local _ = thread.join(&w.th)
+		if (w.stack_base as u64) ~= 0 then
+			local _f1 = osvm.free(w.stack_base, w.stack_size as usize)
+		end
+		local _f2 = osvm.free(w as *u8, _round_page(sizeof(AgentCtx) as u64) as usize)
+		w = nxt
+	end
+end
+
+// ---- Host Callbacks (registered in AgentHooks) ----
+
+export function cb_os_alloc(ctx: u64, size: u64): u64
+	local sz = _round_page(size)
+	local p = osvm.alloc_rw(sz as usize)
+	return p as u64
+end
+
+export function cb_os_free(ctx: u64, ptr: u64, size: u64): u64
+	if ptr == 0 then
+		return 0
+	end
+	local sz = _round_page(size)
+	local _ = osvm.free(ptr as *u8, sz as usize)
+	return 0
+end
+
+export function cb_wait_sync(ctx: u64, req_u: u64): u64
+	local ag = ctx as *AgentCtx
+	local coord = ag.coord
+	local req = req_u as *core.AtomicWaitReq
+	local node: WaiterNode
+	mem.zero((&node) as *u8, sizeof(WaiterNode))
+
+	sync.mutex_lock(&coord.lock)
+	local cur: u64 = 0
+	if req.is_i64 ~= 0 then
+		cur = rt.atomic_load_u64(req.addr)
+	else
+		cur = rt.atomic_load_u32(req.addr)
+	end
+	if cur ~= req.expected then
+		sync.mutex_unlock(&coord.lock)
+		return 1 // "not-equal"
+	end
+	if req.timeout_ns == 0 then
+		sync.mutex_unlock(&coord.lock)
+		return 2 // "timed-out"
+	end
+
+	node.addr = req.addr
+	sync.cond_init(&node.cv)
+	node.owner_cv = &node.cv
+	node.owner_agent = ag
+	node.status = 0
+	node.is_async = 0
+	_waiter_append(coord, &node)
+
+	if req.timeout_ns == 0xFFFFFFFFFFFFFFFF then
+		while node.status == 0 do
+			sync.cond_wait(&node.cv, &coord.lock)
+		end
+	else
+		local start_ns = ostime.clock_monotonic_ns()
+		local deadline_ns: u64 = 0xFFFFFFFFFFFFFFFF
+		if 0xFFFFFFFFFFFFFFFF - start_ns > req.timeout_ns then
+			deadline_ns = start_ns + req.timeout_ns
+		end
+		while node.status == 0 do
+			local now_ns = ostime.clock_monotonic_ns()
+			if now_ns >= deadline_ns then
+				break
+			end
+			local rem = deadline_ns - now_ns
+			local _ = sync.cond_wait_timeout_ns(&node.cv, &coord.lock, rem)
+		end
+	end
+
+	_waiter_unlink(coord, &node)
+	local res: u64 = 2
+	if node.status == 1 then
+		res = 0 // "ok"
+	end
+	sync.mutex_unlock(&coord.lock)
+	return res
+end
+
+export function cb_notify(ctx: u64, addr_u: u64, count: u64): u64
+	local ag = ctx as *AgentCtx
+	local coord = ag.coord
+	local addr = addr_u as *u8
+	local woken: u64 = 0
+
+	sync.mutex_lock(&coord.lock)
+	local cur = coord.waiter_head
+	while (cur as u64) ~= 0 and woken < count do
+		local nxt = cur.next
+		if cur.addr == addr and cur.status == 0 then
+			_waiter_unlink(coord, cur)
+			cur.status = 1
+			if cur.is_async ~= 0 and (cur.owner_agent as u64) ~= 0 then
+				cur.owner_agent.woken_flag = 1
+			end
+			if (cur.owner_cv as u64) ~= 0 then
+				sync.cond_signal(cur.owner_cv)
+			end
+			woken += 1
+		end
+		cur = nxt
+	end
+	sync.mutex_unlock(&coord.lock)
+	return woken
+end
+
+export function cb_wait_async_reg(ctx: u64, req_u: u64): u64
+	local ag = ctx as *AgentCtx
+	local coord = ag.coord
+	local req = req_u as *core.AtomicWaitReq
+
+	sync.mutex_lock(&coord.lock)
+	local cur: u64 = 0
+	if req.is_i64 ~= 0 then
+		cur = rt.atomic_load_u64(req.addr)
+	else
+		cur = rt.atomic_load_u32(req.addr)
+	end
+	if cur ~= req.expected then
+		sync.mutex_unlock(&coord.lock)
+		return 1 // "not-equal"
+	end
+	local node = _async_node_alloc(coord)
+	if (node as u64) == 0 then
+		sync.mutex_unlock(&coord.lock)
+		return 1
+	end
+	node.addr = req.addr
+	node.owner_cv = &ag.event_cv
+	node.owner_agent = ag
+	node.status = 0
+	node.is_async = 1
+	_waiter_append(coord, node)
+	req.waiter_id = node as u64
+	sync.mutex_unlock(&coord.lock)
+	return 0
+end
+
+export function cb_wait_async_poll(ctx: u64, waiter_id: u64): u64
+	local ag = ctx as *AgentCtx
+	local coord = ag.coord
+	local node = waiter_id as *WaiterNode
+	if (node as u64) == 0 then
+		return 2
+	end
+	sync.mutex_lock(&coord.lock)
+	local st = node.status as u64
+	if st ~= 0 then
+		_waiter_unlink(coord, node)
+		_async_node_free(coord, node)
+	end
+	sync.mutex_unlock(&coord.lock)
+	return st
+end
+
+export function cb_wait_async_cancel(ctx: u64, waiter_id: u64): u64
+	local ag = ctx as *AgentCtx
+	local coord = ag.coord
+	local node = waiter_id as *WaiterNode
+	if (node as u64) == 0 then
+		return 2
+	end
+	sync.mutex_lock(&coord.lock)
+	local st = node.status as u64
+	if st == 0 then
+		_waiter_unlink(coord, node)
+		st = 2
+	end
+	_async_node_free(coord, node)
+	sync.mutex_unlock(&coord.lock)
+	return st
+end
+
+export function cb_wait_vm_event(ctx: u64, timeout_ns: u64): u64
+	local ag = ctx as *AgentCtx
+	local coord = ag.coord
+	sync.mutex_lock(&coord.lock)
+	if ag.woken_flag ~= 0 then
+		ag.woken_flag = 0
+		sync.mutex_unlock(&coord.lock)
+		return 1
+	end
+	if timeout_ns == 0xFFFFFFFFFFFFFFFF then
+		if coord.active_agents == 0 and ag.is_worker == 0 then
+			sync.mutex_unlock(&coord.lock)
+			return 2 // No active worker agents can ever notify us
+		end
+		sync.cond_wait(&ag.event_cv, &coord.lock)
+	else
+		local _ = sync.cond_wait_timeout_ns(&ag.event_cv, &coord.lock, timeout_ns)
+	end
+	ag.woken_flag = 0
+	sync.mutex_unlock(&coord.lock)
+	return 1
+end
+
+function _mark_agent_leaving(ag: *AgentCtx)
+	local coord = ag.coord
+	sync.mutex_lock(&coord.lock)
+	if ag.is_active ~= 0 then
+		ag.is_active = 0
+		if coord.active_agents > 0 then
+			coord.active_agents -= 1
+		end
+		if coord.bcast_seq > ag.last_bcast_seq and coord.bcast_acked < coord.bcast_expected then
+			coord.bcast_expected -= 1
+			if (coord.bcast_blk as u64) ~= 0 then
+				local old_rc = rt.atomic_add_u64(coord.bcast_blk as *u8, 0xFFFFFFFFFFFFFFFF)
+				if old_rc == 1 then
+					local sz = _round_page(coord.bcast_blk.alloc_size & 0x7FFFFFFFFFFFFFFF)
+					local _ = osvm.free(coord.bcast_blk as *u8, sz as usize)
+				end
+			end
+			if coord.bcast_acked >= coord.bcast_expected then
+				sync.cond_broadcast(&coord.bcast_done_cv)
+			end
+		end
+		if (coord.main_agent as u64) ~= 0 then
+			coord.main_agent.woken_flag = 1
+			sync.cond_signal(&coord.main_agent.event_cv)
+		end
+	end
+	sync.mutex_unlock(&coord.lock)
+end
+
+export function worker_thread_entry(arg: *u8)
+	local w = arg as *AgentCtx
+	local coord = w.coord
+	local fns = coord.host_fns
+
+	// Allocate worker VM state + initial 1 MiB heap
+	local vm_sz = _round_page(espresso.ESPRESSO_VM_SIZE)
+	local vm_p = osvm.alloc_rw(vm_sz as usize)
+	local heap_p = osvm.alloc_rw(WORKER_HEAP_SIZE as usize)
+
+	// Signal spawner that this worker is alive and active
+	sync.mutex_lock(&coord.lock)
+	w.is_active = 1
+	w.started_flag = 1
+	w.last_bcast_seq = coord.bcast_seq
+	coord.active_agents += 1
+	sync.cond_broadcast(&coord.started_cv)
+	sync.mutex_unlock(&coord.lock)
+
+	if (vm_p as u64) ~= 0 and (heap_p as u64) ~= 0 then
+		local rc = espresso.espresso_init(vm_p, heap_p, WORKER_HEAP_SIZE)
+		if rc == 0 then
+			espresso.espresso_set_page_hooks(vm_p, fns.alloc_pages_fn, fns.free_pages_fn)
+			espresso.espresso_set_write_hook(vm_p, fns.write_fn)
+			espresso.espresso_set_time_hook(vm_p, fns.now_ms_fn)
+			espresso.espresso_set_mono_clock_hook(vm_p, fns.mono_ns_fn)
+			espresso.espresso_set_sleep_hook(vm_p, fns.sleep_ms_fn)
+			espresso.espresso_set_sleep_ns_hook(vm_p, fns.sleep_ns_fn)
+			espresso.espresso_set_random_hook(vm_p, fns.random_fn)
+			if fns.max_memory ~= 0 then
+				espresso.espresso_set_max_memory(vm_p, fns.max_memory)
+			end
+			if fns.fuel_limit ~= 0 then
+				espresso.espresso_set_fuel(vm_p, fns.fuel_limit)
+			end
+			// Workers ALWAYS have [[CanBlock]] = true per ECMA-262
+			_fill_hooks(&w.hooks, w, fns, 1)
+			espresso.espresso_set_agent_hooks(vm_p, (&w.hooks) as *const u8)
+			espresso.espresso_install_test262(vm_p)
+
+			local _rv, _st = espresso.espresso_eval(vm_p, w.src_ptr as *const u8, w.src_len, 0, 0)
+			local _jrc = espresso.espresso_run_jobs(vm_p)
+			espresso.espresso_destroy(vm_p)
+		end
+	end
+
+	if (w.src_ptr as u64) ~= 0 then
+		local _ = osvm.free(w.src_ptr, w.src_alloc_sz as usize)
+		w.src_ptr = 0 as *u8
+	end
+	if (heap_p as u64) ~= 0 then
+		local _ = osvm.free(heap_p, WORKER_HEAP_SIZE as usize)
+	end
+	if (vm_p as u64) ~= 0 then
+		local _ = osvm.free(vm_p, vm_sz as usize)
+	end
+
+	_mark_agent_leaving(w)
+end
+
+export function cb_agent_start(ctx: u64, src_ptr_u: u64, src_len: u64): i64
+	local ag = ctx as *AgentCtx
+	local coord = ag.coord
+	local fns = coord.host_fns
+
+	local w_sz = _round_page(sizeof(AgentCtx) as u64)
+	local w = osvm.alloc_rw(w_sz as usize) as *AgentCtx
+	if (w as u64) == 0 then
+		return -1
+	end
+	local stk = osvm.alloc_rw(WORKER_STACK_SIZE as usize)
+	if (stk as u64) == 0 then
+		local _ = osvm.free(w as *u8, w_sz as usize)
+		return -1
+	end
+	local src_alloc = _round_page(src_len + 1)
+	local src_copy = osvm.alloc_rw(src_alloc as usize)
+	if (src_copy as u64) == 0 then
+		local _f1 = osvm.free(stk, WORKER_STACK_SIZE as usize)
+		local _f2 = osvm.free(w as *u8, w_sz as usize)
+		return -1
+	end
+	if src_len > 0 and src_ptr_u ~= 0 then
+		mem.copy(src_copy, src_ptr_u as *const u8, src_len as usize)
+	end
+
+	w.coord = coord
+	sync.cond_init(&w.event_cv)
+	w.is_worker = 1
+	w.is_active = 0
+	w.started_flag = 0
+	w.stack_base = stk
+	w.stack_size = WORKER_STACK_SIZE
+	w.src_ptr = src_copy
+	w.src_len = src_len
+	w.src_alloc_sz = src_alloc
+
+	local ts: thread.ThreadStack
+	ts.base = stk as u64
+	ts.size = WORKER_STACK_SIZE
+	local sp_rc = thread.spawn(&w.th, fns.worker_tramp as *const u8, w as *u8, &ts)
+	if sp_rc < 0 then
+		local _f1 = osvm.free(src_copy, src_alloc as usize)
+		local _f2 = osvm.free(stk, WORKER_STACK_SIZE as usize)
+		local _f3 = osvm.free(w as *u8, w_sz as usize)
+		return sp_rc
+	end
+
+	// Track worker for clean join at shutdown, and wait until worker is alive
+	sync.mutex_lock(&coord.lock)
+	w.next_worker = coord.workers_head
+	coord.workers_head = w
+	while w.started_flag == 0 do
+		sync.cond_wait(&coord.started_cv, &coord.lock)
+	end
+	sync.mutex_unlock(&coord.lock)
+	return 0
+end
+
+export function cb_agent_broadcast(ctx: u64, req_u: u64): u64
+	local ag = ctx as *AgentCtx
+	local coord = ag.coord
+	local req = req_u as *core.AgentBroadcastReq
+
+	sync.mutex_lock(&coord.lock)
+	local n = coord.active_agents
+	if n == 0 then
+		sync.mutex_unlock(&coord.lock)
+		return 0
+	end
+	// Increment SharedBufBlock refcount by n (one reference per active worker)
+	local _ = rt.atomic_add_u64(req.blk as *u8, n)
+	coord.bcast_blk = req.blk
+	coord.bcast_extra_val = req.extra_val
+	coord.bcast_extra_is_big = req.extra_is_big
+	coord.bcast_expected = n
+	coord.bcast_acked = 0
+	coord.bcast_seq += 1
+	sync.cond_broadcast(&coord.bcast_cv)
+	while coord.bcast_acked < coord.bcast_expected do
+		sync.cond_wait(&coord.bcast_done_cv, &coord.lock)
+	end
+	sync.mutex_unlock(&coord.lock)
+	return 0
+end
+
+export function cb_agent_recv_bcast(ctx: u64, out_u: u64): u64
+	local ag = ctx as *AgentCtx
+	local coord = ag.coord
+	local out = out_u as *core.AgentBroadcastReq
+
+	sync.mutex_lock(&coord.lock)
+	while coord.bcast_seq == ag.last_bcast_seq and coord.shutting_down == 0 do
+		sync.cond_wait(&coord.bcast_cv, &coord.lock)
+	end
+	if coord.shutting_down ~= 0 then
+		sync.mutex_unlock(&coord.lock)
+		return 0
+	end
+	ag.last_bcast_seq = coord.bcast_seq
+	out.blk = coord.bcast_blk
+	out.extra_val = coord.bcast_extra_val
+	out.extra_is_big = coord.bcast_extra_is_big
+	coord.bcast_acked += 1
+	if coord.bcast_acked >= coord.bcast_expected then
+		sync.cond_broadcast(&coord.bcast_done_cv)
+	end
+	sync.mutex_unlock(&coord.lock)
+	return 1
+end
+
+export function cb_agent_report(ctx: u64, msg_ptr_u: u64, msg_len: u64): u64
+	local ag = ctx as *AgentCtx
+	local coord = ag.coord
+	local msg_alloc = _round_page(msg_len)
+	local msg_buf = osvm.alloc_rw(msg_alloc as usize)
+	if (msg_buf as u64) == 0 then
+		return 0
+	end
+	if msg_len > 0 and msg_ptr_u ~= 0 then
+		mem.copy(msg_buf, msg_ptr_u as *const u8, msg_len as usize)
+	end
+	local rnode = osvm.alloc_rw(4096) as *ReportNode
+	if (rnode as u64) == 0 then
+		local _ = osvm.free(msg_buf, msg_alloc as usize)
+		return 0
+	end
+	rnode.next = 0 as *ReportNode
+	rnode.msg_ptr = msg_buf
+	rnode.msg_len = msg_len
+	rnode.alloc_sz = msg_alloc
+
+	sync.mutex_lock(&coord.lock)
+	if (coord.report_tail as u64) ~= 0 then
+		coord.report_tail.next = rnode
+	else
+		coord.report_head = rnode
+	end
+	coord.report_tail = rnode
+	sync.mutex_unlock(&coord.lock)
+	return 0
+end
+
+export function cb_agent_get_report(ctx: u64, out_ptr_u: u64, out_len_u: u64): u64
+	local ag = ctx as *AgentCtx
+	local coord = ag.coord
+	sync.mutex_lock(&coord.lock)
+	local rnode = coord.report_head
+	if (rnode as u64) == 0 then
+		sync.mutex_unlock(&coord.lock)
+		return 0
+	end
+	coord.report_head = rnode.next
+	if (coord.report_head as u64) == 0 then
+		coord.report_tail = 0 as *ReportNode
+	end
+	sync.mutex_unlock(&coord.lock)
+
+	local out_p = out_ptr_u as *u64
+	local out_l = out_len_u as *u64
+	out_p[0] = rnode.msg_ptr as u64
+	out_l[0] = rnode.msg_len
+	local _ = osvm.free(rnode as *u8, 4096)
+	return 1
+end
+
+export function cb_agent_leaving(ctx: u64): u64
+	local ag = ctx as *AgentCtx
+	_mark_agent_leaving(ag)
+	return 0
+end
+
+end

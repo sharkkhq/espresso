@@ -865,6 +865,189 @@ function _exec_numeric_binop(vm: *core.VmState, op: u8, a_in: u64, b_in: u64): u
 	return core.VAL_NAN
 end
 
+function _t262_agent_dispatch(vm: *core.VmState, nid: u32, argv: *u64, argc: u32): u64
+	local ts = vm.timer_st
+	local ah = 0 as *core.AgentHooks
+	if (ts as u64) ~= 0 then
+		ah = ts.agent_hooks
+	end
+
+	if nid == bcore.NAT_T262_AGENT_MONO_NOW then
+		local ns = core.vm_mono_ns(vm)
+		local ms_f = rt.f64_div(rt.f64_from_u64(ns), 0x412E848000000000)
+		return core.val_from_number_bits(ms_f)
+	end
+
+	if nid == bcore.NAT_T262_AGENT_SLEEP then
+		local a0 = core.VAL_UNDEFINED
+		if argc > 0 then a0 = argv[0] end
+		local nb, ok = obj.val_to_number_bits(vm, a0)
+		if not ok then return core.VAL_EXCEPTION end
+		if nb ~= core.VAL_NAN and rt.f64_cmp_gt(nb, 0) then
+			if (ts as u64) ~= 0 then
+				if ts.sleep_ns_fn ~= 0 then
+					local ns_u = rt.f64_to_u64(rt.f64_mul(nb, 0x412E848000000000))
+					local _ = rt.call2(ts.sleep_ns_fn, vm.host_ctx, ns_u)
+				elseif ts.sleep_ms_fn ~= 0 then
+					local ms_u = rt.f64_to_u64(nb)
+					local _ = rt.call2(ts.sleep_ms_fn, vm.host_ctx, ms_u)
+				end
+			end
+		end
+		return core.VAL_UNDEFINED
+	end
+
+	if nid == bcore.NAT_T262_AGENT_START then
+		if (ah as u64) == 0 or ah.agent_start_fn == 0 then
+			return obj.throw_type_error(vm, "$262.agent.start is not supported by this host")
+		end
+		local a0 = core.VAL_UNDEFINED
+		if argc > 0 then a0 = argv[0] end
+		local s = obj.val_to_string(vm, a0)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local u8p, u8len = jstr.str_to_utf8_alloc(vm, s)
+		if (u8p as u64) == 0 and u8len > 0 then return core.VAL_EXCEPTION end
+		local rc = rt.call3(ah.agent_start_fn, ah.ctx, u8p as u64, u8len)
+		core.raw_free(vm, u8p)
+		if (rc as i64) < 0 then
+			return obj.throw_range_error(vm, "$262.agent.start failed to spawn worker thread")
+		end
+		return core.VAL_UNDEFINED
+	end
+
+	if nid == bcore.NAT_T262_AGENT_BROADCAST then
+		if (ah as u64) == 0 or ah.agent_broadcast_fn == 0 then
+			return obj.throw_type_error(vm, "$262.agent.broadcast is not supported by this host")
+		end
+		local a0 = core.VAL_UNDEFINED
+		if argc > 0 then a0 = argv[0] end
+		if not core.val_is_obj(a0) or core.val_as_obj(a0).gc.aux ~= core.CLS_SHARED_AB then
+			return obj.throw_type_error(vm, "$262.agent.broadcast requires a SharedArrayBuffer")
+		end
+		local abd = core.val_as_obj(a0).aux_ptr as *core.JsArrayBufData
+		if (abd as u64) == 0 or (abd.bytes as u64) == 0 then
+			return obj.throw_type_error(vm, "Invalid SharedArrayBuffer")
+		end
+		local req: core.AgentBroadcastReq
+		req.blk = ((abd.bytes as u64) - 32) as *core.SharedBufBlock
+		req.extra_val = 0
+		req.extra_is_big = 2
+		req.pad = 0
+		if argc >= 2 and argv[1] ~= core.VAL_UNDEFINED then
+			local a1 = argv[1]
+			if core.val_is_bigint(a1) then
+				req.extra_is_big = 1
+				req.extra_val = bi.bigint_to_u64(core.val_as_bigint(a1))
+			else
+				local iv, oki = obj.val_to_int32(vm, a1)
+				if not oki then return core.VAL_EXCEPTION end
+				req.extra_is_big = 0
+				req.extra_val = (iv as i64) as u64
+			end
+		end
+		local _ = rt.call2(ah.agent_broadcast_fn, ah.ctx, (&req) as u64)
+		return core.VAL_UNDEFINED
+	end
+
+	if nid == bcore.NAT_T262_AGENT_RECV_BCAST then
+		if (ah as u64) == 0 or ah.agent_recv_bcast_fn == 0 then
+			return obj.throw_type_error(vm, "$262.agent.receiveBroadcast is not supported by this host")
+		end
+		local cb = core.VAL_UNDEFINED
+		if argc > 0 then cb = argv[0] end
+		if not obj.val_is_callable(cb) then
+			return obj.throw_type_error(vm, "$262.agent.receiveBroadcast requires a callback function")
+		end
+		local req: core.AgentBroadcastReq
+		req.blk = 0 as *core.SharedBufBlock
+		req.extra_val = 0
+		req.extra_is_big = 2
+		req.pad = 0
+		local got = rt.call2(ah.agent_recv_bcast_fn, ah.ctx, (&req) as u64)
+		if got ~= 0 and (req.blk as u64) ~= 0 then
+			local mark = core.gc_root_mark(vm)
+			core.gc_root_push(vm, cb)
+			local sab = bbin.sab_wrap_block(vm, req.blk)
+			if (sab as u64) == 0 then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			core.gc_root_push_obj(vm, sab)
+			local extra_v = core.VAL_UNDEFINED
+			if req.extra_is_big == 1 then
+				local bv = bi.bigint_from_i64(vm, req.extra_val as i64)
+				if (bv as u64) == 0 then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				extra_v = core.val_from_bigint(bv)
+			elseif req.extra_is_big == 0 then
+				extra_v = core.val_from_i32(req.extra_val as i32)
+			end
+			core.gc_root_push(vm, extra_v)
+			local cargs: [2]u64
+			cargs[0] = core.val_from_obj(sab)
+			cargs[1] = extra_v
+			local r = _call_js(vm, cb, core.VAL_UNDEFINED, &cargs[0], 2)
+			core.gc_root_restore(vm, mark)
+			if r == core.VAL_EXCEPTION then
+				return core.VAL_EXCEPTION
+			end
+			local jrc = vm_run_jobs(vm)
+			if jrc ~= core.STATUS_OK then
+				return core.VAL_EXCEPTION
+			end
+		end
+		return core.VAL_UNDEFINED
+	end
+
+	if nid == bcore.NAT_T262_AGENT_REPORT then
+		if (ah as u64) == 0 or ah.agent_report_fn == 0 then
+			return core.VAL_UNDEFINED
+		end
+		local a0 = core.VAL_UNDEFINED
+		if argc > 0 then a0 = argv[0] end
+		local s = obj.val_to_string(vm, a0)
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		local u8p, u8len = jstr.str_to_utf8_alloc(vm, s)
+		if (u8p as u64) == 0 and u8len > 0 then return core.VAL_EXCEPTION end
+		local _ = rt.call3(ah.agent_report_fn, ah.ctx, u8p as u64, u8len)
+		core.raw_free(vm, u8p)
+		return core.VAL_UNDEFINED
+	end
+
+	if nid == bcore.NAT_T262_AGENT_GET_REPORT then
+		if (ah as u64) == 0 or ah.agent_get_report_fn == 0 then
+			return core.VAL_NULL
+		end
+		local out_ptr: u64 = 0
+		local out_len: u64 = 0
+		local got = rt.call3(ah.agent_get_report_fn, ah.ctx, (&out_ptr) as u64, (&out_len) as u64)
+		if got == 0 then
+			return core.VAL_NULL
+		end
+		local js_s = core.str_new_utf8(vm, out_ptr as *const u8, out_len)
+		if out_ptr ~= 0 and ah.os_free_fn ~= 0 then
+			local alloc_sz = (out_len + 4095) & 0xFFFFFFFFFFFFF000
+			if alloc_sz == 0 then alloc_sz = 4096 end
+			local _ = rt.call3(ah.os_free_fn, ah.ctx, out_ptr, alloc_sz)
+		end
+		if (js_s as u64) == 0 then
+			return core.VAL_EXCEPTION
+		end
+		return core.val_from_str(js_s)
+	end
+
+	if nid == bcore.NAT_T262_AGENT_LEAVING then
+		if (ah as u64) ~= 0 and ah.agent_leaving_fn ~= 0 then
+			local _ = rt.call1(ah.agent_leaving_fn, ah.ctx)
+		end
+		return core.VAL_UNDEFINED
+	end
+
+	return core.VAL_UNDEFINED
+end
+
 // ============================================================================
 // 4. Native Dispatch Hub (Routes IDs 1..609)
 // ============================================================================
@@ -875,6 +1058,8 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		return bcore.dispatch_builtin_core(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid == bcore.NAT_T262_CREATE_REALM then
 		return _t262_create_realm(vm)
+	elseif nid >= bcore.NAT_T262_AGENT_START and nid <= bcore.NAT_T262_AGENT_LEAVING then
+		return _t262_agent_dispatch(vm, nid, argv, argc)
 	elseif nid == bcore.NAT_T262_IS_HTMLDDA then
 		return core.VAL_NULL
 	elseif nid == bcore.NAT_SHADOW_REALM_CTOR then
@@ -7698,6 +7883,12 @@ export function vm_run_jobs(vm: *core.VmState): i32
 			end
 		end
 
+		// 1b. Poll Atomics.waitAsync waiters (host & in-VM)
+		local has_aw, aw_dl = bbin.atomics_poll_waiters(vm)
+		if (vm.job_head as u64) ~= 0 then
+			continue
+		end
+
 		// 2. Find active timer with smallest fire_at_ns
 		local best_idx: i64 = -1
 		local min_fire_ns: u64 = 0
@@ -7713,7 +7904,7 @@ export function vm_run_jobs(vm: *core.VmState): i32
 				end
 			end
 		end
-		if best_idx < 0 then
+		if best_idx < 0 and not has_aw then
 			return core.STATUS_OK
 		end
 
@@ -7724,35 +7915,68 @@ export function vm_run_jobs(vm: *core.VmState): i32
 			return core.STATUS_FUEL
 		end
 
-		// 3. Check current time; sleep if earliest timer is in the future
+		// 3. Check current time; wait/sleep if earliest timer or async waiter is in the future
 		local now_ns = core.vm_mono_ns(vm)
-		if min_fire_ns > now_ns then
-			if ts.sleep_ns_fn == 0 and ts.sleep_ms_fn == 0 then
-				// Non-blocking host (e.g. interactive REPL without sleep hook)
+		local timer_due = (best_idx >= 0 and min_fire_ns <= now_ns)
+		if not timer_due then
+			local next_dl = aw_dl
+			if best_idx >= 0 and (not has_aw or min_fire_ns < next_dl) then
+				next_dl = min_fire_ns
+			end
+			local ah = 0 as *core.AgentHooks
+			if (ts as u64) ~= 0 then
+				ah = ts.agent_hooks
+			end
+			if has_aw and (ah as u64) ~= 0 and ah.wait_vm_event_fn ~= 0 then
+				local wait_ns: u64 = 0xFFFFFFFFFFFFFFFF
+				if next_dl ~= 0xFFFFFFFFFFFFFFFF then
+					if next_dl > now_ns then
+						wait_ns = next_dl - now_ns
+					else
+						wait_ns = 0
+					end
+				end
+				if wait_ns > 0 then
+					local ev_rc = rt.call2(ah.wait_vm_event_fn, ah.ctx, wait_ns)
+					if ev_rc == 2 and best_idx < 0 and next_dl == 0xFFFFFFFFFFFFFFFF then
+						// No other active agents can ever notify an infinite async waiter
+						return core.STATUS_OK
+					end
+				end
+				continue
+			end
+			if next_dl == 0xFFFFFFFFFFFFFFFF then
+				// No host coordinator and only infinite in-VM waiters
 				return core.STATUS_OK
 			end
-			local wait_ns = min_fire_ns - now_ns
-			if vm.fuel_limit ~= 0 then
-				if wait_ns > 60000000000 then
-					vm.frame_top = base_depth
-					vm.stack_top = base_sp
-					vm.comp_top = base_cp
-					return core.STATUS_FUEL
+			if next_dl > now_ns then
+				if (ts as u64) == 0 or (ts.sleep_ns_fn == 0 and ts.sleep_ms_fn == 0) then
+					// Non-blocking host (e.g. interactive REPL without sleep hook)
+					return core.STATUS_OK
 				end
-				local wait_ms_fuel = (wait_ns + 999999) / 1000000
-				vm.fuel_used += wait_ms_fuel * 1000
-				if vm.fuel_used > vm.fuel_limit then
-					vm.frame_top = base_depth
-					vm.stack_top = base_sp
-					vm.comp_top = base_cp
-					return core.STATUS_FUEL
+				local wait_ns = next_dl - now_ns
+				if vm.fuel_limit ~= 0 then
+					if wait_ns > 60000000000 then
+						vm.frame_top = base_depth
+						vm.stack_top = base_sp
+						vm.comp_top = base_cp
+						return core.STATUS_FUEL
+					end
+					local wait_ms_fuel = (wait_ns + 999999) / 1000000
+					vm.fuel_used += wait_ms_fuel * 1000
+					if vm.fuel_used > vm.fuel_limit then
+						vm.frame_top = base_depth
+						vm.stack_top = base_sp
+						vm.comp_top = base_cp
+						return core.STATUS_FUEL
+					end
 				end
-			end
-			if ts.sleep_ns_fn ~= 0 then
-				local _ = rt.call2(ts.sleep_ns_fn, vm.host_ctx, wait_ns)
-			else
-				local wait_ms = (wait_ns + 999999) / 1000000
-				local _ = rt.call2(ts.sleep_ms_fn, vm.host_ctx, wait_ms)
+				if ts.sleep_ns_fn ~= 0 then
+					local _ = rt.call2(ts.sleep_ns_fn, vm.host_ctx, wait_ns)
+				else
+					local wait_ms = (wait_ns + 999999) / 1000000
+					local _ = rt.call2(ts.sleep_ms_fn, vm.host_ctx, wait_ms)
+				end
 			end
 			continue
 		end

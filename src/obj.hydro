@@ -3050,11 +3050,12 @@ export function ta_is_oob(ta: *core.JsObject): bool
 		return true
 	end
 	local boff = ta.elem_cap as u64
+	local blen = core.ab_get_byte_len(abd)
 	if (ta.gc.flags & core.OBJ_FLAG_TA_AUTO_LEN) ~= 0 then
-		return boff > abd.byte_len
+		return boff > blen
 	end
 	local bpe = _ta_bpe(ta.priv_aux) as u64
-	if boff + (ta.array_length as u64) * bpe > abd.byte_len then
+	if boff + (ta.array_length as u64) * bpe > blen then
 		return true
 	end
 	return false
@@ -3068,7 +3069,8 @@ export function ta_current_len(ta: *core.JsObject): u32
 		local ab_obj = ta.aux_ptr as *core.JsObject
 		local abd = ab_obj.aux_ptr as *core.JsArrayBufData
 		local bpe = _ta_bpe(ta.priv_aux) as u64
-		return ((abd.byte_len - (ta.elem_cap as u64)) / bpe) as u32
+		local blen = core.ab_get_byte_len(abd)
+		return ((blen - (ta.elem_cap as u64)) / bpe) as u32
 	end
 	return ta.array_length
 end

@@ -1931,6 +1931,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		return core.val_from_number_bits(math_pow_bits(bx, ex))
 
 	elseif nid == NAT_ATOMICS_PAUSE then
+		local iters: i64 = 1
 		if argc > 0 and argv[0] ~= core.VAL_UNDEFINED then
 			local v = argv[0]
 			if not core.val_is_number(v) then
@@ -1939,6 +1940,13 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			local nb = core.val_as_f64_bits(v)
 			if not _f64_is_finite(nb) or not rt.f64_cmp_eq(rt.f64_trunc(nb), nb) then
 				return obj.throw_type_error(vm, "Atomics.pause iterationNumber must be an integral Number or undefined")
+			end
+			iters = rt.f64_to_i64(nb)
+		end
+		if iters > 64 then iters = 64 end
+		if iters > 0 then
+			for _i in 0 ..< (iters as u64) do
+				rt.atomic_pause()
 			end
 		end
 		return core.VAL_UNDEFINED
