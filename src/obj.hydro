@@ -668,7 +668,7 @@ function _prop_append(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64
 	_bump_proto_if_needed(vm, obj)
 	if obj.shape_id ~= 0 then
 		local cid = obj.gc.aux
-		if (clean_attrs & (core.ATTR_ACCESSOR | core.ATTR_PRIVATE)) == 0 and cid ~= core.CLS_PROXY and cid ~= core.CLS_ARGUMENTS and cid ~= core.CLS_TYPEDARRAY and cid ~= core.CLS_STRING and (obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0 then
+		if (clean_attrs & core.ATTR_PRIVATE) == 0 and cid ~= core.CLS_PROXY and cid ~= core.CLS_ARGUMENTS and cid ~= core.CLS_TYPEDARRAY and cid ~= core.CLS_STRING and (obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0 then
 			obj.shape_id = core.shape_transition(vm, obj.shape_id, key, clean_attrs)
 		else
 			obj.shape_id = 0
@@ -3932,33 +3932,36 @@ export function jit_new_instance(vm: *core.VmState, ctor_val: u64): u64
 end
 
 export function jit_typeof_val(vm: *core.VmState, v: u64): u64
-	local s = 0 as *core.JsString
-	if v == core.VAL_UNDEFINED then
-		s = core.str_intern_cstr(vm, "undefined")
-	elseif v == core.VAL_NULL then
-		s = core.str_intern_cstr(vm, "object")
-	elseif v == core.VAL_TRUE or v == core.VAL_FALSE then
-		s = core.str_intern_cstr(vm, "boolean")
-	elseif core.val_is_number(v) then
-		s = core.str_intern_cstr(vm, "number")
-	elseif core.val_is_str(v) then
-		s = core.str_intern_cstr(vm, "string")
-	elseif core.val_is_sym(v) then
-		s = core.str_intern_cstr(vm, "symbol")
-	elseif core.val_is_bigint(v) then
-		s = core.str_intern_cstr(vm, "bigint")
+	local ts = vm.timer_st
+	if (ts as u64) == 0 then return 0 end
+	local idx: u64 = 0
+	if core.val_is_number(v) then
+		idx = 3
 	elseif core.val_is_obj(v) then
 		local o = core.val_as_obj(v)
 		if (o.gc.flags & core.OBJ_FLAG_IS_HTMLDDA) ~= 0 then
-			s = core.str_intern_cstr(vm, "undefined")
-		elseif val_is_callable(v) then
-			s = core.str_intern_cstr(vm, "function")
+			idx = 0
+		elseif (o.gc.flags & core.OBJ_FLAG_CALLABLE) ~= 0 then
+			idx = 7
 		else
-			s = core.str_intern_cstr(vm, "object")
+			idx = 1
 		end
+	elseif core.val_is_str(v) then
+		idx = 4
+	elseif v == core.VAL_TRUE or v == core.VAL_FALSE then
+		idx = 2
+	elseif v == core.VAL_NULL then
+		idx = 1
+	elseif v == core.VAL_UNDEFINED then
+		idx = 0
+	elseif core.val_is_sym(v) then
+		idx = 5
+	elseif core.val_is_bigint(v) then
+		idx = 6
 	else
-		s = core.str_intern_cstr(vm, "undefined")
+		idx = 0
 	end
+	local s = ts.k_typeof[idx]
 	if (s as u64) == 0 then
 		return 0
 	end
@@ -3969,9 +3972,22 @@ export function jit_in_op(vm: *core.VmState, key_val: u64, obj_val: u64): u64
 	if not core.val_is_obj(obj_val) or not core.val_is_str(key_val) then
 		return 0
 	end
+	local ks = core.val_as_str(key_val)
+	local non_idx = false
+	if ks.len > 0 then
+		local c0 = core.str_code_unit(ks, 0)
+		if (c0 < 0x30 or c0 > 0x39) and not core.str_eq_ascii(ks, "length", 6) then
+			non_idx = true
+		end
+	end
 	local cur = core.val_as_obj(obj_val)
 	while (cur as u64) ~= 0 do
-		if cur.gc.aux ~= core.CLS_ORDINARY or cur.elem_len ~= 0 then
+		local caux = cur.gc.aux
+		if caux == core.CLS_ORDINARY and cur.elem_len == 0 then
+			// OK
+		elseif caux == core.CLS_ARRAY and non_idx then
+			// Non-index, non-"length" key on CLS_ARRAY: check own props only
+		else
 			return 0
 		end
 		if (cur.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
@@ -4091,12 +4107,147 @@ export function jit_set_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64, 
 	if (o.proto as u64) ~= 0 then
 		return 0
 	end
+	if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 and o.shape_id ~= 0 and (vm.shape_tbl as u64) ~= 0 then
+		local ks = core.val_as_str(key_val)
+		if ks.len > 0 then
+			local c0 = core.str_code_unit(ks, 0)
+			if c0 < 0x30 or c0 > 0x39 then
+				local cnt = vm.shape_tbl.descs[o.shape_id as u64].prop_count as u32
+				if cnt < core.INLINE_SLOTS then
+					local iks = ks
+					if (iks.gc.flags & core.STR_FLAG_INTERNED) == 0 then
+						iks = core.str_intern(vm, iks)
+					end
+					if (iks as u64) ~= 0 then
+						local nsh = core.shape_transition(vm, o.shape_id, core.val_from_str(iks), core.ATTR_WEC)
+						if nsh ~= 0 then
+							o.shape_id = nsh
+							o.prop_live += 1
+							local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
+							in_vals[cnt as u64] = val
+							return 1
+						end
+					end
+				end
+			end
+		end
+	end
 	local pk: u64 = (((DESC_HAS_VALUE | DESC_HAS_WRITABLE | DESC_HAS_ENUMERABLE | DESC_HAS_CONFIGURABLE) as u64) << 32) | (core.ATTR_WEC as u64)
 	local ok, no_exc = obj_define_own_prop(vm, o, key_val, val, core.VAL_UNDEFINED, pk)
 	if ok and no_exc then
 		return 1
 	end
 	return 0
+end
+
+// JIT helper for OP_ARR_SPREAD: fast dense CLS_ARRAY spread with full iterator-protocol guard (returns 1 on success, 0 to deopt)
+export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
+	if not core.val_is_obj(dst_v) or not core.val_is_obj(src_v) then
+		return 0
+	end
+	local dst = core.val_as_obj(dst_v)
+	local src = core.val_as_obj(src_v)
+	if dst.gc.aux ~= core.CLS_ARRAY or src.gc.aux ~= core.CLS_ARRAY then
+		return 0
+	end
+	if (dst.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 or (dst.priv_aux & 1) ~= 0 or dst.array_length ~= dst.elem_len then
+		return 0
+	end
+	if src.proto ~= vm.arr_proto or src.prop_live ~= 0 or src.array_length > src.elem_len then
+		return 0
+	end
+	if (vm.timer_st as u64) == 0 or vm.timer_st.proto_has_index_prop ~= 0 then
+		return 0
+	end
+	// Verify Array.prototype[Symbol.iterator] === intrinsic NAT_ARR_P_VALUES (355)
+	if (vm.arr_proto as u64) == 0 or (vm.cur_realm as u64) == 0 then
+		return 0
+	end
+	local it_idx = obj_find_own_prop(vm.arr_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
+	if it_idx < 0 then return 0 end
+	local it_pe = &vm.arr_proto.props[it_idx as u64]
+	if (it_pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 or not core.val_is_obj(it_pe.val) then
+		return 0
+	end
+	local it_fo = core.val_as_obj(it_pe.val)
+	if it_fo.gc.aux ~= core.CLS_NATIVE_FN or (it_fo.aux_ptr as u64) == 0 or (it_fo.aux_ptr as *core.JsFuncData).native_id ~= 355 then
+		return 0
+	end
+	// Verify %ArrayIteratorPrototype%.next === intrinsic NAT_ARR_ITER_NEXT (358)
+	if (vm.iter_proto as u64) == 0 or not core.val_is_obj(vm.iter_proto.aux_val) then return 0 end
+	local icache = core.val_as_obj(vm.iter_proto.aux_val)
+	if (core.INTR_ARR_ITER_PROTO as u64) >= (icache.elem_len as u64) or not core.val_is_obj(icache.elems[core.INTR_ARR_ITER_PROTO as u64]) then return 0 end
+	local aip = core.val_as_obj(icache.elems[core.INTR_ARR_ITER_PROTO as u64])
+	local nk = core.val_from_str(vm.timer_st.k_next)
+	local nval: u64 = core.VAL_HOLE
+	if (aip.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+		local nsl = core.shape_find_slot(vm, aip.shape_id, nk)
+		if nsl >= 0 then
+			local slots = ((aip as u64) + (sizeof(core.JsObject) as u64)) as *u64
+			nval = slots[nsl as u64]
+		end
+	else
+		local nidx = obj_find_own_prop(aip, nk)
+		if nidx >= 0 then
+			local npe = &aip.props[nidx as u64]
+			if (npe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+				nval = npe.val
+			end
+		end
+	end
+	if not core.val_is_obj(nval) then return 0 end
+	local nfo = core.val_as_obj(nval)
+	if nfo.gc.aux ~= core.CLS_NATIVE_FN or (nfo.aux_ptr as u64) == 0 or (nfo.aux_ptr as *core.JsFuncData).native_id ~= 358 then
+		return 0
+	end
+	local slen = src.array_length as u64
+	local need = (dst.elem_len as u64) + slen
+	if need > (DENSE_MAX_LEN as u64) then
+		return 0
+	end
+	if need > (dst.elem_cap as u64) then
+		local ncap = dst.elem_cap * 2
+		if ncap < 8 then ncap = 8 end
+		while (ncap as u64) < need do ncap = ncap * 2 end
+		local np = core.raw_realloc(vm, dst.elems as *u8, (dst.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+		if (np as u64) == 0 then
+			return 0
+		end
+		local old_cap = dst.elem_cap
+		dst.elems = np
+		dst.elem_cap = ncap
+		for hi in (old_cap as u64) ..< (ncap as u64) do
+			np[hi] = core.VAL_HOLE
+		end
+	end
+	local out_i = dst.elem_len as u64
+	for si in 0 ..< slen do
+		local ev = src.elems[si]
+		if ev == core.VAL_HOLE then
+			ev = core.VAL_UNDEFINED
+		end
+		dst.elems[out_i + si] = ev
+	end
+	dst.elem_len = need as u32
+	dst.array_length = need as u32
+	return 1
+end
+
+// JIT helper for OP_GET_REST_PARAMS: allocates dense CLS_ARRAY with args[start_i..argc)
+export function jit_get_rest_params(vm: *core.VmState, fr: *core.JsCallFrame, start_i: u32): u64
+	local cnt: u32 = 0
+	if fr.argc > start_i then
+		cnt = fr.argc - start_i
+	end
+	local rarr = arr_new(vm, cnt)
+	if (rarr as u64) == 0 then
+		return 0
+	end
+	local base = (fr.arg_base as u64) + (start_i as u64)
+	for i in 0 ..< (cnt as u64) do
+		rarr.elems[i] = vm.stack[base + i]
+	end
+	return core.val_from_obj(rarr)
 end
 
 // JIT helper for OP_TO_STRING: converts primitive values without running JS; returns VAL_HOLE for Object/Symbol (safe deopt)

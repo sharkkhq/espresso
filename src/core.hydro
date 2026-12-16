@@ -853,10 +853,11 @@ export struct TimerState
 	k_deleteProperty:     *JsString
 	k_getOwnPropDesc:     *JsString
 	k_defineProperty:     *JsString
+	k_typeof:             [8]*JsString // 0=undefined,1=object,2=boolean,3=number,4=string,5=symbol,6=bigint,7=function
 	iter_result_shape:    u32
 	_ts_pad3:             u32
 end
-const assert(sizeof(TimerState) == 552)
+const assert(sizeof(TimerState) == 616)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -2538,7 +2539,7 @@ export function obj_spill_inline_to_props(vm: *VmState, o: *JsObject)
 end
 
 export function shape_transition(vm: *VmState, parent_shape: u32, key: u64, attrs: u32): u32
-	if parent_shape == 0 or (attrs & (ATTR_ACCESSOR | ATTR_PRIVATE | ATTR_DELETED)) ~= 0 then
+	if parent_shape == 0 or (attrs & (ATTR_PRIVATE | ATTR_DELETED)) ~= 0 then
 		return 0
 	end
 	if val_is_str(key) then
@@ -2914,6 +2915,9 @@ export function gc_collect(vm: *VmState)
 		_gc_mark_obj(vm, ts.k_deleteProperty as *GcHeader)
 		_gc_mark_obj(vm, ts.k_getOwnPropDesc as *GcHeader)
 		_gc_mark_obj(vm, ts.k_defineProperty as *GcHeader)
+		for ti in 0 ..< 8 do
+			_gc_mark_obj(vm, ts.k_typeof[ti] as *GcHeader)
+		end
 		for ri in 0 ..< 8 do
 			_gc_mark_obj(vm, ts.re_cache_pat[ri] as *GcHeader)
 			_gc_mark_obj(vm, ts.re_cache_flg[ri] as *GcHeader)
@@ -3652,7 +3656,7 @@ export function obj_alloc(vm: *VmState, proto: *JsObject, class_id: u32, extra_f
 		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_set_shape else obj.shape_id = SHAPE_EMPTY_SET end
 	elseif class_id == CLS_PROMISE and proto == vm.prom_proto then
 		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_prom_shape else obj.shape_id = SHAPE_EMPTY_PROM end
-	elseif class_id == CLS_FUNCTION and proto == vm.fn_proto then
+	elseif (class_id == CLS_FUNCTION or class_id == CLS_NATIVE_FN) and proto == vm.fn_proto then
 		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_fn_shape else obj.shape_id = SHAPE_EMPTY_FN end
 	else
 		obj.shape_id = 0
@@ -3730,7 +3734,7 @@ export function obj_alloc_inline_aux(vm: *VmState, proto: *JsObject, class_id: u
 		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_set_shape else obj.shape_id = SHAPE_EMPTY_SET end
 	elseif class_id == CLS_PROMISE and proto == vm.prom_proto then
 		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_prom_shape else obj.shape_id = SHAPE_EMPTY_PROM end
-	elseif class_id == CLS_FUNCTION and proto == vm.fn_proto then
+	elseif (class_id == CLS_FUNCTION or class_id == CLS_NATIVE_FN) and proto == vm.fn_proto then
 		if (rl as u64) ~= 0 then obj.shape_id = rl.empty_fn_shape else obj.shape_id = SHAPE_EMPTY_FN end
 	else
 		obj.shape_id = 0
@@ -4387,6 +4391,14 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	ts_init.k_deleteProperty = str_intern_cstr(vm, "deleteProperty")
 	ts_init.k_getOwnPropDesc = str_intern_cstr(vm, "getOwnPropertyDescriptor")
 	ts_init.k_defineProperty = str_intern_cstr(vm, "defineProperty")
+	ts_init.k_typeof[0]      = str_intern_cstr(vm, "undefined")
+	ts_init.k_typeof[1]      = str_intern_cstr(vm, "object")
+	ts_init.k_typeof[2]      = str_intern_cstr(vm, "boolean")
+	ts_init.k_typeof[3]      = str_intern_cstr(vm, "number")
+	ts_init.k_typeof[4]      = str_intern_cstr(vm, "string")
+	ts_init.k_typeof[5]      = str_intern_cstr(vm, "symbol")
+	ts_init.k_typeof[6]      = str_intern_cstr(vm, "bigint")
+	ts_init.k_typeof[7]      = str_intern_cstr(vm, "function")
 	if (ts_init.k_value as u64) ~= 0 and (ts_init.k_done as u64) ~= 0 then
 		local s1 = shape_transition(vm, SHAPE_EMPTY_OBJ, val_from_str(ts_init.k_value), ATTR_WEC)
 		if s1 ~= 0 then

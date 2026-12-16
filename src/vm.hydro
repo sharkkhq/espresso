@@ -6274,11 +6274,18 @@ function _exec_cold_iter_spread_op(vm: *core.VmState, op: u8): bool
 		if argc > 0 then
 			abuf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
 			if (abuf as u64) == 0 then exc_hit = true else
+				local dense_ok = sarr.gc.aux == core.CLS_ARRAY and argc <= sarr.elem_len
 				for i in 0 ..< (argc as u64) do
 					if _fuel_exceeded(vm) then exc_hit = true; break end
-					local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
-					local av = obj.obj_get(vm, sarr, ik, core.val_from_obj(sarr))
-					if av == core.VAL_EXCEPTION then exc_hit = true; break end
+					local av: u64 = core.VAL_HOLE
+					if dense_ok then
+						av = sarr.elems[i]
+					end
+					if av == core.VAL_HOLE then
+						local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+						av = obj.obj_get(vm, sarr, ik, core.val_from_obj(sarr))
+						if av == core.VAL_EXCEPTION then exc_hit = true; break end
+					end
 					abuf[i] = av
 					core.gc_root_push(vm, av)
 				end
@@ -6656,6 +6663,100 @@ export function vm_call_native_fast(vm: *core.VmState, call_base: u32, argc: u32
 		return 0, 1
 	end
 	return nr, 0
+end
+
+export function vm_call_new_fast(vm: *core.VmState, call_base: u32, argc: u32, stop_depth: u32): (u64, u32)
+	local ctor = vm.stack[call_base as u64]
+	local fast_args: [8]u64
+	local abuf: *u64 = &fast_args[0]
+	local heap_args = false
+	if argc > 8 then
+		abuf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
+		if (abuf as u64) == 0 then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		heap_args = true
+	end
+	for ai in 0 ..< (argc as u64) do
+		abuf[ai] = vm.stack[((call_base + 1) as u64) + ai]
+	end
+	local r = _construct_js(vm, ctor, ctor, abuf, argc)
+	if heap_args then
+		core.raw_free(vm, abuf as *u8)
+	end
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		vm.stack_top = call_base
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if r == core.VAL_EXCEPTION or vm.has_exception ~= 0 then
+		vm.stack_top = call_base
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return r, 0
+end
+
+export function vm_call_spread_fast(vm: *core.VmState, call_base: u32, stop_depth: u32): (u64, u32)
+	local tval = vm.stack[call_base as u64]
+	local callee = vm.stack[(call_base + 1) as u64]
+	local sarr_v = vm.stack[(call_base + 2) as u64]
+	local sarr = core.val_as_obj(sarr_v)
+	local argc = sarr.array_length
+	local fast_args: [16]u64
+	local abuf: *u64 = &fast_args[0]
+	local heap_args = false
+	local cmark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, sarr)
+	core.gc_root_push(vm, callee)
+	core.gc_root_push(vm, tval)
+	if argc > 16 then
+		abuf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
+		if (abuf as u64) == 0 then
+			core.gc_root_restore(vm, cmark)
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		heap_args = true
+	end
+	local dense_ok = sarr.gc.aux == core.CLS_ARRAY and argc <= sarr.elem_len
+	local exc_hit = false
+	for i in 0 ..< (argc as u64) do
+		local av: u64 = core.VAL_HOLE
+		if dense_ok then
+			av = sarr.elems[i]
+		end
+		if av == core.VAL_HOLE then
+			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
+			av = obj.obj_get(vm, sarr, ik, sarr_v)
+			if av == core.VAL_EXCEPTION then
+				exc_hit = true
+				break
+			end
+		end
+		abuf[i] = av
+		core.gc_root_push(vm, av)
+	end
+	local r: u64 = core.VAL_EXCEPTION
+	if not exc_hit then
+		r = _call_js(vm, callee, tval, abuf, argc)
+	end
+	if heap_args then
+		core.raw_free(vm, abuf as *u8)
+	end
+	core.gc_root_restore(vm, cmark)
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		vm.stack_top = call_base
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if r == core.VAL_EXCEPTION or vm.has_exception ~= 0 then
+		vm.stack_top = call_base
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return r, 0
 end
 
 function _exec_new_regexp_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core.JsProto): bool
@@ -7322,7 +7423,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 								if not is_arr_idx then
 									local p = o.proto
 									local can_cache = true
-									local found_pe = 0 as *core.PropEntry
+									local found_val: u64 = core.VAL_UNDEFINED
 									while (p as u64) ~= 0 do
 										local pcid = p.gc.aux
 										if pcid == core.CLS_PROXY or pcid == core.CLS_ARGUMENTS or pcid == core.CLS_TYPEDARRAY or pcid == core.CLS_STRING or pcid == core.CLS_MODULE_NS then
@@ -7333,20 +7434,29 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 											can_cache = false
 											break
 										end
-										local pidx = obj.obj_find_own_prop(p, key)
-										if pidx >= 0 then
-											local pe = &p.props[pidx as u64]
-											if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
-												found_pe = pe
-											else
-												can_cache = false
+										if (p.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+											local psl = core.shape_find_slot(vm, p.shape_id, key)
+											if psl >= 0 then
+												local pslots = ((p as u64) + (sizeof(core.JsObject) as u64)) as *u64
+												found_val = pslots[psl as u64]
+												break
 											end
-											break
+										else
+											local pidx = obj.obj_find_own_prop(p, key)
+											if pidx >= 0 then
+												local pe = &p.props[pidx as u64]
+												if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+													found_val = pe.val
+												else
+													can_cache = false
+												end
+												break
+											end
 										end
 										p = p.proto
 									end
-									if can_cache and (found_pe as u64) ~= 0 then
-										_ic_insert_proto(&pr.ic_slots[ic_idx as u64], o.shape_id, vm.proto_epoch, found_pe.val)
+									if can_cache then
+										_ic_insert_proto(&pr.ic_slots[ic_idx as u64], o.shape_id, vm.proto_epoch, found_val)
 									end
 								end
 							end
@@ -7628,15 +7738,11 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			if fr.argc > start_i then cnt = fr.argc - start_i end
 			local rarr = obj.arr_new(vm, cnt)
 			if (rarr as u64) == 0 then exc_hit = true else
-				local rmark = core.gc_root_mark(vm)
-				core.gc_root_push_obj(vm, rarr)
+				local base = (fr.arg_base as u64) + (start_i as u64)
 				for i in 0 ..< (cnt as u64) do
-					if _fuel_exceeded(vm) then exc_hit = true; break end
-					local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
-					obj.obj_define_data(vm, rarr, ik, vm.stack[(fr.arg_base + start_i) as u64 + i], core.ATTR_WEC)
+					rarr.elems[i] = vm.stack[base + i]
 				end
-				core.gc_root_restore(vm, rmark)
-				if not exc_hit then _push(vm, core.val_from_obj(rarr)) end
+				_push(vm, core.val_from_obj(rarr))
 			end
 
 		// ---- Objects, Arrays, Properties, Classes, Closures, RegExp ----
