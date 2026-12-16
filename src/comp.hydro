@@ -211,6 +211,7 @@ export const BIND_EVAL:  u8 = 8
 export const BIND_FUNC:     u8 = 16
 export const BIND_CHECK:    u8 = 32
 export const BIND_INDIRECT: u8 = 64
+export const BIND_B33:      u8 = 128
 
 // ============================================================================
 // 2. Compiler Internal Structs (Dynamically Growable, No Caps)
@@ -288,6 +289,7 @@ struct CompState
 	svar_len:         u32
 	svar_cap:         u32
 	scope_depth:      u32
+	var_scope_depth:  u32
 	loop_stack_depth: u32
 	ctor_init_mode:   u32 // 0=normal, 1=base ctor, 2=derived ctor
 	can_use_locals:   u8
@@ -885,6 +887,17 @@ function _svar_has_at_depth(cs: *CompState, name: *core.JsString, depth: u32): b
 	return false
 end
 
+function _svar_find_at_depth(cs: *CompState, name: *core.JsString, depth: u32): i32
+	local i: i64 = (cs.svar_len as i64) - 1
+	while i >= 0 do
+		if cs.svars[i as u64].depth == depth and core.str_eq(cs.svars[i as u64].name, name) then
+			return cs.svars[i as u64].slot
+		end
+		i -= 1
+	end
+	return -1
+end
+
 function _can_alloc_local(cs: *CompState, name: *core.JsString, bind_flags: u8, force_env: bool): bool
 	if force_env then return false end
 	if cs.can_use_locals == 0 then return false end
@@ -1145,6 +1158,277 @@ function _hoist_vars_in_stmt(cs: *CompState, stmt_id: u32)
 	end
 end
 
+struct B33ScanCtx
+	vm:      *core.VmState
+	arena:   *par.AstArena
+	blocked: **core.JsString
+	blen:    u32
+	bcap:    u32
+	hoist:   **core.JsString
+	hlen:    u32
+	hcap:    u32
+end
+
+function _b33_push_blocked(ctx: *B33ScanCtx, name: *core.JsString)
+	if (name as u64) == 0 then return end
+	if ctx.blen >= ctx.bcap then
+		local ncap: u32 = 16
+		if ctx.bcap > 0 then ncap = ctx.bcap * 2 end
+		local np = core.raw_realloc(ctx.vm, ctx.blocked as *u8, (ctx.bcap as u64) * 8, (ncap as u64) * 8) as **core.JsString
+		if (np as u64) == 0 then return end
+		ctx.blocked = np
+		ctx.bcap = ncap
+	end
+	ctx.blocked[ctx.blen as u64] = name
+	ctx.blen += 1
+end
+
+function _b33_is_blocked(ctx: *B33ScanCtx, name: *core.JsString): bool
+	for i in 0 ..< (ctx.blen as u64) do
+		if core.str_eq(ctx.blocked[i], name) then return true end
+	end
+	return false
+end
+
+function _b33_push_hoist(ctx: *B33ScanCtx, name: *core.JsString)
+	if (name as u64) == 0 then return end
+	for i in 0 ..< (ctx.hlen as u64) do
+		if core.str_eq(ctx.hoist[i], name) then return end
+	end
+	if ctx.hlen >= ctx.hcap then
+		local ncap: u32 = 16
+		if ctx.hcap > 0 then ncap = ctx.hcap * 2 end
+		local np = core.raw_realloc(ctx.vm, ctx.hoist as *u8, (ctx.hcap as u64) * 8, (ncap as u64) * 8) as **core.JsString
+		if (np as u64) == 0 then return end
+		ctx.hoist = np
+		ctx.hcap = ncap
+	end
+	ctx.hoist[ctx.hlen as u64] = name
+	ctx.hlen += 1
+end
+
+function _b33_push_pat_blocked(ctx: *B33ScanCtx, pat_id: u32)
+	if pat_id == 0 then return end
+	local nd = par.ast_node(ctx.arena, pat_id)
+	local k = nd.kind
+	if k == par.AST_IDENT then
+		_b33_push_blocked(ctx, nd.str_val)
+	elseif k == par.AST_ASSIGN_PAT or k == par.AST_REST_ELEM then
+		_b33_push_pat_blocked(ctx, nd.a)
+	elseif k == par.AST_ARRAY_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			_b33_push_pat_blocked(ctx, par.ast_item(ctx.arena, nd.a + (i as u32)))
+		end
+	elseif k == par.AST_OBJ_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			local pid = par.ast_item(ctx.arena, nd.a + (i as u32))
+			local pnd = par.ast_node(ctx.arena, pid)
+			if pnd.kind == par.AST_REST_ELEM then
+				_b33_push_pat_blocked(ctx, pnd.a)
+			elseif pnd.kind == par.AST_PROP then
+				_b33_push_pat_blocked(ctx, pnd.b)
+			end
+		end
+	end
+end
+
+function _b33_push_list_nonfn_lexicals(ctx: *B33ScanCtx, start: u32, len: u32)
+	for i in 0 ..< (len as u64) do
+		local s = par.ast_node(ctx.arena, par.ast_item(ctx.arena, start + (i as u32)))
+		if s.kind == par.AST_VAR_DECL and s.op ~= par.DECL_VAR then
+			for j in 0 ..< (s.b as u64) do
+				local dnd = par.ast_node(ctx.arena, par.ast_item(ctx.arena, s.a + (j as u32)))
+				_b33_push_pat_blocked(ctx, dnd.a)
+			end
+		elseif s.kind == par.AST_CLASS_DECL then
+			_b33_push_blocked(ctx, s.str_val)
+		elseif s.kind == par.AST_FUNC_DECL and (s.flags & (par.FN_ASYNC | par.FN_GEN)) ~= 0 then
+			_b33_push_blocked(ctx, s.str_val)
+		end
+	end
+end
+
+function _b33_scan_stmt(ctx: *B33ScanCtx, stmt_id: u32, is_top: bool)
+	if stmt_id == 0 then return end
+	local nd = par.ast_node(ctx.arena, stmt_id)
+	local k = nd.kind
+	if k == par.AST_BLOCK or k == par.AST_PROGRAM then
+		local saved = ctx.blen
+		_b33_push_list_nonfn_lexicals(ctx, nd.a, nd.b)
+		if not is_top then
+			for i in 0 ..< (nd.b as u64) do
+				local sid = par.ast_item(ctx.arena, nd.a + (i as u32))
+				local s = par.ast_node(ctx.arena, sid)
+				if s.kind == par.AST_FUNC_DECL and (s.flags & (par.FN_ASYNC | par.FN_GEN)) == 0 and (s.str_val as u64) ~= 0 then
+					if not _b33_is_blocked(ctx, s.str_val) then
+						s.flags |= par.FN_ANNEX_B33
+						_b33_push_hoist(ctx, s.str_val)
+					end
+				end
+			end
+			for i in 0 ..< (nd.b as u64) do
+				local s = par.ast_node(ctx.arena, par.ast_item(ctx.arena, nd.a + (i as u32)))
+				if s.kind == par.AST_FUNC_DECL and (s.flags & (par.FN_ASYNC | par.FN_GEN)) == 0 then
+					_b33_push_blocked(ctx, s.str_val)
+				end
+			end
+		end
+		for i in 0 ..< (nd.b as u64) do
+			local sid = par.ast_item(ctx.arena, nd.a + (i as u32))
+			local s = par.ast_node(ctx.arena, sid)
+			if s.kind ~= par.AST_FUNC_DECL then
+				_b33_scan_stmt(ctx, sid, false)
+			end
+		end
+		ctx.blen = saved
+	elseif k == par.AST_SWITCH then
+		local saved = ctx.blen
+		for i in 0 ..< (nd.c as u64) do
+			local cnd = par.ast_node(ctx.arena, par.ast_item(ctx.arena, nd.b + (i as u32)))
+			_b33_push_list_nonfn_lexicals(ctx, cnd.b, cnd.c)
+		end
+		for i in 0 ..< (nd.c as u64) do
+			local cnd = par.ast_node(ctx.arena, par.ast_item(ctx.arena, nd.b + (i as u32)))
+			for j in 0 ..< (cnd.c as u64) do
+				local sid = par.ast_item(ctx.arena, cnd.b + (j as u32))
+				local s = par.ast_node(ctx.arena, sid)
+				if s.kind == par.AST_FUNC_DECL and (s.flags & (par.FN_ASYNC | par.FN_GEN)) == 0 and (s.str_val as u64) ~= 0 then
+					if not _b33_is_blocked(ctx, s.str_val) then
+						s.flags |= par.FN_ANNEX_B33
+						_b33_push_hoist(ctx, s.str_val)
+					end
+				end
+			end
+		end
+		for i in 0 ..< (nd.c as u64) do
+			local cnd = par.ast_node(ctx.arena, par.ast_item(ctx.arena, nd.b + (i as u32)))
+			for j in 0 ..< (cnd.c as u64) do
+				local s = par.ast_node(ctx.arena, par.ast_item(ctx.arena, cnd.b + (j as u32)))
+				if s.kind == par.AST_FUNC_DECL and (s.flags & (par.FN_ASYNC | par.FN_GEN)) == 0 then
+					_b33_push_blocked(ctx, s.str_val)
+				end
+			end
+		end
+		for i in 0 ..< (nd.c as u64) do
+			local cnd = par.ast_node(ctx.arena, par.ast_item(ctx.arena, nd.b + (i as u32)))
+			for j in 0 ..< (cnd.c as u64) do
+				local sid = par.ast_item(ctx.arena, cnd.b + (j as u32))
+				local s = par.ast_node(ctx.arena, sid)
+				if s.kind ~= par.AST_FUNC_DECL then
+					_b33_scan_stmt(ctx, sid, false)
+				end
+			end
+		end
+		ctx.blen = saved
+	elseif k == par.AST_IF then
+		if nd.b ~= 0 then
+			local bnd = par.ast_node(ctx.arena, nd.b)
+			if bnd.kind == par.AST_FUNC_DECL and (bnd.flags & (par.FN_ASYNC | par.FN_GEN)) == 0 and (bnd.str_val as u64) ~= 0 then
+				if not _b33_is_blocked(ctx, bnd.str_val) then
+					bnd.flags |= par.FN_ANNEX_B33
+					_b33_push_hoist(ctx, bnd.str_val)
+				end
+			else
+				_b33_scan_stmt(ctx, nd.b, false)
+			end
+		end
+		if nd.c ~= 0 then
+			local cnd = par.ast_node(ctx.arena, nd.c)
+			if cnd.kind == par.AST_FUNC_DECL and (cnd.flags & (par.FN_ASYNC | par.FN_GEN)) == 0 and (cnd.str_val as u64) ~= 0 then
+				if not _b33_is_blocked(ctx, cnd.str_val) then
+					cnd.flags |= par.FN_ANNEX_B33
+					_b33_push_hoist(ctx, cnd.str_val)
+				end
+			else
+				_b33_scan_stmt(ctx, nd.c, false)
+			end
+		end
+	elseif k == par.AST_FOR then
+		local saved = ctx.blen
+		if nd.a ~= 0 then
+			local ind = par.ast_node(ctx.arena, nd.a)
+			if ind.kind == par.AST_VAR_DECL and ind.op ~= par.DECL_VAR then
+				for j in 0 ..< (ind.b as u64) do
+					local dnd = par.ast_node(ctx.arena, par.ast_item(ctx.arena, ind.a + (j as u32)))
+					_b33_push_pat_blocked(ctx, dnd.a)
+				end
+			end
+		end
+		_b33_scan_stmt(ctx, nd.d, false)
+		ctx.blen = saved
+	elseif k == par.AST_FOR_IN or k == par.AST_FOR_OF then
+		local saved = ctx.blen
+		if nd.a ~= 0 then
+			local ind = par.ast_node(ctx.arena, nd.a)
+			if ind.kind == par.AST_VAR_DECL and ind.op ~= par.DECL_VAR then
+				local dnd = par.ast_node(ctx.arena, par.ast_item(ctx.arena, ind.a))
+				_b33_push_pat_blocked(ctx, dnd.a)
+			end
+		end
+		_b33_scan_stmt(ctx, nd.c, false)
+		ctx.blen = saved
+	elseif k == par.AST_TRY then
+		_b33_scan_stmt(ctx, nd.a, false)
+		local saved = ctx.blen
+		if nd.b ~= 0 and par.ast_node(ctx.arena, nd.b).kind ~= par.AST_IDENT then
+			_b33_push_pat_blocked(ctx, nd.b)
+		end
+		_b33_scan_stmt(ctx, nd.c, false)
+		ctx.blen = saved
+		_b33_scan_stmt(ctx, nd.d, false)
+	elseif k == par.AST_WHILE then
+		_b33_scan_stmt(ctx, nd.b, false)
+	elseif k == par.AST_DO_WHILE then
+		_b33_scan_stmt(ctx, nd.a, false)
+	elseif k == par.AST_WITH then
+		_b33_scan_stmt(ctx, nd.b, false)
+	elseif k == par.AST_LABELED then
+		_b33_scan_stmt(ctx, nd.a, false)
+	end
+end
+
+function _b33_scan_and_hoist(cs: *CompState, body_id: u32, param_start: u32, param_len: u32)
+	if cs.strict ~= 0 or cs.is_module ~= 0 then return end
+	local ctx: B33ScanCtx
+	ctx.vm = cs.vm
+	ctx.arena = cs.arena
+	ctx.blocked = 0 as **core.JsString
+	ctx.blen = 0
+	ctx.bcap = 0
+	ctx.hoist = 0 as **core.JsString
+	ctx.hlen = 0
+	ctx.hcap = 0
+	for i in 0 ..< (param_len as u64) do
+		_b33_push_pat_blocked(&ctx, par.ast_item(cs.arena, param_start + (i as u32)))
+	end
+	_b33_scan_stmt(&ctx, body_id, true)
+	local bf: u8 = BIND_VAR | BIND_B33
+	if cs.is_eval ~= 0 and cs.strict == 0 then bf |= BIND_EVAL end
+	for i in 0 ..< (ctx.hlen as u64) do
+		local fname = ctx.hoist[i]
+		if cs.is_script == 0 and core.str_eq_ascii(fname, "arguments", 9) then
+			continue
+		end
+		if _svar_has_at_depth(cs, fname, cs.var_scope_depth) then
+			continue
+		end
+		if _can_alloc_local(cs, fname, bf, false) then
+			local sl = cs.proto.local_count as i32
+			cs.proto.local_count += 1
+			_svar_push(cs, fname, 0, sl)
+		else
+			cs.proto.flags |= core.PROTO_NEEDS_ENV
+			local kc = _add_str_const(cs, fname)
+			_emit_u8(cs, OP_BIND_VAR)
+			_emit_u32(cs, kc)
+			_emit_u8(cs, bf)
+			_svar_push(cs, fname, 0, -1)
+		end
+	end
+	core.raw_free(cs.vm, ctx.blocked as *u8)
+	core.raw_free(cs.vm, ctx.hoist as *u8)
+end
+
 function _pat_has_arguments(arena: *par.AstArena, pat_id: u32): bool
 	if pat_id == 0 then return false end
 	local nd = par.ast_node(arena, pat_id)
@@ -1380,7 +1664,7 @@ function _hoist_block_lexicals(cs: *CompState, list_start: u32, list_len: u32, i
 			local fslot: i32 = -1
 			local kc: u32 = 0
 			if _can_alloc_local(cs, nd.str_val, bf, false) then
-				if is_top and _svar_has_at_depth(cs, nd.str_val, 0) then
+				if _svar_has_at_depth(cs, nd.str_val, cs.scope_depth) then
 					local ex_sl, _ex_c = _svar_find(cs, nd.str_val)
 					fslot = ex_sl
 				else
@@ -1614,6 +1898,13 @@ function _compile_pat_assign(cs: *CompState, pat_id: u32, is_init: bool)
 				_emit_u8(cs, OP_POP)
 			end
 		end
+		return
+	end
+	if k == par.AST_CALL then
+		_emit_u8(cs, OP_POP)
+		_compile_expr(cs, pat_id)
+		_emit_u8(cs, OP_POP)
+		_emit_u8(cs, OP_THROW_SUPER_DEL)
 		return
 	end
 	if k == par.AST_ASSIGN_PAT then
@@ -2212,12 +2503,14 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 			if has_param_exprs then
 				fproto.flags |= core.PROTO_NEEDS_ENV
 				_emit_u8(&sub, OP_PUSH_ENV)
-				_emit_u32(&sub, 0)
+				_emit_u32(&sub, 0x40000000)
 				sub.env_depth += 1
 				sub.scope_depth += 1
+				sub.var_scope_depth = sub.scope_depth
 			end
 			_hoist_vars_in_stmt(&sub, nd.c)
 			_hoist_block_lexicals(&sub, body.a, body.b, true)
+			_b33_scan_and_hoist(&sub, nd.c, nd.a, nd.b)
 			local fn_uk = _stmts_using_kind(cs.arena, body.a, body.b)
 			local fn_dslot: u32 = 0
 			local fn_try_s: u32 = 0
@@ -3574,6 +3867,11 @@ function _compile_expr(cs: *CompState, id: u32)
 					_emit_u8(cs, OP_POP)                    // old!
 				end
 			end
+		elseif arg.kind == par.AST_CALL then
+			_compile_expr(cs, nd.a)
+			_emit_u8(cs, OP_POP)
+			_emit_u8(cs, OP_THROW_SUPER_DEL)
+			_emit_u8(cs, OP_UNDEF)
 		end
 	elseif k == par.AST_BINARY then
 		if nd.op == lex.TOK_PLUS or nd.op == lex.TOK_MINUS then
@@ -3723,6 +4021,11 @@ function _compile_expr(cs: *CompState, id: u32)
 					local kc = _add_str_const(cs, lhs.str_val)
 					_emit_set_prop(cs, kc, cs.strict as u8)
 				end
+			elseif lhs.kind == par.AST_CALL then
+				_compile_expr(cs, nd.a)
+				_emit_u8(cs, OP_POP)
+				_emit_u8(cs, OP_THROW_SUPER_DEL)
+				_emit_u8(cs, OP_UNDEF)
 			else
 				// Destructuring assignment: returns rhs value!
 				_compile_expr(cs, nd.b)
@@ -3731,7 +4034,12 @@ function _compile_expr(cs: *CompState, id: u32)
 			end
 		elseif op == lex.TOK_AND_ASSIGN or op == lex.TOK_OR_ASSIGN or op == lex.TOK_NULLISH_ASSIGN then
 			// Short-circuit logical assignment (ES2021)
-			if lhs.kind == par.AST_IDENT then
+			if lhs.kind == par.AST_CALL then
+				_compile_expr(cs, nd.a)
+				_emit_u8(cs, OP_POP)
+				_emit_u8(cs, OP_THROW_SUPER_DEL)
+				_emit_u8(cs, OP_UNDEF)
+			elseif lhs.kind == par.AST_IDENT then
 				local sl, ic = _svar_find(cs, lhs.str_val)
 				if sl >= 0 then
 					_emit_get_local(cs, sl as u32)
@@ -3841,7 +4149,12 @@ function _compile_expr(cs: *CompState, id: u32)
 			end
 		else
 			// Compound assignment (+=, -=, *=, etc.)
-			if lhs.kind == par.AST_IDENT then
+			if lhs.kind == par.AST_CALL then
+				_compile_expr(cs, nd.a)
+				_emit_u8(cs, OP_POP)
+				_emit_u8(cs, OP_THROW_SUPER_DEL)
+				_emit_u8(cs, OP_UNDEF)
+			elseif lhs.kind == par.AST_IDENT then
 				local sl, ic = _svar_find(cs, lhs.str_val)
 				if sl >= 0 then
 					_emit_get_local(cs, sl as u32)
@@ -3972,6 +4285,57 @@ function _emit_pop_envs(cs: *CompState, count: u32)
 	end
 end
 
+function _compile_if_branch(cs: *CompState, branch_id: u32)
+	if branch_id == 0 then return end
+	local bnd = par.ast_node(cs.arena, branch_id)
+	if bnd.kind == par.AST_FUNC_DECL and (bnd.str_val as u64) ~= 0 then
+		// Annex B.3.4: FunctionDeclaration in IfStatement clause behaves as `{ function f() {} }`
+		cs.scope_depth += 1
+		local need_env = not _can_alloc_local(cs, bnd.str_val, 0, false)
+		if need_env then
+			cs.proto.flags |= core.PROTO_NEEDS_ENV
+			_emit_u8(cs, OP_PUSH_ENV)
+			_emit_u32(cs, 0)
+			cs.env_depth += 1
+		end
+		local fslot: i32 = -1
+		local kc: u32 = 0
+		if not need_env then
+			fslot = cs.proto.local_count as i32
+			cs.proto.local_count += 1
+			_svar_push(cs, bnd.str_val, 0, fslot)
+		else
+			kc = _add_str_const(cs, bnd.str_val)
+			_emit_u8(cs, OP_BIND_VAR)
+			_emit_u32(cs, kc)
+			_emit_u8(cs, 0)
+			_svar_push(cs, bnd.str_val, 0, -1)
+		end
+		local fproto = _compile_func_node(cs, branch_id)
+		if (fproto as u64) ~= 0 then
+			local pc = _add_const(cs, core.TAG_INTERNAL | ((fproto as u64) & core.PTR_MASK))
+			_emit_u8(cs, OP_CLOSURE)
+			_emit_u32(cs, pc)
+			if fslot >= 0 then
+				_emit_u8(cs, OP_INIT_LOCAL)
+				_emit_u32(cs, fslot as u32)
+			else
+				_emit_u8(cs, OP_INIT_VAR)
+				_emit_u32(cs, kc)
+			end
+		end
+		_compile_stmt(cs, branch_id)
+		_svar_pop_scope(cs)
+		cs.scope_depth -= 1
+		if need_env then
+			cs.env_depth -= 1
+			_emit_u8(cs, OP_POP_ENV)
+		end
+		return
+	end
+	_compile_stmt(cs, branch_id)
+end
+
 function _compile_stmt(cs: *CompState, id: u32)
 	if id == 0 then return end
 	local nd = par.ast_node(cs.arena, id)
@@ -4010,6 +4374,28 @@ function _compile_stmt(cs: *CompState, id: u32)
 		return
 	elseif k == par.AST_FUNC_DECL then
 		// Already hoisted and initialized in _hoist_block_lexicals!
+		// Annex B.3.3: copy block-local binding's current value to outer var binding!
+		if (nd.flags & par.FN_ANNEX_B33) ~= 0 and (nd.str_val as u64) ~= 0 then
+			local isl, _ = _svar_find(cs, nd.str_val)
+			if isl >= 0 then
+				_emit_get_local(cs, isl as u32)
+			else
+				local kc = _add_str_const(cs, nd.str_val)
+				_emit_get_var_env(cs, kc)
+			end
+			local osl = _svar_find_at_depth(cs, nd.str_val, cs.var_scope_depth)
+			if osl >= 0 then
+				_emit_u8(cs, OP_SET_LOCAL)
+				_emit_u32(cs, osl as u32)
+				_emit_u8(cs, OP_POP)
+			else
+				local kc = _add_str_const(cs, nd.str_val)
+				_emit_u8(cs, OP_SET_VAR)
+				_emit_u32(cs, kc)
+				_emit_u8(cs, 2)
+				_emit_u8(cs, OP_POP)
+			end
+		end
 		return
 	elseif k == par.AST_CLASS_DECL then
 		_compile_class_expr(cs, id)
@@ -4130,11 +4516,11 @@ function _compile_stmt(cs: *CompState, id: u32)
 			_emit_u8(cs, OP_SET_COMPLETION)
 		end
 		local jf = _emit_cond_jmp_false(cs, nd.a)
-		_compile_stmt(cs, nd.b)
+		_compile_if_branch(cs, nd.b)
 		if nd.c ~= 0 then
 			local je = _emit_jmp(cs, OP_JMP)
 			_patch_jmp_here(cs, jf)
-			_compile_stmt(cs, nd.c)
+			_compile_if_branch(cs, nd.c)
 			_patch_jmp_here(cs, je)
 		else
 			_patch_jmp_here(cs, jf)
@@ -4322,6 +4708,14 @@ function _compile_stmt(cs: *CompState, id: u32)
 			local h_bf: u8 = BIND_TDZ
 			if head_lhs.op == par.DECL_CONST or head_lhs.op == par.DECL_USING or head_lhs.op == par.DECL_AWAIT_USING then h_ic = 1; h_bf = BIND_TDZ | BIND_CONST end
 			_hoist_pat_vars(cs, hdnd.a, h_bf, h_ic, true)
+		end
+		// Annex B.3.6: for (var x = init in obj) evaluates init and assigns to x BEFORE RHS!
+		if k == par.AST_FOR_IN and head_lhs.kind == par.AST_VAR_DECL and head_lhs.op == par.DECL_VAR then
+			local hdnd = par.ast_node(cs.arena, par.ast_item(cs.arena, head_lhs.a))
+			if hdnd.b ~= 0 then
+				_compile_expr(cs, hdnd.b)
+				_compile_pat_assign(cs, hdnd.a, false)
+			end
 		end
 		_compile_expr(cs, nd.b)
 		if head_is_lex then
@@ -4583,8 +4977,12 @@ function _compile_stmt(cs: *CompState, id: u32)
 			catch_pc = cs.proto.code_len
 			if has_fin then cs.try_depth += 1 end
 			cs.proto.flags |= core.PROTO_NEEDS_ENV
+			local catch_push_flags: u32 = 0
+			if nd.b ~= 0 and par.ast_node(cs.arena, nd.b).kind == par.AST_IDENT then
+				catch_push_flags = 0x80000000
+			end
 			_emit_u8(cs, OP_PUSH_ENV)
-			_emit_u32(cs, 0)
+			_emit_u32(cs, catch_push_flags)
 			cs.env_depth += 1
 			cs.scope_depth += 1
 			if nd.b ~= 0 then
@@ -5460,6 +5858,7 @@ function _compile_program(vm: *core.VmState, src: *const u8, len: u64, strict_an
 	_emit_top_decl_checks(&cs, root_id)
 	_hoist_vars_in_stmt(&cs, root_id)
 	_hoist_block_lexicals(&cs, root.a, root.b, true)
+	_b33_scan_and_hoist(&cs, root_id, 0, 0)
 	if is_module ~= 0 and (md as u64) ~= 0 then
 		_emit_u8(&cs, OP_GEN_INIT_DONE)
 	end

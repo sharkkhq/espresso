@@ -108,6 +108,7 @@ export const NAT_SHADOW_REALM_CTOR:   u32 = 96
 export const NAT_SHADOW_REALM_EVAL:   u32 = 97
 export const NAT_SHADOW_REALM_IMPORT: u32 = 98
 export const NAT_ERR_SUPPRESSED_CTOR: u32 = 99
+export const NAT_T262_IS_HTMLDDA:     u32 = 999
 
 region text
 
@@ -2297,6 +2298,12 @@ export function install_test262(vm: *core.VmState)
 		_add_method(vm, t262, "detachArrayBuffer", NAT_T262_DETACH_AB, 1)
 		_add_method(vm, t262, "gc", NAT_T262_GC, 0)
 		_add_method(vm, t262, "createRealm", NAT_T262_CREATE_REALM, 0)
+		local hdda = obj.fn_new_native(vm, NAT_T262_IS_HTMLDDA, "", 0, false)
+		if (hdda as u64) ~= 0 then
+			hdda.gc.flags |= core.OBJ_FLAG_IS_HTMLDDA
+			core.gc_root_push_obj(vm, hdda)
+			obj.obj_define_cstr(vm, t262, "IsHTMLDDA", core.val_from_obj(hdda), core.ATTR_WEC)
+		end
 		obj.obj_define_cstr(vm, vm.global_obj, "$262", core.val_from_obj(t262), core.ATTR_WC)
 	end
 	core.gc_root_restore(vm, mark)

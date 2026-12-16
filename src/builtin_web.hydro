@@ -2196,6 +2196,7 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 		local ro = core.obj_alloc(vm, vm.regexp_proto, core.CLS_REGEXP, 0)
 		if (ro as u64) == 0 then return core.VAL_EXCEPTION end
 		ro.aux_ptr = nrd as *u8
+		ro.aux_val = vm.regexp_proto.aux_val
 		local cv = core.val_from_obj(ro)
 		if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end
 		obj.obj_define_cstr(vm, ro, "lastIndex", core.val_from_i32(0), core.ATTR_WRITABLE)

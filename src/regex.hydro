@@ -1021,12 +1021,18 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 				rc.pos += 1
 				return 0, (nc & 31) as u32
 			end
+			if in_class and not is_u and ((nc >= 0x30 and nc <= 0x39) or nc == 0x5F) then
+				rc.pos += 1
+				return 0, (nc & 31) as u32
+			end
 		end
 		if is_u then
 			rc.err = 1
 			return 0, 0
 		end
-		return 0, 0x63
+		// Annex B: invalid \c escape matches literal '\' followed by 'c'
+		rc.pos -= 1
+		return 0, 0x5C
 	elseif c == 0x78 then // \xHH
 		if rc.pos + 2 <= pat.len then
 			local h0 = _hex_digit(core.str_code_unit(pat, rc.pos))
@@ -1101,7 +1107,7 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 			return 0, 0
 		end
 		return 0, 0x75
-	elseif c == 0x30 then // \0
+	elseif c == 0x30 then // \0 (or Annex B LegacyOctalEscapeSequence)
 		if is_u and rc.pos < pat.len then
 			local nc = core.str_code_unit(pat, rc.pos)
 			if nc >= 0x30 and nc <= 0x39 then
@@ -1109,8 +1115,51 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 				return 0, 0
 			end
 		end
+		if not is_u then
+			local val: u32 = 0
+			local digits: u32 = 1
+			while digits < 3 and rc.pos < pat.len do
+				local nc = core.str_code_unit(pat, rc.pos)
+				if nc >= 0x30 and nc <= 0x37 then
+					local nv = val * 8 + ((nc - 0x30) as u32)
+					if nv <= 255 then
+						val = nv
+						rc.pos += 1
+						digits += 1
+					else
+						break
+					end
+				else
+					break
+				end
+			end
+			return 0, val
+		end
 		return 0, 0
+	elseif in_class and not is_u and c >= 0x31 and c <= 0x39 then
+		if c <= 0x37 then
+			local val: u32 = (c - 0x30) as u32
+			local digits: u32 = 1
+			while digits < 3 and rc.pos < pat.len do
+				local nc = core.str_code_unit(pat, rc.pos)
+				if nc >= 0x30 and nc <= 0x37 then
+					local nv = val * 8 + ((nc - 0x30) as u32)
+					if nv <= 255 then
+						val = nv
+						rc.pos += 1
+						digits += 1
+					else
+						break
+					end
+				else
+					break
+				end
+			end
+			return 0, val
+		end
+		return 0, c as u32
 	elseif not in_class and c >= 0x31 and c <= 0x39 then
+		local start_pos = rc.pos
 		local num: u32 = (c - 0x30) as u32
 		while rc.pos < pat.len do
 			local nc = core.str_code_unit(pat, rc.pos)
@@ -1123,11 +1172,36 @@ function _parse_escape_char(rc: *ReCompiler, in_class: bool): (u32, u32)
 				break
 			end
 		end
-		if is_u and num > rc.total_grps then
+		if num <= rc.total_grps then
+			return 2, num
+		end
+		if is_u then
 			rc.err = 1
 			return 0, 0
 		end
-		return 2, num
+		// Annex B: out-of-range decimal escape falls back to LegacyOctalEscapeSequence or literal 8/9
+		rc.pos = start_pos
+		if c <= 0x37 then
+			local val: u32 = (c - 0x30) as u32
+			local digits: u32 = 1
+			while digits < 3 and rc.pos < pat.len do
+				local nc = core.str_code_unit(pat, rc.pos)
+				if nc >= 0x30 and nc <= 0x37 then
+					local nv = val * 8 + ((nc - 0x30) as u32)
+					if nv <= 255 then
+						val = nv
+						rc.pos += 1
+						digits += 1
+					else
+						break
+					end
+				else
+					break
+				end
+			end
+			return 0, val
+		end
+		return 0, c as u32
 	elseif not in_class and c == 0x6B then
 		// \k<name> named backreference (or Annex B identity escape 'k' when non-/u & no named groups)
 		if is_u or rc.has_named_groups ~= 0 then
@@ -2485,12 +2559,12 @@ function _compile_alt(rc: *ReCompiler)
 					rc.pos += 1
 					is_cap = false
 					look_op = ROP_LOOKAHEAD
-					quantifiable = false
+					quantifiable = (rc.flags & (RE_FLAG_U | RE_FLAG_V)) == 0
 				elseif nc == 0x21 then // '(?!'
 					rc.pos += 1
 					is_cap = false
 					look_op = ROP_NLOOKAHEAD
-					quantifiable = false
+					quantifiable = (rc.flags & (RE_FLAG_U | RE_FLAG_V)) == 0
 				elseif nc == 0x3C then // '(?<=' / '(?<!' / '(?<name>'
 					rc.pos += 1
 					if rc.pos >= pat.len then
@@ -2968,11 +3042,9 @@ function _is_std_regex_eligible(pat: *core.JsString, flags: u32, num_groups: u32
 		if c == 0x5C then // '\'
 			if i + 1 >= n then return false end
 			local nx = pat.data[(i + 1) as u64]
-			// Reject backreferences \1..\9, \k<, JS-specific \cX, and \u > 0xFF
-			if not in_cls then
-				if nx >= 0x31 and nx <= 0x39 then return false end
-				if nx == 0x6B then return false end
-			end
+			// Reject backreferences/octal escapes \0..\9, \k<, JS-specific \cX, and \u > 0xFF
+			if nx >= 0x30 and nx <= 0x39 then return false end
+			if not in_cls and nx == 0x6B then return false end
 			if nx == 0x63 then return false end
 			if nx == 0x70 or nx == 0x50 then return false end
 			if nx == 0x75 then

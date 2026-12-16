@@ -114,6 +114,7 @@ export const FN_ASYNC:            u32 = 1
 export const FN_GEN:              u32 = 2
 export const FN_STRICT:           u32 = 4
 export const FN_EXPR_BODY:        u32 = 8
+export const FN_ANNEX_B33:        u32 = 16
 
 // AST_CLASS_MEMBER.op & flags
 export const CM_METHOD:           u32 = 0
@@ -572,6 +573,9 @@ function _expr_to_pattern(p: *Parser, id: u32): bool
 	local k = nd.kind
 
 	if k == AST_IDENT or k == AST_MEMBER or k == AST_ARRAY_PAT or k == AST_OBJ_PAT then
+		return true
+	end
+	if k == AST_CALL and p.strict == 0 and (nd.flags & CALL_OPTIONAL) == 0 then
 		return true
 	end
 	if k == AST_ASSIGN_PAT then

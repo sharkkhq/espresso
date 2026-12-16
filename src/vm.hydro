@@ -212,7 +212,7 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 				// Check collision with enclosing lexical bindings between eval's caller env and varEnv
 				local cur = env.parent
 				while (cur as u64) ~= 0 and cur ~= target do
-					if (cur.with_obj as u64) == 0 and (cur.env_kind & core.ENV_FLAG_NFE) == 0 then
+					if (cur.with_obj as u64) == 0 and (cur.env_kind & (core.ENV_FLAG_NFE | core.ENV_FLAG_CATCH_SIMPLE)) == 0 then
 						if _env_find_slot(cur, name) >= 0 then
 							obj.throw_syntax_error(vm, "Identifier has already been declared")
 							return false
@@ -261,6 +261,43 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 				end
 			end
 			return true
+		end
+	end
+
+	// Annex B.3.3 block-level function var hoisting (silently skips on collision)
+	if (flags & comp.BIND_B33) ~= 0 then
+		local target = env
+		if (env.env_kind & core.ENV_FLAG_EVAL_LEX) ~= 0 then
+			target = _find_var_env(vm, env.parent)
+			local cur = env.parent
+			while (cur as u64) ~= 0 and cur ~= target do
+				if (cur.with_obj as u64) == 0 and (cur.env_kind & (core.ENV_FLAG_NFE | core.ENV_FLAG_CATCH_SIMPLE)) == 0 then
+					if _env_find_slot(cur, name) >= 0 then
+						return true
+					end
+				end
+				cur = cur.parent
+			end
+			if (target as u64) ~= 0 and target ~= vm.global_env then
+				local tidx = _env_find_slot(target, name)
+				if tidx >= 0 then
+					if (env.env_kind & core.ENV_FLAG_EVAL_PARAM) ~= 0 then
+						return true
+					end
+					if (target.slot_flags as u64) ~= 0 and (target.slot_flags[tidx as u64] & comp.BIND_TDZ) ~= 0 then
+						return true
+					end
+					return true
+				end
+			end
+		end
+		if target == vm.global_env then
+			if _env_find_slot(vm.global_env, name) >= 0 then
+				return true
+			end
+			if not _can_declare_global_var(vm, key) then
+				return true
+			end
 		end
 	end
 
@@ -330,6 +367,62 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 	end
 	bind_env.slot_count += 1
 	core.gc_root_restore(vm, mark)
+	return true
+end
+
+function _env_set_b33(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, val: u64): bool
+	local target = _find_var_env(vm, env)
+	local eval_env = 0 as *core.JsEnv
+	local cur = env
+	while (cur as u64) ~= 0 and cur ~= target do
+		if (cur.env_kind & core.ENV_FLAG_EVAL_LEX) ~= 0 then
+			eval_env = cur
+			break
+		end
+		cur = cur.parent
+	end
+	if (eval_env as u64) ~= 0 then
+		local c = eval_env.parent
+		while (c as u64) ~= 0 and c ~= target do
+			if (c.with_obj as u64) == 0 and (c.env_kind & (core.ENV_FLAG_NFE | core.ENV_FLAG_CATCH_SIMPLE)) == 0 then
+				if _env_find_slot(c, name) >= 0 then
+					return true
+				end
+			end
+			c = c.parent
+		end
+	end
+	if target == vm.global_env then
+		if _env_find_slot(vm.global_env, name) >= 0 then
+			return true
+		end
+		local key = core.val_from_str(name)
+		if not _can_declare_global_var(vm, key) then
+			return true
+		end
+		local _ok = obj.obj_set(vm, vm.global_obj, key, val, core.val_from_obj(vm.global_obj), false)
+		return _ok
+	end
+	if (eval_env as u64) ~= 0 and (eval_env.env_kind & core.ENV_FLAG_EVAL_PARAM) ~= 0 then
+		if _env_find_slot(target, name) >= 0 then
+			return true
+		end
+	end
+	local idx = _env_find_slot(target, name)
+	if idx >= 0 then
+		if (target.slot_flags as u64) ~= 0 and (target.slot_flags[idx as u64] & comp.BIND_TDZ) ~= 0 then
+			return true
+		end
+		target.slots[idx as u64] = val
+		return true
+	end
+	if (target.parent as u64) ~= 0 and (target.parent.env_kind & core.ENV_FLAG_FUNC) ~= 0 then
+		local pidx = _env_find_slot(target.parent, name)
+		if pidx >= 0 then
+			target.parent.slots[pidx as u64] = val
+			return true
+		end
+	end
 	return true
 end
 
@@ -782,6 +875,8 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		return bcore.dispatch_builtin_core(vm, nid, this_val, argv, argc, is_ctor)
 	elseif nid == bcore.NAT_T262_CREATE_REALM then
 		return _t262_create_realm(vm)
+	elseif nid == bcore.NAT_T262_IS_HTMLDDA then
+		return core.VAL_NULL
 	elseif nid == bcore.NAT_SHADOW_REALM_CTOR then
 		return _sr_ctor(vm, is_ctor)
 	elseif nid == bcore.NAT_SHADOW_REALM_EVAL then
@@ -6430,8 +6525,12 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 		// ---- Environments & Variables ----
 		elseif op == comp.OP_PUSH_ENV then
 			local sc = _read_u32(code, fr.pc); fr.pc += 4
-			local ne = core.env_alloc(vm, fr.env, sc)
+			local is_simple_catch = (sc & 0x80000000) ~= 0
+			local is_func_body = (sc & 0x40000000) ~= 0
+			local ne = core.env_alloc(vm, fr.env, sc & 0x3FFFFFFF)
 			if (ne as u64) == 0 then exc_hit = true else
+				if is_simple_catch then ne.env_kind |= core.ENV_FLAG_CATCH_SIMPLE end
+				if is_func_body then ne.env_kind |= core.ENV_FLAG_FUNC end
 				local cfr = &vm.frames[(vm.frame_top - 1) as u64]
 				cfr.env = ne
 				cfr.env_depth += 1
@@ -6479,10 +6578,14 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 		elseif op == comp.OP_SET_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
-			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
+			local st_byte = code[fr.pc as u64]; fr.pc += 1
 			local name = core.val_as_str(pr.consts[nc as u64])
 			local val = _peek(vm)
-			if not _env_set(vm, fr.env, name, val, st) then exc_hit = true end
+			if st_byte == 2 then
+				if not _env_set_b33(vm, fr.env, name, val) then exc_hit = true end
+			else
+				if not _env_set(vm, fr.env, name, val, st_byte ~= 0) then exc_hit = true end
+			end
 		elseif op == comp.OP_DEL_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
@@ -6680,6 +6783,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					exc_hit = true
 				else
 					ro.aux_ptr = rdata as *u8
+					ro.aux_val = vm.regexp_proto.aux_val
 					core.gc_root_push_obj(vm, ro)
 					obj.obj_define_cstr(vm, ro, "lastIndex", core.val_from_i32(0), core.ATTR_WRITABLE)
 					core.gc_root_restore(vm, rmark)

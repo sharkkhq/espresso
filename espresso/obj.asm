@@ -22201,6 +22201,25 @@ val_to_boolean:
             goto .ret
             end
         // @loc obj.hydro:3740
+            a0 := r_s0
+            invoke core.val_is_obj
+            t0 := r0
+            if t0 ~= 0 then
+        // @loc obj.hydro:3741
+            a0 := r_s0
+            invoke core.val_as_obj
+            t0 := r0
+            t0 = mem16[t0 + 10]
+            t1 = 2048
+            t0 &= t1
+            if t0 ~= 0 then
+        // @loc obj.hydro:3742
+            t0 = 0
+            r0 := t0
+            goto .ret
+            end
+            end
+        // @loc obj.hydro:3745
             t0 = 1
             r0 := t0
         .ret:
@@ -22208,18 +22227,18 @@ val_to_boolean:
         ret
     end
 
-// @hydro-local ordinary_to_primitive vm *core.VmState obj.hydro 3743 1 0 0 8 7
-// @hydro-local ordinary_to_primitive obj *core.JsObject obj.hydro 3743 1 3 0 8 7
-// @hydro-local ordinary_to_primitive hint u32 obj.hydro 3743 0 0 0 4 3
-// @hydro-local ordinary_to_primitive v u64 obj.hydro 3744 1 2 0 8 6
-// @hydro-local ordinary_to_primitive mark u32 obj.hydro 3745 1 1 0 4 6
-// @hydro-local ordinary_to_primitive first_m const*u8 obj.hydro 3747 0 0 8 8 2
-// @hydro-local ordinary_to_primitive second_m const*u8 obj.hydro 3748 0 0 16 8 2
-// @hydro-local ordinary_to_primitive m1 u64 obj.hydro 3754 1 4 0 8 6
-// @hydro-local ordinary_to_primitive r1 u64 obj.hydro 3760 0 0 24 8 2
-// @hydro-local ordinary_to_primitive m2 u64 obj.hydro 3771 0 0 32 8 2
-// @hydro-local ordinary_to_primitive r2 u64 obj.hydro 3777 0 0 40 8 2
-// @loc obj.hydro:3743
+// @hydro-local ordinary_to_primitive vm *core.VmState obj.hydro 3748 1 0 0 8 7
+// @hydro-local ordinary_to_primitive obj *core.JsObject obj.hydro 3748 1 3 0 8 7
+// @hydro-local ordinary_to_primitive hint u32 obj.hydro 3748 0 0 0 4 3
+// @hydro-local ordinary_to_primitive v u64 obj.hydro 3749 1 2 0 8 6
+// @hydro-local ordinary_to_primitive mark u32 obj.hydro 3750 1 1 0 4 6
+// @hydro-local ordinary_to_primitive first_m const*u8 obj.hydro 3752 0 0 8 8 2
+// @hydro-local ordinary_to_primitive second_m const*u8 obj.hydro 3753 0 0 16 8 2
+// @hydro-local ordinary_to_primitive m1 u64 obj.hydro 3759 1 4 0 8 6
+// @hydro-local ordinary_to_primitive r1 u64 obj.hydro 3765 0 0 24 8 2
+// @hydro-local ordinary_to_primitive m2 u64 obj.hydro 3776 0 0 32 8 2
+// @hydro-local ordinary_to_primitive r2 u64 obj.hydro 3782 0 0 40 8 2
+// @loc obj.hydro:3748
 align 4
 ordinary_to_primitive:
     do
@@ -22233,38 +22252,38 @@ ordinary_to_primitive:
             t0 := a2
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
-        // @loc obj.hydro:3744
+        // @loc obj.hydro:3749
             a0 := r_s3
             invoke core.val_from_obj
             t0 := r0
             r_s2 := t0
-        // @loc obj.hydro:3745
+        // @loc obj.hydro:3750
             a0 := r_s0
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
             r_s1 := t0
-        // @loc obj.hydro:3746
+        // @loc obj.hydro:3751
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_push
-        // @loc obj.hydro:3747
-            addr.near @t0, _hstr_18129
+        // @loc obj.hydro:3752
+            addr.near @t0, _hstr_18150
             mem64[stack + frame.l5] = t0
-        // @loc obj.hydro:3748
-            addr.near @t0, _hstr_18133
+        // @loc obj.hydro:3753
+            addr.near @t0, _hstr_18154
             mem64[stack + frame.l6] = t0
-        // @loc obj.hydro:3749
+        // @loc obj.hydro:3754
             t0 = mem64[stack + frame.l2]
             if t0 == 2 then
-        // @loc obj.hydro:3750
-            addr.near @t0, _hstr_18140
+        // @loc obj.hydro:3755
+            addr.near @t0, _hstr_18161
             mem64[stack + frame.l5] = t0
-        // @loc obj.hydro:3751
-            addr.near @t0, _hstr_18143
+        // @loc obj.hydro:3756
+            addr.near @t0, _hstr_18164
             mem64[stack + frame.l6] = t0
             end
-        // @loc obj.hydro:3754
+        // @loc obj.hydro:3759
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -22285,24 +22304,24 @@ ordinary_to_primitive:
             invoke obj_get
             t0 := r0
             r_s4 := t0
-        // @loc obj.hydro:3755
+        // @loc obj.hydro:3760
             movi @t0, 18444773748872577030
             if r_s4 == t0 then
-        // @loc obj.hydro:3756
+        // @loc obj.hydro:3761
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:3757
+        // @loc obj.hydro:3762
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:3759
+        // @loc obj.hydro:3764
             a0 := r_s4
             invoke val_is_callable
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3760
+        // @loc obj.hydro:3765
             a0 := r_s0
             a1 := r_s4
             a2 := r_s2
@@ -22319,37 +22338,37 @@ ordinary_to_primitive:
             invoke core.vm_call
             t0 := r0
             mem64[stack + frame.l8] = t0
-        // @loc obj.hydro:3761
+        // @loc obj.hydro:3766
             t0 = mem64[stack + frame.l8]
             movi @t1, 18444773748872577030
             if t0 == t1 then
-        // @loc obj.hydro:3762
+        // @loc obj.hydro:3767
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:3763
+        // @loc obj.hydro:3768
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:3765
+        // @loc obj.hydro:3770
             a0 = mem64[stack + frame.l8]
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
                 goto .L540
             end
-        // @loc obj.hydro:3766
+        // @loc obj.hydro:3771
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:3767
+        // @loc obj.hydro:3772
             t0 = mem64[stack + frame.l8]
             r0 := t0
             goto .ret
             .L540:
             end
-        // @loc obj.hydro:3771
+        // @loc obj.hydro:3776
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -22370,25 +22389,25 @@ ordinary_to_primitive:
             invoke obj_get
             t0 := r0
             mem64[stack + frame.l9] = t0
-        // @loc obj.hydro:3772
+        // @loc obj.hydro:3777
             t0 = mem64[stack + frame.l9]
             movi @t1, 18444773748872577030
             if t0 == t1 then
-        // @loc obj.hydro:3773
+        // @loc obj.hydro:3778
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:3774
+        // @loc obj.hydro:3779
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:3776
+        // @loc obj.hydro:3781
             a0 = mem64[stack + frame.l9]
             invoke val_is_callable
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3777
+        // @loc obj.hydro:3782
             a0 := r_s0
             a1 = mem64[stack + frame.l9]
             a2 := r_s2
@@ -22405,43 +22424,43 @@ ordinary_to_primitive:
             invoke core.vm_call
             t0 := r0
             mem64[stack + frame.l10] = t0
-        // @loc obj.hydro:3778
+        // @loc obj.hydro:3783
             t0 = mem64[stack + frame.l10]
             movi @t1, 18444773748872577030
             if t0 == t1 then
-        // @loc obj.hydro:3779
+        // @loc obj.hydro:3784
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:3780
+        // @loc obj.hydro:3785
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:3782
+        // @loc obj.hydro:3787
             a0 = mem64[stack + frame.l10]
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
                 goto .L541
             end
-        // @loc obj.hydro:3783
-            a0 := r_s0
-            a1 := r_s1
-            invoke core.gc_root_restore
-        // @loc obj.hydro:3784
-            t0 = mem64[stack + frame.l10]
-            r0 := t0
-            goto .ret
-            .L541:
-            end
         // @loc obj.hydro:3788
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
         // @loc obj.hydro:3789
+            t0 = mem64[stack + frame.l10]
+            r0 := t0
+            goto .ret
+            .L541:
+            end
+        // @loc obj.hydro:3793
             a0 := r_s0
-            addr.near @t0, _hstr_18306
+            a1 := r_s1
+            invoke core.gc_root_restore
+        // @loc obj.hydro:3794
+            a0 := r_s0
+            addr.near @t0, _hstr_18327
             a1 := t0
             invoke throw_type_error
         .ret:
@@ -22449,19 +22468,19 @@ ordinary_to_primitive:
         ret
     end
 
-// @hydro-local val_to_primitive vm *core.VmState obj.hydro 3792 1 0 0 8 7
-// @hydro-local val_to_primitive v u64 obj.hydro 3792 1 1 0 8 7
-// @hydro-local val_to_primitive hint u32 obj.hydro 3792 1 4 0 4 7
-// @hydro-local val_to_primitive obj *core.JsObject obj.hydro 3796 0 0 0 8 2
-// @hydro-local val_to_primitive mark u32 obj.hydro 3797 1 3 0 4 6
-// @hydro-local val_to_primitive sym_tp u64 obj.hydro 3801 0 0 8 8 2
-// @hydro-local val_to_primitive exotic u64 obj.hydro 3802 1 2 0 8 6
-// @hydro-local val_to_primitive hstr const*u8 obj.hydro 3813 0 0 16 8 2
-// @hydro-local val_to_primitive harg u64 obj.hydro 3817 0 0 24 8 2
-// @hydro-local val_to_primitive res u64 obj.hydro 3818 0 0 32 8 2
-// @hydro-local val_to_primitive eff_hint u32 obj.hydro 3830 0 0 40 4 2
-// @hydro-local val_to_primitive res u64 obj.hydro 3834 0 0 48 8 2
-// @loc obj.hydro:3792
+// @hydro-local val_to_primitive vm *core.VmState obj.hydro 3797 1 0 0 8 7
+// @hydro-local val_to_primitive v u64 obj.hydro 3797 1 1 0 8 7
+// @hydro-local val_to_primitive hint u32 obj.hydro 3797 1 4 0 4 7
+// @hydro-local val_to_primitive obj *core.JsObject obj.hydro 3801 0 0 0 8 2
+// @hydro-local val_to_primitive mark u32 obj.hydro 3802 1 3 0 4 6
+// @hydro-local val_to_primitive sym_tp u64 obj.hydro 3806 0 0 8 8 2
+// @hydro-local val_to_primitive exotic u64 obj.hydro 3807 1 2 0 8 6
+// @hydro-local val_to_primitive hstr const*u8 obj.hydro 3818 0 0 16 8 2
+// @hydro-local val_to_primitive harg u64 obj.hydro 3822 0 0 24 8 2
+// @hydro-local val_to_primitive res u64 obj.hydro 3823 0 0 32 8 2
+// @hydro-local val_to_primitive eff_hint u32 obj.hydro 3835 0 0 40 4 2
+// @hydro-local val_to_primitive res u64 obj.hydro 3839 0 0 48 8 2
+// @loc obj.hydro:3797
 align 4
 val_to_primitive:
     do
@@ -22474,34 +22493,34 @@ val_to_primitive:
             r_s1 := a1
             r_s4 := a2
             r_s4:32 := r_s4:32
-        // @loc obj.hydro:3793
+        // @loc obj.hydro:3798
             a0 := r_s1
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
                 goto .L542
             end
-        // @loc obj.hydro:3794
+        // @loc obj.hydro:3799
             t0 := r_s1
             r0 := t0
             goto .ret
             .L542:
-        // @loc obj.hydro:3796
+        // @loc obj.hydro:3801
             a0 := r_s1
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l3] = t0
-        // @loc obj.hydro:3797
+        // @loc obj.hydro:3802
             a0 := r_s0
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
             r_s3 := t0
-        // @loc obj.hydro:3798
+        // @loc obj.hydro:3803
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_push
-        // @loc obj.hydro:3801
+        // @loc obj.hydro:3806
             t0 = mem64[r_s0 + 160]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -22513,7 +22532,7 @@ val_to_primitive:
             invoke core.val_from_sym
             t0 := r0
             mem64[stack + frame.l5] = t0
-        // @loc obj.hydro:3802
+        // @loc obj.hydro:3807
             a0 := r_s0
             a1 = mem64[stack + frame.l3]
             a2 = mem64[stack + frame.l5]
@@ -22521,19 +22540,19 @@ val_to_primitive:
             invoke obj_get
             t0 := r0
             r_s2 := t0
-        // @loc obj.hydro:3803
+        // @loc obj.hydro:3808
             movi @t0, 18444773748872577030
             if r_s2 == t0 then
-        // @loc obj.hydro:3804
+        // @loc obj.hydro:3809
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:3805
+        // @loc obj.hydro:3810
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:3807
+        // @loc obj.hydro:3812
             movi @t0, 18444773748872577024
             if r_s2 == t0 then
                 goto .L543
@@ -22542,43 +22561,43 @@ val_to_primitive:
             if r_s2 == t0 then
                 goto .L543
             end
-        // @loc obj.hydro:3808
+        // @loc obj.hydro:3813
             a0 := r_s2
             invoke val_is_callable
             t0 := r0
             if t0 ~= 0 then
                 goto .L544
             end
-        // @loc obj.hydro:3809
+        // @loc obj.hydro:3814
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:3810
+        // @loc obj.hydro:3815
             a0 := r_s0
-            addr.near @t0, _hstr_18401
+            addr.near @t0, _hstr_18422
             a1 := t0
             invoke throw_type_error
             goto .ret
             .L544:
-        // @loc obj.hydro:3812
+        // @loc obj.hydro:3817
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_push
-        // @loc obj.hydro:3813
-            addr.near @t0, _hstr_18413
+        // @loc obj.hydro:3818
+            addr.near @t0, _hstr_18434
             mem64[stack + frame.l7] = t0
-        // @loc obj.hydro:3814
+        // @loc obj.hydro:3819
             if r_s4 == 1 then
-            addr.near @t0, _hstr_18420
+            addr.near @t0, _hstr_18441
             mem64[stack + frame.l7] = t0
             else
-        // @loc obj.hydro:3815
+        // @loc obj.hydro:3820
             if r_s4 == 2 then
-            addr.near @t0, _hstr_18427
+            addr.near @t0, _hstr_18448
             mem64[stack + frame.l7] = t0
             end
             end
-        // @loc obj.hydro:3817
+        // @loc obj.hydro:3822
             a0 := r_s0
             a1 = mem64[stack + frame.l7]
             invoke core.str_intern_cstr
@@ -22587,7 +22606,7 @@ val_to_primitive:
             invoke core.val_from_str
             t0 := r0
             mem64[stack + frame.l8] = t0
-        // @loc obj.hydro:3818
+        // @loc obj.hydro:3823
             a0 := r_s0
             a1 := r_s2
             a2 := r_s1
@@ -22604,58 +22623,58 @@ val_to_primitive:
             invoke core.vm_call
             t0 := r0
             mem64[stack + frame.l9] = t0
-        // @loc obj.hydro:3819
+        // @loc obj.hydro:3824
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:3820
+        // @loc obj.hydro:3825
             t0 = mem64[stack + frame.l9]
             movi @t1, 18444773748872577030
             if t0 == t1 then
-        // @loc obj.hydro:3821
+        // @loc obj.hydro:3826
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:3823
+        // @loc obj.hydro:3828
             a0 = mem64[stack + frame.l9]
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3824
+        // @loc obj.hydro:3829
             a0 := r_s0
-            addr.near @t0, _hstr_18472
+            addr.near @t0, _hstr_18493
             a1 := t0
             invoke throw_type_error
             goto .ret
             end
-        // @loc obj.hydro:3826
+        // @loc obj.hydro:3831
             t0 = mem64[stack + frame.l9]
             r0 := t0
             goto .ret
             .L543:
-        // @loc obj.hydro:3830
+        // @loc obj.hydro:3835
             t0 := r_s4
             mem64[stack + frame.l10] = t0
-        // @loc obj.hydro:3831
+        // @loc obj.hydro:3836
             t0 = mem64[stack + frame.l10]
             if t0 == 0 then
-        // @loc obj.hydro:3832
+        // @loc obj.hydro:3837
             t0 = 1
             mem64[stack + frame.l10] = t0
             end
-        // @loc obj.hydro:3834
+        // @loc obj.hydro:3839
             a0 := r_s0
             a1 = mem64[stack + frame.l3]
             a2 = mem64[stack + frame.l10]
             invoke ordinary_to_primitive
             t0 := r0
             mem64[stack + frame.l11] = t0
-        // @loc obj.hydro:3835
+        // @loc obj.hydro:3840
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:3836
+        // @loc obj.hydro:3841
             t0 = mem64[stack + frame.l11]
             r0 := t0
         .ret:
@@ -22663,12 +22682,12 @@ val_to_primitive:
         ret
     end
 
-// @hydro-local val_to_number_bits vm *core.VmState obj.hydro 3839 1 1 0 8 7
-// @hydro-local val_to_number_bits v u64 obj.hydro 3839 1 0 0 8 7
-// @hydro-local val_to_number_bits prim u64 obj.hydro 3867 1 2 0 8 6
-// @hydro-local val_to_number_bits nb u64 obj.hydro 3871 1 3 0 8 6
-// @hydro-local val_to_number_bits nok bool obj.hydro 3871 1 4 0 1 6
-// @loc obj.hydro:3839
+// @hydro-local val_to_number_bits vm *core.VmState obj.hydro 3844 1 1 0 8 7
+// @hydro-local val_to_number_bits v u64 obj.hydro 3844 1 0 0 8 7
+// @hydro-local val_to_number_bits prim u64 obj.hydro 3872 1 2 0 8 6
+// @hydro-local val_to_number_bits nb u64 obj.hydro 3876 1 3 0 8 6
+// @hydro-local val_to_number_bits nok bool obj.hydro 3876 1 4 0 1 6
+// @loc obj.hydro:3844
 align 4
 val_to_number_bits:
     do
@@ -22679,12 +22698,12 @@ val_to_number_bits:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
             r_s1 := a0
             r_s0 := a1
-        // @loc obj.hydro:3840
+        // @loc obj.hydro:3845
             a0 := r_s0
             invoke core.val_is_int32
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3841
+        // @loc obj.hydro:3846
             a0 := r_s0
             invoke core.val_as_i32
             t0 := r0
@@ -22698,12 +22717,12 @@ val_to_number_bits:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:3843
+        // @loc obj.hydro:3848
             a0 := r_s0
             invoke core.val_is_f64
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3844
+        // @loc obj.hydro:3849
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -22711,10 +22730,10 @@ val_to_number_bits:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:3846
+        // @loc obj.hydro:3851
             movi @t0, 18444773748872577024
             if r_s0 == t0 then
-        // @loc obj.hydro:3847
+        // @loc obj.hydro:3852
             movi @t0, 9221120237041090560
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -22722,7 +22741,7 @@ val_to_number_bits:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:3849
+        // @loc obj.hydro:3854
             movi @t0, 18444773748872577025
             if r_s0 == t0 then
                 goto .L546
@@ -22732,7 +22751,7 @@ val_to_number_bits:
                 goto .L545
             end
             .L546:
-        // @loc obj.hydro:3850
+        // @loc obj.hydro:3855
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -22740,10 +22759,10 @@ val_to_number_bits:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L545:
-        // @loc obj.hydro:3852
+        // @loc obj.hydro:3857
             movi @t0, 18444773748872577027
             if r_s0 == t0 then
-        // @loc obj.hydro:3853
+        // @loc obj.hydro:3858
             movi @t0, 4607182418800017408
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -22751,12 +22770,12 @@ val_to_number_bits:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:3855
+        // @loc obj.hydro:3860
             a0 := r_s0
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3856
+        // @loc obj.hydro:3861
             a0 := r_s0
             invoke core.val_as_str
             t0 := r0
@@ -22769,18 +22788,18 @@ val_to_number_bits:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:3858
+        // @loc obj.hydro:3863
             a0 := r_s0
             invoke core.val_is_sym
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3859
+        // @loc obj.hydro:3864
             a0 := r_s1
-            addr.near @t0, _hstr_18596
+            addr.near @t0, _hstr_18617
             a1 := t0
             invoke throw_type_error
             t0 := r0
-        // @loc obj.hydro:3860
+        // @loc obj.hydro:3865
             movi @t0, 9221120237041090560
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -22788,40 +22807,17 @@ val_to_number_bits:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:3862
+        // @loc obj.hydro:3867
             a0 := r_s0
             invoke core.val_is_bigint
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3863
+        // @loc obj.hydro:3868
             a0 := r_s1
-            addr.near @t0, _hstr_18611
+            addr.near @t0, _hstr_18632
             a1 := t0
             invoke throw_type_error
             t0 := r0
-        // @loc obj.hydro:3864
-            movi @t0, 9221120237041090560
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .ret
-            end
-        // @loc obj.hydro:3866
-            a0 := r_s0
-            invoke core.val_is_obj
-            t0 := r0
-            if t0 ~= 0 then
-        // @loc obj.hydro:3867
-            a0 := r_s1
-            a1 := r_s0
-            a2 = 1
-            invoke val_to_primitive
-            t0 := r0
-            r_s2 := t0
-        // @loc obj.hydro:3868
-            movi @t0, 18444773748872577030
-            if r_s2 == t0 then
         // @loc obj.hydro:3869
             movi @t0, 9221120237041090560
             mem64[stack + frame.e0] = t0
@@ -22831,12 +22827,35 @@ val_to_number_bits:
             goto .ret
             end
         // @loc obj.hydro:3871
+            a0 := r_s0
+            invoke core.val_is_obj
+            t0 := r0
+            if t0 ~= 0 then
+        // @loc obj.hydro:3872
+            a0 := r_s1
+            a1 := r_s0
+            a2 = 1
+            invoke val_to_primitive
+            t0 := r0
+            r_s2 := t0
+        // @loc obj.hydro:3873
+            movi @t0, 18444773748872577030
+            if r_s2 == t0 then
+        // @loc obj.hydro:3874
+            movi @t0, 9221120237041090560
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            end
+        // @loc obj.hydro:3876
             a0 := r_s1
             a1 := r_s2
             invoke val_to_number_bits
             r_s3 := r0
             r_s4 := r1
-        // @loc obj.hydro:3872
+        // @loc obj.hydro:3877
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -22844,7 +22863,7 @@ val_to_number_bits:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:3874
+        // @loc obj.hydro:3879
             movi @t0, 9221120237041090560
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -22855,12 +22874,12 @@ val_to_number_bits:
         ret
     end
 
-// @hydro-local val_to_numeric vm *core.VmState obj.hydro 3877 1 2 0 8 7
-// @hydro-local val_to_numeric v u64 obj.hydro 3877 1 1 0 8 7
-// @hydro-local val_to_numeric prim u64 obj.hydro 3878 1 0 0 8 6
-// @hydro-local val_to_numeric bits u64 obj.hydro 3888 1 3 0 8 6
-// @hydro-local val_to_numeric ok bool obj.hydro 3888 1 4 0 1 6
-// @loc obj.hydro:3877
+// @hydro-local val_to_numeric vm *core.VmState obj.hydro 3882 1 2 0 8 7
+// @hydro-local val_to_numeric v u64 obj.hydro 3882 1 1 0 8 7
+// @hydro-local val_to_numeric prim u64 obj.hydro 3883 1 0 0 8 6
+// @hydro-local val_to_numeric bits u64 obj.hydro 3893 1 3 0 8 6
+// @hydro-local val_to_numeric ok bool obj.hydro 3893 1 4 0 1 6
+// @loc obj.hydro:3882
 align 4
 val_to_numeric:
     do
@@ -22871,55 +22890,55 @@ val_to_numeric:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
             r_s2 := a0
             r_s1 := a1
-        // @loc obj.hydro:3878
+        // @loc obj.hydro:3883
             r_s0 := r_s1
-        // @loc obj.hydro:3879
+        // @loc obj.hydro:3884
             a0 := r_s1
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3880
+        // @loc obj.hydro:3885
             a0 := r_s2
             a1 := r_s1
             a2 = 1
             invoke val_to_primitive
             t0 := r0
             r_s0 := t0
-        // @loc obj.hydro:3881
+        // @loc obj.hydro:3886
             movi @t0, 18444773748872577030
             if r_s0 == t0 then
-        // @loc obj.hydro:3882
+        // @loc obj.hydro:3887
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             end
             end
-        // @loc obj.hydro:3885
+        // @loc obj.hydro:3890
             a0 := r_s0
             invoke core.val_is_bigint
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3886
+        // @loc obj.hydro:3891
             t0 := r_s0
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:3888
+        // @loc obj.hydro:3893
             a0 := r_s2
             a1 := r_s0
             invoke val_to_number_bits
             r_s3 := r0
             r_s4 := r1
-        // @loc obj.hydro:3889
+        // @loc obj.hydro:3894
             if r_s4 ~= 0 then
                 goto .L547
             end
-        // @loc obj.hydro:3890
+        // @loc obj.hydro:3895
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             .L547:
-        // @loc obj.hydro:3892
+        // @loc obj.hydro:3897
             a0 := r_s3
             invoke core.val_from_number_bits
         .ret:
@@ -22927,13 +22946,13 @@ val_to_numeric:
         ret
     end
 
-// @hydro-local f64_to_uint32 bits u64 obj.hydro 3896 1 3 0 8 7
-// @hydro-local f64_to_uint32 c u64 obj.hydro 3897 1 0 0 8 6
-// @hydro-local f64_to_uint32 tr u64 obj.hydro 3901 1 2 0 8 6
-// @hydro-local f64_to_uint32 abs_tr u64 obj.hydro 3903 1 4 0 8 6
-// @hydro-local f64_to_uint32 iv i64 obj.hydro 3905 0 0 0 8 2
-// @hydro-local f64_to_uint32 rem u64 obj.hydro 3909 1 1 0 8 6
-// @loc obj.hydro:3896
+// @hydro-local f64_to_uint32 bits u64 obj.hydro 3901 1 3 0 8 7
+// @hydro-local f64_to_uint32 c u64 obj.hydro 3902 1 0 0 8 6
+// @hydro-local f64_to_uint32 tr u64 obj.hydro 3906 1 2 0 8 6
+// @hydro-local f64_to_uint32 abs_tr u64 obj.hydro 3908 1 4 0 8 6
+// @hydro-local f64_to_uint32 iv i64 obj.hydro 3910 0 0 0 8 2
+// @hydro-local f64_to_uint32 rem u64 obj.hydro 3914 1 1 0 8 6
+// @loc obj.hydro:3901
 align 4
 f64_to_uint32:
     do
@@ -22943,12 +22962,12 @@ f64_to_uint32:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64), align 16
             r_s3 := a0
-        // @loc obj.hydro:3897
+        // @loc obj.hydro:3902
             a0 := r_s3
             invoke core.val_from_f64_bits
             t0 := r0
             r_s0 := t0
-        // @loc obj.hydro:3898
+        // @loc obj.hydro:3903
             movi @t0, 9221120237041090560
             if r_s0 == t0 then
                 goto .L549
@@ -22968,58 +22987,58 @@ f64_to_uint32:
                 goto .L548
             end
             .L549:
-        // @loc obj.hydro:3899
+        // @loc obj.hydro:3904
             t0 = 0
             r0 := t0
             goto .ret
             .L548:
-        // @loc obj.hydro:3901
+        // @loc obj.hydro:3906
             a0 := r_s0
             invoke rt.f64_trunc
             t0 := r0
             r_s2 := t0
-        // @loc obj.hydro:3903
+        // @loc obj.hydro:3908
             t0 := r_s2
             movi @t1, 9223372036854775807
             t0 &= t1
             r_s4 := t0
-        // @loc obj.hydro:3904
+        // @loc obj.hydro:3909
             a0 := r_s4
             movi @a1, 4845873199050653696
             invoke rt.f64_cmp_lt
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3905
+        // @loc obj.hydro:3910
             a0 := r_s2
             invoke rt.f64_to_i64
             t0 := r0
             mem64[stack + frame.l4] = t0
-        // @loc obj.hydro:3906
+        // @loc obj.hydro:3911
             t0 = mem64[stack + frame.l4]
             t0:32 := t0:32
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:3909
+        // @loc obj.hydro:3914
             a0 := r_s2
             movi @a1, 4751297606875873280
             invoke rt.f64_fmod
             t0 := r0
             r_s1 := t0
-        // @loc obj.hydro:3910
+        // @loc obj.hydro:3915
             a0 := r_s1
             a1 = 0
             invoke rt.f64_cmp_lt
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3911
+        // @loc obj.hydro:3916
             a0 := r_s1
             movi @a1, 4751297606875873280
             invoke rt.f64_add
             t0 := r0
             r_s1 := t0
             end
-        // @loc obj.hydro:3913
+        // @loc obj.hydro:3918
             a0 := r_s1
             invoke rt.f64_to_u64
             t0 := r0
@@ -23030,11 +23049,11 @@ f64_to_uint32:
         ret
     end
 
-// @hydro-local val_to_uint32 vm *core.VmState obj.hydro 3916 1 1 0 8 7
-// @hydro-local val_to_uint32 v u64 obj.hydro 3916 1 0 0 8 7
-// @hydro-local val_to_uint32 bits u64 obj.hydro 3920 1 2 0 8 6
-// @hydro-local val_to_uint32 ok bool obj.hydro 3920 1 3 0 1 6
-// @loc obj.hydro:3916
+// @hydro-local val_to_uint32 vm *core.VmState obj.hydro 3921 1 1 0 8 7
+// @hydro-local val_to_uint32 v u64 obj.hydro 3921 1 0 0 8 7
+// @hydro-local val_to_uint32 bits u64 obj.hydro 3925 1 2 0 8 6
+// @hydro-local val_to_uint32 ok bool obj.hydro 3925 1 3 0 1 6
+// @loc obj.hydro:3921
 align 4
 val_to_uint32:
     do
@@ -23045,12 +23064,12 @@ val_to_uint32:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s1 := a0
             r_s0 := a1
-        // @loc obj.hydro:3917
+        // @loc obj.hydro:3922
             a0 := r_s0
             invoke core.val_is_int32
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3918
+        // @loc obj.hydro:3923
             a0 := r_s0
             invoke core.val_as_i32
             t0 := r0
@@ -23062,17 +23081,17 @@ val_to_uint32:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:3920
+        // @loc obj.hydro:3925
             a0 := r_s1
             a1 := r_s0
             invoke val_to_number_bits
             r_s2 := r0
             r_s3 := r1
-        // @loc obj.hydro:3921
+        // @loc obj.hydro:3926
             if r_s3 ~= 0 then
                 goto .L550
             end
-        // @loc obj.hydro:3922
+        // @loc obj.hydro:3927
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -23080,7 +23099,7 @@ val_to_uint32:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L550:
-        // @loc obj.hydro:3924
+        // @loc obj.hydro:3929
             a0 := r_s2
             invoke f64_to_uint32
             t0 := r0
@@ -23094,11 +23113,11 @@ val_to_uint32:
         ret
     end
 
-// @hydro-local val_to_int32 vm *core.VmState obj.hydro 3927 1 0 0 8 7
-// @hydro-local val_to_int32 v u64 obj.hydro 3927 1 1 0 8 7
-// @hydro-local val_to_int32 u u32 obj.hydro 3928 1 2 0 4 6
-// @hydro-local val_to_int32 ok bool obj.hydro 3928 1 3 0 1 6
-// @loc obj.hydro:3927
+// @hydro-local val_to_int32 vm *core.VmState obj.hydro 3932 1 0 0 8 7
+// @hydro-local val_to_int32 v u64 obj.hydro 3932 1 1 0 8 7
+// @hydro-local val_to_int32 u u32 obj.hydro 3933 1 2 0 4 6
+// @hydro-local val_to_int32 ok bool obj.hydro 3933 1 3 0 1 6
+// @loc obj.hydro:3932
 align 4
 val_to_int32:
     do
@@ -23109,7 +23128,7 @@ val_to_int32:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc obj.hydro:3928
+        // @loc obj.hydro:3933
             a0 := r_s0
             a1 := r_s1
             invoke val_to_uint32
@@ -23117,7 +23136,7 @@ val_to_int32:
             t0:32 := t0:32
             r_s2 := t0
             r_s3 := r1
-        // @loc obj.hydro:3929
+        // @loc obj.hydro:3934
             t0 := r_s2
             t0 = sext32(t0)
             mem64[stack + frame.e0] = t0
@@ -23129,10 +23148,10 @@ val_to_int32:
         ret
     end
 
-// @hydro-local val_to_string vm *core.VmState obj.hydro 3932 1 1 0 8 7
-// @hydro-local val_to_string v u64 obj.hydro 3932 1 0 0 8 7
-// @hydro-local val_to_string prim u64 obj.hydro 3959 1 2 0 8 6
-// @loc obj.hydro:3932
+// @hydro-local val_to_string vm *core.VmState obj.hydro 3937 1 1 0 8 7
+// @hydro-local val_to_string v u64 obj.hydro 3937 1 0 0 8 7
+// @hydro-local val_to_string prim u64 obj.hydro 3964 1 2 0 8 6
+// @loc obj.hydro:3937
 align 4
 val_to_string:
     do
@@ -23143,73 +23162,73 @@ val_to_string:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64), align 16
             r_s1 := a0
             r_s0 := a1
-        // @loc obj.hydro:3933
+        // @loc obj.hydro:3938
             a0 := r_s0
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3934
+        // @loc obj.hydro:3939
             a0 := r_s0
             invoke core.val_as_str
             goto .ret
             end
-        // @loc obj.hydro:3936
+        // @loc obj.hydro:3941
             movi @t0, 18444773748872577024
             if r_s0 == t0 then
-        // @loc obj.hydro:3937
+        // @loc obj.hydro:3942
             a0 := r_s1
-            addr.near @t0, _hstr_18894
+            addr.near @t0, _hstr_18915
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
-        // @loc obj.hydro:3939
+        // @loc obj.hydro:3944
             movi @t0, 18444773748872577025
             if r_s0 == t0 then
-        // @loc obj.hydro:3940
+        // @loc obj.hydro:3945
             a0 := r_s1
-            addr.near @t0, _hstr_18906
+            addr.near @t0, _hstr_18927
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
-        // @loc obj.hydro:3942
+        // @loc obj.hydro:3947
             movi @t0, 18444773748872577027
             if r_s0 == t0 then
-        // @loc obj.hydro:3943
+        // @loc obj.hydro:3948
             a0 := r_s1
-            addr.near @t0, _hstr_18918
+            addr.near @t0, _hstr_18939
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
-        // @loc obj.hydro:3945
+        // @loc obj.hydro:3950
             movi @t0, 18444773748872577026
             if r_s0 == t0 then
-        // @loc obj.hydro:3946
+        // @loc obj.hydro:3951
             a0 := r_s1
-            addr.near @t0, _hstr_18930
+            addr.near @t0, _hstr_18951
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
-        // @loc obj.hydro:3948
+        // @loc obj.hydro:3953
             a0 := r_s0
             invoke core.val_is_number
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3949
+        // @loc obj.hydro:3954
             a0 := r_s1
             a1 := r_s0
             invoke jstr.num_val_to_str
             goto .ret
             end
-        // @loc obj.hydro:3951
+        // @loc obj.hydro:3956
             a0 := r_s0
             invoke core.val_is_bigint
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3952
+        // @loc obj.hydro:3957
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             a0 := r_s0
@@ -23222,51 +23241,51 @@ val_to_string:
             invoke bi.bigint_to_string
             goto .ret
             end
-        // @loc obj.hydro:3954
+        // @loc obj.hydro:3959
             a0 := r_s0
             invoke core.val_is_sym
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3955
+        // @loc obj.hydro:3960
             a0 := r_s1
-            addr.near @t0, _hstr_18969
+            addr.near @t0, _hstr_18990
             a1 := t0
             invoke throw_type_error
             t0 := r0
-        // @loc obj.hydro:3956
-            t0 = 0
-            r0 := t0
-            goto .ret
-            end
-        // @loc obj.hydro:3958
-            a0 := r_s0
-            invoke core.val_is_obj
-            t0 := r0
-            if t0 ~= 0 then
-        // @loc obj.hydro:3959
-            a0 := r_s1
-            a1 := r_s0
-            a2 = 2
-            invoke val_to_primitive
-            t0 := r0
-            r_s2 := t0
-        // @loc obj.hydro:3960
-            movi @t0, 18444773748872577030
-            if r_s2 == t0 then
         // @loc obj.hydro:3961
             t0 = 0
             r0 := t0
             goto .ret
             end
         // @loc obj.hydro:3963
+            a0 := r_s0
+            invoke core.val_is_obj
+            t0 := r0
+            if t0 ~= 0 then
+        // @loc obj.hydro:3964
+            a0 := r_s1
+            a1 := r_s0
+            a2 = 2
+            invoke val_to_primitive
+            t0 := r0
+            r_s2 := t0
+        // @loc obj.hydro:3965
+            movi @t0, 18444773748872577030
+            if r_s2 == t0 then
+        // @loc obj.hydro:3966
+            t0 = 0
+            r0 := t0
+            goto .ret
+            end
+        // @loc obj.hydro:3968
             a0 := r_s1
             a1 := r_s2
             invoke val_to_string
             goto .ret
             end
-        // @loc obj.hydro:3965
+        // @loc obj.hydro:3970
             a0 := r_s1
-            addr.near @t0, _hstr_19011
+            addr.near @t0, _hstr_19032
             a1 := t0
             invoke core.str_intern_cstr
         .ret:
@@ -23274,11 +23293,11 @@ val_to_string:
         ret
     end
 
-// @hydro-local val_to_prop_key vm *core.VmState obj.hydro 3968 1 2 0 8 7
-// @hydro-local val_to_prop_key v u64 obj.hydro 3968 1 0 0 8 7
-// @hydro-local val_to_prop_key prim u64 obj.hydro 3975 1 1 0 8 6
-// @hydro-local val_to_prop_key s *core.JsString obj.hydro 3985 1 3 0 8 6
-// @loc obj.hydro:3968
+// @hydro-local val_to_prop_key vm *core.VmState obj.hydro 3973 1 2 0 8 7
+// @hydro-local val_to_prop_key v u64 obj.hydro 3973 1 0 0 8 7
+// @hydro-local val_to_prop_key prim u64 obj.hydro 3980 1 1 0 8 6
+// @hydro-local val_to_prop_key s *core.JsString obj.hydro 3990 1 3 0 8 6
+// @loc obj.hydro:3973
 align 4
 val_to_prop_key:
     do
@@ -23289,22 +23308,22 @@ val_to_prop_key:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s2 := a0
             r_s0 := a1
-        // @loc obj.hydro:3969
+        // @loc obj.hydro:3974
             a0 := r_s0
             invoke core.val_is_sym
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3970
+        // @loc obj.hydro:3975
             t0 := r_s0
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:3972
+        // @loc obj.hydro:3977
             a0 := r_s0
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3973
+        // @loc obj.hydro:3978
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             a0 := r_s0
@@ -23318,54 +23337,54 @@ val_to_prop_key:
             invoke core.val_from_str
             goto .ret
             end
-        // @loc obj.hydro:3975
+        // @loc obj.hydro:3980
             r_s1 := r_s0
-        // @loc obj.hydro:3976
+        // @loc obj.hydro:3981
             a0 := r_s0
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3977
+        // @loc obj.hydro:3982
             a0 := r_s2
             a1 := r_s0
             a2 = 2
             invoke val_to_primitive
             t0 := r0
             r_s1 := t0
-        // @loc obj.hydro:3978
+        // @loc obj.hydro:3983
             movi @t0, 18444773748872577030
             if r_s1 == t0 then
-        // @loc obj.hydro:3979
+        // @loc obj.hydro:3984
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:3981
+        // @loc obj.hydro:3986
             a0 := r_s1
             invoke core.val_is_sym
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3982
+        // @loc obj.hydro:3987
             t0 := r_s1
             r0 := t0
             goto .ret
             end
             end
-        // @loc obj.hydro:3985
+        // @loc obj.hydro:3990
             a0 := r_s2
             a1 := r_s1
             invoke val_to_string
             t0 := r0
             r_s3 := t0
-        // @loc obj.hydro:3986
+        // @loc obj.hydro:3991
             t0 := r_s3
             if t0 == 0 then
-        // @loc obj.hydro:3987
+        // @loc obj.hydro:3992
             movi @t0, 18444773748872577030
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:3989
+        // @loc obj.hydro:3994
             a0 := r_s2
             a1 := r_s3
             invoke core.str_intern
@@ -23377,11 +23396,11 @@ val_to_prop_key:
         ret
     end
 
-// @hydro-local val_to_object vm *core.VmState obj.hydro 3992 1 0 0 8 7
-// @hydro-local val_to_object v u64 obj.hydro 3992 1 1 0 8 7
-// @hydro-local val_to_object mark u32 obj.hydro 4000 1 3 0 4 6
-// @hydro-local val_to_object o *core.JsObject obj.hydro 4002 1 2 0 8 6
-// @loc obj.hydro:3992
+// @hydro-local val_to_object vm *core.VmState obj.hydro 3997 1 0 0 8 7
+// @hydro-local val_to_object v u64 obj.hydro 3997 1 1 0 8 7
+// @hydro-local val_to_object mark u32 obj.hydro 4005 1 3 0 4 6
+// @hydro-local val_to_object o *core.JsObject obj.hydro 4007 1 2 0 8 6
+// @loc obj.hydro:3997
 align 4
 val_to_object:
     do
@@ -23392,17 +23411,17 @@ val_to_object:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc obj.hydro:3993
+        // @loc obj.hydro:3998
             a0 := r_s1
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:3994
+        // @loc obj.hydro:3999
             a0 := r_s1
             invoke core.val_as_obj
             goto .ret
             end
-        // @loc obj.hydro:3996
+        // @loc obj.hydro:4001
             movi @t0, 18444773748872577024
             if r_s1 == t0 then
                 goto .L552
@@ -23412,36 +23431,36 @@ val_to_object:
                 goto .L551
             end
             .L552:
-        // @loc obj.hydro:3997
+        // @loc obj.hydro:4002
             a0 := r_s0
-            addr.near @t0, _hstr_19139
+            addr.near @t0, _hstr_19160
             a1 := t0
             invoke throw_type_error
             t0 := r0
-        // @loc obj.hydro:3998
+        // @loc obj.hydro:4003
             t0 = 0
             r0 := t0
             goto .ret
             .L551:
-        // @loc obj.hydro:4000
+        // @loc obj.hydro:4005
             a0 := r_s0
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
             r_s3 := t0
-        // @loc obj.hydro:4001
+        // @loc obj.hydro:4006
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_push
-        // @loc obj.hydro:4002
+        // @loc obj.hydro:4007
             t0 = 0
             r_s2 := t0
-        // @loc obj.hydro:4003
+        // @loc obj.hydro:4008
             a0 := r_s1
             invoke core.val_is_bool
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:4004
+        // @loc obj.hydro:4009
             a0 := r_s0
             t0 = mem64[r_s0 + 304]
             a1 := t0
@@ -23451,12 +23470,12 @@ val_to_object:
             t0 := r0
             r_s2 := t0
             else
-        // @loc obj.hydro:4005
+        // @loc obj.hydro:4010
             a0 := r_s1
             invoke core.val_is_number
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:4006
+        // @loc obj.hydro:4011
             a0 := r_s0
             t0 = mem64[r_s0 + 296]
             a1 := t0
@@ -23466,12 +23485,12 @@ val_to_object:
             t0 := r0
             r_s2 := t0
             else
-        // @loc obj.hydro:4007
+        // @loc obj.hydro:4012
             a0 := r_s1
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:4008
+        // @loc obj.hydro:4013
             a0 := r_s0
             t0 = mem64[r_s0 + 288]
             a1 := t0
@@ -23481,12 +23500,12 @@ val_to_object:
             t0 := r0
             r_s2 := t0
             else
-        // @loc obj.hydro:4009
+        // @loc obj.hydro:4014
             a0 := r_s1
             invoke core.val_is_sym
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:4010
+        // @loc obj.hydro:4015
             a0 := r_s0
             t0 = mem64[r_s0 + 312]
             a1 := t0
@@ -23496,12 +23515,12 @@ val_to_object:
             t0 := r0
             r_s2 := t0
             else
-        // @loc obj.hydro:4011
+        // @loc obj.hydro:4016
             a0 := r_s1
             invoke core.val_is_bigint
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:4012
+        // @loc obj.hydro:4017
             a0 := r_s0
             t0 = mem64[r_s0 + 320]
             a1 := t0
@@ -23515,18 +23534,18 @@ val_to_object:
             end
             end
             end
-        // @loc obj.hydro:4014
+        // @loc obj.hydro:4019
             t0 := r_s2
             if t0 ~= 0 then
-        // @loc obj.hydro:4015
+        // @loc obj.hydro:4020
             t0 := r_s1
             mem64[r_s2 + 56] = t0
             end
-        // @loc obj.hydro:4017
+        // @loc obj.hydro:4022
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4018
+        // @loc obj.hydro:4023
             t0 := r_s2
             r0 := t0
         .ret:
@@ -23534,14 +23553,14 @@ val_to_object:
         ret
     end
 
-// @hydro-local val_get_prop vm *core.VmState obj.hydro 4022 1 1 0 8 7
-// @hydro-local val_get_prop base u64 obj.hydro 4022 1 0 0 8 7
-// @hydro-local val_get_prop key u64 obj.hydro 4022 1 3 0 8 7
-// @hydro-local val_get_prop bs *core.JsString obj.hydro 4030 1 4 0 8 6
-// @hydro-local val_get_prop ks *core.JsString obj.hydro 4031 0 0 0 8 2
-// @hydro-local val_get_prop sidx u32 obj.hydro 4035 0 0 8 4 2
-// @hydro-local val_get_prop proto *core.JsObject obj.hydro 4040 1 2 0 8 6
-// @loc obj.hydro:4022
+// @hydro-local val_get_prop vm *core.VmState obj.hydro 4027 1 1 0 8 7
+// @hydro-local val_get_prop base u64 obj.hydro 4027 1 0 0 8 7
+// @hydro-local val_get_prop key u64 obj.hydro 4027 1 3 0 8 7
+// @hydro-local val_get_prop bs *core.JsString obj.hydro 4035 1 4 0 8 6
+// @hydro-local val_get_prop ks *core.JsString obj.hydro 4036 0 0 0 8 2
+// @hydro-local val_get_prop sidx u32 obj.hydro 4040 0 0 8 4 2
+// @hydro-local val_get_prop proto *core.JsObject obj.hydro 4045 1 2 0 8 6
+// @loc obj.hydro:4027
 align 4
 val_get_prop:
     do
@@ -23553,12 +23572,12 @@ val_get_prop:
             r_s1 := a0
             r_s0 := a1
             r_s3 := a2
-        // @loc obj.hydro:4023
+        // @loc obj.hydro:4028
             a0 := r_s0
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:4024
+        // @loc obj.hydro:4029
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             a0 := r_s0
@@ -23575,7 +23594,7 @@ val_get_prop:
             invoke obj_get
             goto .ret
             end
-        // @loc obj.hydro:4026
+        // @loc obj.hydro:4031
             movi @t0, 18444773748872577024
             if r_s0 == t0 then
                 goto .L554
@@ -23585,14 +23604,14 @@ val_get_prop:
                 goto .L553
             end
             .L554:
-        // @loc obj.hydro:4027
+        // @loc obj.hydro:4032
             a0 := r_s1
-            addr.near @t0, _hstr_19309
+            addr.near @t0, _hstr_19330
             a1 := t0
             invoke throw_type_error
             goto .ret
             .L553:
-        // @loc obj.hydro:4029
+        // @loc obj.hydro:4034
             a0 := r_s0
             invoke core.val_is_str
             t0 := r0
@@ -23605,38 +23624,38 @@ val_get_prop:
             if t0 == 0 then
                 goto .L555
             end
-        // @loc obj.hydro:4030
+        // @loc obj.hydro:4035
             a0 := r_s0
             invoke core.val_as_str
             t0 := r0
             r_s4 := t0
-        // @loc obj.hydro:4031
+        // @loc obj.hydro:4036
             a0 := r_s3
             invoke core.val_as_str
             t0 := r0
             mem64[stack + frame.l4] = t0
-        // @loc obj.hydro:4032
+        // @loc obj.hydro:4037
             a0 = mem64[stack + frame.l4]
-            addr.near @t0, _hstr_19336
+            addr.near @t0, _hstr_19357
             a1 := t0
             a2 = 6
             invoke core.str_eq_ascii
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:4033
+        // @loc obj.hydro:4038
             t0 = mem32[r_s4 + 16]
             t0 = sext32(t0)
             a0 := t0
             invoke core.val_from_i32
             goto .ret
             end
-        // @loc obj.hydro:4035
+        // @loc obj.hydro:4040
             a0 = mem64[stack + frame.l4]
             invoke jstr.str_to_array_index
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
-        // @loc obj.hydro:4036
+        // @loc obj.hydro:4041
             t0 = mem64[stack + frame.l5]
             movi @t1, 4294967295
             if t0 == t1 then
@@ -23650,7 +23669,7 @@ val_get_prop:
             if t0 >=u t1 then
                 goto .L556
             end
-        // @loc obj.hydro:4037
+        // @loc obj.hydro:4042
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             a0 := r_s4
@@ -23667,10 +23686,10 @@ val_get_prop:
             goto .ret
             .L556:
             .L555:
-        // @loc obj.hydro:4040
+        // @loc obj.hydro:4045
             t0 = mem64[r_s1 + 264]
             r_s2 := t0
-        // @loc obj.hydro:4041
+        // @loc obj.hydro:4046
             a0 := r_s0
             invoke core.val_is_str
             t0 := r0
@@ -23678,7 +23697,7 @@ val_get_prop:
             t0 = mem64[r_s1 + 288]
             r_s2 := t0
             else
-        // @loc obj.hydro:4042
+        // @loc obj.hydro:4047
             a0 := r_s0
             invoke core.val_is_number
             t0 := r0
@@ -23686,7 +23705,7 @@ val_get_prop:
             t0 = mem64[r_s1 + 296]
             r_s2 := t0
             else
-        // @loc obj.hydro:4043
+        // @loc obj.hydro:4048
             a0 := r_s0
             invoke core.val_is_bool
             t0 := r0
@@ -23694,7 +23713,7 @@ val_get_prop:
             t0 = mem64[r_s1 + 304]
             r_s2 := t0
             else
-        // @loc obj.hydro:4044
+        // @loc obj.hydro:4049
             a0 := r_s0
             invoke core.val_is_sym
             t0 := r0
@@ -23702,7 +23721,7 @@ val_get_prop:
             t0 = mem64[r_s1 + 312]
             r_s2 := t0
             else
-        // @loc obj.hydro:4045
+        // @loc obj.hydro:4050
             a0 := r_s0
             invoke core.val_is_bigint
             t0 := r0
@@ -23714,7 +23733,7 @@ val_get_prop:
             end
             end
             end
-        // @loc obj.hydro:4047
+        // @loc obj.hydro:4052
             a0 := r_s1
             a1 := r_s2
             a2 := r_s3
@@ -23725,11 +23744,11 @@ val_get_prop:
         ret
     end
 
-// @hydro-local val_same_value a u64 obj.hydro 4054 1 0 0 8 7
-// @hydro-local val_same_value b u64 obj.hydro 4054 1 1 0 8 7
-// @hydro-local val_same_value fa u64 obj.hydro 4059 1 2 0 8 6
-// @hydro-local val_same_value fb u64 obj.hydro 4060 1 3 0 8 6
-// @loc obj.hydro:4054
+// @hydro-local val_same_value a u64 obj.hydro 4059 1 0 0 8 7
+// @hydro-local val_same_value b u64 obj.hydro 4059 1 1 0 8 7
+// @hydro-local val_same_value fa u64 obj.hydro 4064 1 2 0 8 6
+// @hydro-local val_same_value fb u64 obj.hydro 4065 1 3 0 8 6
+// @loc obj.hydro:4059
 align 4
 val_same_value:
     do
@@ -23740,14 +23759,14 @@ val_same_value:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc obj.hydro:4055
+        // @loc obj.hydro:4060
             if r_s0 == r_s1 then
-        // @loc obj.hydro:4056
+        // @loc obj.hydro:4061
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:4058
+        // @loc obj.hydro:4063
             a0 := r_s0
             invoke core.val_is_number
             t0 := r0
@@ -23760,17 +23779,17 @@ val_same_value:
             if t0 == 0 then
                 goto .L557
             end
-        // @loc obj.hydro:4059
+        // @loc obj.hydro:4064
             a0 := r_s0
             invoke core.val_as_f64_bits
             t0 := r0
             r_s2 := t0
-        // @loc obj.hydro:4060
+        // @loc obj.hydro:4065
             a0 := r_s1
             invoke core.val_as_f64_bits
             t0 := r0
             r_s3 := t0
-        // @loc obj.hydro:4062
+        // @loc obj.hydro:4067
             t0 := r_s2
             t1 := r_s3
             if t0 == t1 then
@@ -23781,7 +23800,7 @@ val_same_value:
             r0 := t0
             goto .ret
             .L557:
-        // @loc obj.hydro:4064
+        // @loc obj.hydro:4069
             a0 := r_s0
             invoke core.val_is_str
             t0 := r0
@@ -23794,7 +23813,7 @@ val_same_value:
             if t0 == 0 then
                 goto .L558
             end
-        // @loc obj.hydro:4065
+        // @loc obj.hydro:4070
             a0 := r_s0
             invoke core.val_as_str
             t0 := r0
@@ -23807,7 +23826,7 @@ val_same_value:
             invoke core.str_eq
             goto .ret
             .L558:
-        // @loc obj.hydro:4067
+        // @loc obj.hydro:4072
             a0 := r_s0
             invoke core.val_is_bigint
             t0 := r0
@@ -23820,7 +23839,7 @@ val_same_value:
             if t0 == 0 then
                 goto .L559
             end
-        // @loc obj.hydro:4068
+        // @loc obj.hydro:4073
             a0 := r_s0
             invoke core.val_as_bigint
             t0 := r0
@@ -23833,7 +23852,7 @@ val_same_value:
             invoke bi.bigint_eq
             goto .ret
             .L559:
-        // @loc obj.hydro:4070
+        // @loc obj.hydro:4075
             t0 = 0
             r0 := t0
         .ret:
@@ -23841,11 +23860,11 @@ val_same_value:
         ret
     end
 
-// @hydro-local val_same_value_zero a u64 obj.hydro 4073 1 0 0 8 7
-// @hydro-local val_same_value_zero b u64 obj.hydro 4073 1 1 0 8 7
-// @hydro-local val_same_value_zero fa u64 obj.hydro 4078 1 2 0 8 6
-// @hydro-local val_same_value_zero fb u64 obj.hydro 4079 1 3 0 8 6
-// @loc obj.hydro:4073
+// @hydro-local val_same_value_zero a u64 obj.hydro 4078 1 0 0 8 7
+// @hydro-local val_same_value_zero b u64 obj.hydro 4078 1 1 0 8 7
+// @hydro-local val_same_value_zero fa u64 obj.hydro 4083 1 2 0 8 6
+// @hydro-local val_same_value_zero fb u64 obj.hydro 4084 1 3 0 8 6
+// @loc obj.hydro:4078
 align 4
 val_same_value_zero:
     do
@@ -23856,14 +23875,14 @@ val_same_value_zero:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc obj.hydro:4074
+        // @loc obj.hydro:4079
             if r_s0 == r_s1 then
-        // @loc obj.hydro:4075
+        // @loc obj.hydro:4080
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:4077
+        // @loc obj.hydro:4082
             a0 := r_s0
             invoke core.val_is_number
             t0 := r0
@@ -23876,17 +23895,17 @@ val_same_value_zero:
             if t0 == 0 then
                 goto .L560
             end
-        // @loc obj.hydro:4078
+        // @loc obj.hydro:4083
             a0 := r_s0
             invoke core.val_as_f64_bits
             t0 := r0
             r_s2 := t0
-        // @loc obj.hydro:4079
+        // @loc obj.hydro:4084
             a0 := r_s1
             invoke core.val_as_f64_bits
             t0 := r0
             r_s3 := t0
-        // @loc obj.hydro:4080
+        // @loc obj.hydro:4085
             movi @t0, 9221120237041090560
             if r_s2 ~= t0 then
                 goto .L561
@@ -23895,18 +23914,18 @@ val_same_value_zero:
             if r_s3 ~= t0 then
                 goto .L561
             end
-        // @loc obj.hydro:4081
+        // @loc obj.hydro:4086
             t0 = 1
             r0 := t0
             goto .ret
             .L561:
-        // @loc obj.hydro:4083
+        // @loc obj.hydro:4088
             a0 := r_s2
             a1 := r_s3
             invoke rt.f64_cmp_eq
             goto .ret
             .L560:
-        // @loc obj.hydro:4085
+        // @loc obj.hydro:4090
             a0 := r_s0
             invoke core.val_is_str
             t0 := r0
@@ -23919,7 +23938,7 @@ val_same_value_zero:
             if t0 == 0 then
                 goto .L562
             end
-        // @loc obj.hydro:4086
+        // @loc obj.hydro:4091
             a0 := r_s0
             invoke core.val_as_str
             t0 := r0
@@ -23932,7 +23951,7 @@ val_same_value_zero:
             invoke core.str_eq
             goto .ret
             .L562:
-        // @loc obj.hydro:4088
+        // @loc obj.hydro:4093
             a0 := r_s0
             invoke core.val_is_bigint
             t0 := r0
@@ -23945,7 +23964,7 @@ val_same_value_zero:
             if t0 == 0 then
                 goto .L563
             end
-        // @loc obj.hydro:4089
+        // @loc obj.hydro:4094
             a0 := r_s0
             invoke core.val_as_bigint
             t0 := r0
@@ -23958,7 +23977,7 @@ val_same_value_zero:
             invoke bi.bigint_eq
             goto .ret
             .L563:
-        // @loc obj.hydro:4091
+        // @loc obj.hydro:4096
             t0 = 0
             r0 := t0
         .ret:
@@ -23966,9 +23985,9 @@ val_same_value_zero:
         ret
     end
 
-// @hydro-local val_strict_eq a u64 obj.hydro 4094 1 0 0 8 7
-// @hydro-local val_strict_eq b u64 obj.hydro 4094 1 1 0 8 7
-// @loc obj.hydro:4094
+// @hydro-local val_strict_eq a u64 obj.hydro 4099 1 0 0 8 7
+// @hydro-local val_strict_eq b u64 obj.hydro 4099 1 1 0 8 7
+// @loc obj.hydro:4099
 align 4
 val_strict_eq:
     do
@@ -23979,7 +23998,7 @@ val_strict_eq:
         frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc obj.hydro:4095
+        // @loc obj.hydro:4100
             a0 := r_s0
             invoke core.val_is_number
             t0 := r0
@@ -23992,7 +24011,7 @@ val_strict_eq:
             if t0 == 0 then
                 goto .L564
             end
-        // @loc obj.hydro:4096
+        // @loc obj.hydro:4101
             a0 := r_s0
             invoke core.val_is_int32
             t0 := r0
@@ -24005,7 +24024,7 @@ val_strict_eq:
             if t0 == 0 then
                 goto .L565
             end
-        // @loc obj.hydro:4097
+        // @loc obj.hydro:4102
             a0 := r_s0
             invoke core.val_as_i32
             t0 := r0
@@ -24025,7 +24044,7 @@ val_strict_eq:
             r0 := t0
             goto .ret
             .L565:
-        // @loc obj.hydro:4099
+        // @loc obj.hydro:4104
             a0 := r_s0
             invoke core.val_as_f64_bits
             t0 := r0
@@ -24038,14 +24057,14 @@ val_strict_eq:
             invoke rt.f64_cmp_eq
             goto .ret
             .L564:
-        // @loc obj.hydro:4101
+        // @loc obj.hydro:4106
             if r_s0 == r_s1 then
-        // @loc obj.hydro:4102
+        // @loc obj.hydro:4107
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc obj.hydro:4104
+        // @loc obj.hydro:4109
             a0 := r_s0
             invoke core.val_is_str
             t0 := r0
@@ -24058,7 +24077,7 @@ val_strict_eq:
             if t0 == 0 then
                 goto .L566
             end
-        // @loc obj.hydro:4105
+        // @loc obj.hydro:4110
             a0 := r_s0
             invoke core.val_as_str
             t0 := r0
@@ -24071,7 +24090,7 @@ val_strict_eq:
             invoke core.str_eq
             goto .ret
             .L566:
-        // @loc obj.hydro:4107
+        // @loc obj.hydro:4112
             a0 := r_s0
             invoke core.val_is_bigint
             t0 := r0
@@ -24084,7 +24103,7 @@ val_strict_eq:
             if t0 == 0 then
                 goto .L567
             end
-        // @loc obj.hydro:4108
+        // @loc obj.hydro:4113
             a0 := r_s0
             invoke core.val_as_bigint
             t0 := r0
@@ -24097,7 +24116,7 @@ val_strict_eq:
             invoke bi.bigint_eq
             goto .ret
             .L567:
-        // @loc obj.hydro:4110
+        // @loc obj.hydro:4115
             t0 = 0
             r0 := t0
         .ret:
@@ -24105,14 +24124,14 @@ val_strict_eq:
         ret
     end
 
-// @hydro-local _bigint_eq_f64 vm *core.VmState obj.hydro 4113 1 0 0 8 7
-// @hydro-local _bigint_eq_f64 b *core.JsBigInt obj.hydro 4113 1 2 0 8 7
-// @hydro-local _bigint_eq_f64 fbits u64 obj.hydro 4113 1 4 0 8 7
-// @hydro-local _bigint_eq_f64 c u64 obj.hydro 4114 1 1 0 8 6
-// @hydro-local _bigint_eq_f64 mark u32 obj.hydro 4118 0 0 0 4 2
-// @hydro-local _bigint_eq_f64 bf *core.JsBigInt obj.hydro 4120 1 3 0 8 6
-// @hydro-local _bigint_eq_f64 ok bool obj.hydro 4120 0 0 8 1 2
-// @loc obj.hydro:4113
+// @hydro-local _bigint_eq_f64 vm *core.VmState obj.hydro 4118 1 0 0 8 7
+// @hydro-local _bigint_eq_f64 b *core.JsBigInt obj.hydro 4118 1 2 0 8 7
+// @hydro-local _bigint_eq_f64 fbits u64 obj.hydro 4118 1 4 0 8 7
+// @hydro-local _bigint_eq_f64 c u64 obj.hydro 4119 1 1 0 8 6
+// @hydro-local _bigint_eq_f64 mark u32 obj.hydro 4123 0 0 0 4 2
+// @hydro-local _bigint_eq_f64 bf *core.JsBigInt obj.hydro 4125 1 3 0 8 6
+// @hydro-local _bigint_eq_f64 ok bool obj.hydro 4125 0 0 8 1 2
+// @loc obj.hydro:4118
 align 4
 _bigint_eq_f64:
     do
@@ -24124,12 +24143,12 @@ _bigint_eq_f64:
             r_s0 := a0
             r_s2 := a1
             r_s4 := a2
-        // @loc obj.hydro:4114
+        // @loc obj.hydro:4119
             a0 := r_s4
             invoke core.val_from_f64_bits
             t0 := r0
             r_s1 := t0
-        // @loc obj.hydro:4115
+        // @loc obj.hydro:4120
             movi @t0, 9221120237041090560
             if r_s1 == t0 then
                 goto .L569
@@ -24143,18 +24162,18 @@ _bigint_eq_f64:
                 goto .L568
             end
             .L569:
-        // @loc obj.hydro:4116
+        // @loc obj.hydro:4121
             t0 = 0
             r0 := t0
             goto .ret
             .L568:
-        // @loc obj.hydro:4118
+        // @loc obj.hydro:4123
             a0 := r_s0
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l4] = t0
-        // @loc obj.hydro:4119
+        // @loc obj.hydro:4124
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             a0 := r_s2
@@ -24163,17 +24182,17 @@ _bigint_eq_f64:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke core.gc_root_push
-        // @loc obj.hydro:4120
+        // @loc obj.hydro:4125
             a0 := r_s0
             a1 := r_s1
             invoke bi.bigint_from_f64_bits
             r_s3 := r0
             mem64[stack + frame.l6] = r1
-        // @loc obj.hydro:4121
+        // @loc obj.hydro:4126
             a0 := r_s0
             a1 = mem64[stack + frame.l4]
             invoke core.gc_root_restore
-        // @loc obj.hydro:4122
+        // @loc obj.hydro:4127
             t0 = mem64[stack + frame.l6]
             if t0 == 0 then
                 goto .L571
@@ -24183,12 +24202,12 @@ _bigint_eq_f64:
                 goto .L570
             end
             .L571:
-        // @loc obj.hydro:4123
+        // @loc obj.hydro:4128
             t0 = 0
             r0 := t0
             goto .ret
             .L570:
-        // @loc obj.hydro:4125
+        // @loc obj.hydro:4130
             a0 := r_s2
             a1 := r_s3
             invoke bi.bigint_eq
@@ -24197,23 +24216,23 @@ _bigint_eq_f64:
         ret
     end
 
-// @hydro-local val_loose_eq vm *core.VmState obj.hydro 4129 1 2 0 8 7
-// @hydro-local val_loose_eq a_in u64 obj.hydro 4129 0 0 0 8 3
-// @hydro-local val_loose_eq b_in u64 obj.hydro 4129 0 0 8 8 3
-// @hydro-local val_loose_eq a u64 obj.hydro 4130 1 0 0 8 6
-// @hydro-local val_loose_eq b u64 obj.hydro 4131 1 1 0 8 6
-// @hydro-local val_loose_eq mark u32 obj.hydro 4132 1 3 0 4 6
-// @hydro-local val_loose_eq nb u64 obj.hydro 4144 0 0 16 8 2
-// @hydro-local val_loose_eq na u64 obj.hydro 4149 0 0 24 8 2
-// @hydro-local val_loose_eq bs *core.JsString obj.hydro 4154 1 4 0 8 6
-// @hydro-local val_loose_eq parsed *core.JsBigInt obj.hydro 4161 0 0 32 8 2
-// @hydro-local val_loose_eq ok bool obj.hydro 4161 0 0 40 1 2
-// @hydro-local val_loose_eq tmp u64 obj.hydro 4169 0 0 48 8 2
-// @hydro-local val_loose_eq fa u64 obj.hydro 4175 0 0 56 8 2
-// @hydro-local val_loose_eq fb u64 obj.hydro 4180 0 0 64 8 2
-// @hydro-local val_loose_eq r bool obj.hydro 4205 0 0 72 1 2
-// @hydro-local val_loose_eq r bool obj.hydro 4210 0 0 80 1 2
-// @loc obj.hydro:4129
+// @hydro-local val_loose_eq vm *core.VmState obj.hydro 4134 1 2 0 8 7
+// @hydro-local val_loose_eq a_in u64 obj.hydro 4134 0 0 0 8 3
+// @hydro-local val_loose_eq b_in u64 obj.hydro 4134 0 0 8 8 3
+// @hydro-local val_loose_eq a u64 obj.hydro 4135 1 0 0 8 6
+// @hydro-local val_loose_eq b u64 obj.hydro 4136 1 1 0 8 6
+// @hydro-local val_loose_eq mark u32 obj.hydro 4137 1 3 0 4 6
+// @hydro-local val_loose_eq nb u64 obj.hydro 4157 0 0 16 8 2
+// @hydro-local val_loose_eq na u64 obj.hydro 4162 0 0 24 8 2
+// @hydro-local val_loose_eq bs *core.JsString obj.hydro 4167 1 4 0 8 6
+// @hydro-local val_loose_eq parsed *core.JsBigInt obj.hydro 4174 0 0 32 8 2
+// @hydro-local val_loose_eq ok bool obj.hydro 4174 0 0 40 1 2
+// @hydro-local val_loose_eq tmp u64 obj.hydro 4182 0 0 48 8 2
+// @hydro-local val_loose_eq fa u64 obj.hydro 4188 0 0 56 8 2
+// @hydro-local val_loose_eq fb u64 obj.hydro 4193 0 0 64 8 2
+// @hydro-local val_loose_eq r bool obj.hydro 4218 0 0 72 1 2
+// @hydro-local val_loose_eq r bool obj.hydro 4223 0 0 80 1 2
+// @loc obj.hydro:4134
 align 4
 val_loose_eq:
     do
@@ -24225,19 +24244,19 @@ val_loose_eq:
             r_s2 := a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
-        // @loc obj.hydro:4130
+        // @loc obj.hydro:4135
             r_s0 = mem64[stack + frame.l1]
-        // @loc obj.hydro:4131
+        // @loc obj.hydro:4136
             r_s1 = mem64[stack + frame.l2]
-        // @loc obj.hydro:4132
+        // @loc obj.hydro:4137
             a0 := r_s2
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
             r_s3 := t0
-        // @loc obj.hydro:4133
+        // @loc obj.hydro:4138
             .L572:
-        // @loc obj.hydro:4135
+        // @loc obj.hydro:4140
             a0 := r_s0
             invoke core.val_is_number
             t0 := r0
@@ -24320,11 +24339,11 @@ val_loose_eq:
                 goto .L574
             end
             .L575:
-        // @loc obj.hydro:4136
+        // @loc obj.hydro:4141
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4137
+        // @loc obj.hydro:4142
             a0 := r_s0
             a1 := r_s1
             invoke val_strict_eq
@@ -24335,7 +24354,7 @@ val_loose_eq:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L574:
-        // @loc obj.hydro:4139
+        // @loc obj.hydro:4144
             movi @t0, 18444773748872577025
             if r_s0 ~= t0 then
                 goto .L584
@@ -24354,11 +24373,11 @@ val_loose_eq:
                 goto .L582
             end
             .L583:
-        // @loc obj.hydro:4140
+        // @loc obj.hydro:4145
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4141
+        // @loc obj.hydro:4146
             t0 = 1
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -24366,20 +24385,94 @@ val_loose_eq:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L582:
-        // @loc obj.hydro:4143
-            a0 := r_s0
-            invoke core.val_is_number
+        // @loc obj.hydro:4148
+            movi @t0, 18444773748872577025
+            if r_s0 == t0 then
+                goto .L586
+            end
+            movi @t0, 18444773748872577024
+            if r_s0 ~= t0 then
+                goto .L585
+            end
+            .L586:
+            a0 := r_s1
+            invoke core.val_is_obj
             t0 := r0
             if t0 == 0 then
                 goto .L585
             end
             a0 := r_s1
-            invoke core.val_is_str
+            invoke core.val_as_obj
             t0 := r0
+            t0 = mem16[t0 + 10]
+            t1 = 2048
+            t0 &= t1
             if t0 == 0 then
                 goto .L585
             end
-        // @loc obj.hydro:4144
+        // @loc obj.hydro:4149
+            a0 := r_s2
+            a1 := r_s3
+            invoke core.gc_root_restore
+        // @loc obj.hydro:4150
+            t0 = 1
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            .L585:
+        // @loc obj.hydro:4152
+            movi @t0, 18444773748872577025
+            if r_s1 == t0 then
+                goto .L588
+            end
+            movi @t0, 18444773748872577024
+            if r_s1 ~= t0 then
+                goto .L587
+            end
+            .L588:
+            a0 := r_s0
+            invoke core.val_is_obj
+            t0 := r0
+            if t0 == 0 then
+                goto .L587
+            end
+            a0 := r_s0
+            invoke core.val_as_obj
+            t0 := r0
+            t0 = mem16[t0 + 10]
+            t1 = 2048
+            t0 &= t1
+            if t0 == 0 then
+                goto .L587
+            end
+        // @loc obj.hydro:4153
+            a0 := r_s2
+            a1 := r_s3
+            invoke core.gc_root_restore
+        // @loc obj.hydro:4154
+            t0 = 1
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            .L587:
+        // @loc obj.hydro:4156
+            a0 := r_s0
+            invoke core.val_is_number
+            t0 := r0
+            if t0 == 0 then
+                goto .L589
+            end
+            a0 := r_s1
+            invoke core.val_is_str
+            t0 := r0
+            if t0 == 0 then
+                goto .L589
+            end
+        // @loc obj.hydro:4157
             a0 := r_s1
             invoke core.val_as_str
             t0 := r0
@@ -24387,11 +24480,11 @@ val_loose_eq:
             invoke jstr.str_to_number_bits
             t0 := r0
             mem64[stack + frame.l6] = t0
-        // @loc obj.hydro:4145
+        // @loc obj.hydro:4158
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4146
+        // @loc obj.hydro:4159
             a0 := r_s0
             invoke core.val_as_f64_bits
             t0 := r0
@@ -24406,21 +24499,21 @@ val_loose_eq:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L585:
-        // @loc obj.hydro:4148
+            .L589:
+        // @loc obj.hydro:4161
             a0 := r_s0
             invoke core.val_is_str
             t0 := r0
             if t0 == 0 then
-                goto .L586
+                goto .L590
             end
             a0 := r_s1
             invoke core.val_is_number
             t0 := r0
             if t0 == 0 then
-                goto .L586
+                goto .L590
             end
-        // @loc obj.hydro:4149
+        // @loc obj.hydro:4162
             a0 := r_s0
             invoke core.val_as_str
             t0 := r0
@@ -24428,11 +24521,11 @@ val_loose_eq:
             invoke jstr.str_to_number_bits
             t0 := r0
             mem64[stack + frame.l7] = t0
-        // @loc obj.hydro:4150
+        // @loc obj.hydro:4163
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4151
+        // @loc obj.hydro:4164
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             a0 := r_s1
@@ -24447,36 +24540,36 @@ val_loose_eq:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L586:
-        // @loc obj.hydro:4153
+            .L590:
+        // @loc obj.hydro:4166
             a0 := r_s0
             invoke core.val_is_bigint
             t0 := r0
             if t0 == 0 then
-                goto .L587
+                goto .L591
             end
             a0 := r_s1
             invoke core.val_is_str
             t0 := r0
             if t0 == 0 then
-                goto .L587
+                goto .L591
             end
-        // @loc obj.hydro:4154
+        // @loc obj.hydro:4167
             a0 := r_s1
             invoke core.val_as_str
             t0 := r0
             r_s4 := t0
-        // @loc obj.hydro:4155
+        // @loc obj.hydro:4168
             t0 := r_s4
             t0 = mem16[t0 + 10]
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
-        // @loc obj.hydro:4156
+        // @loc obj.hydro:4169
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4157
+        // @loc obj.hydro:4170
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -24484,15 +24577,15 @@ val_loose_eq:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4159
+        // @loc obj.hydro:4172
             a0 := r_s2
             a1 := r_s0
             invoke core.gc_root_push
-        // @loc obj.hydro:4160
+        // @loc obj.hydro:4173
             a0 := r_s2
             a1 := r_s1
             invoke core.gc_root_push
-        // @loc obj.hydro:4161
+        // @loc obj.hydro:4174
             a0 := r_s2
             t0 = mem64[r_s4 + 24]
             a1 := t0
@@ -24502,29 +24595,29 @@ val_loose_eq:
             invoke bi.bigint_parse
             mem64[stack + frame.l9] = r0
             mem64[stack + frame.l10] = r1
-        // @loc obj.hydro:4162
+        // @loc obj.hydro:4175
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4163
+        // @loc obj.hydro:4176
             t0 = mem64[stack + frame.l10]
             if t0 == 0 then
-                goto .L589
+                goto .L593
             end
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
-                goto .L588
+                goto .L592
             end
-            .L589:
-        // @loc obj.hydro:4164
+            .L593:
+        // @loc obj.hydro:4177
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L588:
-        // @loc obj.hydro:4166
+            .L592:
+        // @loc obj.hydro:4179
             a0 := r_s0
             invoke core.val_as_bigint
             t0 := r0
@@ -24539,117 +24632,117 @@ val_loose_eq:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L587:
-        // @loc obj.hydro:4168
+            .L591:
+        // @loc obj.hydro:4181
             a0 := r_s0
             invoke core.val_is_str
             t0 := r0
             if t0 == 0 then
-                goto .L590
+                goto .L594
             end
             a0 := r_s1
             invoke core.val_is_bigint
             t0 := r0
             if t0 == 0 then
-                goto .L590
+                goto .L594
             end
-        // @loc obj.hydro:4169
+        // @loc obj.hydro:4182
             t0 := r_s0
             mem64[stack + frame.l11] = t0
-        // @loc obj.hydro:4170
+        // @loc obj.hydro:4183
             r_s0 := r_s1
-        // @loc obj.hydro:4171
+        // @loc obj.hydro:4184
             r_s1 = mem64[stack + frame.l11]
-        // @loc obj.hydro:4172
+        // @loc obj.hydro:4185
             goto .L572
-            .L590:
-        // @loc obj.hydro:4174
+            .L594:
+        // @loc obj.hydro:4187
             a0 := r_s0
             invoke core.val_is_bool
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:4175
+        // @loc obj.hydro:4188
             a0 := r_s2
             a1 := r_s0
             invoke val_to_number_bits
             mem64[stack + frame.l12] = r0
-        // @loc obj.hydro:4176
+        // @loc obj.hydro:4189
             a0 = mem64[stack + frame.l12]
             invoke core.val_from_number_bits
             t0 := r0
             r_s0 := t0
-        // @loc obj.hydro:4177
+        // @loc obj.hydro:4190
             goto .L572
             end
-        // @loc obj.hydro:4179
+        // @loc obj.hydro:4192
             a0 := r_s1
             invoke core.val_is_bool
             t0 := r0
             if t0 ~= 0 then
-        // @loc obj.hydro:4180
+        // @loc obj.hydro:4193
             a0 := r_s2
             a1 := r_s1
             invoke val_to_number_bits
             mem64[stack + frame.l13] = r0
-        // @loc obj.hydro:4181
+        // @loc obj.hydro:4194
             a0 = mem64[stack + frame.l13]
             invoke core.val_from_number_bits
             t0 := r0
             r_s1 := t0
-        // @loc obj.hydro:4182
+        // @loc obj.hydro:4195
             goto .L572
             end
-        // @loc obj.hydro:4184
+        // @loc obj.hydro:4197
             a0 := r_s0
             invoke core.val_is_obj
             t0 := r0
             if t0 == 0 then
-                goto .L591
+                goto .L595
             end
             a0 := r_s1
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L592
+                goto .L596
             end
             a0 := r_s1
             invoke core.val_is_number
             t0 := r0
             if t0 ~= 0 then
-                goto .L592
+                goto .L596
             end
             a0 := r_s1
             invoke core.val_is_bigint
             t0 := r0
             if t0 ~= 0 then
-                goto .L592
+                goto .L596
             end
             a0 := r_s1
             invoke core.val_is_sym
             t0 := r0
             if t0 == 0 then
-                goto .L591
+                goto .L595
             end
-            .L592:
-        // @loc obj.hydro:4185
+            .L596:
+        // @loc obj.hydro:4198
             a0 := r_s2
             a1 := r_s1
             invoke core.gc_root_push
-        // @loc obj.hydro:4186
+        // @loc obj.hydro:4199
             a0 := r_s2
             a1 := r_s0
             a2 = 0
             invoke val_to_primitive
             t0 := r0
             r_s0 := t0
-        // @loc obj.hydro:4187
+        // @loc obj.hydro:4200
             movi @t0, 18444773748872577030
             if r_s0 == t0 then
-        // @loc obj.hydro:4188
+        // @loc obj.hydro:4201
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4189
+        // @loc obj.hydro:4202
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -24657,64 +24750,64 @@ val_loose_eq:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4191
+        // @loc obj.hydro:4204
             a0 := r_s2
             a1 := r_s0
             invoke core.gc_root_push
-        // @loc obj.hydro:4192
+        // @loc obj.hydro:4205
             goto .L572
-            .L591:
-        // @loc obj.hydro:4194
+            .L595:
+        // @loc obj.hydro:4207
             a0 := r_s1
             invoke core.val_is_obj
             t0 := r0
             if t0 == 0 then
-                goto .L593
+                goto .L597
             end
             a0 := r_s0
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L594
+                goto .L598
             end
             a0 := r_s0
             invoke core.val_is_number
             t0 := r0
             if t0 ~= 0 then
-                goto .L594
+                goto .L598
             end
             a0 := r_s0
             invoke core.val_is_bigint
             t0 := r0
             if t0 ~= 0 then
-                goto .L594
+                goto .L598
             end
             a0 := r_s0
             invoke core.val_is_sym
             t0 := r0
             if t0 == 0 then
-                goto .L593
+                goto .L597
             end
-            .L594:
-        // @loc obj.hydro:4195
+            .L598:
+        // @loc obj.hydro:4208
             a0 := r_s2
             a1 := r_s0
             invoke core.gc_root_push
-        // @loc obj.hydro:4196
+        // @loc obj.hydro:4209
             a0 := r_s2
             a1 := r_s1
             a2 = 0
             invoke val_to_primitive
             t0 := r0
             r_s1 := t0
-        // @loc obj.hydro:4197
+        // @loc obj.hydro:4210
             movi @t0, 18444773748872577030
             if r_s1 == t0 then
-        // @loc obj.hydro:4198
+        // @loc obj.hydro:4211
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4199
+        // @loc obj.hydro:4212
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -24722,27 +24815,27 @@ val_loose_eq:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4201
+        // @loc obj.hydro:4214
             a0 := r_s2
             a1 := r_s1
             invoke core.gc_root_push
-        // @loc obj.hydro:4202
+        // @loc obj.hydro:4215
             goto .L572
-            .L593:
-        // @loc obj.hydro:4204
+            .L597:
+        // @loc obj.hydro:4217
             a0 := r_s0
             invoke core.val_is_bigint
             t0 := r0
             if t0 == 0 then
-                goto .L595
+                goto .L599
             end
             a0 := r_s1
             invoke core.val_is_number
             t0 := r0
             if t0 == 0 then
-                goto .L595
+                goto .L599
             end
-        // @loc obj.hydro:4205
+        // @loc obj.hydro:4218
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             a0 := r_s0
@@ -24758,32 +24851,32 @@ val_loose_eq:
             invoke _bigint_eq_f64
             t0 := r0
             mem64[stack + frame.l14] = t0
-        // @loc obj.hydro:4206
+        // @loc obj.hydro:4219
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4207
+        // @loc obj.hydro:4220
             t0 = mem64[stack + frame.l14]
             mem64[stack + frame.e0] = t0
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L595:
-        // @loc obj.hydro:4209
+            .L599:
+        // @loc obj.hydro:4222
             a0 := r_s0
             invoke core.val_is_number
             t0 := r0
             if t0 == 0 then
-                goto .L596
+                goto .L600
             end
             a0 := r_s1
             invoke core.val_is_bigint
             t0 := r0
             if t0 == 0 then
-                goto .L596
+                goto .L600
             end
-        // @loc obj.hydro:4210
+        // @loc obj.hydro:4223
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             a0 := r_s1
@@ -24799,23 +24892,23 @@ val_loose_eq:
             invoke _bigint_eq_f64
             t0 := r0
             mem64[stack + frame.l15] = t0
-        // @loc obj.hydro:4211
+        // @loc obj.hydro:4224
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4212
+        // @loc obj.hydro:4225
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L596:
-        // @loc obj.hydro:4214
+            .L600:
+        // @loc obj.hydro:4227
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4215
+        // @loc obj.hydro:4228
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -24824,11 +24917,11 @@ val_loose_eq:
             goto .ret
             goto .L572
             .L573:
-        // @loc obj.hydro:4217
+        // @loc obj.hydro:4230
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4218
+        // @loc obj.hydro:4231
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -24839,34 +24932,34 @@ val_loose_eq:
         ret
     end
 
-// @hydro-local val_rel_lt vm *core.VmState obj.hydro 4222 1 0 0 8 7
-// @hydro-local val_rel_lt a_in u64 obj.hydro 4222 0 0 0 8 3
-// @hydro-local val_rel_lt b_in u64 obj.hydro 4222 0 0 8 8 3
-// @hydro-local val_rel_lt left_first bool obj.hydro 4222 0 0 16 1 3
-// @hydro-local val_rel_lt mark u32 obj.hydro 4223 1 1 0 4 6
-// @hydro-local val_rel_lt px u64 obj.hydro 4226 1 2 0 8 6
-// @hydro-local val_rel_lt py u64 obj.hydro 4227 1 3 0 8 6
-// @hydro-local val_rel_lt c i32 obj.hydro 4246 0 0 24 4 2
-// @hydro-local val_rel_lt sy *core.JsString obj.hydro 4254 0 0 32 8 2
-// @hydro-local val_rel_lt by *core.JsBigInt obj.hydro 4259 0 0 40 8 2
-// @hydro-local val_rel_lt ok bool obj.hydro 4259 0 0 48 1 2
-// @hydro-local val_rel_lt sx *core.JsString obj.hydro 4266 0 0 56 8 2
-// @hydro-local val_rel_lt bx *core.JsBigInt obj.hydro 4271 0 0 64 8 2
-// @hydro-local val_rel_lt ok bool obj.hydro 4271 0 0 72 1 2
-// @hydro-local val_rel_lt nx u64 obj.hydro 4278 1 4 0 8 6
-// @hydro-local val_rel_lt ny u64 obj.hydro 4281 0 0 80 8 2
-// @hydro-local val_rel_lt fx u64 obj.hydro 4286 0 0 88 8 2
-// @hydro-local val_rel_lt fy u64 obj.hydro 4287 0 0 96 8 2
-// @hydro-local val_rel_lt c i32 obj.hydro 4298 0 0 104 4 2
-// @hydro-local val_rel_lt fy u64 obj.hydro 4306 0 0 112 8 2
-// @hydro-local val_rel_lt fl u64 obj.hydro 4310 0 0 120 8 2
-// @hydro-local val_rel_lt by *core.JsBigInt obj.hydro 4311 0 0 128 8 2
-// @hydro-local val_rel_lt c i32 obj.hydro 4312 0 0 136 4 2
-// @hydro-local val_rel_lt fx u64 obj.hydro 4319 0 0 144 8 2
-// @hydro-local val_rel_lt cl u64 obj.hydro 4323 0 0 152 8 2
-// @hydro-local val_rel_lt bx *core.JsBigInt obj.hydro 4324 0 0 160 8 2
-// @hydro-local val_rel_lt c i32 obj.hydro 4325 0 0 168 4 2
-// @loc obj.hydro:4222
+// @hydro-local val_rel_lt vm *core.VmState obj.hydro 4235 1 0 0 8 7
+// @hydro-local val_rel_lt a_in u64 obj.hydro 4235 0 0 0 8 3
+// @hydro-local val_rel_lt b_in u64 obj.hydro 4235 0 0 8 8 3
+// @hydro-local val_rel_lt left_first bool obj.hydro 4235 0 0 16 1 3
+// @hydro-local val_rel_lt mark u32 obj.hydro 4236 1 1 0 4 6
+// @hydro-local val_rel_lt px u64 obj.hydro 4239 1 2 0 8 6
+// @hydro-local val_rel_lt py u64 obj.hydro 4240 1 3 0 8 6
+// @hydro-local val_rel_lt c i32 obj.hydro 4259 0 0 24 4 2
+// @hydro-local val_rel_lt sy *core.JsString obj.hydro 4267 0 0 32 8 2
+// @hydro-local val_rel_lt by *core.JsBigInt obj.hydro 4272 0 0 40 8 2
+// @hydro-local val_rel_lt ok bool obj.hydro 4272 0 0 48 1 2
+// @hydro-local val_rel_lt sx *core.JsString obj.hydro 4279 0 0 56 8 2
+// @hydro-local val_rel_lt bx *core.JsBigInt obj.hydro 4284 0 0 64 8 2
+// @hydro-local val_rel_lt ok bool obj.hydro 4284 0 0 72 1 2
+// @hydro-local val_rel_lt nx u64 obj.hydro 4291 1 4 0 8 6
+// @hydro-local val_rel_lt ny u64 obj.hydro 4294 0 0 80 8 2
+// @hydro-local val_rel_lt fx u64 obj.hydro 4299 0 0 88 8 2
+// @hydro-local val_rel_lt fy u64 obj.hydro 4300 0 0 96 8 2
+// @hydro-local val_rel_lt c i32 obj.hydro 4311 0 0 104 4 2
+// @hydro-local val_rel_lt fy u64 obj.hydro 4319 0 0 112 8 2
+// @hydro-local val_rel_lt fl u64 obj.hydro 4323 0 0 120 8 2
+// @hydro-local val_rel_lt by *core.JsBigInt obj.hydro 4324 0 0 128 8 2
+// @hydro-local val_rel_lt c i32 obj.hydro 4325 0 0 136 4 2
+// @hydro-local val_rel_lt fx u64 obj.hydro 4332 0 0 144 8 2
+// @hydro-local val_rel_lt cl u64 obj.hydro 4336 0 0 152 8 2
+// @hydro-local val_rel_lt bx *core.JsBigInt obj.hydro 4337 0 0 160 8 2
+// @hydro-local val_rel_lt c i32 obj.hydro 4338 0 0 168 4 2
+// @loc obj.hydro:4235
 align 4
 val_rel_lt:
     do
@@ -24879,35 +24972,35 @@ val_rel_lt:
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
-        // @loc obj.hydro:4223
+        // @loc obj.hydro:4236
             a0 := r_s0
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
             r_s1 := t0
-        // @loc obj.hydro:4224
+        // @loc obj.hydro:4237
             a0 := r_s0
             a1 = mem64[stack + frame.l1]
             invoke core.gc_root_push
-        // @loc obj.hydro:4225
+        // @loc obj.hydro:4238
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             invoke core.gc_root_push
-        // @loc obj.hydro:4226
+        // @loc obj.hydro:4239
             r_s2 = 0
-        // @loc obj.hydro:4227
+        // @loc obj.hydro:4240
             r_s3 = 0
-        // @loc obj.hydro:4228
+        // @loc obj.hydro:4241
             t0 = mem64[stack + frame.l3]
             if t0 ~= 0 then
-        // @loc obj.hydro:4229
+        // @loc obj.hydro:4242
             a0 := r_s0
             a1 = mem64[stack + frame.l1]
             a2 = 1
             invoke val_to_primitive
             t0 := r0
             r_s2 := t0
-        // @loc obj.hydro:4230
+        // @loc obj.hydro:4243
             movi @t0, 18444773748872577030
             if r_s2 == t0 then
             a0 := r_s0
@@ -24920,18 +25013,18 @@ val_rel_lt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4231
+        // @loc obj.hydro:4244
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_push
-        // @loc obj.hydro:4232
+        // @loc obj.hydro:4245
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             a2 = 1
             invoke val_to_primitive
             t0 := r0
             r_s3 := t0
-        // @loc obj.hydro:4233
+        // @loc obj.hydro:4246
             movi @t0, 18444773748872577030
             if r_s3 == t0 then
             a0 := r_s0
@@ -24945,14 +25038,14 @@ val_rel_lt:
             goto .ret
             end
             else
-        // @loc obj.hydro:4235
+        // @loc obj.hydro:4248
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             a2 = 1
             invoke val_to_primitive
             t0 := r0
             r_s3 := t0
-        // @loc obj.hydro:4236
+        // @loc obj.hydro:4249
             movi @t0, 18444773748872577030
             if r_s3 == t0 then
             a0 := r_s0
@@ -24965,18 +25058,18 @@ val_rel_lt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4237
+        // @loc obj.hydro:4250
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_push
-        // @loc obj.hydro:4238
+        // @loc obj.hydro:4251
             a0 := r_s0
             a1 = mem64[stack + frame.l1]
             a2 = 1
             invoke val_to_primitive
             t0 := r0
             r_s2 := t0
-        // @loc obj.hydro:4239
+        // @loc obj.hydro:4252
             movi @t0, 18444773748872577030
             if r_s2 == t0 then
             a0 := r_s0
@@ -24990,28 +25083,28 @@ val_rel_lt:
             goto .ret
             end
             end
-        // @loc obj.hydro:4241
+        // @loc obj.hydro:4254
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_push
-        // @loc obj.hydro:4242
+        // @loc obj.hydro:4255
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_push
-        // @loc obj.hydro:4245
+        // @loc obj.hydro:4258
             a0 := r_s2
             invoke core.val_is_str
             t0 := r0
             if t0 == 0 then
-                goto .L597
+                goto .L601
             end
             a0 := r_s3
             invoke core.val_is_str
             t0 := r0
             if t0 == 0 then
-                goto .L597
+                goto .L601
             end
-        // @loc obj.hydro:4246
+        // @loc obj.hydro:4259
             a0 := r_s2
             invoke core.val_as_str
             t0 := r0
@@ -25025,11 +25118,11 @@ val_rel_lt:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l7] = t0
-        // @loc obj.hydro:4247
+        // @loc obj.hydro:4260
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:4248
+        // @loc obj.hydro:4261
             t0 = mem64[stack + frame.l7]
             if t0 <s 0 then
             t0 = 1
@@ -25039,7 +25132,7 @@ val_rel_lt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4249
+        // @loc obj.hydro:4262
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -25048,36 +25141,36 @@ val_rel_lt:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L597:
-        // @loc obj.hydro:4253
+            .L601:
+        // @loc obj.hydro:4266
             a0 := r_s2
             invoke core.val_is_bigint
             t0 := r0
             if t0 == 0 then
-                goto .L598
+                goto .L602
             end
             a0 := r_s3
             invoke core.val_is_str
             t0 := r0
             if t0 == 0 then
-                goto .L598
+                goto .L602
             end
-        // @loc obj.hydro:4254
+        // @loc obj.hydro:4267
             a0 := r_s3
             invoke core.val_as_str
             t0 := r0
             mem64[stack + frame.l8] = t0
-        // @loc obj.hydro:4255
+        // @loc obj.hydro:4268
             t0 = mem64[stack + frame.l8]
             t0 = mem16[t0 + 10]
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
-        // @loc obj.hydro:4256
+        // @loc obj.hydro:4269
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:4257
+        // @loc obj.hydro:4270
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -25085,7 +25178,7 @@ val_rel_lt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4259
+        // @loc obj.hydro:4272
             a0 := r_s0
             t0 = mem64[stack + frame.l8]
             t0 = mem64[t0 + 24]
@@ -25097,14 +25190,14 @@ val_rel_lt:
             invoke bi.bigint_parse
             mem64[stack + frame.l9] = r0
             mem64[stack + frame.l10] = r1
-        // @loc obj.hydro:4260
+        // @loc obj.hydro:4273
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:4261
+        // @loc obj.hydro:4274
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-                goto .L599
+                goto .L603
             end
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -25112,8 +25205,8 @@ val_rel_lt:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L599:
-        // @loc obj.hydro:4262
+            .L603:
+        // @loc obj.hydro:4275
             a0 := r_s2
             invoke core.val_as_bigint
             t0 := r0
@@ -25132,7 +25225,7 @@ val_rel_lt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4263
+        // @loc obj.hydro:4276
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -25141,36 +25234,36 @@ val_rel_lt:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L598:
-        // @loc obj.hydro:4265
+            .L602:
+        // @loc obj.hydro:4278
             a0 := r_s2
             invoke core.val_is_str
             t0 := r0
             if t0 == 0 then
-                goto .L600
+                goto .L604
             end
             a0 := r_s3
             invoke core.val_is_bigint
             t0 := r0
             if t0 == 0 then
-                goto .L600
+                goto .L604
             end
-        // @loc obj.hydro:4266
+        // @loc obj.hydro:4279
             a0 := r_s2
             invoke core.val_as_str
             t0 := r0
             mem64[stack + frame.l11] = t0
-        // @loc obj.hydro:4267
+        // @loc obj.hydro:4280
             t0 = mem64[stack + frame.l11]
             t0 = mem16[t0 + 10]
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
-        // @loc obj.hydro:4268
+        // @loc obj.hydro:4281
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:4269
+        // @loc obj.hydro:4282
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -25178,7 +25271,7 @@ val_rel_lt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4271
+        // @loc obj.hydro:4284
             a0 := r_s0
             t0 = mem64[stack + frame.l11]
             t0 = mem64[t0 + 24]
@@ -25190,14 +25283,14 @@ val_rel_lt:
             invoke bi.bigint_parse
             mem64[stack + frame.l12] = r0
             mem64[stack + frame.l13] = r1
-        // @loc obj.hydro:4272
+        // @loc obj.hydro:4285
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:4273
+        // @loc obj.hydro:4286
             t0 = mem64[stack + frame.l13]
             if t0 ~= 0 then
-                goto .L601
+                goto .L605
             end
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -25205,8 +25298,8 @@ val_rel_lt:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L601:
-        // @loc obj.hydro:4274
+            .L605:
+        // @loc obj.hydro:4287
             t0 = mem64[stack + frame.l12]
             mem64[stack + frame.e0] = t0
             a0 := r_s3
@@ -25225,7 +25318,7 @@ val_rel_lt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4275
+        // @loc obj.hydro:4288
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -25234,14 +25327,14 @@ val_rel_lt:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L600:
-        // @loc obj.hydro:4278
+            .L604:
+        // @loc obj.hydro:4291
             a0 := r_s0
             a1 := r_s2
             invoke val_to_numeric
             t0 := r0
             r_s4 := t0
-        // @loc obj.hydro:4279
+        // @loc obj.hydro:4292
             movi @t0, 18444773748872577030
             if r_s4 == t0 then
             a0 := r_s0
@@ -25254,17 +25347,17 @@ val_rel_lt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4280
+        // @loc obj.hydro:4293
             a0 := r_s0
             a1 := r_s4
             invoke core.gc_root_push
-        // @loc obj.hydro:4281
+        // @loc obj.hydro:4294
             a0 := r_s0
             a1 := r_s3
             invoke val_to_numeric
             t0 := r0
             mem64[stack + frame.l15] = t0
-        // @loc obj.hydro:4282
+        // @loc obj.hydro:4295
             t0 = mem64[stack + frame.l15]
             movi @t1, 18444773748872577030
             if t0 == t1 then
@@ -25278,54 +25371,54 @@ val_rel_lt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4285
+        // @loc obj.hydro:4298
             a0 := r_s4
             invoke core.val_is_number
             t0 := r0
             if t0 == 0 then
-                goto .L602
+                goto .L606
             end
             a0 = mem64[stack + frame.l15]
             invoke core.val_is_number
             t0 := r0
             if t0 == 0 then
-                goto .L602
+                goto .L606
             end
-        // @loc obj.hydro:4286
+        // @loc obj.hydro:4299
             a0 := r_s4
             invoke core.val_as_f64_bits
             t0 := r0
             mem64[stack + frame.l16] = t0
-        // @loc obj.hydro:4287
+        // @loc obj.hydro:4300
             a0 = mem64[stack + frame.l15]
             invoke core.val_as_f64_bits
             t0 := r0
             mem64[stack + frame.l17] = t0
-        // @loc obj.hydro:4288
+        // @loc obj.hydro:4301
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:4289
+        // @loc obj.hydro:4302
             t0 = mem64[stack + frame.l16]
             movi @t1, 9221120237041090560
             if t0 == t1 then
-                goto .L604
+                goto .L608
             end
             t0 = mem64[stack + frame.l17]
             movi @t1, 9221120237041090560
             if t0 ~= t1 then
-                goto .L603
+                goto .L607
             end
-            .L604:
-        // @loc obj.hydro:4290
+            .L608:
+        // @loc obj.hydro:4303
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L603:
-        // @loc obj.hydro:4292
+            .L607:
+        // @loc obj.hydro:4305
             a0 = mem64[stack + frame.l16]
             a1 = mem64[stack + frame.l17]
             invoke rt.f64_cmp_lt
@@ -25338,7 +25431,7 @@ val_rel_lt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4293
+        // @loc obj.hydro:4306
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -25347,21 +25440,21 @@ val_rel_lt:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L602:
-        // @loc obj.hydro:4297
+            .L606:
+        // @loc obj.hydro:4310
             a0 := r_s4
             invoke core.val_is_bigint
             t0 := r0
             if t0 == 0 then
-                goto .L605
+                goto .L609
             end
             a0 = mem64[stack + frame.l15]
             invoke core.val_is_bigint
             t0 := r0
             if t0 == 0 then
-                goto .L605
+                goto .L609
             end
-        // @loc obj.hydro:4298
+        // @loc obj.hydro:4311
             a0 := r_s4
             invoke core.val_as_bigint
             t0 := r0
@@ -25375,11 +25468,11 @@ val_rel_lt:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l18] = t0
-        // @loc obj.hydro:4299
+        // @loc obj.hydro:4312
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:4300
+        // @loc obj.hydro:4313
             t0 = mem64[stack + frame.l18]
             if t0 <s 0 then
             t0 = 1
@@ -25389,7 +25482,7 @@ val_rel_lt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4301
+        // @loc obj.hydro:4314
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -25398,154 +25491,27 @@ val_rel_lt:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L605:
-        // @loc obj.hydro:4305
+            .L609:
+        // @loc obj.hydro:4318
             a0 := r_s4
             invoke core.val_is_bigint
             t0 := r0
             if t0 == 0 then
-                goto .L606
+                goto .L610
             end
             a0 = mem64[stack + frame.l15]
             invoke core.val_is_number
             t0 := r0
             if t0 == 0 then
-                goto .L606
+                goto .L610
             end
-        // @loc obj.hydro:4306
+        // @loc obj.hydro:4319
             a0 = mem64[stack + frame.l15]
             invoke core.val_as_f64_bits
             t0 := r0
             mem64[stack + frame.l19] = t0
-        // @loc obj.hydro:4307
-            t0 = mem64[stack + frame.l19]
-            movi @t1, 9221120237041090560
-            if t0 == t1 then
-            a0 := r_s0
-            a1 := r_s1
-            invoke core.gc_root_restore
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .ret
-            end
-        // @loc obj.hydro:4308
-            t0 = mem64[stack + frame.l19]
-            movi @t1, 9218868437227405312
-            if t0 == t1 then
-            a0 := r_s0
-            a1 := r_s1
-            invoke core.gc_root_restore
-            t0 = 1
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .ret
-            end
-        // @loc obj.hydro:4309
-            t0 = mem64[stack + frame.l19]
-            movi @t1, 18442240474082181120
-            if t0 == t1 then
-            a0 := r_s0
-            a1 := r_s1
-            invoke core.gc_root_restore
-            t0 = 1
-            t0 = -t0
-            t0 = sext32(t0)
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .ret
-            end
-        // @loc obj.hydro:4310
-            a0 = mem64[stack + frame.l19]
-            invoke rt.f64_floor
-            t0 := r0
-            mem64[stack + frame.l20] = t0
-        // @loc obj.hydro:4311
-            a0 := r_s0
-            a1 = mem64[stack + frame.l20]
-            invoke bi.bigint_from_f64_bits
-            mem64[stack + frame.l21] = r0
-        // @loc obj.hydro:4312
-            a0 := r_s4
-            invoke core.val_as_bigint
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l21]
-            a1 := t0
-            a0 = mem64[stack + frame.e0]
-            invoke bi.bigint_cmp
-            t0 := r0
-            t0 = sext32(t0)
-            mem64[stack + frame.l22] = t0
-        // @loc obj.hydro:4313
-            a0 := r_s0
-            a1 := r_s1
-            invoke core.gc_root_restore
-        // @loc obj.hydro:4314
-            t0 = mem64[stack + frame.l22]
-            if t0 <s 0 then
-            t0 = 1
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .ret
-            end
-        // @loc obj.hydro:4315
-            t0 = mem64[stack + frame.l22]
-            if t0 ~= 0 then
-                goto .L607
-            end
-            a0 = mem64[stack + frame.l20]
-            a1 = mem64[stack + frame.l19]
-            invoke rt.f64_cmp_lt
-            t0 := r0
-            if t0 == 0 then
-                goto .L607
-            end
-            t0 = 1
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .ret
-            .L607:
-        // @loc obj.hydro:4316
-            t0 = 1
-            t0 = -t0
-            t0 = sext32(t0)
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .ret
-            .L606:
-        // @loc obj.hydro:4318
-            a0 := r_s4
-            invoke core.val_is_number
-            t0 := r0
-            if t0 == 0 then
-                goto .L608
-            end
-            a0 = mem64[stack + frame.l15]
-            invoke core.val_is_bigint
-            t0 := r0
-            if t0 == 0 then
-                goto .L608
-            end
-        // @loc obj.hydro:4319
-            a0 := r_s4
-            invoke core.val_as_f64_bits
-            t0 := r0
-            mem64[stack + frame.l23] = t0
         // @loc obj.hydro:4320
-            t0 = mem64[stack + frame.l23]
+            t0 = mem64[stack + frame.l19]
             movi @t1, 9221120237041090560
             if t0 == t1 then
             a0 := r_s0
@@ -25559,8 +25525,8 @@ val_rel_lt:
             goto .ret
             end
         // @loc obj.hydro:4321
-            t0 = mem64[stack + frame.l23]
-            movi @t1, 18442240474082181120
+            t0 = mem64[stack + frame.l19]
+            movi @t1, 9218868437227405312
             if t0 == t1 then
             a0 := r_s0
             a1 := r_s1
@@ -25573,8 +25539,8 @@ val_rel_lt:
             goto .ret
             end
         // @loc obj.hydro:4322
-            t0 = mem64[stack + frame.l23]
-            movi @t1, 9218868437227405312
+            t0 = mem64[stack + frame.l19]
+            movi @t1, 18442240474082181120
             if t0 == t1 then
             a0 := r_s0
             a1 := r_s1
@@ -25589,16 +25555,143 @@ val_rel_lt:
             goto .ret
             end
         // @loc obj.hydro:4323
+            a0 = mem64[stack + frame.l19]
+            invoke rt.f64_floor
+            t0 := r0
+            mem64[stack + frame.l20] = t0
+        // @loc obj.hydro:4324
+            a0 := r_s0
+            a1 = mem64[stack + frame.l20]
+            invoke bi.bigint_from_f64_bits
+            mem64[stack + frame.l21] = r0
+        // @loc obj.hydro:4325
+            a0 := r_s4
+            invoke core.val_as_bigint
+            t0 := r0
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l21]
+            a1 := t0
+            a0 = mem64[stack + frame.e0]
+            invoke bi.bigint_cmp
+            t0 := r0
+            t0 = sext32(t0)
+            mem64[stack + frame.l22] = t0
+        // @loc obj.hydro:4326
+            a0 := r_s0
+            a1 := r_s1
+            invoke core.gc_root_restore
+        // @loc obj.hydro:4327
+            t0 = mem64[stack + frame.l22]
+            if t0 <s 0 then
+            t0 = 1
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            end
+        // @loc obj.hydro:4328
+            t0 = mem64[stack + frame.l22]
+            if t0 ~= 0 then
+                goto .L611
+            end
+            a0 = mem64[stack + frame.l20]
+            a1 = mem64[stack + frame.l19]
+            invoke rt.f64_cmp_lt
+            t0 := r0
+            if t0 == 0 then
+                goto .L611
+            end
+            t0 = 1
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            .L611:
+        // @loc obj.hydro:4329
+            t0 = 1
+            t0 = -t0
+            t0 = sext32(t0)
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            .L610:
+        // @loc obj.hydro:4331
+            a0 := r_s4
+            invoke core.val_is_number
+            t0 := r0
+            if t0 == 0 then
+                goto .L612
+            end
+            a0 = mem64[stack + frame.l15]
+            invoke core.val_is_bigint
+            t0 := r0
+            if t0 == 0 then
+                goto .L612
+            end
+        // @loc obj.hydro:4332
+            a0 := r_s4
+            invoke core.val_as_f64_bits
+            t0 := r0
+            mem64[stack + frame.l23] = t0
+        // @loc obj.hydro:4333
+            t0 = mem64[stack + frame.l23]
+            movi @t1, 9221120237041090560
+            if t0 == t1 then
+            a0 := r_s0
+            a1 := r_s1
+            invoke core.gc_root_restore
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            end
+        // @loc obj.hydro:4334
+            t0 = mem64[stack + frame.l23]
+            movi @t1, 18442240474082181120
+            if t0 == t1 then
+            a0 := r_s0
+            a1 := r_s1
+            invoke core.gc_root_restore
+            t0 = 1
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            end
+        // @loc obj.hydro:4335
+            t0 = mem64[stack + frame.l23]
+            movi @t1, 9218868437227405312
+            if t0 == t1 then
+            a0 := r_s0
+            a1 := r_s1
+            invoke core.gc_root_restore
+            t0 = 1
+            t0 = -t0
+            t0 = sext32(t0)
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            end
+        // @loc obj.hydro:4336
             a0 = mem64[stack + frame.l23]
             invoke rt.f64_ceil
             t0 := r0
             mem64[stack + frame.l24] = t0
-        // @loc obj.hydro:4324
+        // @loc obj.hydro:4337
             a0 := r_s0
             a1 = mem64[stack + frame.l24]
             invoke bi.bigint_from_f64_bits
             mem64[stack + frame.l25] = r0
-        // @loc obj.hydro:4325
+        // @loc obj.hydro:4338
             t0 = mem64[stack + frame.l25]
             mem64[stack + frame.e0] = t0
             a0 = mem64[stack + frame.l15]
@@ -25610,11 +25703,11 @@ val_rel_lt:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l26] = t0
-        // @loc obj.hydro:4326
+        // @loc obj.hydro:4339
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:4327
+        // @loc obj.hydro:4340
             t0 = mem64[stack + frame.l26]
             if t0 <s 0 then
             t0 = 1
@@ -25624,17 +25717,17 @@ val_rel_lt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4328
+        // @loc obj.hydro:4341
             t0 = mem64[stack + frame.l26]
             if t0 ~= 0 then
-                goto .L609
+                goto .L613
             end
             a0 = mem64[stack + frame.l23]
             a1 = mem64[stack + frame.l24]
             invoke rt.f64_cmp_lt
             t0 := r0
             if t0 == 0 then
-                goto .L609
+                goto .L613
             end
             t0 = 1
             mem64[stack + frame.e0] = t0
@@ -25642,8 +25735,8 @@ val_rel_lt:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L609:
-        // @loc obj.hydro:4329
+            .L613:
+        // @loc obj.hydro:4342
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
@@ -25652,12 +25745,12 @@ val_rel_lt:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L608:
-        // @loc obj.hydro:4332
+            .L612:
+        // @loc obj.hydro:4345
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_restore
-        // @loc obj.hydro:4333
+        // @loc obj.hydro:4346
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -25668,9 +25761,9 @@ val_rel_lt:
         ret
     end
 
-// @hydro-local val_typeof vm *core.VmState obj.hydro 4336 1 0 0 8 7
-// @hydro-local val_typeof v u64 obj.hydro 4336 1 1 0 8 7
-// @loc obj.hydro:4336
+// @hydro-local val_typeof vm *core.VmState obj.hydro 4349 1 0 0 8 7
+// @hydro-local val_typeof v u64 obj.hydro 4349 1 1 0 8 7
+// @loc obj.hydro:4349
 align 4
 val_typeof:
     do
@@ -25681,93 +25774,116 @@ val_typeof:
         frame save abi.lr, abi.s0, abi.s1, align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc obj.hydro:4337
+        // @loc obj.hydro:4350
             movi @t0, 18444773748872577024
             if r_s1 == t0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21130
+            addr.near @t0, _hstr_21225
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
-        // @loc obj.hydro:4338
+        // @loc obj.hydro:4351
             movi @t0, 18444773748872577025
             if r_s1 == t0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21142
+            addr.near @t0, _hstr_21237
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
-        // @loc obj.hydro:4339
+        // @loc obj.hydro:4352
             a0 := r_s1
             invoke core.val_is_bool
             t0 := r0
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21154
+            addr.near @t0, _hstr_21249
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
-        // @loc obj.hydro:4340
+        // @loc obj.hydro:4353
             a0 := r_s1
             invoke core.val_is_number
             t0 := r0
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21166
+            addr.near @t0, _hstr_21261
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
-        // @loc obj.hydro:4341
+        // @loc obj.hydro:4354
             a0 := r_s1
             invoke core.val_is_bigint
             t0 := r0
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21178
+            addr.near @t0, _hstr_21273
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
-        // @loc obj.hydro:4342
+        // @loc obj.hydro:4355
             a0 := r_s1
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21190
+            addr.near @t0, _hstr_21285
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
-        // @loc obj.hydro:4343
+        // @loc obj.hydro:4356
             a0 := r_s1
             invoke core.val_is_sym
             t0 := r0
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21202
+            addr.near @t0, _hstr_21297
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
-        // @loc obj.hydro:4344
+        // @loc obj.hydro:4357
+            a0 := r_s1
+            invoke core.val_is_obj
+            t0 := r0
+            if t0 == 0 then
+                goto .L614
+            end
+            a0 := r_s1
+            invoke core.val_as_obj
+            t0 := r0
+            t0 = mem16[t0 + 10]
+            t1 = 2048
+            t0 &= t1
+            if t0 == 0 then
+                goto .L614
+            end
+        // @loc obj.hydro:4358
+            a0 := r_s0
+            addr.near @t0, _hstr_21321
+            a1 := t0
+            invoke core.str_intern_cstr
+            goto .ret
+            .L614:
+        // @loc obj.hydro:4360
             a0 := r_s1
             invoke val_is_callable
             t0 := r0
             if t0 ~= 0 then
             a0 := r_s0
-            addr.near @t0, _hstr_21213
+            addr.near @t0, _hstr_21332
             a1 := t0
             invoke core.str_intern_cstr
             goto .ret
             end
-        // @loc obj.hydro:4345
+        // @loc obj.hydro:4361
             a0 := r_s0
-            addr.near @t0, _hstr_21220
+            addr.near @t0, _hstr_21339
             a1 := t0
             invoke core.str_intern_cstr
         .ret:
@@ -25775,22 +25891,22 @@ val_typeof:
         ret
     end
 
-// @hydro-local val_ordinary_has_instance vm *core.VmState obj.hydro 4348 1 0 0 8 7
-// @hydro-local val_ordinary_has_instance c_val u64 obj.hydro 4348 0 0 0 8 3
-// @hydro-local val_ordinary_has_instance lhs u64 obj.hydro 4348 0 0 8 8 3
-// @hydro-local val_ordinary_has_instance cobj *core.JsObject obj.hydro 4352 0 0 16 8 2
-// @hydro-local val_ordinary_has_instance fd *core.JsFuncData obj.hydro 4354 0 0 24 8 2
-// @hydro-local val_ordinary_has_instance res bool obj.hydro 4355 0 0 32 1 2
-// @hydro-local val_ordinary_has_instance ok bool obj.hydro 4355 0 0 40 1 2
-// @hydro-local val_ordinary_has_instance mark u32 obj.hydro 4361 1 3 0 4 6
-// @hydro-local val_ordinary_has_instance fproto u64 obj.hydro 4364 0 0 48 8 2
-// @hydro-local val_ordinary_has_instance want *core.JsObject obj.hydro 4374 0 0 56 8 2
-// @hydro-local val_ordinary_has_instance cur *core.JsObject obj.hydro 4376 1 1 0 8 6
-// @hydro-local val_ordinary_has_instance ok bool obj.hydro 4376 1 2 0 1 6
-// @hydro-local val_ordinary_has_instance cmark u32 obj.hydro 4382 1 4 0 4 6
-// @hydro-local val_ordinary_has_instance nx *core.JsObject obj.hydro 4384 0 0 64 8 2
-// @hydro-local val_ordinary_has_instance nok bool obj.hydro 4384 0 0 72 1 2
-// @loc obj.hydro:4348
+// @hydro-local val_ordinary_has_instance vm *core.VmState obj.hydro 4364 1 0 0 8 7
+// @hydro-local val_ordinary_has_instance c_val u64 obj.hydro 4364 0 0 0 8 3
+// @hydro-local val_ordinary_has_instance lhs u64 obj.hydro 4364 0 0 8 8 3
+// @hydro-local val_ordinary_has_instance cobj *core.JsObject obj.hydro 4368 0 0 16 8 2
+// @hydro-local val_ordinary_has_instance fd *core.JsFuncData obj.hydro 4370 0 0 24 8 2
+// @hydro-local val_ordinary_has_instance res bool obj.hydro 4371 0 0 32 1 2
+// @hydro-local val_ordinary_has_instance ok bool obj.hydro 4371 0 0 40 1 2
+// @hydro-local val_ordinary_has_instance mark u32 obj.hydro 4377 1 3 0 4 6
+// @hydro-local val_ordinary_has_instance fproto u64 obj.hydro 4380 0 0 48 8 2
+// @hydro-local val_ordinary_has_instance want *core.JsObject obj.hydro 4390 0 0 56 8 2
+// @hydro-local val_ordinary_has_instance cur *core.JsObject obj.hydro 4392 1 1 0 8 6
+// @hydro-local val_ordinary_has_instance ok bool obj.hydro 4392 1 2 0 1 6
+// @hydro-local val_ordinary_has_instance cmark u32 obj.hydro 4398 1 4 0 4 6
+// @hydro-local val_ordinary_has_instance nx *core.JsObject obj.hydro 4400 0 0 64 8 2
+// @hydro-local val_ordinary_has_instance nok bool obj.hydro 4400 0 0 72 1 2
+// @loc obj.hydro:4364
 align 4
 val_ordinary_has_instance:
     do
@@ -25802,35 +25918,35 @@ val_ordinary_has_instance:
             r_s0 := a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
-        // @loc obj.hydro:4349
+        // @loc obj.hydro:4365
             a0 = mem64[stack + frame.l1]
             invoke val_is_callable
             t0 := r0
             if t0 ~= 0 then
-                goto .L610
+                goto .L615
             end
-        // @loc obj.hydro:4350
+        // @loc obj.hydro:4366
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L610:
-        // @loc obj.hydro:4352
+            .L615:
+        // @loc obj.hydro:4368
             a0 = mem64[stack + frame.l1]
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l3] = t0
-        // @loc obj.hydro:4353
+        // @loc obj.hydro:4369
             t0 = mem64[stack + frame.l3]
             t0 = mem32[t0 + 12]
             if t0 == 4 then
-        // @loc obj.hydro:4354
+        // @loc obj.hydro:4370
             t0 = mem64[stack + frame.l3]
             t0 = mem64[t0 + 48]
             mem64[stack + frame.l4] = t0
-        // @loc obj.hydro:4355
+        // @loc obj.hydro:4371
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
@@ -25846,7 +25962,7 @@ val_ordinary_has_instance:
             invoke val_instanceof
             mem64[stack + frame.l5] = r0
             mem64[stack + frame.l6] = r1
-        // @loc obj.hydro:4356
+        // @loc obj.hydro:4372
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
@@ -25854,42 +25970,42 @@ val_ordinary_has_instance:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4358
+        // @loc obj.hydro:4374
             a0 = mem64[stack + frame.l2]
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-                goto .L611
+                goto .L616
             end
-        // @loc obj.hydro:4359
+        // @loc obj.hydro:4375
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L611:
-        // @loc obj.hydro:4361
+            .L616:
+        // @loc obj.hydro:4377
             a0 := r_s0
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
             r_s3 := t0
-        // @loc obj.hydro:4362
+        // @loc obj.hydro:4378
             a0 := r_s0
             a1 = mem64[stack + frame.l1]
             invoke core.gc_root_push
-        // @loc obj.hydro:4363
+        // @loc obj.hydro:4379
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             invoke core.gc_root_push
-        // @loc obj.hydro:4364
+        // @loc obj.hydro:4380
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e1] = t0
             a0 := r_s0
-            addr.near @t0, _hstr_21313
+            addr.near @t0, _hstr_21432
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
@@ -25905,15 +26021,15 @@ val_ordinary_has_instance:
             invoke obj_get
             t0 := r0
             mem64[stack + frame.l8] = t0
-        // @loc obj.hydro:4365
+        // @loc obj.hydro:4381
             t0 = mem64[stack + frame.l8]
             movi @t1, 18444773748872577030
             if t0 == t1 then
-        // @loc obj.hydro:4366
+        // @loc obj.hydro:4382
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4367
+        // @loc obj.hydro:4383
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -25921,41 +26037,41 @@ val_ordinary_has_instance:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4369
+        // @loc obj.hydro:4385
             a0 = mem64[stack + frame.l8]
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-                goto .L612
+                goto .L617
             end
-        // @loc obj.hydro:4370
+        // @loc obj.hydro:4386
             a0 := r_s0
-            addr.near @t0, _hstr_21342
+            addr.near @t0, _hstr_21461
             a1 := t0
             invoke throw_type_error
             t0 := r0
-        // @loc obj.hydro:4371
+        // @loc obj.hydro:4387
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4372
+        // @loc obj.hydro:4388
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L612:
-        // @loc obj.hydro:4374
+            .L617:
+        // @loc obj.hydro:4390
             a0 = mem64[stack + frame.l8]
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l9] = t0
-        // @loc obj.hydro:4375
+        // @loc obj.hydro:4391
             a0 := r_s0
             a1 = mem64[stack + frame.l9]
             invoke core.gc_root_push_obj
-        // @loc obj.hydro:4376
+        // @loc obj.hydro:4392
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             a0 = mem64[stack + frame.l2]
@@ -25966,23 +26082,23 @@ val_ordinary_has_instance:
             invoke obj_get_proto
             r_s1 := r0
             r_s2 := r1
-        // @loc obj.hydro:4377
-            .L613:
+        // @loc obj.hydro:4393
+            .L618:
             if r_s2 == 0 then
-                goto .L614
+                goto .L619
             end
             t0 := r_s1
             if t0 == 0 then
-                goto .L614
+                goto .L619
             end
-        // @loc obj.hydro:4378
+        // @loc obj.hydro:4394
             t0 = mem64[stack + frame.l9]
             if r_s1 == t0 then
-        // @loc obj.hydro:4379
+        // @loc obj.hydro:4395
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4380
+        // @loc obj.hydro:4396
             t0 = 1
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -25990,37 +26106,37 @@ val_ordinary_has_instance:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4382
+        // @loc obj.hydro:4398
             a0 := r_s0
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
             r_s4 := t0
-        // @loc obj.hydro:4383
+        // @loc obj.hydro:4399
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_push_obj
-        // @loc obj.hydro:4384
+        // @loc obj.hydro:4400
             a0 := r_s0
             a1 := r_s1
             invoke obj_get_proto
             mem64[stack + frame.l13] = r0
             mem64[stack + frame.l14] = r1
-        // @loc obj.hydro:4385
+        // @loc obj.hydro:4401
             a0 := r_s0
             a1 := r_s4
             invoke core.gc_root_restore
-        // @loc obj.hydro:4386
+        // @loc obj.hydro:4402
             r_s1 = mem64[stack + frame.l13]
-        // @loc obj.hydro:4387
+        // @loc obj.hydro:4403
             r_s2 = mem64[stack + frame.l14]
-            goto .L613
-            .L614:
-        // @loc obj.hydro:4389
+            goto .L618
+            .L619:
+        // @loc obj.hydro:4405
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
-        // @loc obj.hydro:4390
+        // @loc obj.hydro:4406
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -26031,18 +26147,18 @@ val_ordinary_has_instance:
         ret
     end
 
-// @hydro-local val_instanceof vm *core.VmState obj.hydro 4393 1 0 0 8 7
-// @hydro-local val_instanceof lhs u64 obj.hydro 4393 1 4 0 8 7
-// @hydro-local val_instanceof rhs u64 obj.hydro 4393 1 1 0 8 7
-// @hydro-local val_instanceof robj *core.JsObject obj.hydro 4398 0 0 0 8 2
-// @hydro-local val_instanceof mark u32 obj.hydro 4399 1 2 0 4 6
-// @hydro-local val_instanceof sym_hi u64 obj.hydro 4404 0 0 8 8 2
-// @hydro-local val_instanceof inst_fn u64 obj.hydro 4405 1 3 0 8 6
-// @hydro-local val_instanceof a u64 obj.hydro 4416 0 0 16 8 2
-// @hydro-local val_instanceof r u64 obj.hydro 4417 0 0 24 8 2
-// @hydro-local val_instanceof r_ok bool obj.hydro 4430 0 0 32 1 2
-// @hydro-local val_instanceof no_exc bool obj.hydro 4430 0 0 40 1 2
-// @loc obj.hydro:4393
+// @hydro-local val_instanceof vm *core.VmState obj.hydro 4409 1 0 0 8 7
+// @hydro-local val_instanceof lhs u64 obj.hydro 4409 1 4 0 8 7
+// @hydro-local val_instanceof rhs u64 obj.hydro 4409 1 1 0 8 7
+// @hydro-local val_instanceof robj *core.JsObject obj.hydro 4414 0 0 0 8 2
+// @hydro-local val_instanceof mark u32 obj.hydro 4415 1 2 0 4 6
+// @hydro-local val_instanceof sym_hi u64 obj.hydro 4420 0 0 8 8 2
+// @hydro-local val_instanceof inst_fn u64 obj.hydro 4421 1 3 0 8 6
+// @hydro-local val_instanceof a u64 obj.hydro 4432 0 0 16 8 2
+// @hydro-local val_instanceof r u64 obj.hydro 4433 0 0 24 8 2
+// @hydro-local val_instanceof r_ok bool obj.hydro 4446 0 0 32 1 2
+// @hydro-local val_instanceof no_exc bool obj.hydro 4446 0 0 40 1 2
+// @loc obj.hydro:4409
 align 4
 val_instanceof:
     do
@@ -26054,47 +26170,47 @@ val_instanceof:
             r_s0 := a0
             r_s4 := a1
             r_s1 := a2
-        // @loc obj.hydro:4394
+        // @loc obj.hydro:4410
             a0 := r_s1
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-                goto .L615
+                goto .L620
             end
-        // @loc obj.hydro:4395
+        // @loc obj.hydro:4411
             a0 := r_s0
-            addr.near @t0, _hstr_21456
+            addr.near @t0, _hstr_21575
             a1 := t0
             invoke throw_type_error
             t0 := r0
-        // @loc obj.hydro:4396
+        // @loc obj.hydro:4412
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L615:
-        // @loc obj.hydro:4398
+            .L620:
+        // @loc obj.hydro:4414
             a0 := r_s1
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l3] = t0
-        // @loc obj.hydro:4399
+        // @loc obj.hydro:4415
             a0 := r_s0
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
             r_s2 := t0
-        // @loc obj.hydro:4400
+        // @loc obj.hydro:4416
             a0 := r_s0
             a1 := r_s4
             invoke core.gc_root_push
-        // @loc obj.hydro:4401
+        // @loc obj.hydro:4417
             a0 := r_s0
             a1 := r_s1
             invoke core.gc_root_push
-        // @loc obj.hydro:4404
+        // @loc obj.hydro:4420
             t0 = mem64[r_s0 + 160]
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -26106,7 +26222,7 @@ val_instanceof:
             invoke core.val_from_sym
             t0 := r0
             mem64[stack + frame.l5] = t0
-        // @loc obj.hydro:4405
+        // @loc obj.hydro:4421
             a0 := r_s0
             a1 = mem64[stack + frame.l3]
             a2 = mem64[stack + frame.l5]
@@ -26114,14 +26230,14 @@ val_instanceof:
             invoke obj_get
             t0 := r0
             r_s3 := t0
-        // @loc obj.hydro:4406
+        // @loc obj.hydro:4422
             movi @t0, 18444773748872577030
             if r_s3 == t0 then
-        // @loc obj.hydro:4407
+        // @loc obj.hydro:4423
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_restore
-        // @loc obj.hydro:4408
+        // @loc obj.hydro:4424
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -26129,44 +26245,44 @@ val_instanceof:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4410
+        // @loc obj.hydro:4426
             movi @t0, 18444773748872577024
             if r_s3 == t0 then
-                goto .L616
+                goto .L621
             end
             movi @t0, 18444773748872577025
             if r_s3 == t0 then
-                goto .L616
+                goto .L621
             end
-        // @loc obj.hydro:4411
+        // @loc obj.hydro:4427
             a0 := r_s3
             invoke val_is_callable
             t0 := r0
             if t0 ~= 0 then
-                goto .L617
+                goto .L622
             end
-        // @loc obj.hydro:4412
+        // @loc obj.hydro:4428
             a0 := r_s0
-            addr.near @t0, _hstr_21535
+            addr.near @t0, _hstr_21654
             a1 := t0
             invoke throw_type_error
             t0 := r0
-        // @loc obj.hydro:4413
+        // @loc obj.hydro:4429
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_restore
-        // @loc obj.hydro:4414
+        // @loc obj.hydro:4430
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L617:
-        // @loc obj.hydro:4416
+            .L622:
+        // @loc obj.hydro:4432
             t0 := r_s4
             mem64[stack + frame.l7] = t0
-        // @loc obj.hydro:4417
+        // @loc obj.hydro:4433
             a0 := r_s0
             a1 := r_s3
             a2 := r_s1
@@ -26183,15 +26299,15 @@ val_instanceof:
             invoke core.vm_call
             t0 := r0
             mem64[stack + frame.l8] = t0
-        // @loc obj.hydro:4418
+        // @loc obj.hydro:4434
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_restore
-        // @loc obj.hydro:4419
+        // @loc obj.hydro:4435
             t0 = mem64[stack + frame.l8]
             movi @t1, 18444773748872577030
             if t0 == t1 then
-        // @loc obj.hydro:4420
+        // @loc obj.hydro:4436
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -26199,7 +26315,7 @@ val_instanceof:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc obj.hydro:4422
+        // @loc obj.hydro:4438
             a0 = mem64[stack + frame.l8]
             invoke val_to_boolean
             t0 := r0
@@ -26208,44 +26324,44 @@ val_instanceof:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L616:
-        // @loc obj.hydro:4425
+            .L621:
+        // @loc obj.hydro:4441
             a0 := r_s1
             invoke val_is_callable
             t0 := r0
             if t0 ~= 0 then
-                goto .L618
+                goto .L623
             end
-        // @loc obj.hydro:4426
+        // @loc obj.hydro:4442
             a0 := r_s0
-            addr.near @t0, _hstr_21588
+            addr.near @t0, _hstr_21707
             a1 := t0
             invoke throw_type_error
             t0 := r0
-        // @loc obj.hydro:4427
+        // @loc obj.hydro:4443
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_restore
-        // @loc obj.hydro:4428
+        // @loc obj.hydro:4444
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L618:
-        // @loc obj.hydro:4430
+            .L623:
+        // @loc obj.hydro:4446
             a0 := r_s0
             a1 := r_s1
             a2 := r_s4
             invoke val_ordinary_has_instance
             mem64[stack + frame.l9] = r0
             mem64[stack + frame.l10] = r1
-        // @loc obj.hydro:4431
+        // @loc obj.hydro:4447
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_restore
-        // @loc obj.hydro:4432
+        // @loc obj.hydro:4448
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l10]
@@ -26555,85 +26671,87 @@ _hstr_17945:
     byte "Private field was defined without a setter", 0
 _hstr_17984:
     byte "Private method is not writable", 0
-_hstr_18129:
+_hstr_18150:
     byte "valueOf", 0
-_hstr_18133:
+_hstr_18154:
     byte "toString", 0
-_hstr_18140:
+_hstr_18161:
     byte "toString", 0
-_hstr_18143:
+_hstr_18164:
     byte "valueOf", 0
-_hstr_18306:
+_hstr_18327:
     byte "Cannot convert object to primitive value", 0
-_hstr_18401:
+_hstr_18422:
     byte "@@toPrimitive is not callable", 0
-_hstr_18413:
+_hstr_18434:
     byte "default", 0
-_hstr_18420:
+_hstr_18441:
     byte "number", 0
-_hstr_18427:
+_hstr_18448:
     byte "string", 0
-_hstr_18472:
+_hstr_18493:
     byte "@@toPrimitive returned an object", 0
-_hstr_18596:
+_hstr_18617:
     byte "Cannot convert a Symbol value to a number", 0
-_hstr_18611:
+_hstr_18632:
     byte "Cannot convert a BigInt value to a number", 0
-_hstr_18894:
+_hstr_18915:
     byte "undefined", 0
-_hstr_18906:
+_hstr_18927:
     byte "null", 0
-_hstr_18918:
+_hstr_18939:
     byte "true", 0
-_hstr_18930:
+_hstr_18951:
     byte "false", 0
-_hstr_18969:
+_hstr_18990:
     byte "Cannot convert a Symbol value to a string", 0
-_hstr_19011:
+_hstr_19032:
     byte 0
-_hstr_19139:
+_hstr_19160:
     byte "Cannot convert undefined or null to object", 0
-_hstr_19309:
+_hstr_19330:
     byte "Cannot read properties of null or undefined", 0
-_hstr_19336:
+_hstr_19357:
     byte "length", 0
-_hstr_21130:
+_hstr_21225:
     byte "undefined", 0
-_hstr_21142:
+_hstr_21237:
     byte "object", 0
-_hstr_21154:
+_hstr_21249:
     byte "boolean", 0
-_hstr_21166:
+_hstr_21261:
     byte "number", 0
-_hstr_21178:
+_hstr_21273:
     byte "bigint", 0
-_hstr_21190:
+_hstr_21285:
     byte "string", 0
-_hstr_21202:
+_hstr_21297:
     byte "symbol", 0
-_hstr_21213:
+_hstr_21321:
+    byte "undefined", 0
+_hstr_21332:
     byte "function", 0
-_hstr_21220:
+_hstr_21339:
     byte "object", 0
-_hstr_21313:
+_hstr_21432:
     byte "prototype", 0
-_hstr_21342:
+_hstr_21461:
     byte "Function has non-object prototype in instanceof check", 0
-_hstr_21456:
+_hstr_21575:
     byte "Right-hand side of 'instanceof' is not an object", 0
-_hstr_21535:
+_hstr_21654:
     byte "@@hasInstance is not callable", 0
-_hstr_21588:
+_hstr_21707:
     byte "Right-hand side of 'instanceof' is not callable", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=681820674a573acaab621e43c0a4c31cbd2bd6986f9df4224f3bc6d8d48914e1
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=ac2d0a8babba0fa1d5c4fc210f375d480d8077c95beb62c841923894bc50d864
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=3d34eebceba8bfacada5e12f2a4ebe4a9d944aa6b17a980cb35cf2c6b0483457
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=646d4a9183d2377a1b35bad4c812367434cbfeb582b7221c2fa4ad117e93e706
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=fee68d17c26072aa698b2ef4b708e149e22d3440cb1e02bd4b09118b6fb6a9b4
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=7d607af0d664b88a0173cc1fc7c6713da96fc1f6107992125d487abe9ddfb7ee
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=0104c25d1e1474c082de4bfc2ffefa480bebb3a7e0acc022c11166e4db5942b2
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
-// @hydro-input kind=hydro path=obj.hydro ver=1.0.0 blake3=061608577a9405b76b5a40022dabaf556020a6d3797deec9135255495f0d8178
+// @hydro-input kind=hydro path=obj.hydro ver=1.0.0 blake3=e7183667b058e740dce5d96880590adcc5ac0e67f1a766b6bdafd8ea073c595c
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace

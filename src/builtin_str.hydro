@@ -53,6 +53,15 @@ export const NAT_STR_ITER_NEXT:       u32 = 237
 export const NAT_MATCH_ALL_NEXT:      u32 = 238
 export const NAT_ITER_SELF:           u32 = 239
 export const NAT_STR_P_NORMALIZE:     u32 = 240
+export const NAT_STR_P_ANCHOR:        u32 = 241
+export const NAT_STR_P_BIG:           u32 = 242
+export const NAT_STR_P_BLINK:         u32 = 243
+export const NAT_STR_P_BOLD:          u32 = 244
+export const NAT_STR_P_FIXED:         u32 = 245
+export const NAT_STR_P_FONTCOLOR:     u32 = 246
+export const NAT_STR_P_FONTSIZE:      u32 = 247
+export const NAT_STR_P_ITALICS:       u32 = 248
+export const NAT_STR_P_LINK:          u32 = 249
 
 export const NAT_RE_CTOR:             u32 = 250
 export const NAT_RE_P_EXEC:           u32 = 251
@@ -75,11 +84,31 @@ export const NAT_RE_SYM_REPLACE:      u32 = 267
 export const NAT_RE_SYM_SEARCH:       u32 = 268
 export const NAT_RE_SYM_SPLIT:        u32 = 269
 export const NAT_RE_SPECIES:          u32 = 270
+export const NAT_RE_P_COMPILE:        u32 = 271
+export const NAT_RE_LEG_G_INPUT:      u32 = 272
+export const NAT_RE_LEG_S_INPUT:      u32 = 273
+export const NAT_RE_LEG_G_LAST_MATCH: u32 = 274
+export const NAT_RE_LEG_G_LAST_PAREN: u32 = 275
+export const NAT_RE_LEG_G_LEFT_CTX:   u32 = 276
+export const NAT_RE_LEG_G_RIGHT_CTX:  u32 = 277
 
 export const NAT_JSON_PARSE:          u32 = 280
 export const NAT_JSON_STRINGIFY:      u32 = 281
 export const NAT_JSON_RAW_JSON:       u32 = 282
 export const NAT_JSON_IS_RAW_JSON:    u32 = 283
+export const NAT_STR_P_SMALL:         u32 = 284
+export const NAT_STR_P_STRIKE:        u32 = 285
+export const NAT_STR_P_SUB:           u32 = 286
+export const NAT_STR_P_SUP:           u32 = 287
+export const NAT_RE_LEG_G_1:          u32 = 288
+export const NAT_RE_LEG_G_2:          u32 = 289
+export const NAT_RE_LEG_G_3:          u32 = 290
+export const NAT_RE_LEG_G_4:          u32 = 291
+export const NAT_RE_LEG_G_5:          u32 = 292
+export const NAT_RE_LEG_G_6:          u32 = 293
+export const NAT_RE_LEG_G_7:          u32 = 294
+export const NAT_RE_LEG_G_8:          u32 = 295
+export const NAT_RE_LEG_G_9:          u32 = 296
 
 const INT_POS_INF: i64 = 0x3FFFFFFFFFFFFFFF
 const INT_NEG_INF: i64 = -0x3FFFFFFFFFFFFFFF
@@ -229,6 +258,49 @@ function _add_getter(vm: *core.VmState, target: *core.JsObject, prop_name: *cons
 		end
 	end
 	core.gc_root_restore(vm, mark)
+end
+
+function _create_html(vm: *core.VmState, this_val: u64, tag: *const u8, attr: *const u8, attr_val: u64): u64
+	local s = _require_this_str(vm, this_val)
+	if (s as u64) == 0 then return core.VAL_EXCEPTION end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_str(vm, s)
+	local ub: U16Buf
+	_u16b_init(&ub, vm)
+	_u16b_push(&ub, 0x3C) // '<'
+	_u16b_push_cstr(&ub, tag)
+	if attr[0] ~= 0 then
+		local v = obj.val_to_string(vm, attr_val)
+		if (v as u64) == 0 then
+			_u16b_free(&ub)
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push_str(vm, v)
+		_u16b_push(&ub, 0x20) // ' '
+		_u16b_push_cstr(&ub, attr)
+		_u16b_push(&ub, 0x3D) // '='
+		_u16b_push(&ub, 0x22) // '"'
+		for i in 0 ..< (v.len as u64) do
+			local cu = core.str_code_unit(v, i as u32)
+			if cu == 0x22 then
+				_u16b_push_ascii(&ub, "&quot;", 6)
+			else
+				_u16b_push(&ub, cu)
+			end
+		end
+		_u16b_push(&ub, 0x22) // '"'
+	end
+	_u16b_push(&ub, 0x3E) // '>'
+	_u16b_push_str(&ub, s)
+	_u16b_push(&ub, 0x3C) // '<'
+	_u16b_push(&ub, 0x2F) // '/'
+	_u16b_push_cstr(&ub, tag)
+	_u16b_push(&ub, 0x3E) // '>'
+	local out = _u16b_finish(&ub)
+	core.gc_root_restore(vm, mark)
+	if (out as u64) == 0 then return core.VAL_EXCEPTION end
+	return core.val_from_str(out)
 end
 
 function _u16b_init(ub: *U16Buf, vm: *core.VmState)
@@ -860,6 +932,7 @@ function _re_new_obj(vm: *core.VmState, pat: *core.JsString, flags_str: *core.Js
 		return 0 as *core.JsObject
 	end
 	ro.aux_ptr = re_data as *u8
+	ro.aux_val = vm.regexp_proto.aux_val
 	core.gc_root_push_obj(vm, ro)
 	// ECMA-262: lastIndex is writable: true, enumerable: false, configurable: false
 	obj.obj_define_cstr(vm, ro, "lastIndex", core.val_from_i32(0), core.ATTR_WRITABLE)
@@ -998,6 +1071,48 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 			core.raw_free(vm, caps as *u8)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
+		end
+	end
+
+	// Update legacy RegExp static properties on the RegExp's owning realm (iff legacyFeaturesEnabled)
+	if core.val_is_obj(re_obj.aux_val) then
+		local rc_o = core.val_as_obj(re_obj.aux_val)
+		if (rc_o.aux_ptr as u64) ~= 0 then
+			local rl = (rc_o.aux_ptr as *core.JsFuncData).realm
+			if (rl as u64) ~= 0 then
+				local emp = jstr.str_empty(vm)
+				rl.re_legacy_input = src
+				local lm = jstr.str_substr(vm, src, m_start, m_end)
+				if (lm as u64) ~= 0 then rl.re_legacy_last_match = lm else rl.re_legacy_last_match = emp end
+				local lc = jstr.str_substr(vm, src, 0, m_start)
+				if (lc as u64) ~= 0 then rl.re_legacy_left_ctx = lc else rl.re_legacy_left_ctx = emp end
+				local rc_s = jstr.str_substr(vm, src, m_end, src.len)
+				if (rc_s as u64) ~= 0 then rl.re_legacy_right_ctx = rc_s else rl.re_legacy_right_ctx = emp end
+				for gi in 1 ..< 10 do
+					if (gi as u32) <= re.num_groups then
+						local gs = caps[gi * 2]
+						local ge = caps[gi * 2 + 1]
+						if gs >= 0 and ge >= gs then
+							local sub = jstr.str_substr(vm, src, gs as u32, ge as u32)
+							if (sub as u64) ~= 0 then rl.re_legacy_caps[gi - 1] = sub else rl.re_legacy_caps[gi - 1] = emp end
+						else
+							rl.re_legacy_caps[gi - 1] = emp
+						end
+					else
+						rl.re_legacy_caps[gi - 1] = emp
+					end
+				end
+				rl.re_legacy_last_paren = emp
+				if re.num_groups > 0 then
+					local ng = re.num_groups as u64
+					local gs = caps[ng * 2]
+					local ge = caps[ng * 2 + 1]
+					if gs >= 0 and ge >= gs then
+						local sub = jstr.str_substr(vm, src, gs as u32, ge as u32)
+						if (sub as u64) ~= 0 then rl.re_legacy_last_paren = sub end
+					end
+				end
+			end
 		end
 	end
 
@@ -4940,10 +5055,18 @@ export function init_builtin_str(vm: *core.VmState)
 	_add_method(vm, sp_o, "toUpperCase", NAT_STR_P_TO_UPPER, 0)
 	_add_method(vm, sp_o, "toLocaleUpperCase", NAT_STR_P_TO_UPPER, 0)
 	_add_method(vm, sp_o, "trim", NAT_STR_P_TRIM, 0)
-	_add_method(vm, sp_o, "trimStart", NAT_STR_P_TRIM_START, 0)
-	_add_method(vm, sp_o, "trimLeft", NAT_STR_P_TRIM_START, 0)
-	_add_method(vm, sp_o, "trimEnd", NAT_STR_P_TRIM_END, 0)
-	_add_method(vm, sp_o, "trimRight", NAT_STR_P_TRIM_END, 0)
+	local trim_start_fn = obj.fn_new_native(vm, NAT_STR_P_TRIM_START, "trimStart", 0, false)
+	if (trim_start_fn as u64) ~= 0 then
+		core.gc_root_push_obj(vm, trim_start_fn)
+		obj.obj_define_cstr(vm, sp_o, "trimStart", core.val_from_obj(trim_start_fn), core.ATTR_WC)
+		obj.obj_define_cstr(vm, sp_o, "trimLeft", core.val_from_obj(trim_start_fn), core.ATTR_WC)
+	end
+	local trim_end_fn = obj.fn_new_native(vm, NAT_STR_P_TRIM_END, "trimEnd", 0, false)
+	if (trim_end_fn as u64) ~= 0 then
+		core.gc_root_push_obj(vm, trim_end_fn)
+		obj.obj_define_cstr(vm, sp_o, "trimEnd", core.val_from_obj(trim_end_fn), core.ATTR_WC)
+		obj.obj_define_cstr(vm, sp_o, "trimRight", core.val_from_obj(trim_end_fn), core.ATTR_WC)
+	end
 	_add_method(vm, sp_o, "padStart", NAT_STR_P_PAD_START, 1)
 	_add_method(vm, sp_o, "padEnd", NAT_STR_P_PAD_END, 1)
 	_add_method(vm, sp_o, "repeat", NAT_STR_P_REPEAT, 1)
@@ -4956,6 +5079,19 @@ export function init_builtin_str(vm: *core.VmState)
 	_add_method(vm, sp_o, "toWellFormed", NAT_STR_P_TO_WELL_FORM, 0)
 	_add_method(vm, sp_o, "localeCompare", NAT_STR_P_LOCALE_CMP, 1)
 	_add_method(vm, sp_o, "normalize", NAT_STR_P_NORMALIZE, 0)
+	_add_method(vm, sp_o, "anchor", NAT_STR_P_ANCHOR, 1)
+	_add_method(vm, sp_o, "big", NAT_STR_P_BIG, 0)
+	_add_method(vm, sp_o, "blink", NAT_STR_P_BLINK, 0)
+	_add_method(vm, sp_o, "bold", NAT_STR_P_BOLD, 0)
+	_add_method(vm, sp_o, "fixed", NAT_STR_P_FIXED, 0)
+	_add_method(vm, sp_o, "fontcolor", NAT_STR_P_FONTCOLOR, 1)
+	_add_method(vm, sp_o, "fontsize", NAT_STR_P_FONTSIZE, 1)
+	_add_method(vm, sp_o, "italics", NAT_STR_P_ITALICS, 0)
+	_add_method(vm, sp_o, "link", NAT_STR_P_LINK, 1)
+	_add_method(vm, sp_o, "small", NAT_STR_P_SMALL, 0)
+	_add_method(vm, sp_o, "strike", NAT_STR_P_STRIKE, 0)
+	_add_method(vm, sp_o, "sub", NAT_STR_P_SUB, 0)
+	_add_method(vm, sp_o, "sup", NAT_STR_P_SUP, 0)
 
 	local str_iter_proto = obj.obj_new(vm, vm.iter_proto)
 	if (str_iter_proto as u64) ~= 0 then
@@ -4979,6 +5115,7 @@ export function init_builtin_str(vm: *core.VmState)
 	local re_ctor = obj.fn_new_native(vm, NAT_RE_CTOR, "RegExp", 2, true)
 	core.gc_root_push_obj(vm, re_ctor)
 	vm.regexp_proto.aux_val = core.val_from_obj(re_ctor)
+	vm.cur_realm.re_legacy_ctor = re_ctor
 	local re_str_iter_proto = obj.obj_new(vm, vm.iter_proto)
 	if (re_str_iter_proto as u64) ~= 0 then
 		core.gc_root_push_obj(vm, re_str_iter_proto)
@@ -4997,10 +5134,39 @@ export function init_builtin_str(vm: *core.VmState)
 		local _, _ = obj.obj_define_own_prop(vm, re_ctor, sym_sp, core.val_from_obj(re_sp_get), core.VAL_UNDEFINED, sp_pack)
 	end
 
+	// Legacy RegExp static accessors (Annex B / legacy-regexp proposal)
+	local re_in_get = obj.fn_new_native(vm, NAT_RE_LEG_G_INPUT, "get input", 0, false)
+	local re_in_set = obj.fn_new_native(vm, NAT_RE_LEG_S_INPUT, "set input", 1, false)
+	if (re_in_get as u64) ~= 0 and (re_in_set as u64) ~= 0 then
+		core.gc_root_push_obj(vm, re_in_get)
+		core.gc_root_push_obj(vm, re_in_set)
+		local in_pack: u64 = (((obj.DESC_HAS_GET | obj.DESC_HAS_SET | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
+		local _, _ = obj.obj_define_own_prop(vm, re_ctor, core.val_from_str(core.str_intern_cstr(vm, "input")), core.val_from_obj(re_in_get), core.val_from_obj(re_in_set), in_pack)
+		local _, _ = obj.obj_define_own_prop(vm, re_ctor, core.val_from_str(core.str_intern_cstr(vm, "$_")), core.val_from_obj(re_in_get), core.val_from_obj(re_in_set), in_pack)
+	end
+	_add_getter(vm, re_ctor, "lastMatch", "get lastMatch", NAT_RE_LEG_G_LAST_MATCH)
+	_add_getter(vm, re_ctor, "$&", "get lastMatch", NAT_RE_LEG_G_LAST_MATCH)
+	_add_getter(vm, re_ctor, "lastParen", "get lastParen", NAT_RE_LEG_G_LAST_PAREN)
+	_add_getter(vm, re_ctor, "$+", "get lastParen", NAT_RE_LEG_G_LAST_PAREN)
+	_add_getter(vm, re_ctor, "leftContext", "get leftContext", NAT_RE_LEG_G_LEFT_CTX)
+	_add_getter(vm, re_ctor, "$`", "get leftContext", NAT_RE_LEG_G_LEFT_CTX)
+	_add_getter(vm, re_ctor, "rightContext", "get rightContext", NAT_RE_LEG_G_RIGHT_CTX)
+	_add_getter(vm, re_ctor, "$'", "get rightContext", NAT_RE_LEG_G_RIGHT_CTX)
+	_add_getter(vm, re_ctor, "$1", "get $1", NAT_RE_LEG_G_1)
+	_add_getter(vm, re_ctor, "$2", "get $2", NAT_RE_LEG_G_2)
+	_add_getter(vm, re_ctor, "$3", "get $3", NAT_RE_LEG_G_3)
+	_add_getter(vm, re_ctor, "$4", "get $4", NAT_RE_LEG_G_4)
+	_add_getter(vm, re_ctor, "$5", "get $5", NAT_RE_LEG_G_5)
+	_add_getter(vm, re_ctor, "$6", "get $6", NAT_RE_LEG_G_6)
+	_add_getter(vm, re_ctor, "$7", "get $7", NAT_RE_LEG_G_7)
+	_add_getter(vm, re_ctor, "$8", "get $8", NAT_RE_LEG_G_8)
+	_add_getter(vm, re_ctor, "$9", "get $9", NAT_RE_LEG_G_9)
+
 	local rp_o = vm.regexp_proto
 	_add_method(vm, rp_o, "exec", NAT_RE_P_EXEC, 1)
 	_add_method(vm, rp_o, "test", NAT_RE_P_TEST, 1)
 	_add_method(vm, rp_o, "toString", NAT_RE_P_TO_STR, 0)
+	_add_method(vm, rp_o, "compile", NAT_RE_P_COMPILE, 2)
 
 	local re_sm = obj.fn_new_native(vm, NAT_RE_SYM_MATCH, "[Symbol.match]", 1, false)
 	if (re_sm as u64) ~= 0 then
@@ -6232,6 +6398,33 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (res as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(res)
 
+	elseif nid == NAT_STR_P_ANCHOR then
+		return _create_html(vm, this_val, "a", "name", _arg(argv, argc, 0))
+	elseif nid == NAT_STR_P_BIG then
+		return _create_html(vm, this_val, "big", "", core.VAL_UNDEFINED)
+	elseif nid == NAT_STR_P_BLINK then
+		return _create_html(vm, this_val, "blink", "", core.VAL_UNDEFINED)
+	elseif nid == NAT_STR_P_BOLD then
+		return _create_html(vm, this_val, "b", "", core.VAL_UNDEFINED)
+	elseif nid == NAT_STR_P_FIXED then
+		return _create_html(vm, this_val, "tt", "", core.VAL_UNDEFINED)
+	elseif nid == NAT_STR_P_FONTCOLOR then
+		return _create_html(vm, this_val, "font", "color", _arg(argv, argc, 0))
+	elseif nid == NAT_STR_P_FONTSIZE then
+		return _create_html(vm, this_val, "font", "size", _arg(argv, argc, 0))
+	elseif nid == NAT_STR_P_ITALICS then
+		return _create_html(vm, this_val, "i", "", core.VAL_UNDEFINED)
+	elseif nid == NAT_STR_P_LINK then
+		return _create_html(vm, this_val, "a", "href", _arg(argv, argc, 0))
+	elseif nid == NAT_STR_P_SMALL then
+		return _create_html(vm, this_val, "small", "", core.VAL_UNDEFINED)
+	elseif nid == NAT_STR_P_STRIKE then
+		return _create_html(vm, this_val, "strike", "", core.VAL_UNDEFINED)
+	elseif nid == NAT_STR_P_SUB then
+		return _create_html(vm, this_val, "sub", "", core.VAL_UNDEFINED)
+	elseif nid == NAT_STR_P_SUP then
+		return _create_html(vm, this_val, "sup", "", core.VAL_UNDEFINED)
+
 	elseif nid == NAT_STR_P_ITERATOR then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
@@ -6364,6 +6557,12 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_push_obj(vm, ro)
 		if is_ctor ~= 0 then
+			if vm.frame_top > 0 then
+				local fr_nt = vm.frames[(vm.frame_top - 1) as u64].new_target
+				if core.val_is_obj(fr_nt) and fr_nt ~= vm.regexp_proto.aux_val then
+					ro.aux_val = core.VAL_UNDEFINED
+				end
+			end
 			local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_REGEXP)
 			if not ok_p then
 				core.gc_root_restore(vm, mark)
@@ -6373,6 +6572,112 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(ro)
+
+	elseif nid == NAT_RE_P_COMPILE then
+		if not core.val_is_obj(this_val) then
+			return obj.throw_type_error(vm, "Method RegExp.prototype.compile called on incompatible receiver")
+		end
+		local ro = core.val_as_obj(this_val)
+		if ro.gc.aux ~= core.CLS_REGEXP or ro.aux_val ~= vm.regexp_proto.aux_val then
+			return obj.throw_type_error(vm, "Method RegExp.prototype.compile called on incompatible receiver")
+		end
+		local pat_v = _arg(argv, argc, 0)
+		local flg_v = _arg(argv, argc, 1)
+		local mark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, this_val)
+		core.gc_root_push(vm, pat_v)
+		core.gc_root_push(vm, flg_v)
+		local ps = jstr.str_empty(vm)
+		local fs_str = jstr.str_empty(vm)
+		if core.val_is_obj(pat_v) and core.val_as_obj(pat_v).gc.aux == core.CLS_REGEXP then
+			if flg_v ~= core.VAL_UNDEFINED then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "Cannot supply flags when constructing one RegExp from another")
+			end
+			local src_re = core.val_as_obj(pat_v).aux_ptr as *regex.JsRegExpData
+			if (src_re as u64) ~= 0 then
+				ps = src_re.pattern
+				fs_str = src_re.flags_str
+			end
+		else
+			if pat_v ~= core.VAL_UNDEFINED then
+				ps = obj.val_to_string(vm, pat_v)
+				if (ps as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
+			core.gc_root_push_str(vm, ps)
+			if flg_v ~= core.VAL_UNDEFINED then
+				fs_str = obj.val_to_string(vm, flg_v)
+				if (fs_str as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			end
+		end
+		core.gc_root_push_str(vm, ps)
+		core.gc_root_push_str(vm, fs_str)
+		local new_re, ok_c = regex.regex_compile(vm, ps, fs_str)
+		if not ok_c or (new_re as u64) == 0 then
+			core.gc_root_restore(vm, mark)
+			return obj.throw_syntax_error(vm, "Invalid regular expression")
+		end
+		ro.aux_ptr = new_re as *u8
+		local li_key = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
+		if not obj.obj_set(vm, ro, li_key, core.val_from_i32(0), this_val, true) then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_restore(vm, mark)
+		return this_val
+
+	elseif nid == NAT_RE_LEG_G_INPUT then
+		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
+			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
+		end
+		if (vm.cur_realm.re_legacy_input as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
+		return core.val_from_str(vm.cur_realm.re_legacy_input)
+
+	elseif nid == NAT_RE_LEG_S_INPUT then
+		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
+			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
+		end
+		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
+		if (s as u64) == 0 then return core.VAL_EXCEPTION end
+		vm.cur_realm.re_legacy_input = s
+		return core.VAL_UNDEFINED
+
+	elseif nid == NAT_RE_LEG_G_LAST_MATCH then
+		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
+			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
+		end
+		if (vm.cur_realm.re_legacy_last_match as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
+		return core.val_from_str(vm.cur_realm.re_legacy_last_match)
+
+	elseif nid == NAT_RE_LEG_G_LAST_PAREN then
+		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
+			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
+		end
+		if (vm.cur_realm.re_legacy_last_paren as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
+		return core.val_from_str(vm.cur_realm.re_legacy_last_paren)
+
+	elseif nid == NAT_RE_LEG_G_LEFT_CTX then
+		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
+			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
+		end
+		if (vm.cur_realm.re_legacy_left_ctx as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
+		return core.val_from_str(vm.cur_realm.re_legacy_left_ctx)
+
+	elseif nid == NAT_RE_LEG_G_RIGHT_CTX then
+		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
+			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
+		end
+		if (vm.cur_realm.re_legacy_right_ctx as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
+		return core.val_from_str(vm.cur_realm.re_legacy_right_ctx)
+
+	elseif nid >= NAT_RE_LEG_G_1 and nid <= NAT_RE_LEG_G_9 then
+		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
+			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
+		end
+		local idx = (nid - NAT_RE_LEG_G_1) as u64
+		local cs = vm.cur_realm.re_legacy_caps[idx]
+		if (cs as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
+		return core.val_from_str(cs)
 
 	elseif nid == NAT_RE_P_EXEC then
 		if not core.val_is_obj(this_val) then

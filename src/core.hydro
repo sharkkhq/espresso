@@ -98,6 +98,7 @@ export const OBJ_FLAG_INLINE_AUX:     u16 = 128
 export const OBJ_FLAG_INLINE_SLOTS:   u16 = 256
 export const OBJ_FLAG_TA_AUTO_LEN:    u16 = 512
 export const OBJ_FLAG_IMMUTABLE_PROTO: u16 = 1024
+export const OBJ_FLAG_IS_HTMLDDA:     u16 = 2048
 
 // ---- ArrayBuffer Flags (GcHeader.flags) ----
 export const AB_FLAG_RESIZABLE:       u16 = 1
@@ -281,6 +282,7 @@ export const ENV_FLAG_NFE:        u32 = 1
 export const ENV_FLAG_FUNC:       u32 = 2
 export const ENV_FLAG_EVAL_LEX:   u32 = 4
 export const ENV_FLAG_EVAL_PARAM: u32 = 8
+export const ENV_FLAG_CATCH_SIMPLE: u32 = 16
 
 // ---- Allocator Constants ----
 const BLK_USED:      u64 = 1
@@ -528,8 +530,15 @@ export struct JsRealm
 	empty_null_shape:      u32
 	realm_id:              u32
 	ta_protos:             [12]*JsObject
+	re_legacy_ctor:        *JsObject
+	re_legacy_input:       *JsString
+	re_legacy_last_match:  *JsString
+	re_legacy_last_paren:  *JsString
+	re_legacy_left_ctx:    *JsString
+	re_legacy_right_ctx:   *JsString
+	re_legacy_caps:        [9]*JsString
 end
-const assert(sizeof(JsRealm) == 464)
+const assert(sizeof(JsRealm) == 584)
 
 export struct JsFuncData
 	proto:       *JsProto
@@ -1831,6 +1840,15 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		_gc_mark_obj(vm, rl.async_disp_stack_proto as *GcHeader)
 		for i in 0 ..< 12 do
 			_gc_mark_obj(vm, rl.ta_protos[i] as *GcHeader)
+		end
+		_gc_mark_obj(vm, rl.re_legacy_ctor as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_input as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_last_match as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_last_paren as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_left_ctx as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_right_ctx as *GcHeader)
+		for i in 0 ..< 9 do
+			_gc_mark_obj(vm, rl.re_legacy_caps[i] as *GcHeader)
 		end
 		return
 	end

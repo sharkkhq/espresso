@@ -3737,7 +3737,12 @@ export function val_to_boolean(v: u64): bool
 	if core.val_is_bigint(v) then
 		return not bi.bigint_is_zero(core.val_as_bigint(v))
 	end
-	return true // Symbol and Object are always truthy
+	if core.val_is_obj(v) then
+		if (core.val_as_obj(v).gc.flags & core.OBJ_FLAG_IS_HTMLDDA) ~= 0 then
+			return false
+		end
+	end
+	return true // Symbol and ordinary Object are truthy
 end
 
 export function ordinary_to_primitive(vm: *core.VmState, obj: *core.JsObject, hint: u32): u64
@@ -4140,6 +4145,14 @@ export function val_loose_eq(vm: *core.VmState, a_in: u64, b_in: u64): (bool, bo
 			core.gc_root_restore(vm, mark)
 			return true, true
 		end
+		if (a == core.VAL_NULL or a == core.VAL_UNDEFINED) and core.val_is_obj(b) and (core.val_as_obj(b).gc.flags & core.OBJ_FLAG_IS_HTMLDDA) ~= 0 then
+			core.gc_root_restore(vm, mark)
+			return true, true
+		end
+		if (b == core.VAL_NULL or b == core.VAL_UNDEFINED) and core.val_is_obj(a) and (core.val_as_obj(a).gc.flags & core.OBJ_FLAG_IS_HTMLDDA) ~= 0 then
+			core.gc_root_restore(vm, mark)
+			return true, true
+		end
 		if core.val_is_number(a) and core.val_is_str(b) then
 			local nb = jstr.str_to_number_bits(core.val_as_str(b))
 			core.gc_root_restore(vm, mark)
@@ -4341,6 +4354,9 @@ export function val_typeof(vm: *core.VmState, v: u64): *core.JsString
 	if core.val_is_bigint(v) then return core.str_intern_cstr(vm, "bigint") end
 	if core.val_is_str(v) then return core.str_intern_cstr(vm, "string") end
 	if core.val_is_sym(v) then return core.str_intern_cstr(vm, "symbol") end
+	if core.val_is_obj(v) and (core.val_as_obj(v).gc.flags & core.OBJ_FLAG_IS_HTMLDDA) ~= 0 then
+		return core.str_intern_cstr(vm, "undefined")
+	end
 	if val_is_callable(v) then return core.str_intern_cstr(vm, "function") end
 	return core.str_intern_cstr(vm, "object")
 end

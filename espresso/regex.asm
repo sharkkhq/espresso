@@ -5133,44 +5133,57 @@ _prescan_groups:
 // @hydro-local _parse_escape_char in_class bool regex.hydro 912 0 0 0 1 3
 // @hydro-local _parse_escape_char pat *core.JsString regex.hydro 921 1 1 0 8 6
 // @hydro-local _parse_escape_char c u16 regex.hydro 926 1 2 0 2 6
-// @hydro-local _parse_escape_char is_u bool regex.hydro 928 0 0 8 1 2
-// @hydro-local _parse_escape_char nstart u32 regex.hydro 935 0 0 16 4 2
-// @hydro-local _parse_escape_char nlen u32 regex.hydro 943 0 0 24 4 2
-// @hydro-local _parse_escape_char name_buf [128]u8 regex.hydro 949 0 0 32 128 2
-// @hydro-local _parse_escape_char i u64 regex.hydro 950 1 4 0 8 4
+// @hydro-local _parse_escape_char is_u bool regex.hydro 928 1 4 0 1 6
+// @hydro-local _parse_escape_char nstart u32 regex.hydro 935 0 0 8 4 2
+// @hydro-local _parse_escape_char nlen u32 regex.hydro 943 0 0 16 4 2
+// @hydro-local _parse_escape_char name_buf [128]u8 regex.hydro 949 0 0 24 128 2
+// @hydro-local _parse_escape_char i u64 regex.hydro 950 0 0 152 8 0
 // @hydro-local _parse_escape_char ch u16 regex.hydro 951 0 0 160 2 2
 // @hydro-local _parse_escape_char blob const*u8 regex.hydro 958 0 0 168 8 2
 // @hydro-local _parse_escape_char blen u32 regex.hydro 958 0 0 176 4 2
 // @hydro-local _parse_escape_char sblob const*u8 regex.hydro 960 0 0 184 8 2
 // @hydro-local _parse_escape_char slen u32 regex.hydro 960 0 0 192 4 2
 // @hydro-local _parse_escape_char nc u16 regex.hydro 1019 0 0 200 2 2
-// @hydro-local _parse_escape_char h0 i32 regex.hydro 1032 0 0 208 4 2
-// @hydro-local _parse_escape_char h1 i32 regex.hydro 1033 0 0 216 4 2
-// @hydro-local _parse_escape_char cp u32 regex.hydro 1047 1 3 0 4 6
-// @hydro-local _parse_escape_char any bool regex.hydro 1048 0 0 224 1 2
-// @hydro-local _parse_escape_char hc u16 regex.hydro 1050 0 0 232 2 2
-// @hydro-local _parse_escape_char hv i32 regex.hydro 1059 0 0 240 4 2
-// @hydro-local _parse_escape_char h0 i32 regex.hydro 1074 0 0 248 4 2
-// @hydro-local _parse_escape_char h1 i32 regex.hydro 1075 0 0 256 4 2
-// @hydro-local _parse_escape_char h2 i32 regex.hydro 1076 0 0 264 4 2
-// @hydro-local _parse_escape_char h3 i32 regex.hydro 1077 0 0 272 4 2
-// @hydro-local _parse_escape_char cp0 u32 regex.hydro 1080 0 0 280 4 2
-// @hydro-local _parse_escape_char l0 i32 regex.hydro 1083 0 0 288 4 2
-// @hydro-local _parse_escape_char l1 i32 regex.hydro 1084 0 0 296 4 2
-// @hydro-local _parse_escape_char l2 i32 regex.hydro 1085 0 0 304 4 2
-// @hydro-local _parse_escape_char l3 i32 regex.hydro 1086 0 0 312 4 2
-// @hydro-local _parse_escape_char cp1 u32 regex.hydro 1088 0 0 320 4 2
-// @hydro-local _parse_escape_char nc u16 regex.hydro 1106 0 0 328 2 2
-// @hydro-local _parse_escape_char num u32 regex.hydro 1114 0 0 336 4 2
-// @hydro-local _parse_escape_char nc u16 regex.hydro 1116 0 0 344 2 2
-// @hydro-local _parse_escape_char nstart u32 regex.hydro 1139 0 0 352 4 2
-// @hydro-local _parse_escape_char nstr *core.JsString regex.hydro 1147 0 0 360 8 2
-// @hydro-local _parse_escape_char ok_ns bool regex.hydro 1147 0 0 368 1 2
-// @hydro-local _parse_escape_char re *JsRegExpData regex.hydro 1154 0 0 376 8 2
-// @hydro-local _parse_escape_char glim u32 regex.hydro 1156 0 0 384 4 2
-// @hydro-local _parse_escape_char g u64 regex.hydro 1158 0 0 392 8 0
-// @hydro-local _parse_escape_char gn *core.JsString regex.hydro 1159 0 0 400 8 2
-// @hydro-local _parse_escape_char valid_id bool regex.hydro 1172 0 0 408 1 2
+// @hydro-local _parse_escape_char h0 i32 regex.hydro 1038 0 0 208 4 2
+// @hydro-local _parse_escape_char h1 i32 regex.hydro 1039 0 0 216 4 2
+// @hydro-local _parse_escape_char cp u32 regex.hydro 1053 1 3 0 4 6
+// @hydro-local _parse_escape_char any bool regex.hydro 1054 0 0 224 1 2
+// @hydro-local _parse_escape_char hc u16 regex.hydro 1056 0 0 232 2 2
+// @hydro-local _parse_escape_char hv i32 regex.hydro 1065 0 0 240 4 2
+// @hydro-local _parse_escape_char h0 i32 regex.hydro 1080 0 0 248 4 2
+// @hydro-local _parse_escape_char h1 i32 regex.hydro 1081 0 0 256 4 2
+// @hydro-local _parse_escape_char h2 i32 regex.hydro 1082 0 0 264 4 2
+// @hydro-local _parse_escape_char h3 i32 regex.hydro 1083 0 0 272 4 2
+// @hydro-local _parse_escape_char cp0 u32 regex.hydro 1086 0 0 280 4 2
+// @hydro-local _parse_escape_char l0 i32 regex.hydro 1089 0 0 288 4 2
+// @hydro-local _parse_escape_char l1 i32 regex.hydro 1090 0 0 296 4 2
+// @hydro-local _parse_escape_char l2 i32 regex.hydro 1091 0 0 304 4 2
+// @hydro-local _parse_escape_char l3 i32 regex.hydro 1092 0 0 312 4 2
+// @hydro-local _parse_escape_char cp1 u32 regex.hydro 1094 0 0 320 4 2
+// @hydro-local _parse_escape_char nc u16 regex.hydro 1112 0 0 328 2 2
+// @hydro-local _parse_escape_char val u32 regex.hydro 1119 0 0 336 4 2
+// @hydro-local _parse_escape_char digits u32 regex.hydro 1120 0 0 344 4 2
+// @hydro-local _parse_escape_char nc u16 regex.hydro 1122 0 0 352 2 2
+// @hydro-local _parse_escape_char nv u32 regex.hydro 1124 0 0 360 4 2
+// @hydro-local _parse_escape_char val u32 regex.hydro 1141 0 0 368 4 2
+// @hydro-local _parse_escape_char digits u32 regex.hydro 1142 0 0 376 4 2
+// @hydro-local _parse_escape_char nc u16 regex.hydro 1144 0 0 384 2 2
+// @hydro-local _parse_escape_char nv u32 regex.hydro 1146 0 0 392 4 2
+// @hydro-local _parse_escape_char start_pos u32 regex.hydro 1162 0 0 400 4 2
+// @hydro-local _parse_escape_char num u32 regex.hydro 1163 0 0 408 4 2
+// @hydro-local _parse_escape_char nc u16 regex.hydro 1165 0 0 416 2 2
+// @hydro-local _parse_escape_char val u32 regex.hydro 1185 0 0 424 4 2
+// @hydro-local _parse_escape_char digits u32 regex.hydro 1186 0 0 432 4 2
+// @hydro-local _parse_escape_char nc u16 regex.hydro 1188 0 0 440 2 2
+// @hydro-local _parse_escape_char nv u32 regex.hydro 1190 0 0 448 4 2
+// @hydro-local _parse_escape_char nstart u32 regex.hydro 1213 0 0 456 4 2
+// @hydro-local _parse_escape_char nstr *core.JsString regex.hydro 1221 0 0 464 8 2
+// @hydro-local _parse_escape_char ok_ns bool regex.hydro 1221 0 0 472 1 2
+// @hydro-local _parse_escape_char re *JsRegExpData regex.hydro 1228 0 0 480 8 2
+// @hydro-local _parse_escape_char glim u32 regex.hydro 1230 0 0 488 4 2
+// @hydro-local _parse_escape_char g u64 regex.hydro 1232 0 0 496 8 0
+// @hydro-local _parse_escape_char gn *core.JsString regex.hydro 1233 0 0 504 8 2
+// @hydro-local _parse_escape_char valid_id bool regex.hydro 1246 0 0 512 1 2
 // @loc regex.hydro:912
 align 4
 _parse_escape_char:
@@ -5179,7 +5192,7 @@ _parse_escape_char:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l4: u64, l5: u64, l6: u64, l7: u8[128], l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l5: u64, l6: u64, l7: u8[128], l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64, l44: u64, l45: u64, l46: u64, l47: u64, l48: u64, l49: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, e0: u64, e1: u64), align 16
             r_s0 := a0
             mem64[stack + frame.l1] = a1
         // @loc regex.hydro:921
@@ -5235,7 +5248,7 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            mem64[stack + frame.l4] = t0
+            r_s4 := t0
         // @loc regex.hydro:929
             if r_s2 == 112 then
                 goto .L118
@@ -5244,8 +5257,7 @@ _parse_escape_char:
                 goto .L117
             end
             .L118:
-            t0 = mem64[stack + frame.l4]
-            if t0 == 0 then
+            if r_s4 == 0 then
                 goto .L117
             end
         // @loc regex.hydro:930
@@ -5378,19 +5390,20 @@ _parse_escape_char:
         // @loc regex.hydro:949
         // @loc regex.hydro:950
             t0 = 0
-            r_s4 := t0
+            mem64[stack + frame.l8] = t0
             t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e0] = t0
             .L125:
             t1 = mem64[stack + frame.e0]
-            if r_s4 >=u t1 then
+            t0 = mem64[stack + frame.l8]
+            if t0 >=u t1 then
                 goto .L127
             end
         // @loc regex.hydro:951
             a0 := r_s1
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e1] = t0
-            t0 := r_s4
+            t0 = mem64[stack + frame.l8]
             t0:32 := t0:32
             t1 := t0
             t0 = mem64[stack + frame.e1]
@@ -5416,12 +5429,20 @@ _parse_escape_char:
             goto .ret
             end
         // @loc regex.hydro:956
+            addr_stack @t0, frame.l7
+            mem64[stack + frame.e1] = t0
+            t0 = mem64[stack + frame.l8]
+            t1 = mem64[stack + frame.e1]
+            t0 += t1
+            mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l9]
             t0 = zext8(t0)
-            addr_stack @t1, frame.l7
-            mem8[t1 + r_s4] = t0
+            t1 = mem64[stack + frame.e1]
+            mem8[t1] = t0
             .L126:
-            r_s4 += 1
+            t0 = mem64[stack + frame.l8]
+            t0 += 1
+            mem64[stack + frame.l8] = t0
             goto .L125
             .L127:
         // @loc regex.hydro:958
@@ -5556,8 +5577,7 @@ _parse_escape_char:
             if t0 ~= 0 then
                 goto .L130
             end
-            t0 = mem64[stack + frame.l4]
-            if t0 == 0 then
+            if r_s4 == 0 then
                 goto .L130
             end
             t0 = mem32[r_s0 + 40]
@@ -5591,8 +5611,7 @@ _parse_escape_char:
             if t0 ~= 0 then
                 goto .L131
             end
-            t0 = mem64[stack + frame.l4]
-            if t0 == 0 then
+            if r_s4 == 0 then
                 goto .L131
             end
             t0 = mem32[r_s0 + 40]
@@ -5655,8 +5674,7 @@ _parse_escape_char:
             goto .ret
             end
         // @loc regex.hydro:1003
-            t0 = mem64[stack + frame.l4]
-            if t0 == 0 then
+            if r_s4 == 0 then
                 goto .L132
             end
             t0 = mem32[r_s0 + 40]
@@ -5692,8 +5710,7 @@ _parse_escape_char:
                 goto .L133
             end
         // @loc regex.hydro:1008
-            t0 = mem64[stack + frame.l4]
-            if t0 == 0 then
+            if r_s4 == 0 then
                 goto .L134
             end
             t0 = mem32[r_s0 + 40]
@@ -5822,14 +5839,55 @@ _parse_escape_char:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L136:
+        // @loc regex.hydro:1024
+            t0 = mem64[stack + frame.l1]
+            if t0 == 0 then
+                goto .L139
             end
+            if r_s4 ~= 0 then
+                goto .L139
+            end
+            t0 = mem64[stack + frame.l14]
+            if t0 <u 48 then
+                goto .L141
+            end
+            t0 = mem64[stack + frame.l14]
+            if t0 <=u 57 then
+                goto .L140
+            end
+            .L141:
+            t0 = mem64[stack + frame.l14]
+            if t0 ~= 95 then
+                goto .L139
+            end
+            .L140:
         // @loc regex.hydro:1025
-            t0 = mem64[stack + frame.l4]
-            if t0 ~= 0 then
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
         // @loc regex.hydro:1026
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l14]
+            t1 = 31
+            t0 &= t1
+            t0:32 := t0:32
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            .L139:
+            end
+        // @loc regex.hydro:1029
+            if r_s4 ~= 0 then
+        // @loc regex.hydro:1030
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1027
+        // @loc regex.hydro:1031
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5837,17 +5895,26 @@ _parse_escape_char:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc regex.hydro:1029
+        // @loc regex.hydro:1034
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:1035
             t0 = 0
             mem64[stack + frame.e0] = t0
-            t0 = 99
+            t0 = 92
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
             else
-        // @loc regex.hydro:1030
+        // @loc regex.hydro:1036
             if r_s2 == 120 then
-        // @loc regex.hydro:1031
+        // @loc regex.hydro:1037
             t0 = mem32[r_s0 + 32]
             t0 += 2
             t0:32 := t0:32
@@ -5856,7 +5923,7 @@ _parse_escape_char:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <=u t1 then
-        // @loc regex.hydro:1032
+        // @loc regex.hydro:1038
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -5868,7 +5935,7 @@ _parse_escape_char:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l15] = t0
-        // @loc regex.hydro:1033
+        // @loc regex.hydro:1039
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             t0 += 1
@@ -5882,16 +5949,16 @@ _parse_escape_char:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l16] = t0
-        // @loc regex.hydro:1034
+        // @loc regex.hydro:1040
             t0 = mem64[stack + frame.l15]
             if t0 <s 0 then
-                goto .L139
+                goto .L142
             end
             t0 = mem64[stack + frame.l16]
             if t0 <s 0 then
-                goto .L139
+                goto .L142
             end
-        // @loc regex.hydro:1035
+        // @loc regex.hydro:1041
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -5900,7 +5967,7 @@ _parse_escape_char:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1036
+        // @loc regex.hydro:1042
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l15]
@@ -5912,15 +5979,14 @@ _parse_escape_char:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L139:
+            .L142:
             end
-        // @loc regex.hydro:1039
-            t0 = mem64[stack + frame.l4]
-            if t0 ~= 0 then
-        // @loc regex.hydro:1040
+        // @loc regex.hydro:1045
+            if r_s4 ~= 0 then
+        // @loc regex.hydro:1046
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1041
+        // @loc regex.hydro:1047
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5928,7 +5994,7 @@ _parse_escape_char:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc regex.hydro:1043
+        // @loc regex.hydro:1049
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 120
@@ -5936,12 +6002,11 @@ _parse_escape_char:
             r0 = mem64[stack + frame.e0]
             goto .ret
             else
-        // @loc regex.hydro:1044
+        // @loc regex.hydro:1050
             if r_s2 == 117 then
-        // @loc regex.hydro:1045
-            t0 = mem64[stack + frame.l4]
-            if t0 == 0 then
-                goto .L140
+        // @loc regex.hydro:1051
+            if r_s4 == 0 then
+                goto .L143
             end
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
@@ -5949,7 +6014,7 @@ _parse_escape_char:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L140
+                goto .L143
             end
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
@@ -5958,43 +6023,8 @@ _parse_escape_char:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 123 then
-                goto .L140
+                goto .L143
             end
-        // @loc regex.hydro:1046
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:1047
-            r_s3 = 0
-        // @loc regex.hydro:1048
-            t0 = 0
-            mem64[stack + frame.l18] = t0
-        // @loc regex.hydro:1049
-            .L141:
-            t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L142
-            end
-        // @loc regex.hydro:1050
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            mem64[stack + frame.l19] = t0
-        // @loc regex.hydro:1051
-            t0 = mem64[stack + frame.l19]
-            if t0 == 125 then
         // @loc regex.hydro:1052
             t0 := r_s0
             t0 += 32
@@ -6005,26 +6035,61 @@ _parse_escape_char:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc regex.hydro:1053
+            r_s3 = 0
+        // @loc regex.hydro:1054
+            t0 = 0
+            mem64[stack + frame.l18] = t0
+        // @loc regex.hydro:1055
+            .L144:
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L145
+            end
+        // @loc regex.hydro:1056
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            mem64[stack + frame.l19] = t0
+        // @loc regex.hydro:1057
+            t0 = mem64[stack + frame.l19]
+            if t0 == 125 then
+        // @loc regex.hydro:1058
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:1059
             t0 = mem64[stack + frame.l18]
             if t0 == 0 then
-                goto .L143
+                goto .L146
             end
             movi @t0, 1114111
             if r_s3 >u t0 then
-                goto .L143
+                goto .L146
             end
-        // @loc regex.hydro:1054
+        // @loc regex.hydro:1060
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 := r_s3
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L143:
-        // @loc regex.hydro:1056
+            .L146:
+        // @loc regex.hydro:1062
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1057
+        // @loc regex.hydro:1063
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -6032,19 +6097,19 @@ _parse_escape_char:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc regex.hydro:1059
+        // @loc regex.hydro:1065
             a0 = mem64[stack + frame.l19]
             invoke _hex_digit
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l20] = t0
-        // @loc regex.hydro:1060
+        // @loc regex.hydro:1066
             t0 = mem64[stack + frame.l20]
             if t0 <s 0 then
-        // @loc regex.hydro:1061
+        // @loc regex.hydro:1067
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1062
+        // @loc regex.hydro:1068
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -6052,13 +6117,13 @@ _parse_escape_char:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc regex.hydro:1064
+        // @loc regex.hydro:1070
             t0 = 1
             mem64[stack + frame.l18] = t0
-        // @loc regex.hydro:1065
+        // @loc regex.hydro:1071
             movi @t0, 1114111
             if r_s3 <=u t0 then
-        // @loc regex.hydro:1066
+        // @loc regex.hydro:1072
             t0 := r_s3
             t0 <<= 4
             t0:32 := t0:32
@@ -6070,7 +6135,7 @@ _parse_escape_char:
             t0 |= t1
             r_s3 := t0
             end
-        // @loc regex.hydro:1068
+        // @loc regex.hydro:1074
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -6079,20 +6144,20 @@ _parse_escape_char:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L141
-            .L142:
-        // @loc regex.hydro:1070
+            goto .L144
+            .L145:
+        // @loc regex.hydro:1076
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1071
+        // @loc regex.hydro:1077
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L140:
-        // @loc regex.hydro:1073
+            .L143:
+        // @loc regex.hydro:1079
             t0 = mem32[r_s0 + 32]
             t0 += 4
             t0:32 := t0:32
@@ -6101,7 +6166,7 @@ _parse_escape_char:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <=u t1 then
-        // @loc regex.hydro:1074
+        // @loc regex.hydro:1080
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -6113,7 +6178,7 @@ _parse_escape_char:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l21] = t0
-        // @loc regex.hydro:1075
+        // @loc regex.hydro:1081
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             t0 += 1
@@ -6127,7 +6192,7 @@ _parse_escape_char:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l22] = t0
-        // @loc regex.hydro:1076
+        // @loc regex.hydro:1082
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             t0 += 2
@@ -6141,7 +6206,7 @@ _parse_escape_char:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:1077
+        // @loc regex.hydro:1083
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             t0 += 3
@@ -6155,24 +6220,24 @@ _parse_escape_char:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l24] = t0
-        // @loc regex.hydro:1078
+        // @loc regex.hydro:1084
             t0 = mem64[stack + frame.l21]
             if t0 <s 0 then
-                goto .L144
+                goto .L147
             end
             t0 = mem64[stack + frame.l22]
             if t0 <s 0 then
-                goto .L144
+                goto .L147
             end
             t0 = mem64[stack + frame.l23]
             if t0 <s 0 then
-                goto .L144
+                goto .L147
             end
             t0 = mem64[stack + frame.l24]
             if t0 <s 0 then
-                goto .L144
+                goto .L147
             end
-        // @loc regex.hydro:1079
+        // @loc regex.hydro:1085
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -6181,7 +6246,7 @@ _parse_escape_char:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1080
+        // @loc regex.hydro:1086
             t0 = mem64[stack + frame.l21]
             t0 <<= 12
             t0 = sext32(t0)
@@ -6203,20 +6268,19 @@ _parse_escape_char:
             t0 |= t1
             t0:32 := t0:32
             mem64[stack + frame.l25] = t0
-        // @loc regex.hydro:1081
-            t0 = mem64[stack + frame.l4]
-            if t0 == 0 then
-                goto .L145
+        // @loc regex.hydro:1087
+            if r_s4 == 0 then
+                goto .L148
             end
             t0 = mem64[stack + frame.l25]
             t1 = 55296
             if t0 <u t1 then
-                goto .L145
+                goto .L148
             end
             t0 = mem64[stack + frame.l25]
             t1 = 56319
             if t0 >u t1 then
-                goto .L145
+                goto .L148
             end
             t0 = mem32[r_s0 + 32]
             t0 += 6
@@ -6226,9 +6290,9 @@ _parse_escape_char:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-                goto .L145
+                goto .L148
             end
-        // @loc regex.hydro:1082
+        // @loc regex.hydro:1088
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -6236,7 +6300,7 @@ _parse_escape_char:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 92 then
-                goto .L146
+                goto .L149
             end
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
@@ -6247,9 +6311,9 @@ _parse_escape_char:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 117 then
-                goto .L146
+                goto .L149
             end
-        // @loc regex.hydro:1083
+        // @loc regex.hydro:1089
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             t0 += 2
@@ -6263,7 +6327,7 @@ _parse_escape_char:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l26] = t0
-        // @loc regex.hydro:1084
+        // @loc regex.hydro:1090
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             t0 += 3
@@ -6277,7 +6341,7 @@ _parse_escape_char:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l27] = t0
-        // @loc regex.hydro:1085
+        // @loc regex.hydro:1091
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             t0 += 4
@@ -6291,7 +6355,7 @@ _parse_escape_char:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l28] = t0
-        // @loc regex.hydro:1086
+        // @loc regex.hydro:1092
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             t0 += 5
@@ -6305,24 +6369,24 @@ _parse_escape_char:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l29] = t0
-        // @loc regex.hydro:1087
+        // @loc regex.hydro:1093
             t0 = mem64[stack + frame.l26]
             if t0 <s 0 then
-                goto .L147
+                goto .L150
             end
             t0 = mem64[stack + frame.l27]
             if t0 <s 0 then
-                goto .L147
+                goto .L150
             end
             t0 = mem64[stack + frame.l28]
             if t0 <s 0 then
-                goto .L147
+                goto .L150
             end
             t0 = mem64[stack + frame.l29]
             if t0 <s 0 then
-                goto .L147
+                goto .L150
             end
-        // @loc regex.hydro:1088
+        // @loc regex.hydro:1094
             t0 = mem64[stack + frame.l26]
             t0 <<= 12
             t0 = sext32(t0)
@@ -6344,18 +6408,18 @@ _parse_escape_char:
             t0 |= t1
             t0:32 := t0:32
             mem64[stack + frame.l30] = t0
-        // @loc regex.hydro:1089
+        // @loc regex.hydro:1095
             t0 = mem64[stack + frame.l30]
             t1 = 56320
             if t0 <u t1 then
-                goto .L148
+                goto .L151
             end
             t0 = mem64[stack + frame.l30]
             t1 = 57343
             if t0 >u t1 then
-                goto .L148
+                goto .L151
             end
-        // @loc regex.hydro:1090
+        // @loc regex.hydro:1096
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -6364,7 +6428,7 @@ _parse_escape_char:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1091
+        // @loc regex.hydro:1097
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 65536
@@ -6391,26 +6455,25 @@ _parse_escape_char:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
+            .L151:
+            .L150:
+            .L149:
             .L148:
-            .L147:
-            .L146:
-            .L145:
-        // @loc regex.hydro:1096
+        // @loc regex.hydro:1102
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l25]
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L144:
+            .L147:
             end
-        // @loc regex.hydro:1099
-            t0 = mem64[stack + frame.l4]
-            if t0 ~= 0 then
-        // @loc regex.hydro:1100
+        // @loc regex.hydro:1105
+            if r_s4 ~= 0 then
+        // @loc regex.hydro:1106
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1101
+        // @loc regex.hydro:1107
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -6418,7 +6481,7 @@ _parse_escape_char:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc regex.hydro:1103
+        // @loc regex.hydro:1109
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 117
@@ -6426,12 +6489,11 @@ _parse_escape_char:
             r0 = mem64[stack + frame.e0]
             goto .ret
             else
-        // @loc regex.hydro:1104
+        // @loc regex.hydro:1110
             if r_s2 == 48 then
-        // @loc regex.hydro:1105
-            t0 = mem64[stack + frame.l4]
-            if t0 == 0 then
-                goto .L149
+        // @loc regex.hydro:1111
+            if r_s4 == 0 then
+                goto .L152
             end
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
@@ -6439,9 +6501,9 @@ _parse_escape_char:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L149
+                goto .L152
             end
-        // @loc regex.hydro:1106
+        // @loc regex.hydro:1112
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -6449,90 +6511,74 @@ _parse_escape_char:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l31] = t0
-        // @loc regex.hydro:1107
+        // @loc regex.hydro:1113
             t0 = mem64[stack + frame.l31]
             if t0 <u 48 then
-                goto .L150
+                goto .L153
             end
             t0 = mem64[stack + frame.l31]
             if t0 >u 57 then
-                goto .L150
-            end
-        // @loc regex.hydro:1108
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1109
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .ret
-            .L150:
-            .L149:
-        // @loc regex.hydro:1112
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .ret
-            else
-        // @loc regex.hydro:1113
-            t0 = mem64[stack + frame.l1]
-            if t0 ~= 0 then
-                goto .L151
-            end
-            if r_s2 <u 49 then
-                goto .L151
-            end
-            if r_s2 >u 57 then
-                goto .L151
+                goto .L153
             end
         // @loc regex.hydro:1114
-            t0 := r_s2
-            t0 -= 48
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            mem64[stack + frame.l32] = t0
+            t0 = 1
+            mem32[r_s0 + 36] = t0
         // @loc regex.hydro:1115
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            .L153:
             .L152:
+        // @loc regex.hydro:1118
+            if r_s4 ~= 0 then
+                goto .L154
+            end
+        // @loc regex.hydro:1119
+            t0 = 0
+            mem64[stack + frame.l32] = t0
+        // @loc regex.hydro:1120
+            t0 = 1
+            mem64[stack + frame.l33] = t0
+        // @loc regex.hydro:1121
+            .L155:
+            t0 = mem64[stack + frame.l33]
+            if t0 >=u 3 then
+                goto .L156
+            end
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L153
+                goto .L156
             end
-        // @loc regex.hydro:1116
+        // @loc regex.hydro:1122
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             a1 := t0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
-            mem64[stack + frame.l33] = t0
-        // @loc regex.hydro:1117
-            t0 = mem64[stack + frame.l33]
+            mem64[stack + frame.l34] = t0
+        // @loc regex.hydro:1123
+            t0 = mem64[stack + frame.l34]
             if t0 <u 48 then
-                goto .L154
+                goto .L157
             end
-            t0 = mem64[stack + frame.l33]
-            if t0 >u 57 then
-                goto .L154
+            t0 = mem64[stack + frame.l34]
+            if t0 >u 55 then
+                goto .L157
             end
-        // @loc regex.hydro:1118
+        // @loc regex.hydro:1124
             t0 = mem64[stack + frame.l32]
-            movi @t1, 100000000
-            if t0 <u t1 then
-        // @loc regex.hydro:1119
-            t0 = mem64[stack + frame.l32]
-            t1 = 10
-            t0 *= t1
+            t0 <<= 3
             t0:32 := t0:32
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l33]
+            t0 = mem64[stack + frame.l34]
             t0 -= 48
             t0 = zext16(t0)
             t0:32 := t0:32
@@ -6540,9 +6586,14 @@ _parse_escape_char:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             t0:32 := t0:32
+            mem64[stack + frame.l35] = t0
+        // @loc regex.hydro:1125
+            t0 = mem64[stack + frame.l35]
+            if t0 <=u 255 then
+        // @loc regex.hydro:1126
+            t0 = mem64[stack + frame.l35]
             mem64[stack + frame.l32] = t0
-            end
-        // @loc regex.hydro:1121
+        // @loc regex.hydro:1127
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -6551,72 +6602,401 @@ _parse_escape_char:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L155
-            .L154:
-        // @loc regex.hydro:1123
-            goto .L153
-            .L155:
-            goto .L152
-            .L153:
-        // @loc regex.hydro:1126
-            t0 = mem64[stack + frame.l4]
-            if t0 == 0 then
-                goto .L156
-            end
-            t0 = mem64[stack + frame.l32]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 48]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 <=u t1 then
-                goto .L156
-            end
-        // @loc regex.hydro:1127
-            t0 = 1
-            mem32[r_s0 + 36] = t0
         // @loc regex.hydro:1128
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .ret
-            .L156:
+            t0 = mem64[stack + frame.l33]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l33] = t0
+            else
         // @loc regex.hydro:1130
-            t0 = 2
+            goto .L156
+            end
+            goto .L158
+            .L157:
+        // @loc regex.hydro:1133
+            goto .L156
+            .L158:
+            goto .L155
+            .L156:
+        // @loc regex.hydro:1136
+            t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l32]
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            goto .L157
-            .L151:
-        // @loc regex.hydro:1131
+            .L154:
+        // @loc regex.hydro:1138
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            else
+        // @loc regex.hydro:1139
             t0 = mem64[stack + frame.l1]
-            if t0 ~= 0 then
-                goto .L158
-            end
-            if r_s2 ~= 107 then
-                goto .L158
-            end
-        // @loc regex.hydro:1133
-            t0 = mem64[stack + frame.l4]
-            if t0 ~= 0 then
-                goto .L160
-            end
-            t0 = mem32[r_s0 + 56]
             if t0 == 0 then
                 goto .L159
             end
+            if r_s4 ~= 0 then
+                goto .L159
+            end
+            if r_s2 <u 49 then
+                goto .L159
+            end
+            if r_s2 >u 57 then
+                goto .L159
+            end
+        // @loc regex.hydro:1140
+            if r_s2 <=u 55 then
+        // @loc regex.hydro:1141
+            t0 := r_s2
+            t0 -= 48
+            t0 = zext16(t0)
+            t0:32 := t0:32
+            mem64[stack + frame.l36] = t0
+        // @loc regex.hydro:1142
+            t0 = 1
+            mem64[stack + frame.l37] = t0
+        // @loc regex.hydro:1143
             .L160:
-        // @loc regex.hydro:1134
+            t0 = mem64[stack + frame.l37]
+            if t0 >=u 3 then
+                goto .L161
+            end
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
+                goto .L161
+            end
+        // @loc regex.hydro:1144
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            mem64[stack + frame.l38] = t0
+        // @loc regex.hydro:1145
+            t0 = mem64[stack + frame.l38]
+            if t0 <u 48 then
                 goto .L162
+            end
+            t0 = mem64[stack + frame.l38]
+            if t0 >u 55 then
+                goto .L162
+            end
+        // @loc regex.hydro:1146
+            t0 = mem64[stack + frame.l36]
+            t0 <<= 3
+            t0:32 := t0:32
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l38]
+            t0 -= 48
+            t0 = zext16(t0)
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 += t1
+            t0:32 := t0:32
+            mem64[stack + frame.l39] = t0
+        // @loc regex.hydro:1147
+            t0 = mem64[stack + frame.l39]
+            if t0 <=u 255 then
+        // @loc regex.hydro:1148
+            t0 = mem64[stack + frame.l39]
+            mem64[stack + frame.l36] = t0
+        // @loc regex.hydro:1149
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:1150
+            t0 = mem64[stack + frame.l37]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l37] = t0
+            else
+        // @loc regex.hydro:1152
+            goto .L161
+            end
+            goto .L163
+            .L162:
+        // @loc regex.hydro:1155
+            goto .L161
+            .L163:
+            goto .L160
+            .L161:
+        // @loc regex.hydro:1158
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l36]
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            end
+        // @loc regex.hydro:1160
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 := r_s2
+            t0:32 := t0:32
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            goto .L164
+            .L159:
+        // @loc regex.hydro:1161
+            t0 = mem64[stack + frame.l1]
+            if t0 ~= 0 then
+                goto .L165
+            end
+            if r_s2 <u 49 then
+                goto .L165
+            end
+            if r_s2 >u 57 then
+                goto .L165
+            end
+        // @loc regex.hydro:1162
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.l40] = t0
+        // @loc regex.hydro:1163
+            t0 := r_s2
+            t0 -= 48
+            t0 = zext16(t0)
+            t0:32 := t0:32
+            mem64[stack + frame.l41] = t0
+        // @loc regex.hydro:1164
+            .L166:
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L167
+            end
+        // @loc regex.hydro:1165
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            mem64[stack + frame.l42] = t0
+        // @loc regex.hydro:1166
+            t0 = mem64[stack + frame.l42]
+            if t0 <u 48 then
+                goto .L168
+            end
+            t0 = mem64[stack + frame.l42]
+            if t0 >u 57 then
+                goto .L168
+            end
+        // @loc regex.hydro:1167
+            t0 = mem64[stack + frame.l41]
+            movi @t1, 100000000
+            if t0 <u t1 then
+        // @loc regex.hydro:1168
+            t0 = mem64[stack + frame.l41]
+            t1 = 10
+            t0 *= t1
+            t0:32 := t0:32
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l42]
+            t0 -= 48
+            t0 = zext16(t0)
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 += t1
+            t0:32 := t0:32
+            mem64[stack + frame.l41] = t0
+            end
+        // @loc regex.hydro:1170
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            goto .L169
+            .L168:
+        // @loc regex.hydro:1172
+            goto .L167
+            .L169:
+            goto .L166
+            .L167:
+        // @loc regex.hydro:1175
+            t0 = mem64[stack + frame.l41]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s0 + 48]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 <=u t1 then
+        // @loc regex.hydro:1176
+            t0 = 2
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l41]
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            end
+        // @loc regex.hydro:1178
+            if r_s4 ~= 0 then
+        // @loc regex.hydro:1179
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:1180
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            end
+        // @loc regex.hydro:1183
+            t0 = mem64[stack + frame.l40]
+            mem32[r_s0 + 32] = t0
+        // @loc regex.hydro:1184
+            if r_s2 <=u 55 then
+        // @loc regex.hydro:1185
+            t0 := r_s2
+            t0 -= 48
+            t0 = zext16(t0)
+            t0:32 := t0:32
+            mem64[stack + frame.l43] = t0
+        // @loc regex.hydro:1186
+            t0 = 1
+            mem64[stack + frame.l44] = t0
+        // @loc regex.hydro:1187
+            .L170:
+            t0 = mem64[stack + frame.l44]
+            if t0 >=u 3 then
+                goto .L171
+            end
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L171
+            end
+        // @loc regex.hydro:1188
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            mem64[stack + frame.l45] = t0
+        // @loc regex.hydro:1189
+            t0 = mem64[stack + frame.l45]
+            if t0 <u 48 then
+                goto .L172
+            end
+            t0 = mem64[stack + frame.l45]
+            if t0 >u 55 then
+                goto .L172
+            end
+        // @loc regex.hydro:1190
+            t0 = mem64[stack + frame.l43]
+            t0 <<= 3
+            t0:32 := t0:32
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l45]
+            t0 -= 48
+            t0 = zext16(t0)
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 += t1
+            t0:32 := t0:32
+            mem64[stack + frame.l46] = t0
+        // @loc regex.hydro:1191
+            t0 = mem64[stack + frame.l46]
+            if t0 <=u 255 then
+        // @loc regex.hydro:1192
+            t0 = mem64[stack + frame.l46]
+            mem64[stack + frame.l43] = t0
+        // @loc regex.hydro:1193
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:1194
+            t0 = mem64[stack + frame.l44]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.l44] = t0
+            else
+        // @loc regex.hydro:1196
+            goto .L171
+            end
+            goto .L173
+            .L172:
+        // @loc regex.hydro:1199
+            goto .L171
+            .L173:
+            goto .L170
+            .L171:
+        // @loc regex.hydro:1202
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l43]
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            end
+        // @loc regex.hydro:1204
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 := r_s2
+            t0:32 := t0:32
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .ret
+            goto .L174
+            .L165:
+        // @loc regex.hydro:1205
+            t0 = mem64[stack + frame.l1]
+            if t0 ~= 0 then
+                goto .L175
+            end
+            if r_s2 ~= 107 then
+                goto .L175
+            end
+        // @loc regex.hydro:1207
+            if r_s4 ~= 0 then
+                goto .L177
+            end
+            t0 = mem32[r_s0 + 56]
+            if t0 == 0 then
+                goto .L176
+            end
+            .L177:
+        // @loc regex.hydro:1208
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L179
             end
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
@@ -6625,21 +7005,21 @@ _parse_escape_char:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 60 then
-                goto .L161
+                goto .L178
             end
-            .L162:
-        // @loc regex.hydro:1135
+            .L179:
+        // @loc regex.hydro:1209
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1136
+        // @loc regex.hydro:1210
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L161:
-        // @loc regex.hydro:1138
+            .L178:
+        // @loc regex.hydro:1212
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -6648,18 +7028,18 @@ _parse_escape_char:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1139
+        // @loc regex.hydro:1213
             t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.l34] = t0
-        // @loc regex.hydro:1140
-            .L163:
+            mem64[stack + frame.l47] = t0
+        // @loc regex.hydro:1214
+            .L180:
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L164
+                goto .L181
             end
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
@@ -6668,9 +7048,9 @@ _parse_escape_char:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 62 then
-                goto .L164
+                goto .L181
             end
-        // @loc regex.hydro:1141
+        // @loc regex.hydro:1215
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -6679,66 +7059,66 @@ _parse_escape_char:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L163
-            .L164:
-        // @loc regex.hydro:1143
+            goto .L180
+            .L181:
+        // @loc regex.hydro:1217
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L166
+                goto .L183
             end
             t0 = mem32[r_s0 + 32]
-            t1 = mem64[stack + frame.l34]
+            t1 = mem64[stack + frame.l47]
             if t0 ~= t1 then
-                goto .L165
+                goto .L182
             end
-            .L166:
-        // @loc regex.hydro:1144
+            .L183:
+        // @loc regex.hydro:1218
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1145
+        // @loc regex.hydro:1219
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L165:
-        // @loc regex.hydro:1147
+            .L182:
+        // @loc regex.hydro:1221
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s1
-            a2 = mem64[stack + frame.l34]
+            a2 = mem64[stack + frame.l47]
             t0 = mem32[r_s0 + 32]
             a3 := t0
             invoke _parse_group_name
-            mem64[stack + frame.l35] = r0
-            mem64[stack + frame.l36] = r1
-        // @loc regex.hydro:1148
-            t0 = mem64[stack + frame.l36]
+            mem64[stack + frame.l48] = r0
+            mem64[stack + frame.l49] = r1
+        // @loc regex.hydro:1222
+            t0 = mem64[stack + frame.l49]
             if t0 == 0 then
-                goto .L168
+                goto .L185
             end
-            t0 = mem64[stack + frame.l35]
+            t0 = mem64[stack + frame.l48]
             if t0 ~= 0 then
-                goto .L167
+                goto .L184
             end
-            .L168:
-        // @loc regex.hydro:1149
+            .L185:
+        // @loc regex.hydro:1223
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1150
+        // @loc regex.hydro:1224
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L167:
-        // @loc regex.hydro:1152
+            .L184:
+        // @loc regex.hydro:1226
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -6747,97 +7127,98 @@ _parse_escape_char:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1154
+        // @loc regex.hydro:1228
             t0 = mem64[r_s0 + 8]
-            mem64[stack + frame.l37] = t0
-        // @loc regex.hydro:1155
-            t0 = mem64[stack + frame.l37]
+            mem64[stack + frame.l50] = t0
+        // @loc regex.hydro:1229
+            t0 = mem64[stack + frame.l50]
             t0 = mem64[t0 + 48]
             if t0 ~= 0 then
-        // @loc regex.hydro:1156
+        // @loc regex.hydro:1230
             t0 = mem32[r_s0 + 48]
             t0 += 1
             t0:32 := t0:32
-            mem64[stack + frame.l38] = t0
-        // @loc regex.hydro:1157
-            t0 = mem64[stack + frame.l38]
+            mem64[stack + frame.l51] = t0
+        // @loc regex.hydro:1231
+            t0 = mem64[stack + frame.l51]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 44]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
             t0 = mem32[r_s0 + 44]
-            mem64[stack + frame.l38] = t0
+            mem64[stack + frame.l51] = t0
             end
-        // @loc regex.hydro:1158
+        // @loc regex.hydro:1232
             t0 = 1
-            mem64[stack + frame.l39] = t0
-            t0 = mem64[stack + frame.l38]
+            mem64[stack + frame.l52] = t0
+            t0 = mem64[stack + frame.l51]
             mem64[stack + frame.e0] = t0
-            .L169:
+            .L186:
             t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l39]
+            t0 = mem64[stack + frame.l52]
             if t0 >=u t1 then
-                goto .L171
+                goto .L188
             end
-        // @loc regex.hydro:1159
-            t0 = mem64[stack + frame.l37]
+        // @loc regex.hydro:1233
+            t0 = mem64[stack + frame.l50]
             t0 = mem64[t0 + 48]
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l39]
+            t0 = mem64[stack + frame.l52]
             t0 <<= 3
             t1 = mem64[stack + frame.e1]
             t0 += t1
             t0 = mem64[t0]
-            mem64[stack + frame.l40] = t0
-        // @loc regex.hydro:1160
-            t0 = mem64[stack + frame.l40]
+            mem64[stack + frame.l53] = t0
+        // @loc regex.hydro:1234
+            t0 = mem64[stack + frame.l53]
             if t0 == 0 then
-                goto .L172
+                goto .L189
             end
-            a0 = mem64[stack + frame.l40]
-            a1 = mem64[stack + frame.l35]
+            a0 = mem64[stack + frame.l53]
+            a1 = mem64[stack + frame.l48]
             invoke core.str_eq
             t0 := r0
             if t0 == 0 then
-                goto .L172
+                goto .L189
             end
-        // @loc regex.hydro:1161
+        // @loc regex.hydro:1235
             t0 = 4
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l39]
+            t0 = mem64[stack + frame.l52]
             t0:32 := t0:32
             r1 := t0
             r0 = mem64[stack + frame.e1]
             goto .ret
-            .L172:
-            .L170:
-            t0 = mem64[stack + frame.l39]
+            .L189:
+            .L187:
+            t0 = mem64[stack + frame.l52]
             t0 += 1
-            mem64[stack + frame.l39] = t0
-            goto .L169
-            .L171:
+            mem64[stack + frame.l52] = t0
+            goto .L186
+            .L188:
             end
-        // @loc regex.hydro:1165
+        // @loc regex.hydro:1239
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1166
+        // @loc regex.hydro:1240
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L159:
-        // @loc regex.hydro:1168
+            .L176:
+        // @loc regex.hydro:1242
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 107
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L158:
-            .L157:
+            .L175:
+            .L174:
+            .L164:
             end
             end
             end
@@ -6855,10 +7236,9 @@ _parse_escape_char:
             end
             end
             end
-        // @loc regex.hydro:1170
-            t0 = mem64[stack + frame.l4]
-            if t0 ~= 0 then
-        // @loc regex.hydro:1172
+        // @loc regex.hydro:1244
+            if r_s4 ~= 0 then
+        // @loc regex.hydro:1246
             t0 := r_s2
             t1 = 94
             if t0 == t1 then
@@ -6867,7 +7247,7 @@ _parse_escape_char:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L186
+                goto .L203
             end
             t0 := r_s2
             t1 = 36
@@ -6876,9 +7256,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L186:
+            .L203:
             if t0 ~= 0 then
-                goto .L185
+                goto .L202
             end
             t0 := r_s2
             t1 = 92
@@ -6887,9 +7267,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L185:
+            .L202:
             if t0 ~= 0 then
-                goto .L184
+                goto .L201
             end
             t0 := r_s2
             t1 = 46
@@ -6898,9 +7278,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L184:
+            .L201:
             if t0 ~= 0 then
-                goto .L183
+                goto .L200
             end
             t0 := r_s2
             t1 = 42
@@ -6909,9 +7289,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L183:
+            .L200:
             if t0 ~= 0 then
-                goto .L182
+                goto .L199
             end
             t0 := r_s2
             t1 = 43
@@ -6920,9 +7300,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L182:
+            .L199:
             if t0 ~= 0 then
-                goto .L181
+                goto .L198
             end
             t0 := r_s2
             t1 = 63
@@ -6931,9 +7311,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L181:
+            .L198:
             if t0 ~= 0 then
-                goto .L180
+                goto .L197
             end
             t0 := r_s2
             t1 = 40
@@ -6942,9 +7322,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L180:
+            .L197:
             if t0 ~= 0 then
-                goto .L179
+                goto .L196
             end
             t0 := r_s2
             t1 = 41
@@ -6953,9 +7333,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L179:
+            .L196:
             if t0 ~= 0 then
-                goto .L178
+                goto .L195
             end
             t0 := r_s2
             t1 = 91
@@ -6964,9 +7344,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L178:
+            .L195:
             if t0 ~= 0 then
-                goto .L177
+                goto .L194
             end
             t0 := r_s2
             t1 = 93
@@ -6975,9 +7355,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L177:
+            .L194:
             if t0 ~= 0 then
-                goto .L176
+                goto .L193
             end
             t0 := r_s2
             t1 = 123
@@ -6986,9 +7366,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L176:
+            .L193:
             if t0 ~= 0 then
-                goto .L175
+                goto .L192
             end
             t0 := r_s2
             t1 = 125
@@ -6997,9 +7377,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L175:
+            .L192:
             if t0 ~= 0 then
-                goto .L174
+                goto .L191
             end
             t0 := r_s2
             t1 = 124
@@ -7008,9 +7388,9 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L174:
+            .L191:
             if t0 ~= 0 then
-                goto .L173
+                goto .L190
             end
             t0 := r_s2
             t1 = 47
@@ -7019,95 +7399,95 @@ _parse_escape_char:
             else
                 t0 = 0
             end
-            .L173:
-            mem64[stack + frame.l41] = t0
-        // @loc regex.hydro:1173
+            .L190:
+            mem64[stack + frame.l54] = t0
+        // @loc regex.hydro:1247
             t0 = mem64[stack + frame.l1]
             if t0 == 0 then
-                goto .L187
+                goto .L204
             end
             if r_s2 ~= 45 then
-                goto .L187
+                goto .L204
             end
-        // @loc regex.hydro:1174
+        // @loc regex.hydro:1248
             t0 = 1
-            mem64[stack + frame.l41] = t0
-            .L187:
-        // @loc regex.hydro:1176
+            mem64[stack + frame.l54] = t0
+            .L204:
+        // @loc regex.hydro:1250
             t0 = mem64[stack + frame.l1]
             if t0 == 0 then
-                goto .L188
+                goto .L205
             end
             t0 = mem32[r_s0 + 40]
             t1 = 128
             t0 &= t1
             if t0 == 0 then
-                goto .L188
+                goto .L205
             end
-        // @loc regex.hydro:1177
+        // @loc regex.hydro:1251
             if r_s2 == 38 then
-                goto .L190
+                goto .L207
             end
             if r_s2 == 33 then
-                goto .L190
+                goto .L207
             end
             if r_s2 == 35 then
-                goto .L190
+                goto .L207
             end
             if r_s2 == 37 then
-                goto .L190
+                goto .L207
             end
             if r_s2 == 44 then
-                goto .L190
+                goto .L207
             end
             if r_s2 == 58 then
-                goto .L190
+                goto .L207
             end
             if r_s2 == 59 then
-                goto .L190
+                goto .L207
             end
             if r_s2 == 60 then
-                goto .L190
+                goto .L207
             end
             if r_s2 == 61 then
-                goto .L190
+                goto .L207
             end
             if r_s2 == 62 then
-                goto .L190
+                goto .L207
             end
             if r_s2 == 64 then
-                goto .L190
+                goto .L207
             end
             if r_s2 == 96 then
-                goto .L190
+                goto .L207
             end
             if r_s2 ~= 126 then
-                goto .L189
+                goto .L206
             end
-            .L190:
-        // @loc regex.hydro:1178
+            .L207:
+        // @loc regex.hydro:1252
             t0 = 1
-            mem64[stack + frame.l41] = t0
-            .L189:
-            .L188:
-        // @loc regex.hydro:1181
-            t0 = mem64[stack + frame.l41]
+            mem64[stack + frame.l54] = t0
+            .L206:
+            .L205:
+        // @loc regex.hydro:1255
+            t0 = mem64[stack + frame.l54]
             if t0 ~= 0 then
-                goto .L191
+                goto .L208
             end
-        // @loc regex.hydro:1182
+        // @loc regex.hydro:1256
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1183
+        // @loc regex.hydro:1257
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L191:
+            .L208:
             end
-        // @loc regex.hydro:1186
+        // @loc regex.hydro:1260
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -7119,10 +7499,10 @@ _parse_escape_char:
         ret
     end
 
-// @hydro-local _add_shorthand_to_cc vm *core.VmState regex.hydro 1189 1 0 0 8 7
-// @hydro-local _add_shorthand_to_cc cc *CharClass regex.hydro 1189 1 1 0 8 7
-// @hydro-local _add_shorthand_to_cc kind u32 regex.hydro 1189 1 2 0 4 7
-// @loc regex.hydro:1189
+// @hydro-local _add_shorthand_to_cc vm *core.VmState regex.hydro 1263 1 0 0 8 7
+// @hydro-local _add_shorthand_to_cc cc *CharClass regex.hydro 1263 1 1 0 8 7
+// @hydro-local _add_shorthand_to_cc kind u32 regex.hydro 1263 1 2 0 4 7
+// @loc regex.hydro:1263
 align 4
 _add_shorthand_to_cc:
     do
@@ -7135,11 +7515,11 @@ _add_shorthand_to_cc:
             r_s1 := a1
             r_s2 := a2
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:1190
+        // @loc regex.hydro:1264
             t0 = 23
             t0:32 := t0:32
             if r_s2 == t0 then
-        // @loc regex.hydro:1191
+        // @loc regex.hydro:1265
             a0 := r_s0
             a1 := r_s1
             a2 = 48
@@ -7147,18 +7527,18 @@ _add_shorthand_to_cc:
             invoke _cc_add_range
             t0 := r0
             else
-        // @loc regex.hydro:1192
+        // @loc regex.hydro:1266
             t0 = 24
             t0:32 := t0:32
             if r_s2 == t0 then
-        // @loc regex.hydro:1193
+        // @loc regex.hydro:1267
             a0 := r_s0
             a1 := r_s1
             a2 = 0
             a3 = 47
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1194
+        // @loc regex.hydro:1268
             a0 := r_s0
             a1 := r_s1
             a2 = 58
@@ -7166,32 +7546,32 @@ _add_shorthand_to_cc:
             invoke _cc_add_range
             t0 := r0
             else
-        // @loc regex.hydro:1195
+        // @loc regex.hydro:1269
             t0 = 25
             t0:32 := t0:32
             if r_s2 == t0 then
-        // @loc regex.hydro:1196
+        // @loc regex.hydro:1270
             a0 := r_s0
             a1 := r_s1
             a2 = 48
             a3 = 57
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1197
+        // @loc regex.hydro:1271
             a0 := r_s0
             a1 := r_s1
             a2 = 65
             a3 = 90
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1198
+        // @loc regex.hydro:1272
             a0 := r_s0
             a1 := r_s1
             a2 = 95
             a3 = 95
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1199
+        // @loc regex.hydro:1273
             a0 := r_s0
             a1 := r_s1
             a2 = 97
@@ -7199,39 +7579,39 @@ _add_shorthand_to_cc:
             invoke _cc_add_range
             t0 := r0
             else
-        // @loc regex.hydro:1200
+        // @loc regex.hydro:1274
             t0 = 26
             t0:32 := t0:32
             if r_s2 == t0 then
-        // @loc regex.hydro:1201
+        // @loc regex.hydro:1275
             a0 := r_s0
             a1 := r_s1
             a2 = 0
             a3 = 47
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1202
+        // @loc regex.hydro:1276
             a0 := r_s0
             a1 := r_s1
             a2 = 58
             a3 = 64
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1203
+        // @loc regex.hydro:1277
             a0 := r_s0
             a1 := r_s1
             a2 = 91
             a3 = 94
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1204
+        // @loc regex.hydro:1278
             a0 := r_s0
             a1 := r_s1
             a2 = 96
             a3 = 96
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1205
+        // @loc regex.hydro:1279
             a0 := r_s0
             a1 := r_s1
             a2 = 123
@@ -7239,39 +7619,39 @@ _add_shorthand_to_cc:
             invoke _cc_add_range
             t0 := r0
             else
-        // @loc regex.hydro:1206
+        // @loc regex.hydro:1280
             t0 = 27
             t0:32 := t0:32
             if r_s2 == t0 then
-        // @loc regex.hydro:1207
+        // @loc regex.hydro:1281
             a0 := r_s0
             a1 := r_s1
             a2 = 9
             a3 = 13
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1208
+        // @loc regex.hydro:1282
             a0 := r_s0
             a1 := r_s1
             a2 = 32
             a3 = 32
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1209
+        // @loc regex.hydro:1283
             a0 := r_s0
             a1 := r_s1
             a2 = 160
             a3 = 160
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1210
+        // @loc regex.hydro:1284
             a0 := r_s0
             a1 := r_s1
             a2 = 8232
             a3 = 8233
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1211
+        // @loc regex.hydro:1285
             a0 := r_s0
             a1 := r_s1
             a2 = 65279
@@ -7279,32 +7659,32 @@ _add_shorthand_to_cc:
             invoke _cc_add_range
             t0 := r0
             else
-        // @loc regex.hydro:1212
+        // @loc regex.hydro:1286
             t0 = 28
             t0:32 := t0:32
             if r_s2 == t0 then
-        // @loc regex.hydro:1213
+        // @loc regex.hydro:1287
             a0 := r_s0
             a1 := r_s1
             a2 = 0
             a3 = 8
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1214
+        // @loc regex.hydro:1288
             a0 := r_s0
             a1 := r_s1
             a2 = 14
             a3 = 31
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1215
+        // @loc regex.hydro:1289
             a0 := r_s0
             a1 := r_s1
             a2 = 33
             a3 = 159
             invoke _cc_add_range
             t0 := r0
-        // @loc regex.hydro:1216
+        // @loc regex.hydro:1290
             a0 := r_s0
             a1 := r_s1
             a2 = 161
@@ -7322,9 +7702,9 @@ _add_shorthand_to_cc:
         ret
     end
 
-// @hydro-local _vset_init cc *CharClass regex.hydro 1224 1 0 0 8 7
-// @hydro-local _vset_init ci bool regex.hydro 1224 1 1 0 1 7
-// @loc regex.hydro:1224
+// @hydro-local _vset_init cc *CharClass regex.hydro 1298 1 0 0 8 7
+// @hydro-local _vset_init ci bool regex.hydro 1298 1 1 0 1 7
+// @loc regex.hydro:1298
 align 4
 _vset_init:
     do
@@ -7335,28 +7715,28 @@ _vset_init:
         frame save abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
-        // @loc regex.hydro:1225
+        // @loc regex.hydro:1299
             t0 = 0
             mem64[r_s0] = t0
-        // @loc regex.hydro:1226
+        // @loc regex.hydro:1300
             t0 = 0
             mem64[r_s0 + 8] = t0
-        // @loc regex.hydro:1227
+        // @loc regex.hydro:1301
             t0 = 0
             mem32[r_s0 + 16] = t0
-        // @loc regex.hydro:1228
+        // @loc regex.hydro:1302
             t0 = 0
             mem32[r_s0 + 20] = t0
-        // @loc regex.hydro:1229
+        // @loc regex.hydro:1303
             t0 = 0
             mem32[r_s0 + 24] = t0
-        // @loc regex.hydro:1230
+        // @loc regex.hydro:1304
             t0 = 0
             mem32[r_s0 + 28] = t0
-        // @loc regex.hydro:1231
+        // @loc regex.hydro:1305
             t0 = 0
             mem8[r_s0 + 32] = t0
-        // @loc regex.hydro:1232
+        // @loc regex.hydro:1306
             if r_s1 ~= 0 then
             t0 = 1
             mem8[r_s0 + 33] = t0
@@ -7364,10 +7744,10 @@ _vset_init:
             t0 = 0
             mem8[r_s0 + 33] = t0
             end
-        // @loc regex.hydro:1233
+        // @loc regex.hydro:1307
             t0 = 0
             mem8[r_s0 + 34] = t0
-        // @loc regex.hydro:1234
+        // @loc regex.hydro:1308
             t0 = 1
             mem8[r_s0 + 35] = t0
         .ret:
@@ -7375,9 +7755,9 @@ _vset_init:
         ret
     end
 
-// @hydro-local _vset_free vm *core.VmState regex.hydro 1237 1 1 0 8 7
-// @hydro-local _vset_free cc *CharClass regex.hydro 1237 1 0 0 8 7
-// @loc regex.hydro:1237
+// @hydro-local _vset_free vm *core.VmState regex.hydro 1311 1 1 0 8 7
+// @hydro-local _vset_free cc *CharClass regex.hydro 1311 1 0 0 8 7
+// @loc regex.hydro:1311
 align 4
 _vset_free:
     do
@@ -7388,40 +7768,40 @@ _vset_free:
         frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
             r_s1 := a0
             r_s0 := a1
-        // @loc regex.hydro:1238
+        // @loc regex.hydro:1312
             t0 = mem64[r_s0]
             if t0 ~= 0 then
-        // @loc regex.hydro:1239
+        // @loc regex.hydro:1313
             a0 := r_s1
             t0 = mem64[r_s0]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1240
+        // @loc regex.hydro:1314
             t0 = 0
             mem64[r_s0] = t0
             end
-        // @loc regex.hydro:1242
+        // @loc regex.hydro:1316
             t0 = mem64[r_s0 + 8]
             if t0 ~= 0 then
-        // @loc regex.hydro:1243
+        // @loc regex.hydro:1317
             a0 := r_s1
             t0 = mem64[r_s0 + 8]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1244
+        // @loc regex.hydro:1318
             t0 = 0
             mem64[r_s0 + 8] = t0
             end
-        // @loc regex.hydro:1246
+        // @loc regex.hydro:1320
             t0 = 0
             mem32[r_s0 + 16] = t0
-        // @loc regex.hydro:1247
+        // @loc regex.hydro:1321
             t0 = 0
             mem32[r_s0 + 20] = t0
-        // @loc regex.hydro:1248
+        // @loc regex.hydro:1322
             t0 = 0
             mem32[r_s0 + 24] = t0
-        // @loc regex.hydro:1249
+        // @loc regex.hydro:1323
             t0 = 0
             mem32[r_s0 + 28] = t0
         .ret:
@@ -7429,19 +7809,19 @@ _vset_free:
         ret
     end
 
-// @hydro-local _vset_add_str vm *core.VmState regex.hydro 1252 0 0 0 8 3
-// @hydro-local _vset_add_str cc *CharClass regex.hydro 1252 1 0 0 8 7
-// @hydro-local _vset_add_str cps const*u32 regex.hydro 1252 0 0 8 8 3
-// @hydro-local _vset_add_str clen u32 regex.hydro 1252 0 0 16 4 3
-// @hydro-local _vset_add_str fold bool regex.hydro 1252 0 0 24 1 3
-// @hydro-local _vset_add_str cp u32 regex.hydro 1258 0 0 32 4 2
-// @hydro-local _vset_add_str need u32 regex.hydro 1262 1 4 0 4 6
-// @hydro-local _vset_add_str ncap u32 regex.hydro 1264 1 1 0 4 6
-// @hydro-local _vset_add_str np *u32 regex.hydro 1267 0 0 40 8 2
-// @hydro-local _vset_add_str off u64 regex.hydro 1272 0 0 48 8 2
-// @hydro-local _vset_add_str i u64 regex.hydro 1274 1 2 0 8 4
-// @hydro-local _vset_add_str cp u32 regex.hydro 1275 1 3 0 4 6
-// @loc regex.hydro:1252
+// @hydro-local _vset_add_str vm *core.VmState regex.hydro 1326 0 0 0 8 3
+// @hydro-local _vset_add_str cc *CharClass regex.hydro 1326 1 0 0 8 7
+// @hydro-local _vset_add_str cps const*u32 regex.hydro 1326 0 0 8 8 3
+// @hydro-local _vset_add_str clen u32 regex.hydro 1326 0 0 16 4 3
+// @hydro-local _vset_add_str fold bool regex.hydro 1326 0 0 24 1 3
+// @hydro-local _vset_add_str cp u32 regex.hydro 1332 0 0 32 4 2
+// @hydro-local _vset_add_str need u32 regex.hydro 1336 1 4 0 4 6
+// @hydro-local _vset_add_str ncap u32 regex.hydro 1338 1 1 0 4 6
+// @hydro-local _vset_add_str np *u32 regex.hydro 1341 0 0 40 8 2
+// @hydro-local _vset_add_str off u64 regex.hydro 1346 0 0 48 8 2
+// @hydro-local _vset_add_str i u64 regex.hydro 1348 1 2 0 8 4
+// @hydro-local _vset_add_str cp u32 regex.hydro 1349 1 3 0 4 6
+// @loc regex.hydro:1326
 align 4
 _vset_add_str:
     do
@@ -7464,25 +7844,25 @@ _vset_add_str:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:1253
+        // @loc regex.hydro:1327
             t0 = mem64[stack + frame.l3]
             if t0 == 0 then
-        // @loc regex.hydro:1254
+        // @loc regex.hydro:1328
             t0 = 1
             mem8[r_s0 + 34] = t0
-        // @loc regex.hydro:1255
+        // @loc regex.hydro:1329
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:1257
+        // @loc regex.hydro:1331
             t0 = mem64[stack + frame.l3]
             if t0 == 1 then
-        // @loc regex.hydro:1258
+        // @loc regex.hydro:1332
             t0 = mem64[stack + frame.l2]
             t0 = mem32[t0]
             mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:1259
+        // @loc regex.hydro:1333
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
             a0 = mem64[stack + frame.l5]
@@ -7491,7 +7871,7 @@ _vset_add_str:
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
             end
-        // @loc regex.hydro:1260
+        // @loc regex.hydro:1334
             a0 = mem64[stack + frame.l0]
             a1 := r_s0
             a2 = mem64[stack + frame.l5]
@@ -7499,7 +7879,7 @@ _vset_add_str:
             invoke _cc_add_range
             goto .ret
             end
-        // @loc regex.hydro:1262
+        // @loc regex.hydro:1336
             t0 = mem32[r_s0 + 24]
             t1 = mem64[stack + frame.l3]
             t0 += t1
@@ -7507,12 +7887,12 @@ _vset_add_str:
             t0 += 1
             t0:32 := t0:32
             r_s4 := t0
-        // @loc regex.hydro:1263
+        // @loc regex.hydro:1337
             t0 = mem32[r_s0 + 28]
             if r_s4 >u t0 then
-        // @loc regex.hydro:1264
+        // @loc regex.hydro:1338
             r_s1 = 32
-        // @loc regex.hydro:1265
+        // @loc regex.hydro:1339
             t0 = mem32[r_s0 + 28]
             if t0 >u 0 then
             t0 = mem32[r_s0 + 28]
@@ -7520,16 +7900,16 @@ _vset_add_str:
             t0:32 := t0:32
             r_s1 := t0
             end
-        // @loc regex.hydro:1266
-            .L192:
+        // @loc regex.hydro:1340
+            .L209:
             if r_s1 >=u r_s4 then
-                goto .L193
+                goto .L210
             end
             r_s1 <<= 1
             r_s1:32 := r_s1:32
-            goto .L192
-            .L193:
-        // @loc regex.hydro:1267
+            goto .L209
+            .L210:
+        // @loc regex.hydro:1341
             a0 = mem64[stack + frame.l0]
             t0 = mem64[r_s0 + 8]
             a1 := t0
@@ -7542,24 +7922,24 @@ _vset_add_str:
             invoke core.raw_realloc
             t0 := r0
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:1268
+        // @loc regex.hydro:1342
             t0 = mem64[stack + frame.l8]
             if t0 == 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:1269
+        // @loc regex.hydro:1343
             t0 = mem64[stack + frame.l8]
             mem64[r_s0 + 8] = t0
-        // @loc regex.hydro:1270
+        // @loc regex.hydro:1344
             t0 := r_s1
             mem32[r_s0 + 28] = t0
             end
-        // @loc regex.hydro:1272
+        // @loc regex.hydro:1346
             t0 = mem32[r_s0 + 24]
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:1273
+        // @loc regex.hydro:1347
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l9]
@@ -7570,21 +7950,21 @@ _vset_add_str:
             t0 = mem64[stack + frame.l3]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1274
+        // @loc regex.hydro:1348
             t0 = 0
             r_s2 := t0
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
-            .L194:
+            .L211:
             t1 = mem64[stack + frame.e0]
             if r_s2 >=u t1 then
-                goto .L196
+                goto .L213
             end
-        // @loc regex.hydro:1275
+        // @loc regex.hydro:1349
             t1 = mem64[stack + frame.l2]
             t0 = mem32[t1 + r_s2 * 4]
             r_s3 := t0
-        // @loc regex.hydro:1276
+        // @loc regex.hydro:1350
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
             a0 := r_s3
@@ -7593,7 +7973,7 @@ _vset_add_str:
             t0:32 := t0:32
             r_s3 := t0
             end
-        // @loc regex.hydro:1277
+        // @loc regex.hydro:1351
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l9]
@@ -7606,14 +7986,14 @@ _vset_add_str:
             t0 := r_s3
             t1 = mem64[stack + frame.e1]
             mem32[t1] = t0
-            .L195:
+            .L212:
             r_s2 += 1
-            goto .L194
-            .L196:
-        // @loc regex.hydro:1279
+            goto .L211
+            .L213:
+        // @loc regex.hydro:1353
             t0 := r_s4
             mem32[r_s0 + 24] = t0
-        // @loc regex.hydro:1280
+        // @loc regex.hydro:1354
             t0 = 1
             r0 := t0
         .ret:
@@ -7621,19 +8001,19 @@ _vset_add_str:
         ret
     end
 
-// @hydro-local _vset_fold_ranges vm *core.VmState regex.hydro 1283 1 3 0 8 7
-// @hydro-local _vset_fold_ranges cc *CharClass regex.hydro 1283 1 2 0 8 7
-// @hydro-local _vset_fold_ranges orig_len u64 regex.hydro 1285 0 0 0 8 2
-// @hydro-local _vset_fold_ranges i u64 regex.hydro 1286 1 4 0 8 4
-// @hydro-local _vset_fold_ranges lo u32 regex.hydro 1287 1 0 0 4 6
-// @hydro-local _vset_fold_ranges hi u32 regex.hydro 1288 1 1 0 4 6
-// @hydro-local _vset_fold_ranges a u32 regex.hydro 1292 0 0 8 4 2
-// @hydro-local _vset_fold_ranges b u32 regex.hydro 1293 0 0 16 4 2
-// @hydro-local _vset_fold_ranges a u32 regex.hydro 1298 0 0 24 4 2
-// @hydro-local _vset_fold_ranges b u32 regex.hydro 1299 0 0 32 4 2
-// @hydro-local _vset_fold_ranges a u32 regex.hydro 1304 0 0 40 4 2
-// @hydro-local _vset_fold_ranges b u32 regex.hydro 1305 0 0 48 4 2
-// @loc regex.hydro:1283
+// @hydro-local _vset_fold_ranges vm *core.VmState regex.hydro 1357 1 3 0 8 7
+// @hydro-local _vset_fold_ranges cc *CharClass regex.hydro 1357 1 2 0 8 7
+// @hydro-local _vset_fold_ranges orig_len u64 regex.hydro 1359 0 0 0 8 2
+// @hydro-local _vset_fold_ranges i u64 regex.hydro 1360 1 4 0 8 4
+// @hydro-local _vset_fold_ranges lo u32 regex.hydro 1361 1 0 0 4 6
+// @hydro-local _vset_fold_ranges hi u32 regex.hydro 1362 1 1 0 4 6
+// @hydro-local _vset_fold_ranges a u32 regex.hydro 1366 0 0 8 4 2
+// @hydro-local _vset_fold_ranges b u32 regex.hydro 1367 0 0 16 4 2
+// @hydro-local _vset_fold_ranges a u32 regex.hydro 1372 0 0 24 4 2
+// @hydro-local _vset_fold_ranges b u32 regex.hydro 1373 0 0 32 4 2
+// @hydro-local _vset_fold_ranges a u32 regex.hydro 1378 0 0 40 4 2
+// @hydro-local _vset_fold_ranges b u32 regex.hydro 1379 0 0 48 4 2
+// @loc regex.hydro:1357
 align 4
 _vset_fold_ranges:
     do
@@ -7644,20 +8024,20 @@ _vset_fold_ranges:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, e0: u64, e1: u64), align 16
             r_s3 := a0
             r_s2 := a1
-        // @loc regex.hydro:1285
+        // @loc regex.hydro:1359
             t0 = mem32[r_s2 + 16]
             mem64[stack + frame.l2] = t0
-        // @loc regex.hydro:1286
+        // @loc regex.hydro:1360
             t0 = 0
             r_s4 := t0
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
-            .L197:
+            .L214:
             t1 = mem64[stack + frame.e0]
             if r_s4 >=u t1 then
-                goto .L199
+                goto .L216
             end
-        // @loc regex.hydro:1287
+        // @loc regex.hydro:1361
             t0 = mem64[r_s2]
             mem64[stack + frame.e1] = t0
             t0 := r_s4
@@ -7666,7 +8046,7 @@ _vset_fold_ranges:
             t0 += t1
             t0 = mem32[t0]
             r_s0 := t0
-        // @loc regex.hydro:1288
+        // @loc regex.hydro:1362
             t0 = mem64[r_s2]
             mem64[stack + frame.e1] = t0
             t0 := r_s4
@@ -7675,19 +8055,19 @@ _vset_fold_ranges:
             t0 += t1
             t0 = mem32[t0 + 4]
             r_s1 := t0
-        // @loc regex.hydro:1289
+        // @loc regex.hydro:1363
             t0 = 64262
             if r_s0 >u t0 then
-            goto .L198
+            goto .L215
             end
-        // @loc regex.hydro:1291
+        // @loc regex.hydro:1365
             if r_s0 >u 90 then
-                goto .L200
+                goto .L217
             end
             if r_s1 <u 65 then
-                goto .L200
+                goto .L217
             end
-        // @loc regex.hydro:1292
+        // @loc regex.hydro:1366
             t0 := r_s0
             mem64[stack + frame.l6] = t0
             t0 = mem64[stack + frame.l6]
@@ -7695,7 +8075,7 @@ _vset_fold_ranges:
             t0 = 65
             mem64[stack + frame.l6] = t0
             end
-        // @loc regex.hydro:1293
+        // @loc regex.hydro:1367
             t0 := r_s1
             mem64[stack + frame.l7] = t0
             t0 = mem64[stack + frame.l7]
@@ -7703,7 +8083,7 @@ _vset_fold_ranges:
             t0 = 90
             mem64[stack + frame.l7] = t0
             end
-        // @loc regex.hydro:1294
+        // @loc regex.hydro:1368
             a0 := r_s3
             a1 := r_s2
             t0 = mem64[stack + frame.l6]
@@ -7717,21 +8097,21 @@ _vset_fold_ranges:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L201
+                goto .L218
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L201:
-            .L200:
-        // @loc regex.hydro:1297
+            .L218:
+            .L217:
+        // @loc regex.hydro:1371
             if r_s0 >u 214 then
-                goto .L202
+                goto .L219
             end
             if r_s1 <u 192 then
-                goto .L202
+                goto .L219
             end
-        // @loc regex.hydro:1298
+        // @loc regex.hydro:1372
             t0 := r_s0
             mem64[stack + frame.l8] = t0
             t0 = mem64[stack + frame.l8]
@@ -7739,7 +8119,7 @@ _vset_fold_ranges:
             t0 = 192
             mem64[stack + frame.l8] = t0
             end
-        // @loc regex.hydro:1299
+        // @loc regex.hydro:1373
             t0 := r_s1
             mem64[stack + frame.l9] = t0
             t0 = mem64[stack + frame.l9]
@@ -7747,7 +8127,7 @@ _vset_fold_ranges:
             t0 = 214
             mem64[stack + frame.l9] = t0
             end
-        // @loc regex.hydro:1300
+        // @loc regex.hydro:1374
             a0 := r_s3
             a1 := r_s2
             t0 = mem64[stack + frame.l8]
@@ -7761,21 +8141,21 @@ _vset_fold_ranges:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L203
+                goto .L220
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L203:
-            .L202:
-        // @loc regex.hydro:1303
+            .L220:
+            .L219:
+        // @loc regex.hydro:1377
             if r_s0 >u 222 then
-                goto .L204
+                goto .L221
             end
             if r_s1 <u 216 then
-                goto .L204
+                goto .L221
             end
-        // @loc regex.hydro:1304
+        // @loc regex.hydro:1378
             t0 := r_s0
             mem64[stack + frame.l10] = t0
             t0 = mem64[stack + frame.l10]
@@ -7783,7 +8163,7 @@ _vset_fold_ranges:
             t0 = 216
             mem64[stack + frame.l10] = t0
             end
-        // @loc regex.hydro:1305
+        // @loc regex.hydro:1379
             t0 := r_s1
             mem64[stack + frame.l11] = t0
             t0 = mem64[stack + frame.l11]
@@ -7791,7 +8171,7 @@ _vset_fold_ranges:
             t0 = 222
             mem64[stack + frame.l11] = t0
             end
-        // @loc regex.hydro:1306
+        // @loc regex.hydro:1380
             a0 := r_s3
             a1 := r_s2
             t0 = mem64[stack + frame.l10]
@@ -7805,21 +8185,21 @@ _vset_fold_ranges:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L205
+                goto .L222
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L205:
-            .L204:
-        // @loc regex.hydro:1308
+            .L222:
+            .L221:
+        // @loc regex.hydro:1382
             if r_s0 >u 383 then
-                goto .L206
+                goto .L223
             end
             if r_s1 <u 383 then
-                goto .L206
+                goto .L223
             end
-        // @loc regex.hydro:1309
+        // @loc regex.hydro:1383
             a0 := r_s3
             a1 := r_s2
             a2 = 115
@@ -7827,23 +8207,23 @@ _vset_fold_ranges:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L207
+                goto .L224
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L207:
-            .L206:
-        // @loc regex.hydro:1311
+            .L224:
+            .L223:
+        // @loc regex.hydro:1385
             t0 = 7838
             if r_s0 >u t0 then
-                goto .L208
+                goto .L225
             end
             t0 = 7838
             if r_s1 <u t0 then
-                goto .L208
+                goto .L225
             end
-        // @loc regex.hydro:1312
+        // @loc regex.hydro:1386
             a0 := r_s3
             a1 := r_s2
             a2 = 223
@@ -7851,23 +8231,23 @@ _vset_fold_ranges:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L209
+                goto .L226
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L209:
-            .L208:
-        // @loc regex.hydro:1314
+            .L226:
+            .L225:
+        // @loc regex.hydro:1388
             t0 = 8147
             if r_s0 >u t0 then
-                goto .L210
+                goto .L227
             end
             t0 = 8147
             if r_s1 <u t0 then
-                goto .L210
+                goto .L227
             end
-        // @loc regex.hydro:1315
+        // @loc regex.hydro:1389
             a0 := r_s3
             a1 := r_s2
             a2 = 912
@@ -7875,23 +8255,23 @@ _vset_fold_ranges:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L211
+                goto .L228
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L211:
-            .L210:
-        // @loc regex.hydro:1317
+            .L228:
+            .L227:
+        // @loc regex.hydro:1391
             t0 = 8163
             if r_s0 >u t0 then
-                goto .L212
+                goto .L229
             end
             t0 = 8163
             if r_s1 <u t0 then
-                goto .L212
+                goto .L229
             end
-        // @loc regex.hydro:1318
+        // @loc regex.hydro:1392
             a0 := r_s3
             a1 := r_s2
             a2 = 944
@@ -7899,23 +8279,23 @@ _vset_fold_ranges:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L213
+                goto .L230
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L213:
-            .L212:
-        // @loc regex.hydro:1320
+            .L230:
+            .L229:
+        // @loc regex.hydro:1394
             t0 = 8490
             if r_s0 >u t0 then
-                goto .L214
+                goto .L231
             end
             t0 = 8490
             if r_s1 <u t0 then
-                goto .L214
+                goto .L231
             end
-        // @loc regex.hydro:1321
+        // @loc regex.hydro:1395
             a0 := r_s3
             a1 := r_s2
             a2 = 107
@@ -7923,23 +8303,23 @@ _vset_fold_ranges:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L215
+                goto .L232
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L215:
-            .L214:
-        // @loc regex.hydro:1323
+            .L232:
+            .L231:
+        // @loc regex.hydro:1397
             t0 = 64262
             if r_s0 >u t0 then
-                goto .L216
+                goto .L233
             end
             t0 = 64262
             if r_s1 <u t0 then
-                goto .L216
+                goto .L233
             end
-        // @loc regex.hydro:1324
+        // @loc regex.hydro:1398
             a0 := r_s3
             a1 := r_s2
             a2 = 64261
@@ -7947,21 +8327,21 @@ _vset_fold_ranges:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L217
+                goto .L234
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L217:
-            .L216:
-            .L198:
+            .L234:
+            .L233:
+            .L215:
             r_s4 += 1
-            goto .L197
-            .L199:
-        // @loc regex.hydro:1327
+            goto .L214
+            .L216:
+        // @loc regex.hydro:1401
             a0 := r_s2
             invoke _cc_sort_and_merge
-        // @loc regex.hydro:1328
+        // @loc regex.hydro:1402
             t0 = 1
             r0 := t0
         .ret:
@@ -7969,23 +8349,23 @@ _vset_fold_ranges:
         ret
     end
 
-// @hydro-local _vset_add_str_blob vm *core.VmState regex.hydro 1331 0 0 0 8 3
-// @hydro-local _vset_add_str_blob cc *CharClass regex.hydro 1331 0 0 8 8 3
-// @hydro-local _vset_add_str_blob blob const*u8 regex.hydro 1331 1 2 0 8 7
-// @hydro-local _vset_add_str_blob tagged_len u32 regex.hydro 1331 0 0 16 4 3
-// @hydro-local _vset_add_str_blob fold bool regex.hydro 1331 0 0 24 1 3
-// @hydro-local _vset_add_str_blob has_ranges bool regex.hydro 1332 0 0 32 1 2
-// @hydro-local _vset_add_str_blob blen u32 regex.hydro 1333 0 0 40 4 2
-// @hydro-local _vset_add_str_blob rblob const*u8 regex.hydro 1335 0 0 48 8 2
-// @hydro-local _vset_add_str_blob rlen u32 regex.hydro 1335 0 0 56 4 2
-// @hydro-local _vset_add_str_blob p u32 regex.hydro 1341 1 0 0 4 6
-// @hydro-local _vset_add_str_blob cps [16]u32 regex.hydro 1342 0 0 64 64 2
-// @hydro-local _vset_add_str_blob ulen u32 regex.hydro 1344 0 0 128 4 2
-// @hydro-local _vset_add_str_blob end_p u32 regex.hydro 1346 0 0 136 4 2
-// @hydro-local _vset_add_str_blob cnt u32 regex.hydro 1347 1 4 0 4 6
-// @hydro-local _vset_add_str_blob b0 u32 regex.hydro 1349 1 1 0 4 6
-// @hydro-local _vset_add_str_blob cp u32 regex.hydro 1350 1 3 0 4 6
-// @loc regex.hydro:1331
+// @hydro-local _vset_add_str_blob vm *core.VmState regex.hydro 1405 0 0 0 8 3
+// @hydro-local _vset_add_str_blob cc *CharClass regex.hydro 1405 0 0 8 8 3
+// @hydro-local _vset_add_str_blob blob const*u8 regex.hydro 1405 1 2 0 8 7
+// @hydro-local _vset_add_str_blob tagged_len u32 regex.hydro 1405 0 0 16 4 3
+// @hydro-local _vset_add_str_blob fold bool regex.hydro 1405 0 0 24 1 3
+// @hydro-local _vset_add_str_blob has_ranges bool regex.hydro 1406 0 0 32 1 2
+// @hydro-local _vset_add_str_blob blen u32 regex.hydro 1407 0 0 40 4 2
+// @hydro-local _vset_add_str_blob rblob const*u8 regex.hydro 1409 0 0 48 8 2
+// @hydro-local _vset_add_str_blob rlen u32 regex.hydro 1409 0 0 56 4 2
+// @hydro-local _vset_add_str_blob p u32 regex.hydro 1415 1 0 0 4 6
+// @hydro-local _vset_add_str_blob cps [16]u32 regex.hydro 1416 0 0 64 64 2
+// @hydro-local _vset_add_str_blob ulen u32 regex.hydro 1418 0 0 128 4 2
+// @hydro-local _vset_add_str_blob end_p u32 regex.hydro 1420 0 0 136 4 2
+// @hydro-local _vset_add_str_blob cnt u32 regex.hydro 1421 1 4 0 4 6
+// @hydro-local _vset_add_str_blob b0 u32 regex.hydro 1423 1 1 0 4 6
+// @hydro-local _vset_add_str_blob cp u32 regex.hydro 1424 1 3 0 4 6
+// @loc regex.hydro:1405
 align 4
 _vset_add_str_blob:
     do
@@ -8008,7 +8388,7 @@ _vset_add_str_blob:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:1332
+        // @loc regex.hydro:1406
             t0 = mem64[stack + frame.l3]
             movi @t1, 2147483648
             t0 &= t1
@@ -8019,21 +8399,21 @@ _vset_add_str_blob:
                 t0 = 0
             end
             mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:1333
+        // @loc regex.hydro:1407
             t0 = mem64[stack + frame.l3]
             movi @t1, 2147483647
             t0 &= t1
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:1334
+        // @loc regex.hydro:1408
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
-        // @loc regex.hydro:1335
+        // @loc regex.hydro:1409
             invoke uprops.uprop_basic_emoji_ranges
             mem64[stack + frame.l7] = r0
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:1336
+        // @loc regex.hydro:1410
             a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l1]
             a2 = mem64[stack + frame.l7]
@@ -8049,81 +8429,81 @@ _vset_add_str_blob:
             invoke _add_unicode_prop_to_cc
             t0 := r0
             if t0 ~= 0 then
-                goto .L218
+                goto .L235
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L218:
-        // @loc regex.hydro:1337
+            .L235:
+        // @loc regex.hydro:1411
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
-        // @loc regex.hydro:1338
+        // @loc regex.hydro:1412
             a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l1]
             invoke _vset_fold_ranges
             t0 := r0
             if t0 ~= 0 then
-                goto .L219
+                goto .L236
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L219:
+            .L236:
             end
             end
-        // @loc regex.hydro:1341
+        // @loc regex.hydro:1415
             r_s0 = 0
-        // @loc regex.hydro:1342
-        // @loc regex.hydro:1343
-            .L220:
+        // @loc regex.hydro:1416
+        // @loc regex.hydro:1417
+            .L237:
             t0 = mem64[stack + frame.l6]
             if r_s0 >=u t0 then
-                goto .L221
+                goto .L238
             end
-        // @loc regex.hydro:1344
+        // @loc regex.hydro:1418
             t0 := r_s0
             t0 = mem8[r_s2 + t0]
             t0:32 := t0:32
             mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:1345
+        // @loc regex.hydro:1419
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc regex.hydro:1346
+        // @loc regex.hydro:1420
             t0 := r_s0
             t1 = mem64[stack + frame.l11]
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l12] = t0
-        // @loc regex.hydro:1347
+        // @loc regex.hydro:1421
             r_s4 = 0
-        // @loc regex.hydro:1348
-            .L222:
+        // @loc regex.hydro:1422
+            .L239:
             t0 = mem64[stack + frame.l12]
             if r_s0 >=u t0 then
-                goto .L223
+                goto .L240
             end
-        // @loc regex.hydro:1349
+        // @loc regex.hydro:1423
             t0 := r_s0
             t0 = mem8[r_s2 + t0]
             t0:32 := t0:32
             r_s1 := t0
-        // @loc regex.hydro:1350
+        // @loc regex.hydro:1424
             r_s3 = 0
-        // @loc regex.hydro:1351
+        // @loc regex.hydro:1425
             if r_s1 <u 128 then
-        // @loc regex.hydro:1352
+        // @loc regex.hydro:1426
             r_s3 := r_s1
-        // @loc regex.hydro:1353
+        // @loc regex.hydro:1427
             r_s0 += 1
             r_s0:32 := r_s0:32
             else
-        // @loc regex.hydro:1354
+        // @loc regex.hydro:1428
             t0 := r_s1
             t1 = 224
             t0 &= t1
             if t0 == 192 then
-        // @loc regex.hydro:1355
+        // @loc regex.hydro:1429
             t0 := r_s1
             t1 = 31
             t0 &= t1
@@ -8141,16 +8521,16 @@ _vset_add_str_blob:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             r_s3 := t0
-        // @loc regex.hydro:1356
+        // @loc regex.hydro:1430
             r_s0 += 2
             r_s0:32 := r_s0:32
             else
-        // @loc regex.hydro:1357
+        // @loc regex.hydro:1431
             t0 := r_s1
             t1 = 240
             t0 &= t1
             if t0 == 224 then
-        // @loc regex.hydro:1358
+        // @loc regex.hydro:1432
             t0 := r_s1
             t1 = 15
             t0 &= t1
@@ -8181,11 +8561,11 @@ _vset_add_str_blob:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             r_s3 := t0
-        // @loc regex.hydro:1359
+        // @loc regex.hydro:1433
             r_s0 += 3
             r_s0:32 := r_s0:32
             else
-        // @loc regex.hydro:1361
+        // @loc regex.hydro:1435
             t0 := r_s1
             t1 = 7
             t0 &= t1
@@ -8229,15 +8609,15 @@ _vset_add_str_blob:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             r_s3 := t0
-        // @loc regex.hydro:1362
+        // @loc regex.hydro:1436
             r_s0 += 4
             r_s0:32 := r_s0:32
             end
             end
             end
-        // @loc regex.hydro:1364
+        // @loc regex.hydro:1438
             if r_s4 <u 16 then
-        // @loc regex.hydro:1365
+        // @loc regex.hydro:1439
             addr_stack @t0, frame.l10
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -8248,13 +8628,13 @@ _vset_add_str_blob:
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1366
+        // @loc regex.hydro:1440
             r_s4 += 1
             r_s4:32 := r_s4:32
             end
-            goto .L222
-            .L223:
-        // @loc regex.hydro:1369
+            goto .L239
+            .L240:
+        // @loc regex.hydro:1443
             a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l1]
             addr_stack @t0, frame.l10
@@ -8276,15 +8656,15 @@ _vset_add_str_blob:
             invoke _vset_add_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L224
+                goto .L241
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L224:
-            goto .L220
-            .L221:
-        // @loc regex.hydro:1371
+            .L241:
+            goto .L237
+            .L238:
+        // @loc regex.hydro:1445
             t0 = 1
             r0 := t0
         .ret:
@@ -8292,12 +8672,12 @@ _vset_add_str_blob:
         ret
     end
 
-// @hydro-local _vstr_cmp a const*u32 regex.hydro 1374 1 1 0 8 7
-// @hydro-local _vstr_cmp b const*u32 regex.hydro 1374 1 2 0 8 7
-// @hydro-local _vstr_cmp la u32 regex.hydro 1376 1 3 0 4 6
-// @hydro-local _vstr_cmp lb u32 regex.hydro 1377 1 4 0 4 6
-// @hydro-local _vstr_cmp i u64 regex.hydro 1380 1 0 0 8 4
-// @loc regex.hydro:1374
+// @hydro-local _vstr_cmp a const*u32 regex.hydro 1448 1 1 0 8 7
+// @hydro-local _vstr_cmp b const*u32 regex.hydro 1448 1 2 0 8 7
+// @hydro-local _vstr_cmp la u32 regex.hydro 1450 1 3 0 4 6
+// @hydro-local _vstr_cmp lb u32 regex.hydro 1451 1 4 0 4 6
+// @hydro-local _vstr_cmp i u64 regex.hydro 1454 1 0 0 8 4
+// @loc regex.hydro:1448
 align 4
 _vstr_cmp:
     do
@@ -8308,13 +8688,13 @@ _vstr_cmp:
         frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64), align 16
             r_s1 := a0
             r_s2 := a1
-        // @loc regex.hydro:1376
+        // @loc regex.hydro:1450
             t0 = mem32[r_s1]
             r_s3 := t0
-        // @loc regex.hydro:1377
+        // @loc regex.hydro:1451
             t0 = mem32[r_s2]
             r_s4 := t0
-        // @loc regex.hydro:1378
+        // @loc regex.hydro:1452
             if r_s3 >u r_s4 then
             t0 = 1
             t0 = -t0
@@ -8322,24 +8702,24 @@ _vstr_cmp:
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:1379
+        // @loc regex.hydro:1453
             if r_s3 <u r_s4 then
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:1380
+        // @loc regex.hydro:1454
             t0 = 1
             r_s0 := t0
             t0 := r_s3
             t0 += 1
             mem64[stack + frame.e0] = t0
-            .L225:
+            .L242:
             t1 = mem64[stack + frame.e0]
             if r_s0 >=u t1 then
-                goto .L227
+                goto .L244
             end
-        // @loc regex.hydro:1381
+        // @loc regex.hydro:1455
             t0 = mem32[r_s1 + r_s0 * 4]
             mem64[stack + frame.e1] = t0
             t0 = mem32[r_s2 + r_s0 * 4]
@@ -8352,7 +8732,7 @@ _vstr_cmp:
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:1382
+        // @loc regex.hydro:1456
             t0 = mem32[r_s1 + r_s0 * 4]
             mem64[stack + frame.e1] = t0
             t0 = mem32[r_s2 + r_s0 * 4]
@@ -8363,11 +8743,11 @@ _vstr_cmp:
             r0 := t0
             goto .ret
             end
-            .L226:
+            .L243:
             r_s0 += 1
-            goto .L225
-            .L227:
-        // @loc regex.hydro:1384
+            goto .L242
+            .L244:
+        // @loc regex.hydro:1458
             t0 = 0
             r0 := t0
         .ret:
@@ -8375,32 +8755,32 @@ _vstr_cmp:
         ret
     end
 
-// @hydro-local _vset_normalize_strs vm *core.VmState regex.hydro 1387 0 0 0 8 3
-// @hydro-local _vset_normalize_strs cc *CharClass regex.hydro 1387 0 0 8 8 3
-// @hydro-local _vset_normalize_strs cnt u32 regex.hydro 1390 0 0 16 4 2
-// @hydro-local _vset_normalize_strs p u32 regex.hydro 1391 0 0 24 4 2
-// @hydro-local _vset_normalize_strs sl u32 regex.hydro 1393 0 0 32 4 2
-// @hydro-local _vset_normalize_strs offs *u32 regex.hydro 1398 1 3 0 8 6
-// @hydro-local _vset_normalize_strs tmp_offs *u32 regex.hydro 1399 1 4 0 8 6
-// @hydro-local _vset_normalize_strs idx u32 regex.hydro 1406 0 0 40 4 2
-// @hydro-local _vset_normalize_strs width u32 regex.hydro 1413 0 0 48 4 2
-// @hydro-local _vset_normalize_strs left u32 regex.hydro 1415 0 0 56 4 2
-// @hydro-local _vset_normalize_strs mid u32 regex.hydro 1417 0 0 64 4 2
-// @hydro-local _vset_normalize_strs right u32 regex.hydro 1419 0 0 72 4 2
-// @hydro-local _vset_normalize_strs i u32 regex.hydro 1421 1 1 0 4 6
-// @hydro-local _vset_normalize_strs j u32 regex.hydro 1422 1 2 0 4 6
-// @hydro-local _vset_normalize_strs k u32 regex.hydro 1423 1 0 0 4 6
-// @hydro-local _vset_normalize_strs oa u64 regex.hydro 1425 0 0 80 8 2
-// @hydro-local _vset_normalize_strs ob u64 regex.hydro 1426 0 0 88 8 2
-// @hydro-local _vset_normalize_strs m u64 regex.hydro 1446 0 0 96 8 0
-// @hydro-local _vset_normalize_strs nbuf *u32 regex.hydro 1454 0 0 104 8 2
-// @hydro-local _vset_normalize_strs nw u32 regex.hydro 1460 0 0 112 4 2
-// @hydro-local _vset_normalize_strs prev_off u32 regex.hydro 1461 0 0 120 4 2
-// @hydro-local _vset_normalize_strs s u64 regex.hydro 1462 0 0 128 8 0
-// @hydro-local _vset_normalize_strs o u32 regex.hydro 1463 0 0 136 4 2
-// @hydro-local _vset_normalize_strs sl u32 regex.hydro 1468 0 0 144 4 2
-// @hydro-local _vset_normalize_strs w u64 regex.hydro 1469 0 0 152 8 0
-// @loc regex.hydro:1387
+// @hydro-local _vset_normalize_strs vm *core.VmState regex.hydro 1461 0 0 0 8 3
+// @hydro-local _vset_normalize_strs cc *CharClass regex.hydro 1461 0 0 8 8 3
+// @hydro-local _vset_normalize_strs cnt u32 regex.hydro 1464 0 0 16 4 2
+// @hydro-local _vset_normalize_strs p u32 regex.hydro 1465 0 0 24 4 2
+// @hydro-local _vset_normalize_strs sl u32 regex.hydro 1467 0 0 32 4 2
+// @hydro-local _vset_normalize_strs offs *u32 regex.hydro 1472 1 3 0 8 6
+// @hydro-local _vset_normalize_strs tmp_offs *u32 regex.hydro 1473 1 4 0 8 6
+// @hydro-local _vset_normalize_strs idx u32 regex.hydro 1480 0 0 40 4 2
+// @hydro-local _vset_normalize_strs width u32 regex.hydro 1487 0 0 48 4 2
+// @hydro-local _vset_normalize_strs left u32 regex.hydro 1489 0 0 56 4 2
+// @hydro-local _vset_normalize_strs mid u32 regex.hydro 1491 0 0 64 4 2
+// @hydro-local _vset_normalize_strs right u32 regex.hydro 1493 0 0 72 4 2
+// @hydro-local _vset_normalize_strs i u32 regex.hydro 1495 1 1 0 4 6
+// @hydro-local _vset_normalize_strs j u32 regex.hydro 1496 1 2 0 4 6
+// @hydro-local _vset_normalize_strs k u32 regex.hydro 1497 1 0 0 4 6
+// @hydro-local _vset_normalize_strs oa u64 regex.hydro 1499 0 0 80 8 2
+// @hydro-local _vset_normalize_strs ob u64 regex.hydro 1500 0 0 88 8 2
+// @hydro-local _vset_normalize_strs m u64 regex.hydro 1520 0 0 96 8 0
+// @hydro-local _vset_normalize_strs nbuf *u32 regex.hydro 1528 0 0 104 8 2
+// @hydro-local _vset_normalize_strs nw u32 regex.hydro 1534 0 0 112 4 2
+// @hydro-local _vset_normalize_strs prev_off u32 regex.hydro 1535 0 0 120 4 2
+// @hydro-local _vset_normalize_strs s u64 regex.hydro 1536 0 0 128 8 0
+// @hydro-local _vset_normalize_strs o u32 regex.hydro 1537 0 0 136 4 2
+// @hydro-local _vset_normalize_strs sl u32 regex.hydro 1542 0 0 144 4 2
+// @hydro-local _vset_normalize_strs w u64 regex.hydro 1543 0 0 152 8 0
+// @loc regex.hydro:1461
 align 4
 _vset_normalize_strs:
     do
@@ -8411,7 +8791,7 @@ _vset_normalize_strs:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, e0: u64, e1: u64, e2: u64, e3: u64), align 16
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
-        // @loc regex.hydro:1388
+        // @loc regex.hydro:1462
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 24]
             if t0 == 0 then
@@ -8419,14 +8799,14 @@ _vset_normalize_strs:
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:1390
+        // @loc regex.hydro:1464
             t0 = 0
             mem64[stack + frame.l2] = t0
-        // @loc regex.hydro:1391
+        // @loc regex.hydro:1465
             t0 = 0
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:1392
-            .L228:
+        // @loc regex.hydro:1466
+            .L245:
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l1]
@@ -8434,9 +8814,9 @@ _vset_normalize_strs:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L229
+                goto .L246
             end
-        // @loc regex.hydro:1393
+        // @loc regex.hydro:1467
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -8446,12 +8826,12 @@ _vset_normalize_strs:
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l4] = t0
-        // @loc regex.hydro:1394
+        // @loc regex.hydro:1468
             t0 = mem64[stack + frame.l2]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
-        // @loc regex.hydro:1395
+        // @loc regex.hydro:1469
             t0 = mem64[stack + frame.l4]
             t0 += 1
             t0:32 := t0:32
@@ -8460,16 +8840,16 @@ _vset_normalize_strs:
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-            goto .L228
-            .L229:
-        // @loc regex.hydro:1397
+            goto .L245
+            .L246:
+        // @loc regex.hydro:1471
             t0 = mem64[stack + frame.l2]
             if t0 <=u 1 then
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:1398
+        // @loc regex.hydro:1472
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l2]
             t0 <<= 2
@@ -8477,7 +8857,7 @@ _vset_normalize_strs:
             invoke core.raw_alloc
             t0 := r0
             r_s3 := t0
-        // @loc regex.hydro:1399
+        // @loc regex.hydro:1473
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l2]
             t0 <<= 2
@@ -8485,39 +8865,39 @@ _vset_normalize_strs:
             invoke core.raw_alloc
             t0 := r0
             r_s4 := t0
-        // @loc regex.hydro:1400
+        // @loc regex.hydro:1474
             t0 := r_s3
             if t0 == 0 then
-                goto .L231
+                goto .L248
             end
             t0 := r_s4
             if t0 ~= 0 then
-                goto .L230
+                goto .L247
             end
-            .L231:
-        // @loc regex.hydro:1401
+            .L248:
+        // @loc regex.hydro:1475
             a0 = mem64[stack + frame.l0]
             t0 := r_s3
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1402
+        // @loc regex.hydro:1476
             a0 = mem64[stack + frame.l0]
             t0 := r_s4
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1403
+        // @loc regex.hydro:1477
             t0 = 0
             r0 := t0
             goto .ret
-            .L230:
-        // @loc regex.hydro:1405
+            .L247:
+        // @loc regex.hydro:1479
             t0 = 0
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:1406
+        // @loc regex.hydro:1480
             t0 = 0
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:1407
-            .L232:
+        // @loc regex.hydro:1481
+            .L249:
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l1]
@@ -8525,19 +8905,19 @@ _vset_normalize_strs:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L233
+                goto .L250
             end
-        // @loc regex.hydro:1408
+        // @loc regex.hydro:1482
             t0 = mem64[stack + frame.l7]
             t1 := t0
             t0 = mem64[stack + frame.l3]
             mem32[r_s3 + t1 * 4] = t0
-        // @loc regex.hydro:1409
+        // @loc regex.hydro:1483
             t0 = mem64[stack + frame.l7]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:1410
+        // @loc regex.hydro:1484
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -8553,42 +8933,42 @@ _vset_normalize_strs:
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-            goto .L232
-            .L233:
-        // @loc regex.hydro:1413
+            goto .L249
+            .L250:
+        // @loc regex.hydro:1487
             t0 = 1
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:1414
-            .L234:
+        // @loc regex.hydro:1488
+            .L251:
             t0 = mem64[stack + frame.l8]
             t1 = mem64[stack + frame.l2]
             if t0 >=u t1 then
-                goto .L235
+                goto .L252
             end
-        // @loc regex.hydro:1415
+        // @loc regex.hydro:1489
             t0 = 0
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:1416
-            .L236:
+        // @loc regex.hydro:1490
+            .L253:
             t0 = mem64[stack + frame.l9]
             t1 = mem64[stack + frame.l2]
             if t0 >=u t1 then
-                goto .L237
+                goto .L254
             end
-        // @loc regex.hydro:1417
+        // @loc regex.hydro:1491
             t0 = mem64[stack + frame.l9]
             t1 = mem64[stack + frame.l8]
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l10] = t0
-        // @loc regex.hydro:1418
+        // @loc regex.hydro:1492
             t0 = mem64[stack + frame.l10]
             t1 = mem64[stack + frame.l2]
             if t0 >u t1 then
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.l10] = t0
             end
-        // @loc regex.hydro:1419
+        // @loc regex.hydro:1493
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
@@ -8599,38 +8979,38 @@ _vset_normalize_strs:
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:1420
+        // @loc regex.hydro:1494
             t0 = mem64[stack + frame.l11]
             t1 = mem64[stack + frame.l2]
             if t0 >u t1 then
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.l11] = t0
             end
-        // @loc regex.hydro:1421
+        // @loc regex.hydro:1495
             r_s1 = mem64[stack + frame.l9]
-        // @loc regex.hydro:1422
+        // @loc regex.hydro:1496
             r_s2 = mem64[stack + frame.l10]
-        // @loc regex.hydro:1423
+        // @loc regex.hydro:1497
             r_s0 = mem64[stack + frame.l9]
-        // @loc regex.hydro:1424
-            .L238:
+        // @loc regex.hydro:1498
+            .L255:
             t0 = mem64[stack + frame.l10]
             if r_s1 >=u t0 then
-                goto .L239
+                goto .L256
             end
             t0 = mem64[stack + frame.l11]
             if r_s2 >=u t0 then
-                goto .L239
+                goto .L256
             end
-        // @loc regex.hydro:1425
+        // @loc regex.hydro:1499
             t0 := r_s1
             t0 = mem32[r_s3 + t0 * 4]
             mem64[stack + frame.l15] = t0
-        // @loc regex.hydro:1426
+        // @loc regex.hydro:1500
             t0 := r_s2
             t0 = mem32[r_s3 + t0 * 4]
             mem64[stack + frame.l16] = t0
-        // @loc regex.hydro:1427
+        // @loc regex.hydro:1501
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -8651,7 +9031,7 @@ _vset_normalize_strs:
             t0 := r0
             t0 = sext32(t0)
             if t0 <=s 0 then
-        // @loc regex.hydro:1428
+        // @loc regex.hydro:1502
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -8663,11 +9043,11 @@ _vset_normalize_strs:
             t0 = mem32[r_s3 + t0 * 4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1429
+        // @loc regex.hydro:1503
             r_s1 += 1
             r_s1:32 := r_s1:32
             else
-        // @loc regex.hydro:1431
+        // @loc regex.hydro:1505
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -8679,22 +9059,22 @@ _vset_normalize_strs:
             t0 = mem32[r_s3 + t0 * 4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1432
+        // @loc regex.hydro:1506
             r_s2 += 1
             r_s2:32 := r_s2:32
             end
-        // @loc regex.hydro:1434
+        // @loc regex.hydro:1508
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L238
-            .L239:
-        // @loc regex.hydro:1436
-            .L240:
+            goto .L255
+            .L256:
+        // @loc regex.hydro:1510
+            .L257:
             t0 = mem64[stack + frame.l10]
             if r_s1 >=u t0 then
-                goto .L241
+                goto .L258
             end
-        // @loc regex.hydro:1437
+        // @loc regex.hydro:1511
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -8706,21 +9086,21 @@ _vset_normalize_strs:
             t0 = mem32[r_s3 + t0 * 4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1438
+        // @loc regex.hydro:1512
             r_s1 += 1
             r_s1:32 := r_s1:32
-        // @loc regex.hydro:1439
+        // @loc regex.hydro:1513
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L240
-            .L241:
-        // @loc regex.hydro:1441
-            .L242:
+            goto .L257
+            .L258:
+        // @loc regex.hydro:1515
+            .L259:
             t0 = mem64[stack + frame.l11]
             if r_s2 >=u t0 then
-                goto .L243
+                goto .L260
             end
-        // @loc regex.hydro:1442
+        // @loc regex.hydro:1516
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -8732,26 +9112,26 @@ _vset_normalize_strs:
             t0 = mem32[r_s3 + t0 * 4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1443
+        // @loc regex.hydro:1517
             r_s2 += 1
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:1444
+        // @loc regex.hydro:1518
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L242
-            .L243:
-        // @loc regex.hydro:1446
+            goto .L259
+            .L260:
+        // @loc regex.hydro:1520
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.l17] = t0
             t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e0] = t0
-            .L244:
+            .L261:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l17]
             if t0 >=u t1 then
-                goto .L246
+                goto .L263
             end
-        // @loc regex.hydro:1447
+        // @loc regex.hydro:1521
             t0 := r_s3
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l17]
@@ -8763,13 +9143,13 @@ _vset_normalize_strs:
             t0 = mem32[r_s4 + t0 * 4]
             t1 = mem64[stack + frame.e1]
             mem32[t1] = t0
-            .L245:
+            .L262:
             t0 = mem64[stack + frame.l17]
             t0 += 1
             mem64[stack + frame.l17] = t0
-            goto .L244
-            .L246:
-        // @loc regex.hydro:1449
+            goto .L261
+            .L263:
+        // @loc regex.hydro:1523
             t0 = mem64[stack + frame.l8]
             t0 <<= 1
             t0:32 := t0:32
@@ -8778,16 +9158,16 @@ _vset_normalize_strs:
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
-            goto .L236
-            .L237:
-        // @loc regex.hydro:1451
+            goto .L253
+            .L254:
+        // @loc regex.hydro:1525
             t0 = mem64[stack + frame.l8]
             t0 <<= 1
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
-            goto .L234
-            .L235:
-        // @loc regex.hydro:1454
+            goto .L251
+            .L252:
+        // @loc regex.hydro:1528
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 24]
@@ -8796,50 +9176,50 @@ _vset_normalize_strs:
             invoke core.raw_alloc
             t0 := r0
             mem64[stack + frame.l18] = t0
-        // @loc regex.hydro:1455
+        // @loc regex.hydro:1529
             t0 = mem64[stack + frame.l18]
             if t0 == 0 then
-        // @loc regex.hydro:1456
+        // @loc regex.hydro:1530
             a0 = mem64[stack + frame.l0]
             t0 := r_s3
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1457
+        // @loc regex.hydro:1531
             a0 = mem64[stack + frame.l0]
             t0 := r_s4
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1458
+        // @loc regex.hydro:1532
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:1460
+        // @loc regex.hydro:1534
             t0 = 0
             mem64[stack + frame.l19] = t0
-        // @loc regex.hydro:1461
+        // @loc regex.hydro:1535
             movi @t0, 4294967295
             mem64[stack + frame.l20] = t0
-        // @loc regex.hydro:1462
+        // @loc regex.hydro:1536
             t0 = 0
             mem64[stack + frame.l21] = t0
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
-            .L247:
+            .L264:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l21]
             if t0 >=u t1 then
-                goto .L249
+                goto .L266
             end
-        // @loc regex.hydro:1463
+        // @loc regex.hydro:1537
             t0 = mem64[stack + frame.l21]
             t0 = mem32[r_s3 + t0 * 4]
             mem64[stack + frame.l22] = t0
-        // @loc regex.hydro:1464
+        // @loc regex.hydro:1538
             t0 = mem64[stack + frame.l20]
             movi @t1, 4294967295
             if t0 == t1 then
-                goto .L250
+                goto .L267
             end
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 8]
@@ -8861,15 +9241,15 @@ _vset_normalize_strs:
             t0 := r0
             t0 = sext32(t0)
             if t0 ~= 0 then
-                goto .L250
+                goto .L267
             end
-        // @loc regex.hydro:1465
-            goto .L248
-            .L250:
-        // @loc regex.hydro:1467
+        // @loc regex.hydro:1539
+            goto .L265
+            .L267:
+        // @loc regex.hydro:1541
             t0 = mem64[stack + frame.l22]
             mem64[stack + frame.l20] = t0
-        // @loc regex.hydro:1468
+        // @loc regex.hydro:1542
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e1] = t0
@@ -8879,19 +9259,19 @@ _vset_normalize_strs:
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:1469
+        // @loc regex.hydro:1543
             t0 = 0
             mem64[stack + frame.l24] = t0
             t0 = mem64[stack + frame.l23]
             t0 += 1
             mem64[stack + frame.e1] = t0
-            .L251:
+            .L268:
             t1 = mem64[stack + frame.e1]
             t0 = mem64[stack + frame.l24]
             if t0 >=u t1 then
-                goto .L253
+                goto .L270
             end
-        // @loc regex.hydro:1470
+        // @loc regex.hydro:1544
             t0 = mem64[stack + frame.l18]
             mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l19]
@@ -8913,13 +9293,13 @@ _vset_normalize_strs:
             t0 = mem32[t0]
             t1 = mem64[stack + frame.e2]
             mem32[t1] = t0
-            .L252:
+            .L269:
             t0 = mem64[stack + frame.l24]
             t0 += 1
             mem64[stack + frame.l24] = t0
-            goto .L251
-            .L253:
-        // @loc regex.hydro:1472
+            goto .L268
+            .L270:
+        // @loc regex.hydro:1546
             t0 = mem64[stack + frame.l23]
             t0 += 1
             t0:32 := t0:32
@@ -8928,50 +9308,50 @@ _vset_normalize_strs:
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l19] = t0
-            .L248:
+            .L265:
             t0 = mem64[stack + frame.l21]
             t0 += 1
             mem64[stack + frame.l21] = t0
-            goto .L247
-            .L249:
-        // @loc regex.hydro:1474
+            goto .L264
+            .L266:
+        // @loc regex.hydro:1548
             a0 = mem64[stack + frame.l0]
             t0 := r_s3
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1475
+        // @loc regex.hydro:1549
             a0 = mem64[stack + frame.l0]
             t0 := r_s4
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1476
+        // @loc regex.hydro:1550
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 8]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1477
+        // @loc regex.hydro:1551
             t0 = mem64[stack + frame.l1]
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l18]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:1478
+        // @loc regex.hydro:1552
             t0 = mem64[stack + frame.l1]
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l19]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1479
+        // @loc regex.hydro:1553
             t0 = mem64[stack + frame.l1]
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l19]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1480
+        // @loc regex.hydro:1554
             t0 = 1
             r0 := t0
         .ret:
@@ -8979,14 +9359,14 @@ _vset_normalize_strs:
         ret
     end
 
-// @hydro-local _vset_complement vm *core.VmState regex.hydro 1483 1 3 0 8 7
-// @hydro-local _vset_complement cc *CharClass regex.hydro 1483 1 0 0 8 7
-// @hydro-local _vset_complement out CharClass regex.hydro 1488 0 0 0 40 2
-// @hydro-local _vset_complement cur u32 regex.hydro 1490 1 1 0 4 6
-// @hydro-local _vset_complement i u64 regex.hydro 1491 1 2 0 8 4
-// @hydro-local _vset_complement lo u32 regex.hydro 1492 1 4 0 4 6
-// @hydro-local _vset_complement hi u32 regex.hydro 1493 0 0 40 4 2
-// @loc regex.hydro:1483
+// @hydro-local _vset_complement vm *core.VmState regex.hydro 1557 1 3 0 8 7
+// @hydro-local _vset_complement cc *CharClass regex.hydro 1557 1 0 0 8 7
+// @hydro-local _vset_complement out CharClass regex.hydro 1562 0 0 0 40 2
+// @hydro-local _vset_complement cur u32 regex.hydro 1564 1 1 0 4 6
+// @hydro-local _vset_complement i u64 regex.hydro 1565 1 2 0 8 4
+// @hydro-local _vset_complement lo u32 regex.hydro 1566 1 4 0 4 6
+// @hydro-local _vset_complement hi u32 regex.hydro 1567 0 0 40 4 2
+// @loc regex.hydro:1557
 align 4
 _vset_complement:
     do
@@ -8997,26 +9377,26 @@ _vset_complement:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u8[40], l6: u64, e0: u64, e1: u64), align 16
             r_s3 := a0
             r_s0 := a1
-        // @loc regex.hydro:1484
+        // @loc regex.hydro:1558
             a0 := r_s0
             invoke _cc_sort_and_merge
-        // @loc regex.hydro:1485
+        // @loc regex.hydro:1559
             t0 = mem32[r_s0 + 24]
             if t0 >u 0 then
-                goto .L255
+                goto .L272
             end
             t0 = mem8[r_s0 + 34]
             if t0 == 0 then
-                goto .L254
+                goto .L271
             end
-            .L255:
-        // @loc regex.hydro:1486
+            .L272:
+        // @loc regex.hydro:1560
             t0 = 0
             r0 := t0
             goto .ret
-            .L254:
-        // @loc regex.hydro:1488
-        // @loc regex.hydro:1489
+            .L271:
+        // @loc regex.hydro:1562
+        // @loc regex.hydro:1563
             addr_stack @t0, frame.l2
             a0 := t0
             t0 = mem8[r_s0 + 33]
@@ -9028,19 +9408,19 @@ _vset_complement:
             end
             a1 := t0
             invoke _vset_init
-        // @loc regex.hydro:1490
+        // @loc regex.hydro:1564
             r_s1 = 0
-        // @loc regex.hydro:1491
+        // @loc regex.hydro:1565
             t0 = 0
             r_s2 := t0
             t0 = mem32[r_s0 + 16]
             mem64[stack + frame.e0] = t0
-            .L256:
+            .L273:
             t1 = mem64[stack + frame.e0]
             if r_s2 >=u t1 then
-                goto .L258
+                goto .L275
             end
-        // @loc regex.hydro:1492
+        // @loc regex.hydro:1566
             t0 = mem64[r_s0]
             mem64[stack + frame.e1] = t0
             t0 := r_s2
@@ -9049,7 +9429,7 @@ _vset_complement:
             t0 += t1
             t0 = mem32[t0]
             r_s4 := t0
-        // @loc regex.hydro:1493
+        // @loc regex.hydro:1567
             t0 = mem64[r_s0]
             mem64[stack + frame.e1] = t0
             t0 := r_s2
@@ -9058,9 +9438,9 @@ _vset_complement:
             t0 += t1
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:1494
+        // @loc regex.hydro:1568
             if r_s4 >u r_s1 then
-        // @loc regex.hydro:1495
+        // @loc regex.hydro:1569
             a0 := r_s3
             addr_stack @t0, frame.l2
             a1 := t0
@@ -9072,41 +9452,41 @@ _vset_complement:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L259
+                goto .L276
             end
-        // @loc regex.hydro:1496
+        // @loc regex.hydro:1570
             a0 := r_s3
             addr_stack @t0, frame.l2
             a1 := t0
             invoke _vset_free
-        // @loc regex.hydro:1497
+        // @loc regex.hydro:1571
             t0 = 0
             r0 := t0
             goto .ret
-            .L259:
+            .L276:
             end
-        // @loc regex.hydro:1500
+        // @loc regex.hydro:1574
             t0 = mem64[stack + frame.l6]
             movi @t1, 1114111
             if t0 >=u t1 then
-        // @loc regex.hydro:1501
+        // @loc regex.hydro:1575
             movi @r_s1, 1114112
-        // @loc regex.hydro:1502
-            goto .L258
+        // @loc regex.hydro:1576
+            goto .L275
             end
-        // @loc regex.hydro:1504
+        // @loc regex.hydro:1578
             t0 = mem64[stack + frame.l6]
             t0 += 1
             t0:32 := t0:32
             r_s1 := t0
-            .L257:
+            .L274:
             r_s2 += 1
-            goto .L256
-            .L258:
-        // @loc regex.hydro:1506
+            goto .L273
+            .L275:
+        // @loc regex.hydro:1580
             movi @t0, 1114111
             if r_s1 <=u t0 then
-        // @loc regex.hydro:1507
+        // @loc regex.hydro:1581
             a0 := r_s3
             addr_stack @t0, frame.l2
             a1 := t0
@@ -9115,40 +9495,40 @@ _vset_complement:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L260
+                goto .L277
             end
-        // @loc regex.hydro:1508
+        // @loc regex.hydro:1582
             a0 := r_s3
             addr_stack @t0, frame.l2
             a1 := t0
             invoke _vset_free
-        // @loc regex.hydro:1509
+        // @loc regex.hydro:1583
             t0 = 0
             r0 := t0
             goto .ret
-            .L260:
+            .L277:
             end
-        // @loc regex.hydro:1512
+        // @loc regex.hydro:1586
             a0 := r_s3
             t0 = mem64[r_s0]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1513
+        // @loc regex.hydro:1587
             addr_stack @t0, frame.l2
             t0 = mem64[t0]
             mem64[r_s0] = t0
-        // @loc regex.hydro:1514
+        // @loc regex.hydro:1588
             addr_stack @t0, frame.l2
             t0 = mem32[t0 + 16]
             mem32[r_s0 + 16] = t0
-        // @loc regex.hydro:1515
+        // @loc regex.hydro:1589
             addr_stack @t0, frame.l2
             t0 = mem32[t0 + 20]
             mem32[r_s0 + 20] = t0
-        // @loc regex.hydro:1516
+        // @loc regex.hydro:1590
             t0 = 0
             mem8[r_s0 + 32] = t0
-        // @loc regex.hydro:1517
+        // @loc regex.hydro:1591
             t0 = 1
             r0 := t0
         .ret:
@@ -9156,15 +9536,15 @@ _vset_complement:
         ret
     end
 
-// @hydro-local _vset_union vm *core.VmState regex.hydro 1520 0 0 0 8 3
-// @hydro-local _vset_union dst *CharClass regex.hydro 1520 1 0 0 8 7
-// @hydro-local _vset_union src *CharClass regex.hydro 1520 1 1 0 8 7
-// @hydro-local _vset_union i u64 regex.hydro 1521 1 2 0 8 4
-// @hydro-local _vset_union need u32 regex.hydro 1525 0 0 8 4 2
-// @hydro-local _vset_union ncap u32 regex.hydro 1527 1 3 0 4 6
-// @hydro-local _vset_union np *u32 regex.hydro 1530 0 0 16 8 2
-// @hydro-local _vset_union w u64 regex.hydro 1535 1 4 0 8 4
-// @loc regex.hydro:1520
+// @hydro-local _vset_union vm *core.VmState regex.hydro 1594 0 0 0 8 3
+// @hydro-local _vset_union dst *CharClass regex.hydro 1594 1 0 0 8 7
+// @hydro-local _vset_union src *CharClass regex.hydro 1594 1 1 0 8 7
+// @hydro-local _vset_union i u64 regex.hydro 1595 1 2 0 8 4
+// @hydro-local _vset_union need u32 regex.hydro 1599 0 0 8 4 2
+// @hydro-local _vset_union ncap u32 regex.hydro 1601 1 3 0 4 6
+// @hydro-local _vset_union np *u32 regex.hydro 1604 0 0 16 8 2
+// @hydro-local _vset_union w u64 regex.hydro 1609 1 4 0 8 4
+// @loc regex.hydro:1594
 align 4
 _vset_union:
     do
@@ -9176,17 +9556,17 @@ _vset_union:
             mem64[stack + frame.l0] = a0
             r_s0 := a1
             r_s1 := a2
-        // @loc regex.hydro:1521
+        // @loc regex.hydro:1595
             t0 = 0
             r_s2 := t0
             t0 = mem32[r_s1 + 16]
             mem64[stack + frame.e0] = t0
-            .L261:
+            .L278:
             t1 = mem64[stack + frame.e0]
             if r_s2 >=u t1 then
-                goto .L263
+                goto .L280
             end
-        // @loc regex.hydro:1522
+        // @loc regex.hydro:1596
             a0 = mem64[stack + frame.l0]
             a1 := r_s0
             t0 = mem64[r_s1]
@@ -9208,20 +9588,20 @@ _vset_union:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L264
+                goto .L281
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L264:
-            .L262:
+            .L281:
+            .L279:
             r_s2 += 1
-            goto .L261
-            .L263:
-        // @loc regex.hydro:1524
+            goto .L278
+            .L280:
+        // @loc regex.hydro:1598
             t0 = mem32[r_s1 + 24]
             if t0 >u 0 then
-        // @loc regex.hydro:1525
+        // @loc regex.hydro:1599
             t0 = mem32[r_s0 + 24]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 24]
@@ -9230,16 +9610,16 @@ _vset_union:
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l4] = t0
-        // @loc regex.hydro:1526
+        // @loc regex.hydro:1600
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 28]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-        // @loc regex.hydro:1527
+        // @loc regex.hydro:1601
             r_s3 = 32
-        // @loc regex.hydro:1528
+        // @loc regex.hydro:1602
             t0 = mem32[r_s0 + 28]
             if t0 >u 0 then
             t0 = mem32[r_s0 + 28]
@@ -9247,17 +9627,17 @@ _vset_union:
             t0:32 := t0:32
             r_s3 := t0
             end
-        // @loc regex.hydro:1529
-            .L265:
+        // @loc regex.hydro:1603
+            .L282:
             t0 = mem64[stack + frame.l4]
             if r_s3 >=u t0 then
-                goto .L266
+                goto .L283
             end
             r_s3 <<= 1
             r_s3:32 := r_s3:32
-            goto .L265
-            .L266:
-        // @loc regex.hydro:1530
+            goto .L282
+            .L283:
+        // @loc regex.hydro:1604
             a0 = mem64[stack + frame.l0]
             t0 = mem64[r_s0 + 8]
             a1 := t0
@@ -9270,31 +9650,31 @@ _vset_union:
             invoke core.raw_realloc
             t0 := r0
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:1531
+        // @loc regex.hydro:1605
             t0 = mem64[stack + frame.l6]
             if t0 == 0 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:1532
+        // @loc regex.hydro:1606
             t0 = mem64[stack + frame.l6]
             mem64[r_s0 + 8] = t0
-        // @loc regex.hydro:1533
+        // @loc regex.hydro:1607
             t0 := r_s3
             mem32[r_s0 + 28] = t0
             end
-        // @loc regex.hydro:1535
+        // @loc regex.hydro:1609
             t0 = 0
             r_s4 := t0
             t0 = mem32[r_s1 + 24]
             mem64[stack + frame.e0] = t0
-            .L267:
+            .L284:
             t1 = mem64[stack + frame.e0]
             if r_s4 >=u t1 then
-                goto .L269
+                goto .L286
             end
-        // @loc regex.hydro:1536
+        // @loc regex.hydro:1610
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e1] = t0
             t0 = mem32[r_s0 + 24]
@@ -9307,21 +9687,21 @@ _vset_union:
             t0 = mem32[t0 + r_s4 * 4]
             t1 = mem64[stack + frame.e1]
             mem32[t1] = t0
-            .L268:
+            .L285:
             r_s4 += 1
-            goto .L267
-            .L269:
-        // @loc regex.hydro:1538
+            goto .L284
+            .L286:
+        // @loc regex.hydro:1612
             t0 = mem64[stack + frame.l4]
             mem32[r_s0 + 24] = t0
             end
-        // @loc regex.hydro:1540
+        // @loc regex.hydro:1614
             t0 = mem8[r_s1 + 34]
             if t0 ~= 0 then
             t0 = 1
             mem8[r_s0 + 34] = t0
             end
-        // @loc regex.hydro:1541
+        // @loc regex.hydro:1615
             t0 = 1
             r0 := t0
         .ret:
@@ -9329,23 +9709,23 @@ _vset_union:
         ret
     end
 
-// @hydro-local _vset_intersect vm *core.VmState regex.hydro 1544 0 0 0 8 3
-// @hydro-local _vset_intersect dst *CharClass regex.hydro 1544 1 0 0 8 7
-// @hydro-local _vset_intersect src *CharClass regex.hydro 1544 1 3 0 8 7
-// @hydro-local _vset_intersect out CharClass regex.hydro 1550 0 0 8 40 2
-// @hydro-local _vset_intersect i u32 regex.hydro 1552 1 4 0 4 6
-// @hydro-local _vset_intersect j u32 regex.hydro 1553 0 0 48 4 2
-// @hydro-local _vset_intersect alo u32 regex.hydro 1555 0 0 56 4 2
-// @hydro-local _vset_intersect ahi u32 regex.hydro 1556 0 0 64 4 2
-// @hydro-local _vset_intersect blo u32 regex.hydro 1557 0 0 72 4 2
-// @hydro-local _vset_intersect bhi u32 regex.hydro 1558 0 0 80 4 2
-// @hydro-local _vset_intersect lo u32 regex.hydro 1559 0 0 88 4 2
-// @hydro-local _vset_intersect hi u32 regex.hydro 1560 0 0 96 4 2
-// @hydro-local _vset_intersect pa u32 regex.hydro 1570 1 1 0 4 6
-// @hydro-local _vset_intersect pb u32 regex.hydro 1571 1 2 0 4 6
-// @hydro-local _vset_intersect c i32 regex.hydro 1573 0 0 104 4 2
-// @hydro-local _vset_intersect sl u32 regex.hydro 1575 0 0 112 4 2
-// @loc regex.hydro:1544
+// @hydro-local _vset_intersect vm *core.VmState regex.hydro 1618 0 0 0 8 3
+// @hydro-local _vset_intersect dst *CharClass regex.hydro 1618 1 0 0 8 7
+// @hydro-local _vset_intersect src *CharClass regex.hydro 1618 1 3 0 8 7
+// @hydro-local _vset_intersect out CharClass regex.hydro 1624 0 0 8 40 2
+// @hydro-local _vset_intersect i u32 regex.hydro 1626 1 4 0 4 6
+// @hydro-local _vset_intersect j u32 regex.hydro 1627 0 0 48 4 2
+// @hydro-local _vset_intersect alo u32 regex.hydro 1629 0 0 56 4 2
+// @hydro-local _vset_intersect ahi u32 regex.hydro 1630 0 0 64 4 2
+// @hydro-local _vset_intersect blo u32 regex.hydro 1631 0 0 72 4 2
+// @hydro-local _vset_intersect bhi u32 regex.hydro 1632 0 0 80 4 2
+// @hydro-local _vset_intersect lo u32 regex.hydro 1633 0 0 88 4 2
+// @hydro-local _vset_intersect hi u32 regex.hydro 1634 0 0 96 4 2
+// @hydro-local _vset_intersect pa u32 regex.hydro 1644 1 1 0 4 6
+// @hydro-local _vset_intersect pb u32 regex.hydro 1645 1 2 0 4 6
+// @hydro-local _vset_intersect c i32 regex.hydro 1647 0 0 104 4 2
+// @hydro-local _vset_intersect sl u32 regex.hydro 1649 0 0 112 4 2
+// @loc regex.hydro:1618
 align 4
 _vset_intersect:
     do
@@ -9357,38 +9737,38 @@ _vset_intersect:
             mem64[stack + frame.l0] = a0
             r_s0 := a1
             r_s3 := a2
-        // @loc regex.hydro:1545
+        // @loc regex.hydro:1619
             a0 := r_s0
             invoke _cc_sort_and_merge
-        // @loc regex.hydro:1546
+        // @loc regex.hydro:1620
             a0 := r_s3
             invoke _cc_sort_and_merge
-        // @loc regex.hydro:1547
+        // @loc regex.hydro:1621
             a0 = mem64[stack + frame.l0]
             a1 := r_s0
             invoke _vset_normalize_strs
             t0 := r0
             if t0 ~= 0 then
-                goto .L270
+                goto .L287
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L270:
-        // @loc regex.hydro:1548
+            .L287:
+        // @loc regex.hydro:1622
             a0 = mem64[stack + frame.l0]
             a1 := r_s3
             invoke _vset_normalize_strs
             t0 := r0
             if t0 ~= 0 then
-                goto .L271
+                goto .L288
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L271:
-        // @loc regex.hydro:1550
-        // @loc regex.hydro:1551
+            .L288:
+        // @loc regex.hydro:1624
+        // @loc regex.hydro:1625
             addr_stack @t0, frame.l3
             a0 := t0
             t0 = mem8[r_s0 + 33]
@@ -9400,16 +9780,16 @@ _vset_intersect:
             end
             a1 := t0
             invoke _vset_init
-        // @loc regex.hydro:1552
+        // @loc regex.hydro:1626
             r_s4 = 0
-        // @loc regex.hydro:1553
+        // @loc regex.hydro:1627
             t0 = 0
             mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:1554
-            .L272:
+        // @loc regex.hydro:1628
+            .L289:
             t0 = mem32[r_s0 + 16]
             if r_s4 >=u t0 then
-                goto .L273
+                goto .L290
             end
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
@@ -9417,9 +9797,9 @@ _vset_intersect:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L273
+                goto .L290
             end
-        // @loc regex.hydro:1555
+        // @loc regex.hydro:1629
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -9428,7 +9808,7 @@ _vset_intersect:
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:1556
+        // @loc regex.hydro:1630
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -9437,7 +9817,7 @@ _vset_intersect:
             t0 += t1
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:1557
+        // @loc regex.hydro:1631
             t0 = mem64[r_s3]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l5]
@@ -9446,7 +9826,7 @@ _vset_intersect:
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:1558
+        // @loc regex.hydro:1632
             t0 = mem64[r_s3]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l5]
@@ -9455,7 +9835,7 @@ _vset_intersect:
             t0 += t1
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:1559
+        // @loc regex.hydro:1633
             t0 = mem64[stack + frame.l6]
             mem64[stack + frame.l10] = t0
             t0 = mem64[stack + frame.l8]
@@ -9464,7 +9844,7 @@ _vset_intersect:
             t0 = mem64[stack + frame.l8]
             mem64[stack + frame.l10] = t0
             end
-        // @loc regex.hydro:1560
+        // @loc regex.hydro:1634
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.l11] = t0
             t0 = mem64[stack + frame.l9]
@@ -9473,11 +9853,11 @@ _vset_intersect:
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.l11] = t0
             end
-        // @loc regex.hydro:1561
+        // @loc regex.hydro:1635
             t0 = mem64[stack + frame.l10]
             t1 = mem64[stack + frame.l11]
             if t0 <=u t1 then
-        // @loc regex.hydro:1562
+        // @loc regex.hydro:1636
             a0 = mem64[stack + frame.l0]
             addr_stack @t0, frame.l3
             a1 := t0
@@ -9486,20 +9866,20 @@ _vset_intersect:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L274
+                goto .L291
             end
-        // @loc regex.hydro:1563
+        // @loc regex.hydro:1637
             a0 = mem64[stack + frame.l0]
             addr_stack @t0, frame.l3
             a1 := t0
             invoke _vset_free
-        // @loc regex.hydro:1564
+        // @loc regex.hydro:1638
             t0 = 0
             r0 := t0
             goto .ret
-            .L274:
+            .L291:
             end
-        // @loc regex.hydro:1567
+        // @loc regex.hydro:1641
             t0 = mem64[stack + frame.l7]
             t1 = mem64[stack + frame.l9]
             if t0 <u t1 then
@@ -9511,23 +9891,23 @@ _vset_intersect:
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
             end
-            goto .L272
-            .L273:
-        // @loc regex.hydro:1570
+            goto .L289
+            .L290:
+        // @loc regex.hydro:1644
             r_s1 = 0
-        // @loc regex.hydro:1571
+        // @loc regex.hydro:1645
             r_s2 = 0
-        // @loc regex.hydro:1572
-            .L275:
+        // @loc regex.hydro:1646
+            .L292:
             t0 = mem32[r_s0 + 24]
             if r_s1 >=u t0 then
-                goto .L276
+                goto .L293
             end
             t0 = mem32[r_s3 + 24]
             if r_s2 >=u t0 then
-                goto .L276
+                goto .L293
             end
-        // @loc regex.hydro:1573
+        // @loc regex.hydro:1647
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -9546,10 +9926,10 @@ _vset_intersect:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l14] = t0
-        // @loc regex.hydro:1574
+        // @loc regex.hydro:1648
             t0 = mem64[stack + frame.l14]
             if t0 == 0 then
-        // @loc regex.hydro:1575
+        // @loc regex.hydro:1649
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -9558,7 +9938,7 @@ _vset_intersect:
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l15] = t0
-        // @loc regex.hydro:1576
+        // @loc regex.hydro:1650
             a0 = mem64[stack + frame.l0]
             addr_stack @t0, frame.l3
             a1 := t0
@@ -9583,25 +9963,25 @@ _vset_intersect:
             invoke _vset_add_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L277
+                goto .L294
             end
-        // @loc regex.hydro:1577
+        // @loc regex.hydro:1651
             a0 = mem64[stack + frame.l0]
             addr_stack @t0, frame.l3
             a1 := t0
             invoke _vset_free
-        // @loc regex.hydro:1578
+        // @loc regex.hydro:1652
             t0 = 0
             r0 := t0
             goto .ret
-            .L277:
-        // @loc regex.hydro:1580
+            .L294:
+        // @loc regex.hydro:1654
             t0 = mem64[stack + frame.l15]
             t0 += 1
             t0:32 := t0:32
             r_s1 += t0
             r_s1:32 := r_s1:32
-        // @loc regex.hydro:1581
+        // @loc regex.hydro:1655
             t0 = mem64[r_s3 + 8]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -9614,10 +9994,10 @@ _vset_intersect:
             r_s2 += t0
             r_s2:32 := r_s2:32
             else
-        // @loc regex.hydro:1582
+        // @loc regex.hydro:1656
             t0 = mem64[stack + frame.l14]
             if t0 <s 0 then
-        // @loc regex.hydro:1583
+        // @loc regex.hydro:1657
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -9630,7 +10010,7 @@ _vset_intersect:
             r_s1 += t0
             r_s1:32 := r_s1:32
             else
-        // @loc regex.hydro:1585
+        // @loc regex.hydro:1659
             t0 = mem64[r_s3 + 8]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -9644,9 +10024,9 @@ _vset_intersect:
             r_s2:32 := r_s2:32
             end
             end
-            goto .L275
-            .L276:
-        // @loc regex.hydro:1588
+            goto .L292
+            .L293:
+        // @loc regex.hydro:1662
             addr_stack @t0, frame.l3
             t0 += 34
             mem64[stack + frame.e0] = t0
@@ -9658,39 +10038,39 @@ _vset_intersect:
             t0 &= t1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc regex.hydro:1589
+        // @loc regex.hydro:1663
             a0 = mem64[stack + frame.l0]
             a1 := r_s0
             invoke _vset_free
-        // @loc regex.hydro:1590
+        // @loc regex.hydro:1664
             addr_stack @t0, frame.l3
             t0 = mem64[t0]
             mem64[r_s0] = t0
-        // @loc regex.hydro:1591
+        // @loc regex.hydro:1665
             addr_stack @t0, frame.l3
             t0 = mem32[t0 + 16]
             mem32[r_s0 + 16] = t0
-        // @loc regex.hydro:1592
+        // @loc regex.hydro:1666
             addr_stack @t0, frame.l3
             t0 = mem32[t0 + 20]
             mem32[r_s0 + 20] = t0
-        // @loc regex.hydro:1593
+        // @loc regex.hydro:1667
             addr_stack @t0, frame.l3
             t0 = mem64[t0 + 8]
             mem64[r_s0 + 8] = t0
-        // @loc regex.hydro:1594
+        // @loc regex.hydro:1668
             addr_stack @t0, frame.l3
             t0 = mem32[t0 + 24]
             mem32[r_s0 + 24] = t0
-        // @loc regex.hydro:1595
+        // @loc regex.hydro:1669
             addr_stack @t0, frame.l3
             t0 = mem32[t0 + 28]
             mem32[r_s0 + 28] = t0
-        // @loc regex.hydro:1596
+        // @loc regex.hydro:1670
             addr_stack @t0, frame.l3
             t0 = mem8[t0 + 34]
             mem8[r_s0 + 34] = t0
-        // @loc regex.hydro:1597
+        // @loc regex.hydro:1671
             t0 = 1
             r0 := t0
         .ret:
@@ -9698,21 +10078,21 @@ _vset_intersect:
         ret
     end
 
-// @hydro-local _vset_diff vm *core.VmState regex.hydro 1600 0 0 0 8 3
-// @hydro-local _vset_diff dst *CharClass regex.hydro 1600 0 0 8 8 3
-// @hydro-local _vset_diff src *CharClass regex.hydro 1600 1 0 0 8 7
-// @hydro-local _vset_diff out CharClass regex.hydro 1606 0 0 16 40 2
-// @hydro-local _vset_diff j u32 regex.hydro 1608 1 4 0 4 6
-// @hydro-local _vset_diff i u64 regex.hydro 1609 0 0 56 8 0
-// @hydro-local _vset_diff alo u32 regex.hydro 1610 1 3 0 4 6
-// @hydro-local _vset_diff ahi u32 regex.hydro 1611 0 0 64 4 2
-// @hydro-local _vset_diff k u32 regex.hydro 1615 1 2 0 4 6
-// @hydro-local _vset_diff blo u32 regex.hydro 1617 0 0 72 4 2
-// @hydro-local _vset_diff bhi u32 regex.hydro 1618 0 0 80 4 2
-// @hydro-local _vset_diff pa u32 regex.hydro 1640 0 0 88 4 2
-// @hydro-local _vset_diff pb u32 regex.hydro 1641 1 1 0 4 6
-// @hydro-local _vset_diff sla u32 regex.hydro 1643 0 0 96 4 2
-// @loc regex.hydro:1600
+// @hydro-local _vset_diff vm *core.VmState regex.hydro 1674 0 0 0 8 3
+// @hydro-local _vset_diff dst *CharClass regex.hydro 1674 0 0 8 8 3
+// @hydro-local _vset_diff src *CharClass regex.hydro 1674 1 0 0 8 7
+// @hydro-local _vset_diff out CharClass regex.hydro 1680 0 0 16 40 2
+// @hydro-local _vset_diff j u32 regex.hydro 1682 1 4 0 4 6
+// @hydro-local _vset_diff i u64 regex.hydro 1683 0 0 56 8 0
+// @hydro-local _vset_diff alo u32 regex.hydro 1684 1 3 0 4 6
+// @hydro-local _vset_diff ahi u32 regex.hydro 1685 0 0 64 4 2
+// @hydro-local _vset_diff k u32 regex.hydro 1689 1 2 0 4 6
+// @hydro-local _vset_diff blo u32 regex.hydro 1691 0 0 72 4 2
+// @hydro-local _vset_diff bhi u32 regex.hydro 1692 0 0 80 4 2
+// @hydro-local _vset_diff pa u32 regex.hydro 1714 0 0 88 4 2
+// @hydro-local _vset_diff pb u32 regex.hydro 1715 1 1 0 4 6
+// @hydro-local _vset_diff sla u32 regex.hydro 1717 0 0 96 4 2
+// @loc regex.hydro:1674
 align 4
 _vset_diff:
     do
@@ -9724,38 +10104,38 @@ _vset_diff:
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             r_s0 := a2
-        // @loc regex.hydro:1601
+        // @loc regex.hydro:1675
             a0 = mem64[stack + frame.l1]
             invoke _cc_sort_and_merge
-        // @loc regex.hydro:1602
+        // @loc regex.hydro:1676
             a0 := r_s0
             invoke _cc_sort_and_merge
-        // @loc regex.hydro:1603
+        // @loc regex.hydro:1677
             a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l1]
             invoke _vset_normalize_strs
             t0 := r0
             if t0 ~= 0 then
-                goto .L278
+                goto .L295
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L278:
-        // @loc regex.hydro:1604
+            .L295:
+        // @loc regex.hydro:1678
             a0 = mem64[stack + frame.l0]
             a1 := r_s0
             invoke _vset_normalize_strs
             t0 := r0
             if t0 ~= 0 then
-                goto .L279
+                goto .L296
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L279:
-        // @loc regex.hydro:1606
-        // @loc regex.hydro:1607
+            .L296:
+        // @loc regex.hydro:1680
+        // @loc regex.hydro:1681
             addr_stack @t0, frame.l3
             a0 := t0
             t0 = mem64[stack + frame.l1]
@@ -9768,21 +10148,21 @@ _vset_diff:
             end
             a1 := t0
             invoke _vset_init
-        // @loc regex.hydro:1608
+        // @loc regex.hydro:1682
             r_s4 = 0
-        // @loc regex.hydro:1609
+        // @loc regex.hydro:1683
             t0 = 0
             mem64[stack + frame.l5] = t0
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 16]
             mem64[stack + frame.e0] = t0
-            .L280:
+            .L297:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l5]
             if t0 >=u t1 then
-                goto .L282
+                goto .L299
             end
-        // @loc regex.hydro:1610
+        // @loc regex.hydro:1684
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0]
             mem64[stack + frame.e1] = t0
@@ -9792,7 +10172,7 @@ _vset_diff:
             t0 += t1
             t0 = mem32[t0]
             r_s3 := t0
-        // @loc regex.hydro:1611
+        // @loc regex.hydro:1685
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0]
             mem64[stack + frame.e1] = t0
@@ -9802,11 +10182,11 @@ _vset_diff:
             t0 += t1
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:1612
-            .L283:
+        // @loc regex.hydro:1686
+            .L300:
             t0 = mem32[r_s0 + 16]
             if r_s4 >=u t0 then
-                goto .L284
+                goto .L301
             end
             t0 = mem64[r_s0]
             mem64[stack + frame.e1] = t0
@@ -9816,20 +10196,20 @@ _vset_diff:
             t0 += t1
             t0 = mem32[t0 + 4]
             if t0 >=u r_s3 then
-                goto .L284
+                goto .L301
             end
-        // @loc regex.hydro:1613
+        // @loc regex.hydro:1687
             r_s4 += 1
             r_s4:32 := r_s4:32
-            goto .L283
-            .L284:
-        // @loc regex.hydro:1615
+            goto .L300
+            .L301:
+        // @loc regex.hydro:1689
             r_s2 := r_s4
-        // @loc regex.hydro:1616
-            .L285:
+        // @loc regex.hydro:1690
+            .L302:
             t0 = mem32[r_s0 + 16]
             if r_s2 >=u t0 then
-                goto .L286
+                goto .L303
             end
             t0 = mem64[r_s0]
             mem64[stack + frame.e1] = t0
@@ -9840,9 +10220,9 @@ _vset_diff:
             t0 = mem32[t0]
             t1 = mem64[stack + frame.l7]
             if t0 >u t1 then
-                goto .L286
+                goto .L303
             end
-        // @loc regex.hydro:1617
+        // @loc regex.hydro:1691
             t0 = mem64[r_s0]
             mem64[stack + frame.e1] = t0
             t0 := r_s2
@@ -9851,7 +10231,7 @@ _vset_diff:
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:1618
+        // @loc regex.hydro:1692
             t0 = mem64[r_s0]
             mem64[stack + frame.e1] = t0
             t0 := r_s2
@@ -9860,10 +10240,10 @@ _vset_diff:
             t0 += t1
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l10] = t0
-        // @loc regex.hydro:1619
+        // @loc regex.hydro:1693
             t0 = mem64[stack + frame.l9]
             if t0 >u r_s3 then
-        // @loc regex.hydro:1620
+        // @loc regex.hydro:1694
             a0 = mem64[stack + frame.l0]
             addr_stack @t0, frame.l3
             a1 := t0
@@ -9875,45 +10255,45 @@ _vset_diff:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L287
+                goto .L304
             end
-        // @loc regex.hydro:1621
+        // @loc regex.hydro:1695
             a0 = mem64[stack + frame.l0]
             addr_stack @t0, frame.l3
             a1 := t0
             invoke _vset_free
-        // @loc regex.hydro:1622
+        // @loc regex.hydro:1696
             t0 = 0
             r0 := t0
             goto .ret
-            .L287:
+            .L304:
             end
-        // @loc regex.hydro:1625
+        // @loc regex.hydro:1699
             t0 = mem64[stack + frame.l10]
             t1 = mem64[stack + frame.l7]
             if t0 >=u t1 then
-        // @loc regex.hydro:1626
+        // @loc regex.hydro:1700
             t0 = mem64[stack + frame.l7]
             t0 += 1
             t0:32 := t0:32
             r_s3 := t0
-        // @loc regex.hydro:1627
-            goto .L286
+        // @loc regex.hydro:1701
+            goto .L303
             end
-        // @loc regex.hydro:1629
+        // @loc regex.hydro:1703
             t0 = mem64[stack + frame.l10]
             t0 += 1
             t0:32 := t0:32
             r_s3 := t0
-        // @loc regex.hydro:1630
+        // @loc regex.hydro:1704
             r_s2 += 1
             r_s2:32 := r_s2:32
-            goto .L285
-            .L286:
-        // @loc regex.hydro:1632
+            goto .L302
+            .L303:
+        // @loc regex.hydro:1706
             t0 = mem64[stack + frame.l7]
             if r_s3 <=u t0 then
-        // @loc regex.hydro:1633
+        // @loc regex.hydro:1707
             a0 = mem64[stack + frame.l0]
             addr_stack @t0, frame.l3
             a1 := t0
@@ -9922,32 +10302,32 @@ _vset_diff:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L288
+                goto .L305
             end
-        // @loc regex.hydro:1634
+        // @loc regex.hydro:1708
             a0 = mem64[stack + frame.l0]
             addr_stack @t0, frame.l3
             a1 := t0
             invoke _vset_free
-        // @loc regex.hydro:1635
+        // @loc regex.hydro:1709
             t0 = 0
             r0 := t0
             goto .ret
-            .L288:
+            .L305:
             end
-            .L281:
+            .L298:
             t0 = mem64[stack + frame.l5]
             t0 += 1
             mem64[stack + frame.l5] = t0
-            goto .L280
-            .L282:
-        // @loc regex.hydro:1640
+            goto .L297
+            .L299:
+        // @loc regex.hydro:1714
             t0 = 0
             mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:1641
+        // @loc regex.hydro:1715
             r_s1 = 0
-        // @loc regex.hydro:1642
-            .L289:
+        // @loc regex.hydro:1716
+            .L306:
             t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l1]
@@ -9955,9 +10335,9 @@ _vset_diff:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L290
+                goto .L307
             end
-        // @loc regex.hydro:1643
+        // @loc regex.hydro:1717
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -9967,11 +10347,11 @@ _vset_diff:
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l13] = t0
-        // @loc regex.hydro:1644
-            .L291:
+        // @loc regex.hydro:1718
+            .L308:
             t0 = mem32[r_s0 + 24]
             if r_s1 >=u t0 then
-                goto .L292
+                goto .L309
             end
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
@@ -9992,9 +10372,9 @@ _vset_diff:
             t0 := r0
             t0 = sext32(t0)
             if t0 >=s 0 then
-                goto .L292
+                goto .L309
             end
-        // @loc regex.hydro:1645
+        // @loc regex.hydro:1719
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -10006,12 +10386,12 @@ _vset_diff:
             t0:32 := t0:32
             r_s1 += t0
             r_s1:32 := r_s1:32
-            goto .L291
-            .L292:
-        // @loc regex.hydro:1647
+            goto .L308
+            .L309:
+        // @loc regex.hydro:1721
             t0 = mem32[r_s0 + 24]
             if r_s1 >=u t0 then
-                goto .L293
+                goto .L310
             end
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
@@ -10032,9 +10412,9 @@ _vset_diff:
             t0 := r0
             t0 = sext32(t0)
             if t0 ~= 0 then
-                goto .L293
+                goto .L310
             end
-        // @loc regex.hydro:1648
+        // @loc regex.hydro:1722
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -10046,9 +10426,9 @@ _vset_diff:
             t0:32 := t0:32
             r_s1 += t0
             r_s1:32 := r_s1:32
-            goto .L294
-            .L293:
-        // @loc regex.hydro:1650
+            goto .L311
+            .L310:
+        // @loc regex.hydro:1724
             a0 = mem64[stack + frame.l0]
             addr_stack @t0, frame.l3
             a1 := t0
@@ -10074,20 +10454,20 @@ _vset_diff:
             invoke _vset_add_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L295
+                goto .L312
             end
-        // @loc regex.hydro:1651
+        // @loc regex.hydro:1725
             a0 = mem64[stack + frame.l0]
             addr_stack @t0, frame.l3
             a1 := t0
             invoke _vset_free
-        // @loc regex.hydro:1652
+        // @loc regex.hydro:1726
             t0 = 0
             r0 := t0
             goto .ret
-            .L295:
-            .L294:
-        // @loc regex.hydro:1655
+            .L312:
+            .L311:
+        // @loc regex.hydro:1729
             t0 = mem64[stack + frame.l13]
             t0 += 1
             t0:32 := t0:32
@@ -10096,9 +10476,9 @@ _vset_diff:
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l11] = t0
-            goto .L289
-            .L290:
-        // @loc regex.hydro:1657
+            goto .L306
+            .L307:
+        // @loc regex.hydro:1731
             t0 = mem8[r_s0 + 34]
             if t0 ~= 0 then
             addr_stack @t0, frame.l3
@@ -10116,18 +10496,18 @@ _vset_diff:
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             end
-        // @loc regex.hydro:1658
+        // @loc regex.hydro:1732
             a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l1]
             invoke _vset_free
-        // @loc regex.hydro:1659
+        // @loc regex.hydro:1733
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l3
             t0 = mem64[t0]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:1660
+        // @loc regex.hydro:1734
             t0 = mem64[stack + frame.l1]
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -10135,7 +10515,7 @@ _vset_diff:
             t0 = mem32[t0 + 16]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1661
+        // @loc regex.hydro:1735
             t0 = mem64[stack + frame.l1]
             t0 += 20
             mem64[stack + frame.e0] = t0
@@ -10143,7 +10523,7 @@ _vset_diff:
             t0 = mem32[t0 + 20]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1662
+        // @loc regex.hydro:1736
             t0 = mem64[stack + frame.l1]
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -10151,7 +10531,7 @@ _vset_diff:
             t0 = mem64[t0 + 8]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:1663
+        // @loc regex.hydro:1737
             t0 = mem64[stack + frame.l1]
             t0 += 24
             mem64[stack + frame.e0] = t0
@@ -10159,7 +10539,7 @@ _vset_diff:
             t0 = mem32[t0 + 24]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1664
+        // @loc regex.hydro:1738
             t0 = mem64[stack + frame.l1]
             t0 += 28
             mem64[stack + frame.e0] = t0
@@ -10167,7 +10547,7 @@ _vset_diff:
             t0 = mem32[t0 + 28]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1665
+        // @loc regex.hydro:1739
             t0 = mem64[stack + frame.l1]
             t0 += 34
             mem64[stack + frame.e0] = t0
@@ -10175,7 +10555,7 @@ _vset_diff:
             t0 = mem8[t0 + 34]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc regex.hydro:1666
+        // @loc regex.hydro:1740
             t0 = 1
             r0 := t0
         .ret:
@@ -10183,8 +10563,8 @@ _vset_diff:
         ret
     end
 
-// @hydro-local _v_is_syntax_char c u16 regex.hydro 1669 1 0 0 2 7
-// @loc regex.hydro:1669
+// @hydro-local _v_is_syntax_char c u16 regex.hydro 1743 1 0 0 2 7
+// @loc regex.hydro:1743
 align 4
 _v_is_syntax_char:
     do
@@ -10195,7 +10575,7 @@ _v_is_syntax_char:
         frame save abi.s0, align 16
             r_s0 := a0
             r_s0 = zext16(r_s0)
-        // @loc regex.hydro:1670
+        // @loc regex.hydro:1744
             t0 := r_s0
             t1 = 40
             if t0 == t1 then
@@ -10204,146 +10584,10 @@ _v_is_syntax_char:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L304
-            end
-            t0 := r_s0
-            t1 = 41
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L304:
-            if t0 ~= 0 then
-                goto .L303
-            end
-            t0 := r_s0
-            t1 = 91
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L303:
-            if t0 ~= 0 then
-                goto .L302
-            end
-            t0 := r_s0
-            t1 = 93
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L302:
-            if t0 ~= 0 then
-                goto .L301
-            end
-            t0 := r_s0
-            t1 = 123
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L301:
-            if t0 ~= 0 then
-                goto .L300
-            end
-            t0 := r_s0
-            t1 = 125
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L300:
-            if t0 ~= 0 then
-                goto .L299
-            end
-            t0 := r_s0
-            t1 = 47
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L299:
-            if t0 ~= 0 then
-                goto .L298
-            end
-            t0 := r_s0
-            t1 = 45
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L298:
-            if t0 ~= 0 then
-                goto .L297
-            end
-            t0 := r_s0
-            t1 = 92
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L297:
-            if t0 ~= 0 then
-                goto .L296
-            end
-            t0 := r_s0
-            t1 = 124
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L296:
-            r0 := t0
-        .ret:
-        end
-        ret
-    end
-
-// @hydro-local _v_is_reserved_double_punct c u16 regex.hydro 1673 1 0 0 2 7
-// @loc regex.hydro:1673
-align 4
-_v_is_reserved_double_punct:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, align 16
-            r_s0 := a0
-            r_s0 = zext16(r_s0)
-        // @loc regex.hydro:1674
-            t0 := r_s0
-            t1 = 38
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            if t0 ~= 0 then
-                goto .L322
-            end
-            t0 := r_s0
-            t1 = 33
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
-            end
-            .L322:
-            if t0 ~= 0 then
                 goto .L321
             end
             t0 := r_s0
-            t1 = 35
+            t1 = 41
             if t0 == t1 then
                 t0 = 1
             else
@@ -10354,7 +10598,7 @@ _v_is_reserved_double_punct:
                 goto .L320
             end
             t0 := r_s0
-            t1 = 36
+            t1 = 91
             if t0 == t1 then
                 t0 = 1
             else
@@ -10365,7 +10609,7 @@ _v_is_reserved_double_punct:
                 goto .L319
             end
             t0 := r_s0
-            t1 = 37
+            t1 = 93
             if t0 == t1 then
                 t0 = 1
             else
@@ -10376,7 +10620,7 @@ _v_is_reserved_double_punct:
                 goto .L318
             end
             t0 := r_s0
-            t1 = 42
+            t1 = 123
             if t0 == t1 then
                 t0 = 1
             else
@@ -10387,7 +10631,7 @@ _v_is_reserved_double_punct:
                 goto .L317
             end
             t0 := r_s0
-            t1 = 43
+            t1 = 125
             if t0 == t1 then
                 t0 = 1
             else
@@ -10398,7 +10642,7 @@ _v_is_reserved_double_punct:
                 goto .L316
             end
             t0 := r_s0
-            t1 = 44
+            t1 = 47
             if t0 == t1 then
                 t0 = 1
             else
@@ -10409,7 +10653,7 @@ _v_is_reserved_double_punct:
                 goto .L315
             end
             t0 := r_s0
-            t1 = 46
+            t1 = 45
             if t0 == t1 then
                 t0 = 1
             else
@@ -10420,7 +10664,7 @@ _v_is_reserved_double_punct:
                 goto .L314
             end
             t0 := r_s0
-            t1 = 58
+            t1 = 92
             if t0 == t1 then
                 t0 = 1
             else
@@ -10431,15 +10675,151 @@ _v_is_reserved_double_punct:
                 goto .L313
             end
             t0 := r_s0
-            t1 = 59
+            t1 = 124
             if t0 == t1 then
                 t0 = 1
             else
                 t0 = 0
             end
             .L313:
+            r0 := t0
+        .ret:
+        end
+        ret
+    end
+
+// @hydro-local _v_is_reserved_double_punct c u16 regex.hydro 1747 1 0 0 2 7
+// @loc regex.hydro:1747
+align 4
+_v_is_reserved_double_punct:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0
+        frame save abi.s0, align 16
+            r_s0 := a0
+            r_s0 = zext16(r_s0)
+        // @loc regex.hydro:1748
+            t0 := r_s0
+            t1 = 38
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
             if t0 ~= 0 then
-                goto .L312
+                goto .L339
+            end
+            t0 := r_s0
+            t1 = 33
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L339:
+            if t0 ~= 0 then
+                goto .L338
+            end
+            t0 := r_s0
+            t1 = 35
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L338:
+            if t0 ~= 0 then
+                goto .L337
+            end
+            t0 := r_s0
+            t1 = 36
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L337:
+            if t0 ~= 0 then
+                goto .L336
+            end
+            t0 := r_s0
+            t1 = 37
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L336:
+            if t0 ~= 0 then
+                goto .L335
+            end
+            t0 := r_s0
+            t1 = 42
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L335:
+            if t0 ~= 0 then
+                goto .L334
+            end
+            t0 := r_s0
+            t1 = 43
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L334:
+            if t0 ~= 0 then
+                goto .L333
+            end
+            t0 := r_s0
+            t1 = 44
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L333:
+            if t0 ~= 0 then
+                goto .L332
+            end
+            t0 := r_s0
+            t1 = 46
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L332:
+            if t0 ~= 0 then
+                goto .L331
+            end
+            t0 := r_s0
+            t1 = 58
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L331:
+            if t0 ~= 0 then
+                goto .L330
+            end
+            t0 := r_s0
+            t1 = 59
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            .L330:
+            if t0 ~= 0 then
+                goto .L329
             end
             t0 := r_s0
             t1 = 60
@@ -10448,9 +10828,9 @@ _v_is_reserved_double_punct:
             else
                 t0 = 0
             end
-            .L312:
+            .L329:
             if t0 ~= 0 then
-                goto .L311
+                goto .L328
             end
             t0 := r_s0
             t1 = 61
@@ -10459,9 +10839,9 @@ _v_is_reserved_double_punct:
             else
                 t0 = 0
             end
-            .L311:
+            .L328:
             if t0 ~= 0 then
-                goto .L310
+                goto .L327
             end
             t0 := r_s0
             t1 = 62
@@ -10470,9 +10850,9 @@ _v_is_reserved_double_punct:
             else
                 t0 = 0
             end
-            .L310:
+            .L327:
             if t0 ~= 0 then
-                goto .L309
+                goto .L326
             end
             t0 := r_s0
             t1 = 63
@@ -10481,9 +10861,9 @@ _v_is_reserved_double_punct:
             else
                 t0 = 0
             end
-            .L309:
+            .L326:
             if t0 ~= 0 then
-                goto .L308
+                goto .L325
             end
             t0 := r_s0
             t1 = 64
@@ -10492,9 +10872,9 @@ _v_is_reserved_double_punct:
             else
                 t0 = 0
             end
-            .L308:
+            .L325:
             if t0 ~= 0 then
-                goto .L307
+                goto .L324
             end
             t0 := r_s0
             t1 = 96
@@ -10503,9 +10883,9 @@ _v_is_reserved_double_punct:
             else
                 t0 = 0
             end
-            .L307:
+            .L324:
             if t0 ~= 0 then
-                goto .L306
+                goto .L323
             end
             t0 := r_s0
             t1 = 126
@@ -10514,9 +10894,9 @@ _v_is_reserved_double_punct:
             else
                 t0 = 0
             end
-            .L306:
+            .L323:
             if t0 ~= 0 then
-                goto .L305
+                goto .L322
             end
             t0 := r_s0
             t1 = 94
@@ -10525,20 +10905,20 @@ _v_is_reserved_double_punct:
             else
                 t0 = 0
             end
-            .L305:
+            .L322:
             r0 := t0
         .ret:
         end
         ret
     end
 
-// @hydro-local _v_parse_class_char rc *ReCompiler regex.hydro 1677 1 0 0 8 7
-// @hydro-local _v_parse_class_char pat *core.JsString regex.hydro 1678 1 1 0 8 6
-// @hydro-local _v_parse_class_char c u16 regex.hydro 1683 1 2 0 2 6
-// @hydro-local _v_parse_class_char ek u32 regex.hydro 1686 1 3 0 4 6
-// @hydro-local _v_parse_class_char ev u32 regex.hydro 1686 1 4 0 4 6
-// @hydro-local _v_parse_class_char cp u32 regex.hydro 1701 0 0 0 4 2
-// @loc regex.hydro:1677
+// @hydro-local _v_parse_class_char rc *ReCompiler regex.hydro 1751 1 0 0 8 7
+// @hydro-local _v_parse_class_char pat *core.JsString regex.hydro 1752 1 1 0 8 6
+// @hydro-local _v_parse_class_char c u16 regex.hydro 1757 1 2 0 2 6
+// @hydro-local _v_parse_class_char ek u32 regex.hydro 1760 1 3 0 4 6
+// @hydro-local _v_parse_class_char ev u32 regex.hydro 1760 1 4 0 4 6
+// @hydro-local _v_parse_class_char cp u32 regex.hydro 1775 0 0 0 4 2
+// @loc regex.hydro:1751
 align 4
 _v_parse_class_char:
     do
@@ -10548,20 +10928,20 @@ _v_parse_class_char:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, e0: u64), align 16
             r_s0 := a0
-        // @loc regex.hydro:1678
+        // @loc regex.hydro:1752
             t0 = mem64[r_s0 + 16]
             r_s1 := t0
-        // @loc regex.hydro:1679
+        // @loc regex.hydro:1753
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-        // @loc regex.hydro:1680
+        // @loc regex.hydro:1754
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1681
+        // @loc regex.hydro:1755
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10569,7 +10949,7 @@ _v_parse_class_char:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc regex.hydro:1683
+        // @loc regex.hydro:1757
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -10577,9 +10957,9 @@ _v_parse_class_char:
             t0 := r0
             t0 = zext16(t0)
             r_s2 := t0
-        // @loc regex.hydro:1684
+        // @loc regex.hydro:1758
             if r_s2 == 92 then
-        // @loc regex.hydro:1685
+        // @loc regex.hydro:1759
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -10588,7 +10968,7 @@ _v_parse_class_char:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1686
+        // @loc regex.hydro:1760
             a0 := r_s0
             a1 = 1
             invoke _parse_escape_char
@@ -10598,27 +10978,27 @@ _v_parse_class_char:
             t0 := r1
             t0:32 := t0:32
             r_s4 := t0
-        // @loc regex.hydro:1687
+        // @loc regex.hydro:1761
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-                goto .L324
+                goto .L341
             end
             if r_s3 == 0 then
-                goto .L323
+                goto .L340
             end
-            .L324:
-        // @loc regex.hydro:1688
+            .L341:
+        // @loc regex.hydro:1762
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1689
+        // @loc regex.hydro:1763
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L323:
-        // @loc regex.hydro:1691
+            .L340:
+        // @loc regex.hydro:1765
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -10626,15 +11006,15 @@ _v_parse_class_char:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc regex.hydro:1693
+        // @loc regex.hydro:1767
             a0 := r_s2
             invoke _v_is_syntax_char
             t0 := r0
             if t0 ~= 0 then
-        // @loc regex.hydro:1694
+        // @loc regex.hydro:1768
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1695
+        // @loc regex.hydro:1769
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -10642,12 +11022,12 @@ _v_parse_class_char:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc regex.hydro:1697
+        // @loc regex.hydro:1771
             a0 := r_s2
             invoke _v_is_reserved_double_punct
             t0 := r0
             if t0 == 0 then
-                goto .L325
+                goto .L342
             end
             t0 = mem32[r_s0 + 32]
             t0 += 1
@@ -10657,7 +11037,7 @@ _v_parse_class_char:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L325
+                goto .L342
             end
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
@@ -10668,26 +11048,26 @@ _v_parse_class_char:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= r_s2 then
-                goto .L325
+                goto .L342
             end
-        // @loc regex.hydro:1698
+        // @loc regex.hydro:1772
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1699
+        // @loc regex.hydro:1773
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L325:
-        // @loc regex.hydro:1701
+            .L342:
+        // @loc regex.hydro:1775
             a0 := r_s0
             invoke _next_pat_cp
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:1702
+        // @loc regex.hydro:1776
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -10698,20 +11078,20 @@ _v_parse_class_char:
         ret
     end
 
-// @hydro-local _v_parse_string_disj rc *ReCompiler regex.hydro 1705 1 0 0 8 7
-// @hydro-local _v_parse_string_disj out *CharClass regex.hydro 1705 0 0 0 8 3
-// @hydro-local _v_parse_string_disj pat *core.JsString regex.hydro 1707 0 0 8 8 2
-// @hydro-local _v_parse_string_disj ci bool regex.hydro 1708 0 0 16 1 2
-// @hydro-local _v_parse_string_disj cps *u32 regex.hydro 1714 1 1 0 8 6
-// @hydro-local _v_parse_string_disj ccap u32 regex.hydro 1715 1 2 0 4 6
-// @hydro-local _v_parse_string_disj clen u32 regex.hydro 1717 1 3 0 4 6
-// @hydro-local _v_parse_string_disj c u16 regex.hydro 1719 0 0 24 2 2
-// @hydro-local _v_parse_string_disj cp u32 regex.hydro 1723 0 0 32 4 2
-// @hydro-local _v_parse_string_disj ok bool regex.hydro 1723 0 0 40 1 2
-// @hydro-local _v_parse_string_disj ncap u32 regex.hydro 1729 1 4 0 4 6
-// @hydro-local _v_parse_string_disj np *u32 regex.hydro 1731 0 0 48 8 2
-// @hydro-local _v_parse_string_disj sep u16 regex.hydro 1753 0 0 56 2 2
-// @loc regex.hydro:1705
+// @hydro-local _v_parse_string_disj rc *ReCompiler regex.hydro 1779 1 0 0 8 7
+// @hydro-local _v_parse_string_disj out *CharClass regex.hydro 1779 0 0 0 8 3
+// @hydro-local _v_parse_string_disj pat *core.JsString regex.hydro 1781 0 0 8 8 2
+// @hydro-local _v_parse_string_disj ci bool regex.hydro 1782 0 0 16 1 2
+// @hydro-local _v_parse_string_disj cps *u32 regex.hydro 1788 1 1 0 8 6
+// @hydro-local _v_parse_string_disj ccap u32 regex.hydro 1789 1 2 0 4 6
+// @hydro-local _v_parse_string_disj clen u32 regex.hydro 1791 1 3 0 4 6
+// @hydro-local _v_parse_string_disj c u16 regex.hydro 1793 0 0 24 2 2
+// @hydro-local _v_parse_string_disj cp u32 regex.hydro 1797 0 0 32 4 2
+// @hydro-local _v_parse_string_disj ok bool regex.hydro 1797 0 0 40 1 2
+// @hydro-local _v_parse_string_disj ncap u32 regex.hydro 1803 1 4 0 4 6
+// @hydro-local _v_parse_string_disj np *u32 regex.hydro 1805 0 0 48 8 2
+// @hydro-local _v_parse_string_disj sep u16 regex.hydro 1827 0 0 56 2 2
+// @loc regex.hydro:1779
 align 4
 _v_parse_string_disj:
     do
@@ -10722,10 +11102,10 @@ _v_parse_string_disj:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l7: u64, l8: u64, l9: u64, l11: u64, l12: u64, e0: u64), outargs 48, align 16
             r_s0 := a0
             mem64[stack + frame.l1] = a1
-        // @loc regex.hydro:1707
+        // @loc regex.hydro:1781
             t0 = mem64[r_s0 + 16]
             mem64[stack + frame.l2] = t0
-        // @loc regex.hydro:1708
+        // @loc regex.hydro:1782
             t0 = mem32[r_s0 + 40]
             t1 = 2
             t0 &= t1
@@ -10736,7 +11116,7 @@ _v_parse_string_disj:
                 t0 = 0
             end
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:1709
+        // @loc regex.hydro:1783
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
@@ -10744,7 +11124,7 @@ _v_parse_string_disj:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L327
+                goto .L344
             end
             a0 = mem64[stack + frame.l2]
             t0 = mem32[r_s0 + 32]
@@ -10753,16 +11133,16 @@ _v_parse_string_disj:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 123 then
-                goto .L326
+                goto .L343
             end
-            .L327:
-        // @loc regex.hydro:1710
+            .L344:
+        // @loc regex.hydro:1784
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1711
+        // @loc regex.hydro:1785
             goto .ret
-            .L326:
-        // @loc regex.hydro:1713
+            .L343:
+        // @loc regex.hydro:1787
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -10771,13 +11151,13 @@ _v_parse_string_disj:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1714
+        // @loc regex.hydro:1788
             t0 = 0
             r_s1 := t0
-        // @loc regex.hydro:1715
+        // @loc regex.hydro:1789
             r_s2 = 0
-        // @loc regex.hydro:1716
-            .L328:
+        // @loc regex.hydro:1790
+            .L345:
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
@@ -10785,12 +11165,12 @@ _v_parse_string_disj:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L329
+                goto .L346
             end
-        // @loc regex.hydro:1717
+        // @loc regex.hydro:1791
             r_s3 = 0
-        // @loc regex.hydro:1718
-            .L330:
+        // @loc regex.hydro:1792
+            .L347:
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
@@ -10798,9 +11178,9 @@ _v_parse_string_disj:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L331
+                goto .L348
             end
-        // @loc regex.hydro:1719
+        // @loc regex.hydro:1793
             a0 = mem64[stack + frame.l2]
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -10808,52 +11188,52 @@ _v_parse_string_disj:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:1720
+        // @loc regex.hydro:1794
             t0 = mem64[stack + frame.l7]
             if t0 == 124 then
-                goto .L333
+                goto .L350
             end
             t0 = mem64[stack + frame.l7]
             if t0 ~= 125 then
-                goto .L332
+                goto .L349
             end
-            .L333:
-        // @loc regex.hydro:1721
-            goto .L331
-            .L332:
-        // @loc regex.hydro:1723
+            .L350:
+        // @loc regex.hydro:1795
+            goto .L348
+            .L349:
+        // @loc regex.hydro:1797
             a0 := r_s0
             invoke _v_parse_class_char
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
             mem64[stack + frame.l9] = r1
-        // @loc regex.hydro:1724
+        // @loc regex.hydro:1798
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
-                goto .L334
+                goto .L351
             end
-        // @loc regex.hydro:1725
+        // @loc regex.hydro:1799
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s1
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1726
+        // @loc regex.hydro:1800
             goto .ret
-            .L334:
-        // @loc regex.hydro:1728
+            .L351:
+        // @loc regex.hydro:1802
             if r_s3 >=u r_s2 then
-        // @loc regex.hydro:1729
+        // @loc regex.hydro:1803
             r_s4 = 16
-        // @loc regex.hydro:1730
+        // @loc regex.hydro:1804
             if r_s2 >u 0 then
             t0 := r_s2
             t0 <<= 1
             t0:32 := t0:32
             r_s4 := t0
             end
-        // @loc regex.hydro:1731
+        // @loc regex.hydro:1805
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s1
@@ -10867,37 +11247,37 @@ _v_parse_string_disj:
             invoke core.raw_realloc
             t0 := r0
             mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:1732
+        // @loc regex.hydro:1806
             t0 = mem64[stack + frame.l11]
             if t0 == 0 then
-        // @loc regex.hydro:1733
+        // @loc regex.hydro:1807
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s1
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1734
+        // @loc regex.hydro:1808
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1735
+        // @loc regex.hydro:1809
             goto .ret
             end
-        // @loc regex.hydro:1737
+        // @loc regex.hydro:1811
             r_s1 = mem64[stack + frame.l11]
-        // @loc regex.hydro:1738
+        // @loc regex.hydro:1812
             r_s2 := r_s4
             end
-        // @loc regex.hydro:1740
+        // @loc regex.hydro:1814
             t0 := r_s3
             t1 := t0
             t0 = mem64[stack + frame.l8]
             mem32[r_s1 + t1 * 4] = t0
-        // @loc regex.hydro:1741
+        // @loc regex.hydro:1815
             r_s3 += 1
             r_s3:32 := r_s3:32
-            goto .L330
-            .L331:
-        // @loc regex.hydro:1743
+            goto .L347
+            .L348:
+        // @loc regex.hydro:1817
             t0 = mem64[r_s0]
             a0 := t0
             a1 = mem64[stack + frame.l1]
@@ -10915,21 +11295,21 @@ _v_parse_string_disj:
             invoke _vset_add_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L335
+                goto .L352
             end
-        // @loc regex.hydro:1744
+        // @loc regex.hydro:1818
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s1
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1745
+        // @loc regex.hydro:1819
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1746
+        // @loc regex.hydro:1820
             goto .ret
-            .L335:
-        // @loc regex.hydro:1748
+            .L352:
+        // @loc regex.hydro:1822
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
@@ -10937,19 +11317,19 @@ _v_parse_string_disj:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-        // @loc regex.hydro:1749
+        // @loc regex.hydro:1823
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s1
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1750
+        // @loc regex.hydro:1824
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1751
+        // @loc regex.hydro:1825
             goto .ret
             end
-        // @loc regex.hydro:1753
+        // @loc regex.hydro:1827
             a0 = mem64[stack + frame.l2]
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -10957,7 +11337,7 @@ _v_parse_string_disj:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l12] = t0
-        // @loc regex.hydro:1754
+        // @loc regex.hydro:1828
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -10966,27 +11346,27 @@ _v_parse_string_disj:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1755
+        // @loc regex.hydro:1829
             t0 = mem64[stack + frame.l12]
             if t0 == 125 then
-        // @loc regex.hydro:1756
+        // @loc regex.hydro:1830
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s1
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1757
+        // @loc regex.hydro:1831
             goto .ret
             end
-            goto .L328
-            .L329:
-        // @loc regex.hydro:1761
+            goto .L345
+            .L346:
+        // @loc regex.hydro:1835
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s1
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:1762
+        // @loc regex.hydro:1836
             t0 = 1
             mem32[r_s0 + 36] = t0
         .ret:
@@ -10994,22 +11374,22 @@ _v_parse_string_disj:
         ret
     end
 
-// @hydro-local _v_parse_operand rc *ReCompiler regex.hydro 1765 1 0 0 8 7
-// @hydro-local _v_parse_operand out *CharClass regex.hydro 1765 1 1 0 8 7
-// @hydro-local _v_parse_operand out_single_cp *u32 regex.hydro 1765 0 0 0 8 3
-// @hydro-local _v_parse_operand out_is_single *bool regex.hydro 1765 0 0 8 8 3
-// @hydro-local _v_parse_operand pat *core.JsString regex.hydro 1766 0 0 16 8 2
-// @hydro-local _v_parse_operand ci bool regex.hydro 1767 1 4 0 1 6
-// @hydro-local _v_parse_operand c u16 regex.hydro 1774 0 0 24 2 2
-// @hydro-local _v_parse_operand ek u32 regex.hydro 1787 1 3 0 4 6
-// @hydro-local _v_parse_operand ev u32 regex.hydro 1787 1 2 0 4 6
-// @hydro-local _v_parse_operand fcp u32 regex.hydro 1792 0 0 32 4 2
-// @hydro-local _v_parse_operand is_neg bool regex.hydro 1798 0 0 40 1 2
-// @hydro-local _v_parse_operand pos_k u32 regex.hydro 1799 0 0 48 4 2
-// @hydro-local _v_parse_operand cp u32 regex.hydro 1836 0 0 56 4 2
-// @hydro-local _v_parse_operand ok bool regex.hydro 1836 0 0 64 1 2
-// @hydro-local _v_parse_operand fcp u32 regex.hydro 1840 0 0 72 4 2
-// @loc regex.hydro:1765
+// @hydro-local _v_parse_operand rc *ReCompiler regex.hydro 1839 1 0 0 8 7
+// @hydro-local _v_parse_operand out *CharClass regex.hydro 1839 1 1 0 8 7
+// @hydro-local _v_parse_operand out_single_cp *u32 regex.hydro 1839 0 0 0 8 3
+// @hydro-local _v_parse_operand out_is_single *bool regex.hydro 1839 0 0 8 8 3
+// @hydro-local _v_parse_operand pat *core.JsString regex.hydro 1840 0 0 16 8 2
+// @hydro-local _v_parse_operand ci bool regex.hydro 1841 1 4 0 1 6
+// @hydro-local _v_parse_operand c u16 regex.hydro 1848 0 0 24 2 2
+// @hydro-local _v_parse_operand ek u32 regex.hydro 1861 1 3 0 4 6
+// @hydro-local _v_parse_operand ev u32 regex.hydro 1861 1 2 0 4 6
+// @hydro-local _v_parse_operand fcp u32 regex.hydro 1866 0 0 32 4 2
+// @hydro-local _v_parse_operand is_neg bool regex.hydro 1872 0 0 40 1 2
+// @hydro-local _v_parse_operand pos_k u32 regex.hydro 1873 0 0 48 4 2
+// @hydro-local _v_parse_operand cp u32 regex.hydro 1910 0 0 56 4 2
+// @hydro-local _v_parse_operand ok bool regex.hydro 1910 0 0 64 1 2
+// @hydro-local _v_parse_operand fcp u32 regex.hydro 1914 0 0 72 4 2
+// @loc regex.hydro:1839
 align 4
 _v_parse_operand:
     do
@@ -11022,10 +11402,10 @@ _v_parse_operand:
             r_s1 := a1
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
-        // @loc regex.hydro:1766
+        // @loc regex.hydro:1840
             t0 = mem64[r_s0 + 16]
             mem64[stack + frame.l4] = t0
-        // @loc regex.hydro:1767
+        // @loc regex.hydro:1841
             t0 = mem32[r_s0 + 40]
             t1 = 2
             t0 &= t1
@@ -11036,19 +11416,19 @@ _v_parse_operand:
                 t0 = 0
             end
             r_s4 := t0
-        // @loc regex.hydro:1768
+        // @loc regex.hydro:1842
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc regex.hydro:1769
+        // @loc regex.hydro:1843
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1770
+        // @loc regex.hydro:1844
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l4]
@@ -11056,13 +11436,13 @@ _v_parse_operand:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-        // @loc regex.hydro:1771
+        // @loc regex.hydro:1845
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1772
+        // @loc regex.hydro:1846
             goto .ret
             end
-        // @loc regex.hydro:1774
+        // @loc regex.hydro:1848
             a0 = mem64[stack + frame.l4]
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -11070,10 +11450,10 @@ _v_parse_operand:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:1775
+        // @loc regex.hydro:1849
             t0 = mem64[stack + frame.l6]
             if t0 == 91 then
-        // @loc regex.hydro:1776
+        // @loc regex.hydro:1850
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -11082,17 +11462,17 @@ _v_parse_operand:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1777
+        // @loc regex.hydro:1851
             a0 := r_s0
             a1 := r_s1
             invoke _v_parse_cclass_into
-        // @loc regex.hydro:1778
+        // @loc regex.hydro:1852
             goto .ret
             end
-        // @loc regex.hydro:1780
+        // @loc regex.hydro:1854
             t0 = mem64[stack + frame.l6]
             if t0 == 92 then
-        // @loc regex.hydro:1781
+        // @loc regex.hydro:1855
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -11101,7 +11481,7 @@ _v_parse_operand:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1782
+        // @loc regex.hydro:1856
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l4]
@@ -11109,7 +11489,7 @@ _v_parse_operand:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L336
+                goto .L353
             end
             a0 = mem64[stack + frame.l4]
             t0 = mem32[r_s0 + 32]
@@ -11118,9 +11498,9 @@ _v_parse_operand:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 113 then
-                goto .L336
+                goto .L353
             end
-        // @loc regex.hydro:1783
+        // @loc regex.hydro:1857
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -11129,14 +11509,14 @@ _v_parse_operand:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1784
+        // @loc regex.hydro:1858
             a0 := r_s0
             a1 := r_s1
             invoke _v_parse_string_disj
-        // @loc regex.hydro:1785
+        // @loc regex.hydro:1859
             goto .ret
-            .L336:
-        // @loc regex.hydro:1787
+            .L353:
+        // @loc regex.hydro:1861
             a0 := r_s0
             a1 = 1
             invoke _parse_escape_char
@@ -11146,29 +11526,29 @@ _v_parse_operand:
             t0 := r1
             t0:32 := t0:32
             r_s2 := t0
-        // @loc regex.hydro:1788
+        // @loc regex.hydro:1862
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
             goto .ret
             end
-        // @loc regex.hydro:1789
+        // @loc regex.hydro:1863
             if r_s3 == 0 then
-        // @loc regex.hydro:1790
+        // @loc regex.hydro:1864
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1791
+        // @loc regex.hydro:1865
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc regex.hydro:1792
+        // @loc regex.hydro:1866
             t0 := r_s2
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:1793
+        // @loc regex.hydro:1867
             if r_s4 ~= 0 then
             a0 := r_s2
             invoke _fold_cp
@@ -11176,7 +11556,7 @@ _v_parse_operand:
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
             end
-        // @loc regex.hydro:1794
+        // @loc regex.hydro:1868
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s1
@@ -11185,17 +11565,17 @@ _v_parse_operand:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L337
+                goto .L354
             end
             t0 = 1
             mem32[r_s0 + 36] = t0
-            .L337:
-        // @loc regex.hydro:1795
+            .L354:
+        // @loc regex.hydro:1869
             goto .ret
             else
-        // @loc regex.hydro:1796
+        // @loc regex.hydro:1870
             if r_s3 == 1 then
-        // @loc regex.hydro:1798
+        // @loc regex.hydro:1872
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 = 24
@@ -11208,7 +11588,7 @@ _v_parse_operand:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L339
+                goto .L356
             end
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -11221,9 +11601,9 @@ _v_parse_operand:
             else
                 t0 = 0
             end
-            .L339:
+            .L356:
             if t0 ~= 0 then
-                goto .L338
+                goto .L355
             end
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -11236,12 +11616,12 @@ _v_parse_operand:
             else
                 t0 = 0
             end
-            .L338:
+            .L355:
             mem64[stack + frame.l10] = t0
-        // @loc regex.hydro:1799
+        // @loc regex.hydro:1873
             t0 := r_s2
             mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:1800
+        // @loc regex.hydro:1874
             t0 = 24
             t0:32 := t0:32
             if r_s2 == t0 then
@@ -11249,7 +11629,7 @@ _v_parse_operand:
             t0:32 := t0:32
             mem64[stack + frame.l11] = t0
             else
-        // @loc regex.hydro:1801
+        // @loc regex.hydro:1875
             t0 = 26
             t0:32 := t0:32
             if r_s2 == t0 then
@@ -11257,7 +11637,7 @@ _v_parse_operand:
             t0:32 := t0:32
             mem64[stack + frame.l11] = t0
             else
-        // @loc regex.hydro:1802
+        // @loc regex.hydro:1876
             t0 = 28
             t0:32 := t0:32
             if r_s2 == t0 then
@@ -11267,13 +11647,13 @@ _v_parse_operand:
             end
             end
             end
-        // @loc regex.hydro:1804
+        // @loc regex.hydro:1878
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s1
             a2 = mem64[stack + frame.l11]
             invoke _add_shorthand_to_cc
-        // @loc regex.hydro:1805
+        // @loc regex.hydro:1879
             t0 = mem64[r_s0]
             t0 = mem32[t0 + 92]
             if t0 ~= 0 then
@@ -11281,51 +11661,51 @@ _v_parse_operand:
             mem32[r_s0 + 36] = t0
             goto .ret
             end
-        // @loc regex.hydro:1806
+        // @loc regex.hydro:1880
             if r_s4 ~= 0 then
-        // @loc regex.hydro:1807
+        // @loc regex.hydro:1881
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s1
             invoke _vset_fold_ranges
             t0 := r0
             if t0 ~= 0 then
-                goto .L340
+                goto .L357
             end
             t0 = 1
             mem32[r_s0 + 36] = t0
             goto .ret
-            .L340:
+            .L357:
             end
-        // @loc regex.hydro:1809
+        // @loc regex.hydro:1883
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-        // @loc regex.hydro:1810
+        // @loc regex.hydro:1884
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s1
             invoke _vset_complement
             t0 := r0
             if t0 ~= 0 then
-                goto .L341
+                goto .L358
             end
             t0 = 1
             mem32[r_s0 + 36] = t0
             goto .ret
-            .L341:
+            .L358:
             end
-        // @loc regex.hydro:1812
+        // @loc regex.hydro:1886
             goto .ret
             else
-        // @loc regex.hydro:1813
+        // @loc regex.hydro:1887
             if r_s3 == 5 then
-                goto .L343
+                goto .L360
             end
             if r_s3 ~= 6 then
-                goto .L342
+                goto .L359
             end
-            .L343:
-        // @loc regex.hydro:1814
+            .L360:
+        // @loc regex.hydro:1888
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s1
@@ -11344,53 +11724,53 @@ _v_parse_operand:
             invoke _add_unicode_prop_to_cc
             t0 := r0
             if t0 ~= 0 then
-                goto .L344
+                goto .L361
             end
-        // @loc regex.hydro:1815
+        // @loc regex.hydro:1889
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1816
+        // @loc regex.hydro:1890
             goto .ret
-            .L344:
-        // @loc regex.hydro:1818
+            .L361:
+        // @loc regex.hydro:1892
             if r_s4 ~= 0 then
-        // @loc regex.hydro:1819
+        // @loc regex.hydro:1893
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s1
             invoke _vset_fold_ranges
             t0 := r0
             if t0 ~= 0 then
-                goto .L345
+                goto .L362
             end
             t0 = 1
             mem32[r_s0 + 36] = t0
             goto .ret
-            .L345:
+            .L362:
             end
-        // @loc regex.hydro:1821
+        // @loc regex.hydro:1895
             if r_s3 == 6 then
-        // @loc regex.hydro:1822
+        // @loc regex.hydro:1896
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s1
             invoke _vset_complement
             t0 := r0
             if t0 ~= 0 then
-                goto .L346
+                goto .L363
             end
             t0 = 1
             mem32[r_s0 + 36] = t0
             goto .ret
-            .L346:
+            .L363:
             end
-        // @loc regex.hydro:1824
+        // @loc regex.hydro:1898
             goto .ret
-            goto .L347
-            .L342:
-        // @loc regex.hydro:1825
+            goto .L364
+            .L359:
+        // @loc regex.hydro:1899
             if r_s3 == 7 then
-        // @loc regex.hydro:1826
+        // @loc regex.hydro:1900
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s1
@@ -11409,57 +11789,57 @@ _v_parse_operand:
             invoke _vset_add_str_blob
             t0 := r0
             if t0 ~= 0 then
-                goto .L348
+                goto .L365
             end
-        // @loc regex.hydro:1827
+        // @loc regex.hydro:1901
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1828
+        // @loc regex.hydro:1902
             goto .ret
-            .L348:
-        // @loc regex.hydro:1830
+            .L365:
+        // @loc regex.hydro:1904
             goto .ret
             else
-        // @loc regex.hydro:1832
+        // @loc regex.hydro:1906
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1833
+        // @loc regex.hydro:1907
             goto .ret
             end
-            .L347:
+            .L364:
             end
             end
             end
-        // @loc regex.hydro:1836
+        // @loc regex.hydro:1910
             a0 := r_s0
             invoke _v_parse_class_char
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l12] = t0
             mem64[stack + frame.l13] = r1
-        // @loc regex.hydro:1837
+        // @loc regex.hydro:1911
             t0 = mem64[stack + frame.l13]
             if t0 ~= 0 then
-                goto .L349
+                goto .L366
             end
             goto .ret
-            .L349:
-        // @loc regex.hydro:1838
+            .L366:
+        // @loc regex.hydro:1912
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l12]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1839
+        // @loc regex.hydro:1913
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc regex.hydro:1840
+        // @loc regex.hydro:1914
             t0 = mem64[stack + frame.l12]
             mem64[stack + frame.l14] = t0
-        // @loc regex.hydro:1841
+        // @loc regex.hydro:1915
             if r_s4 ~= 0 then
             a0 = mem64[stack + frame.l12]
             invoke _fold_cp
@@ -11467,7 +11847,7 @@ _v_parse_operand:
             t0:32 := t0:32
             mem64[stack + frame.l14] = t0
             end
-        // @loc regex.hydro:1842
+        // @loc regex.hydro:1916
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s1
@@ -11476,40 +11856,40 @@ _v_parse_operand:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L350
+                goto .L367
             end
             t0 = 1
             mem32[r_s0 + 36] = t0
-            .L350:
+            .L367:
         .ret:
         end
         ret
     end
 
-// @hydro-local _v_parse_cclass_into rc *ReCompiler regex.hydro 1845 1 0 0 8 7
-// @hydro-local _v_parse_cclass_into out *CharClass regex.hydro 1845 1 2 0 8 7
-// @hydro-local _v_parse_cclass_into pat *core.JsString regex.hydro 1851 1 1 0 8 6
-// @hydro-local _v_parse_cclass_into ci bool regex.hydro 1852 1 3 0 1 6
-// @hydro-local _v_parse_cclass_into neg bool regex.hydro 1853 0 0 0 1 2
-// @hydro-local _v_parse_cclass_into first_cp u32 regex.hydro 1868 0 0 8 4 2
-// @hydro-local _v_parse_cclass_into is_single bool regex.hydro 1869 0 0 16 1 2
-// @hydro-local _v_parse_cclass_into is_range bool regex.hydro 1873 0 0 24 1 2
-// @hydro-local _v_parse_cclass_into hi_cp u32 regex.hydro 1883 0 0 32 4 2
-// @hydro-local _v_parse_cclass_into ok_hi bool regex.hydro 1883 0 0 40 1 2
-// @hydro-local _v_parse_cclass_into rhs CharClass regex.hydro 1910 0 0 48 40 2
-// @hydro-local _v_parse_cclass_into rcp u32 regex.hydro 1912 0 0 88 4 2
-// @hydro-local _v_parse_cclass_into rs bool regex.hydro 1913 0 0 96 1 2
-// @hydro-local _v_parse_cclass_into rhs CharClass regex.hydro 1930 0 0 104 40 2
-// @hydro-local _v_parse_cclass_into rcp u32 regex.hydro 1932 0 0 144 4 2
-// @hydro-local _v_parse_cclass_into rs bool regex.hydro 1933 0 0 152 1 2
-// @hydro-local _v_parse_cclass_into c0 u16 regex.hydro 1949 1 4 0 2 6
-// @hydro-local _v_parse_cclass_into c1 u16 regex.hydro 1950 0 0 160 2 2
-// @hydro-local _v_parse_cclass_into rhs CharClass regex.hydro 1957 0 0 168 40 2
-// @hydro-local _v_parse_cclass_into rcp u32 regex.hydro 1959 0 0 208 4 2
-// @hydro-local _v_parse_cclass_into rs bool regex.hydro 1960 0 0 216 1 2
-// @hydro-local _v_parse_cclass_into hi_cp u32 regex.hydro 1978 0 0 224 4 2
-// @hydro-local _v_parse_cclass_into ok_hi bool regex.hydro 1978 0 0 232 1 2
-// @loc regex.hydro:1845
+// @hydro-local _v_parse_cclass_into rc *ReCompiler regex.hydro 1919 1 0 0 8 7
+// @hydro-local _v_parse_cclass_into out *CharClass regex.hydro 1919 1 2 0 8 7
+// @hydro-local _v_parse_cclass_into pat *core.JsString regex.hydro 1925 1 1 0 8 6
+// @hydro-local _v_parse_cclass_into ci bool regex.hydro 1926 1 3 0 1 6
+// @hydro-local _v_parse_cclass_into neg bool regex.hydro 1927 0 0 0 1 2
+// @hydro-local _v_parse_cclass_into first_cp u32 regex.hydro 1942 0 0 8 4 2
+// @hydro-local _v_parse_cclass_into is_single bool regex.hydro 1943 0 0 16 1 2
+// @hydro-local _v_parse_cclass_into is_range bool regex.hydro 1947 0 0 24 1 2
+// @hydro-local _v_parse_cclass_into hi_cp u32 regex.hydro 1957 0 0 32 4 2
+// @hydro-local _v_parse_cclass_into ok_hi bool regex.hydro 1957 0 0 40 1 2
+// @hydro-local _v_parse_cclass_into rhs CharClass regex.hydro 1984 0 0 48 40 2
+// @hydro-local _v_parse_cclass_into rcp u32 regex.hydro 1986 0 0 88 4 2
+// @hydro-local _v_parse_cclass_into rs bool regex.hydro 1987 0 0 96 1 2
+// @hydro-local _v_parse_cclass_into rhs CharClass regex.hydro 2004 0 0 104 40 2
+// @hydro-local _v_parse_cclass_into rcp u32 regex.hydro 2006 0 0 144 4 2
+// @hydro-local _v_parse_cclass_into rs bool regex.hydro 2007 0 0 152 1 2
+// @hydro-local _v_parse_cclass_into c0 u16 regex.hydro 2023 1 4 0 2 6
+// @hydro-local _v_parse_cclass_into c1 u16 regex.hydro 2024 0 0 160 2 2
+// @hydro-local _v_parse_cclass_into rhs CharClass regex.hydro 2031 0 0 168 40 2
+// @hydro-local _v_parse_cclass_into rcp u32 regex.hydro 2033 0 0 208 4 2
+// @hydro-local _v_parse_cclass_into rs bool regex.hydro 2034 0 0 216 1 2
+// @hydro-local _v_parse_cclass_into hi_cp u32 regex.hydro 2052 0 0 224 4 2
+// @hydro-local _v_parse_cclass_into ok_hi bool regex.hydro 2052 0 0 232 1 2
+// @loc regex.hydro:1919
 align 4
 _v_parse_cclass_into:
     do
@@ -11520,16 +11900,16 @@ _v_parse_cclass_into:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u8[40], l11: u64, l12: u64, l13: u8[40], l14: u64, l15: u64, l17: u64, l18: u8[40], l19: u64, l20: u64, l21: u64, l22: u64, e0: u64), align 16
             r_s0 := a0
             r_s2 := a1
-        // @loc regex.hydro:1846
+        // @loc regex.hydro:1920
             t0 = mem32[r_s0 + 52]
             if t0 >=u 128 then
-        // @loc regex.hydro:1847
+        // @loc regex.hydro:1921
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1848
+        // @loc regex.hydro:1922
             goto .ret
             end
-        // @loc regex.hydro:1850
+        // @loc regex.hydro:1924
             t0 := r_s0
             t0 += 52
             mem64[stack + frame.e0] = t0
@@ -11538,10 +11918,10 @@ _v_parse_cclass_into:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1851
+        // @loc regex.hydro:1925
             t0 = mem64[r_s0 + 16]
             r_s1 := t0
-        // @loc regex.hydro:1852
+        // @loc regex.hydro:1926
             t0 = mem32[r_s0 + 40]
             t1 = 2
             t0 &= t1
@@ -11552,479 +11932,10 @@ _v_parse_cclass_into:
                 t0 = 0
             end
             r_s3 := t0
-        // @loc regex.hydro:1853
+        // @loc regex.hydro:1927
             t0 = 0
             mem64[stack + frame.l4] = t0
-        // @loc regex.hydro:1854
-            t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L351
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 94 then
-                goto .L351
-            end
-        // @loc regex.hydro:1855
-            t0 = 1
-            mem64[stack + frame.l4] = t0
-        // @loc regex.hydro:1856
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            .L351:
-        // @loc regex.hydro:1858
-            t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L352
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 93 then
-                goto .L352
-            end
-        // @loc regex.hydro:1859
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:1860
-            t0 = mem64[stack + frame.l4]
-            if t0 ~= 0 then
-        // @loc regex.hydro:1861
-            t0 = mem64[r_s0]
-            a0 := t0
-            a1 := r_s2
-            invoke _vset_complement
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L353
-            end
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-            .L353:
-            end
-        // @loc regex.hydro:1863
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:1864
-            goto .ret
-            .L352:
-        // @loc regex.hydro:1868
-            t0 = 0
-            mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:1869
-            t0 = 0
-            mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:1870
-            a0 := r_s0
-            a1 := r_s2
-            addr_stack @t0, frame.l5
-            a2 := t0
-            addr_stack @t0, frame.l6
-            a3 := t0
-            invoke _v_parse_operand
-        // @loc regex.hydro:1871
-            t0 = mem32[r_s0 + 36]
-            if t0 ~= 0 then
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            goto .ret
-            end
-        // @loc regex.hydro:1873
-            t0 = 0
-            mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:1874
-            t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L354
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 45 then
-                goto .L354
-            end
-        // @loc regex.hydro:1876
-            t0 = mem32[r_s0 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L356
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 == 45 then
-                goto .L355
-            end
-            .L356:
-        // @loc regex.hydro:1877
-            t0 = mem64[stack + frame.l6]
-            if t0 ~= 0 then
-                goto .L357
-            end
-        // @loc regex.hydro:1878
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1879
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:1880
-            goto .ret
-            .L357:
-        // @loc regex.hydro:1882
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:1883
-            a0 := r_s0
-            invoke _v_parse_class_char
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l8] = t0
-            mem64[stack + frame.l9] = r1
-        // @loc regex.hydro:1884
-            t0 = mem64[stack + frame.l9]
-            if t0 == 0 then
-                goto .L359
-            end
-            t0 = mem64[stack + frame.l8]
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L358
-            end
-            .L359:
-        // @loc regex.hydro:1885
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1886
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:1887
-            goto .ret
-            .L358:
-        // @loc regex.hydro:1889
-            t0 = 0
-            mem32[r_s2 + 16] = t0
-        // @loc regex.hydro:1890
-            t0 = mem64[r_s0]
-            a0 := t0
-            a1 := r_s2
-            a2 = mem64[stack + frame.l5]
-            a3 = mem64[stack + frame.l8]
-            invoke _cc_add_range
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L360
-            end
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            goto .ret
-            .L360:
-        // @loc regex.hydro:1891
-            if r_s3 ~= 0 then
-        // @loc regex.hydro:1892
-            t0 = mem64[r_s0]
-            a0 := t0
-            a1 := r_s2
-            invoke _vset_fold_ranges
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L361
-            end
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            goto .ret
-            .L361:
-            end
-        // @loc regex.hydro:1894
-            t0 = 1
-            mem64[stack + frame.l7] = t0
-            .L355:
-            .L354:
-        // @loc regex.hydro:1899
-            t0 = mem32[r_s0 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L362
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 38 then
-                goto .L362
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 38 then
-                goto .L362
-            end
-        // @loc regex.hydro:1901
-            t0 = mem64[stack + frame.l7]
-            if t0 ~= 0 then
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            goto .ret
-            end
-        // @loc regex.hydro:1902
-            .L363:
-            t0 = mem32[r_s0 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L364
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 38 then
-                goto .L364
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 38 then
-                goto .L364
-            end
-        // @loc regex.hydro:1903
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 2
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:1904
-            t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L365
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 38 then
-                goto .L365
-            end
-        // @loc regex.hydro:1906
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1907
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:1908
-            goto .ret
-            .L365:
-        // @loc regex.hydro:1910
-        // @loc regex.hydro:1911
-            addr_stack @t0, frame.l10
-            a0 := t0
-            a1 := r_s3
-            invoke _vset_init
-        // @loc regex.hydro:1912
-            t0 = 0
-            mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:1913
-            t0 = 0
-            mem64[stack + frame.l12] = t0
-        // @loc regex.hydro:1914
-            a0 := r_s0
-            addr_stack @t0, frame.l10
-            a1 := t0
-            addr_stack @t0, frame.l11
-            a2 := t0
-            addr_stack @t0, frame.l12
-            a3 := t0
-            invoke _v_parse_operand
-        // @loc regex.hydro:1915
-            t0 = mem32[r_s0 + 36]
-            if t0 ~= 0 then
-            t0 = mem64[r_s0]
-            a0 := t0
-            addr_stack @t0, frame.l10
-            a1 := t0
-            invoke _vset_free
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            goto .ret
-            end
-        // @loc regex.hydro:1916
-            t0 = mem64[r_s0]
-            a0 := t0
-            a1 := r_s2
-            addr_stack @t0, frame.l10
-            a2 := t0
-            invoke _vset_intersect
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L366
-            end
-            t0 = mem64[r_s0]
-            a0 := t0
-            addr_stack @t0, frame.l10
-            a1 := t0
-            invoke _vset_free
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            goto .ret
-            .L366:
-        // @loc regex.hydro:1917
-            t0 = mem64[r_s0]
-            a0 := t0
-            addr_stack @t0, frame.l10
-            a1 := t0
-            invoke _vset_free
-            goto .L363
-            .L364:
-        // @loc regex.hydro:1919
+        // @loc regex.hydro:1928
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
@@ -12039,280 +11950,136 @@ _v_parse_cclass_into:
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
-            if t0 == 93 then
-                goto .L367
-            end
-            .L368:
-        // @loc regex.hydro:1920
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1921
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:1922
-            goto .ret
-            .L367:
-        // @loc regex.hydro:1924
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            goto .L369
-            .L362:
-        // @loc regex.hydro:1925
-            t0 = mem32[r_s0 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L370
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 45 then
-                goto .L370
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 45 then
-                goto .L370
-            end
-        // @loc regex.hydro:1927
-            t0 = mem64[stack + frame.l7]
-            if t0 ~= 0 then
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            goto .ret
-            end
-        // @loc regex.hydro:1928
-            .L371:
-            t0 = mem32[r_s0 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L372
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 45 then
-                goto .L372
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 45 then
-                goto .L372
+            if t0 ~= 94 then
+                goto .L368
             end
         // @loc regex.hydro:1929
+            t0 = 1
+            mem64[stack + frame.l4] = t0
+        // @loc regex.hydro:1930
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = mem32[t0]
-            t0 += 2
+            t0 += 1
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1930
-        // @loc regex.hydro:1931
-            addr_stack @t0, frame.l13
-            a0 := t0
-            a1 := r_s3
-            invoke _vset_init
+            .L368:
         // @loc regex.hydro:1932
-            t0 = 0
-            mem64[stack + frame.l14] = t0
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L369
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 ~= 93 then
+                goto .L369
+            end
         // @loc regex.hydro:1933
-            t0 = 0
-            mem64[stack + frame.l15] = t0
-        // @loc regex.hydro:1934
-            a0 := r_s0
-            addr_stack @t0, frame.l13
-            a1 := t0
-            addr_stack @t0, frame.l14
-            a2 := t0
-            addr_stack @t0, frame.l15
-            a3 := t0
-            invoke _v_parse_operand
-        // @loc regex.hydro:1935
-            t0 = mem32[r_s0 + 36]
-            if t0 ~= 0 then
-            t0 = mem64[r_s0]
-            a0 := t0
-            addr_stack @t0, frame.l13
-            a1 := t0
-            invoke _vset_free
             t0 := r_s0
-            t0 += 52
+            t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = mem32[t0]
-            t0 -= 1
+            t0 += 1
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .ret
-            end
-        // @loc regex.hydro:1936
+        // @loc regex.hydro:1934
+            t0 = mem64[stack + frame.l4]
+            if t0 ~= 0 then
+        // @loc regex.hydro:1935
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s2
-            addr_stack @t0, frame.l13
-            a2 := t0
-            invoke _vset_diff
+            invoke _vset_complement
             t0 := r0
             if t0 ~= 0 then
-                goto .L373
+                goto .L370
             end
-            t0 = mem64[r_s0]
-            a0 := t0
-            addr_stack @t0, frame.l13
-            a1 := t0
-            invoke _vset_free
             t0 = 1
             mem32[r_s0 + 36] = t0
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            goto .ret
-            .L373:
-        // @loc regex.hydro:1937
-            t0 = mem64[r_s0]
-            a0 := t0
-            addr_stack @t0, frame.l13
-            a1 := t0
-            invoke _vset_free
-            goto .L371
-            .L372:
-        // @loc regex.hydro:1939
-            t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L375
-            end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 == 93 then
-                goto .L374
-            end
-            .L375:
-        // @loc regex.hydro:1940
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1941
-            t0 := r_s0
-            t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 -= 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:1942
-            goto .ret
-            .L374:
-        // @loc regex.hydro:1944
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            goto .L376
             .L370:
-        // @loc regex.hydro:1947
-            .L377:
-            t0 = mem32[r_s0 + 32]
+            end
+        // @loc regex.hydro:1937
+            t0 := r_s0
+            t0 += 52
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L378
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:1938
+            goto .ret
+            .L369:
+        // @loc regex.hydro:1942
+            t0 = 0
+            mem64[stack + frame.l5] = t0
+        // @loc regex.hydro:1943
+            t0 = 0
+            mem64[stack + frame.l6] = t0
+        // @loc regex.hydro:1944
+            a0 := r_s0
+            a1 := r_s2
+            addr_stack @t0, frame.l5
+            a2 := t0
+            addr_stack @t0, frame.l6
+            a3 := t0
+            invoke _v_parse_operand
+        // @loc regex.hydro:1945
+            t0 = mem32[r_s0 + 36]
+            if t0 ~= 0 then
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            goto .ret
             end
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 == 93 then
-                goto .L378
-            end
+        // @loc regex.hydro:1947
+            t0 = 0
+            mem64[stack + frame.l7] = t0
         // @loc regex.hydro:1948
             t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L371
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 ~= 45 then
+                goto .L371
+            end
+        // @loc regex.hydro:1950
+            t0 = mem32[r_s0 + 32]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
-            if t0 <u t1 then
-        // @loc regex.hydro:1949
-            a0 := r_s1
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            r_s4 := t0
-        // @loc regex.hydro:1950
+            if t0 >=u t1 then
+                goto .L373
+            end
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             t0 += 1
@@ -12321,24 +12088,15 @@ _v_parse_cclass_into:
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
-            mem64[stack + frame.l17] = t0
+            if t0 == 45 then
+                goto .L372
+            end
+            .L373:
         // @loc regex.hydro:1951
-            if r_s4 ~= 38 then
-                goto .L381
+            t0 = mem64[stack + frame.l6]
+            if t0 ~= 0 then
+                goto .L374
             end
-            t0 = mem64[stack + frame.l17]
-            if t0 == 38 then
-                goto .L380
-            end
-            .L381:
-            if r_s4 ~= 45 then
-                goto .L379
-            end
-            t0 = mem64[stack + frame.l17]
-            if t0 ~= 45 then
-                goto .L379
-            end
-            .L380:
         // @loc regex.hydro:1952
             t0 = 1
             mem32[r_s0 + 36] = t0
@@ -12353,21 +12111,643 @@ _v_parse_cclass_into:
             mem32[t1] = t0
         // @loc regex.hydro:1954
             goto .ret
-            .L379:
-            end
+            .L374:
+        // @loc regex.hydro:1956
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
         // @loc regex.hydro:1957
+            a0 := r_s0
+            invoke _v_parse_class_char
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l8] = t0
+            mem64[stack + frame.l9] = r1
         // @loc regex.hydro:1958
+            t0 = mem64[stack + frame.l9]
+            if t0 == 0 then
+                goto .L376
+            end
+            t0 = mem64[stack + frame.l8]
+            t1 = mem64[stack + frame.l5]
+            if t0 >=u t1 then
+                goto .L375
+            end
+            .L376:
+        // @loc regex.hydro:1959
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:1960
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:1961
+            goto .ret
+            .L375:
+        // @loc regex.hydro:1963
+            t0 = 0
+            mem32[r_s2 + 16] = t0
+        // @loc regex.hydro:1964
+            t0 = mem64[r_s0]
+            a0 := t0
+            a1 := r_s2
+            a2 = mem64[stack + frame.l5]
+            a3 = mem64[stack + frame.l8]
+            invoke _cc_add_range
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L377
+            end
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            goto .ret
+            .L377:
+        // @loc regex.hydro:1965
+            if r_s3 ~= 0 then
+        // @loc regex.hydro:1966
+            t0 = mem64[r_s0]
+            a0 := t0
+            a1 := r_s2
+            invoke _vset_fold_ranges
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L378
+            end
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            goto .ret
+            .L378:
+            end
+        // @loc regex.hydro:1968
+            t0 = 1
+            mem64[stack + frame.l7] = t0
+            .L372:
+            .L371:
+        // @loc regex.hydro:1973
+            t0 = mem32[r_s0 + 32]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L379
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 ~= 38 then
+                goto .L379
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            t0 += 1
+            t0:32 := t0:32
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 ~= 38 then
+                goto .L379
+            end
+        // @loc regex.hydro:1975
+            t0 = mem64[stack + frame.l7]
+            if t0 ~= 0 then
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            goto .ret
+            end
+        // @loc regex.hydro:1976
+            .L380:
+            t0 = mem32[r_s0 + 32]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L381
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 ~= 38 then
+                goto .L381
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            t0 += 1
+            t0:32 := t0:32
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 ~= 38 then
+                goto .L381
+            end
+        // @loc regex.hydro:1977
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 2
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:1978
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L382
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 ~= 38 then
+                goto .L382
+            end
+        // @loc regex.hydro:1980
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:1981
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:1982
+            goto .ret
+            .L382:
+        // @loc regex.hydro:1984
+        // @loc regex.hydro:1985
+            addr_stack @t0, frame.l10
+            a0 := t0
+            a1 := r_s3
+            invoke _vset_init
+        // @loc regex.hydro:1986
+            t0 = 0
+            mem64[stack + frame.l11] = t0
+        // @loc regex.hydro:1987
+            t0 = 0
+            mem64[stack + frame.l12] = t0
+        // @loc regex.hydro:1988
+            a0 := r_s0
+            addr_stack @t0, frame.l10
+            a1 := t0
+            addr_stack @t0, frame.l11
+            a2 := t0
+            addr_stack @t0, frame.l12
+            a3 := t0
+            invoke _v_parse_operand
+        // @loc regex.hydro:1989
+            t0 = mem32[r_s0 + 36]
+            if t0 ~= 0 then
+            t0 = mem64[r_s0]
+            a0 := t0
+            addr_stack @t0, frame.l10
+            a1 := t0
+            invoke _vset_free
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            goto .ret
+            end
+        // @loc regex.hydro:1990
+            t0 = mem64[r_s0]
+            a0 := t0
+            a1 := r_s2
+            addr_stack @t0, frame.l10
+            a2 := t0
+            invoke _vset_intersect
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L383
+            end
+            t0 = mem64[r_s0]
+            a0 := t0
+            addr_stack @t0, frame.l10
+            a1 := t0
+            invoke _vset_free
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            goto .ret
+            .L383:
+        // @loc regex.hydro:1991
+            t0 = mem64[r_s0]
+            a0 := t0
+            addr_stack @t0, frame.l10
+            a1 := t0
+            invoke _vset_free
+            goto .L380
+            .L381:
+        // @loc regex.hydro:1993
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L385
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 == 93 then
+                goto .L384
+            end
+            .L385:
+        // @loc regex.hydro:1994
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:1995
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:1996
+            goto .ret
+            .L384:
+        // @loc regex.hydro:1998
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            goto .L386
+            .L379:
+        // @loc regex.hydro:1999
+            t0 = mem32[r_s0 + 32]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L387
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 ~= 45 then
+                goto .L387
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            t0 += 1
+            t0:32 := t0:32
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 ~= 45 then
+                goto .L387
+            end
+        // @loc regex.hydro:2001
+            t0 = mem64[stack + frame.l7]
+            if t0 ~= 0 then
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            goto .ret
+            end
+        // @loc regex.hydro:2002
+            .L388:
+            t0 = mem32[r_s0 + 32]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L389
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 ~= 45 then
+                goto .L389
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            t0 += 1
+            t0:32 := t0:32
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 ~= 45 then
+                goto .L389
+            end
+        // @loc regex.hydro:2003
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 2
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:2004
+        // @loc regex.hydro:2005
+            addr_stack @t0, frame.l13
+            a0 := t0
+            a1 := r_s3
+            invoke _vset_init
+        // @loc regex.hydro:2006
+            t0 = 0
+            mem64[stack + frame.l14] = t0
+        // @loc regex.hydro:2007
+            t0 = 0
+            mem64[stack + frame.l15] = t0
+        // @loc regex.hydro:2008
+            a0 := r_s0
+            addr_stack @t0, frame.l13
+            a1 := t0
+            addr_stack @t0, frame.l14
+            a2 := t0
+            addr_stack @t0, frame.l15
+            a3 := t0
+            invoke _v_parse_operand
+        // @loc regex.hydro:2009
+            t0 = mem32[r_s0 + 36]
+            if t0 ~= 0 then
+            t0 = mem64[r_s0]
+            a0 := t0
+            addr_stack @t0, frame.l13
+            a1 := t0
+            invoke _vset_free
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            goto .ret
+            end
+        // @loc regex.hydro:2010
+            t0 = mem64[r_s0]
+            a0 := t0
+            a1 := r_s2
+            addr_stack @t0, frame.l13
+            a2 := t0
+            invoke _vset_diff
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L390
+            end
+            t0 = mem64[r_s0]
+            a0 := t0
+            addr_stack @t0, frame.l13
+            a1 := t0
+            invoke _vset_free
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            goto .ret
+            .L390:
+        // @loc regex.hydro:2011
+            t0 = mem64[r_s0]
+            a0 := t0
+            addr_stack @t0, frame.l13
+            a1 := t0
+            invoke _vset_free
+            goto .L388
+            .L389:
+        // @loc regex.hydro:2013
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L392
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 == 93 then
+                goto .L391
+            end
+            .L392:
+        // @loc regex.hydro:2014
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:2015
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:2016
+            goto .ret
+            .L391:
+        // @loc regex.hydro:2018
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            goto .L393
+            .L387:
+        // @loc regex.hydro:2021
+            .L394:
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L395
+            end
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 == 93 then
+                goto .L395
+            end
+        // @loc regex.hydro:2022
+            t0 = mem32[r_s0 + 32]
+            t0 += 1
+            t0:32 := t0:32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s1 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 <u t1 then
+        // @loc regex.hydro:2023
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            r_s4 := t0
+        // @loc regex.hydro:2024
+            a0 := r_s1
+            t0 = mem32[r_s0 + 32]
+            t0 += 1
+            t0:32 := t0:32
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            mem64[stack + frame.l17] = t0
+        // @loc regex.hydro:2025
+            if r_s4 ~= 38 then
+                goto .L398
+            end
+            t0 = mem64[stack + frame.l17]
+            if t0 == 38 then
+                goto .L397
+            end
+            .L398:
+            if r_s4 ~= 45 then
+                goto .L396
+            end
+            t0 = mem64[stack + frame.l17]
+            if t0 ~= 45 then
+                goto .L396
+            end
+            .L397:
+        // @loc regex.hydro:2026
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:2027
+            t0 := r_s0
+            t0 += 52
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 -= 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:2028
+            goto .ret
+            .L396:
+            end
+        // @loc regex.hydro:2031
+        // @loc regex.hydro:2032
             addr_stack @t0, frame.l18
             a0 := t0
             a1 := r_s3
             invoke _vset_init
-        // @loc regex.hydro:1959
+        // @loc regex.hydro:2033
             t0 = 0
             mem64[stack + frame.l19] = t0
-        // @loc regex.hydro:1960
+        // @loc regex.hydro:2034
             t0 = 0
             mem64[stack + frame.l20] = t0
-        // @loc regex.hydro:1961
+        // @loc regex.hydro:2035
             a0 := r_s0
             addr_stack @t0, frame.l18
             a1 := t0
@@ -12376,7 +12756,7 @@ _v_parse_cclass_into:
             addr_stack @t0, frame.l20
             a3 := t0
             invoke _v_parse_operand
-        // @loc regex.hydro:1962
+        // @loc regex.hydro:2036
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
             t0 = mem64[r_s0]
@@ -12394,14 +12774,14 @@ _v_parse_cclass_into:
             mem32[t1] = t0
             goto .ret
             end
-        // @loc regex.hydro:1963
+        // @loc regex.hydro:2037
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L382
+                goto .L399
             end
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
@@ -12410,9 +12790,9 @@ _v_parse_cclass_into:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 45 then
-                goto .L382
+                goto .L399
             end
-        // @loc regex.hydro:1964
+        // @loc regex.hydro:2038
             t0 = mem32[r_s0 + 32]
             t0 += 1
             t0:32 := t0:32
@@ -12421,7 +12801,7 @@ _v_parse_cclass_into:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L383
+                goto .L400
             end
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
@@ -12432,18 +12812,18 @@ _v_parse_cclass_into:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 45 then
-                goto .L383
+                goto .L400
             end
-        // @loc regex.hydro:1966
+        // @loc regex.hydro:2040
             t0 = mem64[r_s0]
             a0 := t0
             addr_stack @t0, frame.l18
             a1 := t0
             invoke _vset_free
-        // @loc regex.hydro:1967
+        // @loc regex.hydro:2041
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1968
+        // @loc regex.hydro:2042
             t0 := r_s0
             t0 += 52
             mem64[stack + frame.e0] = t0
@@ -12452,24 +12832,24 @@ _v_parse_cclass_into:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1969
+        // @loc regex.hydro:2043
             goto .ret
-            .L383:
-        // @loc regex.hydro:1971
+            .L400:
+        // @loc regex.hydro:2045
             t0 = mem64[stack + frame.l20]
             if t0 ~= 0 then
-                goto .L384
+                goto .L401
             end
-        // @loc regex.hydro:1972
+        // @loc regex.hydro:2046
             t0 = mem64[r_s0]
             a0 := t0
             addr_stack @t0, frame.l18
             a1 := t0
             invoke _vset_free
-        // @loc regex.hydro:1973
+        // @loc regex.hydro:2047
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1974
+        // @loc regex.hydro:2048
             t0 := r_s0
             t0 += 52
             mem64[stack + frame.e0] = t0
@@ -12478,10 +12858,10 @@ _v_parse_cclass_into:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1975
+        // @loc regex.hydro:2049
             goto .ret
-            .L384:
-        // @loc regex.hydro:1977
+            .L401:
+        // @loc regex.hydro:2051
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -12490,34 +12870,34 @@ _v_parse_cclass_into:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1978
+        // @loc regex.hydro:2052
             a0 := r_s0
             invoke _v_parse_class_char
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l21] = t0
             mem64[stack + frame.l22] = r1
-        // @loc regex.hydro:1979
+        // @loc regex.hydro:2053
             t0 = mem64[stack + frame.l22]
             if t0 == 0 then
-                goto .L386
+                goto .L403
             end
             t0 = mem64[stack + frame.l21]
             t1 = mem64[stack + frame.l19]
             if t0 >=u t1 then
-                goto .L385
+                goto .L402
             end
-            .L386:
-        // @loc regex.hydro:1980
+            .L403:
+        // @loc regex.hydro:2054
             t0 = mem64[r_s0]
             a0 := t0
             addr_stack @t0, frame.l18
             a1 := t0
             invoke _vset_free
-        // @loc regex.hydro:1981
+        // @loc regex.hydro:2055
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1982
+        // @loc regex.hydro:2056
             t0 := r_s0
             t0 += 52
             mem64[stack + frame.e0] = t0
@@ -12526,17 +12906,17 @@ _v_parse_cclass_into:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1983
+        // @loc regex.hydro:2057
             goto .ret
-            .L385:
-        // @loc regex.hydro:1985
+            .L402:
+        // @loc regex.hydro:2059
             addr_stack @t0, frame.l18
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1986
+        // @loc regex.hydro:2060
             t0 = mem64[r_s0]
             a0 := t0
             addr_stack @t0, frame.l18
@@ -12546,7 +12926,7 @@ _v_parse_cclass_into:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L387
+                goto .L404
             end
             t0 = mem64[r_s0]
             a0 := t0
@@ -12564,10 +12944,10 @@ _v_parse_cclass_into:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             goto .ret
-            .L387:
-        // @loc regex.hydro:1987
+            .L404:
+        // @loc regex.hydro:2061
             if r_s3 ~= 0 then
-        // @loc regex.hydro:1988
+        // @loc regex.hydro:2062
             t0 = mem64[r_s0]
             a0 := t0
             addr_stack @t0, frame.l18
@@ -12575,7 +12955,7 @@ _v_parse_cclass_into:
             invoke _vset_fold_ranges
             t0 := r0
             if t0 ~= 0 then
-                goto .L388
+                goto .L405
             end
             t0 = mem64[r_s0]
             a0 := t0
@@ -12593,10 +12973,10 @@ _v_parse_cclass_into:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             goto .ret
-            .L388:
+            .L405:
             end
-            .L382:
-        // @loc regex.hydro:1991
+            .L399:
+        // @loc regex.hydro:2065
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s2
@@ -12605,7 +12985,7 @@ _v_parse_cclass_into:
             invoke _vset_union
             t0 := r0
             if t0 ~= 0 then
-                goto .L389
+                goto .L406
             end
             t0 = mem64[r_s0]
             a0 := t0
@@ -12623,23 +13003,23 @@ _v_parse_cclass_into:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             goto .ret
-            .L389:
-        // @loc regex.hydro:1992
+            .L406:
+        // @loc regex.hydro:2066
             t0 = mem64[r_s0]
             a0 := t0
             addr_stack @t0, frame.l18
             a1 := t0
             invoke _vset_free
-            goto .L377
-            .L378:
-        // @loc regex.hydro:1994
+            goto .L394
+            .L395:
+        // @loc regex.hydro:2068
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L391
+                goto .L408
             end
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
@@ -12648,13 +13028,13 @@ _v_parse_cclass_into:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 93 then
-                goto .L390
+                goto .L407
             end
-            .L391:
-        // @loc regex.hydro:1995
+            .L408:
+        // @loc regex.hydro:2069
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:1996
+        // @loc regex.hydro:2070
             t0 := r_s0
             t0 += 52
             mem64[stack + frame.e0] = t0
@@ -12663,10 +13043,10 @@ _v_parse_cclass_into:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:1997
+        // @loc regex.hydro:2071
             goto .ret
-            .L390:
-        // @loc regex.hydro:1999
+            .L407:
+        // @loc regex.hydro:2073
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -12675,24 +13055,24 @@ _v_parse_cclass_into:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L376:
-            .L369:
-        // @loc regex.hydro:2002
+            .L393:
+            .L386:
+        // @loc regex.hydro:2076
             a0 := r_s2
             invoke _cc_sort_and_merge
-        // @loc regex.hydro:2003
+        // @loc regex.hydro:2077
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s2
             invoke _vset_normalize_strs
             t0 := r0
             if t0 ~= 0 then
-                goto .L392
+                goto .L409
             end
-        // @loc regex.hydro:2004
+        // @loc regex.hydro:2078
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2005
+        // @loc regex.hydro:2079
             t0 := r_s0
             t0 += 52
             mem64[stack + frame.e0] = t0
@@ -12701,25 +13081,25 @@ _v_parse_cclass_into:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2006
+        // @loc regex.hydro:2080
             goto .ret
-            .L392:
-        // @loc regex.hydro:2008
+            .L409:
+        // @loc regex.hydro:2082
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
-        // @loc regex.hydro:2009
+        // @loc regex.hydro:2083
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s2
             invoke _vset_complement
             t0 := r0
             if t0 ~= 0 then
-                goto .L393
+                goto .L410
             end
-        // @loc regex.hydro:2010
+        // @loc regex.hydro:2084
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2011
+        // @loc regex.hydro:2085
             t0 := r_s0
             t0 += 52
             mem64[stack + frame.e0] = t0
@@ -12728,11 +13108,11 @@ _v_parse_cclass_into:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2012
+        // @loc regex.hydro:2086
             goto .ret
-            .L393:
+            .L410:
             end
-        // @loc regex.hydro:2015
+        // @loc regex.hydro:2089
             t0 := r_s0
             t0 += 52
             mem64[stack + frame.e0] = t0
@@ -12746,20 +13126,20 @@ _v_parse_cclass_into:
         ret
     end
 
-// @hydro-local _parse_cclass rc *ReCompiler regex.hydro 2018 1 0 0 8 7
-// @hydro-local _parse_cclass pat *core.JsString regex.hydro 2019 1 2 0 8 6
-// @hydro-local _parse_cclass idx u32 regex.hydro 2020 1 1 0 4 6
-// @hydro-local _parse_cclass cc *CharClass regex.hydro 2025 0 0 0 8 2
-// @hydro-local _parse_cclass c u16 regex.hydro 2043 0 0 8 2 2
-// @hydro-local _parse_cclass is_cls bool regex.hydro 2051 0 0 16 1 2
-// @hydro-local _parse_cclass ch_lo u32 regex.hydro 2052 1 3 0 4 6
-// @hydro-local _parse_cclass ek u32 regex.hydro 2055 1 4 0 4 6
-// @hydro-local _parse_cclass ev u32 regex.hydro 2055 0 0 24 4 2
-// @hydro-local _parse_cclass ch_hi u32 regex.hydro 2084 0 0 32 4 2
-// @hydro-local _parse_cclass c2 u16 regex.hydro 2085 0 0 40 2 2
-// @hydro-local _parse_cclass ek2 u32 regex.hydro 2088 0 0 48 4 2
-// @hydro-local _parse_cclass ev2 u32 regex.hydro 2088 0 0 56 4 2
-// @loc regex.hydro:2018
+// @hydro-local _parse_cclass rc *ReCompiler regex.hydro 2092 1 0 0 8 7
+// @hydro-local _parse_cclass pat *core.JsString regex.hydro 2093 1 2 0 8 6
+// @hydro-local _parse_cclass idx u32 regex.hydro 2094 1 1 0 4 6
+// @hydro-local _parse_cclass cc *CharClass regex.hydro 2099 0 0 0 8 2
+// @hydro-local _parse_cclass c u16 regex.hydro 2117 0 0 8 2 2
+// @hydro-local _parse_cclass is_cls bool regex.hydro 2125 0 0 16 1 2
+// @hydro-local _parse_cclass ch_lo u32 regex.hydro 2126 1 3 0 4 6
+// @hydro-local _parse_cclass ek u32 regex.hydro 2129 1 4 0 4 6
+// @hydro-local _parse_cclass ev u32 regex.hydro 2129 0 0 24 4 2
+// @hydro-local _parse_cclass ch_hi u32 regex.hydro 2158 0 0 32 4 2
+// @hydro-local _parse_cclass c2 u16 regex.hydro 2159 0 0 40 2 2
+// @hydro-local _parse_cclass ek2 u32 regex.hydro 2162 0 0 48 4 2
+// @hydro-local _parse_cclass ev2 u32 regex.hydro 2162 0 0 56 4 2
+// @loc regex.hydro:2092
 align 4
 _parse_cclass:
     do
@@ -12769,27 +13149,27 @@ _parse_cclass:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l5: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, e0: u64), outargs 48, align 16
             r_s0 := a0
-        // @loc regex.hydro:2019
+        // @loc regex.hydro:2093
             t0 = mem64[r_s0 + 16]
             r_s2 := t0
-        // @loc regex.hydro:2020
+        // @loc regex.hydro:2094
             a0 := r_s0
             invoke _alloc_cclass
             t0 := r0
             t0:32 := t0:32
             r_s1 := t0
-        // @loc regex.hydro:2021
+        // @loc regex.hydro:2095
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2022
+        // @loc regex.hydro:2096
             goto .ret
             end
-        // @loc regex.hydro:2024
+        // @loc regex.hydro:2098
             t0 = mem32[r_s0 + 40]
             t1 = 128
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2025
+        // @loc regex.hydro:2099
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 40]
             mem64[stack + frame.e0] = t0
@@ -12799,68 +13179,68 @@ _parse_cclass:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:2026
+        // @loc regex.hydro:2100
             t0 = mem64[stack + frame.l3]
             t0 += 35
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc regex.hydro:2027
+        // @loc regex.hydro:2101
             a0 := r_s0
             a1 = mem64[stack + frame.l3]
             invoke _v_parse_cclass_into
-        // @loc regex.hydro:2028
+        // @loc regex.hydro:2102
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
             goto .ret
             end
-        // @loc regex.hydro:2029
+        // @loc regex.hydro:2103
             t0 = mem64[stack + frame.l3]
             t0 = mem32[t0 + 24]
             if t0 >u 0 then
-                goto .L395
+                goto .L412
             end
             t0 = mem64[stack + frame.l3]
             t0 = mem8[t0 + 34]
             if t0 == 0 then
-                goto .L394
+                goto .L411
             end
-            .L395:
-        // @loc regex.hydro:2030
+            .L412:
+        // @loc regex.hydro:2104
             a0 := r_s0
             a1 = 42
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2031
+        // @loc regex.hydro:2105
             a0 := r_s0
             a1 := r_s1
             invoke _emit_u32
             t0 := r0
-            goto .L396
-            .L394:
-        // @loc regex.hydro:2033
+            goto .L413
+            .L411:
+        // @loc regex.hydro:2107
             a0 := r_s0
             a1 = 5
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2034
+        // @loc regex.hydro:2108
             a0 := r_s0
             a1 := r_s1
             invoke _emit_u32
             t0 := r0
-            .L396:
-        // @loc regex.hydro:2036
+            .L413:
+        // @loc regex.hydro:2110
             goto .ret
             end
-        // @loc regex.hydro:2038
+        // @loc regex.hydro:2112
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s2 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L397
+                goto .L414
             end
             a0 := r_s2
             t0 = mem32[r_s0 + 32]
@@ -12869,9 +13249,9 @@ _parse_cclass:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 94 then
-                goto .L397
+                goto .L414
             end
-        // @loc regex.hydro:2039
+        // @loc regex.hydro:2113
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 40]
             mem64[stack + frame.e0] = t0
@@ -12885,7 +13265,7 @@ _parse_cclass:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc regex.hydro:2040
+        // @loc regex.hydro:2114
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -12894,18 +13274,18 @@ _parse_cclass:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L397:
-        // @loc regex.hydro:2042
-            .L398:
+            .L414:
+        // @loc regex.hydro:2116
+            .L415:
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s2 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L399
+                goto .L416
             end
-        // @loc regex.hydro:2043
+        // @loc regex.hydro:2117
             a0 := r_s2
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -12913,10 +13293,10 @@ _parse_cclass:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l4] = t0
-        // @loc regex.hydro:2044
+        // @loc regex.hydro:2118
             t0 = mem64[stack + frame.l4]
             if t0 == 93 then
-        // @loc regex.hydro:2045
+        // @loc regex.hydro:2119
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -12925,7 +13305,7 @@ _parse_cclass:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2046
+        // @loc regex.hydro:2120
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 40]
             mem64[stack + frame.e0] = t0
@@ -12936,28 +13316,28 @@ _parse_cclass:
             t0 += t1
             a0 := t0
             invoke _cc_sort_and_merge
-        // @loc regex.hydro:2047
+        // @loc regex.hydro:2121
             a0 := r_s0
             a1 = 5
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2048
+        // @loc regex.hydro:2122
             a0 := r_s0
             a1 := r_s1
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2049
+        // @loc regex.hydro:2123
             goto .ret
             end
-        // @loc regex.hydro:2051
+        // @loc regex.hydro:2125
             t0 = 0
             mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:2052
+        // @loc regex.hydro:2126
             r_s3 = 0
-        // @loc regex.hydro:2053
+        // @loc regex.hydro:2127
             t0 = mem64[stack + frame.l4]
             if t0 == 92 then
-        // @loc regex.hydro:2054
+        // @loc regex.hydro:2128
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -12966,7 +13346,7 @@ _parse_cclass:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2055
+        // @loc regex.hydro:2129
             a0 := r_s0
             a1 = 1
             invoke _parse_escape_char
@@ -12976,15 +13356,15 @@ _parse_cclass:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:2056
+        // @loc regex.hydro:2130
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2057
+        // @loc regex.hydro:2131
             goto .ret
             end
-        // @loc regex.hydro:2059
+        // @loc regex.hydro:2133
             if r_s4 == 1 then
-        // @loc regex.hydro:2060
+        // @loc regex.hydro:2134
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[r_s0 + 8]
@@ -12998,7 +13378,7 @@ _parse_cclass:
             a1 := t0
             a2 = mem64[stack + frame.l8]
             invoke _add_shorthand_to_cc
-        // @loc regex.hydro:2061
+        // @loc regex.hydro:2135
             t0 = mem64[r_s0]
             t0 = mem32[t0 + 92]
             if t0 ~= 0 then
@@ -13006,19 +13386,19 @@ _parse_cclass:
             mem32[r_s0 + 36] = t0
             goto .ret
             end
-        // @loc regex.hydro:2062
+        // @loc regex.hydro:2136
             t0 = 1
             mem64[stack + frame.l5] = t0
             else
-        // @loc regex.hydro:2063
+        // @loc regex.hydro:2137
             if r_s4 == 5 then
-                goto .L401
+                goto .L418
             end
             if r_s4 ~= 6 then
-                goto .L400
+                goto .L417
             end
-            .L401:
-        // @loc regex.hydro:2064
+            .L418:
+        // @loc regex.hydro:2138
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[r_s0 + 8]
@@ -13051,35 +13431,35 @@ _parse_cclass:
             invoke _add_unicode_prop_to_cc
             t0 := r0
             if t0 ~= 0 then
-                goto .L402
+                goto .L419
             end
-        // @loc regex.hydro:2065
+        // @loc regex.hydro:2139
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2066
+        // @loc regex.hydro:2140
             goto .ret
-            .L402:
-        // @loc regex.hydro:2068
+            .L419:
+        // @loc regex.hydro:2142
             t0 = 1
             mem64[stack + frame.l5] = t0
-            goto .L403
-            .L400:
-        // @loc regex.hydro:2070
+            goto .L420
+            .L417:
+        // @loc regex.hydro:2144
             r_s3 = mem64[stack + frame.l8]
-            .L403:
+            .L420:
             end
             else
-        // @loc regex.hydro:2073
+        // @loc regex.hydro:2147
             a0 := r_s0
             invoke _next_pat_cp
             t0 := r0
             t0:32 := t0:32
             r_s3 := t0
             end
-        // @loc regex.hydro:2075
+        // @loc regex.hydro:2149
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
-        // @loc regex.hydro:2076
+        // @loc regex.hydro:2150
             t0 = mem32[r_s0 + 40]
             mem64[stack + frame.e0] = t0
             t0 = 16
@@ -13089,7 +13469,7 @@ _parse_cclass:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 == 0 then
-                goto .L404
+                goto .L421
             end
             t0 = mem32[r_s0 + 32]
             t0 += 1
@@ -13099,7 +13479,7 @@ _parse_cclass:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L404
+                goto .L421
             end
             a0 := r_s2
             t0 = mem32[r_s0 + 32]
@@ -13108,7 +13488,7 @@ _parse_cclass:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 45 then
-                goto .L404
+                goto .L421
             end
             a0 := r_s2
             t0 = mem32[r_s0 + 32]
@@ -13119,16 +13499,16 @@ _parse_cclass:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 93 then
-                goto .L404
+                goto .L421
             end
-        // @loc regex.hydro:2077
+        // @loc regex.hydro:2151
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2078
+        // @loc regex.hydro:2152
             goto .ret
-            .L404:
+            .L421:
             else
-        // @loc regex.hydro:2082
+        // @loc regex.hydro:2156
             t0 = mem32[r_s0 + 32]
             t0 += 1
             t0:32 := t0:32
@@ -13137,7 +13517,7 @@ _parse_cclass:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L405
+                goto .L422
             end
             a0 := r_s2
             t0 = mem32[r_s0 + 32]
@@ -13146,7 +13526,7 @@ _parse_cclass:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 45 then
-                goto .L405
+                goto .L422
             end
             a0 := r_s2
             t0 = mem32[r_s0 + 32]
@@ -13157,9 +13537,9 @@ _parse_cclass:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 93 then
-                goto .L405
+                goto .L422
             end
-        // @loc regex.hydro:2083
+        // @loc regex.hydro:2157
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -13168,10 +13548,10 @@ _parse_cclass:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2084
+        // @loc regex.hydro:2158
             t0 = 0
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:2085
+        // @loc regex.hydro:2159
             a0 := r_s2
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -13179,10 +13559,10 @@ _parse_cclass:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l10] = t0
-        // @loc regex.hydro:2086
+        // @loc regex.hydro:2160
             t0 = mem64[stack + frame.l10]
             if t0 == 92 then
-        // @loc regex.hydro:2087
+        // @loc regex.hydro:2161
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -13191,7 +13571,7 @@ _parse_cclass:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2088
+        // @loc regex.hydro:2162
             a0 := r_s0
             a1 = 1
             invoke _parse_escape_char
@@ -13201,27 +13581,27 @@ _parse_cclass:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l12] = t0
-        // @loc regex.hydro:2089
+        // @loc regex.hydro:2163
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2090
+        // @loc regex.hydro:2164
             goto .ret
             end
-        // @loc regex.hydro:2092
+        // @loc regex.hydro:2166
             t0 = mem64[stack + frame.l11]
             if t0 == 1 then
-                goto .L407
+                goto .L424
             end
             t0 = mem64[stack + frame.l11]
             if t0 == 5 then
-                goto .L407
+                goto .L424
             end
             t0 = mem64[stack + frame.l11]
             if t0 ~= 6 then
-                goto .L406
+                goto .L423
             end
-            .L407:
-        // @loc regex.hydro:2093
+            .L424:
+        // @loc regex.hydro:2167
             t0 = mem32[r_s0 + 40]
             mem64[stack + frame.e0] = t0
             t0 = 16
@@ -13231,13 +13611,13 @@ _parse_cclass:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2094
+        // @loc regex.hydro:2168
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2095
+        // @loc regex.hydro:2169
             goto .ret
             end
-        // @loc regex.hydro:2097
+        // @loc regex.hydro:2171
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[r_s0 + 8]
@@ -13254,13 +13634,13 @@ _parse_cclass:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L408
+                goto .L425
             end
             t0 = 1
             mem32[r_s0 + 36] = t0
             goto .ret
-            .L408:
-        // @loc regex.hydro:2098
+            .L425:
+        // @loc regex.hydro:2172
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[r_s0 + 8]
@@ -13277,13 +13657,13 @@ _parse_cclass:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L409
+                goto .L426
             end
             t0 = 1
             mem32[r_s0 + 36] = t0
             goto .ret
-            .L409:
-        // @loc regex.hydro:2099
+            .L426:
+        // @loc regex.hydro:2173
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[r_s0 + 8]
@@ -13297,7 +13677,7 @@ _parse_cclass:
             a1 := t0
             a2 = mem64[stack + frame.l12]
             invoke _add_shorthand_to_cc
-        // @loc regex.hydro:2100
+        // @loc regex.hydro:2174
             t0 = mem64[r_s0]
             t0 = mem32[t0 + 92]
             if t0 ~= 0 then
@@ -13305,30 +13685,30 @@ _parse_cclass:
             mem32[r_s0 + 36] = t0
             goto .ret
             end
-        // @loc regex.hydro:2101
-            goto .L398
-            .L406:
-        // @loc regex.hydro:2103
+        // @loc regex.hydro:2175
+            goto .L415
+            .L423:
+        // @loc regex.hydro:2177
             t0 = mem64[stack + frame.l12]
             mem64[stack + frame.l9] = t0
             else
-        // @loc regex.hydro:2105
+        // @loc regex.hydro:2179
             a0 := r_s0
             invoke _next_pat_cp
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
             end
-        // @loc regex.hydro:2107
+        // @loc regex.hydro:2181
             t0 = mem64[stack + frame.l9]
             if t0 <u r_s3 then
-        // @loc regex.hydro:2108
+        // @loc regex.hydro:2182
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2109
+        // @loc regex.hydro:2183
             goto .ret
             end
-        // @loc regex.hydro:2111
+        // @loc regex.hydro:2185
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[r_s0 + 8]
@@ -13345,15 +13725,15 @@ _parse_cclass:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L410
+                goto .L427
             end
             t0 = 1
             mem32[r_s0 + 36] = t0
             goto .ret
-            .L410:
-            goto .L411
-            .L405:
-        // @loc regex.hydro:2113
+            .L427:
+            goto .L428
+            .L422:
+        // @loc regex.hydro:2187
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[r_s0 + 8]
@@ -13370,17 +13750,17 @@ _parse_cclass:
             invoke _cc_add_range
             t0 := r0
             if t0 ~= 0 then
-                goto .L412
+                goto .L429
             end
             t0 = 1
             mem32[r_s0 + 36] = t0
             goto .ret
-            .L412:
-            .L411:
+            .L429:
+            .L428:
             end
-            goto .L398
-            .L399:
-        // @loc regex.hydro:2117
+            goto .L415
+            .L416:
+        // @loc regex.hydro:2191
             t0 = 1
             mem32[r_s0 + 36] = t0
         .ret:
@@ -13388,12 +13768,12 @@ _parse_cclass:
         ret
     end
 
-// @hydro-local _emit_char_match rc *ReCompiler regex.hydro 2120 1 0 0 8 7
-// @hydro-local _emit_char_match cp u32 regex.hydro 2120 1 1 0 4 7
-// @hydro-local _emit_char_match adj u32 regex.hydro 2132 1 2 0 4 6
-// @hydro-local _emit_char_match hi u16 regex.hydro 2133 1 3 0 2 6
-// @hydro-local _emit_char_match lo u16 regex.hydro 2134 1 4 0 2 6
-// @loc regex.hydro:2120
+// @hydro-local _emit_char_match rc *ReCompiler regex.hydro 2194 1 0 0 8 7
+// @hydro-local _emit_char_match cp u32 regex.hydro 2194 1 1 0 4 7
+// @hydro-local _emit_char_match adj u32 regex.hydro 2206 1 2 0 4 6
+// @hydro-local _emit_char_match hi u16 regex.hydro 2207 1 3 0 2 6
+// @hydro-local _emit_char_match lo u16 regex.hydro 2208 1 4 0 2 6
+// @loc regex.hydro:2194
 align 4
 _emit_char_match:
     do
@@ -13405,7 +13785,7 @@ _emit_char_match:
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
-        // @loc regex.hydro:2121
+        // @loc regex.hydro:2195
             t0 = mem32[r_s0 + 40]
             mem64[stack + frame.e0] = t0
             t0 = 16
@@ -13415,17 +13795,17 @@ _emit_char_match:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2122
+        // @loc regex.hydro:2196
             t0 = mem32[r_s0 + 40]
             t1 = 2
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2123
+        // @loc regex.hydro:2197
             a0 := r_s0
             a1 = 31
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2124
+        // @loc regex.hydro:2198
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             a0 := r_s1
@@ -13437,30 +13817,30 @@ _emit_char_match:
             invoke _emit_u32
             t0 := r0
             else
-        // @loc regex.hydro:2126
+        // @loc regex.hydro:2200
             a0 := r_s0
             a1 = 30
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2127
+        // @loc regex.hydro:2201
             a0 := r_s0
             a1 := r_s1
             invoke _emit_u32
             t0 := r0
             end
-        // @loc regex.hydro:2129
+        // @loc regex.hydro:2203
             goto .ret
             end
-        // @loc regex.hydro:2131
+        // @loc regex.hydro:2205
             t0 = 65535
             if r_s1 >u t0 then
-        // @loc regex.hydro:2132
+        // @loc regex.hydro:2206
             t0 := r_s1
             movi @t1, 65536
             t0 -= t1
             t0:32 := t0:32
             r_s2 := t0
-        // @loc regex.hydro:2133
+        // @loc regex.hydro:2207
             t0 = 55296
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -13470,7 +13850,7 @@ _emit_char_match:
             t0 |= t1
             t0 = zext16(t0)
             r_s3 := t0
-        // @loc regex.hydro:2134
+        // @loc regex.hydro:2208
             t0 = 56320
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -13481,65 +13861,65 @@ _emit_char_match:
             t0 |= t1
             t0 = zext16(t0)
             r_s4 := t0
-        // @loc regex.hydro:2135
+        // @loc regex.hydro:2209
             t0 = mem32[r_s0 + 64]
             if t0 ~= 0 then
-        // @loc regex.hydro:2136
+        // @loc regex.hydro:2210
             a0 := r_s0
             a1 = 1
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2137
+        // @loc regex.hydro:2211
             a0 := r_s0
             a1 := r_s4
             invoke _emit_u16
             t0 := r0
-        // @loc regex.hydro:2138
+        // @loc regex.hydro:2212
             a0 := r_s0
             a1 = 1
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2139
+        // @loc regex.hydro:2213
             a0 := r_s0
             a1 := r_s3
             invoke _emit_u16
             t0 := r0
             else
-        // @loc regex.hydro:2141
+        // @loc regex.hydro:2215
             a0 := r_s0
             a1 = 1
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2142
+        // @loc regex.hydro:2216
             a0 := r_s0
             a1 := r_s3
             invoke _emit_u16
             t0 := r0
-        // @loc regex.hydro:2143
+        // @loc regex.hydro:2217
             a0 := r_s0
             a1 = 1
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2144
+        // @loc regex.hydro:2218
             a0 := r_s0
             a1 := r_s4
             invoke _emit_u16
             t0 := r0
             end
-        // @loc regex.hydro:2146
+        // @loc regex.hydro:2220
             goto .ret
             end
-        // @loc regex.hydro:2148
+        // @loc regex.hydro:2222
             t0 = mem32[r_s0 + 40]
             t1 = 2
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2149
+        // @loc regex.hydro:2223
             a0 := r_s0
             a1 = 2
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2150
+        // @loc regex.hydro:2224
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -13553,12 +13933,12 @@ _emit_char_match:
             invoke _emit_u16
             t0 := r0
             else
-        // @loc regex.hydro:2152
+        // @loc regex.hydro:2226
             a0 := r_s0
             a1 = 1
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2153
+        // @loc regex.hydro:2227
             a0 := r_s0
             t0 := r_s1
             t0 = zext16(t0)
@@ -13571,20 +13951,20 @@ _emit_char_match:
         ret
     end
 
-// @hydro-local _parse_quantifier rc *ReCompiler regex.hydro 2159 1 0 0 8 7
-// @hydro-local _parse_quantifier out_min *u64 regex.hydro 2159 0 0 0 8 3
-// @hydro-local _parse_quantifier out_max *u64 regex.hydro 2159 0 0 8 8 3
-// @hydro-local _parse_quantifier out_lazy *bool regex.hydro 2159 0 0 16 8 3
-// @hydro-local _parse_quantifier pat *core.JsString regex.hydro 2160 1 1 0 8 6
-// @hydro-local _parse_quantifier c u16 regex.hydro 2164 0 0 24 2 2
-// @hydro-local _parse_quantifier save u32 regex.hydro 2178 0 0 32 4 2
-// @hydro-local _parse_quantifier lo u64 regex.hydro 2180 1 3 0 8 6
-// @hydro-local _parse_quantifier any bool regex.hydro 2181 0 0 40 1 2
-// @hydro-local _parse_quantifier d u16 regex.hydro 2183 1 4 0 2 6
-// @hydro-local _parse_quantifier hi u64 regex.hydro 2200 1 2 0 8 6
-// @hydro-local _parse_quantifier any2 bool regex.hydro 2207 0 0 48 1 2
-// @hydro-local _parse_quantifier d u16 regex.hydro 2209 0 0 56 2 2
-// @loc regex.hydro:2159
+// @hydro-local _parse_quantifier rc *ReCompiler regex.hydro 2233 1 0 0 8 7
+// @hydro-local _parse_quantifier out_min *u64 regex.hydro 2233 0 0 0 8 3
+// @hydro-local _parse_quantifier out_max *u64 regex.hydro 2233 0 0 8 8 3
+// @hydro-local _parse_quantifier out_lazy *bool regex.hydro 2233 0 0 16 8 3
+// @hydro-local _parse_quantifier pat *core.JsString regex.hydro 2234 1 1 0 8 6
+// @hydro-local _parse_quantifier c u16 regex.hydro 2238 0 0 24 2 2
+// @hydro-local _parse_quantifier save u32 regex.hydro 2252 0 0 32 4 2
+// @hydro-local _parse_quantifier lo u64 regex.hydro 2254 1 3 0 8 6
+// @hydro-local _parse_quantifier any bool regex.hydro 2255 0 0 40 1 2
+// @hydro-local _parse_quantifier d u16 regex.hydro 2257 1 4 0 2 6
+// @hydro-local _parse_quantifier hi u64 regex.hydro 2274 1 2 0 8 6
+// @hydro-local _parse_quantifier any2 bool regex.hydro 2281 0 0 48 1 2
+// @hydro-local _parse_quantifier d u16 regex.hydro 2283 0 0 56 2 2
+// @loc regex.hydro:2233
 align 4
 _parse_quantifier:
     do
@@ -13597,22 +13977,22 @@ _parse_quantifier:
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
-        // @loc regex.hydro:2160
+        // @loc regex.hydro:2234
             t0 = mem64[r_s0 + 16]
             r_s1 := t0
-        // @loc regex.hydro:2161
+        // @loc regex.hydro:2235
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-        // @loc regex.hydro:2162
+        // @loc regex.hydro:2236
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:2164
+        // @loc regex.hydro:2238
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -13620,10 +14000,10 @@ _parse_quantifier:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:2165
+        // @loc regex.hydro:2239
             t0 = mem64[stack + frame.l5]
             if t0 == 42 then
-        // @loc regex.hydro:2166
+        // @loc regex.hydro:2240
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -13632,23 +14012,23 @@ _parse_quantifier:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2167
+        // @loc regex.hydro:2241
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:2168
+        // @loc regex.hydro:2242
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551615
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             else
-        // @loc regex.hydro:2169
+        // @loc regex.hydro:2243
             t0 = mem64[stack + frame.l5]
             if t0 == 43 then
-        // @loc regex.hydro:2170
+        // @loc regex.hydro:2244
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -13657,23 +14037,23 @@ _parse_quantifier:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2171
+        // @loc regex.hydro:2245
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:2172
+        // @loc regex.hydro:2246
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551615
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             else
-        // @loc regex.hydro:2173
+        // @loc regex.hydro:2247
             t0 = mem64[stack + frame.l5]
             if t0 == 63 then
-        // @loc regex.hydro:2174
+        // @loc regex.hydro:2248
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -13682,26 +14062,26 @@ _parse_quantifier:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2175
+        // @loc regex.hydro:2249
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:2176
+        // @loc regex.hydro:2250
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             else
-        // @loc regex.hydro:2177
+        // @loc regex.hydro:2251
             t0 = mem64[stack + frame.l5]
             if t0 == 123 then
-        // @loc regex.hydro:2178
+        // @loc regex.hydro:2252
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:2179
+        // @loc regex.hydro:2253
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -13710,22 +14090,22 @@ _parse_quantifier:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2180
+        // @loc regex.hydro:2254
             r_s3 = 0
-        // @loc regex.hydro:2181
+        // @loc regex.hydro:2255
             t0 = 0
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:2182
-            .L413:
+        // @loc regex.hydro:2256
+            .L430:
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L414
+                goto .L431
             end
-        // @loc regex.hydro:2183
+        // @loc regex.hydro:2257
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -13733,20 +14113,20 @@ _parse_quantifier:
             t0 := r0
             t0 = zext16(t0)
             r_s4 := t0
-        // @loc regex.hydro:2184
+        // @loc regex.hydro:2258
             if r_s4 <u 48 then
-                goto .L415
+                goto .L432
             end
             if r_s4 >u 57 then
-                goto .L415
+                goto .L432
             end
-        // @loc regex.hydro:2185
+        // @loc regex.hydro:2259
             t0 = 1
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:2186
+        // @loc regex.hydro:2260
             movi @t0, 922337203685477580
             if r_s3 <u t0 then
-        // @loc regex.hydro:2187
+        // @loc regex.hydro:2261
             t0 := r_s3
             t1 = 10
             t0 *= t1
@@ -13759,10 +14139,10 @@ _parse_quantifier:
             t0 += t1
             r_s3 := t0
             else
-        // @loc regex.hydro:2189
+        // @loc regex.hydro:2263
             movi @r_s3, 9223372036854775807
             end
-        // @loc regex.hydro:2191
+        // @loc regex.hydro:2265
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -13771,17 +14151,17 @@ _parse_quantifier:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L416
-            .L415:
-        // @loc regex.hydro:2193
-            goto .L414
-            .L416:
-            goto .L413
-            .L414:
-        // @loc regex.hydro:2196
+            goto .L433
+            .L432:
+        // @loc regex.hydro:2267
+            goto .L431
+            .L433:
+            goto .L430
+            .L431:
+        // @loc regex.hydro:2270
             t0 = mem64[stack + frame.l8]
             if t0 == 0 then
-                goto .L418
+                goto .L435
             end
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
@@ -13789,20 +14169,20 @@ _parse_quantifier:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
-                goto .L417
+                goto .L434
             end
-            .L418:
-        // @loc regex.hydro:2197
+            .L435:
+        // @loc regex.hydro:2271
             t0 = mem64[stack + frame.l6]
             mem32[r_s0 + 32] = t0
-        // @loc regex.hydro:2198
+        // @loc regex.hydro:2272
             t0 = 0
             r0 := t0
             goto .ret
-            .L417:
-        // @loc regex.hydro:2200
+            .L434:
+        // @loc regex.hydro:2274
             r_s2 := r_s3
-        // @loc regex.hydro:2201
+        // @loc regex.hydro:2275
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -13810,7 +14190,7 @@ _parse_quantifier:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 44 then
-        // @loc regex.hydro:2202
+        // @loc regex.hydro:2276
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -13819,14 +14199,14 @@ _parse_quantifier:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2203
+        // @loc regex.hydro:2277
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L419
+                goto .L436
             end
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
@@ -13835,28 +14215,28 @@ _parse_quantifier:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 125 then
-                goto .L419
+                goto .L436
             end
-        // @loc regex.hydro:2204
+        // @loc regex.hydro:2278
             movi @r_s2, 18446744073709551615
-            goto .L420
-            .L419:
-        // @loc regex.hydro:2206
+            goto .L437
+            .L436:
+        // @loc regex.hydro:2280
             r_s2 = 0
-        // @loc regex.hydro:2207
+        // @loc regex.hydro:2281
             t0 = 0
             mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:2208
-            .L421:
+        // @loc regex.hydro:2282
+            .L438:
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L422
+                goto .L439
             end
-        // @loc regex.hydro:2209
+        // @loc regex.hydro:2283
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -13864,22 +14244,22 @@ _parse_quantifier:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l12] = t0
-        // @loc regex.hydro:2210
+        // @loc regex.hydro:2284
             t0 = mem64[stack + frame.l12]
             if t0 <u 48 then
-                goto .L423
+                goto .L440
             end
             t0 = mem64[stack + frame.l12]
             if t0 >u 57 then
-                goto .L423
+                goto .L440
             end
-        // @loc regex.hydro:2211
+        // @loc regex.hydro:2285
             t0 = 1
             mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:2212
+        // @loc regex.hydro:2286
             movi @t0, 922337203685477580
             if r_s2 <u t0 then
-        // @loc regex.hydro:2213
+        // @loc regex.hydro:2287
             t0 := r_s2
             t1 = 10
             t0 *= t1
@@ -13892,10 +14272,10 @@ _parse_quantifier:
             t0 += t1
             r_s2 := t0
             else
-        // @loc regex.hydro:2215
+        // @loc regex.hydro:2289
             movi @r_s2, 9223372036854775807
             end
-        // @loc regex.hydro:2217
+        // @loc regex.hydro:2291
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -13904,36 +14284,36 @@ _parse_quantifier:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L424
-            .L423:
-        // @loc regex.hydro:2219
-            goto .L422
-            .L424:
-            goto .L421
-            .L422:
-        // @loc regex.hydro:2222
+            goto .L441
+            .L440:
+        // @loc regex.hydro:2293
+            goto .L439
+            .L441:
+            goto .L438
+            .L439:
+        // @loc regex.hydro:2296
             t0 = mem64[stack + frame.l11]
             if t0 ~= 0 then
-                goto .L425
+                goto .L442
             end
-        // @loc regex.hydro:2223
+        // @loc regex.hydro:2297
             t0 = mem64[stack + frame.l6]
             mem32[r_s0 + 32] = t0
-        // @loc regex.hydro:2224
+        // @loc regex.hydro:2298
             t0 = 0
             r0 := t0
             goto .ret
-            .L425:
-            .L420:
+            .L442:
+            .L437:
             end
-        // @loc regex.hydro:2228
+        // @loc regex.hydro:2302
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L427
+                goto .L444
             end
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
@@ -13942,18 +14322,18 @@ _parse_quantifier:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 125 then
-                goto .L426
+                goto .L443
             end
-            .L427:
-        // @loc regex.hydro:2229
+            .L444:
+        // @loc regex.hydro:2303
             t0 = mem64[stack + frame.l6]
             mem32[r_s0 + 32] = t0
-        // @loc regex.hydro:2230
+        // @loc regex.hydro:2304
             t0 = 0
             r0 := t0
             goto .ret
-            .L426:
-        // @loc regex.hydro:2232
+            .L443:
+        // @loc regex.hydro:2306
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -13962,30 +14342,30 @@ _parse_quantifier:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2233
+        // @loc regex.hydro:2307
             if r_s2 <u r_s3 then
-        // @loc regex.hydro:2234
+        // @loc regex.hydro:2308
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2235
+        // @loc regex.hydro:2309
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:2237
+        // @loc regex.hydro:2311
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:2238
+        // @loc regex.hydro:2312
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             else
-        // @loc regex.hydro:2240
+        // @loc regex.hydro:2314
             t0 = 0
             r0 := t0
             goto .ret
@@ -13993,14 +14373,14 @@ _parse_quantifier:
             end
             end
             end
-        // @loc regex.hydro:2242
+        // @loc regex.hydro:2316
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L428
+                goto .L445
             end
             a0 := r_s1
             t0 = mem32[r_s0 + 32]
@@ -14009,9 +14389,9 @@ _parse_quantifier:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 63 then
-                goto .L428
+                goto .L445
             end
-        // @loc regex.hydro:2243
+        // @loc regex.hydro:2317
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -14020,22 +14400,22 @@ _parse_quantifier:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2244
+        // @loc regex.hydro:2318
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            goto .L429
-            .L428:
-        // @loc regex.hydro:2246
+            goto .L446
+            .L445:
+        // @loc regex.hydro:2320
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            .L429:
-        // @loc regex.hydro:2248
+            .L446:
+        // @loc regex.hydro:2322
             t0 = 1
             r0 := t0
         .ret:
@@ -14043,15 +14423,15 @@ _parse_quantifier:
         ret
     end
 
-// @hydro-local _peek_is_quantifier rc *ReCompiler regex.hydro 2251 1 0 0 8 7
-// @hydro-local _peek_is_quantifier save u32 regex.hydro 2252 1 2 0 4 6
-// @hydro-local _peek_is_quantifier save_err u32 regex.hydro 2253 1 1 0 4 6
-// @hydro-local _peek_is_quantifier mn u64 regex.hydro 2254 0 0 0 8 2
-// @hydro-local _peek_is_quantifier mx u64 regex.hydro 2255 0 0 8 8 2
-// @hydro-local _peek_is_quantifier lz bool regex.hydro 2256 0 0 16 1 2
-// @hydro-local _peek_is_quantifier ok bool regex.hydro 2257 1 3 0 1 6
-// @hydro-local _peek_is_quantifier had_err bool regex.hydro 2258 1 4 0 1 6
-// @loc regex.hydro:2251
+// @hydro-local _peek_is_quantifier rc *ReCompiler regex.hydro 2325 1 0 0 8 7
+// @hydro-local _peek_is_quantifier save u32 regex.hydro 2326 1 2 0 4 6
+// @hydro-local _peek_is_quantifier save_err u32 regex.hydro 2327 1 1 0 4 6
+// @hydro-local _peek_is_quantifier mn u64 regex.hydro 2328 0 0 0 8 2
+// @hydro-local _peek_is_quantifier mx u64 regex.hydro 2329 0 0 8 8 2
+// @hydro-local _peek_is_quantifier lz bool regex.hydro 2330 0 0 16 1 2
+// @hydro-local _peek_is_quantifier ok bool regex.hydro 2331 1 3 0 1 6
+// @hydro-local _peek_is_quantifier had_err bool regex.hydro 2332 1 4 0 1 6
+// @loc regex.hydro:2325
 align 4
 _peek_is_quantifier:
     do
@@ -14061,22 +14441,22 @@ _peek_is_quantifier:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l5: u64, e0: u64), align 16
             r_s0 := a0
-        // @loc regex.hydro:2252
+        // @loc regex.hydro:2326
             t0 = mem32[r_s0 + 32]
             r_s2 := t0
-        // @loc regex.hydro:2253
+        // @loc regex.hydro:2327
             t0 = mem32[r_s0 + 36]
             r_s1 := t0
-        // @loc regex.hydro:2254
+        // @loc regex.hydro:2328
             t0 = 0
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:2255
+        // @loc regex.hydro:2329
             t0 = 0
             mem64[stack + frame.l4] = t0
-        // @loc regex.hydro:2256
+        // @loc regex.hydro:2330
             t0 = 0
             mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:2257
+        // @loc regex.hydro:2331
             a0 := r_s0
             addr_stack @t0, frame.l3
             a1 := t0
@@ -14087,7 +14467,7 @@ _peek_is_quantifier:
             invoke _parse_quantifier
             t0 := r0
             r_s3 := t0
-        // @loc regex.hydro:2258
+        // @loc regex.hydro:2332
             t0 = mem32[r_s0 + 36]
             t1 := r_s1
             if t0 ~= t1 then
@@ -14096,34 +14476,34 @@ _peek_is_quantifier:
                 t0 = 0
             end
             r_s4 := t0
-        // @loc regex.hydro:2259
+        // @loc regex.hydro:2333
             t0 := r_s2
             mem32[r_s0 + 32] = t0
-        // @loc regex.hydro:2260
+        // @loc regex.hydro:2334
             t0 := r_s1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2261
+        // @loc regex.hydro:2335
             t0 := r_s3
             if t0 ~= 0 then
-                goto .L430
+                goto .L447
             end
             t0 := r_s4
-            .L430:
+            .L447:
             r0 := t0
         .ret:
         end
         ret
     end
 
-// @hydro-local _insert_gap rc *ReCompiler regex.hydro 2265 1 0 0 8 7
-// @hydro-local _insert_gap start u32 regex.hydro 2265 1 2 0 4 7
-// @hydro-local _insert_gap delta u32 regex.hydro 2265 1 3 0 4 7
-// @hydro-local _insert_gap old_len u32 regex.hydro 2266 0 0 0 4 2
-// @hydro-local _insert_gap _i u64 regex.hydro 2267 1 1 0 8 4
-// @hydro-local _insert_gap count u32 regex.hydro 2272 1 4 0 4 6
-// @hydro-local _insert_gap dst *u8 regex.hydro 2274 0 0 8 8 2
-// @hydro-local _insert_gap src const*u8 regex.hydro 2275 0 0 16 8 2
-// @loc regex.hydro:2265
+// @hydro-local _insert_gap rc *ReCompiler regex.hydro 2339 1 0 0 8 7
+// @hydro-local _insert_gap start u32 regex.hydro 2339 1 2 0 4 7
+// @hydro-local _insert_gap delta u32 regex.hydro 2339 1 3 0 4 7
+// @hydro-local _insert_gap old_len u32 regex.hydro 2340 0 0 0 4 2
+// @hydro-local _insert_gap _i u64 regex.hydro 2341 1 1 0 8 4
+// @hydro-local _insert_gap count u32 regex.hydro 2346 1 4 0 4 6
+// @hydro-local _insert_gap dst *u8 regex.hydro 2348 0 0 8 8 2
+// @hydro-local _insert_gap src const*u8 regex.hydro 2349 0 0 16 8 2
+// @loc regex.hydro:2339
 align 4
 _insert_gap:
     do
@@ -14137,45 +14517,45 @@ _insert_gap:
             r_s2:32 := r_s2:32
             r_s3 := a2
             r_s3:32 := r_s3:32
-        // @loc regex.hydro:2266
+        // @loc regex.hydro:2340
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:2267
+        // @loc regex.hydro:2341
             t0 = 0
             r_s1 := t0
             t0 := r_s3
             mem64[stack + frame.e0] = t0
-            .L431:
+            .L448:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L433
+                goto .L450
             end
-        // @loc regex.hydro:2268
+        // @loc regex.hydro:2342
             a0 := r_s0
             a1 = 0
             invoke _emit_u8
             t0 := r0
             if t0 ~= 0 then
-                goto .L434
+                goto .L451
             end
-        // @loc regex.hydro:2269
+        // @loc regex.hydro:2343
             t0 = 0
             r0 := t0
             goto .ret
-            .L434:
-            .L432:
+            .L451:
+            .L449:
             r_s1 += 1
-            goto .L431
-            .L433:
-        // @loc regex.hydro:2272
+            goto .L448
+            .L450:
+        // @loc regex.hydro:2346
             t0 = mem64[stack + frame.l3]
             t0 -= r_s2
             t0:32 := t0:32
             r_s4 := t0
-        // @loc regex.hydro:2273
+        // @loc regex.hydro:2347
             if r_s4 >u 0 then
-        // @loc regex.hydro:2274
+        // @loc regex.hydro:2348
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 32]
             mem64[stack + frame.e0] = t0
@@ -14186,7 +14566,7 @@ _insert_gap:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:2275
+        // @loc regex.hydro:2349
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 32]
             mem64[stack + frame.e0] = t0
@@ -14195,7 +14575,7 @@ _insert_gap:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:2276
+        // @loc regex.hydro:2350
             a0 = mem64[stack + frame.l6]
             a1 = mem64[stack + frame.l7]
             t0 := r_s4
@@ -14203,7 +14583,7 @@ _insert_gap:
             invoke mem.move
             t0 := r0
             end
-        // @loc regex.hydro:2278
+        // @loc regex.hydro:2352
             t0 = 1
             r0 := t0
         .ret:
@@ -14211,8 +14591,8 @@ _insert_gap:
         ret
     end
 
-// @hydro-local _compile_disjunction rc *ReCompiler regex.hydro 2281 1 0 0 8 7
-// @loc regex.hydro:2281
+// @hydro-local _compile_disjunction rc *ReCompiler regex.hydro 2355 1 0 0 8 7
+// @loc regex.hydro:2355
 align 4
 _compile_disjunction:
     do
@@ -14222,16 +14602,16 @@ _compile_disjunction:
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, locals(e0: u64), align 16
             r_s0 := a0
-        // @loc regex.hydro:2282
+        // @loc regex.hydro:2356
             t0 = mem32[r_s0 + 52]
             if t0 >=u 256 then
-        // @loc regex.hydro:2283
+        // @loc regex.hydro:2357
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2284
+        // @loc regex.hydro:2358
             goto .ret
             end
-        // @loc regex.hydro:2286
+        // @loc regex.hydro:2360
             t0 := r_s0
             t0 += 52
             mem64[stack + frame.e0] = t0
@@ -14240,10 +14620,10 @@ _compile_disjunction:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2287
+        // @loc regex.hydro:2361
             a0 := r_s0
             invoke _compile_disjunction_inner
-        // @loc regex.hydro:2288
+        // @loc regex.hydro:2362
             t0 := r_s0
             t0 += 52
             mem64[stack + frame.e0] = t0
@@ -14257,19 +14637,19 @@ _compile_disjunction:
         ret
     end
 
-// @hydro-local _compile_disjunction_inner rc *ReCompiler regex.hydro 2291 1 0 0 8 7
-// @hydro-local _compile_disjunction_inner jmp_cap u32 regex.hydro 2293 1 2 0 4 6
-// @hydro-local _compile_disjunction_inner jmp_count u32 regex.hydro 2294 1 4 0 4 6
-// @hydro-local _compile_disjunction_inner jmp_patches *u32 regex.hydro 2295 1 1 0 8 6
-// @hydro-local _compile_disjunction_inner cur_start u32 regex.hydro 2296 1 3 0 4 6
-// @hydro-local _compile_disjunction_inner jmp_pos u32 regex.hydro 2312 0 0 0 4 2
-// @hydro-local _compile_disjunction_inner next_alt_start u32 regex.hydro 2316 0 0 8 4 2
-// @hydro-local _compile_disjunction_inner ncap u32 regex.hydro 2319 0 0 16 4 2
-// @hydro-local _compile_disjunction_inner np *u8 regex.hydro 2323 0 0 24 8 2
-// @hydro-local _compile_disjunction_inner end_pc u32 regex.hydro 2342 0 0 32 4 2
-// @hydro-local _compile_disjunction_inner i u64 regex.hydro 2343 0 0 40 8 0
-// @hydro-local _compile_disjunction_inner jp u32 regex.hydro 2344 0 0 48 4 2
-// @loc regex.hydro:2291
+// @hydro-local _compile_disjunction_inner rc *ReCompiler regex.hydro 2365 1 0 0 8 7
+// @hydro-local _compile_disjunction_inner jmp_cap u32 regex.hydro 2367 1 2 0 4 6
+// @hydro-local _compile_disjunction_inner jmp_count u32 regex.hydro 2368 1 4 0 4 6
+// @hydro-local _compile_disjunction_inner jmp_patches *u32 regex.hydro 2369 1 1 0 8 6
+// @hydro-local _compile_disjunction_inner cur_start u32 regex.hydro 2370 1 3 0 4 6
+// @hydro-local _compile_disjunction_inner jmp_pos u32 regex.hydro 2386 0 0 0 4 2
+// @hydro-local _compile_disjunction_inner next_alt_start u32 regex.hydro 2390 0 0 8 4 2
+// @hydro-local _compile_disjunction_inner ncap u32 regex.hydro 2393 0 0 16 4 2
+// @hydro-local _compile_disjunction_inner np *u8 regex.hydro 2397 0 0 24 8 2
+// @hydro-local _compile_disjunction_inner end_pc u32 regex.hydro 2416 0 0 32 4 2
+// @hydro-local _compile_disjunction_inner i u64 regex.hydro 2417 0 0 40 8 0
+// @hydro-local _compile_disjunction_inner jp u32 regex.hydro 2418 0 0 48 4 2
+// @loc regex.hydro:2365
 align 4
 _compile_disjunction_inner:
     do
@@ -14279,28 +14659,28 @@ _compile_disjunction_inner:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, e0: u64, e1: u64), align 16
             r_s0 := a0
-        // @loc regex.hydro:2293
+        // @loc regex.hydro:2367
             r_s2 = 0
-        // @loc regex.hydro:2294
+        // @loc regex.hydro:2368
             r_s4 = 0
-        // @loc regex.hydro:2295
+        // @loc regex.hydro:2369
             t0 = 0
             r_s1 := t0
-        // @loc regex.hydro:2296
+        // @loc regex.hydro:2370
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             r_s3 := t0
-        // @loc regex.hydro:2298
+        // @loc regex.hydro:2372
             a0 := r_s0
             invoke _compile_alt
-        // @loc regex.hydro:2299
+        // @loc regex.hydro:2373
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2300
+        // @loc regex.hydro:2374
             goto .ret
             end
-        // @loc regex.hydro:2303
-            .L435:
+        // @loc regex.hydro:2377
+            .L452:
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -14308,7 +14688,7 @@ _compile_disjunction_inner:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L436
+                goto .L453
             end
             t0 = mem64[r_s0 + 16]
             a0 := t0
@@ -14318,9 +14698,9 @@ _compile_disjunction_inner:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 124 then
-                goto .L436
+                goto .L453
             end
-        // @loc regex.hydro:2304
+        // @loc regex.hydro:2378
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -14329,25 +14709,25 @@ _compile_disjunction_inner:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2306
+        // @loc regex.hydro:2380
             a0 := r_s0
             a1 := r_s3
             a2 = 5
             invoke _insert_gap
             t0 := r0
             if t0 ~= 0 then
-                goto .L437
+                goto .L454
             end
-        // @loc regex.hydro:2307
+        // @loc regex.hydro:2381
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s1
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:2308
+        // @loc regex.hydro:2382
             goto .ret
-            .L437:
-        // @loc regex.hydro:2310
+            .L454:
+        // @loc regex.hydro:2384
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 32]
             mem64[stack + frame.e0] = t0
@@ -14358,25 +14738,25 @@ _compile_disjunction_inner:
             t0 = 13
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc regex.hydro:2312
+        // @loc regex.hydro:2386
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:2313
+        // @loc regex.hydro:2387
             a0 := r_s0
             a1 = 12
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2314
+        // @loc regex.hydro:2388
             a0 := r_s0
             a1 = 0
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2316
+        // @loc regex.hydro:2390
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:2317
+        // @loc regex.hydro:2391
             t0 = mem64[r_s0 + 8]
             a0 := t0
             t0 := r_s3
@@ -14394,20 +14774,20 @@ _compile_disjunction_inner:
             t0:32 := t0:32
             a2 := t0
             invoke _patch_u32
-        // @loc regex.hydro:2318
+        // @loc regex.hydro:2392
             if r_s4 >=u r_s2 then
-        // @loc regex.hydro:2319
+        // @loc regex.hydro:2393
             t0 = 16
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:2320
+        // @loc regex.hydro:2394
             if r_s2 >u 0 then
-        // @loc regex.hydro:2321
+        // @loc regex.hydro:2395
             t0 := r_s2
             t0 <<= 1
             t0:32 := t0:32
             mem64[stack + frame.l7] = t0
             end
-        // @loc regex.hydro:2323
+        // @loc regex.hydro:2397
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s1
@@ -14421,74 +14801,74 @@ _compile_disjunction_inner:
             invoke core.raw_realloc
             t0 := r0
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:2324
+        // @loc regex.hydro:2398
             t0 = mem64[stack + frame.l8]
             if t0 == 0 then
-        // @loc regex.hydro:2325
+        // @loc regex.hydro:2399
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2326
+        // @loc regex.hydro:2400
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s1
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:2327
+        // @loc regex.hydro:2401
             goto .ret
             end
-        // @loc regex.hydro:2329
+        // @loc regex.hydro:2403
             t0 = mem64[stack + frame.l8]
             r_s1 := t0
-        // @loc regex.hydro:2330
+        // @loc regex.hydro:2404
             r_s2 = mem64[stack + frame.l7]
             end
-        // @loc regex.hydro:2332
+        // @loc regex.hydro:2406
             t0 := r_s4
             t1 := t0
             t0 = mem64[stack + frame.l5]
             mem32[r_s1 + t1 * 4] = t0
-        // @loc regex.hydro:2333
+        // @loc regex.hydro:2407
             r_s4 += 1
             r_s4:32 := r_s4:32
-        // @loc regex.hydro:2334
+        // @loc regex.hydro:2408
             r_s3 = mem64[stack + frame.l6]
-        // @loc regex.hydro:2335
+        // @loc regex.hydro:2409
             a0 := r_s0
             invoke _compile_alt
-        // @loc regex.hydro:2336
+        // @loc regex.hydro:2410
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2337
+        // @loc regex.hydro:2411
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s1
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:2338
+        // @loc regex.hydro:2412
             goto .ret
             end
-            goto .L435
-            .L436:
-        // @loc regex.hydro:2342
+            goto .L452
+            .L453:
+        // @loc regex.hydro:2416
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:2343
+        // @loc regex.hydro:2417
             t0 = 0
             mem64[stack + frame.l10] = t0
             t0 := r_s4
             mem64[stack + frame.e0] = t0
-            .L438:
+            .L455:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l10]
             if t0 >=u t1 then
-                goto .L440
+                goto .L457
             end
-        // @loc regex.hydro:2344
+        // @loc regex.hydro:2418
             t0 = mem64[stack + frame.l10]
             t0 = mem32[r_s1 + t0 * 4]
             mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:2345
+        // @loc regex.hydro:2419
             t0 = mem64[r_s0 + 8]
             a0 := t0
             t0 = mem64[stack + frame.l11]
@@ -14506,13 +14886,13 @@ _compile_disjunction_inner:
             t0:32 := t0:32
             a2 := t0
             invoke _patch_u32
-            .L439:
+            .L456:
             t0 = mem64[stack + frame.l10]
             t0 += 1
             mem64[stack + frame.l10] = t0
-            goto .L438
-            .L440:
-        // @loc regex.hydro:2347
+            goto .L455
+            .L457:
+        // @loc regex.hydro:2421
             t0 = mem64[r_s0]
             a0 := t0
             t0 := r_s1
@@ -14523,80 +14903,80 @@ _compile_disjunction_inner:
         ret
     end
 
-// @hydro-local _compile_alt rc *ReCompiler regex.hydro 2350 1 0 0 8 7
-// @hydro-local _compile_alt pat *core.JsString regex.hydro 2351 1 3 0 8 6
-// @hydro-local _compile_alt is_lb bool regex.hydro 2352 0 0 0 1 2
-// @hydro-local _compile_alt alt_code_start u32 regex.hydro 2353 0 0 8 4 2
-// @hydro-local _compile_alt atom_spans *u32 regex.hydro 2354 0 0 16 8 2
-// @hydro-local _compile_alt atom_cnt u32 regex.hydro 2355 0 0 24 4 2
-// @hydro-local _compile_alt atom_cap u32 regex.hydro 2356 0 0 32 4 2
-// @hydro-local _compile_alt c u16 regex.hydro 2358 0 0 40 2 2
-// @hydro-local _compile_alt atom_start u32 regex.hydro 2362 0 0 48 4 2
-// @hydro-local _compile_alt grp_start_idx u32 regex.hydro 2363 0 0 56 4 2
-// @hydro-local _compile_alt quantifiable bool regex.hydro 2364 0 0 64 1 2
-// @hydro-local _compile_alt ek u32 regex.hydro 2394 0 0 72 4 2
-// @hydro-local _compile_alt ev u32 regex.hydro 2394 0 0 80 4 2
-// @hydro-local _compile_alt cidx u32 regex.hydro 2420 0 0 88 4 2
-// @hydro-local _compile_alt cc *CharClass regex.hydro 2425 0 0 96 8 2
-// @hydro-local _compile_alt cidx u32 regex.hydro 2452 0 0 104 4 2
-// @hydro-local _compile_alt cc *CharClass regex.hydro 2456 0 0 112 8 2
-// @hydro-local _compile_alt is_cap bool regex.hydro 2472 0 0 120 1 2
-// @hydro-local _compile_alt look_op u8 regex.hydro 2473 0 0 128 1 2
-// @hydro-local _compile_alt nc u16 regex.hydro 2480 0 0 136 2 2
-// @hydro-local _compile_alt nc2 u16 regex.hydro 2500 0 0 144 2 2
-// @hydro-local _compile_alt nstart u32 regex.hydro 2513 0 0 152 4 2
-// @hydro-local _compile_alt gidx u32 regex.hydro 2523 0 0 160 4 2
-// @hydro-local _compile_alt gname *core.JsString regex.hydro 2525 0 0 168 8 2
-// @hydro-local _compile_alt ok_gn bool regex.hydro 2525 0 0 176 1 2
-// @hydro-local _compile_alt add_f u32 regex.hydro 2561 0 0 184 4 2
-// @hydro-local _compile_alt rem_f u32 regex.hydro 2562 0 0 192 4 2
-// @hydro-local _compile_alt in_rem bool regex.hydro 2563 0 0 200 1 2
-// @hydro-local _compile_alt mc u16 regex.hydro 2565 0 0 208 2 2
-// @hydro-local _compile_alt bit u32 regex.hydro 2577 0 0 216 4 2
-// @hydro-local _compile_alt saved_flags u32 regex.hydro 2610 0 0 224 4 2
-// @hydro-local _compile_alt lop_pos u32 regex.hydro 2635 0 0 232 4 2
-// @hydro-local _compile_alt saved_lb u32 regex.hydro 2638 0 0 240 4 2
-// @hydro-local _compile_alt gidx u32 regex.hydro 2660 0 0 248 4 2
-// @hydro-local _compile_alt cp u32 regex.hydro 2705 0 0 256 4 2
-// @hydro-local _compile_alt cp u32 regex.hydro 2712 0 0 264 4 2
-// @hydro-local _compile_alt is_u bool regex.hydro 2721 0 0 272 1 2
-// @hydro-local _compile_alt qc u16 regex.hydro 2724 0 0 280 2 2
-// @hydro-local _compile_alt qmin u64 regex.hydro 2731 0 0 288 8 2
-// @hydro-local _compile_alt qmax u64 regex.hydro 2732 0 0 296 8 2
-// @hydro-local _compile_alt qlazy bool regex.hydro 2733 0 0 304 1 2
-// @hydro-local _compile_alt atom_end u32 regex.hydro 2743 0 0 312 4 2
-// @hydro-local _compile_alt grp_end_idx u32 regex.hydro 2744 0 0 320 4 2
-// @hydro-local _compile_alt atom_len u32 regex.hydro 2745 0 0 328 4 2
-// @hydro-local _compile_alt qmin32 u32 regex.hydro 2754 0 0 336 4 2
-// @hydro-local _compile_alt unbounded bool regex.hydro 2755 0 0 344 1 2
-// @hydro-local _compile_alt opt_n64 u64 regex.hydro 2756 0 0 352 8 2
-// @hydro-local _compile_alt copies u64 regex.hydro 2760 0 0 360 8 2
-// @hydro-local _compile_alt add_bytes u64 regex.hydro 2774 0 0 368 8 2
-// @hydro-local _compile_alt atom_copy *u8 regex.hydro 2779 1 4 0 8 6
-// @hydro-local _compile_alt r u32 regex.hydro 2789 0 0 376 4 2
-// @hydro-local _compile_alt bi u64 regex.hydro 2796 1 1 0 8 4
-// @hydro-local _compile_alt loop_id u32 regex.hydro 2804 0 0 384 4 2
-// @hydro-local _compile_alt split_pos u32 regex.hydro 2806 0 0 392 4 2
-// @hydro-local _compile_alt bi u64 regex.hydro 2820 0 0 400 8 0
-// @hydro-local _compile_alt jmp_pos u32 regex.hydro 2825 0 0 408 4 2
-// @hydro-local _compile_alt after_pos u32 regex.hydro 2828 0 0 416 4 2
-// @hydro-local _compile_alt back_rel i32 regex.hydro 2831 0 0 424 4 2
-// @hydro-local _compile_alt loop_id u32 regex.hydro 2835 0 0 432 4 2
-// @hydro-local _compile_alt opt_n u32 regex.hydro 2837 0 0 440 4 2
-// @hydro-local _compile_alt k u32 regex.hydro 2838 0 0 448 4 2
-// @hydro-local _compile_alt split_pos u32 regex.hydro 2840 0 0 456 4 2
-// @hydro-local _compile_alt bi u64 regex.hydro 2854 1 2 0 8 4
-// @hydro-local _compile_alt after_pos u32 regex.hydro 2859 0 0 464 4 2
-// @hydro-local _compile_alt a_end u32 regex.hydro 2878 0 0 472 4 2
-// @hydro-local _compile_alt ncap u32 regex.hydro 2880 0 0 480 4 2
-// @hydro-local _compile_alt np *u8 regex.hydro 2882 0 0 488 8 2
-// @hydro-local _compile_alt total_len u32 regex.hydro 2897 0 0 496 4 2
-// @hydro-local _compile_alt tmp *u8 regex.hydro 2899 0 0 504 8 2
-// @hydro-local _compile_alt dst_off u32 regex.hydro 2906 0 0 512 4 2
-// @hydro-local _compile_alt ai i64 regex.hydro 2907 0 0 520 8 2
-// @hydro-local _compile_alt s_off u32 regex.hydro 2909 0 0 528 4 2
-// @hydro-local _compile_alt s_len u32 regex.hydro 2910 0 0 536 4 2
-// @loc regex.hydro:2350
+// @hydro-local _compile_alt rc *ReCompiler regex.hydro 2424 1 0 0 8 7
+// @hydro-local _compile_alt pat *core.JsString regex.hydro 2425 1 3 0 8 6
+// @hydro-local _compile_alt is_lb bool regex.hydro 2426 0 0 0 1 2
+// @hydro-local _compile_alt alt_code_start u32 regex.hydro 2427 0 0 8 4 2
+// @hydro-local _compile_alt atom_spans *u32 regex.hydro 2428 0 0 16 8 2
+// @hydro-local _compile_alt atom_cnt u32 regex.hydro 2429 0 0 24 4 2
+// @hydro-local _compile_alt atom_cap u32 regex.hydro 2430 0 0 32 4 2
+// @hydro-local _compile_alt c u16 regex.hydro 2432 0 0 40 2 2
+// @hydro-local _compile_alt atom_start u32 regex.hydro 2436 0 0 48 4 2
+// @hydro-local _compile_alt grp_start_idx u32 regex.hydro 2437 0 0 56 4 2
+// @hydro-local _compile_alt quantifiable bool regex.hydro 2438 0 0 64 1 2
+// @hydro-local _compile_alt ek u32 regex.hydro 2468 0 0 72 4 2
+// @hydro-local _compile_alt ev u32 regex.hydro 2468 0 0 80 4 2
+// @hydro-local _compile_alt cidx u32 regex.hydro 2494 0 0 88 4 2
+// @hydro-local _compile_alt cc *CharClass regex.hydro 2499 0 0 96 8 2
+// @hydro-local _compile_alt cidx u32 regex.hydro 2526 0 0 104 4 2
+// @hydro-local _compile_alt cc *CharClass regex.hydro 2530 0 0 112 8 2
+// @hydro-local _compile_alt is_cap bool regex.hydro 2546 0 0 120 1 2
+// @hydro-local _compile_alt look_op u8 regex.hydro 2547 0 0 128 1 2
+// @hydro-local _compile_alt nc u16 regex.hydro 2554 0 0 136 2 2
+// @hydro-local _compile_alt nc2 u16 regex.hydro 2574 0 0 144 2 2
+// @hydro-local _compile_alt nstart u32 regex.hydro 2587 0 0 152 4 2
+// @hydro-local _compile_alt gidx u32 regex.hydro 2597 0 0 160 4 2
+// @hydro-local _compile_alt gname *core.JsString regex.hydro 2599 0 0 168 8 2
+// @hydro-local _compile_alt ok_gn bool regex.hydro 2599 0 0 176 1 2
+// @hydro-local _compile_alt add_f u32 regex.hydro 2635 0 0 184 4 2
+// @hydro-local _compile_alt rem_f u32 regex.hydro 2636 0 0 192 4 2
+// @hydro-local _compile_alt in_rem bool regex.hydro 2637 0 0 200 1 2
+// @hydro-local _compile_alt mc u16 regex.hydro 2639 0 0 208 2 2
+// @hydro-local _compile_alt bit u32 regex.hydro 2651 0 0 216 4 2
+// @hydro-local _compile_alt saved_flags u32 regex.hydro 2684 0 0 224 4 2
+// @hydro-local _compile_alt lop_pos u32 regex.hydro 2709 0 0 232 4 2
+// @hydro-local _compile_alt saved_lb u32 regex.hydro 2712 0 0 240 4 2
+// @hydro-local _compile_alt gidx u32 regex.hydro 2734 0 0 248 4 2
+// @hydro-local _compile_alt cp u32 regex.hydro 2779 0 0 256 4 2
+// @hydro-local _compile_alt cp u32 regex.hydro 2786 0 0 264 4 2
+// @hydro-local _compile_alt is_u bool regex.hydro 2795 0 0 272 1 2
+// @hydro-local _compile_alt qc u16 regex.hydro 2798 0 0 280 2 2
+// @hydro-local _compile_alt qmin u64 regex.hydro 2805 0 0 288 8 2
+// @hydro-local _compile_alt qmax u64 regex.hydro 2806 0 0 296 8 2
+// @hydro-local _compile_alt qlazy bool regex.hydro 2807 0 0 304 1 2
+// @hydro-local _compile_alt atom_end u32 regex.hydro 2817 0 0 312 4 2
+// @hydro-local _compile_alt grp_end_idx u32 regex.hydro 2818 0 0 320 4 2
+// @hydro-local _compile_alt atom_len u32 regex.hydro 2819 0 0 328 4 2
+// @hydro-local _compile_alt qmin32 u32 regex.hydro 2828 0 0 336 4 2
+// @hydro-local _compile_alt unbounded bool regex.hydro 2829 0 0 344 1 2
+// @hydro-local _compile_alt opt_n64 u64 regex.hydro 2830 0 0 352 8 2
+// @hydro-local _compile_alt copies u64 regex.hydro 2834 0 0 360 8 2
+// @hydro-local _compile_alt add_bytes u64 regex.hydro 2848 0 0 368 8 2
+// @hydro-local _compile_alt atom_copy *u8 regex.hydro 2853 1 4 0 8 6
+// @hydro-local _compile_alt r u32 regex.hydro 2863 0 0 376 4 2
+// @hydro-local _compile_alt bi u64 regex.hydro 2870 1 1 0 8 4
+// @hydro-local _compile_alt loop_id u32 regex.hydro 2878 0 0 384 4 2
+// @hydro-local _compile_alt split_pos u32 regex.hydro 2880 0 0 392 4 2
+// @hydro-local _compile_alt bi u64 regex.hydro 2894 0 0 400 8 0
+// @hydro-local _compile_alt jmp_pos u32 regex.hydro 2899 0 0 408 4 2
+// @hydro-local _compile_alt after_pos u32 regex.hydro 2902 0 0 416 4 2
+// @hydro-local _compile_alt back_rel i32 regex.hydro 2905 0 0 424 4 2
+// @hydro-local _compile_alt loop_id u32 regex.hydro 2909 0 0 432 4 2
+// @hydro-local _compile_alt opt_n u32 regex.hydro 2911 0 0 440 4 2
+// @hydro-local _compile_alt k u32 regex.hydro 2912 0 0 448 4 2
+// @hydro-local _compile_alt split_pos u32 regex.hydro 2914 0 0 456 4 2
+// @hydro-local _compile_alt bi u64 regex.hydro 2928 1 2 0 8 4
+// @hydro-local _compile_alt after_pos u32 regex.hydro 2933 0 0 464 4 2
+// @hydro-local _compile_alt a_end u32 regex.hydro 2952 0 0 472 4 2
+// @hydro-local _compile_alt ncap u32 regex.hydro 2954 0 0 480 4 2
+// @hydro-local _compile_alt np *u8 regex.hydro 2956 0 0 488 8 2
+// @hydro-local _compile_alt total_len u32 regex.hydro 2971 0 0 496 4 2
+// @hydro-local _compile_alt tmp *u8 regex.hydro 2973 0 0 504 8 2
+// @hydro-local _compile_alt dst_off u32 regex.hydro 2980 0 0 512 4 2
+// @hydro-local _compile_alt ai i64 regex.hydro 2981 0 0 520 8 2
+// @hydro-local _compile_alt s_off u32 regex.hydro 2983 0 0 528 4 2
+// @hydro-local _compile_alt s_len u32 regex.hydro 2984 0 0 536 4 2
+// @loc regex.hydro:2424
 align 4
 _compile_alt:
     do
@@ -14606,10 +14986,10 @@ _compile_alt:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64, l44: u64, l45: u64, l46: u64, l47: u64, l48: u64, l50: u64, l52: u64, l53: u64, l54: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l63: u64, l64: u64, l65: u64, l66: u64, l67: u64, l68: u64, l69: u64, l70: u64, l71: u64, l72: u64, e0: u64, e1: u64), outargs 48, align 16
             r_s0 := a0
-        // @loc regex.hydro:2351
+        // @loc regex.hydro:2425
             t0 = mem64[r_s0 + 16]
             r_s3 := t0
-        // @loc regex.hydro:2352
+        // @loc regex.hydro:2426
             t0 = mem32[r_s0 + 64]
             t1 = 0
             if t0 ~= t1 then
@@ -14618,30 +14998,30 @@ _compile_alt:
                 t0 = 0
             end
             mem64[stack + frame.l2] = t0
-        // @loc regex.hydro:2353
+        // @loc regex.hydro:2427
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:2354
+        // @loc regex.hydro:2428
             t0 = 0
             mem64[stack + frame.l4] = t0
-        // @loc regex.hydro:2355
+        // @loc regex.hydro:2429
             t0 = 0
             mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:2356
+        // @loc regex.hydro:2430
             t0 = 0
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:2357
-            .L441:
+        // @loc regex.hydro:2431
+            .L458:
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s3 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L442
+                goto .L459
             end
-        // @loc regex.hydro:2358
+        // @loc regex.hydro:2432
             a0 := r_s3
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -14649,36 +15029,36 @@ _compile_alt:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:2359
+        // @loc regex.hydro:2433
             t0 = mem64[stack + frame.l7]
             if t0 == 124 then
-                goto .L444
+                goto .L461
             end
             t0 = mem64[stack + frame.l7]
             if t0 ~= 41 then
-                goto .L443
+                goto .L460
             end
-            .L444:
-        // @loc regex.hydro:2360
-            goto .L442
-            .L443:
-        // @loc regex.hydro:2362
+            .L461:
+        // @loc regex.hydro:2434
+            goto .L459
+            .L460:
+        // @loc regex.hydro:2436
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:2363
+        // @loc regex.hydro:2437
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 72]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:2364
+        // @loc regex.hydro:2438
             t0 = 1
             mem64[stack + frame.l10] = t0
-        // @loc regex.hydro:2366
+        // @loc regex.hydro:2440
             t0 = mem64[stack + frame.l7]
             if t0 == 94 then
-        // @loc regex.hydro:2367
+        // @loc regex.hydro:2441
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -14687,31 +15067,31 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2368
+        // @loc regex.hydro:2442
             t0 = mem32[r_s0 + 40]
             t1 = 4
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2369
+        // @loc regex.hydro:2443
             a0 := r_s0
             a1 = 34
             invoke _emit_u8
             t0 := r0
             else
-        // @loc regex.hydro:2371
+        // @loc regex.hydro:2445
             a0 := r_s0
             a1 = 6
             invoke _emit_u8
             t0 := r0
             end
-        // @loc regex.hydro:2373
+        // @loc regex.hydro:2447
             t0 = 0
             mem64[stack + frame.l10] = t0
             else
-        // @loc regex.hydro:2374
+        // @loc regex.hydro:2448
             t0 = mem64[stack + frame.l7]
             if t0 == 36 then
-        // @loc regex.hydro:2375
+        // @loc regex.hydro:2449
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -14720,31 +15100,31 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2376
+        // @loc regex.hydro:2450
             t0 = mem32[r_s0 + 40]
             t1 = 4
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2377
+        // @loc regex.hydro:2451
             a0 := r_s0
             a1 = 35
             invoke _emit_u8
             t0 := r0
             else
-        // @loc regex.hydro:2379
+        // @loc regex.hydro:2453
             a0 := r_s0
             a1 = 7
             invoke _emit_u8
             t0 := r0
             end
-        // @loc regex.hydro:2381
+        // @loc regex.hydro:2455
             t0 = 0
             mem64[stack + frame.l10] = t0
             else
-        // @loc regex.hydro:2382
+        // @loc regex.hydro:2456
             t0 = mem64[stack + frame.l7]
             if t0 == 46 then
-        // @loc regex.hydro:2383
+        // @loc regex.hydro:2457
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -14753,28 +15133,28 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2384
+        // @loc regex.hydro:2458
             t0 = mem32[r_s0 + 40]
             t1 = 8
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2385
+        // @loc regex.hydro:2459
             a0 := r_s0
             a1 = 4
             invoke _emit_u8
             t0 := r0
             else
-        // @loc regex.hydro:2387
+        // @loc regex.hydro:2461
             a0 := r_s0
             a1 = 3
             invoke _emit_u8
             t0 := r0
             end
             else
-        // @loc regex.hydro:2389
+        // @loc regex.hydro:2463
             t0 = mem64[stack + frame.l7]
             if t0 == 91 then
-        // @loc regex.hydro:2390
+        // @loc regex.hydro:2464
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -14783,14 +15163,14 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2391
+        // @loc regex.hydro:2465
             a0 := r_s0
             invoke _parse_cclass
             else
-        // @loc regex.hydro:2392
+        // @loc regex.hydro:2466
             t0 = mem64[stack + frame.l7]
             if t0 == 92 then
-        // @loc regex.hydro:2393
+        // @loc regex.hydro:2467
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -14799,7 +15179,7 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2394
+        // @loc regex.hydro:2468
             a0 := r_s0
             a1 = 0
             invoke _parse_escape_char
@@ -14809,24 +15189,24 @@ _compile_alt:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l12] = t0
-        // @loc regex.hydro:2395
+        // @loc regex.hydro:2469
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2396
+        // @loc regex.hydro:2470
             goto .ret
             end
-        // @loc regex.hydro:2398
+        // @loc regex.hydro:2472
             t0 = mem64[stack + frame.l11]
             if t0 == 0 then
-        // @loc regex.hydro:2399
+        // @loc regex.hydro:2473
             a0 := r_s0
             a1 = mem64[stack + frame.l12]
             invoke _emit_char_match
             else
-        // @loc regex.hydro:2400
+        // @loc regex.hydro:2474
             t0 = mem64[stack + frame.l11]
             if t0 == 1 then
-        // @loc regex.hydro:2401
+        // @loc regex.hydro:2475
             a0 := r_s0
             t0 = mem64[stack + frame.l12]
             t0 = zext8(t0)
@@ -14834,100 +15214,100 @@ _compile_alt:
             invoke _emit_u8
             t0 := r0
             else
-        // @loc regex.hydro:2402
+        // @loc regex.hydro:2476
             t0 = mem64[stack + frame.l11]
             if t0 == 2 then
-        // @loc regex.hydro:2403
+        // @loc regex.hydro:2477
             t0 = mem32[r_s0 + 40]
             t1 = 2
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2404
+        // @loc regex.hydro:2478
             a0 := r_s0
             a1 = 36
             invoke _emit_u8
             t0 := r0
             else
-        // @loc regex.hydro:2406
+        // @loc regex.hydro:2480
             a0 := r_s0
             a1 = 15
             invoke _emit_u8
             t0 := r0
             end
-        // @loc regex.hydro:2408
+        // @loc regex.hydro:2482
             a0 := r_s0
             a1 = mem64[stack + frame.l12]
             invoke _emit_u32
             t0 := r0
             else
-        // @loc regex.hydro:2409
+        // @loc regex.hydro:2483
             t0 = mem64[stack + frame.l11]
             if t0 == 4 then
-        // @loc regex.hydro:2410
+        // @loc regex.hydro:2484
             t0 = mem32[r_s0 + 40]
             t1 = 2
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2411
+        // @loc regex.hydro:2485
             a0 := r_s0
             a1 = 37
             invoke _emit_u8
             t0 := r0
             else
-        // @loc regex.hydro:2413
+        // @loc regex.hydro:2487
             a0 := r_s0
             a1 = 32
             invoke _emit_u8
             t0 := r0
             end
-        // @loc regex.hydro:2415
+        // @loc regex.hydro:2489
             a0 := r_s0
             a1 = mem64[stack + frame.l12]
             invoke _emit_u32
             t0 := r0
             else
-        // @loc regex.hydro:2416
+        // @loc regex.hydro:2490
             t0 = mem64[stack + frame.l11]
             if t0 == 3 then
-        // @loc regex.hydro:2417
+        // @loc regex.hydro:2491
             a0 := r_s0
             t0 = mem64[stack + frame.l12]
             t0 = zext8(t0)
             a1 := t0
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2418
+        // @loc regex.hydro:2492
             t0 = 0
             mem64[stack + frame.l10] = t0
             else
-        // @loc regex.hydro:2419
+        // @loc regex.hydro:2493
             t0 = mem64[stack + frame.l11]
             if t0 == 5 then
-                goto .L446
+                goto .L463
             end
             t0 = mem64[stack + frame.l11]
             if t0 ~= 6 then
-                goto .L445
+                goto .L462
             end
-            .L446:
-        // @loc regex.hydro:2420
+            .L463:
+        // @loc regex.hydro:2494
             a0 := r_s0
             invoke _alloc_cclass
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l13] = t0
-        // @loc regex.hydro:2421
+        // @loc regex.hydro:2495
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2422
+        // @loc regex.hydro:2496
             goto .ret
             end
-        // @loc regex.hydro:2424
+        // @loc regex.hydro:2498
             t0 = mem32[r_s0 + 40]
             t1 = 128
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2425
+        // @loc regex.hydro:2499
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 40]
             mem64[stack + frame.e0] = t0
@@ -14937,14 +15317,14 @@ _compile_alt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l14] = t0
-        // @loc regex.hydro:2426
+        // @loc regex.hydro:2500
             t0 = mem64[stack + frame.l14]
             t0 += 35
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc regex.hydro:2427
+        // @loc regex.hydro:2501
             t0 = mem64[r_s0]
             a0 := t0
             a1 = mem64[stack + frame.l14]
@@ -14963,56 +15343,56 @@ _compile_alt:
             invoke _add_unicode_prop_to_cc
             t0 := r0
             if t0 ~= 0 then
-                goto .L447
+                goto .L464
             end
-        // @loc regex.hydro:2428
+        // @loc regex.hydro:2502
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2429
+        // @loc regex.hydro:2503
             goto .ret
-            .L447:
-        // @loc regex.hydro:2431
+            .L464:
+        // @loc regex.hydro:2505
             t0 = mem32[r_s0 + 40]
             t1 = 2
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2432
+        // @loc regex.hydro:2506
             t0 = mem64[r_s0]
             a0 := t0
             a1 = mem64[stack + frame.l14]
             invoke _vset_fold_ranges
             t0 := r0
             if t0 ~= 0 then
-                goto .L448
+                goto .L465
             end
-        // @loc regex.hydro:2433
+        // @loc regex.hydro:2507
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2434
+        // @loc regex.hydro:2508
             goto .ret
-            .L448:
+            .L465:
             end
-        // @loc regex.hydro:2437
+        // @loc regex.hydro:2511
             t0 = mem64[stack + frame.l11]
             if t0 == 6 then
-        // @loc regex.hydro:2438
+        // @loc regex.hydro:2512
             t0 = mem64[r_s0]
             a0 := t0
             a1 = mem64[stack + frame.l14]
             invoke _vset_complement
             t0 := r0
             if t0 ~= 0 then
-                goto .L449
+                goto .L466
             end
-        // @loc regex.hydro:2439
+        // @loc regex.hydro:2513
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2440
+        // @loc regex.hydro:2514
             goto .ret
-            .L449:
+            .L466:
             end
             else
-        // @loc regex.hydro:2444
+        // @loc regex.hydro:2518
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[r_s0 + 8]
@@ -15045,43 +15425,43 @@ _compile_alt:
             invoke _add_unicode_prop_to_cc
             t0 := r0
             if t0 ~= 0 then
-                goto .L450
+                goto .L467
             end
-        // @loc regex.hydro:2445
+        // @loc regex.hydro:2519
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2446
+        // @loc regex.hydro:2520
             goto .ret
-            .L450:
+            .L467:
             end
-        // @loc regex.hydro:2449
+        // @loc regex.hydro:2523
             a0 := r_s0
             a1 = 5
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2450
+        // @loc regex.hydro:2524
             a0 := r_s0
             a1 = mem64[stack + frame.l13]
             invoke _emit_u32
             t0 := r0
-            goto .L451
-            .L445:
-        // @loc regex.hydro:2451
+            goto .L468
+            .L462:
+        // @loc regex.hydro:2525
             t0 = mem64[stack + frame.l11]
             if t0 == 7 then
-        // @loc regex.hydro:2452
+        // @loc regex.hydro:2526
             a0 := r_s0
             invoke _alloc_cclass
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l15] = t0
-        // @loc regex.hydro:2453
+        // @loc regex.hydro:2527
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2454
+        // @loc regex.hydro:2528
             goto .ret
             end
-        // @loc regex.hydro:2456
+        // @loc regex.hydro:2530
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 40]
             mem64[stack + frame.e0] = t0
@@ -15091,14 +15471,14 @@ _compile_alt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l16] = t0
-        // @loc regex.hydro:2457
+        // @loc regex.hydro:2531
             t0 = mem64[stack + frame.l16]
             t0 += 35
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-        // @loc regex.hydro:2458
+        // @loc regex.hydro:2532
             t0 = mem64[r_s0]
             a0 := t0
             a1 = mem64[stack + frame.l16]
@@ -15125,54 +15505,54 @@ _compile_alt:
             invoke _vset_add_str_blob
             t0 := r0
             if t0 ~= 0 then
-                goto .L452
+                goto .L469
             end
-        // @loc regex.hydro:2459
+        // @loc regex.hydro:2533
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2460
+        // @loc regex.hydro:2534
             goto .ret
-            .L452:
-        // @loc regex.hydro:2462
+            .L469:
+        // @loc regex.hydro:2536
             a0 = mem64[stack + frame.l16]
             invoke _cc_sort_and_merge
-        // @loc regex.hydro:2463
+        // @loc regex.hydro:2537
             t0 = mem64[r_s0]
             a0 := t0
             a1 = mem64[stack + frame.l16]
             invoke _vset_normalize_strs
             t0 := r0
             if t0 ~= 0 then
-                goto .L453
+                goto .L470
             end
-        // @loc regex.hydro:2464
+        // @loc regex.hydro:2538
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2465
+        // @loc regex.hydro:2539
             goto .ret
-            .L453:
-        // @loc regex.hydro:2467
+            .L470:
+        // @loc regex.hydro:2541
             a0 := r_s0
             a1 = 42
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2468
+        // @loc regex.hydro:2542
             a0 := r_s0
             a1 = mem64[stack + frame.l15]
             invoke _emit_u32
             t0 := r0
             end
-            .L451:
+            .L468:
             end
             end
             end
             end
             end
             else
-        // @loc regex.hydro:2470
+        // @loc regex.hydro:2544
             t0 = mem64[stack + frame.l7]
             if t0 == 40 then
-        // @loc regex.hydro:2471
+        // @loc regex.hydro:2545
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -15181,20 +15561,20 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2472
+        // @loc regex.hydro:2546
             t0 = 1
             mem64[stack + frame.l17] = t0
-        // @loc regex.hydro:2473
+        // @loc regex.hydro:2547
             t0 = 0
             mem64[stack + frame.l18] = t0
-        // @loc regex.hydro:2474
+        // @loc regex.hydro:2548
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s3 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L454
+                goto .L471
             end
             a0 := r_s3
             t0 = mem32[r_s0 + 32]
@@ -15203,9 +15583,9 @@ _compile_alt:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 63 then
-                goto .L454
+                goto .L471
             end
-        // @loc regex.hydro:2475
+        // @loc regex.hydro:2549
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -15214,20 +15594,20 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2476
+        // @loc regex.hydro:2550
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s3 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-        // @loc regex.hydro:2477
+        // @loc regex.hydro:2551
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2478
+        // @loc regex.hydro:2552
             goto .ret
             end
-        // @loc regex.hydro:2480
+        // @loc regex.hydro:2554
             a0 := r_s3
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -15235,10 +15615,10 @@ _compile_alt:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l19] = t0
-        // @loc regex.hydro:2481
+        // @loc regex.hydro:2555
             t0 = mem64[stack + frame.l19]
             if t0 == 58 then
-        // @loc regex.hydro:2482
+        // @loc regex.hydro:2556
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -15247,14 +15627,14 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2483
+        // @loc regex.hydro:2557
             t0 = 0
             mem64[stack + frame.l17] = t0
             else
-        // @loc regex.hydro:2484
+        // @loc regex.hydro:2558
             t0 = mem64[stack + frame.l19]
             if t0 == 61 then
-        // @loc regex.hydro:2485
+        // @loc regex.hydro:2559
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -15263,20 +15643,33 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2486
+        // @loc regex.hydro:2560
             t0 = 0
             mem64[stack + frame.l17] = t0
-        // @loc regex.hydro:2487
+        // @loc regex.hydro:2561
             t0 = 16
             mem64[stack + frame.l18] = t0
-        // @loc regex.hydro:2488
-            t0 = 0
+        // @loc regex.hydro:2562
+            t0 = mem32[r_s0 + 40]
+            mem64[stack + frame.e0] = t0
+            t0 = 16
+            t1 = 128
+            t0 |= t1
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 &= t1
+            t1 = 0
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
             mem64[stack + frame.l10] = t0
             else
-        // @loc regex.hydro:2489
+        // @loc regex.hydro:2563
             t0 = mem64[stack + frame.l19]
             if t0 == 33 then
-        // @loc regex.hydro:2490
+        // @loc regex.hydro:2564
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -15285,20 +15678,33 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2491
+        // @loc regex.hydro:2565
             t0 = 0
             mem64[stack + frame.l17] = t0
-        // @loc regex.hydro:2492
+        // @loc regex.hydro:2566
             t0 = 17
             mem64[stack + frame.l18] = t0
-        // @loc regex.hydro:2493
-            t0 = 0
+        // @loc regex.hydro:2567
+            t0 = mem32[r_s0 + 40]
+            mem64[stack + frame.e0] = t0
+            t0 = 16
+            t1 = 128
+            t0 |= t1
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 &= t1
+            t1 = 0
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
             mem64[stack + frame.l10] = t0
             else
-        // @loc regex.hydro:2494
+        // @loc regex.hydro:2568
             t0 = mem64[stack + frame.l19]
             if t0 == 60 then
-        // @loc regex.hydro:2495
+        // @loc regex.hydro:2569
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -15307,20 +15713,20 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2496
+        // @loc regex.hydro:2570
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s3 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-        // @loc regex.hydro:2497
+        // @loc regex.hydro:2571
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2498
+        // @loc regex.hydro:2572
             goto .ret
             end
-        // @loc regex.hydro:2500
+        // @loc regex.hydro:2574
             a0 := r_s3
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -15328,10 +15734,10 @@ _compile_alt:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l20] = t0
-        // @loc regex.hydro:2501
+        // @loc regex.hydro:2575
             t0 = mem64[stack + frame.l20]
             if t0 == 61 then
-        // @loc regex.hydro:2502
+        // @loc regex.hydro:2576
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -15340,543 +15746,43 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2503
-            t0 = 0
-            mem64[stack + frame.l17] = t0
-        // @loc regex.hydro:2504
-            t0 = 18
-            mem64[stack + frame.l18] = t0
-        // @loc regex.hydro:2505
-            t0 = 0
-            mem64[stack + frame.l10] = t0
-            else
-        // @loc regex.hydro:2506
-            t0 = mem64[stack + frame.l20]
-            if t0 == 33 then
-        // @loc regex.hydro:2507
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:2508
-            t0 = 0
-            mem64[stack + frame.l17] = t0
-        // @loc regex.hydro:2509
-            t0 = 19
-            mem64[stack + frame.l18] = t0
-        // @loc regex.hydro:2510
-            t0 = 0
-            mem64[stack + frame.l10] = t0
-            else
-        // @loc regex.hydro:2513
-            t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.l21] = t0
-        // @loc regex.hydro:2514
-            .L455:
-            t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s3 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L456
-            end
-            a0 := r_s3
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 == 62 then
-                goto .L456
-            end
-        // @loc regex.hydro:2515
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            goto .L455
-            .L456:
-        // @loc regex.hydro:2517
-            t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s3 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L458
-            end
-            t0 = mem32[r_s0 + 32]
-            t1 = mem64[stack + frame.l21]
-            if t0 ~= t1 then
-                goto .L457
-            end
-            .L458:
-        // @loc regex.hydro:2518
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2519
-            goto .ret
-            .L457:
-        // @loc regex.hydro:2521
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:2522
-            t0 = mem64[r_s0 + 8]
-            t0 += 72
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:2523
-            t0 = mem64[r_s0 + 8]
-            t0 = mem32[t0 + 72]
-            mem64[stack + frame.l22] = t0
-        // @loc regex.hydro:2524
-            t0 = mem64[stack + frame.l22]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 44]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L460
-            end
-            t0 = mem64[r_s0 + 8]
-            t0 = mem64[t0 + 48]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l22]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-                goto .L459
-            end
-            .L460:
-        // @loc regex.hydro:2525
-            t0 = mem64[r_s0]
-            a0 := t0
-            a1 := r_s3
-            a2 = mem64[stack + frame.l21]
-            t0 = mem32[r_s0 + 32]
-            t0 -= 1
-            t0:32 := t0:32
-            a3 := t0
-            invoke _parse_group_name
-            mem64[stack + frame.l23] = r0
-            mem64[stack + frame.l24] = r1
-        // @loc regex.hydro:2526
-            t0 = mem64[stack + frame.l24]
-            if t0 == 0 then
-                goto .L462
-            end
-            t0 = mem64[stack + frame.l23]
-            if t0 ~= 0 then
-                goto .L461
-            end
-            .L462:
-        // @loc regex.hydro:2527
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2528
-            goto .ret
-            .L461:
-        // @loc regex.hydro:2530
-            a0 := r_s0
-            a1 = mem64[stack + frame.l22]
-            a2 = mem64[stack + frame.l23]
-            invoke _register_group_name
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L463
-            end
-        // @loc regex.hydro:2531
-            goto .ret
-            .L463:
-            .L459:
-        // @loc regex.hydro:2534
-            t0 = mem32[r_s0 + 64]
-            if t0 ~= 0 then
-        // @loc regex.hydro:2535
-            a0 := r_s0
-            a1 = 11
-            invoke _emit_u8
-            t0 := r0
-            else
-        // @loc regex.hydro:2537
-            a0 := r_s0
-            a1 = 10
-            invoke _emit_u8
-            t0 := r0
-            end
-        // @loc regex.hydro:2539
-            a0 := r_s0
-            a1 = mem64[stack + frame.l22]
-            invoke _emit_u32
-            t0 := r0
-        // @loc regex.hydro:2540
-            a0 := r_s0
-            invoke _compile_disjunction
-        // @loc regex.hydro:2541
-            t0 = mem32[r_s0 + 36]
-            if t0 ~= 0 then
-        // @loc regex.hydro:2542
-            t0 = mem64[r_s0]
-            a0 := t0
-            t0 = mem64[stack + frame.l4]
-            a1 := t0
-            invoke core.raw_free
-        // @loc regex.hydro:2543
-            goto .ret
-            end
-        // @loc regex.hydro:2545
-            t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s3 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L465
-            end
-            a0 := r_s3
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 == 41 then
-                goto .L464
-            end
-            .L465:
-        // @loc regex.hydro:2546
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2547
-            t0 = mem64[r_s0]
-            a0 := t0
-            t0 = mem64[stack + frame.l4]
-            a1 := t0
-            invoke core.raw_free
-        // @loc regex.hydro:2548
-            goto .ret
-            .L464:
-        // @loc regex.hydro:2550
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:2551
-            t0 = mem32[r_s0 + 64]
-            if t0 ~= 0 then
-        // @loc regex.hydro:2552
-            a0 := r_s0
-            a1 = 10
-            invoke _emit_u8
-            t0 := r0
-            else
-        // @loc regex.hydro:2554
-            a0 := r_s0
-            a1 = 11
-            invoke _emit_u8
-            t0 := r0
-            end
-        // @loc regex.hydro:2556
-            a0 := r_s0
-            a1 = mem64[stack + frame.l22]
-            invoke _emit_u32
-            t0 := r0
-        // @loc regex.hydro:2557
-            t0 = 0
-            mem64[stack + frame.l17] = t0
-        // @loc regex.hydro:2558
-            t0 = 255
-            mem64[stack + frame.l18] = t0
-            end
-            end
-            else
-        // @loc regex.hydro:2560
-            t0 = mem64[stack + frame.l19]
-            if t0 == 105 then
-                goto .L467
-            end
-            t0 = mem64[stack + frame.l19]
-            if t0 == 109 then
-                goto .L467
-            end
-            t0 = mem64[stack + frame.l19]
-            if t0 == 115 then
-                goto .L467
-            end
-            t0 = mem64[stack + frame.l19]
-            if t0 ~= 45 then
-                goto .L466
-            end
-            .L467:
-        // @loc regex.hydro:2561
-            t0 = 0
-            mem64[stack + frame.l25] = t0
-        // @loc regex.hydro:2562
-            t0 = 0
-            mem64[stack + frame.l26] = t0
-        // @loc regex.hydro:2563
-            t0 = 0
-            mem64[stack + frame.l27] = t0
-        // @loc regex.hydro:2564
-            .L468:
-            t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s3 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L469
-            end
-        // @loc regex.hydro:2565
-            a0 := r_s3
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            mem64[stack + frame.l28] = t0
-        // @loc regex.hydro:2566
-            t0 = mem64[stack + frame.l28]
-            if t0 == 58 then
-        // @loc regex.hydro:2567
-            goto .L469
-            else
-        // @loc regex.hydro:2568
-            t0 = mem64[stack + frame.l28]
-            if t0 == 45 then
-        // @loc regex.hydro:2569
-            t0 = mem64[stack + frame.l27]
-            if t0 ~= 0 then
-        // @loc regex.hydro:2570
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2571
-            t0 = mem64[r_s0]
-            a0 := t0
-            t0 = mem64[stack + frame.l4]
-            a1 := t0
-            invoke core.raw_free
-        // @loc regex.hydro:2572
-            goto .ret
-            end
-        // @loc regex.hydro:2574
-            t0 = 1
-            mem64[stack + frame.l27] = t0
-        // @loc regex.hydro:2575
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            else
         // @loc regex.hydro:2577
             t0 = 0
-            mem64[stack + frame.l29] = t0
+            mem64[stack + frame.l17] = t0
         // @loc regex.hydro:2578
-            t0 = mem64[stack + frame.l28]
-            if t0 == 105 then
-            t0 = 2
-            mem64[stack + frame.l29] = t0
-            else
+            t0 = 18
+            mem64[stack + frame.l18] = t0
         // @loc regex.hydro:2579
-            t0 = mem64[stack + frame.l28]
-            if t0 == 109 then
-            t0 = 4
-            mem64[stack + frame.l29] = t0
+            t0 = 0
+            mem64[stack + frame.l10] = t0
             else
         // @loc regex.hydro:2580
-            t0 = mem64[stack + frame.l28]
-            if t0 == 115 then
-            t0 = 8
-            mem64[stack + frame.l29] = t0
-            else
+            t0 = mem64[stack + frame.l20]
+            if t0 == 33 then
+        // @loc regex.hydro:2581
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
         // @loc regex.hydro:2582
-            t0 = 1
-            mem32[r_s0 + 36] = t0
+            t0 = 0
+            mem64[stack + frame.l17] = t0
         // @loc regex.hydro:2583
-            t0 = mem64[r_s0]
-            a0 := t0
-            t0 = mem64[stack + frame.l4]
-            a1 := t0
-            invoke core.raw_free
+            t0 = 19
+            mem64[stack + frame.l18] = t0
         // @loc regex.hydro:2584
-            goto .ret
-            end
-            end
-            end
-        // @loc regex.hydro:2586
-            t0 = mem64[stack + frame.l27]
-            if t0 ~= 0 then
-        // @loc regex.hydro:2587
-            t0 = mem64[stack + frame.l26]
-            t1 = mem64[stack + frame.l25]
-            t0 |= t1
-            t1 = mem64[stack + frame.l29]
-            t0 &= t1
-            if t0 ~= 0 then
-        // @loc regex.hydro:2588
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2589
-            t0 = mem64[r_s0]
-            a0 := t0
-            t0 = mem64[stack + frame.l4]
-            a1 := t0
-            invoke core.raw_free
-        // @loc regex.hydro:2590
-            goto .ret
-            end
-        // @loc regex.hydro:2592
-            t0 = mem64[stack + frame.l26]
-            t1 = mem64[stack + frame.l29]
-            t0 |= t1
-            mem64[stack + frame.l26] = t0
+            t0 = 0
+            mem64[stack + frame.l10] = t0
             else
-        // @loc regex.hydro:2594
-            t0 = mem64[stack + frame.l25]
-            t1 = mem64[stack + frame.l29]
-            t0 &= t1
-            if t0 ~= 0 then
-        // @loc regex.hydro:2595
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2596
-            t0 = mem64[r_s0]
-            a0 := t0
-            t0 = mem64[stack + frame.l4]
-            a1 := t0
-            invoke core.raw_free
-        // @loc regex.hydro:2597
-            goto .ret
-            end
-        // @loc regex.hydro:2599
-            t0 = mem64[stack + frame.l25]
-            t1 = mem64[stack + frame.l29]
-            t0 |= t1
-            mem64[stack + frame.l25] = t0
-            end
-        // @loc regex.hydro:2601
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-            end
-            end
-            goto .L468
-            .L469:
-        // @loc regex.hydro:2604
+        // @loc regex.hydro:2587
             t0 = mem32[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s3 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >=u t1 then
-                goto .L471
-            end
-            a0 := r_s3
-            t0 = mem32[r_s0 + 32]
-            a1 := t0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            if t0 ~= 58 then
-                goto .L471
-            end
-            t0 = mem64[stack + frame.l25]
-            if t0 ~= 0 then
-                goto .L470
-            end
-            t0 = mem64[stack + frame.l26]
-            if t0 ~= 0 then
-                goto .L470
-            end
-            .L471:
-        // @loc regex.hydro:2605
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2606
-            t0 = mem64[r_s0]
-            a0 := t0
-            t0 = mem64[stack + frame.l4]
-            a1 := t0
-            invoke core.raw_free
-        // @loc regex.hydro:2607
-            goto .ret
-            .L470:
-        // @loc regex.hydro:2609
-            t0 := r_s0
-            t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[t0]
-            t0 += 1
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
-        // @loc regex.hydro:2610
-            t0 = mem32[r_s0 + 40]
-            mem64[stack + frame.l30] = t0
-        // @loc regex.hydro:2611
-            t0 = mem32[r_s0 + 40]
-            t1 = mem64[stack + frame.l25]
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l26]
-            t0 = ~t0
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 &= t1
-            mem32[r_s0 + 40] = t0
-        // @loc regex.hydro:2612
-            a0 := r_s0
-            invoke _compile_disjunction
-        // @loc regex.hydro:2613
-            t0 = mem64[stack + frame.l30]
-            mem32[r_s0 + 40] = t0
-        // @loc regex.hydro:2614
-            t0 = mem32[r_s0 + 36]
-            if t0 ~= 0 then
-        // @loc regex.hydro:2615
-            t0 = mem64[r_s0]
-            a0 := t0
-            t0 = mem64[stack + frame.l4]
-            a1 := t0
-            invoke core.raw_free
-        // @loc regex.hydro:2616
-            goto .ret
-            end
-        // @loc regex.hydro:2618
+            mem64[stack + frame.l21] = t0
+        // @loc regex.hydro:2588
+            .L472:
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s3 + 16]
@@ -15891,23 +15797,10 @@ _compile_alt:
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
-            if t0 == 41 then
-                goto .L472
+            if t0 == 62 then
+                goto .L473
             end
-            .L473:
-        // @loc regex.hydro:2619
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2620
-            t0 = mem64[r_s0]
-            a0 := t0
-            t0 = mem64[stack + frame.l4]
-            a1 := t0
-            invoke core.raw_free
-        // @loc regex.hydro:2621
-            goto .ret
-            .L472:
-        // @loc regex.hydro:2623
+        // @loc regex.hydro:2589
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -15916,100 +15809,156 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2624
-            t0 = 0
-            mem64[stack + frame.l17] = t0
-        // @loc regex.hydro:2625
-            t0 = 255
-            mem64[stack + frame.l18] = t0
-            goto .L474
-            .L466:
-        // @loc regex.hydro:2627
-            t0 = 1
-            mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2628
-            t0 = mem64[r_s0]
-            a0 := t0
-            t0 = mem64[stack + frame.l4]
-            a1 := t0
-            invoke core.raw_free
-        // @loc regex.hydro:2629
-            goto .ret
-            .L474:
-            end
-            end
-            end
-            end
-            .L454:
-        // @loc regex.hydro:2632
-            t0 = mem64[stack + frame.l18]
-            if t0 == 255 then
-            else
-        // @loc regex.hydro:2634
-            t0 = mem64[stack + frame.l18]
-            if t0 ~= 0 then
-        // @loc regex.hydro:2635
-            t0 = mem64[r_s0 + 8]
-            t0 = mem32[t0 + 56]
-            mem64[stack + frame.l31] = t0
-        // @loc regex.hydro:2636
-            a0 := r_s0
-            a1 = mem64[stack + frame.l18]
-            invoke _emit_u8
-            t0 := r0
-        // @loc regex.hydro:2637
-            a0 := r_s0
-            a1 = 0
-            invoke _emit_u32
-            t0 := r0
-        // @loc regex.hydro:2638
-            t0 = mem32[r_s0 + 64]
-            mem64[stack + frame.l32] = t0
-        // @loc regex.hydro:2639
-            t0 = mem64[stack + frame.l18]
-            if t0 == 18 then
-                goto .L476
-            end
-            t0 = mem64[stack + frame.l18]
-            if t0 ~= 19 then
-                goto .L475
-            end
-            .L476:
-        // @loc regex.hydro:2640
-            t0 = 1
-            mem32[r_s0 + 64] = t0
-            goto .L477
-            .L475:
-        // @loc regex.hydro:2642
-            t0 = 0
-            mem32[r_s0 + 64] = t0
-            .L477:
-        // @loc regex.hydro:2644
-            a0 := r_s0
-            invoke _compile_disjunction
-        // @loc regex.hydro:2645
-            t0 = mem64[stack + frame.l32]
-            mem32[r_s0 + 64] = t0
-        // @loc regex.hydro:2646
-            t0 = mem32[r_s0 + 36]
-            if t0 ~= 0 then
-        // @loc regex.hydro:2647
-            t0 = mem64[r_s0]
-            a0 := t0
-            t0 = mem64[stack + frame.l4]
-            a1 := t0
-            invoke core.raw_free
-        // @loc regex.hydro:2648
-            goto .ret
-            end
-        // @loc regex.hydro:2650
+            goto .L472
+            .L473:
+        // @loc regex.hydro:2591
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s3 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
+                goto .L475
+            end
+            t0 = mem32[r_s0 + 32]
+            t1 = mem64[stack + frame.l21]
+            if t0 ~= t1 then
+                goto .L474
+            end
+            .L475:
+        // @loc regex.hydro:2592
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:2593
+            goto .ret
+            .L474:
+        // @loc regex.hydro:2595
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:2596
+            t0 = mem64[r_s0 + 8]
+            t0 += 72
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:2597
+            t0 = mem64[r_s0 + 8]
+            t0 = mem32[t0 + 72]
+            mem64[stack + frame.l22] = t0
+        // @loc regex.hydro:2598
+            t0 = mem64[stack + frame.l22]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s0 + 44]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L477
+            end
+            t0 = mem64[r_s0 + 8]
+            t0 = mem64[t0 + 48]
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l22]
+            t0 <<= 3
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t0 = mem64[t0]
+            if t0 ~= 0 then
+                goto .L476
+            end
+            .L477:
+        // @loc regex.hydro:2599
+            t0 = mem64[r_s0]
+            a0 := t0
+            a1 := r_s3
+            a2 = mem64[stack + frame.l21]
+            t0 = mem32[r_s0 + 32]
+            t0 -= 1
+            t0:32 := t0:32
+            a3 := t0
+            invoke _parse_group_name
+            mem64[stack + frame.l23] = r0
+            mem64[stack + frame.l24] = r1
+        // @loc regex.hydro:2600
+            t0 = mem64[stack + frame.l24]
+            if t0 == 0 then
                 goto .L479
+            end
+            t0 = mem64[stack + frame.l23]
+            if t0 ~= 0 then
+                goto .L478
+            end
+            .L479:
+        // @loc regex.hydro:2601
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:2602
+            goto .ret
+            .L478:
+        // @loc regex.hydro:2604
+            a0 := r_s0
+            a1 = mem64[stack + frame.l22]
+            a2 = mem64[stack + frame.l23]
+            invoke _register_group_name
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L480
+            end
+        // @loc regex.hydro:2605
+            goto .ret
+            .L480:
+            .L476:
+        // @loc regex.hydro:2608
+            t0 = mem32[r_s0 + 64]
+            if t0 ~= 0 then
+        // @loc regex.hydro:2609
+            a0 := r_s0
+            a1 = 11
+            invoke _emit_u8
+            t0 := r0
+            else
+        // @loc regex.hydro:2611
+            a0 := r_s0
+            a1 = 10
+            invoke _emit_u8
+            t0 := r0
+            end
+        // @loc regex.hydro:2613
+            a0 := r_s0
+            a1 = mem64[stack + frame.l22]
+            invoke _emit_u32
+            t0 := r0
+        // @loc regex.hydro:2614
+            a0 := r_s0
+            invoke _compile_disjunction
+        // @loc regex.hydro:2615
+            t0 = mem32[r_s0 + 36]
+            if t0 ~= 0 then
+        // @loc regex.hydro:2616
+            t0 = mem64[r_s0]
+            a0 := t0
+            t0 = mem64[stack + frame.l4]
+            a1 := t0
+            invoke core.raw_free
+        // @loc regex.hydro:2617
+            goto .ret
+            end
+        // @loc regex.hydro:2619
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s3 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L482
             end
             a0 := r_s3
             t0 = mem32[r_s0 + 32]
@@ -16018,22 +15967,22 @@ _compile_alt:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 41 then
-                goto .L478
+                goto .L481
             end
-            .L479:
-        // @loc regex.hydro:2651
+            .L482:
+        // @loc regex.hydro:2620
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2652
+        // @loc regex.hydro:2621
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[stack + frame.l4]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:2653
+        // @loc regex.hydro:2622
             goto .ret
-            .L478:
-        // @loc regex.hydro:2655
+            .L481:
+        // @loc regex.hydro:2624
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -16042,12 +15991,469 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc regex.hydro:2625
+            t0 = mem32[r_s0 + 64]
+            if t0 ~= 0 then
+        // @loc regex.hydro:2626
+            a0 := r_s0
+            a1 = 10
+            invoke _emit_u8
+            t0 := r0
+            else
+        // @loc regex.hydro:2628
+            a0 := r_s0
+            a1 = 11
+            invoke _emit_u8
+            t0 := r0
+            end
+        // @loc regex.hydro:2630
+            a0 := r_s0
+            a1 = mem64[stack + frame.l22]
+            invoke _emit_u32
+            t0 := r0
+        // @loc regex.hydro:2631
+            t0 = 0
+            mem64[stack + frame.l17] = t0
+        // @loc regex.hydro:2632
+            t0 = 255
+            mem64[stack + frame.l18] = t0
+            end
+            end
+            else
+        // @loc regex.hydro:2634
+            t0 = mem64[stack + frame.l19]
+            if t0 == 105 then
+                goto .L484
+            end
+            t0 = mem64[stack + frame.l19]
+            if t0 == 109 then
+                goto .L484
+            end
+            t0 = mem64[stack + frame.l19]
+            if t0 == 115 then
+                goto .L484
+            end
+            t0 = mem64[stack + frame.l19]
+            if t0 ~= 45 then
+                goto .L483
+            end
+            .L484:
+        // @loc regex.hydro:2635
+            t0 = 0
+            mem64[stack + frame.l25] = t0
+        // @loc regex.hydro:2636
+            t0 = 0
+            mem64[stack + frame.l26] = t0
+        // @loc regex.hydro:2637
+            t0 = 0
+            mem64[stack + frame.l27] = t0
+        // @loc regex.hydro:2638
+            .L485:
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s3 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L486
+            end
+        // @loc regex.hydro:2639
+            a0 := r_s3
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            mem64[stack + frame.l28] = t0
+        // @loc regex.hydro:2640
+            t0 = mem64[stack + frame.l28]
+            if t0 == 58 then
+        // @loc regex.hydro:2641
+            goto .L486
+            else
+        // @loc regex.hydro:2642
+            t0 = mem64[stack + frame.l28]
+            if t0 == 45 then
+        // @loc regex.hydro:2643
+            t0 = mem64[stack + frame.l27]
+            if t0 ~= 0 then
+        // @loc regex.hydro:2644
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:2645
+            t0 = mem64[r_s0]
+            a0 := t0
+            t0 = mem64[stack + frame.l4]
+            a1 := t0
+            invoke core.raw_free
+        // @loc regex.hydro:2646
+            goto .ret
+            end
+        // @loc regex.hydro:2648
+            t0 = 1
+            mem64[stack + frame.l27] = t0
+        // @loc regex.hydro:2649
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            else
+        // @loc regex.hydro:2651
+            t0 = 0
+            mem64[stack + frame.l29] = t0
+        // @loc regex.hydro:2652
+            t0 = mem64[stack + frame.l28]
+            if t0 == 105 then
+            t0 = 2
+            mem64[stack + frame.l29] = t0
+            else
+        // @loc regex.hydro:2653
+            t0 = mem64[stack + frame.l28]
+            if t0 == 109 then
+            t0 = 4
+            mem64[stack + frame.l29] = t0
+            else
+        // @loc regex.hydro:2654
+            t0 = mem64[stack + frame.l28]
+            if t0 == 115 then
+            t0 = 8
+            mem64[stack + frame.l29] = t0
+            else
         // @loc regex.hydro:2656
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:2657
+            t0 = mem64[r_s0]
+            a0 := t0
+            t0 = mem64[stack + frame.l4]
+            a1 := t0
+            invoke core.raw_free
+        // @loc regex.hydro:2658
+            goto .ret
+            end
+            end
+            end
+        // @loc regex.hydro:2660
+            t0 = mem64[stack + frame.l27]
+            if t0 ~= 0 then
+        // @loc regex.hydro:2661
+            t0 = mem64[stack + frame.l26]
+            t1 = mem64[stack + frame.l25]
+            t0 |= t1
+            t1 = mem64[stack + frame.l29]
+            t0 &= t1
+            if t0 ~= 0 then
+        // @loc regex.hydro:2662
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:2663
+            t0 = mem64[r_s0]
+            a0 := t0
+            t0 = mem64[stack + frame.l4]
+            a1 := t0
+            invoke core.raw_free
+        // @loc regex.hydro:2664
+            goto .ret
+            end
+        // @loc regex.hydro:2666
+            t0 = mem64[stack + frame.l26]
+            t1 = mem64[stack + frame.l29]
+            t0 |= t1
+            mem64[stack + frame.l26] = t0
+            else
+        // @loc regex.hydro:2668
+            t0 = mem64[stack + frame.l25]
+            t1 = mem64[stack + frame.l29]
+            t0 &= t1
+            if t0 ~= 0 then
+        // @loc regex.hydro:2669
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:2670
+            t0 = mem64[r_s0]
+            a0 := t0
+            t0 = mem64[stack + frame.l4]
+            a1 := t0
+            invoke core.raw_free
+        // @loc regex.hydro:2671
+            goto .ret
+            end
+        // @loc regex.hydro:2673
+            t0 = mem64[stack + frame.l25]
+            t1 = mem64[stack + frame.l29]
+            t0 |= t1
+            mem64[stack + frame.l25] = t0
+            end
+        // @loc regex.hydro:2675
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+            end
+            end
+            goto .L485
+            .L486:
+        // @loc regex.hydro:2678
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s3 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L488
+            end
+            a0 := r_s3
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 ~= 58 then
+                goto .L488
+            end
+            t0 = mem64[stack + frame.l25]
+            if t0 ~= 0 then
+                goto .L487
+            end
+            t0 = mem64[stack + frame.l26]
+            if t0 ~= 0 then
+                goto .L487
+            end
+            .L488:
+        // @loc regex.hydro:2679
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:2680
+            t0 = mem64[r_s0]
+            a0 := t0
+            t0 = mem64[stack + frame.l4]
+            a1 := t0
+            invoke core.raw_free
+        // @loc regex.hydro:2681
+            goto .ret
+            .L487:
+        // @loc regex.hydro:2683
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:2684
+            t0 = mem32[r_s0 + 40]
+            mem64[stack + frame.l30] = t0
+        // @loc regex.hydro:2685
+            t0 = mem32[r_s0 + 40]
+            t1 = mem64[stack + frame.l25]
+            t0 |= t1
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.l26]
+            t0 = ~t0
+            t0:32 := t0:32
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 &= t1
+            mem32[r_s0 + 40] = t0
+        // @loc regex.hydro:2686
+            a0 := r_s0
+            invoke _compile_disjunction
+        // @loc regex.hydro:2687
+            t0 = mem64[stack + frame.l30]
+            mem32[r_s0 + 40] = t0
+        // @loc regex.hydro:2688
+            t0 = mem32[r_s0 + 36]
+            if t0 ~= 0 then
+        // @loc regex.hydro:2689
+            t0 = mem64[r_s0]
+            a0 := t0
+            t0 = mem64[stack + frame.l4]
+            a1 := t0
+            invoke core.raw_free
+        // @loc regex.hydro:2690
+            goto .ret
+            end
+        // @loc regex.hydro:2692
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s3 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L490
+            end
+            a0 := r_s3
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 == 41 then
+                goto .L489
+            end
+            .L490:
+        // @loc regex.hydro:2693
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:2694
+            t0 = mem64[r_s0]
+            a0 := t0
+            t0 = mem64[stack + frame.l4]
+            a1 := t0
+            invoke core.raw_free
+        // @loc regex.hydro:2695
+            goto .ret
+            .L489:
+        // @loc regex.hydro:2697
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:2698
+            t0 = 0
+            mem64[stack + frame.l17] = t0
+        // @loc regex.hydro:2699
+            t0 = 255
+            mem64[stack + frame.l18] = t0
+            goto .L491
+            .L483:
+        // @loc regex.hydro:2701
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:2702
+            t0 = mem64[r_s0]
+            a0 := t0
+            t0 = mem64[stack + frame.l4]
+            a1 := t0
+            invoke core.raw_free
+        // @loc regex.hydro:2703
+            goto .ret
+            .L491:
+            end
+            end
+            end
+            end
+            .L471:
+        // @loc regex.hydro:2706
+            t0 = mem64[stack + frame.l18]
+            if t0 == 255 then
+            else
+        // @loc regex.hydro:2708
+            t0 = mem64[stack + frame.l18]
+            if t0 ~= 0 then
+        // @loc regex.hydro:2709
+            t0 = mem64[r_s0 + 8]
+            t0 = mem32[t0 + 56]
+            mem64[stack + frame.l31] = t0
+        // @loc regex.hydro:2710
+            a0 := r_s0
+            a1 = mem64[stack + frame.l18]
+            invoke _emit_u8
+            t0 := r0
+        // @loc regex.hydro:2711
+            a0 := r_s0
+            a1 = 0
+            invoke _emit_u32
+            t0 := r0
+        // @loc regex.hydro:2712
+            t0 = mem32[r_s0 + 64]
+            mem64[stack + frame.l32] = t0
+        // @loc regex.hydro:2713
+            t0 = mem64[stack + frame.l18]
+            if t0 == 18 then
+                goto .L493
+            end
+            t0 = mem64[stack + frame.l18]
+            if t0 ~= 19 then
+                goto .L492
+            end
+            .L493:
+        // @loc regex.hydro:2714
+            t0 = 1
+            mem32[r_s0 + 64] = t0
+            goto .L494
+            .L492:
+        // @loc regex.hydro:2716
+            t0 = 0
+            mem32[r_s0 + 64] = t0
+            .L494:
+        // @loc regex.hydro:2718
+            a0 := r_s0
+            invoke _compile_disjunction
+        // @loc regex.hydro:2719
+            t0 = mem64[stack + frame.l32]
+            mem32[r_s0 + 64] = t0
+        // @loc regex.hydro:2720
+            t0 = mem32[r_s0 + 36]
+            if t0 ~= 0 then
+        // @loc regex.hydro:2721
+            t0 = mem64[r_s0]
+            a0 := t0
+            t0 = mem64[stack + frame.l4]
+            a1 := t0
+            invoke core.raw_free
+        // @loc regex.hydro:2722
+            goto .ret
+            end
+        // @loc regex.hydro:2724
+            t0 = mem32[r_s0 + 32]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s3 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >=u t1 then
+                goto .L496
+            end
+            a0 := r_s3
+            t0 = mem32[r_s0 + 32]
+            a1 := t0
+            invoke core.str_code_unit
+            t0 := r0
+            t0 = zext16(t0)
+            if t0 == 41 then
+                goto .L495
+            end
+            .L496:
+        // @loc regex.hydro:2725
+            t0 = 1
+            mem32[r_s0 + 36] = t0
+        // @loc regex.hydro:2726
+            t0 = mem64[r_s0]
+            a0 := t0
+            t0 = mem64[stack + frame.l4]
+            a1 := t0
+            invoke core.raw_free
+        // @loc regex.hydro:2727
+            goto .ret
+            .L495:
+        // @loc regex.hydro:2729
+            t0 := r_s0
+            t0 += 32
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[t0]
+            t0 += 1
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.e0]
+            mem32[t1] = t0
+        // @loc regex.hydro:2730
             a0 := r_s0
             a1 = 0
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2657
+        // @loc regex.hydro:2731
             t0 = mem64[r_s0 + 8]
             a0 := t0
             t0 = mem64[stack + frame.l31]
@@ -16067,10 +16473,10 @@ _compile_alt:
             a2 := t0
             invoke _patch_u32
             else
-        // @loc regex.hydro:2658
+        // @loc regex.hydro:2732
             t0 = mem64[stack + frame.l17]
             if t0 ~= 0 then
-        // @loc regex.hydro:2659
+        // @loc regex.hydro:2733
             t0 = mem64[r_s0 + 8]
             t0 += 72
             mem64[stack + frame.e0] = t0
@@ -16079,53 +16485,53 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2660
+        // @loc regex.hydro:2734
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 72]
             mem64[stack + frame.l33] = t0
-        // @loc regex.hydro:2661
+        // @loc regex.hydro:2735
             t0 = mem32[r_s0 + 64]
             if t0 ~= 0 then
-        // @loc regex.hydro:2662
+        // @loc regex.hydro:2736
             a0 := r_s0
             a1 = 11
             invoke _emit_u8
             t0 := r0
             else
-        // @loc regex.hydro:2664
+        // @loc regex.hydro:2738
             a0 := r_s0
             a1 = 10
             invoke _emit_u8
             t0 := r0
             end
-        // @loc regex.hydro:2666
+        // @loc regex.hydro:2740
             a0 := r_s0
             a1 = mem64[stack + frame.l33]
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2667
+        // @loc regex.hydro:2741
             a0 := r_s0
             invoke _compile_disjunction
-        // @loc regex.hydro:2668
+        // @loc regex.hydro:2742
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2669
+        // @loc regex.hydro:2743
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[stack + frame.l4]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:2670
+        // @loc regex.hydro:2744
             goto .ret
             end
-        // @loc regex.hydro:2672
+        // @loc regex.hydro:2746
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s3 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L481
+                goto .L498
             end
             a0 := r_s3
             t0 = mem32[r_s0 + 32]
@@ -16134,22 +16540,22 @@ _compile_alt:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 41 then
-                goto .L480
+                goto .L497
             end
-            .L481:
-        // @loc regex.hydro:2673
+            .L498:
+        // @loc regex.hydro:2747
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2674
+        // @loc regex.hydro:2748
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[stack + frame.l4]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:2675
+        // @loc regex.hydro:2749
             goto .ret
-            .L480:
-        // @loc regex.hydro:2677
+            .L497:
+        // @loc regex.hydro:2751
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -16158,44 +16564,44 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2678
+        // @loc regex.hydro:2752
             t0 = mem32[r_s0 + 64]
             if t0 ~= 0 then
-        // @loc regex.hydro:2679
+        // @loc regex.hydro:2753
             a0 := r_s0
             a1 = 10
             invoke _emit_u8
             t0 := r0
             else
-        // @loc regex.hydro:2681
+        // @loc regex.hydro:2755
             a0 := r_s0
             a1 = 11
             invoke _emit_u8
             t0 := r0
             end
-        // @loc regex.hydro:2683
+        // @loc regex.hydro:2757
             a0 := r_s0
             a1 = mem64[stack + frame.l33]
             invoke _emit_u32
             t0 := r0
             else
-        // @loc regex.hydro:2685
+        // @loc regex.hydro:2759
             a0 := r_s0
             invoke _compile_disjunction
-        // @loc regex.hydro:2686
+        // @loc regex.hydro:2760
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2687
+        // @loc regex.hydro:2761
             goto .ret
             end
-        // @loc regex.hydro:2689
+        // @loc regex.hydro:2763
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s3 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L483
+                goto .L500
             end
             a0 := r_s3
             t0 = mem32[r_s0 + 32]
@@ -16204,16 +16610,16 @@ _compile_alt:
             t0 := r0
             t0 = zext16(t0)
             if t0 == 41 then
-                goto .L482
+                goto .L499
             end
-            .L483:
-        // @loc regex.hydro:2690
+            .L500:
+        // @loc regex.hydro:2764
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2691
+        // @loc regex.hydro:2765
             goto .ret
-            .L482:
-        // @loc regex.hydro:2693
+            .L499:
+        // @loc regex.hydro:2767
             t0 := r_s0
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -16226,36 +16632,36 @@ _compile_alt:
             end
             end
             else
-        // @loc regex.hydro:2695
+        // @loc regex.hydro:2769
             t0 = mem64[stack + frame.l7]
             if t0 == 42 then
-                goto .L485
+                goto .L502
             end
             t0 = mem64[stack + frame.l7]
             if t0 == 43 then
-                goto .L485
+                goto .L502
             end
             t0 = mem64[stack + frame.l7]
             if t0 ~= 63 then
-                goto .L484
+                goto .L501
             end
-            .L485:
-        // @loc regex.hydro:2697
+            .L502:
+        // @loc regex.hydro:2771
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2698
+        // @loc regex.hydro:2772
             goto .ret
-            goto .L486
-            .L484:
-        // @loc regex.hydro:2699
+            goto .L503
+            .L501:
+        // @loc regex.hydro:2773
             t0 = mem64[stack + frame.l7]
             if t0 == 123 then
-        // @loc regex.hydro:2701
+        // @loc regex.hydro:2775
             a0 := r_s0
             invoke _peek_is_quantifier
             t0 := r0
             if t0 ~= 0 then
-                goto .L488
+                goto .L505
             end
             t0 = mem32[r_s0 + 40]
             mem64[stack + frame.e0] = t0
@@ -16266,36 +16672,36 @@ _compile_alt:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 == 0 then
-                goto .L487
+                goto .L504
             end
-            .L488:
-        // @loc regex.hydro:2702
+            .L505:
+        // @loc regex.hydro:2776
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2703
+        // @loc regex.hydro:2777
             goto .ret
-            .L487:
-        // @loc regex.hydro:2705
+            .L504:
+        // @loc regex.hydro:2779
             a0 := r_s0
             invoke _next_pat_cp
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l34] = t0
-        // @loc regex.hydro:2706
+        // @loc regex.hydro:2780
             a0 := r_s0
             a1 = mem64[stack + frame.l34]
             invoke _emit_char_match
             else
-        // @loc regex.hydro:2707
+        // @loc regex.hydro:2781
             t0 = mem64[stack + frame.l7]
             if t0 == 93 then
-                goto .L490
+                goto .L507
             end
             t0 = mem64[stack + frame.l7]
             if t0 ~= 125 then
-                goto .L489
+                goto .L506
             end
-            .L490:
+            .L507:
             t0 = mem32[r_s0 + 40]
             mem64[stack + frame.e0] = t0
             t0 = 16
@@ -16305,41 +16711,41 @@ _compile_alt:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 == 0 then
-                goto .L489
+                goto .L506
             end
-        // @loc regex.hydro:2709
+        // @loc regex.hydro:2783
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2710
+        // @loc regex.hydro:2784
             goto .ret
-            goto .L491
-            .L489:
-        // @loc regex.hydro:2712
+            goto .L508
+            .L506:
+        // @loc regex.hydro:2786
             a0 := r_s0
             invoke _next_pat_cp
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l35] = t0
-        // @loc regex.hydro:2713
+        // @loc regex.hydro:2787
             a0 := r_s0
             a1 = mem64[stack + frame.l35]
             invoke _emit_char_match
-            .L491:
+            .L508:
             end
-            .L486:
-            end
-            end
+            .L503:
             end
             end
             end
             end
-        // @loc regex.hydro:2716
+            end
+            end
+        // @loc regex.hydro:2790
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2717
+        // @loc regex.hydro:2791
             goto .ret
             end
-        // @loc regex.hydro:2721
+        // @loc regex.hydro:2795
             t0 = mem32[r_s0 + 40]
             mem64[stack + frame.e0] = t0
             t0 = 16
@@ -16355,15 +16761,15 @@ _compile_alt:
                 t0 = 0
             end
             mem64[stack + frame.l36] = t0
-        // @loc regex.hydro:2722
+        // @loc regex.hydro:2796
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-                goto .L492
+                goto .L509
             end
-        // @loc regex.hydro:2723
+        // @loc regex.hydro:2797
             t0 = mem64[stack + frame.l36]
             if t0 == 0 then
-                goto .L493
+                goto .L510
             end
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
@@ -16371,9 +16777,9 @@ _compile_alt:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L493
+                goto .L510
             end
-        // @loc regex.hydro:2724
+        // @loc regex.hydro:2798
             a0 := r_s3
             t0 = mem32[r_s0 + 32]
             a1 := t0
@@ -16381,43 +16787,43 @@ _compile_alt:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l37] = t0
-        // @loc regex.hydro:2725
+        // @loc regex.hydro:2799
             t0 = mem64[stack + frame.l37]
             if t0 == 42 then
-                goto .L495
+                goto .L512
             end
             t0 = mem64[stack + frame.l37]
             if t0 == 43 then
-                goto .L495
+                goto .L512
             end
             t0 = mem64[stack + frame.l37]
             if t0 == 63 then
-                goto .L495
+                goto .L512
             end
             t0 = mem64[stack + frame.l37]
             if t0 ~= 123 then
-                goto .L494
+                goto .L511
             end
-            .L495:
-        // @loc regex.hydro:2726
+            .L512:
+        // @loc regex.hydro:2800
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2727
+        // @loc regex.hydro:2801
             goto .ret
-            .L494:
-            .L493:
-            goto .L496
-            .L492:
-        // @loc regex.hydro:2731
+            .L511:
+            .L510:
+            goto .L513
+            .L509:
+        // @loc regex.hydro:2805
             t0 = 0
             mem64[stack + frame.l38] = t0
-        // @loc regex.hydro:2732
+        // @loc regex.hydro:2806
             t0 = 0
             mem64[stack + frame.l39] = t0
-        // @loc regex.hydro:2733
+        // @loc regex.hydro:2807
             t0 = 0
             mem64[stack + frame.l40] = t0
-        // @loc regex.hydro:2734
+        // @loc regex.hydro:2808
             a0 := r_s0
             addr_stack @t0, frame.l38
             a1 := t0
@@ -16428,77 +16834,77 @@ _compile_alt:
             invoke _parse_quantifier
             t0 := r0
             if t0 ~= 0 then
-        // @loc regex.hydro:2735
+        // @loc regex.hydro:2809
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2736
+        // @loc regex.hydro:2810
             goto .ret
             end
-        // @loc regex.hydro:2739
+        // @loc regex.hydro:2813
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s3 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L497
+                goto .L514
             end
             a0 := r_s0
             invoke _peek_is_quantifier
             t0 := r0
             if t0 == 0 then
-                goto .L497
+                goto .L514
             end
-        // @loc regex.hydro:2740
+        // @loc regex.hydro:2814
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2741
+        // @loc regex.hydro:2815
             goto .ret
-            .L497:
-        // @loc regex.hydro:2743
+            .L514:
+        // @loc regex.hydro:2817
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l41] = t0
-        // @loc regex.hydro:2744
+        // @loc regex.hydro:2818
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 72]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l42] = t0
-        // @loc regex.hydro:2745
+        // @loc regex.hydro:2819
             t0 = mem64[stack + frame.l41]
             t1 = mem64[stack + frame.l8]
             t0 -= t1
             t0:32 := t0:32
             mem64[stack + frame.l43] = t0
-        // @loc regex.hydro:2747
+        // @loc regex.hydro:2821
             t0 = mem64[stack + frame.l38]
             movi @t1, 2147483646
             if t0 >u t1 then
-        // @loc regex.hydro:2748
+        // @loc regex.hydro:2822
             t0 = mem64[r_s0 + 8]
             t0 += 56
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2749
+        // @loc regex.hydro:2823
             t0 = mem64[stack + frame.l43]
             if t0 >u 0 then
-        // @loc regex.hydro:2750
+        // @loc regex.hydro:2824
             a0 := r_s0
             a1 = 33
             invoke _emit_u8
             t0 := r0
             end
-        // @loc regex.hydro:2752
-            goto .L441
+        // @loc regex.hydro:2826
+            goto .L458
             end
-        // @loc regex.hydro:2754
+        // @loc regex.hydro:2828
             t0 = mem64[stack + frame.l38]
             t0:32 := t0:32
             mem64[stack + frame.l44] = t0
-        // @loc regex.hydro:2755
+        // @loc regex.hydro:2829
             t0 = mem64[stack + frame.l39]
             movi @t1, 18446744073709551615
             if t0 == t1 then
@@ -16507,68 +16913,68 @@ _compile_alt:
                 t0 = 0
             end
             mem64[stack + frame.l45] = t0
-        // @loc regex.hydro:2756
+        // @loc regex.hydro:2830
             t0 = 0
             mem64[stack + frame.l46] = t0
-        // @loc regex.hydro:2757
+        // @loc regex.hydro:2831
             t0 = mem64[stack + frame.l45]
             if t0 ~= 0 then
-                goto .L498
+                goto .L515
             end
             t0 = mem64[stack + frame.l39]
             t1 = mem64[stack + frame.l38]
             if t0 <=u t1 then
-                goto .L498
+                goto .L515
             end
-        // @loc regex.hydro:2758
+        // @loc regex.hydro:2832
             t0 = mem64[stack + frame.l39]
             t1 = mem64[stack + frame.l38]
             t0 -= t1
             mem64[stack + frame.l46] = t0
-            .L498:
-        // @loc regex.hydro:2760
+            .L515:
+        // @loc regex.hydro:2834
             t0 = mem64[stack + frame.l44]
             t1 = mem64[stack + frame.l46]
             t0 += t1
             mem64[stack + frame.l47] = t0
-        // @loc regex.hydro:2761
+        // @loc regex.hydro:2835
             t0 = mem64[stack + frame.l47]
             movi @t1, 100000
             if t0 >u t1 then
-        // @loc regex.hydro:2762
+        // @loc regex.hydro:2836
             t0 = mem64[stack + frame.l44]
             movi @t1, 100000
             if t0 >u t1 then
-        // @loc regex.hydro:2763
+        // @loc regex.hydro:2837
             t0 = mem64[r_s0 + 8]
             t0 += 56
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2764
+        // @loc regex.hydro:2838
             t0 = mem64[stack + frame.l43]
             if t0 >u 0 then
-        // @loc regex.hydro:2765
+        // @loc regex.hydro:2839
             a0 := r_s0
             a1 = 33
             invoke _emit_u8
             t0 := r0
             end
-        // @loc regex.hydro:2767
-            goto .L441
+        // @loc regex.hydro:2841
+            goto .L458
             end
-        // @loc regex.hydro:2770
+        // @loc regex.hydro:2844
             t0 = 1
             mem64[stack + frame.l45] = t0
-        // @loc regex.hydro:2771
+        // @loc regex.hydro:2845
             t0 = 0
             mem64[stack + frame.l46] = t0
-        // @loc regex.hydro:2772
+        // @loc regex.hydro:2846
             t0 = mem64[stack + frame.l44]
             mem64[stack + frame.l47] = t0
             end
-        // @loc regex.hydro:2774
+        // @loc regex.hydro:2848
             t0 = mem64[stack + frame.l47]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l43]
@@ -16577,11 +16983,11 @@ _compile_alt:
             t0 = mem64[stack + frame.e0]
             t0 *= t1
             mem64[stack + frame.l48] = t0
-        // @loc regex.hydro:2775
+        // @loc regex.hydro:2849
             t0 = mem64[stack + frame.l48]
             movi @t1, 1048576
             if t0 >u t1 then
-                goto .L500
+                goto .L517
             end
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
@@ -16589,16 +16995,16 @@ _compile_alt:
             t0 += t1
             movi @t1, 4194304
             if t0 <=u t1 then
-                goto .L499
+                goto .L516
             end
-            .L500:
-        // @loc regex.hydro:2776
+            .L517:
+        // @loc regex.hydro:2850
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2777
+        // @loc regex.hydro:2851
             goto .ret
-            .L499:
-        // @loc regex.hydro:2779
+            .L516:
+        // @loc regex.hydro:2853
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[stack + frame.l43]
@@ -16606,16 +17012,16 @@ _compile_alt:
             invoke core.raw_alloc
             t0 := r0
             r_s4 := t0
-        // @loc regex.hydro:2780
+        // @loc regex.hydro:2854
             t0 := r_s4
             if t0 == 0 then
-        // @loc regex.hydro:2781
+        // @loc regex.hydro:2855
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2782
+        // @loc regex.hydro:2856
             goto .ret
             end
-        // @loc regex.hydro:2784
+        // @loc regex.hydro:2858
             a0 := r_s4
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 32]
@@ -16629,84 +17035,84 @@ _compile_alt:
             a2 := t0
             invoke mem.copy
             t0 := r0
-        // @loc regex.hydro:2786
+        // @loc regex.hydro:2860
             t0 = mem64[r_s0 + 8]
             t0 += 56
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2789
+        // @loc regex.hydro:2863
             t0 = 0
             mem64[stack + frame.l50] = t0
-        // @loc regex.hydro:2790
-            .L501:
+        // @loc regex.hydro:2864
+            .L518:
             t0 = mem64[stack + frame.l50]
             t1 = mem64[stack + frame.l44]
             if t0 >=u t1 then
-                goto .L502
+                goto .L519
             end
-        // @loc regex.hydro:2791
+        // @loc regex.hydro:2865
             t0 = mem64[stack + frame.l50]
             if t0 <=u 0 then
-                goto .L503
+                goto .L520
             end
             t0 = mem64[stack + frame.l42]
             t1 = mem64[stack + frame.l9]
             if t0 <=u t1 then
-                goto .L503
+                goto .L520
             end
-        // @loc regex.hydro:2792
+        // @loc regex.hydro:2866
             a0 := r_s0
             a1 = 22
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2793
+        // @loc regex.hydro:2867
             a0 := r_s0
             a1 = mem64[stack + frame.l9]
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2794
+        // @loc regex.hydro:2868
             a0 := r_s0
             a1 = mem64[stack + frame.l42]
             invoke _emit_u32
             t0 := r0
-            .L503:
-        // @loc regex.hydro:2796
+            .L520:
+        // @loc regex.hydro:2870
             t0 = 0
             r_s1 := t0
             t0 = mem64[stack + frame.l43]
             mem64[stack + frame.e0] = t0
-            .L504:
+            .L521:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L506
+                goto .L523
             end
-        // @loc regex.hydro:2797
+        // @loc regex.hydro:2871
             a0 := r_s0
             t0 = mem8[r_s4 + r_s1]
             a1 := t0
             invoke _emit_u8
             t0 := r0
-            .L505:
+            .L522:
             r_s1 += 1
-            goto .L504
-            .L506:
-        // @loc regex.hydro:2799
+            goto .L521
+            .L523:
+        // @loc regex.hydro:2873
             t0 = mem64[stack + frame.l50]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l50] = t0
-            goto .L501
-            .L502:
-        // @loc regex.hydro:2802
+            goto .L518
+            .L519:
+        // @loc regex.hydro:2876
             t0 = mem64[stack + frame.l45]
             if t0 ~= 0 then
-        // @loc regex.hydro:2804
+        // @loc regex.hydro:2878
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 76]
             mem64[stack + frame.l52] = t0
-        // @loc regex.hydro:2805
+        // @loc regex.hydro:2879
             t0 = mem64[r_s0 + 8]
             t0 += 76
             mem64[stack + frame.e0] = t0
@@ -16715,113 +17121,113 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2806
+        // @loc regex.hydro:2880
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l53] = t0
-        // @loc regex.hydro:2807
+        // @loc regex.hydro:2881
             t0 = mem64[stack + frame.l40]
             if t0 ~= 0 then
-        // @loc regex.hydro:2808
+        // @loc regex.hydro:2882
             a0 := r_s0
             a1 = 14
             invoke _emit_u8
             t0 := r0
             else
-        // @loc regex.hydro:2810
+        // @loc regex.hydro:2884
             a0 := r_s0
             a1 = 13
             invoke _emit_u8
             t0 := r0
             end
-        // @loc regex.hydro:2812
+        // @loc regex.hydro:2886
             a0 := r_s0
             a1 = 0
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2813
+        // @loc regex.hydro:2887
             a0 := r_s0
             a1 = 21
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2814
+        // @loc regex.hydro:2888
             a0 := r_s0
             a1 = mem64[stack + frame.l52]
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2815
+        // @loc regex.hydro:2889
             t0 = mem64[stack + frame.l42]
             t1 = mem64[stack + frame.l9]
             if t0 >u t1 then
-        // @loc regex.hydro:2816
+        // @loc regex.hydro:2890
             a0 := r_s0
             a1 = 22
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2817
+        // @loc regex.hydro:2891
             a0 := r_s0
             a1 = mem64[stack + frame.l9]
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2818
+        // @loc regex.hydro:2892
             a0 := r_s0
             a1 = mem64[stack + frame.l42]
             invoke _emit_u32
             t0 := r0
             end
-        // @loc regex.hydro:2820
+        // @loc regex.hydro:2894
             t0 = 0
             mem64[stack + frame.l54] = t0
             t0 = mem64[stack + frame.l43]
             mem64[stack + frame.e0] = t0
-            .L507:
+            .L524:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l54]
             if t0 >=u t1 then
-                goto .L509
+                goto .L526
             end
-        // @loc regex.hydro:2821
+        // @loc regex.hydro:2895
             a0 := r_s0
             t0 = mem64[stack + frame.l54]
             t0 = mem8[r_s4 + t0]
             a1 := t0
             invoke _emit_u8
             t0 := r0
-            .L508:
+            .L525:
             t0 = mem64[stack + frame.l54]
             t0 += 1
             mem64[stack + frame.l54] = t0
-            goto .L507
-            .L509:
-        // @loc regex.hydro:2823
+            goto .L524
+            .L526:
+        // @loc regex.hydro:2897
             a0 := r_s0
             a1 = 20
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2824
+        // @loc regex.hydro:2898
             a0 := r_s0
             a1 = mem64[stack + frame.l52]
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2825
+        // @loc regex.hydro:2899
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l55] = t0
-        // @loc regex.hydro:2826
+        // @loc regex.hydro:2900
             a0 := r_s0
             a1 = 12
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2827
+        // @loc regex.hydro:2901
             a0 := r_s0
             a1 = 0
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2828
+        // @loc regex.hydro:2902
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l56] = t0
-        // @loc regex.hydro:2830
+        // @loc regex.hydro:2904
             t0 = mem64[r_s0 + 8]
             a0 := t0
             t0 = mem64[stack + frame.l53]
@@ -16839,7 +17245,7 @@ _compile_alt:
             t0:32 := t0:32
             a2 := t0
             invoke _patch_u32
-        // @loc regex.hydro:2831
+        // @loc regex.hydro:2905
             t0 = mem64[stack + frame.l53]
             t0 = sext32(t0)
             mem64[stack + frame.e0] = t0
@@ -16852,7 +17258,7 @@ _compile_alt:
             t0 -= t1
             t0 = sext32(t0)
             mem64[stack + frame.l57] = t0
-        // @loc regex.hydro:2832
+        // @loc regex.hydro:2906
             t0 = mem64[r_s0 + 8]
             a0 := t0
             t0 = mem64[stack + frame.l55]
@@ -16864,14 +17270,14 @@ _compile_alt:
             a2 := t0
             invoke _patch_u32
             else
-        // @loc regex.hydro:2833
+        // @loc regex.hydro:2907
             t0 = mem64[stack + frame.l46]
             if t0 >u 0 then
-        // @loc regex.hydro:2835
+        // @loc regex.hydro:2909
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 76]
             mem64[stack + frame.l58] = t0
-        // @loc regex.hydro:2836
+        // @loc regex.hydro:2910
             t0 = mem64[r_s0 + 8]
             t0 += 76
             mem64[stack + frame.e0] = t0
@@ -16880,109 +17286,109 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2837
+        // @loc regex.hydro:2911
             t0 = mem64[stack + frame.l46]
             t0:32 := t0:32
             mem64[stack + frame.l59] = t0
-        // @loc regex.hydro:2838
+        // @loc regex.hydro:2912
             t0 = 0
             mem64[stack + frame.l60] = t0
-        // @loc regex.hydro:2839
-            .L510:
+        // @loc regex.hydro:2913
+            .L527:
             t0 = mem64[stack + frame.l60]
             t1 = mem64[stack + frame.l59]
             if t0 >=u t1 then
-                goto .L511
+                goto .L528
             end
-        // @loc regex.hydro:2840
+        // @loc regex.hydro:2914
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l61] = t0
-        // @loc regex.hydro:2841
+        // @loc regex.hydro:2915
             t0 = mem64[stack + frame.l40]
             if t0 ~= 0 then
-        // @loc regex.hydro:2842
+        // @loc regex.hydro:2916
             a0 := r_s0
             a1 = 14
             invoke _emit_u8
             t0 := r0
             else
-        // @loc regex.hydro:2844
+        // @loc regex.hydro:2918
             a0 := r_s0
             a1 = 13
             invoke _emit_u8
             t0 := r0
             end
-        // @loc regex.hydro:2846
+        // @loc regex.hydro:2920
             a0 := r_s0
             a1 = 0
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2847
+        // @loc regex.hydro:2921
             a0 := r_s0
             a1 = 21
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2848
+        // @loc regex.hydro:2922
             a0 := r_s0
             a1 = mem64[stack + frame.l58]
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2849
+        // @loc regex.hydro:2923
             t0 = mem64[stack + frame.l42]
             t1 = mem64[stack + frame.l9]
             if t0 >u t1 then
-        // @loc regex.hydro:2850
+        // @loc regex.hydro:2924
             a0 := r_s0
             a1 = 22
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2851
+        // @loc regex.hydro:2925
             a0 := r_s0
             a1 = mem64[stack + frame.l9]
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2852
+        // @loc regex.hydro:2926
             a0 := r_s0
             a1 = mem64[stack + frame.l42]
             invoke _emit_u32
             t0 := r0
             end
-        // @loc regex.hydro:2854
+        // @loc regex.hydro:2928
             t0 = 0
             r_s2 := t0
             t0 = mem64[stack + frame.l43]
             mem64[stack + frame.e0] = t0
-            .L512:
+            .L529:
             t1 = mem64[stack + frame.e0]
             if r_s2 >=u t1 then
-                goto .L514
+                goto .L531
             end
-        // @loc regex.hydro:2855
+        // @loc regex.hydro:2929
             a0 := r_s0
             t0 = mem8[r_s4 + r_s2]
             a1 := t0
             invoke _emit_u8
             t0 := r0
-            .L513:
+            .L530:
             r_s2 += 1
-            goto .L512
-            .L514:
-        // @loc regex.hydro:2857
+            goto .L529
+            .L531:
+        // @loc regex.hydro:2931
             a0 := r_s0
             a1 = 20
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:2858
+        // @loc regex.hydro:2932
             a0 := r_s0
             a1 = mem64[stack + frame.l58]
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:2859
+        // @loc regex.hydro:2933
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l63] = t0
-        // @loc regex.hydro:2860
+        // @loc regex.hydro:2934
             t0 = mem64[r_s0 + 8]
             a0 := t0
             t0 = mem64[stack + frame.l61]
@@ -17000,37 +17406,37 @@ _compile_alt:
             t0:32 := t0:32
             a2 := t0
             invoke _patch_u32
-        // @loc regex.hydro:2861
+        // @loc regex.hydro:2935
             t0 = mem64[stack + frame.l60]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l60] = t0
-            goto .L510
-            .L511:
+            goto .L527
+            .L528:
             end
             end
-        // @loc regex.hydro:2864
+        // @loc regex.hydro:2938
             t0 = mem64[r_s0]
             a0 := t0
             a1 := r_s4
             invoke core.raw_free
             else
-        // @loc regex.hydro:2866
+        // @loc regex.hydro:2940
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-        // @loc regex.hydro:2867
+        // @loc regex.hydro:2941
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[stack + frame.l4]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:2868
+        // @loc regex.hydro:2942
             goto .ret
             end
-        // @loc regex.hydro:2870
+        // @loc regex.hydro:2944
             t0 = mem64[stack + frame.l36]
             if t0 == 0 then
-                goto .L515
+                goto .L532
             end
             t0 = mem32[r_s0 + 32]
             mem64[stack + frame.e0] = t0
@@ -17038,7 +17444,7 @@ _compile_alt:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L515
+                goto .L532
             end
             a0 := r_s3
             t0 = mem32[r_s0 + 32]
@@ -17047,37 +17453,37 @@ _compile_alt:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 123 then
-                goto .L515
+                goto .L532
             end
-        // @loc regex.hydro:2871
+        // @loc regex.hydro:2945
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2872
+        // @loc regex.hydro:2946
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[stack + frame.l4]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:2873
+        // @loc regex.hydro:2947
             goto .ret
-            .L515:
+            .L532:
             end
-            .L496:
-        // @loc regex.hydro:2877
+            .L513:
+        // @loc regex.hydro:2951
             t0 = mem64[stack + frame.l2]
             if t0 ~= 0 then
-        // @loc regex.hydro:2878
+        // @loc regex.hydro:2952
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             mem64[stack + frame.l64] = t0
-        // @loc regex.hydro:2879
+        // @loc regex.hydro:2953
             t0 = mem64[stack + frame.l5]
             t1 = mem64[stack + frame.l6]
             if t0 >=u t1 then
-        // @loc regex.hydro:2880
+        // @loc regex.hydro:2954
             t0 = 16
             mem64[stack + frame.l65] = t0
-        // @loc regex.hydro:2881
+        // @loc regex.hydro:2955
             t0 = mem64[stack + frame.l6]
             if t0 >u 0 then
             t0 = mem64[stack + frame.l6]
@@ -17085,7 +17491,7 @@ _compile_alt:
             t0:32 := t0:32
             mem64[stack + frame.l65] = t0
             end
-        // @loc regex.hydro:2882
+        // @loc regex.hydro:2956
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[stack + frame.l4]
@@ -17099,29 +17505,29 @@ _compile_alt:
             invoke core.raw_realloc
             t0 := r0
             mem64[stack + frame.l66] = t0
-        // @loc regex.hydro:2883
+        // @loc regex.hydro:2957
             t0 = mem64[stack + frame.l66]
             if t0 == 0 then
-        // @loc regex.hydro:2884
+        // @loc regex.hydro:2958
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2885
+        // @loc regex.hydro:2959
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[stack + frame.l4]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:2886
+        // @loc regex.hydro:2960
             goto .ret
             end
-        // @loc regex.hydro:2888
+        // @loc regex.hydro:2962
             t0 = mem64[stack + frame.l66]
             mem64[stack + frame.l4] = t0
-        // @loc regex.hydro:2889
+        // @loc regex.hydro:2963
             t0 = mem64[stack + frame.l65]
             mem64[stack + frame.l6] = t0
             end
-        // @loc regex.hydro:2891
+        // @loc regex.hydro:2965
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l5]
@@ -17134,7 +17540,7 @@ _compile_alt:
             t0 = mem64[stack + frame.l8]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2892
+        // @loc regex.hydro:2966
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l5]
@@ -17152,38 +17558,38 @@ _compile_alt:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:2893
+        // @loc regex.hydro:2967
             t0 = mem64[stack + frame.l5]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
             end
-            goto .L441
-            .L442:
-        // @loc regex.hydro:2896
+            goto .L458
+            .L459:
+        // @loc regex.hydro:2970
             t0 = mem64[stack + frame.l2]
             if t0 == 0 then
-                goto .L516
+                goto .L533
             end
             t0 = mem64[stack + frame.l5]
             if t0 <=u 1 then
-                goto .L516
+                goto .L533
             end
             t0 = mem32[r_s0 + 36]
             if t0 ~= 0 then
-                goto .L516
+                goto .L533
             end
-        // @loc regex.hydro:2897
+        // @loc regex.hydro:2971
             t0 = mem64[r_s0 + 8]
             t0 = mem32[t0 + 56]
             t1 = mem64[stack + frame.l3]
             t0 -= t1
             t0:32 := t0:32
             mem64[stack + frame.l67] = t0
-        // @loc regex.hydro:2898
+        // @loc regex.hydro:2972
             t0 = mem64[stack + frame.l67]
             if t0 >u 0 then
-        // @loc regex.hydro:2899
+        // @loc regex.hydro:2973
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[stack + frame.l67]
@@ -17191,22 +17597,22 @@ _compile_alt:
             invoke core.raw_alloc
             t0 := r0
             mem64[stack + frame.l68] = t0
-        // @loc regex.hydro:2900
+        // @loc regex.hydro:2974
             t0 = mem64[stack + frame.l68]
             if t0 == 0 then
-        // @loc regex.hydro:2901
+        // @loc regex.hydro:2975
             t0 = 1
             mem32[r_s0 + 36] = t0
-        // @loc regex.hydro:2902
+        // @loc regex.hydro:2976
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[stack + frame.l4]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:2903
+        // @loc regex.hydro:2977
             goto .ret
             end
-        // @loc regex.hydro:2905
+        // @loc regex.hydro:2979
             a0 = mem64[stack + frame.l68]
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 32]
@@ -17220,20 +17626,20 @@ _compile_alt:
             a2 := t0
             invoke mem.copy
             t0 := r0
-        // @loc regex.hydro:2906
+        // @loc regex.hydro:2980
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.l69] = t0
-        // @loc regex.hydro:2907
+        // @loc regex.hydro:2981
             t0 = mem64[stack + frame.l5]
             t0 -= 1
             mem64[stack + frame.l70] = t0
-        // @loc regex.hydro:2908
-            .L517:
+        // @loc regex.hydro:2982
+            .L534:
             t0 = mem64[stack + frame.l70]
             if t0 <s 0 then
-                goto .L518
+                goto .L535
             end
-        // @loc regex.hydro:2909
+        // @loc regex.hydro:2983
             t0 = mem64[stack + frame.l70]
             t0 <<= 1
             t1 = mem64[stack + frame.l4]
@@ -17242,17 +17648,17 @@ _compile_alt:
             t0 -= t1
             t0:32 := t0:32
             mem64[stack + frame.l71] = t0
-        // @loc regex.hydro:2910
+        // @loc regex.hydro:2984
             t0 = mem64[stack + frame.l70]
             t0 <<= 1
             t0 += 1
             t1 = mem64[stack + frame.l4]
             t0 = mem32[t1 + t0 * 4]
             mem64[stack + frame.l72] = t0
-        // @loc regex.hydro:2911
+        // @loc regex.hydro:2985
             t0 = mem64[stack + frame.l72]
             if t0 >u 0 then
-        // @loc regex.hydro:2912
+        // @loc regex.hydro:2986
             t0 = mem64[r_s0 + 8]
             t0 = mem64[t0 + 32]
             mem64[stack + frame.e0] = t0
@@ -17272,27 +17678,27 @@ _compile_alt:
             a2 := t0
             invoke mem.copy
             t0 := r0
-        // @loc regex.hydro:2913
+        // @loc regex.hydro:2987
             t0 = mem64[stack + frame.l69]
             t1 = mem64[stack + frame.l72]
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l69] = t0
             end
-        // @loc regex.hydro:2915
+        // @loc regex.hydro:2989
             t0 = mem64[stack + frame.l70]
             t0 -= 1
             mem64[stack + frame.l70] = t0
-            goto .L517
-            .L518:
-        // @loc regex.hydro:2917
+            goto .L534
+            .L535:
+        // @loc regex.hydro:2991
             t0 = mem64[r_s0]
             a0 := t0
             a1 = mem64[stack + frame.l68]
             invoke core.raw_free
             end
-            .L516:
-        // @loc regex.hydro:2920
+            .L533:
+        // @loc regex.hydro:2994
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[stack + frame.l4]
@@ -17303,12 +17709,12 @@ _compile_alt:
         ret
     end
 
-// @hydro-local regex_parse_flags flags_str *core.JsString regex.hydro 2923 1 4 0 8 7
-// @hydro-local regex_parse_flags flg u32 regex.hydro 2924 1 2 0 4 6
-// @hydro-local regex_parse_flags i u64 regex.hydro 2925 1 3 0 8 4
-// @hydro-local regex_parse_flags c u16 regex.hydro 2926 1 1 0 2 6
-// @hydro-local regex_parse_flags bit u32 regex.hydro 2927 1 0 0 4 6
-// @loc regex.hydro:2923
+// @hydro-local regex_parse_flags flags_str *core.JsString regex.hydro 2997 1 4 0 8 7
+// @hydro-local regex_parse_flags flg u32 regex.hydro 2998 1 2 0 4 6
+// @hydro-local regex_parse_flags i u64 regex.hydro 2999 1 3 0 8 4
+// @hydro-local regex_parse_flags c u16 regex.hydro 3000 1 1 0 2 6
+// @hydro-local regex_parse_flags bit u32 regex.hydro 3001 1 0 0 4 6
+// @loc regex.hydro:2997
 align 4
 regex_parse_flags:
     do
@@ -17318,19 +17724,19 @@ regex_parse_flags:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64), align 16
             r_s4 := a0
-        // @loc regex.hydro:2924
+        // @loc regex.hydro:2998
             r_s2 = 0
-        // @loc regex.hydro:2925
+        // @loc regex.hydro:2999
             t0 = 0
             r_s3 := t0
             t0 = mem32[r_s4 + 16]
             mem64[stack + frame.e0] = t0
-            .L519:
+            .L536:
             t1 = mem64[stack + frame.e0]
             if r_s3 >=u t1 then
-                goto .L521
+                goto .L538
             end
-        // @loc regex.hydro:2926
+        // @loc regex.hydro:3000
             a0 := r_s4
             t0 := r_s3
             t0:32 := t0:32
@@ -17339,41 +17745,41 @@ regex_parse_flags:
             t0 := r0
             t0 = zext16(t0)
             r_s1 := t0
-        // @loc regex.hydro:2927
+        // @loc regex.hydro:3001
             r_s0 = 0
-        // @loc regex.hydro:2928
+        // @loc regex.hydro:3002
             if r_s1 == 103 then
             r_s0 = 1
             else
-        // @loc regex.hydro:2929
+        // @loc regex.hydro:3003
             if r_s1 == 105 then
             r_s0 = 2
             else
-        // @loc regex.hydro:2930
+        // @loc regex.hydro:3004
             if r_s1 == 109 then
             r_s0 = 4
             else
-        // @loc regex.hydro:2931
+        // @loc regex.hydro:3005
             if r_s1 == 115 then
             r_s0 = 8
             else
-        // @loc regex.hydro:2932
+        // @loc regex.hydro:3006
             if r_s1 == 117 then
             r_s0 = 16
             else
-        // @loc regex.hydro:2933
+        // @loc regex.hydro:3007
             if r_s1 == 121 then
             r_s0 = 32
             else
-        // @loc regex.hydro:2934
+        // @loc regex.hydro:3008
             if r_s1 == 100 then
             r_s0 = 64
             else
-        // @loc regex.hydro:2935
+        // @loc regex.hydro:3009
             if r_s1 == 118 then
             r_s0 = 128
             else
-        // @loc regex.hydro:2937
+        // @loc regex.hydro:3011
             t0 = 0
             mem64[stack + frame.e1] = t0
             t0 = 0
@@ -17388,11 +17794,11 @@ regex_parse_flags:
             end
             end
             end
-        // @loc regex.hydro:2939
+        // @loc regex.hydro:3013
             t0 := r_s2
             t0 &= r_s0
             if t0 ~= 0 then
-        // @loc regex.hydro:2940
+        // @loc regex.hydro:3014
             t0 = 0
             mem64[stack + frame.e1] = t0
             t0 = 0
@@ -17400,34 +17806,34 @@ regex_parse_flags:
             r0 = mem64[stack + frame.e1]
             goto .ret
             end
-        // @loc regex.hydro:2942
+        // @loc regex.hydro:3016
             r_s2 |= r_s0
-            .L520:
+            .L537:
             r_s3 += 1
-            goto .L519
-            .L521:
-        // @loc regex.hydro:2944
+            goto .L536
+            .L538:
+        // @loc regex.hydro:3018
             t0 := r_s2
             t1 = 16
             t0 &= t1
             if t0 == 0 then
-                goto .L522
+                goto .L539
             end
             t0 := r_s2
             t1 = 128
             t0 &= t1
             if t0 == 0 then
-                goto .L522
+                goto .L539
             end
-        // @loc regex.hydro:2945
+        // @loc regex.hydro:3019
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L522:
-        // @loc regex.hydro:2947
+            .L539:
+        // @loc regex.hydro:3021
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -17438,25 +17844,25 @@ regex_parse_flags:
         ret
     end
 
-// @hydro-local _is_std_regex_eligible pat *core.JsString regex.hydro 2953 1 1 0 8 7
-// @hydro-local _is_std_regex_eligible flags u32 regex.hydro 2953 0 0 0 4 3
-// @hydro-local _is_std_regex_eligible num_groups u32 regex.hydro 2953 0 0 8 4 3
-// @hydro-local _is_std_regex_eligible num_loops u32 regex.hydro 2953 0 0 16 4 3
-// @hydro-local _is_std_regex_eligible _ u32 regex.hydro 2954 0 0 24 4 2
-// @hydro-local _is_std_regex_eligible i u32 regex.hydro 2961 1 0 0 4 6
-// @hydro-local _is_std_regex_eligible n u32 regex.hydro 2962 0 0 32 4 2
-// @hydro-local _is_std_regex_eligible in_cls bool regex.hydro 2963 0 0 40 1 2
-// @hydro-local _is_std_regex_eligible has_alt bool regex.hydro 2964 0 0 48 1 2
-// @hydro-local _is_std_regex_eligible has_brace_range bool regex.hydro 2965 0 0 56 1 2
-// @hydro-local _is_std_regex_eligible c u8 regex.hydro 2967 0 0 64 1 2
-// @hydro-local _is_std_regex_eligible nx u8 regex.hydro 2970 0 0 72 1 2
-// @hydro-local _is_std_regex_eligible nx u8 regex.hydro 3000 0 0 80 1 2
-// @hydro-local _is_std_regex_eligible n3 u8 regex.hydro 3004 0 0 88 1 2
-// @hydro-local _is_std_regex_eligible k u32 regex.hydro 3011 1 2 0 4 6
-// @hydro-local _is_std_regex_eligible dcnt u32 regex.hydro 3012 1 4 0 4 6
-// @hydro-local _is_std_regex_eligible kb u8 regex.hydro 3014 0 0 96 1 2
-// @hydro-local _is_std_regex_eligible k u32 regex.hydro 3038 1 3 0 4 6
-// @loc regex.hydro:2953
+// @hydro-local _is_std_regex_eligible pat *core.JsString regex.hydro 3027 1 1 0 8 7
+// @hydro-local _is_std_regex_eligible flags u32 regex.hydro 3027 0 0 0 4 3
+// @hydro-local _is_std_regex_eligible num_groups u32 regex.hydro 3027 0 0 8 4 3
+// @hydro-local _is_std_regex_eligible num_loops u32 regex.hydro 3027 0 0 16 4 3
+// @hydro-local _is_std_regex_eligible _ u32 regex.hydro 3028 0 0 24 4 2
+// @hydro-local _is_std_regex_eligible i u32 regex.hydro 3035 1 0 0 4 6
+// @hydro-local _is_std_regex_eligible n u32 regex.hydro 3036 0 0 32 4 2
+// @hydro-local _is_std_regex_eligible in_cls bool regex.hydro 3037 0 0 40 1 2
+// @hydro-local _is_std_regex_eligible has_alt bool regex.hydro 3038 0 0 48 1 2
+// @hydro-local _is_std_regex_eligible has_brace_range bool regex.hydro 3039 0 0 56 1 2
+// @hydro-local _is_std_regex_eligible c u8 regex.hydro 3041 0 0 64 1 2
+// @hydro-local _is_std_regex_eligible nx u8 regex.hydro 3044 0 0 72 1 2
+// @hydro-local _is_std_regex_eligible nx u8 regex.hydro 3072 0 0 80 1 2
+// @hydro-local _is_std_regex_eligible n3 u8 regex.hydro 3076 0 0 88 1 2
+// @hydro-local _is_std_regex_eligible k u32 regex.hydro 3083 1 2 0 4 6
+// @hydro-local _is_std_regex_eligible dcnt u32 regex.hydro 3084 1 4 0 4 6
+// @hydro-local _is_std_regex_eligible kb u8 regex.hydro 3086 0 0 96 1 2
+// @hydro-local _is_std_regex_eligible k u32 regex.hydro 3110 1 3 0 4 6
+// @loc regex.hydro:3027
 align 4
 _is_std_regex_eligible:
     do
@@ -17475,21 +17881,21 @@ _is_std_regex_eligible:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:2954
+        // @loc regex.hydro:3028
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.l4] = t0
-        // @loc regex.hydro:2955
+        // @loc regex.hydro:3029
             t0 := r_s1
             t0 = mem16[t0 + 10]
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2956
+        // @loc regex.hydro:3030
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:2958
+        // @loc regex.hydro:3032
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.e0] = t0
             t0 = 16
@@ -17499,32 +17905,32 @@ _is_std_regex_eligible:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
-        // @loc regex.hydro:2959
+        // @loc regex.hydro:3033
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:2961
+        // @loc regex.hydro:3035
             r_s0 = 0
-        // @loc regex.hydro:2962
+        // @loc regex.hydro:3036
             t0 = mem32[r_s1 + 16]
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:2963
+        // @loc regex.hydro:3037
             t0 = 0
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:2964
+        // @loc regex.hydro:3038
             t0 = 0
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:2965
+        // @loc regex.hydro:3039
             t0 = 0
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:2966
-            .L523:
+        // @loc regex.hydro:3040
+            .L540:
             t0 = mem64[stack + frame.l6]
             if r_s0 >=u t0 then
-                goto .L524
+                goto .L541
             end
-        // @loc regex.hydro:2967
+        // @loc regex.hydro:3041
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -17532,10 +17938,10 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             mem64[stack + frame.l10] = t0
-        // @loc regex.hydro:2968
+        // @loc regex.hydro:3042
             t0 = mem64[stack + frame.l10]
             if t0 == 92 then
-        // @loc regex.hydro:2969
+        // @loc regex.hydro:3043
             t0 := r_s0
             t0 += 1
             t0:32 := t0:32
@@ -17545,7 +17951,7 @@ _is_std_regex_eligible:
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:2970
+        // @loc regex.hydro:3044
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -17555,63 +17961,63 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:2972
-            t0 = mem64[stack + frame.l7]
-            if t0 ~= 0 then
-                goto .L525
-            end
-        // @loc regex.hydro:2973
+        // @loc regex.hydro:3046
             t0 = mem64[stack + frame.l11]
-            if t0 <u 49 then
-                goto .L526
+            if t0 <u 48 then
+                goto .L542
             end
             t0 = mem64[stack + frame.l11]
             if t0 >u 57 then
-                goto .L526
+                goto .L542
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L526:
-        // @loc regex.hydro:2974
+            .L542:
+        // @loc regex.hydro:3047
+            t0 = mem64[stack + frame.l7]
+            if t0 ~= 0 then
+                goto .L543
+            end
             t0 = mem64[stack + frame.l11]
-            if t0 == 107 then
+            if t0 ~= 107 then
+                goto .L543
+            end
             t0 = 0
             r0 := t0
             goto .ret
-            end
-            .L525:
-        // @loc regex.hydro:2976
+            .L543:
+        // @loc regex.hydro:3048
             t0 = mem64[stack + frame.l11]
             if t0 == 99 then
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:2977
+        // @loc regex.hydro:3049
             t0 = mem64[stack + frame.l11]
             if t0 == 112 then
-                goto .L528
+                goto .L545
             end
             t0 = mem64[stack + frame.l11]
             if t0 ~= 80 then
-                goto .L527
+                goto .L544
             end
-            .L528:
+            .L545:
             t0 = 0
             r0 := t0
             goto .ret
-            .L527:
-        // @loc regex.hydro:2978
+            .L544:
+        // @loc regex.hydro:3050
             t0 = mem64[stack + frame.l11]
             if t0 == 117 then
-        // @loc regex.hydro:2979
+        // @loc regex.hydro:3051
             t0 := r_s0
             t0 += 5
             t0:32 := t0:32
             t1 = mem64[stack + frame.l6]
             if t0 >=u t1 then
-                goto .L530
+                goto .L547
             end
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
@@ -17622,7 +18028,7 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             if t0 ~= 48 then
-                goto .L530
+                goto .L547
             end
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
@@ -17633,46 +18039,46 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             if t0 == 48 then
-                goto .L529
+                goto .L546
             end
-            .L530:
-        // @loc regex.hydro:2980
+            .L547:
+        // @loc regex.hydro:3052
             t0 = 0
             r0 := t0
             goto .ret
-            .L529:
+            .L546:
             end
-        // @loc regex.hydro:2983
+        // @loc regex.hydro:3055
             r_s0 += 2
             r_s0:32 := r_s0:32
-        // @loc regex.hydro:2984
-            goto .L523
+        // @loc regex.hydro:3056
+            goto .L540
             end
-        // @loc regex.hydro:2986
+        // @loc regex.hydro:3058
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
-        // @loc regex.hydro:2987
+        // @loc regex.hydro:3059
             t0 = mem64[stack + frame.l10]
             if t0 == 93 then
             t0 = 0
             mem64[stack + frame.l7] = t0
             end
-        // @loc regex.hydro:2988
+        // @loc regex.hydro:3060
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc regex.hydro:2989
-            goto .L523
+        // @loc regex.hydro:3061
+            goto .L540
             end
-        // @loc regex.hydro:2991
+        // @loc regex.hydro:3063
             t0 = mem64[stack + frame.l10]
             if t0 == 91 then
-        // @loc regex.hydro:2993
+        // @loc regex.hydro:3065
             t0 := r_s0
             t0 += 1
             t0:32 := t0:32
             t1 = mem64[stack + frame.l6]
             if t0 >=u t1 then
-                goto .L531
+                goto .L548
             end
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
@@ -17683,19 +18089,19 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             if t0 ~= 93 then
-                goto .L531
+                goto .L548
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L531:
-        // @loc regex.hydro:2994
+            .L548:
+        // @loc regex.hydro:3066
             t0 := r_s0
             t0 += 2
             t0:32 := t0:32
             t1 = mem64[stack + frame.l6]
             if t0 >=u t1 then
-                goto .L532
+                goto .L549
             end
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
@@ -17706,7 +18112,7 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             if t0 ~= 94 then
-                goto .L532
+                goto .L549
             end
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
@@ -17717,32 +18123,32 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             if t0 ~= 93 then
-                goto .L532
+                goto .L549
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L532:
-        // @loc regex.hydro:2995
+            .L549:
+        // @loc regex.hydro:3067
             t0 = 1
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:2996
+        // @loc regex.hydro:3068
             r_s0 += 1
             r_s0:32 := r_s0:32
-        // @loc regex.hydro:2997
-            goto .L523
+        // @loc regex.hydro:3069
+            goto .L540
             end
-        // @loc regex.hydro:2999
+        // @loc regex.hydro:3071
             t0 = mem64[stack + frame.l10]
             if t0 ~= 40 then
-                goto .L533
+                goto .L550
             end
             t0 := r_s0
             t0 += 2
             t0:32 := t0:32
             t1 = mem64[stack + frame.l6]
             if t0 >=u t1 then
-                goto .L533
+                goto .L550
             end
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
@@ -17753,9 +18159,9 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             if t0 ~= 63 then
-                goto .L533
+                goto .L550
             end
-        // @loc regex.hydro:3000
+        // @loc regex.hydro:3072
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -17765,32 +18171,32 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             mem64[stack + frame.l12] = t0
-        // @loc regex.hydro:3002
+        // @loc regex.hydro:3074
             t0 = mem64[stack + frame.l12]
             if t0 == 58 then
-                goto .L534
+                goto .L551
             end
             t0 = mem64[stack + frame.l12]
             if t0 == 60 then
-                goto .L534
+                goto .L551
             end
             t0 = 0
             r0 := t0
             goto .ret
-            .L534:
-        // @loc regex.hydro:3003
+            .L551:
+        // @loc regex.hydro:3075
             t0 = mem64[stack + frame.l12]
             if t0 ~= 60 then
-                goto .L535
+                goto .L552
             end
             t0 := r_s0
             t0 += 3
             t0:32 := t0:32
             t1 = mem64[stack + frame.l6]
             if t0 >=u t1 then
-                goto .L535
+                goto .L552
             end
-        // @loc regex.hydro:3004
+        // @loc regex.hydro:3076
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -17800,42 +18206,42 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             mem64[stack + frame.l13] = t0
-        // @loc regex.hydro:3005
+        // @loc regex.hydro:3077
             t0 = mem64[stack + frame.l13]
             if t0 == 61 then
-                goto .L537
+                goto .L554
             end
             t0 = mem64[stack + frame.l13]
             if t0 ~= 33 then
-                goto .L536
+                goto .L553
             end
-            .L537:
+            .L554:
             t0 = 0
             r0 := t0
             goto .ret
-            .L536:
-            .L535:
-        // @loc regex.hydro:3007
+            .L553:
+            .L552:
+        // @loc regex.hydro:3079
             r_s0 += 2
             r_s0:32 := r_s0:32
-        // @loc regex.hydro:3008
-            goto .L523
-            .L533:
-        // @loc regex.hydro:3010
+        // @loc regex.hydro:3080
+            goto .L540
+            .L550:
+        // @loc regex.hydro:3082
             t0 = mem64[stack + frame.l10]
             if t0 == 123 then
-        // @loc regex.hydro:3011
+        // @loc regex.hydro:3083
             t0 := r_s0
             t0 += 1
             t0:32 := t0:32
             r_s2 := t0
-        // @loc regex.hydro:3012
+        // @loc regex.hydro:3084
             r_s4 = 0
-        // @loc regex.hydro:3013
-            .L538:
+        // @loc regex.hydro:3085
+            .L555:
             t0 = mem64[stack + frame.l6]
             if r_s2 >=u t0 then
-                goto .L539
+                goto .L556
             end
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
@@ -17844,9 +18250,9 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             if t0 == 125 then
-                goto .L539
+                goto .L556
             end
-        // @loc regex.hydro:3014
+        // @loc regex.hydro:3086
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -17854,75 +18260,75 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             mem64[stack + frame.l16] = t0
-        // @loc regex.hydro:3015
+        // @loc regex.hydro:3087
             t0 = mem64[stack + frame.l16]
             if t0 <u 48 then
-                goto .L540
+                goto .L557
             end
             t0 = mem64[stack + frame.l16]
             if t0 >u 57 then
-                goto .L540
+                goto .L557
             end
-        // @loc regex.hydro:3016
+        // @loc regex.hydro:3088
             r_s4 += 1
             r_s4:32 := r_s4:32
-        // @loc regex.hydro:3017
+        // @loc regex.hydro:3089
             if r_s4 >u 3 then
-        // @loc regex.hydro:3018
+        // @loc regex.hydro:3090
             t0 = 0
             r0 := t0
             goto .ret
             end
-            goto .L541
-            .L540:
-        // @loc regex.hydro:3020
+            goto .L558
+            .L557:
+        // @loc regex.hydro:3092
             t0 = mem64[stack + frame.l16]
             if t0 == 44 then
-        // @loc regex.hydro:3021
+        // @loc regex.hydro:3093
             r_s4 = 0
             end
-            .L541:
-        // @loc regex.hydro:3023
+            .L558:
+        // @loc regex.hydro:3095
             r_s2 += 1
             r_s2:32 := r_s2:32
-            goto .L538
-            .L539:
+            goto .L555
+            .L556:
             end
-        // @loc regex.hydro:3026
+        // @loc regex.hydro:3098
             t0 = mem64[stack + frame.l2]
             if t0 >u 0 then
-        // @loc regex.hydro:3028
+        // @loc regex.hydro:3100
             t0 = mem64[stack + frame.l10]
             if t0 == 42 then
-                goto .L543
+                goto .L560
             end
             t0 = mem64[stack + frame.l10]
             if t0 ~= 63 then
-                goto .L542
+                goto .L559
             end
-            .L543:
-        // @loc regex.hydro:3029
+            .L560:
+        // @loc regex.hydro:3101
             t0 = 0
             r0 := t0
             goto .ret
-            .L542:
-        // @loc regex.hydro:3031
+            .L559:
+        // @loc regex.hydro:3103
             t0 = mem64[stack + frame.l10]
             if t0 == 124 then
-        // @loc regex.hydro:3032
+        // @loc regex.hydro:3104
             t0 = 1
             mem64[stack + frame.l8] = t0
             end
-        // @loc regex.hydro:3034
+        // @loc regex.hydro:3106
             t0 = mem64[stack + frame.l10]
             if t0 == 123 then
-        // @loc regex.hydro:3035
+        // @loc regex.hydro:3107
             t0 := r_s0
             t0 += 2
             t0:32 := t0:32
             t1 = mem64[stack + frame.l6]
             if t0 >=u t1 then
-                goto .L544
+                goto .L561
             end
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
@@ -17933,7 +18339,7 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             if t0 ~= 48 then
-                goto .L544
+                goto .L561
             end
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
@@ -17944,23 +18350,23 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             if t0 ~= 44 then
-                goto .L544
+                goto .L561
             end
-        // @loc regex.hydro:3036
+        // @loc regex.hydro:3108
             t0 = 0
             r0 := t0
             goto .ret
-            .L544:
-        // @loc regex.hydro:3038
+            .L561:
+        // @loc regex.hydro:3110
             t0 := r_s0
             t0 += 1
             t0:32 := t0:32
             r_s3 := t0
-        // @loc regex.hydro:3039
-            .L545:
+        // @loc regex.hydro:3111
+            .L562:
             t0 = mem64[stack + frame.l6]
             if r_s3 >=u t0 then
-                goto .L546
+                goto .L563
             end
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
@@ -17969,9 +18375,9 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             if t0 == 125 then
-                goto .L546
+                goto .L563
             end
-        // @loc regex.hydro:3040
+        // @loc regex.hydro:3112
             t0 = mem64[r_s1 + 24]
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -17979,43 +18385,43 @@ _is_std_regex_eligible:
             t0 += t1
             t0 = mem8[t0]
             if t0 == 44 then
-        // @loc regex.hydro:3041
+        // @loc regex.hydro:3113
             t0 = 1
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:3042
-            goto .L546
+        // @loc regex.hydro:3114
+            goto .L563
             end
-        // @loc regex.hydro:3044
+        // @loc regex.hydro:3116
             r_s3 += 1
             r_s3:32 := r_s3:32
-            goto .L545
-            .L546:
+            goto .L562
+            .L563:
             end
             end
-        // @loc regex.hydro:3048
+        // @loc regex.hydro:3120
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L523
-            .L524:
-        // @loc regex.hydro:3050
+            goto .L540
+            .L541:
+        // @loc regex.hydro:3122
             t0 = mem64[stack + frame.l2]
             if t0 <=u 0 then
-                goto .L547
+                goto .L564
             end
             t0 = mem64[stack + frame.l9]
             if t0 == 0 then
-                goto .L547
+                goto .L564
             end
             t0 = mem64[stack + frame.l8]
             if t0 == 0 then
-                goto .L547
+                goto .L564
             end
-        // @loc regex.hydro:3051
+        // @loc regex.hydro:3123
             t0 = 0
             r0 := t0
             goto .ret
-            .L547:
-        // @loc regex.hydro:3053
+            .L564:
+        // @loc regex.hydro:3125
             t0 = 1
             r0 := t0
         .ret:
@@ -18023,18 +18429,18 @@ _is_std_regex_eligible:
         ret
     end
 
-// @hydro-local regex_compile vm *core.VmState regex.hydro 3056 1 0 0 8 7
-// @hydro-local regex_compile pattern *core.JsString regex.hydro 3056 1 2 0 8 7
-// @hydro-local regex_compile flags_str *core.JsString regex.hydro 3056 0 0 0 8 3
-// @hydro-local regex_compile flg u32 regex.hydro 3057 1 4 0 4 6
-// @hydro-local regex_compile fok bool regex.hydro 3057 0 0 8 1 2
-// @hydro-local regex_compile mark u32 regex.hydro 3061 0 0 16 4 2
-// @hydro-local regex_compile re *JsRegExpData regex.hydro 3064 1 1 0 8 6
-// @hydro-local regex_compile rc ReCompiler regex.hydro 3074 0 0 24 72 2
-// @hydro-local regex_compile sflags u32 regex.hydro 3109 1 3 0 4 6
-// @hydro-local regex_compile sre *u8 regex.hydro 3113 0 0 96 8 2
-// @hydro-local regex_compile sstatus i64 regex.hydro 3113 0 0 104 8 2
-// @loc regex.hydro:3056
+// @hydro-local regex_compile vm *core.VmState regex.hydro 3128 1 0 0 8 7
+// @hydro-local regex_compile pattern *core.JsString regex.hydro 3128 1 2 0 8 7
+// @hydro-local regex_compile flags_str *core.JsString regex.hydro 3128 0 0 0 8 3
+// @hydro-local regex_compile flg u32 regex.hydro 3129 1 4 0 4 6
+// @hydro-local regex_compile fok bool regex.hydro 3129 0 0 8 1 2
+// @hydro-local regex_compile mark u32 regex.hydro 3133 0 0 16 4 2
+// @hydro-local regex_compile re *JsRegExpData regex.hydro 3136 1 1 0 8 6
+// @hydro-local regex_compile rc ReCompiler regex.hydro 3146 0 0 24 72 2
+// @hydro-local regex_compile sflags u32 regex.hydro 3181 1 3 0 4 6
+// @hydro-local regex_compile sre *u8 regex.hydro 3185 0 0 96 8 2
+// @hydro-local regex_compile sstatus i64 regex.hydro 3185 0 0 104 8 2
+// @loc regex.hydro:3128
 align 4
 regex_compile:
     do
@@ -18046,41 +18452,41 @@ regex_compile:
             r_s0 := a0
             r_s2 := a1
             mem64[stack + frame.l2] = a2
-        // @loc regex.hydro:3057
+        // @loc regex.hydro:3129
             a0 = mem64[stack + frame.l2]
             invoke regex_parse_flags
             t0 := r0
             t0:32 := t0:32
             r_s4 := t0
             mem64[stack + frame.l4] = r1
-        // @loc regex.hydro:3058
+        // @loc regex.hydro:3130
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
-                goto .L548
+                goto .L565
             end
-        // @loc regex.hydro:3059
+        // @loc regex.hydro:3131
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L548:
-        // @loc regex.hydro:3061
+            .L565:
+        // @loc regex.hydro:3133
             a0 := r_s0
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:3062
+        // @loc regex.hydro:3134
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_push_str
-        // @loc regex.hydro:3063
+        // @loc regex.hydro:3135
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             invoke core.gc_root_push_str
-        // @loc regex.hydro:3064
+        // @loc regex.hydro:3136
             a0 := r_s0
             t0 = 112
             a1 := t0
@@ -18097,14 +18503,14 @@ regex_compile:
             invoke core.gc_alloc
             t0 := r0
             r_s1 := t0
-        // @loc regex.hydro:3065
+        // @loc regex.hydro:3137
             t0 := r_s1
             if t0 == 0 then
-        // @loc regex.hydro:3066
+        // @loc regex.hydro:3138
             a0 := r_s0
             a1 = mem64[stack + frame.l5]
             invoke core.gc_root_restore
-        // @loc regex.hydro:3067
+        // @loc regex.hydro:3139
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -18112,7 +18518,7 @@ regex_compile:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
-        // @loc regex.hydro:3069
+        // @loc regex.hydro:3141
             a0 := r_s0
             movi @t0, 18446462598732840960
             mem64[stack + frame.e0] = t0
@@ -18124,135 +18530,135 @@ regex_compile:
             t0 |= t1
             a1 := t0
             invoke core.gc_root_push
-        // @loc regex.hydro:3070
+        // @loc regex.hydro:3142
             t0 := r_s2
             mem64[r_s1 + 16] = t0
-        // @loc regex.hydro:3071
+        // @loc regex.hydro:3143
             t0 = mem64[stack + frame.l2]
             mem64[r_s1 + 24] = t0
-        // @loc regex.hydro:3072
+        // @loc regex.hydro:3144
             t0 := r_s4
             mem32[r_s1 + 80] = t0
-        // @loc regex.hydro:3074
-        // @loc regex.hydro:3075
+        // @loc regex.hydro:3146
+        // @loc regex.hydro:3147
             addr_stack @t0, frame.l7
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:3076
+        // @loc regex.hydro:3148
             addr_stack @t0, frame.l7
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:3077
+        // @loc regex.hydro:3149
             addr_stack @t0, frame.l7
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:3078
+        // @loc regex.hydro:3150
             addr_stack @t0, frame.l7
             t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3079
+        // @loc regex.hydro:3151
             addr_stack @t0, frame.l7
             t0 += 36
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3080
+        // @loc regex.hydro:3152
             addr_stack @t0, frame.l7
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3081
+        // @loc regex.hydro:3153
             addr_stack @t0, frame.l7
             t0 += 44
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3082
+        // @loc regex.hydro:3154
             addr_stack @t0, frame.l7
             t0 += 48
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3083
+        // @loc regex.hydro:3155
             addr_stack @t0, frame.l7
             t0 += 52
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3084
+        // @loc regex.hydro:3156
             addr_stack @t0, frame.l7
             t0 += 56
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3085
+        // @loc regex.hydro:3157
             addr_stack @t0, frame.l7
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:3086
+        // @loc regex.hydro:3158
             addr_stack @t0, frame.l7
             t0 += 60
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3087
+        // @loc regex.hydro:3159
             addr_stack @t0, frame.l7
             t0 += 64
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3089
+        // @loc regex.hydro:3161
             addr_stack @t0, frame.l7
             a0 := t0
             invoke _prescan_groups
-        // @loc regex.hydro:3090
+        // @loc regex.hydro:3162
             addr_stack @t0, frame.l7
             t0 = mem32[t0 + 36]
             if t0 == 0 then
-        // @loc regex.hydro:3091
+        // @loc regex.hydro:3163
             addr_stack @t0, frame.l7
             a0 := t0
             a1 = 10
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:3092
+        // @loc regex.hydro:3164
             addr_stack @t0, frame.l7
             a0 := t0
             a1 = 0
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:3093
+        // @loc regex.hydro:3165
             addr_stack @t0, frame.l7
             a0 := t0
             invoke _compile_disjunction
-        // @loc regex.hydro:3094
+        // @loc regex.hydro:3166
             addr_stack @t0, frame.l7
             t0 = mem32[t0 + 36]
             if t0 ~= 0 then
-                goto .L549
+                goto .L566
             end
             addr_stack @t0, frame.l7
             t0 = mem32[t0 + 32]
@@ -18261,62 +18667,62 @@ regex_compile:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L549
+                goto .L566
             end
-        // @loc regex.hydro:3095
+        // @loc regex.hydro:3167
             addr_stack @t0, frame.l7
             t0 += 36
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L549:
-        // @loc regex.hydro:3097
+            .L566:
+        // @loc regex.hydro:3169
             addr_stack @t0, frame.l7
             a0 := t0
             a1 = 11
             invoke _emit_u8
             t0 := r0
-        // @loc regex.hydro:3098
+        // @loc regex.hydro:3170
             addr_stack @t0, frame.l7
             a0 := t0
             a1 = 0
             invoke _emit_u32
             t0 := r0
-        // @loc regex.hydro:3099
+        // @loc regex.hydro:3171
             addr_stack @t0, frame.l7
             a0 := t0
             a1 = 0
             invoke _emit_u8
             t0 := r0
             end
-        // @loc regex.hydro:3102
+        // @loc regex.hydro:3174
             addr_stack @t0, frame.l7
             t0 = mem32[t0 + 36]
             if t0 ~= 0 then
-                goto .L551
+                goto .L568
             end
             t0 = mem32[r_s0 + 92]
             if t0 == 0 then
-                goto .L550
+                goto .L567
             end
-            .L551:
-        // @loc regex.hydro:3103
+            .L568:
+        // @loc regex.hydro:3175
             a0 := r_s0
             a1 = mem64[stack + frame.l5]
             invoke core.gc_root_restore
-        // @loc regex.hydro:3104
+        // @loc regex.hydro:3176
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L550:
-        // @loc regex.hydro:3108
+            .L567:
+        // @loc regex.hydro:3180
             t0 = mem64[r_s0 + 672]
             if t0 == 0 then
-                goto .L552
+                goto .L569
             end
             a0 := r_s2
             a1 := r_s4
@@ -18327,11 +18733,11 @@ regex_compile:
             invoke _is_std_regex_eligible
             t0 := r0
             if t0 == 0 then
-                goto .L552
+                goto .L569
             end
-        // @loc regex.hydro:3109
+        // @loc regex.hydro:3181
             r_s3 = 16
-        // @loc regex.hydro:3110
+        // @loc regex.hydro:3182
             t0 := r_s4
             t1 = 2
             t0 &= t1
@@ -18339,7 +18745,7 @@ regex_compile:
             t0 = 1
             r_s3 |= t0
             end
-        // @loc regex.hydro:3111
+        // @loc regex.hydro:3183
             t0 := r_s4
             t1 = 4
             t0 &= t1
@@ -18347,7 +18753,7 @@ regex_compile:
             t0 = 2
             r_s3 |= t0
             end
-        // @loc regex.hydro:3112
+        // @loc regex.hydro:3184
             t0 := r_s4
             t1 = 8
             t0 &= t1
@@ -18355,7 +18761,7 @@ regex_compile:
             t0 = 4
             r_s3 |= t0
             end
-        // @loc regex.hydro:3113
+        // @loc regex.hydro:3185
             t0 = mem64[r_s0 + 672]
             a0 := t0
             t0 = mem64[r_s2 + 24]
@@ -18366,25 +18772,25 @@ regex_compile:
             invoke stdre.compile
             mem64[stack + frame.l9] = r0
             mem64[stack + frame.l10] = r1
-        // @loc regex.hydro:3114
+        // @loc regex.hydro:3186
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-                goto .L553
+                goto .L570
             end
             t0 = mem64[stack + frame.l9]
             if t0 == 0 then
-                goto .L553
+                goto .L570
             end
-        // @loc regex.hydro:3115
+        // @loc regex.hydro:3187
             t0 = mem64[stack + frame.l9]
             mem64[r_s1 + 88] = t0
-            .L553:
-            .L552:
-        // @loc regex.hydro:3119
+            .L570:
+            .L569:
+        // @loc regex.hydro:3191
             a0 := r_s0
             a1 = mem64[stack + frame.l5]
             invoke core.gc_root_restore
-        // @loc regex.hydro:3120
+        // @loc regex.hydro:3192
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -18395,14 +18801,14 @@ regex_compile:
         ret
     end
 
-// @hydro-local _cc_bsearch cc *CharClass regex.hydro 3127 1 3 0 8 7
-// @hydro-local _cc_bsearch target u32 regex.hydro 3127 1 4 0 4 7
-// @hydro-local _cc_bsearch lo u32 regex.hydro 3131 1 1 0 4 6
-// @hydro-local _cc_bsearch hi u32 regex.hydro 3132 1 2 0 4 6
-// @hydro-local _cc_bsearch mid u32 regex.hydro 3134 1 0 0 4 6
-// @hydro-local _cc_bsearch rlo u32 regex.hydro 3135 0 0 0 4 2
-// @hydro-local _cc_bsearch rhi u32 regex.hydro 3136 0 0 8 4 2
-// @loc regex.hydro:3127
+// @hydro-local _cc_bsearch cc *CharClass regex.hydro 3199 1 3 0 8 7
+// @hydro-local _cc_bsearch target u32 regex.hydro 3199 1 4 0 4 7
+// @hydro-local _cc_bsearch lo u32 regex.hydro 3203 1 1 0 4 6
+// @hydro-local _cc_bsearch hi u32 regex.hydro 3204 1 2 0 4 6
+// @hydro-local _cc_bsearch mid u32 regex.hydro 3206 1 0 0 4 6
+// @hydro-local _cc_bsearch rlo u32 regex.hydro 3207 0 0 0 4 2
+// @hydro-local _cc_bsearch rhi u32 regex.hydro 3208 0 0 8 4 2
+// @loc regex.hydro:3199
 align 4
 _cc_bsearch:
     do
@@ -18414,25 +18820,25 @@ _cc_bsearch:
             r_s3 := a0
             r_s4 := a1
             r_s4:32 := r_s4:32
-        // @loc regex.hydro:3128
+        // @loc regex.hydro:3200
             t0 = mem32[r_s3 + 16]
             if t0 == 0 then
-        // @loc regex.hydro:3129
+        // @loc regex.hydro:3201
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:3131
+        // @loc regex.hydro:3203
             r_s1 = 0
-        // @loc regex.hydro:3132
+        // @loc regex.hydro:3204
             t0 = mem32[r_s3 + 16]
             r_s2 := t0
-        // @loc regex.hydro:3133
-            .L554:
+        // @loc regex.hydro:3205
+            .L571:
             if r_s1 >=u r_s2 then
-                goto .L555
+                goto .L572
             end
-        // @loc regex.hydro:3134
+        // @loc regex.hydro:3206
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -18444,7 +18850,7 @@ _cc_bsearch:
             t0 += t1
             t0:32 := t0:32
             r_s0 := t0
-        // @loc regex.hydro:3135
+        // @loc regex.hydro:3207
             t0 = mem64[r_s3]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -18453,7 +18859,7 @@ _cc_bsearch:
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:3136
+        // @loc regex.hydro:3208
             t0 = mem64[r_s3]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -18462,30 +18868,30 @@ _cc_bsearch:
             t0 += t1
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:3137
+        // @loc regex.hydro:3209
             t0 = mem64[stack + frame.l5]
             if r_s4 <u t0 then
-        // @loc regex.hydro:3138
+        // @loc regex.hydro:3210
             r_s2 := r_s0
             else
-        // @loc regex.hydro:3139
+        // @loc regex.hydro:3211
             t0 = mem64[stack + frame.l6]
             if r_s4 >u t0 then
-        // @loc regex.hydro:3140
+        // @loc regex.hydro:3212
             t0 := r_s0
             t0 += 1
             t0:32 := t0:32
             r_s1 := t0
             else
-        // @loc regex.hydro:3142
+        // @loc regex.hydro:3214
             t0 = 1
             r0 := t0
             goto .ret
             end
             end
-            goto .L554
-            .L555:
-        // @loc regex.hydro:3145
+            goto .L571
+            .L572:
+        // @loc regex.hydro:3217
             t0 = 0
             r0 := t0
         .ret:
@@ -18493,13 +18899,13 @@ _cc_bsearch:
         ret
     end
 
-// @hydro-local _cclass_matches cc *CharClass regex.hydro 3148 1 1 0 8 7
-// @hydro-local _cclass_matches cp u32 regex.hydro 3148 1 3 0 4 7
-// @hydro-local _cclass_matches ci bool regex.hydro 3148 1 4 0 1 7
-// @hydro-local _cclass_matches qcp u32 regex.hydro 3150 0 0 0 4 2
-// @hydro-local _cclass_matches hit bool regex.hydro 3156 1 2 0 1 6
-// @hydro-local _cclass_matches cf u32 regex.hydro 3158 1 0 0 4 6
-// @loc regex.hydro:3148
+// @hydro-local _cclass_matches cc *CharClass regex.hydro 3220 1 1 0 8 7
+// @hydro-local _cclass_matches cp u32 regex.hydro 3220 1 3 0 4 7
+// @hydro-local _cclass_matches ci bool regex.hydro 3220 1 4 0 1 7
+// @hydro-local _cclass_matches qcp u32 regex.hydro 3222 0 0 0 4 2
+// @hydro-local _cclass_matches hit bool regex.hydro 3228 1 2 0 1 6
+// @hydro-local _cclass_matches cf u32 regex.hydro 3230 1 0 0 4 6
+// @loc regex.hydro:3220
 align 4
 _cclass_matches:
     do
@@ -18512,82 +18918,82 @@ _cclass_matches:
             r_s3 := a1
             r_s3:32 := r_s3:32
             r_s4 := a2
-        // @loc regex.hydro:3149
+        // @loc regex.hydro:3221
             t0 = mem8[r_s1 + 35]
             if t0 ~= 0 then
-        // @loc regex.hydro:3150
+        // @loc regex.hydro:3222
             t0 := r_s3
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:3151
+        // @loc regex.hydro:3223
             if r_s4 ~= 0 then
-        // @loc regex.hydro:3152
+        // @loc regex.hydro:3224
             a0 := r_s3
             invoke _fold_cp
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
             end
-        // @loc regex.hydro:3154
+        // @loc regex.hydro:3226
             a0 := r_s1
             a1 = mem64[stack + frame.l3]
             invoke _cc_bsearch
             goto .ret
             end
-        // @loc regex.hydro:3156
+        // @loc regex.hydro:3228
             a0 := r_s1
             a1 := r_s3
             invoke _cc_bsearch
             t0 := r0
             r_s2 := t0
-        // @loc regex.hydro:3157
+        // @loc regex.hydro:3229
             if r_s2 ~= 0 then
-                goto .L556
+                goto .L573
             end
             if r_s4 == 0 then
-                goto .L556
+                goto .L573
             end
-        // @loc regex.hydro:3158
+        // @loc regex.hydro:3230
             a0 := r_s3
             invoke _fold_cp
             t0 := r0
             t0:32 := t0:32
             r_s0 := t0
-        // @loc regex.hydro:3159
+        // @loc regex.hydro:3231
             if r_s0 ~= r_s3 then
-        // @loc regex.hydro:3160
+        // @loc regex.hydro:3232
             a0 := r_s1
             a1 := r_s0
             invoke _cc_bsearch
             t0 := r0
             r_s2 := t0
             end
-        // @loc regex.hydro:3162
+        // @loc regex.hydro:3234
             if r_s2 ~= 0 then
-                goto .L557
+                goto .L574
             end
-        // @loc regex.hydro:3163
+        // @loc regex.hydro:3235
             if r_s0 <u 97 then
-                goto .L560
+                goto .L577
             end
             if r_s0 <=u 122 then
-                goto .L559
+                goto .L576
             end
-            .L560:
+            .L577:
             if r_s0 <u 224 then
-                goto .L561
+                goto .L578
             end
             if r_s0 <=u 246 then
-                goto .L559
+                goto .L576
             end
-            .L561:
+            .L578:
             if r_s0 <u 248 then
-                goto .L558
+                goto .L575
             end
             if r_s0 >u 254 then
-                goto .L558
+                goto .L575
             end
-            .L559:
-        // @loc regex.hydro:3164
+            .L576:
+        // @loc regex.hydro:3236
             a0 := r_s1
             t0 := r_s0
             t0 -= 32
@@ -18596,57 +19002,57 @@ _cclass_matches:
             invoke _cc_bsearch
             t0 := r0
             r_s2 := t0
-            goto .L562
-            .L558:
-        // @loc regex.hydro:3165
+            goto .L579
+            .L575:
+        // @loc regex.hydro:3237
             if r_s0 == 912 then
-        // @loc regex.hydro:3166
+        // @loc regex.hydro:3238
             a0 := r_s1
             a1 = 8147
             invoke _cc_bsearch
             t0 := r0
             r_s2 := t0
             else
-        // @loc regex.hydro:3167
+        // @loc regex.hydro:3239
             if r_s0 == 944 then
-        // @loc regex.hydro:3168
+        // @loc regex.hydro:3240
             a0 := r_s1
             a1 = 8163
             invoke _cc_bsearch
             t0 := r0
             r_s2 := t0
             else
-        // @loc regex.hydro:3169
+        // @loc regex.hydro:3241
             t0 = 64261
             if r_s0 == t0 then
-        // @loc regex.hydro:3170
+        // @loc regex.hydro:3242
             a0 := r_s1
             a1 = 64262
             invoke _cc_bsearch
             t0 := r0
             r_s2 := t0
             else
-        // @loc regex.hydro:3171
+        // @loc regex.hydro:3243
             if r_s0 == 115 then
-        // @loc regex.hydro:3172
+        // @loc regex.hydro:3244
             a0 := r_s1
             a1 = 383
             invoke _cc_bsearch
             t0 := r0
             r_s2 := t0
             else
-        // @loc regex.hydro:3173
+        // @loc regex.hydro:3245
             if r_s0 == 107 then
-        // @loc regex.hydro:3174
+        // @loc regex.hydro:3246
             a0 := r_s1
             a1 = 8490
             invoke _cc_bsearch
             t0 := r0
             r_s2 := t0
             else
-        // @loc regex.hydro:3175
+        // @loc regex.hydro:3247
             if r_s0 == 223 then
-        // @loc regex.hydro:3176
+        // @loc regex.hydro:3248
             a0 := r_s1
             a1 = 7838
             invoke _cc_bsearch
@@ -18658,13 +19064,13 @@ _cclass_matches:
             end
             end
             end
-            .L562:
-            .L557:
-            .L556:
-        // @loc regex.hydro:3180
+            .L579:
+            .L574:
+            .L573:
+        // @loc regex.hydro:3252
             t0 = mem8[r_s1 + 32]
             if t0 ~= 0 then
-        // @loc regex.hydro:3181
+        // @loc regex.hydro:3253
             t0 := r_s2
             if t0 == 0 then
                 t0 = 1
@@ -18674,7 +19080,7 @@ _cclass_matches:
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:3183
+        // @loc regex.hydro:3255
             t0 := r_s2
             r0 := t0
         .ret:
@@ -18682,14 +19088,14 @@ _cclass_matches:
         ret
     end
 
-// @hydro-local _exec_at vm *core.VmState regex.hydro 3186 1 0 0 8 7
-// @hydro-local _exec_at re *JsRegExpData regex.hydro 3186 1 1 0 8 7
-// @hydro-local _exec_at input *core.JsString regex.hydro 3186 1 2 0 8 7
-// @hydro-local _exec_at start_pc u32 regex.hydro 3186 1 3 0 4 7
-// @hydro-local _exec_at pos_pack u64 regex.hydro 3186 1 4 0 8 7
-// @hydro-local _exec_at caps *i32 regex.hydro 3186 0 0 0 8 3
-// @hydro-local _exec_at res i32 regex.hydro 3191 0 0 8 4 2
-// @loc regex.hydro:3186
+// @hydro-local _exec_at vm *core.VmState regex.hydro 3258 1 0 0 8 7
+// @hydro-local _exec_at re *JsRegExpData regex.hydro 3258 1 1 0 8 7
+// @hydro-local _exec_at input *core.JsString regex.hydro 3258 1 2 0 8 7
+// @hydro-local _exec_at start_pc u32 regex.hydro 3258 1 3 0 4 7
+// @hydro-local _exec_at pos_pack u64 regex.hydro 3258 1 4 0 8 7
+// @hydro-local _exec_at caps *i32 regex.hydro 3258 0 0 0 8 3
+// @hydro-local _exec_at res i32 regex.hydro 3263 0 0 8 4 2
+// @loc regex.hydro:3258
 align 4
 _exec_at:
     do
@@ -18716,10 +19122,10 @@ _exec_at:
             r_s2 := a2
             r_s3 := a3
             r_s3:32 := r_s3:32
-        // @loc regex.hydro:3187
+        // @loc regex.hydro:3259
             t0 = mem32[r_s0 + 664]
             if t0 == 0 then
-                goto .L563
+                goto .L580
             end
             t0 = mem32[r_s0 + 660]
             mem64[stack + frame.e0] = t0
@@ -18727,14 +19133,14 @@ _exec_at:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
-                goto .L563
+                goto .L580
             end
-        // @loc regex.hydro:3188
+        // @loc regex.hydro:3260
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            .L563:
-        // @loc regex.hydro:3190
+            .L580:
+        // @loc regex.hydro:3262
             t0 := r_s0
             t0 += 660
             mem64[stack + frame.e0] = t0
@@ -18743,7 +19149,7 @@ _exec_at:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3191
+        // @loc regex.hydro:3263
             a0 := r_s0
             a1 := r_s1
             a2 := r_s2
@@ -18768,7 +19174,7 @@ _exec_at:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:3192
+        // @loc regex.hydro:3264
             t0 := r_s0
             t0 += 660
             mem64[stack + frame.e0] = t0
@@ -18777,7 +19183,7 @@ _exec_at:
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3193
+        // @loc regex.hydro:3265
             t0 = mem64[stack + frame.l6]
             r0 := t0
         .ret:
@@ -18785,171 +19191,171 @@ _exec_at:
         ret
     end
 
-// @hydro-local _exec_at_impl vm *core.VmState regex.hydro 3196 0 0 0 8 3
-// @hydro-local _exec_at_impl re *JsRegExpData regex.hydro 3196 0 0 8 8 3
-// @hydro-local _exec_at_impl input *core.JsString regex.hydro 3196 1 1 0 8 7
-// @hydro-local _exec_at_impl start_pc u32 regex.hydro 3196 0 0 16 4 3
-// @hydro-local _exec_at_impl pos_pack u64 regex.hydro 3196 0 0 24 8 3
-// @hydro-local _exec_at_impl caps *i32 regex.hydro 3196 0 0 32 8 3
-// @hydro-local _exec_at_impl start_pos u32 regex.hydro 3197 0 0 40 4 2
-// @hydro-local _exec_at_impl end_pos u32 regex.hydro 3198 0 0 48 4 2
-// @hydro-local _exec_at_impl is_rev bool regex.hydro 3199 0 0 56 1 2
-// @hydro-local _exec_at_impl ncaps u32 regex.hydro 3200 0 0 64 4 2
-// @hydro-local _exec_at_impl nloops u32 regex.hydro 3201 0 0 72 4 2
-// @hydro-local _exec_at_impl loop_arr *i32 regex.hydro 3202 0 0 80 8 2
-// @hydro-local _exec_at_impl i u64 regex.hydro 3208 0 0 88 8 0
-// @hydro-local _exec_at_impl bt_cap u32 regex.hydro 3213 0 0 96 4 2
-// @hydro-local _exec_at_impl bt_len u32 regex.hydro 3214 0 0 104 4 2
-// @hydro-local _exec_at_impl bt *BtFrame regex.hydro 3215 0 0 112 8 2
-// @hydro-local _exec_at_impl pc u32 regex.hydro 3221 1 2 0 4 6
-// @hydro-local _exec_at_impl spos u32 regex.hydro 3222 1 0 0 4 6
-// @hydro-local _exec_at_impl code *u8 regex.hydro 3223 0 0 120 8 2
-// @hydro-local _exec_at_impl ci bool regex.hydro 3224 0 0 128 1 2
-// @hydro-local _exec_at_impl ml bool regex.hydro 3225 0 0 136 1 2
-// @hydro-local _exec_at_impl is_u bool regex.hydro 3226 0 0 144 1 2
-// @hydro-local _exec_at_impl matched bool regex.hydro 3227 0 0 152 1 2
-// @hydro-local _exec_at_impl aborted bool regex.hydro 3228 0 0 160 1 2
-// @hydro-local _exec_at_impl op u8 regex.hydro 3238 0 0 168 1 2
-// @hydro-local _exec_at_impl fail bool regex.hydro 3239 0 0 176 1 2
-// @hydro-local _exec_at_impl want u16 regex.hydro 3250 0 0 184 2 2
-// @hydro-local _exec_at_impl want u16 regex.hydro 3266 0 0 192 2 2
-// @hydro-local _exec_at_impl want u32 regex.hydro 3282 0 0 200 4 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3286 0 0 208 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3286 0 0 216 4 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3297 0 0 224 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3297 0 0 232 4 2
-// @hydro-local _exec_at_impl want u32 regex.hydro 3308 0 0 240 4 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3312 0 0 248 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3312 0 0 256 4 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3323 0 0 264 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3323 0 0 272 4 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3337 0 0 280 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3337 0 0 288 4 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3348 0 0 296 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3348 0 0 304 4 2
-// @hydro-local _exec_at_impl _cp u32 regex.hydro 3362 0 0 312 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3362 0 0 320 4 2
-// @hydro-local _exec_at_impl _cp u32 regex.hydro 3369 0 0 328 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3369 0 0 336 4 2
-// @hydro-local _exec_at_impl cidx u32 regex.hydro 3376 0 0 344 4 2
-// @hydro-local _exec_at_impl cc_p *CharClass regex.hydro 3378 0 0 352 8 2
-// @hydro-local _exec_at_impl cc_ci bool regex.hydro 3379 0 0 360 1 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3382 0 0 368 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3382 0 0 376 4 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3393 0 0 384 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3393 0 0 392 4 2
-// @hydro-local _exec_at_impl cidx u32 regex.hydro 3404 0 0 400 4 2
-// @hydro-local _exec_at_impl cc_p *CharClass regex.hydro 3406 0 0 408 8 2
-// @hydro-local _exec_at_impl cc_ci bool regex.hydro 3407 0 0 416 1 2
-// @hydro-local _exec_at_impl ends [64]u32 regex.hydro 3408 0 0 424 256 2
-// @hydro-local _exec_at_impl mcnt u32 regex.hydro 3409 0 0 680 4 2
-// @hydro-local _exec_at_impl last_cp u32 regex.hydro 3413 0 0 688 4 2
-// @hydro-local _exec_at_impl _ls u32 regex.hydro 3413 0 0 696 4 2
-// @hydro-local _exec_at_impl sp u32 regex.hydro 3415 0 0 704 4 2
-// @hydro-local _exec_at_impl slen u32 regex.hydro 3417 0 0 712 4 2
-// @hydro-local _exec_at_impl cur u32 regex.hydro 3419 1 3 0 4 6
-// @hydro-local _exec_at_impl matched_s bool regex.hydro 3420 0 0 720 1 2
-// @hydro-local _exec_at_impl k i64 regex.hydro 3421 0 0 728 8 2
-// @hydro-local _exec_at_impl dcp u32 regex.hydro 3424 0 0 736 4 2
-// @hydro-local _exec_at_impl dstep u32 regex.hydro 3424 0 0 744 4 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3446 0 0 752 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3446 0 0 760 4 2
-// @hydro-local _exec_at_impl ep u32 regex.hydro 3448 0 0 768 4 2
-// @hydro-local _exec_at_impl first_cp u32 regex.hydro 3468 0 0 776 4 2
-// @hydro-local _exec_at_impl _fs u32 regex.hydro 3468 0 0 784 4 2
-// @hydro-local _exec_at_impl sp u32 regex.hydro 3470 0 0 792 4 2
-// @hydro-local _exec_at_impl slen u32 regex.hydro 3472 0 0 800 4 2
-// @hydro-local _exec_at_impl cur u32 regex.hydro 3474 1 4 0 4 6
-// @hydro-local _exec_at_impl matched_s bool regex.hydro 3475 0 0 808 1 2
-// @hydro-local _exec_at_impl k u64 regex.hydro 3476 0 0 816 8 0
-// @hydro-local _exec_at_impl dcp u32 regex.hydro 3478 0 0 824 4 2
-// @hydro-local _exec_at_impl dstep u32 regex.hydro 3478 0 0 832 4 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3499 0 0 840 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3499 0 0 848 4 2
-// @hydro-local _exec_at_impl ep u32 regex.hydro 3501 0 0 856 4 2
-// @hydro-local _exec_at_impl ai i64 regex.hydro 3523 0 0 864 8 2
-// @hydro-local _exec_at_impl ncap u32 regex.hydro 3526 0 0 872 4 2
-// @hydro-local _exec_at_impl np *u8 regex.hydro 3527 0 0 880 8 2
-// @hydro-local _exec_at_impl csnap *i32 regex.hydro 3532 0 0 888 8 2
-// @hydro-local _exec_at_impl lsnap *i32 regex.hydro 3535 0 0 896 8 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3559 0 0 904 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3559 0 0 912 4 2
-// @hydro-local _exec_at_impl isd bool regex.hydro 3560 0 0 920 1 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3571 0 0 928 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3571 0 0 936 4 2
-// @hydro-local _exec_at_impl isd bool regex.hydro 3572 0 0 944 1 2
-// @hydro-local _exec_at_impl uci bool regex.hydro 3584 0 0 952 1 2
-// @hydro-local _exec_at_impl want_w bool regex.hydro 3585 0 0 960 1 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3588 0 0 968 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3588 0 0 976 4 2
-// @hydro-local _exec_at_impl isw bool regex.hydro 3589 0 0 984 1 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3600 0 0 992 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3600 0 0 1000 4 2
-// @hydro-local _exec_at_impl isw bool regex.hydro 3601 0 0 1008 1 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3615 0 0 1016 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3615 0 0 1024 4 2
-// @hydro-local _exec_at_impl iss bool regex.hydro 3616 0 0 1032 1 2
-// @hydro-local _exec_at_impl cp u32 regex.hydro 3627 0 0 1040 4 2
-// @hydro-local _exec_at_impl step u32 regex.hydro 3627 0 0 1048 4 2
-// @hydro-local _exec_at_impl iss bool regex.hydro 3628 0 0 1056 1 2
-// @hydro-local _exec_at_impl uci bool regex.hydro 3668 0 0 1064 1 2
-// @hydro-local _exec_at_impl want_b bool regex.hydro 3669 0 0 1072 1 2
-// @hydro-local _exec_at_impl left_w bool regex.hydro 3670 0 0 1080 1 2
-// @hydro-local _exec_at_impl lc u16 regex.hydro 3672 0 0 1088 2 2
-// @hydro-local _exec_at_impl right_w bool regex.hydro 3675 0 0 1096 1 2
-// @hydro-local _exec_at_impl rc_ch u16 regex.hydro 3677 0 0 1104 2 2
-// @hydro-local _exec_at_impl is_b bool regex.hydro 3680 0 0 1112 1 2
-// @hydro-local _exec_at_impl g u32 regex.hydro 3685 0 0 1120 4 2
-// @hydro-local _exec_at_impl g u32 regex.hydro 3689 0 0 1128 4 2
-// @hydro-local _exec_at_impl g0 u32 regex.hydro 3693 0 0 1136 4 2
-// @hydro-local _exec_at_impl g1 u32 regex.hydro 3694 0 0 1144 4 2
-// @hydro-local _exec_at_impl g u32 regex.hydro 3696 0 0 1152 4 2
-// @hydro-local _exec_at_impl rel i32 regex.hydro 3703 0 0 1160 4 2
-// @hydro-local _exec_at_impl rel i32 regex.hydro 3706 0 0 1168 4 2
-// @hydro-local _exec_at_impl next_pc u32 regex.hydro 3707 0 0 1176 4 2
-// @hydro-local _exec_at_impl alt_pc u32 regex.hydro 3708 0 0 1184 4 2
-// @hydro-local _exec_at_impl push_pc u32 regex.hydro 3709 0 0 1192 4 2
-// @hydro-local _exec_at_impl go_pc u32 regex.hydro 3710 0 0 1200 4 2
-// @hydro-local _exec_at_impl ncap u32 regex.hydro 3717 0 0 1208 4 2
-// @hydro-local _exec_at_impl np *u8 regex.hydro 3718 0 0 1216 8 2
-// @hydro-local _exec_at_impl csnap *i32 regex.hydro 3726 0 0 1224 8 2
-// @hydro-local _exec_at_impl lsnap *i32 regex.hydro 3732 0 0 1232 8 2
-// @hydro-local _exec_at_impl lid u32 regex.hydro 3749 0 0 1240 4 2
-// @hydro-local _exec_at_impl lid u32 regex.hydro 3753 0 0 1248 4 2
-// @hydro-local _exec_at_impl g u32 regex.hydro 3759 0 0 1256 4 2
-// @hydro-local _exec_at_impl br_ci bool regex.hydro 3761 0 0 1264 1 2
-// @hydro-local _exec_at_impl tname *core.JsString regex.hydro 3763 0 0 1272 8 2
-// @hydro-local _exec_at_impl glim u32 regex.hydro 3765 0 0 1280 4 2
-// @hydro-local _exec_at_impl pg u64 regex.hydro 3767 0 0 1288 8 0
-// @hydro-local _exec_at_impl pgn *core.JsString regex.hydro 3768 0 0 1296 8 2
-// @hydro-local _exec_at_impl pgs i32 regex.hydro 3770 0 0 1304 4 2
-// @hydro-local _exec_at_impl pge i32 regex.hydro 3771 0 0 1312 4 2
-// @hydro-local _exec_at_impl gs i32 regex.hydro 3781 0 0 1320 4 2
-// @hydro-local _exec_at_impl ge i32 regex.hydro 3782 0 0 1328 4 2
-// @hydro-local _exec_at_impl glen u32 regex.hydro 3784 0 0 1336 4 2
-// @hydro-local _exec_at_impl cmp_start u32 regex.hydro 3785 0 0 1344 4 2
-// @hydro-local _exec_at_impl k u32 regex.hydro 3799 0 0 1352 4 2
-// @hydro-local _exec_at_impl cpa u32 regex.hydro 3801 0 0 1360 4 2
-// @hydro-local _exec_at_impl step_a u32 regex.hydro 3801 0 0 1368 4 2
-// @hydro-local _exec_at_impl cpb u32 regex.hydro 3806 0 0 1376 4 2
-// @hydro-local _exec_at_impl step_b u32 regex.hydro 3806 0 0 1384 4 2
-// @hydro-local _exec_at_impl k u32 regex.hydro 3825 0 0 1392 4 2
-// @hydro-local _exec_at_impl ca u16 regex.hydro 3827 0 0 1400 2 2
-// @hydro-local _exec_at_impl cb u16 regex.hydro 3828 0 0 1408 2 2
-// @hydro-local _exec_at_impl sub_pc u32 regex.hydro 3856 0 0 1416 4 2
-// @hydro-local _exec_at_impl sub_end u32 regex.hydro 3857 0 0 1424 4 2
-// @hydro-local _exec_at_impl sub_caps *i32 regex.hydro 3858 0 0 1432 8 2
-// @hydro-local _exec_at_impl st i32 regex.hydro 3864 0 0 1440 4 2
-// @hydro-local _exec_at_impl ok bool regex.hydro 3870 0 0 1448 1 2
-// @hydro-local _exec_at_impl sub_pc u32 regex.hydro 3888 0 0 1456 4 2
-// @hydro-local _exec_at_impl sub_end u32 regex.hydro 3889 0 0 1464 4 2
-// @hydro-local _exec_at_impl sub_caps *i32 regex.hydro 3890 0 0 1472 8 2
-// @hydro-local _exec_at_impl rev_pack u64 regex.hydro 3896 0 0 1480 8 2
-// @hydro-local _exec_at_impl st i32 regex.hydro 3897 0 0 1488 4 2
-// @hydro-local _exec_at_impl found_lb bool regex.hydro 3903 0 0 1496 1 2
-// @hydro-local _exec_at_impl fr *BtFrame regex.hydro 3929 0 0 1504 8 2
-// @hydro-local _exec_at_impl i u64 regex.hydro 3942 0 0 1512 8 0
-// @loc regex.hydro:3196
+// @hydro-local _exec_at_impl vm *core.VmState regex.hydro 3268 0 0 0 8 3
+// @hydro-local _exec_at_impl re *JsRegExpData regex.hydro 3268 0 0 8 8 3
+// @hydro-local _exec_at_impl input *core.JsString regex.hydro 3268 1 1 0 8 7
+// @hydro-local _exec_at_impl start_pc u32 regex.hydro 3268 0 0 16 4 3
+// @hydro-local _exec_at_impl pos_pack u64 regex.hydro 3268 0 0 24 8 3
+// @hydro-local _exec_at_impl caps *i32 regex.hydro 3268 0 0 32 8 3
+// @hydro-local _exec_at_impl start_pos u32 regex.hydro 3269 0 0 40 4 2
+// @hydro-local _exec_at_impl end_pos u32 regex.hydro 3270 0 0 48 4 2
+// @hydro-local _exec_at_impl is_rev bool regex.hydro 3271 0 0 56 1 2
+// @hydro-local _exec_at_impl ncaps u32 regex.hydro 3272 0 0 64 4 2
+// @hydro-local _exec_at_impl nloops u32 regex.hydro 3273 0 0 72 4 2
+// @hydro-local _exec_at_impl loop_arr *i32 regex.hydro 3274 0 0 80 8 2
+// @hydro-local _exec_at_impl i u64 regex.hydro 3280 0 0 88 8 0
+// @hydro-local _exec_at_impl bt_cap u32 regex.hydro 3285 0 0 96 4 2
+// @hydro-local _exec_at_impl bt_len u32 regex.hydro 3286 0 0 104 4 2
+// @hydro-local _exec_at_impl bt *BtFrame regex.hydro 3287 0 0 112 8 2
+// @hydro-local _exec_at_impl pc u32 regex.hydro 3293 1 2 0 4 6
+// @hydro-local _exec_at_impl spos u32 regex.hydro 3294 1 0 0 4 6
+// @hydro-local _exec_at_impl code *u8 regex.hydro 3295 0 0 120 8 2
+// @hydro-local _exec_at_impl ci bool regex.hydro 3296 0 0 128 1 2
+// @hydro-local _exec_at_impl ml bool regex.hydro 3297 0 0 136 1 2
+// @hydro-local _exec_at_impl is_u bool regex.hydro 3298 0 0 144 1 2
+// @hydro-local _exec_at_impl matched bool regex.hydro 3299 0 0 152 1 2
+// @hydro-local _exec_at_impl aborted bool regex.hydro 3300 0 0 160 1 2
+// @hydro-local _exec_at_impl op u8 regex.hydro 3310 0 0 168 1 2
+// @hydro-local _exec_at_impl fail bool regex.hydro 3311 0 0 176 1 2
+// @hydro-local _exec_at_impl want u16 regex.hydro 3322 0 0 184 2 2
+// @hydro-local _exec_at_impl want u16 regex.hydro 3338 0 0 192 2 2
+// @hydro-local _exec_at_impl want u32 regex.hydro 3354 0 0 200 4 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3358 0 0 208 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3358 0 0 216 4 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3369 0 0 224 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3369 0 0 232 4 2
+// @hydro-local _exec_at_impl want u32 regex.hydro 3380 0 0 240 4 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3384 0 0 248 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3384 0 0 256 4 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3395 0 0 264 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3395 0 0 272 4 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3409 0 0 280 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3409 0 0 288 4 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3420 0 0 296 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3420 0 0 304 4 2
+// @hydro-local _exec_at_impl _cp u32 regex.hydro 3434 0 0 312 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3434 0 0 320 4 2
+// @hydro-local _exec_at_impl _cp u32 regex.hydro 3441 0 0 328 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3441 0 0 336 4 2
+// @hydro-local _exec_at_impl cidx u32 regex.hydro 3448 0 0 344 4 2
+// @hydro-local _exec_at_impl cc_p *CharClass regex.hydro 3450 0 0 352 8 2
+// @hydro-local _exec_at_impl cc_ci bool regex.hydro 3451 0 0 360 1 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3454 0 0 368 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3454 0 0 376 4 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3465 0 0 384 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3465 0 0 392 4 2
+// @hydro-local _exec_at_impl cidx u32 regex.hydro 3476 0 0 400 4 2
+// @hydro-local _exec_at_impl cc_p *CharClass regex.hydro 3478 0 0 408 8 2
+// @hydro-local _exec_at_impl cc_ci bool regex.hydro 3479 0 0 416 1 2
+// @hydro-local _exec_at_impl ends [64]u32 regex.hydro 3480 0 0 424 256 2
+// @hydro-local _exec_at_impl mcnt u32 regex.hydro 3481 0 0 680 4 2
+// @hydro-local _exec_at_impl last_cp u32 regex.hydro 3485 0 0 688 4 2
+// @hydro-local _exec_at_impl _ls u32 regex.hydro 3485 0 0 696 4 2
+// @hydro-local _exec_at_impl sp u32 regex.hydro 3487 0 0 704 4 2
+// @hydro-local _exec_at_impl slen u32 regex.hydro 3489 0 0 712 4 2
+// @hydro-local _exec_at_impl cur u32 regex.hydro 3491 1 3 0 4 6
+// @hydro-local _exec_at_impl matched_s bool regex.hydro 3492 0 0 720 1 2
+// @hydro-local _exec_at_impl k i64 regex.hydro 3493 0 0 728 8 2
+// @hydro-local _exec_at_impl dcp u32 regex.hydro 3496 0 0 736 4 2
+// @hydro-local _exec_at_impl dstep u32 regex.hydro 3496 0 0 744 4 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3518 0 0 752 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3518 0 0 760 4 2
+// @hydro-local _exec_at_impl ep u32 regex.hydro 3520 0 0 768 4 2
+// @hydro-local _exec_at_impl first_cp u32 regex.hydro 3540 0 0 776 4 2
+// @hydro-local _exec_at_impl _fs u32 regex.hydro 3540 0 0 784 4 2
+// @hydro-local _exec_at_impl sp u32 regex.hydro 3542 0 0 792 4 2
+// @hydro-local _exec_at_impl slen u32 regex.hydro 3544 0 0 800 4 2
+// @hydro-local _exec_at_impl cur u32 regex.hydro 3546 1 4 0 4 6
+// @hydro-local _exec_at_impl matched_s bool regex.hydro 3547 0 0 808 1 2
+// @hydro-local _exec_at_impl k u64 regex.hydro 3548 0 0 816 8 0
+// @hydro-local _exec_at_impl dcp u32 regex.hydro 3550 0 0 824 4 2
+// @hydro-local _exec_at_impl dstep u32 regex.hydro 3550 0 0 832 4 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3571 0 0 840 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3571 0 0 848 4 2
+// @hydro-local _exec_at_impl ep u32 regex.hydro 3573 0 0 856 4 2
+// @hydro-local _exec_at_impl ai i64 regex.hydro 3595 0 0 864 8 2
+// @hydro-local _exec_at_impl ncap u32 regex.hydro 3598 0 0 872 4 2
+// @hydro-local _exec_at_impl np *u8 regex.hydro 3599 0 0 880 8 2
+// @hydro-local _exec_at_impl csnap *i32 regex.hydro 3604 0 0 888 8 2
+// @hydro-local _exec_at_impl lsnap *i32 regex.hydro 3607 0 0 896 8 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3631 0 0 904 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3631 0 0 912 4 2
+// @hydro-local _exec_at_impl isd bool regex.hydro 3632 0 0 920 1 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3643 0 0 928 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3643 0 0 936 4 2
+// @hydro-local _exec_at_impl isd bool regex.hydro 3644 0 0 944 1 2
+// @hydro-local _exec_at_impl uci bool regex.hydro 3656 0 0 952 1 2
+// @hydro-local _exec_at_impl want_w bool regex.hydro 3657 0 0 960 1 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3660 0 0 968 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3660 0 0 976 4 2
+// @hydro-local _exec_at_impl isw bool regex.hydro 3661 0 0 984 1 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3672 0 0 992 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3672 0 0 1000 4 2
+// @hydro-local _exec_at_impl isw bool regex.hydro 3673 0 0 1008 1 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3687 0 0 1016 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3687 0 0 1024 4 2
+// @hydro-local _exec_at_impl iss bool regex.hydro 3688 0 0 1032 1 2
+// @hydro-local _exec_at_impl cp u32 regex.hydro 3699 0 0 1040 4 2
+// @hydro-local _exec_at_impl step u32 regex.hydro 3699 0 0 1048 4 2
+// @hydro-local _exec_at_impl iss bool regex.hydro 3700 0 0 1056 1 2
+// @hydro-local _exec_at_impl uci bool regex.hydro 3740 0 0 1064 1 2
+// @hydro-local _exec_at_impl want_b bool regex.hydro 3741 0 0 1072 1 2
+// @hydro-local _exec_at_impl left_w bool regex.hydro 3742 0 0 1080 1 2
+// @hydro-local _exec_at_impl lc u16 regex.hydro 3744 0 0 1088 2 2
+// @hydro-local _exec_at_impl right_w bool regex.hydro 3747 0 0 1096 1 2
+// @hydro-local _exec_at_impl rc_ch u16 regex.hydro 3749 0 0 1104 2 2
+// @hydro-local _exec_at_impl is_b bool regex.hydro 3752 0 0 1112 1 2
+// @hydro-local _exec_at_impl g u32 regex.hydro 3757 0 0 1120 4 2
+// @hydro-local _exec_at_impl g u32 regex.hydro 3761 0 0 1128 4 2
+// @hydro-local _exec_at_impl g0 u32 regex.hydro 3765 0 0 1136 4 2
+// @hydro-local _exec_at_impl g1 u32 regex.hydro 3766 0 0 1144 4 2
+// @hydro-local _exec_at_impl g u32 regex.hydro 3768 0 0 1152 4 2
+// @hydro-local _exec_at_impl rel i32 regex.hydro 3775 0 0 1160 4 2
+// @hydro-local _exec_at_impl rel i32 regex.hydro 3778 0 0 1168 4 2
+// @hydro-local _exec_at_impl next_pc u32 regex.hydro 3779 0 0 1176 4 2
+// @hydro-local _exec_at_impl alt_pc u32 regex.hydro 3780 0 0 1184 4 2
+// @hydro-local _exec_at_impl push_pc u32 regex.hydro 3781 0 0 1192 4 2
+// @hydro-local _exec_at_impl go_pc u32 regex.hydro 3782 0 0 1200 4 2
+// @hydro-local _exec_at_impl ncap u32 regex.hydro 3789 0 0 1208 4 2
+// @hydro-local _exec_at_impl np *u8 regex.hydro 3790 0 0 1216 8 2
+// @hydro-local _exec_at_impl csnap *i32 regex.hydro 3798 0 0 1224 8 2
+// @hydro-local _exec_at_impl lsnap *i32 regex.hydro 3804 0 0 1232 8 2
+// @hydro-local _exec_at_impl lid u32 regex.hydro 3821 0 0 1240 4 2
+// @hydro-local _exec_at_impl lid u32 regex.hydro 3825 0 0 1248 4 2
+// @hydro-local _exec_at_impl g u32 regex.hydro 3831 0 0 1256 4 2
+// @hydro-local _exec_at_impl br_ci bool regex.hydro 3833 0 0 1264 1 2
+// @hydro-local _exec_at_impl tname *core.JsString regex.hydro 3835 0 0 1272 8 2
+// @hydro-local _exec_at_impl glim u32 regex.hydro 3837 0 0 1280 4 2
+// @hydro-local _exec_at_impl pg u64 regex.hydro 3839 0 0 1288 8 0
+// @hydro-local _exec_at_impl pgn *core.JsString regex.hydro 3840 0 0 1296 8 2
+// @hydro-local _exec_at_impl pgs i32 regex.hydro 3842 0 0 1304 4 2
+// @hydro-local _exec_at_impl pge i32 regex.hydro 3843 0 0 1312 4 2
+// @hydro-local _exec_at_impl gs i32 regex.hydro 3853 0 0 1320 4 2
+// @hydro-local _exec_at_impl ge i32 regex.hydro 3854 0 0 1328 4 2
+// @hydro-local _exec_at_impl glen u32 regex.hydro 3856 0 0 1336 4 2
+// @hydro-local _exec_at_impl cmp_start u32 regex.hydro 3857 0 0 1344 4 2
+// @hydro-local _exec_at_impl k u32 regex.hydro 3871 0 0 1352 4 2
+// @hydro-local _exec_at_impl cpa u32 regex.hydro 3873 0 0 1360 4 2
+// @hydro-local _exec_at_impl step_a u32 regex.hydro 3873 0 0 1368 4 2
+// @hydro-local _exec_at_impl cpb u32 regex.hydro 3878 0 0 1376 4 2
+// @hydro-local _exec_at_impl step_b u32 regex.hydro 3878 0 0 1384 4 2
+// @hydro-local _exec_at_impl k u32 regex.hydro 3897 0 0 1392 4 2
+// @hydro-local _exec_at_impl ca u16 regex.hydro 3899 0 0 1400 2 2
+// @hydro-local _exec_at_impl cb u16 regex.hydro 3900 0 0 1408 2 2
+// @hydro-local _exec_at_impl sub_pc u32 regex.hydro 3928 0 0 1416 4 2
+// @hydro-local _exec_at_impl sub_end u32 regex.hydro 3929 0 0 1424 4 2
+// @hydro-local _exec_at_impl sub_caps *i32 regex.hydro 3930 0 0 1432 8 2
+// @hydro-local _exec_at_impl st i32 regex.hydro 3936 0 0 1440 4 2
+// @hydro-local _exec_at_impl ok bool regex.hydro 3942 0 0 1448 1 2
+// @hydro-local _exec_at_impl sub_pc u32 regex.hydro 3960 0 0 1456 4 2
+// @hydro-local _exec_at_impl sub_end u32 regex.hydro 3961 0 0 1464 4 2
+// @hydro-local _exec_at_impl sub_caps *i32 regex.hydro 3962 0 0 1472 8 2
+// @hydro-local _exec_at_impl rev_pack u64 regex.hydro 3968 0 0 1480 8 2
+// @hydro-local _exec_at_impl st i32 regex.hydro 3969 0 0 1488 4 2
+// @hydro-local _exec_at_impl found_lb bool regex.hydro 3975 0 0 1496 1 2
+// @hydro-local _exec_at_impl fr *BtFrame regex.hydro 4001 0 0 1504 8 2
+// @hydro-local _exec_at_impl i u64 regex.hydro 4014 0 0 1512 8 0
+// @loc regex.hydro:3268
 align 4
 _exec_at_impl:
     do
@@ -18977,20 +19383,20 @@ _exec_at_impl:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:3197
+        // @loc regex.hydro:3269
             t0 = mem64[stack + frame.l4]
             movi @t1, 4294967295
             t0 &= t1
             t0:32 := t0:32
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:3198
+        // @loc regex.hydro:3270
             t0 = mem64[stack + frame.l4]
             t0 >>= 32
             movi @t1, 2147483647
             t0 &= t1
             t0:32 := t0:32
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:3199
+        // @loc regex.hydro:3271
             t0 = mem64[stack + frame.l4]
             t0 >>= 63
             t1 = 0
@@ -19000,7 +19406,7 @@ _exec_at_impl:
                 t0 = 0
             end
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:3200
+        // @loc regex.hydro:3272
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 72]
             t0 += 1
@@ -19008,17 +19414,17 @@ _exec_at_impl:
             t0 <<= 1
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:3201
+        // @loc regex.hydro:3273
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 76]
             mem64[stack + frame.l10] = t0
-        // @loc regex.hydro:3202
+        // @loc regex.hydro:3274
             t0 = 0
             mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:3203
+        // @loc regex.hydro:3275
             t0 = mem64[stack + frame.l10]
             if t0 >u 0 then
-        // @loc regex.hydro:3204
+        // @loc regex.hydro:3276
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l10]
             t0 <<= 2
@@ -19026,26 +19432,26 @@ _exec_at_impl:
             invoke core.raw_alloc
             t0 := r0
             mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:3205
+        // @loc regex.hydro:3277
             t0 = mem64[stack + frame.l11]
             if t0 == 0 then
-        // @loc regex.hydro:3206
+        // @loc regex.hydro:3278
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:3208
+        // @loc regex.hydro:3280
             t0 = 0
             mem64[stack + frame.l12] = t0
             t0 = mem64[stack + frame.l10]
             mem64[stack + frame.e0] = t0
-            .L564:
+            .L581:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l12]
             if t0 >=u t1 then
-                goto .L566
+                goto .L583
             end
-        // @loc regex.hydro:3209
+        // @loc regex.hydro:3281
             t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l12]
@@ -19058,20 +19464,20 @@ _exec_at_impl:
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e1]
             mem32[t1] = t0
-            .L565:
+            .L582:
             t0 = mem64[stack + frame.l12]
             t0 += 1
             mem64[stack + frame.l12] = t0
-            goto .L564
-            .L566:
+            goto .L581
+            .L583:
             end
-        // @loc regex.hydro:3213
+        // @loc regex.hydro:3285
             t0 = 32
             mem64[stack + frame.l13] = t0
-        // @loc regex.hydro:3214
+        // @loc regex.hydro:3286
             t0 = 0
             mem64[stack + frame.l14] = t0
-        // @loc regex.hydro:3215
+        // @loc regex.hydro:3287
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l13]
             mem64[stack + frame.e0] = t0
@@ -19083,28 +19489,28 @@ _exec_at_impl:
             invoke core.raw_alloc
             t0 := r0
             mem64[stack + frame.l15] = t0
-        // @loc regex.hydro:3216
+        // @loc regex.hydro:3288
             t0 = mem64[stack + frame.l15]
             if t0 == 0 then
-        // @loc regex.hydro:3217
+        // @loc regex.hydro:3289
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l11]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:3218
+        // @loc regex.hydro:3290
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:3221
+        // @loc regex.hydro:3293
             r_s2 = mem64[stack + frame.l3]
-        // @loc regex.hydro:3222
+        // @loc regex.hydro:3294
             r_s0 = mem64[stack + frame.l6]
-        // @loc regex.hydro:3223
+        // @loc regex.hydro:3295
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 32]
             mem64[stack + frame.l18] = t0
-        // @loc regex.hydro:3224
+        // @loc regex.hydro:3296
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 80]
             t1 = 2
@@ -19116,7 +19522,7 @@ _exec_at_impl:
                 t0 = 0
             end
             mem64[stack + frame.l19] = t0
-        // @loc regex.hydro:3225
+        // @loc regex.hydro:3297
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 80]
             t1 = 4
@@ -19128,7 +19534,7 @@ _exec_at_impl:
                 t0 = 0
             end
             mem64[stack + frame.l20] = t0
-        // @loc regex.hydro:3226
+        // @loc regex.hydro:3298
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 80]
             mem64[stack + frame.e0] = t0
@@ -19145,19 +19551,19 @@ _exec_at_impl:
                 t0 = 0
             end
             mem64[stack + frame.l21] = t0
-        // @loc regex.hydro:3227
+        // @loc regex.hydro:3299
             t0 = 0
             mem64[stack + frame.l22] = t0
-        // @loc regex.hydro:3228
+        // @loc regex.hydro:3300
             t0 = 0
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:3230
-            .L567:
-        // @loc regex.hydro:3231
+        // @loc regex.hydro:3302
+            .L584:
+        // @loc regex.hydro:3303
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 232]
             if t0 ~= 0 then
-        // @loc regex.hydro:3232
+        // @loc regex.hydro:3304
             t0 = mem64[stack + frame.l0]
             t0 += 240
             mem64[stack + frame.e0] = t0
@@ -19165,7 +19571,7 @@ _exec_at_impl:
             t0 += 1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:3233
+        // @loc regex.hydro:3305
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 240]
             mem64[stack + frame.e0] = t0
@@ -19174,48 +19580,48 @@ _exec_at_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-        // @loc regex.hydro:3234
+        // @loc regex.hydro:3306
             t0 = 1
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:3235
-            goto .L568
+        // @loc regex.hydro:3307
+            goto .L585
             end
             end
-        // @loc regex.hydro:3238
+        // @loc regex.hydro:3310
             t0 := r_s2
             t1 = mem64[stack + frame.l18]
             t0 = mem8[t1 + t0]
             mem64[stack + frame.l24] = t0
-        // @loc regex.hydro:3239
+        // @loc regex.hydro:3311
             t0 = 0
             mem64[stack + frame.l25] = t0
-        // @loc regex.hydro:3241
+        // @loc regex.hydro:3313
             t0 = mem64[stack + frame.l24]
             if t0 == 0 then
-        // @loc regex.hydro:3242
+        // @loc regex.hydro:3314
             t0 = 1
             mem64[stack + frame.l22] = t0
-        // @loc regex.hydro:3243
-            goto .L568
+        // @loc regex.hydro:3315
+            goto .L585
             else
-        // @loc regex.hydro:3244
+        // @loc regex.hydro:3316
             t0 = mem64[stack + frame.l24]
             if t0 == 29 then
-        // @loc regex.hydro:3245
+        // @loc regex.hydro:3317
             r_s2 += 1
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3246
+        // @loc regex.hydro:3318
             t0 = mem64[stack + frame.l7]
             if r_s0 ~= t0 then
-        // @loc regex.hydro:3247
+        // @loc regex.hydro:3319
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             else
-        // @loc regex.hydro:3249
+        // @loc regex.hydro:3321
             t0 = mem64[stack + frame.l24]
             if t0 == 1 then
-        // @loc regex.hydro:3250
+        // @loc regex.hydro:3322
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -19225,15 +19631,15 @@ _exec_at_impl:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l26] = t0
-        // @loc regex.hydro:3251
+        // @loc regex.hydro:3323
             r_s2 += 3
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3252
+        // @loc regex.hydro:3324
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-        // @loc regex.hydro:3253
+        // @loc regex.hydro:3325
             if r_s0 <=u 0 then
-                goto .L569
+                goto .L586
             end
             a0 := r_s1
             t0 := r_s0
@@ -19245,22 +19651,22 @@ _exec_at_impl:
             t0 = zext16(t0)
             t1 = mem64[stack + frame.l26]
             if t0 ~= t1 then
-                goto .L569
+                goto .L586
             end
-        // @loc regex.hydro:3254
+        // @loc regex.hydro:3326
             r_s0 -= 1
             r_s0:32 := r_s0:32
-            goto .L570
-            .L569:
-        // @loc regex.hydro:3256
+            goto .L587
+            .L586:
+        // @loc regex.hydro:3328
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L570:
+            .L587:
             else
-        // @loc regex.hydro:3259
+        // @loc regex.hydro:3331
             t0 = mem32[r_s1 + 16]
             if r_s0 >=u t0 then
-                goto .L571
+                goto .L588
             end
             a0 := r_s1
             a1 := r_s0
@@ -19269,23 +19675,23 @@ _exec_at_impl:
             t0 = zext16(t0)
             t1 = mem64[stack + frame.l26]
             if t0 ~= t1 then
-                goto .L571
+                goto .L588
             end
-        // @loc regex.hydro:3260
+        // @loc regex.hydro:3332
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L572
-            .L571:
-        // @loc regex.hydro:3262
+            goto .L589
+            .L588:
+        // @loc regex.hydro:3334
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L572:
+            .L589:
             end
             else
-        // @loc regex.hydro:3265
+        // @loc regex.hydro:3337
             t0 = mem64[stack + frame.l24]
             if t0 == 2 then
-        // @loc regex.hydro:3266
+        // @loc regex.hydro:3338
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -19295,15 +19701,15 @@ _exec_at_impl:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l27] = t0
-        // @loc regex.hydro:3267
+        // @loc regex.hydro:3339
             r_s2 += 3
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3268
+        // @loc regex.hydro:3340
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-        // @loc regex.hydro:3269
+        // @loc regex.hydro:3341
             if r_s0 <=u 0 then
-                goto .L573
+                goto .L590
             end
             a0 := r_s1
             t0 := r_s0
@@ -19319,22 +19725,22 @@ _exec_at_impl:
             t0 = zext16(t0)
             t1 = mem64[stack + frame.l27]
             if t0 ~= t1 then
-                goto .L573
+                goto .L590
             end
-        // @loc regex.hydro:3270
+        // @loc regex.hydro:3342
             r_s0 -= 1
             r_s0:32 := r_s0:32
-            goto .L574
-            .L573:
-        // @loc regex.hydro:3272
+            goto .L591
+            .L590:
+        // @loc regex.hydro:3344
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L574:
+            .L591:
             else
-        // @loc regex.hydro:3275
+        // @loc regex.hydro:3347
             t0 = mem32[r_s1 + 16]
             if r_s0 >=u t0 then
-                goto .L575
+                goto .L592
             end
             a0 := r_s1
             a1 := r_s0
@@ -19347,23 +19753,23 @@ _exec_at_impl:
             t0 = zext16(t0)
             t1 = mem64[stack + frame.l27]
             if t0 ~= t1 then
-                goto .L575
+                goto .L592
             end
-        // @loc regex.hydro:3276
+        // @loc regex.hydro:3348
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L576
-            .L575:
-        // @loc regex.hydro:3278
+            goto .L593
+            .L592:
+        // @loc regex.hydro:3350
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L576:
+            .L593:
             end
             else
-        // @loc regex.hydro:3281
+        // @loc regex.hydro:3353
             t0 = mem64[stack + frame.l24]
             if t0 == 30 then
-        // @loc regex.hydro:3282
+        // @loc regex.hydro:3354
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -19373,15 +19779,15 @@ _exec_at_impl:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l28] = t0
-        // @loc regex.hydro:3283
+        // @loc regex.hydro:3355
             r_s2 += 5
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3284
+        // @loc regex.hydro:3356
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-        // @loc regex.hydro:3285
+        // @loc regex.hydro:3357
             if r_s0 >u 0 then
-        // @loc regex.hydro:3286
+        // @loc regex.hydro:3358
             a0 := r_s1
             a1 := r_s0
             a2 = mem64[stack + frame.l21]
@@ -19392,301 +19798,19 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l30] = t0
-        // @loc regex.hydro:3287
+        // @loc regex.hydro:3359
             t0 = mem64[stack + frame.l29]
             t1 = mem64[stack + frame.l28]
             if t0 == t1 then
-        // @loc regex.hydro:3288
+        // @loc regex.hydro:3360
             t0 = mem64[stack + frame.l30]
             r_s0 -= t0
             r_s0:32 := r_s0:32
             else
-        // @loc regex.hydro:3290
-            t0 = 1
-            mem64[stack + frame.l25] = t0
-            end
-            else
-        // @loc regex.hydro:3293
-            t0 = 1
-            mem64[stack + frame.l25] = t0
-            end
-            else
-        // @loc regex.hydro:3296
-            t0 = mem32[r_s1 + 16]
-            if r_s0 <u t0 then
-        // @loc regex.hydro:3297
-            a0 := r_s1
-            a1 := r_s0
-            a2 = mem64[stack + frame.l21]
-            invoke _decode_cp
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l31] = t0
-            t0 := r1
-            t0:32 := t0:32
-            mem64[stack + frame.l32] = t0
-        // @loc regex.hydro:3298
-            t0 = mem64[stack + frame.l31]
-            t1 = mem64[stack + frame.l28]
-            if t0 == t1 then
-        // @loc regex.hydro:3299
-            t0 = mem64[stack + frame.l32]
-            r_s0 += t0
-            r_s0:32 := r_s0:32
-            else
-        // @loc regex.hydro:3301
-            t0 = 1
-            mem64[stack + frame.l25] = t0
-            end
-            else
-        // @loc regex.hydro:3304
-            t0 = 1
-            mem64[stack + frame.l25] = t0
-            end
-            end
-            else
-        // @loc regex.hydro:3307
-            t0 = mem64[stack + frame.l24]
-            if t0 == 31 then
-        // @loc regex.hydro:3308
-            a0 = mem64[stack + frame.l18]
-            t0 := r_s2
-            t0 += 1
-            t0:32 := t0:32
-            a1 := t0
-            invoke _read_u32
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l33] = t0
-        // @loc regex.hydro:3309
-            r_s2 += 5
-            r_s2:32 := r_s2:32
-        // @loc regex.hydro:3310
-            t0 = mem64[stack + frame.l8]
-            if t0 ~= 0 then
-        // @loc regex.hydro:3311
-            if r_s0 >u 0 then
-        // @loc regex.hydro:3312
-            a0 := r_s1
-            a1 := r_s0
-            a2 = mem64[stack + frame.l21]
-            invoke _decode_cp_prev
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l34] = t0
-            t0 := r1
-            t0:32 := t0:32
-            mem64[stack + frame.l35] = t0
-        // @loc regex.hydro:3313
-            a0 = mem64[stack + frame.l34]
-            invoke _fold_cp
-            t0 := r0
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.l33]
-            if t0 == t1 then
-        // @loc regex.hydro:3314
-            t0 = mem64[stack + frame.l35]
-            r_s0 -= t0
-            r_s0:32 := r_s0:32
-            else
-        // @loc regex.hydro:3316
-            t0 = 1
-            mem64[stack + frame.l25] = t0
-            end
-            else
-        // @loc regex.hydro:3319
-            t0 = 1
-            mem64[stack + frame.l25] = t0
-            end
-            else
-        // @loc regex.hydro:3322
-            t0 = mem32[r_s1 + 16]
-            if r_s0 <u t0 then
-        // @loc regex.hydro:3323
-            a0 := r_s1
-            a1 := r_s0
-            a2 = mem64[stack + frame.l21]
-            invoke _decode_cp
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l36] = t0
-            t0 := r1
-            t0:32 := t0:32
-            mem64[stack + frame.l37] = t0
-        // @loc regex.hydro:3324
-            a0 = mem64[stack + frame.l36]
-            invoke _fold_cp
-            t0 := r0
-            t0:32 := t0:32
-            t1 = mem64[stack + frame.l33]
-            if t0 == t1 then
-        // @loc regex.hydro:3325
-            t0 = mem64[stack + frame.l37]
-            r_s0 += t0
-            r_s0:32 := r_s0:32
-            else
-        // @loc regex.hydro:3327
-            t0 = 1
-            mem64[stack + frame.l25] = t0
-            end
-            else
-        // @loc regex.hydro:3330
-            t0 = 1
-            mem64[stack + frame.l25] = t0
-            end
-            end
-            else
-        // @loc regex.hydro:3333
-            t0 = mem64[stack + frame.l24]
-            if t0 == 3 then
-        // @loc regex.hydro:3334
-            r_s2 += 1
-            r_s2:32 := r_s2:32
-        // @loc regex.hydro:3335
-            t0 = mem64[stack + frame.l8]
-            if t0 ~= 0 then
-        // @loc regex.hydro:3336
-            if r_s0 >u 0 then
-        // @loc regex.hydro:3337
-            a0 := r_s1
-            a1 := r_s0
-            a2 = mem64[stack + frame.l21]
-            invoke _decode_cp_prev
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l38] = t0
-            t0 := r1
-            t0:32 := t0:32
-            mem64[stack + frame.l39] = t0
-        // @loc regex.hydro:3338
-            t0 = mem64[stack + frame.l38]
-            t1 = 65535
-            if t0 >u t1 then
-                goto .L577
-            end
-            t0 = mem64[stack + frame.l38]
-            t0 = zext16(t0)
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == 10 then
-                goto .L578
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 13 then
-                goto .L578
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 8232
-            if t0 == t1 then
-                goto .L578
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 8233
-            if t0 ~= t1 then
-                goto .L577
-            end
-            .L578:
-        // @loc regex.hydro:3339
-            t0 = 1
-            mem64[stack + frame.l25] = t0
-            goto .L579
-            .L577:
-        // @loc regex.hydro:3341
-            t0 = mem64[stack + frame.l39]
-            r_s0 -= t0
-            r_s0:32 := r_s0:32
-            .L579:
-            else
-        // @loc regex.hydro:3344
-            t0 = 1
-            mem64[stack + frame.l25] = t0
-            end
-            else
-        // @loc regex.hydro:3347
-            t0 = mem32[r_s1 + 16]
-            if r_s0 <u t0 then
-        // @loc regex.hydro:3348
-            a0 := r_s1
-            a1 := r_s0
-            a2 = mem64[stack + frame.l21]
-            invoke _decode_cp
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l40] = t0
-            t0 := r1
-            t0:32 := t0:32
-            mem64[stack + frame.l41] = t0
-        // @loc regex.hydro:3349
-            t0 = mem64[stack + frame.l40]
-            t1 = 65535
-            if t0 >u t1 then
-                goto .L580
-            end
-            t0 = mem64[stack + frame.l40]
-            t0 = zext16(t0)
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
-            if t0 == 10 then
-                goto .L581
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 13 then
-                goto .L581
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 8232
-            if t0 == t1 then
-                goto .L581
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 8233
-            if t0 ~= t1 then
-                goto .L580
-            end
-            .L581:
-        // @loc regex.hydro:3350
-            t0 = 1
-            mem64[stack + frame.l25] = t0
-            goto .L582
-            .L580:
-        // @loc regex.hydro:3352
-            t0 = mem64[stack + frame.l41]
-            r_s0 += t0
-            r_s0:32 := r_s0:32
-            .L582:
-            else
-        // @loc regex.hydro:3355
-            t0 = 1
-            mem64[stack + frame.l25] = t0
-            end
-            end
-            else
-        // @loc regex.hydro:3358
-            t0 = mem64[stack + frame.l24]
-            if t0 == 4 then
-        // @loc regex.hydro:3359
-            r_s2 += 1
-            r_s2:32 := r_s2:32
-        // @loc regex.hydro:3360
-            t0 = mem64[stack + frame.l8]
-            if t0 ~= 0 then
-        // @loc regex.hydro:3361
-            if r_s0 >u 0 then
         // @loc regex.hydro:3362
-            a0 := r_s1
-            a1 := r_s0
-            a2 = mem64[stack + frame.l21]
-            invoke _decode_cp_prev
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l42] = t0
-            t0 := r1
-            t0:32 := t0:32
-            mem64[stack + frame.l43] = t0
-        // @loc regex.hydro:3363
-            t0 = mem64[stack + frame.l43]
-            r_s0 -= t0
-            r_s0:32 := r_s0:32
+            t0 = 1
+            mem64[stack + frame.l25] = t0
+            end
             else
         // @loc regex.hydro:3365
             t0 = 1
@@ -19703,25 +19827,307 @@ _exec_at_impl:
             invoke _decode_cp
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l44] = t0
+            mem64[stack + frame.l31] = t0
             t0 := r1
             t0:32 := t0:32
-            mem64[stack + frame.l45] = t0
+            mem64[stack + frame.l32] = t0
         // @loc regex.hydro:3370
-            t0 = mem64[stack + frame.l45]
+            t0 = mem64[stack + frame.l31]
+            t1 = mem64[stack + frame.l28]
+            if t0 == t1 then
+        // @loc regex.hydro:3371
+            t0 = mem64[stack + frame.l32]
             r_s0 += t0
             r_s0:32 := r_s0:32
             else
-        // @loc regex.hydro:3372
+        // @loc regex.hydro:3373
+            t0 = 1
+            mem64[stack + frame.l25] = t0
+            end
+            else
+        // @loc regex.hydro:3376
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             end
             else
-        // @loc regex.hydro:3375
+        // @loc regex.hydro:3379
+            t0 = mem64[stack + frame.l24]
+            if t0 == 31 then
+        // @loc regex.hydro:3380
+            a0 = mem64[stack + frame.l18]
+            t0 := r_s2
+            t0 += 1
+            t0:32 := t0:32
+            a1 := t0
+            invoke _read_u32
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l33] = t0
+        // @loc regex.hydro:3381
+            r_s2 += 5
+            r_s2:32 := r_s2:32
+        // @loc regex.hydro:3382
+            t0 = mem64[stack + frame.l8]
+            if t0 ~= 0 then
+        // @loc regex.hydro:3383
+            if r_s0 >u 0 then
+        // @loc regex.hydro:3384
+            a0 := r_s1
+            a1 := r_s0
+            a2 = mem64[stack + frame.l21]
+            invoke _decode_cp_prev
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l34] = t0
+            t0 := r1
+            t0:32 := t0:32
+            mem64[stack + frame.l35] = t0
+        // @loc regex.hydro:3385
+            a0 = mem64[stack + frame.l34]
+            invoke _fold_cp
+            t0 := r0
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.l33]
+            if t0 == t1 then
+        // @loc regex.hydro:3386
+            t0 = mem64[stack + frame.l35]
+            r_s0 -= t0
+            r_s0:32 := r_s0:32
+            else
+        // @loc regex.hydro:3388
+            t0 = 1
+            mem64[stack + frame.l25] = t0
+            end
+            else
+        // @loc regex.hydro:3391
+            t0 = 1
+            mem64[stack + frame.l25] = t0
+            end
+            else
+        // @loc regex.hydro:3394
+            t0 = mem32[r_s1 + 16]
+            if r_s0 <u t0 then
+        // @loc regex.hydro:3395
+            a0 := r_s1
+            a1 := r_s0
+            a2 = mem64[stack + frame.l21]
+            invoke _decode_cp
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l36] = t0
+            t0 := r1
+            t0:32 := t0:32
+            mem64[stack + frame.l37] = t0
+        // @loc regex.hydro:3396
+            a0 = mem64[stack + frame.l36]
+            invoke _fold_cp
+            t0 := r0
+            t0:32 := t0:32
+            t1 = mem64[stack + frame.l33]
+            if t0 == t1 then
+        // @loc regex.hydro:3397
+            t0 = mem64[stack + frame.l37]
+            r_s0 += t0
+            r_s0:32 := r_s0:32
+            else
+        // @loc regex.hydro:3399
+            t0 = 1
+            mem64[stack + frame.l25] = t0
+            end
+            else
+        // @loc regex.hydro:3402
+            t0 = 1
+            mem64[stack + frame.l25] = t0
+            end
+            end
+            else
+        // @loc regex.hydro:3405
+            t0 = mem64[stack + frame.l24]
+            if t0 == 3 then
+        // @loc regex.hydro:3406
+            r_s2 += 1
+            r_s2:32 := r_s2:32
+        // @loc regex.hydro:3407
+            t0 = mem64[stack + frame.l8]
+            if t0 ~= 0 then
+        // @loc regex.hydro:3408
+            if r_s0 >u 0 then
+        // @loc regex.hydro:3409
+            a0 := r_s1
+            a1 := r_s0
+            a2 = mem64[stack + frame.l21]
+            invoke _decode_cp_prev
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l38] = t0
+            t0 := r1
+            t0:32 := t0:32
+            mem64[stack + frame.l39] = t0
+        // @loc regex.hydro:3410
+            t0 = mem64[stack + frame.l38]
+            t1 = 65535
+            if t0 >u t1 then
+                goto .L594
+            end
+            t0 = mem64[stack + frame.l38]
+            t0 = zext16(t0)
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.e0]
+            if t0 == 10 then
+                goto .L595
+            end
+            t0 = mem64[stack + frame.e0]
+            if t0 == 13 then
+                goto .L595
+            end
+            t0 = mem64[stack + frame.e0]
+            t1 = 8232
+            if t0 == t1 then
+                goto .L595
+            end
+            t0 = mem64[stack + frame.e0]
+            t1 = 8233
+            if t0 ~= t1 then
+                goto .L594
+            end
+            .L595:
+        // @loc regex.hydro:3411
+            t0 = 1
+            mem64[stack + frame.l25] = t0
+            goto .L596
+            .L594:
+        // @loc regex.hydro:3413
+            t0 = mem64[stack + frame.l39]
+            r_s0 -= t0
+            r_s0:32 := r_s0:32
+            .L596:
+            else
+        // @loc regex.hydro:3416
+            t0 = 1
+            mem64[stack + frame.l25] = t0
+            end
+            else
+        // @loc regex.hydro:3419
+            t0 = mem32[r_s1 + 16]
+            if r_s0 <u t0 then
+        // @loc regex.hydro:3420
+            a0 := r_s1
+            a1 := r_s0
+            a2 = mem64[stack + frame.l21]
+            invoke _decode_cp
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l40] = t0
+            t0 := r1
+            t0:32 := t0:32
+            mem64[stack + frame.l41] = t0
+        // @loc regex.hydro:3421
+            t0 = mem64[stack + frame.l40]
+            t1 = 65535
+            if t0 >u t1 then
+                goto .L597
+            end
+            t0 = mem64[stack + frame.l40]
+            t0 = zext16(t0)
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[stack + frame.e0]
+            if t0 == 10 then
+                goto .L598
+            end
+            t0 = mem64[stack + frame.e0]
+            if t0 == 13 then
+                goto .L598
+            end
+            t0 = mem64[stack + frame.e0]
+            t1 = 8232
+            if t0 == t1 then
+                goto .L598
+            end
+            t0 = mem64[stack + frame.e0]
+            t1 = 8233
+            if t0 ~= t1 then
+                goto .L597
+            end
+            .L598:
+        // @loc regex.hydro:3422
+            t0 = 1
+            mem64[stack + frame.l25] = t0
+            goto .L599
+            .L597:
+        // @loc regex.hydro:3424
+            t0 = mem64[stack + frame.l41]
+            r_s0 += t0
+            r_s0:32 := r_s0:32
+            .L599:
+            else
+        // @loc regex.hydro:3427
+            t0 = 1
+            mem64[stack + frame.l25] = t0
+            end
+            end
+            else
+        // @loc regex.hydro:3430
+            t0 = mem64[stack + frame.l24]
+            if t0 == 4 then
+        // @loc regex.hydro:3431
+            r_s2 += 1
+            r_s2:32 := r_s2:32
+        // @loc regex.hydro:3432
+            t0 = mem64[stack + frame.l8]
+            if t0 ~= 0 then
+        // @loc regex.hydro:3433
+            if r_s0 >u 0 then
+        // @loc regex.hydro:3434
+            a0 := r_s1
+            a1 := r_s0
+            a2 = mem64[stack + frame.l21]
+            invoke _decode_cp_prev
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l42] = t0
+            t0 := r1
+            t0:32 := t0:32
+            mem64[stack + frame.l43] = t0
+        // @loc regex.hydro:3435
+            t0 = mem64[stack + frame.l43]
+            r_s0 -= t0
+            r_s0:32 := r_s0:32
+            else
+        // @loc regex.hydro:3437
+            t0 = 1
+            mem64[stack + frame.l25] = t0
+            end
+            else
+        // @loc regex.hydro:3440
+            t0 = mem32[r_s1 + 16]
+            if r_s0 <u t0 then
+        // @loc regex.hydro:3441
+            a0 := r_s1
+            a1 := r_s0
+            a2 = mem64[stack + frame.l21]
+            invoke _decode_cp
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l44] = t0
+            t0 := r1
+            t0:32 := t0:32
+            mem64[stack + frame.l45] = t0
+        // @loc regex.hydro:3442
+            t0 = mem64[stack + frame.l45]
+            r_s0 += t0
+            r_s0:32 := r_s0:32
+            else
+        // @loc regex.hydro:3444
+            t0 = 1
+            mem64[stack + frame.l25] = t0
+            end
+            end
+            else
+        // @loc regex.hydro:3447
             t0 = mem64[stack + frame.l24]
             if t0 == 5 then
-        // @loc regex.hydro:3376
+        // @loc regex.hydro:3448
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -19731,10 +20137,10 @@ _exec_at_impl:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l46] = t0
-        // @loc regex.hydro:3377
+        // @loc regex.hydro:3449
             r_s2 += 5
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3378
+        // @loc regex.hydro:3450
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 40]
             mem64[stack + frame.e0] = t0
@@ -19744,7 +20150,7 @@ _exec_at_impl:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l47] = t0
-        // @loc regex.hydro:3379
+        // @loc regex.hydro:3451
             t0 = mem64[stack + frame.l47]
             t0 = mem8[t0 + 33]
             t1 = 0
@@ -19754,12 +20160,12 @@ _exec_at_impl:
                 t0 = 0
             end
             mem64[stack + frame.l48] = t0
-        // @loc regex.hydro:3380
+        // @loc regex.hydro:3452
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-        // @loc regex.hydro:3381
+        // @loc regex.hydro:3453
             if r_s0 >u 0 then
-        // @loc regex.hydro:3382
+        // @loc regex.hydro:3454
             a0 := r_s1
             a1 := r_s0
             a2 = mem64[stack + frame.l21]
@@ -19770,32 +20176,32 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l50] = t0
-        // @loc regex.hydro:3383
+        // @loc regex.hydro:3455
             a0 = mem64[stack + frame.l47]
             a1 = mem64[stack + frame.l49]
             a2 = mem64[stack + frame.l48]
             invoke _cclass_matches
             t0 := r0
             if t0 ~= 0 then
-        // @loc regex.hydro:3384
+        // @loc regex.hydro:3456
             t0 = mem64[stack + frame.l50]
             r_s0 -= t0
             r_s0:32 := r_s0:32
             else
-        // @loc regex.hydro:3386
+        // @loc regex.hydro:3458
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             else
-        // @loc regex.hydro:3389
+        // @loc regex.hydro:3461
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             else
-        // @loc regex.hydro:3392
+        // @loc regex.hydro:3464
             t0 = mem32[r_s1 + 16]
             if r_s0 <u t0 then
-        // @loc regex.hydro:3393
+        // @loc regex.hydro:3465
             a0 := r_s1
             a1 := r_s0
             a2 = mem64[stack + frame.l21]
@@ -19806,33 +20212,33 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l52] = t0
-        // @loc regex.hydro:3394
+        // @loc regex.hydro:3466
             a0 = mem64[stack + frame.l47]
             a1 = mem64[stack + frame.l51]
             a2 = mem64[stack + frame.l48]
             invoke _cclass_matches
             t0 := r0
             if t0 ~= 0 then
-        // @loc regex.hydro:3395
+        // @loc regex.hydro:3467
             t0 = mem64[stack + frame.l52]
             r_s0 += t0
             r_s0:32 := r_s0:32
             else
-        // @loc regex.hydro:3397
+        // @loc regex.hydro:3469
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             else
-        // @loc regex.hydro:3400
+        // @loc regex.hydro:3472
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             end
             else
-        // @loc regex.hydro:3403
+        // @loc regex.hydro:3475
             t0 = mem64[stack + frame.l24]
             if t0 == 42 then
-        // @loc regex.hydro:3404
+        // @loc regex.hydro:3476
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -19842,10 +20248,10 @@ _exec_at_impl:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l53] = t0
-        // @loc regex.hydro:3405
+        // @loc regex.hydro:3477
             r_s2 += 5
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3406
+        // @loc regex.hydro:3478
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 40]
             mem64[stack + frame.e0] = t0
@@ -19855,7 +20261,7 @@ _exec_at_impl:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l54] = t0
-        // @loc regex.hydro:3407
+        // @loc regex.hydro:3479
             t0 = mem64[stack + frame.l54]
             t0 = mem8[t0 + 33]
             t1 = 0
@@ -19865,23 +20271,23 @@ _exec_at_impl:
                 t0 = 0
             end
             mem64[stack + frame.l55] = t0
-        // @loc regex.hydro:3408
-        // @loc regex.hydro:3409
+        // @loc regex.hydro:3480
+        // @loc regex.hydro:3481
             t0 = 0
             mem64[stack + frame.l57] = t0
-        // @loc regex.hydro:3410
+        // @loc regex.hydro:3482
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-        // @loc regex.hydro:3412
+        // @loc regex.hydro:3484
             t0 = mem64[stack + frame.l54]
             t0 = mem32[t0 + 24]
             if t0 <=u 0 then
-                goto .L583
+                goto .L600
             end
             if r_s0 <=u 0 then
-                goto .L583
+                goto .L600
             end
-        // @loc regex.hydro:3413
+        // @loc regex.hydro:3485
             a0 := r_s1
             a1 := r_s0
             a2 = 1
@@ -19892,7 +20298,7 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l59] = t0
-        // @loc regex.hydro:3414
+        // @loc regex.hydro:3486
             t0 = mem64[stack + frame.l55]
             if t0 ~= 0 then
             a0 = mem64[stack + frame.l58]
@@ -19901,11 +20307,11 @@ _exec_at_impl:
             t0:32 := t0:32
             mem64[stack + frame.l58] = t0
             end
-        // @loc regex.hydro:3415
+        // @loc regex.hydro:3487
             t0 = 0
             mem64[stack + frame.l60] = t0
-        // @loc regex.hydro:3416
-            .L584:
+        // @loc regex.hydro:3488
+            .L601:
             t0 = mem64[stack + frame.l60]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l54]
@@ -19913,9 +20319,9 @@ _exec_at_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L585
+                goto .L602
             end
-        // @loc regex.hydro:3417
+        // @loc regex.hydro:3489
             t0 = mem64[stack + frame.l54]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -19925,7 +20331,7 @@ _exec_at_impl:
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l61] = t0
-        // @loc regex.hydro:3418
+        // @loc regex.hydro:3490
             t0 = mem64[stack + frame.l54]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -19939,28 +20345,28 @@ _exec_at_impl:
             t0 = mem32[t0]
             t1 = mem64[stack + frame.l58]
             if t0 == t1 then
-        // @loc regex.hydro:3419
+        // @loc regex.hydro:3491
             r_s3 := r_s0
-        // @loc regex.hydro:3420
+        // @loc regex.hydro:3492
             t0 = 1
             mem64[stack + frame.l63] = t0
-        // @loc regex.hydro:3421
+        // @loc regex.hydro:3493
             t0 = mem64[stack + frame.l61]
             t0 -= 1
             mem64[stack + frame.l64] = t0
-        // @loc regex.hydro:3422
-            .L586:
+        // @loc regex.hydro:3494
+            .L603:
             t0 = mem64[stack + frame.l64]
             if t0 <s 0 then
-                goto .L587
+                goto .L604
             end
-        // @loc regex.hydro:3423
+        // @loc regex.hydro:3495
             if r_s3 == 0 then
             t0 = 0
             mem64[stack + frame.l63] = t0
-            goto .L587
+            goto .L604
             end
-        // @loc regex.hydro:3424
+        // @loc regex.hydro:3496
             a0 := r_s1
             a1 := r_s3
             a2 = 1
@@ -19971,7 +20377,7 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l66] = t0
-        // @loc regex.hydro:3425
+        // @loc regex.hydro:3497
             t0 = mem64[stack + frame.l55]
             if t0 ~= 0 then
             a0 = mem64[stack + frame.l65]
@@ -19980,7 +20386,7 @@ _exec_at_impl:
             t0:32 := t0:32
             mem64[stack + frame.l65] = t0
             end
-        // @loc regex.hydro:3426
+        // @loc regex.hydro:3498
             t0 = mem64[stack + frame.l65]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l54]
@@ -20003,29 +20409,29 @@ _exec_at_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-        // @loc regex.hydro:3427
+        // @loc regex.hydro:3499
             t0 = 0
             mem64[stack + frame.l63] = t0
-        // @loc regex.hydro:3428
-            goto .L587
+        // @loc regex.hydro:3500
+            goto .L604
             end
-        // @loc regex.hydro:3430
+        // @loc regex.hydro:3502
             t0 = mem64[stack + frame.l66]
             r_s3 -= t0
             r_s3:32 := r_s3:32
-        // @loc regex.hydro:3431
+        // @loc regex.hydro:3503
             t0 = mem64[stack + frame.l64]
             t0 -= 1
             mem64[stack + frame.l64] = t0
-            goto .L586
-            .L587:
-        // @loc regex.hydro:3433
+            goto .L603
+            .L604:
+        // @loc regex.hydro:3505
             t0 = mem64[stack + frame.l63]
             if t0 ~= 0 then
-        // @loc regex.hydro:3434
+        // @loc regex.hydro:3506
             t0 = mem64[stack + frame.l57]
             if t0 == 0 then
-                goto .L589
+                goto .L606
             end
             t0 = mem64[stack + frame.l57]
             t0 -= 1
@@ -20033,13 +20439,13 @@ _exec_at_impl:
             addr_stack @t1, frame.l56
             t0 = mem32[t1 + t0 * 4]
             if t0 == r_s3 then
-                goto .L588
+                goto .L605
             end
-            .L589:
-        // @loc regex.hydro:3435
+            .L606:
+        // @loc regex.hydro:3507
             t0 = mem64[stack + frame.l57]
             if t0 <u 64 then
-        // @loc regex.hydro:3436
+        // @loc regex.hydro:3508
             addr_stack @t0, frame.l56
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l57]
@@ -20050,16 +20456,16 @@ _exec_at_impl:
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3437
+        // @loc regex.hydro:3509
             t0 = mem64[stack + frame.l57]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l57] = t0
             end
-            .L588:
+            .L605:
             end
             end
-        // @loc regex.hydro:3442
+        // @loc regex.hydro:3514
             t0 = mem64[stack + frame.l61]
             t0 += 1
             t0:32 := t0:32
@@ -20068,19 +20474,19 @@ _exec_at_impl:
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l60] = t0
-            goto .L584
-            .L585:
-            .L583:
-        // @loc regex.hydro:3445
+            goto .L601
+            .L602:
+            .L600:
+        // @loc regex.hydro:3517
             t0 = mem64[stack + frame.l54]
             t0 = mem32[t0 + 16]
             if t0 <=u 0 then
-                goto .L590
+                goto .L607
             end
             if r_s0 <=u 0 then
-                goto .L590
+                goto .L607
             end
-        // @loc regex.hydro:3446
+        // @loc regex.hydro:3518
             a0 := r_s1
             a1 := r_s0
             a2 = 1
@@ -20091,23 +20497,23 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l68] = t0
-        // @loc regex.hydro:3447
+        // @loc regex.hydro:3519
             a0 = mem64[stack + frame.l54]
             a1 = mem64[stack + frame.l67]
             a2 = mem64[stack + frame.l55]
             invoke _cclass_matches
             t0 := r0
             if t0 ~= 0 then
-        // @loc regex.hydro:3448
+        // @loc regex.hydro:3520
             t0 := r_s0
             t1 = mem64[stack + frame.l68]
             t0 -= t1
             t0:32 := t0:32
             mem64[stack + frame.l69] = t0
-        // @loc regex.hydro:3449
+        // @loc regex.hydro:3521
             t0 = mem64[stack + frame.l57]
             if t0 == 0 then
-                goto .L592
+                goto .L609
             end
             t0 = mem64[stack + frame.l57]
             t0 -= 1
@@ -20116,13 +20522,13 @@ _exec_at_impl:
             t0 = mem32[t1 + t0 * 4]
             t1 = mem64[stack + frame.l69]
             if t0 == t1 then
-                goto .L591
+                goto .L608
             end
-            .L592:
-        // @loc regex.hydro:3450
+            .L609:
+        // @loc regex.hydro:3522
             t0 = mem64[stack + frame.l57]
             if t0 <u 64 then
-        // @loc regex.hydro:3451
+        // @loc regex.hydro:3523
             addr_stack @t0, frame.l56
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l57]
@@ -20133,23 +20539,23 @@ _exec_at_impl:
             t0 = mem64[stack + frame.l69]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3452
+        // @loc regex.hydro:3524
             t0 = mem64[stack + frame.l57]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l57] = t0
             end
-            .L591:
+            .L608:
             end
-            .L590:
-        // @loc regex.hydro:3457
+            .L607:
+        // @loc regex.hydro:3529
             t0 = mem64[stack + frame.l54]
             t0 = mem8[t0 + 34]
             if t0 ~= 0 then
-        // @loc regex.hydro:3458
+        // @loc regex.hydro:3530
             t0 = mem64[stack + frame.l57]
             if t0 == 0 then
-                goto .L594
+                goto .L611
             end
             t0 = mem64[stack + frame.l57]
             t0 -= 1
@@ -20157,13 +20563,13 @@ _exec_at_impl:
             addr_stack @t1, frame.l56
             t0 = mem32[t1 + t0 * 4]
             if t0 == r_s0 then
-                goto .L593
+                goto .L610
             end
-            .L594:
-        // @loc regex.hydro:3459
+            .L611:
+        // @loc regex.hydro:3531
             t0 = mem64[stack + frame.l57]
             if t0 <u 64 then
-        // @loc regex.hydro:3460
+        // @loc regex.hydro:3532
             addr_stack @t0, frame.l56
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l57]
@@ -20174,26 +20580,26 @@ _exec_at_impl:
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3461
+        // @loc regex.hydro:3533
             t0 = mem64[stack + frame.l57]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l57] = t0
             end
-            .L593:
+            .L610:
             end
             else
-        // @loc regex.hydro:3467
+        // @loc regex.hydro:3539
             t0 = mem64[stack + frame.l54]
             t0 = mem32[t0 + 24]
             if t0 <=u 0 then
-                goto .L595
+                goto .L612
             end
             t0 = mem32[r_s1 + 16]
             if r_s0 >=u t0 then
-                goto .L595
+                goto .L612
             end
-        // @loc regex.hydro:3468
+        // @loc regex.hydro:3540
             a0 := r_s1
             a1 := r_s0
             a2 = 1
@@ -20204,7 +20610,7 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l71] = t0
-        // @loc regex.hydro:3469
+        // @loc regex.hydro:3541
             t0 = mem64[stack + frame.l55]
             if t0 ~= 0 then
             a0 = mem64[stack + frame.l70]
@@ -20213,11 +20619,11 @@ _exec_at_impl:
             t0:32 := t0:32
             mem64[stack + frame.l70] = t0
             end
-        // @loc regex.hydro:3470
+        // @loc regex.hydro:3542
             t0 = 0
             mem64[stack + frame.l72] = t0
-        // @loc regex.hydro:3471
-            .L596:
+        // @loc regex.hydro:3543
+            .L613:
             t0 = mem64[stack + frame.l72]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l54]
@@ -20225,9 +20631,9 @@ _exec_at_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L597
+                goto .L614
             end
-        // @loc regex.hydro:3472
+        // @loc regex.hydro:3544
             t0 = mem64[stack + frame.l54]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -20237,7 +20643,7 @@ _exec_at_impl:
             t0 += t1
             t0 = mem32[t0]
             mem64[stack + frame.l73] = t0
-        // @loc regex.hydro:3473
+        // @loc regex.hydro:3545
             t0 = mem64[stack + frame.l54]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -20250,30 +20656,30 @@ _exec_at_impl:
             t0 = mem32[t0]
             t1 = mem64[stack + frame.l70]
             if t0 == t1 then
-        // @loc regex.hydro:3474
+        // @loc regex.hydro:3546
             r_s4 := r_s0
-        // @loc regex.hydro:3475
+        // @loc regex.hydro:3547
             t0 = 1
             mem64[stack + frame.l75] = t0
-        // @loc regex.hydro:3476
+        // @loc regex.hydro:3548
             t0 = 0
             mem64[stack + frame.l76] = t0
             t0 = mem64[stack + frame.l73]
             mem64[stack + frame.e0] = t0
-            .L598:
+            .L615:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l76]
             if t0 >=u t1 then
-                goto .L600
+                goto .L617
             end
-        // @loc regex.hydro:3477
+        // @loc regex.hydro:3549
             t0 = mem32[r_s1 + 16]
             if r_s4 >=u t0 then
             t0 = 0
             mem64[stack + frame.l75] = t0
-            goto .L600
+            goto .L617
             end
-        // @loc regex.hydro:3478
+        // @loc regex.hydro:3550
             a0 := r_s1
             a1 := r_s4
             a2 = 1
@@ -20284,7 +20690,7 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l78] = t0
-        // @loc regex.hydro:3479
+        // @loc regex.hydro:3551
             t0 = mem64[stack + frame.l55]
             if t0 ~= 0 then
             a0 = mem64[stack + frame.l77]
@@ -20293,7 +20699,7 @@ _exec_at_impl:
             t0:32 := t0:32
             mem64[stack + frame.l77] = t0
             end
-        // @loc regex.hydro:3480
+        // @loc regex.hydro:3552
             t0 = mem64[stack + frame.l77]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l54]
@@ -20311,29 +20717,29 @@ _exec_at_impl:
             t1 := t0
             t0 = mem64[stack + frame.e1]
             if t0 ~= t1 then
-        // @loc regex.hydro:3481
+        // @loc regex.hydro:3553
             t0 = 0
             mem64[stack + frame.l75] = t0
-        // @loc regex.hydro:3482
-            goto .L600
+        // @loc regex.hydro:3554
+            goto .L617
             end
-        // @loc regex.hydro:3484
+        // @loc regex.hydro:3556
             t0 = mem64[stack + frame.l78]
             r_s4 += t0
             r_s4:32 := r_s4:32
-            .L599:
+            .L616:
             t0 = mem64[stack + frame.l76]
             t0 += 1
             mem64[stack + frame.l76] = t0
-            goto .L598
-            .L600:
-        // @loc regex.hydro:3486
+            goto .L615
+            .L617:
+        // @loc regex.hydro:3558
             t0 = mem64[stack + frame.l75]
             if t0 ~= 0 then
-        // @loc regex.hydro:3487
+        // @loc regex.hydro:3559
             t0 = mem64[stack + frame.l57]
             if t0 == 0 then
-                goto .L602
+                goto .L619
             end
             t0 = mem64[stack + frame.l57]
             t0 -= 1
@@ -20341,13 +20747,13 @@ _exec_at_impl:
             addr_stack @t1, frame.l56
             t0 = mem32[t1 + t0 * 4]
             if t0 == r_s4 then
-                goto .L601
+                goto .L618
             end
-            .L602:
-        // @loc regex.hydro:3488
+            .L619:
+        // @loc regex.hydro:3560
             t0 = mem64[stack + frame.l57]
             if t0 <u 64 then
-        // @loc regex.hydro:3489
+        // @loc regex.hydro:3561
             addr_stack @t0, frame.l56
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l57]
@@ -20358,16 +20764,16 @@ _exec_at_impl:
             t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3490
+        // @loc regex.hydro:3562
             t0 = mem64[stack + frame.l57]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l57] = t0
             end
-            .L601:
+            .L618:
             end
             end
-        // @loc regex.hydro:3495
+        // @loc regex.hydro:3567
             t0 = mem64[stack + frame.l73]
             t0 += 1
             t0:32 := t0:32
@@ -20376,20 +20782,20 @@ _exec_at_impl:
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l72] = t0
-            goto .L596
-            .L597:
-            .L595:
-        // @loc regex.hydro:3498
+            goto .L613
+            .L614:
+            .L612:
+        // @loc regex.hydro:3570
             t0 = mem64[stack + frame.l54]
             t0 = mem32[t0 + 16]
             if t0 <=u 0 then
-                goto .L603
+                goto .L620
             end
             t0 = mem32[r_s1 + 16]
             if r_s0 >=u t0 then
-                goto .L603
+                goto .L620
             end
-        // @loc regex.hydro:3499
+        // @loc regex.hydro:3571
             a0 := r_s1
             a1 := r_s0
             a2 = 1
@@ -20400,23 +20806,23 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l80] = t0
-        // @loc regex.hydro:3500
+        // @loc regex.hydro:3572
             a0 = mem64[stack + frame.l54]
             a1 = mem64[stack + frame.l79]
             a2 = mem64[stack + frame.l55]
             invoke _cclass_matches
             t0 := r0
             if t0 ~= 0 then
-        // @loc regex.hydro:3501
+        // @loc regex.hydro:3573
             t0 := r_s0
             t1 = mem64[stack + frame.l80]
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l81] = t0
-        // @loc regex.hydro:3502
+        // @loc regex.hydro:3574
             t0 = mem64[stack + frame.l57]
             if t0 == 0 then
-                goto .L605
+                goto .L622
             end
             t0 = mem64[stack + frame.l57]
             t0 -= 1
@@ -20425,13 +20831,13 @@ _exec_at_impl:
             t0 = mem32[t1 + t0 * 4]
             t1 = mem64[stack + frame.l81]
             if t0 == t1 then
-                goto .L604
+                goto .L621
             end
-            .L605:
-        // @loc regex.hydro:3503
+            .L622:
+        // @loc regex.hydro:3575
             t0 = mem64[stack + frame.l57]
             if t0 <u 64 then
-        // @loc regex.hydro:3504
+        // @loc regex.hydro:3576
             addr_stack @t0, frame.l56
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l57]
@@ -20442,23 +20848,23 @@ _exec_at_impl:
             t0 = mem64[stack + frame.l81]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3505
+        // @loc regex.hydro:3577
             t0 = mem64[stack + frame.l57]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l57] = t0
             end
-            .L604:
+            .L621:
             end
-            .L603:
-        // @loc regex.hydro:3510
+            .L620:
+        // @loc regex.hydro:3582
             t0 = mem64[stack + frame.l54]
             t0 = mem8[t0 + 34]
             if t0 ~= 0 then
-        // @loc regex.hydro:3511
+        // @loc regex.hydro:3583
             t0 = mem64[stack + frame.l57]
             if t0 == 0 then
-                goto .L607
+                goto .L624
             end
             t0 = mem64[stack + frame.l57]
             t0 -= 1
@@ -20466,13 +20872,13 @@ _exec_at_impl:
             addr_stack @t1, frame.l56
             t0 = mem32[t1 + t0 * 4]
             if t0 == r_s0 then
-                goto .L606
+                goto .L623
             end
-            .L607:
-        // @loc regex.hydro:3512
+            .L624:
+        // @loc regex.hydro:3584
             t0 = mem64[stack + frame.l57]
             if t0 <u 64 then
-        // @loc regex.hydro:3513
+        // @loc regex.hydro:3585
             addr_stack @t0, frame.l56
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l57]
@@ -20483,42 +20889,42 @@ _exec_at_impl:
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3514
+        // @loc regex.hydro:3586
             t0 = mem64[stack + frame.l57]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l57] = t0
             end
-            .L606:
+            .L623:
             end
             end
-        // @loc regex.hydro:3519
+        // @loc regex.hydro:3591
             t0 = mem64[stack + frame.l57]
             if t0 == 0 then
-        // @loc regex.hydro:3520
+        // @loc regex.hydro:3592
             t0 = 1
             mem64[stack + frame.l25] = t0
             else
-        // @loc regex.hydro:3523
+        // @loc regex.hydro:3595
             t0 = mem64[stack + frame.l57]
             t0 -= 1
             mem64[stack + frame.l82] = t0
-        // @loc regex.hydro:3524
-            .L608:
+        // @loc regex.hydro:3596
+            .L625:
             t0 = mem64[stack + frame.l82]
             if t0 <s 1 then
-                goto .L609
+                goto .L626
             end
-        // @loc regex.hydro:3525
+        // @loc regex.hydro:3597
             t0 = mem64[stack + frame.l14]
             t1 = mem64[stack + frame.l13]
             if t0 >=u t1 then
-        // @loc regex.hydro:3526
+        // @loc regex.hydro:3598
             t0 = mem64[stack + frame.l13]
             t0 <<= 1
             t0:32 := t0:32
             mem64[stack + frame.l83] = t0
-        // @loc regex.hydro:3527
+        // @loc regex.hydro:3599
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l15]
             a1 := t0
@@ -20539,21 +20945,21 @@ _exec_at_impl:
             invoke core.raw_realloc
             t0 := r0
             mem64[stack + frame.l84] = t0
-        // @loc regex.hydro:3528
+        // @loc regex.hydro:3600
             t0 = mem64[stack + frame.l84]
             if t0 == 0 then
             t0 = 1
             mem64[stack + frame.l23] = t0
-            goto .L609
+            goto .L626
             end
-        // @loc regex.hydro:3529
+        // @loc regex.hydro:3601
             t0 = mem64[stack + frame.l84]
             mem64[stack + frame.l15] = t0
-        // @loc regex.hydro:3530
+        // @loc regex.hydro:3602
             t0 = mem64[stack + frame.l83]
             mem64[stack + frame.l13] = t0
             end
-        // @loc regex.hydro:3532
+        // @loc regex.hydro:3604
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l9]
             t0 <<= 2
@@ -20561,14 +20967,14 @@ _exec_at_impl:
             invoke core.raw_alloc
             t0 := r0
             mem64[stack + frame.l85] = t0
-        // @loc regex.hydro:3533
+        // @loc regex.hydro:3605
             t0 = mem64[stack + frame.l85]
             if t0 == 0 then
             t0 = 1
             mem64[stack + frame.l23] = t0
-            goto .L609
+            goto .L626
             end
-        // @loc regex.hydro:3534
+        // @loc regex.hydro:3606
             t0 = mem64[stack + frame.l85]
             a0 := t0
             t0 = mem64[stack + frame.l5]
@@ -20578,13 +20984,13 @@ _exec_at_impl:
             a2 := t0
             invoke mem.copy
             t0 := r0
-        // @loc regex.hydro:3535
+        // @loc regex.hydro:3607
             t0 = 0
             mem64[stack + frame.l86] = t0
-        // @loc regex.hydro:3536
+        // @loc regex.hydro:3608
             t0 = mem64[stack + frame.l10]
             if t0 >u 0 then
-        // @loc regex.hydro:3537
+        // @loc regex.hydro:3609
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l10]
             t0 <<= 2
@@ -20592,21 +20998,21 @@ _exec_at_impl:
             invoke core.raw_alloc
             t0 := r0
             mem64[stack + frame.l86] = t0
-        // @loc regex.hydro:3538
+        // @loc regex.hydro:3610
             t0 = mem64[stack + frame.l86]
             if t0 == 0 then
-        // @loc regex.hydro:3539
+        // @loc regex.hydro:3611
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l85]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:3540
+        // @loc regex.hydro:3612
             t0 = 1
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:3541
-            goto .L609
+        // @loc regex.hydro:3613
+            goto .L626
             end
-        // @loc regex.hydro:3543
+        // @loc regex.hydro:3615
             t0 = mem64[stack + frame.l86]
             a0 := t0
             t0 = mem64[stack + frame.l11]
@@ -20617,7 +21023,7 @@ _exec_at_impl:
             invoke mem.copy
             t0 := r0
             end
-        // @loc regex.hydro:3545
+        // @loc regex.hydro:3617
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -20629,7 +21035,7 @@ _exec_at_impl:
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3546
+        // @loc regex.hydro:3618
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -20644,7 +21050,7 @@ _exec_at_impl:
             t0 = mem32[t1 + t0 * 4]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3547
+        // @loc regex.hydro:3619
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -20657,7 +21063,7 @@ _exec_at_impl:
             t0 = mem64[stack + frame.l85]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:3548
+        // @loc regex.hydro:3620
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -20670,47 +21076,47 @@ _exec_at_impl:
             t0 = mem64[stack + frame.l86]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:3549
+        // @loc regex.hydro:3621
             t0 = mem64[stack + frame.l14]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l14] = t0
-        // @loc regex.hydro:3550
+        // @loc regex.hydro:3622
             t0 = mem64[stack + frame.l82]
             t0 -= 1
             mem64[stack + frame.l82] = t0
-            goto .L608
-            .L609:
-        // @loc regex.hydro:3552
+            goto .L625
+            .L626:
+        // @loc regex.hydro:3624
             t0 = mem64[stack + frame.l23]
             if t0 ~= 0 then
-            goto .L568
+            goto .L585
             end
-        // @loc regex.hydro:3553
+        // @loc regex.hydro:3625
             addr_stack @t0, frame.l56
             t0 = mem32[t0]
             r_s0 := t0
             end
             else
-        // @loc regex.hydro:3555
+        // @loc regex.hydro:3627
             t0 = mem64[stack + frame.l24]
             if t0 == 23 then
-                goto .L611
+                goto .L628
             end
             t0 = mem64[stack + frame.l24]
             if t0 ~= 24 then
-                goto .L610
+                goto .L627
             end
-            .L611:
-        // @loc regex.hydro:3556
+            .L628:
+        // @loc regex.hydro:3628
             r_s2 += 1
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3557
+        // @loc regex.hydro:3629
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-        // @loc regex.hydro:3558
+        // @loc regex.hydro:3630
             if r_s0 >u 0 then
-        // @loc regex.hydro:3559
+        // @loc regex.hydro:3631
             a0 := r_s1
             a1 := r_s0
             a2 = mem64[stack + frame.l21]
@@ -20721,7 +21127,7 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l88] = t0
-        // @loc regex.hydro:3560
+        // @loc regex.hydro:3632
             t0 = mem64[stack + frame.l87]
             t1 = 48
             if t0 >=u t1 then
@@ -20730,7 +21136,7 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L612
+                goto .L629
             end
             t0 = mem64[stack + frame.l87]
             t1 = 57
@@ -20739,47 +21145,47 @@ _exec_at_impl:
             else
                 t0 = 0
             end
-            .L612:
+            .L629:
             mem64[stack + frame.l89] = t0
-        // @loc regex.hydro:3561
+        // @loc regex.hydro:3633
             t0 = mem64[stack + frame.l24]
             if t0 ~= 23 then
-                goto .L615
+                goto .L632
             end
             t0 = mem64[stack + frame.l89]
             if t0 ~= 0 then
-                goto .L614
+                goto .L631
             end
-            .L615:
+            .L632:
             t0 = mem64[stack + frame.l24]
             if t0 ~= 24 then
-                goto .L613
+                goto .L630
             end
             t0 = mem64[stack + frame.l89]
             if t0 ~= 0 then
-                goto .L613
+                goto .L630
             end
-            .L614:
-        // @loc regex.hydro:3562
+            .L631:
+        // @loc regex.hydro:3634
             t0 = mem64[stack + frame.l88]
             r_s0 -= t0
             r_s0:32 := r_s0:32
-            goto .L616
-            .L613:
-        // @loc regex.hydro:3564
+            goto .L633
+            .L630:
+        // @loc regex.hydro:3636
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L616:
+            .L633:
             else
-        // @loc regex.hydro:3567
+        // @loc regex.hydro:3639
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             else
-        // @loc regex.hydro:3570
+        // @loc regex.hydro:3642
             t0 = mem32[r_s1 + 16]
             if r_s0 <u t0 then
-        // @loc regex.hydro:3571
+        // @loc regex.hydro:3643
             a0 := r_s1
             a1 := r_s0
             a2 = mem64[stack + frame.l21]
@@ -20790,7 +21196,7 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l91] = t0
-        // @loc regex.hydro:3572
+        // @loc regex.hydro:3644
             t0 = mem64[stack + frame.l90]
             t1 = 48
             if t0 >=u t1 then
@@ -20799,7 +21205,7 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L617
+                goto .L634
             end
             t0 = mem64[stack + frame.l90]
             t1 = 57
@@ -20808,67 +21214,67 @@ _exec_at_impl:
             else
                 t0 = 0
             end
-            .L617:
+            .L634:
             mem64[stack + frame.l92] = t0
-        // @loc regex.hydro:3573
+        // @loc regex.hydro:3645
             t0 = mem64[stack + frame.l24]
             if t0 ~= 23 then
-                goto .L620
+                goto .L637
             end
             t0 = mem64[stack + frame.l92]
             if t0 ~= 0 then
-                goto .L619
+                goto .L636
             end
-            .L620:
+            .L637:
             t0 = mem64[stack + frame.l24]
             if t0 ~= 24 then
-                goto .L618
+                goto .L635
             end
             t0 = mem64[stack + frame.l92]
             if t0 ~= 0 then
-                goto .L618
+                goto .L635
             end
-            .L619:
-        // @loc regex.hydro:3574
+            .L636:
+        // @loc regex.hydro:3646
             t0 = mem64[stack + frame.l91]
             r_s0 += t0
             r_s0:32 := r_s0:32
-            goto .L621
-            .L618:
-        // @loc regex.hydro:3576
+            goto .L638
+            .L635:
+        // @loc regex.hydro:3648
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L621:
+            .L638:
             else
-        // @loc regex.hydro:3579
+        // @loc regex.hydro:3651
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             end
-            goto .L622
-            .L610:
-        // @loc regex.hydro:3582
+            goto .L639
+            .L627:
+        // @loc regex.hydro:3654
             t0 = mem64[stack + frame.l24]
             if t0 == 25 then
-                goto .L624
+                goto .L641
             end
             t0 = mem64[stack + frame.l24]
             if t0 == 26 then
-                goto .L624
+                goto .L641
             end
             t0 = mem64[stack + frame.l24]
             if t0 == 38 then
-                goto .L624
+                goto .L641
             end
             t0 = mem64[stack + frame.l24]
             if t0 ~= 39 then
-                goto .L623
+                goto .L640
             end
-            .L624:
-        // @loc regex.hydro:3583
+            .L641:
+        // @loc regex.hydro:3655
             r_s2 += 1
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3584
+        // @loc regex.hydro:3656
             t0 = mem64[stack + frame.l24]
             t1 = 38
             if t0 == t1 then
@@ -20877,7 +21283,7 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L625
+                goto .L642
             end
             t0 = mem64[stack + frame.l24]
             t1 = 39
@@ -20886,9 +21292,9 @@ _exec_at_impl:
             else
                 t0 = 0
             end
-            .L625:
+            .L642:
             mem64[stack + frame.l93] = t0
-        // @loc regex.hydro:3585
+        // @loc regex.hydro:3657
             t0 = mem64[stack + frame.l24]
             t1 = 25
             if t0 == t1 then
@@ -20897,7 +21303,7 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L626
+                goto .L643
             end
             t0 = mem64[stack + frame.l24]
             t1 = 38
@@ -20906,14 +21312,14 @@ _exec_at_impl:
             else
                 t0 = 0
             end
-            .L626:
+            .L643:
             mem64[stack + frame.l94] = t0
-        // @loc regex.hydro:3586
+        // @loc regex.hydro:3658
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-        // @loc regex.hydro:3587
+        // @loc regex.hydro:3659
             if r_s0 >u 0 then
-        // @loc regex.hydro:3588
+        // @loc regex.hydro:3660
             a0 := r_s1
             a1 := r_s0
             a2 = mem64[stack + frame.l21]
@@ -20924,7 +21330,7 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l96] = t0
-        // @loc regex.hydro:3589
+        // @loc regex.hydro:3661
             t0 = mem64[stack + frame.l95]
             t1 = 65535
             if t0 <=u t1 then
@@ -20933,20 +21339,20 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L628
+                goto .L645
             end
             t0 = mem64[stack + frame.l95]
             t0 = zext16(t0)
             a0 := t0
             invoke _is_word_char
             t0 := r0
-            .L628:
+            .L645:
             if t0 ~= 0 then
-                goto .L627
+                goto .L644
             end
             t0 = mem64[stack + frame.l93]
             if t0 == 0 then
-                goto .L629
+                goto .L646
             end
             t0 = mem64[stack + frame.l95]
             t1 = 383
@@ -20956,7 +21362,7 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L630
+                goto .L647
             end
             t0 = mem64[stack + frame.l95]
             t1 = 8490
@@ -20965,49 +21371,49 @@ _exec_at_impl:
             else
                 t0 = 0
             end
-            .L630:
-            .L629:
-            .L627:
+            .L647:
+            .L646:
+            .L644:
             mem64[stack + frame.l97] = t0
-        // @loc regex.hydro:3590
+        // @loc regex.hydro:3662
             t0 = mem64[stack + frame.l94]
             if t0 == 0 then
-                goto .L633
+                goto .L650
             end
             t0 = mem64[stack + frame.l97]
             if t0 ~= 0 then
-                goto .L632
+                goto .L649
             end
-            .L633:
+            .L650:
             t0 = mem64[stack + frame.l94]
             if t0 ~= 0 then
-                goto .L631
+                goto .L648
             end
             t0 = mem64[stack + frame.l97]
             if t0 ~= 0 then
-                goto .L631
+                goto .L648
             end
-            .L632:
-        // @loc regex.hydro:3591
+            .L649:
+        // @loc regex.hydro:3663
             t0 = mem64[stack + frame.l96]
             r_s0 -= t0
             r_s0:32 := r_s0:32
-            goto .L634
-            .L631:
-        // @loc regex.hydro:3593
+            goto .L651
+            .L648:
+        // @loc regex.hydro:3665
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L634:
+            .L651:
             else
-        // @loc regex.hydro:3596
+        // @loc regex.hydro:3668
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             else
-        // @loc regex.hydro:3599
+        // @loc regex.hydro:3671
             t0 = mem32[r_s1 + 16]
             if r_s0 <u t0 then
-        // @loc regex.hydro:3600
+        // @loc regex.hydro:3672
             a0 := r_s1
             a1 := r_s0
             a2 = mem64[stack + frame.l21]
@@ -21018,7 +21424,7 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l99] = t0
-        // @loc regex.hydro:3601
+        // @loc regex.hydro:3673
             t0 = mem64[stack + frame.l98]
             t1 = 65535
             if t0 <=u t1 then
@@ -21027,20 +21433,20 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L636
+                goto .L653
             end
             t0 = mem64[stack + frame.l98]
             t0 = zext16(t0)
             a0 := t0
             invoke _is_word_char
             t0 := r0
-            .L636:
+            .L653:
             if t0 ~= 0 then
-                goto .L635
+                goto .L652
             end
             t0 = mem64[stack + frame.l93]
             if t0 == 0 then
-                goto .L637
+                goto .L654
             end
             t0 = mem64[stack + frame.l98]
             t1 = 383
@@ -21050,7 +21456,7 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L638
+                goto .L655
             end
             t0 = mem64[stack + frame.l98]
             t1 = 8490
@@ -21059,66 +21465,66 @@ _exec_at_impl:
             else
                 t0 = 0
             end
-            .L638:
-            .L637:
-            .L635:
+            .L655:
+            .L654:
+            .L652:
             mem64[stack + frame.l100] = t0
-        // @loc regex.hydro:3602
+        // @loc regex.hydro:3674
             t0 = mem64[stack + frame.l94]
             if t0 == 0 then
-                goto .L641
+                goto .L658
             end
             t0 = mem64[stack + frame.l100]
             if t0 ~= 0 then
-                goto .L640
+                goto .L657
             end
-            .L641:
+            .L658:
             t0 = mem64[stack + frame.l94]
             if t0 ~= 0 then
-                goto .L639
+                goto .L656
             end
             t0 = mem64[stack + frame.l100]
             if t0 ~= 0 then
-                goto .L639
+                goto .L656
             end
-            .L640:
-        // @loc regex.hydro:3603
+            .L657:
+        // @loc regex.hydro:3675
             t0 = mem64[stack + frame.l99]
             r_s0 += t0
             r_s0:32 := r_s0:32
-            goto .L642
-            .L639:
-        // @loc regex.hydro:3605
+            goto .L659
+            .L656:
+        // @loc regex.hydro:3677
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L642:
+            .L659:
             else
-        // @loc regex.hydro:3608
+        // @loc regex.hydro:3680
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             end
-            goto .L643
-            .L623:
-        // @loc regex.hydro:3611
+            goto .L660
+            .L640:
+        // @loc regex.hydro:3683
             t0 = mem64[stack + frame.l24]
             if t0 == 27 then
-                goto .L645
+                goto .L662
             end
             t0 = mem64[stack + frame.l24]
             if t0 ~= 28 then
-                goto .L644
+                goto .L661
             end
-            .L645:
-        // @loc regex.hydro:3612
+            .L662:
+        // @loc regex.hydro:3684
             r_s2 += 1
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3613
+        // @loc regex.hydro:3685
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-        // @loc regex.hydro:3614
+        // @loc regex.hydro:3686
             if r_s0 >u 0 then
-        // @loc regex.hydro:3615
+        // @loc regex.hydro:3687
             a0 := r_s1
             a1 := r_s0
             a2 = mem64[stack + frame.l21]
@@ -21129,7 +21535,7 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l102] = t0
-        // @loc regex.hydro:3616
+        // @loc regex.hydro:3688
             t0 = mem64[stack + frame.l101]
             t1 = 65535
             if t0 <=u t1 then
@@ -21138,54 +21544,54 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L646
+                goto .L663
             end
             t0 = mem64[stack + frame.l101]
             t0 = zext16(t0)
             a0 := t0
             invoke jstr.is_js_whitespace
             t0 := r0
-            .L646:
+            .L663:
             mem64[stack + frame.l103] = t0
-        // @loc regex.hydro:3617
+        // @loc regex.hydro:3689
             t0 = mem64[stack + frame.l24]
             if t0 ~= 27 then
-                goto .L649
+                goto .L666
             end
             t0 = mem64[stack + frame.l103]
             if t0 ~= 0 then
-                goto .L648
+                goto .L665
             end
-            .L649:
+            .L666:
             t0 = mem64[stack + frame.l24]
             if t0 ~= 28 then
-                goto .L647
+                goto .L664
             end
             t0 = mem64[stack + frame.l103]
             if t0 ~= 0 then
-                goto .L647
+                goto .L664
             end
-            .L648:
-        // @loc regex.hydro:3618
+            .L665:
+        // @loc regex.hydro:3690
             t0 = mem64[stack + frame.l102]
             r_s0 -= t0
             r_s0:32 := r_s0:32
-            goto .L650
-            .L647:
-        // @loc regex.hydro:3620
+            goto .L667
+            .L664:
+        // @loc regex.hydro:3692
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L650:
+            .L667:
             else
-        // @loc regex.hydro:3623
+        // @loc regex.hydro:3695
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             else
-        // @loc regex.hydro:3626
+        // @loc regex.hydro:3698
             t0 = mem32[r_s1 + 16]
             if r_s0 <u t0 then
-        // @loc regex.hydro:3627
+        // @loc regex.hydro:3699
             a0 := r_s1
             a1 := r_s0
             a2 = mem64[stack + frame.l21]
@@ -21196,7 +21602,7 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l105] = t0
-        // @loc regex.hydro:3628
+        // @loc regex.hydro:3700
             t0 = mem64[stack + frame.l104]
             t1 = 65535
             if t0 <=u t1 then
@@ -21205,75 +21611,75 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L651
+                goto .L668
             end
             t0 = mem64[stack + frame.l104]
             t0 = zext16(t0)
             a0 := t0
             invoke jstr.is_js_whitespace
             t0 := r0
-            .L651:
+            .L668:
             mem64[stack + frame.l106] = t0
-        // @loc regex.hydro:3629
+        // @loc regex.hydro:3701
             t0 = mem64[stack + frame.l24]
             if t0 ~= 27 then
-                goto .L654
+                goto .L671
             end
             t0 = mem64[stack + frame.l106]
             if t0 ~= 0 then
-                goto .L653
+                goto .L670
             end
-            .L654:
+            .L671:
             t0 = mem64[stack + frame.l24]
             if t0 ~= 28 then
-                goto .L652
+                goto .L669
             end
             t0 = mem64[stack + frame.l106]
             if t0 ~= 0 then
-                goto .L652
+                goto .L669
             end
-            .L653:
-        // @loc regex.hydro:3630
+            .L670:
+        // @loc regex.hydro:3702
             t0 = mem64[stack + frame.l105]
             r_s0 += t0
             r_s0:32 := r_s0:32
-            goto .L655
-            .L652:
-        // @loc regex.hydro:3632
+            goto .L672
+            .L669:
+        // @loc regex.hydro:3704
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L655:
+            .L672:
             else
-        // @loc regex.hydro:3635
+        // @loc regex.hydro:3707
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             end
-            goto .L656
-            .L644:
-        // @loc regex.hydro:3638
+            goto .L673
+            .L661:
+        // @loc regex.hydro:3710
             t0 = mem64[stack + frame.l24]
             if t0 == 6 then
-        // @loc regex.hydro:3639
+        // @loc regex.hydro:3711
             r_s2 += 1
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3640
+        // @loc regex.hydro:3712
             if r_s0 ~= 0 then
-        // @loc regex.hydro:3641
+        // @loc regex.hydro:3713
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             else
-        // @loc regex.hydro:3643
+        // @loc regex.hydro:3715
             t0 = mem64[stack + frame.l24]
             if t0 == 34 then
-        // @loc regex.hydro:3644
+        // @loc regex.hydro:3716
             r_s2 += 1
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3645
+        // @loc regex.hydro:3717
             if r_s0 == 0 then
             else
-        // @loc regex.hydro:3647
+        // @loc regex.hydro:3719
             a0 := r_s1
             t0 := r_s0
             t0 -= 1
@@ -21285,56 +21691,56 @@ _exec_at_impl:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.e0]
             if t0 == 10 then
-                goto .L658
+                goto .L675
             end
             t0 = mem64[stack + frame.e0]
             if t0 == 13 then
-                goto .L658
+                goto .L675
             end
             t0 = mem64[stack + frame.e0]
             t1 = 8232
             if t0 == t1 then
-                goto .L658
+                goto .L675
             end
             t0 = mem64[stack + frame.e0]
             t1 = 8233
             if t0 ~= t1 then
-                goto .L657
+                goto .L674
             end
-            .L658:
-            goto .L659
-            .L657:
-        // @loc regex.hydro:3650
+            .L675:
+            goto .L676
+            .L674:
+        // @loc regex.hydro:3722
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L659:
+            .L676:
             end
             else
-        // @loc regex.hydro:3652
+        // @loc regex.hydro:3724
             t0 = mem64[stack + frame.l24]
             if t0 == 7 then
-        // @loc regex.hydro:3653
+        // @loc regex.hydro:3725
             r_s2 += 1
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3654
+        // @loc regex.hydro:3726
             t0 = mem32[r_s1 + 16]
             if r_s0 ~= t0 then
-        // @loc regex.hydro:3655
+        // @loc regex.hydro:3727
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             else
-        // @loc regex.hydro:3657
+        // @loc regex.hydro:3729
             t0 = mem64[stack + frame.l24]
             if t0 == 35 then
-        // @loc regex.hydro:3658
+        // @loc regex.hydro:3730
             r_s2 += 1
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3659
+        // @loc regex.hydro:3731
             t0 = mem32[r_s1 + 16]
             if r_s0 == t0 then
             else
-        // @loc regex.hydro:3661
+        // @loc regex.hydro:3733
             a0 := r_s1
             a1 := r_s0
             invoke core.str_code_unit
@@ -21343,53 +21749,53 @@ _exec_at_impl:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.e0]
             if t0 == 10 then
-                goto .L661
+                goto .L678
             end
             t0 = mem64[stack + frame.e0]
             if t0 == 13 then
-                goto .L661
+                goto .L678
             end
             t0 = mem64[stack + frame.e0]
             t1 = 8232
             if t0 == t1 then
-                goto .L661
+                goto .L678
             end
             t0 = mem64[stack + frame.e0]
             t1 = 8233
             if t0 ~= t1 then
-                goto .L660
+                goto .L677
             end
-            .L661:
-            goto .L662
-            .L660:
-        // @loc regex.hydro:3664
+            .L678:
+            goto .L679
+            .L677:
+        // @loc regex.hydro:3736
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L662:
+            .L679:
             end
             else
-        // @loc regex.hydro:3666
+        // @loc regex.hydro:3738
             t0 = mem64[stack + frame.l24]
             if t0 == 8 then
-                goto .L664
+                goto .L681
             end
             t0 = mem64[stack + frame.l24]
             if t0 == 9 then
-                goto .L664
+                goto .L681
             end
             t0 = mem64[stack + frame.l24]
             if t0 == 40 then
-                goto .L664
+                goto .L681
             end
             t0 = mem64[stack + frame.l24]
             if t0 ~= 41 then
-                goto .L663
+                goto .L680
             end
-            .L664:
-        // @loc regex.hydro:3667
+            .L681:
+        // @loc regex.hydro:3739
             r_s2 += 1
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3668
+        // @loc regex.hydro:3740
             t0 = mem64[stack + frame.l24]
             t1 = 40
             if t0 == t1 then
@@ -21398,7 +21804,7 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L665
+                goto .L682
             end
             t0 = mem64[stack + frame.l24]
             t1 = 41
@@ -21407,9 +21813,9 @@ _exec_at_impl:
             else
                 t0 = 0
             end
-            .L665:
+            .L682:
             mem64[stack + frame.l107] = t0
-        // @loc regex.hydro:3669
+        // @loc regex.hydro:3741
             t0 = mem64[stack + frame.l24]
             t1 = 8
             if t0 == t1 then
@@ -21418,7 +21824,7 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L666
+                goto .L683
             end
             t0 = mem64[stack + frame.l24]
             t1 = 40
@@ -21427,14 +21833,14 @@ _exec_at_impl:
             else
                 t0 = 0
             end
-            .L666:
+            .L683:
             mem64[stack + frame.l108] = t0
-        // @loc regex.hydro:3670
+        // @loc regex.hydro:3742
             t0 = 0
             mem64[stack + frame.l109] = t0
-        // @loc regex.hydro:3671
+        // @loc regex.hydro:3743
             if r_s0 >u 0 then
-        // @loc regex.hydro:3672
+        // @loc regex.hydro:3744
             a0 := r_s1
             t0 := r_s0
             t0 -= 1
@@ -21444,16 +21850,16 @@ _exec_at_impl:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l110] = t0
-        // @loc regex.hydro:3673
+        // @loc regex.hydro:3745
             a0 = mem64[stack + frame.l110]
             invoke _is_word_char
             t0 := r0
             if t0 ~= 0 then
-                goto .L667
+                goto .L684
             end
             t0 = mem64[stack + frame.l107]
             if t0 == 0 then
-                goto .L668
+                goto .L685
             end
             t0 = mem64[stack + frame.l110]
             t1 = 383
@@ -21463,7 +21869,7 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L669
+                goto .L686
             end
             t0 = mem64[stack + frame.l110]
             t1 = 8490
@@ -21472,34 +21878,34 @@ _exec_at_impl:
             else
                 t0 = 0
             end
-            .L669:
-            .L668:
-            .L667:
+            .L686:
+            .L685:
+            .L684:
             mem64[stack + frame.l109] = t0
             end
-        // @loc regex.hydro:3675
+        // @loc regex.hydro:3747
             t0 = 0
             mem64[stack + frame.l111] = t0
-        // @loc regex.hydro:3676
+        // @loc regex.hydro:3748
             t0 = mem32[r_s1 + 16]
             if r_s0 <u t0 then
-        // @loc regex.hydro:3677
+        // @loc regex.hydro:3749
             a0 := r_s1
             a1 := r_s0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l112] = t0
-        // @loc regex.hydro:3678
+        // @loc regex.hydro:3750
             a0 = mem64[stack + frame.l112]
             invoke _is_word_char
             t0 := r0
             if t0 ~= 0 then
-                goto .L670
+                goto .L687
             end
             t0 = mem64[stack + frame.l107]
             if t0 == 0 then
-                goto .L671
+                goto .L688
             end
             t0 = mem64[stack + frame.l112]
             t1 = 383
@@ -21509,7 +21915,7 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L672
+                goto .L689
             end
             t0 = mem64[stack + frame.l112]
             t1 = 8490
@@ -21518,12 +21924,12 @@ _exec_at_impl:
             else
                 t0 = 0
             end
-            .L672:
-            .L671:
-            .L670:
+            .L689:
+            .L688:
+            .L687:
             mem64[stack + frame.l111] = t0
             end
-        // @loc regex.hydro:3680
+        // @loc regex.hydro:3752
             t0 = mem64[stack + frame.l109]
             t1 = mem64[stack + frame.l111]
             if t0 ~= t1 then
@@ -21532,35 +21938,35 @@ _exec_at_impl:
                 t0 = 0
             end
             mem64[stack + frame.l113] = t0
-        // @loc regex.hydro:3681
+        // @loc regex.hydro:3753
             t0 = mem64[stack + frame.l108]
             if t0 == 0 then
-                goto .L675
+                goto .L692
             end
             t0 = mem64[stack + frame.l113]
             if t0 == 0 then
-                goto .L674
+                goto .L691
             end
-            .L675:
+            .L692:
             t0 = mem64[stack + frame.l108]
             if t0 ~= 0 then
-                goto .L673
+                goto .L690
             end
             t0 = mem64[stack + frame.l113]
             if t0 == 0 then
-                goto .L673
+                goto .L690
             end
-            .L674:
-        // @loc regex.hydro:3682
+            .L691:
+        // @loc regex.hydro:3754
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L673:
-            goto .L676
-            .L663:
-        // @loc regex.hydro:3684
+            .L690:
+            goto .L693
+            .L680:
+        // @loc regex.hydro:3756
             t0 = mem64[stack + frame.l24]
             if t0 == 10 then
-        // @loc regex.hydro:3685
+        // @loc regex.hydro:3757
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -21570,10 +21976,10 @@ _exec_at_impl:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l114] = t0
-        // @loc regex.hydro:3686
+        // @loc regex.hydro:3758
             r_s2 += 5
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3687
+        // @loc regex.hydro:3759
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l114]
@@ -21588,10 +21994,10 @@ _exec_at_impl:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-        // @loc regex.hydro:3688
+        // @loc regex.hydro:3760
             t0 = mem64[stack + frame.l24]
             if t0 == 11 then
-        // @loc regex.hydro:3689
+        // @loc regex.hydro:3761
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -21601,10 +22007,10 @@ _exec_at_impl:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l115] = t0
-        // @loc regex.hydro:3690
+        // @loc regex.hydro:3762
             r_s2 += 5
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3691
+        // @loc regex.hydro:3763
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l115]
@@ -21621,10 +22027,10 @@ _exec_at_impl:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-        // @loc regex.hydro:3692
+        // @loc regex.hydro:3764
             t0 = mem64[stack + frame.l24]
             if t0 == 22 then
-        // @loc regex.hydro:3693
+        // @loc regex.hydro:3765
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -21634,7 +22040,7 @@ _exec_at_impl:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l116] = t0
-        // @loc regex.hydro:3694
+        // @loc regex.hydro:3766
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 5
@@ -21644,20 +22050,20 @@ _exec_at_impl:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l117] = t0
-        // @loc regex.hydro:3695
+        // @loc regex.hydro:3767
             r_s2 += 9
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3696
+        // @loc regex.hydro:3768
             t0 = mem64[stack + frame.l116]
             mem64[stack + frame.l118] = t0
-        // @loc regex.hydro:3697
-            .L677:
+        // @loc regex.hydro:3769
+            .L694:
             t0 = mem64[stack + frame.l118]
             t1 = mem64[stack + frame.l117]
             if t0 >=u t1 then
-                goto .L678
+                goto .L695
             end
-        // @loc regex.hydro:3698
+        // @loc regex.hydro:3770
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l118]
@@ -21672,7 +22078,7 @@ _exec_at_impl:
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3699
+        // @loc regex.hydro:3771
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l118]
@@ -21689,18 +22095,18 @@ _exec_at_impl:
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3700
+        // @loc regex.hydro:3772
             t0 = mem64[stack + frame.l118]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l118] = t0
-            goto .L677
-            .L678:
+            goto .L694
+            .L695:
             else
-        // @loc regex.hydro:3702
+        // @loc regex.hydro:3774
             t0 = mem64[stack + frame.l24]
             if t0 == 12 then
-        // @loc regex.hydro:3703
+        // @loc regex.hydro:3775
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -21711,7 +22117,7 @@ _exec_at_impl:
             t0:32 := t0:32
             t0 = sext32(t0)
             mem64[stack + frame.l119] = t0
-        // @loc regex.hydro:3704
+        // @loc regex.hydro:3776
             t0 := r_s2
             t0 += 5
             t0:32 := t0:32
@@ -21722,17 +22128,17 @@ _exec_at_impl:
             t0:32 := t0:32
             r_s2 := t0
             else
-        // @loc regex.hydro:3705
+        // @loc regex.hydro:3777
             t0 = mem64[stack + frame.l24]
             if t0 == 13 then
-                goto .L680
+                goto .L697
             end
             t0 = mem64[stack + frame.l24]
             if t0 ~= 14 then
-                goto .L679
+                goto .L696
             end
-            .L680:
-        // @loc regex.hydro:3706
+            .L697:
+        // @loc regex.hydro:3778
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -21743,12 +22149,12 @@ _exec_at_impl:
             t0:32 := t0:32
             t0 = sext32(t0)
             mem64[stack + frame.l120] = t0
-        // @loc regex.hydro:3707
+        // @loc regex.hydro:3779
             t0 := r_s2
             t0 += 5
             t0:32 := t0:32
             mem64[stack + frame.l121] = t0
-        // @loc regex.hydro:3708
+        // @loc regex.hydro:3780
             t0 = mem64[stack + frame.l121]
             t0 = sext32(t0)
             t1 = mem64[stack + frame.l120]
@@ -21756,32 +22162,32 @@ _exec_at_impl:
             t0 = sext32(t0)
             t0:32 := t0:32
             mem64[stack + frame.l122] = t0
-        // @loc regex.hydro:3709
+        // @loc regex.hydro:3781
             t0 = mem64[stack + frame.l122]
             mem64[stack + frame.l123] = t0
-        // @loc regex.hydro:3710
+        // @loc regex.hydro:3782
             t0 = mem64[stack + frame.l121]
             mem64[stack + frame.l124] = t0
-        // @loc regex.hydro:3711
+        // @loc regex.hydro:3783
             t0 = mem64[stack + frame.l24]
             if t0 == 14 then
-        // @loc regex.hydro:3712
+        // @loc regex.hydro:3784
             t0 = mem64[stack + frame.l121]
             mem64[stack + frame.l123] = t0
-        // @loc regex.hydro:3713
+        // @loc regex.hydro:3785
             t0 = mem64[stack + frame.l122]
             mem64[stack + frame.l124] = t0
             end
-        // @loc regex.hydro:3716
+        // @loc regex.hydro:3788
             t0 = mem64[stack + frame.l14]
             t1 = mem64[stack + frame.l13]
             if t0 >=u t1 then
-        // @loc regex.hydro:3717
+        // @loc regex.hydro:3789
             t0 = mem64[stack + frame.l13]
             t0 <<= 1
             t0:32 := t0:32
             mem64[stack + frame.l125] = t0
-        // @loc regex.hydro:3718
+        // @loc regex.hydro:3790
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l15]
             a1 := t0
@@ -21802,23 +22208,23 @@ _exec_at_impl:
             invoke core.raw_realloc
             t0 := r0
             mem64[stack + frame.l126] = t0
-        // @loc regex.hydro:3719
+        // @loc regex.hydro:3791
             t0 = mem64[stack + frame.l126]
             if t0 == 0 then
-        // @loc regex.hydro:3720
+        // @loc regex.hydro:3792
             t0 = 1
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:3721
-            goto .L568
+        // @loc regex.hydro:3793
+            goto .L585
             end
-        // @loc regex.hydro:3723
+        // @loc regex.hydro:3795
             t0 = mem64[stack + frame.l126]
             mem64[stack + frame.l15] = t0
-        // @loc regex.hydro:3724
+        // @loc regex.hydro:3796
             t0 = mem64[stack + frame.l125]
             mem64[stack + frame.l13] = t0
             end
-        // @loc regex.hydro:3726
+        // @loc regex.hydro:3798
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l9]
             t0 <<= 2
@@ -21826,16 +22232,16 @@ _exec_at_impl:
             invoke core.raw_alloc
             t0 := r0
             mem64[stack + frame.l127] = t0
-        // @loc regex.hydro:3727
+        // @loc regex.hydro:3799
             t0 = mem64[stack + frame.l127]
             if t0 == 0 then
-        // @loc regex.hydro:3728
+        // @loc regex.hydro:3800
             t0 = 1
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:3729
-            goto .L568
+        // @loc regex.hydro:3801
+            goto .L585
             end
-        // @loc regex.hydro:3731
+        // @loc regex.hydro:3803
             t0 = mem64[stack + frame.l127]
             a0 := t0
             t0 = mem64[stack + frame.l5]
@@ -21845,13 +22251,13 @@ _exec_at_impl:
             a2 := t0
             invoke mem.copy
             t0 := r0
-        // @loc regex.hydro:3732
+        // @loc regex.hydro:3804
             t0 = 0
             mem64[stack + frame.l128] = t0
-        // @loc regex.hydro:3733
+        // @loc regex.hydro:3805
             t0 = mem64[stack + frame.l10]
             if t0 >u 0 then
-        // @loc regex.hydro:3734
+        // @loc regex.hydro:3806
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l10]
             t0 <<= 2
@@ -21859,21 +22265,21 @@ _exec_at_impl:
             invoke core.raw_alloc
             t0 := r0
             mem64[stack + frame.l128] = t0
-        // @loc regex.hydro:3735
+        // @loc regex.hydro:3807
             t0 = mem64[stack + frame.l128]
             if t0 == 0 then
-        // @loc regex.hydro:3736
+        // @loc regex.hydro:3808
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l127]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:3737
+        // @loc regex.hydro:3809
             t0 = 1
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:3738
-            goto .L568
+        // @loc regex.hydro:3810
+            goto .L585
             end
-        // @loc regex.hydro:3740
+        // @loc regex.hydro:3812
             t0 = mem64[stack + frame.l128]
             a0 := t0
             t0 = mem64[stack + frame.l11]
@@ -21884,7 +22290,7 @@ _exec_at_impl:
             invoke mem.copy
             t0 := r0
             end
-        // @loc regex.hydro:3742
+        // @loc regex.hydro:3814
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -21896,7 +22302,7 @@ _exec_at_impl:
             t0 = mem64[stack + frame.l123]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3743
+        // @loc regex.hydro:3815
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -21909,7 +22315,7 @@ _exec_at_impl:
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:3744
+        // @loc regex.hydro:3816
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -21922,7 +22328,7 @@ _exec_at_impl:
             t0 = mem64[stack + frame.l127]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:3745
+        // @loc regex.hydro:3817
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -21935,19 +22341,19 @@ _exec_at_impl:
             t0 = mem64[stack + frame.l128]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:3746
+        // @loc regex.hydro:3818
             t0 = mem64[stack + frame.l14]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l14] = t0
-        // @loc regex.hydro:3747
+        // @loc regex.hydro:3819
             r_s2 = mem64[stack + frame.l124]
-            goto .L681
-            .L679:
-        // @loc regex.hydro:3748
+            goto .L698
+            .L696:
+        // @loc regex.hydro:3820
             t0 = mem64[stack + frame.l24]
             if t0 == 21 then
-        // @loc regex.hydro:3749
+        // @loc regex.hydro:3821
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -21957,10 +22363,10 @@ _exec_at_impl:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l129] = t0
-        // @loc regex.hydro:3750
+        // @loc regex.hydro:3822
             r_s2 += 5
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3751
+        // @loc regex.hydro:3823
             t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l129]
@@ -21973,10 +22379,10 @@ _exec_at_impl:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-        // @loc regex.hydro:3752
+        // @loc regex.hydro:3824
             t0 = mem64[stack + frame.l24]
             if t0 == 20 then
-        // @loc regex.hydro:3753
+        // @loc regex.hydro:3825
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -21986,10 +22392,10 @@ _exec_at_impl:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l130] = t0
-        // @loc regex.hydro:3754
+        // @loc regex.hydro:3826
             r_s2 += 5
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3755
+        // @loc regex.hydro:3827
             t0 = mem64[stack + frame.l130]
             t1 = mem64[stack + frame.l11]
             t0 = smem32[t1 + t0 * 4]
@@ -21999,30 +22405,30 @@ _exec_at_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-        // @loc regex.hydro:3756
+        // @loc regex.hydro:3828
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             else
-        // @loc regex.hydro:3758
+        // @loc regex.hydro:3830
             t0 = mem64[stack + frame.l24]
             if t0 == 15 then
-                goto .L683
+                goto .L700
             end
             t0 = mem64[stack + frame.l24]
             if t0 == 32 then
-                goto .L683
+                goto .L700
             end
             t0 = mem64[stack + frame.l24]
             if t0 == 36 then
-                goto .L683
+                goto .L700
             end
             t0 = mem64[stack + frame.l24]
             if t0 ~= 37 then
-                goto .L682
+                goto .L699
             end
-            .L683:
-        // @loc regex.hydro:3759
+            .L700:
+        // @loc regex.hydro:3831
             a0 = mem64[stack + frame.l18]
             t0 := r_s2
             t0 += 1
@@ -22032,10 +22438,10 @@ _exec_at_impl:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l131] = t0
-        // @loc regex.hydro:3760
+        // @loc regex.hydro:3832
             r_s2 += 5
             r_s2:32 := r_s2:32
-        // @loc regex.hydro:3761
+        // @loc regex.hydro:3833
             t0 = mem64[stack + frame.l24]
             t1 = 36
             if t0 == t1 then
@@ -22044,7 +22450,7 @@ _exec_at_impl:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L684
+                goto .L701
             end
             t0 = mem64[stack + frame.l24]
             t1 = 37
@@ -22053,22 +22459,22 @@ _exec_at_impl:
             else
                 t0 = 0
             end
-            .L684:
+            .L701:
             mem64[stack + frame.l132] = t0
-        // @loc regex.hydro:3762
+        // @loc regex.hydro:3834
             t0 = mem64[stack + frame.l24]
             if t0 == 32 then
-                goto .L686
+                goto .L703
             end
             t0 = mem64[stack + frame.l24]
             if t0 ~= 37 then
-                goto .L685
+                goto .L702
             end
-            .L686:
+            .L703:
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 48]
             if t0 == 0 then
-                goto .L685
+                goto .L702
             end
             t0 = mem64[stack + frame.l131]
             mem64[stack + frame.e0] = t0
@@ -22077,9 +22483,9 @@ _exec_at_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L685
+                goto .L702
             end
-        // @loc regex.hydro:3763
+        // @loc regex.hydro:3835
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 48]
             mem64[stack + frame.e0] = t0
@@ -22089,16 +22495,16 @@ _exec_at_impl:
             t0 += t1
             t0 = mem64[t0]
             mem64[stack + frame.l133] = t0
-        // @loc regex.hydro:3764
+        // @loc regex.hydro:3836
             t0 = mem64[stack + frame.l133]
             if t0 ~= 0 then
-        // @loc regex.hydro:3765
+        // @loc regex.hydro:3837
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 72]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l134] = t0
-        // @loc regex.hydro:3766
+        // @loc regex.hydro:3838
             t0 = mem64[stack + frame.l134]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l1]
@@ -22110,18 +22516,18 @@ _exec_at_impl:
             t0 = mem32[t0 + 84]
             mem64[stack + frame.l134] = t0
             end
-        // @loc regex.hydro:3767
+        // @loc regex.hydro:3839
             t0 = 1
             mem64[stack + frame.l135] = t0
             t0 = mem64[stack + frame.l134]
             mem64[stack + frame.e0] = t0
-            .L687:
+            .L704:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l135]
             if t0 >=u t1 then
-                goto .L689
+                goto .L706
             end
-        // @loc regex.hydro:3768
+        // @loc regex.hydro:3840
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 48]
             mem64[stack + frame.e1] = t0
@@ -22131,58 +22537,58 @@ _exec_at_impl:
             t0 += t1
             t0 = mem64[t0]
             mem64[stack + frame.l136] = t0
-        // @loc regex.hydro:3769
+        // @loc regex.hydro:3841
             t0 = mem64[stack + frame.l136]
             if t0 == 0 then
-                goto .L690
+                goto .L707
             end
             a0 = mem64[stack + frame.l136]
             a1 = mem64[stack + frame.l133]
             invoke core.str_eq
             t0 := r0
             if t0 == 0 then
-                goto .L690
+                goto .L707
             end
-        // @loc regex.hydro:3770
+        // @loc regex.hydro:3842
             t0 = mem64[stack + frame.l135]
             t0 <<= 1
             t1 = mem64[stack + frame.l5]
             t0 = smem32[t1 + t0 * 4]
             mem64[stack + frame.l137] = t0
-        // @loc regex.hydro:3771
+        // @loc regex.hydro:3843
             t0 = mem64[stack + frame.l135]
             t0 <<= 1
             t0 += 1
             t1 = mem64[stack + frame.l5]
             t0 = smem32[t1 + t0 * 4]
             mem64[stack + frame.l138] = t0
-        // @loc regex.hydro:3772
+        // @loc regex.hydro:3844
             t0 = mem64[stack + frame.l137]
             if t0 <s 0 then
-                goto .L691
+                goto .L708
             end
             t0 = mem64[stack + frame.l138]
             t1 = mem64[stack + frame.l137]
             if t0 <s t1 then
-                goto .L691
+                goto .L708
             end
-        // @loc regex.hydro:3773
+        // @loc regex.hydro:3845
             t0 = mem64[stack + frame.l135]
             t0:32 := t0:32
             mem64[stack + frame.l131] = t0
-        // @loc regex.hydro:3774
-            goto .L689
-            .L691:
-            .L690:
-            .L688:
+        // @loc regex.hydro:3846
+            goto .L706
+            .L708:
+            .L707:
+            .L705:
             t0 = mem64[stack + frame.l135]
             t0 += 1
             mem64[stack + frame.l135] = t0
-            goto .L687
-            .L689:
+            goto .L704
+            .L706:
             end
-            .L685:
-        // @loc regex.hydro:3780
+            .L702:
+        // @loc regex.hydro:3852
             t0 = mem64[stack + frame.l131]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l1]
@@ -22190,14 +22596,14 @@ _exec_at_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <=u t1 then
-        // @loc regex.hydro:3781
+        // @loc regex.hydro:3853
             t0 = mem64[stack + frame.l131]
             t0 <<= 1
             t0:32 := t0:32
             t1 = mem64[stack + frame.l5]
             t0 = smem32[t1 + t0 * 4]
             mem64[stack + frame.l139] = t0
-        // @loc regex.hydro:3782
+        // @loc regex.hydro:3854
             t0 = mem64[stack + frame.l131]
             t0 <<= 1
             t0:32 := t0:32
@@ -22206,37 +22612,37 @@ _exec_at_impl:
             t1 = mem64[stack + frame.l5]
             t0 = smem32[t1 + t0 * 4]
             mem64[stack + frame.l140] = t0
-        // @loc regex.hydro:3783
+        // @loc regex.hydro:3855
             t0 = mem64[stack + frame.l139]
             if t0 <s 0 then
-                goto .L692
+                goto .L709
             end
             t0 = mem64[stack + frame.l140]
             t1 = mem64[stack + frame.l139]
             if t0 <s t1 then
-                goto .L692
+                goto .L709
             end
-        // @loc regex.hydro:3784
+        // @loc regex.hydro:3856
             t0 = mem64[stack + frame.l140]
             t1 = mem64[stack + frame.l139]
             t0 -= t1
             t0 = sext32(t0)
             t0:32 := t0:32
             mem64[stack + frame.l141] = t0
-        // @loc regex.hydro:3785
+        // @loc regex.hydro:3857
             t0 := r_s0
             mem64[stack + frame.l142] = t0
-        // @loc regex.hydro:3786
+        // @loc regex.hydro:3858
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-        // @loc regex.hydro:3787
+        // @loc regex.hydro:3859
             t0 = mem64[stack + frame.l141]
             if r_s0 <u t0 then
-        // @loc regex.hydro:3788
+        // @loc regex.hydro:3860
             t0 = 1
             mem64[stack + frame.l25] = t0
             else
-        // @loc regex.hydro:3790
+        // @loc regex.hydro:3862
             t0 := r_s0
             t1 = mem64[stack + frame.l141]
             t0 -= t1
@@ -22244,7 +22650,7 @@ _exec_at_impl:
             mem64[stack + frame.l142] = t0
             end
             else
-        // @loc regex.hydro:3793
+        // @loc regex.hydro:3865
             t0 := r_s0
             t1 = mem64[stack + frame.l141]
             t0 += t1
@@ -22254,30 +22660,30 @@ _exec_at_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-        // @loc regex.hydro:3794
+        // @loc regex.hydro:3866
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             end
-        // @loc regex.hydro:3797
+        // @loc regex.hydro:3869
             t0 = mem64[stack + frame.l25]
             if t0 ~= 0 then
-                goto .L693
+                goto .L710
             end
-        // @loc regex.hydro:3798
+        // @loc regex.hydro:3870
             t0 = mem64[stack + frame.l21]
             if t0 ~= 0 then
-        // @loc regex.hydro:3799
+        // @loc regex.hydro:3871
             t0 = 0
             mem64[stack + frame.l143] = t0
-        // @loc regex.hydro:3800
-            .L694:
+        // @loc regex.hydro:3872
+            .L711:
             t0 = mem64[stack + frame.l143]
             t1 = mem64[stack + frame.l141]
             if t0 >=u t1 then
-                goto .L695
+                goto .L712
             end
-        // @loc regex.hydro:3801
+        // @loc regex.hydro:3873
             a0 := r_s1
             t0 = mem64[stack + frame.l139]
             t0:32 := t0:32
@@ -22293,7 +22699,7 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l145] = t0
-        // @loc regex.hydro:3802
+        // @loc regex.hydro:3874
             t0 = mem64[stack + frame.l139]
             t0:32 := t0:32
             t1 = mem64[stack + frame.l143]
@@ -22308,7 +22714,7 @@ _exec_at_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-        // @loc regex.hydro:3803
+        // @loc regex.hydro:3875
             a0 := r_s1
             t0 = mem64[stack + frame.l139]
             t0:32 := t0:32
@@ -22321,11 +22727,11 @@ _exec_at_impl:
             t0 = zext16(t0)
             t0:32 := t0:32
             mem64[stack + frame.l144] = t0
-        // @loc regex.hydro:3804
+        // @loc regex.hydro:3876
             t0 = 1
             mem64[stack + frame.l145] = t0
             end
-        // @loc regex.hydro:3806
+        // @loc regex.hydro:3878
             a0 := r_s1
             t0 = mem64[stack + frame.l142]
             t1 = mem64[stack + frame.l143]
@@ -22340,20 +22746,20 @@ _exec_at_impl:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l147] = t0
-        // @loc regex.hydro:3807
+        // @loc regex.hydro:3879
             t0 = mem64[stack + frame.l145]
             t1 = mem64[stack + frame.l147]
             if t0 ~= t1 then
-        // @loc regex.hydro:3808
+        // @loc regex.hydro:3880
             t0 = 1
             mem64[stack + frame.l25] = t0
-        // @loc regex.hydro:3809
-            goto .L695
+        // @loc regex.hydro:3881
+            goto .L712
             end
-        // @loc regex.hydro:3811
+        // @loc regex.hydro:3883
             t0 = mem64[stack + frame.l132]
             if t0 ~= 0 then
-        // @loc regex.hydro:3812
+        // @loc regex.hydro:3884
             a0 = mem64[stack + frame.l144]
             invoke _fold_cp
             t0 := r0
@@ -22366,44 +22772,44 @@ _exec_at_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-        // @loc regex.hydro:3813
+        // @loc regex.hydro:3885
             t0 = 1
             mem64[stack + frame.l25] = t0
-        // @loc regex.hydro:3814
-            goto .L695
+        // @loc regex.hydro:3886
+            goto .L712
             end
             else
-        // @loc regex.hydro:3817
+        // @loc regex.hydro:3889
             t0 = mem64[stack + frame.l144]
             t1 = mem64[stack + frame.l146]
             if t0 ~= t1 then
-        // @loc regex.hydro:3818
+        // @loc regex.hydro:3890
             t0 = 1
             mem64[stack + frame.l25] = t0
-        // @loc regex.hydro:3819
-            goto .L695
+        // @loc regex.hydro:3891
+            goto .L712
             end
             end
-        // @loc regex.hydro:3822
+        // @loc regex.hydro:3894
             t0 = mem64[stack + frame.l143]
             t1 = mem64[stack + frame.l145]
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l143] = t0
-            goto .L694
-            .L695:
+            goto .L711
+            .L712:
             else
-        // @loc regex.hydro:3825
+        // @loc regex.hydro:3897
             t0 = 0
             mem64[stack + frame.l148] = t0
-        // @loc regex.hydro:3826
-            .L696:
+        // @loc regex.hydro:3898
+            .L713:
             t0 = mem64[stack + frame.l148]
             t1 = mem64[stack + frame.l141]
             if t0 >=u t1 then
-                goto .L697
+                goto .L714
             end
-        // @loc regex.hydro:3827
+        // @loc regex.hydro:3899
             a0 := r_s1
             t0 = mem64[stack + frame.l139]
             t0:32 := t0:32
@@ -22415,7 +22821,7 @@ _exec_at_impl:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l149] = t0
-        // @loc regex.hydro:3828
+        // @loc regex.hydro:3900
             a0 := r_s1
             t0 = mem64[stack + frame.l142]
             t1 = mem64[stack + frame.l148]
@@ -22426,10 +22832,10 @@ _exec_at_impl:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l150] = t0
-        // @loc regex.hydro:3829
+        // @loc regex.hydro:3901
             t0 = mem64[stack + frame.l132]
             if t0 ~= 0 then
-        // @loc regex.hydro:3830
+        // @loc regex.hydro:3902
             a0 = mem64[stack + frame.l149]
             invoke _fold_char
             t0 := r0
@@ -22442,79 +22848,79 @@ _exec_at_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-        // @loc regex.hydro:3831
+        // @loc regex.hydro:3903
             t0 = 1
             mem64[stack + frame.l25] = t0
-        // @loc regex.hydro:3832
-            goto .L697
+        // @loc regex.hydro:3904
+            goto .L714
             end
             else
-        // @loc regex.hydro:3835
+        // @loc regex.hydro:3907
             t0 = mem64[stack + frame.l149]
             t1 = mem64[stack + frame.l150]
             if t0 ~= t1 then
-        // @loc regex.hydro:3836
+        // @loc regex.hydro:3908
             t0 = 1
             mem64[stack + frame.l25] = t0
-        // @loc regex.hydro:3837
-            goto .L697
+        // @loc regex.hydro:3909
+            goto .L714
             end
             end
-        // @loc regex.hydro:3840
+        // @loc regex.hydro:3912
             t0 = mem64[stack + frame.l148]
             t0 += 1
             t0:32 := t0:32
             mem64[stack + frame.l148] = t0
-            goto .L696
-            .L697:
+            goto .L713
+            .L714:
             end
-        // @loc regex.hydro:3843
+        // @loc regex.hydro:3915
             t0 = mem64[stack + frame.l25]
             if t0 ~= 0 then
-                goto .L698
+                goto .L715
             end
-        // @loc regex.hydro:3844
+        // @loc regex.hydro:3916
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-        // @loc regex.hydro:3845
+        // @loc regex.hydro:3917
             t0 = mem64[stack + frame.l141]
             r_s0 -= t0
             r_s0:32 := r_s0:32
             else
-        // @loc regex.hydro:3847
+        // @loc regex.hydro:3919
             t0 = mem64[stack + frame.l141]
             r_s0 += t0
             r_s0:32 := r_s0:32
             end
-            .L698:
-            .L693:
-            .L692:
+            .L715:
+            .L710:
+            .L709:
             end
-            goto .L699
-            .L682:
-        // @loc regex.hydro:3853
+            goto .L716
+            .L699:
+        // @loc regex.hydro:3925
             t0 = mem64[stack + frame.l24]
             if t0 == 33 then
-        // @loc regex.hydro:3854
+        // @loc regex.hydro:3926
             t0 = 1
             mem64[stack + frame.l25] = t0
             else
-        // @loc regex.hydro:3855
+        // @loc regex.hydro:3927
             t0 = mem64[stack + frame.l24]
             if t0 == 16 then
-                goto .L701
+                goto .L718
             end
             t0 = mem64[stack + frame.l24]
             if t0 ~= 17 then
-                goto .L700
+                goto .L717
             end
-            .L701:
-        // @loc regex.hydro:3856
+            .L718:
+        // @loc regex.hydro:3928
             t0 := r_s2
             t0 += 5
             t0:32 := t0:32
             mem64[stack + frame.l151] = t0
-        // @loc regex.hydro:3857
+        // @loc regex.hydro:3929
             t0 = mem64[stack + frame.l151]
             mem64[stack + frame.e0] = t0
             a0 = mem64[stack + frame.l18]
@@ -22530,7 +22936,7 @@ _exec_at_impl:
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l152] = t0
-        // @loc regex.hydro:3858
+        // @loc regex.hydro:3930
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l9]
             t0 <<= 2
@@ -22538,16 +22944,16 @@ _exec_at_impl:
             invoke core.raw_alloc
             t0 := r0
             mem64[stack + frame.l153] = t0
-        // @loc regex.hydro:3859
+        // @loc regex.hydro:3931
             t0 = mem64[stack + frame.l153]
             if t0 == 0 then
-        // @loc regex.hydro:3860
+        // @loc regex.hydro:3932
             t0 = 1
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:3861
-            goto .L568
+        // @loc regex.hydro:3933
+            goto .L585
             else
-        // @loc regex.hydro:3863
+        // @loc regex.hydro:3935
             t0 = mem64[stack + frame.l153]
             a0 := t0
             t0 = mem64[stack + frame.l5]
@@ -22557,7 +22963,7 @@ _exec_at_impl:
             a2 := t0
             invoke mem.copy
             t0 := r0
-        // @loc regex.hydro:3864
+        // @loc regex.hydro:3936
             t0 = mem64[stack + frame.l0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l1]
@@ -22598,22 +23004,22 @@ _exec_at_impl:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l154] = t0
-        // @loc regex.hydro:3865
+        // @loc regex.hydro:3937
             t0 = mem64[stack + frame.l154]
             movi @t1, 18446744073709551615
             if t0 == t1 then
-        // @loc regex.hydro:3866
+        // @loc regex.hydro:3938
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l153]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:3867
+        // @loc regex.hydro:3939
             t0 = 1
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:3868
-            goto .L568
+        // @loc regex.hydro:3940
+            goto .L585
             end
-        // @loc regex.hydro:3870
+        // @loc regex.hydro:3942
             t0 = mem64[stack + frame.l154]
             t1 = 1
             if t0 == t1 then
@@ -22622,13 +23028,13 @@ _exec_at_impl:
                 t0 = 0
             end
             mem64[stack + frame.l155] = t0
-        // @loc regex.hydro:3871
+        // @loc regex.hydro:3943
             t0 = mem64[stack + frame.l24]
             if t0 == 16 then
-        // @loc regex.hydro:3872
+        // @loc regex.hydro:3944
             t0 = mem64[stack + frame.l155]
             if t0 ~= 0 then
-        // @loc regex.hydro:3873
+        // @loc regex.hydro:3945
             t0 = mem64[stack + frame.l5]
             a0 := t0
             t0 = mem64[stack + frame.l153]
@@ -22638,52 +23044,52 @@ _exec_at_impl:
             a2 := t0
             invoke mem.copy
             t0 := r0
-        // @loc regex.hydro:3874
+        // @loc regex.hydro:3946
             r_s2 = mem64[stack + frame.l152]
             else
-        // @loc regex.hydro:3876
+        // @loc regex.hydro:3948
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             else
-        // @loc regex.hydro:3879
+        // @loc regex.hydro:3951
             t0 = mem64[stack + frame.l155]
             if t0 ~= 0 then
-                goto .L702
+                goto .L719
             end
-        // @loc regex.hydro:3880
+        // @loc regex.hydro:3952
             r_s2 = mem64[stack + frame.l152]
-            goto .L703
-            .L702:
-        // @loc regex.hydro:3882
+            goto .L720
+            .L719:
+        // @loc regex.hydro:3954
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L703:
+            .L720:
             end
-        // @loc regex.hydro:3885
+        // @loc regex.hydro:3957
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l153]
             a1 := t0
             invoke core.raw_free
             end
-            goto .L704
-            .L700:
-        // @loc regex.hydro:3887
+            goto .L721
+            .L717:
+        // @loc regex.hydro:3959
             t0 = mem64[stack + frame.l24]
             if t0 == 18 then
-                goto .L706
+                goto .L723
             end
             t0 = mem64[stack + frame.l24]
             if t0 ~= 19 then
-                goto .L705
+                goto .L722
             end
-            .L706:
-        // @loc regex.hydro:3888
+            .L723:
+        // @loc regex.hydro:3960
             t0 := r_s2
             t0 += 5
             t0:32 := t0:32
             mem64[stack + frame.l156] = t0
-        // @loc regex.hydro:3889
+        // @loc regex.hydro:3961
             t0 = mem64[stack + frame.l156]
             mem64[stack + frame.e0] = t0
             a0 = mem64[stack + frame.l18]
@@ -22699,7 +23105,7 @@ _exec_at_impl:
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l157] = t0
-        // @loc regex.hydro:3890
+        // @loc regex.hydro:3962
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l9]
             t0 <<= 2
@@ -22707,16 +23113,16 @@ _exec_at_impl:
             invoke core.raw_alloc
             t0 := r0
             mem64[stack + frame.l158] = t0
-        // @loc regex.hydro:3891
+        // @loc regex.hydro:3963
             t0 = mem64[stack + frame.l158]
             if t0 == 0 then
-        // @loc regex.hydro:3892
+        // @loc regex.hydro:3964
             t0 = 1
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:3893
-            goto .L568
+        // @loc regex.hydro:3965
+            goto .L585
             else
-        // @loc regex.hydro:3895
+        // @loc regex.hydro:3967
             t0 = mem64[stack + frame.l158]
             a0 := t0
             t0 = mem64[stack + frame.l5]
@@ -22726,7 +23132,7 @@ _exec_at_impl:
             a2 := t0
             invoke mem.copy
             t0 := r0
-        // @loc regex.hydro:3896
+        // @loc regex.hydro:3968
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 16]
@@ -22741,7 +23147,7 @@ _exec_at_impl:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             mem64[stack + frame.l159] = t0
-        // @loc regex.hydro:3897
+        // @loc regex.hydro:3969
             a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l1]
             a2 := r_s1
@@ -22766,22 +23172,22 @@ _exec_at_impl:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l160] = t0
-        // @loc regex.hydro:3898
+        // @loc regex.hydro:3970
             t0 = mem64[stack + frame.l160]
             movi @t1, 18446744073709551615
             if t0 == t1 then
-        // @loc regex.hydro:3899
+        // @loc regex.hydro:3971
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l158]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:3900
+        // @loc regex.hydro:3972
             t0 = 1
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:3901
-            goto .L568
+        // @loc regex.hydro:3973
+            goto .L585
             end
-        // @loc regex.hydro:3903
+        // @loc regex.hydro:3975
             t0 = mem64[stack + frame.l160]
             t1 = 1
             if t0 == t1 then
@@ -22790,13 +23196,13 @@ _exec_at_impl:
                 t0 = 0
             end
             mem64[stack + frame.l161] = t0
-        // @loc regex.hydro:3904
+        // @loc regex.hydro:3976
             t0 = mem64[stack + frame.l24]
             if t0 == 18 then
-        // @loc regex.hydro:3905
+        // @loc regex.hydro:3977
             t0 = mem64[stack + frame.l161]
             if t0 ~= 0 then
-        // @loc regex.hydro:3906
+        // @loc regex.hydro:3978
             t0 = mem64[stack + frame.l5]
             a0 := t0
             t0 = mem64[stack + frame.l158]
@@ -22806,60 +23212,58 @@ _exec_at_impl:
             a2 := t0
             invoke mem.copy
             t0 := r0
-        // @loc regex.hydro:3907
+        // @loc regex.hydro:3979
             r_s2 = mem64[stack + frame.l157]
             else
-        // @loc regex.hydro:3909
+        // @loc regex.hydro:3981
             t0 = 1
             mem64[stack + frame.l25] = t0
             end
             else
-        // @loc regex.hydro:3912
+        // @loc regex.hydro:3984
             t0 = mem64[stack + frame.l161]
             if t0 ~= 0 then
-                goto .L707
+                goto .L724
             end
-        // @loc regex.hydro:3913
+        // @loc regex.hydro:3985
             r_s2 = mem64[stack + frame.l157]
-            goto .L708
-            .L707:
-        // @loc regex.hydro:3915
+            goto .L725
+            .L724:
+        // @loc regex.hydro:3987
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L708:
+            .L725:
             end
-        // @loc regex.hydro:3918
+        // @loc regex.hydro:3990
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l158]
             a1 := t0
             invoke core.raw_free
             end
-            goto .L709
-            .L705:
-        // @loc regex.hydro:3921
+            goto .L726
+            .L722:
+        // @loc regex.hydro:3993
             t0 = 1
             mem64[stack + frame.l25] = t0
-            .L709:
-            .L704:
+            .L726:
+            .L721:
             end
-            .L699:
-            end
-            end
-            .L681:
+            .L716:
             end
             end
-            end
-            end
-            .L676:
+            .L698:
             end
             end
             end
             end
-            .L656:
-            .L643:
-            .L622:
+            .L693:
             end
             end
+            end
+            end
+            .L673:
+            .L660:
+            .L639:
             end
             end
             end
@@ -22868,21 +23272,23 @@ _exec_at_impl:
             end
             end
             end
-        // @loc regex.hydro:3924
+            end
+            end
+        // @loc regex.hydro:3996
             t0 = mem64[stack + frame.l25]
             if t0 ~= 0 then
-        // @loc regex.hydro:3925
+        // @loc regex.hydro:3997
             t0 = mem64[stack + frame.l14]
             if t0 == 0 then
-        // @loc regex.hydro:3926
-            goto .L568
+        // @loc regex.hydro:3998
+            goto .L585
             end
-        // @loc regex.hydro:3928
+        // @loc regex.hydro:4000
             t0 = mem64[stack + frame.l14]
             t0 -= 1
             t0:32 := t0:32
             mem64[stack + frame.l14] = t0
-        // @loc regex.hydro:3929
+        // @loc regex.hydro:4001
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
@@ -22891,15 +23297,15 @@ _exec_at_impl:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l162] = t0
-        // @loc regex.hydro:3930
+        // @loc regex.hydro:4002
             t0 = mem64[stack + frame.l162]
             t0 = mem32[t0]
             r_s2 := t0
-        // @loc regex.hydro:3931
+        // @loc regex.hydro:4003
             t0 = mem64[stack + frame.l162]
             t0 = mem32[t0 + 4]
             r_s0 := t0
-        // @loc regex.hydro:3932
+        // @loc regex.hydro:4004
             t0 = mem64[stack + frame.l5]
             a0 := t0
             t0 = mem64[stack + frame.l162]
@@ -22910,23 +23316,23 @@ _exec_at_impl:
             a2 := t0
             invoke mem.copy
             t0 := r0
-        // @loc regex.hydro:3933
+        // @loc regex.hydro:4005
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l162]
             t0 = mem64[t0 + 8]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:3934
+        // @loc regex.hydro:4006
             t0 = mem64[stack + frame.l10]
             if t0 <=u 0 then
-                goto .L710
+                goto .L727
             end
             t0 = mem64[stack + frame.l162]
             t0 = mem64[t0 + 16]
             if t0 == 0 then
-                goto .L710
+                goto .L727
             end
-        // @loc regex.hydro:3935
+        // @loc regex.hydro:4007
             t0 = mem64[stack + frame.l11]
             a0 := t0
             t0 = mem64[stack + frame.l162]
@@ -22937,28 +23343,28 @@ _exec_at_impl:
             a2 := t0
             invoke mem.copy
             t0 := r0
-        // @loc regex.hydro:3936
+        // @loc regex.hydro:4008
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l162]
             t0 = mem64[t0 + 16]
             a1 := t0
             invoke core.raw_free
-            .L710:
+            .L727:
             end
-            goto .L567
-            .L568:
-        // @loc regex.hydro:3942
+            goto .L584
+            .L585:
+        // @loc regex.hydro:4014
             t0 = 0
             mem64[stack + frame.l163] = t0
             t0 = mem64[stack + frame.l14]
             mem64[stack + frame.e0] = t0
-            .L711:
+            .L728:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l163]
             if t0 >=u t1 then
-                goto .L713
+                goto .L730
             end
-        // @loc regex.hydro:3943
+        // @loc regex.hydro:4015
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e1] = t0
@@ -22970,7 +23376,7 @@ _exec_at_impl:
             t0 = mem64[t0 + 8]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:3944
+        // @loc regex.hydro:4016
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e1] = t0
@@ -22982,39 +23388,39 @@ _exec_at_impl:
             t0 = mem64[t0 + 16]
             a1 := t0
             invoke core.raw_free
-            .L712:
+            .L729:
             t0 = mem64[stack + frame.l163]
             t0 += 1
             mem64[stack + frame.l163] = t0
-            goto .L711
-            .L713:
-        // @loc regex.hydro:3946
+            goto .L728
+            .L730:
+        // @loc regex.hydro:4018
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l15]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:3947
+        // @loc regex.hydro:4019
             a0 = mem64[stack + frame.l0]
             t0 = mem64[stack + frame.l11]
             a1 := t0
             invoke core.raw_free
-        // @loc regex.hydro:3948
+        // @loc regex.hydro:4020
             t0 = mem64[stack + frame.l23]
             if t0 ~= 0 then
-        // @loc regex.hydro:3949
+        // @loc regex.hydro:4021
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:3951
+        // @loc regex.hydro:4023
             t0 = mem64[stack + frame.l22]
             if t0 ~= 0 then
-        // @loc regex.hydro:3952
+        // @loc regex.hydro:4024
             t0 = 1
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:3954
+        // @loc regex.hydro:4026
             t0 = 0
             r0 := t0
         .ret:
@@ -23022,8 +23428,8 @@ _exec_at_impl:
         ret
     end
 
-// @hydro-local _fast_atom_len op u8 regex.hydro 3957 1 0 0 1 7
-// @loc regex.hydro:3957
+// @hydro-local _fast_atom_len op u8 regex.hydro 4029 1 0 0 1 7
+// @loc regex.hydro:4029
 align 4
 _fast_atom_len:
     do
@@ -23034,71 +23440,71 @@ _fast_atom_len:
         frame save abi.s0, align 16
             r_s0 := a0
             r_s0 = zext8(r_s0)
-        // @loc regex.hydro:3958
+        // @loc regex.hydro:4030
             if r_s0 == 3 then
-                goto .L715
+                goto .L732
             end
             if r_s0 == 4 then
-                goto .L715
+                goto .L732
             end
             if r_s0 == 23 then
-                goto .L715
+                goto .L732
             end
             if r_s0 == 24 then
-                goto .L715
+                goto .L732
             end
             if r_s0 == 25 then
-                goto .L715
+                goto .L732
             end
             if r_s0 == 26 then
-                goto .L715
+                goto .L732
             end
             if r_s0 == 27 then
-                goto .L715
+                goto .L732
             end
             if r_s0 ~= 28 then
-                goto .L714
+                goto .L731
             end
-            .L715:
-        // @loc regex.hydro:3959
+            .L732:
+        // @loc regex.hydro:4031
             t0 = 1
             r0 := t0
             goto .ret
-            goto .L716
-            .L714:
-        // @loc regex.hydro:3960
+            goto .L733
+            .L731:
+        // @loc regex.hydro:4032
             if r_s0 == 1 then
-                goto .L718
+                goto .L735
             end
             if r_s0 ~= 2 then
-                goto .L717
+                goto .L734
             end
-            .L718:
-        // @loc regex.hydro:3961
+            .L735:
+        // @loc regex.hydro:4033
             t0 = 3
             r0 := t0
             goto .ret
-            goto .L719
-            .L717:
-        // @loc regex.hydro:3962
+            goto .L736
+            .L734:
+        // @loc regex.hydro:4034
             if r_s0 == 5 then
-                goto .L721
+                goto .L738
             end
             if r_s0 == 30 then
-                goto .L721
+                goto .L738
             end
             if r_s0 ~= 31 then
-                goto .L720
+                goto .L737
             end
-            .L721:
-        // @loc regex.hydro:3963
+            .L738:
+        // @loc regex.hydro:4035
             t0 = 5
             r0 := t0
             goto .ret
-            .L720:
-            .L719:
-            .L716:
-        // @loc regex.hydro:3965
+            .L737:
+            .L736:
+            .L733:
+        // @loc regex.hydro:4037
             t0 = 0
             r0 := t0
         .ret:
@@ -23106,38 +23512,38 @@ _fast_atom_len:
         ret
     end
 
-// @hydro-local _try_fast_anchored_repeat vm *core.VmState regex.hydro 3971 0 0 0 8 3
-// @hydro-local _try_fast_anchored_repeat re *JsRegExpData regex.hydro 3971 0 0 8 8 3
-// @hydro-local _try_fast_anchored_repeat input *core.JsString regex.hydro 3971 0 0 16 8 3
-// @hydro-local _try_fast_anchored_repeat start_idx u32 regex.hydro 3971 0 0 24 4 3
-// @hydro-local _try_fast_anchored_repeat out_caps *i32 regex.hydro 3971 0 0 32 8 3
-// @hydro-local _try_fast_anchored_repeat code *u8 regex.hydro 3975 1 3 0 8 6
-// @hydro-local _try_fast_anchored_repeat is_plus bool regex.hydro 3979 0 0 40 1 2
-// @hydro-local _try_fast_anchored_repeat atom_len u32 regex.hydro 3980 0 0 48 4 2
-// @hydro-local _try_fast_anchored_repeat split_pc u32 regex.hydro 3981 0 0 56 4 2
-// @hydro-local _try_fast_anchored_repeat begin_pc u32 regex.hydro 3993 0 0 64 4 2
-// @hydro-local _try_fast_anchored_repeat body_pc u32 regex.hydro 3997 0 0 72 4 2
-// @hydro-local _try_fast_anchored_repeat body_len u32 regex.hydro 3998 0 0 80 4 2
-// @hydro-local _try_fast_anchored_repeat bi u64 regex.hydro 4006 0 0 88 8 0
-// @hydro-local _try_fast_anchored_repeat chk_pc u32 regex.hydro 4012 0 0 96 4 2
-// @hydro-local _try_fast_anchored_repeat eol_pc u32 regex.hydro 4019 0 0 104 4 2
-// @hydro-local _try_fast_anchored_repeat split_tgt u32 regex.hydro 4020 0 0 112 4 2
-// @hydro-local _try_fast_anchored_repeat jmp_tgt u32 regex.hydro 4021 0 0 120 4 2
-// @hydro-local _try_fast_anchored_repeat atom_op u8 regex.hydro 4037 1 1 0 1 6
-// @hydro-local _try_fast_anchored_repeat is_u bool regex.hydro 4038 0 0 128 1 2
-// @hydro-local _try_fast_anchored_repeat ci bool regex.hydro 4039 0 0 136 1 2
-// @hydro-local _try_fast_anchored_repeat cc *CharClass regex.hydro 4040 0 0 144 8 2
-// @hydro-local _try_fast_anchored_repeat want16 u16 regex.hydro 4041 0 0 152 2 2
-// @hydro-local _try_fast_anchored_repeat want32 u32 regex.hydro 4042 0 0 160 4 2
-// @hydro-local _try_fast_anchored_repeat cidx u32 regex.hydro 4044 0 0 168 4 2
-// @hydro-local _try_fast_anchored_repeat spos u32 regex.hydro 4052 1 4 0 4 6
-// @hydro-local _try_fast_anchored_repeat flimit u64 regex.hydro 4053 0 0 176 8 2
-// @hydro-local _try_fast_anchored_repeat cp u32 regex.hydro 4061 1 0 0 4 6
-// @hydro-local _try_fast_anchored_repeat step u32 regex.hydro 4062 0 0 184 4 2
-// @hydro-local _try_fast_anchored_repeat dcp u32 regex.hydro 4066 0 0 192 4 2
-// @hydro-local _try_fast_anchored_repeat dstep u32 regex.hydro 4066 0 0 200 4 2
-// @hydro-local _try_fast_anchored_repeat ok bool regex.hydro 4070 1 2 0 1 6
-// @loc regex.hydro:3971
+// @hydro-local _try_fast_anchored_repeat vm *core.VmState regex.hydro 4043 0 0 0 8 3
+// @hydro-local _try_fast_anchored_repeat re *JsRegExpData regex.hydro 4043 0 0 8 8 3
+// @hydro-local _try_fast_anchored_repeat input *core.JsString regex.hydro 4043 0 0 16 8 3
+// @hydro-local _try_fast_anchored_repeat start_idx u32 regex.hydro 4043 0 0 24 4 3
+// @hydro-local _try_fast_anchored_repeat out_caps *i32 regex.hydro 4043 0 0 32 8 3
+// @hydro-local _try_fast_anchored_repeat code *u8 regex.hydro 4047 1 3 0 8 6
+// @hydro-local _try_fast_anchored_repeat is_plus bool regex.hydro 4051 0 0 40 1 2
+// @hydro-local _try_fast_anchored_repeat atom_len u32 regex.hydro 4052 0 0 48 4 2
+// @hydro-local _try_fast_anchored_repeat split_pc u32 regex.hydro 4053 0 0 56 4 2
+// @hydro-local _try_fast_anchored_repeat begin_pc u32 regex.hydro 4065 0 0 64 4 2
+// @hydro-local _try_fast_anchored_repeat body_pc u32 regex.hydro 4069 0 0 72 4 2
+// @hydro-local _try_fast_anchored_repeat body_len u32 regex.hydro 4070 0 0 80 4 2
+// @hydro-local _try_fast_anchored_repeat bi u64 regex.hydro 4078 0 0 88 8 0
+// @hydro-local _try_fast_anchored_repeat chk_pc u32 regex.hydro 4084 0 0 96 4 2
+// @hydro-local _try_fast_anchored_repeat eol_pc u32 regex.hydro 4091 0 0 104 4 2
+// @hydro-local _try_fast_anchored_repeat split_tgt u32 regex.hydro 4092 0 0 112 4 2
+// @hydro-local _try_fast_anchored_repeat jmp_tgt u32 regex.hydro 4093 0 0 120 4 2
+// @hydro-local _try_fast_anchored_repeat atom_op u8 regex.hydro 4109 1 1 0 1 6
+// @hydro-local _try_fast_anchored_repeat is_u bool regex.hydro 4110 0 0 128 1 2
+// @hydro-local _try_fast_anchored_repeat ci bool regex.hydro 4111 0 0 136 1 2
+// @hydro-local _try_fast_anchored_repeat cc *CharClass regex.hydro 4112 0 0 144 8 2
+// @hydro-local _try_fast_anchored_repeat want16 u16 regex.hydro 4113 0 0 152 2 2
+// @hydro-local _try_fast_anchored_repeat want32 u32 regex.hydro 4114 0 0 160 4 2
+// @hydro-local _try_fast_anchored_repeat cidx u32 regex.hydro 4116 0 0 168 4 2
+// @hydro-local _try_fast_anchored_repeat spos u32 regex.hydro 4124 1 4 0 4 6
+// @hydro-local _try_fast_anchored_repeat flimit u64 regex.hydro 4125 0 0 176 8 2
+// @hydro-local _try_fast_anchored_repeat cp u32 regex.hydro 4133 1 0 0 4 6
+// @hydro-local _try_fast_anchored_repeat step u32 regex.hydro 4134 0 0 184 4 2
+// @hydro-local _try_fast_anchored_repeat dcp u32 regex.hydro 4138 0 0 192 4 2
+// @hydro-local _try_fast_anchored_repeat dstep u32 regex.hydro 4138 0 0 200 4 2
+// @hydro-local _try_fast_anchored_repeat ok bool regex.hydro 4142 1 2 0 1 6
+// @loc regex.hydro:4043
 align 4
 _try_fast_anchored_repeat:
     do
@@ -23160,38 +23566,38 @@ _try_fast_anchored_repeat:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:3972
+        // @loc regex.hydro:4044
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 72]
             if t0 ~= 0 then
-                goto .L723
+                goto .L740
             end
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 80]
             t1 = 4
             t0 &= t1
             if t0 ~= 0 then
-                goto .L723
+                goto .L740
             end
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 56]
             if t0 >=u 34 then
-                goto .L722
+                goto .L739
             end
-            .L723:
-        // @loc regex.hydro:3973
+            .L740:
+        // @loc regex.hydro:4045
             t0 = 2
             r0 := t0
             goto .ret
-            .L722:
-        // @loc regex.hydro:3975
+            .L739:
+        // @loc regex.hydro:4047
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 32]
             r_s3 := t0
-        // @loc regex.hydro:3976
+        // @loc regex.hydro:4048
             t0 = mem8[r_s3]
             if t0 ~= 10 then
-                goto .L725
+                goto .L742
             end
             a0 := r_s3
             a1 = 1
@@ -23199,55 +23605,55 @@ _try_fast_anchored_repeat:
             t0 := r0
             t0:32 := t0:32
             if t0 ~= 0 then
-                goto .L725
+                goto .L742
             end
             t0 = mem8[r_s3 + 5]
             if t0 == 6 then
-                goto .L724
+                goto .L741
             end
-            .L725:
-        // @loc regex.hydro:3977
+            .L742:
+        // @loc regex.hydro:4049
             t0 = 2
             r0 := t0
             goto .ret
-            .L724:
-        // @loc regex.hydro:3979
+            .L741:
+        // @loc regex.hydro:4051
             t0 = 0
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:3980
+        // @loc regex.hydro:4052
             t0 = 0
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:3981
+        // @loc regex.hydro:4053
             t0 = 6
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:3982
+        // @loc regex.hydro:4054
             t0 = mem8[r_s3 + 6]
             if t0 ~= 13 then
-        // @loc regex.hydro:3983
+        // @loc regex.hydro:4055
             t0 = 1
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:3984
+        // @loc regex.hydro:4056
             t0 = mem8[r_s3 + 6]
             a0 := t0
             invoke _fast_atom_len
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:3985
+        // @loc regex.hydro:4057
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
-        // @loc regex.hydro:3986
+        // @loc regex.hydro:4058
             t0 = 2
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:3988
+        // @loc regex.hydro:4060
             t0 = 6
             t1 = mem64[stack + frame.l7]
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:3989
+        // @loc regex.hydro:4061
             t0 = mem64[stack + frame.l8]
             t0 += 28
             t0:32 := t0:32
@@ -23257,40 +23663,40 @@ _try_fast_anchored_repeat:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-                goto .L727
+                goto .L744
             end
             t0 = mem64[stack + frame.l8]
             t0 = mem8[r_s3 + t0]
             if t0 == 13 then
-                goto .L726
+                goto .L743
             end
-            .L727:
-        // @loc regex.hydro:3990
+            .L744:
+        // @loc regex.hydro:4062
             t0 = 2
             r0 := t0
             goto .ret
-            .L726:
+            .L743:
             end
-        // @loc regex.hydro:3993
+        // @loc regex.hydro:4065
             t0 = mem64[stack + frame.l8]
             t0 += 5
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:3994
+        // @loc regex.hydro:4066
             t0 = mem64[stack + frame.l9]
             t0 = mem8[r_s3 + t0]
             if t0 ~= 21 then
-        // @loc regex.hydro:3995
+        // @loc regex.hydro:4067
             t0 = 2
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:3997
+        // @loc regex.hydro:4069
             t0 = mem64[stack + frame.l9]
             t0 += 5
             t0:32 := t0:32
             mem64[stack + frame.l10] = t0
-        // @loc regex.hydro:3998
+        // @loc regex.hydro:4070
             t0 = mem64[stack + frame.l10]
             t0 = mem8[r_s3 + t0]
             a0 := t0
@@ -23298,38 +23704,38 @@ _try_fast_anchored_repeat:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l11] = t0
-        // @loc regex.hydro:3999
+        // @loc regex.hydro:4071
             t0 = mem64[stack + frame.l11]
             if t0 == 0 then
-        // @loc regex.hydro:4000
+        // @loc regex.hydro:4072
             t0 = 2
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:4002
+        // @loc regex.hydro:4074
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-        // @loc regex.hydro:4003
+        // @loc regex.hydro:4075
             t0 = mem64[stack + frame.l11]
             t1 = mem64[stack + frame.l7]
             if t0 ~= t1 then
-        // @loc regex.hydro:4004
+        // @loc regex.hydro:4076
             t0 = 2
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:4006
+        // @loc regex.hydro:4078
             t0 = 0
             mem64[stack + frame.l12] = t0
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
-            .L728:
+            .L745:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l12]
             if t0 >=u t1 then
-                goto .L730
+                goto .L747
             end
-        // @loc regex.hydro:4007
+        // @loc regex.hydro:4079
             t0 = 6
             t1 = mem64[stack + frame.l12]
             t0 += t1
@@ -23342,25 +23748,25 @@ _try_fast_anchored_repeat:
             t1 := t0
             t0 = mem64[stack + frame.e1]
             if t0 ~= t1 then
-        // @loc regex.hydro:4008
+        // @loc regex.hydro:4080
             t0 = 2
             r0 := t0
             goto .ret
             end
-            .L729:
+            .L746:
             t0 = mem64[stack + frame.l12]
             t0 += 1
             mem64[stack + frame.l12] = t0
-            goto .L728
-            .L730:
+            goto .L745
+            .L747:
             end
-        // @loc regex.hydro:4012
+        // @loc regex.hydro:4084
             t0 = mem64[stack + frame.l10]
             t1 = mem64[stack + frame.l11]
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l13] = t0
-        // @loc regex.hydro:4013
+        // @loc regex.hydro:4085
             t0 = mem64[stack + frame.l13]
             t0 += 17
             t0:32 := t0:32
@@ -23370,36 +23776,36 @@ _try_fast_anchored_repeat:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-        // @loc regex.hydro:4014
+        // @loc regex.hydro:4086
             t0 = 2
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:4016
+        // @loc regex.hydro:4088
             t0 = mem64[stack + frame.l13]
             t0 = mem8[r_s3 + t0]
             if t0 ~= 20 then
-                goto .L732
+                goto .L749
             end
             t0 = mem64[stack + frame.l13]
             t0 += 5
             t0:32 := t0:32
             t0 = mem8[r_s3 + t0]
             if t0 == 12 then
-                goto .L731
+                goto .L748
             end
-            .L732:
-        // @loc regex.hydro:4017
+            .L749:
+        // @loc regex.hydro:4089
             t0 = 2
             r0 := t0
             goto .ret
-            .L731:
-        // @loc regex.hydro:4019
+            .L748:
+        // @loc regex.hydro:4091
             t0 = mem64[stack + frame.l13]
             t0 += 10
             t0:32 := t0:32
             mem64[stack + frame.l14] = t0
-        // @loc regex.hydro:4020
+        // @loc regex.hydro:4092
             t0 = mem64[stack + frame.l8]
             t0 += 5
             t0:32 := t0:32
@@ -23420,7 +23826,7 @@ _try_fast_anchored_repeat:
             t0 = sext32(t0)
             t0:32 := t0:32
             mem64[stack + frame.l15] = t0
-        // @loc regex.hydro:4021
+        // @loc regex.hydro:4093
             t0 = mem64[stack + frame.l13]
             t0 += 10
             t0:32 := t0:32
@@ -23441,35 +23847,35 @@ _try_fast_anchored_repeat:
             t0 = sext32(t0)
             t0:32 := t0:32
             mem64[stack + frame.l16] = t0
-        // @loc regex.hydro:4022
+        // @loc regex.hydro:4094
             t0 = mem64[stack + frame.l15]
             t1 = mem64[stack + frame.l14]
             if t0 ~= t1 then
-                goto .L734
+                goto .L751
             end
             t0 = mem64[stack + frame.l16]
             t1 = mem64[stack + frame.l8]
             if t0 == t1 then
-                goto .L733
+                goto .L750
             end
-            .L734:
-        // @loc regex.hydro:4023
+            .L751:
+        // @loc regex.hydro:4095
             t0 = 2
             r0 := t0
             goto .ret
-            .L733:
-        // @loc regex.hydro:4025
+            .L750:
+        // @loc regex.hydro:4097
             t0 = mem64[stack + frame.l14]
             t0 = mem8[r_s3 + t0]
             if t0 ~= 7 then
-                goto .L736
+                goto .L753
             end
             t0 = mem64[stack + frame.l14]
             t0 += 1
             t0:32 := t0:32
             t0 = mem8[r_s3 + t0]
             if t0 ~= 11 then
-                goto .L736
+                goto .L753
             end
             a0 := r_s3
             t0 = mem64[stack + frame.l14]
@@ -23480,49 +23886,49 @@ _try_fast_anchored_repeat:
             t0 := r0
             t0:32 := t0:32
             if t0 ~= 0 then
-                goto .L736
+                goto .L753
             end
             t0 = mem64[stack + frame.l14]
             t0 += 6
             t0:32 := t0:32
             t0 = mem8[r_s3 + t0]
             if t0 == 0 then
-                goto .L735
+                goto .L752
             end
-            .L736:
-        // @loc regex.hydro:4026
+            .L753:
+        // @loc regex.hydro:4098
             t0 = 2
             r0 := t0
             goto .ret
-            .L735:
-        // @loc regex.hydro:4030
+            .L752:
+        // @loc regex.hydro:4102
             t0 = mem64[stack + frame.l3]
             if t0 >u 0 then
-        // @loc regex.hydro:4031
+        // @loc regex.hydro:4103
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:4033
+        // @loc regex.hydro:4105
             t0 = mem64[stack + frame.l6]
             if t0 == 0 then
-                goto .L737
+                goto .L754
             end
             t0 = mem64[stack + frame.l2]
             t0 = mem32[t0 + 16]
             if t0 ~= 0 then
-                goto .L737
+                goto .L754
             end
-        // @loc regex.hydro:4034
+        // @loc regex.hydro:4106
             t0 = 0
             r0 := t0
             goto .ret
-            .L737:
-        // @loc regex.hydro:4037
+            .L754:
+        // @loc regex.hydro:4109
             t0 = mem64[stack + frame.l10]
             t0 = mem8[r_s3 + t0]
             r_s1 := t0
-        // @loc regex.hydro:4038
+        // @loc regex.hydro:4110
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 80]
             mem64[stack + frame.e0] = t0
@@ -23539,7 +23945,7 @@ _try_fast_anchored_repeat:
                 t0 = 0
             end
             mem64[stack + frame.l18] = t0
-        // @loc regex.hydro:4039
+        // @loc regex.hydro:4111
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 80]
             t1 = 2
@@ -23551,18 +23957,18 @@ _try_fast_anchored_repeat:
                 t0 = 0
             end
             mem64[stack + frame.l19] = t0
-        // @loc regex.hydro:4040
+        // @loc regex.hydro:4112
             t0 = 0
             mem64[stack + frame.l20] = t0
-        // @loc regex.hydro:4041
+        // @loc regex.hydro:4113
             t0 = 0
             mem64[stack + frame.l21] = t0
-        // @loc regex.hydro:4042
+        // @loc regex.hydro:4114
             t0 = 0
             mem64[stack + frame.l22] = t0
-        // @loc regex.hydro:4043
+        // @loc regex.hydro:4115
             if r_s1 == 5 then
-        // @loc regex.hydro:4044
+        // @loc regex.hydro:4116
             a0 := r_s3
             t0 = mem64[stack + frame.l10]
             t0 += 1
@@ -23572,7 +23978,7 @@ _try_fast_anchored_repeat:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:4045
+        // @loc regex.hydro:4117
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 40]
             mem64[stack + frame.e0] = t0
@@ -23583,15 +23989,15 @@ _try_fast_anchored_repeat:
             t0 += t1
             mem64[stack + frame.l20] = t0
             else
-        // @loc regex.hydro:4046
+        // @loc regex.hydro:4118
             if r_s1 == 1 then
-                goto .L739
+                goto .L756
             end
             if r_s1 ~= 2 then
-                goto .L738
+                goto .L755
             end
-            .L739:
-        // @loc regex.hydro:4047
+            .L756:
+        // @loc regex.hydro:4119
             a0 := r_s3
             t0 = mem64[stack + frame.l10]
             t0 += 1
@@ -23601,17 +24007,17 @@ _try_fast_anchored_repeat:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l21] = t0
-            goto .L740
-            .L738:
-        // @loc regex.hydro:4048
+            goto .L757
+            .L755:
+        // @loc regex.hydro:4120
             if r_s1 == 30 then
-                goto .L742
+                goto .L759
             end
             if r_s1 ~= 31 then
-                goto .L741
+                goto .L758
             end
-            .L742:
-        // @loc regex.hydro:4049
+            .L759:
+        // @loc regex.hydro:4121
             a0 := r_s3
             t0 = mem64[stack + frame.l10]
             t0 += 1
@@ -23621,34 +24027,34 @@ _try_fast_anchored_repeat:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l22] = t0
-            .L741:
-            .L740:
+            .L758:
+            .L757:
             end
-        // @loc regex.hydro:4052
+        // @loc regex.hydro:4124
             r_s4 = 0
-        // @loc regex.hydro:4053
+        // @loc regex.hydro:4125
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 232]
             mem64[stack + frame.l25] = t0
-        // @loc regex.hydro:4054
-            .L743:
+        // @loc regex.hydro:4126
+            .L760:
             t0 = mem64[stack + frame.l2]
             t0 = mem32[t0 + 16]
             if r_s4 >=u t0 then
-                goto .L744
+                goto .L761
             end
-        // @loc regex.hydro:4055
+        // @loc regex.hydro:4127
             t0 = mem64[stack + frame.l25]
             if t0 == 0 then
-                goto .L745
+                goto .L762
             end
             t0 := r_s4
             t1 = 63
             t0 &= t1
             if t0 ~= 0 then
-                goto .L745
+                goto .L762
             end
-        // @loc regex.hydro:4056
+        // @loc regex.hydro:4128
             t0 = mem64[stack + frame.l0]
             t0 += 240
             mem64[stack + frame.e0] = t0
@@ -23656,31 +24062,31 @@ _try_fast_anchored_repeat:
             t0 += 1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:4057
+        // @loc regex.hydro:4129
             t0 = mem64[stack + frame.l0]
             t0 = mem64[t0 + 240]
             t1 = mem64[stack + frame.l25]
             if t0 >u t1 then
-        // @loc regex.hydro:4058
+        // @loc regex.hydro:4130
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
-            .L745:
-        // @loc regex.hydro:4061
+            .L762:
+        // @loc regex.hydro:4133
             r_s0 = 0
-        // @loc regex.hydro:4062
+        // @loc regex.hydro:4134
             t0 = 1
             mem64[stack + frame.l27] = t0
-        // @loc regex.hydro:4063
+        // @loc regex.hydro:4135
             if r_s1 == 1 then
-                goto .L747
+                goto .L764
             end
             if r_s1 ~= 2 then
-                goto .L746
+                goto .L763
             end
-            .L747:
-        // @loc regex.hydro:4064
+            .L764:
+        // @loc regex.hydro:4136
             a0 = mem64[stack + frame.l2]
             a1 := r_s4
             invoke core.str_code_unit
@@ -23688,9 +24094,9 @@ _try_fast_anchored_repeat:
             t0 = zext16(t0)
             t0:32 := t0:32
             r_s0 := t0
-            goto .L748
-            .L746:
-        // @loc regex.hydro:4066
+            goto .L765
+            .L763:
+        // @loc regex.hydro:4138
             a0 = mem64[stack + frame.l2]
             a1 := r_s4
             a2 = mem64[stack + frame.l18]
@@ -23701,17 +24107,17 @@ _try_fast_anchored_repeat:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l29] = t0
-        // @loc regex.hydro:4067
+        // @loc regex.hydro:4139
             r_s0 = mem64[stack + frame.l28]
-        // @loc regex.hydro:4068
+        // @loc regex.hydro:4140
             t0 = mem64[stack + frame.l29]
             mem64[stack + frame.l27] = t0
-            .L748:
-        // @loc regex.hydro:4070
+            .L765:
+        // @loc regex.hydro:4142
             r_s2 = 0
-        // @loc regex.hydro:4071
+        // @loc regex.hydro:4143
             if r_s1 == 5 then
-        // @loc regex.hydro:4072
+        // @loc regex.hydro:4144
             a0 = mem64[stack + frame.l20]
             a1 := r_s0
             t0 = mem64[stack + frame.l20]
@@ -23727,9 +24133,9 @@ _try_fast_anchored_repeat:
             t0 := r0
             r_s2 := t0
             else
-        // @loc regex.hydro:4073
+        // @loc regex.hydro:4145
             if r_s1 == 23 then
-        // @loc regex.hydro:4074
+        // @loc regex.hydro:4146
             t0 := r_s0
             t1 = 48
             if t0 >=u t1 then
@@ -23738,7 +24144,7 @@ _try_fast_anchored_repeat:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L749
+                goto .L766
             end
             t0 := r_s0
             t1 = 57
@@ -23747,12 +24153,12 @@ _try_fast_anchored_repeat:
             else
                 t0 = 0
             end
-            .L749:
+            .L766:
             r_s2 := t0
             else
-        // @loc regex.hydro:4075
+        // @loc regex.hydro:4147
             if r_s1 == 24 then
-        // @loc regex.hydro:4076
+        // @loc regex.hydro:4148
             t0 := r_s0
             t1 = 48
             if t0 <u t1 then
@@ -23761,7 +24167,7 @@ _try_fast_anchored_repeat:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L750
+                goto .L767
             end
             t0 := r_s0
             t1 = 57
@@ -23770,12 +24176,12 @@ _try_fast_anchored_repeat:
             else
                 t0 = 0
             end
-            .L750:
+            .L767:
             r_s2 := t0
             else
-        // @loc regex.hydro:4077
+        // @loc regex.hydro:4149
             if r_s1 == 25 then
-        // @loc regex.hydro:4078
+        // @loc regex.hydro:4150
             t0 := r_s0
             t1 = 65535
             if t0 <=u t1 then
@@ -23784,19 +24190,19 @@ _try_fast_anchored_repeat:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L751
+                goto .L768
             end
             t0 := r_s0
             t0 = zext16(t0)
             a0 := t0
             invoke _is_word_char
             t0 := r0
-            .L751:
+            .L768:
             r_s2 := t0
             else
-        // @loc regex.hydro:4079
+        // @loc regex.hydro:4151
             if r_s1 == 26 then
-        // @loc regex.hydro:4080
+        // @loc regex.hydro:4152
             t0 := r_s0
             t1 = 65535
             if t0 >u t1 then
@@ -23805,7 +24211,7 @@ _try_fast_anchored_repeat:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L752
+                goto .L769
             end
             t0 := r_s0
             t0 = zext16(t0)
@@ -23817,12 +24223,12 @@ _try_fast_anchored_repeat:
             else
                 t0 = 0
             end
-            .L752:
+            .L769:
             r_s2 := t0
             else
-        // @loc regex.hydro:4081
+        // @loc regex.hydro:4153
             if r_s1 == 27 then
-        // @loc regex.hydro:4082
+        // @loc regex.hydro:4154
             t0 := r_s0
             t1 = 65535
             if t0 <=u t1 then
@@ -23831,19 +24237,19 @@ _try_fast_anchored_repeat:
                 t0 = 0
             end
             if t0 == 0 then
-                goto .L753
+                goto .L770
             end
             t0 := r_s0
             t0 = zext16(t0)
             a0 := t0
             invoke jstr.is_js_whitespace
             t0 := r0
-            .L753:
+            .L770:
             r_s2 := t0
             else
-        // @loc regex.hydro:4083
+        // @loc regex.hydro:4155
             if r_s1 == 28 then
-        // @loc regex.hydro:4084
+        // @loc regex.hydro:4156
             t0 := r_s0
             t1 = 65535
             if t0 >u t1 then
@@ -23852,7 +24258,7 @@ _try_fast_anchored_repeat:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L754
+                goto .L771
             end
             t0 := r_s0
             t0 = zext16(t0)
@@ -23864,12 +24270,12 @@ _try_fast_anchored_repeat:
             else
                 t0 = 0
             end
-            .L754:
+            .L771:
             r_s2 := t0
             else
-        // @loc regex.hydro:4085
+        // @loc regex.hydro:4157
             if r_s1 == 3 then
-        // @loc regex.hydro:4086
+        // @loc regex.hydro:4158
             t0 := r_s0
             t1 = 65535
             if t0 >u t1 then
@@ -23878,7 +24284,7 @@ _try_fast_anchored_repeat:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L755
+                goto .L772
             end
             t0 := r_s0
             t0 = zext16(t0)
@@ -23891,7 +24297,7 @@ _try_fast_anchored_repeat:
                 t0 = 0
             end
             if t0 ~= 0 then
-                goto .L758
+                goto .L775
             end
             t0 = mem64[stack + frame.e0]
             t1 = 13
@@ -23900,9 +24306,9 @@ _try_fast_anchored_repeat:
             else
                 t0 = 0
             end
-            .L758:
+            .L775:
             if t0 ~= 0 then
-                goto .L757
+                goto .L774
             end
             t0 = mem64[stack + frame.e0]
             t1 = 8232
@@ -23911,9 +24317,9 @@ _try_fast_anchored_repeat:
             else
                 t0 = 0
             end
-            .L757:
+            .L774:
             if t0 ~= 0 then
-                goto .L756
+                goto .L773
             end
             t0 = mem64[stack + frame.e0]
             t1 = 8233
@@ -23922,23 +24328,23 @@ _try_fast_anchored_repeat:
             else
                 t0 = 0
             end
-            .L756:
+            .L773:
             if t0 == 0 then
                 t0 = 1
             else
                 t0 = 0
             end
-            .L755:
+            .L772:
             r_s2 := t0
             else
-        // @loc regex.hydro:4087
+        // @loc regex.hydro:4159
             if r_s1 == 4 then
-        // @loc regex.hydro:4088
+        // @loc regex.hydro:4160
             r_s2 = 1
             else
-        // @loc regex.hydro:4089
+        // @loc regex.hydro:4161
             if r_s1 == 1 then
-        // @loc regex.hydro:4090
+        // @loc regex.hydro:4162
             t0 := r_s0
             t0 = zext16(t0)
             t1 = mem64[stack + frame.l21]
@@ -23949,9 +24355,9 @@ _try_fast_anchored_repeat:
             end
             r_s2 := t0
             else
-        // @loc regex.hydro:4091
+        // @loc regex.hydro:4163
             if r_s1 == 2 then
-        // @loc regex.hydro:4092
+        // @loc regex.hydro:4164
             t0 := r_s0
             t0 = zext16(t0)
             a0 := t0
@@ -23966,9 +24372,9 @@ _try_fast_anchored_repeat:
             end
             r_s2 := t0
             else
-        // @loc regex.hydro:4093
+        // @loc regex.hydro:4165
             if r_s1 == 30 then
-        // @loc regex.hydro:4094
+        // @loc regex.hydro:4166
             t0 := r_s0
             t1 = mem64[stack + frame.l22]
             if t0 == t1 then
@@ -23978,9 +24384,9 @@ _try_fast_anchored_repeat:
             end
             r_s2 := t0
             else
-        // @loc regex.hydro:4095
+        // @loc regex.hydro:4167
             if r_s1 == 31 then
-        // @loc regex.hydro:4096
+        // @loc regex.hydro:4168
             a0 := r_s0
             invoke _fold_cp
             t0 := r0
@@ -24005,22 +24411,22 @@ _try_fast_anchored_repeat:
             end
             end
             end
-        // @loc regex.hydro:4098
+        // @loc regex.hydro:4170
             if r_s2 ~= 0 then
-                goto .L759
+                goto .L776
             end
-        // @loc regex.hydro:4099
+        // @loc regex.hydro:4171
             t0 = 0
             r0 := t0
             goto .ret
-            .L759:
-        // @loc regex.hydro:4101
+            .L776:
+        // @loc regex.hydro:4173
             t0 = mem64[stack + frame.l27]
             r_s4 += t0
             r_s4:32 := r_s4:32
-            goto .L743
-            .L744:
-        // @loc regex.hydro:4103
+            goto .L760
+            .L761:
+        // @loc regex.hydro:4175
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -24031,7 +24437,7 @@ _try_fast_anchored_repeat:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:4104
+        // @loc regex.hydro:4176
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -24044,7 +24450,7 @@ _try_fast_anchored_repeat:
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:4105
+        // @loc regex.hydro:4177
             t0 = 1
             r0 := t0
         .ret:
@@ -24052,32 +24458,32 @@ _try_fast_anchored_repeat:
         ret
     end
 
-// @hydro-local regex_exec vm *core.VmState regex.hydro 4108 1 2 0 8 7
-// @hydro-local regex_exec re *JsRegExpData regex.hydro 4108 0 0 0 8 3
-// @hydro-local regex_exec input *core.JsString regex.hydro 4108 1 3 0 8 7
-// @hydro-local regex_exec start_idx u32 regex.hydro 4108 0 0 8 4 3
-// @hydro-local regex_exec out_caps *i32 regex.hydro 4108 1 4 0 8 7
-// @hydro-local regex_exec ncaps u32 regex.hydro 4109 0 0 16 4 2
-// @hydro-local regex_exec sticky bool regex.hydro 4110 0 0 24 1 2
-// @hydro-local regex_exec fast_rc i32 regex.hydro 4116 0 0 32 4 2
-// @hydro-local regex_exec rmark u32 regex.hydro 4123 0 0 40 4 2
-// @hydro-local regex_exec use_temp bool regex.hydro 4129 0 0 48 1 2
-// @hydro-local regex_exec cache *u8 regex.hydro 4130 0 0 56 8 2
-// @hydro-local regex_exec inp _StdRegexInput regex.hydro 4144 0 0 64 40 2
-// @hydro-local regex_exec init_fuel u64 regex.hydro 4151 0 0 104 8 2
-// @hydro-local regex_exec st i64 regex.hydro 4167 0 0 112 8 2
-// @hydro-local regex_exec mat _StdRegexMatch regex.hydro 4169 0 0 120 24 2
-// @hydro-local regex_exec slots *i64 regex.hydro 4176 0 0 144 8 2
-// @hydro-local regex_exec i u64 regex.hydro 4188 0 0 152 8 0
-// @hydro-local regex_exec is_u bool regex.hydro 4222 0 0 160 1 2
-// @hydro-local regex_exec pos u32 regex.hydro 4223 1 0 0 4 6
-// @hydro-local regex_exec c_cur u16 regex.hydro 4226 0 0 168 2 2
-// @hydro-local regex_exec c_prev u16 regex.hydro 4227 0 0 176 2 2
-// @hydro-local regex_exec i u64 regex.hydro 4239 1 1 0 8 4
-// @hydro-local regex_exec st i32 regex.hydro 4242 0 0 184 4 2
-// @hydro-local regex_exec c0 u16 regex.hydro 4252 0 0 192 2 2
-// @hydro-local regex_exec c1 u16 regex.hydro 4253 0 0 200 2 2
-// @loc regex.hydro:4108
+// @hydro-local regex_exec vm *core.VmState regex.hydro 4180 1 2 0 8 7
+// @hydro-local regex_exec re *JsRegExpData regex.hydro 4180 0 0 0 8 3
+// @hydro-local regex_exec input *core.JsString regex.hydro 4180 1 3 0 8 7
+// @hydro-local regex_exec start_idx u32 regex.hydro 4180 0 0 8 4 3
+// @hydro-local regex_exec out_caps *i32 regex.hydro 4180 1 4 0 8 7
+// @hydro-local regex_exec ncaps u32 regex.hydro 4181 0 0 16 4 2
+// @hydro-local regex_exec sticky bool regex.hydro 4182 0 0 24 1 2
+// @hydro-local regex_exec fast_rc i32 regex.hydro 4188 0 0 32 4 2
+// @hydro-local regex_exec rmark u32 regex.hydro 4195 0 0 40 4 2
+// @hydro-local regex_exec use_temp bool regex.hydro 4201 0 0 48 1 2
+// @hydro-local regex_exec cache *u8 regex.hydro 4202 0 0 56 8 2
+// @hydro-local regex_exec inp _StdRegexInput regex.hydro 4216 0 0 64 40 2
+// @hydro-local regex_exec init_fuel u64 regex.hydro 4223 0 0 104 8 2
+// @hydro-local regex_exec st i64 regex.hydro 4239 0 0 112 8 2
+// @hydro-local regex_exec mat _StdRegexMatch regex.hydro 4241 0 0 120 24 2
+// @hydro-local regex_exec slots *i64 regex.hydro 4248 0 0 144 8 2
+// @hydro-local regex_exec i u64 regex.hydro 4260 0 0 152 8 0
+// @hydro-local regex_exec is_u bool regex.hydro 4294 0 0 160 1 2
+// @hydro-local regex_exec pos u32 regex.hydro 4295 1 0 0 4 6
+// @hydro-local regex_exec c_cur u16 regex.hydro 4298 0 0 168 2 2
+// @hydro-local regex_exec c_prev u16 regex.hydro 4299 0 0 176 2 2
+// @hydro-local regex_exec i u64 regex.hydro 4311 1 1 0 8 4
+// @hydro-local regex_exec st i32 regex.hydro 4314 0 0 184 4 2
+// @hydro-local regex_exec c0 u16 regex.hydro 4324 0 0 192 2 2
+// @hydro-local regex_exec c1 u16 regex.hydro 4325 0 0 200 2 2
+// @loc regex.hydro:4180
 align 4
 regex_exec:
     do
@@ -24100,7 +24506,7 @@ regex_exec:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-        // @loc regex.hydro:4109
+        // @loc regex.hydro:4181
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 72]
             t0 += 1
@@ -24108,7 +24514,7 @@ regex_exec:
             t0 <<= 1
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
-        // @loc regex.hydro:4110
+        // @loc regex.hydro:4182
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 80]
             t1 = 32
@@ -24120,19 +24526,19 @@ regex_exec:
                 t0 = 0
             end
             mem64[stack + frame.l6] = t0
-        // @loc regex.hydro:4111
+        // @loc regex.hydro:4183
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s3 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-        // @loc regex.hydro:4112
+        // @loc regex.hydro:4184
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:4116
+        // @loc regex.hydro:4188
             a0 := r_s2
             a1 = mem64[stack + frame.l1]
             a2 := r_s3
@@ -24149,34 +24555,34 @@ regex_exec:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l7] = t0
-        // @loc regex.hydro:4117
+        // @loc regex.hydro:4189
             t0 = mem64[stack + frame.l7]
             if t0 ~= 2 then
-        // @loc regex.hydro:4118
+        // @loc regex.hydro:4190
             t0 = mem64[stack + frame.l7]
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:4122
+        // @loc regex.hydro:4194
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 88]
             if t0 == 0 then
-                goto .L760
+                goto .L777
             end
             t0 := r_s3
             t0 = mem16[t0 + 10]
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
-                goto .L760
+                goto .L777
             end
-        // @loc regex.hydro:4123
+        // @loc regex.hydro:4195
             a0 := r_s2
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
-        // @loc regex.hydro:4124
+        // @loc regex.hydro:4196
             a0 := r_s2
             movi @t0, 18446462598732840960
             mem64[stack + frame.e0] = t0
@@ -24188,14 +24594,14 @@ regex_exec:
             t0 |= t1
             a1 := t0
             invoke core.gc_root_push
-        // @loc regex.hydro:4125
+        // @loc regex.hydro:4197
             a0 := r_s2
             a1 := r_s3
             invoke core.gc_root_push_str
-        // @loc regex.hydro:4126
+        // @loc regex.hydro:4198
             t0 = mem32[r_s2 + 88]
             if t0 ~= 0 then
-                goto .L761
+                goto .L778
             end
             t0 = mem64[r_s2 + 16]
             mem64[stack + frame.e0] = t0
@@ -24203,27 +24609,27 @@ regex_exec:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
-                goto .L761
+                goto .L778
             end
-        // @loc regex.hydro:4127
+        // @loc regex.hydro:4199
             a0 := r_s2
             invoke core.gc_collect
-            .L761:
-        // @loc regex.hydro:4129
+            .L778:
+        // @loc regex.hydro:4201
             t0 = 0
             mem64[stack + frame.l9] = t0
-        // @loc regex.hydro:4130
+        // @loc regex.hydro:4202
             t0 = 0
             mem64[stack + frame.l10] = t0
-        // @loc regex.hydro:4131
+        // @loc regex.hydro:4203
             t0 = mem64[stack + frame.l1]
             t0 = mem8[t0 + 104]
             if t0 == 0 then
-        // @loc regex.hydro:4132
+        // @loc regex.hydro:4204
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 96]
             if t0 == 0 then
-        // @loc regex.hydro:4133
+        // @loc regex.hydro:4205
             t0 = mem64[stack + frame.l1]
             t0 += 96
             mem64[stack + frame.e0] = t0
@@ -24236,14 +24642,14 @@ regex_exec:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             end
-        // @loc regex.hydro:4135
+        // @loc regex.hydro:4207
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 96]
             mem64[stack + frame.l10] = t0
-        // @loc regex.hydro:4136
+        // @loc regex.hydro:4208
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-        // @loc regex.hydro:4137
+        // @loc regex.hydro:4209
             t0 = mem64[stack + frame.l1]
             t0 += 104
             mem64[stack + frame.e0] = t0
@@ -24252,7 +24658,7 @@ regex_exec:
             mem8[t1] = t0
             end
             else
-        // @loc regex.hydro:4140
+        // @loc regex.hydro:4212
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 88]
             a0 := t0
@@ -24260,42 +24666,42 @@ regex_exec:
             invoke stdre.cache_new
             t0 := r0
             mem64[stack + frame.l10] = t0
-        // @loc regex.hydro:4141
+        // @loc regex.hydro:4213
             t0 = 1
             mem64[stack + frame.l9] = t0
             end
-        // @loc regex.hydro:4143
+        // @loc regex.hydro:4215
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-        // @loc regex.hydro:4144
-        // @loc regex.hydro:4145
+        // @loc regex.hydro:4216
+        // @loc regex.hydro:4217
             addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s3 + 24]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:4146
+        // @loc regex.hydro:4218
             addr_stack @t0, frame.l11
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s3 + 16]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:4147
+        // @loc regex.hydro:4219
             addr_stack @t0, frame.l11
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:4148
+        // @loc regex.hydro:4220
             addr_stack @t0, frame.l11
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:4149
+        // @loc regex.hydro:4221
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
             addr_stack @t0, frame.l11
@@ -24305,38 +24711,38 @@ regex_exec:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-        // @loc regex.hydro:4150
+        // @loc regex.hydro:4222
             addr_stack @t0, frame.l11
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        // @loc regex.hydro:4151
+        // @loc regex.hydro:4223
             t0 = 0
             mem64[stack + frame.l12] = t0
-        // @loc regex.hydro:4152
+        // @loc regex.hydro:4224
             t0 = mem64[r_s2 + 232]
             if t0 ~= 0 then
-        // @loc regex.hydro:4153
+        // @loc regex.hydro:4225
             t0 = mem64[r_s2 + 240]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s2 + 232]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-        // @loc regex.hydro:4154
+        // @loc regex.hydro:4226
             t0 = mem64[r_s2 + 232]
             t0 += 1
             mem64[r_s2 + 240] = t0
-        // @loc regex.hydro:4155
+        // @loc regex.hydro:4227
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
-        // @loc regex.hydro:4156
+        // @loc regex.hydro:4228
             a0 = mem64[stack + frame.l10]
             invoke stdre.cache_free
             else
-        // @loc regex.hydro:4158
+        // @loc regex.hydro:4230
             t0 = mem64[stack + frame.l1]
             t0 += 104
             mem64[stack + frame.e0] = t0
@@ -24344,16 +24750,16 @@ regex_exec:
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             end
-        // @loc regex.hydro:4160
+        // @loc regex.hydro:4232
             a0 := r_s2
             a1 = mem64[stack + frame.l8]
             invoke core.gc_root_restore
-        // @loc regex.hydro:4161
+        // @loc regex.hydro:4233
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:4163
+        // @loc regex.hydro:4235
             t0 = mem64[r_s2 + 232]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s2 + 240]
@@ -24362,22 +24768,22 @@ regex_exec:
             t0 -= t1
             mem64[stack + frame.l12] = t0
             end
-        // @loc regex.hydro:4165
+        // @loc regex.hydro:4237
             addr_stack @t0, frame.l11
             t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l12]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:4167
+        // @loc regex.hydro:4239
             t0 = 0
             mem64[stack + frame.l13] = t0
-        // @loc regex.hydro:4168
+        // @loc regex.hydro:4240
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 72]
             if t0 == 0 then
-        // @loc regex.hydro:4169
-        // @loc regex.hydro:4170
+        // @loc regex.hydro:4241
+        // @loc regex.hydro:4242
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 88]
             a0 := t0
@@ -24389,22 +24795,22 @@ regex_exec:
             invoke stdre.find
             t0 := r0
             mem64[stack + frame.l13] = t0
-        // @loc regex.hydro:4171
+        // @loc regex.hydro:4243
             t0 = mem64[stack + frame.l13]
             if t0 == 1 then
-        // @loc regex.hydro:4172
+        // @loc regex.hydro:4244
             addr_stack @t0, frame.l14
             t0 = mem64[t0]
             t0 = sext32(t0)
             mem32[r_s4] = t0
-        // @loc regex.hydro:4173
+        // @loc regex.hydro:4245
             addr_stack @t0, frame.l14
             t0 = mem64[t0 + 8]
             t0 = sext32(t0)
             mem32[r_s4 + 4] = t0
             end
             else
-        // @loc regex.hydro:4176
+        // @loc regex.hydro:4248
             a0 := r_s2
             t0 = mem64[stack + frame.l5]
             t0 <<= 3
@@ -24412,17 +24818,17 @@ regex_exec:
             invoke core.raw_alloc
             t0 := r0
             mem64[stack + frame.l15] = t0
-        // @loc regex.hydro:4177
+        // @loc regex.hydro:4249
             t0 = mem64[stack + frame.l15]
             if t0 == 0 then
-        // @loc regex.hydro:4178
+        // @loc regex.hydro:4250
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
-        // @loc regex.hydro:4179
+        // @loc regex.hydro:4251
             a0 = mem64[stack + frame.l10]
             invoke stdre.cache_free
             else
-        // @loc regex.hydro:4181
+        // @loc regex.hydro:4253
             t0 = mem64[stack + frame.l1]
             t0 += 104
             mem64[stack + frame.e0] = t0
@@ -24430,16 +24836,16 @@ regex_exec:
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             end
-        // @loc regex.hydro:4183
+        // @loc regex.hydro:4255
             a0 := r_s2
             a1 = mem64[stack + frame.l8]
             invoke core.gc_root_restore
-        // @loc regex.hydro:4184
+        // @loc regex.hydro:4256
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:4186
+        // @loc regex.hydro:4258
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0 + 88]
             a0 := t0
@@ -24450,21 +24856,21 @@ regex_exec:
             invoke stdre.captures
             t0 := r0
             mem64[stack + frame.l13] = t0
-        // @loc regex.hydro:4187
+        // @loc regex.hydro:4259
             t0 = mem64[stack + frame.l13]
             if t0 == 1 then
-        // @loc regex.hydro:4188
+        // @loc regex.hydro:4260
             t0 = 0
             mem64[stack + frame.l16] = t0
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
-            .L762:
+            .L779:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l16]
             if t0 >=u t1 then
-                goto .L764
+                goto .L781
             end
-        // @loc regex.hydro:4189
+        // @loc regex.hydro:4261
             t0 := r_s4
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l16]
@@ -24478,28 +24884,28 @@ regex_exec:
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e1]
             mem32[t1] = t0
-            .L763:
+            .L780:
             t0 = mem64[stack + frame.l16]
             t0 += 1
             mem64[stack + frame.l16] = t0
-            goto .L762
-            .L764:
+            goto .L779
+            .L781:
             end
-        // @loc regex.hydro:4192
+        // @loc regex.hydro:4264
             a0 := r_s2
             t0 = mem64[stack + frame.l15]
             a1 := t0
             invoke core.raw_free
             end
-        // @loc regex.hydro:4195
+        // @loc regex.hydro:4267
             t0 = mem64[stack + frame.l12]
             if t0 ~= 0 then
-        // @loc regex.hydro:4196
+        // @loc regex.hydro:4268
             addr_stack @t0, frame.l11
             t0 = mem64[t0 + 32]
             t1 = mem64[stack + frame.l12]
             if t0 <u t1 then
-        // @loc regex.hydro:4197
+        // @loc regex.hydro:4269
             t0 := r_s2
             t0 += 240
             mem64[stack + frame.e0] = t0
@@ -24519,14 +24925,14 @@ regex_exec:
             mem64[t1] = t0
             end
             end
-        // @loc regex.hydro:4200
+        // @loc regex.hydro:4272
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
-        // @loc regex.hydro:4201
+        // @loc regex.hydro:4273
             a0 = mem64[stack + frame.l10]
             invoke stdre.cache_free
             else
-        // @loc regex.hydro:4203
+        // @loc regex.hydro:4275
             t0 = mem64[stack + frame.l1]
             t0 += 104
             mem64[stack + frame.e0] = t0
@@ -24534,27 +24940,27 @@ regex_exec:
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             end
-        // @loc regex.hydro:4205
+        // @loc regex.hydro:4277
             a0 := r_s2
             a1 = mem64[stack + frame.l8]
             invoke core.gc_root_restore
-        // @loc regex.hydro:4206
+        // @loc regex.hydro:4278
             t0 = mem64[stack + frame.l13]
             if t0 == 1 then
-        // @loc regex.hydro:4207
+        // @loc regex.hydro:4279
             t0 = 1
             r0 := t0
             goto .ret
             else
-        // @loc regex.hydro:4208
+        // @loc regex.hydro:4280
             t0 = mem64[stack + frame.l13]
             if t0 == 0 then
-        // @loc regex.hydro:4209
+        // @loc regex.hydro:4281
             t0 = 0
             r0 := t0
             goto .ret
             else
-        // @loc regex.hydro:4211
+        // @loc regex.hydro:4283
             t0 = mem64[stack + frame.l13]
             mem64[stack + frame.e0] = t0
             t0 = 2
@@ -24562,14 +24968,14 @@ regex_exec:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-        // @loc regex.hydro:4212
+        // @loc regex.hydro:4284
             t0 = 1
             mem32[r_s2 + 92] = t0
             else
-        // @loc regex.hydro:4213
+        // @loc regex.hydro:4285
             t0 = mem64[r_s2 + 232]
             if t0 == 0 then
-                goto .L765
+                goto .L782
             end
             t0 = mem64[stack + frame.l13]
             mem64[stack + frame.e0] = t0
@@ -24578,27 +24984,27 @@ regex_exec:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-                goto .L765
+                goto .L782
             end
-        // @loc regex.hydro:4214
+        // @loc regex.hydro:4286
             t0 = mem64[r_s2 + 232]
             t0 += 1
             mem64[r_s2 + 240] = t0
-            .L765:
+            .L782:
             end
-        // @loc regex.hydro:4216
+        // @loc regex.hydro:4288
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             end
             end
-        // @loc regex.hydro:4219
+        // @loc regex.hydro:4291
             a0 := r_s2
             a1 = mem64[stack + frame.l8]
             invoke core.gc_root_restore
-            .L760:
-        // @loc regex.hydro:4222
+            .L777:
+        // @loc regex.hydro:4294
             t0 = mem64[stack + frame.l1]
             t0 = mem32[t0 + 80]
             mem64[stack + frame.e0] = t0
@@ -24615,28 +25021,28 @@ regex_exec:
                 t0 = 0
             end
             mem64[stack + frame.l17] = t0
-        // @loc regex.hydro:4223
+        // @loc regex.hydro:4295
             r_s0 = mem64[stack + frame.l3]
-        // @loc regex.hydro:4225
+        // @loc regex.hydro:4297
             t0 = mem64[stack + frame.l17]
             if t0 == 0 then
-                goto .L766
+                goto .L783
             end
             if r_s0 <=u 0 then
-                goto .L766
+                goto .L783
             end
             t0 = mem32[r_s3 + 16]
             if r_s0 >=u t0 then
-                goto .L766
+                goto .L783
             end
-        // @loc regex.hydro:4226
+        // @loc regex.hydro:4298
             a0 := r_s3
             a1 := r_s0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l19] = t0
-        // @loc regex.hydro:4227
+        // @loc regex.hydro:4299
             a0 := r_s3
             t0 := r_s0
             t0 -= 1
@@ -24646,42 +25052,42 @@ regex_exec:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l20] = t0
-        // @loc regex.hydro:4228
+        // @loc regex.hydro:4300
             t0 = mem64[stack + frame.l19]
             t1 = 56320
             if t0 <u t1 then
-                goto .L767
+                goto .L784
             end
             t0 = mem64[stack + frame.l19]
             t1 = 57343
             if t0 >u t1 then
-                goto .L767
+                goto .L784
             end
             t0 = mem64[stack + frame.l20]
             t1 = 55296
             if t0 <u t1 then
-                goto .L767
+                goto .L784
             end
             t0 = mem64[stack + frame.l20]
             t1 = 56319
             if t0 >u t1 then
-                goto .L767
+                goto .L784
             end
-        // @loc regex.hydro:4229
+        // @loc regex.hydro:4301
             r_s0 -= 1
             r_s0:32 := r_s0:32
-            .L767:
-            .L766:
-        // @loc regex.hydro:4232
-            .L768:
+            .L784:
+            .L783:
+        // @loc regex.hydro:4304
+            .L785:
             t0 = mem32[r_s3 + 16]
             if r_s0 >u t0 then
-                goto .L769
+                goto .L786
             end
-        // @loc regex.hydro:4233
+        // @loc regex.hydro:4305
             t0 = mem64[r_s2 + 232]
             if t0 ~= 0 then
-        // @loc regex.hydro:4234
+        // @loc regex.hydro:4306
             t0 := r_s2
             t0 += 240
             mem64[stack + frame.e0] = t0
@@ -24689,39 +25095,39 @@ regex_exec:
             t0 += 1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        // @loc regex.hydro:4235
+        // @loc regex.hydro:4307
             t0 = mem64[r_s2 + 240]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s2 + 232]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-        // @loc regex.hydro:4236
+        // @loc regex.hydro:4308
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             end
-        // @loc regex.hydro:4239
+        // @loc regex.hydro:4311
             t0 = 0
             r_s1 := t0
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
-            .L770:
+            .L787:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L772
+                goto .L789
             end
-        // @loc regex.hydro:4240
+        // @loc regex.hydro:4312
             t0 = 1
             t0 = -t0
             t0 = sext32(t0)
             mem32[r_s4 + r_s1 * 4] = t0
-            .L771:
+            .L788:
             r_s1 += 1
-            goto .L770
-            .L772:
-        // @loc regex.hydro:4242
+            goto .L787
+            .L789:
+        // @loc regex.hydro:4314
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l1]
@@ -24762,36 +25168,36 @@ regex_exec:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l22] = t0
-        // @loc regex.hydro:4243
+        // @loc regex.hydro:4315
             t0 = mem64[stack + frame.l22]
             if t0 == 1 then
-        // @loc regex.hydro:4244
+        // @loc regex.hydro:4316
             t0 = 1
             r0 := t0
             goto .ret
             else
-        // @loc regex.hydro:4245
+        // @loc regex.hydro:4317
             t0 = mem64[stack + frame.l22]
             movi @t1, 18446744073709551615
             if t0 == t1 then
-        // @loc regex.hydro:4246
+        // @loc regex.hydro:4318
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             end
-        // @loc regex.hydro:4248
+        // @loc regex.hydro:4320
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-        // @loc regex.hydro:4249
+        // @loc regex.hydro:4321
             t0 = 0
             r0 := t0
             goto .ret
             end
-        // @loc regex.hydro:4251
+        // @loc regex.hydro:4323
             t0 = mem64[stack + frame.l17]
             if t0 == 0 then
-                goto .L773
+                goto .L790
             end
             t0 := r_s0
             t0 += 1
@@ -24801,16 +25207,16 @@ regex_exec:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L773
+                goto .L790
             end
-        // @loc regex.hydro:4252
+        // @loc regex.hydro:4324
             a0 := r_s3
             a1 := r_s0
             invoke core.str_code_unit
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l23] = t0
-        // @loc regex.hydro:4253
+        // @loc regex.hydro:4325
             a0 := r_s3
             t0 := r_s0
             t0 += 1
@@ -24820,45 +25226,45 @@ regex_exec:
             t0 := r0
             t0 = zext16(t0)
             mem64[stack + frame.l24] = t0
-        // @loc regex.hydro:4254
+        // @loc regex.hydro:4326
             t0 = mem64[stack + frame.l23]
             t1 = 55296
             if t0 <u t1 then
-                goto .L774
+                goto .L791
             end
             t0 = mem64[stack + frame.l23]
             t1 = 56319
             if t0 >u t1 then
-                goto .L774
+                goto .L791
             end
             t0 = mem64[stack + frame.l24]
             t1 = 56320
             if t0 <u t1 then
-                goto .L774
+                goto .L791
             end
             t0 = mem64[stack + frame.l24]
             t1 = 57343
             if t0 >u t1 then
-                goto .L774
+                goto .L791
             end
-        // @loc regex.hydro:4255
+        // @loc regex.hydro:4327
             r_s0 += 2
             r_s0:32 := r_s0:32
-            goto .L775
-            .L774:
-        // @loc regex.hydro:4257
+            goto .L792
+            .L791:
+        // @loc regex.hydro:4329
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L775:
-            goto .L776
-            .L773:
-        // @loc regex.hydro:4260
+            .L792:
+            goto .L793
+            .L790:
+        // @loc regex.hydro:4332
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L776:
-            goto .L768
-            .L769:
-        // @loc regex.hydro:4263
+            .L793:
+            goto .L785
+            .L786:
+        // @loc regex.hydro:4335
             t0 = 0
             r0 := t0
         .ret:
@@ -24876,12 +25282,12 @@ _hstr_1808:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=ac2d0a8babba0fa1d5c4fc210f375d480d8077c95beb62c841923894bc50d864
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=646d4a9183d2377a1b35bad4c812367434cbfeb582b7221c2fa4ad117e93e706
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=fee68d17c26072aa698b2ef4b708e149e22d3440cb1e02bd4b09118b6fb6a9b4
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=7d607af0d664b88a0173cc1fc7c6713da96fc1f6107992125d487abe9ddfb7ee
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=0104c25d1e1474c082de4bfc2ffefa480bebb3a7e0acc022c11166e4db5942b2
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=espresso/uprops.asm ver=1.0.0 blake3=5301d5112bfee88d03529e77543ffeb554a916b355f983f1b973d80c475487ac
-// @hydro-input kind=hydro path=regex.hydro ver=1.0.0 blake3=ad4c6db2fd548a7ad5e78cf2b7022cebecef4d8c5627681c8bc691fd4b667139
+// @hydro-input kind=hydro path=regex.hydro ver=1.0.0 blake3=a84afebd05d448c15d517491c2e4675ad6e9470ad98e3abe9b7e8a74c68a570f
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
