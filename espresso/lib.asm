@@ -393,6 +393,8 @@ espresso_enable_jit:
 				mem64[a0 + jit.JitState.set_elem_slow_fn] = a1
 				addr @a1, vm.vm_jit_binop_slow
 				mem64[a0 + jit.JitState.binop_slow_fn] = a1
+				addr @a1, re.regex_compile_jit_x64
+				mem64[a0 + jit.JitState.re_compile_fn] = a1
 			end
 		end
 		ret

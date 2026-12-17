@@ -895,8 +895,10 @@ export struct TimerState
 	fastbin_bytes:        u64
 	re_proto_clean_epoch: u32
 	re_proto_is_clean:    u32
+	re_jit_cnt:           u32
+	_ts_pad4:             u32
 end
-const assert(sizeof(TimerState) == 792)
+const assert(sizeof(TimerState) == 800)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -1903,8 +1905,12 @@ struct _ReData
 	std_pad0:        u8
 	std_pad1:        u16
 	std_pad2:        u32
+	jit_base:        *u8
+	jit_map_sz:      u64
+	run_count:       u32
+	jit_state:       u32
 end
-const assert(sizeof(_ReData) == 112)
+const assert(sizeof(_ReData) == 136)
 
 function _gc_mark_obj(vm: *VmState, hdr: *GcHeader)
 	if (hdr as u64) == 0 then
@@ -3153,6 +3159,18 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		if (md.req_mod_phases as u64) ~= 0 then raw_free(vm, md.req_mod_phases) end
 	elseif kind == GC_REGEXP then
 		local re = hdr as *_ReData
+		if (re.jit_base as u64) ~= 0 then
+			if (vm.jit as u64) ~= 0 then
+				local jt = vm.jit as *u64
+				local free_fn = jt[1]
+				local jctx = jt[2]
+				if free_fn ~= 0 then
+					local _ = rt.call3(free_fn, jctx, re.jit_base as u64, re.jit_map_sz)
+				end
+			end
+			re.jit_base = 0 as *u8
+			re.jit_map_sz = 0
+		end
 		if (re.std_cache as u64) ~= 0 then
 			stdre.cache_free(re.std_cache)
 		end
@@ -5160,6 +5178,21 @@ export function core_destroy(vm: *VmState)
 					end
 				end
 				ts.jit_proto_len = 0
+				if ts.re_jit_cnt ~= 0 then
+					local rhdr = vm.gc_objects
+					while (rhdr as u64) ~= 0 do
+						if rhdr.kind == GC_REGEXP then
+							local rre = rhdr as *_ReData
+							if (rre.jit_base as u64) ~= 0 then
+								local _ = rt.call3(free_fn, jctx, rre.jit_base as u64, rre.jit_map_sz)
+								rre.jit_base = 0 as *u8
+								rre.jit_map_sz = 0
+							end
+						end
+						rhdr = rhdr.next
+					end
+					ts.re_jit_cnt = 0
+				end
 			else
 				local hdr = vm.gc_objects
 				while (hdr as u64) ~= 0 do
@@ -5170,6 +5203,13 @@ export function core_destroy(vm: *VmState)
 							pr.jit_base = 0 as *u8
 							pr.jit_code = 0 as *u8
 							pr.jit_map_sz = 0
+						end
+					elseif hdr.kind == GC_REGEXP then
+						local rre = hdr as *_ReData
+						if (rre.jit_base as u64) ~= 0 then
+							local _ = rt.call3(free_fn, jctx, rre.jit_base as u64, rre.jit_map_sz)
+							rre.jit_base = 0 as *u8
+							rre.jit_map_sz = 0
 						end
 					end
 					hdr = hdr.next

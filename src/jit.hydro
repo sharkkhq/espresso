@@ -48,8 +48,9 @@ export struct JitState
 	get_elem_slow_fn:  u64 // +216 fn(vm, base_v, key_v, stop_depth) -> (val, status)
 	set_elem_slow_fn:  u64 // +224 fn(vm, base_v, key_v, val_v, st_and_depth) -> (val, status)
 	binop_slow_fn:     u64 // +232 fn(vm, op, a, b, stop_depth) -> (val, status)
+	re_compile_fn:     u64 // +240 fn(vm, re) -> u64 (bool)
 end
-const assert(sizeof(JitState) == 240)
+const assert(sizeof(JitState) == 248)
 
 export struct HofBatchDesc
 	cb_code:     u64 // +0:  fpr.jit_code

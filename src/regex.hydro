@@ -10,6 +10,7 @@ import "espresso/core.asm" as core
 import "espresso/str.asm" as jstr
 import "espresso/uprops.asm" as uprops
 import "std/mem.asm" as mem
+import "espresso/rt.asm" as rt
 import "std/regex.asm" as stdre
 
 // ---- RegExp Flag Bits ----
@@ -115,8 +116,12 @@ export struct JsRegExpData
 	pf_b0:           u8
 	pf_b1:           u8
 	pf_arg:          u32
+	jit_base:        *u8
+	jit_map_sz:      u64
+	run_count:       u32
+	jit_state:       u32
 end
-const assert(sizeof(JsRegExpData) == 112)
+const assert(sizeof(JsRegExpData) == 136)
 
 // Mirrors of std/regex Layer-0 RegexInput (40B) & RegexMatch (24B)
 struct _StdRegexInput
@@ -4436,102 +4441,112 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 		elseif op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD then
 			local sub_pc = pc + 5
 			local sub_end = sub_pc + ((code_addr + (pc as u64) + 1) as *const u32)[0]
-			local sub_caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
-			if (sub_caps as u64) == 0 then
-				aborted = true
-				break
-			else
-				mem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
-				local st = _exec_at(vm, re, input, sub_pc, (spos as u64) | ((end_pos as u64) << 32), sub_caps)
-				if st == RE_ABORT then
-					core.raw_free(vm, sub_caps as *u8)
+			local stack_sub: [32]i32
+			local sub_caps: *i32 = &stack_sub[0]
+			local sub_heap = false
+			if ncaps > 32 then
+				sub_caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
+				if (sub_caps as u64) == 0 then
 					aborted = true
 					break
 				end
-				local ok = (st == RE_MATCH)
-				if op == ROP_LOOKAHEAD then
-					if ok then
-						if bt_len > 0 then
-							for ci_i in 0 ..< (ncaps as u64) do
-								local ov = caps[ci_i]
-								local nv = sub_caps[ci_i]
-								if ov ~= nv then
-									if undo_top >= undo_cap then
-										if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
-									end
-									undo[undo_top as u64].slot = ci_i as u32
-									undo[undo_top as u64].val = ov
-									undo_top += 1
-									caps[ci_i] = nv
-								end
-							end
-						else
-							mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
-						end
-						pc = sub_end
-					else
-						fail = true
-					end
-				else
-					if not ok then
-						pc = sub_end
-					else
-						fail = true
-					end
-				end
-				core.raw_free(vm, sub_caps as *u8)
-				if aborted then break end
+				sub_heap = true
 			end
+			mem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
+			local st = _exec_at(vm, re, input, sub_pc, (spos as u64) | ((end_pos as u64) << 32), sub_caps)
+			if st == RE_ABORT then
+				if sub_heap then core.raw_free(vm, sub_caps as *u8) end
+				aborted = true
+				break
+			end
+			local ok = (st == RE_MATCH)
+			if op == ROP_LOOKAHEAD then
+				if ok then
+					if bt_len > 0 then
+						for ci_i in 0 ..< (ncaps as u64) do
+							local ov = caps[ci_i]
+							local nv = sub_caps[ci_i]
+							if ov ~= nv then
+								if undo_top >= undo_cap then
+									if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+								end
+								undo[undo_top as u64].slot = ci_i as u32
+								undo[undo_top as u64].val = ov
+								undo_top += 1
+								caps[ci_i] = nv
+							end
+						end
+					else
+						mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
+					end
+					pc = sub_end
+				else
+					fail = true
+				end
+			else
+				if not ok then
+					pc = sub_end
+				else
+					fail = true
+				end
+			end
+			if sub_heap then core.raw_free(vm, sub_caps as *u8) end
+			if aborted then break end
 		elseif op == ROP_LOOKBEHIND or op == ROP_NLOOKBEHIND then
 			local sub_pc = pc + 5
 			local sub_end = sub_pc + ((code_addr + (pc as u64) + 1) as *const u32)[0]
-			local sub_caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
-			if (sub_caps as u64) == 0 then
-				aborted = true
-				break
-			else
-				mem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
-				local rev_pack = (spos as u64) | ((input.len as u64) << 32) | ((1 as u64) << 63)
-				local st = _exec_at(vm, re, input, sub_pc, rev_pack, sub_caps)
-				if st == RE_ABORT then
-					core.raw_free(vm, sub_caps as *u8)
+			local stack_sub: [32]i32
+			local sub_caps: *i32 = &stack_sub[0]
+			local sub_heap = false
+			if ncaps > 32 then
+				sub_caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
+				if (sub_caps as u64) == 0 then
 					aborted = true
 					break
 				end
-				local found_lb = (st == RE_MATCH)
-				if op == ROP_LOOKBEHIND then
-					if found_lb then
-						if bt_len > 0 then
-							for ci_i in 0 ..< (ncaps as u64) do
-								local ov = caps[ci_i]
-								local nv = sub_caps[ci_i]
-								if ov ~= nv then
-									if undo_top >= undo_cap then
-										if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
-									end
-									undo[undo_top as u64].slot = ci_i as u32
-									undo[undo_top as u64].val = ov
-									undo_top += 1
-									caps[ci_i] = nv
-								end
-							end
-						else
-							mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
-						end
-						pc = sub_end
-					else
-						fail = true
-					end
-				else
-					if not found_lb then
-						pc = sub_end
-					else
-						fail = true
-					end
-				end
-				core.raw_free(vm, sub_caps as *u8)
-				if aborted then break end
+				sub_heap = true
 			end
+			mem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
+			local rev_pack = (spos as u64) | ((input.len as u64) << 32) | ((1 as u64) << 63)
+			local st = _exec_at(vm, re, input, sub_pc, rev_pack, sub_caps)
+			if st == RE_ABORT then
+				if sub_heap then core.raw_free(vm, sub_caps as *u8) end
+				aborted = true
+				break
+			end
+			local found_lb = (st == RE_MATCH)
+			if op == ROP_LOOKBEHIND then
+				if found_lb then
+					if bt_len > 0 then
+						for ci_i in 0 ..< (ncaps as u64) do
+							local ov = caps[ci_i]
+							local nv = sub_caps[ci_i]
+							if ov ~= nv then
+								if undo_top >= undo_cap then
+									if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+								end
+								undo[undo_top as u64].slot = ci_i as u32
+								undo[undo_top as u64].val = ov
+								undo_top += 1
+								caps[ci_i] = nv
+							end
+						end
+					else
+						mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
+					end
+					pc = sub_end
+				else
+					fail = true
+				end
+			else
+				if not found_lb then
+					pc = sub_end
+				else
+					fail = true
+				end
+			end
+			if sub_heap then core.raw_free(vm, sub_caps as *u8) end
+			if aborted then break end
 		else
 			fail = true
 		end
@@ -4754,6 +4769,1060 @@ function _try_fast_anchored_repeat(vm: *core.VmState, re: *JsRegExpData, input: 
 	return RE_MATCH
 end
 
+// ============================================================================
+// 8a. Native x86_64 Backtracking RegExp JIT (M9b — Strict W^X, 100% PIC)
+// ============================================================================
+
+struct ReJitArgs
+	data:     *const u8 // +0
+	len:      u64       // +8
+	start:    u64       // +16
+	caps:     *i32      // +24
+	bt_buf:   *u64      // +32
+	bt_end:   *u64      // +40
+	undo_buf: *u64      // +48
+	undo_end: *u64      // +56
+end
+
+struct ReJitBuf
+	vm:         *core.VmState
+	code:       *u8
+	len:        u32
+	cap:        u32
+	oom:        u32
+	fix_off:    *u32
+	fix_tgt:    *u32
+	fix_len:    u32
+	fix_cap:    u32
+	fail_stubs: *u32
+	fail_len:   u32
+	fail_cap:   u32
+	bail_stubs: *u32
+	bail_len:   u32
+	bail_cap:   u32
+	mat_stubs:  *u32
+	mat_len:    u32
+	mat_cap:    u32
+end
+
+function _rj_reserve(b: *ReJitBuf, need: u32): bool
+	if b.oom ~= 0 then return false end
+	if b.len + need <= b.cap then return true end
+	local ncap: u32 = b.cap * 2
+	if ncap < 1024 then ncap = 1024 end
+	while ncap < b.len + need do ncap *= 2 end
+	local np = core.raw_realloc_no_gc(b.vm, b.code, b.cap as u64, ncap as u64)
+	if (np as u64) == 0 then b.oom = 1; return false end
+	b.code = np; b.cap = ncap
+	return true
+end
+
+function _rj_b1(b: *ReJitBuf, v: u8)
+	if _rj_reserve(b, 1) then b.code[b.len as u64] = v; b.len += 1 end
+end
+
+function _rj_b2(b: *ReJitBuf, a: u8, c: u8)
+	if _rj_reserve(b, 2) then
+		b.code[b.len as u64] = a
+		b.code[(b.len + 1) as u64] = c
+		b.len += 2
+	end
+end
+
+function _rj_b3(b: *ReJitBuf, a: u8, c: u8, d: u8)
+	if _rj_reserve(b, 3) then
+		b.code[b.len as u64] = a
+		b.code[(b.len + 1) as u64] = c
+		b.code[(b.len + 2) as u64] = d
+		b.len += 3
+	end
+end
+
+function _rj_b4(b: *ReJitBuf, a: u8, c: u8, d: u8, e: u8)
+	if _rj_reserve(b, 4) then
+		b.code[b.len as u64] = a
+		b.code[(b.len + 1) as u64] = c
+		b.code[(b.len + 2) as u64] = d
+		b.code[(b.len + 3) as u64] = e
+		b.len += 4
+	end
+end
+
+function _rj_u32(b: *ReJitBuf, v: u32)
+	if _rj_reserve(b, 4) then
+		((b.code as u64 + b.len as u64) as *u32)[0] = v
+		b.len += 4
+	end
+end
+
+function _rj_u64(b: *ReJitBuf, v: u64)
+	if _rj_reserve(b, 8) then
+		((b.code as u64 + b.len as u64) as *u64)[0] = v
+		b.len += 8
+	end
+end
+
+function _rj_patch_to(b: *ReJitBuf, patch_off: u32, target_off: u32)
+	if b.oom ~= 0 then return end
+	local rel = ((target_off as i64) - ((patch_off + 4) as i64)) as i32
+	((b.code as u64 + patch_off as u64) as *u32)[0] = rel as u32
+end
+
+function _rj_patch_here(b: *ReJitBuf, patch_off: u32)
+	_rj_patch_to(b, patch_off, b.len)
+end
+
+function _rj_jmp_stub(b: *ReJitBuf): u32
+	_rj_b1(b, 0xE9)
+	local off = b.len
+	_rj_u32(b, 0)
+	return off
+end
+
+function _rj_jcc_stub(b: *ReJitBuf, cc: u8): u32
+	_rj_b2(b, 0x0F, 0x80 | (cc & 15))
+	local off = b.len
+	_rj_u32(b, 0)
+	return off
+end
+
+function _rj_add_u32(vm: *core.VmState, arr: **u32, len_p: *u32, cap_p: *u32, v: u32, oom_p: *u32)
+	if oom_p.* ~= 0 then return end
+	if len_p.* >= cap_p.* then
+		local ncap = cap_p.* * 2
+		if ncap < 64 then ncap = 64 end
+		local np = core.raw_realloc_no_gc(vm, arr.* as *u8, (cap_p.* as u64) * 4, (ncap as u64) * 4) as *u32
+		if (np as u64) == 0 then oom_p.* = 1; return end
+		arr.* = np; cap_p.* = ncap
+	end
+	arr.*[len_p.* as u64] = v
+	len_p.* += 1
+end
+
+function _rj_add_fix(b: *ReJitBuf, patch_off: u32, tgt_pc: u32)
+	if b.oom ~= 0 then return end
+	if b.fix_len >= b.fix_cap then
+		local ncap = b.fix_cap * 2
+		if ncap < 64 then ncap = 64 end
+		local np1 = core.raw_realloc_no_gc(b.vm, b.fix_off as *u8, (b.fix_cap as u64) * 4, (ncap as u64) * 4) as *u32
+		local np2 = core.raw_realloc_no_gc(b.vm, b.fix_tgt as *u8, (b.fix_cap as u64) * 4, (ncap as u64) * 4) as *u32
+		if (np1 as u64) == 0 or (np2 as u64) == 0 then b.oom = 1; return end
+		b.fix_off = np1; b.fix_tgt = np2; b.fix_cap = ncap
+	end
+	b.fix_off[b.fix_len as u64] = patch_off
+	b.fix_tgt[b.fix_len as u64] = tgt_pc
+	b.fix_len += 1
+end
+
+function _rj_jcc_fail(b: *ReJitBuf, cc: u8)
+	local off = _rj_jcc_stub(b, cc)
+	_rj_add_u32(b.vm, &b.fail_stubs, &b.fail_len, &b.fail_cap, off, &b.oom)
+end
+
+function _rj_jmp_fail(b: *ReJitBuf)
+	local off = _rj_jmp_stub(b)
+	_rj_add_u32(b.vm, &b.fail_stubs, &b.fail_len, &b.fail_cap, off, &b.oom)
+end
+
+function _rj_jcc_bail(b: *ReJitBuf, cc: u8)
+	local off = _rj_jcc_stub(b, cc)
+	_rj_add_u32(b.vm, &b.bail_stubs, &b.bail_len, &b.bail_cap, off, &b.oom)
+end
+
+function _rj_jmp_match(b: *ReJitBuf)
+	local off = _rj_jmp_stub(b)
+	_rj_add_u32(b.vm, &b.mat_stubs, &b.mat_len, &b.mat_cap, off, &b.oom)
+end
+
+function _rj_lea_rax_rip(b: *ReJitBuf): u32
+	_rj_b3(b, 0x48, 0x8D, 0x05)
+	local off = b.len
+	_rj_u32(b, 0)
+	return off
+end
+
+function _rj_mov_rax_imm64(b: *ReJitBuf, v: u64)
+	_rj_b2(b, 0x48, 0xB8); _rj_u64(b, v)
+end
+
+function _rj_mov_rcx_imm64(b: *ReJitBuf, v: u64)
+	_rj_b2(b, 0x48, 0xB9); _rj_u64(b, v)
+end
+
+// Emit [rsp + disp] 32-bit/64-bit load/store (disp >= 0)
+function _rj_modrm_rsp(b: *ReJitBuf, reg: u8, disp: i32)
+	if disp == 0 then
+		_rj_b2(b, ((reg & 7) << 3) | 4, 0x24)
+	elseif disp >= -128 and disp <= 127 then
+		_rj_b3(b, 0x40 | ((reg & 7) << 3) | 4, 0x24, (disp & 0xFF) as u8)
+	else
+		_rj_b2(b, 0x80 | ((reg & 7) << 3) | 4, 0x24)
+		_rj_u32(b, disp as u32)
+	end
+end
+
+function _rj_modrm_r12(b: *ReJitBuf, reg: u8, disp: i32)
+	_rj_modrm_rsp(b, reg, disp) // R12 & 7 == 4, same SIB 0x24 with REX.B=1!
+end
+
+const RJ_OFF_UNDO_END:  i32 = 512
+const RJ_OFF_LA_FAIL:   i32 = 520
+const RJ_OFF_LA_SPOS:   i32 = 528
+const RJ_OFF_LA_BP:     i32 = 536
+const RJ_OFF_LA_UNDO:   i32 = 544
+const RJ_FRAME_BYTES:   u32 = 568
+
+function _rj_rop_len(op: u8): u32
+	if op == ROP_MATCH or op == ROP_ANY or op == ROP_ANY_ALL or op == ROP_BOL or op == ROP_EOL or op == ROP_BOL_M or op == ROP_EOL_M or op == ROP_WORD_BOUND or op == ROP_NWORD_BOUND or op == ROP_EOF or op == ROP_FAIL or (op >= ROP_CLASS_D and op <= ROP_CLASS_NS) then
+		return 1
+	elseif op == ROP_CHAR or op == ROP_CHAR_CI then
+		return 3
+	elseif op == ROP_CCLASS or op == ROP_SAVE_START or op == ROP_SAVE_END or op == ROP_JMP or op == ROP_SPLIT_FIRST or op == ROP_SPLIT_ALT or op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD or op == ROP_BEGIN_LOOP or op == ROP_CHECK_EMPTY or op == ROP_REP_INIT or op == ROP_BACKREF then
+		return 5
+	elseif op == ROP_CLEAR_CAPS then
+		return 9
+	elseif op == ROP_REP_END then
+		return 13
+	elseif op == ROP_REP_STEP then
+		return 18
+	end
+	return 0
+end
+
+function _rj_is_single_atom(code: *u8, pc: u32, re: *JsRegExpData): bool
+	local op = code[pc as u64]
+	if op == ROP_ANY or op == ROP_ANY_ALL or (op >= ROP_CLASS_D and op <= ROP_CLASS_NS) then return true end
+	if op == ROP_CHAR or op == ROP_CHAR_CI then
+		local want = ((code as u64 + pc as u64 + 1) as *const u16)[0]
+		if op == ROP_CHAR then return want < 256 end
+		return want < 128
+	end
+	if op == ROP_CCLASS then
+		local cci = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+		return cci < re.cclass_len and re.cclasses[cci as u64].has_empty == 0
+	end
+	return false
+end
+
+// Emit 1-byte atom test on byte in EAX (already loaded from [rdi+rbx]).
+// Jumps to returned patch_off (or adds to miss_list via jmp) on MISMATCH!
+// Returns up to 2 miss jump patch offsets (0 if unused).
+function _rj_emit_atom_check(b: *ReJitBuf, code: *u8, pc: u32, re: *JsRegExpData): (u32, u32)
+	local op = code[pc as u64]
+	local m1: u32 = 0
+	local m2: u32 = 0
+	if op == ROP_CHAR then
+		local want = ((code as u64 + pc as u64 + 1) as *const u16)[0]
+		_rj_b2(b, 0x3C, want as u8) // cmp al, imm8
+		m1 = _rj_jcc_stub(b, 5) // jne
+	elseif op == ROP_CHAR_CI then
+		local want = ((code as u64 + pc as u64 + 1) as *const u16)[0]
+		if want >= 0x61 and want <= 0x7A then
+			_rj_b2(b, 0x0C, 32) // or al, 32
+		end
+		_rj_b2(b, 0x3C, want as u8)
+		m1 = _rj_jcc_stub(b, 5) // jne
+	elseif op == ROP_ANY then
+		_rj_b2(b, 0x3C, 10); m1 = _rj_jcc_stub(b, 4) // je \n
+		_rj_b2(b, 0x3C, 13); m2 = _rj_jcc_stub(b, 4) // je \r
+	elseif op == ROP_ANY_ALL then
+		// always matches any byte
+	elseif op == ROP_CLASS_D or op == ROP_CLASS_ND then
+		_rj_b2(b, 0x2C, 48) // sub al, '0'
+		_rj_b2(b, 0x3C, 10) // cmp al, 10
+		if op == ROP_CLASS_D then m1 = _rj_jcc_stub(b, 3) else m1 = _rj_jcc_stub(b, 2) end // jae / jb
+	elseif op == ROP_CLASS_W or op == ROP_CLASS_NW then
+		// Test ASCII \w via 128-bit bitmap (lo=0x03FF000000000000, hi=0x07FFFFFE87FFFFFE)
+		_rj_b3(b, 0x83, 0xF8, 64) // cmp eax, 64
+		local p_ge64 = _rj_jcc_stub(b, 3) // jae
+		_rj_mov_rcx_imm64(b, 0x03FF000000000000)
+		local p_bt = _rj_jmp_stub(b)
+		_rj_patch_here(b, p_ge64)
+		_rj_b3(b, 0x3D, 128, 0); _rj_b2(b, 0, 0) // cmp eax, 128
+		local p_hi_fail: u32 = 0
+		local p_hi_ok: u32 = 0
+		if op == ROP_CLASS_W then p_hi_fail = _rj_jcc_stub(b, 3) else p_hi_ok = _rj_jcc_stub(b, 3) end
+		_rj_mov_rcx_imm64(b, 0x07FFFFFE87FFFFFE)
+		_rj_patch_here(b, p_bt)
+		_rj_b4(b, 0x48, 0x0F, 0xA3, 0xC1) // bt rcx, rax (uses rax & 63!)
+		if op == ROP_CLASS_W then
+			m1 = _rj_jcc_stub(b, 3) // jnc (bit 0 -> miss)
+			m2 = p_hi_fail
+		else
+			m1 = _rj_jcc_stub(b, 2) // jc (bit 1 -> miss)
+			_rj_patch_here(b, p_hi_ok)
+		end
+	elseif op == ROP_CLASS_S or op == ROP_CLASS_NS then
+		// \s: lo = 0x0000000100003E00 (9..13, 32) OR 0xA0 (NBSP)
+		_rj_b3(b, 0x83, 0xF8, 64)
+		local p_ge64 = _rj_jcc_stub(b, 3)
+		_rj_mov_rcx_imm64(b, 0x0000000100003E00)
+		_rj_b4(b, 0x48, 0x0F, 0xA3, 0xC1) // bt rcx, rax
+		if op == ROP_CLASS_S then
+			m1 = _rj_jcc_stub(b, 3) // jnc -> miss
+			local p_ok = _rj_jmp_stub(b)
+			_rj_patch_here(b, p_ge64)
+			_rj_b2(b, 0x3C, 0xA0)
+			m2 = _rj_jcc_stub(b, 5) // jne -> miss
+			_rj_patch_here(b, p_ok)
+		else
+			m1 = _rj_jcc_stub(b, 2) // jc -> miss
+			local p_ok = _rj_jmp_stub(b)
+			_rj_patch_here(b, p_ge64)
+			_rj_b2(b, 0x3C, 0xA0)
+			m2 = _rj_jcc_stub(b, 4) // je -> miss
+			_rj_patch_here(b, p_ok)
+		end
+	elseif op == ROP_CCLASS then
+		local cci = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+		local cc = &re.cclasses[cci as u64]
+		local cc_ci = cc.ci ~= 0
+		local b2: u64 = 0
+		local b3: u64 = 0
+		for bi in 128 ..< (192 as u64) do
+			if _cclass_matches(cc, bi as u32, cc_ci) then b2 |= (1 as u64) << (bi - 128) end
+		end
+		for bi in 192 ..< (256 as u64) do
+			if _cclass_matches(cc, bi as u32, cc_ci) then b3 |= (1 as u64) << (bi - 192) end
+		end
+		if (b2 == 0 and b3 == 0) or (b2 == 0xFFFFFFFFFFFFFFFF and b3 == 0xFFFFFFFFFFFFFFFF) then
+			_rj_b3(b, 0x83, 0xF8, 64)
+			local p_ge64 = _rj_jcc_stub(b, 3)
+			_rj_mov_rcx_imm64(b, cc.ascii_lo)
+			local p_bt = _rj_jmp_stub(b)
+			_rj_patch_here(b, p_ge64)
+			_rj_b3(b, 0x3D, 128, 0); _rj_b2(b, 0, 0)
+			local p_ge128_ok: u32 = 0
+			if b2 ~= 0 then
+				p_ge128_ok = _rj_jcc_stub(b, 3)
+			else
+				m2 = _rj_jcc_stub(b, 3)
+			end
+			_rj_mov_rcx_imm64(b, cc.ascii_hi)
+			_rj_patch_here(b, p_bt)
+			_rj_b4(b, 0x48, 0x0F, 0xA3, 0xC1)
+			m1 = _rj_jcc_stub(b, 3)
+			if p_ge128_ok ~= 0 then _rj_patch_here(b, p_ge128_ok) end
+		else
+			// Full 256-bit Latin-1 bitmap (exact for any Unicode/Latin-1 CharClass!)
+			_rj_b3(b, 0x83, 0xF8, 64)
+			local p_ge64 = _rj_jcc_stub(b, 3)
+			_rj_mov_rcx_imm64(b, cc.ascii_lo)
+			local p_bt1 = _rj_jmp_stub(b)
+			_rj_patch_here(b, p_ge64)
+			_rj_b3(b, 0x3D, 128, 0); _rj_b2(b, 0, 0)
+			local p_ge128 = _rj_jcc_stub(b, 3)
+			_rj_mov_rcx_imm64(b, cc.ascii_hi)
+			local p_bt2 = _rj_jmp_stub(b)
+			_rj_patch_here(b, p_ge128)
+			_rj_b3(b, 0x3D, 192, 0); _rj_b2(b, 0, 0)
+			local p_ge192 = _rj_jcc_stub(b, 3)
+			_rj_mov_rcx_imm64(b, b2)
+			local p_bt3 = _rj_jmp_stub(b)
+			_rj_patch_here(b, p_ge192)
+			_rj_mov_rcx_imm64(b, b3)
+			_rj_patch_here(b, p_bt1)
+			_rj_patch_here(b, p_bt2)
+			_rj_patch_here(b, p_bt3)
+			_rj_b4(b, 0x48, 0x0F, 0xA3, 0xC1)
+			m1 = _rj_jcc_stub(b, 3)
+		end
+	end
+	return m1, m2
+end
+
+// Emit undo push for a cap or loop slot if (always_log || r13 > rbp):
+// Expects old_val in r9d, slot_u32 (with bit31=1 for loop) as imm32.
+function _rj_emit_undo_push(b: *ReJitBuf, slot_u32: u32, always_log: bool)
+	local p_skip: u32 = 0
+	if not always_log then
+		_rj_b3(b, 0x49, 0x39, 0xED) // cmp r13, rbp
+		p_skip = _rj_jcc_stub(b, 6) // jbe
+	end
+	// cmp r14, [rsp + RJ_OFF_UNDO_END]; jae .bail
+	_rj_b2(b, 0x4C, 0x3B); _rj_modrm_rsp(b, 6, RJ_OFF_UNDO_END) // cmp r14, [rsp+512]
+	_rj_jcc_bail(b, 3) // jae
+	// mov dword [r14], slot_u32; mov dword [r14+4], r9d; add r14, 8
+	_rj_b3(b, 0x41, 0xC7, 0x06); _rj_u32(b, slot_u32)
+	_rj_b4(b, 0x45, 0x89, 0x4E, 4) // mov [r14+4], r9d
+	_rj_b4(b, 0x49, 0x83, 0xC6, 8) // add r14, 8
+	if p_skip ~= 0 then _rj_patch_here(b, p_skip) end
+end
+
+// Emit 32-byte backtrack push: [rip_patch_off], rbx, r14, extra_reg (0 -> zero)
+function _rj_emit_bt_push(b: *ReJitBuf, extra_r9: bool): u32
+	// cmp r13, r15; jae .bail
+	_rj_b3(b, 0x4D, 0x39, 0xFD) // cmp r13, r15
+	_rj_jcc_bail(b, 3) // jae
+	local rip_off = _rj_lea_rax_rip(b)
+	_rj_b4(b, 0x49, 0x89, 0x45, 0)  // mov [r13+0], rax
+	_rj_b4(b, 0x49, 0x89, 0x5D, 8)  // mov [r13+8], rbx
+	_rj_b4(b, 0x4D, 0x89, 0x75, 16) // mov [r13+16], r14
+	if extra_r9 then
+		_rj_b4(b, 0x4D, 0x89, 0x4D, 24) // mov [r13+24], r9
+	end
+	_rj_b4(b, 0x49, 0x83, 0xC5, 32) // add r13, 32
+	return rip_off
+end
+
+// Emit inline ASCII \w test on byte in EAX -> sets EDX = 1 if \w else 0 (clobbers EAX, RCX, EDX)
+function _rj_emit_is_word_edx(b: *ReJitBuf)
+	_rj_b2(b, 0x31, 0xD2) // xor edx, edx
+	_rj_b3(b, 0x83, 0xF8, 64)
+	local p_ge64 = _rj_jcc_stub(b, 3)
+	_rj_mov_rcx_imm64(b, 0x03FF000000000000)
+	local p_bt = _rj_jmp_stub(b)
+	_rj_patch_here(b, p_ge64)
+	_rj_b3(b, 0x3D, 128, 0); _rj_b2(b, 0, 0)
+	local p_done = _rj_jcc_stub(b, 3)
+	_rj_mov_rcx_imm64(b, 0x07FFFFFE87FFFFFE)
+	_rj_patch_here(b, p_bt)
+	_rj_b4(b, 0x48, 0x0F, 0xA3, 0xC1) // bt rcx, rax
+	_rj_b3(b, 0x0F, 0x92, 0xC2)       // setc dl
+	_rj_patch_here(b, p_done)
+end
+
+export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
+	if (vm.jit as u64) == 0 or (re.code as u64) == 0 or re.code_len == 0 or re.code_len > 16384 then
+		re.jit_state = 2
+		return 0
+	end
+	if (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 or re.num_loops > 64 or re.num_groups > 64 then
+		re.jit_state = 2
+		return 0
+	end
+	local jt = vm.jit as *u64
+	local pub_fn = jt[0]
+	local jctx = jt[2]
+	if pub_fn == 0 then re.jit_state = 2; return 0 end
+
+	local code = re.code
+	local clen = re.code_len
+	local is_tgt = core.raw_alloc_no_gc(vm, (clen + 1) as u64)
+	local pc_map = core.raw_alloc_no_gc(vm, ((clen + 1) as u64) * 4) as *u32
+	if (is_tgt as u64) == 0 or (pc_map as u64) == 0 then
+		core.raw_free(vm, is_tgt); core.raw_free(vm, pc_map as *u8)
+		re.jit_state = 2; return 0
+	end
+	mem.zero(is_tgt, (clen + 1) as usize)
+	for i in 0 ..< ((clen + 1) as u64) do pc_map[i] = 0xFFFFFFFF end
+
+	// Pass 1: validate opcodes & record jump targets (max lookahead depth = 1, zero captures inside LA)
+	local pc: u32 = 0
+	local la_end: u32 = 0
+	local ok = true
+	while pc < clen do
+		if la_end ~= 0 and pc >= la_end then la_end = 0 end
+		local op = code[pc as u64]
+		local olen = _rj_rop_len(op)
+		if olen == 0 or pc + olen > clen then ok = false; break end
+		if op == ROP_CHAR then
+			// want >= 256 simply emits jmp .fail on Latin-1!
+		elseif op == ROP_CHAR_CI then
+			local w = ((code as u64 + pc as u64 + 1) as *const u16)[0]
+			if w >= 128 and w < 256 then ok = false; break end
+		elseif op == ROP_CCLASS then
+			local cci = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			if cci >= re.cclass_len or re.cclasses[cci as u64].has_empty ~= 0 then ok = false; break end
+		elseif op == ROP_BACKREF then
+			local gi = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			if gi > re.num_groups or (re.flags & RE_FLAG_I) ~= 0 then ok = false; break end
+		elseif op == ROP_JMP or op == ROP_SPLIT_FIRST or op == ROP_SPLIT_ALT then
+			local rel = ((code as u64 + pc as u64 + 1) as *const u32)[0] as i32
+			local tgt = ((pc + 5) as i32 + rel) as u32
+			if tgt >= clen then ok = false; break end
+			is_tgt[tgt as u64] = 1
+		elseif op == ROP_REP_STEP then
+			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			local rel = ((code as u64 + pc as u64 + 14) as *const u32)[0] as i32
+			local tgt = ((pc + 18) as i32 + rel) as u32
+			if lid >= re.num_loops or tgt >= clen then ok = false; break end
+			is_tgt[tgt as u64] = 1
+		elseif op == ROP_REP_END then
+			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			local rel = ((code as u64 + pc as u64 + 9) as *const u32)[0] as i32
+			local tgt = ((pc + 13) as i32 + rel) as u32
+			if lid >= re.num_loops or tgt >= clen then ok = false; break end
+			is_tgt[tgt as u64] = 1
+		elseif op == ROP_REP_INIT or op == ROP_BEGIN_LOOP or op == ROP_CHECK_EMPTY then
+			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			if lid >= re.num_loops then ok = false; break end
+		elseif op == ROP_SAVE_START or op == ROP_SAVE_END or op == ROP_CLEAR_CAPS then
+			if la_end ~= 0 then ok = false; break end // no captures inside lookahead
+		elseif op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD then
+			if la_end ~= 0 then ok = false; break end // no nested lookahead
+			local sub_len = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			if pc + 5 + sub_len > clen or sub_len == 0 then ok = false; break end
+			la_end = pc + 5 + sub_len
+			is_tgt[la_end as u64] = 1
+		end
+		pc += olen
+	end
+	if not ok then
+		core.raw_free(vm, is_tgt); core.raw_free(vm, pc_map as *u8)
+		re.jit_state = 2; return 0
+	end
+
+	local jb: ReJitBuf
+	mem.zero(&jb as *u8, sizeof(ReJitBuf))
+	jb.vm = vm
+	local init_cap: u32 = clen * 16 + 512
+	jb.code = core.raw_alloc_no_gc(vm, init_cap as u64)
+	if (jb.code as u64) == 0 then
+		core.raw_free(vm, is_tgt); core.raw_free(vm, pc_map as *u8)
+		re.jit_state = 2; return 0
+	end
+	jb.cap = init_cap
+
+	// ---- Prologue: save callee-saved regs + RJ_FRAME_BYTES stack frame ----
+	_rj_b2(&jb, 0x53, 0x55)             // push rbx; push rbp
+	_rj_b4(&jb, 0x41, 0x54, 0x41, 0x55) // push r12; push r13
+	_rj_b4(&jb, 0x41, 0x56, 0x41, 0x57) // push r14; push r15
+	_rj_b3(&jb, 0x48, 0x81, 0xEC); _rj_u32(&jb, RJ_FRAME_BYTES) // sub rsp, 568
+	// Unpack ReJitArgs from rdi:
+	_rj_b4(&jb, 0x48, 0x8B, 0x77, 8)    // mov rsi, [rdi+8]  (len)
+	_rj_b4(&jb, 0x48, 0x8B, 0x5F, 16)   // mov rbx, [rdi+16] (start)
+	_rj_b4(&jb, 0x4C, 0x8B, 0x67, 24)   // mov r12, [rdi+24] (caps)
+	_rj_b4(&jb, 0x4C, 0x8B, 0x6F, 32)   // mov r13, [rdi+32] (bt_buf)
+	_rj_b3(&jb, 0x4C, 0x89, 0xED)       // mov rbp, r13      (bt_base)
+	_rj_b4(&jb, 0x4C, 0x8B, 0x7F, 40)   // mov r15, [rdi+40] (bt_end)
+	_rj_b4(&jb, 0x4C, 0x8B, 0x77, 48)   // mov r14, [rdi+48] (undo_buf)
+	_rj_b4(&jb, 0x48, 0x8B, 0x47, 56)   // mov rax, [rdi+56] (undo_end)
+	_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, RJ_OFF_UNDO_END)
+	_rj_b3(&jb, 0x48, 0x8B, 0x3F)       // mov rdi, [rdi+0]  (data)
+	// Clear la_fail_rip
+	_rj_b2(&jb, 0x31, 0xC0)             // xor eax, eax
+	_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, RJ_OFF_LA_FAIL)
+	// Init loop_arr[0 .. num_loops): start=-1, cnt=0 (0x00000000FFFFFFFF)
+	if re.num_loops > 0 then
+		_rj_mov_rax_imm64(&jb, 0x00000000FFFFFFFF)
+		for li in 0 ..< (re.num_loops as u64) do
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, (li as i32) * 8)
+		end
+	end
+
+	// ---- Pass 2: Emit native x86_64 code for every bytecode op ----
+	pc = 0
+	la_end = 0
+	local la_is_pos = false
+	local la_fail_rip_patch: u32 = 0
+	local la_mat_stubs: [8]u32
+	local la_mat_cnt: u32 = 0
+	while pc < clen do
+		// Close lookahead right before sub_end!
+		if la_end ~= 0 and pc == la_end then
+			// Emit .la_matched and .la_exhausted handlers before sub_end
+			local la_mat_off = jb.len
+			for mi in 0 ..< (la_mat_cnt as u64) do _rj_patch_to(&jb, la_mat_stubs[mi], la_mat_off) end
+			// Restore rbx, r13=rbp, rbp=[rsp+LA_BP], [rsp+LA_FAIL]=0, unwind loop undo to [rsp+LA_UNDO]
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 3, RJ_OFF_LA_SPOS)
+			_rj_b3(&jb, 0x49, 0x89, 0xED)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 5, RJ_OFF_LA_BP)
+			_rj_b2(&jb, 0x31, 0xC0)
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, RJ_OFF_LA_FAIL)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, RJ_OFF_LA_UNDO)
+			local lu_lp = jb.len
+			_rj_b3(&jb, 0x49, 0x39, 0xCE)
+			local p_lu_done = _rj_jcc_stub(&jb, 6)
+			_rj_b4(&jb, 0x49, 0x83, 0xEE, 8)
+			_rj_b3(&jb, 0x45, 0x8B, 0x06)
+			_rj_b4(&jb, 0x45, 0x8B, 0x4E, 4)
+			_rj_b3(&jb, 0x41, 0x81, 0xE0); _rj_u32(&jb, 0x7FFFFFFF)
+			_rj_b4(&jb, 0x46, 0x89, 0x0C, 0x84)
+			_rj_patch_to(&jb, _rj_jmp_stub(&jb), lu_lp)
+			_rj_patch_here(&jb, p_lu_done)
+			local p_la_done: u32 = 0
+			if la_is_pos then
+				p_la_done = _rj_jmp_stub(&jb)
+			else
+				_rj_jmp_fail(&jb)
+			end
+			// .la_exhausted (reached via [rsp+LA_FAIL] when sub-bt stack hits rbp):
+			_rj_patch_here(&jb, la_fail_rip_patch)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 3, RJ_OFF_LA_SPOS)
+			_rj_b3(&jb, 0x49, 0x89, 0xED)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 5, RJ_OFF_LA_BP)
+			_rj_b2(&jb, 0x31, 0xC0)
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, RJ_OFF_LA_FAIL)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, RJ_OFF_LA_UNDO)
+			local lu_lp2 = jb.len
+			_rj_b3(&jb, 0x49, 0x39, 0xCE)
+			local p_lu_done2 = _rj_jcc_stub(&jb, 6)
+			_rj_b4(&jb, 0x49, 0x83, 0xEE, 8)
+			_rj_b3(&jb, 0x45, 0x8B, 0x06)
+			_rj_b4(&jb, 0x45, 0x8B, 0x4E, 4)
+			_rj_b3(&jb, 0x41, 0x81, 0xE0); _rj_u32(&jb, 0x7FFFFFFF)
+			_rj_b4(&jb, 0x46, 0x89, 0x0C, 0x84)
+			_rj_patch_to(&jb, _rj_jmp_stub(&jb), lu_lp2)
+			_rj_patch_here(&jb, p_lu_done2)
+			if la_is_pos then
+				_rj_jmp_fail(&jb) // positive failed -> fail!
+			end
+			if p_la_done ~= 0 then _rj_patch_here(&jb, p_la_done) end
+			la_end = 0
+			la_mat_cnt = 0
+		end
+
+		pc_map[pc as u64] = jb.len
+		local op = code[pc as u64]
+		local olen = _rj_rop_len(op)
+		local next_pc = pc + olen
+		local in_la = (la_end ~= 0)
+
+		// Fusion: Greedy Single-Atom Quantifier: ROP_REP_INIT + ROP_REP_STEP(greedy) + <1-byte atom> + ROP_REP_END
+		local fused_rep = false
+		if op == ROP_REP_INIT and pc + 23 < clen and is_tgt[(pc + 5) as u64] == 0 and code[(pc + 5) as u64] == ROP_REP_STEP then
+			local step_pc = pc + 5
+			local rflags = code[(step_pc + 13) as u64]
+			local body_pc = step_pc + 18
+			if (rflags & 1) == 0 and body_pc < clen and is_tgt[body_pc as u64] == 0 and _rj_is_single_atom(code, body_pc, re) then
+				local atom_len = _rj_rop_len(code[body_pc as u64])
+				local end_pc = body_pc + atom_len
+				if end_pc + 13 <= clen and is_tgt[end_pc as u64] == 0 and code[end_pc as u64] == ROP_REP_END then
+					local exit_rel = ((code as u64 + step_pc as u64 + 14) as *const u32)[0] as i32
+					local exit_pc = ((body_pc as i32) + exit_rel) as u32
+					local qmin = ((code as u64 + step_pc as u64 + 5) as *const u32)[0]
+					local qmax = ((code as u64 + step_pc as u64 + 9) as *const u32)[0]
+					if exit_pc == end_pc + 13 and qmin <= 0x7FFFFFFF then
+						// r9 = min_spos = rbx + qmin; r10 = max_spos
+						if qmin == 0 then
+							_rj_b3(&jb, 0x49, 0x89, 0xD9) // mov r9, rbx
+						else
+							_rj_b3(&jb, 0x4C, 0x8D, 0x8B); _rj_u32(&jb, qmin) // lea r9, [rbx+qmin]
+						end
+						if (rflags & 2) ~= 0 then
+							_rj_b3(&jb, 0x49, 0x89, 0xF2) // mov r10, rsi (unbounded)
+						else
+							_rj_b3(&jb, 0x4C, 0x8D, 0x93); _rj_u32(&jb, qmax) // lea r10, [rbx+qmax]
+							_rj_b3(&jb, 0x49, 0x39, 0xF2) // cmp r10, rsi
+							local p_okm = _rj_jcc_stub(&jb, 6) // jbe
+							_rj_b3(&jb, 0x49, 0x89, 0xF2) // mov r10, rsi
+							_rj_patch_here(&jb, p_okm)
+						end
+						// Tight scan loop:
+						local scan_off = jb.len
+						_rj_b3(&jb, 0x4C, 0x39, 0xD3) // cmp rbx, r10
+						local p_sd1 = _rj_jcc_stub(&jb, 3) // jae
+						_rj_b4(&jb, 0x0F, 0xB6, 0x04, 0x1F) // movzx eax, byte [rdi+rbx]
+						local am1, am2 = _rj_emit_atom_check(&jb, code, body_pc, re)
+						_rj_b3(&jb, 0x48, 0xFF, 0xC3) // inc rbx
+						_rj_patch_to(&jb, _rj_jmp_stub(&jb), scan_off)
+						_rj_patch_here(&jb, p_sd1)
+						if am1 ~= 0 then _rj_patch_here(&jb, am1) end
+						if am2 ~= 0 then _rj_patch_here(&jb, am2) end
+						// Check rbx >= r9 (min_spos)
+						_rj_b3(&jb, 0x4C, 0x39, 0xCB) // cmp rbx, r9
+						_rj_jcc_fail(&jb, 2)           // jb .fail
+						local p_at_min1 = _rj_jcc_stub(&jb, 4) // je .at_min
+						// Push ONE range-backtrack frame (extra = r9 = min_spos)
+						local bt_rip1 = _rj_emit_bt_push(&jb, true)
+						local p_at_min2 = _rj_jmp_stub(&jb)
+						// .bt_dec (entered from .fail with rbx=saved_spos, rdx=min_spos):
+						local bt_dec_off = jb.len
+						_rj_patch_to(&jb, bt_rip1, bt_dec_off)
+						_rj_b3(&jb, 0x48, 0xFF, 0xCB) // dec rbx
+						_rj_b3(&jb, 0x48, 0x39, 0xD3) // cmp rbx, rdx
+						local p_at_min3 = _rj_jcc_stub(&jb, 6) // jbe .at_min
+						_rj_b3(&jb, 0x49, 0x89, 0xD1) // mov r9, rdx
+						local bt_rip2 = _rj_emit_bt_push(&jb, true)
+						_rj_patch_to(&jb, bt_rip2, bt_dec_off)
+						_rj_patch_here(&jb, p_at_min1)
+						_rj_patch_here(&jb, p_at_min2)
+						_rj_patch_here(&jb, p_at_min3)
+						next_pc = exit_pc
+						fused_rep = true
+					end
+				end
+			end
+		end
+
+		if fused_rep then
+			// done
+		elseif op == ROP_MATCH then
+			if in_la then
+				if la_mat_cnt < 8 then
+					la_mat_stubs[la_mat_cnt as u64] = _rj_jmp_stub(&jb)
+					la_mat_cnt += 1
+				else
+					jb.oom = 1
+				end
+			else
+				_rj_jmp_match(&jb)
+			end
+		elseif op == ROP_FAIL then
+			_rj_jmp_fail(&jb)
+		elseif op == ROP_EOF then
+			_rj_b3(&jb, 0x48, 0x39, 0xF3) // cmp rbx, rsi
+			_rj_jcc_fail(&jb, 5)           // jne
+		elseif op == ROP_BOL then
+			_rj_b3(&jb, 0x48, 0x85, 0xDB) // test rbx, rbx
+			_rj_jcc_fail(&jb, 5)           // jnz
+		elseif op == ROP_EOL then
+			_rj_b3(&jb, 0x48, 0x39, 0xF3)
+			_rj_jcc_fail(&jb, 5)
+		elseif op == ROP_BOL_M then
+			_rj_b3(&jb, 0x48, 0x85, 0xDB)
+			local p_ok = _rj_jcc_stub(&jb, 4) // jz
+			_rj_b4(&jb, 0x0F, 0xB6, 0x44, 0x1F); _rj_b1(&jb, 0xFF) // movzx eax, [rdi+rbx-1]
+			_rj_b2(&jb, 0x3C, 10); local p_ok2 = _rj_jcc_stub(&jb, 4)
+			_rj_b2(&jb, 0x3C, 13); _rj_jcc_fail(&jb, 5)
+			_rj_patch_here(&jb, p_ok); _rj_patch_here(&jb, p_ok2)
+		elseif op == ROP_EOL_M then
+			_rj_b3(&jb, 0x48, 0x39, 0xF3)
+			local p_ok = _rj_jcc_stub(&jb, 4) // je
+			_rj_b4(&jb, 0x0F, 0xB6, 0x04, 0x1F)
+			_rj_b2(&jb, 0x3C, 10); local p_ok2 = _rj_jcc_stub(&jb, 4)
+			_rj_b2(&jb, 0x3C, 13); _rj_jcc_fail(&jb, 5)
+			_rj_patch_here(&jb, p_ok); _rj_patch_here(&jb, p_ok2)
+		elseif op == ROP_WORD_BOUND or op == ROP_NWORD_BOUND then
+			// r8d = prev_is_word, edx = cur_is_word; \b iff r8d != edx, \B iff r8d == edx
+			_rj_b3(&jb, 0x45, 0x31, 0xC0) // xor r8d, r8d
+			_rj_b3(&jb, 0x48, 0x85, 0xDB) // test rbx, rbx
+			local p_np = _rj_jcc_stub(&jb, 4)
+			_rj_b4(&jb, 0x0F, 0xB6, 0x44, 0x1F); _rj_b1(&jb, 0xFF)
+			_rj_emit_is_word_edx(&jb)
+			_rj_b3(&jb, 0x41, 0x89, 0xD0) // mov r8d, edx
+			_rj_patch_here(&jb, p_np)
+			_rj_b2(&jb, 0x31, 0xD2) // xor edx, edx
+			_rj_b3(&jb, 0x48, 0x39, 0xF3) // cmp rbx, rsi
+			local p_nc = _rj_jcc_stub(&jb, 3) // jae
+			_rj_b4(&jb, 0x0F, 0xB6, 0x04, 0x1F)
+			_rj_emit_is_word_edx(&jb)
+			_rj_patch_here(&jb, p_nc)
+			_rj_b3(&jb, 0x41, 0x39, 0xD0) // cmp r8d, edx
+			if op == ROP_WORD_BOUND then _rj_jcc_fail(&jb, 4) else _rj_jcc_fail(&jb, 5) end
+		elseif _rj_is_single_atom(code, pc, re) then
+			_rj_b3(&jb, 0x48, 0x39, 0xF3) // cmp rbx, rsi
+			_rj_jcc_fail(&jb, 3)           // jae .fail
+			if op == ROP_CHAR then
+				local want = ((code as u64 + pc as u64 + 1) as *const u16)[0]
+				_rj_b4(&jb, 0x80, 0x3C, 0x1F, want as u8) // cmp byte [rdi+rbx], want
+				_rj_jcc_fail(&jb, 5)
+			elseif op ~= ROP_ANY_ALL then
+				_rj_b4(&jb, 0x0F, 0xB6, 0x04, 0x1F)
+				local am1, am2 = _rj_emit_atom_check(&jb, code, pc, re)
+				if am1 ~= 0 then _rj_add_u32(jb.vm, &jb.fail_stubs, &jb.fail_len, &jb.fail_cap, am1, &jb.oom) end
+				if am2 ~= 0 then _rj_add_u32(jb.vm, &jb.fail_stubs, &jb.fail_len, &jb.fail_cap, am2, &jb.oom) end
+			end
+			_rj_b3(&jb, 0x48, 0xFF, 0xC3) // inc rbx
+		elseif op == ROP_CHAR or op == ROP_CHAR_CI then
+			// Non-Latin-1 code unit (>= 256) never matches any Latin-1 byte!
+			_rj_jmp_fail(&jb)
+		elseif op == ROP_BACKREF then
+			// Exact Latin-1 backreference \N: if caps[g*2] < 0 or caps[g*2+1] < caps[g*2] -> empty match (succeed)!
+			local gi = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			local s0 = (gi * 2) as i32
+			_rj_b2(&jb, 0x41, 0x8B); _rj_modrm_r12(&jb, 0, s0 * 4)       // mov eax, [r12 + s0*4] (start)
+			_rj_b2(&jb, 0x41, 0x8B); _rj_modrm_r12(&jb, 1, (s0 + 1) * 4) // mov ecx, [r12 + (s0+1)*4] (end)
+			_rj_b2(&jb, 0x85, 0xC0)                                      // test eax, eax
+			local p_br_ok1 = _rj_jcc_stub(&jb, 8)                        // js .ok (unmatched group == empty)
+			_rj_b2(&jb, 0x29, 0xC1)                                      // sub ecx, eax (len)
+			local p_br_ok2 = _rj_jcc_stub(&jb, 14)                       // jle .ok (empty capture)
+			// Check rbx + rcx <= rsi
+			_rj_b3(&jb, 0x48, 0x8D, 0x14); _rj_b1(&jb, 0x0B)             // lea rdx, [rbx + rcx]
+			_rj_b3(&jb, 0x48, 0x39, 0xF2)                                // cmp rdx, rsi
+			_rj_jcc_fail(&jb, 7)                                         // ja .fail
+			// Byte compare loop: r8 = &data[eax], r9 = &data[rbx], rcx = remaining
+			_rj_b4(&jb, 0x4C, 0x8D, 0x04, 0x07)                          // lea r8, [rdi + rax]
+			_rj_b4(&jb, 0x4C, 0x8D, 0x0C, 0x1F)                          // lea r9, [rdi + rbx]
+			local br_lp = jb.len
+			_rj_b3(&jb, 0x41, 0x8A, 0x00)                                // mov al, [r8]
+			_rj_b3(&jb, 0x41, 0x3A, 0x01)                                // cmp al, [r9]
+			_rj_jcc_fail(&jb, 5)                                         // jne .fail
+			_rj_b3(&jb, 0x49, 0xFF, 0xC0)                                // inc r8
+			_rj_b3(&jb, 0x49, 0xFF, 0xC1)                                // inc r9
+			_rj_b2(&jb, 0xFF, 0xC9)                                      // dec ecx
+			_rj_patch_to(&jb, _rj_jcc_stub(&jb, 5), br_lp)               // jne br_lp
+			_rj_b3(&jb, 0x48, 0x89, 0xD3)                                // mov rbx, rdx
+			_rj_patch_here(&jb, p_br_ok1)
+			_rj_patch_here(&jb, p_br_ok2)
+		elseif op == ROP_SAVE_START or op == ROP_SAVE_END then
+			local gi = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			local slot = gi * 2
+			if op == ROP_SAVE_END then slot += 1 end
+			// mov r9d, [r12 + slot*4]; undo push; mov [r12 + slot*4], ebx
+			_rj_b2(&jb, 0x45, 0x8B); _rj_modrm_r12(&jb, 1, (slot as i32) * 4)
+			_rj_emit_undo_push(&jb, slot, false)
+			_rj_b2(&jb, 0x41, 0x89); _rj_modrm_r12(&jb, 3, (slot as i32) * 4)
+		elseif op == ROP_CLEAR_CAPS then
+			local fg = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			local eg = ((code as u64 + pc as u64 + 5) as *const u32)[0]
+			for g in (fg as u64) ..< (eg as u64) do
+				local s0 = (g as u32) * 2
+				local s1 = s0 + 1
+				_rj_b2(&jb, 0x45, 0x8B); _rj_modrm_r12(&jb, 1, (s0 as i32) * 4)
+				_rj_b4(&jb, 0x41, 0x83, 0xF9, 0xFF) // cmp r9d, -1
+				local p0 = _rj_jcc_stub(&jb, 4)
+				_rj_emit_undo_push(&jb, s0, false)
+				_rj_b2(&jb, 0x41, 0xC7); _rj_modrm_r12(&jb, 0, (s0 as i32) * 4); _rj_u32(&jb, 0xFFFFFFFF)
+				_rj_patch_here(&jb, p0)
+				_rj_b2(&jb, 0x45, 0x8B); _rj_modrm_r12(&jb, 1, (s1 as i32) * 4)
+				_rj_b4(&jb, 0x41, 0x83, 0xF9, 0xFF)
+				local p1 = _rj_jcc_stub(&jb, 4)
+				_rj_emit_undo_push(&jb, s1, false)
+				_rj_b2(&jb, 0x41, 0xC7); _rj_modrm_r12(&jb, 0, (s1 as i32) * 4); _rj_u32(&jb, 0xFFFFFFFF)
+				_rj_patch_here(&jb, p1)
+			end
+		elseif op == ROP_JMP then
+			local rel = ((code as u64 + pc as u64 + 1) as *const u32)[0] as i32
+			local tgt = ((pc + 5) as i32 + rel) as u32
+			_rj_add_fix(&jb, _rj_jmp_stub(&jb), tgt)
+		elseif op == ROP_SPLIT_FIRST or op == ROP_SPLIT_ALT then
+			local rel = ((code as u64 + pc as u64 + 1) as *const u32)[0] as i32
+			local alt_pc = ((pc + 5) as i32 + rel) as u32
+			local rip_off = _rj_emit_bt_push(&jb, false)
+			if op == ROP_SPLIT_FIRST then
+				_rj_add_fix(&jb, rip_off, alt_pc)
+			else
+				_rj_add_fix(&jb, rip_off, next_pc)
+				_rj_add_fix(&jb, _rj_jmp_stub(&jb), alt_pc)
+			end
+		elseif op == ROP_BEGIN_LOOP then
+			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			local i0 = lid * 2
+			_rj_b2(&jb, 0x44, 0x8B); _rj_modrm_rsp(&jb, 1, (i0 as i32) * 4) // mov r9d, [rsp+i0*4]
+			_rj_emit_undo_push(&jb, i0 | 0x80000000, in_la)
+			_rj_b1(&jb, 0x89); _rj_modrm_rsp(&jb, 3, (i0 as i32) * 4) // mov [rsp+i0*4], ebx
+		elseif op == ROP_CHECK_EMPTY then
+			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			local i0 = lid * 2
+			_rj_b1(&jb, 0x3B); _rj_modrm_rsp(&jb, 3, (i0 as i32) * 4) // cmp ebx, [rsp+i0*4]
+			_rj_jcc_fail(&jb, 4) // je .fail
+		elseif op == ROP_REP_INIT then
+			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			local i0 = lid * 2
+			local i1 = i0 + 1
+			_rj_b2(&jb, 0x44, 0x8B); _rj_modrm_rsp(&jb, 1, (i0 as i32) * 4)
+			_rj_emit_undo_push(&jb, i0 | 0x80000000, in_la)
+			_rj_b2(&jb, 0x44, 0x8B); _rj_modrm_rsp(&jb, 1, (i1 as i32) * 4)
+			_rj_emit_undo_push(&jb, i1 | 0x80000000, in_la)
+			_rj_b1(&jb, 0xC7); _rj_modrm_rsp(&jb, 0, (i0 as i32) * 4); _rj_u32(&jb, 0xFFFFFFFF)
+			_rj_b1(&jb, 0xC7); _rj_modrm_rsp(&jb, 0, (i1 as i32) * 4); _rj_u32(&jb, 0)
+		elseif op == ROP_REP_STEP then
+			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			local qmin = ((code as u64 + pc as u64 + 5) as *const u32)[0]
+			local qmax = ((code as u64 + pc as u64 + 9) as *const u32)[0]
+			local rflags = code[(pc + 13) as u64]
+			local exit_rel = ((code as u64 + pc as u64 + 14) as *const u32)[0] as i32
+			local body_pc = pc + 18
+			local exit_pc = ((body_pc as i32) + exit_rel) as u32
+			local i0 = lid * 2
+			local i1 = i0 + 1
+			// eax = cnt = [rsp + i1*4]
+			_rj_b1(&jb, 0x8B); _rj_modrm_rsp(&jb, 0, (i1 as i32) * 4)
+			// If qmin > 0: check cnt < qmin -> mandatory body iteration
+			local p_opt: u32 = 0
+			if qmin > 0 then
+				_rj_b1(&jb, 0x3D); _rj_u32(&jb, qmin) // cmp eax, qmin
+				p_opt = _rj_jcc_stub(&jb, 3) // jae .opt
+				_rj_b2(&jb, 0x44, 0x8B); _rj_modrm_rsp(&jb, 1, (i0 as i32) * 4)
+				_rj_emit_undo_push(&jb, i0 | 0x80000000, in_la)
+				_rj_b3(&jb, 0x41, 0x89, 0xC1) // mov r9d, eax
+				_rj_emit_undo_push(&jb, i1 | 0x80000000, in_la)
+				_rj_b1(&jb, 0x89); _rj_modrm_rsp(&jb, 3, (i0 as i32) * 4) // start = ebx
+				_rj_b2(&jb, 0xFF, 0xC0) // inc eax
+				_rj_b1(&jb, 0x89); _rj_modrm_rsp(&jb, 0, (i1 as i32) * 4) // cnt = eax
+				local p_mbody = _rj_jmp_stub(&jb)
+				_rj_patch_here(&jb, p_opt)
+				if (rflags & 2) == 0 then
+					_rj_b1(&jb, 0x3D); _rj_u32(&jb, qmax)
+					_rj_add_fix(&jb, _rj_jcc_stub(&jb, 3), exit_pc) // jae exit_pc
+				end
+				if (rflags & 1) ~= 0 then
+					// Lazy: push body_pc (which will set loop_arr on resume), jump to exit_pc!
+					local rip_off = _rj_emit_bt_push(&jb, false)
+					_rj_add_fix(&jb, _rj_jmp_stub(&jb), exit_pc)
+					_rj_patch_here(&jb, rip_off)
+					// Resumed into body_pc: update loop_arr[i0]=ebx, loop_arr[i1]=cnt+1!
+					_rj_b2(&jb, 0x44, 0x8B); _rj_modrm_rsp(&jb, 1, (i0 as i32) * 4)
+					_rj_emit_undo_push(&jb, i0 | 0x80000000, in_la)
+					_rj_b2(&jb, 0x44, 0x8B); _rj_modrm_rsp(&jb, 1, (i1 as i32) * 4)
+					_rj_emit_undo_push(&jb, i1 | 0x80000000, in_la)
+					_rj_b1(&jb, 0x89); _rj_modrm_rsp(&jb, 3, (i0 as i32) * 4)
+					_rj_b3(&jb, 0x41, 0xFF, 0xC1) // inc r9d
+					_rj_b2(&jb, 0x44, 0x89); _rj_modrm_rsp(&jb, 1, (i1 as i32) * 4)
+				else
+					// Greedy: push exit_pc (with current loop_arr), then update loop_arr & enter body_pc!
+					local rip_off = _rj_emit_bt_push(&jb, false)
+					_rj_add_fix(&jb, rip_off, exit_pc)
+					_rj_b1(&jb, 0x8B); _rj_modrm_rsp(&jb, 0, (i1 as i32) * 4) // reload cnt into eax!
+					_rj_b2(&jb, 0x44, 0x8B); _rj_modrm_rsp(&jb, 1, (i0 as i32) * 4)
+					_rj_emit_undo_push(&jb, i0 | 0x80000000, true) // bt just pushed so r13>rbp is guaranteed!
+					_rj_b3(&jb, 0x41, 0x89, 0xC1)
+					_rj_emit_undo_push(&jb, i1 | 0x80000000, true)
+					_rj_b1(&jb, 0x89); _rj_modrm_rsp(&jb, 3, (i0 as i32) * 4)
+					_rj_b2(&jb, 0xFF, 0xC0)
+					_rj_b1(&jb, 0x89); _rj_modrm_rsp(&jb, 0, (i1 as i32) * 4)
+				end
+				_rj_patch_here(&jb, p_mbody)
+			else
+				if (rflags & 2) == 0 then
+					_rj_b1(&jb, 0x3D); _rj_u32(&jb, qmax)
+					_rj_add_fix(&jb, _rj_jcc_stub(&jb, 3), exit_pc)
+				end
+				if (rflags & 1) ~= 0 then
+					local rip_off = _rj_emit_bt_push(&jb, false)
+					_rj_add_fix(&jb, _rj_jmp_stub(&jb), exit_pc)
+					_rj_patch_here(&jb, rip_off)
+					_rj_b2(&jb, 0x44, 0x8B); _rj_modrm_rsp(&jb, 1, (i0 as i32) * 4)
+					_rj_emit_undo_push(&jb, i0 | 0x80000000, in_la)
+					_rj_b2(&jb, 0x44, 0x8B); _rj_modrm_rsp(&jb, 1, (i1 as i32) * 4)
+					_rj_emit_undo_push(&jb, i1 | 0x80000000, in_la)
+					_rj_b1(&jb, 0x89); _rj_modrm_rsp(&jb, 3, (i0 as i32) * 4)
+					_rj_b3(&jb, 0x41, 0xFF, 0xC1)
+					_rj_b2(&jb, 0x44, 0x89); _rj_modrm_rsp(&jb, 1, (i1 as i32) * 4)
+				else
+					local rip_off = _rj_emit_bt_push(&jb, false)
+					_rj_add_fix(&jb, rip_off, exit_pc)
+					_rj_b1(&jb, 0x8B); _rj_modrm_rsp(&jb, 0, (i1 as i32) * 4) // reload cnt into eax!
+					_rj_b2(&jb, 0x44, 0x8B); _rj_modrm_rsp(&jb, 1, (i0 as i32) * 4)
+					_rj_emit_undo_push(&jb, i0 | 0x80000000, true)
+					_rj_b3(&jb, 0x41, 0x89, 0xC1)
+					_rj_emit_undo_push(&jb, i1 | 0x80000000, true)
+					_rj_b1(&jb, 0x89); _rj_modrm_rsp(&jb, 3, (i0 as i32) * 4)
+					_rj_b2(&jb, 0xFF, 0xC0)
+					_rj_b1(&jb, 0x89); _rj_modrm_rsp(&jb, 0, (i1 as i32) * 4)
+				end
+			end
+		elseif op == ROP_REP_END then
+			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			local qmin = ((code as u64 + pc as u64 + 5) as *const u32)[0]
+			local step_rel = ((code as u64 + pc as u64 + 9) as *const u32)[0] as i32
+			local step_pc = ((pc + 13) as i32 + step_rel) as u32
+			local i0 = lid * 2
+			local i1 = i0 + 1
+			// if cnt > qmin and start == ebx -> fail!
+			_rj_b1(&jb, 0x8B); _rj_modrm_rsp(&jb, 0, (i1 as i32) * 4)
+			_rj_b1(&jb, 0x3D); _rj_u32(&jb, qmin)
+			local p_ok = _rj_jcc_stub(&jb, 6) // jbe
+			_rj_b1(&jb, 0x3B); _rj_modrm_rsp(&jb, 3, (i0 as i32) * 4)
+			_rj_jcc_fail(&jb, 4) // je .fail
+			_rj_patch_here(&jb, p_ok)
+			_rj_add_fix(&jb, _rj_jmp_stub(&jb), step_pc)
+		elseif op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD then
+			local sub_len = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			la_end = pc + 5 + sub_len
+			la_is_pos = (op == ROP_LOOKAHEAD)
+			la_mat_cnt = 0
+			// Save spos, rbp, r14; set rbp = r13, [rsp+RJ_OFF_LA_FAIL] = .la_exhausted
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 3, RJ_OFF_LA_SPOS)
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 5, RJ_OFF_LA_BP)
+			_rj_b2(&jb, 0x4C, 0x89); _rj_modrm_rsp(&jb, 6, RJ_OFF_LA_UNDO)
+			_rj_b3(&jb, 0x4C, 0x89, 0xED)
+			la_fail_rip_patch = _rj_lea_rax_rip(&jb)
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, RJ_OFF_LA_FAIL)
+		end
+		pc = next_pc
+	end
+	pc_map[clen as u64] = jb.len
+
+	// ---- Shared Epilogues: .fail / .ret_match / .ret_nomatch / .ret_bail ----
+	local fail_off = jb.len
+	_rj_b3(&jb, 0x49, 0x39, 0xED)       // cmp r13, rbp
+	local p_fempty = _rj_jcc_stub(&jb, 4) // je .fail_empty
+	_rj_b4(&jb, 0x49, 0x83, 0xED, 32)   // sub r13, 32
+	_rj_b4(&jb, 0x49, 0x8B, 0x45, 0)    // mov rax, [r13+0]
+	_rj_b4(&jb, 0x49, 0x8B, 0x5D, 8)    // mov rbx, [r13+8]
+	_rj_b4(&jb, 0x49, 0x8B, 0x4D, 16)   // mov rcx, [r13+16]
+	_rj_b4(&jb, 0x49, 0x8B, 0x55, 24)   // mov rdx, [r13+24]
+	local uw_lp = jb.len
+	_rj_b3(&jb, 0x49, 0x39, 0xCE)       // cmp r14, rcx
+	local p_uw_done = _rj_jcc_stub(&jb, 6) // jbe
+	_rj_b4(&jb, 0x49, 0x83, 0xEE, 8)    // sub r14, 8
+	_rj_b3(&jb, 0x45, 0x8B, 0x06)       // mov r8d, [r14]
+	_rj_b4(&jb, 0x45, 0x8B, 0x4E, 4)    // mov r9d, [r14+4]
+	_rj_b3(&jb, 0x45, 0x85, 0xC0)       // test r8d, r8d
+	local p_uw_lp = _rj_jcc_stub(&jb, 8) // js .unwind_lp
+	_rj_b4(&jb, 0x47, 0x89, 0x0C, 0x84) // mov [r12+r8*4], r9d
+	_rj_patch_to(&jb, _rj_jmp_stub(&jb), uw_lp)
+	_rj_patch_here(&jb, p_uw_lp)
+	_rj_b3(&jb, 0x41, 0x81, 0xE0); _rj_u32(&jb, 0x7FFFFFFF)
+	_rj_b4(&jb, 0x46, 0x89, 0x0C, 0x84) // mov [rsp+r8*4], r9d
+	_rj_patch_to(&jb, _rj_jmp_stub(&jb), uw_lp)
+	_rj_patch_here(&jb, p_uw_done)
+	_rj_b2(&jb, 0xFF, 0xE0)             // jmp rax
+
+	_rj_patch_here(&jb, p_fempty)
+	_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 0, RJ_OFF_LA_FAIL)
+	_rj_b3(&jb, 0x48, 0x85, 0xC0)       // test rax, rax
+	local p_nomatch = _rj_jcc_stub(&jb, 4) // jz .ret_nomatch
+	_rj_b2(&jb, 0xFF, 0xE0)             // jmp rax
+
+	local match_off = jb.len
+	_rj_b1(&jb, 0xB8); _rj_u32(&jb, 1)  // mov eax, 1
+	local p_epi1 = _rj_jmp_stub(&jb)
+
+	_rj_patch_here(&jb, p_nomatch)
+	_rj_b2(&jb, 0x31, 0xC0)             // xor eax, eax
+	local p_epi2 = _rj_jmp_stub(&jb)
+
+	local bail_off = jb.len
+	_rj_b1(&jb, 0xB8); _rj_u32(&jb, 2)  // mov eax, 2
+
+	_rj_patch_here(&jb, p_epi1)
+	_rj_patch_here(&jb, p_epi2)
+	_rj_b3(&jb, 0x48, 0x81, 0xC4); _rj_u32(&jb, RJ_FRAME_BYTES) // add rsp, 568
+	_rj_b4(&jb, 0x41, 0x5F, 0x41, 0x5E) // pop r15; pop r14
+	_rj_b4(&jb, 0x41, 0x5D, 0x41, 0x5C) // pop r13; pop r12
+	_rj_b3(&jb, 0x5D, 0x5B, 0xC3)       // pop rbp; pop rbx; ret
+
+	// Patch all fixups, fails, matches, bails
+	for fi in 0 ..< (jb.fix_len as u64) do
+		local tpc = jb.fix_tgt[fi]
+		if tpc <= clen and pc_map[tpc as u64] ~= 0xFFFFFFFF then
+			_rj_patch_to(&jb, jb.fix_off[fi], pc_map[tpc as u64])
+		else
+			jb.oom = 1
+		end
+	end
+	for fi in 0 ..< (jb.fail_len as u64) do _rj_patch_to(&jb, jb.fail_stubs[fi], fail_off) end
+	for fi in 0 ..< (jb.mat_len as u64) do _rj_patch_to(&jb, jb.mat_stubs[fi], match_off) end
+	for fi in 0 ..< (jb.bail_len as u64) do _rj_patch_to(&jb, jb.bail_stubs[fi], bail_off) end
+
+	core.raw_free(vm, is_tgt)
+	core.raw_free(vm, pc_map as *u8)
+	core.raw_free(vm, jb.fix_off as *u8)
+	core.raw_free(vm, jb.fix_tgt as *u8)
+	core.raw_free(vm, jb.fail_stubs as *u8)
+	core.raw_free(vm, jb.bail_stubs as *u8)
+	core.raw_free(vm, jb.mat_stubs as *u8)
+
+	if jb.oom ~= 0 or jb.len == 0 then
+		core.raw_free(vm, jb.code)
+		re.jit_state = 2
+		return 0
+	end
+
+	local rx_u64, map_sz = rt.call3_ret2(pub_fn, jctx, jb.code as u64, jb.len as u64)
+	core.raw_free(vm, jb.code)
+	if rx_u64 == 0 or map_sz == 0 then
+		re.jit_state = 2
+		return 0
+	end
+	re.jit_base = rx_u64 as *u8
+	re.jit_map_sz = map_sz
+	re.jit_state = 1
+	if (vm.timer_st as u64) ~= 0 then
+		vm.timer_st.re_jit_cnt += 1
+	end
+	return 1
+end
+
+function _regex_run_jit_at(re: *JsRegExpData, in_data: *const u8, in_len: u32, pos: u32, out_caps: *i32): i32
+	local bt_buf: [256]u64   // 64 frames * 32B = 2048B
+	local undo_buf: [128]u64 // 128 entries * 8B = 1024B
+	local args: ReJitArgs
+	args.data = in_data
+	args.len = in_len as u64
+	args.start = pos as u64
+	args.caps = out_caps
+	args.bt_buf = &bt_buf[0]
+	args.bt_end = ((&bt_buf[0] as u64) + 2048) as *u64
+	args.undo_buf = &undo_buf[0]
+	args.undo_end = ((&undo_buf[0] as u64) + 1024) as *u64
+	return rt.call1(re.jit_base as u64, (&args) as u64) as i32
+end
+
 function _regex_exec_bt(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_caps: *i32): i32
 	local ncaps = (re.num_groups + 1) * 2
 	local sticky = (re.flags & RE_FLAG_Y) ~= 0
@@ -4810,6 +5879,26 @@ function _regex_exec_bt(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStr
 	end
 
 	local has_fuel = vm.fuel_limit ~= 0
+	// Lazy compile Native x86_64 Backtracking RegExp JIT on hot Latin-1 patterns!
+	local use_jit = false
+	if is_latin1 and (not is_u) and (not has_fuel) then
+		if re.jit_state == 1 and (re.jit_base as u64) ~= 0 then
+			use_jit = true
+		elseif re.jit_state == 0 and (vm.jit as u64) ~= 0 then
+			re.run_count += 1
+			if re.run_count >= 8 then
+				local jt = vm.jit as *u64
+				local re_cfn = jt[30] // JitState.re_compile_fn (+240)
+				if re_cfn ~= 0 then
+					if rt.call2(re_cfn, vm as u64, re as u64) ~= 0 then
+						use_jit = true
+					end
+				else
+					re.jit_state = 2
+				end
+			end
+		end
+	end
 	local pf_cc_lo: u64 = 0
 	local pf_cc_hi: u64 = 0
 	if is_latin1 and not sticky and pf_mode == PF_CCLASS then
@@ -4877,7 +5966,21 @@ function _regex_exec_bt(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStr
 		for i in 0 ..< (ncaps as u64) do
 			out_caps[i] = -1
 		end
-		local st = _exec_at(vm, re, input, 0, (pos as u64) | ((in_len as u64) << 32), out_caps)
+		local st: i32 = RE_NO_MATCH
+		if use_jit then
+			local jrc = _regex_run_jit_at(re, in_data as *const u8, in_len, pos, out_caps)
+			if jrc == 1 then
+				st = RE_MATCH
+			elseif jrc == 0 then
+				st = RE_NO_MATCH
+			else
+				// Backtrack/undo stack full -> lossless fallback to Hydro VM!
+				for i in 0 ..< (ncaps as u64) do out_caps[i] = -1 end
+				st = _exec_at(vm, re, input, 0, (pos as u64) | ((in_len as u64) << 32), out_caps)
+			end
+		else
+			st = _exec_at(vm, re, input, 0, (pos as u64) | ((in_len as u64) << 32), out_caps)
+		end
 		if st == RE_MATCH then
 			return RE_MATCH
 		elseif st == RE_ABORT then
