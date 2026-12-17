@@ -39378,14 +39378,17 @@ _compile_program:
             invoke par.ast_free
         // @loc comp.hydro:6564
             a0 := r_s0
+            invoke core.core_refresh_gc_threshold
+        // @loc comp.hydro:6565
+            a0 := r_s0
             a1 = mem64[stack + frame.l8]
             invoke core.gc_root_restore
-        // @loc comp.hydro:6565
+        // @loc comp.hydro:6566
             t0 = mem64[stack + frame.l26]
             if t0 ~= 0 then
                 goto .L1228
             end
-        // @loc comp.hydro:6566
+        // @loc comp.hydro:6567
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -39393,7 +39396,7 @@ _compile_program:
             r0 = mem64[stack + frame.e0]
             goto .L1207
             .L1228:
-        // @loc comp.hydro:6568
+        // @loc comp.hydro:6569
             t0 = mem64[stack + frame.l14]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -39404,14 +39407,14 @@ _compile_program:
         ret
     end
 
-// @hydro-local compile_source vm *core.VmState comp.hydro 6571 1 0 0 8 7
-// @hydro-local compile_source src const*u8 comp.hydro 6571 1 1 0 8 7
-// @hydro-local compile_source len u64 comp.hydro 6571 1 2 0 8 7
-// @hydro-local compile_source strict_and_flags u32 comp.hydro 6571 1 3 0 4 7
-// @hydro-local compile_source is_module u32 comp.hydro 6571 1 4 0 4 7
-// @hydro-local compile_source p *core.JsProto comp.hydro 6572 0 0 0 8 2
-// @hydro-local compile_source ok bool comp.hydro 6572 0 0 8 1 2
-// @loc comp.hydro:6571
+// @hydro-local compile_source vm *core.VmState comp.hydro 6572 1 0 0 8 7
+// @hydro-local compile_source src const*u8 comp.hydro 6572 1 1 0 8 7
+// @hydro-local compile_source len u64 comp.hydro 6572 1 2 0 8 7
+// @hydro-local compile_source strict_and_flags u32 comp.hydro 6572 1 3 0 4 7
+// @hydro-local compile_source is_module u32 comp.hydro 6572 1 4 0 4 7
+// @hydro-local compile_source p *core.JsProto comp.hydro 6573 0 0 0 8 2
+// @hydro-local compile_source ok bool comp.hydro 6573 0 0 8 1 2
+// @loc comp.hydro:6572
 align 4
 compile_source:
     do
@@ -39434,7 +39437,7 @@ compile_source:
             r_s2 := a2
             r_s3 := a3
             r_s3:32 := r_s3:32
-        // @loc comp.hydro:6572
+        // @loc comp.hydro:6573
             a0 := r_s0
             a1 := r_s1
             a2 := r_s2
@@ -39458,7 +39461,7 @@ compile_source:
             invoke _compile_program
             mem64[stack + frame.l5] = r0
             mem64[stack + frame.l6] = r1
-        // @loc comp.hydro:6573
+        // @loc comp.hydro:6574
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
@@ -39469,13 +39472,13 @@ compile_source:
         ret
     end
 
-// @hydro-local compile_module vm *core.VmState comp.hydro 6576 1 0 0 8 7
-// @hydro-local compile_module src const*u8 comp.hydro 6576 1 1 0 8 7
-// @hydro-local compile_module len u64 comp.hydro 6576 1 2 0 8 7
-// @hydro-local compile_module md *core.JsModuleData comp.hydro 6576 1 3 0 8 7
-// @hydro-local compile_module p *core.JsProto comp.hydro 6577 1 4 0 8 6
-// @hydro-local compile_module ok bool comp.hydro 6577 0 0 0 1 2
-// @loc comp.hydro:6576
+// @hydro-local compile_module vm *core.VmState comp.hydro 6577 1 0 0 8 7
+// @hydro-local compile_module src const*u8 comp.hydro 6577 1 1 0 8 7
+// @hydro-local compile_module len u64 comp.hydro 6577 1 2 0 8 7
+// @hydro-local compile_module md *core.JsModuleData comp.hydro 6577 1 3 0 8 7
+// @hydro-local compile_module p *core.JsProto comp.hydro 6578 1 4 0 8 6
+// @hydro-local compile_module ok bool comp.hydro 6578 0 0 0 1 2
+// @loc comp.hydro:6577
 align 4
 compile_module:
     do
@@ -39488,7 +39491,7 @@ compile_module:
             r_s1 := a1
             r_s2 := a2
             r_s3 := a3
-        // @loc comp.hydro:6577
+        // @loc comp.hydro:6578
             a0 := r_s0
             a1 := r_s1
             a2 := r_s2
@@ -39512,7 +39515,7 @@ compile_module:
             invoke _compile_program
             r_s4 := r0
             mem64[stack + frame.l5] = r1
-        // @loc comp.hydro:6578
+        // @loc comp.hydro:6579
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l5]
@@ -39617,13 +39620,13 @@ _hstr_33156:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
-// @hydro-input kind=hydro path=comp.hydro ver=1.0.0 blake3=4cd5aa28ebfd569de78266d5183632182a4bb77979ed74ef9388f7edfa5f8a7b
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=2e55e2f217f0aa0ab2609dcdaea7ed3a921b2914d3ba2f8556cc05d6cf8bfc01
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=cc091f42dae5b452106ffba05571a1857976caab70ad9a57108bd15ba16175fd
-// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=b22a4bd0093afa53e470ace7641c924d98f04d6e046afbdcd7b8dd4264985131
-// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=ee2a439bd0dec35168108ef17bbef5db987c5e50bc3955975f45a473180bc74a
+// @hydro-input kind=hydro path=comp.hydro ver=1.0.0 blake3=8f4be7babe518734b3063edc235821158b0969f8b005eadda78a685d29f995cd
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=ec9ea7a6075abdc9806f587cfa44acbf3257bf394e9cdf9525898dbc4fec1697
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=ef23825dbaaed5fbef3d49acc43a24dcc28686cd5b6ecd12e32698091c07ff8d
+// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=75c1258a759db9f78ba0101d3ffd7e0af7dba15c9d380b32505aea08fe0b89cf
+// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=8995b3cd1f2c75ebefdc6d58a9f96611f776e13c242b6ec1449808fe0a172b63
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=5adf20889049ed6e0ae148bf07e8f1058a723aef63f66882ad348d3e26c756b2
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=8229c12f2590a6723ff47af3eff284286b7ea083c677a2cecdaf9c6a2d5cf707
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
