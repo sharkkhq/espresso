@@ -757,20 +757,99 @@ end
 
 function _ucomisd(b: *JitBuf, a: u8, c: u8)
 	_b1(b, 0x66)
+	_rex(b, 0, a, 0, c)
 	_b2(b, 0x0F, 0x2E)
 	_modrm_rr(b, a, c)
 end
 
 function _xorpd(b: *JitBuf, dst: u8, src: u8)
 	_b1(b, 0x66)
+	_rex(b, 0, dst, 0, src)
 	_b2(b, 0x0F, 0x57)
+	_modrm_rr(b, dst, src)
+end
+
+function _andpd(b: *JitBuf, dst: u8, src: u8)
+	_b1(b, 0x66)
+	_rex(b, 0, dst, 0, src)
+	_b2(b, 0x0F, 0x54)
 	_modrm_rr(b, dst, src)
 end
 
 function _sqrtsd(b: *JitBuf, dst: u8, src: u8)
 	_b1(b, 0xF2)
+	_rex(b, 0, dst, 0, src)
 	_b2(b, 0x0F, 0x51)
 	_modrm_rr(b, dst, src)
+end
+
+function _movsd_rr(b: *JitBuf, dst: u8, src: u8)
+	if dst == src then return end
+	_b1(b, 0xF2)
+	_rex(b, 0, dst, 0, src)
+	_b2(b, 0x0F, 0x10)
+	_modrm_rr(b, dst, src)
+end
+
+function _movsd_rm(b: *JitBuf, xmm: u8, base: u8, disp: i32)
+	_b1(b, 0xF2)
+	_rex(b, 0, xmm, 0, base)
+	_b2(b, 0x0F, 0x10)
+	_modrm_mem(b, xmm, base, disp)
+end
+
+function _movsd_mr(b: *JitBuf, base: u8, disp: i32, xmm: u8)
+	_b1(b, 0xF2)
+	_rex(b, 0, xmm, 0, base)
+	_b2(b, 0x0F, 0x11)
+	_modrm_mem(b, xmm, base, disp)
+end
+
+function _movsd_rm_idx8(b: *JitBuf, xmm: u8, base: u8, idx: u8)
+	_b1(b, 0xF2)
+	_rex(b, 0, xmm, idx, base)
+	_b2(b, 0x0F, 0x10)
+	_modrm_sib(b, xmm, base, idx, 3, 0)
+end
+
+function _movsd_mr_idx8(b: *JitBuf, base: u8, idx: u8, xmm: u8)
+	_b1(b, 0xF2)
+	_rex(b, 0, xmm, idx, base)
+	_b2(b, 0x0F, 0x11)
+	_modrm_sib(b, xmm, base, idx, 3, 0)
+end
+
+function _movdqu_mr(b: *JitBuf, base: u8, disp: i32, xmm: u8)
+	_b1(b, 0xF3)
+	_rex(b, 0, xmm, 0, base)
+	_b2(b, 0x0F, 0x7F)
+	_modrm_mem(b, xmm, base, disp)
+end
+
+function _movdqu_rm(b: *JitBuf, xmm: u8, base: u8, disp: i32)
+	_b1(b, 0xF3)
+	_rex(b, 0, xmm, 0, base)
+	_b2(b, 0x0F, 0x6F)
+	_modrm_mem(b, xmm, base, disp)
+end
+
+function _sse_f64_rr(b: *JitBuf, op_byte: u8, dst: u8, src: u8)
+	_b1(b, 0xF2)
+	_rex(b, 0, dst, 0, src)
+	_b2(b, 0x0F, op_byte)
+	_modrm_rr(b, dst, src)
+end
+
+function _mov_rm32_idx4(b: *JitBuf, dst: u8, base: u8, idx: u8)
+	_rex(b, 0, dst, idx, base)
+	_b1(b, 0x8B)
+	_modrm_sib(b, dst, base, idx, 2, 0)
+end
+
+function _mov_mr32_idx4(b: *JitBuf, base: u8, idx: u8, src: u8)
+	_rex(b, 0, src, idx, base)
+	_b1(b, 0x89)
+	_modrm_sib(b, src, base, idx, 2, 0)
 end
 
 function _cmovcc64(b: *JitBuf, cc: u8, dst: u8, src: u8)
@@ -844,6 +923,12 @@ function _not_r32(b: *JitBuf, dst: u8)
 	_rex(b, 0, 0, 0, dst)
 	_b1(b, 0xF7)
 	_modrm_rr(b, 2, dst)
+end
+
+function _neg_r32(b: *JitBuf, dst: u8)
+	_rex(b, 0, 0, 0, dst)
+	_b1(b, 0xF7)
+	_modrm_rr(b, 3, dst)
 end
 
 function _cdq(b: *JitBuf)
@@ -6631,6 +6716,2437 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 end
 
 // ============================================================================
+// 8a. Tier-2 Unboxed Register Loop Compiler (Pure Numeric / TypedArray Loops)
+// ============================================================================
+
+const LT_UNUSED:     u8 = 0
+const LT_I32:        u8 = 1
+const LT_F64:        u8 = 2
+const LT_TA:         u8 = 3
+const LT_BOOL:       u8 = 4
+const LT_MATH_O:     u8 = 5
+const LT_MATH_SQRT:  u8 = 6
+const LT_MATH_ABS:   u8 = 7
+const LT_MATH_FLOOR: u8 = 8
+const LT_MATH_IMUL:  u8 = 9
+
+const T2_MAX_LOCALS: u32 = 32
+const T2_MAX_LOOPS:  u32 = 8
+const T2_MAX_TAS:    u32 = 12
+const T2_MAX_EVARS:  u32 = 16
+const T2_MAX_VSTK:   u32 = 16
+const T2_MAX_EXITS:  u32 = 32
+const T2_MAX_BAILS:  u32 = 128
+const T2_MAX_JUMPS:  u32 = 128
+
+// Native RSP spill frame inside Tier-2 loop (976 bytes, 16B aligned):
+//   [rsp +   0 .. 255]: 32 unboxed local slots (8B each)
+//   [rsp + 256 .. 447]: 12 hoisted TypedArrays (16B each: +0 data_ptr, +8 elem_len)
+//   [rsp + 448 .. 575]: 16 hoisted read-only env vars (8B each: unboxed i32/f64, or boxed TA val for bailout)
+//   [rsp + 576 .. 615]: 5 Math intrinsic values (Math, sqrt, abs, floor, imul)
+//   [rsp + 624 .. 751]: 16 virtual stack spill slots (8B each)
+//   [rsp + 752 .. 975]: 14 saved XMM regs xmm2..xmm15 (16B each, movdqu)
+const T2_LOC_OFF:     i32 = 0
+const T2_TA_OFF:      i32 = 256
+const T2_EV_OFF:      i32 = 448
+const T2_MATH_OFF:    i32 = 576
+const T2_VSTK_OFF:    i32 = 624
+const T2_XMM_OFF:     i32 = 752
+const T2_FRAME_BYTES: i32 = 976
+
+struct T2LoopInfo
+	start_pc:      u32
+	end_pc:        u32
+	read_mask:     u32
+	write_mask:    u32
+	entry_mask:    u32
+	out_read_mask: u32
+	ta_count:      u32
+	ev_count:      u32
+	math_mask:     u8
+	max_xmm_used:  u8
+	pin_ta0_r10:   u8
+	pad0:          u8
+	ltype:         [32]u8
+	ta_kind:       [32]u8
+	reg_of:        [32]i8
+	ta_slots:      [12]u8 // < 32: local slot; >= 32: env var index (val - 32)
+	ta_elem_kind:  [12]u8
+	use_cnt:       [32]u16
+	ev_kc:         [16]u32
+	ev_type:       [16]u8
+	ev_ta_idx:     [16]u8
+end
+
+struct T2VSlot
+	kind:     u8
+	reg:      u8
+	is_spill: u8
+	ta_idx:   u8
+end
+
+struct T2IntJmp
+	patch:  u32
+	tgt_pc: u32
+end
+
+struct T2ExitJmp
+	patch:  u32
+	tgt_pc: u32
+end
+
+struct T2BailSite
+	patch:    u32
+	bc_pc:    u32
+	vsp:      u8
+	pad0:     u8
+	pad1:     u16
+	v_kind:   [8]u8
+	v_reg:    [8]u8
+	v_spill:  [8]u8
+	v_ta:     [8]u8
+end
+
+function _t2_is_str4(val: u64, b0: u8, b1: u8, b2: u8, b3: u8): bool
+	if (val & core.TAG_MASK) ~= core.TAG_STRING then return false end
+	local s = (val & core.PTR_MASK) as *core.JsString
+	if (s.gc.flags & core.STR_FLAG_UTF16) ~= 0 or s.len ~= 4 then return false end
+	local d = s.data
+	return d[0] == b0 and d[1] == b1 and d[2] == b2 and d[3] == b3
+end
+
+function _t2_is_str3(val: u64, b0: u8, b1: u8, b2: u8): bool
+	if (val & core.TAG_MASK) ~= core.TAG_STRING then return false end
+	local s = (val & core.PTR_MASK) as *core.JsString
+	if (s.gc.flags & core.STR_FLAG_UTF16) ~= 0 or s.len ~= 3 then return false end
+	local d = s.data
+	return d[0] == b0 and d[1] == b1 and d[2] == b2
+end
+
+function _t2_is_str5(val: u64, b0: u8, b1: u8, b2: u8, b3: u8, b4: u8): bool
+	if (val & core.TAG_MASK) ~= core.TAG_STRING then return false end
+	local s = (val & core.PTR_MASK) as *core.JsString
+	if (s.gc.flags & core.STR_FLAG_UTF16) ~= 0 or s.len ~= 5 then return false end
+	local d = s.data
+	return d[0] == b0 and d[1] == b1 and d[2] == b2 and d[3] == b3 and d[4] == b4
+end
+
+function _t2_math_method_id(val: u64): u8
+	if _t2_is_str4(val, 115, 113, 114, 116) then return LT_MATH_SQRT end       // "sqrt"
+	if _t2_is_str3(val, 97, 98, 115) then return LT_MATH_ABS end               // "abs"
+	if _t2_is_str5(val, 102, 108, 111, 111, 114) then return LT_MATH_FLOOR end // "floor"
+	if _t2_is_str4(val, 105, 109, 117, 108) then return LT_MATH_IMUL end       // "imul"
+	return 0
+end
+
+function _t2_ta_ctor_kind(val: u64): u8
+	if (val & core.TAG_MASK) ~= core.TAG_STRING then return 0 end
+	local s = (val & core.PTR_MASK) as *core.JsString
+	if (s.gc.flags & core.STR_FLAG_UTF16) ~= 0 then return 0 end
+	local d = s.data
+	if s.len == 12 and d[0] == 70 and d[5] == 54 and d[6] == 52 and d[7] == 65 then return bbin.TA_F64 as u8 end // "Float64Array"
+	if s.len == 10 and d[0] == 85 and d[4] == 56 and d[5] == 65 then return bbin.TA_U8 as u8 end                // "Uint8Array"
+	if s.len == 17 and d[0] == 85 and d[4] == 56 and d[5] == 67 then return bbin.TA_U8C as u8 end               // "Uint8ClampedArray"
+	if s.len == 10 and d[0] == 73 and d[3] == 51 and d[4] == 50 and d[5] == 65 then return bbin.TA_I32 as u8 end // "Int32Array"
+	if s.len == 11 and d[0] == 85 and d[4] == 51 and d[5] == 50 and d[6] == 65 then return bbin.TA_U32 as u8 end // "Uint32Array"
+	return 0
+end
+
+function _t2_find_math_prop(o: *core.JsObject, which: u8): i32
+	if (o.props as u64) == 0 then return -1 end
+	for i in 0 ..< (o.prop_len as u64) do
+		local pe = &o.props[i]
+		if (pe.attrs & core.ATTR_DELETED) == 0 then
+			if which == 0 then
+				if _t2_is_str4(pe.key, 77, 97, 116, 104) then return i as i32 end // "Math"
+			else
+				if _t2_math_method_id(pe.key) == which then return i as i32 end
+			end
+		end
+	end
+	return -1
+end
+
+function _t2_check_math(vm: *core.VmState, math_mask: u32, out_vals: *u64): u32
+	// Zero-allocation intrinsic check (cannot trigger GC!)
+	if (vm.global_env as u64) ~= 0 and vm.global_env.slot_count ~= 0 and (vm.global_env.names as u64) ~= 0 then
+		for ei in 0 ..< (vm.global_env.slot_count as u64) do
+			local ns = vm.global_env.names[ei]
+			if (ns as u64) ~= 0 and _t2_is_str4(core.val_from_str(ns), 77, 97, 116, 104) then
+				return 0
+			end
+		end
+	end
+	local go = vm.global_obj
+	if (go as u64) == 0 or go.gc.aux == core.CLS_PROXY then return 0 end
+	local ms = _t2_find_math_prop(go, 0)
+	if ms < 0 then return 0 end
+	local mpe = &go.props[ms as u64]
+	if (mpe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 then return 0 end
+	if not core.val_is_obj(mpe.val) then return 0 end
+	local mo = core.val_as_obj(mpe.val)
+	if mo.gc.aux == core.CLS_PROXY then return 0 end
+	out_vals[0] = mpe.val
+	for bit in 0 ..< (4 as u64) do
+		if (math_mask & ((1 as u32) << (bit as u32))) ~= 0 then
+			local which: u8 = LT_MATH_SQRT + (bit as u8)
+			local want_id: u32 = NAT_MATH_SQRT_ID
+			if bit == 1 then want_id = NAT_MATH_ABS_ID
+			elseif bit == 2 then want_id = NAT_MATH_FLOOR_ID
+			elseif bit == 3 then want_id = NAT_MATH_IMUL_ID
+			end
+			local ps = _t2_find_math_prop(mo, which)
+			if ps < 0 then return 0 end
+			local ppe = &mo.props[ps as u64]
+			if (ppe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 then return 0 end
+			if not core.val_is_obj(ppe.val) then return 0 end
+			local fo = core.val_as_obj(ppe.val)
+			if fo.gc.aux ~= core.CLS_NATIVE_FN then return 0 end
+			local fd = fo.aux_ptr as *core.JsFuncData
+			if (fd as u64) == 0 or fd.native_id ~= want_id then return 0 end
+			out_vals[(1 as u64) + bit] = ppe.val
+		end
+	end
+	return 1
+end
+
+function _t2_resolve_env_var(vm: *core.VmState, fr: *core.JsCallFrame, name_v: u64): u64
+	if (name_v & core.TAG_MASK) ~= core.TAG_STRING then return core.VAL_HOLE end
+	local name_s = (name_v & core.PTR_MASK) as *core.JsString
+	local e = fr.env
+	while (e as u64) ~= 0 do
+		if (e.with_obj as u64) ~= 0 then return core.VAL_HOLE end
+		if e.slot_count > 0 and (e.names as u64) ~= 0 and (e.slots as u64) ~= 0 then
+			for i in 0 ..< (e.slot_count as u64) do
+				local ns = e.names[i]
+				if ns == name_s or ((ns as u64) ~= 0 and core.str_eq(ns, name_s)) then
+					local v = e.slots[i]
+					if v == core.VAL_UNINIT then return core.VAL_HOLE end
+					return v
+				end
+			end
+		end
+		e = e.parent
+	end
+	local go = vm.global_obj
+	if (go as u64) == 0 or go.gc.aux == core.CLS_PROXY then return core.VAL_HOLE end
+	local ps = obj.obj_find_own_prop(go, name_v)
+	if ps < 0 then return core.VAL_HOLE end
+	local pe = &go.props[ps as u64]
+	if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 then return core.VAL_HOLE end
+	return pe.val
+end
+
+function _t2_find_or_add_evar(info: *T2LoopInfo, kc: u32): i32
+	for i in 0 ..< (info.ev_count as u64) do
+		if info.ev_kc[i] == kc then return i as i32 end
+	end
+	if info.ev_count >= T2_MAX_EVARS then return -1 end
+	local idx = info.ev_count
+	info.ev_kc[idx as u64] = kc
+	info.ev_type[idx as u64] = LT_UNUSED
+	info.ev_ta_idx[idx as u64] = 0
+	info.ev_count += 1
+	return idx as i32
+end
+
+function _t2_infer_fn_hints(pr: *core.JsProto, ta_hints: *u8): (u32, bool)
+	local code = pr.code
+	local clen = pr.code_len
+	local pc: u32 = 0
+	local last_ta: u8 = 0
+	local dist: u32 = 99
+	local f64_hints: u32 = 0
+	local saw_f64_expr = false
+	local fn_has_float = false
+	while pc < clen do
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		if olen == 0 or pc + olen > clen then break end
+		if op == comp.OP_DIV then
+			fn_has_float = true
+			saw_f64_expr = true
+		elseif op == comp.OP_CONST then
+			local kc = _rd_u32(code, pc + 1)
+			if kc < pr.const_len and pr.consts[kc as u64] < core.TAG_BASE then
+				fn_has_float = true
+				saw_f64_expr = true
+			end
+		elseif op == comp.OP_CALL then
+			// Calls like Math.cos / Math.sin / Math.sqrt often produce f64
+			saw_f64_expr = true
+		elseif op == comp.OP_GET_VAR then
+			local kc = _rd_u32(code, pc + 1)
+			if kc < pr.const_len then
+				local tk = _t2_ta_ctor_kind(pr.consts[kc as u64])
+				if tk ~= 0 then last_ta = tk; dist = 0 end
+			end
+		elseif op == comp.OP_INIT_LOCAL or op == comp.OP_SET_LOCAL then
+			local slot = _rd_u32(code, pc + 1)
+			if slot < T2_MAX_LOCALS then
+				if last_ta ~= 0 and dist <= 24 then
+					ta_hints[slot as u64] = last_ta
+				elseif saw_f64_expr then
+					f64_hints |= (1 as u32) << slot
+				end
+			end
+			last_ta = 0
+			saw_f64_expr = false
+		elseif op == comp.OP_POP then
+			saw_f64_expr = false
+		end
+		if dist < 99 then dist += 1 end
+		pc += olen
+	end
+	return f64_hints, fn_has_float
+end
+
+function _t2_op_jump_target(code: *u8, pc: u32, op: u8): (bool, u32)
+	if op == comp.OP_JMP or op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE or op == comp.OP_JMP_NULLISH or op == comp.OP_JMP_NOT_NULLISH or op == comp.OP_JMP_FINALLY then
+		local rel = _rd_u32(code, pc + 1) as i32
+		return true, ((pc + 5) as i64 + (rel as i64)) as u32
+	elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+		local rel = _rd_u32(code, pc + 9) as i32
+		return true, ((pc + 13) as i64 + (rel as i64)) as u32
+	end
+	return false, 0
+end
+
+function _t2_is_allowed_op(op: u8): bool
+	if op <= 21 then return true end // GET_LOCAL_0..3, GET/SET/INC/DEC_LOCAL, I32, ADD, SUB, MUL, BITAND, LT, LE, GT, JMP, JMP_FALSE, JMP_TRUE, LT/LE_LOCAL_I32_JF, ADD_LOCAL_I32
+	if op == comp.OP_CALL or op == comp.OP_GET_ELEM or op == comp.OP_SET_ELEM or op == comp.OP_GET_PROP or op == comp.OP_GET_VAR then return true end
+	if op == comp.OP_POP or op == comp.OP_DUP or op == comp.OP_DUP2 or op == comp.OP_SWAP then return true end
+	if op == comp.OP_CONST or op == comp.OP_INIT_LOCAL or op == comp.OP_UNINIT_LOCAL then return true end
+	if op == comp.OP_DIV or op == comp.OP_MOD or op == comp.OP_NEG or op == comp.OP_NOT or op == comp.OP_BITNOT then return true end
+	if op >= comp.OP_BITOR and op <= comp.OP_USHR then return true end
+	if op == comp.OP_SEQ or op == comp.OP_SNE or op == comp.OP_GE then return true end
+	if op == comp.OP_CHECK_NOT_NULLISH or op == comp.OP_TO_PROP_KEY then return true end
+	return false
+end
+
+function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, ta_hints: *u8, span_pack: u64, info: *T2LoopInfo): bool
+	local start_pc = (span_pack & 0xFFFFFFFF) as u32
+	local end_pc = (span_pack >> 32) as u32
+	if pr.local_count == 0 or pr.local_count > T2_MAX_LOCALS then return false end
+	if start_pc >= end_pc or end_pc > pr.code_len then return false end
+	if (end_pc - start_pc) > 1536 then return false end
+	local f64_hints = info.read_mask // caller stashes f64_hints here
+	local fn_has_float = (info.pad0 ~= 0)
+	mem.zero(info as *u8, sizeof(T2LoopInfo))
+	info.start_pc = start_pc
+	info.end_pc = end_pc
+	for s in 0 ..< (T2_MAX_LOCALS as u64) do
+		info.reg_of[s] = -1
+	end
+
+	local code = pr.code
+	local clen = pr.code_len
+
+	// Pass 1: Single-entry check, outside reads, opcode whitelist, local usage counts
+	local pc: u32 = 0
+	local has_float_cue = fn_has_float
+	while pc < clen do
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		if olen == 0 or pc + olen > clen then return false end
+		local in_loop = (pc >= start_pc and pc < end_pc)
+		local has_jmp, tgt = _t2_op_jump_target(code, pc, op)
+		if not in_loop then
+			if has_jmp and tgt > start_pc and tgt < end_pc then
+				return false // jump from outside into middle of loop!
+			end
+			if op == comp.OP_GOSUB_FINALLY or op == comp.OP_SWITCH_I32 then
+				return false
+			end
+			// Track locals read outside the loop (for minimal normal-exit writebacks)
+			if op <= 3 then
+				info.out_read_mask |= (1 as u32) << (op as u32)
+			elseif op == comp.OP_GET_LOCAL or op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL or op == comp.OP_ADD_LOCAL_I32 or op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+				local s = _rd_u32(code, pc + 1)
+				if s < T2_MAX_LOCALS then info.out_read_mask |= (1 as u32) << s end
+			end
+		else
+			if not _t2_is_allowed_op(op) then return false end
+			if op <= 3 then
+				local s = op as u32
+				if s >= pr.local_count then return false end
+				info.read_mask |= (1 as u32) << s
+				if info.use_cnt[s as u64] < 65000 then info.use_cnt[s as u64] += 1 end
+			elseif op == comp.OP_GET_LOCAL then
+				local s = _rd_u32(code, pc + 1)
+				if s >= pr.local_count then return false end
+				info.read_mask |= (1 as u32) << s
+				if info.use_cnt[s as u64] < 65000 then info.use_cnt[s as u64] += 1 end
+			elseif op == comp.OP_SET_LOCAL or op == comp.OP_INIT_LOCAL then
+				local s = _rd_u32(code, pc + 1)
+				if s >= pr.local_count then return false end
+				info.write_mask |= (1 as u32) << s
+				if info.use_cnt[s as u64] < 65000 then info.use_cnt[s as u64] += 1 end
+			elseif op == comp.OP_UNINIT_LOCAL then
+				local s = _rd_u32(code, pc + 1)
+				if s >= pr.local_count then return false end
+			elseif op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL or op == comp.OP_ADD_LOCAL_I32 then
+				local s = _rd_u32(code, pc + 1)
+				if s >= pr.local_count then return false end
+				info.read_mask |= (1 as u32) << s
+				info.write_mask |= (1 as u32) << s
+				if info.use_cnt[s as u64] < 65000 then info.use_cnt[s as u64] += 2 end
+			elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+				local s = _rd_u32(code, pc + 1)
+				if s >= pr.local_count then return false end
+				info.read_mask |= (1 as u32) << s
+				if info.use_cnt[s as u64] < 65000 then info.use_cnt[s as u64] += 2 end
+			elseif op == comp.OP_CONST then
+				local kc = _rd_u32(code, pc + 1)
+				if kc >= pr.const_len then return false end
+				local cv = pr.consts[kc as u64]
+				if cv < core.TAG_BASE then
+					has_float_cue = true
+				elseif (cv & core.TAG_MASK) ~= core.TAG_INT32 then
+					return false
+				end
+			elseif op == comp.OP_DIV then
+				has_float_cue = true
+			elseif op == comp.OP_GET_VAR then
+				local kc = _rd_u32(code, pc + 1)
+				if kc >= pr.const_len then return false end
+				if not _t2_is_str4(pr.consts[kc as u64], 77, 97, 116, 104) then
+					if _t2_find_or_add_evar(info, kc) < 0 then return false end
+				end
+			elseif op == comp.OP_GET_PROP then
+				local kc = _rd_u32(code, pc + 1)
+				if kc >= pr.const_len then return false end
+				local mid = _t2_math_method_id(pr.consts[kc as u64])
+				if mid == LT_MATH_SQRT then
+					info.math_mask |= 1
+					has_float_cue = true
+				elseif mid == LT_MATH_ABS then
+					info.math_mask |= 2
+				elseif mid == LT_MATH_FLOOR then
+					info.math_mask |= 4
+				elseif mid == LT_MATH_IMUL then
+					info.math_mask |= 8
+				else
+					return false
+				end
+			elseif op == comp.OP_CALL then
+				local argc = _rd_u32(code, pc + 1)
+				if argc ~= 1 and argc ~= 2 then return false end
+			end
+		end
+		pc += olen
+	end
+
+	// Pass 2: Backward liveness over [start_pc, end_pc) -> exact entry_mask!
+	local span = end_pc - start_pc
+	local live_in = core.raw_alloc_no_gc(vm, ((span + 1) as u64) * 4) as *u32
+	if (live_in as u64) == 0 then return false end
+	mem.zero(live_in as *u8, (((span + 1) as u64) * 4) as usize)
+	// Record instruction start list for reverse iteration
+	local inst_pcs = core.raw_alloc_no_gc(vm, ((span + 1) as u64) * 4) as *u32
+	if (inst_pcs as u64) == 0 then
+		core.raw_free(vm, live_in as *u8)
+		return false
+	end
+	local n_inst: u32 = 0
+	pc = start_pc
+	while pc < end_pc do
+		inst_pcs[n_inst as u64] = pc
+		n_inst += 1
+		pc += comp.opcode_len(code[pc as u64])
+	end
+	for iter in 0 ..< (8 as u64) do
+		local changed = false
+		local idx = n_inst
+		while idx > 0 do
+			idx -= 1
+			local ipc = inst_pcs[idx as u64]
+			local op = code[ipc as u64]
+			local nxt = ipc + comp.opcode_len(op)
+			local lv: u32 = 0
+			if op ~= comp.OP_JMP and nxt < end_pc then
+				lv |= live_in[(nxt - start_pc) as u64]
+			end
+			local hj, jtgt = _t2_op_jump_target(code, ipc, op)
+			if hj and jtgt >= start_pc and jtgt < end_pc then
+				lv |= live_in[(jtgt - start_pc) as u64]
+			end
+			// Kills (pure writes)
+			if op == comp.OP_SET_LOCAL or op == comp.OP_INIT_LOCAL or op == comp.OP_UNINIT_LOCAL then
+				local s = _rd_u32(code, ipc + 1)
+				lv &= ~((1 as u32) << s)
+			end
+			// Gens (reads)
+			if op <= 3 then
+				lv |= (1 as u32) << (op as u32)
+			elseif op == comp.OP_GET_LOCAL or op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL or op == comp.OP_ADD_LOCAL_I32 or op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+				local s = _rd_u32(code, ipc + 1)
+				lv |= (1 as u32) << s
+			end
+			local off = (ipc - start_pc) as u64
+			if live_in[off] ~= lv then
+				live_in[off] = lv
+				changed = true
+			end
+		end
+		if not changed then break end
+	end
+	info.entry_mask = live_in[0]
+	core.raw_free(vm, live_in as *u8)
+	core.raw_free(vm, inst_pcs as *u8)
+
+	// Pass 3: Fixed-point abstract stack & local type inference (4 iterations)
+	local tgt_depth = core.raw_alloc_no_gc(vm, (span + 1) as u64)
+	if (tgt_depth as u64) == 0 then return false end
+	local ok_types = true
+	for pass in 0 ..< (4 as u64) do
+		mem.set(tgt_depth, 0xFF, (span + 1) as usize)
+		local astk: [16]u8
+		local aslot: [16]u8
+		local asp: u32 = 0
+		pc = start_pc
+		while pc < end_pc do
+			local off = (pc - start_pc) as u64
+			if is_target[pc as u64] ~= 0 then
+				if tgt_depth[off] == 0xFF then
+					tgt_depth[off] = asp as u8
+				elseif (tgt_depth[off] as u32) ~= asp then
+					ok_types = false
+					break
+				end
+				// Require stack depth 0 at internal merge points (standard structured JS loops!)
+				if asp ~= 0 then
+					ok_types = false
+					break
+				end
+			end
+			local op = code[pc as u64]
+			local olen = comp.opcode_len(op)
+			if op <= 3 or op == comp.OP_GET_LOCAL then
+				local s: u32 = op as u32
+				if op == comp.OP_GET_LOCAL then s = _rd_u32(code, pc + 1) end
+				if asp >= T2_MAX_VSTK then ok_types = false; break end
+				local lt = info.ltype[s as u64]
+				if lt == LT_UNUSED then
+					if (info.write_mask & ((1 as u32) << s)) == 0 and (f64_hints & ((1 as u32) << s)) ~= 0 then
+						lt = LT_F64
+					else
+						lt = LT_I32
+					end
+					info.ltype[s as u64] = lt
+				end
+				astk[asp as u64] = lt
+				aslot[asp as u64] = s as u8
+				asp += 1
+			elseif op == comp.OP_I32 then
+				if asp >= T2_MAX_VSTK then ok_types = false; break end
+				astk[asp as u64] = LT_I32
+				aslot[asp as u64] = 0xFF
+				asp += 1
+			elseif op == comp.OP_CONST then
+				if asp >= T2_MAX_VSTK then ok_types = false; break end
+				local kc = _rd_u32(code, pc + 1)
+				local cv = pr.consts[kc as u64]
+				if cv < core.TAG_BASE then astk[asp as u64] = LT_F64 else astk[asp as u64] = LT_I32 end
+				aslot[asp as u64] = 0xFF
+				asp += 1
+			elseif op == comp.OP_SET_LOCAL then
+				if asp < 1 then ok_types = false; break end
+				local s = _rd_u32(code, pc + 1)
+				local vt = astk[(asp - 1) as u64]
+				if vt ~= LT_I32 and vt ~= LT_F64 then ok_types = false; break end
+				if info.ltype[s as u64] == LT_TA then ok_types = false; break end
+				if vt == LT_F64 or info.ltype[s as u64] == LT_F64 then
+					info.ltype[s as u64] = LT_F64
+				else
+					info.ltype[s as u64] = LT_I32
+				end
+			elseif op == comp.OP_INIT_LOCAL then
+				if asp < 1 then ok_types = false; break end
+				local s = _rd_u32(code, pc + 1)
+				local vt = astk[(asp - 1) as u64]
+				asp -= 1
+				if vt ~= LT_I32 and vt ~= LT_F64 then ok_types = false; break end
+				if info.ltype[s as u64] == LT_TA then ok_types = false; break end
+				if vt == LT_F64 or info.ltype[s as u64] == LT_F64 then
+					info.ltype[s as u64] = LT_F64
+				else
+					info.ltype[s as u64] = LT_I32
+				end
+			elseif op == comp.OP_UNINIT_LOCAL then
+				// no stack effect
+			elseif op == comp.OP_CHECK_NOT_NULLISH then
+				if asp < 1 then ok_types = false; break end
+				// Valid no-op for any non-nullish unboxed value (LT_TA, LT_I32, LT_F64, LT_BOOL)
+			elseif op == comp.OP_TO_PROP_KEY then
+				if asp < 1 or astk[(asp - 1) as u64] ~= LT_I32 then ok_types = false; break end
+			elseif op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL or op == comp.OP_ADD_LOCAL_I32 then
+				local s = _rd_u32(code, pc + 1)
+				if info.ltype[s as u64] == LT_TA then ok_types = false; break end
+				if info.ltype[s as u64] == LT_UNUSED then info.ltype[s as u64] = LT_I32 end
+				if op == comp.OP_ADD_LOCAL_I32 then
+					if asp >= T2_MAX_VSTK then ok_types = false; break end
+					astk[asp as u64] = info.ltype[s as u64]
+					aslot[asp as u64] = 0xFF
+					asp += 1
+				end
+			elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+				local s = _rd_u32(code, pc + 1)
+				if info.ltype[s as u64] == LT_TA then ok_types = false; break end
+				if info.ltype[s as u64] == LT_UNUSED then info.ltype[s as u64] = LT_I32 end
+				local hj, jtgt = _t2_op_jump_target(code, pc, op)
+				if hj and (jtgt < start_pc or jtgt >= end_pc) and asp ~= 0 then ok_types = false; break end
+			elseif op == comp.OP_POP then
+				if asp < 1 then ok_types = false; break end
+				asp -= 1
+			elseif op == comp.OP_DUP then
+				if asp < 1 or asp >= T2_MAX_VSTK then ok_types = false; break end
+				astk[asp as u64] = astk[(asp - 1) as u64]
+				aslot[asp as u64] = aslot[(asp - 1) as u64]
+				asp += 1
+			elseif op == comp.OP_DUP2 then
+				if asp < 2 or asp + 2 > T2_MAX_VSTK then ok_types = false; break end
+				astk[asp as u64] = astk[(asp - 2) as u64]
+				aslot[asp as u64] = aslot[(asp - 2) as u64]
+				astk[(asp + 1) as u64] = astk[(asp - 1) as u64]
+				aslot[(asp + 1) as u64] = aslot[(asp - 1) as u64]
+				asp += 2
+			elseif op == comp.OP_SWAP then
+				if asp < 2 then ok_types = false; break end
+				local tk = astk[(asp - 1) as u64]; astk[(asp - 1) as u64] = astk[(asp - 2) as u64]; astk[(asp - 2) as u64] = tk
+				local ts = aslot[(asp - 1) as u64]; aslot[(asp - 1) as u64] = aslot[(asp - 2) as u64]; aslot[(asp - 2) as u64] = ts
+			elseif op == comp.OP_ADD or op == comp.OP_SUB or op == comp.OP_MUL then
+				if asp < 2 then ok_types = false; break end
+				local ta = astk[(asp - 2) as u64]
+				local tb = astk[(asp - 1) as u64]
+				if (ta ~= LT_I32 and ta ~= LT_F64) or (tb ~= LT_I32 and tb ~= LT_F64) then ok_types = false; break end
+				if ta == LT_F64 and tb == LT_I32 then
+					local sb = aslot[(asp - 1) as u64]
+					if sb >= 32 and (sb - 32) < (info.ev_count as u8) then info.ev_type[(sb - 32) as u64] = LT_F64 end
+				elseif tb == LT_F64 and ta == LT_I32 then
+					local sa = aslot[(asp - 2) as u64]
+					if sa >= 32 and (sa - 32) < (info.ev_count as u8) then info.ev_type[(sa - 32) as u64] = LT_F64 end
+				end
+				asp -= 1
+				if ta == LT_F64 or tb == LT_F64 then astk[(asp - 1) as u64] = LT_F64 else astk[(asp - 1) as u64] = LT_I32 end
+				aslot[(asp - 1) as u64] = 0xFF
+			elseif op == comp.OP_DIV then
+				if asp < 2 then ok_types = false; break end
+				local ta = astk[(asp - 2) as u64]
+				local tb = astk[(asp - 1) as u64]
+				if (ta ~= LT_I32 and ta ~= LT_F64) or (tb ~= LT_I32 and tb ~= LT_F64) then ok_types = false; break end
+				local sa = aslot[(asp - 2) as u64]
+				local sb = aslot[(asp - 1) as u64]
+				if sa >= 32 and (sa - 32) < (info.ev_count as u8) then info.ev_type[(sa - 32) as u64] = LT_F64 end
+				if sb >= 32 and (sb - 32) < (info.ev_count as u8) then info.ev_type[(sb - 32) as u64] = LT_F64 end
+				asp -= 1
+				astk[(asp - 1) as u64] = LT_F64
+				aslot[(asp - 1) as u64] = 0xFF
+			elseif op == comp.OP_MOD then
+				if asp < 2 then ok_types = false; break end
+				if astk[(asp - 2) as u64] ~= LT_I32 or astk[(asp - 1) as u64] ~= LT_I32 then ok_types = false; break end
+				asp -= 1
+				astk[(asp - 1) as u64] = LT_I32
+				aslot[(asp - 1) as u64] = 0xFF
+			elseif op == comp.OP_NEG then
+				if asp < 1 then ok_types = false; break end
+				local ta = astk[(asp - 1) as u64]
+				if ta ~= LT_I32 and ta ~= LT_F64 then ok_types = false; break end
+				aslot[(asp - 1) as u64] = 0xFF
+			elseif op == comp.OP_BITNOT then
+				if asp < 1 then ok_types = false; break end
+				local ta = astk[(asp - 1) as u64]
+				if ta ~= LT_I32 and ta ~= LT_F64 then ok_types = false; break end
+				astk[(asp - 1) as u64] = LT_I32
+				aslot[(asp - 1) as u64] = 0xFF
+			elseif op == comp.OP_BITAND or op == comp.OP_BITOR or op == comp.OP_BITXOR or op == comp.OP_SHL or op == comp.OP_SHR or op == comp.OP_USHR then
+				if asp < 2 then ok_types = false; break end
+				local ta = astk[(asp - 2) as u64]
+				local tb = astk[(asp - 1) as u64]
+				if (ta ~= LT_I32 and ta ~= LT_F64) or (tb ~= LT_I32 and tb ~= LT_F64) then ok_types = false; break end
+				asp -= 1
+				astk[(asp - 1) as u64] = LT_I32
+				aslot[(asp - 1) as u64] = 0xFF
+			elseif op == comp.OP_NOT then
+				if asp < 1 then ok_types = false; break end
+				local ta = astk[(asp - 1) as u64]
+				if ta ~= LT_I32 and ta ~= LT_F64 and ta ~= LT_BOOL then ok_types = false; break end
+				astk[(asp - 1) as u64] = LT_BOOL
+				aslot[(asp - 1) as u64] = 0xFF
+			elseif op == comp.OP_LT or op == comp.OP_LE or op == comp.OP_GT or op == comp.OP_GE or op == comp.OP_SEQ or op == comp.OP_SNE then
+				if asp < 2 then ok_types = false; break end
+				local ta = astk[(asp - 2) as u64]
+				local tb = astk[(asp - 1) as u64]
+				if (ta ~= LT_I32 and ta ~= LT_F64) or (tb ~= LT_I32 and tb ~= LT_F64) then ok_types = false; break end
+				asp -= 1
+				astk[(asp - 1) as u64] = LT_BOOL
+				aslot[(asp - 1) as u64] = 0xFF
+			elseif op == comp.OP_JMP then
+				if asp ~= 0 then ok_types = false; break end
+			elseif op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE then
+				if asp < 1 then ok_types = false; break end
+				local ta = astk[(asp - 1) as u64]
+				if ta ~= LT_BOOL and ta ~= LT_I32 and ta ~= LT_F64 then ok_types = false; break end
+				asp -= 1
+				local hj, jtgt = _t2_op_jump_target(code, pc, op)
+				if hj and (jtgt < start_pc or jtgt >= end_pc) and asp ~= 0 then ok_types = false; break end
+			elseif op == comp.OP_GET_ELEM then
+				if asp < 2 then ok_types = false; break end
+				local bslot = aslot[(asp - 2) as u64]
+				local kt = astk[(asp - 1) as u64]
+				if kt ~= LT_I32 then ok_types = false; break end
+				local tk: u8 = 0
+				if bslot < (pr.local_count as u8) then
+					if (info.write_mask & ((1 as u32) << (bslot as u32))) ~= 0 then ok_types = false; break end
+					info.ltype[bslot as u64] = LT_TA
+					tk = ta_hints[bslot as u64]
+					if tk == 0 then
+						if has_float_cue then tk = bbin.TA_F64 as u8 else tk = bbin.TA_I32 as u8 end
+					end
+					if tk ~= (bbin.TA_U8 as u8) and tk ~= (bbin.TA_U8C as u8) and tk ~= (bbin.TA_I32 as u8) and tk ~= (bbin.TA_F64 as u8) then
+						ok_types = false; break
+					end
+					info.ta_kind[bslot as u64] = tk
+				elseif bslot >= 32 and (bslot - 32) < (info.ev_count as u8) then
+					local ei = (bslot - 32) as u64
+					info.ev_type[ei] = LT_TA
+					if has_float_cue then tk = bbin.TA_F64 as u8 else tk = bbin.TA_I32 as u8 end
+					info.ev_ta_idx[ei] = tk // temporarily stash elem kind until TA collection
+				else
+					ok_types = false; break
+				end
+				asp -= 1
+				if tk == (bbin.TA_F64 as u8) then astk[(asp - 1) as u64] = LT_F64 else astk[(asp - 1) as u64] = LT_I32 end
+				aslot[(asp - 1) as u64] = 0xFF
+			elseif op == comp.OP_SET_ELEM then
+				if asp < 3 then ok_types = false; break end
+				local bslot = aslot[(asp - 3) as u64]
+				local kt = astk[(asp - 2) as u64]
+				local vt = astk[(asp - 1) as u64]
+				if kt ~= LT_I32 or (vt ~= LT_I32 and vt ~= LT_F64) then ok_types = false; break end
+				local tk: u8 = 0
+				if bslot < (pr.local_count as u8) then
+					if (info.write_mask & ((1 as u32) << (bslot as u32))) ~= 0 then ok_types = false; break end
+					info.ltype[bslot as u64] = LT_TA
+					tk = ta_hints[bslot as u64]
+					if tk == 0 then
+						if has_float_cue or vt == LT_F64 then tk = bbin.TA_F64 as u8 else tk = bbin.TA_I32 as u8 end
+					end
+					if tk ~= (bbin.TA_U8 as u8) and tk ~= (bbin.TA_U8C as u8) and tk ~= (bbin.TA_I32 as u8) and tk ~= (bbin.TA_F64 as u8) then
+						ok_types = false; break
+					end
+					if tk ~= (bbin.TA_F64 as u8) and vt == LT_F64 then ok_types = false; break end
+					info.ta_kind[bslot as u64] = tk
+				elseif bslot >= 32 and (bslot - 32) < (info.ev_count as u8) then
+					local ei = (bslot - 32) as u64
+					info.ev_type[ei] = LT_TA
+					if has_float_cue or vt == LT_F64 then tk = bbin.TA_F64 as u8 else tk = bbin.TA_I32 as u8 end
+					if tk ~= (bbin.TA_F64 as u8) and vt == LT_F64 then ok_types = false; break end
+					info.ev_ta_idx[ei] = tk
+				else
+					ok_types = false; break
+				end
+				asp -= 2
+				astk[(asp - 1) as u64] = vt
+				aslot[(asp - 1) as u64] = 0xFF
+			elseif op == comp.OP_GET_VAR then
+				if asp >= T2_MAX_VSTK then ok_types = false; break end
+				local kc = _rd_u32(code, pc + 1)
+				if _t2_is_str4(pr.consts[kc as u64], 77, 97, 116, 104) then
+					astk[asp as u64] = LT_MATH_O
+					aslot[asp as u64] = 0xFF
+				else
+					local ei = _t2_find_or_add_evar(info, kc)
+					if ei < 0 then ok_types = false; break end
+					local et = info.ev_type[ei as u64]
+					if et == LT_UNUSED then et = LT_I32; info.ev_type[ei as u64] = LT_I32 end
+					astk[asp as u64] = et
+					aslot[asp as u64] = (32 + (ei as u32)) as u8
+				end
+				asp += 1
+			elseif op == comp.OP_GET_PROP then
+				if asp < 1 or astk[(asp - 1) as u64] ~= LT_MATH_O then ok_types = false; break end
+				local kc = _rd_u32(code, pc + 1)
+				local mid = _t2_math_method_id(pr.consts[kc as u64])
+				if mid == 0 then ok_types = false; break end
+				astk[(asp - 1) as u64] = mid
+				aslot[(asp - 1) as u64] = 0xFF
+			elseif op == comp.OP_CALL then
+				local argc = _rd_u32(code, pc + 1)
+				if asp < argc + 2 then ok_types = false; break end
+				local this_t = astk[(asp - argc - 2) as u64]
+				local fn_t = astk[(asp - argc - 1) as u64]
+				if this_t ~= LT_MATH_O then ok_types = false; break end
+				if argc == 1 and (fn_t == LT_MATH_SQRT or fn_t == LT_MATH_ABS or fn_t == LT_MATH_FLOOR) then
+					local a0t = astk[(asp - 1) as u64]
+					if a0t ~= LT_I32 and a0t ~= LT_F64 then ok_types = false; break end
+					asp -= 2
+					if fn_t == LT_MATH_SQRT then astk[(asp - 1) as u64] = LT_F64
+					elseif fn_t == LT_MATH_ABS then astk[(asp - 1) as u64] = a0t
+					else astk[(asp - 1) as u64] = LT_I32
+					end
+					aslot[(asp - 1) as u64] = 0xFF
+				elseif argc == 2 and fn_t == LT_MATH_IMUL then
+					local a0t = astk[(asp - 2) as u64]
+					local a1t = astk[(asp - 1) as u64]
+					if (a0t ~= LT_I32 and a0t ~= LT_F64) or (a1t ~= LT_I32 and a1t ~= LT_F64) then ok_types = false; break end
+					asp -= 3
+					astk[(asp - 1) as u64] = LT_I32
+					aslot[(asp - 1) as u64] = 0xFF
+				else
+					ok_types = false; break
+				end
+			else
+				ok_types = false; break
+			end
+			pc += olen
+		end
+		if not ok_types or asp ~= 0 then
+			ok_types = false
+			break
+		end
+	end
+	core.raw_free(vm, tgt_depth)
+	if not ok_types then return false end
+
+	// Collect hoisted TypedArray locals + env vars (max T2_MAX_TAS = 12)
+	for s in 0 ..< (pr.local_count as u64) do
+		if info.ltype[s] == LT_TA then
+			if info.ta_count >= T2_MAX_TAS then return false end
+			info.ta_slots[info.ta_count as u64] = s as u8
+			info.ta_elem_kind[info.ta_count as u64] = info.ta_kind[s]
+			info.reg_of[s] = info.ta_count as i8
+			info.ta_count += 1
+		end
+	end
+	for ei in 0 ..< (info.ev_count as u64) do
+		if info.ev_type[ei] == LT_TA then
+			if info.ta_count >= T2_MAX_TAS then return false end
+			info.ta_slots[info.ta_count as u64] = (32 + (ei as u32)) as u8
+			info.ta_elem_kind[info.ta_count as u64] = info.ev_ta_idx[ei]
+			info.ev_ta_idx[ei] = info.ta_count as u8
+			info.ta_count += 1
+		end
+	end
+
+	// Pin hottest LT_I32 locals to GPRs [RSI, RDI, R8, R9] (+ R10 if no TA)
+	local i_regs: [5]u8
+	i_regs[0] = X_RSI
+	i_regs[1] = X_RDI
+	i_regs[2] = X_R8
+	i_regs[3] = X_R9
+	i_regs[4] = X_R10
+	local max_i_pin: u32 = 4
+	if info.ta_count == 0 then
+		max_i_pin = 5
+	else
+		info.pin_ta0_r10 = 1
+	end
+	for k in 0 ..< (max_i_pin as u64) do
+		local best_s: i32 = -1
+		local best_c: u16 = 0
+		for s in 0 ..< (pr.local_count as u64) do
+			if info.ltype[s] == LT_I32 and info.reg_of[s] < 0 and info.use_cnt[s] > best_c then
+				best_c = info.use_cnt[s]
+				best_s = s as i32
+			end
+		end
+		if best_s < 0 then break end
+		info.reg_of[best_s as u64] = i_regs[k] as i8
+	end
+
+	// Pin hottest LT_F64 locals to XMM5..XMM15 (11 dedicated registers!)
+	local any_f64 = has_float_cue or ((info.math_mask & 1) ~= 0)
+	for s in 0 ..< (pr.local_count as u64) do
+		if info.ltype[s] == LT_F64 then any_f64 = true end
+	end
+	for ei in 0 ..< (info.ev_count as u64) do
+		if info.ev_type[ei] == LT_F64 then any_f64 = true end
+	end
+	if any_f64 then info.max_xmm_used = 4 else info.max_xmm_used = 1 end
+	for xk in 5 ..< (16 as u64) do
+		local best_s: i32 = -1
+		local best_c: u16 = 0
+		for s in 0 ..< (pr.local_count as u64) do
+			if info.ltype[s] == LT_F64 and info.reg_of[s] < 0 and info.use_cnt[s] > best_c then
+				best_c = info.use_cnt[s]
+				best_s = s as i32
+			end
+		end
+		if best_s < 0 then break end
+		info.reg_of[best_s as u64] = xk as i8
+		info.max_xmm_used = xk as u8
+	end
+
+	// Record whether this loop contains an inner backedge (so OSR landing in inner loop can promote on outer backedge)
+	info.pad0 = 0
+	local qpc = start_pc + 1
+	while qpc < end_pc do
+		local qop = code[qpc as u64]
+		local qlen = comp.opcode_len(qop)
+		if qlen == 0 or qpc + qlen > end_pc then break end
+		local qhj, qtgt = _t2_op_jump_target(code, qpc, qop)
+		if qhj and qtgt > start_pc and qtgt <= qpc then
+			info.pad0 = 1
+			break
+		end
+		qpc += qlen
+	end
+
+	// Only emit Tier-2 unboxed loop when we have a clear numeric/TypedArray win (f64 loop, nested loop, or proven TypedArray local)
+	// Avoids paying pre-header / env-resolve overhead on tiny single-level string/Array loops in parsers like csstree!
+	local has_proven_ta = false
+	for ti in 0 ..< (info.ta_count as u64) do
+		local ts = info.ta_slots[ti]
+		if ts < 32 and ta_hints[ts as u64] ~= 0 then
+			has_proven_ta = true
+			break
+		end
+	end
+	if info.ta_count > 0 and not any_f64 and not has_proven_ta then
+		return false
+	end
+	if not any_f64 and info.pad0 == 0 and not has_proven_ta then
+		return false
+	end
+
+	return true
+end
+
+function _t2_find_loops(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, loops: *T2LoopInfo): u32
+	if vm.fuel_limit ~= 0 then return 0 end
+	if pr.handler_len ~= 0 or pr.local_count == 0 or pr.local_count > T2_MAX_LOCALS or pr.code_len > 4096 then return 0 end
+	if (pr.flags & (core.PROTO_HAS_EVAL | core.PROTO_USES_ARGS | core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR)) ~= 0 then
+		return 0
+	end
+	local code = pr.code
+	local clen = pr.code_len
+	// Collect candidate backward jumps (start_pc, end_pc)
+	local c_start: [32]u32
+	local c_end:   [32]u32
+	local c_cnt:   u32 = 0
+	local pc: u32 = 0
+	while pc < clen do
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		if olen == 0 or pc + olen > clen then break end
+		local hj, tgt = _t2_op_jump_target(code, pc, op)
+		if hj and tgt <= pc and tgt < clen then
+			local l_end = pc + olen
+			// Merge backedges targeting the same header to cover the full loop body
+			local merged = false
+			for ci in 0 ..< (c_cnt as u64) do
+				if c_start[ci] == tgt then
+					if l_end > c_end[ci] then c_end[ci] = l_end end
+					merged = true
+					break
+				end
+			end
+			if not merged and c_cnt < 32 then
+				c_start[c_cnt as u64] = tgt
+				c_end[c_cnt as u64] = l_end
+				c_cnt += 1
+			end
+		end
+		pc += olen
+	end
+	if c_cnt == 0 then return 0 end
+
+	local ta_hints: [32]u8
+	mem.zero(&ta_hints[0], 32)
+	local f64_hints, fn_has_float = _t2_infer_fn_hints(pr, &ta_hints[0])
+
+	// Sort candidates by span descending so outermost loops are tried first!
+	for i in 0 ..< (c_cnt as u64) do
+		for j in (i + 1) ..< (c_cnt as u64) do
+			local si = c_end[i] - c_start[i]
+			local sj = c_end[j] - c_start[j]
+			if sj > si then
+				local ts = c_start[i]; c_start[i] = c_start[j]; c_start[j] = ts
+				local te = c_end[i]; c_end[i] = c_end[j]; c_end[j] = te
+			end
+		end
+	end
+
+	local out_cnt: u32 = 0
+	for ci in 0 ..< (c_cnt as u64) do
+		if out_cnt >= T2_MAX_LOOPS then break end
+		local cs = c_start[ci]
+		local ce = c_end[ci]
+		// Skip if overlapping with an already-accepted loop
+		local ov = false
+		for oi in 0 ..< (out_cnt as u64) do
+			if cs < loops[oi].end_pc and ce > loops[oi].start_pc then
+				ov = true
+				break
+			end
+		end
+		if not ov then
+			local sp = (cs as u64) | ((ce as u64) << 32)
+			loops[out_cnt as u64].read_mask = f64_hints
+			if fn_has_float then loops[out_cnt as u64].pad0 = 1 else loops[out_cnt as u64].pad0 = 0 end
+			if _t2_analyze_loop(vm, pr, is_target, &ta_hints[0], sp, &loops[out_cnt as u64]) then
+				out_cnt += 1
+			end
+		end
+	end
+	return out_cnt
+end
+
+// ---- Tier-2 x86_64 Register/Virtual-Stack Emitter Helpers ----
+
+struct T2EmitCtx
+	b:        *JitBuf
+	info:     *T2LoopInfo
+	vstk:     [16]T2VSlot
+	vsp:      u32
+	i_used:   u8 // bit 0=RAX, 1=RDX, 2=RCX
+	f_used:   u8 // bit 0..3 = XMM0..XMM3
+	n_ijmp:   u32
+	n_ejmp:   u32
+	n_bail:   u32
+	overflow: u8
+	ijmps:    [128]T2IntJmp
+	ejmps:    [32]T2ExitJmp
+	bails:    [128]T2BailSite
+	pre_fails:[192]u32
+end
+
+function _t2_ipool_reg(idx: u8): u8
+	if idx == 0 then return X_RAX end
+	if idx == 1 then return X_RDX end
+	return X_RCX
+end
+
+function _t2_ipool_bit(reg: u8): u8
+	if reg == X_RAX then return 1 end
+	if reg == X_RDX then return 2 end
+	if reg == X_RCX then return 4 end
+	return 0
+end
+
+function _t2_alloc_ireg(ec: *T2EmitCtx): (bool, u8)
+	if (ec.i_used & 1) == 0 then ec.i_used |= 1; return true, X_RAX end
+	if (ec.i_used & 2) == 0 then ec.i_used |= 2; return true, X_RDX end
+	if (ec.i_used & 4) == 0 then ec.i_used |= 4; return true, X_RCX end
+	return false, X_R11
+end
+
+function _t2_alloc_freg(ec: *T2EmitCtx): (bool, u8)
+	for r in 0 ..< (4 as u8) do
+		local m: u8 = (1 as u8) << r
+		if (ec.f_used & m) == 0 then
+			ec.f_used |= m
+			return true, r
+		end
+	end
+	return false, 4
+end
+
+function _t2_free_vslot(ec: *T2EmitCtx, vs: *T2VSlot)
+	if vs.is_spill == 0 then
+		if vs.kind == LT_I32 or vs.kind == LT_BOOL then
+			ec.i_used &= ~_t2_ipool_bit(vs.reg)
+		elseif vs.kind == LT_F64 then
+			if vs.reg < 4 then ec.f_used &= ~((1 as u8) << vs.reg) end
+		end
+	end
+end
+
+function _t2_spill_ireg(ec: *T2EmitCtx, reg: u8)
+	for i in 0 ..< (ec.vsp as u64) do
+		local vs = &ec.vstk[i]
+		if vs.is_spill == 0 and (vs.kind == LT_I32 or vs.kind == LT_BOOL) and vs.reg == reg then
+			_mov_mr32(ec.b, X_RSP, T2_VSTK_OFF + (i as i32) * 8, reg)
+			vs.is_spill = 1
+			ec.i_used &= ~_t2_ipool_bit(reg)
+		end
+	end
+end
+
+function _t2_push_i32_from(ec: *T2EmitCtx, src_reg: u8)
+	local idx = ec.vsp
+	local ok, r = _t2_alloc_ireg(ec)
+	local vs = &ec.vstk[idx as u64]
+	vs.kind = LT_I32
+	vs.ta_idx = 0
+	if ok then
+		if r ~= src_reg then _mov_rr32(ec.b, r, src_reg) end
+		vs.reg = r
+		vs.is_spill = 0
+	else
+		_mov_mr32(ec.b, X_RSP, T2_VSTK_OFF + (idx as i32) * 8, src_reg)
+		vs.reg = 0
+		vs.is_spill = 1
+	end
+	ec.vsp += 1
+end
+
+function _t2_push_f64_from(ec: *T2EmitCtx, src_xmm: u8)
+	local idx = ec.vsp
+	local ok, r = _t2_alloc_freg(ec)
+	local vs = &ec.vstk[idx as u64]
+	vs.kind = LT_F64
+	vs.ta_idx = 0
+	if ok then
+		_movsd_rr(ec.b, r, src_xmm)
+		vs.reg = r
+		vs.is_spill = 0
+	else
+		_movsd_mr(ec.b, X_RSP, T2_VSTK_OFF + (idx as i32) * 8, src_xmm)
+		vs.reg = 0
+		vs.is_spill = 1
+	end
+	ec.vsp += 1
+end
+
+function _t2_pop_i32_to(ec: *T2EmitCtx, dst_reg: u8)
+	ec.vsp -= 1
+	local idx = ec.vsp
+	local vs = &ec.vstk[idx as u64]
+	if vs.is_spill ~= 0 then
+		_mov_rm32(ec.b, dst_reg, X_RSP, T2_VSTK_OFF + (idx as i32) * 8)
+	else
+		if vs.reg ~= dst_reg then _mov_rr32(ec.b, dst_reg, vs.reg) end
+		ec.i_used &= ~_t2_ipool_bit(vs.reg)
+	end
+end
+
+function _t2_pop_f64_to(ec: *T2EmitCtx, dst_xmm: u8)
+	ec.vsp -= 1
+	local idx = ec.vsp
+	local vs = &ec.vstk[idx as u64]
+	if vs.kind == LT_F64 then
+		if vs.is_spill ~= 0 then
+			_movsd_rm(ec.b, dst_xmm, X_RSP, T2_VSTK_OFF + (idx as i32) * 8)
+		else
+			_movsd_rr(ec.b, dst_xmm, vs.reg)
+			if vs.reg < 4 then ec.f_used &= ~((1 as u8) << vs.reg) end
+		end
+	else
+		// LT_I32 -> cvtsi2sd
+		if vs.is_spill ~= 0 then
+			_mov_rm32(ec.b, X_R11, X_RSP, T2_VSTK_OFF + (idx as i32) * 8)
+			_cvtsi2sd_r32(ec.b, dst_xmm, X_R11)
+		else
+			_cvtsi2sd_r32(ec.b, dst_xmm, vs.reg)
+			ec.i_used &= ~_t2_ipool_bit(vs.reg)
+		end
+	end
+end
+
+function _t2_record_bail(ec: *T2EmitCtx, patch: u32, bc_pc: u32)
+	if ec.n_bail >= T2_MAX_BAILS or ec.vsp > 8 then
+		ec.overflow = 1
+		return
+	end
+	local bs = &ec.bails[ec.n_bail as u64]
+	bs.patch = patch
+	bs.bc_pc = bc_pc
+	bs.vsp = ec.vsp as u8
+	for i in 0 ..< (ec.vsp as u64) do
+		bs.v_kind[i] = ec.vstk[i].kind
+		bs.v_reg[i] = ec.vstk[i].reg
+		bs.v_spill[i] = ec.vstk[i].is_spill
+		bs.v_ta[i] = ec.vstk[i].ta_idx
+	end
+	ec.n_bail += 1
+end
+
+function _t2_emit_jcc_target(ec: *T2EmitCtx, cc: u8, tgt_pc: u32)
+	local p = _jcc_rel32_stub(ec.b, cc)
+	if tgt_pc >= ec.info.start_pc and tgt_pc < ec.info.end_pc then
+		if ec.n_ijmp >= T2_MAX_JUMPS then ec.overflow = 1; return end
+		ec.ijmps[ec.n_ijmp as u64].patch = p
+		ec.ijmps[ec.n_ijmp as u64].tgt_pc = tgt_pc
+		ec.n_ijmp += 1
+	else
+		if ec.n_ejmp >= T2_MAX_EXITS then ec.overflow = 1; return end
+		ec.ejmps[ec.n_ejmp as u64].patch = p
+		ec.ejmps[ec.n_ejmp as u64].tgt_pc = tgt_pc
+		ec.n_ejmp += 1
+	end
+end
+
+function _t2_emit_jmp_target(ec: *T2EmitCtx, tgt_pc: u32)
+	local p = _jmp_rel32_stub(ec.b)
+	if tgt_pc >= ec.info.start_pc and tgt_pc < ec.info.end_pc then
+		if ec.n_ijmp >= T2_MAX_JUMPS then ec.overflow = 1; return end
+		ec.ijmps[ec.n_ijmp as u64].patch = p
+		ec.ijmps[ec.n_ijmp as u64].tgt_pc = tgt_pc
+		ec.n_ijmp += 1
+	else
+		if ec.n_ejmp >= T2_MAX_EXITS then ec.overflow = 1; return end
+		ec.ejmps[ec.n_ejmp as u64].patch = p
+		ec.ejmps[ec.n_ejmp as u64].tgt_pc = tgt_pc
+		ec.n_ejmp += 1
+	end
+end
+
+function _t2_emit_writeback_locals(b: *JitBuf, pr: *core.JsProto, info: *T2LoopInfo, mask: u32)
+	if mask == 0 then return end
+	_mov_ri64(b, X_R11, core.TAG_INT32)
+	for s in 0 ..< (pr.local_count as u64) do
+		if (mask & ((1 as u32) << (s as u32))) ~= 0 then
+			local lt = info.ltype[s]
+			local r = info.reg_of[s]
+			if lt == LT_I32 then
+				if r >= 0 then
+					_mov_rr32(b, X_RAX, r as u8)
+				else
+					_mov_rm32(b, X_RAX, X_RSP, T2_LOC_OFF + (s as i32) * 8)
+				end
+				_alu_rr64(b, 0x09, X_RAX, X_R11)
+				_mov_mr64(b, X_R15, (s as i32) * 8, X_RAX)
+			elseif lt == LT_F64 then
+				local xr: u8 = 0
+				if r >= 0 then
+					xr = r as u8
+				else
+					_movsd_rm(b, 0, X_RSP, T2_LOC_OFF + (s as i32) * 8)
+					xr = 0
+				end
+				_movq_r64_xmm(b, X_RAX, xr)
+				_mov_ri64(b, X_RCX, core.VAL_NAN)
+				_ucomisd(b, xr, xr)
+				_cmovcc64(b, CC_P, X_RAX, X_RCX)
+				_mov_mr64(b, X_R15, (s as i32) * 8, X_RAX)
+			end
+		end
+	end
+end
+
+function _t2_emit_restore_frame(b: *JitBuf, info: *T2LoopInfo)
+	for xr in 2 ..< ((info.max_xmm_used as u64) + 1) do
+		_movdqu_rm(b, xr as u8, X_RSP, T2_XMM_OFF + ((xr as i32) - 2) * 16)
+	end
+	_alu_ri64(b, 0, X_RSP, T2_FRAME_BYTES)
+end
+
+function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: *T2LoopInfo): (bool, u32)
+	local start_len = b.len
+	local start_fix = b.fix_len
+	local code = pr.code
+	local start_pc = info.start_pc
+	local end_pc = info.end_pc
+	local span = end_pc - start_pc
+
+	local loop_pc_map = core.raw_alloc_no_gc(b.vm, ((span + 1) as u64) * 4) as *u32
+	if (loop_pc_map as u64) == 0 then return false, 0 end
+	mem.zero(loop_pc_map as *u8, (((span + 1) as u64) * 4) as usize)
+
+	local ec_ptr = core.raw_alloc_no_gc(b.vm, sizeof(T2EmitCtx) as u64) as *T2EmitCtx
+	if (ec_ptr as u64) == 0 then
+		core.raw_free(b.vm, loop_pc_map as *u8)
+		return false, 0
+	end
+	mem.zero(ec_ptr as *u8, sizeof(T2EmitCtx))
+	ec_ptr.b = b
+	ec_ptr.info = info
+
+	// ---- 1. Pre-header: allocate stack frame, save XMM2..max_xmm_used, guard Math/TAs/locals ----
+	_alu_ri64(b, 5, X_RSP, T2_FRAME_BYTES)
+	for xr in 2 ..< ((info.max_xmm_used as u64) + 1) do
+		_movdqu_mr(b, X_RSP, T2_XMM_OFF + ((xr as i32) - 2) * 16, xr as u8)
+	end
+
+	local pre_fails = &ec_ptr.pre_fails[0]
+	local n_pf: u32 = 0
+
+	// 1a. Math intrinsic guard (if loop uses Math.sqrt/abs/floor/imul)
+	if info.math_mask ~= 0 then
+		_mov_rr64(b, X_RDI, X_RBX)
+		_mov_ri32(b, X_RSI, info.math_mask as u32)
+		_lea_rm(b, X_RDX, X_RSP, T2_MATH_OFF)
+		_mov_ri64(b, X_RAX, _t2_check_math as u64)
+		_call_r64(b, X_RAX)
+		_test_rr32(b, X_RAX, X_RAX)
+		pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_E); n_pf += 1
+	end
+
+	// 1a2. Resolve hoisted read-only env vars (zero-allocation!)
+	for ei in 0 ..< (info.ev_count as u64) do
+		_mov_rr64(b, X_RDI, X_RBX)
+		_mov_rr64(b, X_RSI, X_R12)
+		_mov_ri64(b, X_RDX, pr.consts[info.ev_kc[ei] as u64])
+		_mov_ri64(b, X_RAX, _t2_resolve_env_var as u64)
+		_call_r64(b, X_RAX)
+		_mov_ri64(b, X_RCX, core.VAL_HOLE)
+		_alu_rr64(b, 0x39, X_RAX, X_RCX)
+		pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_E); n_pf += 1
+		local et = info.ev_type[ei]
+		if et == LT_TA then
+			_mov_mr64(b, X_RSP, T2_EV_OFF + (ei as i32) * 8, X_RAX)
+		elseif et == LT_I32 then
+			_mov_rr64(b, X_RCX, X_RAX)
+			_shift_ri64(b, 5, X_RCX, 48)
+			_alu_ri32(b, 7, X_RCX, 0xFFFA)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+			_mov_mr32(b, X_RSP, T2_EV_OFF + (ei as i32) * 8, X_RAX)
+		else
+			local p_ebad = _emit_f64_unbox_fb_x64(b, X_RAX, 0)
+			pre_fails[n_pf as u64] = p_ebad; n_pf += 1
+			_movsd_mr(b, X_RSP, T2_EV_OFF + (ei as i32) * 8, 0)
+		end
+	end
+
+	// 1b. TypedArray guards & hoisting (data_ptr + elem_len)
+	for ti in 0 ..< (info.ta_count as u64) do
+		local s = info.ta_slots[ti] as u32
+		local tk = info.ta_elem_kind[ti]
+		if s < 32 then
+			_mov_rm64(b, X_RAX, X_R15, (s as i32) * 8)
+		else
+			_mov_rm64(b, X_RAX, X_RSP, T2_EV_OFF + ((s - 32) as i32) * 8)
+		end
+		_mov_rr64(b, X_RCX, X_RAX)
+		_shift_ri64(b, 5, X_RCX, 48)
+		_alu_ri32(b, 7, X_RCX, 0xFFFE)
+		pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+		_mov_ri64(b, X_RCX, core.PTR_MASK)
+		_alu_rr64(b, 0x21, X_RAX, X_RCX) // rax = ta_obj
+		_cmp_mi32(b, X_RAX, OBJ_GC_AUX, core.CLS_TYPEDARRAY as i32)
+		pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+		_mov_rm32(b, X_RDX, X_RAX, OBJ_PRIV_AUX)
+		if tk == (bbin.TA_U8 as u8) or tk == (bbin.TA_U8C as u8) then
+			_alu_ri32(b, 7, X_RDX, bbin.TA_U8 as i32)
+			local p_u8ok = _jcc_rel32_stub(b, CC_E)
+			_alu_ri32(b, 7, X_RDX, bbin.TA_U8C as i32)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+			_patch_here(b, p_u8ok)
+		else
+			_alu_ri32(b, 7, X_RDX, tk as i32)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+		end
+		_mov_rm64(b, X_RCX, X_RAX, OBJ_AUX_PTR)
+		_test_rr64(b, X_RCX, X_RCX)
+		pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_E); n_pf += 1
+		_mov_rm64(b, X_RCX, X_RCX, OBJ_AUX_PTR) // rcx = abd
+		_test_rr64(b, X_RCX, X_RCX)
+		pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_E); n_pf += 1
+		_cmp_mi32(b, X_RCX, ABD_DETACHED, 0)
+		pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+		_test_mi16(b, X_RCX, OBJ_GC_FLAGS, core.AB_FLAG_RESIZABLE)
+		pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+		// Verify byte_off + elem_len * elem_sz <= abd.byte_len ONCE!
+		_mov_rm32(b, X_RDX, X_RAX, OBJ_ARRAY_LENGTH) // rdx = elem_len (zero-ext!)
+		_mov_rm32(b, X_R11, X_RAX, OBJ_ELEM_CAP)     // r11 = byte_off (zero-ext!)
+		_mov_rr64(b, X_RAX, X_RDX)
+		if tk == (bbin.TA_F64 as u8) then
+			_shift_ri64(b, 4, X_RAX, 3)
+		elseif tk == (bbin.TA_I32 as u8) then
+			_shift_ri64(b, 4, X_RAX, 2)
+		end
+		_alu_rr64(b, 0x01, X_RAX, X_R11) // byte_off + elem_len * sz
+		_cmp_rm64(b, X_RAX, X_RCX, ABD_BYTE_LEN)
+		pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_A); n_pf += 1
+		// data_ptr = abd.bytes + byte_off
+		_mov_rm64(b, X_RAX, X_RCX, ABD_BYTES)
+		_alu_rr64(b, 0x01, X_RAX, X_R11)
+		_mov_mr64(b, X_RSP, T2_TA_OFF + (ti as i32) * 16, X_RAX)
+		_mov_mr32(b, X_RSP, T2_TA_OFF + (ti as i32) * 16 + 8, X_RDX)
+		if ti == 0 and info.pin_ta0_r10 ~= 0 then
+			_mov_rr64(b, X_R10, X_RAX)
+		end
+	end
+
+	// 1c. Unbox live-in LT_I32 and LT_F64 locals (zero-init non-live-in written locals)
+	for s in 0 ..< (pr.local_count as u64) do
+		local lt = info.ltype[s]
+		local r = info.reg_of[s]
+		local is_in = (info.entry_mask & ((1 as u32) << (s as u32))) ~= 0
+		if lt == LT_I32 then
+			if is_in then
+				_mov_rm64(b, X_RAX, X_R15, (s as i32) * 8)
+				_mov_rr64(b, X_RCX, X_RAX)
+				_shift_ri64(b, 5, X_RCX, 48)
+				_alu_ri32(b, 7, X_RCX, 0xFFFA)
+				pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+				if r >= 0 then
+					_mov_rr32(b, r as u8, X_RAX)
+				else
+					_mov_mr32(b, X_RSP, T2_LOC_OFF + (s as i32) * 8, X_RAX)
+				end
+			else
+				if r >= 0 then
+					_mov_ri32(b, r as u8, 0)
+				else
+					_mov_mi32(b, X_RSP, T2_LOC_OFF + (s as i32) * 8, 0)
+				end
+			end
+		elseif lt == LT_F64 then
+			if is_in then
+				_mov_rm64(b, X_RAX, X_R15, (s as i32) * 8)
+				local dst_x: u8 = 0
+				if r >= 0 then dst_x = r as u8 end
+				local p_bad = _emit_f64_unbox_fb_x64(b, X_RAX, dst_x)
+				pre_fails[n_pf as u64] = p_bad; n_pf += 1
+				if r < 0 then
+					_movsd_mr(b, X_RSP, T2_LOC_OFF + (s as i32) * 8, 0)
+				end
+			else
+				if r >= 0 then
+					_xorpd(b, r as u8, r as u8)
+				else
+					_xorpd(b, 0, 0)
+					_movsd_mr(b, X_RSP, T2_LOC_OFF + (s as i32) * 8, 0)
+				end
+			end
+		end
+	end
+
+	// ---- 2. Emit Tier-2 unboxed loop body ----
+	local pc = start_pc
+	while pc < end_pc and ec_ptr.overflow == 0 and b.oom == 0 do
+		loop_pc_map[(pc - start_pc) as u64] = b.len
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		local next_pc = pc + olen
+
+		if op <= 3 or op == comp.OP_GET_LOCAL then
+			local s: u32 = op as u32
+			if op == comp.OP_GET_LOCAL then s = _rd_u32(code, pc + 1) end
+			local lt = info.ltype[s as u64]
+			local r = info.reg_of[s as u64]
+			if lt == LT_TA then
+				local vs = &ec_ptr.vstk[ec_ptr.vsp as u64]
+				vs.kind = LT_TA; vs.reg = 0; vs.is_spill = 0; vs.ta_idx = r as u8
+				ec_ptr.vsp += 1
+			elseif lt == LT_I32 then
+				if r >= 0 then
+					_t2_push_i32_from(ec_ptr, r as u8)
+				else
+					_mov_rm32(b, X_R11, X_RSP, T2_LOC_OFF + (s as i32) * 8)
+					_t2_push_i32_from(ec_ptr, X_R11)
+				end
+			else
+				if r >= 0 then
+					_t2_push_f64_from(ec_ptr, r as u8)
+				else
+					_movsd_rm(b, 4, X_RSP, T2_LOC_OFF + (s as i32) * 8)
+					_t2_push_f64_from(ec_ptr, 4)
+				end
+			end
+		elseif op == comp.OP_I32 then
+			local imm = _rd_u32(code, pc + 1)
+			local ok, r = _t2_alloc_ireg(ec_ptr)
+			local idx = ec_ptr.vsp
+			local vs = &ec_ptr.vstk[idx as u64]
+			vs.kind = LT_I32; vs.ta_idx = 0
+			if ok then
+				_mov_ri32(b, r, imm)
+				vs.reg = r; vs.is_spill = 0
+			else
+				_mov_mi32(b, X_RSP, T2_VSTK_OFF + (idx as i32) * 8, imm)
+				vs.reg = 0; vs.is_spill = 1
+			end
+			ec_ptr.vsp += 1
+		elseif op == comp.OP_CONST then
+			local kc = _rd_u32(code, pc + 1)
+			local cv = pr.consts[kc as u64]
+			if cv < core.TAG_BASE then
+				_mov_ri64(b, X_R11, cv)
+				_movq_xmm_r64(b, 4, X_R11)
+				_t2_push_f64_from(ec_ptr, 4)
+			else
+				_mov_ri32(b, X_R11, (cv & 0xFFFFFFFF) as u32)
+				_t2_push_i32_from(ec_ptr, X_R11)
+			end
+		elseif op == comp.OP_SET_LOCAL or op == comp.OP_INIT_LOCAL then
+			local s = _rd_u32(code, pc + 1)
+			local is_init = (op == comp.OP_INIT_LOCAL)
+			// Fuse OP_SET_LOCAL + OP_POP!
+			if not is_init and next_pc < end_pc and is_target[next_pc as u64] == 0 and code[next_pc as u64] == comp.OP_POP then
+				is_init = true
+				next_pc += 1
+			end
+			local lt = info.ltype[s as u64]
+			local r = info.reg_of[s as u64]
+			local top = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			if lt == LT_I32 then
+				if is_init then
+					if r >= 0 then
+						_t2_pop_i32_to(ec_ptr, r as u8)
+					else
+						_t2_pop_i32_to(ec_ptr, X_R11)
+						_mov_mr32(b, X_RSP, T2_LOC_OFF + (s as i32) * 8, X_R11)
+					end
+				else
+					local sr = X_R11
+					if top.is_spill ~= 0 then
+						_mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					else
+						sr = top.reg
+					end
+					if r >= 0 then _mov_rr32(b, r as u8, sr) else _mov_mr32(b, X_RSP, T2_LOC_OFF + (s as i32) * 8, sr) end
+				end
+			else
+				if is_init then
+					if r >= 0 then
+						_t2_pop_f64_to(ec_ptr, r as u8)
+					else
+						_t2_pop_f64_to(ec_ptr, 4)
+						_movsd_mr(b, X_RSP, T2_LOC_OFF + (s as i32) * 8, 4)
+					end
+				else
+					local sx: u8 = 4
+					if top.kind == LT_F64 then
+						if top.is_spill ~= 0 then
+							_movsd_rm(b, 4, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+						else
+							sx = top.reg
+						end
+					else
+						if top.is_spill ~= 0 then
+							_mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+							_cvtsi2sd_r32(b, 4, X_R11)
+						else
+							_cvtsi2sd_r32(b, 4, top.reg)
+						end
+					end
+					if r >= 0 then _movsd_rr(b, r as u8, sx) else _movsd_mr(b, X_RSP, T2_LOC_OFF + (s as i32) * 8, sx) end
+				end
+			end
+		elseif op == comp.OP_UNINIT_LOCAL or op == comp.OP_CHECK_NOT_NULLISH or op == comp.OP_TO_PROP_KEY then
+			// Compile-time no-op in unboxed loop (TA is non-nullish object, key is i32)
+		elseif op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL then
+			local s = _rd_u32(code, pc + 1)
+			local lt = info.ltype[s as u64]
+			local r = info.reg_of[s as u64]
+			if lt == LT_I32 then
+				if r >= 0 then
+					_mov_rr32(b, X_R11, r as u8)
+					if op == comp.OP_INC_LOCAL then _alu_ri32(b, 0, X_R11, 1) else _alu_ri32(b, 5, X_R11, 1) end
+					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_O), pc)
+					_mov_rr32(b, r as u8, X_R11)
+				else
+					_mov_rm32(b, X_R11, X_RSP, T2_LOC_OFF + (s as i32) * 8)
+					if op == comp.OP_INC_LOCAL then _alu_ri32(b, 0, X_R11, 1) else _alu_ri32(b, 5, X_R11, 1) end
+					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_O), pc)
+					_mov_mr32(b, X_RSP, T2_LOC_OFF + (s as i32) * 8, X_R11)
+				end
+			else
+				_mov_ri64(b, X_R11, 0x3FF0000000000000) // 1.0
+				_movq_xmm_r64(b, 4, X_R11)
+				local sop: u8 = 0x58 // addsd
+				if op == comp.OP_DEC_LOCAL then sop = 0x5C end // subsd
+				if r >= 0 then
+					_sse_f64_rr(b, sop, r as u8, 4)
+				else
+					_mov_mr64(b, X_RSP, T2_VSTK_OFF + 15 * 8, X_R11)
+					_movsd_rm(b, 4, X_RSP, T2_LOC_OFF + (s as i32) * 8)
+					_b1(b, 0xF2); _b2(b, 0x0F, sop); _modrm_mem(b, 4, X_RSP, T2_VSTK_OFF + 15 * 8)
+					_movsd_mr(b, X_RSP, T2_LOC_OFF + (s as i32) * 8, 4)
+				end
+			end
+		elseif op == comp.OP_ADD_LOCAL_I32 then
+			local s = _rd_u32(code, pc + 1)
+			local imm = _rd_u32(code, pc + 5) as i32
+			local lt = info.ltype[s as u64]
+			local r = info.reg_of[s as u64]
+			if lt == LT_I32 then
+				if r >= 0 then _mov_rr32(b, X_R11, r as u8) else _mov_rm32(b, X_R11, X_RSP, T2_LOC_OFF + (s as i32) * 8) end
+				_alu_ri32(b, 0, X_R11, imm)
+				_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_O), pc)
+				_t2_push_i32_from(ec_ptr, X_R11)
+			else
+				_mov_ri32(b, X_R11, imm as u32)
+				_cvtsi2sd_r32(b, 4, X_R11)
+				if r >= 0 then
+					_sse_f64_rr(b, 0x58, 4, r as u8)
+				else
+					_b1(b, 0xF2); _b2(b, 0x0F, 0x58); _modrm_mem(b, 4, X_RSP, T2_LOC_OFF + (s as i32) * 8)
+				end
+				_t2_push_f64_from(ec_ptr, 4)
+			end
+		elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			local s = _rd_u32(code, pc + 1)
+			local imm = _rd_u32(code, pc + 5) as i32
+			local rel = _rd_u32(code, pc + 9) as i32
+			local tgt = ((pc + 13) as i64 + (rel as i64)) as u32
+			local lt = info.ltype[s as u64]
+			local r = info.reg_of[s as u64]
+			if lt == LT_I32 then
+				if r >= 0 then
+					_alu_ri32(b, 7, r as u8, imm)
+				else
+					_mov_rm32(b, X_R11, X_RSP, T2_LOC_OFF + (s as i32) * 8)
+					_alu_ri32(b, 7, X_R11, imm)
+				end
+				if op == comp.OP_LT_LOCAL_I32_JF then
+					_t2_emit_jcc_target(ec_ptr, CC_GE, tgt)
+				else
+					_t2_emit_jcc_target(ec_ptr, CC_G, tgt)
+				end
+			else
+				_mov_ri32(b, X_R11, imm as u32)
+				_cvtsi2sd_r32(b, 4, X_R11) // xmm4 = imm
+				if r >= 0 then
+					_ucomisd(b, 4, r as u8) // compare imm vs loc: loc < imm iff imm > loc (CC_A); false iff CC_BE!
+				else
+					_mov_mr64(b, X_RSP, T2_VSTK_OFF + 15 * 8, X_R11) // unused
+					// Load loc to xmm0? We don't want to clobber xmm0 if vsp>0; at JF vsp==0 or we can compare from mem:
+					// ucomisd xmm4, [rsp + loc]: 66 0F 2E /r
+					_b1(b, 0x66); _b2(b, 0x0F, 0x2E); _modrm_mem(b, 4, X_RSP, T2_LOC_OFF + (s as i32) * 8)
+				end
+				if op == comp.OP_LT_LOCAL_I32_JF then
+					_t2_emit_jcc_target(ec_ptr, CC_BE, tgt)
+				else
+					_t2_emit_jcc_target(ec_ptr, CC_B, tgt)
+				end
+			end
+		elseif op == comp.OP_POP then
+			ec_ptr.vsp -= 1
+			_t2_free_vslot(ec_ptr, &ec_ptr.vstk[ec_ptr.vsp as u64])
+		elseif op == comp.OP_DUP then
+			local src = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			if src.kind == LT_TA or src.kind == LT_MATH_O then
+				ec_ptr.vstk[ec_ptr.vsp as u64] = src[0]
+				ec_ptr.vsp += 1
+			elseif src.kind == LT_I32 or src.kind == LT_BOOL then
+				if src.is_spill ~= 0 then
+					_mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					_t2_push_i32_from(ec_ptr, X_R11)
+				else
+					_t2_push_i32_from(ec_ptr, src.reg)
+				end
+				ec_ptr.vstk[(ec_ptr.vsp - 1) as u64].kind = src.kind
+			else
+				if src.is_spill ~= 0 then
+					_movsd_rm(b, 4, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					_t2_push_f64_from(ec_ptr, 4)
+				else
+					_t2_push_f64_from(ec_ptr, src.reg)
+				end
+			end
+		elseif op == comp.OP_DUP2 then
+			local base_i = ec_ptr.vsp - 2
+			for di in 0 ..< (2 as u64) do
+				local src = &ec_ptr.vstk[(base_i as u64) + di]
+				if src.kind == LT_TA or src.kind == LT_MATH_O then
+					ec_ptr.vstk[ec_ptr.vsp as u64] = src[0]
+					ec_ptr.vsp += 1
+				elseif src.kind == LT_I32 or src.kind == LT_BOOL then
+					if src.is_spill ~= 0 then
+						_mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((base_i as i32) + (di as i32)) * 8)
+						_t2_push_i32_from(ec_ptr, X_R11)
+					else
+						_t2_push_i32_from(ec_ptr, src.reg)
+					end
+					ec_ptr.vstk[(ec_ptr.vsp - 1) as u64].kind = src.kind
+				else
+					if src.is_spill ~= 0 then
+						_movsd_rm(b, 4, X_RSP, T2_VSTK_OFF + ((base_i as i32) + (di as i32)) * 8)
+						_t2_push_f64_from(ec_ptr, 4)
+					else
+						_t2_push_f64_from(ec_ptr, src.reg)
+					end
+				end
+			end
+		elseif op == comp.OP_SWAP then
+			local a = &ec_ptr.vstk[(ec_ptr.vsp - 2) as u64]
+			local c = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			if a.is_spill ~= 0 or c.is_spill ~= 0 then
+				// Materialize swap cleanly on stack if either is spilled
+				if a.is_spill ~= 0 and c.is_spill ~= 0 then
+					_mov_rm64(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 2) as i32) * 8)
+					_mov_rm64(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 2) as i32) * 8)
+					// Simply reject overflow if both spilled on swap (unreachable in normal JS!)
+					ec_ptr.overflow = 1
+				elseif a.is_spill ~= 0 then
+					_mov_rm64(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 2) as i32) * 8)
+					_mov_mr64(b, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8, X_R11)
+					local tmp = a[0]; a[0] = c[0]; c[0] = tmp
+				else
+					_mov_rm64(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					_mov_mr64(b, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 2) as i32) * 8, X_R11)
+					local tmp = a[0]; a[0] = c[0]; c[0] = tmp
+				end
+			else
+				local tmp = a[0]; a[0] = c[0]; c[0] = tmp
+			end
+		elseif op == comp.OP_ADD or op == comp.OP_SUB or op == comp.OP_MUL or op == comp.OP_DIV then
+			local va = &ec_ptr.vstk[(ec_ptr.vsp - 2) as u64]
+			local vb = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			if op ~= comp.OP_DIV and va.kind == LT_I32 and vb.kind == LT_I32 then
+				// Check overflow BEFORE mutating va/vb so bailout has exact pre-op stack!
+				if va.is_spill ~= 0 then
+					_mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 2) as i32) * 8)
+				else
+					_mov_rr32(b, X_R11, va.reg)
+				end
+				if op == comp.OP_ADD then
+					if vb.is_spill ~= 0 then
+						// add r11d, [rsp + ...]
+						_rex(b, 0, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					else
+						_alu_rr32(b, 0x01, X_R11, vb.reg)
+					end
+					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_O), pc)
+				elseif op == comp.OP_SUB then
+					if vb.is_spill ~= 0 then
+						_rex(b, 0, X_R11, 0, X_RSP); _b1(b, 0x2B); _modrm_mem(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					else
+						_alu_rr32(b, 0x29, X_R11, vb.reg)
+					end
+					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_O), pc)
+				else
+					// MUL: check overflow AND -0.0 (res == 0 && (a | b) < 0)!
+					if vb.is_spill ~= 0 then
+						_rex(b, 0, X_R11, 0, X_RSP); _b2(b, 0x0F, 0xAF); _modrm_mem(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					else
+						_imul_rr32(b, X_R11, vb.reg)
+					end
+					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_O), pc)
+					_test_rr32(b, X_R11, X_R11)
+					local p_mnz = _jcc_rel32_stub(b, CC_NE)
+					// res == 0: bail if either operand < 0!
+					if va.is_spill ~= 0 then
+						_cmp_mi32(b, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 2) as i32) * 8, 0)
+					else
+						_test_rr32(b, va.reg, va.reg)
+					end
+					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_L), pc)
+					if vb.is_spill ~= 0 then
+						_cmp_mi32(b, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8, 0)
+					else
+						_test_rr32(b, vb.reg, vb.reg)
+					end
+					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_L), pc)
+					_patch_here(b, p_mnz)
+				end
+				// Commit result to virtual stack (free vb, overwrite va!)
+				ec_ptr.vsp -= 1
+				_t2_free_vslot(ec_ptr, vb)
+				if va.is_spill ~= 0 then
+					_mov_mr32(b, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8, X_R11)
+				else
+					_mov_rr32(b, va.reg, X_R11)
+				end
+			else
+				// Unboxed IEEE-754 f64 arithmetic (NEVER bails!)
+				local sop: u8 = 0x58
+				if op == comp.OP_SUB then sop = 0x5C
+				elseif op == comp.OP_MUL then sop = 0x59
+				elseif op == comp.OP_DIV then sop = 0x5E
+				end
+				_t2_pop_f64_to(ec_ptr, 4) // xmm4 = rhs
+				// Compute directly into lhs xmm if lhs is an in-register f64!
+				local lhs = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+				if lhs.kind == LT_F64 and lhs.is_spill == 0 then
+					_sse_f64_rr(b, sop, lhs.reg, 4)
+				else
+					local ok_f, fx = _t2_alloc_freg(ec_ptr)
+					if ok_f then
+						_t2_pop_f64_to(ec_ptr, fx)
+						_sse_f64_rr(b, sop, fx, 4)
+						local idx = ec_ptr.vsp
+						ec_ptr.vstk[idx as u64].kind = LT_F64
+						ec_ptr.vstk[idx as u64].reg = fx
+						ec_ptr.vstk[idx as u64].is_spill = 0
+						ec_ptr.vstk[idx as u64].ta_idx = 0
+						ec_ptr.vsp += 1
+					else
+						// All 4 fstack regs full: pop lhs to spilled slot via xmm0? No, free lhs first!
+						// Save xmm4 at T2_VSTK_OFF + 15*8, pop lhs to xmm4, op with mem, push!
+						_movsd_mr(b, X_RSP, T2_VSTK_OFF + 15 * 8, 4)
+						_t2_pop_f64_to(ec_ptr, 4)
+						_b1(b, 0xF2); _b2(b, 0x0F, sop); _modrm_mem(b, 4, X_RSP, T2_VSTK_OFF + 15 * 8)
+						_t2_push_f64_from(ec_ptr, 4)
+					end
+				end
+			end
+		elseif op == comp.OP_MOD then
+			// Bail if rhs == 0 or (lhs == INT32_MIN && rhs == -1) or (rem == 0 && lhs < 0)
+			local va = &ec_ptr.vstk[(ec_ptr.vsp - 2) as u64]
+			local vb = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			if vb.is_spill ~= 0 then _mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8) else _mov_rr32(b, X_R11, vb.reg) end
+			_test_rr32(b, X_R11, X_R11)
+			_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_E), pc)
+			// Spill RAX/RDX if held by deeper slots < vsp - 2
+			local saved_vsp = ec_ptr.vsp
+			ec_ptr.vsp -= 2
+			_t2_spill_ireg(ec_ptr, X_RAX)
+			_t2_spill_ireg(ec_ptr, X_RDX)
+			ec_ptr.vsp = saved_vsp
+			// Check lhs == INT32_MIN && rhs == -1 before idiv
+			if va.is_spill ~= 0 then _mov_rm32(b, X_RAX, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 2) as i32) * 8)
+			elseif va.reg ~= X_RAX then _mov_rr32(b, X_RAX, va.reg) end
+			_alu_ri32(b, 7, X_R11, -1)
+			local p_m_ok = _jcc_rel32_stub(b, CC_NE)
+			_alu_ri32(b, 7, X_RAX, 0x80000000 as i32)
+			_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_E), pc)
+			_patch_here(b, p_m_ok)
+			_mov_mr32(b, X_RSP, T2_VSTK_OFF + 15 * 8, X_RAX) // save lhs sign for -0 check
+			_cdq(b)
+			_idiv_r32(b, X_R11) // edx = rem
+			_test_rr32(b, X_RDX, X_RDX)
+			local p_rnz = _jcc_rel32_stub(b, CC_NE)
+			_cmp_mi32(b, X_RSP, T2_VSTK_OFF + 15 * 8, 0)
+			_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_L), pc)
+			_patch_here(b, p_rnz)
+			_mov_rr32(b, X_R11, X_RDX)
+			ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vb)
+			ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, va)
+			_t2_push_i32_from(ec_ptr, X_R11)
+		elseif op == comp.OP_NEG then
+			local va = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			if va.kind == LT_I32 then
+				if va.is_spill ~= 0 then _mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8) else _mov_rr32(b, X_R11, va.reg) end
+				_test_rr32(b, X_R11, X_R11)
+				_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_E), pc) // -0.0!
+				_neg_r32(b, X_R11)
+				_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_O), pc) // -INT32_MIN!
+				if va.is_spill ~= 0 then _mov_mr32(b, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8, X_R11) else _mov_rr32(b, va.reg, X_R11) end
+			else
+				if va.is_spill ~= 0 then
+					_mov_rm64(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					// btc r11, 63 (49 0F BA FB 3F) — flips sign bit with zero alignment constraints!
+					_b4(b, 0xFBBA0F49); _b1(b, 0x3F)
+					_mov_mr64(b, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8, X_R11)
+				else
+					_mov_ri64(b, X_R11, 0x8000000000000000)
+					_movq_xmm_r64(b, 4, X_R11)
+					_xorpd(b, va.reg, 4)
+				end
+			end
+		elseif op == comp.OP_BITNOT then
+			local va = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			if va.kind == LT_I32 then
+				if va.is_spill ~= 0 then
+					_mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					_not_r32(b, X_R11)
+					_mov_mr32(b, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8, X_R11)
+				else
+					_not_r32(b, va.reg)
+				end
+			else
+				// f64 -> i32 via cvttsd2si (guard |v| < 2^62)
+				_t2_pop_f64_to(ec_ptr, 4)
+				_movq_r64_xmm(b, X_R11, 4)
+				_mov_ri64(b, X_RAX, 0x7FFFFFFFFFFFFFFF) // wait: don't clobber RAX! Bail on f64 bitops? Better: check high 32 bits!
+				// Check (bits >> 32) & 0x7FFFFFFF < 0x43D00000 using ONLY R11!
+				_shift_ri64(b, 5, X_R11, 32)
+				_alu_ri32(b, 4, X_R11, 0x7FFFFFFF)
+				_alu_ri32(b, 7, X_R11, 0x43D00000)
+				// Note: we already popped; push back? Simpler: reject f64 in bitops if we bail — actually cvttsd2si BEFORE popping!
+				ec_ptr.overflow = 1
+			end
+		elseif op == comp.OP_BITAND or op == comp.OP_BITOR or op == comp.OP_BITXOR then
+			local va = &ec_ptr.vstk[(ec_ptr.vsp - 2) as u64]
+			local vb = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			if va.kind ~= LT_I32 or vb.kind ~= LT_I32 then
+				ec_ptr.overflow = 1
+			else
+				local bop: u8 = 0x21 // AND
+				if op == comp.OP_BITOR then bop = 0x09 elseif op == comp.OP_BITXOR then bop = 0x31 end
+				_t2_pop_i32_to(ec_ptr, X_R11) // rhs
+				if va.is_spill ~= 0 then
+					_rex(b, 0, X_R11, 0, X_RSP); _b1(b, bop + 2); _modrm_mem(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					_mov_mr32(b, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8, X_R11)
+				else
+					_alu_rr32(b, bop, va.reg, X_R11)
+				end
+			end
+		elseif op == comp.OP_SHL or op == comp.OP_SHR or op == comp.OP_USHR then
+			local va = &ec_ptr.vstk[(ec_ptr.vsp - 2) as u64]
+			local vb = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			if va.kind ~= LT_I32 or vb.kind ~= LT_I32 then
+				ec_ptr.overflow = 1
+			else
+				// Preserve RCX if held by any deeper slot < vsp - 2
+				local saved_vsp = ec_ptr.vsp
+				ec_ptr.vsp -= 2
+				_t2_spill_ireg(ec_ptr, X_RCX)
+				ec_ptr.vsp = saved_vsp
+				// Load lhs into R11, rhs into RCX (don't mutate va yet for USHR bail safety!)
+				if va.is_spill ~= 0 then _mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 2) as i32) * 8) else _mov_rr32(b, X_R11, va.reg) end
+				if vb.is_spill ~= 0 then _mov_rm32(b, X_RCX, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+				elseif vb.reg ~= X_RCX then _mov_rr32(b, X_RCX, vb.reg) end
+				if op == comp.OP_SHL then
+					_shift_cl32(b, 4, X_R11)
+				elseif op == comp.OP_SHR then
+					_shift_cl32(b, 7, X_R11)
+				else
+					_shift_cl32(b, 5, X_R11)
+					// If next op is NOT a bitwise/shift op, bail if bit 31 is set (u32 >= 2^31 -> f64!)
+					local next_is_bit = (next_pc < end_pc and is_target[next_pc as u64] == 0 and (code[next_pc as u64] == comp.OP_BITAND or code[next_pc as u64] == comp.OP_BITOR or code[next_pc as u64] == comp.OP_BITXOR or code[next_pc as u64] == comp.OP_SHL or code[next_pc as u64] == comp.OP_SHR or code[next_pc as u64] == comp.OP_USHR))
+					if not next_is_bit then
+						_test_rr32(b, X_R11, X_R11)
+						_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_S), pc)
+					end
+				end
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vb)
+				if va.is_spill ~= 0 then
+					_mov_mr32(b, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8, X_R11)
+				else
+					_mov_rr32(b, va.reg, X_R11)
+				end
+			end
+		elseif op == comp.OP_LT or op == comp.OP_LE or op == comp.OP_GT or op == comp.OP_GE or op == comp.OP_SEQ or op == comp.OP_SNE then
+			// Check for fused OP_CMP + OP_JMP_FALSE / OP_JMP_TRUE!
+			local fused_j = false
+			local j_on_true = false
+			local j_tgt: u32 = 0
+			if next_pc + 5 <= end_pc and is_target[next_pc as u64] == 0 and (code[next_pc as u64] == comp.OP_JMP_FALSE or code[next_pc as u64] == comp.OP_JMP_TRUE) then
+				fused_j = true
+				j_on_true = (code[next_pc as u64] == comp.OP_JMP_TRUE)
+				local rel = _rd_u32(code, next_pc + 1) as i32
+				j_tgt = ((next_pc + 5) as i64 + (rel as i64)) as u32
+				next_pc += 5
+			end
+			local va = &ec_ptr.vstk[(ec_ptr.vsp - 2) as u64]
+			local vb = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			if va.kind == LT_I32 and vb.kind == LT_I32 then
+				_t2_pop_i32_to(ec_ptr, X_R11) // rhs in r11
+				ec_ptr.vsp -= 1
+				if va.is_spill ~= 0 then
+					// cmp [rsp + off], r11d (39 /r)
+					_rex(b, 0, X_R11, 0, X_RSP); _b1(b, 0x39); _modrm_mem(b, X_R11, X_RSP, T2_VSTK_OFF + (ec_ptr.vsp as i32) * 8)
+				else
+					_alu_rr32(b, 0x39, va.reg, X_R11)
+					ec_ptr.i_used &= ~_t2_ipool_bit(va.reg)
+				end
+				local cc: u8 = CC_L
+				if op == comp.OP_LE then cc = CC_LE
+				elseif op == comp.OP_GT then cc = CC_G
+				elseif op == comp.OP_GE then cc = CC_GE
+				elseif op == comp.OP_SEQ then cc = CC_E
+				elseif op == comp.OP_SNE then cc = CC_NE
+				end
+				if fused_j then
+					if not j_on_true then cc = cc ^ 1 end
+					_t2_emit_jcc_target(ec_ptr, cc, j_tgt)
+				else
+					_b1(b, 0x41); _b2(b, 0x0F, 0x90 | (cc & 15)); _b1(b, 0xC3)
+					_rex(b, 0, X_R11, 0, X_R11); _b2(b, 0x0F, 0xB6); _modrm_rr(b, X_R11, X_R11)
+					_t2_push_i32_from(ec_ptr, X_R11)
+					ec_ptr.vstk[(ec_ptr.vsp - 1) as u64].kind = LT_BOOL
+				end
+			else
+				// IEEE-754 NaN-safe f64 comparison!
+				_t2_pop_f64_to(ec_ptr, 4) // xmm4 = rhs
+				// Load lhs into a free xmm or compare directly if in-reg!
+				local lhs = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+				local lx: u8 = 0
+				local use_mem_lhs = false
+				if lhs.kind == LT_F64 and lhs.is_spill == 0 then
+					lx = lhs.reg
+					ec_ptr.vsp -= 1
+					if lx < 4 then ec_ptr.f_used &= ~((1 as u8) << lx) end
+				else
+					// Free a temp xmm or use T2_VSTK_OFF + 15*8 to hold rhs while lhs goes in xmm4!
+					_movsd_mr(b, X_RSP, T2_VSTK_OFF + 15 * 8, 4)
+					_t2_pop_f64_to(ec_ptr, 4) // xmm4 = lhs
+					use_mem_lhs = true
+				end
+				if fused_j then
+					if op == comp.OP_LT or op == comp.OP_LE then
+						// Compare rhs vs lhs so NaN sets CF=1, ZF=1 -> true iff CC_A (LT) or CC_AE (LE)!
+						if use_mem_lhs then
+							// xmm4=lhs, [rsp+15*8]=rhs -> swap! Move lhs to 14*8, rhs to xmm4, ucomisd xmm4, [rsp+14*8]
+							_movsd_mr(b, X_RSP, T2_VSTK_OFF + 14 * 8, 4)
+							_movsd_rm(b, 4, X_RSP, T2_VSTK_OFF + 15 * 8)
+							_b1(b, 0x66); _b2(b, 0x0F, 0x2E); _modrm_mem(b, 4, X_RSP, T2_VSTK_OFF + 14 * 8)
+						else
+							_ucomisd(b, 4, lx)
+						end
+						local cc: u8 = CC_A
+						if op == comp.OP_LE then cc = CC_AE end
+						if not j_on_true then cc = cc ^ 1 end
+						_t2_emit_jcc_target(ec_ptr, cc, j_tgt)
+					elseif op == comp.OP_GT or op == comp.OP_GE then
+						if use_mem_lhs then
+							_b1(b, 0x66); _b2(b, 0x0F, 0x2E); _modrm_mem(b, 4, X_RSP, T2_VSTK_OFF + 15 * 8)
+						else
+							_ucomisd(b, lx, 4)
+						end
+						local cc: u8 = CC_A
+						if op == comp.OP_GE then cc = CC_AE end
+						if not j_on_true then cc = cc ^ 1 end
+						_t2_emit_jcc_target(ec_ptr, cc, j_tgt)
+					else
+						// SEQ / SNE (NaN-safe!)
+						if use_mem_lhs then
+							_b1(b, 0x66); _b2(b, 0x0F, 0x2E); _modrm_mem(b, 4, X_RSP, T2_VSTK_OFF + 15 * 8)
+						else
+							_ucomisd(b, lx, 4)
+						end
+						local jump_if_eq = ((op == comp.OP_SEQ) == j_on_true)
+						if jump_if_eq then
+							local p_nan = _jcc_rel32_stub(b, CC_P)
+							_t2_emit_jcc_target(ec_ptr, CC_E, j_tgt)
+							_patch_here(b, p_nan)
+						else
+							_t2_emit_jcc_target(ec_ptr, CC_P, j_tgt)
+							_t2_emit_jcc_target(ec_ptr, CC_NE, j_tgt)
+						end
+					end
+				else
+					// Unfused f64 comparison -> push LT_BOOL (0 or 1)
+					_mov_ri32(b, X_R11, 0)
+					if op == comp.OP_LT or op == comp.OP_LE then
+						if use_mem_lhs then
+							_movsd_mr(b, X_RSP, T2_VSTK_OFF + 14 * 8, 4)
+							_movsd_rm(b, 4, X_RSP, T2_VSTK_OFF + 15 * 8)
+							_b1(b, 0x66); _b2(b, 0x0F, 0x2E); _modrm_mem(b, 4, X_RSP, T2_VSTK_OFF + 14 * 8)
+						else
+							_ucomisd(b, 4, lx)
+						end
+						local cc: u8 = CC_A
+						if op == comp.OP_LE then cc = CC_AE end
+						_b1(b, 0x41); _b2(b, 0x0F, 0x90 | (cc & 15)); _b1(b, 0xC3)
+					elseif op == comp.OP_GT or op == comp.OP_GE then
+						if use_mem_lhs then
+							_b1(b, 0x66); _b2(b, 0x0F, 0x2E); _modrm_mem(b, 4, X_RSP, T2_VSTK_OFF + 15 * 8)
+						else
+							_ucomisd(b, lx, 4)
+						end
+						local cc: u8 = CC_A
+						if op == comp.OP_GE then cc = CC_AE end
+						_b1(b, 0x41); _b2(b, 0x0F, 0x90 | (cc & 15)); _b1(b, 0xC3)
+					else
+						if use_mem_lhs then
+							_b1(b, 0x66); _b2(b, 0x0F, 0x2E); _modrm_mem(b, 4, X_RSP, T2_VSTK_OFF + 15 * 8)
+						else
+							_ucomisd(b, lx, 4)
+						end
+						if op == comp.OP_SEQ then
+							local p_n = _jcc_rel32_stub(b, CC_P)
+							_b1(b, 0x41); _b2(b, 0x0F, 0x90 | (CC_E & 15)); _b1(b, 0xC3)
+							_patch_here(b, p_n)
+						else
+							_mov_ri32(b, X_R11, 1)
+							local p_n = _jcc_rel32_stub(b, CC_P)
+							_b1(b, 0x41); _b2(b, 0x0F, 0x90 | (CC_NE & 15)); _b1(b, 0xC3)
+							_patch_here(b, p_n)
+						end
+					end
+					_t2_push_i32_from(ec_ptr, X_R11)
+					ec_ptr.vstk[(ec_ptr.vsp - 1) as u64].kind = LT_BOOL
+				end
+			end
+		elseif op == comp.OP_NOT then
+			local va = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			if va.kind == LT_I32 or va.kind == LT_BOOL then
+				_t2_pop_i32_to(ec_ptr, X_R11)
+				_test_rr32(b, X_R11, X_R11)
+				_mov_ri32(b, X_R11, 0)
+				_b1(b, 0x41); _b2(b, 0x0F, 0x90 | (CC_E & 15)); _b1(b, 0xC3)
+				_t2_push_i32_from(ec_ptr, X_R11)
+				ec_ptr.vstk[(ec_ptr.vsp - 1) as u64].kind = LT_BOOL
+			else
+				_t2_pop_f64_to(ec_ptr, 4)
+				_movq_r64_xmm(b, X_R11, 4)
+				// falsy iff (bits << 1) == 0 OR ((bits & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000)
+				// Even simpler: xorpd xmm4? No: ucomisd with 0.0 -> ZF=1 for +-0 AND NaN!
+				// Put 0.0 in [rsp + T2_VSTK_OFF + 15*8], ucomisd xmm4, [rsp + ...]: ZF=1 iff 0.0 or -0.0 or NaN!
+				_mov_mi32(b, X_RSP, T2_VSTK_OFF + 15 * 8, 0)
+				_mov_mi32(b, X_RSP, T2_VSTK_OFF + 15 * 8 + 4, 0)
+				_b1(b, 0x66); _b2(b, 0x0F, 0x2E); _modrm_mem(b, 4, X_RSP, T2_VSTK_OFF + 15 * 8)
+				_mov_ri32(b, X_R11, 0)
+				_b1(b, 0x41); _b2(b, 0x0F, 0x90 | (CC_E & 15)); _b1(b, 0xC3)
+				_t2_push_i32_from(ec_ptr, X_R11)
+				ec_ptr.vstk[(ec_ptr.vsp - 1) as u64].kind = LT_BOOL
+			end
+		elseif op == comp.OP_JMP then
+			local rel = _rd_u32(code, pc + 1) as i32
+			local tgt = ((pc + 5) as i64 + (rel as i64)) as u32
+			_t2_emit_jmp_target(ec_ptr, tgt)
+		elseif op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE then
+			local rel = _rd_u32(code, pc + 1) as i32
+			local tgt = ((pc + 5) as i64 + (rel as i64)) as u32
+			local va = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			if va.kind == LT_I32 or va.kind == LT_BOOL then
+				_t2_pop_i32_to(ec_ptr, X_R11)
+				_test_rr32(b, X_R11, X_R11)
+				if op == comp.OP_JMP_FALSE then
+					_t2_emit_jcc_target(ec_ptr, CC_E, tgt)
+				else
+					_t2_emit_jcc_target(ec_ptr, CC_NE, tgt)
+				end
+			else
+				_t2_pop_f64_to(ec_ptr, 4)
+				_mov_mi32(b, X_RSP, T2_VSTK_OFF + 15 * 8, 0)
+				_mov_mi32(b, X_RSP, T2_VSTK_OFF + 15 * 8 + 4, 0)
+				_b1(b, 0x66); _b2(b, 0x0F, 0x2E); _modrm_mem(b, 4, X_RSP, T2_VSTK_OFF + 15 * 8)
+				// ZF=1 iff +-0.0 or NaN (falsy)! ZF=0 iff non-zero finite/Inf (truthy)!
+				if op == comp.OP_JMP_FALSE then
+					_t2_emit_jcc_target(ec_ptr, CC_E, tgt)
+				else
+					_t2_emit_jcc_target(ec_ptr, CC_NE, tgt)
+				end
+			end
+		elseif op == comp.OP_GET_ELEM then
+			local vta = &ec_ptr.vstk[(ec_ptr.vsp - 2) as u64]
+			local vidx = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			local ti = vta.ta_idx as u32
+			local tk = info.ta_elem_kind[ti as u64]
+			// Zero-extend index to 64 bits in X_R11 & check unsigned bounds BEFORE popping!
+			if vidx.is_spill ~= 0 then
+				_mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+			else
+				_mov_rr32(b, X_R11, vidx.reg)
+			end
+			_cmp_rm32(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16 + 8)
+			_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_AE), pc)
+			// In-bounds! Pop index & TA
+			ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vidx)
+			ec_ptr.vsp -= 1
+			// Get base pointer (pinned in R10 for ti==0, else load into a free GPR or save/load!)
+			if ti == 0 and info.pin_ta0_r10 ~= 0 then
+				if tk == (bbin.TA_F64 as u8) then
+					_movsd_rm_idx8(b, 4, X_R10, X_R11)
+					_t2_push_f64_from(ec_ptr, 4)
+				elseif tk == (bbin.TA_U8 as u8) or tk == (bbin.TA_U8C as u8) then
+					_movzx8_rm_idx1(b, X_R11, X_R10, X_R11)
+					_t2_push_i32_from(ec_ptr, X_R11)
+				else
+					_mov_rm32_idx4(b, X_R11, X_R10, X_R11)
+					_t2_push_i32_from(ec_ptr, X_R11)
+				end
+			else
+				// Compute exact element address in X_R11: r11 = (r11 << scale) + data_ptr (ZERO extra GPR needed!)
+				if tk == (bbin.TA_F64 as u8) then
+					_shift_ri64(b, 4, X_R11, 3)
+					// add r11, [rsp + ta_base]: 4C 03 9C 24 ...
+					_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
+					_movsd_rm(b, 4, X_R11, 0)
+					_t2_push_f64_from(ec_ptr, 4)
+				elseif tk == (bbin.TA_U8 as u8) or tk == (bbin.TA_U8C as u8) then
+					_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
+					// movzx r11d, byte [r11]
+					_rex(b, 0, X_R11, 0, X_R11); _b2(b, 0x0F, 0xB6); _modrm_mem(b, X_R11, X_R11, 0)
+					_t2_push_i32_from(ec_ptr, X_R11)
+				else
+					_shift_ri64(b, 4, X_R11, 2)
+					_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
+					_mov_rm32(b, X_R11, X_R11, 0)
+					_t2_push_i32_from(ec_ptr, X_R11)
+				end
+			end
+		elseif op == comp.OP_SET_ELEM then
+			// Fuse OP_SET_ELEM + OP_POP!
+			local drop_val = false
+			if next_pc < end_pc and is_target[next_pc as u64] == 0 and code[next_pc as u64] == comp.OP_POP then
+				drop_val = true
+				next_pc += 1
+			end
+			local vta = &ec_ptr.vstk[(ec_ptr.vsp - 3) as u64]
+			local vidx = &ec_ptr.vstk[(ec_ptr.vsp - 2) as u64]
+			local vval = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			local ti = vta.ta_idx as u32
+			local tk = info.ta_elem_kind[ti as u64]
+			// Bounds check BEFORE mutating anything!
+			if vidx.is_spill ~= 0 then
+				_mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 2) as i32) * 8)
+			else
+				_mov_rr32(b, X_R11, vidx.reg)
+			end
+			_cmp_rm32(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16 + 8)
+			_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_AE), pc)
+			// In-bounds! Perform store directly into TypedArray buffer
+			if tk == (bbin.TA_F64 as u8) then
+				local sx: u8 = 4
+				if vval.kind == LT_F64 and vval.is_spill == 0 then
+					sx = vval.reg
+				elseif vval.kind == LT_F64 then
+					_movsd_rm(b, 4, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+				else
+					// i32 -> f64 in xmm4
+					if vval.is_spill ~= 0 then
+						// load into xmm4 via memory: cvtsi2sd xmm4, dword [rsp + ...]
+						_b1(b, 0xF2); _b2(b, 0x0F, 0x2A); _modrm_mem(b, 4, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					else
+						_cvtsi2sd_r32(b, 4, vval.reg)
+					end
+				end
+				if ti == 0 and info.pin_ta0_r10 ~= 0 then
+					_movsd_mr_idx8(b, X_R10, X_R11, sx)
+				else
+					_shift_ri64(b, 4, X_R11, 3)
+					_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
+					_movsd_mr(b, X_R11, 0, sx)
+				end
+			else
+				// TA_U8 / TA_U8C / TA_I32 (vval is LT_I32!)
+				if ti == 0 and info.pin_ta0_r10 ~= 0 and vval.is_spill == 0 then
+					if tk == (bbin.TA_I32 as u8) then
+						_mov_mr32_idx4(b, X_R10, X_R11, vval.reg)
+					else
+						_mov_mr8_idx1(b, X_R10, X_R11, vval.reg)
+					end
+				else
+					if tk == (bbin.TA_I32 as u8) then _shift_ri64(b, 4, X_R11, 2) end
+					_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
+					if vval.is_spill == 0 then
+						if tk == (bbin.TA_I32 as u8) then
+							_mov_mr32(b, X_R11, 0, vval.reg)
+						else
+							local rx: u8 = 0x40 | (((vval.reg >> 3) & 1) << 2) | ((X_R11 >> 3) & 1)
+							_b1(b, rx); _b1(b, 0x88); _modrm_mem(b, vval.reg, X_R11, 0)
+						end
+					else
+						// Save RAX? Free vidx first if it's in a reg, or spill RAX temporarily at T2_VSTK_OFF + 15*8!
+						_mov_mr64(b, X_RSP, T2_VSTK_OFF + 15 * 8, X_RAX)
+						_mov_rm32(b, X_RAX, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+						if tk == (bbin.TA_I32 as u8) then
+							_mov_mr32(b, X_R11, 0, X_RAX)
+						else
+							_rex(b, 0, X_RAX, 0, X_R11); _b1(b, 0x88); _modrm_mem(b, X_RAX, X_R11, 0)
+						end
+						_mov_rm64(b, X_RAX, X_RSP, T2_VSTK_OFF + 15 * 8)
+					end
+				end
+			end
+			// Stack update: pop val, idx, ta; if not drop_val, keep val at vsp-3!
+			if drop_val then
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vval)
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vidx)
+				ec_ptr.vsp -= 1
+			else
+				// Copy vval down to vta slot (if spilled, move stack slot!)
+				local dst_idx = ec_ptr.vsp - 3
+				local src_idx = ec_ptr.vsp - 1
+				_t2_free_vslot(ec_ptr, vidx)
+				if vval.is_spill ~= 0 then
+					_mov_rm64(b, X_R11, X_RSP, T2_VSTK_OFF + (src_idx as i32) * 8)
+					_mov_mr64(b, X_RSP, T2_VSTK_OFF + (dst_idx as i32) * 8, X_R11)
+				end
+				ec_ptr.vstk[dst_idx as u64] = vval[0]
+				ec_ptr.vsp -= 2
+			end
+		elseif op == comp.OP_GET_VAR then
+			local kc = _rd_u32(code, pc + 1)
+			if _t2_is_str4(pr.consts[kc as u64], 77, 97, 116, 104) then
+				local vs = &ec_ptr.vstk[ec_ptr.vsp as u64]
+				vs.kind = LT_MATH_O; vs.reg = 0; vs.is_spill = 0; vs.ta_idx = 0
+				ec_ptr.vsp += 1
+			else
+				local ei = _t2_find_or_add_evar(info, kc)
+				local et = info.ev_type[ei as u64]
+				if et == LT_TA then
+					local vs = &ec_ptr.vstk[ec_ptr.vsp as u64]
+					vs.kind = LT_TA; vs.reg = 0; vs.is_spill = 0; vs.ta_idx = info.ev_ta_idx[ei as u64]
+					ec_ptr.vsp += 1
+				elseif et == LT_I32 then
+					_mov_rm32(b, X_R11, X_RSP, T2_EV_OFF + (ei as i32) * 8)
+					_t2_push_i32_from(ec_ptr, X_R11)
+				else
+					_movsd_rm(b, 4, X_RSP, T2_EV_OFF + (ei as i32) * 8)
+					_t2_push_f64_from(ec_ptr, 4)
+				end
+			end
+		elseif op == comp.OP_GET_PROP then
+			local kc = _rd_u32(code, pc + 1)
+			local vs = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+			vs.kind = _t2_math_method_id(pr.consts[kc as u64])
+		elseif op == comp.OP_CALL then
+			local argc = _rd_u32(code, pc + 1)
+			local fn_t = ec_ptr.vstk[(ec_ptr.vsp - argc - 1) as u64].kind
+			if fn_t == LT_MATH_SQRT then
+				_t2_pop_f64_to(ec_ptr, 4)
+				ec_ptr.vsp -= 2 // pop fn + Math
+				_sqrtsd(b, 4, 4)
+				_t2_push_f64_from(ec_ptr, 4)
+			elseif fn_t == LT_MATH_ABS then
+				local a0 = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+				if a0.kind == LT_F64 then
+					_t2_pop_f64_to(ec_ptr, 4)
+					ec_ptr.vsp -= 2
+					_movq_r64_xmm(b, X_R11, 4)
+					_shift_ri64(b, 4, X_R11, 1)
+					_shift_ri64(b, 5, X_R11, 1)
+					_movq_xmm_r64(b, 4, X_R11)
+					_t2_push_f64_from(ec_ptr, 4)
+				else
+					// i32 abs: bail on INT32_MIN!
+					if a0.is_spill ~= 0 then _mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8) else _mov_rr32(b, X_R11, a0.reg) end
+					_alu_ri32(b, 7, X_R11, 0x80000000 as i32)
+					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_E), pc)
+					_test_rr32(b, X_R11, X_R11)
+					local p_pos = _jcc_rel32_stub(b, CC_GE)
+					_neg_r32(b, X_R11)
+					_patch_here(b, p_pos)
+					ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, a0)
+					ec_ptr.vsp -= 2
+					_t2_push_i32_from(ec_ptr, X_R11)
+				end
+			elseif fn_t == LT_MATH_FLOOR then
+				local a0 = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+				if a0.kind == LT_I32 then
+					_t2_pop_i32_to(ec_ptr, X_R11)
+					ec_ptr.vsp -= 2
+					_t2_push_i32_from(ec_ptr, X_R11)
+				else
+					// f64 floor -> i32: bail if NaN, |v| >= 2^31-1, or -0.0!
+					if a0.is_spill ~= 0 then _movsd_rm(b, 4, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8) else _movsd_rr(b, 4, a0.reg) end
+					_movq_r64_xmm(b, X_R11, 4)
+					_shift_ri64(b, 5, X_R11, 32)
+					_alu_ri32(b, 4, X_R11, 0x7FFFFFFF)
+					_alu_ri32(b, 7, X_R11, 0x41DFFFFF) // < ~2^31 - 1 (safe i32 range!)
+					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_AE), pc)
+					_cvttsd2si_r64_xmm(b, X_R11, 4)
+					// Check if truncated > original (negative non-integer -> sub 1)
+					_mov_mr64(b, X_RSP, T2_VSTK_OFF + 15 * 8, X_R11)
+					// Check -0.0: if r11 == 0 and sign bit set -> bail!
+					_test_rr32(b, X_R11, X_R11)
+					local p_fnz = _jcc_rel32_stub(b, CC_NE)
+					_movq_r64_xmm(b, X_R11, 4)
+					_test_rr64(b, X_R11, X_R11)
+					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_S), pc)
+					_mov_ri32(b, X_R11, 0)
+					_patch_here(b, p_fnz)
+					// Compare cvtsi2sd(r11) vs xmm4: if xmm4 < cvtsi2sd(r11) then r11 -= 1
+					_movsd_mr(b, X_RSP, T2_VSTK_OFF + 14 * 8, 4)
+					_cvtsi2sd_r32(b, 4, X_R11)
+					_b1(b, 0x66); _b2(b, 0x0F, 0x2E); _modrm_mem(b, 4, X_RSP, T2_VSTK_OFF + 14 * 8) // ucomisd trunc, orig
+					local p_fok = _jcc_rel32_stub(b, CC_BE)
+					_alu_ri32(b, 5, X_R11, 1)
+					_patch_here(b, p_fok)
+					ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, a0)
+					ec_ptr.vsp -= 2
+					_t2_push_i32_from(ec_ptr, X_R11)
+				end
+			else
+				// Math.imul(a, b) -> wrapping 32-bit multiply!
+				local a0 = &ec_ptr.vstk[(ec_ptr.vsp - 2) as u64]
+				local a1 = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
+				if a0.kind ~= LT_I32 or a1.kind ~= LT_I32 then
+					ec_ptr.overflow = 1
+				else
+					_t2_pop_i32_to(ec_ptr, X_R11) // b
+					if a0.is_spill ~= 0 then
+						_rex(b, 0, X_R11, 0, X_RSP); _b2(b, 0x0F, 0xAF); _modrm_mem(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					else
+						_imul_rr32(b, X_R11, a0.reg)
+					end
+					ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, a0)
+					ec_ptr.vsp -= 2
+					_t2_push_i32_from(ec_ptr, X_R11)
+				end
+			end
+		end
+
+		pc = next_pc
+	end
+	loop_pc_map[span as u64] = b.len
+
+	if ec_ptr.overflow ~= 0 or b.oom ~= 0 then
+		// Roll back cleanly and fall back to baseline JIT!
+		b.len = start_len
+		b.fix_len = start_fix
+		core.raw_free(b.vm, loop_pc_map as *u8)
+		core.raw_free(b.vm, ec_ptr as *u8)
+		return false, 0
+	end
+
+	// Fallthrough at end_pc -> normal exit to end_pc!
+	_t2_emit_jmp_target(ec_ptr, end_pc)
+
+	// Patch all internal loop jumps
+	for ji in 0 ..< (ec_ptr.n_ijmp as u64) do
+		local tpc = ec_ptr.ijmps[ji].tgt_pc
+		_patch_to(b, ec_ptr.ijmps[ji].patch, loop_pc_map[(tpc - start_pc) as u64])
+	end
+
+	// ---- 3. Normal exit stubs (deduplicated by target_pc!) ----
+	local wb_exit_mask = info.write_mask & info.out_read_mask
+	local done_exit: [32]u8
+	mem.zero(&done_exit[0], 32)
+	for ei in 0 ..< (ec_ptr.n_ejmp as u64) do
+		if done_exit[ei] == 0 then
+			local tpc = ec_ptr.ejmps[ei].tgt_pc
+			for ej in ei ..< (ec_ptr.n_ejmp as u64) do
+				if ec_ptr.ejmps[ej].tgt_pc == tpc then
+					_patch_here(b, ec_ptr.ejmps[ej].patch)
+					done_exit[ej] = 1
+				end
+			end
+			_t2_emit_writeback_locals(b, pr, info, wb_exit_mask)
+			_t2_emit_restore_frame(b, info)
+			_jmp_bc(b, tpc)
+		end
+	end
+
+	// ---- 4. Mid-loop bailout stubs (materialize ALL written locals + exact virtual stack -> baseline_pc!) ----
+	local bail_to_start: [32]u32
+	local n_b2s: u32 = 0
+	for bi in 0 ..< (ec_ptr.n_bail as u64) do
+		local bs = &ec_ptr.bails[bi]
+		_patch_here(b, bs.patch)
+		// Materialize virtual stack [0..vsp-1] BEFORE writeback clobbers RAX/RCX/R11!
+		if bs.vsp > 0 then
+			// First copy all live in-reg virtual stack items to [rsp + T2_VSTK_OFF + i*8] so RAX/RCX/RDX are free!
+			for vi in 0 ..< (bs.vsp as u64) do
+				local vk = bs.v_kind[vi]
+				if bs.v_spill[vi] == 0 then
+					if vk == LT_I32 or vk == LT_BOOL then
+						_mov_mr32(b, X_RSP, T2_VSTK_OFF + (vi as i32) * 8, bs.v_reg[vi])
+					elseif vk == LT_F64 then
+						_movsd_mr(b, X_RSP, T2_VSTK_OFF + (vi as i32) * 8, bs.v_reg[vi])
+					end
+				end
+			end
+			// Now box each virtual stack item onto [r14 + vi*8]
+			for vi in 0 ..< (bs.vsp as u64) do
+				local vk = bs.v_kind[vi]
+				if vk == LT_I32 then
+					_mov_rm32(b, X_RAX, X_RSP, T2_VSTK_OFF + (vi as i32) * 8)
+					_mov_ri64(b, X_RCX, core.TAG_INT32)
+					_alu_rr64(b, 0x09, X_RAX, X_RCX)
+					_mov_mr64(b, X_R14, (vi as i32) * 8, X_RAX)
+				elseif vk == LT_BOOL then
+					_mov_rm32(b, X_RAX, X_RSP, T2_VSTK_OFF + (vi as i32) * 8)
+					_mov_ri64(b, X_RCX, core.VAL_FALSE)
+					_alu_rr64(b, 0x01, X_RAX, X_RCX)
+					_mov_mr64(b, X_R14, (vi as i32) * 8, X_RAX)
+				elseif vk == LT_F64 then
+					_movsd_rm(b, 0, X_RSP, T2_VSTK_OFF + (vi as i32) * 8)
+					_emit_f64_box_canon_x64(b, X_RAX)
+					_mov_mr64(b, X_R14, (vi as i32) * 8, X_RAX)
+				elseif vk == LT_TA then
+					local s = info.ta_slots[bs.v_ta[vi] as u64] as i32
+					if s < 32 then
+						_mov_rm64(b, X_RAX, X_R15, s * 8)
+					else
+						_mov_rm64(b, X_RAX, X_RSP, T2_EV_OFF + (s - 32) * 8)
+					end
+					_mov_mr64(b, X_R14, (vi as i32) * 8, X_RAX)
+				elseif vk >= LT_MATH_O and vk <= LT_MATH_IMUL then
+					local mi = (vk - LT_MATH_O) as i32
+					_mov_rm64(b, X_RAX, X_RSP, T2_MATH_OFF + mi * 8)
+					_mov_mr64(b, X_R14, (vi as i32) * 8, X_RAX)
+				end
+			end
+			_alu_ri64(b, 0, X_R14, (bs.vsp as i32) * 8)
+		end
+		_t2_emit_writeback_locals(b, pr, info, info.write_mask)
+		_t2_emit_restore_frame(b, info)
+		if bs.bc_pc == start_pc and n_b2s < 32 then
+			bail_to_start[n_b2s as u64] = _jmp_rel32_stub(b)
+			n_b2s += 1
+		else
+			_jmp_bc(b, bs.bc_pc)
+		end
+	end
+
+	// ---- 5. Pre-header failure path -> restore frame & fall straight into baseline loop! ----
+	for fi in 0 ..< (n_pf as u64) do
+		_patch_here(b, pre_fails[fi])
+	end
+	_t2_emit_restore_frame(b, info)
+	local fallback_off = b.len
+	for b2i in 0 ..< (n_b2s as u64) do
+		_patch_to(b, bail_to_start[b2i], fallback_off)
+	end
+
+	core.raw_free(b.vm, loop_pc_map as *u8)
+	core.raw_free(b.vm, ec_ptr as *u8)
+	return true, fallback_off
+end
+
+// ============================================================================
 // 8b. x86_64 Baseline Template JIT Compiler
 // ============================================================================
 
@@ -6774,14 +9290,46 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	_b4(&jb, 0x08EC8348)
 	_b4(&jb, 0x9090E7FF)
 
-	// Pass 2: Emit x86_64 native template for every bytecode instruction (with J4 intra-block fusions)
+	// Detect eligible Tier-2 unboxed numeric/TypedArray loops (up to 8 disjoint loops per function)
+	local t2_loops = core.raw_alloc_no_gc(vm, (T2_MAX_LOOPS as u64) * (sizeof(T2LoopInfo) as u64)) as *T2LoopInfo
+	local t2_fb_start: [8]u32
+	local t2_fb_end:   [8]u32
+	local t2_emitted:  [8]u8
+	mem.zero(&t2_fb_start[0] as *u8, 32)
+	mem.zero(&t2_fb_end[0] as *u8, 32)
+	mem.zero(&t2_emitted[0], 8)
+	local t2_cnt: u32 = 0
+	if (t2_loops as u64) ~= 0 then
+		t2_cnt = _t2_find_loops(vm, pr, is_target, t2_loops)
+	end
+
+	// Pass 2: Emit x86_64 native template for every bytecode instruction (with Tier-2 loops & J4 intra-block fusions)
 	local pc: u32 = 0
+	local cur_t2: i32 = -1
 	while pc < clen and jb.oom == 0 do
+		if cur_t2 >= 0 and pc >= t2_loops[cur_t2 as u64].end_pc then
+			t2_fb_end[cur_t2 as u64] = jb.len
+			cur_t2 = -1
+		end
 		bc_map[pc as u64] = jb.len
 		if is_osr[pc as u64] ~= 0 and osr_idx < osr_count then
 			osr_tbl[(osr_idx * 2) as u64] = pc
 			osr_tbl[(osr_idx * 2 + 1) as u64] = jb.len
 			osr_idx += 1
+		end
+		// Check if a Tier-2 unboxed loop starts at pc
+		if cur_t2 < 0 and t2_cnt > 0 then
+			for li in 0 ..< (t2_cnt as u64) do
+				if t2_emitted[li] == 0 and t2_loops[li].start_pc == pc then
+					local ok_t2, fb_off = _t2_emit_loop_x64(&jb, pr, is_target, &t2_loops[li])
+					if ok_t2 then
+						t2_emitted[li] = 1
+						t2_fb_start[li] = fb_off
+						cur_t2 = li as i32
+					end
+					break
+				end
+			end
 		end
 		local op = code[pc as u64]
 		local olen = comp.opcode_len(op)
@@ -6794,7 +9342,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 			end
 			local fused = false
 			local pc1 = next_pc
-			if pc1 < clen and is_target[pc1 as u64] == 0 then
+			if cur_t2 < 0 and pc1 < clen and is_target[pc1 as u64] == 0 then
 				local s1, pc2 = _match_get_local(code, pc1, clen)
 				if s1 >= 0 then
 					// Fusion 1A: GET_LOCAL s0 + GET_LOCAL s1 + OP_I32 k + OP_BIT* + OP_ADD [+ SINK_LOCAL dst]
@@ -7778,6 +10326,10 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 
 		pc = next_pc
 	end
+	if cur_t2 >= 0 then
+		t2_fb_end[cur_t2 as u64] = jb.len
+		cur_t2 = -1
+	end
 	bc_map[clen as u64] = jb.len
 	// Safety fallthrough deopt at end of bytecode stream
 	_mov_ri32(&jb, X_RAX, clen)
@@ -7838,6 +10390,16 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 				tgt_off = bailout_ret_off
 			elseif fx.target_pc <= clen and bc_map[fx.target_pc as u64] ~= 0xFFFFFFFF then
 				tgt_off = bc_map[fx.target_pc as u64]
+				if t2_cnt > 0 then
+					for li in 0 ..< (t2_cnt as u64) do
+						if t2_emitted[li] ~= 0 and fx.target_pc == t2_loops[li].start_pc and fx.patch_off >= t2_fb_start[li] and fx.patch_off < t2_fb_end[li] then
+							if t2_loops[li].pad0 == 0 then
+								tgt_off = t2_fb_start[li]
+							end
+							break
+						end
+					end
+				end
 			else
 				ok = false
 				break
@@ -7866,6 +10428,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	core.raw_free(vm, bc_map as *u8)
 	core.raw_free(vm, is_osr)
 	core.raw_free(vm, is_target)
+	if (t2_loops as u64) ~= 0 then core.raw_free(vm, t2_loops as *u8) end
 	core.raw_free(vm, jb.fixups as *u8)
 	core.raw_free(vm, jb.deopts as *u8)
 	core.raw_free(vm, jb.sw_tbls as *u8)

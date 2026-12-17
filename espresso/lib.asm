@@ -139,9 +139,6 @@ end
 
 region rodata
 	emit vmf.rodata
-	emit bstr.rodata
-	emit bnum.rodata
-	emit bcore.rodata
 	emit comp.rodata
 	emit obj.rodata
 	emit dt.rodata
@@ -491,6 +488,9 @@ end
 	emit bcoll.rodata
 	emit barr.rodata
 	emit vm.rodata
+	emit bstr.rodata
+	emit bnum.rodata
+	emit bcore.rodata
 	align 4
 	emit vm.text
 	emit bstr.text
