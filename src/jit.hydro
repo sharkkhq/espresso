@@ -204,6 +204,7 @@ const ENV_SLOT_FLAGS:    i32 = 64
 const STR_LEN:           i32 = 16
 const STR_HASH:          i32 = 20
 const STR_DATA:          i32 = 24
+const BI_LEN:            i32 = 24
 
 const ATTR_GET_REJECT:   u32 = 56 // ATTR_ACCESSOR | ATTR_DELETED | ATTR_PRIVATE
 
@@ -1509,7 +1510,7 @@ function _emit_seq_sne_x64(b: *JitBuf, is_sne: bool, pc: u32)
 	_mov_rr64(b, X_RCX, X_RAX)
 	_shift_ri64(b, 5, X_RCX, 48)
 	_alu_ri32(b, 7, X_RCX, 0xFFFD)
-	_jcc_deopt(b, CC_E, pc)
+	local p_is_bi = _jcc_rel32_stub(b, CC_E)
 	_alu_ri32(b, 7, X_RCX, 0xFFFB)
 	local p_diff_ok2 = _jcc_rel32_stub(b, CC_NE)
 	// Both TAG_STRING with different pointers: if both interned OR different lengths -> definitely NOT equal!
@@ -1623,6 +1624,15 @@ function _emit_seq_sne_x64(b: *JitBuf, is_sne: bool, pc: u32)
 	_patch_here(b, p_done3)
 	_mov_mr64(b, X_R14, -16, X_RAX)
 	_alu_ri64(b, 5, X_R14, 8)
+	local p_seq_end = _jmp_rel32_stub(b)
+	_patch_here(b, p_is_bi)
+	local step_fn = (b.vm.jit as *JitState).step_one_fn
+	if step_fn ~= 0 then
+		_emit_step_one_x64(b, step_fn, pc)
+	else
+		_jmp_deopt(b, pc)
+	end
+	_patch_here(b, p_seq_end)
 end
 
 function _can_step_one(op: u8): bool
@@ -1915,6 +1925,26 @@ function _emit_cond_jmp(b: *JitBuf, jump_on_true: bool, rel: i32, target_pc: u32
 		p_skip_f64 = _jmp_rel32_stub(b)
 	end
 	_patch_here(b, p_not_f64)
+	// Handle TAG_BIGINT (truthy iff bi.len != 0) & TAG_SYMBOL (always truthy) with ZERO deopt!
+	_alu_ri32(b, 7, X_RCX, 0xFFFD)
+	local p_not_bi = _jcc_rel32_stub(b, CC_NE)
+	_mov_ri64(b, X_RDX, core.PTR_MASK)
+	_alu_rr64(b, 0x21, X_RAX, X_RDX)
+	_cmp_mi32(b, X_RAX, BI_LEN, 0)
+	local p_take_bi: u32 = 0
+	if jump_on_true then
+		p_take_bi = _jcc_rel32_stub(b, CC_NE)
+	else
+		p_take_bi = _jcc_rel32_stub(b, CC_E)
+	end
+	local p_skip_bi = _jmp_rel32_stub(b)
+	_patch_here(b, p_not_bi)
+	_alu_ri32(b, 7, X_RCX, 0xFFFC)
+	local p_not_sym = _jcc_rel32_stub(b, CC_NE)
+	local p_take_sym: u32 = 0
+	local p_skip_sym: u32 = 0
+	if jump_on_true then p_take_sym = _jmp_rel32_stub(b) else p_skip_sym = _jmp_rel32_stub(b) end
+	_patch_here(b, p_not_sym)
 	_mov_ri64(b, X_RCX, core.VAL_UNDEFINED)
 	_alu_rr64(b, 0x31, X_RAX, X_RCX) // xor rax, VAL_UNDEFINED
 	_alu_ri64(b, 7, X_RAX, 1)      // cmp rax, 1
@@ -1933,6 +1963,8 @@ function _emit_cond_jmp(b: *JitBuf, jump_on_true: bool, rel: i32, target_pc: u32
 	_patch_here(b, p_take2)
 	_patch_here(b, p_take_obj)
 	_patch_here(b, p_take_str)
+	_patch_here(b, p_take_bi)
+	if p_take_sym ~= 0 then _patch_here(b, p_take_sym) end
 	if p_take_f64 ~= 0 then _patch_here(b, p_take_f64) end
 	if p_take3 ~= 0 then _patch_here(b, p_take3) end
 	_alu_ri64(b, 5, X_R14, 8)
@@ -1942,6 +1974,8 @@ function _emit_cond_jmp(b: *JitBuf, jump_on_true: bool, rel: i32, target_pc: u32
 	_patch_here(b, p_skip2)
 	_patch_here(b, p_skip_obj)
 	_patch_here(b, p_skip_str)
+	_patch_here(b, p_skip_bi)
+	if p_skip_sym ~= 0 then _patch_here(b, p_skip_sym) end
 	if p_skip_f64 ~= 0 then _patch_here(b, p_skip_f64) end
 	if p_skip3 ~= 0 then _patch_here(b, p_skip3) end
 	_alu_ri64(b, 5, X_R14, 8)
@@ -10670,6 +10704,101 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 				local p_d = _jmp_rel32_stub(&jb)
 				_add_fixup(&jb, p_d, FIX_DEOPT)
 			end
+		elseif op == comp.OP_PRIV_GET then
+			// Inline private data field read: [obj, sym] -> val (falls back to step_one on accessor/missing/large)
+			_mov_rm64(&jb, X_RAX, X_R14, -16) // obj_val
+			_mov_rr64(&jb, X_RCX, X_RAX)
+			_shift_ri64(&jb, 5, X_RCX, 48)
+			_alu_ri32(&jb, 7, X_RCX, 0xFFFE)
+			local p_pg1 = _jcc_rel32_stub(&jb, CC_NE)
+			_mov_ri64(&jb, X_RCX, core.PTR_MASK)
+			_alu_rr64(&jb, 0x21, X_RAX, X_RCX)
+			_mov_rm32(&jb, X_RCX, X_RAX, OBJ_PROP_LEN)
+			_test_rr32(&jb, X_RCX, X_RCX)
+			local p_pg2 = _jcc_rel32_stub(&jb, CC_E)
+			_alu_ri32(&jb, 7, X_RCX, 16)
+			local p_pg3 = _jcc_rel32_stub(&jb, CC_A)
+			_mov_rm64(&jb, X_RDX, X_RAX, OBJ_PROPS)
+			_test_rr64(&jb, X_RDX, X_RDX)
+			local p_pg4 = _jcc_rel32_stub(&jb, CC_E)
+			_mov_rm64(&jb, X_R8, X_R14, -8) // sym_key
+			local pg_loop = jb.len
+			_cmp_rm64(&jb, X_R8, X_RDX, PE_KEY)
+			local p_pg_hit = _jcc_rel32_stub(&jb, CC_E)
+			_alu_ri64(&jb, 0, X_RDX, 32)
+			_dec_r32(&jb, X_RCX)
+			local p_pg_back = _jcc_rel32_stub(&jb, CC_NE)
+			_patch_to(&jb, p_pg_back, pg_loop)
+			local p_pg5 = _jmp_rel32_stub(&jb)
+			_patch_here(&jb, p_pg_hit)
+			_mov_rm32(&jb, X_RAX, X_RDX, PE_ATTRS)
+			_alu_ri32(&jb, 4, X_RAX, (core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_ACCESSOR) as i32)
+			_alu_ri32(&jb, 7, X_RAX, core.ATTR_PRIVATE as i32)
+			local p_pg6 = _jcc_rel32_stub(&jb, CC_NE)
+			_mov_rm64(&jb, X_RAX, X_RDX, PE_VAL)
+			_mov_mr64(&jb, X_R14, -16, X_RAX)
+			_alu_ri64(&jb, 5, X_R14, 8)
+			local p_pg_done = _jmp_rel32_stub(&jb)
+			_patch_here(&jb, p_pg1)
+			_patch_here(&jb, p_pg2)
+			_patch_here(&jb, p_pg3)
+			_patch_here(&jb, p_pg4)
+			_patch_here(&jb, p_pg5)
+			_patch_here(&jb, p_pg6)
+			if jt.step_one_fn ~= 0 then
+				_emit_step_one_x64(&jb, jt.step_one_fn, pc)
+			else
+				_jmp_deopt(&jb, pc)
+			end
+			_patch_here(&jb, p_pg_done)
+		elseif op == comp.OP_PRIV_SET then
+			// Inline private data field write: [obj, sym, val] -> val
+			_mov_rm64(&jb, X_RAX, X_R14, -24) // obj_val
+			_mov_rr64(&jb, X_RCX, X_RAX)
+			_shift_ri64(&jb, 5, X_RCX, 48)
+			_alu_ri32(&jb, 7, X_RCX, 0xFFFE)
+			local p_ps1 = _jcc_rel32_stub(&jb, CC_NE)
+			_mov_ri64(&jb, X_RCX, core.PTR_MASK)
+			_alu_rr64(&jb, 0x21, X_RAX, X_RCX)
+			_mov_rm32(&jb, X_RCX, X_RAX, OBJ_PROP_LEN)
+			_test_rr32(&jb, X_RCX, X_RCX)
+			local p_ps2 = _jcc_rel32_stub(&jb, CC_E)
+			_alu_ri32(&jb, 7, X_RCX, 16)
+			local p_ps3 = _jcc_rel32_stub(&jb, CC_A)
+			_mov_rm64(&jb, X_RDX, X_RAX, OBJ_PROPS)
+			_test_rr64(&jb, X_RDX, X_RDX)
+			local p_ps4 = _jcc_rel32_stub(&jb, CC_E)
+			_mov_rm64(&jb, X_R8, X_R14, -16) // sym_key
+			local ps_loop = jb.len
+			_cmp_rm64(&jb, X_R8, X_RDX, PE_KEY)
+			local p_ps_hit = _jcc_rel32_stub(&jb, CC_E)
+			_alu_ri64(&jb, 0, X_RDX, 32)
+			_dec_r32(&jb, X_RCX)
+			local p_ps_back = _jcc_rel32_stub(&jb, CC_NE)
+			_patch_to(&jb, p_ps_back, ps_loop)
+			local p_ps5 = _jmp_rel32_stub(&jb)
+			_patch_here(&jb, p_ps_hit)
+			_mov_rm32(&jb, X_RAX, X_RDX, PE_ATTRS)
+			_alu_ri32(&jb, 4, X_RAX, (core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_ACCESSOR | core.ATTR_WRITABLE) as i32)
+			_alu_ri32(&jb, 7, X_RAX, (core.ATTR_PRIVATE | core.ATTR_WRITABLE) as i32)
+			local p_ps6 = _jcc_rel32_stub(&jb, CC_NE)
+			_mov_rm64(&jb, X_RAX, X_R14, -8) // val
+			_mov_mr64(&jb, X_RDX, PE_VAL, X_RAX)
+			_mov_mr64(&jb, X_R14, -24, X_RAX)
+			_alu_ri64(&jb, 5, X_R14, 16)
+			local p_ps_done = _jmp_rel32_stub(&jb)
+			_patch_here(&jb, p_ps1)
+			_patch_here(&jb, p_ps2)
+			_patch_here(&jb, p_ps3)
+			_patch_here(&jb, p_ps4)
+			_patch_here(&jb, p_ps5)
+			_patch_here(&jb, p_ps6)
+			if jt.step_one_fn ~= 0 then
+				_emit_step_one_x64(&jb, jt.step_one_fn, pc)
+			else
+				_jmp_deopt(&jb, pc)
+			end
+			_patch_here(&jb, p_ps_done)
 		elseif op == comp.OP_THROW then
 			// Inline OP_THROW -> JIT_RET_EXC (2): zero deopt count, zero blacklisting!
 			_mov_mi32(&jb, X_R12, FR_PC, pc + 1)
@@ -11663,7 +11792,7 @@ function _a64_emit_seq_sne(b: *JitBuf, is_sne: bool, pc: u32)
 	_a64_lsr_imm64(b, A_X0, A_X9, 48)
 	_a64_movz32(b, A_X1, 0xFFFD, 0)
 	_a64_cmp_rr32(b, A_X0, A_X1)
-	_a64_bcond_deopt(b, A_EQ, pc)
+	local p_is_bi = _a64_bcond_stub(b, A_EQ)
 	_a64_movz32(b, A_X1, 0xFFFB, 0)
 	_a64_cmp_rr32(b, A_X0, A_X1)
 	local p_diff_ok2 = _a64_bcond_stub(b, A_NE)
@@ -11774,6 +11903,15 @@ function _a64_emit_seq_sne(b: *JitBuf, is_sne: bool, pc: u32)
 	_a64_patch_here(b, p_done3)
 	_a64_str64(b, A_X9, A_STK, -16)
 	_a64_sub_imm64(b, A_STK, A_STK, 8)
+	local p_seq_end = _a64_b_stub(b)
+	_a64_patch_here(b, p_is_bi)
+	local step_fn = (b.vm.jit as *JitState).step_one_fn
+	if step_fn ~= 0 then
+		_a64_emit_step_one(b, step_fn, pc)
+	else
+		_a64_b_deopt(b, pc)
+	end
+	_a64_patch_here(b, p_seq_end)
 end
 
 function _a64_emit_eq_ne(b: *JitBuf, is_ne: bool, pc: u32)
@@ -12066,6 +12204,28 @@ function _a64_emit_cond_jmp(b: *JitBuf, jump_on_true: bool, rel: i32, target_pc:
 		p_skip_f64 = _a64_b_stub(b)
 	end
 	_a64_patch_here(b, p_not_f64)
+	// Handle TAG_BIGINT (truthy iff bi.len != 0) & TAG_SYMBOL (always truthy) with ZERO deopt!
+	_a64_movz32(b, A_X1, 0xFFFD, 0)
+	_a64_cmp_rr32(b, A_X0, A_X1)
+	local p_not_bi = _a64_bcond_stub(b, A_NE)
+	_a64_mov_u64(b, A_X1, core.PTR_MASK)
+	_a64_and_rr64(b, A_X10, A_X9, A_X1)
+	_a64_ldr32(b, A_X10, A_X10, BI_LEN)
+	local p_take_bi: u32 = 0
+	if jump_on_true then
+		p_take_bi = _a64_cbnz32_stub(b, A_X10)
+	else
+		p_take_bi = _a64_cbz32_stub(b, A_X10)
+	end
+	local p_skip_bi = _a64_b_stub(b)
+	_a64_patch_here(b, p_not_bi)
+	_a64_movz32(b, A_X1, 0xFFFC, 0)
+	_a64_cmp_rr32(b, A_X0, A_X1)
+	local p_not_sym = _a64_bcond_stub(b, A_NE)
+	local p_take_sym: u32 = 0
+	local p_skip_sym: u32 = 0
+	if jump_on_true then p_take_sym = _a64_b_stub(b) else p_skip_sym = _a64_b_stub(b) end
+	_a64_patch_here(b, p_not_sym)
 	_a64_mov_u64(b, A_X10, core.VAL_UNDEFINED)
 	_a64_eor_rr64(b, A_X9, A_X9, A_X10)
 	_a64_cmp_imm64(b, A_X9, 1)
@@ -12084,6 +12244,8 @@ function _a64_emit_cond_jmp(b: *JitBuf, jump_on_true: bool, rel: i32, target_pc:
 	_a64_patch_here(b, p_take2)
 	_a64_patch_here(b, p_take_obj)
 	_a64_patch_here(b, p_take_str)
+	_a64_patch_here(b, p_take_bi)
+	if p_take_sym ~= 0 then _a64_patch_here(b, p_take_sym) end
 	if p_take_f64 ~= 0 then _a64_patch_here(b, p_take_f64) end
 	if p_take3 ~= 0 then _a64_patch_here(b, p_take3) end
 	_a64_sub_imm64(b, A_STK, A_STK, 8)
@@ -12093,6 +12255,8 @@ function _a64_emit_cond_jmp(b: *JitBuf, jump_on_true: bool, rel: i32, target_pc:
 	_a64_patch_here(b, p_skip2)
 	_a64_patch_here(b, p_skip_obj)
 	_a64_patch_here(b, p_skip_str)
+	_a64_patch_here(b, p_skip_bi)
+	if p_skip_sym ~= 0 then _a64_patch_here(b, p_skip_sym) end
 	if p_skip_f64 ~= 0 then _a64_patch_here(b, p_skip_f64) end
 	if p_skip3 ~= 0 then _a64_patch_here(b, p_skip3) end
 	_a64_sub_imm64(b, A_STK, A_STK, 8)
@@ -18265,6 +18429,101 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 				local p_d = _a64_b_stub(&jb)
 				_add_fixup(&jb, p_d, FIX_DEOPT)
 			end
+		elseif op == comp.OP_PRIV_GET then
+			// Inline private data field read: [obj, sym] -> val
+			_a64_ldr64(&jb, A_X9, A_STK, -16)
+			_a64_lsr_imm64(&jb, A_X0, A_X9, 48)
+			_a64_movz32(&jb, A_X1, 0xFFFE, 0)
+			_a64_cmp_rr32(&jb, A_X0, A_X1)
+			local p_pg1 = _a64_bcond_stub(&jb, A_NE)
+			_a64_mov_u64(&jb, A_X0, core.PTR_MASK)
+			_a64_and_rr64(&jb, A_X9, A_X9, A_X0)
+			_a64_ldr32(&jb, A_X10, A_X9, OBJ_PROP_LEN)
+			local p_pg2 = _a64_cbz32_stub(&jb, A_X10)
+			_a64_cmp_imm32(&jb, A_X10, 16)
+			local p_pg3 = _a64_bcond_stub(&jb, A_HI)
+			_a64_ldr64(&jb, A_X11, A_X9, OBJ_PROPS)
+			local p_pg4 = _a64_cbz64_stub(&jb, A_X11)
+			_a64_ldr64(&jb, A_X12, A_STK, -8) // sym_key
+			local pg_loop = jb.len
+			_a64_ldr64(&jb, A_X0, A_X11, PE_KEY)
+			_a64_cmp_rr64(&jb, A_X0, A_X12)
+			local p_pg_hit = _a64_bcond_stub(&jb, A_EQ)
+			_a64_add_imm64(&jb, A_X11, A_X11, 32)
+			_a64_sub_imm32(&jb, A_X10, A_X10, 1)
+			local p_pg_back = _a64_cbnz32_stub(&jb, A_X10)
+			if jb.oom == 0 then _a64_patch_branch(jb.code, p_pg_back, pg_loop) end
+			local p_pg5 = _a64_b_stub(&jb)
+			_a64_patch_here(&jb, p_pg_hit)
+			_a64_ldr32(&jb, A_X0, A_X11, PE_ATTRS)
+			_a64_movz32(&jb, A_X1, (core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_ACCESSOR) as u16, 0)
+			_a64_and_rr32(&jb, A_X0, A_X0, A_X1)
+			_a64_cmp_imm32(&jb, A_X0, core.ATTR_PRIVATE)
+			local p_pg6 = _a64_bcond_stub(&jb, A_NE)
+			_a64_ldr64(&jb, A_X0, A_X11, PE_VAL)
+			_a64_str64(&jb, A_X0, A_STK, -16)
+			_a64_sub_imm64(&jb, A_STK, A_STK, 8)
+			local p_pg_done = _a64_b_stub(&jb)
+			_a64_patch_here(&jb, p_pg1)
+			_a64_patch_here(&jb, p_pg2)
+			_a64_patch_here(&jb, p_pg3)
+			_a64_patch_here(&jb, p_pg4)
+			_a64_patch_here(&jb, p_pg5)
+			_a64_patch_here(&jb, p_pg6)
+			if jt.step_one_fn ~= 0 then
+				_a64_emit_step_one(&jb, jt.step_one_fn, pc)
+			else
+				_a64_b_deopt(&jb, pc)
+			end
+			_a64_patch_here(&jb, p_pg_done)
+		elseif op == comp.OP_PRIV_SET then
+			// Inline private data field write: [obj, sym, val] -> val
+			_a64_ldr64(&jb, A_X9, A_STK, -24)
+			_a64_lsr_imm64(&jb, A_X0, A_X9, 48)
+			_a64_movz32(&jb, A_X1, 0xFFFE, 0)
+			_a64_cmp_rr32(&jb, A_X0, A_X1)
+			local p_ps1 = _a64_bcond_stub(&jb, A_NE)
+			_a64_mov_u64(&jb, A_X0, core.PTR_MASK)
+			_a64_and_rr64(&jb, A_X9, A_X9, A_X0)
+			_a64_ldr32(&jb, A_X10, A_X9, OBJ_PROP_LEN)
+			local p_ps2 = _a64_cbz32_stub(&jb, A_X10)
+			_a64_cmp_imm32(&jb, A_X10, 16)
+			local p_ps3 = _a64_bcond_stub(&jb, A_HI)
+			_a64_ldr64(&jb, A_X11, A_X9, OBJ_PROPS)
+			local p_ps4 = _a64_cbz64_stub(&jb, A_X11)
+			_a64_ldr64(&jb, A_X12, A_STK, -16) // sym_key
+			local ps_loop = jb.len
+			_a64_ldr64(&jb, A_X0, A_X11, PE_KEY)
+			_a64_cmp_rr64(&jb, A_X0, A_X12)
+			local p_ps_hit = _a64_bcond_stub(&jb, A_EQ)
+			_a64_add_imm64(&jb, A_X11, A_X11, 32)
+			_a64_sub_imm32(&jb, A_X10, A_X10, 1)
+			local p_ps_back = _a64_cbnz32_stub(&jb, A_X10)
+			if jb.oom == 0 then _a64_patch_branch(jb.code, p_ps_back, ps_loop) end
+			local p_ps5 = _a64_b_stub(&jb)
+			_a64_patch_here(&jb, p_ps_hit)
+			_a64_ldr32(&jb, A_X0, A_X11, PE_ATTRS)
+			_a64_movz32(&jb, A_X1, (core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_ACCESSOR | core.ATTR_WRITABLE) as u16, 0)
+			_a64_and_rr32(&jb, A_X0, A_X0, A_X1)
+			_a64_cmp_imm32(&jb, A_X0, core.ATTR_PRIVATE | core.ATTR_WRITABLE)
+			local p_ps6 = _a64_bcond_stub(&jb, A_NE)
+			_a64_ldr64(&jb, A_X0, A_STK, -8) // val
+			_a64_str64(&jb, A_X0, A_X11, PE_VAL)
+			_a64_str64(&jb, A_X0, A_STK, -24)
+			_a64_sub_imm64(&jb, A_STK, A_STK, 16)
+			local p_ps_done = _a64_b_stub(&jb)
+			_a64_patch_here(&jb, p_ps1)
+			_a64_patch_here(&jb, p_ps2)
+			_a64_patch_here(&jb, p_ps3)
+			_a64_patch_here(&jb, p_ps4)
+			_a64_patch_here(&jb, p_ps5)
+			_a64_patch_here(&jb, p_ps6)
+			if jt.step_one_fn ~= 0 then
+				_a64_emit_step_one(&jb, jt.step_one_fn, pc)
+			else
+				_a64_b_deopt(&jb, pc)
+			end
+			_a64_patch_here(&jb, p_ps_done)
 		elseif op == comp.OP_THROW then
 			// Inline OP_THROW -> JIT_RET_EXC (2): zero deopt count, zero blacklisting!
 			_a64_mov_u32(&jb, A_X0, pc + 1)
