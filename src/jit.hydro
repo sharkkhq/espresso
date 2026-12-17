@@ -337,96 +337,12 @@ region text
 // 4. Exact 153-Opcode Byte Length Helper (0..152, matches src/comp.hydro & vm.hydro)
 // ============================================================================
 
-function _opcode_len(op: u8): u32
-	if op <= 3 then return 1 end
-	if op <= 8 then return 5 end           // 4..8: GET/SET/INC/DEC_LOCAL, I32
-	if op <= 15 then return 1 end          // 9..15: ADD..GT
-	if op <= 18 then return 5 end          // 16..18: JMP, JMP_FALSE, JMP_TRUE
-	if op <= 20 then return 13 end         // 19..20: LT/LE_LOCAL_I32_JF (u32, i32, i32)
-	if op == 21 then return 9 end          // 21: ADD_LOCAL_I32 (u32, i32)
-	if op == 22 then return 5 end          // 22: CALL (u32)
-	if op <= 24 then return 1 end          // 23..24: RETURN, GET_ELEM
-	if op == 25 then return 2 end          // 25: SET_ELEM (u8)
-	if op == 26 then return 7 end          // 26: GET_PROP (u32, u16)
-	if op == 27 then return 8 end          // 27: SET_PROP (u32, u8, u16)
-	if op == 28 then return 7 end          // 28: GET_VAR (u32, u16)
-	if op == 29 then return 5 end          // 29: CONST (u32)
-	if op <= 44 then return 1 end          // 30..44: POP..OVER3
-	if op == 45 then return 5 end          // 45: PUSH_ENV (u32)
-	if op <= 48 then return 1 end          // 46..48: POP_ENV, CLONE_ENV, PUSH_WITH
-	if op == 49 then return 6 end          // 49: BIND_VAR (u32, u8)
-	if op <= 51 then return 5 end          // 50..51: INIT_VAR, GET_VAR_TYPEOF (u32)
-	if op <= 53 then return 6 end          // 52..53: SET_VAR, DEL_VAR (u32, u8)
-	if op == 54 then return 1 end          // 54: THROW_CONST
-	if op <= 56 then return 5 end          // 55..56: INIT_LOCAL, UNINIT_LOCAL (u32)
-	if op == 57 then return 1 end          // 57: NEW_OBJ
-	if op == 58 then return 5 end          // 58: NEW_ARR (u32)
-	if op <= 65 then return 1 end          // 59..65: ARR_PUSH..OBJ_SPREAD
-	if op == 66 then return 6 end          // 66: DEL_PROP (u32, u8)
-	if op == 67 then return 2 end          // 67: DEL_ELEM (u8)
-	if op == 68 then return 5 end          // 68: CLOSURE (u32)
-	if op == 69 then return 9 end          // 69: NEW_REGEXP (u32, u32)
-	if op == 70 then return 2 end          // 70: CLASS_SETUP (u8)
-	if op == 71 then return 5 end          // 71: GET_SUPER_PROP (u32)
-	if op == 72 then return 1 end          // 72: GET_SUPER_ELEM
-	if op == 73 then return 6 end          // 73: SET_SUPER_PROP (u32, u8)
-	if op == 74 then return 2 end          // 74: SET_SUPER_ELEM (u8)
-	if op == 75 then return 5 end          // 75: OBJ_REST (u32)
-	if op <= 98 then return 1 end          // 76..98: DIV..DEC
-	if op <= 100 then return 5 end         // 99..100: JMP_NULLISH, JMP_NOT_NULLISH (i32)
-	if op == 101 then return 1 end         // 101: CALL_SPREAD
-	if op == 102 then return 5 end         // 102: NEW (u32)
-	if op == 103 then return 1 end         // 103: NEW_SPREAD
-	if op == 104 then return 5 end         // 104: SUPER_CALL (u32)
-	if op == 105 then return 1 end         // 105: SUPER_CALL_SPREAD
-	if op == 106 then return 7 end         // 106: DIRECT_EVAL (u32, u16)
-	if op <= 109 then return 1 end         // 107..109: THROW, FINALLY_END, ENTER_FINALLY
-	if op == 110 then return 9 end         // 110: GOSUB_FINALLY (i32, i32)
-	if op <= 121 then return 1 end         // 111..121: DEBUGGER..AWAIT
-	if op <= 125 then return 5 end         // 122..125: IMPORT_MOD..GET_REST_PARAMS (u32)
-	if op <= 130 then return 1 end         // 126..130: SET_COMPLETION..OBJ_SET_PROTO
-	if op == 131 then return 9 end         // 131: JMP_FINALLY (i32, u32)
-	if op <= 134 then return 1 end         // 132..134: ITER_NEXT_RAW..ITER_CLOSE_ABRUPT
-	if op == 135 then return 2 end         // 135: SET_HOME_OBJ (u8)
-	if op <= 137 then return 1 end         // 136..137: INIT_FIELDS, CLASS_SET_FIELDS_FN
-	if op == 138 then return 5 end         // 138: NEW_PRIV_SYM (u32)
-	if op == 139 then return 2 end         // 139: PRIV_DEF (u8)
-	if op <= 146 then return 1 end         // 140..146: PRIV_GET..CLASS_DEF_SET
-	if op == 147 then return 5 end         // 147: SET_FN_NAME (u32)
-	if op == 148 then return 2 end         // 148: DYNAMIC_IMPORT (u8 phase)
-	if op <= 150 then return 1 end         // 149..150: GEN_INIT_DONE, TO_PROP_KEY
-	if op == 151 then return 5 end         // 151: RESOLVE_WITH_REF (u32)
-	if op == 152 then return 6 end         // 152: SET_WITH_REF (u32, u8)
-	if op <= 154 then return 1 end         // 153..154: ASYNC_ITER_CLOSE_ABRUPT, TO_NUMERIC
-	if op == 155 then return 5 end         // 155: RESOLVE_REF_ONLY (u32)
-	if op == 156 then return 2 end         // 156: SET_FN_NAME_KEY (u8)
-	if op == 157 then return 5 end         // 157: FREEZE_TEMPLATE (u32)
-	if op == 158 then return 3 end         // 158: DIRECT_EVAL_SPREAD (u16)
-	if op == 159 then return 5 end         // 159: GET_VAR_CALL (u32)
-	if op <= 162 then return 1 end         // 160..162: THROW_SUPER_DEL, GET_SUPER_BASE, SUPER_GET_WITH_BASE
-	if op == 163 then return 2 end         // 163: SUPER_SET_WITH_BASE (u8)
-	if op == 164 then return 1 end         // 164: DISP_NEW
-	if op <= 166 then return 2 end         // 165..166: DISP_ADD (u8), DISP_DISPOSE (u8)
-	if op == 167 then return 5 end         // 167: TAIL_CALL (u32)
-	if op == 168 then return 1 end         // 168: TAIL_CALL_SPREAD
-	if op == 169 then return 7 end         // 169: TAIL_DIRECT_EVAL (u32, u16)
-	if op == 170 then return 3 end         // 170: TAIL_DIRECT_EVAL_SPREAD (u16)
-	if op == 171 then return 5 end         // 171: SWITCH_I32 (u32)
-	return 0
-end
-
 function _rd_u16(p: *u8, off: u32): u16
-	local lo = p[off as u64] as u16
-	local hi = p[(off + 1) as u64] as u16
-	return lo | (hi << 8)
+	return (((p as u64) + (off as u64)) as *const u16)[0]
 end
 
 function _rd_u32(p: *u8, off: u32): u32
-	local b0 = p[off as u64] as u32
-	local b1 = p[(off + 1) as u64] as u32
-	local b2 = p[(off + 2) as u64] as u32
-	local b3 = p[(off + 3) as u64] as u32
-	return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+	return (((p as u64) + (off as u64)) as *const u32)[0]
 end
 
 function _wr_u32(p: *u8, off: u32, v: u32)
@@ -444,6 +360,7 @@ function _jb_grow(b: *JitBuf, need: u32): bool
 	if b.oom ~= 0 then return false end
 	if (b.len as u64) + (need as u64) > 0x7FFFFFFF then
 		b.oom = 1
+		b.cap = 0
 		return false
 	end
 	if b.len + need <= b.cap then return true end
@@ -455,6 +372,7 @@ function _jb_grow(b: *JitBuf, need: u32): bool
 	local nb = core.raw_alloc_no_gc(b.vm, ncap as u64)
 	if (nb as u64) == 0 then
 		b.oom = 1
+		b.cap = 0
 		return false
 	end
 	if (b.code as u64) ~= 0 then
@@ -469,30 +387,43 @@ function _jb_grow(b: *JitBuf, need: u32): bool
 end
 
 function _b1(b: *JitBuf, v: u8)
-	if not _jb_grow(b, 1) then return end
-	b.code[b.len as u64] = v
-	b.len += 1
+	local n = b.len
+	if n + 1 > b.cap then
+		if not _jb_grow(b, 1) then return end
+	end
+	b.code[n as u64] = v
+	b.len = n + 1
 end
 
 function _b2(b: *JitBuf, v0: u8, v1: u8)
-	if not _jb_grow(b, 2) then return end
-	local n = b.len as u64
-	b.code[n] = v0
-	b.code[n + 1] = v1
-	b.len += 2
+	local n = b.len
+	if n + 2 > b.cap then
+		if not _jb_grow(b, 2) then return end
+	end
+	local p = b.code
+	p[n as u64] = v0
+	p[(n + 1) as u64] = v1
+	b.len = n + 2
 end
 
 function _b4(b: *JitBuf, v: u32)
-	if not _jb_grow(b, 4) then return end
-	_wr_u32(b.code, b.len, v)
-	b.len += 4
+	local n = b.len
+	if n + 4 > b.cap then
+		if not _jb_grow(b, 4) then return end
+	end
+	local p = ((b.code as u64) + (n as u64)) as *u32
+	p[0] = v
+	b.len = n + 4
 end
 
 function _b8(b: *JitBuf, v: u64)
-	if not _jb_grow(b, 8) then return end
-	_wr_u32(b.code, b.len, (v & 0xFFFFFFFF) as u32)
-	_wr_u32(b.code, b.len + 4, ((v >> 32) & 0xFFFFFFFF) as u32)
-	b.len += 8
+	local n = b.len
+	if n + 8 > b.cap then
+		if not _jb_grow(b, 8) then return end
+	end
+	local p = ((b.code as u64) + (n as u64)) as *u64
+	p[0] = v
+	b.len = n + 8
 end
 
 function _add_fixup(b: *JitBuf, patch_off: u32, target_pc: u32)
@@ -5491,7 +5422,7 @@ function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSel
 	local spc: u32 = 0
 	while spc < clen do
 		local op = code[spc as u64]
-		local olen = _opcode_len(op)
+		local olen = comp.opcode_len(op)
 		if olen == 0 or spc + olen > clen or not _is_pure_self_op(op) then
 			core.raw_free(vm, is_target)
 			return false
@@ -5572,7 +5503,7 @@ function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSel
 	spc = 0
 	while spc < clen do
 		local op = code[spc as u64]
-		local olen = _opcode_len(op)
+		local olen = comp.opcode_len(op)
 		if op == comp.OP_UNDEF and spc + 8 < clen and code[(spc + 1) as u64] == comp.OP_GET_VAR and is_target[(spc + 1) as u64] == 0 then
 			local kc = _rd_u32(code, spc + 2)
 			if kc < pr.const_len then
@@ -5598,7 +5529,7 @@ function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSel
 								break
 							elseif aop <= 3 or aop == comp.OP_GET_LOCAL or aop == comp.OP_I32 or aop == comp.OP_ADD_LOCAL_I32 then
 								nargs += 1
-								apc += _opcode_len(aop)
+								apc += comp.opcode_len(aop)
 							else
 								break
 							end
@@ -5689,7 +5620,7 @@ function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSel
 							end
 						end
 					end
-					apc += _opcode_len(aop)
+					apc += comp.opcode_len(aop)
 					ai += 1
 				end
 				// Any omitted parameter receives VAL_UNDEFINED -> NOT i32!
@@ -5704,7 +5635,7 @@ function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSel
 				end
 				cpc = pc_call + 5
 			else
-				cpc += _opcode_len(code[cpc as u64])
+				cpc += comp.opcode_len(code[cpc as u64])
 			end
 		end
 	end
@@ -5915,7 +5846,7 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 					_alu_rr64(&jb, 0x09, X_RAX, X_RCX)
 					_mov_mr64(&jb, X_R14, adisp, X_RAX)
 				end
-				apc += _opcode_len(aop)
+				apc += comp.opcode_len(aop)
 				ai += 1
 			end
 			if argc < pr.local_count then
@@ -5946,7 +5877,7 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 		end
 
 		local op = code[pc as u64]
-		local olen = _opcode_len(op)
+		local olen = comp.opcode_len(op)
 		if op <= 3 or op == comp.OP_GET_LOCAL then
 			local slot: u32 = op as u32
 			if op == comp.OP_GET_LOCAL then slot = _rd_u32(code, pc + 1) end
@@ -6307,6 +6238,7 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	pr.jit_osr_tbl = 0 as *u32
 	pr.jit_osr_len = 0
 	pr.jit_code = rx_ptr
+	core.core_register_jit_proto(vm, pr)
 	return true
 end
 
@@ -6361,7 +6293,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	local spc: u32 = 0
 	while spc < clen do
 		local op = code[spc as u64]
-		local olen = _opcode_len(op)
+		local olen = comp.opcode_len(op)
 		if olen == 0 or spc + olen > clen then
 			core.raw_free(vm, bc_map as *u8)
 			core.raw_free(vm, is_osr)
@@ -6464,7 +6396,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 			osr_idx += 1
 		end
 		local op = code[pc as u64]
-		local olen = _opcode_len(op)
+		local olen = comp.opcode_len(op)
 		local next_pc = pc + olen
 
 		if op <= 3 or op == comp.OP_GET_LOCAL then
@@ -7489,6 +7421,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	pr.jit_map_sz = map_sz
 	pr.jit_osr_tbl = osr_tbl
 	pr.jit_osr_len = osr_idx
+	core.core_register_jit_proto(vm, pr)
 
 	// Direct OP_CALL / OP_NEW entry allowed when no slow-call flags & no try/catch handlers
 	// (OP_CALL callers still explicitly reject PROTO_CLASS_CTOR before jumping to pr.jit_code)
@@ -12638,7 +12571,7 @@ function _try_compile_pure_self_a64(vm: *core.VmState, pr: *core.JsProto): bool
 					_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
 					_a64_str64(&jb, A_X9, A_STK, adisp)
 				end
-				apc += _opcode_len(aop)
+				apc += comp.opcode_len(aop)
 				ai += 1
 			end
 			if argc < pr.local_count then
@@ -12674,7 +12607,7 @@ function _try_compile_pure_self_a64(vm: *core.VmState, pr: *core.JsProto): bool
 		end
 
 		local op = code[pc as u64]
-		local olen = _opcode_len(op)
+		local olen = comp.opcode_len(op)
 		if op <= 3 or op == comp.OP_GET_LOCAL then
 			local slot: u32 = op as u32
 			if op == comp.OP_GET_LOCAL then slot = _rd_u32(code, pc + 1) end
@@ -13041,6 +12974,7 @@ function _try_compile_pure_self_a64(vm: *core.VmState, pr: *core.JsProto): bool
 	pr.jit_osr_tbl = 0 as *u32
 	pr.jit_osr_len = 0
 	pr.jit_code = rx_ptr
+	core.core_register_jit_proto(vm, pr)
 	return true
 end
 
@@ -13095,7 +13029,7 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 	local spc: u32 = 0
 	while spc < clen do
 		local op = code[spc as u64]
-		local olen = _opcode_len(op)
+		local olen = comp.opcode_len(op)
 		if olen == 0 or spc + olen > clen then
 			core.raw_free(vm, bc_map as *u8)
 			core.raw_free(vm, is_osr)
@@ -13201,7 +13135,7 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 			osr_idx += 1
 		end
 		local op = code[pc as u64]
-		local olen = _opcode_len(op)
+		local olen = comp.opcode_len(op)
 		local next_pc = pc + olen
 
 		if op <= 3 or op == comp.OP_GET_LOCAL then
@@ -14235,6 +14169,7 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 	pr.jit_map_sz = map_sz
 	pr.jit_osr_tbl = osr_tbl
 	pr.jit_osr_len = osr_idx
+	core.core_register_jit_proto(vm, pr)
 
 	// Direct OP_CALL / OP_NEW entry allowed when no slow-call flags & no try/catch handlers
 	// (OP_CALL callers still explicitly reject PROTO_CLASS_CTOR before jumping to pr.jit_code)

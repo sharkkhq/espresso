@@ -529,6 +529,7 @@ function _ab_alloc(vm: *core.VmState, byte_len: u64, max_len: u64, resizable: bo
 	abd.detached = 0
 	if shared then
 		abd.shared = 1
+		core.core_inc_shared_ab(vm)
 	else
 		abd.shared = 0
 	end
@@ -572,6 +573,7 @@ export function sab_wrap_block(vm: *core.VmState, blk: *core.SharedBufBlock): *c
 	abd.max_len = blk.max_len
 	abd.detached = 0
 	abd.shared = 1
+	core.core_inc_shared_ab(vm)
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((abd as u64) & core.PTR_MASK))
 	local proto = vm.ab_proto
 	if (vm.cur_realm as u64) ~= 0 and (vm.cur_realm.sab_proto as u64) ~= 0 then
@@ -4124,10 +4126,45 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		if e_idx > cur_len then
 			e_idx = cur_len
 		end
-		for i in s_idx ..< e_idx do
-			if not typed_array_set_elem(vm, ta, i as u32, fill_v) then
+		if s_idx < e_idx then
+			if not typed_array_set_elem(vm, ta, s_idx as u32, fill_v) then
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
+			end
+			local rem = e_idx - s_idx - 1
+			if rem > 0 and (abd.bytes as u64) ~= 0 and abd.detached == 0 then
+				local bpe = _ta_bpe(ta.priv_aux) as u64
+				local boff = (ta.elem_cap as u64) + s_idx * bpe
+				if boff + (rem + 1) * bpe <= abd.byte_len then
+					local base = ((abd.bytes as u64) + boff) as *u8
+					if bpe == 1 then
+						mem.set(((base as u64) + 1) as *u8, base[0], rem as usize)
+					elseif bpe == 2 then
+						local v16 = (base as *u16)[0]
+						if (v16 & 0xFF) == (v16 >> 8) then
+							mem.set(((base as u64) + 2) as *u8, (v16 & 0xFF) as u8, (rem * 2) as usize)
+						else
+							local p16 = ((base as u64) + 2) as *u16
+							for i in 0 ..< rem do p16[i] = v16 end
+						end
+					elseif bpe == 4 then
+						local v32 = (base as *u32)[0]
+						if v32 == 0 then
+							mem.zero(((base as u64) + 4) as *u8, (rem * 4) as usize)
+						else
+							local p32 = ((base as u64) + 4) as *u32
+							for i in 0 ..< rem do p32[i] = v32 end
+						end
+					else
+						local v64 = (base as *u64)[0]
+						if v64 == 0 then
+							mem.zero(((base as u64) + 8) as *u8, (rem * 8) as usize)
+						else
+							local p64 = ((base as u64) + 8) as *u64
+							for i in 0 ..< rem do p64[i] = v64 end
+						end
+					end
+				end
 			end
 		end
 		core.gc_root_restore(vm, mark)

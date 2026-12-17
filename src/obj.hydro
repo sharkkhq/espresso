@@ -4061,6 +4061,8 @@ export function jit_new_instance(vm: *core.VmState, ctor_val: u64): u64
 			pslot = 0
 		elseif ctor_obj.prop_len > 1 and ctor_obj.props[1].key == k_proto and (ctor_obj.props[1].attrs & core.ATTR_DELETED) == 0 then
 			pslot = 1
+		elseif ctor_obj.prop_len > 2 and ctor_obj.props[2].key == k_proto and (ctor_obj.props[2].attrs & core.ATTR_DELETED) == 0 then
+			pslot = 2
 		else
 			pslot = obj_find_own_prop(ctor_obj, k_proto)
 		end

@@ -88,8 +88,10 @@ export struct CharClass
 	ci:        u8
 	has_empty: u8
 	v_folded:  u8
+	ascii_lo:  u64
+	ascii_hi:  u64
 end
-const assert(sizeof(CharClass) == 40)
+const assert(sizeof(CharClass) == 56)
 
 export struct JsRegExpData
 	gc:              core.GcHeader
@@ -385,6 +387,8 @@ function _alloc_cclass(rc: *ReCompiler): u32
 	cc.negated = 0
 	cc.has_empty = 0
 	cc.v_folded = 0
+	cc.ascii_lo = 0
+	cc.ascii_hi = 0
 	if (rc.flags & RE_FLAG_I) ~= 0 then
 		cc.ci = 1
 	else
@@ -3193,6 +3197,26 @@ export function regex_compile(vm: *core.VmState, pattern: *core.JsString, flags_
 		return 0 as *JsRegExpData, false
 	end
 
+	// Precompute 128-bit ASCII lookup bitmaps for every compiled CharClass (O(1) hot matching)
+	for ci in 0 ..< (re.cclass_len as u64) do
+		local cc = &re.cclasses[ci]
+		local lo: u64 = 0
+		local hi: u64 = 0
+		local is_ci = (cc.ci ~= 0)
+		for ch in (0 as u32) ..< 64 do
+			if _cclass_matches_slow(cc, ch, is_ci) then
+				lo |= (1 as u64) << (ch as u64)
+			end
+		end
+		for ch in (64 as u32) ..< 128 do
+			if _cclass_matches_slow(cc, ch, is_ci) then
+				hi |= (1 as u64) << ((ch - 64) as u64)
+			end
+		end
+		cc.ascii_lo = lo
+		cc.ascii_hi = hi
+	end
+
 	// Compile fast linear-time std/regex Hybrid Lazy DFA + SIMD prefilter when eligible!
 	if (vm.re_cfg as u64) ~= 0 and _is_std_regex_eligible(pattern, flg, re.num_groups, re.num_loops) then
 		local sflags: u32 = 16 // stdre.RE_FLAG_LATIN1
@@ -3234,7 +3258,7 @@ function _cc_bsearch(cc: *CharClass, target: u32): bool
 	return false
 end
 
-function _cclass_matches(cc: *CharClass, cp: u32, ci: bool): bool
+function _cclass_matches_slow(cc: *CharClass, cp: u32, ci: bool): bool
 	if cc.v_folded ~= 0 then
 		local qcp = cp
 		if ci then
@@ -3270,6 +3294,16 @@ function _cclass_matches(cc: *CharClass, cp: u32, ci: bool): bool
 		return not hit
 	end
 	return hit
+end
+
+function _cclass_matches(cc: *CharClass, cp: u32, ci: bool): bool
+	if cp < 128 and ((cc.ci ~= 0) == ci) then
+		if cp < 64 then
+			return ((cc.ascii_lo >> (cp as u64)) & 1) ~= 0
+		end
+		return ((cc.ascii_hi >> ((cp - 64) as u64)) & 1) ~= 0
+	end
+	return _cclass_matches_slow(cc, cp, ci)
 end
 
 function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_pc: u32, pos_pack: u64, caps: *i32): i32

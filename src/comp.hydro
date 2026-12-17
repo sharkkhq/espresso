@@ -344,79 +344,11 @@ end
 region text
 
 export function opcode_len(op: u8): u32
-	if op <= 3 then return 1 end
-	if op <= 8 then return 5 end
-	if op <= 15 then return 1 end
-	if op <= 18 then return 5 end
-	if op <= 20 then return 13 end
-	if op == 21 then return 9 end
-	if op == 22 then return 5 end
-	if op <= 24 then return 1 end
-	if op == 25 then return 2 end
-	if op == 26 then return 7 end
-	if op == 27 then return 8 end
-	if op == 28 then return 7 end
-	if op == 29 then return 5 end
-	if op <= 44 then return 1 end
-	if op == 45 then return 5 end
-	if op <= 48 then return 1 end
-	if op == 49 then return 6 end
-	if op <= 51 then return 5 end
-	if op <= 53 then return 6 end
-	if op == 54 then return 1 end
-	if op <= 56 then return 5 end
-	if op == 57 then return 1 end
-	if op == 58 then return 5 end
-	if op <= 65 then return 1 end
-	if op == 66 then return 6 end
-	if op == 67 then return 2 end
-	if op == 68 then return 5 end
-	if op == 69 then return 9 end
-	if op == 70 then return 2 end
-	if op == 71 then return 5 end
-	if op == 72 then return 1 end
-	if op == 73 then return 6 end
-	if op == 74 then return 2 end
-	if op == 75 then return 5 end
-	if op <= 98 then return 1 end
-	if op <= 100 then return 5 end
-	if op == 101 then return 1 end
-	if op == 102 then return 5 end
-	if op == 103 then return 1 end
-	if op == 104 then return 5 end
-	if op == 105 then return 1 end
-	if op == 106 then return 7 end
-	if op <= 109 then return 1 end
-	if op == 110 then return 9 end
-	if op <= 121 then return 1 end
-	if op <= 125 then return 5 end
-	if op <= 130 then return 1 end
-	if op == 131 then return 9 end
-	if op <= 134 then return 1 end
-	if op == 135 then return 2 end
-	if op <= 137 then return 1 end
-	if op == 138 then return 5 end
-	if op == 139 then return 2 end
-	if op <= 146 then return 1 end
-	if op == 147 then return 5 end
-	if op <= 150 then return 1 end
-	if op == 151 then return 5 end
-	if op == 152 then return 6 end
-	if op <= 154 then return 1 end
-	if op == 155 then return 5 end
-	if op == 156 then return 2 end
-	if op == 157 then return 5 end
-	if op == 158 then return 3 end
-	if op == 159 then return 5 end
-	if op <= 162 then return 1 end
-	if op == 163 then return 2 end
-	if op == 164 then return 1 end
-	if op <= 166 then return 2 end
-	if op == 167 then return 5 end
-	if op == 168 then return 1 end
-	if op == 169 then return 7 end
-	if op == 170 then return 3 end
-	if op == 171 then return 5 end
+	if op <= 171 then
+		// Pure printable ASCII LUT: char_code = 65 + len (B=1, C=2, D=3, F=5, G=6, H=7, I=8, J=9, N=13)
+		local tbl: *const u8 = "BBBBFFFFFBBBBBBBFFFNNJFBBCHIHFBBBBBBBBBBBBBBBFBBBGFFGGBFFBFBBBBBBBGCFJCFBGCFBBBBBBBBBBBBBBBBBBBBBBBFFBFBFBHBBBJBBBBBBBBBBBFFFFBBBBBJBBBCBBFCBBBBBBBFCBBFGBBFCFDFBBBCBCCFBHDF"
+		return (tbl[op as u64] - 65) as u32
+	end
 	return 0
 end
 

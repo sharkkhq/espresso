@@ -883,8 +883,13 @@ export struct TimerState
 	eval_var_epoch:       u32
 	json_scan_u16_fn:     u64
 	mega_get_cache:       *MegaEntry
+	jit_protos:           **JsProto
+	jit_proto_len:        u32
+	jit_proto_cap:        u32
+	shared_ab_cnt:        u32
+	_ts_pad3:             u32
 end
-const assert(sizeof(TimerState) == 632)
+const assert(sizeof(TimerState) == 656)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -1362,15 +1367,12 @@ end
 function _bin_index(size: u64): u32
 	if size <= 256 then
 		// Exact 16-byte bins for 32..256 (bins 0..14)
-		local idx = ((size - 32) >> 4) as u32
-		return idx
+		return ((size - 32) >> 4) as u32
 	end
-	// Log2 bins 15..31
-	local b: u32 = 15
-	local cur = size >> 8
-	while cur > 1 and b < (NUM_BINS - 1) do
-		cur >>= 1
-		b += 1
+	// Log2 bins 15..31 via single-instruction clz64
+	local b = (78 - clz64(size >> 8)) as u32
+	if b >= NUM_BINS then
+		return NUM_BINS - 1
 	end
 	return b
 end
@@ -1519,40 +1521,37 @@ end
 
 function _alloc_from_bins(vm: *VmState, need: u64): *u8
 	local start_bin = _bin_index(need)
-	local mask = vm.bin_mask >> start_bin
-	local b = start_bin
-	while mask ~= 0 do
-		if (mask & 1) ~= 0 then
-			local cur = vm.bins[b as u64] as *BlockHeader
-			while (cur as u64) ~= 0 do
-				local csz = cur.size_flags & BLK_SIZE_MASK
-				if csz >= need then
-					_free_list_remove(vm, cur)
-					local prev_used = cur.size_flags & BLK_PREV_USED
-					local rem = csz - need
-					if rem >= BLK_MIN_SIZE then
-						cur.size_flags = need | BLK_USED | prev_used
-						local split = ((cur as u64) + need) as *BlockHeader
-						split.size_flags = rem | BLK_PREV_USED
-						split.prev_size = 0
-						local after = _blk_next(split)
-						after.prev_size = rem
-						after.size_flags = after.size_flags & (~BLK_PREV_USED)
-						_free_list_push(vm, split)
-						vm.bytes_used += need
-					else
-						cur.size_flags = csz | BLK_USED | prev_used
-						local after = _blk_next(cur)
-						after.size_flags = after.size_flags | BLK_PREV_USED
-						vm.bytes_used += csz
-					end
-					return ((cur as u64) + 16) as *u8
+	local shift_mask = vm.bin_mask >> start_bin
+	while shift_mask ~= 0 do
+		local b = start_bin + ctz32(shift_mask)
+		local cur = vm.bins[b as u64] as *BlockHeader
+		while (cur as u64) ~= 0 do
+			local csz = cur.size_flags & BLK_SIZE_MASK
+			if csz >= need then
+				_free_list_remove(vm, cur)
+				local prev_used = cur.size_flags & BLK_PREV_USED
+				local rem = csz - need
+				if rem >= BLK_MIN_SIZE then
+					cur.size_flags = need | BLK_USED | prev_used
+					local split = ((cur as u64) + need) as *BlockHeader
+					split.size_flags = rem | BLK_PREV_USED
+					split.prev_size = 0
+					local after = _blk_next(split)
+					after.prev_size = rem
+					after.size_flags = after.size_flags & (~BLK_PREV_USED)
+					_free_list_push(vm, split)
+					vm.bytes_used += need
+				else
+					cur.size_flags = csz | BLK_USED | prev_used
+					local after = _blk_next(cur)
+					after.size_flags = after.size_flags | BLK_PREV_USED
+					vm.bytes_used += csz
 				end
-				cur = _blk_free_node(cur).next_free
+				return ((cur as u64) + 16) as *u8
 			end
+			cur = _blk_free_node(cur).next_free
 		end
-		mask >>= 1
-		b += 1
+		shift_mask = shift_mask & (shift_mask - 1)
 	end
 	return 0 as *u8
 end
@@ -1770,8 +1769,10 @@ struct _ReCharClass
 	ci:        u8
 	has_empty: u8
 	v_folded:  u8
+	ascii_lo:  u64
+	ascii_hi:  u64
 end
-const assert(sizeof(_ReCharClass) == 40)
+const assert(sizeof(_ReCharClass) == 56)
 
 struct _ReData
 	gc:              GcHeader
@@ -2792,6 +2793,16 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 				local jctx = jt[2]
 				if free_fn ~= 0 then
 					local _ = rt.call3(free_fn, jctx, pr.jit_base as u64, pr.jit_map_sz)
+				end
+			end
+			if (vm.timer_st as u64) ~= 0 and (vm.timer_st.jit_protos as u64) ~= 0 then
+				local ts = vm.timer_st
+				for jpi in 0 ..< (ts.jit_proto_len as u64) do
+					if ts.jit_protos[jpi] == pr then
+						ts.jit_proto_len -= 1
+						ts.jit_protos[jpi] = ts.jit_protos[ts.jit_proto_len as u64]
+						break
+					end
 				end
 			end
 			pr.jit_base = 0 as *u8
@@ -4563,6 +4574,33 @@ export function core_get_re_cfg(vm: *VmState): *u8
 	return vm.re_cfg
 end
 
+export function core_register_jit_proto(vm: *VmState, pr: *JsProto)
+	local ts = vm.timer_st
+	if (ts as u64) == 0 or (pr as u64) == 0 then
+		return
+	end
+	if ts.jit_proto_len >= ts.jit_proto_cap then
+		local ncap: u32 = 32
+		if ts.jit_proto_cap > 0 then
+			ncap = ts.jit_proto_cap * 2
+		end
+		local np = raw_realloc_no_gc(vm, ts.jit_protos as *u8, (ts.jit_proto_cap as u64) * 8, (ncap as u64) * 8) as **JsProto
+		if (np as u64) == 0 then
+			return
+		end
+		ts.jit_protos = np
+		ts.jit_proto_cap = ncap
+	end
+	ts.jit_protos[ts.jit_proto_len as u64] = pr
+	ts.jit_proto_len += 1
+end
+
+export function core_inc_shared_ab(vm: *VmState)
+	if (vm.timer_st as u64) ~= 0 then
+		vm.timer_st.shared_ab_cnt += 1
+	end
+end
+
 export function core_destroy(vm: *VmState)
 	// Free all host-mapped RX JIT code pages BEFORE unmapping vm.segments!
 	if (vm.jit as u64) ~= 0 then
@@ -4570,33 +4608,49 @@ export function core_destroy(vm: *VmState)
 		local free_fn = jt[1]
 		local jctx = jt[2]
 		if free_fn ~= 0 then
-			local hdr = vm.gc_objects
-			while (hdr as u64) ~= 0 do
-				if hdr.kind == GC_PROTO then
-					local pr = hdr as *JsProto
-					if (pr.jit_base as u64) ~= 0 then
+			local ts = vm.timer_st
+			if (ts as u64) ~= 0 and (ts.jit_protos as u64) ~= 0 then
+				for jpi in 0 ..< (ts.jit_proto_len as u64) do
+					local pr = ts.jit_protos[jpi]
+					if (pr as u64) ~= 0 and (pr.jit_base as u64) ~= 0 then
 						local _ = rt.call3(free_fn, jctx, pr.jit_base as u64, pr.jit_map_sz)
 						pr.jit_base = 0 as *u8
 						pr.jit_code = 0 as *u8
 						pr.jit_map_sz = 0
 					end
 				end
-				hdr = hdr.next
+				ts.jit_proto_len = 0
+			else
+				local hdr = vm.gc_objects
+				while (hdr as u64) ~= 0 do
+					if hdr.kind == GC_PROTO then
+						local pr = hdr as *JsProto
+						if (pr.jit_base as u64) ~= 0 then
+							local _ = rt.call3(free_fn, jctx, pr.jit_base as u64, pr.jit_map_sz)
+							pr.jit_base = 0 as *u8
+							pr.jit_code = 0 as *u8
+							pr.jit_map_sz = 0
+						end
+					end
+					hdr = hdr.next
+				end
 			end
 		end
 		vm.jit = 0 as *u8
 	end
-	// Release any refcounted SharedArrayBuffer blocks before freeing heap segments
-	local ab_hdr = vm.gc_objects
-	while (ab_hdr as u64) ~= 0 do
-		if ab_hdr.kind == GC_ARRAYBUF then
-			local ab = ab_hdr as *JsArrayBufData
-			if ab.shared ~= 0 and (ab.bytes as u64) ~= 0 then
-				shared_buf_release(vm, ((ab.bytes as u64) - 32) as *SharedBufBlock)
-				ab.bytes = 0 as *u8
+	// Release any refcounted SharedArrayBuffer blocks before freeing heap segments (O(1) skip when none exist!)
+	if (vm.timer_st as u64) == 0 or vm.timer_st.shared_ab_cnt ~= 0 then
+		local ab_hdr = vm.gc_objects
+		while (ab_hdr as u64) ~= 0 do
+			if ab_hdr.kind == GC_ARRAYBUF then
+				local ab = ab_hdr as *JsArrayBufData
+				if ab.shared ~= 0 and (ab.bytes as u64) ~= 0 then
+					shared_buf_release(vm, ((ab.bytes as u64) - 32) as *SharedBufBlock)
+					ab.bytes = 0 as *u8
+				end
 			end
+			ab_hdr = ab_hdr.next
 		end
-		ab_hdr = ab_hdr.next
 	end
 	// Cancel any pending host async waiters so host coordinator doesn't hold dangling refs
 	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.async_waiters as u64) ~= 0 then
