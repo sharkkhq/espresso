@@ -571,8 +571,7 @@ function _parts_join(vm: *core.VmState, arr: *core.JsObject): *core.JsString
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, arr)
 	local acc = jstr.str_empty(vm)
-	core.gc_root_push_str(vm, acc)
-	local acc_slot = (vm.root_len - 1) as u64
+	local acc_slot = core.gc_root_push_slot(vm, core.val_from_str(acc))
 	local vkey = core.val_from_str(core.str_intern_cstr(vm, "value"))
 	core.gc_root_push(vm, vkey)
 	for i in 0 ..< (arr.elem_len as u64) do

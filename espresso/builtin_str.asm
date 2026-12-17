@@ -32847,17 +32847,18 @@ _json_raw_json:
 // @hydro-local _json_parse txt *core.JsString builtin_str.hydro 5937 1 2 0 8 6
 // @hydro-local _json_parse jp JsonParser builtin_str.hydro 5945 0 0 8 1584 2
 // @hydro-local _json_parse ki u64 builtin_str.hydro 5964 1 1 0 8 4
-// @hydro-local _json_parse has_reviver bool builtin_str.hydro 5974 0 0 1592 1 2
-// @hydro-local _json_parse need_ctx bool builtin_str.hydro 5975 0 0 1600 1 2
-// @hydro-local _json_parse ro *core.JsObject builtin_str.hydro 5979 0 0 1608 8 2
-// @hydro-local _json_parse rfd *core.JsFuncData builtin_str.hydro 5981 0 0 1616 8 2
-// @hydro-local _json_parse rpr *core.JsProto builtin_str.hydro 5983 0 0 1624 8 2
-// @hydro-local _json_parse root_node *JsonParseNode builtin_str.hydro 5991 0 0 1632 8 2
-// @hydro-local _json_parse parsed u64 builtin_str.hydro 5992 0 0 1640 8 2
-// @hydro-local _json_parse root *core.JsObject builtin_str.hydro 6016 0 0 1648 8 2
-// @hydro-local _json_parse empty_k u64 builtin_str.hydro 6023 0 0 1656 8 2
-// @hydro-local _json_parse rctx JsonReviveCtx builtin_str.hydro 6025 0 0 1664 32 2
-// @hydro-local _json_parse revived u64 builtin_str.hydro 6030 0 0 1696 8 2
+// @hydro-local _json_parse _ u64 builtin_str.hydro 5967 0 0 1592 8 2
+// @hydro-local _json_parse has_reviver bool builtin_str.hydro 5974 0 0 1600 1 2
+// @hydro-local _json_parse need_ctx bool builtin_str.hydro 5975 0 0 1608 1 2
+// @hydro-local _json_parse ro *core.JsObject builtin_str.hydro 5979 0 0 1616 8 2
+// @hydro-local _json_parse rfd *core.JsFuncData builtin_str.hydro 5981 0 0 1624 8 2
+// @hydro-local _json_parse rpr *core.JsProto builtin_str.hydro 5983 0 0 1632 8 2
+// @hydro-local _json_parse root_node *JsonParseNode builtin_str.hydro 5991 0 0 1640 8 2
+// @hydro-local _json_parse parsed u64 builtin_str.hydro 5992 0 0 1648 8 2
+// @hydro-local _json_parse root *core.JsObject builtin_str.hydro 6016 0 0 1656 8 2
+// @hydro-local _json_parse empty_k u64 builtin_str.hydro 6023 0 0 1664 8 2
+// @hydro-local _json_parse rctx JsonReviveCtx builtin_str.hydro 6025 0 0 1672 32 2
+// @hydro-local _json_parse revived u64 builtin_str.hydro 6030 0 0 1704 8 2
 // @loc builtin_str.hydro:5935
 align 4
 _json_parse:
@@ -32866,7 +32867,7 @@ _json_parse:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l5: u8[1584], l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u8[32], l17: u64, e0: u64, e1: u64), outargs 48, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l5: u8[1584], l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u8[32], l18: u64, e0: u64, e1: u64), outargs 48, align 16
             r_s0 := a0
             mem64[stack + frame.l1] = a1
             r_s4 := a2
@@ -33051,7 +33052,9 @@ _json_parse:
         // @loc builtin_str.hydro:5967
             a0 := r_s0
             movi @a1, 18444773748872577025
-            invoke core.gc_root_push
+            invoke core.gc_root_push_slot
+            t0 := r0
+            mem64[stack + frame.l7] = t0
             .L703:
             r_s1 += 1
             goto .L702
@@ -33090,16 +33093,16 @@ _json_parse:
             a0 := r_s4
             invoke obj.val_is_callable
             t0 := r0
-            mem64[stack + frame.l7] = t0
+            mem64[stack + frame.l8] = t0
         // @loc builtin_str.hydro:5975
             t0 = 0
-            mem64[stack + frame.l8] = t0
+            mem64[stack + frame.l9] = t0
         // @loc builtin_str.hydro:5976
-            t0 = mem64[stack + frame.l7]
+            t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
         // @loc builtin_str.hydro:5977
             t0 = 1
-            mem64[stack + frame.l8] = t0
+            mem64[stack + frame.l9] = t0
         // @loc builtin_str.hydro:5978
             a0 := r_s4
             invoke core.val_is_obj
@@ -33109,51 +33112,51 @@ _json_parse:
             a0 := r_s4
             invoke core.val_as_obj
             t0 := r0
-            mem64[stack + frame.l9] = t0
+            mem64[stack + frame.l10] = t0
         // @loc builtin_str.hydro:5980
-            t0 = mem64[stack + frame.l9]
+            t0 = mem64[stack + frame.l10]
             t0 = mem32[t0 + 12]
             if t0 ~= 2 then
                 goto .L707
             end
-            t0 = mem64[stack + frame.l9]
+            t0 = mem64[stack + frame.l10]
             t0 = mem64[t0 + 48]
             if t0 == 0 then
                 goto .L707
             end
         // @loc builtin_str.hydro:5981
-            t0 = mem64[stack + frame.l9]
-            t0 = mem64[t0 + 48]
-            mem64[stack + frame.l10] = t0
-        // @loc builtin_str.hydro:5982
             t0 = mem64[stack + frame.l10]
+            t0 = mem64[t0 + 48]
+            mem64[stack + frame.l11] = t0
+        // @loc builtin_str.hydro:5982
+            t0 = mem64[stack + frame.l11]
             t0 = mem64[t0 + 56]
             if t0 ~= 0 then
                 goto .L708
             end
-            t0 = mem64[stack + frame.l10]
+            t0 = mem64[stack + frame.l11]
             t0 = mem64[t0]
             if t0 == 0 then
                 goto .L708
             end
         // @loc builtin_str.hydro:5983
-            t0 = mem64[stack + frame.l10]
-            t0 = mem64[t0]
-            mem64[stack + frame.l11] = t0
-        // @loc builtin_str.hydro:5984
             t0 = mem64[stack + frame.l11]
+            t0 = mem64[t0]
+            mem64[stack + frame.l12] = t0
+        // @loc builtin_str.hydro:5984
+            t0 = mem64[stack + frame.l12]
             t0 = mem32[t0 + 104]
             if t0 >u 2 then
                 goto .L709
             end
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l12]
             t0 = mem32[t0 + 116]
             t1 = 1024
             t0 &= t1
             if t0 ~= 0 then
                 goto .L709
             end
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l12]
             t0 = mem32[t0 + 116]
             t1 = 4096
             t0 &= t1
@@ -33162,7 +33165,7 @@ _json_parse:
             end
         // @loc builtin_str.hydro:5985
             t0 = 0
-            mem64[stack + frame.l8] = t0
+            mem64[stack + frame.l9] = t0
             .L709:
             .L708:
             .L707:
@@ -33170,27 +33173,27 @@ _json_parse:
             end
         // @loc builtin_str.hydro:5991
             t0 = 0
-            mem64[stack + frame.l12] = t0
+            mem64[stack + frame.l13] = t0
         // @loc builtin_str.hydro:5992
             movi @t0, 18444773748872577024
-            mem64[stack + frame.l13] = t0
+            mem64[stack + frame.l14] = t0
         // @loc builtin_str.hydro:5993
-            t0 = mem64[stack + frame.l7]
+            t0 = mem64[stack + frame.l8]
             if t0 == 0 then
                 goto .L710
             end
-            t0 = mem64[stack + frame.l8]
+            t0 = mem64[stack + frame.l9]
             if t0 == 0 then
                 goto .L710
             end
         // @loc builtin_str.hydro:5994
             addr_stack @t0, frame.l5
             a0 := t0
-            addr_stack @t0, frame.l12
+            addr_stack @t0, frame.l13
             a1 := t0
             invoke _jp_parse_value_rec
             t0 := r0
-            mem64[stack + frame.l13] = t0
+            mem64[stack + frame.l14] = t0
             goto .L711
             .L710:
         // @loc builtin_str.hydro:5996
@@ -33198,7 +33201,7 @@ _json_parse:
             a0 := t0
             invoke _jp_parse_value
             t0 := r0
-            mem64[stack + frame.l13] = t0
+            mem64[stack + frame.l14] = t0
             .L711:
         // @loc builtin_str.hydro:5998
             addr_stack @t0, frame.l5
@@ -33231,7 +33234,7 @@ _json_parse:
             if t0 ~= 0 then
         // @loc builtin_str.hydro:6005
             a0 := r_s0
-            a1 = mem64[stack + frame.l12]
+            a1 = mem64[stack + frame.l13]
             invoke _jp_free_node
         // @loc builtin_str.hydro:6006
             a0 := r_s0
@@ -33266,11 +33269,11 @@ _json_parse:
             goto .ret
             end
         // @loc builtin_str.hydro:6014
-            t0 = mem64[stack + frame.l7]
+            t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
         // @loc builtin_str.hydro:6015
             a0 := r_s0
-            a1 = mem64[stack + frame.l13]
+            a1 = mem64[stack + frame.l14]
             invoke core.gc_root_push
         // @loc builtin_str.hydro:6016
             a0 := r_s0
@@ -33278,13 +33281,13 @@ _json_parse:
             a1 := t0
             invoke obj.obj_new
             t0 := r0
-            mem64[stack + frame.l14] = t0
+            mem64[stack + frame.l15] = t0
         // @loc builtin_str.hydro:6017
-            t0 = mem64[stack + frame.l14]
+            t0 = mem64[stack + frame.l15]
             if t0 == 0 then
         // @loc builtin_str.hydro:6018
             a0 := r_s0
-            a1 = mem64[stack + frame.l12]
+            a1 = mem64[stack + frame.l13]
             invoke _jp_free_node
         // @loc builtin_str.hydro:6019
             a0 := r_s0
@@ -33297,7 +33300,7 @@ _json_parse:
             end
         // @loc builtin_str.hydro:6022
             a0 := r_s0
-            a1 = mem64[stack + frame.l14]
+            a1 = mem64[stack + frame.l15]
             invoke core.gc_root_push_obj
         // @loc builtin_str.hydro:6023
             a0 := r_s0
@@ -33306,12 +33309,12 @@ _json_parse:
             a0 := t0
             invoke core.val_from_str
             t0 := r0
-            mem64[stack + frame.l15] = t0
+            mem64[stack + frame.l16] = t0
         // @loc builtin_str.hydro:6024
             a0 := r_s0
-            a1 = mem64[stack + frame.l14]
-            a2 = mem64[stack + frame.l15]
-            a3 = mem64[stack + frame.l13]
+            a1 = mem64[stack + frame.l15]
+            a2 = mem64[stack + frame.l16]
+            a3 = mem64[stack + frame.l14]
             t0 = 7
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -33324,36 +33327,36 @@ _json_parse:
             t0 := r0
         // @loc builtin_str.hydro:6025
         // @loc builtin_str.hydro:6026
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_str.hydro:6027
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_str.hydro:6028
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_str.hydro:6029
-            t0 = mem64[stack + frame.l8]
+            t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -33361,12 +33364,12 @@ _json_parse:
             mem32[t1] = t0
             end
         // @loc builtin_str.hydro:6030
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             a0 := t0
-            a1 = mem64[stack + frame.l14]
-            a2 = mem64[stack + frame.l15]
+            a1 = mem64[stack + frame.l15]
+            a2 = mem64[stack + frame.l16]
             a3 = 0
-            t0 = mem64[stack + frame.l12]
+            t0 = mem64[stack + frame.l13]
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -33376,17 +33379,17 @@ _json_parse:
             end
             invoke _json_revive
             t0 := r0
-            mem64[stack + frame.l17] = t0
+            mem64[stack + frame.l18] = t0
         // @loc builtin_str.hydro:6031
             a0 := r_s0
-            a1 = mem64[stack + frame.l12]
+            a1 = mem64[stack + frame.l13]
             invoke _jp_free_node
         // @loc builtin_str.hydro:6032
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
         // @loc builtin_str.hydro:6033
-            t0 = mem64[stack + frame.l17]
+            t0 = mem64[stack + frame.l18]
             r0 := t0
             goto .ret
             end
@@ -33395,7 +33398,7 @@ _json_parse:
             a1 := r_s3
             invoke core.gc_root_restore
         // @loc builtin_str.hydro:6036
-            t0 = mem64[stack + frame.l13]
+            t0 = mem64[stack + frame.l14]
             r0 := t0
         .ret:
         end
@@ -42926,13 +42929,13 @@ _hstr_36872:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
-// @hydro-input kind=hydro path=builtin_str.hydro ver=1.0.0 blake3=cc517a458feb73a6ad845b41f3a5f8c9304fb6ec7fcc59e6f31de5cd62ba1cc7
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=ec4d4b6348a1e7df69429907580f93562f34f5a19f2bfa29bf98afb825f2cf34
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=1af38483777e180143a50ec162fa8f4ed359bd5425bec452f7c1b4ec5dad2db5
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=b583b841a0d479300bcbb974bf76502fb6ccba9f74f77562b6e6dc4ef01596bd
-// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=5363f73f0fe863537290648359164faeeb670dbffae58d3e32da503bc8b47bd4
+// @hydro-input kind=hydro path=builtin_str.hydro ver=1.0.0 blake3=0bbd5df3c8de0857d80cb5318ccc4a2d65494a62950b869b5b149d45a0a2ca7a
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=a4f207688d878349a829a0709702d202f394f124161543f0dc7e603fea4db794
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8916a94522a3131ddb2a42b6312375d3af8619e276ec74b5e6c236b4b3f2a0bf
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=38d6799595bca13ea9a7daeb087ac7f838dce76e042ee7bd8abd30e91f88e797
+// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=cba72343134825d890b2e224d4880ed184b5dded1307121cd5c6622154191994
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=6c816024be3d283f32f840d39943fa01ac9671cb62f52043bf778e96fa45d820
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=a8e1a409ae2f8e7e319c8b71708c6bc8f5a7a5df76534b4c8db9617269aba1c9
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=espresso/uprops.asm ver=1.0.0 blake3=5301d5112bfee88d03529e77543ffeb554a916b355f983f1b973d80c475487ac
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43

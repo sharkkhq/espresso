@@ -1632,7 +1632,17 @@ export function raw_alloc_no_gc(vm: *VmState, bytes: u64): *u8
 		local b = ((need - 32) >> 4) as u32
 		if (vm.bin_mask & ((1 as u32) << b)) ~= 0 then
 			local cur = vm.bins[b as u64] as *BlockHeader
-			_free_list_remove(vm, cur)
+			local node = ((cur as u64) + 16) as *FreeNode
+			local next = node.next_free
+			vm.bins[b as u64] = next as u64
+			if (next as u64) ~= 0 then
+				local nnode = ((next as u64) + 16) as *FreeNode
+				nnode.prev_free = 0 as *BlockHeader
+			else
+				vm.bin_mask = vm.bin_mask & (~((1 as u32) << b))
+			end
+			node.next_free = 0 as *BlockHeader
+			node.prev_free = 0 as *BlockHeader
 			local csz = cur.size_flags & BLK_SIZE_MASK
 			local prev_used = cur.size_flags & BLK_PREV_USED
 			cur.size_flags = csz | BLK_USED | prev_used
@@ -1694,6 +1704,9 @@ export function gc_root_restore(vm: *VmState, mark: u32)
 end
 
 export function gc_root_push(vm: *VmState, v: u64)
+	if (v >> 48) < 0xFFFB then
+		return
+	end
 	if vm.root_len >= vm.root_cap then
 		local new_cap: u32 = 256
 		if vm.root_cap > 0 then
@@ -1711,9 +1724,28 @@ export function gc_root_push(vm: *VmState, v: u64)
 	vm.root_len += 1
 end
 
+export function gc_root_push_slot(vm: *VmState, v: u64): u64
+	if vm.root_len >= vm.root_cap then
+		local new_cap: u32 = 256
+		if vm.root_cap > 0 then
+			new_cap = vm.root_cap * 2
+		end
+		local np = raw_realloc_no_gc(vm, vm.roots as *u8, (vm.root_cap as u64) * 8, (new_cap as u64) * 8)
+		if (np as u64) == 0 then
+			vm.oom_flag = 1
+			return 0
+		end
+		vm.roots = np as *u64
+		vm.root_cap = new_cap
+	end
+	local slot = vm.root_len as u64
+	vm.roots[slot] = v
+	vm.root_len += 1
+	return slot
+end
+
 export function gc_root_push_obj(vm: *VmState, obj: *JsObject)
 	if (obj as u64) == 0 then
-		gc_root_push(vm, VAL_NULL)
 		return
 	end
 	gc_root_push(vm, val_from_obj(obj))
@@ -1721,7 +1753,6 @@ end
 
 export function gc_root_push_str(vm: *VmState, s: *JsString)
 	if (s as u64) == 0 then
-		gc_root_push(vm, VAL_NULL)
 		return
 	end
 	gc_root_push(vm, val_from_str(s))

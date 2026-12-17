@@ -382,6 +382,10 @@ espresso_enable_jit:
 				mem64[a0 + jit.JitState.for_in_init_fn] = a1
 				addr @a1, vm.vm_jit_for_in_next
 				mem64[a0 + jit.JitState.for_in_next_fn] = a1
+				addr @a1, vm.vm_jit_loose_eq
+				mem64[a0 + jit.JitState.loose_eq_fn] = a1
+				addr @a1, vm.vm_jit_step_one
+				mem64[a0 + jit.JitState.step_one_fn] = a1
 			end
 		end
 		ret
@@ -433,6 +437,10 @@ espresso_enable_jit:
 				mem64[a0 + jit.JitState.for_in_init_fn] = a1
 				addr @a1, vm.vm_jit_for_in_next
 				mem64[a0 + jit.JitState.for_in_next_fn] = a1
+				addr @a1, vm.vm_jit_loose_eq
+				mem64[a0 + jit.JitState.loose_eq_fn] = a1
+				addr @a1, vm.vm_jit_step_one
+				mem64[a0 + jit.JitState.step_one_fn] = a1
 			end
 		end
 		ret

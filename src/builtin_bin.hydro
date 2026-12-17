@@ -4475,8 +4475,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		local lkey = core.val_from_str(core.str_intern_cstr(vm, "toLocaleString"))
 		core.gc_root_push(vm, lkey)
 		local acc = jstr.str_empty(vm)
-		core.gc_root_push_str(vm, acc)
-		local acc_slot = (vm.root_len - 1) as u64
+		local acc_slot = core.gc_root_push_slot(vm, core.val_from_str(acc))
 		for i in 0 ..< len do
 			if i > 0 then
 				acc = jstr.str_concat(vm, acc, sep)
@@ -5040,8 +5039,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			acc = typed_array_get_elem(vm, ta, i as u32)
 			i -= 1
 		end
-		core.gc_root_push(vm, acc)
-		local acc_slot = (vm.root_len - 1) as u64
+		local acc_slot = core.gc_root_push_slot(vm, acc)
 		local cargs: [4]u64
 		cargs[3] = this_val
 		while i >= 0 do

@@ -5964,7 +5964,7 @@ function _json_parse(vm: *core.VmState, text_val: u64, reviver: u64): u64
 		for ki in 0 ..< 128 do
 			jp.kcache_hash[ki] = 0
 			jp.kcache_str[ki] = 0 as *core.JsString
-			core.gc_root_push(vm, core.VAL_NULL)
+			local _ = core.gc_root_push_slot(vm, core.VAL_NULL)
 		end
 		if vm.oom_flag ~= 0 or core.gc_root_mark(vm) < jp.kcache_root_base + 128 then
 			core.gc_root_restore(vm, mark)

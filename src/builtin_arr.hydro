@@ -3053,8 +3053,7 @@ function _arr_p_reduce_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 		end
 	end
 
-	core.gc_root_push(vm, acc)
-	local acc_slot = (vm.root_len - 1) as u64
+	local acc_slot = core.gc_root_push_slot(vm, acc)
 	local try_jit = (not from_right and (vm.jit as u64) ~= 0 and o.gc.aux == core.CLS_ARRAY and o.prop_len == 0)
 	local hctx: _HofRunCtx
 	hctx.o = o
@@ -4927,8 +4926,7 @@ function _iter_p_reduce(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32)
 		acc = v0
 		cnt = 1
 	end
-	core.gc_root_push(vm, acc)
-	local acc_slot = (vm.root_len - 1) as u64
+	local acc_slot = core.gc_root_push_slot(vm, acc)
 	while true do
 		local val, st = _iter_step(vm, underlying, next_fn)
 		if st < 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -5147,8 +5145,7 @@ function _iter_p_join(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): 
 	core.gc_root_push(vm, next_fn)
 
 	local acc = jstr.str_empty(vm)
-	core.gc_root_push_str(vm, acc)
-	local acc_slot = (vm.root_len - 1) as u64
+	local acc_slot = core.gc_root_push_slot(vm, core.val_from_str(acc))
 	local first = true
 	while true do
 		local val, st = _iter_step(vm, underlying, next_fn)

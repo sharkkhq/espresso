@@ -113,17 +113,15 @@ function _peek(vm: *core.VmState): u64
 end
 
 function _read_u16(code: *u8, pc: u32): u16
-	local b0 = code[pc as u64] as u16
-	local b1 = code[(pc + 1) as u64] as u16
-	return b0 | (b1 << 8)
+	local p = ((code as u64) + (pc as u64)) as *const u16
+	local v = p[0]
+	return v
 end
 
 function _read_u32(code: *u8, pc: u32): u32
-	local b0 = code[pc as u64] as u32
-	local b1 = code[(pc + 1) as u64] as u32
-	local b2 = code[(pc + 2) as u64] as u32
-	local b3 = code[(pc + 3) as u64] as u32
-	return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+	local p = ((code as u64) + (pc as u64)) as *const u32
+	local v = p[0]
+	return v
 end
 
 function _fuel_exceeded(vm: *core.VmState): bool
@@ -9189,6 +9187,42 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 	end
 	if vm.frame_top <= stop_depth then
 		return core.VAL_UNDEFINED, RUN_OK + 1
+	end
+	return 0, 0
+end
+
+export function vm_jit_loose_eq(vm: *core.VmState, a: u64, b: u64, stop_depth: u32): (u64, u32)
+	local eq, ok = obj.val_loose_eq(vm, a, b)
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if not ok or vm.has_exception ~= 0 then
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return core.val_from_bool(eq), 0
+end
+
+export function vm_jit_step_one(vm: *core.VmState, stop_depth: u32): (u64, u32)
+	local cur_depth = vm.frame_top
+	local fr = &vm.frames[(cur_depth - 1) as u64]
+	local start_pc = fr.pc
+	local op = fr.proto.code[start_pc as u64]
+	fr.pc = start_pc + 1
+	local sv, st = vm_exec_slow_step(vm, op, stop_depth)
+	if st ~= 0 then
+		if (st - 1) == RUN_EXC then
+			return core.VAL_EXCEPTION, 2
+		end
+		return 0, 1
+	end
+	if vm.oom_flag ~= 0 or (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) then
+		return core.VAL_EXCEPTION, 2
+	end
+	if vm.frame_top ~= cur_depth then
+		return 0, 1
 	end
 	return 0, 0
 end

@@ -173,6 +173,12 @@ struct BtFrame
 end
 const assert(sizeof(BtFrame) == 12)
 
+struct UndoEntry
+	slot: u32   // bit 31 = 1 => loop_arr[slot & 0x7FFFFFFF], else caps[slot]
+	val:  i32
+end
+const assert(sizeof(UndoEntry) == 8)
+
 region text
 
 // ============================================================================
@@ -322,17 +328,15 @@ function _patch_u32(re: *JsRegExpData, off: u32, v: u32)
 end
 
 function _read_u16(code: *u8, off: u32): u16
-	local lo = code[off as u64] as u16
-	local hi = code[(off + 1) as u64] as u16
-	return lo | (hi << 8)
+	local p = ((code as u64) + (off as u64)) as *const u16
+	local v = p[0]
+	return v
 end
 
 function _read_u32(code: *u8, off: u32): u32
-	local b0 = code[off as u64] as u32
-	local b1 = code[(off + 1) as u64] as u32
-	local b2 = code[(off + 2) as u64] as u32
-	local b3 = code[(off + 3) as u64] as u32
-	return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+	local p = ((code as u64) + (off as u64)) as *const u32
+	local v = p[0]
+	return v
 end
 
 function _cc_add_range(vm: *core.VmState, cc: *CharClass, lo: u32, hi: u32): bool
@@ -3278,20 +3282,41 @@ function _exec_at(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, s
 	return res
 end
 
+function _undo_grow(vm: *core.VmState, undo_p: **UndoEntry, cap_p: *u32, top: u32, heap_p: *bool): bool
+	local ocap = cap_p[0]
+	local ncap = ocap * 2
+	if ncap < top + 1 then ncap = top + 1 end
+	local np = 0 as *u8
+	if heap_p[0] then
+		np = core.raw_realloc(vm, (undo_p[0]) as *u8, (ocap as u64) * 8, (ncap as u64) * 8)
+	else
+		np = core.raw_alloc(vm, (ncap as u64) * 8)
+		if (np as u64) ~= 0 then
+			mem.copy(np, (undo_p[0]) as *const u8, ((top as u64) * 8) as usize)
+			heap_p[0] = true
+		end
+	end
+	if (np as u64) == 0 then
+		return false
+	end
+	undo_p[0] = np as *UndoEntry
+	cap_p[0] = ncap
+	return true
+end
+
 function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_pc: u32, pos_pack: u64, caps: *i32): i32
 	local start_pos = (pos_pack & 0xFFFFFFFF) as u32
 	local end_pos = ((pos_pack >> 32) & 0x7FFFFFFF) as u32
 	local is_rev = (pos_pack >> 63) ~= 0
 	local ncaps = (re.num_groups + 1) * 2
 	local nloops = re.num_loops
-	local frame_words = ncaps + nloops * 2
 	local stack_loops: [32]i32
 	local stack_bt: [32]BtFrame
-	local stack_snap: [256]i32
-	local snap: *i32 = &stack_snap[0]
-	local snap_cap: u32 = 256
-	local snap_top: u32 = 0
-	local snap_heap = false
+	local stack_undo: [128]UndoEntry
+	local undo: *UndoEntry = &stack_undo[0]
+	local undo_cap: u32 = 128
+	local undo_top: u32 = 0
+	local undo_heap = false
 	local loop_arr = 0 as *i32
 	local loops_heap = false
 	if nloops > 0 then
@@ -3642,32 +3667,9 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 						bt = np as *BtFrame
 						bt_cap = ncap
 					end
-					if snap_top + frame_words > snap_cap then
-						local nscap = snap_cap * 2
-						while nscap < snap_top + frame_words do nscap = nscap * 2 end
-						local nsp = 0 as *u8
-						if snap_heap then
-							nsp = core.raw_realloc(vm, snap as *u8, (snap_cap as u64) * 4, (nscap as u64) * 4)
-						else
-							nsp = core.raw_alloc(vm, (nscap as u64) * 4)
-							if (nsp as u64) ~= 0 then
-								mem.copy(nsp, snap as *const u8, ((snap_top as u64) * 4) as usize)
-								snap_heap = true
-							end
-						end
-						if (nsp as u64) == 0 then aborted = true; break end
-						snap = nsp as *i32
-						snap_cap = nscap
-					end
-					local off = snap_top
-					mem.copy((&snap[off as u64]) as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
-					if nloops > 0 then
-						mem.copy((&snap[(off + ncaps) as u64]) as *u8, loop_arr as *const u8, ((nloops as u64) * 4) as usize)
-					end
-					snap_top += frame_words
 					bt[bt_len as u64].pc = pc
 					bt[bt_len as u64].str_pos = ends[ai as u64]
-					bt[bt_len as u64].snap_off = off
+					bt[bt_len as u64].snap_off = undo_top
 					bt_len += 1
 					ai -= 1
 				end
@@ -3817,20 +3819,75 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 		elseif op == ROP_SAVE_START then
 			local g = _read_u32(code, pc + 1)
 			pc += 5
-			caps[(g * 2) as u64] = spos as i32
+			local idx = g * 2
+			local nv = spos as i32
+			if bt_len > 0 then
+				local ov = caps[idx as u64]
+				if ov ~= nv then
+					if undo_top >= undo_cap then
+						if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+					end
+					undo[undo_top as u64].slot = idx
+					undo[undo_top as u64].val = ov
+					undo_top += 1
+				end
+			end
+			caps[idx as u64] = nv
 		elseif op == ROP_SAVE_END then
 			local g = _read_u32(code, pc + 1)
 			pc += 5
-			caps[(g * 2 + 1) as u64] = spos as i32
+			local idx = g * 2 + 1
+			local nv = spos as i32
+			if bt_len > 0 then
+				local ov = caps[idx as u64]
+				if ov ~= nv then
+					if undo_top >= undo_cap then
+						if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+					end
+					undo[undo_top as u64].slot = idx
+					undo[undo_top as u64].val = ov
+					undo_top += 1
+				end
+			end
+			caps[idx as u64] = nv
 		elseif op == ROP_CLEAR_CAPS then
 			local g0 = _read_u32(code, pc + 1)
 			local g1 = _read_u32(code, pc + 5)
 			pc += 9
 			local g = g0
-			while g < g1 do
-				caps[(g * 2) as u64] = -1
-				caps[(g * 2 + 1) as u64] = -1
-				g += 1
+			if bt_len > 0 then
+				while g < g1 do
+					local i0 = g * 2
+					local o0 = caps[i0 as u64]
+					if o0 ~= -1 then
+						if undo_top >= undo_cap then
+							if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+						end
+						undo[undo_top as u64].slot = i0
+						undo[undo_top as u64].val = o0
+						undo_top += 1
+						caps[i0 as u64] = -1
+					end
+					local i1 = i0 + 1
+					local o1 = caps[i1 as u64]
+					if o1 ~= -1 then
+						if undo_top >= undo_cap then
+							if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+						end
+						undo[undo_top as u64].slot = i1
+						undo[undo_top as u64].val = o1
+						undo_top += 1
+						caps[i1 as u64] = -1
+					end
+					g += 1
+				end
+				if aborted then break end
+			else
+				while g < g1 do
+					caps[(g * 2) as u64] = -1
+					caps[(g * 2 + 1) as u64] = -1
+					g += 1
+				end
 			end
 		elseif op == ROP_JMP then
 			local rel = _read_u32(code, pc + 1) as i32
@@ -3849,8 +3906,30 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 		elseif op == ROP_REP_INIT then
 			local lid = _read_u32(code, pc + 1)
 			pc += 5
-			loop_arr[(lid * 2) as u64] = -1
-			loop_arr[(lid * 2 + 1) as u64] = 0
+			local i0 = lid * 2
+			local i1 = i0 + 1
+			if bt_len > 0 then
+				local o0 = loop_arr[i0 as u64]
+				if o0 ~= -1 then
+					if undo_top >= undo_cap then
+						if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+					end
+					undo[undo_top as u64].slot = i0 | 0x80000000
+					undo[undo_top as u64].val = o0
+					undo_top += 1
+				end
+				local o1 = loop_arr[i1 as u64]
+				if o1 ~= 0 then
+					if undo_top >= undo_cap then
+						if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+					end
+					undo[undo_top as u64].slot = i1 | 0x80000000
+					undo[undo_top as u64].val = o1
+					undo_top += 1
+				end
+			end
+			loop_arr[i0 as u64] = -1
+			loop_arr[i1 as u64] = 0
 		elseif op == ROP_REP_STEP then
 			local lid = _read_u32(code, pc + 1)
 			local qmin = _read_u32(code, pc + 5)
@@ -3859,19 +3938,54 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			local exit_rel = _read_u32(code, pc + 14) as i32
 			local body_pc = pc + 18
 			local exit_pc = ((body_pc as i32) + exit_rel) as u32
-			local cnt = loop_arr[(lid * 2 + 1) as u64] as u32
+			local i0 = lid * 2
+			local i1 = i0 + 1
+			local cnt = loop_arr[i1 as u64] as u32
 			if cnt < qmin then
-				loop_arr[(lid * 2) as u64] = spos as i32
-				loop_arr[(lid * 2 + 1) as u64] = (cnt + 1) as i32
+				if bt_len > 0 then
+					local o0 = loop_arr[i0 as u64]
+					if o0 ~= (spos as i32) then
+						if undo_top >= undo_cap then
+							if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+						end
+						undo[undo_top as u64].slot = i0 | 0x80000000
+						undo[undo_top as u64].val = o0
+						undo_top += 1
+					end
+					if undo_top >= undo_cap then
+						if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+					end
+					undo[undo_top as u64].slot = i1 | 0x80000000
+					undo[undo_top as u64].val = cnt as i32
+					undo_top += 1
+				end
+				loop_arr[i0 as u64] = spos as i32
+				loop_arr[i1 as u64] = (cnt + 1) as i32
 				pc = body_pc
 			elseif (rflags & 2) == 0 and cnt >= qmax then
 				pc = exit_pc
 			elseif (rflags & 1) ~= 0 then
 				// Lazy optional iteration: snapshot body entry state (cnt+1, spos), try exit_pc first
-				local old_s = loop_arr[(lid * 2) as u64]
-				local old_c = loop_arr[(lid * 2 + 1) as u64]
-				loop_arr[(lid * 2) as u64] = spos as i32
-				loop_arr[(lid * 2 + 1) as u64] = (cnt + 1) as i32
+				local old_s = loop_arr[i0 as u64]
+				local old_c = loop_arr[i1 as u64]
+				if bt_len > 0 then
+					if old_s ~= (spos as i32) then
+						if undo_top >= undo_cap then
+							if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+						end
+						undo[undo_top as u64].slot = i0 | 0x80000000
+						undo[undo_top as u64].val = old_s
+						undo_top += 1
+					end
+					if undo_top >= undo_cap then
+						if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+					end
+					undo[undo_top as u64].slot = i1 | 0x80000000
+					undo[undo_top as u64].val = old_c
+					undo_top += 1
+				end
+				loop_arr[i0 as u64] = spos as i32
+				loop_arr[i1 as u64] = (cnt + 1) as i32
 				do_push = true
 				push_pc = body_pc
 				go_pc = exit_pc
@@ -3903,7 +4017,20 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 		elseif op == ROP_BEGIN_LOOP then
 			local lid = _read_u32(code, pc + 1)
 			pc += 5
-			loop_arr[(lid * 2) as u64] = spos as i32
+			local i0 = lid * 2
+			local nv = spos as i32
+			if bt_len > 0 then
+				local ov = loop_arr[i0 as u64]
+				if ov ~= nv then
+					if undo_top >= undo_cap then
+						if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+					end
+					undo[undo_top as u64].slot = i0 | 0x80000000
+					undo[undo_top as u64].val = ov
+					undo_top += 1
+				end
+			end
+			loop_arr[i0 as u64] = nv
 		elseif op == ROP_CHECK_EMPTY then
 			local lid = _read_u32(code, pc + 1)
 			pc += 5
@@ -4025,7 +4152,23 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				local ok = (st == RE_MATCH)
 				if op == ROP_LOOKAHEAD then
 					if ok then
-						mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
+						if bt_len > 0 then
+							for ci_i in 0 ..< (ncaps as u64) do
+								local ov = caps[ci_i]
+								local nv = sub_caps[ci_i]
+								if ov ~= nv then
+									if undo_top >= undo_cap then
+										if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+									end
+									undo[undo_top as u64].slot = ci_i as u32
+									undo[undo_top as u64].val = ov
+									undo_top += 1
+									caps[ci_i] = nv
+								end
+							end
+						else
+							mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
+						end
 						pc = sub_end
 					else
 						fail = true
@@ -4038,6 +4181,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					end
 				end
 				core.raw_free(vm, sub_caps as *u8)
+				if aborted then break end
 			end
 		elseif op == ROP_LOOKBEHIND or op == ROP_NLOOKBEHIND then
 			local sub_pc = pc + 5
@@ -4058,7 +4202,23 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				local found_lb = (st == RE_MATCH)
 				if op == ROP_LOOKBEHIND then
 					if found_lb then
-						mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
+						if bt_len > 0 then
+							for ci_i in 0 ..< (ncaps as u64) do
+								local ov = caps[ci_i]
+								local nv = sub_caps[ci_i]
+								if ov ~= nv then
+									if undo_top >= undo_cap then
+										if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+									end
+									undo[undo_top as u64].slot = ci_i as u32
+									undo[undo_top as u64].val = ov
+									undo_top += 1
+									caps[ci_i] = nv
+								end
+							end
+						else
+							mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
+						end
 						pc = sub_end
 					else
 						fail = true
@@ -4071,13 +4231,14 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					end
 				end
 				core.raw_free(vm, sub_caps as *u8)
+				if aborted then break end
 			end
 		else
 			fail = true
 		end
 
 		if do_push then
-			// Push backtrack frame with snapshot of captures & loop state (starts + counts)
+			// Push 12-byte backtrack frame with sparse undo mark (zero mem.copy!)
 			if bt_len >= bt_cap then
 				local ncap = bt_cap * 2
 				local np = 0 as *u8
@@ -4097,39 +4258,33 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				bt = np as *BtFrame
 				bt_cap = ncap
 			end
-			if snap_top + frame_words > snap_cap then
-				local nscap = snap_cap * 2
-				while nscap < snap_top + frame_words do nscap = nscap * 2 end
-				local nsp = 0 as *u8
-				if snap_heap then
-					nsp = core.raw_realloc(vm, snap as *u8, (snap_cap as u64) * 4, (nscap as u64) * 4)
-				else
-					nsp = core.raw_alloc(vm, (nscap as u64) * 4)
-					if (nsp as u64) ~= 0 then
-						mem.copy(nsp, snap as *const u8, ((snap_top as u64) * 4) as usize)
-						snap_heap = true
-					end
-				end
-				if (nsp as u64) == 0 then
-					aborted = true
-					break
-				end
-				snap = nsp as *i32
-				snap_cap = nscap
-			end
-			local off = snap_top
-			mem.copy((&snap[off as u64]) as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
-			if nloops > 0 then
-				mem.copy((&snap[(off + ncaps) as u64]) as *u8, loop_arr as *const u8, ((nloops as u64) * 8) as usize)
-			end
-			snap_top += frame_words
 			bt[bt_len as u64].pc = push_pc
 			bt[bt_len as u64].str_pos = spos
-			bt[bt_len as u64].snap_off = off
+			bt[bt_len as u64].snap_off = undo_top
 			bt_len += 1
 			if post_set_loop then
-				loop_arr[(post_lid * 2) as u64] = post_lstart
-				loop_arr[(post_lid * 2 + 1) as u64] = post_lcnt
+				local i0 = post_lid * 2
+				local i1 = i0 + 1
+				local o0 = loop_arr[i0 as u64]
+				if o0 ~= post_lstart then
+					if undo_top >= undo_cap then
+						if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+					end
+					undo[undo_top as u64].slot = i0 | 0x80000000
+					undo[undo_top as u64].val = o0
+					undo_top += 1
+				end
+				local o1 = loop_arr[i1 as u64]
+				if o1 ~= post_lcnt then
+					if undo_top >= undo_cap then
+						if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
+					end
+					undo[undo_top as u64].slot = i1 | 0x80000000
+					undo[undo_top as u64].val = o1
+					undo_top += 1
+				end
+				loop_arr[i0 as u64] = post_lstart
+				loop_arr[i1 as u64] = post_lcnt
 			end
 			pc = go_pc
 		end
@@ -4142,16 +4297,21 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			local fr = &bt[bt_len as u64]
 			pc = fr.pc
 			spos = fr.str_pos
-			local off = fr.snap_off
-			mem.copy(caps as *u8, (&snap[off as u64]) as *const u8, ((ncaps as u64) * 4) as usize)
-			if nloops > 0 then
-				mem.copy(loop_arr as *u8, (&snap[(off + ncaps) as u64]) as *const u8, ((nloops as u64) * 8) as usize)
+			local mark = fr.snap_off
+			while undo_top > mark do
+				undo_top -= 1
+				local uslot = undo[undo_top as u64].slot
+				local uval = undo[undo_top as u64].val
+				if (uslot & 0x80000000) ~= 0 then
+					loop_arr[(uslot & 0x7FFFFFFF) as u64] = uval
+				else
+					caps[uslot as u64] = uval
+				end
 			end
-			snap_top = off
 		end
 	end
 
-	if snap_heap then core.raw_free(vm, snap as *u8) end
+	if undo_heap then core.raw_free(vm, undo as *u8) end
 	if bt_heap then core.raw_free(vm, bt as *u8) end
 	if loops_heap then core.raw_free(vm, loop_arr as *u8) end
 	if aborted then
