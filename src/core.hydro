@@ -1324,8 +1324,7 @@ export function val_is_obj(v: u64): bool
 end
 
 export function val_is_gc_ptr(v: u64): bool
-	local tag = v & TAG_MASK
-	return tag >= TAG_STRING
+	return v >= TAG_STRING
 end
 
 export function val_as_i32(v: u64): i32
@@ -1938,61 +1937,141 @@ function _gc_mark_obj(vm: *VmState, hdr: *GcHeader)
 end
 
 function _gc_mark_val(vm: *VmState, v: u64)
-	if val_is_gc_ptr(v) then
-		_gc_mark_obj(vm, val_as_gc(v))
+	if v >= TAG_STRING then
+		local h = (v & PTR_MASK) as *GcHeader
+		if (h as u64) ~= 0 and h.mark == GC_WHITE then
+			if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+				h.mark = GC_BLACK
+			else
+				_gc_mark_obj(vm, h)
+			end
+		end
 	end
 end
 
 function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 	hdr.mark = GC_BLACK
 	local kind = hdr.kind
-	if kind == GC_SYMBOL then
-		local sym = hdr as *JsSymbol
-		_gc_mark_obj(vm, sym.desc as *GcHeader)
-		return
-	end
 	if kind == GC_OBJECT then
 		local obj = hdr as *JsObject
-		_gc_mark_obj(vm, obj.proto as *GcHeader)
-		_gc_mark_val(vm, obj.aux_val)
+		local proto = obj.proto as *GcHeader
+		if (proto as u64) ~= 0 and proto.mark == GC_WHITE then
+			_gc_mark_obj(vm, proto)
+		end
+		local av = obj.aux_val
+		if av >= TAG_STRING then
+			local h = (av & PTR_MASK) as *GcHeader
+			if (h as u64) ~= 0 and h.mark == GC_WHITE then
+				if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+					h.mark = GC_BLACK
+				else
+					_gc_mark_obj(vm, h)
+				end
+			end
+		end
 		if (hdr.flags & OBJ_FLAG_INLINE_SLOTS) ~= 0 and obj.shape_id ~= 0 and (vm.shape_tbl as u64) ~= 0 then
 			local tbl = vm.shape_tbl
-			if obj.shape_id < tbl.descs_cap then
-				local cnt = tbl.descs[obj.shape_id as u64].prop_count
+			local sid = obj.shape_id
+			if sid < tbl.descs_cap then
+				local descs = tbl.descs
+				local cnt = descs[sid as u64].prop_count
 				if cnt > 0 then
 					local in_vals = ((obj as u64) + (sizeof(JsObject) as u64)) as *u64
 					for i in 0 ..< (cnt as u64) do
-						_gc_mark_val(vm, in_vals[i])
+						local v = in_vals[i]
+						if v >= TAG_STRING then
+							local h = (v & PTR_MASK) as *GcHeader
+							if (h as u64) ~= 0 and h.mark == GC_WHITE then
+								if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+									h.mark = GC_BLACK
+								else
+									_gc_mark_obj(vm, h)
+								end
+							end
+						end
 					end
 					// Mark every key along the ShapeDesc chain ONCE per GC so _intern_sweep never collects live inline keys!
-					local s = obj.shape_id
-					while s ~= 0 and s < tbl.descs_cap do
-						local d = &tbl.descs[s as u64]
+					local s = sid
+					local dcap = tbl.descs_cap
+					while s ~= 0 and s < dcap do
+						local d = &descs[s as u64]
 						if d.gc_mark ~= 0 or d.prop_count == 0 then
 							break
 						end
 						d.gc_mark = 1
-						_gc_mark_val(vm, d.key)
+						local dk = d.key
+						if dk >= TAG_STRING then
+							local h = (dk & PTR_MASK) as *GcHeader
+							if (h as u64) ~= 0 and h.mark == GC_WHITE then
+								if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+									h.mark = GC_BLACK
+								else
+									_gc_mark_obj(vm, h)
+								end
+							end
+						end
 						s = d.parent_shape
 					end
 				end
 			end
 		end
 		if (obj.props as u64) ~= 0 then
+			local props = obj.props
 			for i in 0 ..< (obj.prop_len as u64) do
-				local pe = &obj.props[i]
+				local pe = &props[i]
 				if (pe.attrs & ATTR_DELETED) == 0 then
-					_gc_mark_val(vm, pe.key)
-					_gc_mark_val(vm, pe.val)
+					local pk = pe.key
+					if pk >= TAG_STRING then
+						local h = (pk & PTR_MASK) as *GcHeader
+						if (h as u64) ~= 0 and h.mark == GC_WHITE then
+							if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+								h.mark = GC_BLACK
+							else
+								_gc_mark_obj(vm, h)
+							end
+						end
+					end
+					local pv = pe.val
+					if pv >= TAG_STRING then
+						local h = (pv & PTR_MASK) as *GcHeader
+						if (h as u64) ~= 0 and h.mark == GC_WHITE then
+							if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+								h.mark = GC_BLACK
+							else
+								_gc_mark_obj(vm, h)
+							end
+						end
+					end
 					if (pe.attrs & ATTR_ACCESSOR) ~= 0 then
-						_gc_mark_val(vm, pe.setter)
+						local ps = pe.setter
+						if ps >= TAG_STRING then
+							local h = (ps & PTR_MASK) as *GcHeader
+							if (h as u64) ~= 0 and h.mark == GC_WHITE then
+								if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+									h.mark = GC_BLACK
+								else
+									_gc_mark_obj(vm, h)
+								end
+							end
+						end
 					end
 				end
 			end
 		end
 		if (obj.elems as u64) ~= 0 then
+			local elems = obj.elems
 			for i in 0 ..< (obj.elem_len as u64) do
-				_gc_mark_val(vm, obj.elems[i])
+				local v = elems[i]
+				if v >= TAG_STRING then
+					local h = (v & PTR_MASK) as *GcHeader
+					if (h as u64) ~= 0 and h.mark == GC_WHITE then
+						if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+							h.mark = GC_BLACK
+						else
+							_gc_mark_obj(vm, h)
+						end
+					end
+				end
 			end
 		end
 		// Class-specific GC payload in aux_ptr
@@ -2000,26 +2079,35 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		if (obj.aux_ptr as u64) ~= 0 then
 			if cid == CLS_FUNCTION or cid == CLS_NATIVE_FN or cid == CLS_BOUND_FN or cid == CLS_WRAPPED_FN then
 				local fd = obj.aux_ptr as *JsFuncData
-				_gc_mark_obj(vm, fd.proto as *GcHeader)
-				_gc_mark_obj(vm, fd.env as *GcHeader)
-				_gc_mark_obj(vm, fd.home_obj as *GcHeader)
-				_gc_mark_obj(vm, fd.bound_fn as *GcHeader)
-				_gc_mark_obj(vm, fd.fields_fn as *GcHeader)
-				_gc_mark_obj(vm, fd.realm as *GcHeader)
-				_gc_mark_val(vm, fd.bound_this)
+				if (fd.proto as u64) ~= 0 and fd.proto.gc.mark == GC_WHITE then _gc_mark_obj(vm, fd.proto as *GcHeader) end
+				if (fd.env as u64) ~= 0 and fd.env.gc.mark == GC_WHITE then _gc_mark_obj(vm, fd.env as *GcHeader) end
+				if (fd.home_obj as u64) ~= 0 and fd.home_obj.gc.mark == GC_WHITE then _gc_mark_obj(vm, fd.home_obj as *GcHeader) end
+				if (fd.bound_fn as u64) ~= 0 and fd.bound_fn.gc.mark == GC_WHITE then _gc_mark_obj(vm, fd.bound_fn as *GcHeader) end
+				if (fd.fields_fn as u64) ~= 0 and fd.fields_fn.gc.mark == GC_WHITE then _gc_mark_obj(vm, fd.fields_fn as *GcHeader) end
+				if (fd.realm as u64) ~= 0 and fd.realm.gc.mark == GC_WHITE then _gc_mark_obj(vm, fd.realm as *GcHeader) end
+				if fd.bound_this >= TAG_STRING then
+					_gc_mark_val(vm, fd.bound_this)
+				end
 				if (fd.bound_args as u64) ~= 0 then
 					for i in 0 ..< (fd.bound_argc as u64) do
-						_gc_mark_val(vm, fd.bound_args[i])
+						local v = fd.bound_args[i]
+						if v >= TAG_STRING then
+							_gc_mark_val(vm, v)
+						end
 					end
 				end
 			elseif cid == CLS_PROMISE then
 				local pd = obj.aux_ptr as *JsPromiseData
-				_gc_mark_val(vm, pd.result)
+				if pd.result >= TAG_STRING then
+					_gc_mark_val(vm, pd.result)
+				end
 				local r = pd.reactions
 				while (r as u64) ~= 0 do
-					_gc_mark_val(vm, r.on_fulfill)
-					_gc_mark_val(vm, r.on_reject)
-					_gc_mark_obj(vm, r.child_prom as *GcHeader)
+					if r.on_fulfill >= TAG_STRING then _gc_mark_val(vm, r.on_fulfill) end
+					if r.on_reject >= TAG_STRING then _gc_mark_val(vm, r.on_reject) end
+					if (r.child_prom as u64) ~= 0 and r.child_prom.gc.mark == GC_WHITE then
+						_gc_mark_obj(vm, r.child_prom as *GcHeader)
+					end
 					r = r.next
 				end
 			elseif cid == CLS_PROXY then
@@ -2057,40 +2145,100 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 	end
 	if kind == GC_ENV then
 		local env = hdr as *JsEnv
-		_gc_mark_obj(vm, env.parent as *GcHeader)
-		_gc_mark_obj(vm, env.with_obj as *GcHeader)
+		if (env.parent as u64) ~= 0 and env.parent.gc.mark == GC_WHITE then
+			_gc_mark_obj(vm, env.parent as *GcHeader)
+		end
+		if (env.with_obj as u64) ~= 0 and env.with_obj.gc.mark == GC_WHITE then
+			_gc_mark_obj(vm, env.with_obj as *GcHeader)
+		end
 		if (env.slots as u64) ~= 0 then
+			local slots = env.slots
 			for i in 0 ..< (env.slot_count as u64) do
-				_gc_mark_val(vm, env.slots[i])
+				local v = slots[i]
+				if v >= TAG_STRING then
+					local h = (v & PTR_MASK) as *GcHeader
+					if (h as u64) ~= 0 and h.mark == GC_WHITE then
+						if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+							h.mark = GC_BLACK
+						else
+							_gc_mark_obj(vm, h)
+						end
+					end
+				end
 			end
 		end
 		if (env.names as u64) ~= 0 then
+			local names = env.names
 			for i in 0 ..< (env.slot_count as u64) do
-				_gc_mark_obj(vm, env.names[i] as *GcHeader)
+				local nh = names[i] as *GcHeader
+				if (nh as u64) ~= 0 and nh.mark == GC_WHITE then
+					if nh.kind == GC_STRING then
+						nh.mark = GC_BLACK
+					else
+						_gc_mark_obj(vm, nh)
+					end
+				end
 			end
+		end
+		return
+	end
+	if kind == GC_SYMBOL then
+		local sym = hdr as *JsSymbol
+		if (sym.desc as u64) ~= 0 and sym.desc.gc.mark == GC_WHITE then
+			sym.desc.gc.mark = GC_BLACK
 		end
 		return
 	end
 	if kind == GC_PROTO then
 		local pr = hdr as *JsProto
-		_gc_mark_obj(vm, pr.name as *GcHeader)
-		_gc_mark_obj(vm, pr.source as *GcHeader)
-		_gc_mark_obj(vm, pr.mod_dir as *GcHeader)
-		_gc_mark_obj(vm, pr.src_root as *GcHeader)
+		if (pr.name as u64) ~= 0 and pr.name.gc.mark == GC_WHITE then pr.name.gc.mark = GC_BLACK end
+		if (pr.source as u64) ~= 0 and pr.source.gc.mark == GC_WHITE then pr.source.gc.mark = GC_BLACK end
+		if (pr.mod_dir as u64) ~= 0 and pr.mod_dir.gc.mark == GC_WHITE then pr.mod_dir.gc.mark = GC_BLACK end
+		if (pr.src_root as u64) ~= 0 and pr.src_root.gc.mark == GC_WHITE then pr.src_root.gc.mark = GC_BLACK end
 		if (pr.consts as u64) ~= 0 then
+			local consts = pr.consts
 			for i in 0 ..< (pr.const_len as u64) do
-				_gc_mark_val(vm, pr.consts[i])
+				local v = consts[i]
+				if v >= TAG_STRING then
+					local h = (v & PTR_MASK) as *GcHeader
+					if (h as u64) ~= 0 and h.mark == GC_WHITE then
+						if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+							h.mark = GC_BLACK
+						else
+							_gc_mark_obj(vm, h)
+						end
+					end
+				end
 			end
 		end
 		if (pr.var_names as u64) ~= 0 then
+			local vnames = pr.var_names
 			local nvars = (pr.local_count + pr.env_slot_count) as u64
 			for i in 0 ..< nvars do
-				_gc_mark_obj(vm, pr.var_names[i] as *GcHeader)
+				local nh = vnames[i] as *GcHeader
+				if (nh as u64) ~= 0 and nh.mark == GC_WHITE then
+					if nh.kind == GC_STRING then
+						nh.mark = GC_BLACK
+					else
+						_gc_mark_obj(vm, nh)
+					end
+				end
 			end
 		end
 		if (pr.ic_slots as u64) ~= 0 then
+			local ics = pr.ic_slots
 			for i in 0 ..< (pr.ic_len as u64) do
-				_gc_mark_val(vm, pr.ic_slots[i].proto_val)
+				local v = ics[i].proto_val
+				if v >= TAG_STRING then
+					local h = (v & PTR_MASK) as *GcHeader
+					if (h as u64) ~= 0 and h.mark == GC_WHITE then
+						if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+							h.mark = GC_BLACK
+						else
+							_gc_mark_obj(vm, h)
+						end
+					end
+				end
 			end
 		end
 		return
@@ -2157,11 +2305,32 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 	if kind == GC_MAP or kind == GC_SET then
 		local md = hdr as *JsMapData
 		if (md.entries as u64) ~= 0 then
+			local entries = md.entries
 			for i in 0 ..< (md.len as u64) do
-				local me = &md.entries[i]
+				local me = &entries[i]
 				if me.alive ~= 0 then
-					_gc_mark_val(vm, me.key)
-					_gc_mark_val(vm, me.val)
+					local mk = me.key
+					if mk >= TAG_STRING then
+						local h = (mk & PTR_MASK) as *GcHeader
+						if (h as u64) ~= 0 and h.mark == GC_WHITE then
+							if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+								h.mark = GC_BLACK
+							else
+								_gc_mark_obj(vm, h)
+							end
+						end
+					end
+					local mv = me.val
+					if mv >= TAG_STRING then
+						local h = (mv & PTR_MASK) as *GcHeader
+						if (h as u64) ~= 0 and h.mark == GC_WHITE then
+							if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+								h.mark = GC_BLACK
+							else
+								_gc_mark_obj(vm, h)
+							end
+						end
+					end
 				end
 			end
 		end
@@ -2860,7 +3029,9 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		end
 	elseif kind == GC_BIGINT then
 		local b = hdr as *JsBigInt
-		raw_free(vm, b.limbs as *u8)
+		if (b.limbs as u64) ~= 0 then
+			raw_free(vm, b.limbs as *u8)
+		end
 	elseif kind == GC_OBJECT then
 		local o = hdr as *JsObject
 		if hdr.aux == CLS_PROMISE and (o.aux_ptr as u64) ~= 0 then
@@ -2876,19 +3047,35 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 			end
 		elseif hdr.aux == CLS_BOUND_FN and (o.aux_ptr as u64) ~= 0 then
 			local fd = o.aux_ptr as *JsFuncData
-			raw_free(vm, fd.bound_args as *u8)
+			if (fd.bound_args as u64) ~= 0 then
+				raw_free(vm, fd.bound_args as *u8)
+			end
 		elseif hdr.aux == CLS_ERROR and (o.aux_ptr as u64) ~= 0 then
 			raw_free(vm, o.aux_ptr)
 		end
-		raw_free(vm, o.props as *u8)
-		raw_free(vm, o.prop_index as *u8)
-		raw_free(vm, o.elems as *u8)
+		if (o.props as u64) ~= 0 then
+			raw_free(vm, o.props as *u8)
+		end
+		if (o.prop_index as u64) ~= 0 then
+			raw_free(vm, o.prop_index as *u8)
+		end
+		if (o.elems as u64) ~= 0 then
+			raw_free(vm, o.elems as *u8)
+		end
 	elseif kind == GC_ENV then
 		local e = hdr as *JsEnv
-		raw_free(vm, e.slots as *u8)
-		raw_free(vm, e.names as *u8)
-		raw_free(vm, e.slot_flags)
-		raw_free(vm, e.ht_slots as *u8)
+		if (e.slots as u64) ~= 0 then
+			raw_free(vm, e.slots as *u8)
+		end
+		if (e.names as u64) ~= 0 then
+			raw_free(vm, e.names as *u8)
+		end
+		if (e.slot_flags as u64) ~= 0 then
+			raw_free(vm, e.slot_flags)
+		end
+		if (e.ht_slots as u64) ~= 0 then
+			raw_free(vm, e.ht_slots as *u8)
+		end
 	elseif kind == GC_PROTO then
 		local pr = hdr as *JsProto
 		if (pr.jit_base as u64) ~= 0 then
@@ -2914,33 +3101,33 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 			pr.jit_code = 0 as *u8
 			pr.jit_map_sz = 0
 		end
-		raw_free(vm, pr.jit_osr_tbl as *u8)
-		raw_free(vm, pr.code)
-		raw_free(vm, pr.consts as *u8)
-		raw_free(vm, pr.handlers as *u8)
-		raw_free(vm, pr.var_names as *u8)
-		raw_free(vm, pr.line_table as *u8)
-		raw_free(vm, pr.ic_slots as *u8)
-		raw_free(vm, pr.sw_data as *u8)
+		if (pr.jit_osr_tbl as u64) ~= 0 then raw_free(vm, pr.jit_osr_tbl as *u8) end
+		if (pr.code as u64) ~= 0 then raw_free(vm, pr.code) end
+		if (pr.consts as u64) ~= 0 then raw_free(vm, pr.consts as *u8) end
+		if (pr.handlers as u64) ~= 0 then raw_free(vm, pr.handlers as *u8) end
+		if (pr.var_names as u64) ~= 0 then raw_free(vm, pr.var_names as *u8) end
+		if (pr.line_table as u64) ~= 0 then raw_free(vm, pr.line_table as *u8) end
+		if (pr.ic_slots as u64) ~= 0 then raw_free(vm, pr.ic_slots as *u8) end
+		if (pr.sw_data as u64) ~= 0 then raw_free(vm, pr.sw_data as *u8) end
 	elseif kind == GC_MAP or kind == GC_SET or kind == GC_WEAKMAP or kind == GC_WEAKSET then
 		local md = hdr as *JsMapData
-		raw_free(vm, md.entries as *u8)
-		raw_free(vm, md.index as *u8)
+		if (md.entries as u64) ~= 0 then raw_free(vm, md.entries as *u8) end
+		if (md.index as u64) ~= 0 then raw_free(vm, md.index as *u8) end
 	elseif kind == GC_FINREG then
 		local fr = hdr as *JsFinRegData
-		raw_free(vm, fr.cells as *u8)
+		if (fr.cells as u64) ~= 0 then raw_free(vm, fr.cells as *u8) end
 	elseif kind == GC_ARRAYBUF then
 		local ab = hdr as *JsArrayBufData
 		if ab.shared ~= 0 and (ab.bytes as u64) ~= 0 then
 			shared_buf_release(vm, ((ab.bytes as u64) - 32) as *SharedBufBlock)
 			ab.bytes = 0 as *u8
-		else
+		elseif (ab.bytes as u64) ~= 0 then
 			raw_free(vm, ab.bytes)
 		end
 	elseif kind == GC_GENERATOR then
 		local gd = hdr as *JsGeneratorData
-		raw_free(vm, gd.saved_stack as *u8)
-		raw_free(vm, gd.saved_comp as *u8)
+		if (gd.saved_stack as u64) ~= 0 then raw_free(vm, gd.saved_stack as *u8) end
+		if (gd.saved_comp as u64) ~= 0 then raw_free(vm, gd.saved_comp as *u8) end
 		local req = gd.req_head
 		while (req as u64) ~= 0 do
 			local nxt = req.next
@@ -2949,13 +3136,13 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		end
 	elseif kind == GC_MODULE then
 		local md = hdr as *JsModuleData
-		raw_free(vm, md.local_exps as *u8)
-		raw_free(vm, md.ind_exps as *u8)
-		raw_free(vm, md.star_exps as *u8)
-		raw_free(vm, md.imports as *u8)
-		raw_free(vm, md.resolved as *u8)
-		raw_free(vm, md.req_mods as *u8)
-		raw_free(vm, md.req_mod_phases)
+		if (md.local_exps as u64) ~= 0 then raw_free(vm, md.local_exps as *u8) end
+		if (md.ind_exps as u64) ~= 0 then raw_free(vm, md.ind_exps as *u8) end
+		if (md.star_exps as u64) ~= 0 then raw_free(vm, md.star_exps as *u8) end
+		if (md.imports as u64) ~= 0 then raw_free(vm, md.imports as *u8) end
+		if (md.resolved as u64) ~= 0 then raw_free(vm, md.resolved as *u8) end
+		if (md.req_mods as u64) ~= 0 then raw_free(vm, md.req_mods as *u8) end
+		if (md.req_mod_phases as u64) ~= 0 then raw_free(vm, md.req_mod_phases) end
 	elseif kind == GC_REGEXP then
 		local re = hdr as *_ReData
 		if (re.std_cache as u64) ~= 0 then
@@ -2964,15 +3151,15 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		if (re.std_re as u64) ~= 0 then
 			stdre.destroy(re.std_re)
 		end
-		raw_free(vm, re.code)
+		if (re.code as u64) ~= 0 then raw_free(vm, re.code) end
 		if (re.cclasses as u64) ~= 0 then
 			for i in 0 ..< (re.cclass_len as u64) do
-				raw_free(vm, re.cclasses[i].ranges)
-				raw_free(vm, re.cclasses[i].strs)
+				if (re.cclasses[i].ranges as u64) ~= 0 then raw_free(vm, re.cclasses[i].ranges) end
+				if (re.cclasses[i].strs as u64) ~= 0 then raw_free(vm, re.cclasses[i].strs) end
 			end
 			raw_free(vm, re.cclasses as *u8)
 		end
-		raw_free(vm, re.group_names as *u8)
+		if (re.group_names as u64) ~= 0 then raw_free(vm, re.group_names as *u8) end
 	end
 	raw_free(vm, hdr as *u8)
 end
@@ -3039,35 +3226,97 @@ export function gc_collect(vm: *VmState)
 
 	// Explicit shadow root stack
 	if (vm.roots as u64) ~= 0 then
+		local roots = vm.roots
 		for i in 0 ..< (vm.root_len as u64) do
-			_gc_mark_val(vm, vm.roots[i])
+			local v = roots[i]
+			if v >= TAG_STRING then
+				local h = (v & PTR_MASK) as *GcHeader
+				if (h as u64) ~= 0 and h.mark == GC_WHITE then
+					if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+						h.mark = GC_BLACK
+					else
+						_gc_mark_obj(vm, h)
+					end
+				end
+			end
 		end
 	end
 
 	// VM operand stack
 	if (vm.stack as u64) ~= 0 then
+		local stack = vm.stack
 		for i in 0 ..< (vm.stack_top as u64) do
-			_gc_mark_val(vm, vm.stack[i])
+			local v = stack[i]
+			if v >= TAG_STRING then
+				local h = (v & PTR_MASK) as *GcHeader
+				if (h as u64) ~= 0 and h.mark == GC_WHITE then
+					if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+						h.mark = GC_BLACK
+					else
+						_gc_mark_obj(vm, h)
+					end
+				end
+			end
 		end
 	end
 
 	// VM call frames
 	if (vm.frames as u64) ~= 0 then
+		local frames = vm.frames
 		for i in 0 ..< (vm.frame_top as u64) do
-			local fr = &vm.frames[i]
-			_gc_mark_obj(vm, fr.func as *GcHeader)
-			_gc_mark_obj(vm, fr.proto as *GcHeader)
-			_gc_mark_obj(vm, fr.env as *GcHeader)
-			_gc_mark_val(vm, fr.this_val)
-			_gc_mark_val(vm, fr.new_target)
-			_gc_mark_obj(vm, fr.args_obj as *GcHeader)
+			local fr = &frames[i]
+			if (fr.func as u64) ~= 0 and fr.func.gc.mark == GC_WHITE then
+				_gc_mark_obj(vm, fr.func as *GcHeader)
+			end
+			if (fr.proto as u64) ~= 0 and fr.proto.gc.mark == GC_WHITE then
+				_gc_mark_obj(vm, fr.proto as *GcHeader)
+			end
+			if (fr.env as u64) ~= 0 and fr.env.gc.mark == GC_WHITE then
+				_gc_mark_obj(vm, fr.env as *GcHeader)
+			end
+			local tv = fr.this_val
+			if tv >= TAG_STRING then
+				local h = (tv & PTR_MASK) as *GcHeader
+				if (h as u64) ~= 0 and h.mark == GC_WHITE then
+					if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+						h.mark = GC_BLACK
+					else
+						_gc_mark_obj(vm, h)
+					end
+				end
+			end
+			local nt = fr.new_target
+			if nt >= TAG_STRING then
+				local h = (nt & PTR_MASK) as *GcHeader
+				if (h as u64) ~= 0 and h.mark == GC_WHITE then
+					if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+						h.mark = GC_BLACK
+					else
+						_gc_mark_obj(vm, h)
+					end
+				end
+			end
+			if (fr.args_obj as u64) ~= 0 and fr.args_obj.gc.mark == GC_WHITE then
+				_gc_mark_obj(vm, fr.args_obj as *GcHeader)
+			end
 		end
 	end
 
 	// Completion stack
 	if (vm.comp_stack as u64) ~= 0 then
+		local cstk = vm.comp_stack
 		for i in 0 ..< (vm.comp_top as u64) do
-			_gc_mark_val(vm, vm.comp_stack[i].val)
+			local v = cstk[i].val
+			if v >= TAG_STRING then
+				local h = (v & PTR_MASK) as *GcHeader
+				if (h as u64) ~= 0 and h.mark == GC_WHITE then
+					if h.kind == GC_STRING or h.kind == GC_BIGINT or h.kind == GC_ARRAYBUF then
+						h.mark = GC_BLACK
+					else
+						_gc_mark_obj(vm, h)
+					end
+				end
+			end
 		end
 	end
 
@@ -3115,8 +3364,12 @@ export function gc_collect(vm: *VmState)
 			_gc_mark_obj(vm, ts.re_cache_data[ri])
 		end
 		if (ts.ascii_chars as u64) ~= 0 then
+			local ac = ts.ascii_chars
 			for i in 0 ..< 128 do
-				_gc_mark_obj(vm, ts.ascii_chars[i] as *GcHeader)
+				local h = ac[i] as *GcHeader
+				if (h as u64) ~= 0 and h.mark == GC_WHITE then
+					h.mark = GC_BLACK
+				end
 			end
 		end
 		if (ts.timers as u64) ~= 0 then
@@ -3159,9 +3412,9 @@ export function gc_collect(vm: *VmState)
 			local me = &mc[i]
 			if me.shape_id ~= 0 then
 				local dead = false
-				if val_is_gc_ptr(me.key) and val_as_gc(me.key).mark == GC_WHITE then
+				if me.key >= TAG_STRING and ((me.key & PTR_MASK) as *GcHeader).mark == GC_WHITE then
 					dead = true
-				elseif me.slot == 0xFFFF and val_is_gc_ptr(me.proto_val) and val_as_gc(me.proto_val).mark == GC_WHITE then
+				elseif me.slot == 0xFFFF and me.proto_val >= TAG_STRING and ((me.proto_val & PTR_MASK) as *GcHeader).mark == GC_WHITE then
 					dead = true
 				end
 				if dead then
@@ -3188,6 +3441,7 @@ export function gc_collect(vm: *VmState)
 	// 5. Sweep GC object list
 	local prev = 0 as *GcHeader
 	local cur = vm.gc_objects
+	local ts_sw = vm.timer_st
 	while (cur as u64) ~= 0 do
 		local nx = cur.next
 		if cur.mark == GC_WHITE then
@@ -3196,7 +3450,40 @@ export function gc_collect(vm: *VmState)
 			else
 				vm.gc_objects = nx
 			end
-			_gc_free_obj(vm, cur)
+			local kind = cur.kind
+			local fast_freed = false
+			if kind == GC_OBJECT then
+				if cur.aux == CLS_ORDINARY then
+					local o = cur as *JsObject
+					if ((o.props as u64) | (o.prop_index as u64) | (o.elems as u64)) == 0 then
+						fast_freed = true
+					end
+				end
+			elseif kind == GC_STRING then
+				if (cur.flags & STR_FLAG_SHARED_BUF) == 0 and (cur.flags & (STR_FLAG_INLINE | STR_FLAG_EXTERNAL)) ~= 0 then
+					fast_freed = true
+				end
+			end
+			if fast_freed then
+				local blk = ((cur as u64) - 16) as *BlockHeader
+				local sz = blk.size_flags & BLK_SIZE_MASK
+				if (ts_sw as u64) ~= 0 and sz <= 256 then
+					if vm.bytes_used >= sz then
+						vm.bytes_used -= sz
+					else
+						vm.bytes_used = 0
+					end
+					local idx = ((sz - 32) >> 4) as u64
+					local pnext = cur as *u64
+					pnext[0] = ts_sw.fastbins[idx]
+					ts_sw.fastbins[idx] = blk as u64
+					ts_sw.fastbin_bytes += sz
+				else
+					raw_free(vm, cur as *u8)
+				end
+			else
+				_gc_free_obj(vm, cur)
+			end
 		else
 			cur.mark = GC_WHITE
 			prev = cur
@@ -3408,24 +3695,51 @@ export function str_eq(a: *JsString, b: *JsString): bool
 	if a == b then
 		return true
 	end
-	if ((a.gc.flags & b.gc.flags) & STR_FLAG_INTERNED) ~= 0 then
+	local af = a.gc.flags
+	local bf = b.gc.flags
+	if ((af & bf) & STR_FLAG_INTERNED) ~= 0 then
 		return false
 	end
-	if a.len ~= b.len then
+	local len = a.len
+	if len ~= b.len then
 		return false
 	end
 	if a.hash ~= 0 and b.hash ~= 0 and a.hash ~= b.hash then
 		return false
 	end
-	local a16 = (a.gc.flags & STR_FLAG_UTF16) ~= 0
-	local b16 = (b.gc.flags & STR_FLAG_UTF16) ~= 0
-	if not a16 and not b16 then
-		return mem.eq(a.data as *const u8, b.data as *const u8, a.len as usize)
+	if len == 0 then
+		return true
 	end
-	if a16 and b16 then
-		return mem.eq(a.data as *const u8, b.data as *const u8, ((a.len as u64) * 2) as usize)
+	if ((af | bf) & STR_FLAG_UTF16) == 0 then
+		local ad = a.data
+		local bd = b.data
+		if len == 1 then
+			return ad[0] == bd[0]
+		end
+		if len == 2 then
+			return (ad as *u16)[0] == (bd as *u16)[0]
+		end
+		if len == 4 then
+			return (ad as *u32)[0] == (bd as *u32)[0]
+		end
+		if len == 8 then
+			return (ad as *u64)[0] == (bd as *u64)[0]
+		end
+		if ad[0] ~= bd[0] then
+			return false
+		end
+		if len <= 8 then
+			if len == 3 then
+				return ad[1] == bd[1] and ad[2] == bd[2]
+			end
+			return (ad as *u32)[0] == (bd as *u32)[0] and (((ad as u64) + (len as u64) - 4) as *u32)[0] == (((bd as u64) + (len as u64) - 4) as *u32)[0]
+		end
+		return mem.eq(ad as *const u8, bd as *const u8, len as usize)
 	end
-	for i in 0 ..< (a.len as u64) do
+	if ((af & bf) & STR_FLAG_UTF16) ~= 0 then
+		return mem.eq(a.data as *const u8, b.data as *const u8, ((len as u64) * 2) as usize)
+	end
+	for i in 0 ..< (len as u64) do
 		if str_code_unit(a, i as u32) ~= str_code_unit(b, i as u32) then
 			return false
 		end
@@ -3437,8 +3751,18 @@ export function str_eq_ascii(s: *JsString, ptr: *const u8, len: u32): bool
 	if s.len ~= len then
 		return false
 	end
+	if len == 0 then
+		return true
+	end
 	if (s.gc.flags & STR_FLAG_UTF16) == 0 then
-		return mem.eq(s.data as *const u8, ptr, len as usize)
+		local sd = s.data
+		if sd[0] ~= ptr[0] then
+			return false
+		end
+		if len == 1 then
+			return true
+		end
+		return mem.eq(sd as *const u8, ptr, len as usize)
 	end
 	local u16p = s.data as *u16
 	for i in 0 ..< (len as u64) do
