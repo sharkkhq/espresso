@@ -2775,6 +2775,28 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 	end
 	fproto.param_count = arity
 
+	// M4: Defer bytecode compilation for non-wrapper functions in large scripts (>= 32 KiB)
+	if (cs.src_root as u64) ~= 0 and cs.src_root.len >= 32768 and ctor_init_mode == 0 and cs.is_module == 0 and cs.with_depth == 0 and cs.in_class == 0 and (cs.meta_obj as u64) == 0 and (cs.eval_ctx_flags & (EVAL_CTX_ALLOW_SUPER_PROP | EVAL_CTX_ALLOW_SUPER_CALL | EVAL_CTX_IN_FIELD_INIT)) == 0 and (nd.kind == par.AST_FUNC_DECL or nd.kind == par.AST_FUNC_EXPR) and (nd.flags & (par.FN_ASYNC | par.FN_GEN)) == 0 and (fproto.src_root as u64) ~= 0 and fproto.src_end > fproto.src_start then
+		local slen = fproto.src_end - fproto.src_start
+		if slen >= 512 and slen <= 262144 then
+			fproto.flags |= core.PROTO_LAZY
+			if nd.kind == par.AST_FUNC_EXPR then
+				fproto._jit_pad = 1
+			else
+				fproto._jit_pad = 0
+			end
+			core.gc_root_restore(cs.vm, mark)
+			return fproto
+		end
+	end
+
+	_compile_func_body_into_proto(cs, fproto, fn_id, ctor_init_mode, fstrict, arity)
+	core.gc_root_restore(cs.vm, mark)
+	return fproto
+end
+
+function _compile_func_body_into_proto(cs: *CompState, fproto: *core.JsProto, fn_id: u32, ctor_init_mode: u32, fstrict: u32, arity: u32)
+	local nd = par.ast_node(cs.arena, fn_id)
 	local sub: CompState
 	mem.zero(&sub as *u8, sizeof(CompState))
 	sub.vm = cs.vm
@@ -2979,8 +3001,51 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 	end
 	_la_free(cs.vm, &la)
 	_cs_free(&sub)
-	core.gc_root_restore(cs.vm, mark)
-	return fproto
+end
+
+export function compile_lazy_proto(vm: *core.VmState, pr: *core.JsProto): bool
+	if (pr.flags & core.PROTO_LAZY) == 0 then
+		return true
+	end
+	if (pr.src_root as u64) == 0 or pr.src_end <= pr.src_start or pr.src_end > pr.src_root.len then
+		return false
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, core.TAG_INTERNAL | ((pr as u64) & core.PTR_MASK))
+
+	local arena: par.AstArena
+	if not par.ast_init(&arena, vm) then
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+
+	local fstrict: u32 = 0
+	if (pr.flags & core.PROTO_STRICT) ~= 0 then
+		fstrict = 1
+	end
+	local is_expr = pr._jit_pad as u32
+	local fn_id, pok = par.parse_lazy_function(&arena, pr.src_root.data as *const u8, pr.src_start as u64, pr.src_end as u64, fstrict, is_expr)
+	if not pok or fn_id == 0 then
+		par.ast_free(&arena)
+		core.gc_root_restore(vm, mark)
+		return false
+	end
+
+	local parent_cs: CompState
+	mem.zero(&parent_cs as *u8, sizeof(CompState))
+	parent_cs.vm = vm
+	parent_cs.arena = &arena
+	parent_cs.strict = fstrict
+	parent_cs.src_root = pr.src_root
+
+	pr.flags = pr.flags & (~core.PROTO_LAZY)
+	pr._jit_pad = 0
+	_compile_func_body_into_proto(&parent_cs, pr, fn_id, 0, fstrict, pr.param_count)
+
+	local ok = (parent_cs.err == 0 and vm.oom_flag == 0)
+	par.ast_free(&arena)
+	core.gc_root_restore(vm, mark)
+	return ok
 end
 
 function _make_synth_name(vm: *core.VmState, prefix: *const u8, idx: u64): *core.JsString

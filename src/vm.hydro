@@ -2736,7 +2736,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		local ffd = fn_obj.aux_ptr as *core.JsFuncData
 		local fpr = ffd.proto
 		local fflags = fpr.flags
-		if ffd.realm == vm.cur_realm and (fflags & (core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS)) == 0 then
+		if ffd.realm == vm.cur_realm and (fflags & (core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS | core.PROTO_LAZY)) == 0 then
 			local feff_this = this_val
 			local need_box = false
 			if (fflags & core.PROTO_ARROW) ~= 0 then
@@ -2995,6 +2995,12 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 
 	// JS Closure execution
 	local pr = fd.proto
+	if (pr.flags & core.PROTO_LAZY) ~= 0 then
+		if not comp.compile_lazy_proto(vm, pr) then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+	end
 	if is_ctor == 0 and (pr.flags & core.PROTO_CLASS_CTOR) ~= 0 then
 		local prev_r = core.vm_switch_realm(vm, fd.realm)
 		obj.throw_type_error(vm, "Class constructor cannot be invoked without 'new'")
@@ -5215,7 +5221,7 @@ function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_
 		local fd = fn_obj.aux_ptr as *core.JsFuncData
 		local pr = fd.proto
 		local pflags = pr.flags
-		if (pflags & (core.PROTO_CLASS_CTOR | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS)) == 0 then
+		if (pflags & (core.PROTO_CLASS_CTOR | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS | core.PROTO_LAZY)) == 0 then
 			if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL or core.val_is_obj(this_val) or (pflags & (core.PROTO_STRICT | core.PROTO_ARROW)) ~= 0 then
 				local local_base = arg_base + argc
 				local stack_base = local_base + pr.local_count
@@ -5280,6 +5286,12 @@ function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_
 	local fn_obj = core.val_as_obj(callee)
 	local fd = fn_obj.aux_ptr as *core.JsFuncData
 	local pr = fd.proto
+	if (pr.flags & core.PROTO_LAZY) ~= 0 then
+		if not comp.compile_lazy_proto(vm, pr) then
+			core.gc_root_restore(vm, mark)
+			return false
+		end
+	end
 	local is_ctor = (flags & FR_IS_CTOR) ~= 0
 	if not is_ctor and (pr.flags & core.PROTO_CLASS_CTOR) ~= 0 then
 		obj.throw_type_error(vm, "Class constructor cannot be invoked without 'new'")

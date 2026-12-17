@@ -6362,7 +6362,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	local jt = vm.jit as *JitState
 	if jt.publish_jit_fn == 0 then return false end
 	if pr.code_len == 0 or (pr.code as u64) == 0 then return false end
-	if (pr.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR)) ~= 0 then
+	if (pr.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR | core.PROTO_LAZY)) ~= 0 then
 		return false
 	end
 
@@ -13303,7 +13303,7 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 	local jt = vm.jit as *JitState
 	if jt.publish_jit_fn == 0 then return false end
 	if pr.code_len == 0 or (pr.code as u64) == 0 then return false end
-	if (pr.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR)) ~= 0 then
+	if (pr.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR | core.PROTO_LAZY)) ~= 0 then
 		return false
 	end
 
