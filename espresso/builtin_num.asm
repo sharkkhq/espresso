@@ -375,12 +375,12 @@ _arg:
             t0 := r_s0
             t0 = mem64[r_s1 + t0 * 8]
             r0 := t0
-            goto .ret
+            goto .L0
             end
         // @loc builtin_num.hydro:122
             movi @t0, 18444773748872577024
             r0 := t0
-        .ret:
+        .L0:
         end
         ret
     end
@@ -474,7 +474,7 @@ _add_method:
             a0 := r_s0
             a1 = mem64[stack + frame.l5]
             invoke core.gc_root_restore
-        .ret:
+        .L1:
         end
         ret
     end
@@ -499,13 +499,16 @@ _f64_is_nan:
         // @loc builtin_num.hydro:137
             t0 := r_s1
             movi @t1, 9218868437227405312
-            if t0 >u t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, hi
+            elseif_arch x86
+                cmp @t0, @t1
+                seta r10b
+                movzx @t0:32, r10b
             end
             r0 := t0
-        .ret:
+        .L2:
         end
         ret
     end
@@ -530,13 +533,16 @@ _f64_is_finite:
         // @loc builtin_num.hydro:142
             t0 := r_s1
             movi @t1, 9218868437227405312
-            if t0 <u t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, lo
+            elseif_arch x86
+                cmp @t0, @t1
+                setb r10b
+                movzx @t0:32, r10b
             end
             r0 := t0
-        .ret:
+        .L3:
         end
         ret
     end
@@ -561,13 +567,16 @@ _f64_is_zero:
         // @loc builtin_num.hydro:147
             t0 := r_s1
             t1 = 0
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
             r0 := t0
-        .ret:
+        .L4:
         end
         ret
     end
@@ -591,14 +600,14 @@ _f64_neg:
         // @loc builtin_num.hydro:152
             movi @t0, 9221120237041090560
             r0 := t0
-            goto .ret
+            goto .L5
             end
         // @loc builtin_num.hydro:154
             t0 := r_s0
             movi @t1, 9223372036854775808
             t0 ~= t1
             r0 := t0
-        .ret:
+        .L5:
         end
         ret
     end
@@ -630,7 +639,7 @@ _this_number_bits:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L6
             end
         // @loc builtin_num.hydro:162
             a0 := r_s0
@@ -646,14 +655,14 @@ _this_number_bits:
             t0 := r_s1
             t0 = mem32[t0 + 12]
             if t0 ~= 6 then
-                goto .L0
+                goto .L7
             end
             t0 = mem64[r_s1 + 56]
             a0 := t0
             invoke core.val_is_number
             t0 := r0
             if t0 == 0 then
-                goto .L0
+                goto .L7
             end
         // @loc builtin_num.hydro:165
             t0 = mem64[r_s1 + 56]
@@ -664,8 +673,8 @@ _this_number_bits:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
-            .L0:
+            goto .L6
+            .L7:
             end
         // @loc builtin_num.hydro:168
             a0 := r_s2
@@ -679,7 +688,7 @@ _this_number_bits:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-        .ret:
+        .L6:
         end
         ret
     end
@@ -711,7 +720,7 @@ _this_bigint:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L8
             end
         // @loc builtin_num.hydro:177
             a0 := r_s0
@@ -727,14 +736,14 @@ _this_bigint:
             t0 := r_s1
             t0 = mem32[t0 + 12]
             if t0 ~= 9 then
-                goto .L1
+                goto .L9
             end
             t0 = mem64[r_s1 + 56]
             a0 := t0
             invoke core.val_is_bigint
             t0 := r0
             if t0 == 0 then
-                goto .L1
+                goto .L9
             end
         // @loc builtin_num.hydro:180
             t0 = mem64[r_s1 + 56]
@@ -745,8 +754,8 @@ _this_bigint:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
-            .L1:
+            goto .L8
+            .L9:
             end
         // @loc builtin_num.hydro:183
             a0 := r_s2
@@ -760,7 +769,7 @@ _this_bigint:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-        .ret:
+        .L8:
         end
         ret
     end
@@ -790,7 +799,7 @@ _to_int_or_inf:
             r_s4 := r1
         // @loc builtin_num.hydro:191
             if r_s4 ~= 0 then
-                goto .L2
+                goto .L11
             end
         // @loc builtin_num.hydro:192
             t0 = 0
@@ -798,30 +807,30 @@ _to_int_or_inf:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
-            .L2:
+            goto .L10
+            .L11:
         // @loc builtin_num.hydro:194
             a0 := r_s0
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L4
+                goto .L13
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 == 0 then
-                goto .L3
+                goto .L12
             end
-            .L4:
+            .L13:
         // @loc builtin_num.hydro:195
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
-            .L3:
+            goto .L10
+            .L12:
         // @loc builtin_num.hydro:197
             movi @t0, 9218868437227405312
             if r_s0 == t0 then
@@ -831,7 +840,7 @@ _to_int_or_inf:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L10
             end
         // @loc builtin_num.hydro:200
             movi @t0, 18442240474082181120
@@ -843,7 +852,7 @@ _to_int_or_inf:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L10
             end
         // @loc builtin_num.hydro:203
             a0 := r_s0
@@ -873,7 +882,7 @@ _to_int_or_inf:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L10
             end
         // @loc builtin_num.hydro:210
             movi @t0, 9223372036854775807
@@ -881,7 +890,7 @@ _to_int_or_inf:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L10
             end
         // @loc builtin_num.hydro:212
             a0 := r_s1
@@ -891,7 +900,7 @@ _to_int_or_inf:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-        .ret:
+        .L10:
         end
         ret
     end
@@ -923,7 +932,7 @@ _bi_pow10:
             a0 := r_s0
             a1 = 1
             invoke bi.bigint_from_u64
-            goto .ret
+            goto .L14
             end
         // @loc builtin_num.hydro:224
             a0 := r_s0
@@ -964,9 +973,9 @@ _bi_pow10:
         // @loc builtin_num.hydro:229
             r_s3 = mem64[stack + frame.l1]
         // @loc builtin_num.hydro:230
-            .L5:
+            .L15:
             if r_s3 <=u 0 then
-                goto .L6
+                goto .L16
             end
         // @loc builtin_num.hydro:231
             a0 := r_s0
@@ -1014,7 +1023,7 @@ _bi_pow10:
         // @loc builtin_num.hydro:238
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L14
             end
         // @loc builtin_num.hydro:240
             t0 := r_s0
@@ -1047,15 +1056,15 @@ _bi_pow10:
         // @loc builtin_num.hydro:247
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L14
             end
             end
         // @loc builtin_num.hydro:250
             a0 := r_s0
             a1 = mem64[stack + frame.l6]
             invoke core.gc_root_restore
-            goto .L5
-            .L6:
+            goto .L15
+            .L16:
         // @loc builtin_num.hydro:252
             a0 := r_s0
             a1 := r_s4
@@ -1063,7 +1072,7 @@ _bi_pow10:
         // @loc builtin_num.hydro:253
             t0 := r_s2
             r0 := t0
-        .ret:
+        .L14:
         end
         ret
     end
@@ -1352,7 +1361,7 @@ _f64_round_scaled_bi:
             invoke bi.bigint_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L7
+                goto .L18
             end
         // @loc builtin_num.hydro:308
             a0 := r_s0
@@ -1375,7 +1384,7 @@ _f64_round_scaled_bi:
             t0 := r0
             mem64[stack + frame.l14] = t0
             end
-            .L7:
+            .L18:
         // @loc builtin_num.hydro:313
             a0 := r_s0
             a1 = mem64[stack + frame.l7]
@@ -1383,7 +1392,7 @@ _f64_round_scaled_bi:
         // @loc builtin_num.hydro:314
             t0 = mem64[stack + frame.l14]
             r0 := t0
-        .ret:
+        .L17:
         end
         ret
     end
@@ -1428,17 +1437,17 @@ _f64_floor_log10:
         // @loc builtin_num.hydro:321
             t0 = mem64[stack + frame.l3]
             if t0 == 0 then
-                goto .L9
+                goto .L21
             end
             if r_s2 ~= 0 then
-                goto .L8
+                goto .L20
             end
-            .L9:
+            .L21:
         // @loc builtin_num.hydro:322
             t0 = 0
             r0 := t0
-            goto .ret
-            .L8:
+            goto .L19
+            .L20:
         // @loc builtin_num.hydro:324
             r_s0 = 0
         // @loc builtin_num.hydro:325
@@ -1462,10 +1471,10 @@ _f64_floor_log10:
             t0 = 0
             mem64[stack + frame.l10] = t0
         // @loc builtin_num.hydro:331
-            .L10:
+            .L22:
             t0 := r_s2
             if r_s0 >=u t0 then
-                goto .L11
+                goto .L23
             end
         // @loc builtin_num.hydro:332
             addr_stack @t1, frame.l1
@@ -1484,12 +1493,12 @@ _f64_floor_log10:
             else
         // @loc builtin_num.hydro:337
             if r_s3 == 101 then
-                goto .L13
+                goto .L25
             end
             if r_s3 ~= 69 then
-                goto .L12
+                goto .L24
             end
-            .L13:
+            .L25:
         // @loc builtin_num.hydro:338
             t0 = 1
             mem64[stack + frame.l10] = t0
@@ -1501,49 +1510,49 @@ _f64_floor_log10:
         // @loc builtin_num.hydro:341
             t0 := r_s2
             if r_s0 >=u t0 then
-                goto .L14
+                goto .L26
             end
             addr_stack @t1, frame.l1
             t0 = mem8[t1 + r_s0]
             if t0 ~= 45 then
-                goto .L14
+                goto .L26
             end
         // @loc builtin_num.hydro:342
             t0 = 1
             mem64[stack + frame.l12] = t0
         // @loc builtin_num.hydro:343
             r_s0 += 1
-            goto .L15
-            .L14:
+            goto .L27
+            .L26:
         // @loc builtin_num.hydro:344
             t0 := r_s2
             if r_s0 >=u t0 then
-                goto .L16
+                goto .L28
             end
             addr_stack @t1, frame.l1
             t0 = mem8[t1 + r_s0]
             if t0 ~= 43 then
-                goto .L16
+                goto .L28
             end
         // @loc builtin_num.hydro:345
             r_s0 += 1
-            .L16:
-            .L15:
+            .L28:
+            .L27:
         // @loc builtin_num.hydro:347
-            .L17:
+            .L29:
             t0 := r_s2
             if r_s0 >=u t0 then
-                goto .L18
+                goto .L30
             end
             addr_stack @t1, frame.l1
             t0 = mem8[t1 + r_s0]
             if t0 <u 48 then
-                goto .L18
+                goto .L30
             end
             addr_stack @t1, frame.l1
             t0 = mem8[t1 + r_s0]
             if t0 >u 57 then
-                goto .L18
+                goto .L30
             end
         // @loc builtin_num.hydro:348
             t0 := r_s1
@@ -1563,8 +1572,8 @@ _f64_floor_log10:
             r_s1 := t0
         // @loc builtin_num.hydro:349
             r_s0 += 1
-            goto .L17
-            .L18:
+            goto .L29
+            .L30:
         // @loc builtin_num.hydro:351
             t0 = mem64[stack + frame.l12]
             if t0 ~= 0 then
@@ -1575,58 +1584,58 @@ _f64_floor_log10:
             r_s1 := t0
             end
         // @loc builtin_num.hydro:354
-            goto .L11
-            goto .L19
-            .L12:
+            goto .L23
+            goto .L31
+            .L24:
         // @loc builtin_num.hydro:355
             if r_s3 <u 48 then
-                goto .L20
+                goto .L32
             end
             if r_s3 >u 57 then
-                goto .L20
+                goto .L32
             end
         // @loc builtin_num.hydro:356
             t0 = mem64[stack + frame.l6]
             if t0 >=s 0 then
-                goto .L21
+                goto .L33
             end
             if r_s3 == 48 then
-                goto .L21
+                goto .L33
             end
         // @loc builtin_num.hydro:357
             t0 := r_s4
             mem64[stack + frame.l6] = t0
-            .L21:
+            .L33:
         // @loc builtin_num.hydro:359
             r_s4 += 1
             r_s4 = sext32(r_s4)
         // @loc builtin_num.hydro:360
             r_s0 += 1
-            goto .L22
-            .L20:
+            goto .L34
+            .L32:
         // @loc builtin_num.hydro:362
             r_s0 += 1
-            .L22:
-            .L19:
+            .L34:
+            .L31:
             end
-            goto .L10
-            .L11:
+            goto .L22
+            .L23:
         // @loc builtin_num.hydro:365
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
-                goto .L23
+                goto .L35
             end
         // @loc builtin_num.hydro:366
             t0 := r_s4
             mem64[stack + frame.l7] = t0
-            .L23:
+            .L35:
         // @loc builtin_num.hydro:368
             t0 = mem64[stack + frame.l6]
             if t0 <s 0 then
         // @loc builtin_num.hydro:369
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L19
             end
         // @loc builtin_num.hydro:371
             t0 = mem64[stack + frame.l7]
@@ -1649,7 +1658,7 @@ _f64_floor_log10:
         // @loc builtin_num.hydro:375
             t0 = mem64[stack + frame.l13]
             r0 := t0
-        .ret:
+        .L19:
         end
         ret
     end
@@ -1797,7 +1806,7 @@ _f64_sig_digits:
         // @loc builtin_num.hydro:404
             t0 = mem32[r_s0 + 16]
             if t0 ~= r_s4 then
-                goto .L24
+                goto .L37
             end
             a0 := r_s0
             a1 = 0
@@ -1805,7 +1814,7 @@ _f64_sig_digits:
             t0 := r0
             t0 = zext16(t0)
             if t0 ~= 49 then
-                goto .L24
+                goto .L37
             end
         // @loc builtin_num.hydro:406
             t0 = 1
@@ -1815,10 +1824,10 @@ _f64_sig_digits:
             r_s3 := t0
             t0 = mem32[r_s0 + 16]
             mem64[stack + frame.e0] = t0
-            .L25:
+            .L38:
             t1 = mem64[stack + frame.e0]
             if r_s3 >=u t1 then
-                goto .L27
+                goto .L40
             end
         // @loc builtin_num.hydro:408
             a0 := r_s0
@@ -1833,12 +1842,12 @@ _f64_sig_digits:
             t0 = 0
             mem64[stack + frame.l8] = t0
         // @loc builtin_num.hydro:410
-            goto .L27
+            goto .L40
             end
-            .L26:
+            .L39:
             r_s3 += 1
-            goto .L25
-            .L27:
+            goto .L38
+            .L40:
         // @loc builtin_num.hydro:413
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
@@ -1879,7 +1888,7 @@ _f64_sig_digits:
             r_s0 = mem64[stack + frame.l11]
             end
             end
-            .L24:
+            .L37:
             end
             end
         // @loc builtin_num.hydro:423
@@ -1892,7 +1901,7 @@ _f64_sig_digits:
             t0 := r_s2
             r1 := t0
             r0 = mem64[stack + frame.e0]
-        .ret:
+        .L36:
         end
         ret
     end
@@ -1979,10 +1988,10 @@ _format_exp_from_digits:
             r_s1 := t0
             t0 = mem32[r_s2 + 16]
             mem64[stack + frame.e0] = t0
-            .L28:
+            .L42:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L30
+                goto .L44
             end
         // @loc builtin_num.hydro:441
             addr_stack @t0, frame.l4
@@ -2004,10 +2013,10 @@ _format_exp_from_digits:
         // @loc builtin_num.hydro:442
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L29:
+            .L43:
             r_s1 += 1
-            goto .L28
-            .L30:
+            goto .L42
+            .L44:
             end
         // @loc builtin_num.hydro:445
             addr_stack @t0, frame.l4
@@ -2091,7 +2100,7 @@ _format_exp_from_digits:
             a1 := t0
             a2 := r_s0
             invoke core.str_new_latin1
-        .ret:
+        .L41:
         end
         ret
     end
@@ -2133,7 +2142,7 @@ _num_to_fixed:
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L31
+                goto .L46
             end
         // @loc builtin_num.hydro:464
             a0 = mem64[stack + frame.l0]
@@ -2142,8 +2151,8 @@ _num_to_fixed:
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-            goto .ret
-            .L31:
+            goto .L45
+            .L46:
         // @loc builtin_num.hydro:466
             t0 = mem64[stack + frame.l1]
             movi @t1, 9223372036854775807
@@ -2162,7 +2171,7 @@ _num_to_fixed:
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-            goto .ret
+            goto .L45
             end
         // @loc builtin_num.hydro:471
             a0 = mem64[stack + frame.l1]
@@ -2226,11 +2235,11 @@ _num_to_fixed:
             mem64[stack + frame.l7] = t0
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
-            .L32:
+            .L47:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l7]
             if t0 >=u t1 then
-                goto .L34
+                goto .L49
             end
         // @loc builtin_num.hydro:485
             addr_stack @t0, frame.l5
@@ -2245,12 +2254,12 @@ _num_to_fixed:
         // @loc builtin_num.hydro:486
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L33:
+            .L48:
             t0 = mem64[stack + frame.l7]
             t0 += 1
             mem64[stack + frame.l7] = t0
-            goto .L32
-            .L34:
+            goto .L47
+            .L49:
             end
         // @loc builtin_num.hydro:489
             a0 = mem64[stack + frame.l0]
@@ -2265,7 +2274,7 @@ _num_to_fixed:
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-            goto .ret
+            goto .L45
             end
         // @loc builtin_num.hydro:492
             a0 = mem64[stack + frame.l0]
@@ -2310,10 +2319,10 @@ _num_to_fixed:
             r_s2 := t0
             t0 = mem32[r_s1 + 16]
             mem64[stack + frame.e0] = t0
-            .L35:
+            .L50:
             t1 = mem64[stack + frame.e0]
             if r_s2 >=u t1 then
-                goto .L37
+                goto .L52
             end
         // @loc builtin_num.hydro:500
             addr_stack @t0, frame.l5
@@ -2335,10 +2344,10 @@ _num_to_fixed:
         // @loc builtin_num.hydro:501
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L36:
+            .L51:
             r_s2 += 1
-            goto .L35
-            .L37:
+            goto .L50
+            .L52:
             else
         // @loc builtin_num.hydro:503
             t0 = mem32[r_s1 + 16]
@@ -2384,11 +2393,11 @@ _num_to_fixed:
             mem64[stack + frame.l13] = t0
             t0 = mem64[stack + frame.l12]
             mem64[stack + frame.e0] = t0
-            .L38:
+            .L53:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l13]
             if t0 >=u t1 then
-                goto .L40
+                goto .L55
             end
         // @loc builtin_num.hydro:510
             addr_stack @t0, frame.l5
@@ -2403,21 +2412,21 @@ _num_to_fixed:
         // @loc builtin_num.hydro:511
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L39:
+            .L54:
             t0 = mem64[stack + frame.l13]
             t0 += 1
             mem64[stack + frame.l13] = t0
-            goto .L38
-            .L40:
+            goto .L53
+            .L55:
         // @loc builtin_num.hydro:513
             t0 = 0
             r_s3 := t0
             t0 = mem32[r_s1 + 16]
             mem64[stack + frame.e0] = t0
-            .L41:
+            .L56:
             t1 = mem64[stack + frame.e0]
             if r_s3 >=u t1 then
-                goto .L43
+                goto .L58
             end
         // @loc builtin_num.hydro:514
             addr_stack @t0, frame.l5
@@ -2439,10 +2448,10 @@ _num_to_fixed:
         // @loc builtin_num.hydro:515
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L42:
+            .L57:
             r_s3 += 1
-            goto .L41
-            .L43:
+            goto .L56
+            .L58:
             else
         // @loc builtin_num.hydro:518
             t0 = mem32[r_s1 + 16]
@@ -2455,10 +2464,10 @@ _num_to_fixed:
             r_s4 := t0
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
-            .L44:
+            .L59:
             t1 = mem64[stack + frame.e0]
             if r_s4 >=u t1 then
-                goto .L46
+                goto .L61
             end
         // @loc builtin_num.hydro:520
             addr_stack @t0, frame.l5
@@ -2480,10 +2489,10 @@ _num_to_fixed:
         // @loc builtin_num.hydro:521
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L45:
+            .L60:
             r_s4 += 1
-            goto .L44
-            .L46:
+            goto .L59
+            .L61:
         // @loc builtin_num.hydro:523
             addr_stack @t0, frame.l5
             mem64[stack + frame.e0] = t0
@@ -2502,11 +2511,11 @@ _num_to_fixed:
             mem64[stack + frame.l17] = t0
             t0 = mem32[r_s1 + 16]
             mem64[stack + frame.e0] = t0
-            .L47:
+            .L62:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l17]
             if t0 >=u t1 then
-                goto .L49
+                goto .L64
             end
         // @loc builtin_num.hydro:526
             addr_stack @t0, frame.l5
@@ -2528,12 +2537,12 @@ _num_to_fixed:
         // @loc builtin_num.hydro:527
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L48:
+            .L63:
             t0 = mem64[stack + frame.l17]
             t0 += 1
             mem64[stack + frame.l17] = t0
-            goto .L47
-            .L49:
+            goto .L62
+            .L64:
             end
             end
         // @loc builtin_num.hydro:530
@@ -2549,7 +2558,7 @@ _num_to_fixed:
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-        .ret:
+        .L45:
         end
         ret
     end
@@ -2627,11 +2636,11 @@ _num_to_exp:
         // @loc builtin_num.hydro:542
             t0 = mem64[stack + frame.l2]
             if t0 == 0 then
-                goto .L50
+                goto .L66
             end
             t0 = mem64[stack + frame.l3]
             if t0 <=u 0 then
-                goto .L50
+                goto .L66
             end
         // @loc builtin_num.hydro:543
             addr_stack @t0, frame.l6
@@ -2650,11 +2659,11 @@ _num_to_exp:
             mem64[stack + frame.l8] = t0
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
-            .L51:
+            .L67:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l8]
             if t0 >=u t1 then
-                goto .L53
+                goto .L69
             end
         // @loc builtin_num.hydro:546
             addr_stack @t0, frame.l6
@@ -2669,13 +2678,13 @@ _num_to_exp:
         // @loc builtin_num.hydro:547
             r_s3 += 1
             r_s3:32 := r_s3:32
-            .L52:
+            .L68:
             t0 = mem64[stack + frame.l8]
             t0 += 1
             mem64[stack + frame.l8] = t0
-            goto .L51
-            .L53:
-            .L50:
+            goto .L67
+            .L69:
+            .L66:
         // @loc builtin_num.hydro:550
             addr_stack @t0, frame.l6
             mem64[stack + frame.e0] = t0
@@ -2726,12 +2735,12 @@ _num_to_exp:
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-            goto .ret
+            goto .L65
             end
         // @loc builtin_num.hydro:557
             t0 = mem64[stack + frame.l2]
             if t0 ~= 0 then
-                goto .L54
+                goto .L70
             end
         // @loc builtin_num.hydro:559
         // @loc builtin_num.hydro:560
@@ -2749,13 +2758,13 @@ _num_to_exp:
         // @loc builtin_num.hydro:561
             t0 = mem64[stack + frame.l11]
             if t0 == 0 then
-                goto .L56
+                goto .L72
             end
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-                goto .L55
+                goto .L71
             end
-            .L56:
+            .L72:
         // @loc builtin_num.hydro:562
             a0 = mem64[stack + frame.l0]
             addr.near @t0, _hstr_2245
@@ -2764,8 +2773,8 @@ _num_to_exp:
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-            goto .ret
-            .L55:
+            goto .L65
+            .L71:
         // @loc builtin_num.hydro:564
         // @loc builtin_num.hydro:565
             r_s2 = 0
@@ -2773,14 +2782,14 @@ _num_to_exp:
             t0 = 0
             mem64[stack + frame.l14] = t0
         // @loc builtin_num.hydro:567
-            .L57:
+            .L73:
             t0 = mem64[stack + frame.l14]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l10]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L58
+                goto .L74
             end
         // @loc builtin_num.hydro:568
             t0 = mem64[stack + frame.l14]
@@ -2789,22 +2798,22 @@ _num_to_exp:
             r_s0 := t0
         // @loc builtin_num.hydro:569
             if r_s0 == 101 then
-                goto .L60
+                goto .L76
             end
             if r_s0 ~= 69 then
-                goto .L59
+                goto .L75
             end
-            .L60:
+            .L76:
         // @loc builtin_num.hydro:570
-            goto .L58
-            goto .L61
-            .L59:
+            goto .L74
+            goto .L77
+            .L75:
         // @loc builtin_num.hydro:571
             if r_s0 <u 48 then
-                goto .L62
+                goto .L78
             end
             if r_s0 >u 57 then
-                goto .L62
+                goto .L78
             end
         // @loc builtin_num.hydro:572
             if r_s2 <u 32 then
@@ -2822,38 +2831,38 @@ _num_to_exp:
             r_s2 += 1
             r_s2:32 := r_s2:32
             end
-            .L62:
-            .L61:
+            .L78:
+            .L77:
         // @loc builtin_num.hydro:577
             t0 = mem64[stack + frame.l14]
             t0 += 1
             mem64[stack + frame.l14] = t0
-            goto .L57
-            .L58:
+            goto .L73
+            .L74:
         // @loc builtin_num.hydro:579
             r_s1 = 0
         // @loc builtin_num.hydro:580
-            .L63:
+            .L79:
             if r_s1 >=u r_s2 then
-                goto .L64
+                goto .L80
             end
             t0 := r_s1
             addr_stack @t1, frame.l12
             t0 = mem8[t1 + t0]
             if t0 ~= 48 then
-                goto .L64
+                goto .L80
             end
         // @loc builtin_num.hydro:581
             r_s1 += 1
             r_s1:32 := r_s1:32
-            goto .L63
-            .L64:
+            goto .L79
+            .L80:
         // @loc builtin_num.hydro:583
             r_s4 := r_s2
         // @loc builtin_num.hydro:584
-            .L65:
+            .L81:
             if r_s4 <=u r_s1 then
-                goto .L66
+                goto .L82
             end
             t0 := r_s4
             t0 -= 1
@@ -2861,13 +2870,13 @@ _num_to_exp:
             addr_stack @t1, frame.l12
             t0 = mem8[t1 + t0]
             if t0 ~= 48 then
-                goto .L66
+                goto .L82
             end
         // @loc builtin_num.hydro:585
             r_s4 -= 1
             r_s4:32 := r_s4:32
-            goto .L65
-            .L66:
+            goto .L81
+            .L82:
         // @loc builtin_num.hydro:587
             a0 = mem64[stack + frame.l4]
             invoke _f64_floor_log10
@@ -2919,8 +2928,8 @@ _num_to_exp:
         // @loc builtin_num.hydro:593
             a0 = mem64[stack + frame.l21]
             invoke core.val_from_str
-            goto .ret
-            .L54:
+            goto .L65
+            .L70:
         // @loc builtin_num.hydro:596
             a0 = mem64[stack + frame.l0]
             invoke core.gc_root_mark
@@ -2958,7 +2967,7 @@ _num_to_exp:
         // @loc builtin_num.hydro:601
             a0 = mem64[stack + frame.l25]
             invoke core.val_from_str
-        .ret:
+        .L65:
         end
         ret
     end
@@ -3047,11 +3056,11 @@ _num_to_prec:
             mem64[stack + frame.l7] = t0
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
-            .L67:
+            .L84:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l7]
             if t0 >=u t1 then
-                goto .L69
+                goto .L86
             end
         // @loc builtin_num.hydro:617
             addr_stack @t0, frame.l5
@@ -3066,12 +3075,12 @@ _num_to_prec:
         // @loc builtin_num.hydro:618
             r_s2 += 1
             r_s2:32 := r_s2:32
-            .L68:
+            .L85:
             t0 = mem64[stack + frame.l7]
             t0 += 1
             mem64[stack + frame.l7] = t0
-            goto .L67
-            .L69:
+            goto .L84
+            .L86:
             end
         // @loc builtin_num.hydro:621
             a0 = mem64[stack + frame.l0]
@@ -3086,7 +3095,7 @@ _num_to_prec:
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-            goto .ret
+            goto .L83
             end
         // @loc builtin_num.hydro:624
             a0 = mem64[stack + frame.l0]
@@ -3116,7 +3125,7 @@ _num_to_prec:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <s t1 then
-                goto .L71
+                goto .L88
             end
             t0 = mem64[stack + frame.l10]
             mem64[stack + frame.e0] = t0
@@ -3125,9 +3134,9 @@ _num_to_prec:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <s t1 then
-                goto .L70
+                goto .L87
             end
-            .L71:
+            .L88:
         // @loc builtin_num.hydro:629
             a0 = mem64[stack + frame.l0]
             a1 = mem64[stack + frame.l4]
@@ -3143,8 +3152,8 @@ _num_to_prec:
         // @loc builtin_num.hydro:631
             a0 = mem64[stack + frame.l11]
             invoke core.val_from_str
-            goto .ret
-            .L70:
+            goto .L83
+            .L87:
         // @loc builtin_num.hydro:634
         // @loc builtin_num.hydro:635
             r_s0 = 0
@@ -3179,10 +3188,10 @@ _num_to_prec:
             r_s3 := t0
             t0 = mem32[r_s1 + 16]
             mem64[stack + frame.e0] = t0
-            .L72:
+            .L89:
             t1 = mem64[stack + frame.e0]
             if r_s3 >=u t1 then
-                goto .L74
+                goto .L91
             end
         // @loc builtin_num.hydro:642
             addr_stack @t0, frame.l12
@@ -3204,10 +3213,10 @@ _num_to_prec:
         // @loc builtin_num.hydro:643
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L73:
+            .L90:
             r_s3 += 1
-            goto .L72
-            .L74:
+            goto .L89
+            .L91:
             else
         // @loc builtin_num.hydro:645
             t0 = mem64[stack + frame.l10]
@@ -3223,10 +3232,10 @@ _num_to_prec:
             r_s4 := t0
             t0 = mem64[stack + frame.l15]
             mem64[stack + frame.e0] = t0
-            .L75:
+            .L92:
             t1 = mem64[stack + frame.e0]
             if r_s4 >=u t1 then
-                goto .L77
+                goto .L94
             end
         // @loc builtin_num.hydro:648
             addr_stack @t0, frame.l12
@@ -3248,10 +3257,10 @@ _num_to_prec:
         // @loc builtin_num.hydro:649
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L76:
+            .L93:
             r_s4 += 1
-            goto .L75
-            .L77:
+            goto .L92
+            .L94:
         // @loc builtin_num.hydro:651
             addr_stack @t0, frame.l12
             mem64[stack + frame.e0] = t0
@@ -3270,11 +3279,11 @@ _num_to_prec:
             mem64[stack + frame.l17] = t0
             t0 = mem32[r_s1 + 16]
             mem64[stack + frame.e0] = t0
-            .L78:
+            .L95:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l17]
             if t0 >=u t1 then
-                goto .L80
+                goto .L97
             end
         // @loc builtin_num.hydro:654
             addr_stack @t0, frame.l12
@@ -3296,12 +3305,12 @@ _num_to_prec:
         // @loc builtin_num.hydro:655
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L79:
+            .L96:
             t0 = mem64[stack + frame.l17]
             t0 += 1
             mem64[stack + frame.l17] = t0
-            goto .L78
-            .L80:
+            goto .L95
+            .L97:
             else
         // @loc builtin_num.hydro:658
             addr_stack @t0, frame.l12
@@ -3342,11 +3351,11 @@ _num_to_prec:
             mem64[stack + frame.l19] = t0
             t0 = mem64[stack + frame.l18]
             mem64[stack + frame.e0] = t0
-            .L81:
+            .L98:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l19]
             if t0 >=u t1 then
-                goto .L83
+                goto .L100
             end
         // @loc builtin_num.hydro:664
             addr_stack @t0, frame.l12
@@ -3361,22 +3370,22 @@ _num_to_prec:
         // @loc builtin_num.hydro:665
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L82:
+            .L99:
             t0 = mem64[stack + frame.l19]
             t0 += 1
             mem64[stack + frame.l19] = t0
-            goto .L81
-            .L83:
+            goto .L98
+            .L100:
         // @loc builtin_num.hydro:667
             t0 = 0
             mem64[stack + frame.l20] = t0
             t0 = mem32[r_s1 + 16]
             mem64[stack + frame.e0] = t0
-            .L84:
+            .L101:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l20]
             if t0 >=u t1 then
-                goto .L86
+                goto .L103
             end
         // @loc builtin_num.hydro:668
             addr_stack @t0, frame.l12
@@ -3398,12 +3407,12 @@ _num_to_prec:
         // @loc builtin_num.hydro:669
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L85:
+            .L102:
             t0 = mem64[stack + frame.l20]
             t0 += 1
             mem64[stack + frame.l20] = t0
-            goto .L84
-            .L86:
+            goto .L101
+            .L103:
             end
             end
         // @loc builtin_num.hydro:672
@@ -3423,7 +3432,7 @@ _num_to_prec:
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-        .ret:
+        .L83:
         end
         ret
     end
@@ -3461,9 +3470,9 @@ _string_to_bigint:
             t0 = mem32[r_s1 + 16]
             r_s2 := t0
         // @loc builtin_num.hydro:683
-            .L87:
+            .L105:
             if r_s0 >=u r_s2 then
-                goto .L88
+                goto .L106
             end
             a0 := r_s1
             a1 := r_s0
@@ -3474,17 +3483,17 @@ _string_to_bigint:
             invoke jstr.is_js_whitespace
             t0 := r0
             if t0 == 0 then
-                goto .L88
+                goto .L106
             end
         // @loc builtin_num.hydro:684
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L87
-            .L88:
+            goto .L105
+            .L106:
         // @loc builtin_num.hydro:686
-            .L89:
+            .L107:
             if r_s2 <=u r_s0 then
-                goto .L90
+                goto .L108
             end
             a0 := r_s1
             t0 := r_s2
@@ -3498,13 +3507,13 @@ _string_to_bigint:
             invoke jstr.is_js_whitespace
             t0 := r0
             if t0 == 0 then
-                goto .L90
+                goto .L108
             end
         // @loc builtin_num.hydro:687
             r_s2 -= 1
             r_s2:32 := r_s2:32
-            goto .L89
-            .L90:
+            goto .L107
+            .L108:
         // @loc builtin_num.hydro:689
             if r_s0 == r_s2 then
         // @loc builtin_num.hydro:690
@@ -3515,7 +3524,7 @@ _string_to_bigint:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L104
             end
         // @loc builtin_num.hydro:692
             t0 := r_s2
@@ -3532,16 +3541,16 @@ _string_to_bigint:
         // @loc builtin_num.hydro:695
             t0 = mem64[stack + frame.l5]
             if t0 == 43 then
-                goto .L92
+                goto .L110
             end
             t0 = mem64[stack + frame.l5]
             if t0 ~= 45 then
-                goto .L91
+                goto .L109
             end
-            .L92:
+            .L110:
             t0 = mem64[stack + frame.l4]
             if t0 <u 3 then
-                goto .L91
+                goto .L109
             end
         // @loc builtin_num.hydro:696
             a0 := r_s1
@@ -3566,39 +3575,39 @@ _string_to_bigint:
         // @loc builtin_num.hydro:698
             t0 = mem64[stack + frame.l6]
             if t0 == 120 then
-                goto .L94
+                goto .L112
             end
             t0 = mem64[stack + frame.l6]
             if t0 == 88 then
-                goto .L94
+                goto .L112
             end
             t0 = mem64[stack + frame.l6]
             if t0 == 111 then
-                goto .L94
+                goto .L112
             end
             t0 = mem64[stack + frame.l6]
             if t0 == 79 then
-                goto .L94
+                goto .L112
             end
             t0 = mem64[stack + frame.l6]
             if t0 == 98 then
-                goto .L94
+                goto .L112
             end
             t0 = mem64[stack + frame.l6]
             if t0 ~= 66 then
-                goto .L93
+                goto .L111
             end
-            .L94:
+            .L112:
         // @loc builtin_num.hydro:699
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
-            .L93:
+            goto .L104
+            .L111:
             end
-            .L91:
+            .L109:
         // @loc builtin_num.hydro:705
             t0 := r_s1
             t0 = mem16[t0 + 10]
@@ -3610,11 +3619,11 @@ _string_to_bigint:
             mem64[stack + frame.l7] = t0
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
-            .L95:
+            .L113:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l7]
             if t0 >=u t1 then
-                goto .L97
+                goto .L115
             end
         // @loc builtin_num.hydro:707
             t0 = mem64[r_s1 + 24]
@@ -3632,14 +3641,14 @@ _string_to_bigint:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e1]
-            goto .ret
+            goto .L104
             end
-            .L96:
+            .L114:
             t0 = mem64[stack + frame.l7]
             t0 += 1
             mem64[stack + frame.l7] = t0
-            goto .L95
-            .L97:
+            goto .L113
+            .L115:
         // @loc builtin_num.hydro:711
             a0 := r_s3
             t0 = mem64[r_s1 + 24]
@@ -3661,7 +3670,7 @@ _string_to_bigint:
             t0 = mem64[stack + frame.l9]
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L104
             end
         // @loc builtin_num.hydro:716
             a0 := r_s3
@@ -3693,17 +3702,17 @@ _string_to_bigint:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L104
             end
         // @loc builtin_num.hydro:723
             t0 = 0
             r_s4 := t0
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
-            .L98:
+            .L116:
             t1 = mem64[stack + frame.e0]
             if r_s4 >=u t1 then
-                goto .L100
+                goto .L118
             end
         // @loc builtin_num.hydro:724
             a0 := r_s1
@@ -3737,17 +3746,17 @@ _string_to_bigint:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e1]
-            goto .ret
+            goto .L104
             end
         // @loc builtin_num.hydro:730
             t0 = mem64[stack + frame.l13]
             t0 = zext8(t0)
             t1 = mem64[stack + frame.l11]
             mem8[t1 + r_s4] = t0
-            .L99:
+            .L117:
             r_s4 += 1
-            goto .L98
-            .L100:
+            goto .L116
+            .L118:
         // @loc builtin_num.hydro:732
             a0 := r_s3
             t0 = mem64[stack + frame.l11]
@@ -3772,7 +3781,7 @@ _string_to_bigint:
             t0 = mem64[stack + frame.l15]
             r1 := t0
             r0 = mem64[stack + frame.e0]
-        .ret:
+        .L104:
         end
         ret
     end
@@ -3809,7 +3818,7 @@ _val_to_bigint:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L119
             end
         // @loc builtin_num.hydro:744
             a0 := r_s0
@@ -3824,7 +3833,7 @@ _val_to_bigint:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L119
             end
         // @loc builtin_num.hydro:747
             movi @t0, 18444773748872577027
@@ -3838,7 +3847,7 @@ _val_to_bigint:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L119
             end
         // @loc builtin_num.hydro:750
             movi @t0, 18444773748872577026
@@ -3851,7 +3860,7 @@ _val_to_bigint:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L119
             end
         // @loc builtin_num.hydro:753
             a0 := r_s0
@@ -3871,7 +3880,7 @@ _val_to_bigint:
             r_s4 := r1
         // @loc builtin_num.hydro:755
             if r_s4 ~= 0 then
-                goto .L101
+                goto .L120
             end
         // @loc builtin_num.hydro:756
             a0 := r_s1
@@ -3885,8 +3894,8 @@ _val_to_bigint:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
-            .L101:
+            goto .L119
+            .L120:
         // @loc builtin_num.hydro:759
             t0 := r_s2
             if t0 == 0 then
@@ -3896,7 +3905,7 @@ _val_to_bigint:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L119
             end
         // @loc builtin_num.hydro:762
             t0 := r_s2
@@ -3904,7 +3913,7 @@ _val_to_bigint:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L119
             end
         // @loc builtin_num.hydro:764
             a0 := r_s1
@@ -3918,7 +3927,7 @@ _val_to_bigint:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-        .ret:
+        .L119:
         end
         ret
     end
@@ -3947,7 +3956,7 @@ _val_to_index:
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
+            goto .L121
             end
         // @loc builtin_num.hydro:773
             a0 := r_s1
@@ -3957,7 +3966,7 @@ _val_to_index:
             r_s3 := r1
         // @loc builtin_num.hydro:774
             if r_s3 ~= 0 then
-                goto .L102
+                goto .L122
             end
         // @loc builtin_num.hydro:775
             t0 = 0
@@ -3965,17 +3974,17 @@ _val_to_index:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
-            .L102:
+            goto .L121
+            .L122:
         // @loc builtin_num.hydro:778
             if r_s0 <s 0 then
-                goto .L104
+                goto .L124
             end
             movi @t0, 9007199254740991
             if r_s0 <=s t0 then
-                goto .L103
+                goto .L123
             end
-            .L104:
+            .L124:
         // @loc builtin_num.hydro:779
             a0 := r_s1
             addr.near @t0, _hstr_3280
@@ -3988,15 +3997,15 @@ _val_to_index:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .ret
-            .L103:
+            goto .L121
+            .L123:
         // @loc builtin_num.hydro:782
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = 1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-        .ret:
+        .L121:
         end
         ret
     end
@@ -4020,13 +4029,13 @@ _f64_is_odd_int:
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L105
+                goto .L126
             end
         // @loc builtin_num.hydro:792
             t0 = 0
             r0 := t0
-            goto .ret
-            .L105:
+            goto .L125
+            .L126:
         // @loc builtin_num.hydro:794
             a0 := r_s0
             invoke rt.f64_trunc
@@ -4038,13 +4047,13 @@ _f64_is_odd_int:
             invoke rt.f64_cmp_eq
             t0 := r0
             if t0 ~= 0 then
-                goto .L106
+                goto .L127
             end
         // @loc builtin_num.hydro:796
             t0 = 0
             r0 := t0
-            goto .ret
-            .L106:
+            goto .L125
+            .L127:
         // @loc builtin_num.hydro:798
             t0 := r_s0
             movi @t1, 9223372036854775807
@@ -4059,7 +4068,7 @@ _f64_is_odd_int:
         // @loc builtin_num.hydro:801
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L125
             end
         // @loc builtin_num.hydro:803
             a0 := r_s1
@@ -4071,13 +4080,16 @@ _f64_is_odd_int:
             t1 = 1
             t0 &= t1
             t1 = 0
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, ne
+            elseif_arch x86
+                cmp @t0, @t1
+                setne r10b
+                movzx @t0:32, r10b
             end
             r0 := t0
-        .ret:
+        .L125:
         end
         ret
     end
@@ -4105,31 +4117,31 @@ _math_expm1_bits:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L108
+                goto .L130
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L108
+                goto .L130
             end
             movi @t0, 9218868437227405312
             if r_s0 ~= t0 then
-                goto .L107
+                goto .L129
             end
-            .L108:
+            .L130:
         // @loc builtin_num.hydro:810
             t0 := r_s0
             r0 := t0
-            goto .ret
-            .L107:
+            goto .L128
+            .L129:
         // @loc builtin_num.hydro:812
             movi @t0, 18442240474082181120
             if r_s0 == t0 then
         // @loc builtin_num.hydro:813
             movi @t0, 13830554455654793216
             r0 := t0
-            goto .ret
+            goto .L128
             end
         // @loc builtin_num.hydro:815
             t0 := r_s0
@@ -4176,7 +4188,7 @@ _math_expm1_bits:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke rt.f64_add
-            goto .ret
+            goto .L128
             end
         // @loc builtin_num.hydro:825
             a0 := r_s0
@@ -4198,7 +4210,7 @@ _math_expm1_bits:
         // @loc builtin_num.hydro:828
             t0 := r_s0
             r0 := t0
-            goto .ret
+            goto .L128
             end
         // @loc builtin_num.hydro:830
             a0 := r_s1
@@ -4218,13 +4230,13 @@ _math_expm1_bits:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke rt.f64_div
-            goto .ret
+            goto .L128
             end
         // @loc builtin_num.hydro:833
             a0 := r_s1
             movi @a1, 4607182418800017408
             invoke rt.f64_sub
-        .ret:
+        .L128:
         end
         ret
     end
@@ -4249,24 +4261,24 @@ _math_log1p_bits:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L110
+                goto .L133
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L110
+                goto .L133
             end
             movi @t0, 9218868437227405312
             if r_s0 ~= t0 then
-                goto .L109
+                goto .L132
             end
-            .L110:
+            .L133:
         // @loc builtin_num.hydro:839
             t0 := r_s0
             r0 := t0
-            goto .ret
-            .L109:
+            goto .L131
+            .L132:
         // @loc builtin_num.hydro:841
             a0 := r_s0
             movi @a1, 13830554455654793216
@@ -4276,7 +4288,7 @@ _math_log1p_bits:
         // @loc builtin_num.hydro:842
             movi @t0, 9221120237041090560
             r0 := t0
-            goto .ret
+            goto .L131
             end
         // @loc builtin_num.hydro:844
             a0 := r_s0
@@ -4287,7 +4299,7 @@ _math_log1p_bits:
         // @loc builtin_num.hydro:845
             movi @t0, 18442240474082181120
             r0 := t0
-            goto .ret
+            goto .L131
             end
         // @loc builtin_num.hydro:847
             t0 := r_s0
@@ -4316,7 +4328,7 @@ _math_log1p_bits:
             a0 := r_s0
             a1 := r_s3
             invoke rt.f64_sub
-            goto .ret
+            goto .L131
             end
         // @loc builtin_num.hydro:852
             movi @a0, 4607182418800017408
@@ -4333,7 +4345,7 @@ _math_log1p_bits:
         // @loc builtin_num.hydro:854
             t0 := r_s0
             r0 := t0
-            goto .ret
+            goto .L131
             end
         // @loc builtin_num.hydro:856
             a0 := r_s1
@@ -4353,7 +4365,7 @@ _math_log1p_bits:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke rt.f64_mul
-        .ret:
+        .L131:
         end
         ret
     end
@@ -4379,26 +4391,26 @@ _math_round_bits:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L112
+                goto .L136
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L112
+                goto .L136
             end
             a0 := r_s0
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L111
+                goto .L135
             end
-            .L112:
+            .L136:
         // @loc builtin_num.hydro:863
             t0 := r_s0
             r0 := t0
-            goto .ret
-            .L111:
+            goto .L134
+            .L135:
         // @loc builtin_num.hydro:865
             t0 := r_s0
             movi @t1, 9223372036854775807
@@ -4413,17 +4425,20 @@ _math_round_bits:
         // @loc builtin_num.hydro:867
             t0 := r_s0
             r0 := t0
-            goto .ret
+            goto .L134
             end
         // @loc builtin_num.hydro:869
             t0 := r_s0
             movi @t1, 9223372036854775808
             t0 &= t1
             t1 = 0
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, ne
+            elseif_arch x86
+                cmp @t0, @t1
+                setne r10b
+                movzx @t0:32, r10b
             end
             r_s2 := t0
         // @loc builtin_num.hydro:870
@@ -4454,40 +4469,40 @@ _math_round_bits:
             invoke _f64_is_zero
             t0 := r0
             if t0 == 0 then
-                goto .L113
+                goto .L137
             end
             if r_s2 == 0 then
-                goto .L113
+                goto .L137
             end
         // @loc builtin_num.hydro:875
             movi @t0, 9223372036854775808
             r0 := t0
-            goto .ret
-            .L113:
+            goto .L134
+            .L137:
         // @loc builtin_num.hydro:877
             t0 := r_s3
             r0 := t0
-            goto .ret
+            goto .L134
             end
         // @loc builtin_num.hydro:879
             a0 := r_s1
             invoke _f64_is_zero
             t0 := r0
             if t0 == 0 then
-                goto .L114
+                goto .L138
             end
             if r_s2 == 0 then
-                goto .L114
+                goto .L138
             end
         // @loc builtin_num.hydro:880
             movi @t0, 9223372036854775808
             r0 := t0
-            goto .ret
-            .L114:
+            goto .L134
+            .L138:
         // @loc builtin_num.hydro:882
             t0 := r_s1
             r0 := t0
-        .ret:
+        .L134:
         end
         ret
     end
@@ -4526,7 +4541,7 @@ math_pow_bits:
         // @loc builtin_num.hydro:888
             movi @t0, 9221120237041090560
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:890
             a0 := r_s2
@@ -4536,7 +4551,7 @@ math_pow_bits:
         // @loc builtin_num.hydro:891
             movi @t0, 4607182418800017408
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:893
             a0 := r_s4
@@ -4546,7 +4561,7 @@ math_pow_bits:
         // @loc builtin_num.hydro:894
             movi @t0, 9221120237041090560
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:896
             t0 := r_s4
@@ -4558,10 +4573,13 @@ math_pow_bits:
             movi @t1, 9223372036854775808
             t0 &= t1
             t1 = 0
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, ne
+            elseif_arch x86
+                cmp @t0, @t1
+                setne r10b
+                movzx @t0:32, r10b
             end
             mem64[stack + frame.l3] = t0
         // @loc builtin_num.hydro:898
@@ -4569,22 +4587,25 @@ math_pow_bits:
             movi @t1, 9223372036854775808
             t0 &= t1
             t1 = 0
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, ne
+            elseif_arch x86
+                cmp @t0, @t1
+                setne r10b
+                movzx @t0:32, r10b
             end
             mem64[stack + frame.l4] = t0
         // @loc builtin_num.hydro:900
             movi @t0, 9218868437227405312
             if r_s2 == t0 then
-                goto .L116
+                goto .L141
             end
             movi @t0, 18442240474082181120
             if r_s2 ~= t0 then
-                goto .L115
+                goto .L140
             end
-            .L116:
+            .L141:
         // @loc builtin_num.hydro:901
             a0 = mem64[stack + frame.l2]
             movi @a1, 4607182418800017408
@@ -4594,7 +4615,7 @@ math_pow_bits:
         // @loc builtin_num.hydro:902
             movi @t0, 9221120237041090560
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:904
             a0 = mem64[stack + frame.l2]
@@ -4610,26 +4631,26 @@ math_pow_bits:
             if t0 ~= 0 then
             movi @t0, 9218868437227405312
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:907
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L139
             else
         // @loc builtin_num.hydro:909
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:910
             movi @t0, 9218868437227405312
             r0 := t0
-            goto .ret
+            goto .L139
             end
-            .L115:
+            .L140:
         // @loc builtin_num.hydro:914
             movi @t0, 9218868437227405312
             if r_s4 == t0 then
@@ -4638,12 +4659,12 @@ math_pow_bits:
             if t0 ~= 0 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:916
             movi @t0, 9218868437227405312
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:918
             movi @t0, 18442240474082181120
@@ -4661,24 +4682,24 @@ math_pow_bits:
             if t0 ~= 0 then
             movi @t0, 9223372036854775808
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:922
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L139
             else
         // @loc builtin_num.hydro:924
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
             movi @t0, 18442240474082181120
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:925
             movi @t0, 9218868437227405312
             r0 := t0
-            goto .ret
+            goto .L139
             end
             end
         // @loc builtin_num.hydro:929
@@ -4694,21 +4715,21 @@ math_pow_bits:
         // @loc builtin_num.hydro:931
             t0 = mem64[stack + frame.l3]
             if t0 ~= 0 then
-                goto .L117
+                goto .L142
             end
         // @loc builtin_num.hydro:932
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
             movi @t0, 9218868437227405312
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:933
             t0 = 0
             r0 := t0
-            goto .ret
-            goto .L118
-            .L117:
+            goto .L139
+            goto .L143
+            .L142:
         // @loc builtin_num.hydro:935
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
@@ -4717,26 +4738,26 @@ math_pow_bits:
             if t0 ~= 0 then
             movi @t0, 18442240474082181120
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:937
             movi @t0, 9218868437227405312
             r0 := t0
-            goto .ret
+            goto .L139
             else
         // @loc builtin_num.hydro:939
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
             movi @t0, 9223372036854775808
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:940
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L139
             end
-            .L118:
+            .L143:
             end
         // @loc builtin_num.hydro:945
             t0 = mem64[stack + frame.l3]
@@ -4752,13 +4773,13 @@ math_pow_bits:
             invoke rt.f64_cmp_eq
             t0 := r0
             if t0 ~= 0 then
-                goto .L119
+                goto .L144
             end
         // @loc builtin_num.hydro:948
             movi @t0, 9221120237041090560
             r0 := t0
-            goto .ret
-            .L119:
+            goto .L139
+            .L144:
         // @loc builtin_num.hydro:950
             a0 = mem64[stack + frame.l2]
             a1 := r_s2
@@ -4773,12 +4794,12 @@ math_pow_bits:
         // @loc builtin_num.hydro:952
             a0 = mem64[stack + frame.l9]
             invoke _f64_neg
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:954
             t0 = mem64[stack + frame.l9]
             r0 := t0
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:958
             t0 := r_s2
@@ -4796,14 +4817,14 @@ math_pow_bits:
             invoke rt.f64_cmp_eq
             t0 := r0
             if t0 == 0 then
-                goto .L120
+                goto .L145
             end
             a0 = mem64[stack + frame.l10]
             movi @a1, 4652209618980700160
             invoke rt.f64_cmp_le
             t0 := r0
             if t0 == 0 then
-                goto .L120
+                goto .L145
             end
         // @loc builtin_num.hydro:961
             a0 = mem64[stack + frame.l10]
@@ -4815,9 +4836,9 @@ math_pow_bits:
         // @loc builtin_num.hydro:963
             r_s1 := r_s4
         // @loc builtin_num.hydro:964
-            .L121:
+            .L146:
             if r_s0 <=u 0 then
-                goto .L122
+                goto .L147
             end
         // @loc builtin_num.hydro:965
             t0 := r_s0
@@ -4842,8 +4863,8 @@ math_pow_bits:
             t0 := r0
             r_s1 := t0
             end
-            goto .L121
-            .L122:
+            goto .L146
+            .L147:
         // @loc builtin_num.hydro:973
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
@@ -4851,18 +4872,18 @@ math_pow_bits:
             movi @a0, 4607182418800017408
             a1 := r_s3
             invoke rt.f64_div
-            goto .ret
+            goto .L139
             end
         // @loc builtin_num.hydro:976
             t0 := r_s3
             r0 := t0
-            goto .ret
-            .L120:
+            goto .L139
+            .L145:
         // @loc builtin_num.hydro:979
             a0 := r_s4
             a1 := r_s2
             invoke rt.f64_pow
-        .ret:
+        .L139:
         end
         ret
     end
@@ -4887,29 +4908,32 @@ _math_atan2_bits:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L124
+                goto .L150
             end
             a0 := r_s0
             invoke _f64_is_nan
             t0 := r0
             if t0 == 0 then
-                goto .L123
+                goto .L149
             end
-            .L124:
+            .L150:
         // @loc builtin_num.hydro:985
             movi @t0, 9221120237041090560
             r0 := t0
-            goto .ret
-            .L123:
+            goto .L148
+            .L149:
         // @loc builtin_num.hydro:987
             t0 := r_s1
             movi @t1, 9223372036854775808
             t0 &= t1
             t1 = 0
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, ne
+            elseif_arch x86
+                cmp @t0, @t1
+                setne r10b
+                movzx @t0:32, r10b
             end
             r_s2 := t0
         // @loc builtin_num.hydro:988
@@ -4917,10 +4941,13 @@ _math_atan2_bits:
             movi @t1, 9223372036854775808
             t0 &= t1
             t1 = 0
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, ne
+            elseif_arch x86
+                cmp @t0, @t1
+                setne r10b
+                movzx @t0:32, r10b
             end
             r_s3 := t0
         // @loc builtin_num.hydro:989
@@ -4934,28 +4961,28 @@ _math_atan2_bits:
             if r_s2 ~= 0 then
             movi @a0, 4614256656552045848
             invoke _f64_neg
-            goto .ret
+            goto .L148
             end
         // @loc builtin_num.hydro:992
             movi @t0, 4614256656552045848
             r0 := t0
-            goto .ret
+            goto .L148
             end
         // @loc builtin_num.hydro:994
             t0 := r_s1
             r0 := t0
-            goto .ret
+            goto .L148
             end
         // @loc builtin_num.hydro:996
             movi @t0, 9218868437227405312
             if r_s1 == t0 then
-                goto .L126
+                goto .L152
             end
             movi @t0, 18442240474082181120
             if r_s1 ~= t0 then
-                goto .L125
+                goto .L151
             end
-            .L126:
+            .L152:
         // @loc builtin_num.hydro:997
             movi @t0, 9218868437227405312
             if r_s0 == t0 then
@@ -4963,12 +4990,12 @@ _math_atan2_bits:
             if r_s2 ~= 0 then
             movi @a0, 4605249457297304856
             invoke _f64_neg
-            goto .ret
+            goto .L148
             end
         // @loc builtin_num.hydro:999
             movi @t0, 4605249457297304856
             r0 := t0
-            goto .ret
+            goto .L148
             else
         // @loc builtin_num.hydro:1000
             movi @t0, 18442240474082181120
@@ -4977,26 +5004,26 @@ _math_atan2_bits:
             if r_s2 ~= 0 then
             movi @a0, 4612488097114038738
             invoke _f64_neg
-            goto .ret
+            goto .L148
             end
         // @loc builtin_num.hydro:1002
             movi @t0, 4612488097114038738
             r0 := t0
-            goto .ret
+            goto .L148
             else
         // @loc builtin_num.hydro:1004
             if r_s2 ~= 0 then
             movi @a0, 4609753056924675352
             invoke _f64_neg
-            goto .ret
+            goto .L148
             end
         // @loc builtin_num.hydro:1005
             movi @t0, 4609753056924675352
             r0 := t0
-            goto .ret
+            goto .L148
             end
             end
-            .L125:
+            .L151:
         // @loc builtin_num.hydro:1008
             movi @t0, 9218868437227405312
             if r_s0 == t0 then
@@ -5004,12 +5031,12 @@ _math_atan2_bits:
             if r_s2 ~= 0 then
             movi @t0, 9223372036854775808
             r0 := t0
-            goto .ret
+            goto .L148
             end
         // @loc builtin_num.hydro:1010
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L148
             end
         // @loc builtin_num.hydro:1012
             movi @t0, 18442240474082181120
@@ -5018,12 +5045,12 @@ _math_atan2_bits:
             if r_s2 ~= 0 then
             movi @a0, 4614256656552045848
             invoke _f64_neg
-            goto .ret
+            goto .L148
             end
         // @loc builtin_num.hydro:1014
             movi @t0, 4614256656552045848
             r0 := t0
-            goto .ret
+            goto .L148
             end
         // @loc builtin_num.hydro:1016
             a0 := r_s0
@@ -5034,18 +5061,18 @@ _math_atan2_bits:
             if r_s2 ~= 0 then
             movi @a0, 4609753056924675352
             invoke _f64_neg
-            goto .ret
+            goto .L148
             end
         // @loc builtin_num.hydro:1018
             movi @t0, 4609753056924675352
             r0 := t0
-            goto .ret
+            goto .L148
             end
         // @loc builtin_num.hydro:1020
             a0 := r_s1
             a1 := r_s0
             invoke rt.f64_atan2
-        .ret:
+        .L148:
         end
         ret
     end
@@ -5073,26 +5100,26 @@ _math_f16round_bits:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L128
+                goto .L155
             end
             a0 := r_s1
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L128
+                goto .L155
             end
             a0 := r_s1
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L127
+                goto .L154
             end
-            .L128:
+            .L155:
         // @loc builtin_num.hydro:1026
             t0 := r_s1
             r0 := t0
-            goto .ret
-            .L127:
+            goto .L153
+            .L154:
         // @loc builtin_num.hydro:1028
             a0 := r_s1
             invoke rt.f64_to_f32_bits
@@ -5106,11 +5133,11 @@ _math_f16round_bits:
             r_s2 := t0
         // @loc builtin_num.hydro:1031
             if r_s2 <=u 0 then
-                goto .L129
+                goto .L156
             end
             movi @t0, 2139095040
             if r_s2 >=u t0 then
-                goto .L129
+                goto .L156
             end
         // @loc builtin_num.hydro:1032
             a0 := r_s0
@@ -5152,7 +5179,7 @@ _math_f16round_bits:
             end
             end
             end
-            .L129:
+            .L156:
         // @loc builtin_num.hydro:1045
             a0 := r_s0
             invoke mf16.f32_to_f16_bits
@@ -5168,7 +5195,7 @@ _math_f16round_bits:
         // @loc builtin_num.hydro:1047
             a0 = mem64[stack + frame.l7]
             invoke rt.f64_from_f32_bits
-        .ret:
+        .L153:
         end
         ret
     end
@@ -5190,7 +5217,7 @@ _num_iter_close_abrupt:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l5: u64, l6: u64, l8: u64, e0: u64), outargs 48, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l5: u64, l6: u64, l8: u64), outargs 48, align 16
             r_s0 := a0
             r_s1 := a1
         // @loc builtin_num.hydro:1052
@@ -5250,15 +5277,15 @@ _num_iter_close_abrupt:
         // @loc builtin_num.hydro:1063
             movi @t0, 18444773748872577030
             if r_s2 == t0 then
-                goto .L130
+                goto .L158
             end
             movi @t0, 18444773748872577024
             if r_s2 == t0 then
-                goto .L130
+                goto .L158
             end
             movi @t0, 18444773748872577025
             if r_s2 == t0 then
-                goto .L130
+                goto .L158
             end
         // @loc builtin_num.hydro:1064
             a0 := r_s2
@@ -5283,7 +5310,7 @@ _num_iter_close_abrupt:
             t0 := r0
             mem64[stack + frame.l8] = t0
             end
-            .L130:
+            .L158:
         // @loc builtin_num.hydro:1068
             a0 := r_s0
             a1 = mem64[stack + frame.l4]
@@ -5295,7 +5322,7 @@ _num_iter_close_abrupt:
         // @loc builtin_num.hydro:1071
             t0 := r_s4
             mem32[r_s0 + 224] = t0
-        .ret:
+        .L157:
         end
         ret
     end
@@ -5391,21 +5418,21 @@ _math_sum_precise:
             t0 = mem64[stack + frame.l1]
             movi @t1, 18444773748872577024
             if t0 == t1 then
-                goto .L132
+                goto .L161
             end
             t0 = mem64[stack + frame.l1]
             movi @t1, 18444773748872577025
             if t0 ~= t1 then
-                goto .L131
+                goto .L160
             end
-            .L132:
+            .L161:
         // @loc builtin_num.hydro:1077
             a0 := r_s3
             addr.near @t0, _hstr_4360
             a1 := t0
             invoke obj.throw_type_error
-            goto .ret
-            .L131:
+            goto .L159
+            .L160:
         // @loc builtin_num.hydro:1079
             a0 := r_s3
             invoke core.gc_root_mark
@@ -5446,14 +5473,14 @@ _math_sum_precise:
         // @loc builtin_num.hydro:1086
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L159
             end
         // @loc builtin_num.hydro:1088
             a0 = mem64[stack + frame.l4]
             invoke obj.val_is_callable
             t0 := r0
             if t0 ~= 0 then
-                goto .L133
+                goto .L162
             end
         // @loc builtin_num.hydro:1089
             a0 := r_s3
@@ -5464,8 +5491,8 @@ _math_sum_precise:
             addr.near @t0, _hstr_4423
             a1 := t0
             invoke obj.throw_type_error
-            goto .ret
-            .L133:
+            goto .L159
+            .L162:
         // @loc builtin_num.hydro:1092
             a0 := r_s3
             a1 = mem64[stack + frame.l4]
@@ -5494,14 +5521,14 @@ _math_sum_precise:
         // @loc builtin_num.hydro:1095
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L159
             end
         // @loc builtin_num.hydro:1097
             a0 = mem64[stack + frame.l5]
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-                goto .L134
+                goto .L163
             end
         // @loc builtin_num.hydro:1098
             a0 := r_s3
@@ -5512,8 +5539,8 @@ _math_sum_precise:
             addr.near @t0, _hstr_4469
             a1 := t0
             invoke obj.throw_type_error
-            goto .ret
-            .L134:
+            goto .L159
+            .L163:
         // @loc builtin_num.hydro:1101
             a0 = mem64[stack + frame.l5]
             invoke core.val_as_obj
@@ -5572,14 +5599,14 @@ _math_sum_precise:
         // @loc builtin_num.hydro:1109
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L159
             end
         // @loc builtin_num.hydro:1111
             a0 = mem64[stack + frame.l10]
             invoke obj.val_is_callable
             t0 := r0
             if t0 ~= 0 then
-                goto .L135
+                goto .L164
             end
         // @loc builtin_num.hydro:1112
             a0 := r_s3
@@ -5590,8 +5617,8 @@ _math_sum_precise:
             addr.near @t0, _hstr_4549
             a1 := t0
             invoke obj.throw_type_error
-            goto .ret
-            .L135:
+            goto .L159
+            .L164:
         // @loc builtin_num.hydro:1115
             a0 := r_s3
             a1 = mem64[stack + frame.l10]
@@ -5602,11 +5629,11 @@ _math_sum_precise:
             mem64[stack + frame.l12] = t0
             t0 = 68
             mem64[stack + frame.e0] = t0
-            .L136:
+            .L165:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l12]
             if t0 >=u t1 then
-                goto .L138
+                goto .L167
             end
         // @loc builtin_num.hydro:1120
             addr_stack @t0, frame.l11
@@ -5619,12 +5646,12 @@ _math_sum_precise:
             t0 = 0
             t1 = mem64[stack + frame.e1]
             mem32[t1] = t0
-            .L137:
+            .L166:
             t0 = mem64[stack + frame.l12]
             t0 += 1
             mem64[stack + frame.l12] = t0
-            goto .L136
-            .L138:
+            goto .L165
+            .L167:
         // @loc builtin_num.hydro:1123
             t0 = 0
             mem64[stack + frame.l13] = t0
@@ -5641,7 +5668,7 @@ _math_sum_precise:
             t0 = 0
             mem64[stack + frame.l17] = t0
         // @loc builtin_num.hydro:1129
-            .L139:
+            .L168:
         // @loc builtin_num.hydro:1130
             a0 := r_s3
             invoke core.gc_root_mark
@@ -5676,14 +5703,14 @@ _math_sum_precise:
         // @loc builtin_num.hydro:1134
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L159
             end
         // @loc builtin_num.hydro:1136
             a0 = mem64[stack + frame.l19]
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-                goto .L141
+                goto .L170
             end
         // @loc builtin_num.hydro:1137
             a0 := r_s3
@@ -5694,8 +5721,8 @@ _math_sum_precise:
             addr.near @t0, _hstr_4631
             a1 := t0
             invoke obj.throw_type_error
-            goto .ret
-            .L141:
+            goto .L159
+            .L170:
         // @loc builtin_num.hydro:1140
             a0 := r_s3
             a1 = mem64[stack + frame.l19]
@@ -5724,7 +5751,7 @@ _math_sum_precise:
         // @loc builtin_num.hydro:1145
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L159
             end
         // @loc builtin_num.hydro:1147
             a0 = mem64[stack + frame.l21]
@@ -5736,7 +5763,7 @@ _math_sum_precise:
             a1 = mem64[stack + frame.l18]
             invoke core.gc_root_restore
         // @loc builtin_num.hydro:1149
-            goto .L140
+            goto .L169
             end
         // @loc builtin_num.hydro:1151
             a0 := r_s3
@@ -5761,14 +5788,14 @@ _math_sum_precise:
         // @loc builtin_num.hydro:1155
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L159
             end
         // @loc builtin_num.hydro:1157
             a0 = mem64[stack + frame.l22]
             invoke core.val_is_number
             t0 := r0
             if t0 ~= 0 then
-                goto .L142
+                goto .L171
             end
         // @loc builtin_num.hydro:1158
             a0 := r_s3
@@ -5788,8 +5815,8 @@ _math_sum_precise:
         // @loc builtin_num.hydro:1161
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L142:
+            goto .L159
+            .L171:
         // @loc builtin_num.hydro:1163
             a0 = mem64[stack + frame.l22]
             invoke core.val_as_f64_bits
@@ -5835,15 +5862,15 @@ _math_sum_precise:
         // @loc builtin_num.hydro:1174
             t0 = mem64[stack + frame.l13]
             if t0 ~= 0 then
-                goto .L143
+                goto .L172
             end
             t0 = mem64[stack + frame.l14]
             if t0 ~= 0 then
-                goto .L143
+                goto .L172
             end
             t0 = mem64[stack + frame.l15]
             if t0 ~= 0 then
-                goto .L143
+                goto .L172
             end
         // @loc builtin_num.hydro:1175
             t0 = 1
@@ -5852,10 +5879,13 @@ _math_sum_precise:
             t0 = mem64[stack + frame.l24]
             t0 >>= 63
             t1 = 0
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, ne
+            elseif_arch x86
+                cmp @t0, @t1
+                setne r10b
+                movzx @t0:32, r10b
             end
             mem64[stack + frame.l25] = t0
         // @loc builtin_num.hydro:1177
@@ -5941,7 +5971,7 @@ _math_sum_precise:
         // @loc builtin_num.hydro:1194
             t0 = mem64[stack + frame.l25]
             if t0 ~= 0 then
-                goto .L144
+                goto .L173
             end
         // @loc builtin_num.hydro:1195
             addr_stack @t1, frame.l11
@@ -6023,13 +6053,13 @@ _math_sum_precise:
             t0 += 3
             r_s2 := t0
         // @loc builtin_num.hydro:1205
-            .L145:
+            .L174:
             t0 = mem64[stack + frame.l37]
             if t0 == 0 then
-                goto .L146
+                goto .L175
             end
             if r_s2 >=u 68 then
-                goto .L146
+                goto .L175
             end
         // @loc builtin_num.hydro:1206
             addr_stack @t1, frame.l11
@@ -6050,10 +6080,10 @@ _math_sum_precise:
             mem64[stack + frame.l37] = t0
         // @loc builtin_num.hydro:1209
             r_s2 += 1
-            goto .L145
-            .L146:
-            goto .L147
-            .L144:
+            goto .L174
+            .L175:
+            goto .L176
+            .L173:
         // @loc builtin_num.hydro:1212
             r_s0 = 0
         // @loc builtin_num.hydro:1213
@@ -6193,12 +6223,12 @@ _math_sum_precise:
             t0 += 3
             r_s1 := t0
         // @loc builtin_num.hydro:1239
-            .L148:
+            .L177:
             if r_s0 == 0 then
-                goto .L149
+                goto .L178
             end
             if r_s1 >=u 68 then
-                goto .L149
+                goto .L178
             end
         // @loc builtin_num.hydro:1240
             addr_stack @t1, frame.l11
@@ -6229,39 +6259,39 @@ _math_sum_precise:
             end
         // @loc builtin_num.hydro:1248
             r_s1 += 1
-            goto .L148
-            .L149:
-            .L147:
-            .L143:
+            goto .L177
+            .L178:
+            .L176:
+            .L172:
             end
             end
             end
             end
             end
-            goto .L139
-            .L140:
+            goto .L168
+            .L169:
         // @loc builtin_num.hydro:1254
             movi @t0, 9223372036854775808
             mem64[stack + frame.l50] = t0
         // @loc builtin_num.hydro:1255
             t0 = mem64[stack + frame.l13]
             if t0 ~= 0 then
-                goto .L151
+                goto .L180
             end
             t0 = mem64[stack + frame.l14]
             if t0 == 0 then
-                goto .L150
+                goto .L179
             end
             t0 = mem64[stack + frame.l15]
             if t0 == 0 then
-                goto .L150
+                goto .L179
             end
-            .L151:
+            .L180:
         // @loc builtin_num.hydro:1256
             movi @t0, 9221120237041090560
             mem64[stack + frame.l50] = t0
-            goto .L152
-            .L150:
+            goto .L181
+            .L179:
         // @loc builtin_num.hydro:1257
             t0 = mem64[stack + frame.l14]
             if t0 ~= 0 then
@@ -6279,7 +6309,7 @@ _math_sum_precise:
         // @loc builtin_num.hydro:1261
             t0 = mem64[stack + frame.l17]
             if t0 ~= 0 then
-                goto .L153
+                goto .L182
             end
         // @loc builtin_num.hydro:1262
             t0 = mem64[stack + frame.l16]
@@ -6292,18 +6322,21 @@ _math_sum_precise:
             movi @t0, 9223372036854775808
             mem64[stack + frame.l50] = t0
             end
-            goto .L154
-            .L153:
+            goto .L183
+            .L182:
         // @loc builtin_num.hydro:1268
             addr_stack @t0, frame.l11
             t0 = mem32[t0 + 268]
             movi @t1, 2147483648
             t0 &= t1
             t1 = 0
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, ne
+            elseif_arch x86
+                cmp @t0, @t1
+                setne r10b
+                movzx @t0:32, r10b
             end
             mem64[stack + frame.l51] = t0
         // @loc builtin_num.hydro:1269
@@ -6317,11 +6350,11 @@ _math_sum_precise:
             mem64[stack + frame.l53] = t0
             t0 = 68
             mem64[stack + frame.e0] = t0
-            .L155:
+            .L184:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l53]
             if t0 >=u t1 then
-                goto .L157
+                goto .L186
             end
         // @loc builtin_num.hydro:1272
             t0 = mem64[stack + frame.l53]
@@ -6350,34 +6383,34 @@ _math_sum_precise:
             t0 = mem64[stack + frame.l54]
             t0 >>= 32
             mem64[stack + frame.l52] = t0
-            .L156:
+            .L185:
             t0 = mem64[stack + frame.l53]
             t0 += 1
             mem64[stack + frame.l53] = t0
-            goto .L155
-            .L157:
+            goto .L184
+            .L186:
             end
         // @loc builtin_num.hydro:1277
             t0 = 67
             mem64[stack + frame.l55] = t0
         // @loc builtin_num.hydro:1278
-            .L158:
+            .L187:
             t0 = mem64[stack + frame.l55]
             if t0 <s 0 then
-                goto .L159
+                goto .L188
             end
             t0 = mem64[stack + frame.l55]
             addr_stack @t1, frame.l11
             t0 = mem32[t1 + t0 * 4]
             if t0 ~= 0 then
-                goto .L159
+                goto .L188
             end
         // @loc builtin_num.hydro:1279
             t0 = mem64[stack + frame.l55]
             t0 -= 1
             mem64[stack + frame.l55] = t0
-            goto .L158
-            .L159:
+            goto .L187
+            .L188:
         // @loc builtin_num.hydro:1281
             t0 = mem64[stack + frame.l55]
             if t0 <s 0 then
@@ -6394,10 +6427,10 @@ _math_sum_precise:
             t0 = 31
             mem64[stack + frame.l57] = t0
         // @loc builtin_num.hydro:1287
-            .L160:
+            .L189:
             t0 = mem64[stack + frame.l57]
             if t0 <=u 0 then
-                goto .L161
+                goto .L190
             end
             t0 = mem64[stack + frame.l56]
             mem64[stack + frame.e0] = t0
@@ -6415,14 +6448,14 @@ _math_sum_precise:
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
-                goto .L161
+                goto .L190
             end
         // @loc builtin_num.hydro:1288
             t0 = mem64[stack + frame.l57]
             t0 -= 1
             mem64[stack + frame.l57] = t0
-            goto .L160
-            .L161:
+            goto .L189
+            .L190:
         // @loc builtin_num.hydro:1290
             t0 = mem64[stack + frame.l55]
             t0 <<= 5
@@ -6626,18 +6659,18 @@ _math_sum_precise:
         // @loc builtin_num.hydro:1330
             t0 = mem64[stack + frame.l72]
             if t0 ~= 0 then
-                goto .L162
+                goto .L191
             end
         // @loc builtin_num.hydro:1331
             t0 = 0
             mem64[stack + frame.l74] = t0
             t0 = mem64[stack + frame.l69]
             mem64[stack + frame.e0] = t0
-            .L163:
+            .L192:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l74]
             if t0 >=u t1 then
-                goto .L165
+                goto .L194
             end
         // @loc builtin_num.hydro:1332
             t0 = mem64[stack + frame.l74]
@@ -6648,27 +6681,27 @@ _math_sum_precise:
             t0 = 1
             mem64[stack + frame.l72] = t0
         // @loc builtin_num.hydro:1334
-            goto .L165
+            goto .L194
             end
-            .L164:
+            .L193:
             t0 = mem64[stack + frame.l74]
             t0 += 1
             mem64[stack + frame.l74] = t0
-            goto .L163
-            .L165:
-            .L162:
+            goto .L192
+            .L194:
+            .L191:
         // @loc builtin_num.hydro:1338
             t0 = mem64[stack + frame.l72]
             if t0 ~= 0 then
-                goto .L167
+                goto .L196
             end
             t0 = mem64[stack + frame.l67]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
-                goto .L166
+                goto .L195
             end
-            .L167:
+            .L196:
         // @loc builtin_num.hydro:1339
             t0 = mem64[stack + frame.l67]
             t0 += 1
@@ -6685,7 +6718,7 @@ _math_sum_precise:
             t0 += 1
             mem64[stack + frame.l61] = t0
             end
-            .L166:
+            .L195:
             end
             end
         // @loc builtin_num.hydro:1347
@@ -6721,10 +6754,10 @@ _math_sum_precise:
             end
             end
             end
-            .L154:
+            .L183:
             end
             end
-            .L152:
+            .L181:
         // @loc builtin_num.hydro:1357
             a0 := r_s3
             a1 = mem64[stack + frame.l2]
@@ -6732,7 +6765,7 @@ _math_sum_precise:
         // @loc builtin_num.hydro:1358
             a0 = mem64[stack + frame.l50]
             invoke core.val_from_number_bits
-        .ret:
+        .L159:
         end
         ret
     end
@@ -8400,7 +8433,7 @@ init_builtin_num:
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             invoke core.gc_root_restore
-        .ret:
+        .L197:
         end
         ret
     end
@@ -8603,7 +8636,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1502
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1504
             a0 = mem64[stack + frame.l8]
@@ -8639,12 +8672,12 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1512
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-                goto .L168
+                goto .L199
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L168:
+            goto .L198
+            .L199:
         // @loc builtin_num.hydro:1513
             a0 := r_s2
             invoke core.gc_root_mark
@@ -8673,7 +8706,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1518
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1520
             t0 = mem64[stack + frame.l12]
@@ -8685,12 +8718,12 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1521
             a0 = mem64[stack + frame.l12]
             invoke core.val_from_obj
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1523
             t0 = mem64[stack + frame.l7]
             r0 := t0
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1525
             if r_s3 == 101 then
@@ -8706,15 +8739,15 @@ dispatch_builtin_num:
             invoke core.val_is_f64
             t0 := r0
             if t0 == 0 then
-                goto .L169
+                goto .L200
             end
             a0 = mem64[stack + frame.l13]
             invoke _f64_is_nan
             t0 := r0
-            .L169:
+            .L200:
             a0 := t0
             invoke core.val_from_bool
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1529
             if r_s3 == 102 then
@@ -8733,7 +8766,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1532
             movi @t0, 18444773748872577027
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1534
             a0 = mem64[stack + frame.l14]
@@ -8746,12 +8779,12 @@ dispatch_builtin_num:
             t0 := r0
             a0 := t0
             invoke core.val_from_bool
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1537
             movi @t0, 18444773748872577026
             r0 := t0
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1539
             if r_s3 == 103 then
@@ -8770,27 +8803,27 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1542
             movi @t0, 18444773748872577027
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1544
             a0 = mem64[stack + frame.l15]
             invoke core.val_is_f64
             t0 := r0
             if t0 == 0 then
-                goto .L171
+                goto .L202
             end
             a0 = mem64[stack + frame.l15]
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L170
+                goto .L201
             end
-            .L171:
+            .L202:
         // @loc builtin_num.hydro:1545
             movi @t0, 18444773748872577026
             r0 := t0
-            goto .ret
-            .L170:
+            goto .L198
+            .L201:
         // @loc builtin_num.hydro:1547
             a0 = mem64[stack + frame.l15]
             invoke rt.f64_trunc
@@ -8803,7 +8836,7 @@ dispatch_builtin_num:
             t0 := r0
             a0 := t0
             invoke core.val_from_bool
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1549
             if r_s3 == 104 then
@@ -8822,27 +8855,27 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1552
             movi @t0, 18444773748872577027
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1554
             a0 = mem64[stack + frame.l16]
             invoke core.val_is_f64
             t0 := r0
             if t0 == 0 then
-                goto .L173
+                goto .L204
             end
             a0 = mem64[stack + frame.l16]
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L172
+                goto .L203
             end
-            .L173:
+            .L204:
         // @loc builtin_num.hydro:1555
             movi @t0, 18444773748872577026
             r0 := t0
-            goto .ret
-            .L172:
+            goto .L198
+            .L203:
         // @loc builtin_num.hydro:1557
             a0 = mem64[stack + frame.l16]
             invoke rt.f64_trunc
@@ -8854,13 +8887,13 @@ dispatch_builtin_num:
             invoke rt.f64_cmp_eq
             t0 := r0
             if t0 ~= 0 then
-                goto .L174
+                goto .L205
             end
         // @loc builtin_num.hydro:1558
             movi @t0, 18444773748872577026
             r0 := t0
-            goto .ret
-            .L174:
+            goto .L198
+            .L205:
         // @loc builtin_num.hydro:1560
             t0 = mem64[stack + frame.l16]
             movi @t1, 9223372036854775807
@@ -8871,7 +8904,7 @@ dispatch_builtin_num:
             t0 := r0
             a0 := t0
             invoke core.val_from_bool
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1562
             if r_s3 == 105 then
@@ -8894,7 +8927,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1565
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1567
             a0 := r_s2
@@ -8912,12 +8945,12 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1570
             t0 = mem64[stack + frame.l4]
             if t0 <=u 1 then
-                goto .L175
+                goto .L206
             end
             t0 = mem64[r_s4 + 8]
             movi @t1, 18444773748872577024
             if t0 == t1 then
-                goto .L175
+                goto .L206
             end
         // @loc builtin_num.hydro:1571
             a0 := r_s2
@@ -8931,7 +8964,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1572
             t0 = mem64[stack + frame.l21]
             if t0 ~= 0 then
-                goto .L176
+                goto .L207
             end
         // @loc builtin_num.hydro:1573
             a0 := r_s2
@@ -8940,12 +8973,12 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1574
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L176:
+            goto .L198
+            .L207:
         // @loc builtin_num.hydro:1576
             t0 = mem64[stack + frame.l20]
             mem64[stack + frame.l19] = t0
-            .L175:
+            .L206:
         // @loc builtin_num.hydro:1578
             a0 = mem64[stack + frame.l17]
             a1 = mem64[stack + frame.l19]
@@ -8959,7 +8992,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1580
             a0 = mem64[stack + frame.l22]
             invoke core.val_from_number_bits
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1582
             if r_s3 == 106 then
@@ -8982,7 +9015,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1585
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1587
             a0 = mem64[stack + frame.l23]
@@ -8990,7 +9023,7 @@ dispatch_builtin_num:
             t0 := r0
             a0 := t0
             invoke core.val_from_number_bits
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1592
             if r_s3 == 111 then
@@ -9003,26 +9036,26 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1594
             t0 = mem64[stack + frame.l25]
             if t0 ~= 0 then
-                goto .L177
+                goto .L208
             end
         // @loc builtin_num.hydro:1595
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L177:
+            goto .L198
+            .L208:
         // @loc builtin_num.hydro:1597
             a0 = mem64[stack + frame.l24]
             invoke core.val_from_number_bits
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1599
             if r_s3 == 110 then
-                goto .L179
+                goto .L210
             end
             if r_s3 ~= 115 then
-                goto .L178
+                goto .L209
             end
-            .L179:
+            .L210:
         // @loc builtin_num.hydro:1600
             a0 := r_s2
             a1 = mem64[stack + frame.l2]
@@ -9032,28 +9065,28 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1601
             t0 = mem64[stack + frame.l27]
             if t0 ~= 0 then
-                goto .L180
+                goto .L211
             end
         // @loc builtin_num.hydro:1602
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L180:
+            goto .L198
+            .L211:
         // @loc builtin_num.hydro:1604
             t0 = 10
             mem64[stack + frame.l28] = t0
         // @loc builtin_num.hydro:1605
             if r_s3 ~= 110 then
-                goto .L181
+                goto .L212
             end
             t0 = mem64[stack + frame.l4]
             if t0 <=u 0 then
-                goto .L181
+                goto .L212
             end
             t0 = mem64[r_s4]
             movi @t1, 18444773748872577024
             if t0 == t1 then
-                goto .L181
+                goto .L212
             end
         // @loc builtin_num.hydro:1606
             a0 := r_s2
@@ -9065,35 +9098,35 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1607
             t0 = mem64[stack + frame.l30]
             if t0 ~= 0 then
-                goto .L182
+                goto .L213
             end
         // @loc builtin_num.hydro:1608
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L182:
+            goto .L198
+            .L213:
         // @loc builtin_num.hydro:1610
             t0 = mem64[stack + frame.l29]
             if t0 <s 2 then
-                goto .L184
+                goto .L215
             end
             t0 = mem64[stack + frame.l29]
             if t0 <=s 36 then
-                goto .L183
+                goto .L214
             end
-            .L184:
+            .L215:
         // @loc builtin_num.hydro:1611
             a0 := r_s2
             addr.near @t0, _hstr_7034
             a1 := t0
             invoke obj.throw_range_error
-            goto .ret
-            .L183:
+            goto .L198
+            .L214:
         // @loc builtin_num.hydro:1613
             t0 = mem64[stack + frame.l29]
             t0:32 := t0:32
             mem64[stack + frame.l28] = t0
-            .L181:
+            .L212:
         // @loc builtin_num.hydro:1615
             a0 := r_s2
             a1 = mem64[stack + frame.l26]
@@ -9107,14 +9140,14 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1617
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1619
             a0 = mem64[stack + frame.l31]
             invoke core.val_from_str
-            goto .ret
-            goto .L185
-            .L178:
+            goto .L198
+            goto .L216
+            .L209:
         // @loc builtin_num.hydro:1621
             if r_s3 == 112 then
         // @loc builtin_num.hydro:1622
@@ -9126,25 +9159,25 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1623
             t0 = mem64[stack + frame.l33]
             if t0 ~= 0 then
-                goto .L186
+                goto .L217
             end
         // @loc builtin_num.hydro:1624
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L186:
+            goto .L198
+            .L217:
         // @loc builtin_num.hydro:1626
             t0 = 0
             mem64[stack + frame.l34] = t0
         // @loc builtin_num.hydro:1627
             t0 = mem64[stack + frame.l4]
             if t0 <=u 0 then
-                goto .L187
+                goto .L218
             end
             t0 = mem64[r_s4]
             movi @t1, 18444773748872577024
             if t0 == t1 then
-                goto .L187
+                goto .L218
             end
         // @loc builtin_num.hydro:1628
             a0 := r_s2
@@ -9156,34 +9189,34 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1629
             t0 = mem64[stack + frame.l36]
             if t0 ~= 0 then
-                goto .L188
+                goto .L219
             end
         // @loc builtin_num.hydro:1630
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L188:
+            goto .L198
+            .L219:
         // @loc builtin_num.hydro:1632
             t0 = mem64[stack + frame.l35]
             mem64[stack + frame.l34] = t0
-            .L187:
+            .L218:
         // @loc builtin_num.hydro:1634
             t0 = mem64[stack + frame.l34]
             if t0 <s 0 then
-                goto .L190
+                goto .L221
             end
             t0 = mem64[stack + frame.l34]
             if t0 <=s 100 then
-                goto .L189
+                goto .L220
             end
-            .L190:
+            .L221:
         // @loc builtin_num.hydro:1635
             a0 := r_s2
             addr.near @t0, _hstr_7127
             a1 := t0
             invoke obj.throw_range_error
-            goto .ret
-            .L189:
+            goto .L198
+            .L220:
         // @loc builtin_num.hydro:1637
             a0 := r_s2
             a1 = mem64[stack + frame.l32]
@@ -9191,7 +9224,7 @@ dispatch_builtin_num:
             t0:32 := t0:32
             a2 := t0
             invoke _num_to_fixed
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1639
             if r_s3 == 113 then
@@ -9204,32 +9237,38 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1641
             t0 = mem64[stack + frame.l38]
             if t0 ~= 0 then
-                goto .L191
+                goto .L222
             end
         // @loc builtin_num.hydro:1642
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L191:
+            goto .L198
+            .L222:
         // @loc builtin_num.hydro:1644
             t0 = mem64[stack + frame.l4]
             t1 = 0
-            if t0 >u t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, hi
+            elseif_arch x86
+                cmp @t0, @t1
+                seta r10b
+                movzx @t0:32, r10b
             end
             if t0 == 0 then
-                goto .L192
+                goto .L223
             end
             t0 = mem64[r_s4]
             movi @t1, 18444773748872577024
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, ne
+            elseif_arch x86
+                cmp @t0, @t1
+                setne r10b
+                movzx @t0:32, r10b
             end
-            .L192:
+            .L223:
             mem64[stack + frame.l39] = t0
         // @loc builtin_num.hydro:1645
             t0 = 0
@@ -9247,13 +9286,13 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1648
             t0 = mem64[stack + frame.l42]
             if t0 ~= 0 then
-                goto .L193
+                goto .L224
             end
         // @loc builtin_num.hydro:1649
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L193:
+            goto .L198
+            .L224:
         // @loc builtin_num.hydro:1651
             t0 = mem64[stack + frame.l41]
             mem64[stack + frame.l40] = t0
@@ -9263,7 +9302,7 @@ dispatch_builtin_num:
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L194
+                goto .L225
             end
         // @loc builtin_num.hydro:1654
             a0 := r_s2
@@ -9272,25 +9311,25 @@ dispatch_builtin_num:
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-            goto .ret
-            .L194:
+            goto .L198
+            .L225:
         // @loc builtin_num.hydro:1656
             t0 = mem64[stack + frame.l40]
             if t0 <s 0 then
-                goto .L196
+                goto .L227
             end
             t0 = mem64[stack + frame.l40]
             if t0 <=s 100 then
-                goto .L195
+                goto .L226
             end
-            .L196:
+            .L227:
         // @loc builtin_num.hydro:1657
             a0 := r_s2
             addr.near @t0, _hstr_7217
             a1 := t0
             invoke obj.throw_range_error
-            goto .ret
-            .L195:
+            goto .L198
+            .L226:
         // @loc builtin_num.hydro:1659
             a0 := r_s2
             a1 = mem64[stack + frame.l37]
@@ -9299,7 +9338,7 @@ dispatch_builtin_num:
             t0:32 := t0:32
             a3 := t0
             invoke _num_to_exp
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1661
             if r_s3 == 114 then
@@ -9312,24 +9351,24 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1663
             t0 = mem64[stack + frame.l44]
             if t0 ~= 0 then
-                goto .L197
+                goto .L228
             end
         // @loc builtin_num.hydro:1664
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L197:
+            goto .L198
+            .L228:
         // @loc builtin_num.hydro:1666
             t0 = mem64[stack + frame.l4]
             if t0 == 0 then
-                goto .L199
+                goto .L230
             end
             t0 = mem64[r_s4]
             movi @t1, 18444773748872577024
             if t0 ~= t1 then
-                goto .L198
+                goto .L229
             end
-            .L199:
+            .L230:
         // @loc builtin_num.hydro:1667
             a0 := r_s2
             a1 = mem64[stack + frame.l43]
@@ -9337,8 +9376,8 @@ dispatch_builtin_num:
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-            goto .ret
-            .L198:
+            goto .L198
+            .L229:
         // @loc builtin_num.hydro:1669
             a0 := r_s2
             t0 = mem64[r_s4]
@@ -9349,19 +9388,19 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1670
             t0 = mem64[stack + frame.l46]
             if t0 ~= 0 then
-                goto .L200
+                goto .L231
             end
         // @loc builtin_num.hydro:1671
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L200:
+            goto .L198
+            .L231:
         // @loc builtin_num.hydro:1673
             a0 = mem64[stack + frame.l43]
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L201
+                goto .L232
             end
         // @loc builtin_num.hydro:1674
             a0 := r_s2
@@ -9370,25 +9409,25 @@ dispatch_builtin_num:
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-            goto .ret
-            .L201:
+            goto .L198
+            .L232:
         // @loc builtin_num.hydro:1676
             t0 = mem64[stack + frame.l45]
             if t0 <s 1 then
-                goto .L203
+                goto .L234
             end
             t0 = mem64[stack + frame.l45]
             if t0 <=s 100 then
-                goto .L202
+                goto .L233
             end
-            .L203:
+            .L234:
         // @loc builtin_num.hydro:1677
             a0 := r_s2
             addr.near @t0, _hstr_7309
             a1 := t0
             invoke obj.throw_range_error
-            goto .ret
-            .L202:
+            goto .L198
+            .L233:
         // @loc builtin_num.hydro:1679
             a0 := r_s2
             a1 = mem64[stack + frame.l43]
@@ -9396,7 +9435,7 @@ dispatch_builtin_num:
             t0:32 := t0:32
             a2 := t0
             invoke _num_to_prec
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1684
             if r_s3 == 120 then
@@ -9408,7 +9447,7 @@ dispatch_builtin_num:
             addr.near @t0, _hstr_7332
             a1 := t0
             invoke obj.throw_type_error
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1688
             t0 := r_s2
@@ -9432,7 +9471,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1690
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1692
             a0 = mem64[stack + frame.l47]
@@ -9442,7 +9481,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1693
             t0 = mem64[stack + frame.l47]
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1695
             a0 = mem64[stack + frame.l47]
@@ -9463,27 +9502,27 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1698
             t0 = mem64[stack + frame.l50]
             if t0 ~= 0 then
-                goto .L204
+                goto .L235
             end
         // @loc builtin_num.hydro:1699
             a0 := r_s2
             addr.near @t0, _hstr_7388
             a1 := t0
             invoke obj.throw_range_error
-            goto .ret
-            .L204:
+            goto .L198
+            .L235:
         // @loc builtin_num.hydro:1701
             t0 = mem64[stack + frame.l49]
             if t0 == 0 then
         // @loc builtin_num.hydro:1702
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1704
             a0 = mem64[stack + frame.l49]
             invoke core.val_from_bigint
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1706
             t0 = mem64[stack + frame.l47]
@@ -9500,12 +9539,12 @@ dispatch_builtin_num:
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1709
             a0 = mem64[stack + frame.l51]
             invoke core.val_from_bigint
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1711
             t0 = mem64[stack + frame.l47]
@@ -9521,12 +9560,12 @@ dispatch_builtin_num:
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1714
             a0 = mem64[stack + frame.l52]
             invoke core.val_from_bigint
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1716
             a0 = mem64[stack + frame.l47]
@@ -9547,43 +9586,43 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1718
             t0 = mem64[stack + frame.l54]
             if t0 ~= 0 then
-                goto .L205
+                goto .L236
             end
         // @loc builtin_num.hydro:1719
             a0 := r_s2
             addr.near @t0, _hstr_7481
             a1 := t0
             invoke obj.throw_syntax_error
-            goto .ret
-            .L205:
+            goto .L198
+            .L236:
         // @loc builtin_num.hydro:1721
             t0 = mem64[stack + frame.l53]
             if t0 == 0 then
         // @loc builtin_num.hydro:1722
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1724
             a0 = mem64[stack + frame.l53]
             invoke core.val_from_bigint
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1726
             a0 := r_s2
             addr.near @t0, _hstr_7504
             a1 := t0
             invoke obj.throw_type_error
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1728
             if r_s3 == 121 then
-                goto .L207
+                goto .L238
             end
             if r_s3 ~= 122 then
-                goto .L206
+                goto .L237
             end
-            .L207:
+            .L238:
         // @loc builtin_num.hydro:1729
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -9600,13 +9639,13 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1730
             t0 = mem64[stack + frame.l56]
             if t0 ~= 0 then
-                goto .L208
+                goto .L239
             end
         // @loc builtin_num.hydro:1731
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L208:
+            goto .L198
+            .L239:
         // @loc builtin_num.hydro:1733
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -9623,13 +9662,13 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1734
             t0 = mem64[stack + frame.l58]
             if t0 ~= 0 then
-                goto .L209
+                goto .L240
             end
         // @loc builtin_num.hydro:1735
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L209:
+            goto .L198
+            .L240:
         // @loc builtin_num.hydro:1737
             t0 = 0
             mem64[stack + frame.l59] = t0
@@ -9657,14 +9696,14 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1744
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1746
             a0 = mem64[stack + frame.l59]
             invoke core.val_from_bigint
-            goto .ret
-            goto .L210
-            .L206:
+            goto .L198
+            goto .L241
+            .L237:
         // @loc builtin_num.hydro:1748
             if r_s3 == 126 then
         // @loc builtin_num.hydro:1749
@@ -9676,26 +9715,26 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1750
             t0 = mem64[stack + frame.l61]
             if t0 ~= 0 then
-                goto .L211
+                goto .L242
             end
         // @loc builtin_num.hydro:1751
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L211:
+            goto .L198
+            .L242:
         // @loc builtin_num.hydro:1753
             a0 = mem64[stack + frame.l60]
             invoke core.val_from_bigint
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1755
             if r_s3 == 125 then
-                goto .L213
+                goto .L244
             end
             if r_s3 ~= 127 then
-                goto .L212
+                goto .L243
             end
-            .L213:
+            .L244:
         // @loc builtin_num.hydro:1756
             a0 := r_s2
             a1 = mem64[stack + frame.l2]
@@ -9705,13 +9744,13 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1757
             t0 = mem64[stack + frame.l63]
             if t0 ~= 0 then
-                goto .L214
+                goto .L245
             end
         // @loc builtin_num.hydro:1758
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L214:
+            goto .L198
+            .L245:
         // @loc builtin_num.hydro:1760
             a0 := r_s2
             invoke core.gc_root_mark
@@ -9732,16 +9771,16 @@ dispatch_builtin_num:
             mem64[stack + frame.l65] = t0
         // @loc builtin_num.hydro:1763
             if r_s3 ~= 125 then
-                goto .L215
+                goto .L246
             end
             t0 = mem64[stack + frame.l4]
             if t0 <=u 0 then
-                goto .L215
+                goto .L246
             end
             t0 = mem64[r_s4]
             movi @t1, 18444773748872577024
             if t0 == t1 then
-                goto .L215
+                goto .L246
             end
         // @loc builtin_num.hydro:1764
             a0 := r_s2
@@ -9753,7 +9792,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1765
             t0 = mem64[stack + frame.l67]
             if t0 ~= 0 then
-                goto .L216
+                goto .L247
             end
         // @loc builtin_num.hydro:1766
             a0 := r_s2
@@ -9762,18 +9801,18 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1767
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L216:
+            goto .L198
+            .L247:
         // @loc builtin_num.hydro:1769
             t0 = mem64[stack + frame.l66]
             if t0 <s 2 then
-                goto .L218
+                goto .L249
             end
             t0 = mem64[stack + frame.l66]
             if t0 <=s 36 then
-                goto .L217
+                goto .L248
             end
-            .L218:
+            .L249:
         // @loc builtin_num.hydro:1770
             a0 := r_s2
             a1 = mem64[stack + frame.l64]
@@ -9783,13 +9822,13 @@ dispatch_builtin_num:
             addr.near @t0, _hstr_7705
             a1 := t0
             invoke obj.throw_range_error
-            goto .ret
-            .L217:
+            goto .L198
+            .L248:
         // @loc builtin_num.hydro:1773
             t0 = mem64[stack + frame.l66]
             t0:32 := t0:32
             mem64[stack + frame.l65] = t0
-            .L215:
+            .L246:
         // @loc builtin_num.hydro:1775
             a0 := r_s2
             a1 = mem64[stack + frame.l62]
@@ -9807,14 +9846,14 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1778
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1780
             a0 = mem64[stack + frame.l68]
             invoke core.val_from_str
-            goto .ret
-            goto .L219
-            .L212:
+            goto .L198
+            goto .L250
+            .L243:
         // @loc builtin_num.hydro:1785
             if r_s3 == 157 then
         // @loc builtin_num.hydro:1786
@@ -9823,7 +9862,7 @@ dispatch_builtin_num:
             t0 := r0
             a0 := t0
             invoke core.val_from_number_bits
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1788
             if r_s3 == 149 then
@@ -9845,12 +9884,12 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1790
             t0 = mem64[stack + frame.l70]
             if t0 ~= 0 then
-                goto .L220
+                goto .L251
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L220:
+            goto .L198
+            .L251:
         // @loc builtin_num.hydro:1791
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -9869,12 +9908,12 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1792
             t0 = mem64[stack + frame.l72]
             if t0 ~= 0 then
-                goto .L221
+                goto .L252
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L221:
+            goto .L198
+            .L252:
         // @loc builtin_num.hydro:1793
             t0 = mem64[stack + frame.l69]
             t1 = mem64[stack + frame.l71]
@@ -9883,7 +9922,7 @@ dispatch_builtin_num:
             t0 = sext32(t0)
             a0 := t0
             invoke core.val_from_i32
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1795
             if r_s3 == 140 then
@@ -9905,19 +9944,19 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1797
             t0 = mem64[stack + frame.l74]
             if t0 ~= 0 then
-                goto .L222
+                goto .L253
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L222:
+            goto .L198
+            .L253:
         // @loc builtin_num.hydro:1798
             t0 = mem64[stack + frame.l73]
             if t0 == 0 then
         // @loc builtin_num.hydro:1799
             a0 = 32
             invoke core.val_from_i32
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1801
             t0 = 0
@@ -9994,7 +10033,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1808
             a0 = mem64[stack + frame.l75]
             invoke core.val_from_i32
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1810
             if r_s3 == 155 then
@@ -10004,7 +10043,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1812
             movi @t0, 9218868437227405312
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1814
             movi @t0, 9218868437227405312
@@ -10017,11 +10056,11 @@ dispatch_builtin_num:
             mem64[stack + frame.l79] = t0
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
-            .L223:
+            .L254:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l79]
             if t0 >=u t1 then
-                goto .L225
+                goto .L256
             end
         // @loc builtin_num.hydro:1817
             a0 := r_s2
@@ -10034,13 +10073,13 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1818
             t0 = mem64[stack + frame.l81]
             if t0 ~= 0 then
-                goto .L226
+                goto .L257
             end
         // @loc builtin_num.hydro:1819
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L226:
+            goto .L198
+            .L257:
         // @loc builtin_num.hydro:1821
             a0 = mem64[stack + frame.l80]
             invoke _f64_is_nan
@@ -10053,7 +10092,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1823
             t0 = mem64[stack + frame.l78]
             if t0 ~= 0 then
-                goto .L227
+                goto .L258
             end
         // @loc builtin_num.hydro:1824
             a0 = mem64[stack + frame.l80]
@@ -10069,37 +10108,37 @@ dispatch_builtin_num:
             t0 = mem64[stack + frame.l80]
             movi @t1, 9223372036854775808
             if t0 ~= t1 then
-                goto .L228
+                goto .L259
             end
             t0 = mem64[stack + frame.l77]
             if t0 ~= 0 then
-                goto .L228
+                goto .L259
             end
         // @loc builtin_num.hydro:1827
             movi @t0, 9223372036854775808
             mem64[stack + frame.l77] = t0
-            .L228:
+            .L259:
             end
-            .L227:
+            .L258:
             end
-            .L224:
+            .L255:
             t0 = mem64[stack + frame.l79]
             t0 += 1
             mem64[stack + frame.l79] = t0
-            goto .L223
-            .L225:
+            goto .L254
+            .L256:
         // @loc builtin_num.hydro:1831
             t0 = mem64[stack + frame.l78]
             if t0 ~= 0 then
         // @loc builtin_num.hydro:1832
             movi @t0, 9221120237041090560
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1834
             a0 = mem64[stack + frame.l77]
             invoke core.val_from_number_bits
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1836
             if r_s3 == 154 then
@@ -10109,7 +10148,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1838
             movi @t0, 18442240474082181120
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1840
             movi @t0, 18442240474082181120
@@ -10122,11 +10161,11 @@ dispatch_builtin_num:
             mem64[stack + frame.l84] = t0
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
-            .L229:
+            .L260:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l84]
             if t0 >=u t1 then
-                goto .L231
+                goto .L262
             end
         // @loc builtin_num.hydro:1843
             a0 := r_s2
@@ -10139,13 +10178,13 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1844
             t0 = mem64[stack + frame.l86]
             if t0 ~= 0 then
-                goto .L232
+                goto .L263
             end
         // @loc builtin_num.hydro:1845
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L232:
+            goto .L198
+            .L263:
         // @loc builtin_num.hydro:1847
             a0 = mem64[stack + frame.l85]
             invoke _f64_is_nan
@@ -10158,7 +10197,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1849
             t0 = mem64[stack + frame.l83]
             if t0 ~= 0 then
-                goto .L233
+                goto .L264
             end
         // @loc builtin_num.hydro:1850
             a0 = mem64[stack + frame.l85]
@@ -10173,38 +10212,38 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1852
             t0 = mem64[stack + frame.l85]
             if t0 ~= 0 then
-                goto .L234
+                goto .L265
             end
             t0 = mem64[stack + frame.l82]
             movi @t1, 9223372036854775808
             if t0 ~= t1 then
-                goto .L234
+                goto .L265
             end
         // @loc builtin_num.hydro:1853
             t0 = 0
             mem64[stack + frame.l82] = t0
-            .L234:
+            .L265:
             end
-            .L233:
+            .L264:
             end
-            .L230:
+            .L261:
             t0 = mem64[stack + frame.l84]
             t0 += 1
             mem64[stack + frame.l84] = t0
-            goto .L229
-            .L231:
+            goto .L260
+            .L262:
         // @loc builtin_num.hydro:1857
             t0 = mem64[stack + frame.l83]
             if t0 ~= 0 then
         // @loc builtin_num.hydro:1858
             movi @t0, 9221120237041090560
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1860
             a0 = mem64[stack + frame.l82]
             invoke core.val_from_number_bits
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1862
             if r_s3 == 148 then
@@ -10214,7 +10253,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1864
             a0 = 0
             invoke core.val_from_i32
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1867
             t0 = 0
@@ -10254,7 +10293,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1876
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
+            goto .L198
             end
         // @loc builtin_num.hydro:1878
             t0 = 1
@@ -10265,11 +10304,11 @@ dispatch_builtin_num:
             mem64[stack + frame.l93] = t0
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
-            .L235:
+            .L266:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l93]
             if t0 >=u t1 then
-                goto .L237
+                goto .L268
             end
         // @loc builtin_num.hydro:1881
             a0 := r_s2
@@ -10282,7 +10321,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1882
             t0 = mem64[stack + frame.l95]
             if t0 ~= 0 then
-                goto .L238
+                goto .L269
             end
         // @loc builtin_num.hydro:1883
             t0 = mem64[stack + frame.l92]
@@ -10295,20 +10334,20 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1884
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L238:
+            goto .L198
+            .L269:
         // @loc builtin_num.hydro:1886
             t0 = mem64[stack + frame.l94]
             movi @t1, 9218868437227405312
             if t0 == t1 then
-                goto .L240
+                goto .L271
             end
             t0 = mem64[stack + frame.l94]
             movi @t1, 18442240474082181120
             if t0 ~= t1 then
-                goto .L239
+                goto .L270
             end
-            .L240:
+            .L271:
         // @loc builtin_num.hydro:1887
             t0 = 1
             mem64[stack + frame.l87] = t0
@@ -10323,8 +10362,8 @@ dispatch_builtin_num:
             movi @t0, 9218868437227405312
             t1 = mem64[stack + frame.e1]
             mem64[t1] = t0
-            goto .L241
-            .L239:
+            goto .L272
+            .L270:
         // @loc builtin_num.hydro:1889
             a0 = mem64[stack + frame.l94]
             invoke _f64_is_nan
@@ -10372,13 +10411,13 @@ dispatch_builtin_num:
             mem64[stack + frame.l89] = t0
             end
             end
-            .L241:
-            .L236:
+            .L272:
+            .L267:
             t0 = mem64[stack + frame.l93]
             t0 += 1
             mem64[stack + frame.l93] = t0
-            goto .L235
-            .L237:
+            goto .L266
+            .L268:
         // @loc builtin_num.hydro:1900
             t0 = 0
             mem64[stack + frame.l97] = t0
@@ -10401,7 +10440,7 @@ dispatch_builtin_num:
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L242
+                goto .L273
             end
         // @loc builtin_num.hydro:1906
             t0 = mem64[stack + frame.l4]
@@ -10428,11 +10467,11 @@ dispatch_builtin_num:
             mem64[stack + frame.l100] = t0
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
-            .L243:
+            .L274:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l100]
             if t0 >=u t1 then
-                goto .L245
+                goto .L276
             end
         // @loc builtin_num.hydro:1913
             t0 = mem64[stack + frame.l100]
@@ -10476,12 +10515,12 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1918
             t0 = mem64[stack + frame.l104]
             mem64[stack + frame.l98] = t0
-            .L244:
+            .L275:
             t0 = mem64[stack + frame.l100]
             t0 += 1
             mem64[stack + frame.l100] = t0
-            goto .L243
-            .L245:
+            goto .L274
+            .L276:
         // @loc builtin_num.hydro:1920
             t0 = mem64[stack + frame.l89]
             mem64[stack + frame.e0] = t0
@@ -10494,7 +10533,7 @@ dispatch_builtin_num:
             t0 := r0
             mem64[stack + frame.l97] = t0
             end
-            .L242:
+            .L273:
             end
             end
         // @loc builtin_num.hydro:1923
@@ -10509,7 +10548,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1926
             a0 = mem64[stack + frame.l97]
             invoke core.val_from_number_bits
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1928
             if r_s3 == 156 then
@@ -10529,12 +10568,12 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1930
             t0 = mem64[stack + frame.l106]
             if t0 ~= 0 then
-                goto .L246
+                goto .L277
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L246:
+            goto .L198
+            .L277:
         // @loc builtin_num.hydro:1931
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -10551,12 +10590,12 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1932
             t0 = mem64[stack + frame.l108]
             if t0 ~= 0 then
-                goto .L247
+                goto .L278
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L247:
+            goto .L198
+            .L278:
         // @loc builtin_num.hydro:1933
             a0 = mem64[stack + frame.l105]
             a1 = mem64[stack + frame.l107]
@@ -10564,7 +10603,7 @@ dispatch_builtin_num:
             t0 := r0
             a0 := t0
             invoke core.val_from_number_bits
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1935
             if r_s3 == 167 then
@@ -10574,12 +10613,12 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1937
             t0 = mem64[stack + frame.l4]
             if t0 <=u 0 then
-                goto .L248
+                goto .L279
             end
             t0 = mem64[r_s4]
             movi @t1, 18444773748872577024
             if t0 == t1 then
-                goto .L248
+                goto .L279
             end
         // @loc builtin_num.hydro:1938
             t0 = mem64[r_s4]
@@ -10589,15 +10628,15 @@ dispatch_builtin_num:
             invoke core.val_is_number
             t0 := r0
             if t0 ~= 0 then
-                goto .L249
+                goto .L280
             end
         // @loc builtin_num.hydro:1940
             a0 := r_s2
             addr.near @t0, _hstr_8434
             a1 := t0
             invoke obj.throw_type_error
-            goto .ret
-            .L249:
+            goto .L198
+            .L280:
         // @loc builtin_num.hydro:1942
             a0 = mem64[stack + frame.l110]
             invoke core.val_as_f64_bits
@@ -10608,7 +10647,7 @@ dispatch_builtin_num:
             invoke _f64_is_finite
             t0 := r0
             if t0 == 0 then
-                goto .L251
+                goto .L282
             end
             a0 = mem64[stack + frame.l111]
             invoke rt.f64_trunc
@@ -10620,22 +10659,22 @@ dispatch_builtin_num:
             invoke rt.f64_cmp_eq
             t0 := r0
             if t0 ~= 0 then
-                goto .L250
+                goto .L281
             end
-            .L251:
+            .L282:
         // @loc builtin_num.hydro:1944
             a0 := r_s2
             addr.near @t0, _hstr_8461
             a1 := t0
             invoke obj.throw_type_error
-            goto .ret
-            .L250:
+            goto .L198
+            .L281:
         // @loc builtin_num.hydro:1946
             a0 = mem64[stack + frame.l111]
             invoke rt.f64_to_i64
             t0 := r0
             mem64[stack + frame.l109] = t0
-            .L248:
+            .L279:
         // @loc builtin_num.hydro:1948
             t0 = mem64[stack + frame.l109]
             if t0 >s 64 then
@@ -10650,25 +10689,25 @@ dispatch_builtin_num:
             mem64[stack + frame.l112] = t0
             t0 = mem64[stack + frame.l109]
             mem64[stack + frame.e0] = t0
-            .L252:
+            .L283:
             t1 = mem64[stack + frame.e0]
             t0 = mem64[stack + frame.l112]
             if t0 >=u t1 then
-                goto .L254
+                goto .L285
             end
         // @loc builtin_num.hydro:1951
             invoke rt.atomic_pause
-            .L253:
+            .L284:
             t0 = mem64[stack + frame.l112]
             t0 += 1
             mem64[stack + frame.l112] = t0
-            goto .L252
-            .L254:
+            goto .L283
+            .L285:
             end
         // @loc builtin_num.hydro:1954
             movi @t0, 18444773748872577024
             r0 := t0
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1956
             if r_s3 == 137 then
@@ -10688,12 +10727,12 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1958
             t0 = mem64[stack + frame.l114]
             if t0 ~= 0 then
-                goto .L255
+                goto .L286
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L255:
+            goto .L198
+            .L286:
         // @loc builtin_num.hydro:1959
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -10710,12 +10749,12 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1960
             t0 = mem64[stack + frame.l116]
             if t0 ~= 0 then
-                goto .L256
+                goto .L287
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L256:
+            goto .L198
+            .L287:
         // @loc builtin_num.hydro:1961
             a0 = mem64[stack + frame.l113]
             a1 = mem64[stack + frame.l115]
@@ -10723,7 +10762,7 @@ dispatch_builtin_num:
             t0 := r0
             a0 := t0
             invoke core.val_from_number_bits
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1963
             if r_s3 == 166 then
@@ -10738,14 +10777,14 @@ dispatch_builtin_num:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke _math_sum_precise
-            goto .ret
+            goto .L198
             else
         // @loc builtin_num.hydro:1966
             if r_s3 <u 130 then
-                goto .L257
+                goto .L288
             end
             if r_s3 >u 165 then
-                goto .L257
+                goto .L288
             end
         // @loc builtin_num.hydro:1968
             t0 := r_s2
@@ -10763,13 +10802,13 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1969
             t0 = mem64[stack + frame.l118]
             if t0 ~= 0 then
-                goto .L258
+                goto .L289
             end
         // @loc builtin_num.hydro:1970
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .ret
-            .L258:
+            goto .L198
+            .L289:
         // @loc builtin_num.hydro:1972
             movi @r_s1, 9221120237041090560
         // @loc builtin_num.hydro:1974
@@ -10796,19 +10835,19 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L260
+                goto .L291
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 == 0 then
-                goto .L259
+                goto .L290
             end
-            .L260:
+            .L291:
         // @loc builtin_num.hydro:1982
             r_s1 := r_s0
-            goto .L261
-            .L259:
+            goto .L292
+            .L290:
         // @loc builtin_num.hydro:1983
             t0 := r_s0
             movi @t1, 9223372036854775808
@@ -10820,7 +10859,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:1986
             movi @r_s1, 4607182418800017408
             end
-            .L261:
+            .L292:
             else
         // @loc builtin_num.hydro:1988
             if r_s3 == 145 then
@@ -10829,31 +10868,31 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L263
+                goto .L294
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L263
+                goto .L294
             end
             a0 := r_s0
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L262
+                goto .L293
             end
-            .L263:
+            .L294:
         // @loc builtin_num.hydro:1990
             r_s1 := r_s0
-            goto .L264
-            .L262:
+            goto .L295
+            .L293:
         // @loc builtin_num.hydro:1992
             a0 := r_s0
             invoke rt.f64_floor
             t0 := r0
             r_s1 := t0
-            .L264:
+            .L295:
             else
         // @loc builtin_num.hydro:1994
             if r_s3 == 139 then
@@ -10862,25 +10901,25 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L266
+                goto .L297
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L266
+                goto .L297
             end
             a0 := r_s0
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L265
+                goto .L296
             end
-            .L266:
+            .L297:
         // @loc builtin_num.hydro:1996
             r_s1 := r_s0
-            goto .L267
-            .L265:
+            goto .L298
+            .L296:
         // @loc builtin_num.hydro:1998
             a0 := r_s0
             invoke rt.f64_ceil
@@ -10891,18 +10930,18 @@ dispatch_builtin_num:
             invoke _f64_is_zero
             t0 := r0
             if t0 == 0 then
-                goto .L268
+                goto .L299
             end
             t0 := r_s0
             movi @t1, 9223372036854775808
             t0 &= t1
             if t0 == 0 then
-                goto .L268
+                goto .L299
             end
         // @loc builtin_num.hydro:2000
             movi @r_s1, 9223372036854775808
-            .L268:
-            .L267:
+            .L299:
+            .L298:
             else
         // @loc builtin_num.hydro:2003
             if r_s3 == 165 then
@@ -10911,25 +10950,25 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L270
+                goto .L301
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L270
+                goto .L301
             end
             a0 := r_s0
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L269
+                goto .L300
             end
-            .L270:
+            .L301:
         // @loc builtin_num.hydro:2005
             r_s1 := r_s0
-            goto .L271
-            .L269:
+            goto .L302
+            .L300:
         // @loc builtin_num.hydro:2007
             a0 := r_s0
             invoke rt.f64_trunc
@@ -10940,18 +10979,18 @@ dispatch_builtin_num:
             invoke _f64_is_zero
             t0 := r0
             if t0 == 0 then
-                goto .L272
+                goto .L303
             end
             t0 := r_s0
             movi @t1, 9223372036854775808
             t0 &= t1
             if t0 == 0 then
-                goto .L272
+                goto .L303
             end
         // @loc builtin_num.hydro:2009
             movi @r_s1, 9223372036854775808
-            .L272:
-            .L271:
+            .L303:
+            .L302:
             else
         // @loc builtin_num.hydro:2012
             if r_s3 == 158 then
@@ -10968,23 +11007,23 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L274
+                goto .L305
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L274
+                goto .L305
             end
             movi @t0, 9218868437227405312
             if r_s0 ~= t0 then
-                goto .L273
+                goto .L304
             end
-            .L274:
+            .L305:
         // @loc builtin_num.hydro:2016
             r_s1 := r_s0
-            goto .L275
-            .L273:
+            goto .L306
+            .L304:
         // @loc builtin_num.hydro:2017
             t0 := r_s0
             movi @t1, 9223372036854775808
@@ -10999,7 +11038,7 @@ dispatch_builtin_num:
             t0 := r0
             r_s1 := t0
             end
-            .L275:
+            .L306:
             else
         // @loc builtin_num.hydro:2022
             if r_s3 == 138 then
@@ -11008,31 +11047,31 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L277
+                goto .L308
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L277
+                goto .L308
             end
             a0 := r_s0
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L276
+                goto .L307
             end
-            .L277:
+            .L308:
         // @loc builtin_num.hydro:2024
             r_s1 := r_s0
-            goto .L278
-            .L276:
+            goto .L309
+            .L307:
         // @loc builtin_num.hydro:2026
             a0 := r_s0
             invoke rt.f64_cbrt
             t0 := r0
             r_s1 := t0
-            .L278:
+            .L309:
             else
         // @loc builtin_num.hydro:2028
             if r_s3 == 146 then
@@ -11041,25 +11080,25 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L280
+                goto .L311
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L280
+                goto .L311
             end
             a0 := r_s0
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L279
+                goto .L310
             end
-            .L280:
+            .L311:
         // @loc builtin_num.hydro:2030
             r_s1 := r_s0
-            goto .L281
-            .L279:
+            goto .L312
+            .L310:
         // @loc builtin_num.hydro:2032
             a0 := r_s0
             invoke rt.f64_to_f32_bits
@@ -11069,7 +11108,7 @@ dispatch_builtin_num:
             invoke rt.f64_from_f32_bits
             t0 := r0
             r_s1 := t0
-            .L281:
+            .L312:
             else
         // @loc builtin_num.hydro:2034
             if r_s3 == 147 then
@@ -11086,19 +11125,19 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L283
+                goto .L314
             end
             a0 := r_s0
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L282
+                goto .L313
             end
-            .L283:
+            .L314:
         // @loc builtin_num.hydro:2038
             movi @r_s1, 9221120237041090560
-            goto .L284
-            .L282:
+            goto .L315
+            .L313:
         // @loc builtin_num.hydro:2039
             a0 := r_s0
             invoke _f64_is_zero
@@ -11113,7 +11152,7 @@ dispatch_builtin_num:
             t0 := r0
             r_s1 := t0
             end
-            .L284:
+            .L315:
             else
         // @loc builtin_num.hydro:2044
             if r_s3 == 141 then
@@ -11122,19 +11161,19 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L286
+                goto .L317
             end
             a0 := r_s0
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L285
+                goto .L316
             end
-            .L286:
+            .L317:
         // @loc builtin_num.hydro:2046
             movi @r_s1, 9221120237041090560
-            goto .L287
-            .L285:
+            goto .L318
+            .L316:
         // @loc builtin_num.hydro:2047
             a0 := r_s0
             invoke _f64_is_zero
@@ -11149,7 +11188,7 @@ dispatch_builtin_num:
             t0 := r0
             r_s1 := t0
             end
-            .L287:
+            .L318:
             else
         // @loc builtin_num.hydro:2052
             if r_s3 == 163 then
@@ -11158,19 +11197,19 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L289
+                goto .L320
             end
             a0 := r_s0
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L288
+                goto .L319
             end
-            .L289:
+            .L320:
         // @loc builtin_num.hydro:2054
             movi @r_s1, 9221120237041090560
-            goto .L290
-            .L288:
+            goto .L321
+            .L319:
         // @loc builtin_num.hydro:2055
             a0 := r_s0
             invoke _f64_is_zero
@@ -11185,7 +11224,7 @@ dispatch_builtin_num:
             t0 := r0
             r_s1 := t0
             end
-            .L290:
+            .L321:
             else
         // @loc builtin_num.hydro:2060
             if r_s3 == 133 then
@@ -11194,7 +11233,7 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L292
+                goto .L323
             end
             t0 := r_s0
             movi @t1, 9223372036854775807
@@ -11204,13 +11243,13 @@ dispatch_builtin_num:
             invoke rt.f64_cmp_gt
             t0 := r0
             if t0 == 0 then
-                goto .L291
+                goto .L322
             end
-            .L292:
+            .L323:
         // @loc builtin_num.hydro:2062
             movi @r_s1, 9221120237041090560
-            goto .L293
-            .L291:
+            goto .L324
+            .L322:
         // @loc builtin_num.hydro:2063
             a0 := r_s0
             invoke _f64_is_zero
@@ -11225,7 +11264,7 @@ dispatch_builtin_num:
             t0 := r0
             r_s1 := t0
             end
-            .L293:
+            .L324:
             else
         // @loc builtin_num.hydro:2068
             if r_s3 == 131 then
@@ -11234,7 +11273,7 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L295
+                goto .L326
             end
             t0 := r_s0
             movi @t1, 9223372036854775807
@@ -11244,13 +11283,13 @@ dispatch_builtin_num:
             invoke rt.f64_cmp_gt
             t0 := r0
             if t0 == 0 then
-                goto .L294
+                goto .L325
             end
-            .L295:
+            .L326:
         // @loc builtin_num.hydro:2070
             movi @r_s1, 9221120237041090560
-            goto .L296
-            .L294:
+            goto .L327
+            .L325:
         // @loc builtin_num.hydro:2071
             a0 := r_s0
             movi @a1, 4607182418800017408
@@ -11266,7 +11305,7 @@ dispatch_builtin_num:
             t0 := r0
             r_s1 := t0
             end
-            .L296:
+            .L327:
             else
         // @loc builtin_num.hydro:2076
             if r_s3 == 135 then
@@ -11275,19 +11314,19 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L298
+                goto .L329
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 == 0 then
-                goto .L297
+                goto .L328
             end
-            .L298:
+            .L329:
         // @loc builtin_num.hydro:2078
             r_s1 := r_s0
-            goto .L299
-            .L297:
+            goto .L330
+            .L328:
         // @loc builtin_num.hydro:2079
             movi @t0, 9218868437227405312
             if r_s0 == t0 then
@@ -11310,7 +11349,7 @@ dispatch_builtin_num:
             r_s1 := t0
             end
             end
-            .L299:
+            .L330:
             else
         // @loc builtin_num.hydro:2086
             if r_s3 == 143 then
@@ -11319,17 +11358,17 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L301
+                goto .L332
             end
             movi @t0, 9218868437227405312
             if r_s0 ~= t0 then
-                goto .L300
+                goto .L331
             end
-            .L301:
+            .L332:
         // @loc builtin_num.hydro:2088
             r_s1 := r_s0
-            goto .L302
-            .L300:
+            goto .L333
+            .L331:
         // @loc builtin_num.hydro:2089
             movi @t0, 18442240474082181120
             if r_s0 == t0 then
@@ -11351,7 +11390,7 @@ dispatch_builtin_num:
             r_s1 := t0
             end
             end
-            .L302:
+            .L333:
             else
         // @loc builtin_num.hydro:2096
             if r_s3 == 144 then
@@ -11368,17 +11407,17 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L304
+                goto .L335
             end
             movi @t0, 9218868437227405312
             if r_s0 ~= t0 then
-                goto .L303
+                goto .L334
             end
-            .L304:
+            .L335:
         // @loc builtin_num.hydro:2100
             r_s1 := r_s0
-            goto .L305
-            .L303:
+            goto .L336
+            .L334:
         // @loc builtin_num.hydro:2101
             a0 := r_s0
             invoke _f64_is_zero
@@ -11412,7 +11451,7 @@ dispatch_builtin_num:
             end
             end
             end
-            .L305:
+            .L336:
             else
         // @loc builtin_num.hydro:2110
             if r_s3 == 151 then
@@ -11429,17 +11468,17 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L307
+                goto .L338
             end
             movi @t0, 9218868437227405312
             if r_s0 ~= t0 then
-                goto .L306
+                goto .L337
             end
-            .L307:
+            .L338:
         // @loc builtin_num.hydro:2114
             r_s1 := r_s0
-            goto .L308
-            .L306:
+            goto .L339
+            .L337:
         // @loc builtin_num.hydro:2115
             a0 := r_s0
             invoke _f64_is_zero
@@ -11475,10 +11514,10 @@ dispatch_builtin_num:
             t0 = 1
             mem64[stack + frame.l122] = t0
         // @loc builtin_num.hydro:2126
-            .L309:
+            .L340:
             t0 = mem64[stack + frame.l122]
             if t0 >s 22 then
-                goto .L310
+                goto .L341
             end
         // @loc builtin_num.hydro:2127
             a0 := r_s0
@@ -11495,7 +11534,7 @@ dispatch_builtin_num:
             t0 = 1
             mem64[stack + frame.l121] = t0
         // @loc builtin_num.hydro:2130
-            goto .L310
+            goto .L341
             end
         // @loc builtin_num.hydro:2132
             a0 = mem64[stack + frame.l120]
@@ -11507,12 +11546,12 @@ dispatch_builtin_num:
             t0 = mem64[stack + frame.l122]
             t0 += 1
             mem64[stack + frame.l122] = t0
-            goto .L309
-            .L310:
+            goto .L340
+            .L341:
         // @loc builtin_num.hydro:2135
             t0 = mem64[stack + frame.l121]
             if t0 ~= 0 then
-                goto .L311
+                goto .L342
             end
         // @loc builtin_num.hydro:2136
             a0 := r_s0
@@ -11524,11 +11563,11 @@ dispatch_builtin_num:
             invoke rt.f64_div
             t0 := r0
             r_s1 := t0
-            .L311:
+            .L342:
             end
             end
             end
-            .L308:
+            .L339:
             else
         // @loc builtin_num.hydro:2139
             if r_s3 == 153 then
@@ -11537,17 +11576,17 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L313
+                goto .L344
             end
             movi @t0, 9218868437227405312
             if r_s0 ~= t0 then
-                goto .L312
+                goto .L343
             end
-            .L313:
+            .L344:
         // @loc builtin_num.hydro:2141
             r_s1 := r_s0
-            goto .L314
-            .L312:
+            goto .L345
+            .L343:
         // @loc builtin_num.hydro:2142
             a0 := r_s0
             invoke _f64_is_zero
@@ -11581,7 +11620,7 @@ dispatch_builtin_num:
             end
             end
             end
-            .L314:
+            .L345:
             else
         // @loc builtin_num.hydro:2151
             if r_s3 == 161 then
@@ -11590,25 +11629,25 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L316
+                goto .L347
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L316
+                goto .L347
             end
             a0 := r_s0
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L315
+                goto .L346
             end
-            .L316:
+            .L347:
         // @loc builtin_num.hydro:2153
             r_s1 := r_s0
-            goto .L317
-            .L315:
+            goto .L348
+            .L346:
         // @loc builtin_num.hydro:2155
             t0 := r_s0
             movi @t1, 9223372036854775807
@@ -11719,7 +11758,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:2172
             r_s1 = mem64[stack + frame.l124]
             end
-            .L317:
+            .L348:
             else
         // @loc builtin_num.hydro:2175
             if r_s3 == 142 then
@@ -11744,12 +11783,12 @@ dispatch_builtin_num:
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L318
+                goto .L349
             end
         // @loc builtin_num.hydro:2181
             movi @r_s1, 9218868437227405312
-            goto .L319
-            .L318:
+            goto .L350
+            .L349:
         // @loc builtin_num.hydro:2183
             t0 := r_s0
             movi @t1, 9223372036854775807
@@ -11805,7 +11844,7 @@ dispatch_builtin_num:
             r_s1 := t0
             end
             end
-            .L319:
+            .L350:
             end
             end
             else
@@ -11816,19 +11855,19 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L321
+                goto .L352
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 == 0 then
-                goto .L320
+                goto .L351
             end
-            .L321:
+            .L352:
         // @loc builtin_num.hydro:2196
             r_s1 := r_s0
-            goto .L322
-            .L320:
+            goto .L353
+            .L351:
         // @loc builtin_num.hydro:2197
             movi @t0, 9218868437227405312
             if r_s0 == t0 then
@@ -11848,7 +11887,7 @@ dispatch_builtin_num:
             r_s1 := t0
             end
             end
-            .L322:
+            .L353:
             else
         // @loc builtin_num.hydro:2204
             if r_s3 == 134 then
@@ -11857,25 +11896,25 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L324
+                goto .L355
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 ~= 0 then
-                goto .L324
+                goto .L355
             end
             a0 := r_s0
             invoke _f64_is_finite
             t0 := r0
             if t0 ~= 0 then
-                goto .L323
+                goto .L354
             end
-            .L324:
+            .L355:
         // @loc builtin_num.hydro:2206
             r_s1 := r_s0
-            goto .L325
-            .L323:
+            goto .L356
+            .L354:
         // @loc builtin_num.hydro:2208
             t0 := r_s0
             movi @t1, 9223372036854775807
@@ -11983,7 +12022,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:2223
             r_s1 = mem64[stack + frame.l132]
             end
-            .L325:
+            .L356:
             else
         // @loc builtin_num.hydro:2226
             if r_s3 == 132 then
@@ -11992,20 +12031,20 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L327
+                goto .L358
             end
             a0 := r_s0
             movi @a1, 4607182418800017408
             invoke rt.f64_cmp_lt
             t0 := r0
             if t0 == 0 then
-                goto .L326
+                goto .L357
             end
-            .L327:
+            .L358:
         // @loc builtin_num.hydro:2228
             movi @r_s1, 9221120237041090560
-            goto .L328
-            .L326:
+            goto .L359
+            .L357:
         // @loc builtin_num.hydro:2229
             a0 := r_s0
             movi @a1, 4607182418800017408
@@ -12107,7 +12146,7 @@ dispatch_builtin_num:
             end
             end
             end
-            .L328:
+            .L359:
             else
         // @loc builtin_num.hydro:2243
             if r_s3 == 136 then
@@ -12116,19 +12155,19 @@ dispatch_builtin_num:
             invoke _f64_is_nan
             t0 := r0
             if t0 ~= 0 then
-                goto .L330
+                goto .L361
             end
             a0 := r_s0
             invoke _f64_is_zero
             t0 := r0
             if t0 == 0 then
-                goto .L329
+                goto .L360
             end
-            .L330:
+            .L361:
         // @loc builtin_num.hydro:2245
             r_s1 := r_s0
-            goto .L331
-            .L329:
+            goto .L362
+            .L360:
         // @loc builtin_num.hydro:2247
             t0 := r_s0
             movi @t1, 9223372036854775807
@@ -12203,7 +12242,7 @@ dispatch_builtin_num:
             end
             end
             end
-            .L331:
+            .L362:
             end
             end
             end
@@ -12235,8 +12274,8 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:2268
             a0 := r_s1
             invoke core.val_from_number_bits
-            goto .ret
-            .L257:
+            goto .L198
+            .L288:
             end
             end
             end
@@ -12247,14 +12286,14 @@ dispatch_builtin_num:
             end
             end
             end
-            .L219:
+            .L250:
             end
-            .L210:
-            end
-            end
+            .L241:
             end
             end
-            .L185:
+            end
+            end
+            .L216:
             end
             end
             end
@@ -12266,7 +12305,7 @@ dispatch_builtin_num:
         // @loc builtin_num.hydro:2271
             movi @t0, 18444773748872577024
             r0 := t0
-        .ret:
+        .L198:
         end
         ret
     end
@@ -12502,13 +12541,13 @@ _hstr_8461:
     byte "Atomics.pause iterationNumber must be an integral Number or undefined", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
 // @hydro-input kind=hydro path=builtin_num.hydro ver=1.0.0 blake3=ea1e30afe0dd6a060ea1e7329247e28692650cc459f20886bbe48c80c90c3441
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=a4f207688d878349a829a0709702d202f394f124161543f0dc7e603fea4db794
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8916a94522a3131ddb2a42b6312375d3af8619e276ec74b5e6c236b4b3f2a0bf
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=47abc33dbcbe7ab74411daf67b18dd0a7ce2d412e69bd2275c3da9d021584037
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=7a23570f08ecb0aa8e1516d5f0e6b2140a98110334cdd6e89916f29cce201747
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=64c84682ad31ea1c123b94b4161663315eae4f6d1187c00d4007983d97cf6f4c
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=ed9f8a520e9ad9489700b59120764185784c6f323fff38d21b5aeb5797a46ada
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=a8e1a409ae2f8e7e319c8b71708c6bc8f5a7a5df76534b4c8db9617269aba1c9
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=7855b77b2f82440eb0169d6f0bfd7b597a6fec34d37dc5dfb64152dface6744c
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba

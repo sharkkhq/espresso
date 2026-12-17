@@ -736,15 +736,15 @@ _fdiv:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L0
+                    je .L1
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L1
-                .L0:
-                    neg @t0
+                    jmp .L2
                 .L1:
+                    neg @t0
+                .L2:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -758,15 +758,15 @@ _fdiv:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L2
+                    je .L3
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rdx
-                    jmp .L3
-                .L2:
-                    xor @t0:32, @t0:32
+                    jmp .L4
                 .L3:
+                    xor @t0:32, @t0:32
+                .L4:
                 elseif_arch aarch64
                     sdiv @r0, @t0, @t1
                     msub @t0, @r0, @t1, @t0
@@ -775,35 +775,41 @@ _fdiv:
             r_s3 := t0
         // @loc temporal_cal.hydro:122
             if r_s3 == 0 then
-                goto .L4
+                goto .L5
             end
             t0 := r_s3
             t1 = 0
-            if t0 <s t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, lt
+            elseif_arch x86
+                cmp @t0, @t1
+                setl r10b
+                movzx @t0:32, r10b
             end
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = 0
-            if t0 <s t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, lt
+            elseif_arch x86
+                cmp @t0, @t1
+                setl r10b
+                movzx @t0:32, r10b
             end
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L4
+                goto .L5
             end
         // @loc temporal_cal.hydro:123
             r_s1 -= 1
-            .L4:
+            .L5:
         // @loc temporal_cal.hydro:125
             t0 := r_s1
             r0 := t0
-        .ret:
+        .L0:
         end
         ret
     end
@@ -830,15 +836,15 @@ _fmod:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L5
+                    je .L7
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rdx
-                    jmp .L6
-                .L5:
+                    jmp .L8
+                .L7:
                     xor @t0:32, @t0:32
-                .L6:
+                .L8:
                 elseif_arch aarch64
                     sdiv @r0, @t0, @t1
                     msub @t0, @r0, @t1, @t0
@@ -847,35 +853,41 @@ _fmod:
             r_s0 := t0
         // @loc temporal_cal.hydro:130
             if r_s0 == 0 then
-                goto .L7
+                goto .L9
             end
             t0 := r_s0
             t1 = 0
-            if t0 <s t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, lt
+            elseif_arch x86
+                cmp @t0, @t1
+                setl r10b
+                movzx @t0:32, r10b
             end
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = 0
-            if t0 <s t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, lt
+            elseif_arch x86
+                cmp @t0, @t1
+                setl r10b
+                movzx @t0:32, r10b
             end
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L7
+                goto .L9
             end
         // @loc temporal_cal.hydro:131
             r_s0 += r_s1
-            .L7:
+            .L9:
         // @loc temporal_cal.hydro:133
             t0 := r_s0
             r0 := t0
-        .ret:
+        .L6:
         end
         ret
     end
@@ -944,7 +956,7 @@ _read_i32_le:
             t0 |= t1
             t0 = sext32(t0)
             r0 := t0
-        .ret:
+        .L10:
         end
         ret
     end
@@ -1012,7 +1024,7 @@ _read_u32_le:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             r0 := t0
-        .ret:
+        .L11:
         end
         ret
     end
@@ -1044,14 +1056,14 @@ _eq_ci:
             if r_s2 ~= t0 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L12
             end
         // @loc temporal_cal.hydro:155
             r_s1 = 0
         // @loc temporal_cal.hydro:156
-            .L8:
+            .L13:
             if r_s1 >=u r_s2 then
-                goto .L9
+                goto .L14
             end
         // @loc temporal_cal.hydro:157
             t0 := r_s1
@@ -1059,31 +1071,31 @@ _eq_ci:
             r_s0 := t0
         // @loc temporal_cal.hydro:158
             if r_s0 <u 65 then
-                goto .L10
+                goto .L15
             end
             if r_s0 >u 90 then
-                goto .L10
+                goto .L15
             end
             r_s0 += 32
             r_s0 = zext8(r_s0)
-            .L10:
+            .L15:
         // @loc temporal_cal.hydro:159
             t0 := r_s1
             t0 = mem8[r_s4 + t0]
             if r_s0 ~= t0 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L12
             end
         // @loc temporal_cal.hydro:160
             r_s1 += 1
             r_s1:32 := r_s1:32
-            goto .L8
-            .L9:
+            goto .L13
+            .L14:
         // @loc temporal_cal.hydro:162
             t0 = 1
             r0 := t0
-        .ret:
+        .L12:
         end
         ret
     end
@@ -1112,14 +1124,14 @@ _eq_cs:
             if r_s1 ~= r_s4 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L16
             end
         // @loc temporal_cal.hydro:167
             r_s0 = 0
         // @loc temporal_cal.hydro:168
-            .L11:
+            .L17:
             if r_s0 >=u r_s1 then
-                goto .L12
+                goto .L18
             end
         // @loc temporal_cal.hydro:169
             t0 := r_s0
@@ -1132,17 +1144,17 @@ _eq_cs:
             if t0 ~= t1 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L16
             end
         // @loc temporal_cal.hydro:170
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L11
-            .L12:
+            goto .L17
+            .L18:
         // @loc temporal_cal.hydro:172
             t0 = 1
             r0 := t0
-        .ret:
+        .L16:
         end
         ret
     end
@@ -1166,7 +1178,7 @@ cal_iso_is_leap:
             if t0 ~= 0 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L19
             end
         // @loc temporal_cal.hydro:178
             a0 := r_s0
@@ -1176,7 +1188,7 @@ cal_iso_is_leap:
             if t0 ~= 0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L19
             end
         // @loc temporal_cal.hydro:179
             a0 := r_s0
@@ -1184,13 +1196,16 @@ cal_iso_is_leap:
             invoke _fmod
             t0 := r0
             t1 = 0
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
             r0 := t0
-        .ret:
+        .L19:
         end
         ret
     end
@@ -1218,35 +1233,35 @@ cal_iso_days_in_month:
             if t0 ~= 0 then
             t0 = 29
             r0 := t0
-            goto .ret
+            goto .L20
             end
         // @loc temporal_cal.hydro:185
             t0 = 28
             r0 := t0
-            goto .ret
+            goto .L20
             end
         // @loc temporal_cal.hydro:187
             if r_s0 == 4 then
-                goto .L14
+                goto .L22
             end
             if r_s0 == 6 then
-                goto .L14
+                goto .L22
             end
             if r_s0 == 9 then
-                goto .L14
+                goto .L22
             end
             if r_s0 ~= 11 then
-                goto .L13
+                goto .L21
             end
-            .L14:
+            .L22:
             t0 = 30
             r0 := t0
-            goto .ret
-            .L13:
+            goto .L20
+            .L21:
         // @loc temporal_cal.hydro:188
             t0 = 31
             r0 := t0
-        .ret:
+        .L20:
         end
         ret
     end
@@ -1316,15 +1331,15 @@ cal_iso_to_epoch:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L15
+                    je .L24
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L16
-                .L15:
+                    jmp .L25
+                .L24:
                     neg @t0
-                .L16:
+                .L25:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -1348,15 +1363,15 @@ cal_iso_to_epoch:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L17
+                    je .L26
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L18
-                .L17:
+                    jmp .L27
+                .L26:
                     neg @t0
-                .L18:
+                .L27:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -1372,15 +1387,15 @@ cal_iso_to_epoch:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L19
+                    je .L28
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L20
-                .L19:
+                    jmp .L29
+                .L28:
                     neg @t0
-                .L20:
+                .L29:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -1400,7 +1415,7 @@ cal_iso_to_epoch:
             movi @t1, 719468
             t0 -= t1
             r0 := t0
-        .ret:
+        .L23:
         end
         ret
     end
@@ -1458,15 +1473,15 @@ cal_epoch_to_iso:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L21
+                    je .L31
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L22
-                .L21:
+                    jmp .L32
+                .L31:
                     neg @t0
-                .L22:
+                .L32:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -1482,15 +1497,15 @@ cal_epoch_to_iso:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L23
+                    je .L33
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L24
-                .L23:
+                    jmp .L34
+                .L33:
                     neg @t0
-                .L24:
+                .L34:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -1506,15 +1521,15 @@ cal_epoch_to_iso:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L25
+                    je .L35
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L26
-                .L25:
+                    jmp .L36
+                .L35:
                     neg @t0
-                .L26:
+                .L36:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -1528,15 +1543,15 @@ cal_epoch_to_iso:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L27
+                    je .L37
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L28
-                .L27:
+                    jmp .L38
+                .L37:
                     neg @t0
-                .L28:
+                .L38:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -1565,15 +1580,15 @@ cal_epoch_to_iso:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L29
+                    je .L39
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L30
-                .L29:
+                    jmp .L40
+                .L39:
                     neg @t0
-                .L30:
+                .L40:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -1589,15 +1604,15 @@ cal_epoch_to_iso:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L31
+                    je .L41
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L32
-                .L31:
+                    jmp .L42
+                .L41:
                     neg @t0
-                .L32:
+                .L42:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -1620,15 +1635,15 @@ cal_epoch_to_iso:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L33
+                    je .L43
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L34
-                .L33:
+                    jmp .L44
+                .L43:
                     neg @t0
-                .L34:
+                .L44:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -1646,15 +1661,15 @@ cal_epoch_to_iso:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L35
+                    je .L45
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L36
-                .L35:
+                    jmp .L46
+                .L45:
                     neg @t0
-                .L36:
+                .L46:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -1691,7 +1706,7 @@ cal_epoch_to_iso:
             t0 = mem64[stack + frame.l9]
             t0 = sext32(t0)
             mem32[r_s3 + 8] = t0
-        .ret:
+        .L30:
         end
         ret
     end
@@ -1721,7 +1736,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:225
             a0 := r_s0
@@ -1734,7 +1749,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:226
             a0 := r_s0
@@ -1747,7 +1762,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:227
             a0 := r_s0
@@ -1760,7 +1775,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 3
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:228
             a0 := r_s0
@@ -1773,7 +1788,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 4
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:229
             a0 := r_s0
@@ -1786,7 +1801,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 5
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:230
             a0 := r_s0
@@ -1799,7 +1814,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 6
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:231
             a0 := r_s0
@@ -1812,7 +1827,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 6
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:232
             a0 := r_s0
@@ -1825,7 +1840,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 7
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:233
             a0 := r_s0
@@ -1838,7 +1853,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 8
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:234
             a0 := r_s0
@@ -1851,7 +1866,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 9
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:235
             a0 := r_s0
@@ -1864,7 +1879,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 10
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:236
             a0 := r_s0
@@ -1877,7 +1892,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 10
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:237
             a0 := r_s0
@@ -1890,7 +1905,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 11
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:238
             a0 := r_s0
@@ -1903,7 +1918,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 12
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:239
             a0 := r_s0
@@ -1916,7 +1931,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 13
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:240
             a0 := r_s0
@@ -1929,7 +1944,7 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 14
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:241
             a0 := r_s0
@@ -1942,12 +1957,12 @@ cal_id_from_buf:
             if t0 ~= 0 then
             t0 = 15
             r0 := t0
-            goto .ret
+            goto .L47
             end
         // @loc temporal_cal.hydro:242
             t0 = 255
             r0 := t0
-        .ret:
+        .L47:
         end
         ret
     end
@@ -1968,102 +1983,102 @@ cal_id_to_cstr:
             if r_s0 == 0 then
             addr.near @t0, _hstr_1008
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:247
             if r_s0 == 1 then
             addr.near @t0, _hstr_1015
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:248
             if r_s0 == 2 then
             addr.near @t0, _hstr_1022
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:249
             if r_s0 == 3 then
             addr.near @t0, _hstr_1029
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:250
             if r_s0 == 4 then
             addr.near @t0, _hstr_1036
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:251
             if r_s0 == 5 then
             addr.near @t0, _hstr_1043
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:252
             if r_s0 == 6 then
             addr.near @t0, _hstr_1050
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:253
             if r_s0 == 7 then
             addr.near @t0, _hstr_1057
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:254
             if r_s0 == 8 then
             addr.near @t0, _hstr_1064
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:255
             if r_s0 == 9 then
             addr.near @t0, _hstr_1071
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:256
             if r_s0 == 10 then
             addr.near @t0, _hstr_1078
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:257
             if r_s0 == 11 then
             addr.near @t0, _hstr_1085
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:258
             if r_s0 == 12 then
             addr.near @t0, _hstr_1092
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:259
             if r_s0 == 13 then
             addr.near @t0, _hstr_1099
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:260
             if r_s0 == 14 then
             addr.near @t0, _hstr_1106
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:261
             if r_s0 == 15 then
             addr.near @t0, _hstr_1113
             r0 := t0
-            goto .ret
+            goto .L48
             end
         // @loc temporal_cal.hydro:262
             addr.near @t0, _hstr_1116
             r0 := t0
-        .ret:
+        .L48:
         end
         ret
     end
@@ -2082,24 +2097,24 @@ cal_uses_eras:
             r_s0:32 := r_s0:32
         // @loc temporal_cal.hydro:266
             if r_s0 == 0 then
-                goto .L38
+                goto .L51
             end
             if r_s0 == 14 then
-                goto .L38
+                goto .L51
             end
             if r_s0 ~= 15 then
-                goto .L37
+                goto .L50
             end
-            .L38:
+            .L51:
         // @loc temporal_cal.hydro:267
             t0 = 0
             r0 := t0
-            goto .ret
-            .L37:
+            goto .L49
+            .L50:
         // @loc temporal_cal.hydro:269
             t0 = 1
             r0 := t0
-        .ret:
+        .L49:
         end
         ret
     end
@@ -2126,12 +2141,12 @@ cal_parse_era:
             invoke cal_uses_eras
             t0 := r0
             if t0 ~= 0 then
-                goto .L39
+                goto .L53
             end
             t0 = 0
             r0 := t0
-            goto .ret
-            .L39:
+            goto .L52
+            .L53:
         // @loc temporal_cal.hydro:274
             if r_s2 == 1 then
         // @loc temporal_cal.hydro:275
@@ -2143,7 +2158,7 @@ cal_parse_era:
             invoke _eq_cs
             t0 := r0
             if t0 ~= 0 then
-                goto .L41
+                goto .L55
             end
             a0 := r_s0
             a1 := r_s1
@@ -2153,13 +2168,13 @@ cal_parse_era:
             invoke _eq_cs
             t0 := r0
             if t0 == 0 then
-                goto .L40
+                goto .L54
             end
-            .L41:
+            .L55:
             t0 = 1
             r0 := t0
-            goto .ret
-            .L40:
+            goto .L52
+            .L54:
         // @loc temporal_cal.hydro:276
             a0 := r_s0
             a1 := r_s1
@@ -2169,7 +2184,7 @@ cal_parse_era:
             invoke _eq_cs
             t0 := r0
             if t0 ~= 0 then
-                goto .L43
+                goto .L57
             end
             a0 := r_s0
             a1 := r_s1
@@ -2179,17 +2194,17 @@ cal_parse_era:
             invoke _eq_cs
             t0 := r0
             if t0 == 0 then
-                goto .L42
+                goto .L56
             end
-            .L43:
+            .L57:
             t0 = 2
             r0 := t0
-            goto .ret
-            .L42:
+            goto .L52
+            .L56:
         // @loc temporal_cal.hydro:277
             t0 = 255
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:279
             if r_s2 == 4 then
@@ -2204,7 +2219,7 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 6
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:281
             a0 := r_s0
@@ -2217,7 +2232,7 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 7
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:282
             a0 := r_s0
@@ -2230,7 +2245,7 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 8
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:283
             a0 := r_s0
@@ -2243,7 +2258,7 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 9
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:284
             a0 := r_s0
@@ -2256,7 +2271,7 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 10
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:285
             a0 := r_s0
@@ -2267,7 +2282,7 @@ cal_parse_era:
             invoke _eq_cs
             t0 := r0
             if t0 ~= 0 then
-                goto .L45
+                goto .L59
             end
             a0 := r_s0
             a1 := r_s1
@@ -2277,13 +2292,13 @@ cal_parse_era:
             invoke _eq_cs
             t0 := r0
             if t0 == 0 then
-                goto .L44
+                goto .L58
             end
-            .L45:
+            .L59:
             t0 = 1
             r0 := t0
-            goto .ret
-            .L44:
+            goto .L52
+            .L58:
         // @loc temporal_cal.hydro:286
             a0 := r_s0
             a1 := r_s1
@@ -2293,7 +2308,7 @@ cal_parse_era:
             invoke _eq_cs
             t0 := r0
             if t0 ~= 0 then
-                goto .L47
+                goto .L61
             end
             a0 := r_s0
             a1 := r_s1
@@ -2303,17 +2318,17 @@ cal_parse_era:
             invoke _eq_cs
             t0 := r0
             if t0 == 0 then
-                goto .L46
+                goto .L60
             end
-            .L47:
+            .L61:
             t0 = 2
             r0 := t0
-            goto .ret
-            .L46:
+            goto .L52
+            .L60:
         // @loc temporal_cal.hydro:287
             t0 = 255
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:289
             if r_s2 == 2 then
@@ -2328,12 +2343,12 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 3
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:291
             t0 = 255
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:293
             if r_s2 == 3 then
@@ -2348,7 +2363,7 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 4
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:295
             a0 := r_s0
@@ -2361,21 +2376,21 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 5
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:296
             t0 = 255
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:298
             if r_s2 == 5 then
-                goto .L49
+                goto .L63
             end
             if r_s2 ~= 13 then
-                goto .L48
+                goto .L62
             end
-            .L49:
+            .L63:
         // @loc temporal_cal.hydro:299
             a0 := r_s0
             a1 := r_s1
@@ -2387,13 +2402,13 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 11
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:300
             t0 = 255
             r0 := t0
-            goto .ret
-            .L48:
+            goto .L52
+            .L62:
         // @loc temporal_cal.hydro:302
             if r_s2 == 6 then
         // @loc temporal_cal.hydro:303
@@ -2407,12 +2422,12 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 12
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:304
             t0 = 255
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:306
             if r_s2 == 7 then
@@ -2427,7 +2442,7 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 11
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:308
             a0 := r_s0
@@ -2440,12 +2455,12 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 12
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:309
             t0 = 255
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:311
             if r_s2 == 8 then
@@ -2460,12 +2475,12 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 13
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:313
             t0 = 255
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:315
             if r_s2 == 9 then
@@ -2480,24 +2495,24 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 14
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:317
             t0 = 255
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:319
             if r_s2 == 10 then
-                goto .L51
+                goto .L65
             end
             if r_s2 == 11 then
-                goto .L51
+                goto .L65
             end
             if r_s2 ~= 12 then
-                goto .L50
+                goto .L64
             end
-            .L51:
+            .L65:
         // @loc temporal_cal.hydro:320
             a0 := r_s0
             a1 := r_s1
@@ -2509,7 +2524,7 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 15
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:321
             a0 := r_s0
@@ -2522,17 +2537,17 @@ cal_parse_era:
             if t0 ~= 0 then
             t0 = 16
             r0 := t0
-            goto .ret
+            goto .L52
             end
         // @loc temporal_cal.hydro:322
             t0 = 255
             r0 := t0
-            goto .ret
-            .L50:
+            goto .L52
+            .L64:
         // @loc temporal_cal.hydro:324
             t0 = 255
             r0 := t0
-        .ret:
+        .L52:
         end
         ret
     end
@@ -2553,102 +2568,102 @@ cal_era_to_cstr:
             if r_s0 == 1 then
             addr.near @t0, _hstr_1480
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:329
             if r_s0 == 2 then
             addr.near @t0, _hstr_1487
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:330
             if r_s0 == 3 then
             addr.near @t0, _hstr_1494
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:331
             if r_s0 == 4 then
             addr.near @t0, _hstr_1501
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:332
             if r_s0 == 5 then
             addr.near @t0, _hstr_1508
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:333
             if r_s0 == 6 then
             addr.near @t0, _hstr_1515
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:334
             if r_s0 == 7 then
             addr.near @t0, _hstr_1522
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:335
             if r_s0 == 8 then
             addr.near @t0, _hstr_1529
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:336
             if r_s0 == 9 then
             addr.near @t0, _hstr_1536
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:337
             if r_s0 == 10 then
             addr.near @t0, _hstr_1543
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:338
             if r_s0 == 11 then
             addr.near @t0, _hstr_1550
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:339
             if r_s0 == 12 then
             addr.near @t0, _hstr_1557
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:340
             if r_s0 == 13 then
             addr.near @t0, _hstr_1564
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:341
             if r_s0 == 14 then
             addr.near @t0, _hstr_1571
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:342
             if r_s0 == 15 then
             addr.near @t0, _hstr_1578
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:343
             if r_s0 == 16 then
             addr.near @t0, _hstr_1585
             r0 := t0
-            goto .ret
+            goto .L66
             end
         // @loc temporal_cal.hydro:344
             addr.near @t0, _hstr_1588
             r0 := t0
-        .ret:
+        .L66:
         end
         ret
     end
@@ -2664,7 +2679,7 @@ cal_format_month_code:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, align 16
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
@@ -2724,12 +2739,12 @@ cal_format_month_code:
         // @loc temporal_cal.hydro:353
             t0 = 4
             r0 := t0
-            goto .ret
+            goto .L67
             end
         // @loc temporal_cal.hydro:355
             t0 = 3
             r0 := t0
-        .ret:
+        .L67:
         end
         ret
     end
@@ -2758,12 +2773,12 @@ _era_to_year:
             t0 = 1
             t0 -= r_s0
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:362
             t0 := r_s0
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:364
             if r_s2 == 4 then
@@ -2772,47 +2787,47 @@ _era_to_year:
             t0 := r_s0
             t0 += 2018
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:366
             if r_s1 == 7 then
             t0 := r_s0
             t0 += 1988
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:367
             if r_s1 == 8 then
             t0 := r_s0
             t0 += 1925
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:368
             if r_s1 == 9 then
             t0 := r_s0
             t0 += 1911
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:369
             if r_s1 == 10 then
             t0 := r_s0
             t0 += 1867
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:370
             if r_s1 == 2 then
             t0 = 1
             t0 -= r_s0
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:371
             t0 := r_s0
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:373
             if r_s2 == 3 then
@@ -2821,12 +2836,12 @@ _era_to_year:
             t0 = 1
             t0 -= r_s0
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:375
             t0 := r_s0
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:377
             if r_s2 == 7 then
@@ -2836,40 +2851,40 @@ _era_to_year:
             t1 = 5500
             t0 -= t1
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:379
             t0 := r_s0
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:381
             if r_s2 == 10 then
-                goto .L53
+                goto .L70
             end
             if r_s2 == 11 then
-                goto .L53
+                goto .L70
             end
             if r_s2 ~= 12 then
-                goto .L52
+                goto .L69
             end
-            .L53:
+            .L70:
         // @loc temporal_cal.hydro:382
             if r_s1 == 16 then
             t0 = 1
             t0 -= r_s0
             r0 := t0
-            goto .ret
+            goto .L68
             end
         // @loc temporal_cal.hydro:383
             t0 := r_s0
             r0 := t0
-            goto .ret
-            .L52:
+            goto .L68
+            .L69:
         // @loc temporal_cal.hydro:386
             t0 := r_s0
             r0 := t0
-        .ret:
+        .L68:
         end
         ret
     end
@@ -2894,7 +2909,7 @@ _year_to_era:
         elseif_arch aarch64
             mov @t0, x4
         end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
             r_s2 := t0
             r_s3 := a0
             r_s3:32 := r_s3:32
@@ -2906,7 +2921,7 @@ _year_to_era:
             invoke cal_uses_eras
             t0 := r0
             if t0 ~= 0 then
-                goto .L54
+                goto .L72
             end
         // @loc temporal_cal.hydro:391
             t0 = 0
@@ -2915,8 +2930,8 @@ _year_to_era:
             t0 = 0
             mem32[r_s2] = t0
         // @loc temporal_cal.hydro:393
-            goto .ret
-            .L54:
+            goto .L71
+            .L72:
         // @loc temporal_cal.hydro:395
             if r_s3 == 1 then
         // @loc temporal_cal.hydro:396
@@ -2936,7 +2951,7 @@ _year_to_era:
             mem32[r_s2] = t0
             end
         // @loc temporal_cal.hydro:398
-            goto .ret
+            goto .L71
             end
         // @loc temporal_cal.hydro:400
             if r_s3 == 4 then
@@ -3012,7 +3027,7 @@ _year_to_era:
             end
             end
         // @loc temporal_cal.hydro:408
-            goto .ret
+            goto .L71
             end
         // @loc temporal_cal.hydro:410
             if r_s3 == 2 then
@@ -3022,7 +3037,7 @@ _year_to_era:
             t0 := r_s0
             t0 = sext32(t0)
             mem32[r_s2] = t0
-            goto .ret
+            goto .L71
             end
         // @loc temporal_cal.hydro:413
             if r_s3 == 3 then
@@ -3043,24 +3058,24 @@ _year_to_era:
             mem32[r_s2] = t0
             end
         // @loc temporal_cal.hydro:416
-            goto .ret
+            goto .L71
             end
         // @loc temporal_cal.hydro:418
             if r_s3 == 5 then
-                goto .L56
+                goto .L74
             end
             if r_s3 ~= 13 then
-                goto .L55
+                goto .L73
             end
-            .L56:
+            .L74:
         // @loc temporal_cal.hydro:419
             t0 = 11
             mem32[r_s1] = t0
             t0 := r_s0
             t0 = sext32(t0)
             mem32[r_s2] = t0
-            goto .ret
-            .L55:
+            goto .L71
+            .L73:
         // @loc temporal_cal.hydro:421
             if r_s3 == 6 then
         // @loc temporal_cal.hydro:422
@@ -3069,7 +3084,7 @@ _year_to_era:
             t0 := r_s0
             t0 = sext32(t0)
             mem32[r_s2] = t0
-            goto .ret
+            goto .L71
             end
         // @loc temporal_cal.hydro:424
             if r_s3 == 7 then
@@ -3091,7 +3106,7 @@ _year_to_era:
             mem32[r_s2] = t0
             end
         // @loc temporal_cal.hydro:427
-            goto .ret
+            goto .L71
             end
         // @loc temporal_cal.hydro:429
             if r_s3 == 8 then
@@ -3101,7 +3116,7 @@ _year_to_era:
             t0 := r_s0
             t0 = sext32(t0)
             mem32[r_s2] = t0
-            goto .ret
+            goto .L71
             end
         // @loc temporal_cal.hydro:432
             if r_s3 == 9 then
@@ -3111,7 +3126,7 @@ _year_to_era:
             t0 := r_s0
             t0 = sext32(t0)
             mem32[r_s2] = t0
-            goto .ret
+            goto .L71
             end
         // @loc temporal_cal.hydro:436
             if r_s0 >=s 1 then
@@ -3129,7 +3144,7 @@ _year_to_era:
             t0 = sext32(t0)
             mem32[r_s2] = t0
             end
-        .ret:
+        .L71:
         end
         ret
     end
@@ -3192,7 +3207,7 @@ _hebrew_elapsed:
         // @loc temporal_cal.hydro:459
             t0 := r_s0
             r0 := t0
-        .ret:
+        .L75:
         end
         ret
     end
@@ -3237,7 +3252,7 @@ _hebrew_new_year:
             t0 := r_s0
             t0 += 2
             r0 := t0
-            goto .ret
+            goto .L76
             end
         // @loc temporal_cal.hydro:467
             t0 := r_s0
@@ -3246,12 +3261,12 @@ _hebrew_new_year:
             t0 := r_s0
             t0 += 1
             r0 := t0
-            goto .ret
+            goto .L76
             end
         // @loc temporal_cal.hydro:468
             t0 := r_s0
             r0 := t0
-        .ret:
+        .L76:
         end
         ret
     end
@@ -3276,13 +3291,16 @@ _hebrew_is_leap:
             invoke _fmod
             t0 := r0
             t1 = 7
-            if t0 <s t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, lt
+            elseif_arch x86
+                cmp @t0, @t1
+                setl r10b
+                movzx @t0:32, r10b
             end
             r0 := t0
-        .ret:
+        .L77:
         end
         ret
     end
@@ -3329,12 +3347,12 @@ _hebrew_month_days:
             if t0 == 5 then
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L78
             end
         // @loc temporal_cal.hydro:478
             t0 = 29
             r0 := t0
-            goto .ret
+            goto .L78
             end
         // @loc temporal_cal.hydro:480
             if r_s0 == 3 then
@@ -3358,30 +3376,30 @@ _hebrew_month_days:
             if t0 == 3 then
             t0 = 29
             r0 := t0
-            goto .ret
+            goto .L78
             end
         // @loc temporal_cal.hydro:482
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L78
             end
         // @loc temporal_cal.hydro:484
             if r_s0 == 1 then
-                goto .L58
+                goto .L80
             end
             if r_s0 ~= 5 then
-                goto .L57
+                goto .L79
             end
-            .L58:
+            .L80:
             t0 = 30
             r0 := t0
-            goto .ret
-            .L57:
+            goto .L78
+            .L79:
         // @loc temporal_cal.hydro:485
             if r_s0 == 4 then
             t0 = 29
             r0 := t0
-            goto .ret
+            goto .L78
             end
         // @loc temporal_cal.hydro:486
             r_s1 := r_s0
@@ -3391,7 +3409,7 @@ _hebrew_month_days:
             if r_s1 == 6 then
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L78
             end
         // @loc temporal_cal.hydro:489
             r_s1 -= 1
@@ -3403,12 +3421,12 @@ _hebrew_month_days:
             if t0 == 1 then
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L78
             end
         // @loc temporal_cal.hydro:492
             t0 = 29
             r0 := t0
-        .ret:
+        .L78:
         end
         ret
     end
@@ -3455,17 +3473,17 @@ _lunisolar_table_entry:
         // @loc temporal_cal.hydro:502
             t0 = 0
             if r_s0 == t0 then
-                goto .L60
+                goto .L83
             end
             t0 = mem64[stack + frame.l6]
             if t0 >=u 8 then
-                goto .L59
+                goto .L82
             end
-            .L60:
+            .L83:
             t0 = 0
             r0 := t0
-            goto .ret
-            .L59:
+            goto .L81
+            .L82:
         // @loc temporal_cal.hydro:503
             a0 := r_s0
             a1 = 0
@@ -3482,13 +3500,13 @@ _lunisolar_table_entry:
             mem64[stack + frame.l8] = t0
         // @loc temporal_cal.hydro:505
             if r_s1 <s r_s2 then
-                goto .L61
+                goto .L84
             end
             t0 := r_s2
             t1 = mem64[stack + frame.l8]
             t0 += t1
             if r_s1 >=s t0 then
-                goto .L61
+                goto .L84
             end
         // @loc temporal_cal.hydro:506
             t0 := r_s1
@@ -3531,12 +3549,12 @@ _lunisolar_table_entry:
         // @loc temporal_cal.hydro:509
             t0 = 1
             r0 := t0
-            goto .ret
-            .L61:
+            goto .L81
+            .L84:
         // @loc temporal_cal.hydro:511
             t0 = 0
             r0 := t0
-        .ret:
+        .L81:
         end
         ret
     end
@@ -3559,119 +3577,152 @@ _metonic_year_w1:
         // @loc temporal_cal.hydro:522
             t0 := r_s0
             t1 = 2
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
             if t0 ~= 0 then
-                goto .L67
+                goto .L91
             end
             t0 := r_s0
             t1 = 5
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L67:
+            .L91:
             if t0 ~= 0 then
-                goto .L66
+                goto .L90
             end
             t0 := r_s0
             t1 = 7
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L66:
+            .L90:
             if t0 ~= 0 then
-                goto .L65
+                goto .L89
             end
             t0 := r_s0
             t1 = 10
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L65:
+            .L89:
             if t0 ~= 0 then
-                goto .L64
+                goto .L88
             end
             t0 := r_s0
             t1 = 13
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L64:
+            .L88:
             if t0 ~= 0 then
-                goto .L63
+                goto .L87
             end
             t0 := r_s0
             t1 = 16
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L63:
+            .L87:
             if t0 ~= 0 then
-                goto .L62
+                goto .L86
             end
             t0 := r_s0
             t1 = 18
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L62:
+            .L86:
             r_s4 := t0
         // @loc temporal_cal.hydro:523
             t0 := r_s0
             t1 = 0
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
             if t0 ~= 0 then
-                goto .L70
+                goto .L94
             end
             t0 := r_s0
             t1 = 5
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L70:
+            .L94:
             if t0 ~= 0 then
-                goto .L69
+                goto .L93
             end
             t0 := r_s0
             t1 = 10
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L69:
+            .L93:
             if t0 ~= 0 then
-                goto .L68
+                goto .L92
             end
             t0 := r_s0
             t1 = 15
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L68:
+            .L92:
             r_s1 := t0
         // @loc temporal_cal.hydro:524
             if r_s4 ~= 0 then
@@ -3702,7 +3753,7 @@ _metonic_year_w1:
             t0 := r_s3
             r0 := t0
             end
-        .ret:
+        .L85:
         end
         ret
     end
@@ -3724,119 +3775,152 @@ _metonic_year_days:
         // @loc temporal_cal.hydro:538
             t0 := r_s0
             t1 = 2
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
             if t0 ~= 0 then
-                goto .L76
+                goto .L101
             end
             t0 := r_s0
             t1 = 5
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L76:
+            .L101:
             if t0 ~= 0 then
-                goto .L75
+                goto .L100
             end
             t0 := r_s0
             t1 = 7
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L75:
+            .L100:
             if t0 ~= 0 then
-                goto .L74
+                goto .L99
             end
             t0 := r_s0
             t1 = 10
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L74:
+            .L99:
             if t0 ~= 0 then
-                goto .L73
+                goto .L98
             end
             t0 := r_s0
             t1 = 13
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L73:
+            .L98:
             if t0 ~= 0 then
-                goto .L72
+                goto .L97
             end
             t0 := r_s0
             t1 = 16
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L72:
+            .L97:
             if t0 ~= 0 then
-                goto .L71
+                goto .L96
             end
             t0 := r_s0
             t1 = 18
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L71:
+            .L96:
             r_s2 := t0
         // @loc temporal_cal.hydro:539
             t0 := r_s0
             t1 = 0
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
             if t0 ~= 0 then
-                goto .L79
+                goto .L104
             end
             t0 := r_s0
             t1 = 5
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L79:
+            .L104:
             if t0 ~= 0 then
-                goto .L78
+                goto .L103
             end
             t0 := r_s0
             t1 = 10
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L78:
+            .L103:
             if t0 ~= 0 then
-                goto .L77
+                goto .L102
             end
             t0 := r_s0
             t1 = 15
-            if t0 == t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, eq
+            elseif_arch x86
+                cmp @t0, @t1
+                sete r10b
+                movzx @t0:32, r10b
             end
-            .L77:
+            .L102:
             r_s3 := t0
         // @loc temporal_cal.hydro:540
             r_s1 = 354
@@ -3851,7 +3935,7 @@ _metonic_year_days:
         // @loc temporal_cal.hydro:543
             t0 := r_s1
             r0 := t0
-        .ret:
+        .L95:
         end
         ret
     end
@@ -3907,7 +3991,7 @@ _lunisolar_year_info:
             invoke _lunisolar_table_entry
             t0 := r0
             if t0 ~= 0 then
-            goto .ret
+            goto .L105
             end
         // @loc temporal_cal.hydro:548
             t0 = 45
@@ -3966,15 +4050,15 @@ _lunisolar_year_info:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L80
+                    je .L106
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L81
-                .L80:
+                    jmp .L107
+                .L106:
                     neg @t0
-                .L81:
+                .L107:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -3988,15 +4072,15 @@ _lunisolar_year_info:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L82
+                    je .L108
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rdx
-                    jmp .L83
-                .L82:
+                    jmp .L109
+                .L108:
                     xor @t0:32, @t0:32
-                .L83:
+                .L109:
                 elseif_arch aarch64
                     sdiv @r0, @t0, @t1
                     msub @t0, @r0, @t1, @t0
@@ -4016,10 +4100,10 @@ _lunisolar_year_info:
         // @loc temporal_cal.hydro:560
             r_s1 = 1
         // @loc temporal_cal.hydro:561
-            .L84:
+            .L110:
             t0 = mem64[stack + frame.l12]
             if r_s1 >s t0 then
-                goto .L85
+                goto .L111
             end
         // @loc temporal_cal.hydro:562
             t0 = mem64[stack + frame.l6]
@@ -4034,8 +4118,8 @@ _lunisolar_year_info:
             r_s4 -= t0
         // @loc temporal_cal.hydro:563
             r_s1 += 1
-            goto .L84
-            .L85:
+            goto .L110
+            .L111:
         // @loc temporal_cal.hydro:565
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
@@ -4105,10 +4189,10 @@ _lunisolar_year_info:
         // @loc temporal_cal.hydro:575
             r_s2 = 0
         // @loc temporal_cal.hydro:576
-            .L86:
+            .L112:
             t0 = mem64[stack + frame.l18]
             if r_s2 >=u t0 then
-                goto .L87
+                goto .L113
             end
         // @loc temporal_cal.hydro:577
             t0 = mem64[stack + frame.l17]
@@ -4130,8 +4214,8 @@ _lunisolar_year_info:
         // @loc temporal_cal.hydro:578
             r_s2 += 1
             r_s2:32 := r_s2:32
-            goto .L86
-            .L87:
+            goto .L112
+            .L113:
         // @loc temporal_cal.hydro:580
             t0 = mem64[stack + frame.l8]
             t0 += 1
@@ -4153,15 +4237,15 @@ _lunisolar_year_info:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L88
+                    je .L114
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L89
-                .L88:
+                    jmp .L115
+                .L114:
                     neg @t0
-                .L89:
+                .L115:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -4175,15 +4259,15 @@ _lunisolar_year_info:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L90
+                    je .L116
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rdx
-                    jmp .L91
-                .L90:
+                    jmp .L117
+                .L116:
                     xor @t0:32, @t0:32
-                .L91:
+                .L117:
                 elseif_arch aarch64
                     sdiv @r0, @t0, @t1
                     msub @t0, @r0, @t1, @t0
@@ -4203,10 +4287,10 @@ _lunisolar_year_info:
         // @loc temporal_cal.hydro:586
             r_s3 = 0
         // @loc temporal_cal.hydro:587
-            .L92:
+            .L118:
             t0 = mem64[stack + frame.l25]
             if r_s3 >=s t0 then
-                goto .L93
+                goto .L119
             end
         // @loc temporal_cal.hydro:588
             t0 = mem64[stack + frame.l21]
@@ -4224,8 +4308,8 @@ _lunisolar_year_info:
             mem64[stack + frame.l26] = t0
         // @loc temporal_cal.hydro:589
             r_s3 += 1
-            goto .L92
-            .L93:
+            goto .L118
+            .L119:
         // @loc temporal_cal.hydro:591
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
@@ -4256,7 +4340,7 @@ _lunisolar_year_info:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-        .ret:
+        .L105:
         end
         ret
     end
@@ -4278,7 +4362,7 @@ _umalqura_year_info:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l4: u64, l6: u64, l7: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l4: u64, l6: u64, l7: u64, e0: u64), align 16
             r_s0 := a0
             r_s4 := a1
             mem64[stack + frame.l2] = a2
@@ -4292,11 +4376,11 @@ _umalqura_year_info:
         // @loc temporal_cal.hydro:599
             t0 = 0
             if r_s1 == t0 then
-                goto .L94
+                goto .L121
             end
             t0 = mem64[stack + frame.l4]
             if t0 <u 8 then
-                goto .L94
+                goto .L121
             end
         // @loc temporal_cal.hydro:600
             a0 := r_s1
@@ -4314,13 +4398,13 @@ _umalqura_year_info:
             mem64[stack + frame.l6] = t0
         // @loc temporal_cal.hydro:602
             if r_s0 <s r_s2 then
-                goto .L95
+                goto .L122
             end
             t0 := r_s2
             t1 = mem64[stack + frame.l6]
             t0 += t1
             if r_s0 >=s t0 then
-                goto .L95
+                goto .L122
             end
         // @loc temporal_cal.hydro:603
             t0 := r_s0
@@ -4353,9 +4437,9 @@ _umalqura_year_info:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc temporal_cal.hydro:606
-            goto .ret
-            .L95:
-            .L94:
+            goto .L120
+            .L122:
+            .L121:
         // @loc temporal_cal.hydro:610
             t0 := r_s0
             t0 -= 1
@@ -4400,7 +4484,7 @@ _umalqura_year_info:
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-        .ret:
+        .L120:
         end
         ret
     end
@@ -4428,22 +4512,22 @@ _cal_year_start:
             r_s0 := a1
         // @loc temporal_cal.hydro:619
             if r_s1 == 0 then
-                goto .L97
+                goto .L125
             end
             if r_s1 == 1 then
-                goto .L97
+                goto .L125
             end
             if r_s1 ~= 4 then
-                goto .L96
+                goto .L124
             end
-            .L97:
+            .L125:
         // @loc temporal_cal.hydro:620
             a0 := r_s0
             a1 = 1
             a2 = 1
             invoke cal_iso_to_epoch
-            goto .ret
-            .L96:
+            goto .L123
+            .L124:
         // @loc temporal_cal.hydro:622
             if r_s1 == 2 then
             t0 := r_s0
@@ -4452,7 +4536,7 @@ _cal_year_start:
             a1 = 1
             a2 = 1
             invoke cal_iso_to_epoch
-            goto .ret
+            goto .L123
             end
         // @loc temporal_cal.hydro:623
             if r_s1 == 3 then
@@ -4462,7 +4546,7 @@ _cal_year_start:
             a1 = 1
             a2 = 1
             invoke cal_iso_to_epoch
-            goto .ret
+            goto .L123
             end
         // @loc temporal_cal.hydro:624
             if r_s1 == 5 then
@@ -4481,7 +4565,7 @@ _cal_year_start:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r0 := t0
-            goto .ret
+            goto .L123
             end
         // @loc temporal_cal.hydro:625
             if r_s1 == 7 then
@@ -4500,7 +4584,7 @@ _cal_year_start:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r0 := t0
-            goto .ret
+            goto .L123
             end
         // @loc temporal_cal.hydro:626
             if r_s1 == 6 then
@@ -4525,7 +4609,7 @@ _cal_year_start:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r0 := t0
-            goto .ret
+            goto .L123
             end
         // @loc temporal_cal.hydro:630
             if r_s1 == 8 then
@@ -4548,7 +4632,7 @@ _cal_year_start:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r0 := t0
-            goto .ret
+            goto .L123
             end
         // @loc temporal_cal.hydro:633
             if r_s1 == 9 then
@@ -4570,7 +4654,7 @@ _cal_year_start:
             a1 = 3
             a2 := r_s4
             invoke cal_iso_to_epoch
-            goto .ret
+            goto .L123
             end
         // @loc temporal_cal.hydro:639
             if r_s1 == 10 then
@@ -4593,7 +4677,7 @@ _cal_year_start:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r0 := t0
-            goto .ret
+            goto .L123
             end
         // @loc temporal_cal.hydro:642
             if r_s1 == 11 then
@@ -4616,7 +4700,7 @@ _cal_year_start:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r0 := t0
-            goto .ret
+            goto .L123
             end
         // @loc temporal_cal.hydro:645
             if r_s1 == 12 then
@@ -4636,7 +4720,7 @@ _cal_year_start:
         // @loc temporal_cal.hydro:649
             t0 = mem64[stack + frame.l5]
             r0 := t0
-            goto .ret
+            goto .L123
             end
         // @loc temporal_cal.hydro:651
             if r_s1 == 13 then
@@ -4647,7 +4731,7 @@ _cal_year_start:
             movi @t1, 18446744073707459026
             t0 += t1
             r0 := t0
-            goto .ret
+            goto .L123
             end
         // @loc temporal_cal.hydro:655
             t0 = 0
@@ -4666,7 +4750,7 @@ _cal_year_start:
         // @loc temporal_cal.hydro:658
             t0 = mem64[stack + frame.l7]
             r0 := t0
-        .ret:
+        .L123:
         end
         ret
     end
@@ -4689,20 +4773,20 @@ _cal_months_in_year:
             r_s1 := a1
         // @loc temporal_cal.hydro:662
             if r_s0 == 5 then
-                goto .L99
+                goto .L128
             end
             if r_s0 == 6 then
-                goto .L99
+                goto .L128
             end
             if r_s0 ~= 7 then
-                goto .L98
+                goto .L127
             end
-            .L99:
+            .L128:
         // @loc temporal_cal.hydro:663
             t0 = 13
             r0 := t0
-            goto .ret
-            .L98:
+            goto .L126
+            .L127:
         // @loc temporal_cal.hydro:665
             if r_s0 == 13 then
         // @loc temporal_cal.hydro:666
@@ -4712,21 +4796,21 @@ _cal_months_in_year:
             if t0 ~= 0 then
             t0 = 13
             r0 := t0
-            goto .ret
+            goto .L126
             end
         // @loc temporal_cal.hydro:667
             t0 = 12
             r0 := t0
-            goto .ret
+            goto .L126
             end
         // @loc temporal_cal.hydro:669
             if r_s0 == 14 then
-                goto .L101
+                goto .L130
             end
             if r_s0 ~= 15 then
-                goto .L100
+                goto .L129
             end
-            .L101:
+            .L130:
         // @loc temporal_cal.hydro:670
             t0 = 0
             mem64[stack + frame.l2] = t0
@@ -4749,17 +4833,17 @@ _cal_months_in_year:
             if t0 ~= 0 then
             t0 = 13
             r0 := t0
-            goto .ret
+            goto .L126
             end
         // @loc temporal_cal.hydro:674
             t0 = 12
             r0 := t0
-            goto .ret
-            .L100:
+            goto .L126
+            .L129:
         // @loc temporal_cal.hydro:676
             t0 = 12
             r0 := t0
-        .ret:
+        .L126:
         end
         ret
     end
@@ -4795,7 +4879,7 @@ _cal_days_in_year:
             t0 -= t1
             t0:32 := t0:32
             r0 := t0
-        .ret:
+        .L131:
         end
         ret
     end
@@ -4816,15 +4900,15 @@ _cal_in_leap_year:
             r_s1 := a1
         // @loc temporal_cal.hydro:684
             if r_s0 == 0 then
-                goto .L103
+                goto .L134
             end
             if r_s0 == 1 then
-                goto .L103
+                goto .L134
             end
             if r_s0 ~= 4 then
-                goto .L102
+                goto .L133
             end
-            .L103:
+            .L134:
         // @loc temporal_cal.hydro:685
             a0 := r_s1
             invoke cal_iso_is_leap
@@ -4832,13 +4916,13 @@ _cal_in_leap_year:
             if t0 ~= 0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:686
             t0 = 0
             r0 := t0
-            goto .ret
-            .L102:
+            goto .L132
+            .L133:
         // @loc temporal_cal.hydro:688
             if r_s0 == 2 then
         // @loc temporal_cal.hydro:689
@@ -4850,12 +4934,12 @@ _cal_in_leap_year:
             if t0 ~= 0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:690
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:692
             if r_s0 == 3 then
@@ -4868,21 +4952,21 @@ _cal_in_leap_year:
             if t0 ~= 0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:694
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:696
             if r_s0 == 5 then
-                goto .L105
+                goto .L136
             end
             if r_s0 ~= 7 then
-                goto .L104
+                goto .L135
             end
-            .L105:
+            .L136:
         // @loc temporal_cal.hydro:697
             a0 := r_s1
             a1 = 4
@@ -4891,13 +4975,13 @@ _cal_in_leap_year:
             if t0 == 3 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:698
             t0 = 0
             r0 := t0
-            goto .ret
-            .L104:
+            goto .L132
+            .L135:
         // @loc temporal_cal.hydro:700
             if r_s0 == 6 then
         // @loc temporal_cal.hydro:701
@@ -4911,12 +4995,12 @@ _cal_in_leap_year:
             if t0 == 3 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:702
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:704
             if r_s0 == 9 then
@@ -4929,12 +5013,12 @@ _cal_in_leap_year:
             if t0 ~= 0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:706
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:708
             if r_s0 == 8 then
@@ -4947,21 +5031,21 @@ _cal_in_leap_year:
             if t0 == 366 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:710
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:712
             if r_s0 == 10 then
-                goto .L107
+                goto .L138
             end
             if r_s0 ~= 11 then
-                goto .L106
+                goto .L137
             end
-            .L107:
+            .L138:
         // @loc temporal_cal.hydro:713
             t0 = 11
             t0 *= r_s1
@@ -4973,13 +5057,13 @@ _cal_in_leap_year:
             if t0 <s 11 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:714
             t0 = 0
             r0 := t0
-            goto .ret
-            .L106:
+            goto .L132
+            .L137:
         // @loc temporal_cal.hydro:716
             if r_s0 == 12 then
         // @loc temporal_cal.hydro:717
@@ -4991,12 +5075,12 @@ _cal_in_leap_year:
             if t0 == 355 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:718
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:720
             if r_s0 == 13 then
@@ -5007,21 +5091,21 @@ _cal_in_leap_year:
             if t0 ~= 0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:722
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:724
             if r_s0 == 14 then
-                goto .L109
+                goto .L140
             end
             if r_s0 ~= 15 then
-                goto .L108
+                goto .L139
             end
-            .L109:
+            .L140:
         // @loc temporal_cal.hydro:725
             a0 := r_s0
             a1 := r_s1
@@ -5031,17 +5115,17 @@ _cal_in_leap_year:
             if t0 == 13 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L132
             end
         // @loc temporal_cal.hydro:726
             t0 = 0
             r0 := t0
-            goto .ret
-            .L108:
+            goto .L132
+            .L139:
         // @loc temporal_cal.hydro:728
             t0 = 0
             r0 := t0
-        .ret:
+        .L132:
         end
         ret
     end
@@ -5070,21 +5154,21 @@ _cal_days_in_month:
             r_s1:32 := r_s1:32
         // @loc temporal_cal.hydro:732
             if r_s0 == 0 then
-                goto .L111
+                goto .L143
             end
             if r_s0 == 1 then
-                goto .L111
+                goto .L143
             end
             if r_s0 ~= 4 then
-                goto .L110
+                goto .L142
             end
-            .L111:
+            .L143:
         // @loc temporal_cal.hydro:733
             a0 := r_s2
             a1 := r_s1
             invoke cal_iso_days_in_month
-            goto .ret
-            .L110:
+            goto .L141
+            .L142:
         // @loc temporal_cal.hydro:735
             if r_s0 == 2 then
             t0 := r_s2
@@ -5092,7 +5176,7 @@ _cal_days_in_month:
             a0 := t0
             a1 := r_s1
             invoke cal_iso_days_in_month
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:736
             if r_s0 == 3 then
@@ -5101,24 +5185,24 @@ _cal_days_in_month:
             a0 := t0
             a1 := r_s1
             invoke cal_iso_days_in_month
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:737
             if r_s0 == 5 then
-                goto .L113
+                goto .L145
             end
             if r_s0 == 6 then
-                goto .L113
+                goto .L145
             end
             if r_s0 ~= 7 then
-                goto .L112
+                goto .L144
             end
-            .L113:
+            .L145:
         // @loc temporal_cal.hydro:738
             if r_s1 <=u 12 then
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:739
             a0 := r_s0
@@ -5129,26 +5213,26 @@ _cal_days_in_month:
             if t0 ~= 0 then
             t0 = 6
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:740
             t0 = 5
             r0 := t0
-            goto .ret
-            .L112:
+            goto .L141
+            .L144:
         // @loc temporal_cal.hydro:742
             if r_s0 == 8 then
         // @loc temporal_cal.hydro:743
             if r_s1 <=u 6 then
             t0 = 31
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:744
             if r_s1 <=u 11 then
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:745
             a0 := r_s0
@@ -5159,12 +5243,12 @@ _cal_days_in_month:
             if t0 ~= 0 then
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:746
             t0 = 29
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:748
             if r_s0 == 9 then
@@ -5179,32 +5263,32 @@ _cal_days_in_month:
             if t0 ~= 0 then
             t0 = 31
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:751
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:753
             if r_s1 <=u 6 then
             t0 = 31
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:754
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:756
             if r_s0 == 10 then
-                goto .L115
+                goto .L147
             end
             if r_s0 ~= 11 then
-                goto .L114
+                goto .L146
             end
-            .L115:
+            .L147:
         // @loc temporal_cal.hydro:757
             if r_s1 == 12 then
         // @loc temporal_cal.hydro:758
@@ -5216,12 +5300,12 @@ _cal_days_in_month:
             if t0 ~= 0 then
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:759
             t0 = 29
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:761
             t0 := r_s1
@@ -5229,13 +5313,13 @@ _cal_days_in_month:
             if t0 == 1 then
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:762
             t0 = 29
             r0 := t0
-            goto .ret
-            .L114:
+            goto .L141
+            .L146:
         // @loc temporal_cal.hydro:764
             if r_s0 == 12 then
         // @loc temporal_cal.hydro:765
@@ -5271,12 +5355,12 @@ _cal_days_in_month:
             if t0 ~= 0 then
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:769
             t0 = 29
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:771
             if r_s0 == 13 then
@@ -5302,7 +5386,7 @@ _cal_days_in_month:
             a1 = mem64[stack + frame.e1]
             a2 = mem64[stack + frame.e2]
             invoke _hebrew_month_days
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:776
             t0 = 0
@@ -5338,12 +5422,12 @@ _cal_days_in_month:
             if t0 ~= 0 then
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L141
             end
         // @loc temporal_cal.hydro:780
             t0 = 29
             r0 := t0
-        .ret:
+        .L141:
         end
         ret
     end
@@ -5392,7 +5476,7 @@ _ord_to_mc:
             mem32[r_s1] = t0
             t0 = 0
             mem32[r_s2] = t0
-            goto .ret
+            goto .L148
             end
         // @loc temporal_cal.hydro:788
             if r_s0 == 6 then
@@ -5400,7 +5484,7 @@ _ord_to_mc:
             mem32[r_s1] = t0
             t0 = 1
             mem32[r_s2] = t0
-            goto .ret
+            goto .L148
             end
         // @loc temporal_cal.hydro:789
             t0 := r_s0
@@ -5409,23 +5493,23 @@ _ord_to_mc:
             mem32[r_s1] = t0
             t0 = 0
             mem32[r_s2] = t0
-            goto .ret
+            goto .L148
             end
         // @loc temporal_cal.hydro:791
             t0 := r_s0
             mem32[r_s1] = t0
             t0 = 0
             mem32[r_s2] = t0
-            goto .ret
+            goto .L148
             end
         // @loc temporal_cal.hydro:793
             if r_s3 == 14 then
-                goto .L117
+                goto .L150
             end
             if r_s3 ~= 15 then
-                goto .L116
+                goto .L149
             end
-            .L117:
+            .L150:
         // @loc temporal_cal.hydro:794
             t0 = 0
             mem64[stack + frame.l5] = t0
@@ -5454,7 +5538,7 @@ _ord_to_mc:
             mem32[r_s1] = t0
             t0 = 0
             mem32[r_s2] = t0
-            goto .ret
+            goto .L148
             end
         // @loc temporal_cal.hydro:800
             t0 := r_s4
@@ -5465,7 +5549,7 @@ _ord_to_mc:
             mem32[r_s1] = t0
             t0 = 1
             mem32[r_s2] = t0
-            goto .ret
+            goto .L148
             end
         // @loc temporal_cal.hydro:801
             t0 := r_s0
@@ -5474,22 +5558,22 @@ _ord_to_mc:
             mem32[r_s1] = t0
             t0 = 0
             mem32[r_s2] = t0
-            goto .ret
+            goto .L148
             end
         // @loc temporal_cal.hydro:803
             t0 := r_s0
             mem32[r_s1] = t0
             t0 = 0
             mem32[r_s2] = t0
-            goto .ret
-            .L116:
+            goto .L148
+            .L149:
         // @loc temporal_cal.hydro:805
             t0 := r_s0
             mem32[r_s1] = t0
         // @loc temporal_cal.hydro:806
             t0 = 0
             mem32[r_s2] = t0
-        .ret:
+        .L148:
         end
         ret
     end
@@ -5531,43 +5615,43 @@ _mc_to_ord:
             if r_s0 == 0 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L151
             end
         // @loc temporal_cal.hydro:813
             if r_s1 == 5 then
-                goto .L119
+                goto .L153
             end
             if r_s1 == 6 then
-                goto .L119
+                goto .L153
             end
             if r_s1 ~= 7 then
-                goto .L118
+                goto .L152
             end
-            .L119:
+            .L153:
         // @loc temporal_cal.hydro:814
             if r_s3 ~= 0 then
-                goto .L121
+                goto .L155
             end
             if r_s0 <=u 13 then
-                goto .L120
+                goto .L154
             end
-            .L121:
+            .L155:
             t0 = 0
             r0 := t0
-            goto .ret
-            .L120:
+            goto .L151
+            .L154:
         // @loc temporal_cal.hydro:815
             t0 := r_s0
             r0 := t0
-            goto .ret
-            .L118:
+            goto .L151
+            .L152:
         // @loc temporal_cal.hydro:817
             if r_s1 == 13 then
         // @loc temporal_cal.hydro:818
             if r_s0 >u 12 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L151
             end
         // @loc temporal_cal.hydro:819
             if r_s3 ~= 0 then
@@ -5575,7 +5659,7 @@ _mc_to_ord:
             if r_s0 ~= 5 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L151
             end
         // @loc temporal_cal.hydro:821
             a0 := r_s4
@@ -5584,54 +5668,54 @@ _mc_to_ord:
             if t0 ~= 0 then
             t0 = 6
             r0 := t0
-            goto .ret
+            goto .L151
             end
         // @loc temporal_cal.hydro:823
             t0 = mem64[stack + frame.l4]
             if t0 == 1 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L151
             end
         // @loc temporal_cal.hydro:824
             t0 = 6
             r0 := t0
-            goto .ret
+            goto .L151
             end
         // @loc temporal_cal.hydro:826
             a0 := r_s4
             invoke _hebrew_is_leap
             t0 := r0
             if t0 == 0 then
-                goto .L122
+                goto .L156
             end
             if r_s0 <u 6 then
-                goto .L122
+                goto .L156
             end
             t0 := r_s0
             t0 += 1
             t0:32 := t0:32
             r0 := t0
-            goto .ret
-            .L122:
+            goto .L151
+            .L156:
         // @loc temporal_cal.hydro:827
             t0 := r_s0
             r0 := t0
-            goto .ret
+            goto .L151
             end
         // @loc temporal_cal.hydro:829
             if r_s1 == 14 then
-                goto .L124
+                goto .L158
             end
             if r_s1 ~= 15 then
-                goto .L123
+                goto .L157
             end
-            .L124:
+            .L158:
         // @loc temporal_cal.hydro:830
             if r_s0 >u 12 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L151
             end
         // @loc temporal_cal.hydro:831
             t0 = 0
@@ -5661,67 +5745,67 @@ _mc_to_ord:
             t0 += 1
             t0:32 := t0:32
             r0 := t0
-            goto .ret
+            goto .L151
             end
         // @loc temporal_cal.hydro:838
             t0 = mem64[stack + frame.l4]
             if t0 == 1 then
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L151
             end
         // @loc temporal_cal.hydro:839
             if r_s2 == 0 then
-                goto .L125
+                goto .L159
             end
             if r_s0 <=u r_s2 then
-                goto .L125
+                goto .L159
             end
             t0 := r_s0
             t0 += 1
             t0:32 := t0:32
             r0 := t0
-            goto .ret
-            .L125:
+            goto .L151
+            .L159:
         // @loc temporal_cal.hydro:840
             t0 := r_s0
             r0 := t0
-            goto .ret
+            goto .L151
             end
         // @loc temporal_cal.hydro:842
             if r_s2 == 0 then
-                goto .L126
+                goto .L160
             end
             if r_s0 <=u r_s2 then
-                goto .L126
+                goto .L160
             end
             t0 := r_s0
             t0 += 1
             t0:32 := t0:32
             r0 := t0
-            goto .ret
-            .L126:
+            goto .L151
+            .L160:
         // @loc temporal_cal.hydro:843
             t0 := r_s0
             r0 := t0
-            goto .ret
-            .L123:
+            goto .L151
+            .L157:
         // @loc temporal_cal.hydro:846
             if r_s3 ~= 0 then
-                goto .L128
+                goto .L162
             end
             if r_s0 <=u 12 then
-                goto .L127
+                goto .L161
             end
-            .L128:
+            .L162:
             t0 = 0
             r0 := t0
-            goto .ret
-            .L127:
+            goto .L151
+            .L161:
         // @loc temporal_cal.hydro:847
             t0 := r_s0
             r0 := t0
-        .ret:
+        .L151:
         end
         ret
     end
@@ -5751,22 +5835,22 @@ _cal_ymd_to_epoch:
             mem64[stack + frame.l3] = t0
         // @loc temporal_cal.hydro:852
             if r_s1 == 0 then
-                goto .L130
+                goto .L165
             end
             if r_s1 == 1 then
-                goto .L130
+                goto .L165
             end
             if r_s1 ~= 4 then
-                goto .L129
+                goto .L164
             end
-            .L130:
+            .L165:
         // @loc temporal_cal.hydro:853
             a0 := r_s3
             a1 := r_s4
             a2 = mem64[stack + frame.l3]
             invoke cal_iso_to_epoch
-            goto .ret
-            .L129:
+            goto .L163
+            .L164:
         // @loc temporal_cal.hydro:855
             if r_s1 == 2 then
             t0 := r_s3
@@ -5775,7 +5859,7 @@ _cal_ymd_to_epoch:
             a1 := r_s4
             a2 = mem64[stack + frame.l3]
             invoke cal_iso_to_epoch
-            goto .ret
+            goto .L163
             end
         // @loc temporal_cal.hydro:856
             if r_s1 == 3 then
@@ -5785,7 +5869,7 @@ _cal_ymd_to_epoch:
             a1 := r_s4
             a2 = mem64[stack + frame.l3]
             invoke cal_iso_to_epoch
-            goto .ret
+            goto .L163
             end
         // @loc temporal_cal.hydro:857
             a0 := r_s1
@@ -5796,9 +5880,9 @@ _cal_ymd_to_epoch:
         // @loc temporal_cal.hydro:858
             r_s0 = 1
         // @loc temporal_cal.hydro:859
-            .L131:
+            .L166:
             if r_s0 >=u r_s4 then
-                goto .L132
+                goto .L167
             end
         // @loc temporal_cal.hydro:860
             a0 := r_s1
@@ -5811,8 +5895,8 @@ _cal_ymd_to_epoch:
         // @loc temporal_cal.hydro:861
             r_s0 += 1
             r_s0:32 := r_s0:32
-            goto .L131
-            .L132:
+            goto .L166
+            .L167:
         // @loc temporal_cal.hydro:863
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -5822,7 +5906,7 @@ _cal_ymd_to_epoch:
             t0 += t1
             t0 -= 1
             r0 := t0
-        .ret:
+        .L163:
         end
         ret
     end
@@ -5872,21 +5956,21 @@ _epoch_to_cal_ymd:
             mem64[stack + frame.l6] = t0
         // @loc temporal_cal.hydro:872
             if r_s1 == 0 then
-                goto .L134
+                goto .L170
             end
             if r_s1 == 1 then
-                goto .L134
+                goto .L170
             end
             if r_s1 == 4 then
-                goto .L134
+                goto .L170
             end
             if r_s1 == 2 then
-                goto .L134
+                goto .L170
             end
             if r_s1 ~= 3 then
-                goto .L133
+                goto .L169
             end
-            .L134:
+            .L170:
         // @loc temporal_cal.hydro:873
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.l7] = t0
@@ -5959,8 +6043,8 @@ _epoch_to_cal_ymd:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc temporal_cal.hydro:878
-            goto .ret
-            .L133:
+            goto .L168
+            .L169:
         // @loc temporal_cal.hydro:881
             r_s0 = mem64[stack + frame.l4]
         // @loc temporal_cal.hydro:882
@@ -6034,12 +6118,12 @@ _epoch_to_cal_ymd:
             else
         // @loc temporal_cal.hydro:892
             if r_s1 == 10 then
-                goto .L136
+                goto .L172
             end
             if r_s1 ~= 12 then
-                goto .L135
+                goto .L171
             end
-            .L136:
+            .L172:
         // @loc temporal_cal.hydro:893
             t0 := r_s2
             movi @t1, 18446744073709059468
@@ -6053,8 +6137,8 @@ _epoch_to_cal_ymd:
             invoke _fdiv
             t0 := r0
             r_s0 := t0
-            goto .L137
-            .L135:
+            goto .L173
+            .L171:
         // @loc temporal_cal.hydro:894
             if r_s1 == 11 then
         // @loc temporal_cal.hydro:895
@@ -6087,26 +6171,26 @@ _epoch_to_cal_ymd:
             r_s0 := t0
             end
             end
-            .L137:
+            .L173:
             end
             end
             end
             end
             end
         // @loc temporal_cal.hydro:900
-            .L138:
+            .L174:
             a0 := r_s1
             a1 := r_s0
             invoke _cal_year_start
             t0 := r0
             if t0 <=s r_s2 then
-                goto .L139
+                goto .L175
             end
             r_s0 -= 1
-            goto .L138
-            .L139:
+            goto .L174
+            .L175:
         // @loc temporal_cal.hydro:901
-            .L140:
+            .L176:
             a0 := r_s1
             t0 := r_s0
             t0 += 1
@@ -6114,11 +6198,11 @@ _epoch_to_cal_ymd:
             invoke _cal_year_start
             t0 := r0
             if t0 >s r_s2 then
-                goto .L141
+                goto .L177
             end
             r_s0 += 1
-            goto .L140
-            .L141:
+            goto .L176
+            .L177:
         // @loc temporal_cal.hydro:902
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -6146,10 +6230,10 @@ _epoch_to_cal_ymd:
             t0:32 := t0:32
             mem64[stack + frame.l13] = t0
         // @loc temporal_cal.hydro:906
-            .L142:
+            .L178:
             t0 = mem64[stack + frame.l13]
             if r_s3 >=u t0 then
-                goto .L143
+                goto .L179
             end
         // @loc temporal_cal.hydro:907
             a0 := r_s1
@@ -6162,7 +6246,7 @@ _epoch_to_cal_ymd:
         // @loc temporal_cal.hydro:908
             t0 = mem64[stack + frame.l14]
             if r_s4 <u t0 then
-            goto .L143
+            goto .L179
             end
         // @loc temporal_cal.hydro:909
             t0 = mem64[stack + frame.l14]
@@ -6171,8 +6255,8 @@ _epoch_to_cal_ymd:
         // @loc temporal_cal.hydro:910
             r_s3 += 1
             r_s3:32 := r_s3:32
-            goto .L142
-            .L143:
+            goto .L178
+            .L179:
         // @loc temporal_cal.hydro:912
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
@@ -6219,7 +6303,7 @@ _epoch_to_cal_ymd:
             t0 = mem64[stack + frame.l11]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        .ret:
+        .L168:
         end
         ret
     end
@@ -6443,7 +6527,7 @@ cal_iso_to_fields:
             t0 := r0
             t0:32 := t0:32
             mem32[r_s0 + 44] = t0
-        .ret:
+        .L180:
         end
         ret
     end
@@ -6483,22 +6567,22 @@ _resolve_year:
         // @loc temporal_cal.hydro:958
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L181
             end
         // @loc temporal_cal.hydro:960
             t0 = mem32[r_s0 + 16]
             if t0 ~= 0 then
-                goto .L144
+                goto .L182
             end
             t0 = mem32[r_s0]
             if t0 ~= 0 then
-                goto .L144
+                goto .L182
             end
         // @loc temporal_cal.hydro:961
             t0 = 1
             r0 := t0
-            goto .ret
-            .L144:
+            goto .L181
+            .L182:
         // @loc temporal_cal.hydro:963
             t0 = mem32[r_s0]
             if t0 ~= 0 then
@@ -6507,7 +6591,7 @@ _resolve_year:
             if t0 == 255 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L181
             end
         // @loc temporal_cal.hydro:965
             a0 := r_s2
@@ -6521,24 +6605,24 @@ _resolve_year:
         // @loc temporal_cal.hydro:966
             t0 = mem32[r_s0 + 16]
             if t0 == 0 then
-                goto .L145
+                goto .L183
             end
             t0 = smem32[r_s0 + 20]
             if t0 == r_s3 then
-                goto .L145
+                goto .L183
             end
         // @loc temporal_cal.hydro:967
             t0 = 2
             r0 := t0
-            goto .ret
-            .L145:
+            goto .L181
+            .L183:
         // @loc temporal_cal.hydro:969
             t0 := r_s3
             mem64[r_s1] = t0
         // @loc temporal_cal.hydro:970
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L181
             end
         // @loc temporal_cal.hydro:972
             t0 = smem32[r_s0 + 20]
@@ -6552,7 +6636,7 @@ _resolve_year:
             if t0 == 0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L181
             end
         // @loc temporal_cal.hydro:976
             t0 = smem32[r_s0 + 20]
@@ -6561,7 +6645,7 @@ _resolve_year:
             t0 = 0
             r0 := t0
             end
-        .ret:
+        .L181:
         end
         ret
     end
@@ -6580,7 +6664,7 @@ _resolve_month:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, e0: u64), outargs 48, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64), outargs 48, align 16
             r_s3 := a0
             r_s3:32 := r_s3:32
             r_s4 := a1
@@ -6589,17 +6673,17 @@ _resolve_month:
         // @loc temporal_cal.hydro:983
             t0 = mem32[r_s0 + 24]
             if t0 ~= 0 then
-                goto .L146
+                goto .L185
             end
             t0 = mem32[r_s0 + 32]
             if t0 ~= 0 then
-                goto .L146
+                goto .L185
             end
         // @loc temporal_cal.hydro:984
             t0 = 1
             r0 := t0
-            goto .ret
-            .L146:
+            goto .L184
+            .L185:
         // @loc temporal_cal.hydro:986
             a0 := r_s3
             a1 := r_s4
@@ -6635,7 +6719,7 @@ _resolve_month:
             if r_s1 == 0 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L184
             end
         // @loc temporal_cal.hydro:991
             t0 = mem32[r_s0 + 24]
@@ -6643,19 +6727,19 @@ _resolve_month:
         // @loc temporal_cal.hydro:992
             t0 = smem32[r_s0 + 28]
             if t0 <s 1 then
-                goto .L148
+                goto .L187
             end
             t0 = smem32[r_s0 + 28]
             t0:32 := t0:32
             if t0 == r_s1 then
-                goto .L147
+                goto .L186
             end
-            .L148:
+            .L187:
         // @loc temporal_cal.hydro:993
             t0 = 2
             r0 := t0
-            goto .ret
-            .L147:
+            goto .L184
+            .L186:
             end
         // @loc temporal_cal.hydro:996
             t0 := r_s1
@@ -6663,14 +6747,14 @@ _resolve_month:
         // @loc temporal_cal.hydro:997
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L184
             end
         // @loc temporal_cal.hydro:1000
             t0 = smem32[r_s0 + 28]
             if t0 <s 1 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L184
             end
         // @loc temporal_cal.hydro:1001
             t0 = smem32[r_s0 + 28]
@@ -6682,7 +6766,7 @@ _resolve_month:
             if t0 == 1 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L184
             end
         // @loc temporal_cal.hydro:1003
             t0 = mem64[stack + frame.l4]
@@ -6690,7 +6774,7 @@ _resolve_month:
         // @loc temporal_cal.hydro:1004
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L184
             end
         // @loc temporal_cal.hydro:1006
             t0 = smem32[r_s0 + 28]
@@ -6699,7 +6783,7 @@ _resolve_month:
         // @loc temporal_cal.hydro:1007
             t0 = 0
             r0 := t0
-        .ret:
+        .L184:
         end
         ret
     end
@@ -6732,21 +6816,21 @@ cal_fields_to_iso:
             if t0 == 0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L188
             end
         // @loc temporal_cal.hydro:1013
             t0 = mem32[r_s0 + 24]
             if t0 ~= 0 then
-                goto .L149
+                goto .L189
             end
             t0 = mem32[r_s0 + 32]
             if t0 ~= 0 then
-                goto .L149
+                goto .L189
             end
             t0 = 1
             r0 := t0
-            goto .ret
-            .L149:
+            goto .L188
+            .L189:
         // @loc temporal_cal.hydro:1014
             a0 := r_s1
             invoke cal_uses_eras
@@ -6764,28 +6848,28 @@ cal_fields_to_iso:
             if t0 ~= t1 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L188
             end
         // @loc temporal_cal.hydro:1017
             t0 = mem32[r_s0 + 16]
             if t0 ~= 0 then
-                goto .L150
+                goto .L190
             end
             t0 = mem32[r_s0]
             if t0 ~= 0 then
-                goto .L150
+                goto .L190
             end
             t0 = 1
             r0 := t0
-            goto .ret
-            .L150:
+            goto .L188
+            .L190:
             else
         // @loc temporal_cal.hydro:1019
             t0 = mem32[r_s0 + 16]
             if t0 == 0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L188
             end
             end
         // @loc temporal_cal.hydro:1023
@@ -6804,7 +6888,7 @@ cal_fields_to_iso:
             if r_s2 ~= 0 then
             t0 := r_s2
             r0 := t0
-            goto .ret
+            goto .L188
             end
         // @loc temporal_cal.hydro:1028
             t0 = mem64[stack + frame.l4]
@@ -6814,18 +6898,18 @@ cal_fields_to_iso:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <s t1 then
-                goto .L152
+                goto .L192
             end
             t0 = mem64[stack + frame.l4]
             movi @t1, 300000
             if t0 <=s t1 then
-                goto .L151
+                goto .L191
             end
-            .L152:
+            .L192:
             t0 = 2
             r0 := t0
-            goto .ret
-            .L151:
+            goto .L188
+            .L191:
         // @loc temporal_cal.hydro:1031
             t0 = 0
             mem64[stack + frame.l6] = t0
@@ -6843,14 +6927,14 @@ cal_fields_to_iso:
             if r_s2 ~= 0 then
             t0 := r_s2
             r0 := t0
-            goto .ret
+            goto .L188
             end
         // @loc temporal_cal.hydro:1036
             t0 = smem32[r_s0 + 48]
             if t0 <s 1 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L188
             end
         // @loc temporal_cal.hydro:1037
             a0 := r_s1
@@ -6872,7 +6956,7 @@ cal_fields_to_iso:
             if t0 == 1 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L188
             end
         // @loc temporal_cal.hydro:1041
             r_s3 = mem64[stack + frame.l7]
@@ -6888,17 +6972,17 @@ cal_fields_to_iso:
         // @loc temporal_cal.hydro:1046
             movi @t0, 18446744073609551615
             if r_s4 <s t0 then
-                goto .L154
+                goto .L194
             end
             movi @t0, 100000000
             if r_s4 <=s t0 then
-                goto .L153
+                goto .L193
             end
-            .L154:
+            .L194:
             t0 = 2
             r0 := t0
-            goto .ret
-            .L153:
+            goto .L188
+            .L193:
         // @loc temporal_cal.hydro:1047
             a0 := r_s4
             a1 = mem64[stack + frame.l2]
@@ -6906,7 +6990,7 @@ cal_fields_to_iso:
         // @loc temporal_cal.hydro:1048
             t0 = 0
             r0 := t0
-        .ret:
+        .L188:
         end
         ret
     end
@@ -6937,16 +7021,16 @@ cal_ym_from_fields:
         // @loc temporal_cal.hydro:1053
             t0 = mem32[r_s0 + 24]
             if t0 ~= 0 then
-                goto .L155
+                goto .L196
             end
             t0 = mem32[r_s0 + 32]
             if t0 ~= 0 then
-                goto .L155
+                goto .L196
             end
             t0 = 1
             r0 := t0
-            goto .ret
-            .L155:
+            goto .L195
+            .L196:
         // @loc temporal_cal.hydro:1054
             a0 := r_s2
             invoke cal_uses_eras
@@ -6964,28 +7048,28 @@ cal_ym_from_fields:
             if t0 ~= t1 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L195
             end
         // @loc temporal_cal.hydro:1057
             t0 = mem32[r_s0 + 16]
             if t0 ~= 0 then
-                goto .L156
+                goto .L197
             end
             t0 = mem32[r_s0]
             if t0 ~= 0 then
-                goto .L156
+                goto .L197
             end
             t0 = 1
             r0 := t0
-            goto .ret
-            .L156:
+            goto .L195
+            .L197:
             else
         // @loc temporal_cal.hydro:1059
             t0 = mem32[r_s0 + 16]
             if t0 == 0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L195
             end
             end
         // @loc temporal_cal.hydro:1063
@@ -7004,7 +7088,7 @@ cal_ym_from_fields:
             if r_s1 ~= 0 then
             t0 := r_s1
             r0 := t0
-            goto .ret
+            goto .L195
             end
         // @loc temporal_cal.hydro:1066
             t0 = mem64[stack + frame.l4]
@@ -7014,18 +7098,18 @@ cal_ym_from_fields:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <s t1 then
-                goto .L158
+                goto .L199
             end
             t0 = mem64[stack + frame.l4]
             movi @t1, 300000
             if t0 <=s t1 then
-                goto .L157
+                goto .L198
             end
-            .L158:
+            .L199:
             t0 = 2
             r0 := t0
-            goto .ret
-            .L157:
+            goto .L195
+            .L198:
         // @loc temporal_cal.hydro:1069
             t0 = 0
             mem64[stack + frame.l6] = t0
@@ -7043,7 +7127,7 @@ cal_ym_from_fields:
             if r_s1 ~= 0 then
             t0 := r_s1
             r0 := t0
-            goto .ret
+            goto .L195
             end
         // @loc temporal_cal.hydro:1074
             a0 := r_s2
@@ -7068,49 +7152,49 @@ cal_ym_from_fields:
             t0 = -t0
             t0 = sext32(t0)
             if r_s3 <s t0 then
-                goto .L160
+                goto .L201
             end
             movi @t0, 275760
             if r_s3 <=s t0 then
-                goto .L159
+                goto .L200
             end
-            .L160:
+            .L201:
             t0 = 2
             r0 := t0
-            goto .ret
-            .L159:
+            goto .L195
+            .L200:
         // @loc temporal_cal.hydro:1080
             movi @t0, 271821
             t0 = -t0
             t0 = sext32(t0)
             if r_s3 ~= t0 then
-                goto .L161
+                goto .L202
             end
             t0 = mem64[stack + frame.l9]
             if t0 >=s 4 then
-                goto .L161
+                goto .L202
             end
             t0 = 2
             r0 := t0
-            goto .ret
-            .L161:
+            goto .L195
+            .L202:
         // @loc temporal_cal.hydro:1081
             movi @t0, 275760
             if r_s3 ~= t0 then
-                goto .L162
+                goto .L203
             end
             t0 = mem64[stack + frame.l9]
             if t0 <=s 9 then
-                goto .L162
+                goto .L203
             end
             t0 = 2
             r0 := t0
-            goto .ret
-            .L162:
+            goto .L195
+            .L203:
         // @loc temporal_cal.hydro:1082
             t0 = 0
             r0 := t0
-        .ret:
+        .L195:
         end
         ret
     end
@@ -7135,285 +7219,285 @@ _max_days_for_mc:
             r_s2:32 := r_s2:32
         // @loc temporal_cal.hydro:1087
             if r_s1 == 0 then
-                goto .L164
+                goto .L206
             end
             if r_s1 == 1 then
-                goto .L164
+                goto .L206
             end
             if r_s1 == 2 then
-                goto .L164
+                goto .L206
             end
             if r_s1 == 3 then
-                goto .L164
+                goto .L206
             end
             if r_s1 ~= 4 then
-                goto .L163
+                goto .L205
             end
-            .L164:
+            .L206:
         // @loc temporal_cal.hydro:1088
             if r_s2 ~= 0 then
-                goto .L166
+                goto .L208
             end
             if r_s0 <u 1 then
-                goto .L166
+                goto .L208
             end
             if r_s0 <=u 12 then
-                goto .L165
+                goto .L207
             end
-            .L166:
+            .L208:
             t0 = 0
             r0 := t0
-            goto .ret
-            .L165:
+            goto .L204
+            .L207:
         // @loc temporal_cal.hydro:1089
             if r_s0 == 2 then
             t0 = 29
             r0 := t0
-            goto .ret
+            goto .L204
             end
         // @loc temporal_cal.hydro:1090
             if r_s0 == 4 then
-                goto .L168
+                goto .L210
             end
             if r_s0 == 6 then
-                goto .L168
+                goto .L210
             end
             if r_s0 == 9 then
-                goto .L168
+                goto .L210
             end
             if r_s0 ~= 11 then
-                goto .L167
+                goto .L209
             end
-            .L168:
+            .L210:
             t0 = 30
             r0 := t0
-            goto .ret
-            .L167:
+            goto .L204
+            .L209:
         // @loc temporal_cal.hydro:1091
             t0 = 31
             r0 := t0
-            goto .ret
-            .L163:
+            goto .L204
+            .L205:
         // @loc temporal_cal.hydro:1093
             if r_s1 == 5 then
-                goto .L170
+                goto .L212
             end
             if r_s1 == 6 then
-                goto .L170
+                goto .L212
             end
             if r_s1 ~= 7 then
-                goto .L169
+                goto .L211
             end
-            .L170:
+            .L212:
         // @loc temporal_cal.hydro:1094
             if r_s2 ~= 0 then
-                goto .L172
+                goto .L214
             end
             if r_s0 <u 1 then
-                goto .L172
+                goto .L214
             end
             if r_s0 <=u 13 then
-                goto .L171
+                goto .L213
             end
-            .L172:
+            .L214:
             t0 = 0
             r0 := t0
-            goto .ret
-            .L171:
+            goto .L204
+            .L213:
         // @loc temporal_cal.hydro:1095
             if r_s0 == 13 then
             t0 = 6
             r0 := t0
-            goto .ret
+            goto .L204
             end
         // @loc temporal_cal.hydro:1096
             t0 = 30
             r0 := t0
-            goto .ret
-            .L169:
+            goto .L204
+            .L211:
         // @loc temporal_cal.hydro:1098
             if r_s1 == 8 then
         // @loc temporal_cal.hydro:1099
             if r_s2 ~= 0 then
-                goto .L174
+                goto .L216
             end
             if r_s0 <u 1 then
-                goto .L174
+                goto .L216
             end
             if r_s0 <=u 12 then
-                goto .L173
+                goto .L215
             end
-            .L174:
+            .L216:
             t0 = 0
             r0 := t0
-            goto .ret
-            .L173:
+            goto .L204
+            .L215:
         // @loc temporal_cal.hydro:1100
             if r_s0 <=u 6 then
             t0 = 31
             r0 := t0
-            goto .ret
+            goto .L204
             end
         // @loc temporal_cal.hydro:1101
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L204
             end
         // @loc temporal_cal.hydro:1103
             if r_s1 == 9 then
         // @loc temporal_cal.hydro:1104
             if r_s2 ~= 0 then
-                goto .L176
+                goto .L218
             end
             if r_s0 <u 1 then
-                goto .L176
+                goto .L218
             end
             if r_s0 <=u 12 then
-                goto .L175
+                goto .L217
             end
-            .L176:
+            .L218:
             t0 = 0
             r0 := t0
-            goto .ret
-            .L175:
+            goto .L204
+            .L217:
         // @loc temporal_cal.hydro:1105
             if r_s0 <=u 6 then
             t0 = 31
             r0 := t0
-            goto .ret
+            goto .L204
             end
         // @loc temporal_cal.hydro:1106
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L204
             end
         // @loc temporal_cal.hydro:1108
             if r_s1 == 10 then
-                goto .L178
+                goto .L220
             end
             if r_s1 == 11 then
-                goto .L178
+                goto .L220
             end
             if r_s1 ~= 12 then
-                goto .L177
+                goto .L219
             end
-            .L178:
+            .L220:
         // @loc temporal_cal.hydro:1109
             if r_s2 ~= 0 then
-                goto .L180
+                goto .L222
             end
             if r_s0 <u 1 then
-                goto .L180
+                goto .L222
             end
             if r_s0 <=u 12 then
-                goto .L179
+                goto .L221
             end
-            .L180:
+            .L222:
             t0 = 0
             r0 := t0
-            goto .ret
-            .L179:
+            goto .L204
+            .L221:
         // @loc temporal_cal.hydro:1110
             if r_s1 == 12 then
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L204
             end
         // @loc temporal_cal.hydro:1111
             if r_s0 == 12 then
-                goto .L182
+                goto .L224
             end
             t0 := r_s0
             t0 &= 1
             if t0 ~= 1 then
-                goto .L181
+                goto .L223
             end
-            .L182:
+            .L224:
             t0 = 30
             r0 := t0
-            goto .ret
-            .L181:
+            goto .L204
+            .L223:
         // @loc temporal_cal.hydro:1112
             t0 = 29
             r0 := t0
-            goto .ret
-            .L177:
+            goto .L204
+            .L219:
         // @loc temporal_cal.hydro:1114
             if r_s1 == 13 then
         // @loc temporal_cal.hydro:1115
             if r_s0 <u 1 then
-                goto .L184
+                goto .L226
             end
             if r_s0 <=u 12 then
-                goto .L183
+                goto .L225
             end
-            .L184:
+            .L226:
             t0 = 0
             r0 := t0
-            goto .ret
-            .L183:
+            goto .L204
+            .L225:
         // @loc temporal_cal.hydro:1116
             if r_s2 ~= 0 then
         // @loc temporal_cal.hydro:1117
             if r_s0 == 5 then
             t0 = 30
             r0 := t0
-            goto .ret
+            goto .L204
             end
         // @loc temporal_cal.hydro:1118
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L204
             end
         // @loc temporal_cal.hydro:1120
             if r_s0 == 1 then
-                goto .L186
+                goto .L228
             end
             if r_s0 == 2 then
-                goto .L186
+                goto .L228
             end
             if r_s0 == 3 then
-                goto .L186
+                goto .L228
             end
             if r_s0 == 5 then
-                goto .L186
+                goto .L228
             end
             if r_s0 == 7 then
-                goto .L186
+                goto .L228
             end
             if r_s0 == 9 then
-                goto .L186
+                goto .L228
             end
             if r_s0 ~= 11 then
-                goto .L185
+                goto .L227
             end
-            .L186:
+            .L228:
         // @loc temporal_cal.hydro:1121
             t0 = 30
             r0 := t0
-            goto .ret
-            .L185:
+            goto .L204
+            .L227:
         // @loc temporal_cal.hydro:1123
             t0 = 29
             r0 := t0
-            goto .ret
+            goto .L204
             end
         // @loc temporal_cal.hydro:1126
             if r_s0 <u 1 then
-                goto .L188
+                goto .L230
             end
             if r_s0 <=u 12 then
-                goto .L187
+                goto .L229
             end
-            .L188:
+            .L230:
             t0 = 0
             r0 := t0
-            goto .ret
-            .L187:
+            goto .L204
+            .L229:
         // @loc temporal_cal.hydro:1127
             t0 = 30
             r0 := t0
-        .ret:
+        .L204:
         end
         ret
     end
@@ -7528,23 +7612,23 @@ _find_ref_iso_for_md:
             mem64[stack + frame.l9] = t0
         // @loc temporal_cal.hydro:1141
             if r_s0 == 14 then
-                goto .L190
+                goto .L233
             end
             if r_s0 ~= 15 then
-                goto .L189
+                goto .L232
             end
-            .L190:
+            .L233:
         // @loc temporal_cal.hydro:1142
             t0 = 73
             mem64[stack + frame.l9] = t0
-            .L189:
+            .L232:
         // @loc temporal_cal.hydro:1144
             r_s2 = 0
         // @loc temporal_cal.hydro:1145
-            .L191:
+            .L234:
             t0 = mem64[stack + frame.l9]
             if r_s2 >s t0 then
-                goto .L192
+                goto .L235
             end
         // @loc temporal_cal.hydro:1146
             t0 = mem64[stack + frame.l8]
@@ -7600,35 +7684,35 @@ _find_ref_iso_for_md:
         // @loc temporal_cal.hydro:1155
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L231
             end
             end
             end
         // @loc temporal_cal.hydro:1159
             r_s2 += 1
-            goto .L191
-            .L192:
+            goto .L234
+            .L235:
         // @loc temporal_cal.hydro:1162
             if r_s0 == 14 then
-                goto .L194
+                goto .L237
             end
             if r_s0 ~= 15 then
-                goto .L193
+                goto .L236
             end
-            .L194:
+            .L237:
             t0 = mem64[stack + frame.l2]
             if t0 == 0 then
-                goto .L193
+                goto .L236
             end
             if r_s1 >u 29 then
-                goto .L193
+                goto .L236
             end
         // @loc temporal_cal.hydro:1163
             r_s3 = 1
         // @loc temporal_cal.hydro:1164
-            .L195:
+            .L238:
             if r_s3 >s 65 then
-                goto .L196
+                goto .L239
             end
         // @loc temporal_cal.hydro:1165
             t0 = mem64[stack + frame.l8]
@@ -7680,18 +7764,18 @@ _find_ref_iso_for_md:
         // @loc temporal_cal.hydro:1172
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L231
             end
             end
         // @loc temporal_cal.hydro:1175
             r_s3 += 1
-            goto .L195
-            .L196:
-            .L193:
+            goto .L238
+            .L239:
+            .L236:
         // @loc temporal_cal.hydro:1178
             t0 = 0
             r0 := t0
-        .ret:
+        .L231:
         end
         ret
     end
@@ -7728,21 +7812,21 @@ cal_md_from_fields:
             if t0 == 0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L240
             end
         // @loc temporal_cal.hydro:1184
             t0 = mem32[r_s0 + 24]
             if t0 ~= 0 then
-                goto .L197
+                goto .L241
             end
             t0 = mem32[r_s0 + 32]
             if t0 ~= 0 then
-                goto .L197
+                goto .L241
             end
             t0 = 1
             r0 := t0
-            goto .ret
-            .L197:
+            goto .L240
+            .L241:
         // @loc temporal_cal.hydro:1185
             a0 := r_s1
             invoke cal_uses_eras
@@ -7760,48 +7844,54 @@ cal_md_from_fields:
             if t0 ~= t1 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L240
             end
             end
         // @loc temporal_cal.hydro:1189
             t0 = mem32[r_s0 + 16]
             t1 = 0
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, ne
+            elseif_arch x86
+                cmp @t0, @t1
+                setne r10b
+                movzx @t0:32, r10b
             end
             if t0 ~= 0 then
-                goto .L198
+                goto .L242
             end
             t0 = mem64[stack + frame.l3]
             if t0 == 0 then
-                goto .L199
+                goto .L243
             end
             t0 = mem32[r_s0]
             t1 = 0
-            if t0 ~= t1 then
-                t0 = 1
-            else
-                t0 = 0
+            if_arch aarch64
+                cmp @t0, @t1
+                cset @t0:32, ne
+            elseif_arch x86
+                cmp @t0, @t1
+                setne r10b
+                movzx @t0:32, r10b
             end
-            .L199:
-            .L198:
+            .L243:
+            .L242:
             mem64[stack + frame.l4] = t0
         // @loc temporal_cal.hydro:1191
             t0 = mem32[r_s0 + 24]
             if t0 == 0 then
-                goto .L200
+                goto .L244
             end
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
-                goto .L200
+                goto .L244
             end
         // @loc temporal_cal.hydro:1192
             t0 = 1
             r0 := t0
-            goto .ret
-            .L200:
+            goto .L240
+            .L244:
         // @loc temporal_cal.hydro:1196
             t0 = mem32[r_s0 + 36]
             mem64[stack + frame.l5] = t0
@@ -7829,7 +7919,7 @@ cal_md_from_fields:
             if r_s4 ~= 0 then
             t0 := r_s4
             r0 := t0
-            goto .ret
+            goto .L240
             end
         // @loc temporal_cal.hydro:1204
             t0 = mem64[stack + frame.l8]
@@ -7839,18 +7929,18 @@ cal_md_from_fields:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <s t1 then
-                goto .L202
+                goto .L246
             end
             t0 = mem64[stack + frame.l8]
             movi @t1, 300000
             if t0 <=s t1 then
-                goto .L201
+                goto .L245
             end
-            .L202:
+            .L246:
             t0 = 2
             r0 := t0
-            goto .ret
-            .L201:
+            goto .L240
+            .L245:
         // @loc temporal_cal.hydro:1205
             t0 = 0
             mem64[stack + frame.l10] = t0
@@ -7868,14 +7958,14 @@ cal_md_from_fields:
             if r_s4 ~= 0 then
             t0 := r_s4
             r0 := t0
-            goto .ret
+            goto .L240
             end
         // @loc temporal_cal.hydro:1208
             t0 = smem32[r_s0 + 48]
             if t0 <s 1 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L240
             end
         // @loc temporal_cal.hydro:1209
             a0 := r_s1
@@ -7897,7 +7987,7 @@ cal_md_from_fields:
             if t0 == 1 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L240
             end
         // @loc temporal_cal.hydro:1213
             r_s2 = mem64[stack + frame.l11]
@@ -7914,18 +8004,18 @@ cal_md_from_fields:
             t0 = mem64[stack + frame.l12]
             movi @t1, 18446744073609551615
             if t0 <s t1 then
-                goto .L204
+                goto .L248
             end
             t0 = mem64[stack + frame.l12]
             movi @t1, 100000000
             if t0 <=s t1 then
-                goto .L203
+                goto .L247
             end
-            .L204:
+            .L248:
             t0 = 2
             r0 := t0
-            goto .ret
-            .L203:
+            goto .L240
+            .L247:
         // @loc temporal_cal.hydro:1218
             a0 := r_s1
             a1 = mem64[stack + frame.l8]
@@ -7947,7 +8037,7 @@ cal_md_from_fields:
             if t0 <s 1 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L240
             end
         // @loc temporal_cal.hydro:1222
             a0 := r_s1
@@ -7962,7 +8052,7 @@ cal_md_from_fields:
             if t0 == 0 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L240
             end
         // @loc temporal_cal.hydro:1224
             t0 = smem32[r_s0 + 48]
@@ -7976,7 +8066,7 @@ cal_md_from_fields:
             if t0 == 1 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L240
             end
         // @loc temporal_cal.hydro:1227
             r_s2 = mem64[stack + frame.l13]
@@ -7998,7 +8088,7 @@ cal_md_from_fields:
         // @loc temporal_cal.hydro:1236
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L240
             end
         // @loc temporal_cal.hydro:1240
             a0 := r_s1
@@ -8019,26 +8109,26 @@ cal_md_from_fields:
         // @loc temporal_cal.hydro:1241
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L240
             end
         // @loc temporal_cal.hydro:1247
             if r_s1 == 14 then
-                goto .L206
+                goto .L250
             end
             if r_s1 ~= 15 then
-                goto .L205
+                goto .L249
             end
-            .L206:
+            .L250:
             t0 = mem64[stack + frame.l6]
             if t0 == 0 then
-                goto .L205
+                goto .L249
             end
         // @loc temporal_cal.hydro:1248
             t0 = mem32[r_s0 + 52]
             if t0 == 1 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L240
             end
         // @loc temporal_cal.hydro:1249
             a0 := r_s1
@@ -8059,13 +8149,13 @@ cal_md_from_fields:
         // @loc temporal_cal.hydro:1250
             t0 = 0
             r0 := t0
-            goto .ret
+            goto .L240
             end
-            .L205:
+            .L249:
         // @loc temporal_cal.hydro:1254
             t0 = 2
             r0 := t0
-        .ret:
+        .L240:
         end
         ret
     end
@@ -8166,11 +8256,11 @@ cal_date_add:
         // @loc temporal_cal.hydro:1271
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-                goto .L207
+                goto .L252
             end
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
-                goto .L207
+                goto .L252
             end
         // @loc temporal_cal.hydro:1272
             t0 = mem64[stack + frame.l12]
@@ -8188,18 +8278,18 @@ cal_date_add:
             t0 = mem64[stack + frame.l13]
             movi @t1, 18446744073609551615
             if t0 <s t1 then
-                goto .L209
+                goto .L254
             end
             t0 = mem64[stack + frame.l13]
             movi @t1, 100000000
             if t0 <=s t1 then
-                goto .L208
+                goto .L253
             end
-            .L209:
+            .L254:
             t0 = 2
             r0 := t0
-            goto .ret
-            .L208:
+            goto .L251
+            .L253:
         // @loc temporal_cal.hydro:1274
             a0 = mem64[stack + frame.l13]
             a1 = mem64[stack + frame.l4]
@@ -8207,8 +8297,8 @@ cal_date_add:
         // @loc temporal_cal.hydro:1275
             t0 = 0
             r0 := t0
-            goto .ret
-            .L207:
+            goto .L251
+            .L252:
         // @loc temporal_cal.hydro:1278
         // @loc temporal_cal.hydro:1279
             a0 := r_s3
@@ -8266,17 +8356,17 @@ cal_date_add:
             movi @t0, 300000
             t0 = -t0
             if r_s1 <s t0 then
-                goto .L211
+                goto .L256
             end
             movi @t0, 300000
             if r_s1 <=s t0 then
-                goto .L210
+                goto .L255
             end
-            .L211:
+            .L256:
             t0 = 2
             r0 := t0
-            goto .ret
-            .L210:
+            goto .L251
+            .L255:
         // @loc temporal_cal.hydro:1290
             a0 := r_s3
             a1 := r_s1
@@ -8298,29 +8388,29 @@ cal_date_add:
             if r_s2 == 0 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L251
             end
         // @loc temporal_cal.hydro:1294
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
         // @loc temporal_cal.hydro:1296
             if r_s3 == 5 then
-                goto .L212
+                goto .L257
             end
             if r_s3 == 6 then
-                goto .L212
+                goto .L257
             end
             if r_s3 == 7 then
-                goto .L212
+                goto .L257
             end
             if r_s3 == 13 then
-                goto .L212
+                goto .L257
             end
             if r_s3 == 14 then
-                goto .L212
+                goto .L257
             end
             if r_s3 == 15 then
-                goto .L212
+                goto .L257
             end
         // @loc temporal_cal.hydro:1297
             t0 := r_s2
@@ -8342,19 +8432,19 @@ cal_date_add:
             t0 += 1
             t0:32 := t0:32
             r_s2 := t0
-            goto .L213
-            .L212:
+            goto .L258
+            .L257:
         // @loc temporal_cal.hydro:1300
             if r_s3 == 5 then
-                goto .L215
+                goto .L260
             end
             if r_s3 == 6 then
-                goto .L215
+                goto .L260
             end
             if r_s3 ~= 7 then
-                goto .L214
+                goto .L259
             end
-            .L215:
+            .L260:
         // @loc temporal_cal.hydro:1301
             t0 := r_s2
             t0 -= 1
@@ -8375,16 +8465,16 @@ cal_date_add:
             t0 += 1
             t0:32 := t0:32
             r_s2 := t0
-            goto .L216
-            .L214:
+            goto .L261
+            .L259:
         // @loc temporal_cal.hydro:1306
             r_s0 = mem64[stack + frame.l9]
         // @loc temporal_cal.hydro:1307
             if r_s0 >s 0 then
         // @loc temporal_cal.hydro:1308
-            .L217:
+            .L262:
             if r_s0 <=s 0 then
-                goto .L218
+                goto .L263
             end
         // @loc temporal_cal.hydro:1309
             a0 := r_s3
@@ -8424,20 +8514,20 @@ cal_date_add:
             if r_s1 >s t0 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L251
             end
             end
-            goto .L217
-            .L218:
+            goto .L262
+            .L263:
             else
         // @loc temporal_cal.hydro:1322
             t0 := r_s0
             t0 = -t0
             r_s0 := t0
         // @loc temporal_cal.hydro:1323
-            .L219:
+            .L264:
             if r_s0 <=s 0 then
-                goto .L220
+                goto .L265
             end
         // @loc temporal_cal.hydro:1324
             t0 := r_s2
@@ -8466,7 +8556,7 @@ cal_date_add:
             if r_s1 <s t0 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L251
             end
         // @loc temporal_cal.hydro:1332
             a0 := r_s3
@@ -8476,27 +8566,27 @@ cal_date_add:
             t0:32 := t0:32
             r_s2 := t0
             end
-            goto .L219
-            .L220:
+            goto .L264
+            .L265:
             end
-            .L216:
-            .L213:
+            .L261:
+            .L258:
             end
         // @loc temporal_cal.hydro:1339
             movi @t0, 300000
             t0 = -t0
             if r_s1 <s t0 then
-                goto .L222
+                goto .L267
             end
             movi @t0, 300000
             if r_s1 <=s t0 then
-                goto .L221
+                goto .L266
             end
-            .L222:
+            .L267:
             t0 = 2
             r0 := t0
-            goto .ret
-            .L221:
+            goto .L251
+            .L266:
         // @loc temporal_cal.hydro:1342
             a0 := r_s3
             a1 := r_s1
@@ -8517,7 +8607,7 @@ cal_date_add:
             if t0 == 1 then
             t0 = 2
             r0 := t0
-            goto .ret
+            goto .L251
             end
         // @loc temporal_cal.hydro:1346
             t0 = mem64[stack + frame.l28]
@@ -8544,18 +8634,18 @@ cal_date_add:
             t0 = mem64[stack + frame.l30]
             movi @t1, 18446744073609551615
             if t0 <s t1 then
-                goto .L224
+                goto .L269
             end
             t0 = mem64[stack + frame.l30]
             movi @t1, 100000000
             if t0 <=s t1 then
-                goto .L223
+                goto .L268
             end
-            .L224:
+            .L269:
             t0 = 2
             r0 := t0
-            goto .ret
-            .L223:
+            goto .L251
+            .L268:
         // @loc temporal_cal.hydro:1352
             a0 = mem64[stack + frame.l30]
             a1 = mem64[stack + frame.l4]
@@ -8563,7 +8653,7 @@ cal_date_add:
         // @loc temporal_cal.hydro:1353
             t0 = 0
             r0 := t0
-        .ret:
+        .L251:
         end
         ret
     end
@@ -8612,13 +8702,13 @@ _cmp_cal_mcd:
             t0 = -t0
             t0 = sext32(t0)
             r0 := t0
-            goto .ret
+            goto .L270
             end
         // @loc temporal_cal.hydro:1358
             if r_s0 >u r_s3 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L270
             end
         // @loc temporal_cal.hydro:1359
             if r_s1 <u r_s4 then
@@ -8626,13 +8716,13 @@ _cmp_cal_mcd:
             t0 = -t0
             t0 = sext32(t0)
             r0 := t0
-            goto .ret
+            goto .L270
             end
         // @loc temporal_cal.hydro:1360
             if r_s1 >u r_s4 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L270
             end
         // @loc temporal_cal.hydro:1361
             t0 = mem64[stack + frame.l5]
@@ -8641,19 +8731,19 @@ _cmp_cal_mcd:
             t0 = -t0
             t0 = sext32(t0)
             r0 := t0
-            goto .ret
+            goto .L270
             end
         // @loc temporal_cal.hydro:1362
             t0 = mem64[stack + frame.l5]
             if r_s2 >u t0 then
             t0 = 1
             r0 := t0
-            goto .ret
+            goto .L270
             end
         // @loc temporal_cal.hydro:1363
             t0 = 0
             r0 := t0
-        .ret:
+        .L270:
         end
         ret
     end
@@ -8796,7 +8886,7 @@ cal_date_until:
         // @loc temporal_cal.hydro:1371
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
-            goto .ret
+            goto .L271
             end
         // @loc temporal_cal.hydro:1373
             t0 = mem64[stack + frame.l3]
@@ -8813,7 +8903,7 @@ cal_date_until:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc temporal_cal.hydro:1375
-            goto .ret
+            goto .L271
             end
         // @loc temporal_cal.hydro:1377
             t0 = mem64[stack + frame.l3]
@@ -8833,15 +8923,15 @@ cal_date_until:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L225
+                    je .L272
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L226
-                .L225:
+                    jmp .L273
+                .L272:
                     neg @t0
-                .L226:
+                .L273:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
@@ -8863,15 +8953,15 @@ cal_date_until:
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L227
+                    je .L274
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rdx
-                    jmp .L228
-                .L227:
+                    jmp .L275
+                .L274:
                     xor @t0:32, @t0:32
-                .L228:
+                .L275:
                 elseif_arch aarch64
                     sdiv @r0, @t0, @t1
                     msub @t0, @r0, @t1, @t0
@@ -8880,7 +8970,7 @@ cal_date_until:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc temporal_cal.hydro:1380
-            goto .ret
+            goto .L271
             end
         // @loc temporal_cal.hydro:1383
             t0 = 1
@@ -9133,39 +9223,39 @@ cal_date_until:
         // @loc temporal_cal.hydro:1412
             t0 = mem64[stack + frame.l8]
             if t0 <=s 0 then
-                goto .L229
+                goto .L276
             end
             t0 = mem64[stack + frame.l25]
             if t0 >s 0 then
-                goto .L230
+                goto .L277
             end
             t0 = mem64[stack + frame.l29]
             if t0 <=s 0 then
-                goto .L229
+                goto .L276
             end
-            .L230:
+            .L277:
         // @loc temporal_cal.hydro:1413
             r_s4 -= 1
-            goto .L231
-            .L229:
+            goto .L278
+            .L276:
         // @loc temporal_cal.hydro:1414
             t0 = mem64[stack + frame.l8]
             if t0 >=s 0 then
-                goto .L232
+                goto .L279
             end
             t0 = mem64[stack + frame.l25]
             if t0 <s 0 then
-                goto .L233
+                goto .L280
             end
             t0 = mem64[stack + frame.l29]
             if t0 >=s 0 then
-                goto .L232
+                goto .L279
             end
-            .L233:
+            .L280:
         // @loc temporal_cal.hydro:1415
             r_s4 += 1
-            .L232:
-            .L231:
+            .L279:
+            .L278:
             end
             end
         // @loc temporal_cal.hydro:1421
@@ -9231,10 +9321,10 @@ cal_date_until:
             t0 += 1
             r_s2 := t0
         // @loc temporal_cal.hydro:1434
-            .L234:
+            .L281:
             t0 = mem64[stack + frame.l14]
             if r_s2 >=s t0 then
-                goto .L235
+                goto .L282
             end
         // @loc temporal_cal.hydro:1435
             a0 := r_s1
@@ -9245,8 +9335,8 @@ cal_date_until:
             r_s0 += t0
         // @loc temporal_cal.hydro:1436
             r_s2 += 1
-            goto .L234
-            .L235:
+            goto .L281
+            .L282:
         // @loc temporal_cal.hydro:1438
             t0 = mem64[stack + frame.l15]
             r_s0 += t0
@@ -9265,10 +9355,10 @@ cal_date_until:
             t0 -= 1
             r_s3 := t0
         // @loc temporal_cal.hydro:1442
-            .L236:
+            .L283:
             t0 = mem64[stack + frame.l14]
             if r_s3 <=s t0 then
-                goto .L237
+                goto .L284
             end
         // @loc temporal_cal.hydro:1443
             a0 := r_s1
@@ -9279,8 +9369,8 @@ cal_date_until:
             r_s0 -= t0
         // @loc temporal_cal.hydro:1444
             r_s3 -= 1
-            goto .L236
-            .L237:
+            goto .L283
+            .L284:
         // @loc temporal_cal.hydro:1446
             a0 := r_s1
             a1 = mem64[stack + frame.l14]
@@ -9299,37 +9389,37 @@ cal_date_until:
         // @loc temporal_cal.hydro:1450
             t0 = mem64[stack + frame.l8]
             if t0 <=s 0 then
-                goto .L238
+                goto .L285
             end
             t0 = mem64[stack + frame.l13]
             t1 = mem64[stack + frame.l16]
             if t0 <=u t1 then
-                goto .L238
+                goto .L285
             end
             if r_s0 <=s 0 then
-                goto .L238
+                goto .L285
             end
         // @loc temporal_cal.hydro:1451
             r_s0 -= 1
-            goto .L239
-            .L238:
+            goto .L286
+            .L285:
         // @loc temporal_cal.hydro:1452
             t0 = mem64[stack + frame.l8]
             if t0 >=s 0 then
-                goto .L240
+                goto .L287
             end
             t0 = mem64[stack + frame.l13]
             t1 = mem64[stack + frame.l16]
             if t0 >=u t1 then
-                goto .L240
+                goto .L287
             end
             if r_s0 >=s 0 then
-                goto .L240
+                goto .L287
             end
         // @loc temporal_cal.hydro:1453
             r_s0 += 1
-            .L240:
-            .L239:
+            .L287:
+            .L286:
         // @loc temporal_cal.hydro:1457
             addr_stack @t0, frame.l24
             mem64[stack + frame.e0] = t0
@@ -9396,24 +9486,24 @@ cal_date_until:
         // @loc temporal_cal.hydro:1461
             t0 = mem64[stack + frame.l8]
             if t0 <=s 0 then
-                goto .L243
+                goto .L290
             end
             t0 = mem64[stack + frame.l34]
             t1 = mem64[stack + frame.l6]
             if t0 >s t1 then
-                goto .L242
+                goto .L289
             end
-            .L243:
+            .L290:
             t0 = mem64[stack + frame.l8]
             if t0 >=s 0 then
-                goto .L241
+                goto .L288
             end
             t0 = mem64[stack + frame.l34]
             t1 = mem64[stack + frame.l6]
             if t0 >=s t1 then
-                goto .L241
+                goto .L288
             end
-            .L242:
+            .L289:
         // @loc temporal_cal.hydro:1462
             if r_s0 ~= 0 then
         // @loc temporal_cal.hydro:1463
@@ -9483,7 +9573,7 @@ cal_date_until:
             t0 := r0
             mem64[stack + frame.l34] = t0
             end
-            .L241:
+            .L288:
         // @loc temporal_cal.hydro:1469
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
@@ -9530,7 +9620,7 @@ cal_date_until:
             t0 -= t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-        .ret:
+        .L271:
         end
         ret
     end
@@ -9692,7 +9782,7 @@ _hstr_1588:
     byte 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
 // @hydro-input kind=hydro path=temporal_cal.hydro ver=1.0.0 blake3=fccfd375e822a247b6336d2de28ac27b59df4d438911019eb1d6d8e85dc712c0
 // @hydro-provenance-end
