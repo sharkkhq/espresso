@@ -29805,10 +29805,10 @@ _hstr_1816:
     byte "ID_Continue", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=734a3aa72a6d4f8bdfca28f4754cee31d800c969b87ecf5b6d212805bc193928
+// @hydro-tool ver=0.1.0 commit=dev blake3=af6156ce0dfa01e8e0019601a00f408c7965d6837493e2d52b94d9ad5972f612 target=portable
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=6d7e8f7e7429321144256d8c7295e4e03a566865f49ff59312f15b4ec88890c5
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=d7fe12d0e5d6d79a22a0ce0da7fe04f0b72cfd35e54ef9e03b8f5c3e35f8dbe4
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=9334fe64b3587b92f04aa9ce7a7107ce294f0e92131c520f3801b464dfe65d73
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=espresso/uprops.asm ver=1.0.0 blake3=5301d5112bfee88d03529e77543ffeb554a916b355f983f1b973d80c475487ac
 // @hydro-input kind=hydro path=regex.hydro ver=1.0.0 blake3=bb04523aa61ada61f4c540a7c1f7fbf020ad02e72244c3ef679bd8b7f1e75ec2

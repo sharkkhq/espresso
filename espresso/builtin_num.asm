@@ -12541,13 +12541,13 @@ _hstr_8461:
     byte "Atomics.pause iterationNumber must be an integral Number or undefined", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=af6156ce0dfa01e8e0019601a00f408c7965d6837493e2d52b94d9ad5972f612 target=portable
 // @hydro-input kind=hydro path=builtin_num.hydro ver=1.0.0 blake3=ea1e30afe0dd6a060ea1e7329247e28692650cc459f20886bbe48c80c90c3441
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=398bd012ff9fb8b89b77efce3a2f9691adecd87561393bfec75231fe429fff7f
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=734a3aa72a6d4f8bdfca28f4754cee31d800c969b87ecf5b6d212805bc193928
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=91f672f034e36a93ec50f085fadde43447759b0ca0cf79bf7ea38ef3b91d72c4
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=7dd294704272570add4cbf8284dd76bf4144e82832ca07318c872170362c8a1f
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=6d7e8f7e7429321144256d8c7295e4e03a566865f49ff59312f15b4ec88890c5
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=64eca74688b696475c58f07752292163052479aae0fd83b603d609ffb7145acd
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=d7fe12d0e5d6d79a22a0ce0da7fe04f0b72cfd35e54ef9e03b8f5c3e35f8dbe4
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=9334fe64b3587b92f04aa9ce7a7107ce294f0e92131c520f3801b464dfe65d73
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba

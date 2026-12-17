@@ -1648,6 +1648,96 @@ function _str_replace_str_impl(vm: *core.VmState, src: *core.JsString, search_v:
 	return core.val_from_str(out)
 end
 
+function _re_check_prop_native(o: *core.JsObject, key: u64, want_nid: u32, is_getter: bool): bool
+	local slot = obj.obj_find_own_prop(o, key)
+	if slot < 0 then return false end
+	local pe = &o.props[slot as u64]
+	if is_getter then
+		if (pe.attrs & core.ATTR_ACCESSOR) == 0 then return false end
+	else
+		if (pe.attrs & core.ATTR_ACCESSOR) ~= 0 then return false end
+	end
+	if not core.val_is_obj(pe.val) then return false end
+	local fo = core.val_as_obj(pe.val)
+	if fo.gc.aux ~= core.CLS_NATIVE_FN or (fo.aux_ptr as u64) == 0 then return false end
+	return (fo.aux_ptr as *core.JsFuncData).native_id == want_nid
+end
+
+function _re_proto_clean_verify(vm: *core.VmState, re_ctor_v: u64): bool
+	local rp = vm.regexp_proto
+	local op = vm.obj_proto
+	if (rp as u64) == 0 or (op as u64) == 0 or rp.proto ~= op then return false end
+	if not core.val_is_obj(re_ctor_v) then return false end
+	if not _re_check_prop_native(rp, core.val_from_str(core.str_intern_cstr(vm, "exec")), NAT_RE_P_EXEC, false) then return false end
+	if not _re_check_prop_native(rp, core.val_from_str(core.str_intern_cstr(vm, "flags")), NAT_RE_G_FLAGS, true) then return false end
+	if not _re_check_prop_native(rp, core.val_from_sym(vm.wks[core.WKS_MATCH as u64]), NAT_RE_SYM_MATCH, false) then return false end
+	if not _re_check_prop_native(rp, core.val_from_sym(vm.wks[core.WKS_REPLACE as u64]), NAT_RE_SYM_REPLACE, false) then return false end
+	if not _re_check_prop_native(rp, core.val_from_sym(vm.wks[core.WKS_SPLIT as u64]), NAT_RE_SYM_SPLIT, false) then return false end
+	if not _re_check_prop_native(rp, core.val_from_str(core.str_intern_cstr(vm, "global")), NAT_RE_G_GLOBAL, true) then return false end
+	if not _re_check_prop_native(rp, core.val_from_str(core.str_intern_cstr(vm, "ignoreCase")), NAT_RE_G_IGNORECASE, true) then return false end
+	if not _re_check_prop_native(rp, core.val_from_str(core.str_intern_cstr(vm, "multiline")), NAT_RE_G_MULTILINE, true) then return false end
+	if not _re_check_prop_native(rp, core.val_from_str(core.str_intern_cstr(vm, "dotAll")), NAT_RE_G_DOTALL, true) then return false end
+	if not _re_check_prop_native(rp, core.val_from_str(core.str_intern_cstr(vm, "unicode")), NAT_RE_G_UNICODE, true) then return false end
+	if not _re_check_prop_native(rp, core.val_from_str(core.str_intern_cstr(vm, "unicodeSets")), NAT_RE_G_UNICODE_SETS, true) then return false end
+	if not _re_check_prop_native(rp, core.val_from_str(core.str_intern_cstr(vm, "sticky")), NAT_RE_G_STICKY, true) then return false end
+	if not _re_check_prop_native(rp, core.val_from_str(core.str_intern_cstr(vm, "hasIndices")), NAT_RE_G_HAS_INDICES, true) then return false end
+	local ctor_slot = obj.obj_find_own_prop(rp, core.val_from_str(vm.timer_st.k_constructor))
+	if ctor_slot < 0 or (rp.props[ctor_slot as u64].attrs & core.ATTR_ACCESSOR) ~= 0 or rp.props[ctor_slot as u64].val ~= re_ctor_v then
+		return false
+	end
+	return true
+end
+
+function _re_is_fast_intrinsic(vm: *core.VmState, rx_val: u64, check_species: bool): bool
+	if not core.val_is_obj(rx_val) then return false end
+	local rx_obj = core.val_as_obj(rx_val)
+	if rx_obj.gc.aux ~= core.CLS_REGEXP or (rx_obj.aux_ptr as u64) == 0 then return false end
+	if rx_obj.proto ~= vm.regexp_proto or (vm.regexp_proto as u64) == 0 then return false end
+	if (rx_obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 or rx_obj.prop_len > 1 then return false end
+	local ts = vm.timer_st
+	if (ts as u64) == 0 or (ts.k_lastIndex as u64) == 0 then return false end
+	if rx_obj.prop_len == 1 then
+		local pe0 = &rx_obj.props[0]
+		if pe0.key ~= core.val_from_str(ts.k_lastIndex) or (pe0.attrs & (core.ATTR_DELETED | core.ATTR_ACCESSOR | core.ATTR_WRITABLE)) ~= core.ATTR_WRITABLE then
+			return false
+		end
+	end
+	if ts.re_proto_clean_epoch ~= vm.proto_epoch or vm.proto_epoch == 0 then
+		if _re_proto_clean_verify(vm, rx_obj.aux_val) then
+			ts.re_proto_clean_epoch = vm.proto_epoch
+			ts.re_proto_is_clean = 1
+		else
+			ts.re_proto_clean_epoch = vm.proto_epoch
+			ts.re_proto_is_clean = 0
+			return false
+		end
+	elseif ts.re_proto_is_clean == 0 then
+		return false
+	end
+	if check_species then
+		if not core.val_is_obj(rx_obj.aux_val) then return false end
+		local rc_o = core.val_as_obj(rx_obj.aux_val)
+		if not _re_check_prop_native(rc_o, core.val_from_sym(vm.wks[core.WKS_SPECIES as u64]), NAT_RE_SPECIES, true) then
+			return false
+		end
+	end
+	return true
+end
+
+function _str_has_dollar(s: *core.JsString): bool
+	if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		local d = s.data
+		for i in 0 ..< (s.len as u64) do
+			if d[i] == 0x24 then return true end
+		end
+		return false
+	end
+	for i in 0 ..< (s.len as u64) do
+		if core.str_code_unit(s, i as u32) == 0x24 then return true end
+	end
+	return false
+end
+
 function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64, rep_v: u64, replace_all: bool): u64
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_str(vm, src)
@@ -1711,22 +1801,138 @@ function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64
 		local is_g = (re.flags & regex.RE_FLAG_G) ~= 0 or replace_all
 		local is_u = (re.flags & (regex.RE_FLAG_U | regex.RE_FLAG_V)) ~= 0
 		if is_g then
-			local li_k = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
-			obj.obj_set(vm, re_obj, li_k, core.val_from_i32(0), search_v, true)
+			local ts = vm.timer_st
+			if (ts as u64) ~= 0 and (ts.k_lastIndex as u64) ~= 0 and (re_obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) == 0 and re_obj.prop_len > 0 and re_obj.props[0].key == core.val_from_str(ts.k_lastIndex) and (re_obj.props[0].attrs & (core.ATTR_DELETED | core.ATTR_ACCESSOR | core.ATTR_WRITABLE)) == core.ATTR_WRITABLE then
+				re_obj.props[0].val = core.val_from_i32(0)
+			else
+				local li_k = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
+				if not obj.obj_set(vm, re_obj, li_k, core.val_from_i32(0), search_v, true) then
+					_u16b_free(&ub)
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+			end
+		end
+		// Fast path: literal replacement string (no '$') -> zero captures, SIMD find_only, zero copy on no-match, Latin-1 byte builder!
+		if (not is_fn) and (not _str_has_dollar(rep_str)) then
+			local pair: [2]i32
+			pair[0] = -1; pair[1] = -1
+			local first_st = regex.regex_find_only(vm, re, src, 0, &pair[0])
+			if first_st == regex.RE_ABORT then
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if first_st == regex.RE_NO_MATCH then
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.val_from_str(src)
+			end
+			local both_l1 = ((src.gc.flags & core.STR_FLAG_UTF16) == 0) and ((rep_str.gc.flags & core.STR_FLAG_UTF16) == 0)
+			if both_l1 then
+				_u16b_free(&ub)
+				local bcap: u32 = src.len + 32
+				if bcap < 64 then bcap = 64 end
+				local bbuf = core.raw_alloc(vm, bcap as u64)
+				if (bbuf as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				local blen: u32 = 0
+				local last_end: u32 = 0
+				local m_start = pair[0] as u32
+				local m_end = pair[1] as u32
+				while true do
+					_re_record_legacy_pair(re_obj, src, m_start as i32, m_end as i32)
+					local pre_n = m_start - last_end
+					local need = blen + pre_n + rep_str.len
+					if need > bcap then
+						local ncap = bcap * 2
+						while ncap < need do ncap *= 2 end
+						local nb = core.raw_realloc(vm, bbuf, bcap as u64, ncap as u64)
+						if (nb as u64) == 0 then core.raw_free(vm, bbuf); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+						bbuf = nb; bcap = ncap
+					end
+					if pre_n > 0 then
+						mem.copy((bbuf as u64 + blen as u64) as *u8, (src.data as u64 + last_end as u64) as *const u8, pre_n as usize)
+						blen += pre_n
+					end
+					if rep_str.len > 0 then
+						mem.copy((bbuf as u64 + blen as u64) as *u8, rep_str.data as *const u8, rep_str.len as usize)
+						blen += rep_str.len
+					end
+					last_end = m_end
+					if not is_g then break end
+					local nxt_pos = m_end
+					if m_end == m_start then nxt_pos = _re_advance_idx(src, m_end, is_u) end
+					if nxt_pos > src.len then break end
+					pair[0] = -1; pair[1] = -1
+					local nst = regex.regex_find_only(vm, re, src, nxt_pos, &pair[0])
+					if nst == regex.RE_ABORT then core.raw_free(vm, bbuf); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+					if nst == regex.RE_NO_MATCH then break end
+					m_start = pair[0] as u32
+					m_end = pair[1] as u32
+				end
+				local tail_n = src.len - last_end
+				if tail_n > 0 then
+					local need = blen + tail_n
+					if need > bcap then
+						local nb = core.raw_realloc(vm, bbuf, bcap as u64, need as u64)
+						if (nb as u64) == 0 then core.raw_free(vm, bbuf); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+						bbuf = nb
+					end
+					mem.copy((bbuf as u64 + blen as u64) as *u8, (src.data as u64 + last_end as u64) as *const u8, tail_n as usize)
+					blen += tail_n
+				end
+				local out_s = core.str_new_latin1(vm, bbuf as *const u8, blen)
+				core.raw_free(vm, bbuf)
+				core.gc_root_restore(vm, mark)
+				if (out_s as u64) == 0 then return core.VAL_EXCEPTION end
+				return core.val_from_str(out_s)
+			end
+			// UTF-16 literal fast path (still zero captures, zero matched substr!)
+			local last_end: u32 = 0
+			local m_start = pair[0] as u32
+			local m_end = pair[1] as u32
+			while true do
+				_re_record_legacy_pair(re_obj, src, m_start as i32, m_end as i32)
+				_u16b_push_substr(&ub, src, last_end, m_start)
+				_u16b_push_str(&ub, rep_str)
+				last_end = m_end
+				if not is_g then break end
+				local nxt_pos = m_end
+				if m_end == m_start then nxt_pos = _re_advance_idx(src, m_end, is_u) end
+				if nxt_pos > src.len then break end
+				pair[0] = -1; pair[1] = -1
+				local nst = regex.regex_find_only(vm, re, src, nxt_pos, &pair[0])
+				if nst == regex.RE_ABORT then _u16b_free(&ub); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				if nst == regex.RE_NO_MATCH then break end
+				m_start = pair[0] as u32
+				m_end = pair[1] as u32
+			end
+			_u16b_push_substr(&ub, src, last_end, src.len)
+			local out = _u16b_finish(&ub)
+			core.gc_root_restore(vm, mark)
+			if (out as u64) == 0 then return core.VAL_EXCEPTION end
+			return core.val_from_str(out)
 		end
 		local ncaps = (re.num_groups + 1) * 2
-		local caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
-		if (caps as u64) == 0 then
-			_u16b_free(&ub)
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION
+		local stack_caps: [32]i32
+		local caps: *i32 = &stack_caps[0]
+		local caps_heap = false
+		if ncaps > 32 then
+			caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
+			if (caps as u64) == 0 then
+				_u16b_free(&ub)
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			caps_heap = true
 		end
 		local last_end: u32 = 0
 		local search_pos: u32 = 0
+		local any_match = false
 		while search_pos <= src.len do
 			local r_st = regex.regex_exec(vm, re, src, search_pos, caps)
 			if r_st == regex.RE_ABORT then
-				core.raw_free(vm, caps as *u8)
+				if caps_heap then core.raw_free(vm, caps as *u8) end
 				_u16b_free(&ub)
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
@@ -1734,12 +1940,14 @@ function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64
 			if r_st == regex.RE_NO_MATCH then
 				break
 			end
+			any_match = true
+			_re_record_legacy_lazy(re_obj, src, re, caps)
 			local m_start = caps[0] as u32
 			local m_end = caps[1] as u32
 			_u16b_push_substr(&ub, src, last_end, m_start)
 			local matched = jstr.str_substr(vm, src, m_start, m_end)
 			if (matched as u64) == 0 then
-				core.raw_free(vm, caps as *u8)
+				if caps_heap then core.raw_free(vm, caps as *u8) end
 				_u16b_free(&ub)
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
@@ -1755,7 +1963,7 @@ function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64
 			if is_fn then
 				local rsub, rok = _call_replacer_fn(vm, rep_v, &ctx)
 				if not rok then
-					core.raw_free(vm, caps as *u8)
+					if caps_heap then core.raw_free(vm, caps as *u8) end
 					_u16b_free(&ub)
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
@@ -1774,8 +1982,13 @@ function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64
 				search_pos = m_end
 			end
 		end
+		if caps_heap then core.raw_free(vm, caps as *u8) end
+		if not any_match then
+			_u16b_free(&ub)
+			core.gc_root_restore(vm, mark)
+			return core.val_from_str(src)
+		end
 		_u16b_push_substr(&ub, src, last_end, src.len)
-		core.raw_free(vm, caps as *u8)
 		local out = _u16b_finish(&ub)
 		core.gc_root_restore(vm, mark)
 		if (out as u64) == 0 then
@@ -2130,6 +2343,46 @@ function _re_sym_match_impl(vm: *core.VmState, rx_val: u64, str_val: u64): u64
 		return core.VAL_EXCEPTION
 	end
 	core.gc_root_push_str(vm, s)
+	if _re_is_fast_intrinsic(vm, rx_val, false) then
+		local re = rx_obj.aux_ptr as *regex.JsRegExpData
+		local is_g = (re.flags & regex.RE_FLAG_G) ~= 0
+		if not is_g then
+			local r = _re_exec_internal(vm, rx_obj, s)
+			core.gc_root_restore(vm, mark)
+			return r
+		end
+		if (re.flags & regex.RE_FLAG_Y) == 0 then
+			if rx_obj.prop_len > 0 then rx_obj.props[0].val = core.val_from_i32(0) end
+			local is_u = (re.flags & (regex.RE_FLAG_U | regex.RE_FLAG_V)) ~= 0
+			local pair: [2]i32
+			pair[0] = -1; pair[1] = -1
+			local st0 = regex.regex_find_only(vm, re, s, 0, &pair[0])
+			if st0 == regex.RE_ABORT then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if st0 == regex.RE_NO_MATCH then core.gc_root_restore(vm, mark); return core.VAL_NULL end
+			local arr = obj.arr_new(vm, 0)
+			if (arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			core.gc_root_push_obj(vm, arr)
+			local count: u32 = 0
+			while true do
+				local ms = pair[0] as u32
+				local me = pair[1] as u32
+				_re_record_legacy_pair(rx_obj, s, pair[0], pair[1])
+				local sub = jstr.str_substr(vm, s, ms, me)
+				if (sub as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				_arr_push_elem(vm, arr, count, core.val_from_str(sub))
+				count += 1
+				local nxt = me
+				if me == ms then nxt = _re_advance_idx(s, me, is_u) end
+				if nxt > s.len then break end
+				pair[0] = -1; pair[1] = -1
+				local stn = regex.regex_find_only(vm, re, s, nxt, &pair[0])
+				if stn == regex.RE_ABORT then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				if stn == regex.RE_NO_MATCH then break end
+			end
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(arr)
+		end
+	end
 	local flg_v = obj.obj_get(vm, rx_obj, core.val_from_str(core.str_intern_cstr(vm, "flags")), rx_val)
 	if flg_v == core.VAL_EXCEPTION then
 		core.gc_root_restore(vm, mark)
@@ -2642,6 +2895,14 @@ function _re_sym_replace_impl(vm: *core.VmState, rx_val: u64, str_val: u64, rep_
 		rep_arg = core.val_from_str(rep_s)
 		core.gc_root_push(vm, rep_arg)
 	end
+	if _re_is_fast_intrinsic(vm, rx_val, false) then
+		local src_re = rx_obj.aux_ptr as *regex.JsRegExpData
+		if (src_re.flags & regex.RE_FLAG_Y) == 0 then
+			local r = _str_replace_impl(vm, s, rx_val, rep_arg, false)
+			core.gc_root_restore(vm, mark)
+			return r
+		end
+	end
 	local flg_v = obj.obj_get(vm, rx_obj, core.val_from_str(core.str_intern_cstr(vm, "flags")), rx_val)
 	if flg_v == core.VAL_EXCEPTION then
 		core.gc_root_restore(vm, mark)
@@ -2776,6 +3037,68 @@ function _re_sym_split_impl(vm: *core.VmState, rx_val: u64, str_val: u64, lim_v:
 		return core.VAL_EXCEPTION
 	end
 	core.gc_root_push_str(vm, s)
+
+	// Fast path: unmodified intrinsic RegExp with no capturing groups -> zero recompile!
+	if _re_is_fast_intrinsic(vm, rx_val, true) then
+		local re = rx_obj.aux_ptr as *regex.JsRegExpData
+		if re.num_groups == 0 and (re.flags & regex.RE_FLAG_Y) == 0 then
+			local lim: u32 = 0xFFFFFFFF
+			if lim_v ~= core.VAL_UNDEFINED then
+				local lv, ok_l = obj.val_to_uint32(vm, lim_v)
+				if not ok_l then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				lim = lv
+			end
+			local arr = obj.arr_new(vm, 0)
+			if (arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if lim == 0 then core.gc_root_restore(vm, mark); return core.val_from_obj(arr) end
+			core.gc_root_push_obj(vm, arr)
+			local is_u = (re.flags & (regex.RE_FLAG_U | regex.RE_FLAG_V)) ~= 0
+			local pair: [2]i32
+			if s.len == 0 then
+				pair[0] = -1; pair[1] = -1
+				local st0 = regex.regex_find_only(vm, re, s, 0, &pair[0])
+				if st0 == regex.RE_ABORT then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				if st0 == regex.RE_NO_MATCH then
+					_arr_push_elem(vm, arr, 0, core.val_from_str(s))
+				else
+					_re_record_legacy_pair(rx_obj, s, pair[0], pair[1])
+				end
+				core.gc_root_restore(vm, mark)
+				return core.val_from_obj(arr)
+			end
+			local count: u32 = 0
+			local p: u32 = 0
+			local q: u32 = 0
+			while q < s.len do
+				pair[0] = -1; pair[1] = -1
+				local st = regex.regex_find_only(vm, re, s, q, &pair[0])
+				if st == regex.RE_ABORT then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+				if st == regex.RE_NO_MATCH then break end
+				local ms = pair[0] as u32
+				local me = pair[1] as u32
+				_re_record_legacy_pair(rx_obj, s, pair[0], pair[1])
+				if me == p then
+					q = _re_advance_idx(s, ms, is_u)
+				else
+					local sub = jstr.str_substr(vm, s, p, ms)
+					if (sub as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+					_arr_push_elem(vm, arr, count, core.val_from_str(sub))
+					count += 1
+					if count == lim then
+						core.gc_root_restore(vm, mark)
+						return core.val_from_obj(arr)
+					end
+					p = me
+					q = p
+				end
+			end
+			local tail = jstr.str_substr(vm, s, p, s.len)
+			if (tail as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			_arr_push_elem(vm, arr, count, core.val_from_str(tail))
+			core.gc_root_restore(vm, mark)
+			return core.val_from_obj(arr)
+		end
+	end
 
 	local ctor_v = _re_species_ctor(vm, rx_obj)
 	if ctor_v == core.VAL_EXCEPTION then
@@ -6586,6 +6909,9 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		local a0 = _arg(argv, argc, 0)
 		local a1 = _arg(argv, argc, 1)
+		if _re_is_fast_intrinsic(vm, a0, true) then
+			return _re_sym_split_impl(vm, a0, this_val, a1)
+		end
 		local fn_v, ok_m = _get_wks_method(vm, a0, core.WKS_SPLIT)
 		if not ok_m then return core.VAL_EXCEPTION end
 		if fn_v ~= core.VAL_UNDEFINED then
@@ -6728,6 +7054,9 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 					end
 				end
 			end
+			if (not is_all) and _re_is_fast_intrinsic(vm, a0, false) then
+				return _re_sym_replace_impl(vm, a0, this_val, a1)
+			end
 			local fn_v, ok_m = _get_wks_method(vm, a0, core.WKS_REPLACE)
 			if not ok_m then return core.VAL_EXCEPTION end
 			if fn_v ~= core.VAL_UNDEFINED then
@@ -6746,6 +7075,9 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 			return obj.throw_type_error(vm, "String.prototype.match called on null or undefined")
 		end
 		local a0 = _arg(argv, argc, 0)
+		if _re_is_fast_intrinsic(vm, a0, false) then
+			return _re_sym_match_impl(vm, a0, this_val)
+		end
 		local fn_v, ok_m = _get_wks_method(vm, a0, core.WKS_MATCH)
 		if not ok_m then return core.VAL_EXCEPTION end
 		if fn_v ~= core.VAL_UNDEFINED then

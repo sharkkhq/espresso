@@ -893,8 +893,10 @@ export struct TimerState
 	_ts_pad3:             u32
 	fastbins:             [15]u64
 	fastbin_bytes:        u64
+	re_proto_clean_epoch: u32
+	re_proto_is_clean:    u32
 end
-const assert(sizeof(TimerState) == 784)
+const assert(sizeof(TimerState) == 792)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
