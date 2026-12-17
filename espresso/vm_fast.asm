@@ -55,6 +55,8 @@ assert comp.OP_TRUE == 35
 assert comp.OP_FALSE == 36
 assert comp.OP_THIS == 38
 assert comp.OP_SET_VAR == 52
+assert comp.OP_INIT_LOCAL == 55
+assert comp.OP_UNINIT_LOCAL == 56
 assert comp.OP_DIV == 76
 assert comp.OP_NEG == 79
 assert comp.OP_NOT == 82
@@ -252,11 +254,13 @@ vmf_jt:
 	dword (vmf_slow - vmf_jt)
 	// 52: OP_SET_VAR
 	dword (vmf_op_52 - vmf_jt)
-	// 53..75: Slow path (23 entries)
+	// 53..54: Slow path (2 entries)
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
-	dword (vmf_slow - vmf_jt)
-	dword (vmf_slow - vmf_jt)
+	// 55..56: OP_INIT_LOCAL, OP_UNINIT_LOCAL
+	dword (vmf_op_55 - vmf_jt)
+	dword (vmf_op_56 - vmf_jt)
+	// 57..75: Slow path (19 entries)
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
@@ -1258,7 +1262,26 @@ vmf_op12_st:
 			t1 = ~t1
 			t1 >>= 48
 			if t1 ~= 5 then
-				goto vmf_slow
+				if t1 <=u 6 then
+					goto vmf_slow
+				end
+				a2 = smem32[ip + 4]
+				t1 = smem32[ip + 8]
+				ip += 12
+				t0 = 0
+				if_arch x86
+					movq xmm0, @a1
+					cvtsi2sd xmm1, @a2:32
+					ucomisd xmm1, xmm0
+					cmovbe @t0, @t1
+				elseif_arch aarch64
+					fmov d0, @a1
+					scvtf d1, @a2:32
+					fcmp d0, d1
+					csel @t0, @t0, @t1, mi
+				end
+				ip += t0
+				goto vmf_dispatch_fuel
 			end
 			a1 = sext32(a1)
 			a2 = smem32[ip + 4]
@@ -1277,7 +1300,26 @@ vmf_op12_st:
 			t1 = ~t1
 			t1 >>= 48
 			if t1 ~= 5 then
-				goto vmf_slow
+				if t1 <=u 6 then
+					goto vmf_slow
+				end
+				a2 = smem32[ip + 4]
+				t1 = smem32[ip + 8]
+				ip += 12
+				t0 = 0
+				if_arch x86
+					movq xmm0, @a1
+					cvtsi2sd xmm1, @a2:32
+					ucomisd xmm1, xmm0
+					cmovb @t0, @t1
+				elseif_arch aarch64
+					fmov d0, @a1
+					scvtf d1, @a2:32
+					fcmp d0, d1
+					csel @t0, @t0, @t1, ls
+				end
+				ip += t0
+				goto vmf_dispatch_fuel
 			end
 			a1 = sext32(a1)
 			a2 = smem32[ip + 4]
@@ -3036,6 +3078,41 @@ vmf_op25_ta_done:
 			end
 			mem64[stk] = t0
 			stk += 8
+			a0 = mem8[ip]
+			ip += 1
+			addr.near @t0, vmf_jt
+			t1 = smem32[t0 + a0 * 4]
+			t1 += t0
+			if_arch x86
+				jmp @t1  // advise:jumptable vmf_jt
+			elseif_arch aarch64
+				br @t1  // advise:jumptable vmf_jt
+			end
+
+		// 55: OP_INIT_LOCAL u32
+		vmf_op_55:
+			t0 = mem32[ip]
+			t1 = mem64[stk - 8]
+			stk -= 8
+			mem64[loc + t0 * 8] = t1
+			ip += 4
+			a0 = mem8[ip]
+			ip += 1
+			addr.near @t0, vmf_jt
+			t1 = smem32[t0 + a0 * 4]
+			t1 += t0
+			if_arch x86
+				jmp @t1  // advise:jumptable vmf_jt
+			elseif_arch aarch64
+				br @t1  // advise:jumptable vmf_jt
+			end
+
+		// 56: OP_UNINIT_LOCAL u32
+		vmf_op_56:
+			t0 = mem32[ip]
+			movi @t1, core.VAL_UNINIT
+			mem64[loc + t0 * 8] = t1
+			ip += 4
 			a0 = mem8[ip]
 			ip += 1
 			addr.near @t0, vmf_jt

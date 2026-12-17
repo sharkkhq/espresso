@@ -66059,7 +66059,7 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
 // @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=2e55e2f217f0aa0ab2609dcdaea7ed3a921b2914d3ba2f8556cc05d6cf8bfc01
-// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=5955d541d3c703a8331382cc63797fb5651e2bba021829a92694d8c5b5a07014
+// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=4ea748fa0189e9a24549dddef97fc3b31f07bff4255c60a8240d275c0ce30c30
 // @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=ca46885139ebdc0e9101638a99ab78216133f7110aca8ef6efa493cba9c1cee3
 // @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=7777209e4b9603b22416aac3d3bda060c117efcd1327c3e86aa7502dd6c5f4a3
 // @hydro-input kind=asm path=espresso/builtin_core.asm ver=1.0.0 blake3=cc68b7ff3cab72e68b20f8faacb9c635febdda53ba46b2997cf869d29d0264d6
@@ -66075,7 +66075,7 @@ end
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=cc091f42dae5b452106ffba05571a1857976caab70ad9a57108bd15ba16175fd
 // @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=60b54c6c9ae64939c7e59bec7e92bc7a25b94d26c62de8f70a88487e92cd8403
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=6f8c99f5a39551e6c433099de0f09b84b161d43a596357473c4f1f036e2c845a
+// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=e98b19f64adfb35ccb3879ad323e92d4a4fd8018aff6f29e891a4d83729548af
 // @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=b22a4bd0093afa53e470ace7641c924d98f04d6e046afbdcd7b8dd4264985131
 // @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=678adf672af61bde4efdba59a8931e51e2ebac9ef460abca1d62aa9bd8115512
 // @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=ee2a439bd0dec35168108ef17bbef5db987c5e50bc3955975f45a473180bc74a
