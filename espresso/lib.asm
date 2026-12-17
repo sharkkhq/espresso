@@ -386,6 +386,16 @@ espresso_enable_jit:
 				mem64[a0 + jit.JitState.loose_eq_fn] = a1
 				addr @a1, vm.vm_jit_step_one
 				mem64[a0 + jit.JitState.step_one_fn] = a1
+				addr @a1, vm.vm_jit_get_var_slow
+				mem64[a0 + jit.JitState.get_var_slow_fn] = a1
+				addr @a1, vm.vm_jit_set_var_slow
+				mem64[a0 + jit.JitState.set_var_slow_fn] = a1
+				addr @a1, vm.vm_jit_get_elem_slow
+				mem64[a0 + jit.JitState.get_elem_slow_fn] = a1
+				addr @a1, vm.vm_jit_set_elem_slow
+				mem64[a0 + jit.JitState.set_elem_slow_fn] = a1
+				addr @a1, vm.vm_jit_binop_slow
+				mem64[a0 + jit.JitState.binop_slow_fn] = a1
 			end
 		end
 		ret
@@ -441,6 +451,16 @@ espresso_enable_jit:
 				mem64[a0 + jit.JitState.loose_eq_fn] = a1
 				addr @a1, vm.vm_jit_step_one
 				mem64[a0 + jit.JitState.step_one_fn] = a1
+				addr @a1, vm.vm_jit_get_var_slow
+				mem64[a0 + jit.JitState.get_var_slow_fn] = a1
+				addr @a1, vm.vm_jit_set_var_slow
+				mem64[a0 + jit.JitState.set_var_slow_fn] = a1
+				addr @a1, vm.vm_jit_get_elem_slow
+				mem64[a0 + jit.JitState.get_elem_slow_fn] = a1
+				addr @a1, vm.vm_jit_set_elem_slow
+				mem64[a0 + jit.JitState.set_elem_slow_fn] = a1
+				addr @a1, vm.vm_jit_binop_slow
+				mem64[a0 + jit.JitState.binop_slow_fn] = a1
 			end
 		end
 		ret

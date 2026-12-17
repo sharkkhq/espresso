@@ -637,16 +637,30 @@ function _env_get_ic(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsSt
 			end
 			return v
 		end
-		if (cur.with_obj as u64) ~= 0 then
-			can_cache = false
-		end
 		if cur == vm.global_env and (cur.with_obj as u64) ~= 0 then
 			local wo = cur.with_obj
 			local has, ok = obj.obj_has_prop(vm, wo, key)
 			if not ok then return core.VAL_EXCEPTION end
 			if has then
-				return obj.obj_get(vm, wo, key, core.val_from_obj(wo))
+				local gv = obj.obj_get(vm, wo, key, core.val_from_obj(wo))
+				if gv ~= core.VAL_EXCEPTION and can_cache and hops <= 32 and wo == vm.global_obj and (vm.timer_st as u64) ~= 0 then
+					if (wo.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) == 0 then
+						local gslot = obj.obj_find_own_prop(wo, key)
+						if gslot >= 0 and gslot < 0xFFFF then
+							local pe = &wo.props[gslot as u64]
+							if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+								ic.shapes[1] = vm.timer_st.eval_var_epoch
+								ic.slots[1] = (0x8000 | hops) as u16
+								ic.slots[0] = gslot as u16
+							end
+						end
+					end
+				end
+				return gv
 			end
+		end
+		if (cur.with_obj as u64) ~= 0 then
+			can_cache = false
 		end
 		cur = cur.parent
 		hops += 1
@@ -8035,8 +8049,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local has_ic = (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0
 			if has_ic then
 				local ic = &pr.ic_slots[ic_idx as u64]
-				local hops = ic.slots[1]
-				if hops ~= 0xFFFF and ic.shapes[1] == vm.timer_st.eval_var_epoch then
+				local hops_raw = ic.slots[1]
+				if hops_raw ~= 0xFFFF and ic.shapes[1] == vm.timer_st.eval_var_epoch then
+					local is_glob = (hops_raw & 0x8000) ~= 0
+					local hops = hops_raw & 0x7FFF
 					local cur = fr.env
 					local ok_walk = true
 					for _h in 0 ..< (hops as u64) do
@@ -8047,12 +8063,26 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 						cur = cur.parent
 					end
 					if ok_walk and (cur as u64) ~= 0 then
-						local slot = ic.slots[2] as u32
-						if slot < cur.slot_count and (cur.names as u64) ~= 0 and cur.names[slot as u64] == name then
-							local v = cur.slots[slot as u64]
-							if v ~= core.VAL_UNINIT then
-								_push(vm, v)
-								hit = true
+						if is_glob then
+							if cur == vm.global_env and (vm.global_obj as u64) ~= 0 then
+								local gslot = ic.slots[0]
+								local go = vm.global_obj
+								if gslot ~= 0xFFFF and (gslot as u32) < go.prop_len then
+									local pe = &go.props[gslot as u64]
+									if pe.key == key and (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+										_push(vm, pe.val)
+										hit = true
+									end
+								end
+							end
+						else
+							local slot = ic.slots[2] as u32
+							if slot < cur.slot_count and (cur.names as u64) ~= 0 and cur.names[slot as u64] == name then
+								local v = cur.slots[slot as u64]
+								if v ~= core.VAL_UNINIT then
+									_push(vm, v)
+									hit = true
+								end
 							end
 						end
 					end
@@ -9210,8 +9240,9 @@ export function vm_jit_step_one(vm: *core.VmState, stop_depth: u32): (u64, u32)
 	local fr = &vm.frames[(cur_depth - 1) as u64]
 	local start_pc = fr.pc
 	local op = fr.proto.code[start_pc as u64]
+	local end_pc = start_pc + comp.opcode_len(op)
 	fr.pc = start_pc + 1
-	local sv, st = vm_exec_slow_step(vm, op, stop_depth)
+	local sv, st = vm_exec_slow_step(vm, op, cur_depth - 1)
 	if st ~= 0 then
 		if (st - 1) == RUN_EXC then
 			return core.VAL_EXCEPTION, 2
@@ -9224,7 +9255,191 @@ export function vm_jit_step_one(vm: *core.VmState, stop_depth: u32): (u64, u32)
 	if vm.frame_top ~= cur_depth then
 		return 0, 1
 	end
+	if vm.frames[(cur_depth - 1) as u64].pc ~= end_pc then
+		return 0, 1
+	end
 	return 0, 0
+end
+
+export function vm_jit_get_var_slow(vm: *core.VmState, pr: *core.JsProto, ic_idx: u32, name_val: u64, stop_depth: u32): (u64, u32)
+	local fr = &vm.frames[(vm.frame_top - 1) as u64]
+	local name = core.val_as_str(name_val)
+	local is_st = (pr.flags & core.PROTO_STRICT) ~= 0
+	local ic_ptr = 0 as *core.PropIC
+	if (pr as u64) ~= 0 and ic_idx < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
+		ic_ptr = &pr.ic_slots[ic_idx as u64]
+	end
+	local r = _env_get_ic(vm, fr.env, name, false, is_st, ic_ptr)
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if r == core.VAL_EXCEPTION or vm.has_exception ~= 0 then
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return r, 0
+end
+
+export function vm_jit_set_var_slow(vm: *core.VmState, name_val: u64, val: u64, st_and_depth: u32): (u64, u32)
+	local st_byte = (st_and_depth >> 24) as u8
+	local stop_depth = st_and_depth & 0x00FFFFFF
+	local fr = &vm.frames[(vm.frame_top - 1) as u64]
+	local name = core.val_as_str(name_val)
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, val)
+	local ok = false
+	if st_byte == 2 then
+		ok = _env_set_b33(vm, fr.env, name, val)
+	else
+		ok = _env_set(vm, fr.env, name, val, st_byte ~= 0)
+	end
+	core.gc_root_restore(vm, mark)
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if not ok or vm.has_exception ~= 0 then
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return val, 0
+end
+
+export function vm_jit_get_elem_slow(vm: *core.VmState, base: u64, kv: u64, stop_depth: u32): (u64, u32)
+	local r: u64 = core.VAL_EXCEPTION
+	if base == core.VAL_UNDEFINED or base == core.VAL_NULL then
+		obj.throw_type_error(vm, "Cannot read properties of null or undefined")
+	else
+		local fast_done = false
+		if core.val_is_obj(base) and core.val_is_int32(kv) then
+			local o = core.val_as_obj(base)
+			local iv = core.val_as_i32(kv)
+			if o.gc.aux == core.CLS_TYPEDARRAY then
+				if iv >= 0 then
+					r = bbin.typed_array_get_elem(vm, o, iv as u32)
+				else
+					r = core.VAL_UNDEFINED
+				end
+				fast_done = true
+			end
+		end
+		if not fast_done then
+			local emark = core.gc_root_mark(vm)
+			core.gc_root_push(vm, base)
+			core.gc_root_push(vm, kv)
+			local key = obj.val_to_prop_key(vm, kv)
+			if key ~= core.VAL_EXCEPTION then
+				core.gc_root_push(vm, key)
+				r = obj.val_get_prop(vm, base, key)
+			end
+			core.gc_root_restore(vm, emark)
+		end
+	end
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if r == core.VAL_EXCEPTION or vm.has_exception ~= 0 then
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return r, 0
+end
+
+export function vm_jit_set_elem_slow(vm: *core.VmState, base: u64, kv: u64, val: u64, st_and_depth: u32): (u64, u32)
+	local st = (st_and_depth >> 24) ~= 0
+	local stop_depth = st_and_depth & 0x00FFFFFF
+	local ok = false
+	if base == core.VAL_UNDEFINED or base == core.VAL_NULL then
+		obj.throw_type_error(vm, "Cannot set properties of null or undefined")
+	elseif core.val_is_obj(base) then
+		local o = core.val_as_obj(base)
+		local fast_done = false
+		if core.val_is_int32(kv) then
+			local iv = core.val_as_i32(kv)
+			if o.gc.aux == core.CLS_ARRAY then
+				if _exec_dense_arr_set_fast(vm, o, iv, val) then
+					ok = true
+					fast_done = true
+				end
+			elseif o.gc.aux == core.CLS_TYPEDARRAY then
+				local ta_imm = false
+				if (o.aux_ptr as u64) ~= 0 then
+					local abd = (o.aux_ptr as *core.JsObject).aux_ptr as *core.JsArrayBufData
+					if (abd as u64) ~= 0 and (abd.gc.flags & core.AB_FLAG_IMMUTABLE) ~= 0 then
+						ta_imm = true
+					end
+				end
+				if not ta_imm then
+					if iv >= 0 then
+						ok = bbin.typed_array_set_elem(vm, o, iv as u32, val)
+					else
+						ok = true
+					end
+					fast_done = true
+				end
+			end
+		end
+		if not fast_done then
+			local emark = core.gc_root_mark(vm)
+			core.gc_root_push(vm, base)
+			core.gc_root_push(vm, kv)
+			core.gc_root_push(vm, val)
+			local key = obj.val_to_prop_key(vm, kv)
+			if key ~= core.VAL_EXCEPTION then
+				core.gc_root_push(vm, key)
+				ok = obj.obj_set(vm, o, key, val, base, st)
+			end
+			core.gc_root_restore(vm, emark)
+		end
+	else
+		local pmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, base)
+		core.gc_root_push(vm, kv)
+		core.gc_root_push(vm, val)
+		local key = obj.val_to_prop_key(vm, kv)
+		if key ~= core.VAL_EXCEPTION then
+			core.gc_root_push(vm, key)
+			local po = obj.val_to_object(vm, base)
+			if (po as u64) ~= 0 then
+				ok = obj.obj_set(vm, po, key, val, base, st)
+			end
+		end
+		core.gc_root_restore(vm, pmark)
+	end
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if not ok or vm.has_exception ~= 0 then
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return val, 0
+end
+
+export function vm_jit_binop_slow(vm: *core.VmState, op: u32, a: u64, b: u64, stop_depth: u32): (u64, u32)
+	local r: u64 = 0
+	if op == (comp.OP_ADD as u32) then
+		r = _exec_add(vm, a, b)
+	else
+		r = _exec_numeric_binop(vm, op as u8, a, b)
+	end
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if r == core.VAL_EXCEPTION or vm.has_exception ~= 0 then
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return r, 0
 end
 
 function _vm_run(vm: *core.VmState, stop_depth: u32): (u64, u32)

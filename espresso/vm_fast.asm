@@ -2591,6 +2591,64 @@ vmf_op25_ta_done:
 						t0 = mem32[t1 + PIC_SHAPES + 4]
 						if t0 == a3 then
 							a1 = mem64[fr + FR_ENV]
+							t0 = 0x8000
+							if a2 >=u t0 then
+								a2 &= 0x7FFF
+								while a2 ~= 0 do
+									if a1 == 0 then
+										goto .op_28_varic_miss
+									end
+									a3 = mem64[a1 + ENV_WITH_OBJ]
+									if a3 ~= 0 then
+										goto .op_28_varic_miss
+									end
+									a1 = mem64[a1 + ENV_PARENT]
+									a2 -= 1
+								end
+								a3 = mem64[vm_p + VM_GLOBAL_ENV]
+								if a1 ~= a3 then
+									goto .op_28_varic_miss
+								end
+								a1 = mem64[vm_p + VM_GLOBAL_OBJ]
+								if a1 == 0 then
+									goto .op_28_varic_miss
+								end
+								a2 = mem16[t1 + PIC_SLOTS]
+								a3 = mem32[a1 + OBJ_PROP_LEN]
+								if a2 >=u a3 then
+									goto .op_28_varic_miss
+								end
+								a2 <<= 5
+								a0 = mem64[a1 + OBJ_PROPS]
+								a0 += a2
+								t0 = mem32[ip]
+								a3 = mem64[pr + PR_CONSTS]
+								a3 = mem64[a3 + t0 * 8]
+								t0 = mem64[a0 + PE_KEY]
+								if t0 ~= a3 then
+									goto .op_28_varic_miss
+								end
+								t0 = mem32[a0 + PE_ATTRS]
+								a2 = ATTR_GET_REJECT
+								t0 &= a2
+								if t0 ~= 0 then
+									goto .op_28_varic_miss
+								end
+								t0 = mem64[a0 + PE_VAL]
+								mem64[stk] = t0
+								stk += 8
+								ip += 6
+								a0 = mem8[ip]
+								ip += 1
+								addr.near @t0, vmf_jt
+								t1 = smem32[t0 + a0 * 4]
+								t1 += t0
+								if_arch x86
+									jmp @t1  // advise:jumptable vmf_jt
+								elseif_arch aarch64
+									br @t1  // advise:jumptable vmf_jt
+								end
+							end
 							while a2 ~= 0 do
 								if a1 == 0 then
 									goto .op_28_varic_miss

@@ -4115,7 +4115,8 @@ export function jit_typeof_val(vm: *core.VmState, v: u64): u64
 	end
 	local s = ts.k_typeof[idx]
 	if (s as u64) == 0 then
-		return 0
+		s = val_typeof(vm, v)
+		if (s as u64) == 0 then return 0 end
 	end
 	return core.val_from_str(s)
 end
