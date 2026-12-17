@@ -5,3 +5,5 @@ build/
 *.bin
 *.core
 __pycache__/
+bench/ecosystem/node_modules/
+bench/ecosystem/dist/

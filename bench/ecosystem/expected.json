@@ -1,0 +1,20 @@
+{
+  "01_acorn_parse": "acorn_parse body=400,nodes=38805",
+  "02_babel_parser": "babel_parser stmts=480,tokens=29284",
+  "03_prettier_format": "prettier_format len=11329,hash=ffb0c7a2",
+  "04_terser_minify": "terser_minify len=4950,hash=4eaf2af5",
+  "05_typescript_compile": "typescript_compile js=32094,map=38196,hash=96f466c0",
+  "06_marked_markdown": "marked_markdown len=78294,hash=55a87a8f",
+  "07_markdown_it": "markdown_it len=42940,hash=16f1834f",
+  "08_js_yaml": "js_yaml count=600,len=36280,hash=4c9847bf",
+  "09_lodash_es": "lodash_es ee6319f0:{\"depts\":[[\"eng\",400],[\"ml\",400],[\"ops\",400],[\"sec\",400],[\"ui\",400]],\"uniq\":10,\"flatLen\":20,\"byIdKeys\":10,\"total\":74700}",
+  "10_zod_validate": "zod_validate ok=1521,fail=879,issues=1122",
+  "11_immer_produce": "immer_produce eq=true,patches=336,total=3240,hash=0cc31d8b",
+  "12_preact_ssr": "preact_ssr len=62106,hash=f3385192",
+  "13_fflate_gzip": "fflate_gzip raw=38419,gz=5461,ok=true",
+  "14_noble_hashes": "noble_hashes 93fc5290e422c64c:dfd1686e9d09623c:e8436ece78aeb5a1:1671ebeb12d9ca3b",
+  "15_handlebars_tpl": "handlebars_tpl len=67131,hash=f9222bfe",
+  "16_csstree_parse": "csstree_parse rules=480,decls=2400,len=33162,hash=15eea507",
+  "17_papaparse_csv": "papaparse_csv rows=9000,len=186929,hash=27ed1c88",
+  "18_dayjs_dates": "dayjs_dates n=30,hash=100c2784"
+}
