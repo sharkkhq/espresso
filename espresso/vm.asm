@@ -66153,7 +66153,7 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
 // @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=398bd012ff9fb8b89b77efce3a2f9691adecd87561393bfec75231fe429fff7f
-// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=dd51c73f05594b0c1e0daf8c8b81a96aac2fd6dea3e3fafd9784aacf3d77642e
+// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=67b34a10a6cd6199b7fe8b3f5eab8e4e51978b7be87e137dd8f6d6af6f889741
 // @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=1eaff0c16ef3ddc9b873c11e03c27f264d4424abf1cf0e29e61cd2e9273d8625
 // @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=dc6fb4f126948f9995c601ef551b7b3930560333e0b0aeb34f7a6ba966878247
 // @hydro-input kind=asm path=espresso/builtin_core.asm ver=1.0.0 blake3=f180364f0dcd833ff4ba0cf34db2c38473d9122cbd886394a1ecf0b18643a3d7
@@ -66169,7 +66169,7 @@ end
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=734a3aa72a6d4f8bdfca28f4754cee31d800c969b87ecf5b6d212805bc193928
 // @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=51ee19d69dc43e234ff731c399b5ffaa7557037596dc4fa10b383d44e0b0b3b9
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=bb3feb29a43894463a58dd6db443e777e369a81303aca67fc961073617085b79
+// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=642bf805e785fc95fbd6ed006abd78e2202af6346a7ab3f56c0c60b9e0033df1
 // @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=ad24cdab6bafc1a677961eda7aecbb15719f554ebf601484bd39d76bfb434684
 // @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=91f672f034e36a93ec50f085fadde43447759b0ca0cf79bf7ea38ef3b91d72c4
 // @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=1d84d320dbe749cf7c0e9ff618ba29563437c7b56abdd52d14a34529cdad7a2c
