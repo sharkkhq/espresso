@@ -141,6 +141,7 @@ const FR_ENV_DEPTH:      i32 = 76
 const FR_LOCAL_BASE:     i32 = 80
 const FR_PAD_L:          i32 = 84
 
+const PR_NAME:           i32 = 56
 const PR_HANDLER_LEN:    i32 = 96
 const PR_PARAM_COUNT:    i32 = 104
 const PR_LOCAL_COUNT:    i32 = 108
@@ -161,11 +162,25 @@ const NAT_MATH_IMUL_ID:       u32 = 149
 const NAT_MATH_MAX_ID:        u32 = 154
 const NAT_MATH_MIN_ID:        u32 = 155
 const NAT_MATH_SQRT_ID:       u32 = 162
+const NAT_STR_CHAR_AT_ID:      u32 = 206
 const NAT_STR_CHAR_CODE_AT_ID: u32 = 207
 const NAT_ARR_CTOR_ID:        u32 = 300
 const NAT_ARR_IS_ARRAY_ID:    u32 = 301
 const NAT_ARR_P_PUSH_ID:      u32 = 310
 const NAT_ARR_P_POP_ID:       u32 = 311
+const NAT_ARR_ITER_NEXT_ID:   u32 = 358
+const NAT_MAP_GET_ID:         u32 = 401
+const NAT_MAP_SET_ID:         u32 = 402
+const NAT_MAP_HAS_ID:         u32 = 403
+const NAT_SET_ADD_ID:         u32 = 416
+const NAT_SET_HAS_ID:         u32 = 417
+const NAT_WMAP_GET_ID:        u32 = 436
+const NAT_WMAP_SET_ID:        u32 = 437
+const NAT_WMAP_HAS_ID:        u32 = 438
+const NAT_WSET_HAS_ID:        u32 = 442
+const NAT_REFLECT_GET_ID:     u32 = 480
+const NAT_REFLECT_SET_ID:     u32 = 481
+const NAT_REFLECT_HAS_ID:     u32 = 482
 
 const OBJ_GC_FLAGS:      i32 = 10
 const OBJ_GC_AUX:        i32 = 12
@@ -173,6 +188,7 @@ const OBJ_PROTO:         i32 = 16
 const OBJ_PROPS:         i32 = 24
 const OBJ_ELEMS:         i32 = 32
 const OBJ_AUX_PTR:       i32 = 40
+const OBJ_AUX_VAL:       i32 = 48
 const OBJ_PROP_LEN:      i32 = 56
 const OBJ_ELEM_LEN:      i32 = 60
 const OBJ_ELEM_CAP:      i32 = 64
@@ -351,6 +367,316 @@ struct SelfColdStub
 end
 
 region text
+
+// ---- M10 Self-Contained Zero-Alloc Leaf JIT Helpers (co-located in jit.asm for AArch64 ±1 MiB adr) ----
+
+function _jit_map_key_hash(key_in: u64): (u32, bool)
+	local tag = key_in >> 48
+	if tag == 0xFFFB then
+		return core.str_hash(core.val_as_str(key_in)), true
+	elseif tag == 0xFFFA then
+		local v32 = (key_in & 0xFFFFFFFF) as u32
+		if v32 == 0 then return 0, true end
+		local hh = (v32 ^ (v32 >> 16)) * 0x85EBCA6B
+		return hh ^ (hh >> 13), true
+	elseif tag == 0xFFFE then
+		return (((key_in ^ (key_in >> 32)) * 2654435761) & 0xFFFFFFFF) as u32, true
+	end
+	return 0, false
+end
+
+function _jit_map_find_h(md: *core.JsMapData, key: u64, h: u32): i32
+	if md.live == 0 or (md.entries as u64) == 0 then return -1 end
+	if (md.index as u64) ~= 0 and md.idx_cap > 0 then
+		local mask = (md.idx_cap - 1) as u64
+		local slot = (h as u64) & mask
+		while true do
+			local ent = md.index[slot]
+			if ent == 0 then return -1 end
+			if ent ~= 0xFFFFFFFF then
+				local idx = ent - 1
+				if idx < md.len then
+					local me = &md.entries[idx as u64]
+					if me.alive == 0 then
+						md.index[slot] = 0xFFFFFFFF
+					elseif me.key == key then
+						return idx as i32
+					elseif me.hash == h then
+						if core.val_is_str(me.key) and core.val_is_str(key) then
+							if core.str_eq(core.val_as_str(me.key), core.val_as_str(key)) then
+								return idx as i32
+							end
+						elseif not core.val_is_str(me.key) and not core.val_is_str(key) then
+							if obj.val_same_value_zero(me.key, key) then
+								return idx as i32
+							end
+						end
+					end
+				end
+			end
+			slot = (slot + 1) & mask
+		end
+		return -1
+	end
+	for i in 0 ..< (md.len as u64) do
+		local me = &md.entries[i]
+		if me.alive ~= 0 then
+			if me.key == key then
+				return i as i32
+			elseif me.hash == h then
+				if core.val_is_str(me.key) and core.val_is_str(key) then
+					if core.str_eq(core.val_as_str(me.key), core.val_as_str(key)) then
+						return i as i32
+					end
+				elseif not core.val_is_str(me.key) and not core.val_is_str(key) then
+					if obj.val_same_value_zero(me.key, key) then
+						return i as i32
+					end
+				end
+			end
+		end
+	end
+	return -1
+end
+
+function _jit_map_get(this_val: u64, key: u64): u64
+	if not core.val_is_obj(this_val) then return core.VAL_HOLE end
+	local o = core.val_as_obj(this_val)
+	if o.gc.aux ~= core.CLS_MAP or (o.aux_ptr as u64) == 0 then return core.VAL_HOLE end
+	local h, ok = _jit_map_key_hash(key)
+	if not ok then return core.VAL_HOLE end
+	local md = o.aux_ptr as *core.JsMapData
+	local idx = _jit_map_find_h(md, key, h)
+	if idx < 0 then return core.VAL_UNDEFINED end
+	return md.entries[idx as u64].val
+end
+
+function _jit_map_has(this_val: u64, key: u64): u64
+	if not core.val_is_obj(this_val) then return core.VAL_HOLE end
+	local o = core.val_as_obj(this_val)
+	if o.gc.aux ~= core.CLS_MAP or (o.aux_ptr as u64) == 0 then return core.VAL_HOLE end
+	local h, ok = _jit_map_key_hash(key)
+	if not ok then return core.VAL_HOLE end
+	local md = o.aux_ptr as *core.JsMapData
+	if _jit_map_find_h(md, key, h) >= 0 then return core.VAL_TRUE end
+	return core.VAL_FALSE
+end
+
+function _jit_set_has(this_val: u64, key: u64): u64
+	if not core.val_is_obj(this_val) then return core.VAL_HOLE end
+	local o = core.val_as_obj(this_val)
+	if o.gc.aux ~= core.CLS_SET or (o.aux_ptr as u64) == 0 then return core.VAL_HOLE end
+	local h, ok = _jit_map_key_hash(key)
+	if not ok then return core.VAL_HOLE end
+	local md = o.aux_ptr as *core.JsMapData
+	if _jit_map_find_h(md, key, h) >= 0 then return core.VAL_TRUE end
+	return core.VAL_FALSE
+end
+
+function _jit_map_set_fast(this_val: u64, key: u64, val: u64): u64
+	if not core.val_is_obj(this_val) then return core.VAL_HOLE end
+	local o = core.val_as_obj(this_val)
+	if o.gc.aux ~= core.CLS_MAP or (o.aux_ptr as u64) == 0 then return core.VAL_HOLE end
+	local h, ok = _jit_map_key_hash(key)
+	if not ok then return core.VAL_HOLE end
+	local md = o.aux_ptr as *core.JsMapData
+	local existing = _jit_map_find_h(md, key, h)
+	if existing >= 0 then
+		md.entries[existing as u64].val = val
+		return this_val
+	end
+	if md.len >= md.cap then return core.VAL_HOLE end
+	local nlen = md.len + 1
+	if nlen > 8 and (md.idx_cap == 0 or (nlen * 4) >= (md.idx_cap * 3)) then return core.VAL_HOLE end
+	local idx = md.len
+	md.entries[idx as u64].key = key
+	md.entries[idx as u64].val = val
+	md.entries[idx as u64].alive = 1
+	md.entries[idx as u64].hash = h
+	md.len = nlen
+	md.live += 1
+	if (md.index as u64) ~= 0 and md.idx_cap > 0 then
+		local mask = (md.idx_cap - 1) as u64
+		local slot = (h as u64) & mask
+		while md.index[slot] ~= 0 and md.index[slot] ~= 0xFFFFFFFF do
+			slot = (slot + 1) & mask
+		end
+		md.index[slot] = idx + 1
+	end
+	return this_val
+end
+
+function _jit_set_add_fast(this_val: u64, key: u64): u64
+	if not core.val_is_obj(this_val) then return core.VAL_HOLE end
+	local o = core.val_as_obj(this_val)
+	if o.gc.aux ~= core.CLS_SET or (o.aux_ptr as u64) == 0 then return core.VAL_HOLE end
+	local h, ok = _jit_map_key_hash(key)
+	if not ok then return core.VAL_HOLE end
+	local md = o.aux_ptr as *core.JsMapData
+	if _jit_map_find_h(md, key, h) >= 0 then return this_val end
+	if md.len >= md.cap then return core.VAL_HOLE end
+	local nlen = md.len + 1
+	if nlen > 8 and (md.idx_cap == 0 or (nlen * 4) >= (md.idx_cap * 3)) then return core.VAL_HOLE end
+	local idx = md.len
+	md.entries[idx as u64].key = key
+	md.entries[idx as u64].val = core.VAL_UNDEFINED
+	md.entries[idx as u64].alive = 1
+	md.entries[idx as u64].hash = h
+	md.len = nlen
+	md.live += 1
+	if (md.index as u64) ~= 0 and md.idx_cap > 0 then
+		local mask = (md.idx_cap - 1) as u64
+		local slot = (h as u64) & mask
+		while md.index[slot] ~= 0 and md.index[slot] ~= 0xFFFFFFFF do
+			slot = (slot + 1) & mask
+		end
+		md.index[slot] = idx + 1
+	end
+	return this_val
+end
+
+function _jit_wmap_get(this_val: u64, key: u64): u64
+	if not core.val_is_obj(this_val) or not core.val_is_obj(key) then return core.VAL_HOLE end
+	local o = core.val_as_obj(this_val)
+	if o.gc.aux ~= core.CLS_WEAKMAP or (o.aux_ptr as u64) == 0 then return core.VAL_HOLE end
+	local md = o.aux_ptr as *core.JsMapData
+	local h = (((key ^ (key >> 32)) * 2654435761) & 0xFFFFFFFF) as u32
+	local idx = _jit_map_find_h(md, key, h)
+	if idx < 0 then return core.VAL_UNDEFINED end
+	return md.entries[idx as u64].val
+end
+
+function _jit_wmap_has(this_val: u64, key: u64): u64
+	if not core.val_is_obj(this_val) or not core.val_is_obj(key) then return core.VAL_HOLE end
+	local o = core.val_as_obj(this_val)
+	if o.gc.aux ~= core.CLS_WEAKMAP or (o.aux_ptr as u64) == 0 then return core.VAL_HOLE end
+	local md = o.aux_ptr as *core.JsMapData
+	local h = (((key ^ (key >> 32)) * 2654435761) & 0xFFFFFFFF) as u32
+	if _jit_map_find_h(md, key, h) >= 0 then return core.VAL_TRUE end
+	return core.VAL_FALSE
+end
+
+function _jit_wset_has(this_val: u64, key: u64): u64
+	if not core.val_is_obj(this_val) or not core.val_is_obj(key) then return core.VAL_HOLE end
+	local o = core.val_as_obj(this_val)
+	if o.gc.aux ~= core.CLS_WEAKSET or (o.aux_ptr as u64) == 0 then return core.VAL_HOLE end
+	local md = o.aux_ptr as *core.JsMapData
+	local h = (((key ^ (key >> 32)) * 2654435761) & 0xFFFFFFFF) as u32
+	if _jit_map_find_h(md, key, h) >= 0 then return core.VAL_TRUE end
+	return core.VAL_FALSE
+end
+
+function _jit_wmap_set_fast(this_val: u64, key: u64, val: u64): u64
+	if not core.val_is_obj(this_val) or not core.val_is_obj(key) then return core.VAL_HOLE end
+	local o = core.val_as_obj(this_val)
+	if o.gc.aux ~= core.CLS_WEAKMAP or (o.aux_ptr as u64) == 0 then return core.VAL_HOLE end
+	local md = o.aux_ptr as *core.JsMapData
+	local h = (((key ^ (key >> 32)) * 2654435761) & 0xFFFFFFFF) as u32
+	local existing = _jit_map_find_h(md, key, h)
+	if existing >= 0 then
+		md.entries[existing as u64].val = val
+		return this_val
+	end
+	if md.len >= md.cap then return core.VAL_HOLE end
+	local nlen = md.len + 1
+	if nlen > 8 and (md.idx_cap == 0 or (nlen * 4) >= (md.idx_cap * 3)) then return core.VAL_HOLE end
+	local idx = md.len
+	md.entries[idx as u64].key = key
+	md.entries[idx as u64].val = val
+	md.entries[idx as u64].alive = 1
+	md.entries[idx as u64].hash = h
+	md.len = nlen
+	md.live += 1
+	if (md.index as u64) ~= 0 and md.idx_cap > 0 then
+		local mask = (md.idx_cap - 1) as u64
+		local slot = (h as u64) & mask
+		while md.index[slot] ~= 0 and md.index[slot] ~= 0xFFFFFFFF do
+			slot = (slot + 1) & mask
+		end
+		md.index[slot] = idx + 1
+	end
+	return this_val
+end
+
+function _jit_reflect_get(vm: *core.VmState, target_v: u64, key_v: u64): u64
+	if not core.val_is_obj(target_v) then return core.VAL_HOLE end
+	local is_interned = core.val_is_sym(key_v) or (core.val_is_str(key_v) and (core.val_as_str(key_v).gc.flags & core.STR_FLAG_INTERNED) ~= 0)
+	if not is_interned then return core.VAL_HOLE end
+	local t = core.val_as_obj(target_v)
+	if t.gc.aux ~= core.CLS_ORDINARY then return core.VAL_HOLE end
+	if (t.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+		local sl = core.shape_find_slot(vm, t.shape_id, key_v)
+		if sl >= 0 then
+			local slots = ((t as u64) + (sizeof(core.JsObject) as u64)) as *u64
+			return slots[sl as u64]
+		end
+	else
+		local idx = obj.obj_find_own_prop(t, key_v)
+		if idx >= 0 then
+			local pe = &t.props[idx as u64]
+			if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+				return pe.val
+			end
+		end
+	end
+	return core.VAL_HOLE
+end
+
+function _jit_reflect_has(vm: *core.VmState, target_v: u64, key_v: u64): u64
+	if not core.val_is_obj(target_v) then return core.VAL_HOLE end
+	local is_interned = core.val_is_sym(key_v) or (core.val_is_str(key_v) and (core.val_as_str(key_v).gc.flags & core.STR_FLAG_INTERNED) ~= 0)
+	if not is_interned then return core.VAL_HOLE end
+	local t = core.val_as_obj(target_v)
+	if t.gc.aux ~= core.CLS_ORDINARY then return core.VAL_HOLE end
+	if (t.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+		if core.shape_find_slot(vm, t.shape_id, key_v) >= 0 then return core.VAL_TRUE end
+	else
+		if obj.obj_find_own_prop(t, key_v) >= 0 then return core.VAL_TRUE end
+	end
+	return core.VAL_HOLE
+end
+
+function _jit_reflect_set(vm: *core.VmState, target_v: u64, key_v: u64, val: u64, recv_v: u64): u64
+	if not core.val_is_obj(target_v) or not core.val_is_obj(recv_v) then return core.VAL_HOLE end
+	local is_interned = core.val_is_sym(key_v) or (core.val_is_str(key_v) and (core.val_as_str(key_v).gc.flags & core.STR_FLAG_INTERNED) ~= 0)
+	if not is_interned then return core.VAL_HOLE end
+	local t = core.val_as_obj(target_v)
+	if t.gc.aux ~= core.CLS_ORDINARY or (t.gc.flags & core.OBJ_FLAG_IS_PROTO) ~= 0 then return core.VAL_HOLE end
+	if recv_v ~= target_v then
+		local robj = core.val_as_obj(recv_v)
+		if robj.gc.aux ~= core.CLS_PROXY or (robj.aux_ptr as u64) == 0 or (vm.timer_st as u64) == 0 then return core.VAL_HOLE end
+		local pd = robj.aux_ptr as *core.JsProxyData
+		if pd.revoked ~= 0 or pd.target ~= t or (pd.handler as u64) == 0 then return core.VAL_HOLE end
+		local h = pd.handler
+		if h.gc.aux ~= core.CLS_ORDINARY or h.proto ~= vm.obj_proto or (vm.obj_proto as u64) == 0 or (vm.obj_proto.proto as u64) ~= 0 then return core.VAL_HOLE end
+		local kg = core.val_from_str(vm.timer_st.k_getOwnPropDesc)
+		local kd = core.val_from_str(vm.timer_st.k_defineProperty)
+		if (h.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+			if core.shape_find_slot(vm, h.shape_id, kg) >= 0 or core.shape_find_slot(vm, h.shape_id, kd) >= 0 then return core.VAL_HOLE end
+		else
+			if obj.obj_find_own_prop(h, kg) >= 0 or obj.obj_find_own_prop(h, kd) >= 0 then return core.VAL_HOLE end
+		end
+		if obj.obj_find_own_prop(vm.obj_proto, kg) >= 0 or obj.obj_find_own_prop(vm.obj_proto, kd) >= 0 then return core.VAL_HOLE end
+	end
+	if (t.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+		local sl = core.shape_find_slot(vm, t.shape_id, key_v)
+		if sl >= 0 then
+			local slots = ((t as u64) + (sizeof(core.JsObject) as u64)) as *u64
+			slots[sl as u64] = val
+			return core.VAL_TRUE
+		end
+	else
+		local idx = obj.obj_find_own_prop(t, key_v)
+		if idx >= 0 then
+			local pe = &t.props[idx as u64]
+			if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_WRITABLE)) == core.ATTR_WRITABLE then
+				pe.val = val
+				return core.VAL_TRUE
+			end
+		end
+	end
+	return core.VAL_HOLE
+end
 
 // ============================================================================
 // 4. Exact 153-Opcode Byte Length Helper (0..152, matches src/comp.hydro & vm.hydro)
@@ -5125,8 +5451,105 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 			_alu_rr64(b, 0x09, X_RCX, X_RAX)
 			_mov_mr64(b, X_R14, -24, X_RCX)
 			_alu_ri64(b, 5, X_R14, 16)
-			p_intr_done7 = _jmp_rel32_stub(b)
+			local p_push_ok = _jmp_rel32_stub(b)
+			// 7) M10: String.prototype.charAt(idx) (ASCII Latin-1 fast path via ascii_chars!)
 			_patch_here(b, p_not_push)
+			_alu_ri32(b, 7, X_RAX, NAT_STR_CHAR_AT_ID as i32)
+			local p_not_cat = _jcc_rel32_stub(b, CC_NE)
+			_mov_rm64(b, X_R8, X_R14, -24)
+			_mov_rr64(b, X_RCX, X_R8)
+			_shift_ri64(b, 5, X_RCX, 48)
+			_alu_ri32(b, 7, X_RCX, 0xFFFB)
+			local p_cat_fb1 = _jcc_rel32_stub(b, CC_NE)
+			_mov_rm64(b, X_RDX, X_R14, -8)
+			_mov_rr64(b, X_RCX, X_RDX)
+			_shift_ri64(b, 5, X_RCX, 48)
+			_alu_ri32(b, 7, X_RCX, 0xFFFA)
+			local p_cat_fb2 = _jcc_rel32_stub(b, CC_NE)
+			_mov_ri64(b, X_RCX, core.PTR_MASK)
+			_alu_rr64(b, 0x21, X_R8, X_RCX)
+			_test_mi16(b, X_R8, OBJ_GC_FLAGS, core.STR_FLAG_UTF16)
+			local p_cat_fb3 = _jcc_rel32_stub(b, CC_NE)
+			_mov_rr32(b, X_RDX, X_RDX)
+			_cmp_rm32(b, X_RDX, X_R8, STR_LEN)
+			local p_cat_fb4 = _jcc_rel32_stub(b, CC_AE)
+			_mov_rm64(b, X_RCX, X_R8, STR_DATA)
+			_movzx8_rm_idx1(b, X_RAX, X_RCX, X_RDX)
+			_alu_ri32(b, 7, X_RAX, 128)
+			local p_cat_fb5 = _jcc_rel32_stub(b, CC_AE)
+			_mov_rm64(b, X_RCX, X_RBX, VM_TIMER_ST)
+			_test_rr64(b, X_RCX, X_RCX)
+			local p_cat_fb6 = _jcc_rel32_stub(b, CC_E)
+			_mov_rm64(b, X_RCX, X_RCX, TS_ASCII_CHARS)
+			_test_rr64(b, X_RCX, X_RCX)
+			local p_cat_fb7 = _jcc_rel32_stub(b, CC_E)
+			_mov_rm64_idx8(b, X_RAX, X_RCX, X_RAX, 0)
+			_mov_ri64(b, X_RCX, core.TAG_STRING)
+			_alu_rr64(b, 0x09, X_RAX, X_RCX)
+			_mov_mr64(b, X_R14, -24, X_RAX)
+			_alu_ri64(b, 5, X_R14, 16)
+			local p_cat_ok = _jmp_rel32_stub(b)
+			// 8) M10: Map.prototype.get/has & Set.prototype.has/add (zero-alloc leaf calls!)
+			_patch_here(b, p_not_cat)
+			_alu_ri32(b, 7, X_RAX, NAT_MAP_GET_ID as i32)
+			local p_nm_get = _jcc_rel32_stub(b, CC_NE)
+			_mov_ri64(b, X_RAX, _jit_map_get as u64)
+			local p_mc_go1 = _jmp_rel32_stub(b)
+			_patch_here(b, p_nm_get)
+			_alu_ri32(b, 7, X_RAX, NAT_MAP_HAS_ID as i32)
+			local p_nm_has = _jcc_rel32_stub(b, CC_NE)
+			_mov_ri64(b, X_RAX, _jit_map_has as u64)
+			local p_mc_go2 = _jmp_rel32_stub(b)
+			_patch_here(b, p_nm_has)
+			_alu_ri32(b, 7, X_RAX, NAT_SET_HAS_ID as i32)
+			local p_ns_has = _jcc_rel32_stub(b, CC_NE)
+			_mov_ri64(b, X_RAX, _jit_set_has as u64)
+			local p_mc_go3 = _jmp_rel32_stub(b)
+			_patch_here(b, p_ns_has)
+			_alu_ri32(b, 7, X_RAX, NAT_SET_ADD_ID as i32)
+			local p_ns_add = _jcc_rel32_stub(b, CC_NE)
+			_mov_ri64(b, X_RAX, _jit_set_add_fast as u64)
+			local p_mc_go4 = _jmp_rel32_stub(b)
+			_patch_here(b, p_ns_add)
+			_alu_ri32(b, 7, X_RAX, NAT_WMAP_GET_ID as i32)
+			local p_nw_get = _jcc_rel32_stub(b, CC_NE)
+			_mov_ri64(b, X_RAX, _jit_wmap_get as u64)
+			local p_mc_go5 = _jmp_rel32_stub(b)
+			_patch_here(b, p_nw_get)
+			_alu_ri32(b, 7, X_RAX, NAT_WMAP_HAS_ID as i32)
+			local p_nw_has = _jcc_rel32_stub(b, CC_NE)
+			_mov_ri64(b, X_RAX, _jit_wmap_has as u64)
+			local p_mc_go6 = _jmp_rel32_stub(b)
+			_patch_here(b, p_nw_has)
+			_alu_ri32(b, 7, X_RAX, NAT_WSET_HAS_ID as i32)
+			local p_nws_has = _jcc_rel32_stub(b, CC_NE)
+			_mov_ri64(b, X_RAX, _jit_wset_has as u64)
+			_patch_here(b, p_mc_go1)
+			_patch_here(b, p_mc_go2)
+			_patch_here(b, p_mc_go3)
+			_patch_here(b, p_mc_go4)
+			_patch_here(b, p_mc_go5)
+			_patch_here(b, p_mc_go6)
+			_mov_rm64(b, X_RDI, X_R14, -24) // this_val
+			_mov_rm64(b, X_RSI, X_R14, -8)  // arg0
+			_call_r64(b, X_RAX)
+			_mov_ri64(b, X_RCX, core.VAL_HOLE)
+			_alu_rr64(b, 0x39, X_RAX, X_RCX)
+			local p_mc_fb = _jcc_rel32_stub(b, CC_E)
+			_mov_mr64(b, X_R14, -24, X_RAX)
+			_alu_ri64(b, 5, X_R14, 16)
+			_patch_here(b, p_push_ok)
+			_patch_here(b, p_cat_ok)
+			p_intr_done7 = _jmp_rel32_stub(b)
+			_patch_here(b, p_nws_has)
+			_patch_here(b, p_mc_fb)
+			_patch_here(b, p_cat_fb1)
+			_patch_here(b, p_cat_fb2)
+			_patch_here(b, p_cat_fb3)
+			_patch_here(b, p_cat_fb4)
+			_patch_here(b, p_cat_fb5)
+			_patch_here(b, p_cat_fb6)
+			_patch_here(b, p_cat_fb7)
 			_patch_here(b, p_ap1)
 			_patch_here(b, p_ap2)
 			_patch_here(b, p_ap3)
@@ -5214,10 +5637,54 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 			_mov_mr64(b, X_R14, -32, X_R8)
 			_alu_ri64(b, 5, X_R14, 24)
 			p_intr_done2 = _jmp_rel32_stub(b)
-			// 3) DataView.prototype.get*(off, le) & set*(off, val)
+			// 3) M10: Map.prototype.set / WeakMap.prototype.set / Reflect.get / Reflect.has (argc == 2)
 			_patch_here(b, p_not_mm)
+			_alu_ri32(b, 7, X_RAX, NAT_MAP_SET_ID as i32)
+			local p_nm_set = _jcc_rel32_stub(b, CC_NE)
+			_mov_ri64(b, X_RAX, _jit_map_set_fast as u64)
+			local p_ms_go1 = _jmp_rel32_stub(b)
+			_patch_here(b, p_nm_set)
+			_alu_ri32(b, 7, X_RAX, NAT_WMAP_SET_ID as i32)
+			local p_nw_set = _jcc_rel32_stub(b, CC_NE)
+			_mov_ri64(b, X_RAX, _jit_wmap_set_fast as u64)
+			_patch_here(b, p_ms_go1)
+			_mov_rm64(b, X_RDI, X_R14, -32) // this_val
+			_mov_rm64(b, X_RSI, X_R14, -16) // key
+			_mov_rm64(b, X_RDX, X_R14, -8)  // val
+			_call_r64(b, X_RAX)
+			_mov_ri64(b, X_RCX, core.VAL_HOLE)
+			_alu_rr64(b, 0x39, X_RAX, X_RCX)
+			local p_ms_fb = _jcc_rel32_stub(b, CC_E)
+			_mov_mr64(b, X_R14, -32, X_RAX)
+			_alu_ri64(b, 5, X_R14, 24)
+			local p_ms_ok = _jmp_rel32_stub(b)
+			_patch_here(b, p_nw_set)
+			_alu_ri32(b, 7, X_RAX, NAT_REFLECT_GET_ID as i32)
+			local p_nr_get2 = _jcc_rel32_stub(b, CC_NE)
+			_mov_ri64(b, X_RAX, _jit_reflect_get as u64)
+			local p_nr_go2 = _jmp_rel32_stub(b)
+			_patch_here(b, p_nr_get2)
+			_alu_ri32(b, 7, X_RAX, NAT_REFLECT_HAS_ID as i32)
+			local p_nr_has2 = _jcc_rel32_stub(b, CC_NE)
+			_mov_ri64(b, X_RAX, _jit_reflect_has as u64)
+			_patch_here(b, p_nr_go2)
+			_mov_rr64(b, X_RDI, X_RBX)      // vm
+			_mov_rm64(b, X_RSI, X_R14, -16) // target
+			_mov_rm64(b, X_RDX, X_R14, -8)  // key
+			_call_r64(b, X_RAX)
+			_mov_ri64(b, X_RCX, core.VAL_HOLE)
+			_alu_rr64(b, 0x39, X_RAX, X_RCX)
+			local p_nr_fb2 = _jcc_rel32_stub(b, CC_E)
+			_mov_mr64(b, X_R14, -32, X_RAX)
+			_alu_ri64(b, 5, X_R14, 24)
+			_patch_here(b, p_ms_ok)
+			p_intr_done3 = _jmp_rel32_stub(b)
+			// 4) DataView.prototype.get*(off, le) & set*(off, val)
+			_patch_here(b, p_nr_has2)
 			p_intr_done6 = _emit_dv_get_x64(b, 2)
 			p_intr_done7 = _emit_dv_set_x64(b, 2)
+			_patch_here(b, p_ms_fb)
+			_patch_here(b, p_nr_fb2)
 			_patch_here(b, p_fb0)
 			_patch_here(b, p_im_fb1)
 			_patch_here(b, p_im_fb2)
@@ -5231,8 +5698,66 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 			_test_rr64(b, X_R10, X_R10)
 			local p_fb0 = _jcc_rel32_stub(b, CC_E)
 			_mov_rm32(b, X_RAX, X_R10, FD_NATIVE_ID)
-			// 1) DataView.prototype.set*(off, val, le)
+			// 1) M10: Reflect.get(target, key, recv) & Reflect.set(target, key, val)
+			_alu_ri32(b, 7, X_RAX, NAT_REFLECT_GET_ID as i32)
+			local p_nr_g3 = _jcc_rel32_stub(b, CC_NE)
+			_mov_rr64(b, X_RDI, X_RBX)
+			_mov_rm64(b, X_RSI, X_R14, -24) // target
+			_mov_rm64(b, X_RDX, X_R14, -16) // key
+			_mov_ri64(b, X_RAX, _jit_reflect_get as u64)
+			_call_r64(b, X_RAX)
+			_mov_ri64(b, X_RCX, core.VAL_HOLE)
+			_alu_rr64(b, 0x39, X_RAX, X_RCX)
+			local p_nr_g3_fb = _jcc_rel32_stub(b, CC_E)
+			_mov_mr64(b, X_R14, -40, X_RAX)
+			_alu_ri64(b, 5, X_R14, 32)
+			local p_nr_3ok = _jmp_rel32_stub(b)
+			_patch_here(b, p_nr_g3)
+			_alu_ri32(b, 7, X_RAX, NAT_REFLECT_SET_ID as i32)
+			local p_nr_s3 = _jcc_rel32_stub(b, CC_NE)
+			_mov_rr64(b, X_RDI, X_RBX)
+			_mov_rm64(b, X_RSI, X_R14, -24) // target
+			_mov_rm64(b, X_RDX, X_R14, -16) // key
+			_mov_rm64(b, X_RCX, X_R14, -8)  // val
+			_mov_rr64(b, X_R8, X_RSI)       // recv = target
+			_mov_ri64(b, X_RAX, _jit_reflect_set as u64)
+			_call_r64(b, X_RAX)
+			_mov_ri64(b, X_RCX, core.VAL_HOLE)
+			_alu_rr64(b, 0x39, X_RAX, X_RCX)
+			local p_nr_s3_fb = _jcc_rel32_stub(b, CC_E)
+			_mov_mr64(b, X_R14, -40, X_RAX)
+			_alu_ri64(b, 5, X_R14, 32)
+			_patch_here(b, p_nr_3ok)
+			p_intr_done1 = _jmp_rel32_stub(b)
+			// 2) DataView.prototype.set*(off, val, le)
+			_patch_here(b, p_nr_s3)
 			p_intr_done7 = _emit_dv_set_x64(b, 3)
+			_patch_here(b, p_nr_g3_fb)
+			_patch_here(b, p_nr_s3_fb)
+			_patch_here(b, p_fb0)
+		elseif argc == 4 then
+			_mov_rm64(b, X_R10, X_R9, OBJ_AUX_PTR)
+			_test_rr64(b, X_R10, X_R10)
+			local p_fb0 = _jcc_rel32_stub(b, CC_E)
+			_mov_rm32(b, X_RAX, X_R10, FD_NATIVE_ID)
+			// M10: Reflect.set(target, key, val, recv)
+			_alu_ri32(b, 7, X_RAX, NAT_REFLECT_SET_ID as i32)
+			local p_nr_s4 = _jcc_rel32_stub(b, CC_NE)
+			_mov_rr64(b, X_RDI, X_RBX)
+			_mov_rm64(b, X_RSI, X_R14, -32) // target
+			_mov_rm64(b, X_RDX, X_R14, -24) // key
+			_mov_rm64(b, X_RCX, X_R14, -16) // val
+			_mov_rm64(b, X_R8, X_R14, -8)   // recv
+			_mov_ri64(b, X_RAX, _jit_reflect_set as u64)
+			_call_r64(b, X_RAX)
+			_mov_ri64(b, X_RCX, core.VAL_HOLE)
+			_alu_rr64(b, 0x39, X_RAX, X_RCX)
+			local p_nr_s4_fb = _jcc_rel32_stub(b, CC_E)
+			_mov_mr64(b, X_R14, -48, X_RAX)
+			_alu_ri64(b, 5, X_R14, 40)
+			p_intr_done1 = _jmp_rel32_stub(b)
+			_patch_here(b, p_nr_s4)
+			_patch_here(b, p_nr_s4_fb)
 			_patch_here(b, p_fb0)
 		elseif argc == 0 then
 			_mov_rm64(b, X_R10, X_R9, OBJ_AUX_PTR)
@@ -11841,6 +12366,160 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 				local p_d = _jmp_rel32_stub(&jb)
 				_add_fixup(&jb, p_d, FIX_DEOPT)
 			end
+		elseif op == comp.OP_SET_FN_NAME then
+			// M10: Inline lazy function name assignment (ZERO property-table materialization, ZERO C call!)
+			local nc = _rd_u32(code, pc + 1)
+			local nval = pr.consts[nc as u64]
+			_mov_rm64(&jb, X_R8, X_R14, -8)
+			_mov_rr64(&jb, X_RCX, X_R8)
+			_shift_ri64(&jb, 5, X_RCX, 48)
+			_alu_ri32(&jb, 7, X_RCX, 0xFFFE)
+			local p_sfn_done1 = _jcc_rel32_stub(&jb, CC_NE) // non-obj -> no-op
+			_mov_ri64(&jb, X_R10, core.PTR_MASK)
+			_alu_rr64(&jb, 0x21, X_R8, X_R10) // r8 = o
+			_cmp_mi32(&jb, X_R8, OBJ_GC_AUX, core.CLS_FUNCTION as i32)
+			local p_sfn_done2 = _jcc_rel32_stub(&jb, CC_NE) // non-fn -> no-op
+			_test_mi16(&jb, X_R8, OBJ_GC_FLAGS, core.OBJ_FLAG_LAZY_FN_PROPS)
+			local p_sfn_slow = _jcc_rel32_stub(&jb, CC_E) // already materialized -> step_one
+			_mov_rm64(&jb, X_RAX, X_R8, OBJ_AUX_PTR) // fd
+			_test_rr64(&jb, X_RAX, X_RAX)
+			local p_sfn_done3 = _jcc_rel32_stub(&jb, CC_E)
+			_mov_rm64(&jb, X_RAX, X_RAX, FD_PROTO) // fd.proto
+			_test_rr64(&jb, X_RAX, X_RAX)
+			local p_sfn_done4 = _jcc_rel32_stub(&jb, CC_E)
+			_mov_rm64(&jb, X_RAX, X_RAX, PR_NAME) // fd.proto.name
+			_test_rr64(&jb, X_RAX, X_RAX)
+			local p_sfn_chk_av = _jcc_rel32_stub(&jb, CC_E)
+			_cmp_mi32(&jb, X_RAX, STR_LEN, 0)
+			local p_sfn_done5 = _jcc_rel32_stub(&jb, CC_NE) // already has non-empty proto.name!
+			_patch_here(&jb, p_sfn_chk_av)
+			_mov_rm64(&jb, X_RAX, X_R8, OBJ_AUX_VAL)
+			_mov_rr64(&jb, X_RCX, X_RAX)
+			_shift_ri64(&jb, 5, X_RCX, 48)
+			_alu_ri32(&jb, 7, X_RCX, 0xFFFB)
+			local p_sfn_set = _jcc_rel32_stub(&jb, CC_NE)
+			_alu_rr64(&jb, 0x21, X_RAX, X_R10)
+			_cmp_mi32(&jb, X_RAX, STR_LEN, 0)
+			local p_sfn_done6 = _jcc_rel32_stub(&jb, CC_NE) // already has non-empty aux_val name!
+			_patch_here(&jb, p_sfn_set)
+			_mov_ri64(&jb, X_RAX, nval)
+			_mov_mr64(&jb, X_R8, OBJ_AUX_VAL, X_RAX)
+			local p_sfn_done7 = _jmp_rel32_stub(&jb)
+			_patch_here(&jb, p_sfn_slow)
+			if jt.step_one_fn ~= 0 then
+				_emit_step_one_x64(&jb, jt.step_one_fn, pc)
+			else
+				_jmp_deopt(&jb, pc)
+			end
+			_patch_here(&jb, p_sfn_done1)
+			_patch_here(&jb, p_sfn_done2)
+			_patch_here(&jb, p_sfn_done3)
+			_patch_here(&jb, p_sfn_done4)
+			_patch_here(&jb, p_sfn_done5)
+			_patch_here(&jb, p_sfn_done6)
+			_patch_here(&jb, p_sfn_done7)
+		elseif op == comp.OP_ITER_NEXT then
+			// M10: Inline dense Array Iterator step (ZERO {value, done} object alloc, ZERO C call!)
+			_lea_rm(&jb, X_RAX, X_R14, 16)
+			_alu_rr64(&jb, 0x39, X_RAX, X_RBP)
+			local p_in0 = _jcc_rel32_stub(&jb, CC_A)
+			_mov_rm64(&jb, X_R8, X_R14, -8) // rec_val
+			_mov_rr64(&jb, X_RCX, X_R8)
+			_shift_ri64(&jb, 5, X_RCX, 48)
+			_alu_ri32(&jb, 7, X_RCX, 0xFFFE)
+			local p_in1 = _jcc_rel32_stub(&jb, CC_NE)
+			_mov_ri64(&jb, X_R10, core.PTR_MASK)
+			_alu_rr64(&jb, 0x21, X_R8, X_R10) // r8 = rec
+			_cmp_mi32(&jb, X_R8, OBJ_ELEM_LEN, 2)
+			local p_in2 = _jcc_rel32_stub(&jb, CC_B)
+			_mov_rm64(&jb, X_R11, X_R8, OBJ_ELEMS) // r11 = rec.elems
+			_test_rr64(&jb, X_R11, X_R11)
+			local p_in3 = _jcc_rel32_stub(&jb, CC_E)
+			_mov_rm64(&jb, X_R9, X_R11, 0) // it_val
+			_mov_rr64(&jb, X_RCX, X_R9)
+			_shift_ri64(&jb, 5, X_RCX, 48)
+			_alu_ri32(&jb, 7, X_RCX, 0xFFFE)
+			local p_in4 = _jcc_rel32_stub(&jb, CC_NE)
+			_alu_rr64(&jb, 0x21, X_R9, X_R10) // r9 = it
+			_cmp_mi32(&jb, X_R9, OBJ_GC_AUX, core.CLS_ITERATOR as i32)
+			local p_in5 = _jcc_rel32_stub(&jb, CC_NE)
+			_cmp_mi32(&jb, X_R9, OBJ_PRIV_AUX, 1) // ARR_ITER_VALUES & !DONE
+			local p_in6 = _jcc_rel32_stub(&jb, CC_NE)
+			_mov_rm64(&jb, X_RAX, X_R11, 8) // nfn_val
+			_mov_rr64(&jb, X_RCX, X_RAX)
+			_shift_ri64(&jb, 5, X_RCX, 48)
+			_alu_ri32(&jb, 7, X_RCX, 0xFFFE)
+			local p_in7 = _jcc_rel32_stub(&jb, CC_NE)
+			_alu_rr64(&jb, 0x21, X_RAX, X_R10)
+			_cmp_mi32(&jb, X_RAX, OBJ_GC_AUX, core.CLS_NATIVE_FN as i32)
+			local p_in8 = _jcc_rel32_stub(&jb, CC_NE)
+			_mov_rm64(&jb, X_RAX, X_RAX, OBJ_AUX_PTR)
+			_test_rr64(&jb, X_RAX, X_RAX)
+			local p_in9 = _jcc_rel32_stub(&jb, CC_E)
+			_cmp_mi32(&jb, X_RAX, FD_NATIVE_ID, NAT_ARR_ITER_NEXT_ID as i32)
+			local p_in10 = _jcc_rel32_stub(&jb, CC_NE)
+			_mov_rm64(&jb, X_RDX, X_R9, OBJ_AUX_VAL) // target arr_val
+			_mov_rr64(&jb, X_RCX, X_RDX)
+			_shift_ri64(&jb, 5, X_RCX, 48)
+			_alu_ri32(&jb, 7, X_RCX, 0xFFFE)
+			local p_in11 = _jcc_rel32_stub(&jb, CC_NE)
+			_alu_rr64(&jb, 0x21, X_RDX, X_R10) // rdx = arr
+			_cmp_mi32(&jb, X_RDX, OBJ_GC_AUX, core.CLS_ARRAY as i32)
+			local p_in12 = _jcc_rel32_stub(&jb, CC_NE)
+			_cmp_mi32(&jb, X_RDX, OBJ_PROP_LEN, 0)
+			local p_in13 = _jcc_rel32_stub(&jb, CC_NE)
+			_mov_rm32(&jb, X_RCX, X_R9, OBJ_ARRAY_LENGTH) // ecx = idx (zero-ext!)
+			_cmp_rm32(&jb, X_RCX, X_RDX, OBJ_ARRAY_LENGTH)
+			local p_in_end = _jcc_rel32_stub(&jb, CC_AE)
+			// Active element: idx < arr.array_length
+			_cmp_rm32(&jb, X_RCX, X_RDX, OBJ_ELEM_LEN)
+			local p_in14 = _jcc_rel32_stub(&jb, CC_AE)
+			_mov_rm64(&jb, X_R8, X_RDX, OBJ_ELEMS)
+			_mov_rm64_idx8(&jb, X_RAX, X_R8, X_RCX, 0)
+			_mov_ri64(&jb, X_R10, core.VAL_HOLE)
+			_alu_rr64(&jb, 0x39, X_RAX, X_R10)
+			local p_in15 = _jcc_rel32_stub(&jb, CC_E)
+			_alu_ri32(&jb, 0, X_RCX, 1)
+			_mov_mr32(&jb, X_R9, OBJ_ARRAY_LENGTH, X_RCX)
+			_mov_mr64(&jb, X_R14, 0, X_RAX)
+			_mov_ri64(&jb, X_RAX, core.VAL_FALSE)
+			_mov_mr64(&jb, X_R14, 8, X_RAX)
+			_alu_ri64(&jb, 0, X_R14, 16)
+			local p_in_done1 = _jmp_rel32_stub(&jb)
+			// Exhausted: idx >= arr.array_length
+			_patch_here(&jb, p_in_end)
+			_mov_mi32(&jb, X_R9, OBJ_PRIV_AUX, 17) // ARR_ITER_VALUES | ARR_ITER_DONE
+			_mov_ri64(&jb, X_RAX, core.VAL_UNDEFINED)
+			_mov_mr64(&jb, X_R9, OBJ_AUX_VAL, X_RAX)
+			_mov_mr64(&jb, X_R11, 0, X_RAX)
+			_mov_mr64(&jb, X_R14, 0, X_RAX)
+			_mov_ri64(&jb, X_RAX, core.VAL_TRUE)
+			_mov_mr64(&jb, X_R14, 8, X_RAX)
+			_alu_ri64(&jb, 0, X_R14, 16)
+			local p_in_done2 = _jmp_rel32_stub(&jb)
+			_patch_here(&jb, p_in0)
+			_patch_here(&jb, p_in1)
+			_patch_here(&jb, p_in2)
+			_patch_here(&jb, p_in3)
+			_patch_here(&jb, p_in4)
+			_patch_here(&jb, p_in5)
+			_patch_here(&jb, p_in6)
+			_patch_here(&jb, p_in7)
+			_patch_here(&jb, p_in8)
+			_patch_here(&jb, p_in9)
+			_patch_here(&jb, p_in10)
+			_patch_here(&jb, p_in11)
+			_patch_here(&jb, p_in12)
+			_patch_here(&jb, p_in13)
+			_patch_here(&jb, p_in14)
+			_patch_here(&jb, p_in15)
+			if jt.step_one_fn ~= 0 then
+				_emit_step_one_x64(&jb, jt.step_one_fn, pc)
+			else
+				_jmp_deopt(&jb, pc)
+			end
+			_patch_here(&jb, p_in_done1)
+			_patch_here(&jb, p_in_done2)
 		elseif op == comp.OP_PRIV_GET then
 			// Inline private data field read: [obj, sym] -> val (falls back to step_one on accessor/missing/large)
 			_mov_rm64(&jb, X_RAX, X_R14, -16) // obj_val
@@ -16638,8 +17317,107 @@ function _a64_emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 			_a64_orr_rr64(b, A_X10, A_X10, A_TAG_I32)
 			_a64_str64(b, A_X10, A_STK, -24)
 			_a64_sub_imm64(b, A_STK, A_STK, 16)
-			p_intr_done7 = _a64_b_stub(b)
+			local p_push_ok = _a64_b_stub(b)
+			// 7) M10: String.prototype.charAt(idx) (ASCII Latin-1 fast path via ascii_chars!)
 			_a64_patch_here(b, p_not_push)
+			_a64_cmp_imm32(b, A_X11, NAT_STR_CHAR_AT_ID)
+			local p_not_cat = _a64_bcond_stub(b, A_NE)
+			_a64_ldr64(b, A_X8, A_STK, -24)
+			_a64_lsr_imm64(b, A_X0, A_X8, 48)
+			_a64_movz32(b, A_X1, 0xFFFB, 0)
+			_a64_cmp_rr32(b, A_X0, A_X1)
+			local p_cat_fb1 = _a64_bcond_stub(b, A_NE)
+			_a64_ldr64(b, A_X10, A_STK, -8)
+			_a64_lsr_imm64(b, A_X0, A_X10, 48)
+			_a64_movz32(b, A_X1, 0xFFFA, 0)
+			_a64_cmp_rr32(b, A_X0, A_X1)
+			local p_cat_fb2 = _a64_bcond_stub(b, A_NE)
+			_a64_mov_u64(b, A_X0, core.PTR_MASK)
+			_a64_and_rr64(b, A_X8, A_X8, A_X0)
+			_a64_ldrh(b, A_X0, A_X8, OBJ_GC_FLAGS)
+			_a64_movz32(b, A_X1, core.STR_FLAG_UTF16, 0)
+			_a64_tst_rr32(b, A_X0, A_X1)
+			local p_cat_fb3 = _a64_bcond_stub(b, A_NE)
+			_a64_mov_rr32(b, A_X10, A_X10)
+			_a64_ldr32(b, A_X0, A_X8, STR_LEN)
+			_a64_cmp_rr32(b, A_X10, A_X0)
+			local p_cat_fb4 = _a64_bcond_stub(b, A_HS)
+			_a64_ldr64(b, A_X12, A_X8, STR_DATA)
+			_a64_ldrb_idx(b, A_X0, A_X12, A_X10)
+			_a64_cmp_imm32(b, A_X0, 128)
+			local p_cat_fb5 = _a64_bcond_stub(b, A_HS)
+			_a64_ldr64(b, A_X12, A_VM, VM_TIMER_ST)
+			local p_cat_fb6 = _a64_cbz64_stub(b, A_X12)
+			_a64_ldr64(b, A_X12, A_X12, TS_ASCII_CHARS)
+			local p_cat_fb7 = _a64_cbz64_stub(b, A_X12)
+			_a64_add_rr64_lsl(b, A_X12, A_X12, A_X0, 3)
+			_a64_ldr64(b, A_X0, A_X12, 0)
+			_a64_mov_u64(b, A_X1, core.TAG_STRING)
+			_a64_orr_rr64(b, A_X0, A_X0, A_X1)
+			_a64_str64(b, A_X0, A_STK, -24)
+			_a64_sub_imm64(b, A_STK, A_STK, 16)
+			local p_cat_ok = _a64_b_stub(b)
+			// 8) M10: Map.prototype.get/has & Set.prototype.has/add (zero-alloc leaf calls!)
+			_a64_patch_here(b, p_not_cat)
+			_a64_cmp_imm32(b, A_X11, NAT_MAP_GET_ID)
+			local p_nm_get = _a64_bcond_stub(b, A_NE)
+			_a64_mov_u64(b, A_X8, _jit_map_get as u64)
+			local p_mc_go1 = _a64_b_stub(b)
+			_a64_patch_here(b, p_nm_get)
+			_a64_cmp_imm32(b, A_X11, NAT_MAP_HAS_ID)
+			local p_nm_has = _a64_bcond_stub(b, A_NE)
+			_a64_mov_u64(b, A_X8, _jit_map_has as u64)
+			local p_mc_go2 = _a64_b_stub(b)
+			_a64_patch_here(b, p_nm_has)
+			_a64_cmp_imm32(b, A_X11, NAT_SET_HAS_ID)
+			local p_ns_has = _a64_bcond_stub(b, A_NE)
+			_a64_mov_u64(b, A_X8, _jit_set_has as u64)
+			local p_mc_go3 = _a64_b_stub(b)
+			_a64_patch_here(b, p_ns_has)
+			_a64_cmp_imm32(b, A_X11, NAT_SET_ADD_ID)
+			local p_ns_add = _a64_bcond_stub(b, A_NE)
+			_a64_mov_u64(b, A_X8, _jit_set_add_fast as u64)
+			local p_mc_go4 = _a64_b_stub(b)
+			_a64_patch_here(b, p_ns_add)
+			_a64_cmp_imm32(b, A_X11, NAT_WMAP_GET_ID)
+			local p_nw_get = _a64_bcond_stub(b, A_NE)
+			_a64_mov_u64(b, A_X8, _jit_wmap_get as u64)
+			local p_mc_go5 = _a64_b_stub(b)
+			_a64_patch_here(b, p_nw_get)
+			_a64_cmp_imm32(b, A_X11, NAT_WMAP_HAS_ID)
+			local p_nw_has = _a64_bcond_stub(b, A_NE)
+			_a64_mov_u64(b, A_X8, _jit_wmap_has as u64)
+			local p_mc_go6 = _a64_b_stub(b)
+			_a64_patch_here(b, p_nw_has)
+			_a64_cmp_imm32(b, A_X11, NAT_WSET_HAS_ID)
+			local p_nws_has = _a64_bcond_stub(b, A_NE)
+			_a64_mov_u64(b, A_X8, _jit_wset_has as u64)
+			_a64_patch_here(b, p_mc_go1)
+			_a64_patch_here(b, p_mc_go2)
+			_a64_patch_here(b, p_mc_go3)
+			_a64_patch_here(b, p_mc_go4)
+			_a64_patch_here(b, p_mc_go5)
+			_a64_patch_here(b, p_mc_go6)
+			_a64_ldr64(b, A_X0, A_STK, -24)
+			_a64_ldr64(b, A_X1, A_STK, -8)
+			_a64_blr(b, A_X8)
+			_a64_mov_u64(b, A_X1, core.VAL_HOLE)
+			_a64_cmp_rr64(b, A_X0, A_X1)
+			local p_mc_fb = _a64_bcond_stub(b, A_EQ)
+			_a64_str64(b, A_X0, A_STK, -24)
+			_a64_sub_imm64(b, A_STK, A_STK, 16)
+			_a64_patch_here(b, p_push_ok)
+			_a64_patch_here(b, p_cat_ok)
+			p_intr_done7 = _a64_b_stub(b)
+			_a64_patch_here(b, p_nws_has)
+			_a64_patch_here(b, p_mc_fb)
+			_a64_patch_here(b, p_cat_fb1)
+			_a64_patch_here(b, p_cat_fb2)
+			_a64_patch_here(b, p_cat_fb3)
+			_a64_patch_here(b, p_cat_fb4)
+			_a64_patch_here(b, p_cat_fb5)
+			_a64_patch_here(b, p_cat_fb6)
+			_a64_patch_here(b, p_cat_fb7)
 			_a64_patch_here(b, p_ap1)
 			_a64_patch_here(b, p_ap2)
 			_a64_patch_here(b, p_ap3)
@@ -16728,10 +17506,54 @@ function _a64_emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 			_a64_str64(b, A_X0, A_STK, -32)
 			_a64_sub_imm64(b, A_STK, A_STK, 24)
 			p_intr_done2 = _a64_b_stub(b)
-			// 3) DataView.prototype.get*(off, le) & set*(off, val)
+			// 3) M10: Map.prototype.set / WeakMap.prototype.set / Reflect.get / Reflect.has (argc == 2)
 			_a64_patch_here(b, p_not_mm)
+			_a64_cmp_imm32(b, A_X11, NAT_MAP_SET_ID)
+			local p_nm_set = _a64_bcond_stub(b, A_NE)
+			_a64_mov_u64(b, A_X8, _jit_map_set_fast as u64)
+			local p_ms_go1 = _a64_b_stub(b)
+			_a64_patch_here(b, p_nm_set)
+			_a64_cmp_imm32(b, A_X11, NAT_WMAP_SET_ID)
+			local p_nw_set = _a64_bcond_stub(b, A_NE)
+			_a64_mov_u64(b, A_X8, _jit_wmap_set_fast as u64)
+			_a64_patch_here(b, p_ms_go1)
+			_a64_ldr64(b, A_X0, A_STK, -32)
+			_a64_ldr64(b, A_X1, A_STK, -16)
+			_a64_ldr64(b, A_X2, A_STK, -8)
+			_a64_blr(b, A_X8)
+			_a64_mov_u64(b, A_X1, core.VAL_HOLE)
+			_a64_cmp_rr64(b, A_X0, A_X1)
+			local p_ms_fb = _a64_bcond_stub(b, A_EQ)
+			_a64_str64(b, A_X0, A_STK, -32)
+			_a64_sub_imm64(b, A_STK, A_STK, 24)
+			local p_ms_ok = _a64_b_stub(b)
+			_a64_patch_here(b, p_nw_set)
+			_a64_cmp_imm32(b, A_X11, NAT_REFLECT_GET_ID)
+			local p_nr_get2 = _a64_bcond_stub(b, A_NE)
+			_a64_mov_u64(b, A_X8, _jit_reflect_get as u64)
+			local p_nr_go2 = _a64_b_stub(b)
+			_a64_patch_here(b, p_nr_get2)
+			_a64_cmp_imm32(b, A_X11, NAT_REFLECT_HAS_ID)
+			local p_nr_has2 = _a64_bcond_stub(b, A_NE)
+			_a64_mov_u64(b, A_X8, _jit_reflect_has as u64)
+			_a64_patch_here(b, p_nr_go2)
+			_a64_mov_rr64(b, A_X0, A_VM)
+			_a64_ldr64(b, A_X1, A_STK, -16)
+			_a64_ldr64(b, A_X2, A_STK, -8)
+			_a64_blr(b, A_X8)
+			_a64_mov_u64(b, A_X1, core.VAL_HOLE)
+			_a64_cmp_rr64(b, A_X0, A_X1)
+			local p_nr_fb2 = _a64_bcond_stub(b, A_EQ)
+			_a64_str64(b, A_X0, A_STK, -32)
+			_a64_sub_imm64(b, A_STK, A_STK, 24)
+			_a64_patch_here(b, p_ms_ok)
+			p_intr_done3 = _a64_b_stub(b)
+			// 4) DataView.prototype.get*(off, le) & set*(off, val)
+			_a64_patch_here(b, p_nr_has2)
 			p_intr_done6 = _a64_emit_dv_get(b, 2)
 			p_intr_done7 = _a64_emit_dv_set(b, 2)
+			_a64_patch_here(b, p_ms_fb)
+			_a64_patch_here(b, p_nr_fb2)
 			_a64_patch_here(b, p_fb0)
 			_a64_patch_here(b, p_im_fb1)
 			_a64_patch_here(b, p_im_fb2)
@@ -16745,8 +17567,65 @@ function _a64_emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 			_a64_ldr64(b, A_X10, A_X9, OBJ_AUX_PTR)
 			local p_fb0 = _a64_cbz64_stub(b, A_X10)
 			_a64_ldr32(b, A_X11, A_X10, FD_NATIVE_ID)
-			// 1) DataView.prototype.set*(off, val, le)
+			// 1) M10: Reflect.get(target, key, recv) & Reflect.set(target, key, val)
+			_a64_cmp_imm32(b, A_X11, NAT_REFLECT_GET_ID)
+			local p_nr_g3 = _a64_bcond_stub(b, A_NE)
+			_a64_mov_rr64(b, A_X0, A_VM)
+			_a64_ldr64(b, A_X1, A_STK, -24)
+			_a64_ldr64(b, A_X2, A_STK, -16)
+			_a64_mov_u64(b, A_X8, _jit_reflect_get as u64)
+			_a64_blr(b, A_X8)
+			_a64_mov_u64(b, A_X1, core.VAL_HOLE)
+			_a64_cmp_rr64(b, A_X0, A_X1)
+			local p_nr_g3_fb = _a64_bcond_stub(b, A_EQ)
+			_a64_str64(b, A_X0, A_STK, -40)
+			_a64_sub_imm64(b, A_STK, A_STK, 32)
+			local p_nr_3ok = _a64_b_stub(b)
+			_a64_patch_here(b, p_nr_g3)
+			_a64_cmp_imm32(b, A_X11, NAT_REFLECT_SET_ID)
+			local p_nr_s3 = _a64_bcond_stub(b, A_NE)
+			_a64_mov_rr64(b, A_X0, A_VM)
+			_a64_ldr64(b, A_X1, A_STK, -24)
+			_a64_ldr64(b, A_X2, A_STK, -16)
+			_a64_ldr64(b, A_X3, A_STK, -8)
+			_a64_mov_rr64(b, A_X4, A_X1)
+			_a64_mov_u64(b, A_X8, _jit_reflect_set as u64)
+			_a64_blr(b, A_X8)
+			_a64_mov_u64(b, A_X1, core.VAL_HOLE)
+			_a64_cmp_rr64(b, A_X0, A_X1)
+			local p_nr_s3_fb = _a64_bcond_stub(b, A_EQ)
+			_a64_str64(b, A_X0, A_STK, -40)
+			_a64_sub_imm64(b, A_STK, A_STK, 32)
+			_a64_patch_here(b, p_nr_3ok)
+			p_intr_done1 = _a64_b_stub(b)
+			// 2) DataView.prototype.set*(off, val, le)
+			_a64_patch_here(b, p_nr_s3)
 			p_intr_done7 = _a64_emit_dv_set(b, 3)
+			_a64_patch_here(b, p_nr_g3_fb)
+			_a64_patch_here(b, p_nr_s3_fb)
+			_a64_patch_here(b, p_fb0)
+		elseif argc == 4 then
+			_a64_ldr64(b, A_X10, A_X9, OBJ_AUX_PTR)
+			local p_fb0 = _a64_cbz64_stub(b, A_X10)
+			_a64_ldr32(b, A_X11, A_X10, FD_NATIVE_ID)
+			// M10: Reflect.set(target, key, val, recv)
+			_a64_cmp_imm32(b, A_X11, NAT_REFLECT_SET_ID)
+			local p_nr_s4 = _a64_bcond_stub(b, A_NE)
+			_a64_mov_rr64(b, A_X0, A_VM)
+			_a64_ldr64(b, A_X1, A_STK, -32)
+			_a64_ldr64(b, A_X2, A_STK, -24)
+			_a64_ldr64(b, A_X3, A_STK, -16)
+			_a64_ldr64(b, A_X4, A_STK, -8)
+			_a64_mov_u64(b, A_X8, _jit_reflect_set as u64)
+			_a64_blr(b, A_X8)
+			_a64_mov_u64(b, A_X1, core.VAL_HOLE)
+			_a64_cmp_rr64(b, A_X0, A_X1)
+			local p_nr_s4_fb = _a64_bcond_stub(b, A_EQ)
+			_a64_str64(b, A_X0, A_STK, -48)
+			_a64_sub_imm64(b, A_STK, A_STK, 40)
+			p_intr_done1 = _a64_b_stub(b)
+			_a64_patch_here(b, p_nr_s4)
+			_a64_patch_here(b, p_nr_s4_fb)
 			_a64_patch_here(b, p_fb0)
 		elseif argc == 0 then
 			_a64_ldr64(b, A_X10, A_X9, OBJ_AUX_PTR)
@@ -19570,6 +20449,163 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 				local p_d = _a64_b_stub(&jb)
 				_add_fixup(&jb, p_d, FIX_DEOPT)
 			end
+		elseif op == comp.OP_SET_FN_NAME then
+			// M10: Inline lazy function name assignment (AArch64)
+			local nc = _rd_u32(code, pc + 1)
+			local nval = pr.consts[nc as u64]
+			_a64_ldr64(&jb, A_X8, A_STK, -8)
+			_a64_lsr_imm64(&jb, A_X0, A_X8, 48)
+			_a64_movz32(&jb, A_X1, 0xFFFE, 0)
+			_a64_cmp_rr32(&jb, A_X0, A_X1)
+			local p_sfn_done1 = _a64_bcond_stub(&jb, A_NE)
+			_a64_mov_u64(&jb, A_X13, core.PTR_MASK)
+			_a64_and_rr64(&jb, A_X8, A_X8, A_X13)
+			_a64_ldr32(&jb, A_X0, A_X8, OBJ_GC_AUX)
+			_a64_cmp_imm32(&jb, A_X0, core.CLS_FUNCTION)
+			local p_sfn_done2 = _a64_bcond_stub(&jb, A_NE)
+			_a64_ldrh(&jb, A_X0, A_X8, OBJ_GC_FLAGS)
+			_a64_movz32(&jb, A_X1, core.OBJ_FLAG_LAZY_FN_PROPS, 0)
+			_a64_tst_rr32(&jb, A_X0, A_X1)
+			local p_sfn_slow = _a64_bcond_stub(&jb, A_EQ)
+			_a64_ldr64(&jb, A_X9, A_X8, OBJ_AUX_PTR)
+			local p_sfn_done3 = _a64_cbz64_stub(&jb, A_X9)
+			_a64_ldr64(&jb, A_X9, A_X9, FD_PROTO)
+			local p_sfn_done4 = _a64_cbz64_stub(&jb, A_X9)
+			_a64_ldr64(&jb, A_X9, A_X9, PR_NAME)
+			local p_sfn_chk_av = _a64_cbz64_stub(&jb, A_X9)
+			_a64_ldr32(&jb, A_X0, A_X9, STR_LEN)
+			local p_sfn_done5 = _a64_cbnz32_stub(&jb, A_X0)
+			_a64_patch_here(&jb, p_sfn_chk_av)
+			_a64_ldr64(&jb, A_X9, A_X8, OBJ_AUX_VAL)
+			_a64_lsr_imm64(&jb, A_X0, A_X9, 48)
+			_a64_movz32(&jb, A_X1, 0xFFFB, 0)
+			_a64_cmp_rr32(&jb, A_X0, A_X1)
+			local p_sfn_set = _a64_bcond_stub(&jb, A_NE)
+			_a64_and_rr64(&jb, A_X9, A_X9, A_X13)
+			_a64_ldr32(&jb, A_X0, A_X9, STR_LEN)
+			local p_sfn_done6 = _a64_cbnz32_stub(&jb, A_X0)
+			_a64_patch_here(&jb, p_sfn_set)
+			_a64_mov_u64(&jb, A_X0, nval)
+			_a64_str64(&jb, A_X0, A_X8, OBJ_AUX_VAL)
+			local p_sfn_done7 = _a64_b_stub(&jb)
+			_a64_patch_here(&jb, p_sfn_slow)
+			if jt.step_one_fn ~= 0 then
+				_a64_emit_step_one(&jb, jt.step_one_fn, pc)
+			else
+				_a64_b_deopt(&jb, pc)
+			end
+			_a64_patch_here(&jb, p_sfn_done1)
+			_a64_patch_here(&jb, p_sfn_done2)
+			_a64_patch_here(&jb, p_sfn_done3)
+			_a64_patch_here(&jb, p_sfn_done4)
+			_a64_patch_here(&jb, p_sfn_done5)
+			_a64_patch_here(&jb, p_sfn_done6)
+			_a64_patch_here(&jb, p_sfn_done7)
+		elseif op == comp.OP_ITER_NEXT then
+			// M10: Inline dense Array Iterator step (AArch64)
+			_a64_add_imm64(&jb, A_X0, A_STK, 16)
+			_a64_cmp_rr64(&jb, A_X0, A_SP_END)
+			local p_in0 = _a64_bcond_stub(&jb, A_HI)
+			_a64_ldr64(&jb, A_X8, A_STK, -8)
+			_a64_lsr_imm64(&jb, A_X0, A_X8, 48)
+			_a64_movz32(&jb, A_X1, 0xFFFE, 0)
+			_a64_cmp_rr32(&jb, A_X0, A_X1)
+			local p_in1 = _a64_bcond_stub(&jb, A_NE)
+			_a64_mov_u64(&jb, A_X13, core.PTR_MASK)
+			_a64_and_rr64(&jb, A_X8, A_X8, A_X13) // x8 = rec
+			_a64_ldr32(&jb, A_X0, A_X8, OBJ_ELEM_LEN)
+			_a64_cmp_imm32(&jb, A_X0, 2)
+			local p_in2 = _a64_bcond_stub(&jb, A_LO)
+			_a64_ldr64(&jb, A_X11, A_X8, OBJ_ELEMS) // x11 = rec.elems
+			local p_in3 = _a64_cbz64_stub(&jb, A_X11)
+			_a64_ldr64(&jb, A_X9, A_X11, 0) // it_val
+			_a64_lsr_imm64(&jb, A_X0, A_X9, 48)
+			_a64_cmp_rr32(&jb, A_X0, A_X1)
+			local p_in4 = _a64_bcond_stub(&jb, A_NE)
+			_a64_and_rr64(&jb, A_X9, A_X9, A_X13) // x9 = it
+			_a64_ldr32(&jb, A_X0, A_X9, OBJ_GC_AUX)
+			_a64_cmp_imm32(&jb, A_X0, core.CLS_ITERATOR)
+			local p_in5 = _a64_bcond_stub(&jb, A_NE)
+			_a64_ldr32(&jb, A_X0, A_X9, OBJ_PRIV_AUX)
+			_a64_cmp_imm32(&jb, A_X0, 1)
+			local p_in6 = _a64_bcond_stub(&jb, A_NE)
+			_a64_ldr64(&jb, A_X10, A_X11, 8) // nfn_val
+			_a64_lsr_imm64(&jb, A_X0, A_X10, 48)
+			_a64_cmp_rr32(&jb, A_X0, A_X1)
+			local p_in7 = _a64_bcond_stub(&jb, A_NE)
+			_a64_and_rr64(&jb, A_X10, A_X10, A_X13)
+			_a64_ldr32(&jb, A_X0, A_X10, OBJ_GC_AUX)
+			_a64_cmp_imm32(&jb, A_X0, core.CLS_NATIVE_FN)
+			local p_in8 = _a64_bcond_stub(&jb, A_NE)
+			_a64_ldr64(&jb, A_X10, A_X10, OBJ_AUX_PTR)
+			local p_in9 = _a64_cbz64_stub(&jb, A_X10)
+			_a64_ldr32(&jb, A_X0, A_X10, FD_NATIVE_ID)
+			_a64_cmp_imm32(&jb, A_X0, NAT_ARR_ITER_NEXT_ID)
+			local p_in10 = _a64_bcond_stub(&jb, A_NE)
+			_a64_ldr64(&jb, A_X10, A_X9, OBJ_AUX_VAL) // arr_val
+			_a64_lsr_imm64(&jb, A_X0, A_X10, 48)
+			_a64_cmp_rr32(&jb, A_X0, A_X1)
+			local p_in11 = _a64_bcond_stub(&jb, A_NE)
+			_a64_and_rr64(&jb, A_X10, A_X10, A_X13) // x10 = arr
+			_a64_ldr32(&jb, A_X0, A_X10, OBJ_GC_AUX)
+			_a64_cmp_imm32(&jb, A_X0, core.CLS_ARRAY)
+			local p_in12 = _a64_bcond_stub(&jb, A_NE)
+			_a64_ldr32(&jb, A_X0, A_X10, OBJ_PROP_LEN)
+			local p_in13 = _a64_cbnz32_stub(&jb, A_X0)
+			_a64_ldr32(&jb, A_X12, A_X9, OBJ_ARRAY_LENGTH) // w12 = idx
+			_a64_ldr32(&jb, A_X0, A_X10, OBJ_ARRAY_LENGTH)
+			_a64_cmp_rr32(&jb, A_X12, A_X0)
+			local p_in_end = _a64_bcond_stub(&jb, A_HS)
+			_a64_ldr32(&jb, A_X0, A_X10, OBJ_ELEM_LEN)
+			_a64_cmp_rr32(&jb, A_X12, A_X0)
+			local p_in14 = _a64_bcond_stub(&jb, A_HS)
+			_a64_ldr64(&jb, A_X8, A_X10, OBJ_ELEMS)
+			_a64_add_rr64_lsl(&jb, A_X8, A_X8, A_X12, 3)
+			_a64_ldr64(&jb, A_X0, A_X8, 0)
+			_a64_mov_u64(&jb, A_X1, core.VAL_HOLE)
+			_a64_cmp_rr64(&jb, A_X0, A_X1)
+			local p_in15 = _a64_bcond_stub(&jb, A_EQ)
+			_a64_add_imm32(&jb, A_X12, A_X12, 1)
+			_a64_str32(&jb, A_X12, A_X9, OBJ_ARRAY_LENGTH)
+			_a64_str64(&jb, A_X0, A_STK, 0)
+			_a64_mov_u64(&jb, A_X0, core.VAL_FALSE)
+			_a64_str64(&jb, A_X0, A_STK, 8)
+			_a64_add_imm64(&jb, A_STK, A_STK, 16)
+			local p_in_done1 = _a64_b_stub(&jb)
+			_a64_patch_here(&jb, p_in_end)
+			_a64_movz32(&jb, A_X0, 17, 0)
+			_a64_str32(&jb, A_X0, A_X9, OBJ_PRIV_AUX)
+			_a64_mov_u64(&jb, A_X0, core.VAL_UNDEFINED)
+			_a64_str64(&jb, A_X0, A_X9, OBJ_AUX_VAL)
+			_a64_str64(&jb, A_X0, A_X11, 0)
+			_a64_str64(&jb, A_X0, A_STK, 0)
+			_a64_mov_u64(&jb, A_X0, core.VAL_TRUE)
+			_a64_str64(&jb, A_X0, A_STK, 8)
+			_a64_add_imm64(&jb, A_STK, A_STK, 16)
+			local p_in_done2 = _a64_b_stub(&jb)
+			_a64_patch_here(&jb, p_in0)
+			_a64_patch_here(&jb, p_in1)
+			_a64_patch_here(&jb, p_in2)
+			_a64_patch_here(&jb, p_in3)
+			_a64_patch_here(&jb, p_in4)
+			_a64_patch_here(&jb, p_in5)
+			_a64_patch_here(&jb, p_in6)
+			_a64_patch_here(&jb, p_in7)
+			_a64_patch_here(&jb, p_in8)
+			_a64_patch_here(&jb, p_in9)
+			_a64_patch_here(&jb, p_in10)
+			_a64_patch_here(&jb, p_in11)
+			_a64_patch_here(&jb, p_in12)
+			_a64_patch_here(&jb, p_in13)
+			_a64_patch_here(&jb, p_in14)
+			_a64_patch_here(&jb, p_in15)
+			if jt.step_one_fn ~= 0 then
+				_a64_emit_step_one(&jb, jt.step_one_fn, pc)
+			else
+				_a64_b_deopt(&jb, pc)
+			end
+			_a64_patch_here(&jb, p_in_done1)
+			_a64_patch_here(&jb, p_in_done2)
 		elseif op == comp.OP_PRIV_GET then
 			// Inline private data field read: [obj, sym] -> val
 			_a64_ldr64(&jb, A_X9, A_STK, -16)

@@ -1442,9 +1442,19 @@ function _sort_cmp_jit(vm: *core.VmState, cb_obj: *core.JsObject, eff_this: u64,
 		local c, ok = _sort_compare(vm, va, vb, core.val_from_obj(cb_obj))
 		return c, ok
 	end
-	if not core.vm_ensure_frames(vm, vm.frame_top + 1) or not core.vm_ensure_stack(vm, vm.stack_top + 2 + fpr.local_count + 64) then
-		local c, ok = _sort_compare(vm, va, vb, core.val_from_obj(cb_obj))
-		return c, ok
+	local need_fr = vm.frame_top + 1
+	local need_sp = vm.stack_top + 2 + fpr.local_count + 64
+	if need_fr > vm.frame_cap then
+		if not core.vm_ensure_frames(vm, need_fr) then
+			local c, ok = _sort_compare(vm, va, vb, core.val_from_obj(cb_obj))
+			return c, ok
+		end
+	end
+	if need_sp > vm.stack_cap then
+		if not core.vm_ensure_stack(vm, need_sp) then
+			local c, ok = _sort_compare(vm, va, vb, core.val_from_obj(cb_obj))
+			return c, ok
+		end
 	end
 	local fbase_depth = vm.frame_top
 	local fbase_sp = vm.stack_top
@@ -1453,17 +1463,18 @@ function _sort_cmp_jit(vm: *core.VmState, cb_obj: *core.JsObject, eff_this: u64,
 	local stack_base = local_base + fpr.local_count
 	vm.stack[fbase_sp as u64] = va
 	vm.stack[(fbase_sp + 1) as u64] = vb
-	local fast_params = (fpr.flags & core.PROTO_FAST_PARAMS) ~= 0
 	local copy_n: u32 = 0
-	if fast_params then
+	if (fpr.flags & core.PROTO_FAST_PARAMS) ~= 0 then
 		copy_n = 2
 		if fpr.param_count < copy_n then copy_n = fpr.param_count end
 		if fpr.local_count < copy_n then copy_n = fpr.local_count end
 		if copy_n >= 1 then vm.stack[local_base as u64] = va end
 		if copy_n >= 2 then vm.stack[(local_base + 1) as u64] = vb end
 	end
-	for li in (copy_n as u64) ..< (fpr.local_count as u64) do
-		vm.stack[(local_base as u64) + li] = core.VAL_UNDEFINED
+	if copy_n < fpr.local_count then
+		for li in (copy_n as u64) ..< (fpr.local_count as u64) do
+			vm.stack[(local_base as u64) + li] = core.VAL_UNDEFINED
+		end
 	end
 	local fr = &vm.frames[fbase_depth as u64]
 	fr.func = cb_obj

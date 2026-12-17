@@ -6209,26 +6209,34 @@ function _exec_obj_spread_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core
 		if core.val_is_obj(v) then
 			local o = core.val_as_obj(v)
 			if o.gc.aux == core.CLS_FUNCTION then
-				local nmark = core.gc_root_mark(vm)
 				if (o.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
-					obj.fn_materialize_lazy_props(vm, o)
-				end
-				local name_key = core.val_from_str(core.str_intern_cstr(vm, "name"))
-				core.gc_root_push(vm, name_key)
-				local idx = obj.obj_find_own_prop(o, name_key)
-				local should_set = false
-				if idx < 0 then
-					should_set = true
-				else
-					local pe = &o.props[idx as u64]
-					if (pe.attrs & core.ATTR_ACCESSOR) == 0 and core.val_is_str(pe.val) and core.val_as_str(pe.val).len == 0 then
-						should_set = true
+					local fd = o.aux_ptr as *core.JsFuncData
+					if (fd as u64) ~= 0 and (fd.proto as u64) ~= 0 then
+						local has_pname = (fd.proto.name as u64) ~= 0 and fd.proto.name.len > 0
+						local has_aname = core.val_is_str(o.aux_val) and core.val_as_str(o.aux_val).len > 0
+						if not has_pname and not has_aname then
+							o.aux_val = pr.consts[nc as u64]
+						end
 					end
+				else
+					local nmark = core.gc_root_mark(vm)
+					local name_key = core.val_from_str(core.str_intern_cstr(vm, "name"))
+					core.gc_root_push(vm, name_key)
+					local idx = obj.obj_find_own_prop(o, name_key)
+					local should_set = false
+					if idx < 0 then
+						should_set = true
+					else
+						local pe = &o.props[idx as u64]
+						if (pe.attrs & core.ATTR_ACCESSOR) == 0 and core.val_is_str(pe.val) and core.val_as_str(pe.val).len == 0 then
+							should_set = true
+						end
+					end
+					if should_set then
+						obj.obj_define_data(vm, o, name_key, pr.consts[nc as u64], core.ATTR_C)
+					end
+					core.gc_root_restore(vm, nmark)
 				end
-				if should_set then
-					obj.obj_define_data(vm, o, name_key, pr.consts[nc as u64], core.ATTR_C)
-				end
-				core.gc_root_restore(vm, nmark)
 			end
 		end
 	elseif op == comp.OP_OBJ_SPREAD then

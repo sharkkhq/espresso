@@ -125,7 +125,10 @@ export function fn_materialize_lazy_props(vm: *core.VmState, o: *core.JsObject)
 	if (fd as u64) ~= 0 and (fd.proto as u64) ~= 0 then
 		local proto = fd.proto
 		local nval: u64 = 0
-		if (proto.name as u64) ~= 0 then
+		if core.val_is_str(o.aux_val) then
+			nval = o.aux_val
+			o.aux_val = core.VAL_UNDEFINED
+		elseif (proto.name as u64) ~= 0 then
 			nval = core.val_from_str(proto.name)
 		else
 			nval = core.val_from_str(core.str_intern_cstr(vm, ""))
@@ -4511,43 +4514,48 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 		if src.proto ~= vm.set_proto or core.obj_prop_live(src) ~= 0 or (src.aux_ptr as u64) == 0 or (vm.set_proto as u64) == 0 or (vm.timer_st as u64) == 0 then
 			return 0
 		end
-		// Verify Set.prototype[Symbol.iterator] === NAT_SET_VALUES (421)
-		local sit_idx = obj_find_own_prop(vm.set_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
-		if sit_idx < 0 then return 0 end
-		local sit_pe = &vm.set_proto.props[sit_idx as u64]
-		if (sit_pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 or not core.val_is_obj(sit_pe.val) then
-			return 0
-		end
-		local sit_fo = core.val_as_obj(sit_pe.val)
-		if sit_fo.gc.aux ~= core.CLS_NATIVE_FN or (sit_fo.aux_ptr as u64) == 0 or (sit_fo.aux_ptr as *core.JsFuncData).native_id ~= 421 then
-			return 0
-		end
-		// Verify %SetIteratorPrototype%.next === NAT_SET_ITER_NEXT (424)
-		if (vm.iter_proto as u64) == 0 or not core.val_is_obj(vm.iter_proto.aux_val) then return 0 end
-		local sicache = core.val_as_obj(vm.iter_proto.aux_val)
-		if (core.INTR_SET_ITER_PROTO as u64) >= (sicache.elem_len as u64) or not core.val_is_obj(sicache.elems[core.INTR_SET_ITER_PROTO as u64]) then return 0 end
-		local sip = core.val_as_obj(sicache.elems[core.INTR_SET_ITER_PROTO as u64])
-		local snk = core.val_from_str(vm.timer_st.k_next)
-		local snval: u64 = core.VAL_HOLE
-		if (sip.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
-			local snsl = core.shape_find_slot(vm, sip.shape_id, snk)
-			if snsl >= 0 then
-				local slots = ((sip as u64) + (sizeof(core.JsObject) as u64)) as *u64
-				snval = slots[snsl as u64]
+		if vm.timer_st.set_iter_clean_epoch ~= vm.proto_epoch or vm.proto_epoch == 0 then
+			// Verify Set.prototype[Symbol.iterator] === NAT_SET_VALUES (421)
+			local sit_idx = obj_find_own_prop(vm.set_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
+			if sit_idx < 0 then return 0 end
+			local sit_pe = &vm.set_proto.props[sit_idx as u64]
+			if (sit_pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 or not core.val_is_obj(sit_pe.val) then
+				return 0
 			end
-		else
-			local snidx = obj_find_own_prop(sip, snk)
-			if snidx >= 0 then
-				local snpe = &sip.props[snidx as u64]
-				if (snpe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
-					snval = snpe.val
+			local sit_fo = core.val_as_obj(sit_pe.val)
+			if sit_fo.gc.aux ~= core.CLS_NATIVE_FN or (sit_fo.aux_ptr as u64) == 0 or (sit_fo.aux_ptr as *core.JsFuncData).native_id ~= 421 then
+				return 0
+			end
+			// Verify %SetIteratorPrototype%.next === NAT_SET_ITER_NEXT (424)
+			if (vm.iter_proto as u64) == 0 or not core.val_is_obj(vm.iter_proto.aux_val) then return 0 end
+			local sicache = core.val_as_obj(vm.iter_proto.aux_val)
+			if (core.INTR_SET_ITER_PROTO as u64) >= (sicache.elem_len as u64) or not core.val_is_obj(sicache.elems[core.INTR_SET_ITER_PROTO as u64]) then return 0 end
+			local sip = core.val_as_obj(sicache.elems[core.INTR_SET_ITER_PROTO as u64])
+			local snk = core.val_from_str(vm.timer_st.k_next)
+			local snval: u64 = core.VAL_HOLE
+			if (sip.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+				local snsl = core.shape_find_slot(vm, sip.shape_id, snk)
+				if snsl >= 0 then
+					local slots = ((sip as u64) + (sizeof(core.JsObject) as u64)) as *u64
+					snval = slots[snsl as u64]
+				end
+			else
+				local snidx = obj_find_own_prop(sip, snk)
+				if snidx >= 0 then
+					local snpe = &sip.props[snidx as u64]
+					if (snpe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+						snval = snpe.val
+					end
 				end
 			end
-		end
-		if not core.val_is_obj(snval) then return 0 end
-		local snfo = core.val_as_obj(snval)
-		if snfo.gc.aux ~= core.CLS_NATIVE_FN or (snfo.aux_ptr as u64) == 0 or (snfo.aux_ptr as *core.JsFuncData).native_id ~= 424 then
-			return 0
+			if not core.val_is_obj(snval) then return 0 end
+			local snfo = core.val_as_obj(snval)
+			if snfo.gc.aux ~= core.CLS_NATIVE_FN or (snfo.aux_ptr as u64) == 0 or (snfo.aux_ptr as *core.JsFuncData).native_id ~= 424 then
+				return 0
+			end
+			if (sip.gc.flags & core.OBJ_FLAG_IS_PROTO) ~= 0 and vm.proto_epoch ~= 0 then
+				vm.timer_st.set_iter_clean_epoch = vm.proto_epoch
+			end
 		end
 		local md = src.aux_ptr as *core.JsMapData
 		local need = (dst.elem_len as u64) + (md.live as u64)

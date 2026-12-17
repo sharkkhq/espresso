@@ -896,7 +896,7 @@ export struct TimerState
 	re_proto_clean_epoch: u32
 	re_proto_is_clean:    u32
 	re_jit_cnt:           u32
-	_ts_pad4:             u32
+	set_iter_clean_epoch: u32
 end
 const assert(sizeof(TimerState) == 800)
 
