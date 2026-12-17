@@ -4920,6 +4920,16 @@ end
 export function core_set_fuel(vm: *VmState, fuel_limit: u64)
 	vm.fuel_limit = fuel_limit
 	vm.fuel_used = 0
+	// If fuel is enabled after JIT code was already compiled with fuel_limit==0, invalidate it so it recompiles with fuel checks
+	if fuel_limit ~= 0 and (vm.timer_st as u64) ~= 0 and (vm.timer_st.jit_protos as u64) ~= 0 then
+		local ts = vm.timer_st
+		for jpi in 0 ..< (ts.jit_proto_len as u64) do
+			local pr = ts.jit_protos[jpi]
+			if (pr as u64) ~= 0 then
+				pr.jit_code = 0 as *u8
+			end
+		end
+	end
 end
 
 export function core_set_max_memory(vm: *VmState, max_bytes: u64)
