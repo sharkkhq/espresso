@@ -66109,7 +66109,7 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
 // @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=c4ef281ec13ab51753640dd5ea4d5098d460d7927a01f7e4d31a6c17029331ca
-// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=83758442677abb6865984987724fa7e71712187c85cf88739e733a41b2f87748
+// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=2e7fbe0071cda3dcceacbe7b17ea3429886468f9c0cf52139432f6698be8c5f4
 // @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=c594094c34d2e34cc9f021ee35ada94ddaeea976b83ca8302aa5a928dc9cc310
 // @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=95a34309b39735ea7265dedc49d38af7ff3d40335a95c3a348e84e91cfd7cf5a
 // @hydro-input kind=asm path=espresso/builtin_core.asm ver=1.0.0 blake3=a74cc026e592870429c735123be48c28489f41712741672dc97b31161d133930
@@ -66125,7 +66125,7 @@ end
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=b014fb41e730d947532d71de83030f537cc22f5b162bbd289fa29c760671e6ca
 // @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=b82b77ae84ce08fb683efcb7d7355b37d60e88abbdb7daf8a9fe14b3dc5858d8
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=6f592d99b94c8e493ee70adef8ccfa6be865020f9e404dc396151433924d996f
+// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=d26790822c44b63c22e96bd9fe90a0fc9aaad10d0b3f80b3bf06b3be8f7d7cdb
 // @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=907257f73c14b8da0ddb42d1fad32068d113bce2be1cda74a8cf789487105b63
 // @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=220d34cd4c852f3746f4cc2d42a35bc844feda8965f3ade6dffeb3e5bf2010b4
 // @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=cd8a17b36c377d3b76deffde3e4bd0bfc57ea3c54287651df6ba51f4a91998d6

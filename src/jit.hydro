@@ -948,14 +948,14 @@ function _div_r64(b: *JitBuf, src: u8)
 	_modrm_rr(b, 6, src)
 end
 
-// Convert Value in gp (TAG_INT32 or finite f64 with |v| < 2^62) to i32 in low 32 bits of gp; clobbers rcx, r10, xmm0
+// Convert Value in gp (TAG_INT32, finite f64 |v|<2^62, or undefined/null/boolean) to i32 in low 32 bits of gp; clobbers rcx, r10, xmm0
 function _emit_to_i32_x64(b: *JitBuf, gp: u8, pc: u32)
 	_mov_rr64(b, X_RCX, gp)
 	_shift_ri64(b, 5, X_RCX, 48)
 	_alu_ri32(b, 7, X_RCX, 0xFFFA)
 	local p_done = _jcc_rel32_stub(b, CC_E)
 	_alu_ri32(b, 7, X_RCX, 0xFFF9)
-	_jcc_deopt(b, CC_AE, pc)
+	local p_not_f64 = _jcc_rel32_stub(b, CC_AE)
 	_mov_rr64(b, X_RCX, gp)
 	_mov_ri64(b, X_R10, 0x7FFFFFFFFFFFFFFF)
 	_alu_rr64(b, 0x21, X_RCX, X_R10)
@@ -964,7 +964,20 @@ function _emit_to_i32_x64(b: *JitBuf, gp: u8, pc: u32)
 	_jcc_deopt(b, CC_AE, pc)
 	_movq_xmm_r64(b, 0, gp)
 	_cvttsd2si_r64_xmm(b, gp, 0)
+	local p_done2 = _jmp_rel32_stub(b)
+	_patch_here(b, p_not_f64)
+	_alu_ri32(b, 7, X_RCX, 0xFFF9)
+	_jcc_deopt(b, CC_NE, pc)
+	// TAG_SPECIAL: 0=undef->0, 1=null->0, 2=false->0, 3=true->1
+	_alu_ri32(b, 7, gp, 3)
+	_jcc_deopt(b, CC_A, pc)
+	_mov_ri32(b, X_RCX, 1)
+	_mov_ri32(b, X_R10, 0)
+	_alu_ri32(b, 7, gp, 3)
+	_cmovcc64(b, CC_NE, X_RCX, X_R10)
+	_mov_rr32(b, gp, X_RCX)
 	_patch_here(b, p_done)
+	_patch_here(b, p_done2)
 end
 
 // Same as _emit_to_i32_x64, but returns two fallback jump stubs instead of deopting; clobbers rcx, r10, xmm0
@@ -1139,6 +1152,13 @@ end
 
 function _shift_ri64(b: *JitBuf, ext: u8, dst: u8, cnt: u8)
 	_rex_w(b, 0, 0, dst)
+	_b1(b, 0xC1)
+	_modrm_rr(b, ext, dst)
+	_b1(b, cnt)
+end
+
+function _shift_ri32(b: *JitBuf, ext: u8, dst: u8, cnt: u8)
+	_rex(b, 0, 0, 0, dst)
 	_b1(b, 0xC1)
 	_modrm_rr(b, ext, dst)
 	_b1(b, cnt)
@@ -9542,6 +9562,52 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 						fused = true
 					end
 				end
+				// Fusion 1C: 32-bit Rotate: GET_LOCAL s0 + OP_I32 k1 + {USHR|SHL} + GET_LOCAL s0 + OP_I32 k2 + {SHL|USHR} + OP_BITOR [+ SINK_LOCAL dst]
+				if not fused and pc1 + 6 <= clen and code[pc1 as u64] == comp.OP_I32 then
+					local pc2r = pc1 + 5
+					local sh1 = code[pc2r as u64]
+					if is_target[pc2r as u64] == 0 and (sh1 == comp.OP_USHR or sh1 == comp.OP_SHL) and pc2r + 1 < clen and is_target[(pc2r + 1) as u64] == 0 then
+						local s1r, pc3r = _match_get_local(code, pc2r + 1, clen)
+						if s1r == (s0 as i32) and pc3r + 7 <= clen and is_target[pc3r as u64] == 0 and code[pc3r as u64] == comp.OP_I32 then
+							local pc4r = pc3r + 5
+							local pc5r = pc3r + 6
+							local sh2 = code[pc4r as u64]
+							if is_target[pc4r as u64] == 0 and is_target[pc5r as u64] == 0 and code[pc5r as u64] == comp.OP_BITOR and ((sh1 == comp.OP_USHR and sh2 == comp.OP_SHL) or (sh1 == comp.OP_SHL and sh2 == comp.OP_USHR)) then
+								local k1 = _rd_u32(code, pc1 + 1) & 31
+								local k2 = _rd_u32(code, pc3r + 1) & 31
+								if k1 ~= 0 and k1 + k2 == 32 then
+									local ror_cnt = k1 as u8
+									if sh1 == comp.OP_SHL then ror_cnt = k2 as u8 end
+									local dst, pc_end = _match_sink_local(code, is_target, pc5r + 1, clen)
+									local sink = (dst >= 0)
+									if not sink then _guard_sp_avail(&jb, pc) end
+									if sink then
+										local dst_u = dst as u32
+										if ((pc_end - (pc5r + 1)) == 6) and _slot_needs_tdz(dst_u, uninit_mask, has_high_uninit) then
+											_mov_rm64(&jb, X_R8, X_R15, (dst_u as i32) * 8)
+											_mov_ri64(&jb, X_RCX, core.VAL_UNINIT)
+											_alu_rr64(&jb, 0x39, X_R8, X_RCX)
+											_jcc_deopt(&jb, CC_E, pc)
+										end
+									end
+									_mov_rm64(&jb, X_RAX, X_R15, (s0 as i32) * 8)
+									_emit_to_i32_x64(&jb, X_RAX, pc)
+									_shift_ri32(&jb, 1, X_RAX, ror_cnt) // ror eax, ror_cnt
+									_mov_ri64(&jb, X_RCX, core.TAG_INT32)
+									_alu_rr64(&jb, 0x09, X_RAX, X_RCX)
+									if sink then
+										_mov_mr64(&jb, X_R15, (dst as i32) * 8, X_RAX)
+									else
+										_mov_mr64(&jb, X_R14, 0, X_RAX)
+										_alu_ri64(&jb, 0, X_R14, 8)
+									end
+									next_pc = pc_end
+									fused = true
+								end
+							end
+						end
+					end
+				end
 				// Fusion 1B: GET_LOCAL s0 + OP_I32 k + OP_BIT* [+ OP_ADD] [+ SINK_LOCAL dst]
 				if not fused and pc1 + 6 <= clen and code[pc1 as u64] == comp.OP_I32 then
 					local pc2b = pc1 + 5
@@ -9668,7 +9734,57 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 			_patch_here(&jb, p_done_f)
 		elseif op == comp.OP_I32 then
 			local imm = _rd_u32(code, pc + 1)
-			_emit_push_imm(&jb, core.TAG_INT32 | (imm as u64), pc)
+			local fused_i32 = false
+			if cur_t2 < 0 and pc + 6 <= clen and is_target[(pc + 5) as u64] == 0 then
+				local nx = code[(pc + 5) as u64]
+				if imm == 0 and nx == comp.OP_BITOR then
+					_mov_rm64(&jb, X_RAX, X_R14, -8)
+					_emit_to_i32_x64(&jb, X_RAX, pc)
+					_mov_rr32(&jb, X_RAX, X_RAX)
+					_mov_ri64(&jb, X_RCX, core.TAG_INT32)
+					_alu_rr64(&jb, 0x09, X_RAX, X_RCX)
+					_mov_mr64(&jb, X_R14, -8, X_RAX)
+					next_pc = pc + 6
+					fused_i32 = true
+				elseif nx == comp.OP_SHL or nx == comp.OP_SHR or nx == comp.OP_USHR then
+					local sh = (imm & 31) as u8
+					_mov_rm64(&jb, X_RAX, X_R14, -8)
+					_emit_to_i32_x64(&jb, X_RAX, pc)
+					if nx == comp.OP_SHL then
+						if sh ~= 0 then _shift_ri32(&jb, 4, X_RAX, sh) else _mov_rr32(&jb, X_RAX, X_RAX) end
+						_mov_ri64(&jb, X_RCX, core.TAG_INT32)
+						_alu_rr64(&jb, 0x09, X_RAX, X_RCX)
+					elseif nx == comp.OP_SHR then
+						if sh ~= 0 then _shift_ri32(&jb, 7, X_RAX, sh) else _mov_rr32(&jb, X_RAX, X_RAX) end
+						_mov_ri64(&jb, X_RCX, core.TAG_INT32)
+						_alu_rr64(&jb, 0x09, X_RAX, X_RCX)
+					else
+						if sh ~= 0 then
+							_shift_ri32(&jb, 5, X_RAX, sh)
+							_mov_ri64(&jb, X_RCX, core.TAG_INT32)
+							_alu_rr64(&jb, 0x09, X_RAX, X_RCX)
+						else
+							_test_rr32(&jb, X_RAX, X_RAX)
+							local p_big = _jcc_rel32_stub(&jb, CC_S)
+							_mov_rr32(&jb, X_RAX, X_RAX)
+							_mov_ri64(&jb, X_RCX, core.TAG_INT32)
+							_alu_rr64(&jb, 0x09, X_RAX, X_RCX)
+							local p_uok = _jmp_rel32_stub(&jb)
+							_patch_here(&jb, p_big)
+							_mov_rr32(&jb, X_RAX, X_RAX)
+							_cvtsi2sd_r64(&jb, 0, X_RAX)
+							_movq_r64_xmm(&jb, X_RAX, 0)
+							_patch_here(&jb, p_uok)
+						end
+					end
+					_mov_mr64(&jb, X_R14, -8, X_RAX)
+					next_pc = pc + 6
+					fused_i32 = true
+				end
+			end
+			if not fused_i32 then
+				_emit_push_imm(&jb, core.TAG_INT32 | (imm as u64), pc)
+			end
 		elseif op == comp.OP_CONST then
 			local idx = _rd_u32(code, pc + 1)
 			if idx < pr.const_len then
@@ -9836,14 +9952,69 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 			_mov_mr64(&jb, X_R14, 0, X_RAX)
 			_alu_ri64(&jb, 0, X_R14, 8)
 		elseif op == comp.OP_ADD or op == comp.OP_SUB or op == comp.OP_MUL or op == comp.OP_DIV then
-			local dst, pc_end = _match_sink_local(code, is_target, pc + 1, clen)
-			if dst >= 0 then
-				local dst_u = dst as u32
-				local dst_tdz = ((pc_end - (pc + 1)) == 6) and _slot_needs_tdz(dst_u, uninit_mask, has_high_uninit)
-				_emit_arith_x64(&jb, op, true, dst_u, dst_tdz, pc)
+			// Fuse OP_ADD + OP_I32 0 + OP_BITOR [+ SINK_LOCAL dst] -> wrapping 32-bit add (NO overflow f64 roundtrip!)
+			local fused_add0 = false
+			if cur_t2 < 0 and op == comp.OP_ADD and pc + 7 <= clen and is_target[(pc + 1) as u64] == 0 and code[(pc + 1) as u64] == comp.OP_I32 and _rd_u32(code, pc + 2) == 0 and is_target[(pc + 6) as u64] == 0 and code[(pc + 6) as u64] == comp.OP_BITOR then
+				local dst, pc_end = _match_sink_local(code, is_target, pc + 7, clen)
+				local sink = (dst >= 0)
+				if sink then
+					local dst_u = dst as u32
+					if ((pc_end - (pc + 7)) == 6) and _slot_needs_tdz(dst_u, uninit_mask, has_high_uninit) then
+						_mov_rm64(&jb, X_R9, X_R15, (dst_u as i32) * 8)
+						_mov_ri64(&jb, X_RCX, core.VAL_UNINIT)
+						_alu_rr64(&jb, 0x39, X_R9, X_RCX)
+						_jcc_deopt(&jb, CC_E, pc)
+					end
+				end
+				_mov_rm64(&jb, X_RAX, X_R14, -16)
+				_mov_rm64(&jb, X_RDX, X_R14, -8)
+				_mov_rr64(&jb, X_RCX, X_RAX)
+				_shift_ri64(&jb, 5, X_RCX, 48)
+				_alu_ri32(&jb, 7, X_RCX, 0xFFFA)
+				local p_ni1 = _jcc_rel32_stub(&jb, CC_NE)
+				_mov_rr64(&jb, X_RCX, X_RDX)
+				_shift_ri64(&jb, 5, X_RCX, 48)
+				_alu_ri32(&jb, 7, X_RCX, 0xFFFA)
+				local p_ni2 = _jcc_rel32_stub(&jb, CC_NE)
+				_alu_rr32(&jb, 0x01, X_RAX, X_RDX) // wrapping 32-bit add (zero-extends eax to 64!)
+				local p_ok_w = _jmp_rel32_stub(&jb)
+				_patch_here(&jb, p_ni1)
+				_patch_here(&jb, p_ni2)
+				_emit_f64_unbox_x64(&jb, X_RAX, 0, pc)
+				_emit_f64_unbox_x64(&jb, X_RDX, 1, pc)
+				_sse_f64_op(&jb, 0x58) // addsd xmm0, xmm1
+				_movq_r64_xmm(&jb, X_RAX, 0)
+				_mov_rr64(&jb, X_RCX, X_RAX)
+				_mov_ri64(&jb, X_R10, 0x7FFFFFFFFFFFFFFF)
+				_alu_rr64(&jb, 0x21, X_RCX, X_R10)
+				_mov_ri64(&jb, X_R10, 0x43D0000000000000) // 2^62
+				_alu_rr64(&jb, 0x39, X_RCX, X_R10)
+				_jcc_deopt(&jb, CC_AE, pc)
+				_cvttsd2si_r64_xmm(&jb, X_RAX, 0)
+				_mov_rr32(&jb, X_RAX, X_RAX)
+				_patch_here(&jb, p_ok_w)
+				_mov_ri64(&jb, X_RCX, core.TAG_INT32)
+				_alu_rr64(&jb, 0x09, X_RAX, X_RCX)
+				if sink then
+					_mov_mr64(&jb, X_R15, (dst as i32) * 8, X_RAX)
+					_alu_ri64(&jb, 5, X_R14, 16)
+				else
+					_mov_mr64(&jb, X_R14, -16, X_RAX)
+					_alu_ri64(&jb, 5, X_R14, 8)
+				end
 				next_pc = pc_end
-			else
-				_emit_arith_x64(&jb, op, false, 0, false, pc)
+				fused_add0 = true
+			end
+			if not fused_add0 then
+				local dst, pc_end = _match_sink_local(code, is_target, pc + 1, clen)
+				if dst >= 0 then
+					local dst_u = dst as u32
+					local dst_tdz = ((pc_end - (pc + 1)) == 6) and _slot_needs_tdz(dst_u, uninit_mask, has_high_uninit)
+					_emit_arith_x64(&jb, op, true, dst_u, dst_tdz, pc)
+					next_pc = pc_end
+				else
+					_emit_arith_x64(&jb, op, false, 0, false, pc)
+				end
 			end
 		elseif op == comp.OP_MOD then
 			_emit_mod_x64(&jb, pc)
@@ -10850,6 +11021,29 @@ function _a64_asrv32(b: *JitBuf, rd: u8, rn: u8, rm: u8)
 	_b4(b, 0x1AC02800 | (((rm as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
 end
 
+function _a64_ror_imm32(b: *JitBuf, rd: u8, rn: u8, sh: u8)
+	_b4(b, 0x13800000 | (((rn as u32) & 31) << 16) | (((sh as u32) & 31) << 10) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_lsl_imm32(b: *JitBuf, rd: u8, rn: u8, sh: u8)
+	local s = (sh as u32) & 31
+	if s == 0 then
+		_a64_mov_rr32(b, rd, rn)
+		return
+	end
+	local immr = (32 - s) & 31
+	local imms = (31 - s) & 31
+	_b4(b, 0x53000000 | (immr << 16) | (imms << 10) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_lsr_imm32(b: *JitBuf, rd: u8, rn: u8, sh: u8)
+	_b4(b, 0x53007C00 | (((sh as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
+function _a64_asr_imm32(b: *JitBuf, rd: u8, rn: u8, sh: u8)
+	_b4(b, 0x13007C00 | (((sh as u32) & 31) << 16) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
+end
+
 function _a64_sxtw(b: *JitBuf, rd: u8, rn: u8)
 	_b4(b, 0x93407C00 | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
 end
@@ -11016,7 +11210,7 @@ function _a64_msub64(b: *JitBuf, rd: u8, rn: u8, rm: u8, ra: u8)
 	_b4(b, 0x9B008000 | (((rm as u32) & 31) << 16) | (((ra as u32) & 31) << 10) | (((rn as u32) & 31) << 5) | ((rd as u32) & 31))
 end
 
-// Convert Value in xn (TAG_INT32 or finite f64 with |v| < 2^62) to i32 in low 32 bits of xn; clobbers x0, x1, d0
+// Convert Value in xn (TAG_INT32, finite f64 |v|<2^62, or undefined/null/boolean) to i32 in low 32 bits of xn; clobbers x0, x1, d0
 function _a64_emit_to_i32(b: *JitBuf, xn: u8, pc: u32)
 	_a64_lsr_imm64(b, A_X0, xn, 48)
 	_a64_movz32(b, A_X1, 0xFFFA, 0)
@@ -11024,7 +11218,7 @@ function _a64_emit_to_i32(b: *JitBuf, xn: u8, pc: u32)
 	local p_done = _a64_bcond_stub(b, A_EQ)
 	_a64_movz32(b, A_X1, 0xFFF9, 0)
 	_a64_cmp_rr32(b, A_X0, A_X1)
-	_a64_bcond_deopt(b, A_HS, pc)
+	local p_not_f64 = _a64_bcond_stub(b, A_HS)
 	_a64_mov_u64(b, A_X1, 0x7FFFFFFFFFFFFFFF)
 	_a64_and_rr64(b, A_X0, xn, A_X1)
 	_a64_mov_u64(b, A_X1, 0x43D0000000000000) // 2^62
@@ -11032,7 +11226,16 @@ function _a64_emit_to_i32(b: *JitBuf, xn: u8, pc: u32)
 	_a64_bcond_deopt(b, A_HS, pc)
 	_a64_fmov_d_x(b, 0, xn)
 	_a64_fcvtzs_x_d(b, xn, 0)
+	local p_done2 = _a64_b_stub(b)
+	_a64_patch_here(b, p_not_f64)
+	_a64_bcond_deopt(b, A_NE, pc)
+	_a64_cmp_imm32(b, xn, 3)
+	_a64_bcond_deopt(b, A_HI, pc)
+	_a64_movz32(b, A_X0, 0, 0)
+	_a64_movz32(b, A_X1, 1, 0)
+	_a64_csel64(b, xn, A_X1, A_X0, A_EQ)
 	_a64_patch_here(b, p_done)
+	_a64_patch_here(b, p_done2)
 end
 
 // Same as _a64_emit_to_i32, but returns two fallback branch stubs instead of deopting; clobbers x0, x1, d0
@@ -16960,6 +17163,51 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 						fused = true
 					end
 				end
+				// Fusion 1C: 32-bit Rotate: GET_LOCAL s0 + OP_I32 k1 + {USHR|SHL} + GET_LOCAL s0 + OP_I32 k2 + {SHL|USHR} + OP_BITOR [+ SINK_LOCAL dst]
+				if not fused and pc1 + 6 <= clen and code[pc1 as u64] == comp.OP_I32 then
+					local pc2r = pc1 + 5
+					local sh1 = code[pc2r as u64]
+					if is_target[pc2r as u64] == 0 and (sh1 == comp.OP_USHR or sh1 == comp.OP_SHL) and pc2r + 1 < clen and is_target[(pc2r + 1) as u64] == 0 then
+						local s1r, pc3r = _match_get_local(code, pc2r + 1, clen)
+						if s1r == (s0 as i32) and pc3r + 7 <= clen and is_target[pc3r as u64] == 0 and code[pc3r as u64] == comp.OP_I32 then
+							local pc4r = pc3r + 5
+							local pc5r = pc3r + 6
+							local sh2 = code[pc4r as u64]
+							if is_target[pc4r as u64] == 0 and is_target[pc5r as u64] == 0 and code[pc5r as u64] == comp.OP_BITOR and ((sh1 == comp.OP_USHR and sh2 == comp.OP_SHL) or (sh1 == comp.OP_SHL and sh2 == comp.OP_USHR)) then
+								local k1 = _rd_u32(code, pc1 + 1) & 31
+								local k2 = _rd_u32(code, pc3r + 1) & 31
+								if k1 ~= 0 and k1 + k2 == 32 then
+									local ror_cnt = k1 as u8
+									if sh1 == comp.OP_SHL then ror_cnt = k2 as u8 end
+									local dst, pc_end = _match_sink_local(code, is_target, pc5r + 1, clen)
+									local sink = (dst >= 0)
+									if not sink then _a64_guard_sp_avail(&jb, pc) end
+									if sink then
+										local dst_u = dst as u32
+										if ((pc_end - (pc5r + 1)) == 6) and _slot_needs_tdz(dst_u, uninit_mask, has_high_uninit) then
+											_a64_ldr64(&jb, A_X11, A_LOC, (dst_u as i32) * 8)
+											_a64_mov_u64(&jb, A_X0, core.VAL_UNINIT)
+											_a64_cmp_rr64(&jb, A_X11, A_X0)
+											_a64_bcond_deopt(&jb, A_EQ, pc)
+										end
+									end
+									_a64_ldr64(&jb, A_X9, A_LOC, (s0 as i32) * 8)
+									_a64_emit_to_i32(&jb, A_X9, pc)
+									_a64_ror_imm32(&jb, A_X9, A_X9, ror_cnt)
+									_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+									if sink then
+										_a64_str64(&jb, A_X9, A_LOC, (dst as i32) * 8)
+									else
+										_a64_str64(&jb, A_X9, A_STK, 0)
+										_a64_add_imm64(&jb, A_STK, A_STK, 8)
+									end
+									next_pc = pc_end
+									fused = true
+								end
+							end
+						end
+					end
+				end
 				// Fusion 1B: GET_LOCAL s0 + OP_I32 k + OP_BIT* [+ OP_ADD] [+ SINK_LOCAL dst]
 				if not fused and pc1 + 6 <= clen and code[pc1 as u64] == comp.OP_I32 then
 					local pc2b = pc1 + 5
@@ -17085,7 +17333,51 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 			_a64_patch_here(&jb, p_done_f)
 		elseif op == comp.OP_I32 then
 			local imm = _rd_u32(code, pc + 1)
-			_a64_emit_push_imm(&jb, core.TAG_INT32 | (imm as u64), pc)
+			local fused_i32 = false
+			if pc + 6 <= clen and is_target[(pc + 5) as u64] == 0 then
+				local nx = code[(pc + 5) as u64]
+				if imm == 0 and nx == comp.OP_BITOR then
+					_a64_ldr64(&jb, A_X9, A_STK, -8)
+					_a64_emit_to_i32(&jb, A_X9, pc)
+					_a64_mov_rr32(&jb, A_X9, A_X9)
+					_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+					_a64_str64(&jb, A_X9, A_STK, -8)
+					next_pc = pc + 6
+					fused_i32 = true
+				elseif nx == comp.OP_SHL or nx == comp.OP_SHR or nx == comp.OP_USHR then
+					local sh = (imm & 31) as u8
+					_a64_ldr64(&jb, A_X9, A_STK, -8)
+					_a64_emit_to_i32(&jb, A_X9, pc)
+					if nx == comp.OP_SHL then
+						_a64_lsl_imm32(&jb, A_X9, A_X9, sh)
+						_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+					elseif nx == comp.OP_SHR then
+						_a64_asr_imm32(&jb, A_X9, A_X9, sh)
+						_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+					else
+						if sh ~= 0 then
+							_a64_lsr_imm32(&jb, A_X9, A_X9, sh)
+							_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+						else
+							_a64_mov_rr32(&jb, A_X9, A_X9)
+							_a64_cmp_imm32(&jb, A_X9, 0)
+							local p_big = _a64_bcond_stub(&jb, A_LT)
+							_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+							local p_uok = _a64_b_stub(&jb)
+							_a64_patch_here(&jb, p_big)
+							_a64_ucvtf_d_w(&jb, 0, A_X9)
+							_a64_fmov_x_d(&jb, A_X9, 0)
+							_a64_patch_here(&jb, p_uok)
+						end
+					end
+					_a64_str64(&jb, A_X9, A_STK, -8)
+					next_pc = pc + 6
+					fused_i32 = true
+				end
+			end
+			if not fused_i32 then
+				_a64_emit_push_imm(&jb, core.TAG_INT32 | (imm as u64), pc)
+			end
 		elseif op == comp.OP_CONST then
 			local idx = _rd_u32(code, pc + 1)
 			if idx < pr.const_len then
@@ -17252,14 +17544,64 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 			_a64_str64(&jb, A_X9, A_STK, 0)
 			_a64_add_imm64(&jb, A_STK, A_STK, 8)
 		elseif op == comp.OP_ADD or op == comp.OP_SUB or op == comp.OP_MUL or op == comp.OP_DIV then
-			local dst, pc_end = _match_sink_local(code, is_target, pc + 1, clen)
-			if dst >= 0 then
-				local dst_u = dst as u32
-				local dst_tdz = ((pc_end - (pc + 1)) == 6) and _slot_needs_tdz(dst_u, uninit_mask, has_high_uninit)
-				_a64_emit_arith(&jb, op, true, dst_u, dst_tdz, pc)
+			local fused_add0 = false
+			if op == comp.OP_ADD and pc + 7 <= clen and is_target[(pc + 1) as u64] == 0 and code[(pc + 1) as u64] == comp.OP_I32 and _rd_u32(code, pc + 2) == 0 and is_target[(pc + 6) as u64] == 0 and code[(pc + 6) as u64] == comp.OP_BITOR then
+				local dst, pc_end = _match_sink_local(code, is_target, pc + 7, clen)
+				local sink = (dst >= 0)
+				if sink then
+					local dst_u = dst as u32
+					if ((pc_end - (pc + 7)) == 6) and _slot_needs_tdz(dst_u, uninit_mask, has_high_uninit) then
+						_a64_ldr64(&jb, A_X11, A_LOC, (dst_u as i32) * 8)
+						_a64_mov_u64(&jb, A_X0, core.VAL_UNINIT)
+						_a64_cmp_rr64(&jb, A_X11, A_X0)
+						_a64_bcond_deopt(&jb, A_EQ, pc)
+					end
+				end
+				_a64_ldr64(&jb, A_X9, A_STK, -16)
+				_a64_ldr64(&jb, A_X10, A_STK, -8)
+				_a64_eor_rr64(&jb, A_X0, A_X9, A_TAG_I32)
+				_a64_lsr_imm64(&jb, A_X0, A_X0, 48)
+				local p_ni1 = _a64_cbnz64_stub(&jb, A_X0)
+				_a64_eor_rr64(&jb, A_X0, A_X10, A_TAG_I32)
+				_a64_lsr_imm64(&jb, A_X0, A_X0, 48)
+				local p_ni2 = _a64_cbnz64_stub(&jb, A_X0)
+				_a64_adds_rr32(&jb, A_X9, A_X9, A_X10) // wrapping 32-bit add (zero-extends w9 to x9!)
+				local p_ok_w = _a64_b_stub(&jb)
+				_a64_patch_here(&jb, p_ni1)
+				_a64_patch_here(&jb, p_ni2)
+				_a64_emit_f64_unbox(&jb, A_X9, 0, pc)
+				_a64_emit_f64_unbox(&jb, A_X10, 1, pc)
+				_a64_f64_op(&jb, comp.OP_ADD)
+				_a64_fmov_x_d(&jb, A_X9, 0)
+				_a64_mov_u64(&jb, A_X1, 0x7FFFFFFFFFFFFFFF)
+				_a64_and_rr64(&jb, A_X0, A_X9, A_X1)
+				_a64_mov_u64(&jb, A_X1, 0x43D0000000000000)
+				_a64_cmp_rr64(&jb, A_X0, A_X1)
+				_a64_bcond_deopt(&jb, A_HS, pc)
+				_a64_fcvtzs_x_d(&jb, A_X9, 0)
+				_a64_mov_rr32(&jb, A_X9, A_X9)
+				_a64_patch_here(&jb, p_ok_w)
+				_a64_orr_rr64(&jb, A_X9, A_X9, A_TAG_I32)
+				if sink then
+					_a64_str64(&jb, A_X9, A_LOC, (dst as i32) * 8)
+					_a64_sub_imm64(&jb, A_STK, A_STK, 16)
+				else
+					_a64_str64(&jb, A_X9, A_STK, -16)
+					_a64_sub_imm64(&jb, A_STK, A_STK, 8)
+				end
 				next_pc = pc_end
-			else
-				_a64_emit_arith(&jb, op, false, 0, false, pc)
+				fused_add0 = true
+			end
+			if not fused_add0 then
+				local dst, pc_end = _match_sink_local(code, is_target, pc + 1, clen)
+				if dst >= 0 then
+					local dst_u = dst as u32
+					local dst_tdz = ((pc_end - (pc + 1)) == 6) and _slot_needs_tdz(dst_u, uninit_mask, has_high_uninit)
+					_a64_emit_arith(&jb, op, true, dst_u, dst_tdz, pc)
+					next_pc = pc_end
+				else
+					_a64_emit_arith(&jb, op, false, 0, false, pc)
+				end
 			end
 		elseif op == comp.OP_MOD then
 			_a64_emit_mod(&jb, pc)
