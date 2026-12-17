@@ -105,6 +105,7 @@ alias espresso_set_module_hook = core.core_set_module_hook
 alias espresso_set_base_dir    = core.core_set_base_dir
 alias espresso_set_module_path = core.core_set_module_path
 alias espresso_gc_collect      = core.gc_collect
+alias espresso_enable_gc_verify = core.core_enable_gc_verify
 alias espresso_install_test262 = bcore.install_test262
 alias espresso_set_agent_hooks = core.core_set_agent_hooks
 alias espresso_set_can_block   = core.core_set_can_block

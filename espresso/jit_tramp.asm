@@ -325,9 +325,9 @@ jit_array_hof_batch:
 	mov [r8 + core.JsObject.elem_len], edx
 .hof_flt_no_elen:
 	cmp edx, [r8 + core.JsObject.array_length]
-	jbe .hof_next_k
+	jbe .hof_out_wb
 	mov [r8 + core.JsObject.array_length], edx
-	jmp .hof_next_k
+	jmp .hof_out_wb
 .hof_flt_grow:
 	mov [r9 + jit.HofBatchDesc.acc], rax
 	jmp .hof_ret_grow_out
@@ -357,8 +357,15 @@ jit_array_hof_batch:
 	mov [r8 + core.JsObject.elem_len], edx
 .hof_map_no_elen:
 	cmp edx, [r8 + core.JsObject.array_length]
-	jbe .hof_next_k
+	jbe .hof_out_wb
 	mov [r8 + core.JsObject.array_length], edx
+.hof_out_wb:
+	cmp byte [r8 + core.GcHeader.mark], core.GC_BLACK
+	jne .hof_next_k
+	mov rdi, rbx
+	mov rsi, r8
+	mov rdx, rax
+	call core.gc_barrier_val
 	jmp .hof_next_k
 .hof_map_grow:
 	mov [r9 + jit.HofBatchDesc.acc], rax
@@ -673,9 +680,9 @@ jit_array_hof_batch:
 .hof_flt_no_elen_a64:
 	ldr w3, [x8, #core.JsObject.array_length]
 	cmp w4, w3
-	b.ls .hof_next_k_a64
+	b.ls .hof_out_wb_a64
 	str w4, [x8, #core.JsObject.array_length]
-	b .hof_next_k_a64
+	b .hof_out_wb_a64
 .hof_flt_grow_a64:
 	str x0, [x26, #jit.HofBatchDesc.acc]
 	b .hof_ret_grow_out_a64
@@ -708,8 +715,16 @@ jit_array_hof_batch:
 .hof_map_no_elen_a64:
 	ldr w3, [x8, #core.JsObject.array_length]
 	cmp w4, w3
-	b.ls .hof_next_k_a64
+	b.ls .hof_out_wb_a64
 	str w4, [x8, #core.JsObject.array_length]
+.hof_out_wb_a64:
+	ldrb w3, [x8, #core.GcHeader.mark]
+	cmp w3, #core.GC_BLACK
+	b.ne .hof_next_k_a64
+	mov x2, x0
+	mov x1, x8
+	mov x0, x19
+	bl core.gc_barrier_val
 	b .hof_next_k_a64
 .hof_map_grow_a64:
 	str x0, [x26, #jit.HofBatchDesc.acc]

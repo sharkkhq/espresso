@@ -913,6 +913,7 @@ function _arr_push_elem(vm: *core.VmState, arr: *core.JsObject, idx: u32, val: u
 			end
 		end
 		arr.elems[idx as u64] = val
+		core.gc_barrier_val(vm, arr as *core.GcHeader, val)
 		arr.elem_len = idx + 1
 		if idx + 1 > arr.array_length then
 			arr.array_length = idx + 1
@@ -965,6 +966,7 @@ function _re_new_obj(vm: *core.VmState, pat: *core.JsString, flags_str: *core.Js
 	end
 	ro.aux_ptr = re_data as *u8
 	ro.aux_val = vm.regexp_proto.aux_val
+	core.gc_barrier(vm, ro as *core.GcHeader)
 	core.gc_root_push_obj(vm, ro)
 	// ECMA-262: lastIndex is writable: true, enumerable: false, configurable: false
 	obj.obj_define_cstr(vm, ro, "lastIndex", core.val_from_i32(0), core.ATTR_WRITABLE)
@@ -1044,7 +1046,7 @@ function _re_advance_idx(src: *core.JsString, idx: u32, is_unicode: bool): u32
 	return idx + 1
 end
 
-function _re_record_legacy_lazy(re_obj: *core.JsObject, src: *core.JsString, re: *regex.JsRegExpData, caps: *i32)
+function _re_record_legacy_lazy(vm: *core.VmState, re_obj: *core.JsObject, src: *core.JsString, re: *regex.JsRegExpData, caps: *i32)
 	if not core.val_is_obj(re_obj.aux_val) then return end
 	local rc_o = core.val_as_obj(re_obj.aux_val)
 	if (rc_o.aux_ptr as u64) == 0 then return end
@@ -1052,6 +1054,7 @@ function _re_record_legacy_lazy(re_obj: *core.JsObject, src: *core.JsString, re:
 	if (rl as u64) == 0 then return end
 	rl.re_legacy_input = src
 	rl.re_legacy_src = src
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	rl.re_legacy_off[0] = caps[0]
 	rl.re_legacy_off[1] = caps[1]
 	for gi in 1 ..< 10 do
@@ -1074,7 +1077,7 @@ function _re_record_legacy_lazy(re_obj: *core.JsObject, src: *core.JsString, re:
 	rl.re_legacy_lazy = 1
 end
 
-function _re_record_legacy_pair(re_obj: *core.JsObject, src: *core.JsString, m_start: i32, m_end: i32)
+function _re_record_legacy_pair(vm: *core.VmState, re_obj: *core.JsObject, src: *core.JsString, m_start: i32, m_end: i32)
 	if not core.val_is_obj(re_obj.aux_val) then return end
 	local rc_o = core.val_as_obj(re_obj.aux_val)
 	if (rc_o.aux_ptr as u64) == 0 then return end
@@ -1082,6 +1085,7 @@ function _re_record_legacy_pair(re_obj: *core.JsObject, src: *core.JsString, m_s
 	if (rl as u64) == 0 then return end
 	rl.re_legacy_input = src
 	rl.re_legacy_src = src
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	rl.re_legacy_off[0] = m_start
 	rl.re_legacy_off[1] = m_end
 	for gi in 1 ..< 11 do
@@ -1102,22 +1106,27 @@ function _re_materialize_legacy(vm: *core.VmState, rl: *core.JsRealm)
 		rl.re_legacy_right_ctx = emp
 		rl.re_legacy_last_paren = emp
 		for i in 0 ..< 9 do rl.re_legacy_caps[i] = emp end
+		core.gc_barrier(vm, rl as *core.GcHeader)
 		return
 	end
 	local ms = rl.re_legacy_off[0] as u32
 	local me = rl.re_legacy_off[1] as u32
 	local lm = jstr.str_substr(vm, src, ms, me)
 	if (lm as u64) ~= 0 then rl.re_legacy_last_match = lm else rl.re_legacy_last_match = emp end
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	local lc = jstr.str_substr(vm, src, 0, ms)
 	if (lc as u64) ~= 0 then rl.re_legacy_left_ctx = lc else rl.re_legacy_left_ctx = emp end
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	local rc_s = jstr.str_substr(vm, src, me, src.len)
 	if (rc_s as u64) ~= 0 then rl.re_legacy_right_ctx = rc_s else rl.re_legacy_right_ctx = emp end
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	for gi in 1 ..< 10 do
 		local gs = rl.re_legacy_off[gi * 2]
 		local ge = rl.re_legacy_off[gi * 2 + 1]
 		if gs >= 0 and ge >= gs then
 			local sub = jstr.str_substr(vm, src, gs as u32, ge as u32)
 			if (sub as u64) ~= 0 then rl.re_legacy_caps[gi - 1] = sub else rl.re_legacy_caps[gi - 1] = emp end
+			core.gc_barrier(vm, rl as *core.GcHeader)
 		else
 			rl.re_legacy_caps[gi - 1] = emp
 		end
@@ -1129,6 +1138,7 @@ function _re_materialize_legacy(vm: *core.VmState, rl: *core.JsRealm)
 		local sub = jstr.str_substr(vm, src, lps as u32, lpe as u32)
 		if (sub as u64) ~= 0 then rl.re_legacy_last_paren = sub end
 	end
+	core.gc_barrier(vm, rl as *core.GcHeader)
 end
 
 function _re_test_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core.JsString): u64
@@ -1218,7 +1228,7 @@ function _re_test_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 			return core.VAL_EXCEPTION
 		end
 	end
-	_re_record_legacy_pair(re_obj, src, pair[0], pair[1])
+	_re_record_legacy_pair(vm, re_obj, src, pair[0], pair[1])
 	core.gc_root_restore(vm, mark)
 	return core.VAL_TRUE
 end
@@ -1326,7 +1336,7 @@ function _re_exec_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 	end
 
 	// Record legacy RegExp static offsets lazily (avoids O(N^2) leftContext/rightContext copying!)
-	_re_record_legacy_lazy(re_obj, src, re, caps)
+	_re_record_legacy_lazy(vm, re_obj, src, re, caps)
 
 	local arr = obj.arr_new(vm, re.num_groups + 1)
 	if (arr as u64) == 0 then
@@ -1840,7 +1850,7 @@ function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64
 				local m_start = pair[0] as u32
 				local m_end = pair[1] as u32
 				while true do
-					_re_record_legacy_pair(re_obj, src, m_start as i32, m_end as i32)
+					_re_record_legacy_pair(vm, re_obj, src, m_start as i32, m_end as i32)
 					local pre_n = m_start - last_end
 					local need = blen + pre_n + rep_str.len
 					if need > bcap then
@@ -1892,7 +1902,7 @@ function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64
 			local m_start = pair[0] as u32
 			local m_end = pair[1] as u32
 			while true do
-				_re_record_legacy_pair(re_obj, src, m_start as i32, m_end as i32)
+				_re_record_legacy_pair(vm, re_obj, src, m_start as i32, m_end as i32)
 				_u16b_push_substr(&ub, src, last_end, m_start)
 				_u16b_push_str(&ub, rep_str)
 				last_end = m_end
@@ -1941,7 +1951,7 @@ function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64
 				break
 			end
 			any_match = true
-			_re_record_legacy_lazy(re_obj, src, re, caps)
+			_re_record_legacy_lazy(vm, re_obj, src, re, caps)
 			local m_start = caps[0] as u32
 			local m_end = caps[1] as u32
 			_u16b_push_substr(&ub, src, last_end, m_start)
@@ -2366,7 +2376,7 @@ function _re_sym_match_impl(vm: *core.VmState, rx_val: u64, str_val: u64): u64
 			while true do
 				local ms = pair[0] as u32
 				local me = pair[1] as u32
-				_re_record_legacy_pair(rx_obj, s, pair[0], pair[1])
+				_re_record_legacy_pair(vm, rx_obj, s, pair[0], pair[1])
 				local sub = jstr.str_substr(vm, s, ms, me)
 				if (sub as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 				_arr_push_elem(vm, arr, count, core.val_from_str(sub))
@@ -2500,6 +2510,7 @@ function _re_sym_search_impl(vm: *core.VmState, rx_val: u64, str_val: u64): u64
 				// Restore lastIndex to saved_li
 				if (rx_obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) == 0 and rx_obj.prop_len > 0 and rx_obj.props[0].key == li_k and (rx_obj.props[0].attrs & (core.ATTR_DELETED | core.ATTR_ACCESSOR)) == 0 and (rx_obj.props[0].attrs & core.ATTR_WRITABLE) ~= 0 then
 					rx_obj.props[0].val = saved_li
+					core.gc_barrier_val(vm, rx_obj as *core.GcHeader, saved_li)
 				elseif not obj.obj_set(vm, rx_obj, li_k, saved_li, rx_val, true) then
 					core.gc_root_restore(vm, mark)
 					return core.VAL_EXCEPTION
@@ -2508,7 +2519,7 @@ function _re_sym_search_impl(vm: *core.VmState, rx_val: u64, str_val: u64): u64
 					core.gc_root_restore(vm, mark)
 					return core.val_from_i32(-1)
 				end
-				_re_record_legacy_pair(rx_obj, s, pair[0], pair[1])
+				_re_record_legacy_pair(vm, rx_obj, s, pair[0], pair[1])
 				core.gc_root_restore(vm, mark)
 				return core.val_from_i32(pair[0])
 			end
@@ -3014,6 +3025,7 @@ function _re_sym_match_all_impl(vm: *core.VmState, rx_val: u64, str_val: u64): u
 	local iter = core.obj_alloc(vm, iter_proto, core.CLS_ITERATOR, 0)
 	if (iter as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	iter.aux_val = core.val_from_obj(state_arr)
+	core.gc_barrier_ptr(vm, iter as *core.GcHeader, state_arr as *core.GcHeader)
 	local paux: u32 = 0x50
 	if is_g then paux |= 2 end
 	if is_u then paux |= 4 end
@@ -3061,7 +3073,7 @@ function _re_sym_split_impl(vm: *core.VmState, rx_val: u64, str_val: u64, lim_v:
 				if st0 == regex.RE_NO_MATCH then
 					_arr_push_elem(vm, arr, 0, core.val_from_str(s))
 				else
-					_re_record_legacy_pair(rx_obj, s, pair[0], pair[1])
+					_re_record_legacy_pair(vm, rx_obj, s, pair[0], pair[1])
 				end
 				core.gc_root_restore(vm, mark)
 				return core.val_from_obj(arr)
@@ -3076,7 +3088,7 @@ function _re_sym_split_impl(vm: *core.VmState, rx_val: u64, str_val: u64, lim_v:
 				if st == regex.RE_NO_MATCH then break end
 				local ms = pair[0] as u32
 				local me = pair[1] as u32
-				_re_record_legacy_pair(rx_obj, s, pair[0], pair[1])
+				_re_record_legacy_pair(vm, rx_obj, s, pair[0], pair[1])
 				if me == p then
 					q = _re_advance_idx(s, ms, is_u)
 				else
@@ -4119,6 +4131,7 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 					local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
 					if islot >= 0 then
 						in_vals[islot as u64] = val
+						core.gc_barrier_val(jp.vm, o as *core.GcHeader, val)
 						fast_ok = true
 					elseif (jp.vm.shape_tbl as u64) ~= 0 and o.shape_id ~= 0 and o.shape_id < jp.vm.shape_tbl.descs_cap then
 						local cnt = jp.vm.shape_tbl.descs[o.shape_id as u64].prop_count as u32
@@ -4127,6 +4140,7 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 							if ns ~= 0 then
 								o.shape_id = ns
 								in_vals[cnt as u64] = val
+								core.gc_barrier_val(jp.vm, o as *core.GcHeader, val)
 								fast_ok = true
 							end
 						end
@@ -4161,6 +4175,7 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 					end
 					if found_idx >= 0 then
 						o.props[found_idx as u64].val = val
+						core.gc_barrier_val(jp.vm, o as *core.GcHeader, val)
 						fast_ok = true
 					else
 						local cur_cap: u32 = 0
@@ -4179,6 +4194,8 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 						local slot = o.prop_len as u64
 						o.props[slot].key = kv
 						o.props[slot].val = val
+						core.gc_barrier_val(jp.vm, o as *core.GcHeader, kv)
+						core.gc_barrier_val(jp.vm, o as *core.GcHeader, val)
 						o.props[slot].setter = core.VAL_UNDEFINED
 						o.props[slot].attrs = core.ATTR_WEC
 						o.props[slot].hash = core.str_hash(ks)
@@ -4272,6 +4289,7 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 					arr.elem_cap = ncap
 				end
 				arr.elems[idx as u64] = val
+				core.gc_barrier_val(jp.vm, arr as *core.GcHeader, val)
 				arr.elem_len = idx + 1
 				arr.array_length = idx + 1
 			else
@@ -5915,6 +5933,7 @@ export function init_builtin_str(vm: *core.VmState)
 
 	// ---- String & String.prototype ----
 	vm.str_proto.aux_val = core.val_from_str(jstr.str_empty(vm))
+	core.gc_barrier_val(vm, vm.str_proto as *core.GcHeader, vm.str_proto.aux_val)
 	local str_ctor = obj.fn_new_native(vm, NAT_STR_CTOR, "String", 1, true)
 	core.gc_root_push_obj(vm, str_ctor)
 	obj.obj_define_cstr(vm, str_ctor, "prototype", core.val_from_obj(vm.str_proto), 0)
@@ -5993,6 +6012,7 @@ export function init_builtin_str(vm: *core.VmState)
 			local icache = core.val_as_obj(vm.iter_proto.aux_val)
 			if core.INTR_STR_ITER_PROTO < (icache.elem_len as u64) then
 				icache.elems[core.INTR_STR_ITER_PROTO] = core.val_from_obj(str_iter_proto)
+				core.gc_barrier_ptr(vm, icache as *core.GcHeader, str_iter_proto as *core.GcHeader)
 			end
 		end
 	end
@@ -6006,13 +6026,16 @@ export function init_builtin_str(vm: *core.VmState)
 	local re_ctor = obj.fn_new_native(vm, NAT_RE_CTOR, "RegExp", 2, true)
 	core.gc_root_push_obj(vm, re_ctor)
 	vm.regexp_proto.aux_val = core.val_from_obj(re_ctor)
+	core.gc_barrier_ptr(vm, vm.regexp_proto as *core.GcHeader, re_ctor as *core.GcHeader)
 	vm.cur_realm.re_legacy_ctor = re_ctor
+	core.gc_barrier(vm, vm.cur_realm as *core.GcHeader)
 	local re_str_iter_proto = obj.obj_new(vm, vm.iter_proto)
 	if (re_str_iter_proto as u64) ~= 0 then
 		core.gc_root_push_obj(vm, re_str_iter_proto)
 		_add_method(vm, re_str_iter_proto, "next", NAT_MATCH_ALL_NEXT, 0)
 		obj.obj_define_data(vm, re_str_iter_proto, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "RegExp String Iterator")), core.ATTR_C)
 		re_ctor.aux_val = core.val_from_obj(re_str_iter_proto)
+		core.gc_barrier_ptr(vm, re_ctor as *core.GcHeader, re_str_iter_proto as *core.GcHeader)
 	end
 	obj.obj_define_cstr(vm, re_ctor, "prototype", core.val_from_obj(vm.regexp_proto), 0)
 	obj.obj_define_cstr(vm, vm.regexp_proto, "constructor", core.val_from_obj(re_ctor), core.ATTR_WC)
@@ -6353,6 +6376,7 @@ function _json_raw_json(vm: *core.VmState, arg0: u64): u64
 	core.gc_root_push_obj(vm, ro)
 	ro.gc.aux = core.CLS_RAW_JSON
 	ro.aux_val = core.val_from_str(txt)
+	core.gc_barrier_ptr(vm, ro as *core.GcHeader, txt as *core.GcHeader)
 	obj.obj_define_cstr(vm, ro, "rawJSON", core.val_from_str(txt), core.ATTR_ENUMERABLE)
 	ro.gc.flags = ro.gc.flags & (~core.OBJ_FLAG_EXTENSIBLE)
 	core.gc_root_restore(vm, mark)
@@ -6495,6 +6519,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 				return core.VAL_EXCEPTION
 			end
 			so.aux_val = core.val_from_str(res_s)
+			core.gc_barrier_ptr(vm, so as *core.GcHeader, res_s as *core.GcHeader)
 			return core.val_from_obj(so)
 		end
 		return core.val_from_str(res_s)
@@ -7447,6 +7472,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		local iter = core.obj_alloc(vm, sproto, core.CLS_ITERATOR, 0)
 		if (iter as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		iter.aux_val = core.val_from_str(s)
+		core.gc_barrier_ptr(vm, iter as *core.GcHeader, s as *core.GcHeader)
 		iter.priv_aux = 0
 		iter.array_length = 0x53545249
 		core.gc_root_restore(vm, mark)
@@ -7625,6 +7651,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 			return obj.throw_syntax_error(vm, "Invalid regular expression")
 		end
 		ro.aux_ptr = new_re as *u8
+		core.gc_barrier_ptr(vm, ro as *core.GcHeader, new_re as *core.GcHeader)
 		local li_key = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
 		if not obj.obj_set(vm, ro, li_key, core.val_from_i32(0), this_val, true) then
 			core.gc_root_restore(vm, mark)
@@ -7647,6 +7674,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		vm.cur_realm.re_legacy_input = s
+		core.gc_barrier(vm, vm.cur_realm as *core.GcHeader)
 		return core.VAL_UNDEFINED
 
 	elseif nid == NAT_RE_LEG_G_LAST_MATCH then

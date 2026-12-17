@@ -720,6 +720,7 @@ function _register_group_name(rc: *ReCompiler, grp_idx: u32, name: *core.JsStrin
 		rc.group_cap = ncap
 	end
 	re.group_names[grp_idx as u64] = core.str_intern(rc.vm, name)
+	core.gc_barrier(rc.vm, re as *core.GcHeader)
 	return true
 end
 
@@ -3259,6 +3260,7 @@ export function regex_compile(vm: *core.VmState, pattern: *core.JsString, flags_
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((re as u64) & core.PTR_MASK))
 	re.pattern = pattern
 	re.flags_str = flags_str
+	core.gc_barrier(vm, re as *core.GcHeader)
 	re.flags = flg
 
 	local rc: ReCompiler

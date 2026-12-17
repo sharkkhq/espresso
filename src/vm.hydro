@@ -434,6 +434,7 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 	end
 	local idx = bind_env.slot_count
 	bind_env.names[idx as u64] = name
+	core.gc_barrier_ptr(vm, bind_env as *core.GcHeader, name as *core.GcHeader)
 	if (flags & comp.BIND_TDZ) ~= 0 then
 		bind_env.slots[idx as u64] = core.VAL_UNINIT
 	else
@@ -515,12 +516,14 @@ function _env_set_b33(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString,
 			return true
 		end
 		target.slots[idx as u64] = val
+		core.gc_barrier_val(vm, target as *core.GcHeader, val)
 		return true
 	end
 	if (target.parent as u64) ~= 0 and (target.parent.env_kind & core.ENV_FLAG_FUNC) ~= 0 then
 		local pidx = _env_find_slot(target.parent, name)
 		if pidx >= 0 then
 			target.parent.slots[pidx as u64] = val
+			core.gc_barrier_val(vm, target.parent as *core.GcHeader, val)
 			return true
 		end
 	end
@@ -531,6 +534,7 @@ function _env_init(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, va
 	local idx = _env_find_slot(env, name)
 	if idx >= 0 then
 		env.slots[idx as u64] = val
+		core.gc_barrier_val(vm, env as *core.GcHeader, val)
 		return
 	end
 	if (env.env_kind & core.ENV_FLAG_EVAL_LEX) ~= 0 then
@@ -542,11 +546,15 @@ function _env_init(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, va
 		local vidx = _env_find_slot(venv, name)
 		if vidx >= 0 then
 			venv.slots[vidx as u64] = val
+			core.gc_barrier_val(vm, venv as *core.GcHeader, val)
 			return
 		end
 		if _env_bind(vm, venv, name, comp.BIND_EVAL) then
 			local vidx2 = _env_find_slot(venv, name)
-			if vidx2 >= 0 then venv.slots[vidx2 as u64] = val end
+			if vidx2 >= 0 then
+				venv.slots[vidx2 as u64] = val
+				core.gc_barrier_val(vm, venv as *core.GcHeader, val)
+			end
 		end
 		return
 	end
@@ -559,6 +567,7 @@ function _env_init(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, va
 		local idx2 = _env_find_slot(env, name)
 		if idx2 >= 0 then
 			env.slots[idx2 as u64] = val
+			core.gc_barrier_val(vm, env as *core.GcHeader, val)
 		end
 	end
 end
@@ -781,6 +790,7 @@ function _env_set_slot(vm: *core.VmState, cur: *core.JsEnv, idx: i32, val: u64, 
 		return false
 	end
 	cur.slots[idx as u64] = val
+	core.gc_barrier_val(vm, cur as *core.GcHeader, val)
 	return true
 end
 
@@ -872,6 +882,7 @@ function _env_clone(vm: *core.VmState, env: *core.JsEnv): *core.JsEnv
 				cp.slot_flags = nf
 			end
 		end
+		core.gc_barrier(vm, cp as *core.GcHeader)
 	end
 	core.gc_root_restore(vm, mark)
 	return cp
@@ -1305,6 +1316,7 @@ function _dispatch_native(vm: *core.VmState, fd: *core.JsFuncData, this_val: u64
 		if (md as u64) ~= 0 then
 			md.status = core.MOD_ERRORED
 			md.eval_err = arg0
+			core.gc_barrier_val(vm, md as *core.GcHeader, arg0)
 			md.has_eval_err = 1
 		end
 		if (prom as u64) ~= 0 then
@@ -1417,6 +1429,7 @@ function _gen_save_state(vm: *core.VmState, gd: *core.JsGeneratorData, fr: *core
 	else
 		gd.saved_comp_n = 0
 	end
+	core.gc_barrier(vm, gd as *core.GcHeader)
 	vm.stack_top = fr.arg_base
 	vm.comp_top = fr.completion_sp
 	vm.frame_top -= 1
@@ -1519,6 +1532,7 @@ function _get_async_iterator(vm: *core.VmState, itbl: u64): u64
 		end
 		afsi.aux_ptr = core.val_as_obj(sync_it) as *u8
 		afsi.aux_val = sync_next
+		core.gc_barrier(vm, afsi as *core.GcHeader)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(afsi)
 	end
@@ -1580,6 +1594,7 @@ function _afsi_continuation(vm: *core.VmState, result: u64, prom: *core.JsObject
 	end
 	local ok_fd = on_ok.aux_ptr as *core.JsFuncData
 	ok_fd.home_obj = prom
+	core.gc_barrier_ptr(vm, on_ok as *core.GcHeader, prom as *core.GcHeader)
 	ok_fd.native_aux = 0
 	if is_done then ok_fd.native_aux = 1 end
 	core.gc_root_push_obj(vm, on_ok)
@@ -1595,6 +1610,7 @@ function _afsi_continuation(vm: *core.VmState, result: u64, prom: *core.JsObject
 	else
 		err_fd.bound_this = core.VAL_UNDEFINED
 	end
+	core.gc_barrier(vm, on_err as *core.GcHeader)
 	core.gc_root_push_obj(vm, on_err)
 	bcoll.promise_then_internal(vm, val_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
 	core.gc_root_restore(vm, mark)
@@ -1834,6 +1850,7 @@ function _async_gen_enqueue(vm: *core.VmState, gen_val: u64, send_val: u64, mode
 		gd.req_tail.next = req
 		gd.req_tail = req
 	end
+	core.gc_barrier(vm, gd as *core.GcHeader)
 	if gd.state ~= 2 and gd.state ~= 4 then
 		_async_gen_resume_next(vm, gobj)
 	end
@@ -2655,6 +2672,7 @@ function _bind_super_this(vm: *core.VmState, fr: *core.JsCallFrame, res: u64): b
 			return false
 		end
 		denv.slots[didx as u64] = res
+		core.gc_barrier_val(vm, denv as *core.GcHeader, res)
 		fr.this_val = res
 		return true
 	end
@@ -3105,6 +3123,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		end
 		gd.realm = vm.cur_realm
 		gobj.aux_ptr = gd as *u8
+		core.gc_barrier_ptr(vm, gobj as *core.GcHeader, gd as *core.GcHeader)
 		gd.frame.func = fn_obj
 		gd.frame.proto = pr
 		gd.frame.env = fenv
@@ -3122,9 +3141,11 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 					local mapped = argc
 					if pr.param_count < mapped then mapped = pr.param_count end
 					aobj.aux_ptr = fenv as *u8
+					core.gc_barrier_ptr(vm, aobj as *core.GcHeader, fenv as *core.GcHeader)
 					aobj.priv_aux = mapped
 				end
 				gd.frame.args_obj = aobj
+				core.gc_barrier_ptr(vm, gd as *core.GcHeader, aobj as *core.GcHeader)
 				_env_init(vm, fenv, core.str_intern_cstr(vm, "arguments"), core.val_from_obj(aobj))
 			end
 		end
@@ -3202,6 +3223,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 			end
 			if core.val_is_obj(gproto_v) then
 				gobj.proto = core.val_as_obj(gproto_v)
+				core.gc_barrier_ptr(vm, gobj as *core.GcHeader, gobj.proto as *core.GcHeader)
 			end
 		else
 			gd.state = 3
@@ -3218,6 +3240,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		local gd = core.gc_alloc(vm, sizeof(core.JsGeneratorData) as u64, core.GC_GENERATOR, 0, 0) as *core.JsGeneratorData
 		gd.realm = vm.cur_realm
 		gobj.aux_ptr = gd as *u8
+		core.gc_barrier_ptr(vm, gobj as *core.GcHeader, gd as *core.GcHeader)
 		local prom = bcoll.promise_new(vm)
 		core.gc_root_push_obj(vm, prom)
 		gd.async_prom = prom
@@ -3231,6 +3254,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 		gd.frame.pc = 0
 		gd.frame.env_depth = 0
 		gd.state = 0
+		core.gc_barrier(vm, gd as *core.GcHeader)
 		if (pr.flags & core.PROTO_ARROW) == 0 and (pr.flags & core.PROTO_USES_ARGS) ~= 0 then
 			local is_unm = (pr.flags & (core.PROTO_STRICT | core.PROTO_NON_SIMPLE)) ~= 0
 			local aobj = _build_arguments_obj_from_ptr(vm, argv, argc, fn_obj, is_unm)
@@ -3239,9 +3263,11 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 					local mapped = argc
 					if pr.param_count < mapped then mapped = pr.param_count end
 					aobj.aux_ptr = fenv as *u8
+					core.gc_barrier_ptr(vm, aobj as *core.GcHeader, fenv as *core.GcHeader)
 					aobj.priv_aux = mapped
 				end
 				gd.frame.args_obj = aobj
+				core.gc_barrier_ptr(vm, gd as *core.GcHeader, aobj as *core.GcHeader)
 				_env_init(vm, fenv, core.str_intern_cstr(vm, "arguments"), core.val_from_obj(aobj))
 			end
 		end
@@ -3331,6 +3357,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 			local mapped = argc
 			if pr.param_count < mapped then mapped = pr.param_count end
 			aobj.aux_ptr = fenv as *u8
+			core.gc_barrier_ptr(vm, aobj as *core.GcHeader, fenv as *core.GcHeader)
 			aobj.priv_aux = mapped
 		end
 		fr = &vm.frames[(vm.frame_top - 1) as u64]
@@ -3580,7 +3607,9 @@ function _mod_load(vm: *core.VmState, canon_path: *core.JsString, mod_type: u32)
 			return 0 as *core.JsModuleData, false
 		end
 		src_o.aux_val = core.val_from_str(core.str_intern_cstr(vm, "ModuleSource"))
+		core.gc_barrier_val(vm, src_o as *core.GcHeader, src_o.aux_val)
 		md.source_obj = src_o
+		core.gc_barrier(vm, md as *core.GcHeader)
 		md.status = core.MOD_EVALUATED
 		local rec = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_REC, 0)
 		if (rec as u64) ~= 0 then
@@ -3704,6 +3733,7 @@ function _mod_load(vm: *core.VmState, canon_path: *core.JsString, mod_type: u32)
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsModuleData, false
 		end
+		core.gc_barrier_ptr(vm, md as *core.GcHeader, md.env as *core.GcHeader)
 		local dname = core.str_intern_cstr(vm, "default")
 		_env_bind(vm, md.env, dname, comp.BIND_CONST)
 		_env_init(vm, md.env, dname, parsed)
@@ -3717,6 +3747,7 @@ function _mod_load(vm: *core.VmState, canon_path: *core.JsString, mod_type: u32)
 		md.local_exps = lexps
 		md.local_exp_len = 1
 		md.local_exp_cap = 1
+		core.gc_barrier(vm, md as *core.GcHeader)
 		md.status = core.MOD_EVALUATED
 	else
 		md.status = core.MOD_UNLINKED
@@ -3728,6 +3759,7 @@ function _mod_load(vm: *core.VmState, canon_path: *core.JsString, mod_type: u32)
 			return 0 as *core.JsModuleData, false
 		end
 		md.proto = proto
+		core.gc_barrier_ptr(vm, md as *core.GcHeader, proto as *core.GcHeader)
 	end
 
 	local rec = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_REC, 0)
@@ -3970,10 +4002,12 @@ function _mod_get_namespace_phase(vm: *core.VmState, md: *core.JsModuleData, is_
 		obj.obj_define_data(vm, ns, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "Deferred Module")), 0)
 		ns.gc.flags = ns.gc.flags & (~core.OBJ_FLAG_EXTENSIBLE)
 		md.defer_ns_obj = ns
+		core.gc_barrier_ptr(vm, md as *core.GcHeader, ns as *core.GcHeader)
 	else
 		obj.obj_define_data(vm, ns, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "Module")), 0)
 		ns.gc.flags = ns.gc.flags & (~core.OBJ_FLAG_EXTENSIBLE)
 		md.ns_obj = ns
+		core.gc_barrier_ptr(vm, md as *core.GcHeader, ns as *core.GcHeader)
 	end
 
 	// If resolved export table was already populated (by the other namespace phase), reuse it!
@@ -4072,6 +4106,7 @@ function _mod_get_namespace_phase(vm: *core.VmState, md: *core.JsModuleData, is_
 			si += 1
 		end
 		md.resolved_len = rlen
+		core.gc_barrier(vm, md as *core.GcHeader)
 	end
 	core.raw_free(vm, nc.names as *u8)
 	core.gc_root_restore(vm, mark)
@@ -4104,6 +4139,7 @@ function _mod_push_req(vm: *core.VmState, md: *core.JsModuleData, dep: *core.JsM
 	md.req_mods[idx] = dep
 	md.req_mod_phases[idx] = phase as u8
 	md.req_mod_len += 1
+	core.gc_barrier_ptr(vm, md as *core.GcHeader, dep as *core.GcHeader)
 	return true
 end
 
@@ -4123,6 +4159,7 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 			core.gc_root_restore(vm, mark)
 			return false
 		end
+		core.gc_barrier_ptr(vm, md as *core.GcHeader, md.env as *core.GcHeader)
 	end
 
 	// 2a. Load ALL requested modules FIRST (ECMA-262 LoadRequestedModules before Link)
@@ -4227,6 +4264,7 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 					core.gc_root_push_obj(vm, cell)
 					cell.aux_ptr = tmod.env as *u8
 					cell.aux_val = core.val_from_str(tloc)
+					core.gc_barrier(vm, cell as *core.GcHeader)
 					_env_bind(vm, md.env, lname, comp.BIND_CONST | comp.BIND_INDIRECT)
 					_env_init(vm, md.env, lname, core.val_from_obj(cell))
 				end
@@ -4381,7 +4419,7 @@ function _mod_build_eval_list(md: *core.JsModuleData, out: **core.JsModuleData, 
 	return g.out_len
 end
 
-function _mod_tarjan(md: *core.JsModuleData, ctx: *_ModSccCtx)
+function _mod_tarjan(vm: *core.VmState, md: *core.JsModuleData, ctx: *_ModSccCtx)
 	if md.dfs_index ~= 0 or (md.cycle_root as u64) ~= 0 then return end
 	ctx.next_idx += 1
 	md.dfs_index = ctx.next_idx
@@ -4395,7 +4433,7 @@ function _mod_tarjan(md: *core.JsModuleData, ctx: *_ModSccCtx)
 	for i in 0 ..< (elen as u64) do
 		local dep = elist[i]
 		if dep.dfs_index == 0 and (dep.cycle_root as u64) == 0 then
-			_mod_tarjan(dep, ctx)
+			_mod_tarjan(vm, dep, ctx)
 			if dep.dfs_anc < md.dfs_anc then md.dfs_anc = dep.dfs_anc end
 		elseif (dep.cycle_root as u64) == 0 and dep.dfs_index < md.dfs_anc then
 			md.dfs_anc = dep.dfs_index
@@ -4406,6 +4444,7 @@ function _mod_tarjan(md: *core.JsModuleData, ctx: *_ModSccCtx)
 			ctx.sp -= 1
 			local m = ctx.stk[ctx.sp as u64]
 			m.cycle_root = md
+			core.gc_barrier_ptr(vm, m as *core.GcHeader, md as *core.GcHeader)
 			if m == md then break end
 		end
 	end
@@ -4432,6 +4471,7 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 		if wdep.status == core.MOD_ERRORED then
 			md.status = core.MOD_ERRORED
 			md.eval_err = wdep.eval_err
+			core.gc_barrier_val(vm, md as *core.GcHeader, wdep.eval_err)
 			md.has_eval_err = 1
 			bcoll.promise_reject_obj(vm, prom, wdep.eval_err)
 			core.gc_root_restore(vm, mark)
@@ -4446,9 +4486,11 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 				local ok_fd = on_ok.aux_ptr as *core.JsFuncData
 				ok_fd.home_obj = prom
 				ok_fd.native_aux = md as u64
+				core.gc_barrier_ptr(vm, on_ok as *core.GcHeader, prom as *core.GcHeader)
 				local err_fd = on_err.aux_ptr as *core.JsFuncData
 				err_fd.home_obj = prom
 				err_fd.native_aux = md as u64
+				core.gc_barrier_ptr(vm, on_err as *core.GcHeader, prom as *core.GcHeader)
 				bcoll.promise_then_internal(vm, wdep.eval_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
 			end
 			core.gc_root_restore(vm, mark)
@@ -4463,6 +4505,7 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 			local exc = core.vm_clear_exception(vm)
 			md.status = core.MOD_ERRORED
 			md.eval_err = exc
+			core.gc_barrier_val(vm, md as *core.GcHeader, exc)
 			md.has_eval_err = 1
 			bcoll.promise_reject_obj(vm, prom, exc)
 			core.gc_root_restore(vm, mark)
@@ -4474,6 +4517,7 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 			local exc = core.vm_clear_exception(vm)
 			md.status = core.MOD_ERRORED
 			md.eval_err = exc
+			core.gc_barrier_val(vm, md as *core.GcHeader, exc)
 			md.has_eval_err = 1
 			bcoll.promise_reject_obj(vm, prom, exc)
 			core.gc_root_restore(vm, mark)
@@ -4481,11 +4525,13 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 		end
 		gd.realm = vm.cur_realm
 		gobj.aux_ptr = gd as *u8
+		core.gc_barrier_ptr(vm, gobj as *core.GcHeader, gd as *core.GcHeader)
 		local ap = bcoll.promise_new(vm)
 		if (ap as u64) == 0 then
 			local exc = core.vm_clear_exception(vm)
 			md.status = core.MOD_ERRORED
 			md.eval_err = exc
+			core.gc_barrier_val(vm, md as *core.GcHeader, exc)
 			md.has_eval_err = 1
 			bcoll.promise_reject_obj(vm, prom, exc)
 			core.gc_root_restore(vm, mark)
@@ -4504,6 +4550,7 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 		gd.frame.pc = md.init_pc
 		gd.frame.env_depth = 0
 		gd.state = 0
+		core.gc_barrier(vm, gd as *core.GcHeader)
 		_async_step_mode(vm, gobj, core.VAL_UNDEFINED, 0)
 		local on_ok = obj.fn_new_native(vm, NAT_MOD_EVAL_OK, "", 1, false)
 		if (on_ok as u64) ~= 0 then core.gc_root_push_obj(vm, on_ok) end
@@ -4513,9 +4560,11 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 			local ok_fd = on_ok.aux_ptr as *core.JsFuncData
 			ok_fd.home_obj = prom
 			ok_fd.native_aux = md as u64
+			core.gc_barrier_ptr(vm, on_ok as *core.GcHeader, prom as *core.GcHeader)
 			local err_fd = on_err.aux_ptr as *core.JsFuncData
 			err_fd.home_obj = prom
 			err_fd.native_aux = md as u64
+			core.gc_barrier_ptr(vm, on_err as *core.GcHeader, prom as *core.GcHeader)
 			bcoll.promise_then_internal(vm, ap, core.val_from_obj(on_ok), core.val_from_obj(on_err))
 		end
 		core.gc_root_restore(vm, mark)
@@ -4528,6 +4577,7 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 		local exc = core.vm_clear_exception(vm)
 		md.status = core.MOD_ERRORED
 		md.eval_err = exc
+		core.gc_barrier_val(vm, md as *core.GcHeader, exc)
 		md.has_eval_err = 1
 		bcoll.promise_reject_obj(vm, prom, exc)
 		core.gc_root_restore(vm, mark)
@@ -4575,7 +4625,7 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 		sctx.sp = 0
 		sctx.cap = 128
 		sctx.next_idx = 0
-		_mod_tarjan(md, &sctx)
+		_mod_tarjan(vm, md, &sctx)
 	end
 
 	local mark = core.gc_root_mark(vm)
@@ -4587,6 +4637,7 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 	end
 	core.gc_root_push_obj(vm, prom)
 	md.eval_prom = prom
+	core.gc_barrier_ptr(vm, md as *core.GcHeader, prom as *core.GcHeader)
 	md.status = core.MOD_EVALUATING
 
 	// Kick off evaluation of all dependencies in evaluationList (post-order DFS)
@@ -4597,6 +4648,7 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 		if dep.status == core.MOD_ERRORED then
 			md.status = core.MOD_ERRORED
 			md.eval_err = dep.eval_err
+			core.gc_barrier_val(vm, md as *core.GcHeader, dep.eval_err)
 			md.has_eval_err = 1
 			bcoll.promise_reject_obj(vm, prom, dep.eval_err)
 			core.gc_root_restore(vm, mark)
@@ -4610,6 +4662,7 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 			if dep.status == core.MOD_ERRORED then
 				md.status = core.MOD_ERRORED
 				md.eval_err = dep.eval_err
+				core.gc_barrier_val(vm, md as *core.GcHeader, dep.eval_err)
 				md.has_eval_err = 1
 				bcoll.promise_reject_obj(vm, prom, dep.eval_err)
 				core.gc_root_restore(vm, mark)
@@ -4709,8 +4762,10 @@ function _mod_defer_dyn_continue(vm: *core.VmState, md: *core.JsModuleData, prom
 				local ok_fd = on_ok.aux_ptr as *core.JsFuncData
 				ok_fd.home_obj = prom
 				ok_fd.native_aux = md as u64
+				core.gc_barrier_ptr(vm, on_ok as *core.GcHeader, prom as *core.GcHeader)
 				local err_fd = on_err.aux_ptr as *core.JsFuncData
 				err_fd.home_obj = prom
+				core.gc_barrier_ptr(vm, on_err as *core.GcHeader, prom as *core.GcHeader)
 				core.gc_root_push_obj(vm, on_ok)
 				core.gc_root_push_obj(vm, on_err)
 				bcoll.promise_then_internal(vm, wdep.eval_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
@@ -4831,8 +4886,10 @@ function _finish_dynamic_import(vm: *core.VmState, prom: *core.JsObject, canon: 
 		local ok_fd = on_ok.aux_ptr as *core.JsFuncData
 		ok_fd.home_obj = prom
 		ok_fd.native_aux = md as u64
+		core.gc_barrier_ptr(vm, on_ok as *core.GcHeader, prom as *core.GcHeader)
 		local err_fd = on_err.aux_ptr as *core.JsFuncData
 		err_fd.home_obj = prom
+		core.gc_barrier_ptr(vm, on_err as *core.GcHeader, prom as *core.GcHeader)
 		core.gc_root_push_obj(vm, on_ok)
 		core.gc_root_push_obj(vm, on_err)
 		bcoll.promise_then_internal(vm, ep, core.val_from_obj(on_ok), core.val_from_obj(on_err))
@@ -5418,6 +5475,7 @@ function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_
 			local mapped = argc
 			if pr.param_count < mapped then mapped = pr.param_count end
 			aobj.aux_ptr = fenv as *u8
+			core.gc_barrier_ptr(vm, aobj as *core.GcHeader, fenv as *core.GcHeader)
 			aobj.priv_aux = mapped
 		end
 		fr = &vm.frames[(vm.frame_top - 1) as u64]
@@ -5817,7 +5875,10 @@ function _exec_class_priv_op(vm: *core.VmState, op: u8): bool
 			if core.val_is_obj(fn_v) and core.val_is_obj(home_v) then
 				local fn_o = core.val_as_obj(fn_v)
 				if fn_o.gc.aux == core.CLS_FUNCTION then
-					(fn_o.aux_ptr as *core.JsFuncData).home_obj = core.val_as_obj(home_v)
+					local ho = core.val_as_obj(home_v)
+					local fd = fn_o.aux_ptr as *core.JsFuncData
+					fd.home_obj = ho
+					core.gc_barrier_ptr(vm, fn_o as *core.GcHeader, ho as *core.GcHeader)
 				end
 			end
 		end
@@ -5831,9 +5892,13 @@ function _exec_class_priv_op(vm: *core.VmState, op: u8): bool
 			local ctor_o = core.val_as_obj(ctor_v)
 			if ctor_o.gc.aux == core.CLS_FUNCTION then
 				(ctor_o.aux_ptr as *core.JsFuncData).fields_fn = ffn_o
+				core.gc_barrier_ptr(vm, ctor_o as *core.GcHeader, ffn_o as *core.GcHeader)
 			end
 			if ffn_o.gc.aux == core.CLS_FUNCTION and core.val_is_obj(proto_v) then
-				(ffn_o.aux_ptr as *core.JsFuncData).home_obj = core.val_as_obj(proto_v)
+				local po = core.val_as_obj(proto_v)
+				local ffd = ffn_o.aux_ptr as *core.JsFuncData
+				ffd.home_obj = po
+				core.gc_barrier_ptr(vm, ffn_o as *core.GcHeader, po as *core.GcHeader)
 			end
 		end
 		return false
@@ -5869,7 +5934,10 @@ function _exec_class_priv_op(vm: *core.VmState, op: u8): bool
 			local pfn = core.val_as_obj(pv)
 			if pfn.gc.aux == core.CLS_FUNCTION and (pfn.aux_ptr as *core.JsFuncData).home_obj == (0 as *core.JsObject) then
 				if (fr.func as u64) ~= 0 and fr.func.gc.aux == core.CLS_FUNCTION then
-					(pfn.aux_ptr as *core.JsFuncData).home_obj = (fr.func.aux_ptr as *core.JsFuncData).home_obj
+					local ho = (fr.func.aux_ptr as *core.JsFuncData).home_obj
+					local pfd = pfn.aux_ptr as *core.JsFuncData
+					pfd.home_obj = ho
+					core.gc_barrier_ptr(vm, pfn as *core.GcHeader, ho as *core.GcHeader)
 				end
 			end
 		end
@@ -6021,6 +6089,7 @@ function _dense_arr_push(vm: *core.VmState, arr: *core.JsObject, val: u64): bool
 			end
 		end
 		arr.elems[idx as u64] = val
+		core.gc_barrier_val(vm, arr as *core.GcHeader, val)
 		arr.elem_len = idx + 1
 		arr.array_length = idx + 1
 		return true
@@ -6089,6 +6158,7 @@ function _exec_obj_spread_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core
 							end
 							arr.elem_len = out_i as u32
 							arr.array_length = out_i as u32
+							core.gc_barrier(vm, arr as *core.GcHeader)
 							fast_spread = true
 						end
 					end
@@ -6119,6 +6189,7 @@ function _exec_obj_spread_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core
 							end
 							arr.elem_len = out_i as u32
 							arr.array_length = out_i as u32
+							core.gc_barrier(vm, arr as *core.GcHeader)
 							fast_spread = true
 						end
 					end
@@ -6215,7 +6286,9 @@ function _exec_obj_spread_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core
 						local has_pname = (fd.proto.name as u64) ~= 0 and fd.proto.name.len > 0
 						local has_aname = core.val_is_str(o.aux_val) and core.val_as_str(o.aux_val).len > 0
 						if not has_pname and not has_aname then
-							o.aux_val = pr.consts[nc as u64]
+							local nv = pr.consts[nc as u64]
+							o.aux_val = nv
+							core.gc_barrier_val(vm, o as *core.GcHeader, nv)
 						end
 					end
 				else
@@ -6332,6 +6405,7 @@ function _karr_push_elem(vm: *core.VmState, karr: *core.JsObject, val: u64): boo
 		karr.elem_cap = ncap
 	end
 	karr.elems[karr.elem_len as u64] = val
+	core.gc_barrier_val(vm, karr as *core.GcHeader, val)
 	karr.elem_len += 1
 	karr.array_length = karr.elem_len
 	return true
@@ -6751,7 +6825,7 @@ function _ic_insert_own(ic: *core.PropIC, shape: u32, slot: u16)
 	ic.slots[w] = slot
 end
 
-function _ic_insert_proto(ic: *core.PropIC, shape: u32, epoch: u32, pval: u64)
+function _ic_insert_proto(vm: *core.VmState, pr: *core.JsProto, ic: *core.PropIC, shape: u32, epoch: u32, pval: u64)
 	if ic.proto_epoch ~= epoch or ic.proto_val ~= pval then
 		for w in 0 ..< 4 do
 			if ic.slots[w] == 0xFFFF then
@@ -6760,6 +6834,7 @@ function _ic_insert_proto(ic: *core.PropIC, shape: u32, epoch: u32, pval: u64)
 		end
 		ic.proto_epoch = epoch
 		ic.proto_val = pval
+		core.gc_barrier_val(vm, pr as *core.GcHeader, pval)
 	end
 	_ic_insert_own(ic, shape, 0xFFFF)
 end
@@ -6783,10 +6858,12 @@ function _exec_dense_arr_set_fast(vm: *core.VmState, o: *core.JsObject, iv: i32,
 	if uiv < o.elem_len then
 		if o.elems[uiv as u64] ~= core.VAL_HOLE then
 			o.elems[uiv as u64] = val
+			core.gc_barrier_val(vm, o as *core.GcHeader, val)
 			return true
 		end
 		if core.obj_prop_live(o) == 0 and o.proto == vm.arr_proto and vm.timer_st.proto_has_index_prop == 0 then
 			o.elems[uiv as u64] = val
+			core.gc_barrier_val(vm, o as *core.GcHeader, val)
 			return true
 		end
 		return false
@@ -6810,6 +6887,7 @@ function _exec_dense_arr_set_fast(vm: *core.VmState, o: *core.JsObject, iv: i32,
 			end
 		end
 		o.elems[uiv as u64] = val
+		core.gc_barrier_val(vm, o as *core.GcHeader, val)
 		o.elem_len = uiv + 1
 		if uiv + 1 > o.array_length then o.array_length = uiv + 1 end
 		return true
@@ -6832,6 +6910,7 @@ function _exec_set_prop_ic(vm: *core.VmState, pr: *core.JsProto, ic_st: u32, bas
 						if ic.proto_epoch == vm.proto_epoch and (o.gc.flags & (core.OBJ_FLAG_INLINE_SLOTS | core.OBJ_FLAG_EXTENSIBLE)) == (core.OBJ_FLAG_INLINE_SLOTS | core.OBJ_FLAG_EXTENSIBLE) then
 							local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
 							in_vals[(slot & 7) as u64] = val
+							core.gc_barrier_val(vm, o as *core.GcHeader, val)
 							o.shape_id = ic.proto_val as u32
 							vm.stack[(vm.stack_top - 2) as u64] = val
 							vm.stack_top -= 1
@@ -6840,11 +6919,13 @@ function _exec_set_prop_ic(vm: *core.VmState, pr: *core.JsProto, ic_st: u32, bas
 					elseif (slot & core.PIC_SLOT_INLINE) ~= 0 then
 						local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
 						in_vals[(slot & 7) as u64] = val
+						core.gc_barrier_val(vm, o as *core.GcHeader, val)
 						vm.stack[(vm.stack_top - 2) as u64] = val
 						vm.stack_top -= 1
 						return false
 					else
 						o.props[slot as u64].val = val
+						core.gc_barrier_val(vm, o as *core.GcHeader, val)
 						vm.stack[(vm.stack_top - 2) as u64] = val
 						vm.stack_top -= 1
 						return false
@@ -6930,6 +7011,7 @@ export function vm_make_closure_fast(vm: *core.VmState, cproto: *core.JsProto): 
 			cfd.home_obj = (fr.func.aux_ptr as *core.JsFuncData).home_obj
 		end
 	end
+	core.gc_barrier(vm, clo as *core.GcHeader)
 	return core.val_from_obj(clo)
 end
 
@@ -8024,7 +8106,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 										p = p.proto
 									end
 									if can_cache then
-										_ic_insert_proto(&pr.ic_slots[ic_idx as u64], o.shape_id, vm.proto_epoch, found_val)
+										_ic_insert_proto(vm, pr, &pr.ic_slots[ic_idx as u64], o.shape_id, vm.proto_epoch, found_val)
 									end
 								end
 							end
@@ -8133,6 +8215,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					ic_ptr = &pr.ic_slots[ic_idx as u64]
 				end
 				local r = _env_get_ic(vm, fr.env, name, false, is_st, ic_ptr)
+				if (ic_ptr as u64) ~= 0 then core.gc_barrier_val(vm, pr as *core.GcHeader, ic_ptr.proto_val) end
 				if r == core.VAL_EXCEPTION then
 					exc_hit = true
 				else
@@ -8143,6 +8226,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 							pr.ic_slots[ic_idx as u64].slots[0] = gslot as u16
 							if core.val_is_obj(r) then
 								pr.ic_slots[ic_idx as u64].proto_val = r
+								core.gc_barrier_val(vm, pr as *core.GcHeader, r)
 							end
 						end
 					end
@@ -8256,6 +8340,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				core.gc_root_restore(vm, wmark)
 				if (ne as u64) == 0 then exc_hit = true else
 					ne.with_obj = wo
+					core.gc_barrier_ptr(vm, ne as *core.GcHeader, wo as *core.GcHeader)
 					local cfr = &vm.frames[(vm.frame_top - 1) as u64]
 					cfr.env = ne
 					cfr.env_depth += 1
@@ -8348,6 +8433,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				for i in 0 ..< (cnt as u64) do
 					rarr.elems[i] = vm.stack[base + i]
 				end
+				core.gc_barrier(vm, rarr as *core.GcHeader)
 				_push(vm, core.val_from_obj(rarr))
 			end
 
@@ -8462,6 +8548,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					end
 				end
 				if not exc_hit then
+					core.gc_barrier(vm, clo as *core.GcHeader)
 					_push(vm, core.val_from_obj(clo))
 				end
 			end
@@ -8505,6 +8592,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				if not exc_hit then
 					if ctor_o.gc.aux == core.CLS_FUNCTION then
 						(ctor_o.aux_ptr as *core.JsFuncData).home_obj = proto_o
+						core.gc_barrier_ptr(vm, ctor_o as *core.GcHeader, proto_o as *core.GcHeader)
 					end
 					local _dp1, _dp2 = obj.obj_define_own_prop(vm, ctor_o, core.val_from_str(core.str_intern_cstr(vm, "prototype")), proto_v, core.VAL_UNDEFINED, ((obj.DESC_FULL_DATA as u64) << 32) | 0)
 					_push(vm, ctor_v)
@@ -8922,6 +9010,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 						else
 							rec.elems[0] = it
 							rec.elems[1] = nfn
+							core.gc_barrier(vm, rec as *core.GcHeader)
 							rec.elem_len = 2
 							rec.array_length = 2
 							_push(vm, core.val_from_obj(rec))
@@ -9234,6 +9323,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			obj.obj_define_data(vm, cooked_o, rk, raw_v, 0)
 			obj.obj_seal_or_freeze(vm, cooked_o, true)
 			pr.consts[cci as u64] = cooked_v
+			core.gc_barrier_val(vm, pr as *core.GcHeader, cooked_v)
 			_push(vm, cooked_v)
 			core.gc_root_restore(vm, tmark)
 		end
@@ -9298,6 +9388,7 @@ export function vm_jit_get_var_slow(vm: *core.VmState, pr: *core.JsProto, ic_idx
 		ic_ptr = &pr.ic_slots[ic_idx as u64]
 	end
 	local r = _env_get_ic(vm, fr.env, name, false, is_st, ic_ptr)
+	if (ic_ptr as u64) ~= 0 then core.gc_barrier_val(vm, pr as *core.GcHeader, ic_ptr.proto_val) end
 	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
 		return core.VAL_EXCEPTION, RUN_EXC + 1
 	end
@@ -9843,6 +9934,7 @@ function _vm_init_current_realm(vm: *core.VmState, install_web: bool)
 		gfp.gc.flags = gfp.gc.flags | core.OBJ_FLAG_IS_PROTO
 		gfp.shape_id = 0
 		vm.gen_proto.aux_val = core.val_from_obj(gfp)
+		core.gc_barrier_ptr(vm, vm.gen_proto as *core.GcHeader, gfp as *core.GcHeader)
 		obj.obj_define_cstr(vm, gfp, "prototype", core.val_from_obj(vm.gen_proto), core.ATTR_C)
 		obj.obj_define_data(vm, gfp, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "GeneratorFunction")), core.ATTR_C)
 		obj.obj_define_cstr(vm, vm.gen_proto, "constructor", core.val_from_obj(gfp), core.ATTR_C)
@@ -9854,6 +9946,7 @@ function _vm_init_current_realm(vm: *core.VmState, install_web: bool)
 		agfp.gc.flags = agfp.gc.flags | core.OBJ_FLAG_IS_PROTO
 		agfp.shape_id = 0
 		vm.async_gen_proto.aux_val = core.val_from_obj(agfp)
+		core.gc_barrier_ptr(vm, vm.async_gen_proto as *core.GcHeader, agfp as *core.GcHeader)
 		obj.obj_define_cstr(vm, agfp, "prototype", core.val_from_obj(vm.async_gen_proto), core.ATTR_C)
 		obj.obj_define_data(vm, agfp, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "AsyncGeneratorFunction")), core.ATTR_C)
 		obj.obj_define_cstr(vm, vm.async_gen_proto, "constructor", core.val_from_obj(agfp), core.ATTR_C)
@@ -10433,6 +10526,7 @@ function _vm_eval_module(vm: *core.VmState, src_ptr: *const u8, src_len: u64): (
 		return core.VAL_EXCEPTION, core.STATUS_SYNTAX_ERR
 	end
 	md.proto = proto
+	core.gc_barrier(vm, md as *core.GcHeader)
 
 	// Register entry module in vm.modules so self-imports resolve to this exact module record!
 	local rec = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_REC, 0)

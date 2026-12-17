@@ -398,10 +398,11 @@ function _slot_get(inst: *core.JsObject, idx: u32): u64
 	return v
 end
 
-function _slot_set(inst: *core.JsObject, idx: u32, v: u64)
+function _slot_set(vm: *core.VmState, inst: *core.JsObject, idx: u32, v: u64)
 	local slots = inst.aux_ptr as *core.JsObject
 	if (slots as u64) ~= 0 then
 		slots.elems[idx as u64] = v
+		core.gc_barrier_val(vm, slots as *core.GcHeader, v)
 	end
 end
 
@@ -1788,8 +1789,8 @@ function _locale_populate_from_tag(vm: *core.VmState, inst: *core.JsObject, tag_
 	core.gc_root_push_obj(vm, inst)
 	core.gc_root_push_str(vm, tag_s)
 
-	_slot_set(inst, LOC_SLOT_TAG, core.val_from_str(tag_s))
-	_slot_set(inst, LOC_SLOT_KN, core.VAL_FALSE)
+	_slot_set(vm, inst, LOC_SLOT_TAG, core.val_from_str(tag_s))
+	_slot_set(vm, inst, LOC_SLOT_KN, core.VAL_FALSE)
 
 	local buf: [512]u8
 	local blen, _ = _str_to_ascii_buf(tag_s, &buf[0], 512)
@@ -1797,14 +1798,14 @@ function _locale_populate_from_tag(vm: *core.VmState, inst: *core.JsObject, tag_
 	// Extract baseName (everything before first singleton)
 	local base_buf: [256]u8
 	local base_len = _strip_extensions(&buf[0], blen, &base_buf[0], 256)
-	_slot_set(inst, LOC_SLOT_BASE, core.val_from_str(core.str_new_utf8(vm, &base_buf[0], base_len as u64)))
+	_slot_set(vm, inst, LOC_SLOT_BASE, core.val_from_str(core.str_new_utf8(vm, &base_buf[0], base_len as u64)))
 
 	// Parse language, script, region, variants from base_buf
 	local pos: u32 = 0
 	// Language (first subtag)
 	local st = pos
 	while pos < base_len and base_buf[pos as u64] ~= 45 do pos += 1 end
-	_slot_set(inst, LOC_SLOT_LANG, core.val_from_str(core.str_new_utf8(vm, &base_buf[0], (pos - st) as u64)))
+	_slot_set(vm, inst, LOC_SLOT_LANG, core.val_from_str(core.str_new_utf8(vm, &base_buf[0], (pos - st) as u64)))
 	if pos < base_len then pos += 1 end
 
 	// Optional script
@@ -1814,7 +1815,7 @@ function _locale_populate_from_tag(vm: *core.VmState, inst: *core.JsObject, tag_
 		while e < base_len and base_buf[e as u64] ~= 45 do e += 1 end
 		local sp = ((&base_buf[0] as u64) + (st as u64)) as *const u8
 		if _is_unicode_script_subtag(sp, e - st) then
-			_slot_set(inst, LOC_SLOT_SCRIPT, core.val_from_str(core.str_new_utf8(vm, sp, (e - st) as u64)))
+			_slot_set(vm, inst, LOC_SLOT_SCRIPT, core.val_from_str(core.str_new_utf8(vm, sp, (e - st) as u64)))
 			pos = e
 			if pos < base_len then pos += 1 end
 		end
@@ -1827,7 +1828,7 @@ function _locale_populate_from_tag(vm: *core.VmState, inst: *core.JsObject, tag_
 		while e < base_len and base_buf[e as u64] ~= 45 do e += 1 end
 		local rp = ((&base_buf[0] as u64) + (st as u64)) as *const u8
 		if _is_unicode_region_subtag(rp, e - st) then
-			_slot_set(inst, LOC_SLOT_REGION, core.val_from_str(core.str_new_utf8(vm, rp, (e - st) as u64)))
+			_slot_set(vm, inst, LOC_SLOT_REGION, core.val_from_str(core.str_new_utf8(vm, rp, (e - st) as u64)))
 			pos = e
 			if pos < base_len then pos += 1 end
 		end
@@ -1836,38 +1837,38 @@ function _locale_populate_from_tag(vm: *core.VmState, inst: *core.JsObject, tag_
 	// Remaining subtags in base_buf are variants!
 	if pos < base_len then
 		local vp = ((&base_buf[0] as u64) + (pos as u64)) as *const u8
-		_slot_set(inst, LOC_SLOT_VARIANTS, core.val_from_str(core.str_new_utf8(vm, vp, (base_len - pos) as u64)))
+		_slot_set(vm, inst, LOC_SLOT_VARIANTS, core.val_from_str(core.str_new_utf8(vm, vp, (base_len - pos) as u64)))
 	end
 
 	// Extract -u- keywords
 	local vbuf: [64]u8
 	local vl, found = _extract_uext(&buf[0], blen, 99, 97, &vbuf[0], 64)  // ca
-	if found and vl > 0 then _slot_set(inst, LOC_SLOT_CAL, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64))) end
+	if found and vl > 0 then _slot_set(vm, inst, LOC_SLOT_CAL, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64))) end
 
 	local _t2a, _t2b = _extract_uext(&buf[0], blen, 99, 111, &vbuf[0], 64)  // co
 	vl = _t2a
 	found = _t2b
 	if found then
 		if vl == 0 then
-			_slot_set(inst, LOC_SLOT_COLL, core.val_from_str(core.str_intern_cstr(vm, "")))
+			_slot_set(vm, inst, LOC_SLOT_COLL, core.val_from_str(core.str_intern_cstr(vm, "")))
 		else
-			_slot_set(inst, LOC_SLOT_COLL, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64)))
+			_slot_set(vm, inst, LOC_SLOT_COLL, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64)))
 		end
 	end
 
 	local _t3a, _t3b = _extract_uext(&buf[0], blen, 104, 99, &vbuf[0], 64)  // hc
 	vl = _t3a
 	found = _t3b
-	if found and vl > 0 then _slot_set(inst, LOC_SLOT_HC, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64))) end
+	if found and vl > 0 then _slot_set(vm, inst, LOC_SLOT_HC, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64))) end
 
 	local _t4a, _t4b = _extract_uext(&buf[0], blen, 107, 102, &vbuf[0], 64) // kf
 	vl = _t4a
 	found = _t4b
 	if found then
 		if vl == 0 then
-			_slot_set(inst, LOC_SLOT_KF, core.val_from_str(core.str_intern_cstr(vm, "")))
+			_slot_set(vm, inst, LOC_SLOT_KF, core.val_from_str(core.str_intern_cstr(vm, "")))
 		else
-			_slot_set(inst, LOC_SLOT_KF, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64)))
+			_slot_set(vm, inst, LOC_SLOT_KF, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64)))
 		end
 	end
 
@@ -1876,9 +1877,9 @@ function _locale_populate_from_tag(vm: *core.VmState, inst: *core.JsObject, tag_
 	found = _t5b
 	if found then
 		if vl == 0 or _eq_cstr(&vbuf[0], vl, "true") then
-			_slot_set(inst, LOC_SLOT_KN, core.VAL_TRUE)
+			_slot_set(vm, inst, LOC_SLOT_KN, core.VAL_TRUE)
 		else
-			_slot_set(inst, LOC_SLOT_KN, core.VAL_FALSE)
+			_slot_set(vm, inst, LOC_SLOT_KN, core.VAL_FALSE)
 		end
 	end
 
@@ -1887,9 +1888,9 @@ function _locale_populate_from_tag(vm: *core.VmState, inst: *core.JsObject, tag_
 	found = _t6b
 	if found then
 		if vl == 0 then
-			_slot_set(inst, LOC_SLOT_NU, core.val_from_str(core.str_intern_cstr(vm, "")))
+			_slot_set(vm, inst, LOC_SLOT_NU, core.val_from_str(core.str_intern_cstr(vm, "")))
 		else
-			_slot_set(inst, LOC_SLOT_NU, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64)))
+			_slot_set(vm, inst, LOC_SLOT_NU, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64)))
 		end
 	end
 
@@ -1898,21 +1899,21 @@ function _locale_populate_from_tag(vm: *core.VmState, inst: *core.JsObject, tag_
 	found = _t7b
 	if found then
 		if vl == 0 then
-			_slot_set(inst, LOC_SLOT_FW, core.val_from_str(core.str_intern_cstr(vm, "")))
+			_slot_set(vm, inst, LOC_SLOT_FW, core.val_from_str(core.str_intern_cstr(vm, "")))
 		else
-			_slot_set(inst, LOC_SLOT_FW, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64)))
+			_slot_set(vm, inst, LOC_SLOT_FW, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64)))
 		end
 	end
 
 	local _t8a, _t8b = _extract_uext(&buf[0], blen, 114, 103, &vbuf[0], 64) // rg
 	vl = _t8a
 	found = _t8b
-	if found and vl > 0 then _slot_set(inst, LOC_SLOT_RG, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64))) end
+	if found and vl > 0 then _slot_set(vm, inst, LOC_SLOT_RG, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64))) end
 
 	local _t9a, _t9b = _extract_uext(&buf[0], blen, 115, 100, &vbuf[0], 64) // sd
 	vl = _t9a
 	found = _t9b
-	if found and vl > 0 then _slot_set(inst, LOC_SLOT_SD, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64))) end
+	if found and vl > 0 then _slot_set(vm, inst, LOC_SLOT_SD, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64))) end
 
 	core.gc_root_restore(vm, mark)
 end
@@ -2353,6 +2354,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	inst.gc.aux = core.CLS_INTL_LOCALE
 	local slots = _slots_new(vm, LOC_SLOT_COUNT)
 	inst.aux_ptr = slots as *u8
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, slots as *core.GcHeader)
 	_locale_populate_from_tag(vm, inst, final_tag)
 
 	core.gc_root_restore(vm, mark)
@@ -2523,6 +2525,7 @@ function _locale_make_new(vm: *core.VmState, tag_s: *core.JsString): u64
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_LOCALE
 	inst.aux_ptr = _slots_new(vm, LOC_SLOT_COUNT) as *u8
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
 	_locale_populate_from_tag(vm, inst, tag_s)
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(inst)
@@ -3467,13 +3470,14 @@ function _collator_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_COLLATOR
 	inst.aux_ptr = _slots_new(vm, COLL_SLOT_COUNT) as *u8
-	_slot_set(inst, COLL_SLOT_LOCALE, core.val_from_str(resolved_loc))
-	_slot_set(inst, COLL_SLOT_USAGE, core.val_from_str(usage_s))
-	_slot_set(inst, COLL_SLOT_SENS, core.val_from_str(sens_s))
-	if ign_p then _slot_set(inst, COLL_SLOT_IGN_PUNCT, core.VAL_TRUE) else _slot_set(inst, COLL_SLOT_IGN_PUNCT, core.VAL_FALSE) end
-	_slot_set(inst, COLL_SLOT_COLLATION, core.val_from_str(res_co_s))
-	if res_kn then _slot_set(inst, COLL_SLOT_NUMERIC, core.VAL_TRUE) else _slot_set(inst, COLL_SLOT_NUMERIC, core.VAL_FALSE) end
-	_slot_set(inst, COLL_SLOT_CASE_FIRST, core.val_from_str(res_kf_s))
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
+	_slot_set(vm, inst, COLL_SLOT_LOCALE, core.val_from_str(resolved_loc))
+	_slot_set(vm, inst, COLL_SLOT_USAGE, core.val_from_str(usage_s))
+	_slot_set(vm, inst, COLL_SLOT_SENS, core.val_from_str(sens_s))
+	if ign_p then _slot_set(vm, inst, COLL_SLOT_IGN_PUNCT, core.VAL_TRUE) else _slot_set(vm, inst, COLL_SLOT_IGN_PUNCT, core.VAL_FALSE) end
+	_slot_set(vm, inst, COLL_SLOT_COLLATION, core.val_from_str(res_co_s))
+	if res_kn then _slot_set(vm, inst, COLL_SLOT_NUMERIC, core.VAL_TRUE) else _slot_set(vm, inst, COLL_SLOT_NUMERIC, core.VAL_FALSE) end
+	_slot_set(vm, inst, COLL_SLOT_CASE_FIRST, core.val_from_str(res_kf_s))
 
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(inst)
@@ -3491,7 +3495,8 @@ function _collator_get_compare(vm: *core.VmState, this_val: u64): u64
 	local bfn = obj.fn_new_native(vm, NAT_COLLATOR_BOUND_COMPARE, "", 2, false)
 	if (bfn as u64) ~= 0 then
 		bfn.aux_val = core.val_from_obj(coll)
-		_slot_set(coll, COLL_SLOT_BOUND_CMP, core.val_from_obj(bfn))
+		core.gc_barrier_ptr(vm, bfn as *core.GcHeader, coll as *core.GcHeader)
+		_slot_set(vm, coll, COLL_SLOT_BOUND_CMP, core.val_from_obj(bfn))
 	end
 	core.gc_root_restore(vm, mark)
 	if (bfn as u64) == 0 then return core.VAL_UNDEFINED end
@@ -3778,20 +3783,21 @@ function _plural_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_PLURAL
 	inst.aux_ptr = _slots_new(vm, PL_SLOT_COUNT) as *u8
-	_slot_set(inst, PL_SLOT_LOCALE, core.val_from_str(base_loc))
-	_slot_set(inst, PL_SLOT_TYPE, core.val_from_str(type_s))
-	_slot_set(inst, PL_SLOT_NOTATION, core.val_from_str(notation_s))
-	_slot_set(inst, PL_SLOT_MIN_INT, core.val_from_i32(min_int))
-	_slot_set(inst, PL_SLOT_MIN_FRAC, core.val_from_i32(min_frac))
-	_slot_set(inst, PL_SLOT_MAX_FRAC, core.val_from_i32(max_frac))
-	_slot_set(inst, PL_SLOT_MIN_SIG, core.val_from_i32(min_sig))
-	_slot_set(inst, PL_SLOT_MAX_SIG, core.val_from_i32(max_sig))
-	_slot_set(inst, PL_SLOT_RND_INC, core.val_from_i32(rnd_inc))
-	_slot_set(inst, PL_SLOT_RND_MODE, core.val_from_str(rnd_mode))
-	_slot_set(inst, PL_SLOT_RND_PRIO, core.val_from_str(rnd_prio))
-	_slot_set(inst, PL_SLOT_TZD, core.val_from_str(tzd_s))
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
+	_slot_set(vm, inst, PL_SLOT_LOCALE, core.val_from_str(base_loc))
+	_slot_set(vm, inst, PL_SLOT_TYPE, core.val_from_str(type_s))
+	_slot_set(vm, inst, PL_SLOT_NOTATION, core.val_from_str(notation_s))
+	_slot_set(vm, inst, PL_SLOT_MIN_INT, core.val_from_i32(min_int))
+	_slot_set(vm, inst, PL_SLOT_MIN_FRAC, core.val_from_i32(min_frac))
+	_slot_set(vm, inst, PL_SLOT_MAX_FRAC, core.val_from_i32(max_frac))
+	_slot_set(vm, inst, PL_SLOT_MIN_SIG, core.val_from_i32(min_sig))
+	_slot_set(vm, inst, PL_SLOT_MAX_SIG, core.val_from_i32(max_sig))
+	_slot_set(vm, inst, PL_SLOT_RND_INC, core.val_from_i32(rnd_inc))
+	_slot_set(vm, inst, PL_SLOT_RND_MODE, core.val_from_str(rnd_mode))
+	_slot_set(vm, inst, PL_SLOT_RND_PRIO, core.val_from_str(rnd_prio))
+	_slot_set(vm, inst, PL_SLOT_TZD, core.val_from_str(tzd_s))
 	if _str_eq_cstr(notation_s, "compact") then
-		_slot_set(inst, PL_SLOT_COMPACT_DISP, core.val_from_str(compact_disp_s))
+		_slot_set(vm, inst, PL_SLOT_COMPACT_DISP, core.val_from_str(compact_disp_s))
 	end
 
 	core.gc_root_restore(vm, mark)
@@ -4359,8 +4365,9 @@ function _segmenter_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_SEGMENTER
 	inst.aux_ptr = _slots_new(vm, SEG_SLOT_COUNT) as *u8
-	_slot_set(inst, SEG_SLOT_LOCALE, core.val_from_str(base_loc))
-	_slot_set(inst, SEG_SLOT_GRAN, core.val_from_i32(gran_i))
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
+	_slot_set(vm, inst, SEG_SLOT_LOCALE, core.val_from_str(base_loc))
+	_slot_set(vm, inst, SEG_SLOT_GRAN, core.val_from_i32(gran_i))
 
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(inst)
@@ -4382,8 +4389,9 @@ function _segmenter_segment(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 	core.gc_root_push_obj(vm, segs)
 	segs.gc.aux = core.CLS_INTL_SEGMENTS
 	segs.aux_ptr = _slots_new(vm, SEGS_SLOT_COUNT) as *u8
-	_slot_set(segs, SEGS_SLOT_GRAN, _slot_get(seg, SEG_SLOT_GRAN))
-	_slot_set(segs, SEGS_SLOT_STR, core.val_from_str(s))
+	core.gc_barrier_ptr(vm, segs as *core.GcHeader, segs.aux_ptr as *core.GcHeader)
+	_slot_set(vm, segs, SEGS_SLOT_GRAN, _slot_get(seg, SEG_SLOT_GRAN))
+	_slot_set(vm, segs, SEGS_SLOT_STR, core.val_from_str(s))
 
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(segs)
@@ -4443,9 +4451,10 @@ function _segments_iterator(vm: *core.VmState, this_val: u64): u64
 	core.gc_root_push_obj(vm, it)
 	it.gc.aux = core.CLS_INTL_SEG_ITER
 	it.aux_ptr = _slots_new(vm, SEGI_SLOT_COUNT) as *u8
-	_slot_set(it, SEGI_SLOT_GRAN, _slot_get(segs, SEGS_SLOT_GRAN))
-	_slot_set(it, SEGI_SLOT_STR, _slot_get(segs, SEGS_SLOT_STR))
-	_slot_set(it, SEGI_SLOT_POS, core.val_from_i32(0))
+	core.gc_barrier_ptr(vm, it as *core.GcHeader, it.aux_ptr as *core.GcHeader)
+	_slot_set(vm, it, SEGI_SLOT_GRAN, _slot_get(segs, SEGS_SLOT_GRAN))
+	_slot_set(vm, it, SEGI_SLOT_STR, _slot_get(segs, SEGS_SLOT_STR))
+	_slot_set(vm, it, SEGI_SLOT_POS, core.val_from_i32(0))
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(it)
 end
@@ -4483,7 +4492,7 @@ function _seg_iter_next(vm: *core.VmState, this_val: u64): u64
 	else
 		next_p = _seg_next_sentence(s, pos)
 	end
-	_slot_set(it, SEGI_SLOT_POS, core.val_from_i32(next_p as i32))
+	_slot_set(vm, it, SEGI_SLOT_POS, core.val_from_i32(next_p as i32))
 
 	local data_v = _seg_make_data_obj(vm, gran, s, pos, next_p, wl)
 	core.gc_root_push(vm, data_v)
@@ -4572,12 +4581,13 @@ function _dispnames_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_DISPNAMES
 	inst.aux_ptr = _slots_new(vm, DN_SLOT_COUNT) as *u8
-	_slot_set(inst, DN_SLOT_LOCALE, core.val_from_str(base_loc))
-	_slot_set(inst, DN_SLOT_STYLE, core.val_from_str(style_s))
-	_slot_set(inst, DN_SLOT_TYPE, core.val_from_str(type_s))
-	_slot_set(inst, DN_SLOT_FALLBACK, core.val_from_str(fb_s))
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
+	_slot_set(vm, inst, DN_SLOT_LOCALE, core.val_from_str(base_loc))
+	_slot_set(vm, inst, DN_SLOT_STYLE, core.val_from_str(style_s))
+	_slot_set(vm, inst, DN_SLOT_TYPE, core.val_from_str(type_s))
+	_slot_set(vm, inst, DN_SLOT_FALLBACK, core.val_from_str(fb_s))
 	if _str_eq_cstr(type_s, "language") then
-		_slot_set(inst, DN_SLOT_LANG_DISP, core.val_from_str(ld_s))
+		_slot_set(vm, inst, DN_SLOT_LANG_DISP, core.val_from_str(ld_s))
 	end
 
 	core.gc_root_restore(vm, mark)
@@ -4878,11 +4888,12 @@ function _numfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, i
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_NUMFMT
 	inst.aux_ptr = _slots_new(vm, NF_SLOT_COUNT) as *u8
-	_slot_set(inst, NF_SLOT_LOCALE, core.val_from_str(base_loc))
-	_slot_set(inst, NF_SLOT_NUMSYS, core.val_from_str(res_nu))
-	_slot_set(inst, NF_SLOT_STYLE, core.val_from_str(style_s))
-	if (curr_s as u64) ~= 0 then _slot_set(inst, NF_SLOT_CURRENCY, core.val_from_str(curr_s)) end
-	if (unit_s as u64) ~= 0 then _slot_set(inst, NF_SLOT_UNIT, core.val_from_str(unit_s)) end
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
+	_slot_set(vm, inst, NF_SLOT_LOCALE, core.val_from_str(base_loc))
+	_slot_set(vm, inst, NF_SLOT_NUMSYS, core.val_from_str(res_nu))
+	_slot_set(vm, inst, NF_SLOT_STYLE, core.val_from_str(style_s))
+	if (curr_s as u64) ~= 0 then _slot_set(vm, inst, NF_SLOT_CURRENCY, core.val_from_str(curr_s)) end
+	if (unit_s as u64) ~= 0 then _slot_set(vm, inst, NF_SLOT_UNIT, core.val_from_str(unit_s)) end
 
 	local out_v = _maybe_attach_fallback(vm, inst, this_val, is_ctor, vm.cur_realm.intl_numfmt_proto)
 	core.gc_root_restore(vm, mark)
@@ -5014,10 +5025,11 @@ function _dtfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_DTFMT
 	inst.aux_ptr = _slots_new(vm, DTF_SLOT_COUNT) as *u8
-	_slot_set(inst, DTF_SLOT_LOCALE, core.val_from_str(base_loc))
-	_slot_set(inst, DTF_SLOT_CALENDAR, core.val_from_str(res_cal))
-	_slot_set(inst, DTF_SLOT_NUMSYS, core.val_from_str(res_nu))
-	_slot_set(inst, DTF_SLOT_TZ, core.val_from_str(res_tz))
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
+	_slot_set(vm, inst, DTF_SLOT_LOCALE, core.val_from_str(base_loc))
+	_slot_set(vm, inst, DTF_SLOT_CALENDAR, core.val_from_str(res_cal))
+	_slot_set(vm, inst, DTF_SLOT_NUMSYS, core.val_from_str(res_nu))
+	_slot_set(vm, inst, DTF_SLOT_TZ, core.val_from_str(res_tz))
 
 	local out_v = _maybe_attach_fallback(vm, inst, this_val, is_ctor, vm.cur_realm.intl_dtfmt_proto)
 	core.gc_root_restore(vm, mark)
@@ -5446,7 +5458,8 @@ export function dispatch_builtin_intl(vm: *core.VmState, nid: u32, this_val: u64
 		local bfn = obj.fn_new_native(vm, NAT_NUMFMT_BOUND_FORMAT, "", 1, false)
 		if (bfn as u64) ~= 0 then
 			bfn.aux_val = core.val_from_obj(nf)
-			_slot_set(nf, NF_SLOT_BOUND_FMT, core.val_from_obj(bfn))
+			core.gc_barrier_ptr(vm, bfn as *core.GcHeader, nf as *core.GcHeader)
+			_slot_set(vm, nf, NF_SLOT_BOUND_FMT, core.val_from_obj(bfn))
 			return core.val_from_obj(bfn)
 		end
 		return core.VAL_UNDEFINED
@@ -5479,7 +5492,8 @@ export function dispatch_builtin_intl(vm: *core.VmState, nid: u32, this_val: u64
 		local bfn = obj.fn_new_native(vm, NAT_DTFMT_BOUND_FORMAT, "", 1, false)
 		if (bfn as u64) ~= 0 then
 			bfn.aux_val = core.val_from_obj(dtf)
-			_slot_set(dtf, DTF_SLOT_BOUND_FMT, core.val_from_obj(bfn))
+			core.gc_barrier_ptr(vm, bfn as *core.GcHeader, dtf as *core.GcHeader)
+			_slot_set(vm, dtf, DTF_SLOT_BOUND_FMT, core.val_from_obj(bfn))
 			return core.val_from_obj(bfn)
 		end
 		return core.VAL_UNDEFINED
@@ -5505,12 +5519,14 @@ export function init_builtin_intl(vm: *core.VmState)
 	// Per-realm %IntlFallbackSymbol%
 	local fb_desc = core.str_intern_cstr(vm, "IntlLegacyConstructedSymbol")
 	rl.intl_fallback_sym = core.sym_new(vm, fb_desc, false)
+	core.gc_barrier(vm, rl as *core.GcHeader)
 
 	// Intl namespace object
 	local intl = obj.obj_new(vm, vm.obj_proto)
 	if (intl as u64) == 0 then core.gc_root_restore(vm, mark) return end
 	core.gc_root_push_obj(vm, intl)
 	rl.intl_obj = intl
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	_set_to_string_tag(vm, intl, "Intl")
 	_add_method(vm, intl, "getCanonicalLocales", NAT_INTL_GET_CANON_LOCALES, 1)
 	_add_method(vm, intl, "supportedValuesOf", NAT_INTL_SUPPORTED_VALUES_OF, 1)
@@ -5520,6 +5536,7 @@ export function init_builtin_intl(vm: *core.VmState)
 	local loc_p = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, loc_p)
 	rl.intl_locale_proto = loc_p
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	_set_to_string_tag(vm, loc_p, "Intl.Locale")
 	_add_method(vm, loc_p, "toString", NAT_LOCALE_TO_STRING, 0)
 	_add_method(vm, loc_p, "maximize", NAT_LOCALE_MAXIMIZE, 0)
@@ -5554,6 +5571,7 @@ export function init_builtin_intl(vm: *core.VmState)
 	local col_p = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, col_p)
 	rl.intl_collator_proto = col_p
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	_set_to_string_tag(vm, col_p, "Intl.Collator")
 	_add_intl_getter(vm, col_p, "compare", "get compare", NAT_COLLATOR_GET_COMPARE)
 	_add_method(vm, col_p, "resolvedOptions", NAT_COLLATOR_RESOLVED, 0)
@@ -5561,6 +5579,7 @@ export function init_builtin_intl(vm: *core.VmState)
 	local col_c = obj.fn_new_native(vm, NAT_COLLATOR_CTOR, "Collator", 0, true)
 	core.gc_root_push_obj(vm, col_c)
 	rl.intl_collator_ctor = col_c
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	obj.obj_define_cstr(vm, col_c, "prototype", core.val_from_obj(col_p), 0)
 	_add_method(vm, col_c, "supportedLocalesOf", NAT_COLLATOR_SUPPORTED, 1)
 	obj.obj_define_cstr(vm, col_p, "constructor", core.val_from_obj(col_c), core.ATTR_WC)
@@ -5570,6 +5589,7 @@ export function init_builtin_intl(vm: *core.VmState)
 	local pl_p = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, pl_p)
 	rl.intl_plural_proto = pl_p
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	_set_to_string_tag(vm, pl_p, "Intl.PluralRules")
 	_add_method(vm, pl_p, "select", NAT_PLURAL_SELECT, 1)
 	_add_method(vm, pl_p, "selectRange", NAT_PLURAL_SELECT_RANGE, 2)
@@ -5586,6 +5606,7 @@ export function init_builtin_intl(vm: *core.VmState)
 	local seg_p = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, seg_p)
 	rl.intl_segmenter_proto = seg_p
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	_set_to_string_tag(vm, seg_p, "Intl.Segmenter")
 	_add_method(vm, seg_p, "segment", NAT_SEGMENTER_SEGMENT, 1)
 	_add_method(vm, seg_p, "resolvedOptions", NAT_SEGMENTER_RESOLVED, 0)
@@ -5593,6 +5614,7 @@ export function init_builtin_intl(vm: *core.VmState)
 	local segs_p = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, segs_p)
 	rl.intl_segments_proto = segs_p
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	_add_method(vm, segs_p, "containing", NAT_SEGMENTS_CONTAINING, 1)
 	local sym_it_fn = obj.fn_new_native(vm, NAT_SEGMENTS_ITERATOR, "[Symbol.iterator]", 0, false)
 	if (sym_it_fn as u64) ~= 0 then
@@ -5603,6 +5625,7 @@ export function init_builtin_intl(vm: *core.VmState)
 	local segi_p = obj.obj_new(vm, vm.iter_proto)
 	core.gc_root_push_obj(vm, segi_p)
 	rl.intl_seg_iter_proto = segi_p
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	_set_to_string_tag(vm, segi_p, "Segmenter String Iterator")
 	_add_method(vm, segi_p, "next", NAT_SEG_ITER_NEXT, 0)
 
@@ -5617,6 +5640,7 @@ export function init_builtin_intl(vm: *core.VmState)
 	local dn_p = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, dn_p)
 	rl.intl_dispnames_proto = dn_p
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	_set_to_string_tag(vm, dn_p, "Intl.DisplayNames")
 	_add_method(vm, dn_p, "of", NAT_DISPNAMES_OF, 1)
 	_add_method(vm, dn_p, "resolvedOptions", NAT_DISPNAMES_RESOLVED, 0)
@@ -5654,8 +5678,8 @@ export function intl_slot_get(inst: *core.JsObject, idx: u32): u64
 	return _slot_get(inst, idx)
 end
 
-export function intl_slot_set(inst: *core.JsObject, idx: u32, v: u64)
-	_slot_set(inst, idx, v)
+export function intl_slot_set(vm: *core.VmState, inst: *core.JsObject, idx: u32, v: u64)
+	_slot_set(vm, inst, idx, v)
 end
 
 export function intl_add_method(vm: *core.VmState, target: *core.JsObject, name: *const u8, nid: u32, arity: i32)

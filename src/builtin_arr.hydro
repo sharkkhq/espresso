@@ -404,6 +404,7 @@ function _buf_obj_push(vm: *core.VmState, bo: *core.JsObject, val: u64): bool
 	end
 	bo.elems[bo.elem_len as u64] = val
 	bo.elem_len += 1
+	core.gc_barrier_val(vm, bo as *core.GcHeader, val)
 	return true
 end
 
@@ -895,6 +896,9 @@ function _arr_p_push(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u
 			end
 			ao.elem_len = nlen
 			ao.array_length = nlen
+			if argc > 0 then
+				core.gc_barrier(vm, ao as *core.GcHeader)
+			end
 			return core.val_from_i64(nlen as i64)
 		end
 	end
@@ -1626,9 +1630,11 @@ function _stable_merge_sort(vm: *core.VmState, bo: *core.JsObject, cmp_fn: u64):
 				// <= 0 takes left element -> preserves stability!
 				if cmp <= 0 then
 					dst.elems[out_i as u64] = va
+					core.gc_barrier_val(vm, dst as *core.GcHeader, va)
 					idx_l += 1
 				else
 					dst.elems[out_i as u64] = vb
+					core.gc_barrier_val(vm, dst as *core.GcHeader, vb)
 					idx_r += 1
 				end
 				out_i += 1
@@ -1643,6 +1649,7 @@ function _stable_merge_sort(vm: *core.VmState, bo: *core.JsObject, cmp_fn: u64):
 				idx_r += 1
 				out_i += 1
 			end
+			core.gc_barrier(vm, dst as *core.GcHeader)
 			left = right
 		end
 		local sw = src
@@ -1657,6 +1664,7 @@ function _stable_merge_sort(vm: *core.VmState, bo: *core.JsObject, cmp_fn: u64):
 		for i in 0 ..< (n as u64) do
 			bo.elems[i] = src.elems[i]
 		end
+		core.gc_barrier(vm, bo as *core.GcHeader)
 	end
 	core.gc_root_restore(vm, mark)
 	return true
@@ -2455,6 +2463,7 @@ function _arr_fast_set_dense(vm: *core.VmState, out: *core.JsObject, idx: i64, v
 	if u >= out.array_length then
 		out.array_length = u + 1
 	end
+	core.gc_barrier_val(vm, out as *core.GcHeader, val)
 	return true
 end
 
@@ -3468,6 +3477,7 @@ function _arr_iter_create(vm: *core.VmState, this_val: u64, kind: u32): u64
 	core.gc_root_restore(vm, mark)
 	if (it as u64) == 0 then return core.VAL_EXCEPTION end
 	it.aux_val = core.val_from_obj(o)
+	core.gc_barrier_ptr(vm, it as *core.GcHeader, o as *core.GcHeader)
 	it.priv_aux = kind
 	it.array_length = 0
 	return core.val_from_obj(it)
@@ -3574,12 +3584,14 @@ function _iter_wrap_create(vm: *core.VmState, underlying: u64, next_fn: u64): u6
 	st.elems[0] = underlying
 	st.elems[1] = next_fn
 	st.elem_len = 2
+	core.gc_barrier(vm, st as *core.GcHeader)
 	core.gc_root_push_obj(vm, st)
 	local proto = _get_sub_proto(vm, "", NAT_ITER_WRAP_NEXT, NAT_ITER_WRAP_RETURN, "")
 	local wrap = core.obj_alloc(vm, proto, core.CLS_ITERATOR, 0)
 	core.gc_root_restore(vm, mark)
 	if (wrap as u64) == 0 then return core.VAL_EXCEPTION end
 	wrap.aux_val = core.val_from_obj(st)
+	core.gc_barrier_ptr(vm, wrap as *core.GcHeader, st as *core.GcHeader)
 	return core.val_from_obj(wrap)
 end
 
@@ -3690,12 +3702,14 @@ function _iter_helper_create(vm: *core.VmState, kind: u32, underlying: u64, next
 	else
 		st.elems[4] = core.val_from_i32(0)
 	end
+	core.gc_barrier(vm, st as *core.GcHeader)
 	core.gc_root_push_obj(vm, st)
 	local proto = _get_sub_proto(vm, "", NAT_ITER_HELPER_NEXT, NAT_ITER_HELPER_RETURN, "")
 	local helper = core.obj_alloc(vm, proto, core.CLS_ITERATOR, 0)
 	core.gc_root_restore(vm, mark)
 	if (helper as u64) == 0 then return core.VAL_EXCEPTION end
 	helper.aux_val = core.val_from_obj(st)
+	core.gc_barrier_ptr(vm, helper as *core.GcHeader, st as *core.GcHeader)
 	return core.val_from_obj(helper)
 end
 
@@ -3928,6 +3942,7 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 			end
 			st.elems[3] = inner_it
 			st.elems[4] = inner_next
+			core.gc_barrier(vm, st as *core.GcHeader)
 		end
 	elseif kind == IH_KIND_CHUNKS then
 		local sz_v = st.elems[2]
@@ -4004,6 +4019,7 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 				return core.VAL_EXCEPTION
 			end
 			st.elems[3] = core.val_from_obj(buf)
+			core.gc_barrier_ptr(vm, st as *core.GcHeader, buf as *core.GcHeader)
 		end
 		core.gc_root_push_obj(vm, buf)
 		while true do
@@ -4041,6 +4057,7 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 					buf.elems[si - 1] = buf.elems[si]
 				end
 				buf.elems[n - 1] = val
+				core.gc_barrier_val(vm, buf as *core.GcHeader, val)
 			else
 				if not _buf_obj_push(vm, buf, val) then
 					st.priv_aux = (st.priv_aux & (~IH_FLAG_EXEC)) | IH_FLAG_DONE
@@ -4101,6 +4118,7 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 				end
 				st.elems[0] = inner
 				st.elems[1] = inner_next
+				core.gc_barrier(vm, st as *core.GcHeader)
 			end
 			local val, status = _iter_step(vm, st.elems[0], st.elems[1])
 			if status < 0 then
@@ -4147,6 +4165,7 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 			if it == core.VAL_UNDEFINED then
 				res_buf.elems[i] = st.elems[slot + 2]
 				res_buf.elem_len = (i as u32) + 1
+				core.gc_barrier_val(vm, res_buf as *core.GcHeader, res_buf.elems[i])
 			else
 				local nxt = st.elems[slot + 1]
 				local val, status = _iter_step(vm, it, nxt)
@@ -4203,11 +4222,13 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 					else
 						res_buf.elems[i] = st.elems[slot + 2]
 						res_buf.elem_len = (i as u32) + 1
+						core.gc_barrier_val(vm, res_buf as *core.GcHeader, res_buf.elems[i])
 					end
 				else
 					any_open = true
 					res_buf.elems[i] = val
 					res_buf.elem_len = (i as u32) + 1
+					core.gc_barrier_val(vm, res_buf as *core.GcHeader, val)
 				end
 			end
 		end
@@ -4229,6 +4250,7 @@ function _iter_helper_next(vm: *core.VmState, this_val: u64): u64
 			end
 			arr.elem_len = cnt
 			arr.array_length = cnt
+			core.gc_barrier(vm, arr as *core.GcHeader)
 			out_val = core.val_from_obj(arr)
 		else
 			local out_o = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_ORDINARY, 0)
@@ -4520,6 +4542,7 @@ function _iter_zip(vm: *core.VmState, argv: *u64, argc: u32): u64
 					using_iter = false
 				else
 					st.elems[(5 + (i as u32) * 3 + 2) as u64] = pv
+					core.gc_barrier_val(vm, st as *core.GcHeader, pv)
 				end
 			end
 		end
@@ -4537,6 +4560,7 @@ function _iter_zip(vm: *core.VmState, argv: *u64, argc: u32): u64
 	core.gc_root_restore(vm, mark)
 	if (helper as u64) == 0 then return core.VAL_EXCEPTION end
 	helper.aux_val = core.val_from_obj(st)
+	core.gc_barrier_ptr(vm, helper as *core.GcHeader, st as *core.GcHeader)
 	return core.val_from_obj(helper)
 end
 
@@ -4635,6 +4659,7 @@ function _iter_zip_keyed(vm: *core.VmState, argv: *u64, argc: u32): u64
 				return core.VAL_EXCEPTION
 			end
 			st.elems[slot + 2] = pv
+			core.gc_barrier_val(vm, st as *core.GcHeader, pv)
 		end
 	end
 
@@ -4643,6 +4668,7 @@ function _iter_zip_keyed(vm: *core.VmState, argv: *u64, argc: u32): u64
 	core.gc_root_restore(vm, mark)
 	if (helper as u64) == 0 then return core.VAL_EXCEPTION end
 	helper.aux_val = core.val_from_obj(st)
+	core.gc_barrier_ptr(vm, helper as *core.GcHeader, st as *core.GcHeader)
 	return core.val_from_obj(helper)
 end
 
@@ -4679,12 +4705,15 @@ function _iter_concat(vm: *core.VmState, argv: *u64, argc: u32): u64
 		st.elems[(5 as u64) + i * 2] = item
 		st.elems[(5 as u64) + i * 2 + 1] = method
 		st.elem_len = 5 + ((i as u32) + 1) * 2
+		core.gc_barrier_val(vm, st as *core.GcHeader, item)
+		core.gc_barrier_val(vm, st as *core.GcHeader, method)
 	end
 	local proto = _get_sub_proto(vm, "", NAT_ITER_HELPER_NEXT, NAT_ITER_HELPER_RETURN, "")
 	local helper = core.obj_alloc(vm, proto, core.CLS_ITERATOR, 0)
 	core.gc_root_restore(vm, mark)
 	if (helper as u64) == 0 then return core.VAL_EXCEPTION end
 	helper.aux_val = core.val_from_obj(st)
+	core.gc_barrier_ptr(vm, helper as *core.GcHeader, st as *core.GcHeader)
 	return core.val_from_obj(helper)
 end
 
@@ -5389,6 +5418,7 @@ export function init_builtin_arr(vm: *core.VmState)
 			end
 			cache.elem_len = core.INTR_CACHE_LEN
 			vm.iter_proto.aux_val = core.val_from_obj(cache)
+			core.gc_barrier_ptr(vm, vm.iter_proto as *core.GcHeader, cache as *core.GcHeader)
 		end
 	end
 	if (cache as u64) ~= 0 then
@@ -5396,6 +5426,7 @@ export function init_builtin_arr(vm: *core.VmState)
 		cache.elems[core.INTR_ITER_HELPER_PROTO] = core.val_from_obj(helper_proto)
 		cache.elems[core.INTR_ITER_WRAP_PROTO] = core.val_from_obj(wrap_proto)
 		cache.elems[core.INTR_ITER_CTOR] = core.val_from_obj(iter_ctor)
+		core.gc_barrier(vm, cache as *core.GcHeader)
 	end
 
 	core.gc_root_restore(vm, mark)

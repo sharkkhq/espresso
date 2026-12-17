@@ -242,6 +242,7 @@ export function fn_new_bound(vm: *core.VmState, target: *core.JsObject, bound_th
 		end
 		mem.copy(copy as *u8, argv as *const u8, ((argc as u64) * 8) as usize)
 		fd.bound_args = copy
+		core.gc_barrier(vm, fn_obj as *core.GcHeader)
 	end
 
 	// ECMA-262 20.2.3.2: Set bound function `length` and `name` (length before name)
@@ -520,6 +521,7 @@ export function make_error_str(vm: *core.VmState, kind: u32, msg: *core.JsString
 			fi -= 1
 		end
 		err.aux_ptr = es as *u8
+		core.gc_barrier(vm, err as *core.GcHeader)
 	end
 	core.gc_root_restore(vm, mark)
 	return err
@@ -621,6 +623,7 @@ export function error_materialize_stack(vm: *core.VmState, o: *core.JsObject): u
 		o.aux_ptr = 0 as *u8
 	end
 	o.aux_val = core.val_from_str(res)
+	core.gc_barrier_ptr(vm, o as *core.GcHeader, res as *core.GcHeader)
 	core.gc_root_restore(vm, mark)
 	return o.aux_val
 end
@@ -795,6 +798,9 @@ function _prop_append(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64
 	obj.props[idx as u64].attrs = clean_attrs
 	obj.props[idx as u64].hash = h
 	obj.prop_len += 1
+	core.gc_barrier_val(vm, obj as *core.GcHeader, key)
+	core.gc_barrier_val(vm, obj as *core.GcHeader, val)
+	core.gc_barrier_val(vm, obj as *core.GcHeader, setter)
 	local ph = core.obj_props_hdr(obj)
 	ph.prop_live += 1
 	_bump_proto_if_needed(vm, obj)
@@ -1165,9 +1171,10 @@ function _arg_get_slot(obj: *core.JsObject, aidx: u32): u64
 	return aenv.slots[(aidx + 1) as u64]
 end
 
-function _arg_set_slot(obj: *core.JsObject, aidx: u32, v: u64)
+function _arg_set_slot(vm: *core.VmState, obj: *core.JsObject, aidx: u32, v: u64)
 	local aenv = obj.aux_ptr as *core.JsEnv
 	aenv.slots[(aidx + 1) as u64] = v
+	core.gc_barrier_val(vm, aenv as *core.GcHeader, v)
 end
 
 export function obj_set_proto(vm: *core.VmState, obj: *core.JsObject, new_proto: *core.JsObject): (bool, bool)
@@ -1263,6 +1270,7 @@ export function obj_set_proto(vm: *core.VmState, obj: *core.JsObject, new_proto:
 		core.obj_spill_inline_to_props(vm, obj)
 	end
 	obj.proto = new_proto
+	core.gc_barrier_ptr(vm, obj as *core.GcHeader, new_proto as *core.GcHeader)
 	obj.shape_id = 0
 	_bump_proto_if_needed(vm, obj)
 	if (new_proto as u64) ~= 0 then
@@ -1935,6 +1943,7 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 					if (mask & DESC_HAS_VALUE) ~= 0 then
 						local in_vals = ((obj as u64) + (sizeof(core.JsObject) as u64)) as *u64
 						in_vals[islot as u64] = val
+						core.gc_barrier_val(vm, obj as *core.GcHeader, val)
 					end
 					return true, true
 				end
@@ -1953,6 +1962,7 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 							local in_vals = ((obj as u64) + (sizeof(core.JsObject) as u64)) as *u64
 							if (mask & DESC_HAS_VALUE) ~= 0 then
 								in_vals[cnt as u64] = val
+								core.gc_barrier_val(vm, obj as *core.GcHeader, val)
 							else
 								in_vals[cnt as u64] = core.VAL_UNDEFINED
 							end
@@ -1978,7 +1988,9 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 			if aidx < obj.elem_len and obj.elems[aidx as u64] ~= core.VAL_HOLE then
 				if is_accessor_desc or (mask & (DESC_HAS_WRITABLE | DESC_HAS_ENUMERABLE | DESC_HAS_CONFIGURABLE)) ~= 0 and (attrs & core.ATTR_WEC) ~= core.ATTR_WEC then
 					if _arg_is_mapped(obj, aidx) then
-						obj.elems[aidx as u64] = _arg_get_slot(obj, aidx)
+						local av = _arg_get_slot(obj, aidx)
+						obj.elems[aidx as u64] = av
+						core.gc_barrier_val(vm, obj as *core.GcHeader, av)
 					end
 					if not _elem_promote_to_prop(vm, obj, aidx) then
 						return false, false
@@ -1986,9 +1998,10 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 				else
 					if (mask & DESC_HAS_VALUE) ~= 0 then
 						obj.elems[aidx as u64] = val
+						core.gc_barrier_val(vm, obj as *core.GcHeader, val)
 						_bump_proto_if_needed(vm, obj)
 						if _arg_is_mapped(obj, aidx) then
-							_arg_set_slot(obj, aidx, val)
+							_arg_set_slot(vm, obj, aidx, val)
 						end
 					end
 					if (obj.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and aidx >= obj.array_length then
@@ -2006,6 +2019,7 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 						return false, false
 					end
 					obj.elems[aidx as u64] = val
+					core.gc_barrier_val(vm, obj as *core.GcHeader, val)
 					_bump_proto_if_needed(vm, obj)
 					if (obj.gc.flags & core.OBJ_FLAG_IS_PROTO) ~= 0 and (vm.timer_st as u64) ~= 0 then
 						vm.timer_st.proto_has_index_prop = 1
@@ -2109,8 +2123,14 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 			pe.val = core.VAL_UNDEFINED
 			pe.setter = core.VAL_UNDEFINED
 		end
-		if (mask & DESC_HAS_GET) ~= 0 then pe.val = val end
-		if (mask & DESC_HAS_SET) ~= 0 then pe.setter = setter end
+		if (mask & DESC_HAS_GET) ~= 0 then
+			pe.val = val
+			core.gc_barrier_val(vm, obj as *core.GcHeader, val)
+		end
+		if (mask & DESC_HAS_SET) ~= 0 then
+			pe.setter = setter
+			core.gc_barrier_val(vm, obj as *core.GcHeader, setter)
+		end
 	elseif (mask & (DESC_HAS_VALUE | DESC_HAS_WRITABLE)) ~= 0 then
 		if cur_acc then
 			pe.attrs = pe.attrs & (~core.ATTR_ACCESSOR)
@@ -2120,7 +2140,10 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 		if (mask & DESC_HAS_WRITABLE) ~= 0 then
 			if (attrs & core.ATTR_WRITABLE) ~= 0 then pe.attrs |= core.ATTR_WRITABLE else pe.attrs &= (~core.ATTR_WRITABLE) end
 		end
-		if (mask & DESC_HAS_VALUE) ~= 0 then pe.val = val end
+		if (mask & DESC_HAS_VALUE) ~= 0 then
+			pe.val = val
+			core.gc_barrier_val(vm, obj as *core.GcHeader, val)
+		end
 	end
 	_bump_proto_if_needed(vm, obj)
 	if pe.attrs ~= core.ATTR_WEC then
@@ -2133,9 +2156,11 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 				_arg_unmap(obj, aidx)
 			else
 				if (mask & DESC_HAS_VALUE) ~= 0 then
-					_arg_set_slot(obj, aidx, val)
+					_arg_set_slot(vm, obj, aidx, val)
 				else
-					pe.val = _arg_get_slot(obj, aidx)
+					local av = _arg_get_slot(obj, aidx)
+					pe.val = av
+					core.gc_barrier_val(vm, obj as *core.GcHeader, av)
 				end
 				if (mask & DESC_HAS_WRITABLE) ~= 0 and (attrs & core.ATTR_WRITABLE) == 0 then
 					_arg_unmap(obj, aidx)
@@ -3964,10 +3989,12 @@ export function obj_priv_def(vm: *core.VmState, obj: *core.JsObject, sym_key: u6
 		if (attrs & core.ATTR_ACCESSOR) ~= 0 and (pe.attrs & core.ATTR_ACCESSOR) ~= 0 then
 			if val ~= core.VAL_UNDEFINED and pe.val == core.VAL_UNDEFINED then
 				pe.val = val
+				core.gc_barrier_val(vm, obj as *core.GcHeader, val)
 				return true
 			end
 			if setter ~= core.VAL_UNDEFINED and pe.setter == core.VAL_UNDEFINED then
 				pe.setter = setter
+				core.gc_barrier_val(vm, obj as *core.GcHeader, setter)
 				return true
 			end
 		end
@@ -4013,6 +4040,7 @@ export function obj_priv_set(vm: *core.VmState, obj: *core.JsObject, sym_key: u6
 		return false
 	end
 	pe.val = val
+	core.gc_barrier_val(vm, obj as *core.GcHeader, val)
 	return true
 end
 
@@ -4057,6 +4085,7 @@ export function jit_arr_push(vm: *core.VmState, arr_val: u64, val: u64): u64
 		end
 	end
 	arr.elems[idx as u64] = val
+	core.gc_barrier_val(vm, arr as *core.GcHeader, val)
 	arr.elem_len = idx + 1
 	arr.array_length = idx + 1
 	return 1
@@ -4391,6 +4420,7 @@ export function jit_get_prop_mega_data(vm: *core.VmState, pr: *core.JsProto, ic_
 			end
 			ic.proto_epoch = vm.proto_epoch
 			ic.proto_val = found_val
+			core.gc_barrier_val(vm, pr as *core.GcHeader, found_val)
 		end
 		for w in 0 ..< 4 do
 			if ic.shapes[w] == 0 or ic.shapes[w] == sid then
@@ -4449,6 +4479,7 @@ export function jit_set_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64, 
 		if sl >= 0 then
 			local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
 			in_vals[sl as u64] = val
+			core.gc_barrier_val(vm, o as *core.GcHeader, val)
 			return 1
 		end
 	else
@@ -4459,6 +4490,7 @@ export function jit_set_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64, 
 				return 0
 			end
 			pe.val = val
+			core.gc_barrier_val(vm, o as *core.GcHeader, val)
 			return 1
 		end
 	end
@@ -4482,6 +4514,7 @@ export function jit_set_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64, 
 							o.shape_id = nsh
 							local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
 							in_vals[cnt as u64] = val
+							core.gc_barrier_val(vm, o as *core.GcHeader, val)
 							return 1
 						end
 					end
@@ -4584,6 +4617,7 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 		end
 		dst.elem_len = out_i as u32
 		dst.array_length = out_i as u32
+		core.gc_barrier(vm, dst as *core.GcHeader)
 		return 1
 	end
 	if src.gc.aux ~= core.CLS_ARRAY then
@@ -4666,6 +4700,7 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 	end
 	dst.elem_len = need as u32
 	dst.array_length = need as u32
+	core.gc_barrier(vm, dst as *core.GcHeader)
 	return 1
 end
 
@@ -5071,6 +5106,7 @@ export function val_to_object(vm: *core.VmState, v: u64): *core.JsObject
 	end
 	if (o as u64) ~= 0 then
 		o.aux_val = v
+		core.gc_barrier_val(vm, o as *core.GcHeader, v)
 	end
 	core.gc_root_restore(vm, mark)
 	return o

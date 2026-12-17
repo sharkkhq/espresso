@@ -12786,7 +12786,7 @@ dispatch_builtin_temporal_zdt:
 // @hydro-local init_builtin_temporal_zdt rl *core.JsRealm builtin_temporal_zdt.hydro 1521 1 3 0 8 6
 // @hydro-local init_builtin_temporal_zdt temp_o *core.JsObject builtin_temporal_zdt.hydro 1522 0 0 0 8 2
 // @hydro-local init_builtin_temporal_zdt zdt_proto *core.JsObject builtin_temporal_zdt.hydro 1524 1 1 0 8 6
-// @hydro-local init_builtin_temporal_zdt zdt_ctor *core.JsObject builtin_temporal_zdt.hydro 1527 1 2 0 8 6
+// @hydro-local init_builtin_temporal_zdt zdt_ctor *core.JsObject builtin_temporal_zdt.hydro 1528 1 2 0 8 6
 // @loc builtin_temporal_zdt.hydro:1519
 align 4
 init_builtin_temporal_zdt:
@@ -12825,8 +12825,13 @@ init_builtin_temporal_zdt:
             mem64[r_s3 + 808] = t0
         // @loc builtin_temporal_zdt.hydro:1527
             a0 := r_s0
+            t0 := r_s3
+            a1 := t0
+            invoke core.gc_barrier
+        // @loc builtin_temporal_zdt.hydro:1528
+            a0 := r_s0
             a1 = 1350
-            addr.near @t0, _hstr_10553
+            addr.near @t0, _hstr_10563
             a2 := t0
             a3 = 2
             t0 = 1
@@ -12840,16 +12845,16 @@ init_builtin_temporal_zdt:
             invoke obj.fn_new_native
             t0 := r0
             r_s2 := t0
-        // @loc builtin_temporal_zdt.hydro:1528
+        // @loc builtin_temporal_zdt.hydro:1529
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_push_obj
-        // @loc builtin_temporal_zdt.hydro:1529
+        // @loc builtin_temporal_zdt.hydro:1530
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_10568
+            addr.near @t0, _hstr_10578
             mem64[stack + frame.e2] = t0
             a0 := r_s1
             invoke core.val_from_obj
@@ -12869,12 +12874,12 @@ init_builtin_temporal_zdt:
             a3 = mem64[stack + frame.e3]
             invoke obj.obj_define_cstr
             t0 := r0
-        // @loc builtin_temporal_zdt.hydro:1530
+        // @loc builtin_temporal_zdt.hydro:1531
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_10580
+            addr.near @t0, _hstr_10590
             mem64[stack + frame.e2] = t0
             a0 := r_s2
             invoke core.val_from_obj
@@ -12894,16 +12899,16 @@ init_builtin_temporal_zdt:
             a3 = mem64[stack + frame.e3]
             invoke obj.obj_define_cstr
             t0 := r0
-        // @loc builtin_temporal_zdt.hydro:1531
+        // @loc builtin_temporal_zdt.hydro:1532
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10593
+            addr.near @t0, _hstr_10603
             a2 := t0
             invoke tc.temp_set_tag
-        // @loc builtin_temporal_zdt.hydro:1533
+        // @loc builtin_temporal_zdt.hydro:1534
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_10600
+            addr.near @t0, _hstr_10610
             a2 := t0
             a3 = 1351
             t0 = 1
@@ -12915,10 +12920,10 @@ init_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke tc.temp_add_method
-        // @loc builtin_temporal_zdt.hydro:1534
+        // @loc builtin_temporal_zdt.hydro:1535
             a0 := r_s0
             a1 := r_s2
-            addr.near @t0, _hstr_10609
+            addr.near @t0, _hstr_10619
             a2 := t0
             a3 = 1352
             t0 = 2
@@ -12930,30 +12935,14 @@ init_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke tc.temp_add_method
-        // @loc builtin_temporal_zdt.hydro:1536
-            a0 := r_s0
-            a1 := r_s1
-            addr.near @t0, _hstr_10618
-            a2 := t0
-            addr.near @t0, _hstr_10619
-            a3 := t0
-            t0 = 1353
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke tc.temp_add_getter
         // @loc builtin_temporal_zdt.hydro:1537
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10627
-            a2 := t0
             addr.near @t0, _hstr_10628
+            a2 := t0
+            addr.near @t0, _hstr_10629
             a3 := t0
-            t0 = 1354
+            t0 = 1353
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -12965,11 +12954,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1538
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10636
-            a2 := t0
             addr.near @t0, _hstr_10637
+            a2 := t0
+            addr.near @t0, _hstr_10638
             a3 := t0
-            t0 = 1355
+            t0 = 1354
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -12981,11 +12970,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1539
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10645
-            a2 := t0
             addr.near @t0, _hstr_10646
+            a2 := t0
+            addr.near @t0, _hstr_10647
             a3 := t0
-            t0 = 1356
+            t0 = 1355
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -12997,11 +12986,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1540
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10654
-            a2 := t0
             addr.near @t0, _hstr_10655
+            a2 := t0
+            addr.near @t0, _hstr_10656
             a3 := t0
-            t0 = 1357
+            t0 = 1356
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13013,11 +13002,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1541
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10663
-            a2 := t0
             addr.near @t0, _hstr_10664
+            a2 := t0
+            addr.near @t0, _hstr_10665
             a3 := t0
-            t0 = 1358
+            t0 = 1357
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13029,11 +13018,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1542
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10672
-            a2 := t0
             addr.near @t0, _hstr_10673
+            a2 := t0
+            addr.near @t0, _hstr_10674
             a3 := t0
-            t0 = 1359
+            t0 = 1358
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13045,11 +13034,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1543
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10681
-            a2 := t0
             addr.near @t0, _hstr_10682
+            a2 := t0
+            addr.near @t0, _hstr_10683
             a3 := t0
-            t0 = 1360
+            t0 = 1359
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13061,11 +13050,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1544
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10690
-            a2 := t0
             addr.near @t0, _hstr_10691
+            a2 := t0
+            addr.near @t0, _hstr_10692
             a3 := t0
-            t0 = 1361
+            t0 = 1360
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13077,11 +13066,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1545
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10699
-            a2 := t0
             addr.near @t0, _hstr_10700
+            a2 := t0
+            addr.near @t0, _hstr_10701
             a3 := t0
-            t0 = 1362
+            t0 = 1361
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13093,11 +13082,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1546
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10708
-            a2 := t0
             addr.near @t0, _hstr_10709
+            a2 := t0
+            addr.near @t0, _hstr_10710
             a3 := t0
-            t0 = 1363
+            t0 = 1362
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13109,11 +13098,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1547
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10717
-            a2 := t0
             addr.near @t0, _hstr_10718
+            a2 := t0
+            addr.near @t0, _hstr_10719
             a3 := t0
-            t0 = 1364
+            t0 = 1363
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13125,11 +13114,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1548
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10726
-            a2 := t0
             addr.near @t0, _hstr_10727
+            a2 := t0
+            addr.near @t0, _hstr_10728
             a3 := t0
-            t0 = 1365
+            t0 = 1364
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13141,11 +13130,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1549
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10735
-            a2 := t0
             addr.near @t0, _hstr_10736
+            a2 := t0
+            addr.near @t0, _hstr_10737
             a3 := t0
-            t0 = 1366
+            t0 = 1365
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13157,11 +13146,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1550
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10744
-            a2 := t0
             addr.near @t0, _hstr_10745
+            a2 := t0
+            addr.near @t0, _hstr_10746
             a3 := t0
-            t0 = 1367
+            t0 = 1366
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13173,11 +13162,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1551
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10753
-            a2 := t0
             addr.near @t0, _hstr_10754
+            a2 := t0
+            addr.near @t0, _hstr_10755
             a3 := t0
-            t0 = 1368
+            t0 = 1367
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13189,11 +13178,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1552
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10762
-            a2 := t0
             addr.near @t0, _hstr_10763
+            a2 := t0
+            addr.near @t0, _hstr_10764
             a3 := t0
-            t0 = 1369
+            t0 = 1368
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13205,11 +13194,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1553
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10771
-            a2 := t0
             addr.near @t0, _hstr_10772
+            a2 := t0
+            addr.near @t0, _hstr_10773
             a3 := t0
-            t0 = 1370
+            t0 = 1369
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13221,11 +13210,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1554
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10780
-            a2 := t0
             addr.near @t0, _hstr_10781
+            a2 := t0
+            addr.near @t0, _hstr_10782
             a3 := t0
-            t0 = 1371
+            t0 = 1370
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13237,11 +13226,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1555
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10789
-            a2 := t0
             addr.near @t0, _hstr_10790
+            a2 := t0
+            addr.near @t0, _hstr_10791
             a3 := t0
-            t0 = 1372
+            t0 = 1371
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13253,11 +13242,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1556
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10798
-            a2 := t0
             addr.near @t0, _hstr_10799
+            a2 := t0
+            addr.near @t0, _hstr_10800
             a3 := t0
-            t0 = 1373
+            t0 = 1372
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13269,11 +13258,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1557
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10807
-            a2 := t0
             addr.near @t0, _hstr_10808
+            a2 := t0
+            addr.near @t0, _hstr_10809
             a3 := t0
-            t0 = 1374
+            t0 = 1373
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13285,11 +13274,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1558
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10816
-            a2 := t0
             addr.near @t0, _hstr_10817
+            a2 := t0
+            addr.near @t0, _hstr_10818
             a3 := t0
-            t0 = 1375
+            t0 = 1374
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13301,11 +13290,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1559
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10825
-            a2 := t0
             addr.near @t0, _hstr_10826
+            a2 := t0
+            addr.near @t0, _hstr_10827
             a3 := t0
-            t0 = 1376
+            t0 = 1375
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13317,11 +13306,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1560
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10834
-            a2 := t0
             addr.near @t0, _hstr_10835
+            a2 := t0
+            addr.near @t0, _hstr_10836
             a3 := t0
-            t0 = 1377
+            t0 = 1376
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13333,11 +13322,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1561
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10843
-            a2 := t0
             addr.near @t0, _hstr_10844
+            a2 := t0
+            addr.near @t0, _hstr_10845
             a3 := t0
-            t0 = 1378
+            t0 = 1377
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13349,11 +13338,11 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1562
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10852
-            a2 := t0
             addr.near @t0, _hstr_10853
+            a2 := t0
+            addr.near @t0, _hstr_10854
             a3 := t0
-            t0 = 1379
+            t0 = 1378
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13365,9 +13354,25 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1563
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10861
-            a2 := t0
             addr.near @t0, _hstr_10862
+            a2 := t0
+            addr.near @t0, _hstr_10863
+            a3 := t0
+            t0 = 1379
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke tc.temp_add_getter
+        // @loc builtin_temporal_zdt.hydro:1564
+            a0 := r_s0
+            a1 := r_s1
+            addr.near @t0, _hstr_10871
+            a2 := t0
+            addr.near @t0, _hstr_10872
             a3 := t0
             t0 = 1380
             if_abi win64_x64
@@ -13378,10 +13383,10 @@ init_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke tc.temp_add_getter
-        // @loc builtin_temporal_zdt.hydro:1565
+        // @loc builtin_temporal_zdt.hydro:1566
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10870
+            addr.near @t0, _hstr_10880
             a2 := t0
             a3 = 1381
             t0 = 1
@@ -13393,10 +13398,10 @@ init_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke tc.temp_add_method
-        // @loc builtin_temporal_zdt.hydro:1566
+        // @loc builtin_temporal_zdt.hydro:1567
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10879
+            addr.near @t0, _hstr_10889
             a2 := t0
             a3 = 1382
             t0 = 0
@@ -13408,27 +13413,12 @@ init_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke tc.temp_add_method
-        // @loc builtin_temporal_zdt.hydro:1567
-            a0 := r_s0
-            a1 := r_s1
-            addr.near @t0, _hstr_10888
-            a2 := t0
-            a3 = 1383
-            t0 = 1
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke tc.temp_add_method
         // @loc builtin_temporal_zdt.hydro:1568
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10897
+            addr.near @t0, _hstr_10898
             a2 := t0
-            a3 = 1384
+            a3 = 1383
             t0 = 1
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13441,9 +13431,9 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1569
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10906
+            addr.near @t0, _hstr_10907
             a2 := t0
-            a3 = 1385
+            a3 = 1384
             t0 = 1
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13456,9 +13446,9 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1570
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10915
+            addr.near @t0, _hstr_10916
             a2 := t0
-            a3 = 1386
+            a3 = 1385
             t0 = 1
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13471,9 +13461,9 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1571
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10924
+            addr.near @t0, _hstr_10925
             a2 := t0
-            a3 = 1387
+            a3 = 1386
             t0 = 1
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13486,9 +13476,9 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1572
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10933
+            addr.near @t0, _hstr_10934
             a2 := t0
-            a3 = 1388
+            a3 = 1387
             t0 = 1
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13501,9 +13491,9 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1573
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10942
+            addr.near @t0, _hstr_10943
             a2 := t0
-            a3 = 1389
+            a3 = 1388
             t0 = 1
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13516,9 +13506,9 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1574
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10951
+            addr.near @t0, _hstr_10952
             a2 := t0
-            a3 = 1390
+            a3 = 1389
             t0 = 1
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13531,10 +13521,10 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1575
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10960
+            addr.near @t0, _hstr_10961
             a2 := t0
-            a3 = 1391
-            t0 = 0
+            a3 = 1390
+            t0 = 1
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13546,10 +13536,10 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1576
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10969
+            addr.near @t0, _hstr_10970
             a2 := t0
-            a3 = 1392
-            t0 = 1
+            a3 = 1391
+            t0 = 0
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13561,10 +13551,10 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1577
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10978
+            addr.near @t0, _hstr_10979
             a2 := t0
-            a3 = 1393
-            t0 = 0
+            a3 = 1392
+            t0 = 1
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -13576,9 +13566,9 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1578
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10987
+            addr.near @t0, _hstr_10988
             a2 := t0
-            a3 = 1394
+            a3 = 1393
             t0 = 0
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13591,9 +13581,9 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1579
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_10996
+            addr.near @t0, _hstr_10997
             a2 := t0
-            a3 = 1395
+            a3 = 1394
             t0 = 0
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13606,9 +13596,9 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1580
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_11005
+            addr.near @t0, _hstr_11006
             a2 := t0
-            a3 = 1396
+            a3 = 1395
             t0 = 0
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13621,9 +13611,9 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1581
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_11014
+            addr.near @t0, _hstr_11015
             a2 := t0
-            a3 = 1397
+            a3 = 1396
             t0 = 0
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13636,9 +13626,9 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1582
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_11023
+            addr.near @t0, _hstr_11024
             a2 := t0
-            a3 = 1398
+            a3 = 1397
             t0 = 0
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13651,9 +13641,9 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1583
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_11032
+            addr.near @t0, _hstr_11033
             a2 := t0
-            a3 = 1399
+            a3 = 1398
             t0 = 0
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -13666,7 +13656,22 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1584
             a0 := r_s0
             a1 := r_s1
-            addr.near @t0, _hstr_11041
+            addr.near @t0, _hstr_11042
+            a2 := t0
+            a3 = 1399
+            t0 = 0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
+            invoke tc.temp_add_method
+        // @loc builtin_temporal_zdt.hydro:1585
+            a0 := r_s0
+            a1 := r_s1
+            addr.near @t0, _hstr_11051
             a2 := t0
             a3 = 1400
             t0 = 0
@@ -13678,12 +13683,12 @@ init_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke tc.temp_add_method
-        // @loc builtin_temporal_zdt.hydro:1586
+        // @loc builtin_temporal_zdt.hydro:1587
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_11050
+            addr.near @t0, _hstr_11060
             mem64[stack + frame.e2] = t0
             a0 := r_s2
             invoke core.val_from_obj
@@ -13703,7 +13708,7 @@ init_builtin_temporal_zdt:
             a3 = mem64[stack + frame.e3]
             invoke obj.obj_define_cstr
             t0 := r0
-        // @loc builtin_temporal_zdt.hydro:1587
+        // @loc builtin_temporal_zdt.hydro:1588
             a0 := r_s0
             a1 := r_s4
             invoke core.gc_root_restore
@@ -13887,187 +13892,187 @@ _hstr_10314:
     byte "smallestUnit", 0
 _hstr_10372:
     byte "Invalid smallestUnit for ZonedDateTime.toString", 0
-_hstr_10553:
+_hstr_10563:
     byte "ZonedDateTime", 0
-_hstr_10568:
+_hstr_10578:
     byte "prototype", 0
-_hstr_10580:
+_hstr_10590:
     byte "constructor", 0
-_hstr_10593:
+_hstr_10603:
     byte "Temporal.ZonedDateTime", 0
-_hstr_10600:
+_hstr_10610:
     byte "from", 0
-_hstr_10609:
-    byte "compare", 0
-_hstr_10618:
-    byte "calendarId", 0
 _hstr_10619:
-    byte "get calendarId", 0
-_hstr_10627:
-    byte "timeZoneId", 0
+    byte "compare", 0
 _hstr_10628:
-    byte "get timeZoneId", 0
-_hstr_10636:
-    byte "era", 0
+    byte "calendarId", 0
+_hstr_10629:
+    byte "get calendarId", 0
 _hstr_10637:
-    byte "get era", 0
-_hstr_10645:
-    byte "eraYear", 0
+    byte "timeZoneId", 0
+_hstr_10638:
+    byte "get timeZoneId", 0
 _hstr_10646:
-    byte "get eraYear", 0
-_hstr_10654:
-    byte "year", 0
+    byte "era", 0
+_hstr_10647:
+    byte "get era", 0
 _hstr_10655:
-    byte "get year", 0
-_hstr_10663:
-    byte "month", 0
+    byte "eraYear", 0
+_hstr_10656:
+    byte "get eraYear", 0
 _hstr_10664:
-    byte "get month", 0
-_hstr_10672:
-    byte "monthCode", 0
+    byte "year", 0
+_hstr_10665:
+    byte "get year", 0
 _hstr_10673:
-    byte "get monthCode", 0
-_hstr_10681:
-    byte "day", 0
+    byte "month", 0
+_hstr_10674:
+    byte "get month", 0
 _hstr_10682:
-    byte "get day", 0
-_hstr_10690:
-    byte "hour", 0
+    byte "monthCode", 0
+_hstr_10683:
+    byte "get monthCode", 0
 _hstr_10691:
-    byte "get hour", 0
-_hstr_10699:
-    byte "minute", 0
+    byte "day", 0
+_hstr_10692:
+    byte "get day", 0
 _hstr_10700:
-    byte "get minute", 0
-_hstr_10708:
-    byte "second", 0
+    byte "hour", 0
+_hstr_10701:
+    byte "get hour", 0
 _hstr_10709:
-    byte "get second", 0
-_hstr_10717:
-    byte "millisecond", 0
+    byte "minute", 0
+_hstr_10710:
+    byte "get minute", 0
 _hstr_10718:
-    byte "get millisecond", 0
-_hstr_10726:
-    byte "microsecond", 0
+    byte "second", 0
+_hstr_10719:
+    byte "get second", 0
 _hstr_10727:
-    byte "get microsecond", 0
-_hstr_10735:
-    byte "nanosecond", 0
+    byte "millisecond", 0
+_hstr_10728:
+    byte "get millisecond", 0
 _hstr_10736:
-    byte "get nanosecond", 0
-_hstr_10744:
-    byte "epochMilliseconds", 0
+    byte "microsecond", 0
+_hstr_10737:
+    byte "get microsecond", 0
 _hstr_10745:
-    byte "get epochMilliseconds", 0
-_hstr_10753:
-    byte "epochNanoseconds", 0
+    byte "nanosecond", 0
+_hstr_10746:
+    byte "get nanosecond", 0
 _hstr_10754:
-    byte "get epochNanoseconds", 0
-_hstr_10762:
-    byte "dayOfWeek", 0
+    byte "epochMilliseconds", 0
+_hstr_10755:
+    byte "get epochMilliseconds", 0
 _hstr_10763:
-    byte "get dayOfWeek", 0
-_hstr_10771:
-    byte "dayOfYear", 0
+    byte "epochNanoseconds", 0
+_hstr_10764:
+    byte "get epochNanoseconds", 0
 _hstr_10772:
-    byte "get dayOfYear", 0
-_hstr_10780:
-    byte "weekOfYear", 0
+    byte "dayOfWeek", 0
+_hstr_10773:
+    byte "get dayOfWeek", 0
 _hstr_10781:
-    byte "get weekOfYear", 0
-_hstr_10789:
-    byte "yearOfWeek", 0
+    byte "dayOfYear", 0
+_hstr_10782:
+    byte "get dayOfYear", 0
 _hstr_10790:
-    byte "get yearOfWeek", 0
-_hstr_10798:
-    byte "hoursInDay", 0
+    byte "weekOfYear", 0
+_hstr_10791:
+    byte "get weekOfYear", 0
 _hstr_10799:
-    byte "get hoursInDay", 0
-_hstr_10807:
-    byte "daysInWeek", 0
+    byte "yearOfWeek", 0
+_hstr_10800:
+    byte "get yearOfWeek", 0
 _hstr_10808:
-    byte "get daysInWeek", 0
-_hstr_10816:
-    byte "daysInMonth", 0
+    byte "hoursInDay", 0
+_hstr_10809:
+    byte "get hoursInDay", 0
 _hstr_10817:
-    byte "get daysInMonth", 0
-_hstr_10825:
-    byte "daysInYear", 0
+    byte "daysInWeek", 0
+_hstr_10818:
+    byte "get daysInWeek", 0
 _hstr_10826:
-    byte "get daysInYear", 0
-_hstr_10834:
-    byte "monthsInYear", 0
+    byte "daysInMonth", 0
+_hstr_10827:
+    byte "get daysInMonth", 0
 _hstr_10835:
-    byte "get monthsInYear", 0
-_hstr_10843:
-    byte "inLeapYear", 0
+    byte "daysInYear", 0
+_hstr_10836:
+    byte "get daysInYear", 0
 _hstr_10844:
-    byte "get inLeapYear", 0
-_hstr_10852:
-    byte "offsetNanoseconds", 0
+    byte "monthsInYear", 0
+_hstr_10845:
+    byte "get monthsInYear", 0
 _hstr_10853:
-    byte "get offsetNanoseconds", 0
-_hstr_10861:
-    byte "offset", 0
+    byte "inLeapYear", 0
+_hstr_10854:
+    byte "get inLeapYear", 0
 _hstr_10862:
+    byte "offsetNanoseconds", 0
+_hstr_10863:
+    byte "get offsetNanoseconds", 0
+_hstr_10871:
+    byte "offset", 0
+_hstr_10872:
     byte "get offset", 0
-_hstr_10870:
+_hstr_10880:
     byte "with", 0
-_hstr_10879:
+_hstr_10889:
     byte "withPlainTime", 0
-_hstr_10888:
+_hstr_10898:
     byte "withTimeZone", 0
-_hstr_10897:
+_hstr_10907:
     byte "withCalendar", 0
-_hstr_10906:
+_hstr_10916:
     byte "add", 0
-_hstr_10915:
+_hstr_10925:
     byte "subtract", 0
-_hstr_10924:
+_hstr_10934:
     byte "until", 0
-_hstr_10933:
+_hstr_10943:
     byte "since", 0
-_hstr_10942:
+_hstr_10952:
     byte "round", 0
-_hstr_10951:
+_hstr_10961:
     byte "equals", 0
-_hstr_10960:
+_hstr_10970:
     byte "startOfDay", 0
-_hstr_10969:
+_hstr_10979:
     byte "getTimeZoneTransition", 0
-_hstr_10978:
+_hstr_10988:
     byte "toInstant", 0
-_hstr_10987:
+_hstr_10997:
     byte "toPlainDate", 0
-_hstr_10996:
+_hstr_11006:
     byte "toPlainTime", 0
-_hstr_11005:
+_hstr_11015:
     byte "toPlainDateTime", 0
-_hstr_11014:
+_hstr_11024:
     byte "toString", 0
-_hstr_11023:
+_hstr_11033:
     byte "toJSON", 0
-_hstr_11032:
+_hstr_11042:
     byte "toLocaleString", 0
-_hstr_11041:
+_hstr_11051:
     byte "valueOf", 0
-_hstr_11050:
+_hstr_11060:
     byte "ZonedDateTime", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=af6156ce0dfa01e8e0019601a00f408c7965d6837493e2d52b94d9ad5972f612 target=portable
-// @hydro-input kind=hydro path=builtin_temporal_zdt.hydro ver=1.0.0 blake3=541ceedd99825018b5ca8a5bd171d90a0872740e4b30feb55a09cbb26af916ab
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=a05aced3829fd6646d9c29ab398c2bd5549d1b38b5af7f6dc3a7e46694840e2f
-// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=e85229acb76098f0da79137aa4756781e422b73bd18d414fbbfd8280628cf43b
-// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=d43c2db907a713bda24d388d879cfd350ebc30626da121fbf356eb5c5db4d2d2
-// @hydro-input kind=asm path=espresso/builtin_temporal_cal.asm ver=1.0.0 blake3=2eb9f91ea936c6144aa73c51a1186bfabb12aa34a7c90315bda2c0f4e69110ed
-// @hydro-input kind=asm path=espresso/builtin_temporal_core.asm ver=1.0.0 blake3=bd13b425e0da09e8560b8cf71c0cc575d95b6319ef3e0fe28d799a6562d395e6
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=d9b755f90dad565b1254bfc0d6449ef8a8669f9e98692c124ef6b0b8db590d4e
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=b7b044aae29ac73ca6ecf49c8c2aed7f3b70440f2a2bb6096ba0c6057768ada4
+// @hydro-input kind=hydro path=builtin_temporal_zdt.hydro ver=1.0.0 blake3=528883eab0ba258788d4038ab6ab361b924bee22637aecb23ff50d29e7a94800
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=15a4dcccad36d6fec645714a312b992ee338c57260a1b0efcbcda2abd4c60b37
+// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=8593b6299cd3a109e2e0c1b8a2be2d463efdea17348852ed38c1c5aa3ac4c338
+// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=71409dd7683d7a15a6f4dba7df430a2d661142a883061fb069641dfd90db6715
+// @hydro-input kind=asm path=espresso/builtin_temporal_cal.asm ver=1.0.0 blake3=39d6f66c80ee110856bd30ba8f9352e404bdf6df2da53338dd26e216fc901006
+// @hydro-input kind=asm path=espresso/builtin_temporal_core.asm ver=1.0.0 blake3=9ce9ae804002be8590e2d02c72618bac2cc5939cfe5129ee797383d174005d11
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=3b4051bcee18a1df5c03b53d22f9773c0a6c722f8883ca8c8da72c342c2978af
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=fa924555d74e4b2bf0147d4ff71e0a6f516eae30ebf375a2339b743123706852
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=6853302e6e6268b53c69b78d09b31e3cd0d39b059f929396b98bd84d269c43c6
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=795d59eafa8a3bbb51dc6e2c6b9898ebc5f3ce34a05e7bbd608b90b96eef9af8
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=5b9d941db4e076f331f5e9250ae8a5773a3ffd2fbc41b3f6e2631b8e1763f8b8
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=fd767c76df8044c6fb6fead10661d21bbaf05485292ef167082054c742d49b7a
 // @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=f4879938b00b1ba5195999d3cc3f232ff706d493c347a62aa24885935a854b39
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43

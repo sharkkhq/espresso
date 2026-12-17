@@ -1524,6 +1524,7 @@ export function init_builtin_temporal_zdt(vm: *core.VmState)
 	local zdt_proto = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, zdt_proto)
 	rl.temporal_zdt_proto = zdt_proto
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	local zdt_ctor = obj.fn_new_native(vm, NAT_ZDT_CTOR, "ZonedDateTime", 2, true)
 	core.gc_root_push_obj(vm, zdt_ctor)
 	obj.obj_define_cstr(vm, zdt_ctor, "prototype", core.val_from_obj(zdt_proto), 0)

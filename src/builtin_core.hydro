@@ -585,6 +585,7 @@ function _intr_cache_init(vm: *core.VmState)
 	cache.elem_len = core.INTR_CACHE_LEN
 	cache.array_length = core.INTR_CACHE_LEN
 	vm.iter_proto.aux_val = core.val_from_obj(cache)
+	core.gc_barrier_ptr(vm, vm.iter_proto as *core.GcHeader, cache as *core.GcHeader)
 end
 
 function _intr_cache_set(vm: *core.VmState, slot: u64, val: u64)
@@ -592,6 +593,7 @@ function _intr_cache_set(vm: *core.VmState, slot: u64, val: u64)
 		local cache = core.val_as_obj(vm.iter_proto.aux_val)
 		if slot < (cache.elem_len as u64) then
 			cache.elems[slot] = val
+			core.gc_barrier_val(vm, cache as *core.GcHeader, val)
 		end
 	end
 end
@@ -814,6 +816,7 @@ export function init_builtin_core(vm: *core.VmState)
 		if (async_fn_ctor as u64) ~= 0 then
 			core.gc_root_push_obj(vm, async_fn_ctor)
 			async_fn_ctor.proto = fn_ctor
+			core.gc_barrier_ptr(vm, async_fn_ctor as *core.GcHeader, fn_ctor as *core.GcHeader)
 			obj.obj_define_cstr(vm, async_fn_ctor, "prototype", core.val_from_obj(async_fn_proto), 0)
 			obj.obj_define_cstr(vm, async_fn_proto, "constructor", core.val_from_obj(async_fn_ctor), core.ATTR_C)
 			obj.obj_define_data(vm, async_fn_proto, core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64]), core.val_from_str(core.str_intern_cstr(vm, "AsyncFunction")), core.ATTR_C)
@@ -827,6 +830,7 @@ export function init_builtin_core(vm: *core.VmState)
 		if (gen_fn_ctor as u64) ~= 0 then
 			core.gc_root_push_obj(vm, gen_fn_ctor)
 			gen_fn_ctor.proto = fn_ctor
+			core.gc_barrier_ptr(vm, gen_fn_ctor as *core.GcHeader, fn_ctor as *core.GcHeader)
 			obj.obj_define_cstr(vm, gen_fn_ctor, "prototype", core.val_from_obj(gfp), 0)
 			obj.obj_define_cstr(vm, gfp, "constructor", core.val_from_obj(gen_fn_ctor), core.ATTR_C)
 			_intr_cache_set(vm, core.INTR_GEN_FN_PROTO, core.val_from_obj(gfp))
@@ -839,6 +843,7 @@ export function init_builtin_core(vm: *core.VmState)
 		if (async_gen_fn_ctor as u64) ~= 0 then
 			core.gc_root_push_obj(vm, async_gen_fn_ctor)
 			async_gen_fn_ctor.proto = fn_ctor
+			core.gc_barrier_ptr(vm, async_gen_fn_ctor as *core.GcHeader, fn_ctor as *core.GcHeader)
 			obj.obj_define_cstr(vm, async_gen_fn_ctor, "prototype", core.val_from_obj(agfp), 0)
 			obj.obj_define_cstr(vm, agfp, "constructor", core.val_from_obj(async_gen_fn_ctor), core.ATTR_C)
 			_intr_cache_set(vm, core.INTR_ASYNC_GEN_FN_PROTO, core.val_from_obj(agfp))
@@ -950,6 +955,7 @@ export function init_builtin_core(vm: *core.VmState)
 				end
 				vm.cur_realm.abs_mod_src_proto = ams_proto
 				vm.cur_realm.abs_mod_src_ctor = ams_ctor
+				core.gc_barrier(vm, vm.cur_realm as *core.GcHeader)
 			end
 		end
 	end
@@ -967,6 +973,7 @@ function _init_err_ctor(vm: *core.VmState, g: *core.JsObject, name: *const u8, p
 	core.gc_root_push_obj(vm, ctor)
 	if (parent_ctor as u64) ~= 0 then
 		ctor.proto = parent_ctor
+		core.gc_barrier_ptr(vm, ctor as *core.GcHeader, parent_ctor as *core.GcHeader)
 	end
 	obj.obj_define_cstr(vm, ctor, "prototype", core.val_from_obj(proto), 0)
 	obj.obj_define_cstr(vm, proto, "constructor", core.val_from_obj(ctor), core.ATTR_WC)
@@ -1244,6 +1251,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 				local pair = obj.arr_new(vm, 2)
 				pair.elems[0] = k
 				pair.elems[1] = val
+				core.gc_barrier(vm, pair as *core.GcHeader)
 				elem = core.val_from_obj(pair)
 			end
 			local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, out_i as i32)))
@@ -1980,6 +1988,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 					core.gc_root_restore(vm, mark)
 					if (mat as u64) == 0 then return core.VAL_EXCEPTION end
 					fd.proto.source = mat
+					core.gc_barrier_ptr(vm, fd.proto as *core.GcHeader, mat as *core.GcHeader)
 					return core.val_from_str(mat)
 				end
 				local mark = core.gc_root_mark(vm)
@@ -2131,7 +2140,10 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local eobj = obj.make_error_str(vm, ekind, msg)
 		if (eobj as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, eobj)
-		if proto ~= eobj.proto then eobj.proto = proto end
+		if proto ~= eobj.proto then
+			eobj.proto = proto
+			core.gc_barrier_ptr(vm, eobj as *core.GcHeader, proto as *core.GcHeader)
+		end
 		// Step 3: InstallErrorCause(O, options)
 		local opt_idx = msg_idx + 1
 		if argc > opt_idx and core.val_is_obj(argv[opt_idx as u64]) then
@@ -2168,7 +2180,10 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local eobj = obj.make_error_str(vm, 0, msg)
 		if (eobj as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, eobj)
-		if proto ~= eobj.proto then eobj.proto = proto end
+		if proto ~= eobj.proto then
+			eobj.proto = proto
+			core.gc_barrier_ptr(vm, eobj as *core.GcHeader, proto as *core.GcHeader)
+		end
 		obj.obj_define_cstr(vm, eobj, "error", _arg(argv, argc, 0), core.ATTR_WC)
 		obj.obj_define_cstr(vm, eobj, "suppressed", _arg(argv, argc, 1), core.ATTR_WC)
 		core.gc_root_restore(vm, mark)

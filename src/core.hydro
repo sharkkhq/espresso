@@ -76,6 +76,7 @@ export const GC_PROXY:     u8 = 19
 export const GC_WHITE: u8 = 0
 export const GC_GRAY:  u8 = 1
 export const GC_BLACK: u8 = 2
+export const GC_REM:   u8 = 3
 
 // ---- String Flags (GcHeader.flags) ----
 export const STR_FLAG_UTF16:      u16 = 1
@@ -897,8 +898,20 @@ export struct TimerState
 	re_proto_is_clean:    u32
 	re_jit_cnt:           u32
 	set_iter_clean_epoch: u32
+	gc_old_objects:       *GcHeader
+	gc_rem:               **GcHeader
+	gc_rem_len:           u32
+	gc_rem_cap:           u32
+	gc_major_threshold:   u64
+	gc_young_shapes:      u32
+	gc_rem_overflow:      u8
+	gc_verify:            u8
+	gc_young_interns:     u8
+	_gc_pad3:             u8
+	gc_minor_count:       u32
+	gc_barrier_fails:     u32
 end
-const assert(sizeof(TimerState) == 800)
+const assert(sizeof(TimerState) == 848)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -2518,7 +2531,7 @@ function _gc_drain_gray(vm: *VmState)
 end
 
 function _gc_ephemeron_mark_weakmap(vm: *VmState, cur: *GcHeader): bool
-	if cur.mark ~= GC_BLACK or cur.kind ~= GC_WEAKMAP then
+	if cur.mark < GC_BLACK or cur.kind ~= GC_WEAKMAP then
 		return false
 	end
 	local changed = false
@@ -2544,7 +2557,7 @@ function _gc_ephemeron_mark_weakmap(vm: *VmState, cur: *GcHeader): bool
 end
 
 function _gc_clear_weak_one(vm: *VmState, cur: *GcHeader)
-	if cur.mark ~= GC_BLACK then
+	if cur.mark < GC_BLACK then
 		return
 	end
 	if cur.kind == GC_WEAKMAP or cur.kind == GC_WEAKSET then
@@ -2641,7 +2654,7 @@ function _gc_ephemeron_fixpoint(vm: *VmState)
 		local out: u32 = 0
 		for i in 0 ..< (ts.gc_weak_len as u64) do
 			local h = ts.gc_weaks[i]
-			if h.mark == GC_BLACK then
+			if h.mark >= GC_BLACK then
 				_gc_clear_weak_one(vm, h)
 				ts.gc_weaks[out as u64] = h
 				out += 1
@@ -3190,18 +3203,316 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 	raw_free(vm, hdr as *u8)
 end
 
-export function gc_collect(vm: *VmState)
-	if vm.gc_disabled ~= 0 then
+// ---- M8b: Sticky-Mark Generational Write Barriers & Debug Verifier ----
+
+export function gc_remember(vm: *VmState, hdr: *GcHeader)
+	if (hdr as u64) == 0 or hdr.mark ~= GC_BLACK then
 		return
 	end
-	vm.gc_count += 1
-	vm.gray_len = 0
-	if (vm.timer_st as u64) ~= 0 then
-		vm.timer_st.gc_gray_overflow = 0
+	local ts = vm.timer_st
+	if (ts as u64) == 0 then
+		return
 	end
+	hdr.mark = GC_REM
+	if ts.gc_rem_overflow ~= 0 then
+		return
+	end
+	if ts.gc_rem_len >= ts.gc_rem_cap then
+		local ncap: u32 = 256
+		if ts.gc_rem_cap > 0 then
+			ncap = ts.gc_rem_cap * 2
+		end
+		local np = raw_realloc_no_gc(vm, ts.gc_rem as *u8, (ts.gc_rem_cap as u64) * 8, (ncap as u64) * 8)
+		if (np as u64) == 0 then
+			ts.gc_rem_overflow = 1
+			return
+		end
+		ts.gc_rem = np as **GcHeader
+		ts.gc_rem_cap = ncap
+	end
+	ts.gc_rem[ts.gc_rem_len as u64] = hdr
+	ts.gc_rem_len += 1
+end
 
+export function gc_barrier(vm: *VmState, container: *GcHeader)
+	if (container as u64) ~= 0 and container.mark == GC_BLACK then
+		gc_remember(vm, container)
+	end
+end
+
+export function gc_barrier_val(vm: *VmState, container: *GcHeader, val: u64)
+	if val >= TAG_STRING and (container as u64) ~= 0 and container.mark == GC_BLACK then
+		local vh = (val & PTR_MASK) as *GcHeader
+		if (vh as u64) ~= 0 and vh.mark == GC_WHITE then
+			gc_remember(vm, container)
+		end
+	end
+end
+
+export function gc_barrier_ptr(vm: *VmState, container: *GcHeader, child: *GcHeader)
+	if (container as u64) ~= 0 and container.mark == GC_BLACK and (child as u64) ~= 0 and child.mark == GC_WHITE then
+		gc_remember(vm, container)
+	end
+end
+
+export function core_enable_gc_verify(vm: *VmState)
+	if (vm.timer_st as u64) ~= 0 then
+		vm.timer_st.gc_verify = 1
+	end
+end
+
+function _v_write_u32(buf: *u8, pos: u64, v: u32): u64
+	if v == 0 then
+		buf[pos] = 48
+		return pos + 1
+	end
+	local tmp: [12]u8
+	local n: u64 = 0
+	local x = v
+	while x > 0 do
+		tmp[n] = (48 + (x % 10)) as u8
+		x /= 10
+		n += 1
+	end
+	for i in 0 ..< n do
+		buf[pos + i] = tmp[n - 1 - i]
+	end
+	return pos + n
+end
+
+function _v_check_ptr(vm: *VmState, parent: *GcHeader, child: *GcHeader, tag: u32): u32
+	if (child as u64) ~= 0 and child.mark == GC_WHITE then
+		local ts = vm.timer_st
+		if (ts as u64) ~= 0 then
+			ts.gc_barrier_fails += 1
+			if ts.gc_barrier_fails <= 16 and vm.write_fn ~= 0 then
+				local b: [96]u8
+				// "[GC_WB_FAIL p=K:A c=K:A t=T]\n"
+				b[0]=91; b[1]=71; b[2]=67; b[3]=95; b[4]=87; b[5]=66; b[6]=95; b[7]=70; b[8]=65; b[9]=73; b[10]=76; b[11]=32
+				b[12]=112; b[13]=61
+				local p = _v_write_u32(&b[0], 14, parent.kind as u32)
+				b[p] = 58; p += 1
+				p = _v_write_u32(&b[0], p, parent.aux)
+				b[p] = 32; p += 1; b[p] = 99; p += 1; b[p] = 61; p += 1
+				p = _v_write_u32(&b[0], p, child.kind as u32)
+				b[p] = 58; p += 1
+				p = _v_write_u32(&b[0], p, child.aux)
+				b[p] = 32; p += 1; b[p] = 116; p += 1; b[p] = 61; p += 1
+				p = _v_write_u32(&b[0], p, tag)
+				b[p] = 93; p += 1; b[p] = 10; p += 1
+				local _ = rt.call3(vm.write_fn, vm.host_ctx, (&b[0]) as u64, p)
+			end
+		end
+		return 1
+	end
+	return 0
+end
+
+function _v_check_val(vm: *VmState, parent: *GcHeader, v: u64, tag: u32): u32
+	if v >= TAG_STRING then
+		return _v_check_ptr(vm, parent, (v & PTR_MASK) as *GcHeader, tag)
+	end
+	return 0
+end
+
+export function gc_verify_barriers(vm: *VmState): u32
+	local ts = vm.timer_st
+	if (ts as u64) == 0 then return 0 end
+	local fails: u32 = 0
+	local cur = ts.gc_old_objects
+	while (cur as u64) ~= 0 do
+		if cur.mark == GC_BLACK then
+			local kind = cur.kind
+			if kind == GC_OBJECT then
+				local obj = cur as *JsObject
+				fails += _v_check_ptr(vm, cur, obj.proto as *GcHeader, 1)
+				fails += _v_check_val(vm, cur, obj.aux_val, 2)
+				if (cur.flags & OBJ_FLAG_INLINE_SLOTS) ~= 0 and obj.shape_id ~= 0 and (vm.shape_tbl as u64) ~= 0 then
+					local sid = obj.shape_id
+					if sid < vm.shape_tbl.descs_cap then
+						local cnt = vm.shape_tbl.descs[sid as u64].prop_count
+						local in_vals = ((obj as u64) + (sizeof(JsObject) as u64)) as *u64
+						for i in 0 ..< (cnt as u64) do
+							fails += _v_check_val(vm, cur, in_vals[i], 3)
+						end
+					end
+				end
+				if (obj.props as u64) ~= 0 then
+					for i in 0 ..< (obj.prop_len as u64) do
+						local pe = &obj.props[i]
+						if (pe.attrs & ATTR_DELETED) == 0 then
+							fails += _v_check_val(vm, cur, pe.key, 4)
+							fails += _v_check_val(vm, cur, pe.val, 5)
+							if (pe.attrs & ATTR_ACCESSOR) ~= 0 then
+								fails += _v_check_val(vm, cur, pe.setter, 6)
+							end
+						end
+					end
+				end
+				if (obj.elems as u64) ~= 0 then
+					for i in 0 ..< (obj.elem_len as u64) do
+						fails += _v_check_val(vm, cur, obj.elems[i], 7)
+					end
+				end
+				local cid = cur.aux
+				if (obj.aux_ptr as u64) ~= 0 then
+					if cid == CLS_FUNCTION or cid == CLS_NATIVE_FN or cid == CLS_BOUND_FN or cid == CLS_WRAPPED_FN then
+						local fd = obj.aux_ptr as *JsFuncData
+						fails += _v_check_ptr(vm, cur, fd.proto as *GcHeader, 10)
+						fails += _v_check_ptr(vm, cur, fd.env as *GcHeader, 11)
+						fails += _v_check_ptr(vm, cur, fd.home_obj as *GcHeader, 12)
+						fails += _v_check_ptr(vm, cur, fd.bound_fn as *GcHeader, 13)
+						fails += _v_check_ptr(vm, cur, fd.fields_fn as *GcHeader, 14)
+						fails += _v_check_ptr(vm, cur, fd.realm as *GcHeader, 15)
+						fails += _v_check_val(vm, cur, fd.bound_this, 16)
+						if (fd.bound_args as u64) ~= 0 then
+							for i in 0 ..< (fd.bound_argc as u64) do
+								fails += _v_check_val(vm, cur, fd.bound_args[i], 17)
+							end
+						end
+					elseif cid == CLS_PROMISE then
+						local pd = obj.aux_ptr as *JsPromiseData
+						fails += _v_check_val(vm, cur, pd.result, 18)
+						local r = pd.reactions
+						while (r as u64) ~= 0 do
+							fails += _v_check_val(vm, cur, r.on_fulfill, 19)
+							fails += _v_check_val(vm, cur, r.on_reject, 20)
+							fails += _v_check_ptr(vm, cur, r.child_prom as *GcHeader, 21)
+							r = r.next
+						end
+					elseif cid == CLS_PROXY then
+						local pd = obj.aux_ptr as *JsProxyData
+						fails += _v_check_ptr(vm, cur, pd.target as *GcHeader, 22)
+						fails += _v_check_ptr(vm, cur, pd.handler as *GcHeader, 23)
+					elseif cid == CLS_ERROR then
+						local es = obj.aux_ptr as *u64
+						local ecnt = es[0]
+						fails += _v_check_ptr(vm, cur, es[1] as *GcHeader, 24)
+						fails += _v_check_ptr(vm, cur, es[2] as *GcHeader, 25)
+						for ei in (0 as u64) ..< ecnt do
+							fails += _v_check_ptr(vm, cur, es[ei + 3] as *GcHeader, 26)
+						end
+					elseif cid == CLS_MAP or cid == CLS_SET or cid == CLS_WEAKMAP or cid == CLS_WEAKSET or cid == CLS_WEAKREF or cid == CLS_FINREG or cid == CLS_ARRAYBUF or cid == CLS_SHARED_AB or cid == CLS_REGEXP or cid == CLS_GENERATOR or cid == CLS_ASYNC_GEN or cid == CLS_TYPEDARRAY or cid == CLS_DATAVIEW or cid == CLS_ASYNC_FROM_SYNC or cid == CLS_ARGUMENTS or cid == CLS_MODULE_BIND or cid == CLS_MODULE_NS or cid == CLS_MODULE_REC or cid == CLS_SHADOW_REALM or (cid >= CLS_INTL_LOCALE and cid <= CLS_INTL_RELTIME) or (cid >= CLS_TEMPORAL_INSTANT and cid <= CLS_TEMPORAL_ZDT) then
+						fails += _v_check_ptr(vm, cur, obj.aux_ptr as *GcHeader, 27)
+					end
+				end
+			elseif kind == GC_ENV then
+				local env = cur as *JsEnv
+				fails += _v_check_ptr(vm, cur, env.parent as *GcHeader, 30)
+				fails += _v_check_ptr(vm, cur, env.with_obj as *GcHeader, 31)
+				if (env.slots as u64) ~= 0 then
+					for i in 0 ..< (env.slot_count as u64) do
+						fails += _v_check_val(vm, cur, env.slots[i], 32)
+					end
+				end
+				if (env.names as u64) ~= 0 then
+					for i in 0 ..< (env.slot_count as u64) do
+						fails += _v_check_ptr(vm, cur, env.names[i] as *GcHeader, 33)
+					end
+				end
+			elseif kind == GC_PROTO then
+				local pr = cur as *JsProto
+				fails += _v_check_ptr(vm, cur, pr.name as *GcHeader, 40)
+				fails += _v_check_ptr(vm, cur, pr.source as *GcHeader, 41)
+				fails += _v_check_ptr(vm, cur, pr.mod_dir as *GcHeader, 42)
+				fails += _v_check_ptr(vm, cur, pr.src_root as *GcHeader, 43)
+				if (pr.consts as u64) ~= 0 then
+					for i in 0 ..< (pr.const_len as u64) do
+						fails += _v_check_val(vm, cur, pr.consts[i], 44)
+					end
+				end
+				if (pr.var_names as u64) ~= 0 then
+					for i in 0 ..< ((pr.local_count + pr.env_slot_count) as u64) do
+						fails += _v_check_ptr(vm, cur, pr.var_names[i] as *GcHeader, 45)
+					end
+				end
+				if (pr.ic_slots as u64) ~= 0 then
+					for i in 0 ..< (pr.ic_len as u64) do
+						fails += _v_check_val(vm, cur, pr.ic_slots[i].proto_val, 46)
+					end
+				end
+			elseif kind == GC_MAP or kind == GC_SET then
+				local md = cur as *JsMapData
+				if (md.entries as u64) ~= 0 then
+					for i in 0 ..< (md.len as u64) do
+						if md.entries[i].alive ~= 0 then
+							fails += _v_check_val(vm, cur, md.entries[i].key, 50)
+							fails += _v_check_val(vm, cur, md.entries[i].val, 51)
+						end
+					end
+				end
+			elseif kind == GC_FINREG then
+				local fr = cur as *JsFinRegData
+				fails += _v_check_val(vm, cur, fr.callback, 60)
+				if (fr.cells as u64) ~= 0 then
+					for i in 0 ..< (fr.len as u64) do
+						if fr.cells[i].alive ~= 0 then
+							fails += _v_check_val(vm, cur, fr.cells[i].held_val, 61)
+						end
+					end
+				end
+			elseif kind == GC_GENERATOR then
+				local gd = cur as *JsGeneratorData
+				fails += _v_check_ptr(vm, cur, gd.realm as *GcHeader, 70)
+				fails += _v_check_ptr(vm, cur, gd.frame.func as *GcHeader, 71)
+				fails += _v_check_ptr(vm, cur, gd.frame.proto as *GcHeader, 72)
+				fails += _v_check_ptr(vm, cur, gd.frame.env as *GcHeader, 73)
+				fails += _v_check_val(vm, cur, gd.frame.this_val, 74)
+				fails += _v_check_val(vm, cur, gd.frame.new_target, 75)
+				fails += _v_check_ptr(vm, cur, gd.frame.args_obj as *GcHeader, 76)
+				fails += _v_check_val(vm, cur, gd.delegate_iter, 77)
+				fails += _v_check_ptr(vm, cur, gd.async_prom as *GcHeader, 78)
+				if (gd.saved_stack as u64) ~= 0 then
+					for i in 0 ..< (gd.saved_sp as u64) do
+						fails += _v_check_val(vm, cur, gd.saved_stack[i], 79)
+					end
+				end
+				if (gd.saved_comp as u64) ~= 0 then
+					for i in 0 ..< (gd.saved_comp_n as u64) do
+						fails += _v_check_val(vm, cur, gd.saved_comp[i].val, 80)
+					end
+				end
+				local req = gd.req_head
+				while (req as u64) ~= 0 do
+					fails += _v_check_ptr(vm, cur, req.prom as *GcHeader, 81)
+					fails += _v_check_val(vm, cur, req.val, 82)
+					req = req.next
+				end
+			elseif kind == GC_PROXY then
+				local px = cur as *JsProxyData
+				fails += _v_check_ptr(vm, cur, px.target as *GcHeader, 85)
+				fails += _v_check_ptr(vm, cur, px.handler as *GcHeader, 86)
+			elseif kind == GC_REGEXP then
+				local re = cur as *_ReData
+				fails += _v_check_ptr(vm, cur, re.pattern as *GcHeader, 90)
+				fails += _v_check_ptr(vm, cur, re.flags_str as *GcHeader, 91)
+			elseif kind == GC_SYMBOL then
+				local sym = cur as *JsSymbol
+				fails += _v_check_ptr(vm, cur, sym.desc as *GcHeader, 95)
+			end
+		end
+		cur = cur.next
+	end
+	return fails
+end
+
+function _gc_mark_roots(vm: *VmState)
 	// 1. Mark all roots
 	_gc_mark_obj(vm, vm.cur_realm as *GcHeader)
+	if (vm.cur_realm as u64) ~= 0 then
+		// Mark mutable RegExp legacy fields directly so minor GC never drops them when cur_realm is old
+		local rl = vm.cur_realm
+		_gc_mark_obj(vm, rl.re_legacy_ctor as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_input as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_src as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_last_match as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_last_paren as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_left_ctx as *GcHeader)
+		_gc_mark_obj(vm, rl.re_legacy_right_ctx as *GcHeader)
+		for i in 0 ..< 9 do
+			_gc_mark_obj(vm, rl.re_legacy_caps[i] as *GcHeader)
+		end
+	end
 	_gc_mark_obj(vm, vm.global_obj as *GcHeader)
 	_gc_mark_obj(vm, vm.global_env as *GcHeader)
 	_gc_mark_obj(vm, vm.sym_registry as *GcHeader)
@@ -3421,15 +3732,17 @@ export function gc_collect(vm: *VmState)
 			end
 		end
 	end
+end
 
-	// 2. Drain gray worklist
-	_gc_drain_gray(vm)
-
-	// 3. Fixed-point ephemeron pass + weak clearing
-	_gc_ephemeron_fixpoint(vm)
-
-	// 4. Sweep weak string intern table BEFORE freeing unmarked strings
-	_intern_sweep(vm)
+function _gc_sweep_weak_tables(vm: *VmState, is_minor: bool)
+	// 4. Sweep weak string intern table BEFORE freeing unmarked strings (O(1) skip on minor GC when no new interned strings!)
+	local ts = vm.timer_st
+	if (not is_minor) or (ts as u64) == 0 or ts.gc_young_interns ~= 0 then
+		_intern_sweep(vm)
+		if (ts as u64) ~= 0 then
+			ts.gc_young_interns = 0
+		end
+	end
 
 	// 4b. Sweep weak megamorphic property GET cache BEFORE freeing unmarked strings/symbols/objects
 	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.mega_get_cache as u64) ~= 0 then
@@ -3452,7 +3765,7 @@ export function gc_collect(vm: *VmState)
 		end
 	end
 
-	// 4b. Clear per-GC shape key mark bits
+	// 4c. Clear per-GC shape key mark bits
 	if (vm.shape_tbl as u64) ~= 0 and (vm.shape_tbl.descs as u64) ~= 0 then
 		local tbl = vm.shape_tbl
 		local dlim = vm.next_shape_id
@@ -3463,19 +3776,36 @@ export function gc_collect(vm: *VmState)
 			tbl.descs[i].gc_mark = 0
 		end
 	end
+end
 
-	// 5. Sweep GC object list
-	local prev = 0 as *GcHeader
-	local cur = vm.gc_objects
+function _gc_sweep_young_and_promote(vm: *VmState)
 	local ts_sw = vm.timer_st
+	local cur = vm.gc_objects
+	if (ts_sw as u64) == 0 then
+		local prev = 0 as *GcHeader
+		while (cur as u64) ~= 0 do
+			local nx = cur.next
+			if cur.mark == GC_WHITE then
+				if (prev as u64) ~= 0 then
+					prev.next = nx
+				else
+					vm.gc_objects = nx
+				end
+				_gc_free_obj(vm, cur)
+			else
+				cur.mark = GC_WHITE
+				prev = cur
+			end
+			cur = nx
+		end
+		return
+	end
+	// Generational path: free GC_WHITE young objects, promote live GC_BLACK survivors to gc_old_objects!
+	vm.gc_objects = 0 as *GcHeader
+	local old_head = ts_sw.gc_old_objects
 	while (cur as u64) ~= 0 do
 		local nx = cur.next
 		if cur.mark == GC_WHITE then
-			if (prev as u64) ~= 0 then
-				prev.next = nx
-			else
-				vm.gc_objects = nx
-			end
 			local kind = cur.kind
 			local fast_freed = false
 			if kind == GC_OBJECT then
@@ -3493,7 +3823,7 @@ export function gc_collect(vm: *VmState)
 			if fast_freed then
 				local blk = ((cur as u64) - 16) as *BlockHeader
 				local sz = blk.size_flags & BLK_SIZE_MASK
-				if (ts_sw as u64) ~= 0 and sz <= 256 then
+				if sz <= 256 then
 					if vm.bytes_used >= sz then
 						vm.bytes_used -= sz
 					else
@@ -3511,16 +3841,144 @@ export function gc_collect(vm: *VmState)
 				_gc_free_obj(vm, cur)
 			end
 		else
-			cur.mark = GC_WHITE
-			prev = cur
+			cur.mark = GC_BLACK
+			cur.next = old_head
+			old_head = cur
 		end
 		cur = nx
 	end
+	ts_sw.gc_old_objects = old_head
+end
+
+function _gc_minor_budget(vm: *VmState): u64
+	local ts = vm.timer_st
+	if (ts as u64) ~= 0 and ts.gc_verify ~= 0 then
+		return 262144 // 256 KiB nursery under --gc-verify for aggressive barrier stress testing
+	end
+	local b: u64 = 1572864 // 1.5 MiB default nursery
+	local quarter = vm.bytes_used >> 2
+	if quarter > b then
+		b = quarter
+		if b > 3145728 then
+			b = 3145728 // cap nursery at 3 MiB to keep RSS tight
+		end
+	end
+	return b
+end
+
+function _gc_collect_minor(vm: *VmState)
+	local ts = vm.timer_st
+	if ts.gc_verify ~= 0 then
+		local _ = gc_verify_barriers(vm)
+	end
+	vm.gc_count += 1
+	ts.gc_minor_count += 1
+	vm.gray_len = 0
+	ts.gc_gray_overflow = 0
+
+	// 1. Mark roots (old GC_BLACK/GC_REM objects are skipped in O(1)!)
+	_gc_mark_roots(vm)
+
+	// 1b. Mark keys of newly created ShapeDescs since last GC so minor GC never drops them
+	if (vm.shape_tbl as u64) ~= 0 and (vm.shape_tbl.descs as u64) ~= 0 then
+		local tbl = vm.shape_tbl
+		local dlim = vm.next_shape_id
+		if dlim > tbl.descs_cap then dlim = tbl.descs_cap end
+		if ts.gc_young_shapes < dlim then
+			local descs = tbl.descs
+			for si in (ts.gc_young_shapes as u64) ..< (dlim as u64) do
+				_gc_mark_val(vm, descs[si].key)
+			end
+		end
+		ts.gc_young_shapes = dlim
+	end
+
+	// 1c. Scan remembered set (old containers mutated to point to young objects)
+	if (ts.gc_rem as u64) ~= 0 and ts.gc_rem_len > 0 then
+		local rem = ts.gc_rem
+		local rlen = ts.gc_rem_len
+		ts.gc_rem_len = 0
+		for i in 0 ..< (rlen as u64) do
+			local rh = rem[i]
+			if (rh as u64) ~= 0 then
+				_gc_trace_one(vm, rh)
+			end
+		end
+	end
+
+	// 2. Drain gray worklist (ONLY young objects!)
+	_gc_drain_gray(vm)
+
+	// 3. Fixed-point ephemeron pass + weak clearing
+	_gc_ephemeron_fixpoint(vm)
+
+	// 4. Sweep weak side-tables BEFORE freeing young objects
+	_gc_sweep_weak_tables(vm, true)
+
+	// 5. Sweep ONLY vm.gc_objects (young list) & promote survivors to gc_old_objects
+	_gc_sweep_young_and_promote(vm)
+
+	// 6. Reclaim empty segments if fastbins grew large, then set next minor GC threshold
+	if vm.bytes_total >= 16777216 and ts.fastbin_bytes >= 4194304 then
+		_consolidate_fastbins(vm)
+		_release_empty_segments(vm)
+	end
+	local next_thresh = vm.bytes_used + _gc_minor_budget(vm)
+	if vm.max_memory ~= 0 and next_thresh > vm.max_memory then
+		next_thresh = vm.max_memory
+	end
+	vm.gc_threshold = next_thresh
+end
+
+function _gc_collect_major(vm: *VmState)
+	if vm.gc_disabled ~= 0 then
+		return
+	end
+	vm.gc_count += 1
+	vm.gray_len = 0
+	local ts = vm.timer_st
+	if (ts as u64) ~= 0 then
+		ts.gc_gray_overflow = 0
+		ts.gc_rem_len = 0
+		ts.gc_rem_overflow = 0
+		// Splice old generation back onto vm.gc_objects and reset all marks to GC_WHITE
+		local o = ts.gc_old_objects
+		if (o as u64) ~= 0 then
+			local cur = o
+			local last = o
+			while (cur as u64) ~= 0 do
+				cur.mark = GC_WHITE
+				last = cur
+				cur = cur.next
+			end
+			last.next = vm.gc_objects
+			vm.gc_objects = o
+			ts.gc_old_objects = 0 as *GcHeader
+		end
+	end
+
+	// 1. Mark all roots
+	_gc_mark_roots(vm)
+
+	// 2. Drain gray worklist
+	_gc_drain_gray(vm)
+
+	// 3. Fixed-point ephemeron pass + weak clearing
+	_gc_ephemeron_fixpoint(vm)
+
+	// 4. Sweep weak side-tables
+	_gc_sweep_weak_tables(vm, false)
+	if (ts as u64) ~= 0 then
+		ts.gc_young_shapes = vm.next_shape_id
+	end
+
+	// 5. Sweep all objects & move survivors to gc_old_objects (with mark == GC_BLACK)
+	_gc_sweep_young_and_promote(vm)
 
 	// 5b. Drain idle JsJob free list stored in vm.timer_st.job_free_head
-	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.job_free_head as u64) ~= 0 then
-		local fj = vm.timer_st.job_free_head
-		vm.timer_st.job_free_head = 0 as *JsJob
+	if (ts as u64) ~= 0 and (ts.job_free_head as u64) ~= 0 then
+		local fj = ts.job_free_head
+		ts.job_free_head = 0 as *JsJob
 		while (fj as u64) ~= 0 do
 			local nx = fj.next
 			raw_free(vm, fj as *u8)
@@ -3528,27 +3986,58 @@ export function gc_collect(vm: *VmState)
 		end
 	end
 
-	// Release empty >= 1 MiB host segments & set tapered next GC threshold
-	if vm.bytes_total >= 16777216 and (vm.timer_st as u64) ~= 0 and vm.timer_st.fastbin_bytes >= 4194304 then
+	// Release empty >= 1 MiB host segments & set tapered major + minor GC thresholds
+	if vm.bytes_total >= 16777216 and (ts as u64) ~= 0 and ts.fastbin_bytes >= 4194304 then
 		_consolidate_fastbins(vm)
 	end
 	_release_empty_segments(vm)
 	local used = vm.bytes_used
-	local next_thresh: u64 = 0
+	local major_thresh: u64 = 0
 	if used < 8388608 then
-		next_thresh = used * 2
-		if next_thresh < 2097152 then
-			next_thresh = 2097152
+		major_thresh = used * 2
+		if major_thresh < 3145728 then
+			major_thresh = 3145728
 		end
 	elseif used < 33554432 then
-		next_thresh = used + (used >> 1)
+		major_thresh = used + (used >> 1)
 	else
-		next_thresh = used + (used >> 2) + (used >> 4)
+		major_thresh = used + (used >> 2) + (used >> 4)
 	end
-	if vm.max_memory ~= 0 and next_thresh > vm.max_memory then
-		next_thresh = vm.max_memory
+	if vm.max_memory ~= 0 and major_thresh > vm.max_memory then
+		major_thresh = vm.max_memory
 	end
-	vm.gc_threshold = next_thresh
+	if (ts as u64) ~= 0 then
+		ts.gc_major_threshold = major_thresh
+		local minor_thresh = used + _gc_minor_budget(vm)
+		if minor_thresh > major_thresh then
+			minor_thresh = major_thresh
+		end
+		if vm.max_memory ~= 0 and minor_thresh > vm.max_memory then
+			minor_thresh = vm.max_memory
+		end
+		vm.gc_threshold = minor_thresh
+	else
+		vm.gc_threshold = major_thresh
+	end
+end
+
+export function gc_collect(vm: *VmState)
+	_gc_collect_major(vm)
+end
+
+function _gc_collect_auto(vm: *VmState)
+	if vm.gc_disabled ~= 0 then
+		return
+	end
+	local ts = vm.timer_st
+	if (ts as u64) ~= 0 and ts.gc_rem_overflow == 0 and ts.gc_weak_overflow == 0 and ts.gc_major_threshold ~= 0 and vm.bytes_used < ts.gc_major_threshold then
+		_gc_collect_minor(vm)
+		if vm.bytes_used >= ts.gc_major_threshold then
+			_gc_collect_major(vm)
+		end
+		return
+	end
+	_gc_collect_major(vm)
 end
 
 export function core_refresh_gc_threshold(vm: *VmState)
@@ -3571,6 +4060,20 @@ export function core_refresh_gc_threshold(vm: *VmState)
 	if vm.max_memory ~= 0 and next_thresh > vm.max_memory then
 		next_thresh = vm.max_memory
 	end
+	if (vm.timer_st as u64) ~= 0 then
+		local major_thresh = next_thresh
+		if major_thresh < 4194304 then
+			major_thresh = 4194304
+		end
+		if vm.max_memory ~= 0 and major_thresh > vm.max_memory then
+			major_thresh = vm.max_memory
+		end
+		vm.timer_st.gc_major_threshold = major_thresh
+		if vm.timer_st.gc_verify ~= 0 then
+			vm.gc_threshold = used + 262144
+			return
+		end
+	end
 	if next_thresh < vm.gc_threshold then
 		vm.gc_threshold = next_thresh
 	end
@@ -3578,14 +4081,14 @@ end
 
 export function raw_alloc(vm: *VmState, bytes: u64): *u8
 	if vm.gc_disabled == 0 and vm.bytes_used >= vm.gc_threshold then
-		gc_collect(vm)
+		_gc_collect_auto(vm)
 	end
 	local p = raw_alloc_no_gc(vm, bytes)
 	if (p as u64) ~= 0 then
 		return p
 	end
 	if vm.gc_disabled == 0 then
-		gc_collect(vm)
+		_gc_collect_major(vm)
 		p = raw_alloc_no_gc(vm, bytes)
 		if (p as u64) ~= 0 then
 			return p
@@ -4132,6 +4635,9 @@ export function str_intern(vm: *VmState, s: *JsString): *JsString
 			vm.intern_buckets[slot] = s
 			vm.intern_len += 1
 			s.gc.flags = s.gc.flags | STR_FLAG_INTERNED
+			if (vm.timer_st as u64) ~= 0 then
+				vm.timer_st.gc_young_interns = 1
+			end
 			return s
 		end
 		if str_eq(cur, s) then
@@ -5116,6 +5622,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 			vm.timer_st.ascii_chars = ac
 		end
 	end
+	vm.timer_st.gc_major_threshold = 3145728
 
 	vm.gc_disabled = 0
 	if vm.oom_flag ~= 0 then
@@ -5160,6 +5667,20 @@ export function core_inc_shared_ab(vm: *VmState)
 end
 
 export function core_destroy(vm: *VmState)
+	// Merge old-generation objects onto vm.gc_objects for unified teardown cleanup
+	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.gc_old_objects as u64) ~= 0 then
+		if (vm.timer_st.re_jit_cnt ~= 0) or (vm.timer_st.shared_ab_cnt ~= 0) or ((vm.timer_st.jit_protos as u64) == 0 and (vm.jit as u64) ~= 0) then
+			local cur = vm.timer_st.gc_old_objects
+			local last = cur
+			while (cur as u64) ~= 0 do
+				last = cur
+				cur = cur.next
+			end
+			last.next = vm.gc_objects
+			vm.gc_objects = vm.timer_st.gc_old_objects
+			vm.timer_st.gc_old_objects = 0 as *GcHeader
+		end
+	end
 	// Free all host-mapped RX JIT code pages BEFORE unmapping vm.segments!
 	if (vm.jit as u64) ~= 0 then
 		local jt = vm.jit as *u64

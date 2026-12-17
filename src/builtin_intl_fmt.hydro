@@ -1492,33 +1492,34 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_NUMFMT
 	inst.aux_ptr = bintl.intl_slots_new(vm, NF_SLOT_COUNT) as *u8
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
 
-	bintl.intl_slot_set(inst, NF_LOCALE, core.val_from_str(base_loc))
-	bintl.intl_slot_set(inst, NF_NUMSYS, core.val_from_str(res_nu))
-	bintl.intl_slot_set(inst, NF_STYLE, core.val_from_str(style_s))
+	bintl.intl_slot_set(vm, inst, NF_LOCALE, core.val_from_str(base_loc))
+	bintl.intl_slot_set(vm, inst, NF_NUMSYS, core.val_from_str(res_nu))
+	bintl.intl_slot_set(vm, inst, NF_STYLE, core.val_from_str(style_s))
 	if is_curr then
-		bintl.intl_slot_set(inst, NF_CURRENCY, core.val_from_str(curr_s))
-		bintl.intl_slot_set(inst, NF_CURR_DISP, core.val_from_str(curr_disp_s))
-		bintl.intl_slot_set(inst, NF_CURR_SIGN, core.val_from_str(curr_sign_s))
+		bintl.intl_slot_set(vm, inst, NF_CURRENCY, core.val_from_str(curr_s))
+		bintl.intl_slot_set(vm, inst, NF_CURR_DISP, core.val_from_str(curr_disp_s))
+		bintl.intl_slot_set(vm, inst, NF_CURR_SIGN, core.val_from_str(curr_sign_s))
 	end
 	if is_unit then
-		bintl.intl_slot_set(inst, NF_UNIT, core.val_from_str(unit_s))
-		bintl.intl_slot_set(inst, NF_UNIT_DISP, core.val_from_str(unit_disp_s))
+		bintl.intl_slot_set(vm, inst, NF_UNIT, core.val_from_str(unit_s))
+		bintl.intl_slot_set(vm, inst, NF_UNIT_DISP, core.val_from_str(unit_disp_s))
 	end
-	bintl.intl_slot_set(inst, NF_MIN_INT, core.val_from_i32(mnid))
-	if res_mnfd >= 0 then bintl.intl_slot_set(inst, NF_MIN_FRAC, core.val_from_i32(res_mnfd)) end
-	if res_mxfd >= 0 then bintl.intl_slot_set(inst, NF_MAX_FRAC, core.val_from_i32(res_mxfd)) end
-	if res_mnsd >= 0 then bintl.intl_slot_set(inst, NF_MIN_SIG, core.val_from_i32(res_mnsd)) end
-	if res_mxsd >= 0 then bintl.intl_slot_set(inst, NF_MAX_SIG, core.val_from_i32(res_mxsd)) end
-	bintl.intl_slot_set(inst, NF_USE_GROUP, ug_val)
-	bintl.intl_slot_set(inst, NF_NOTATION, core.val_from_str(notation_s))
-	if is_compact then bintl.intl_slot_set(inst, NF_COMPACT_DISP, core.val_from_str(compact_disp_s)) end
-	bintl.intl_slot_set(inst, NF_SIGN_DISP, core.val_from_str(sign_disp_s))
-	bintl.intl_slot_set(inst, NF_ROUND_INC, core.val_from_i32(round_inc))
-	bintl.intl_slot_set(inst, NF_ROUND_MODE, core.val_from_str(round_mode_s))
-	bintl.intl_slot_set(inst, NF_ROUND_PRIO, core.val_from_str(round_prio_s))
-	bintl.intl_slot_set(inst, NF_TRAIL_ZERO, core.val_from_str(trail_zero_s))
-	bintl.intl_slot_set(inst, NF_ROUND_TYPE, core.val_from_i32(round_type as i32))
+	bintl.intl_slot_set(vm, inst, NF_MIN_INT, core.val_from_i32(mnid))
+	if res_mnfd >= 0 then bintl.intl_slot_set(vm, inst, NF_MIN_FRAC, core.val_from_i32(res_mnfd)) end
+	if res_mxfd >= 0 then bintl.intl_slot_set(vm, inst, NF_MAX_FRAC, core.val_from_i32(res_mxfd)) end
+	if res_mnsd >= 0 then bintl.intl_slot_set(vm, inst, NF_MIN_SIG, core.val_from_i32(res_mnsd)) end
+	if res_mxsd >= 0 then bintl.intl_slot_set(vm, inst, NF_MAX_SIG, core.val_from_i32(res_mxsd)) end
+	bintl.intl_slot_set(vm, inst, NF_USE_GROUP, ug_val)
+	bintl.intl_slot_set(vm, inst, NF_NOTATION, core.val_from_str(notation_s))
+	if is_compact then bintl.intl_slot_set(vm, inst, NF_COMPACT_DISP, core.val_from_str(compact_disp_s)) end
+	bintl.intl_slot_set(vm, inst, NF_SIGN_DISP, core.val_from_str(sign_disp_s))
+	bintl.intl_slot_set(vm, inst, NF_ROUND_INC, core.val_from_i32(round_inc))
+	bintl.intl_slot_set(vm, inst, NF_ROUND_MODE, core.val_from_str(round_mode_s))
+	bintl.intl_slot_set(vm, inst, NF_ROUND_PRIO, core.val_from_str(round_prio_s))
+	bintl.intl_slot_set(vm, inst, NF_TRAIL_ZERO, core.val_from_str(trail_zero_s))
+	bintl.intl_slot_set(vm, inst, NF_ROUND_TYPE, core.val_from_i32(round_type as i32))
 
 	local out_v = bintl.intl_maybe_attach_fallback(vm, inst, this_val, is_ctor, vm.cur_realm.intl_numfmt_proto)
 	core.gc_root_restore(vm, mark)
@@ -2948,31 +2949,32 @@ function _dtf_ctor_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_DTFMT
 	inst.aux_ptr = bintl.intl_slots_new(vm, DTF_SLOT_COUNT) as *u8
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
 
-	bintl.intl_slot_set(inst, DTF_LOCALE, core.val_from_str(base_loc))
-	bintl.intl_slot_set(inst, DTF_CALENDAR, core.val_from_str(res_cal))
-	bintl.intl_slot_set(inst, DTF_NUMSYS, core.val_from_str(res_nu))
-	bintl.intl_slot_set(inst, DTF_TZ, core.val_from_str(res_tz))
+	bintl.intl_slot_set(vm, inst, DTF_LOCALE, core.val_from_str(base_loc))
+	bintl.intl_slot_set(vm, inst, DTF_CALENDAR, core.val_from_str(res_cal))
+	bintl.intl_slot_set(vm, inst, DTF_NUMSYS, core.val_from_str(res_nu))
+	bintl.intl_slot_set(vm, inst, DTF_TZ, core.val_from_str(res_tz))
 	if (res_hc as u64) ~= 0 then
-		bintl.intl_slot_set(inst, DTF_HOUR_CYCLE, core.val_from_str(res_hc))
-		bintl.intl_slot_set(inst, DTF_HOUR12, res_h12_v)
+		bintl.intl_slot_set(vm, inst, DTF_HOUR_CYCLE, core.val_from_str(res_hc))
+		bintl.intl_slot_set(vm, inst, DTF_HOUR12, res_h12_v)
 	end
-	if (o_wd as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_WEEKDAY, core.val_from_str(o_wd)) end
-	if (o_era as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_ERA, core.val_from_str(o_era)) end
-	if (o_yr as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_YEAR, core.val_from_str(o_yr)) end
-	if (o_mo as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_MONTH, core.val_from_str(o_mo)) end
-	if (o_day as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_DAY, core.val_from_str(o_day)) end
-	if (o_dp as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_DAY_PERIOD, core.val_from_str(o_dp)) end
-	if (o_hr as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_HOUR, core.val_from_str(o_hr)) end
-	if (o_min as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_MINUTE, core.val_from_str(o_min)) end
-	if (o_sec as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_SECOND, core.val_from_str(o_sec)) end
-	if o_fsd >= 1 then bintl.intl_slot_set(inst, DTF_FRAC_SEC, core.val_from_i32(o_fsd)) end
-	if (o_tzn as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_TZ_NAME, core.val_from_str(o_tzn)) end
-	if (o_dstyle as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_DATE_STYLE, core.val_from_str(o_dstyle)) end
-	if (o_tstyle as u64) ~= 0 then bintl.intl_slot_set(inst, DTF_TIME_STYLE, core.val_from_str(o_tstyle)) end
+	if (o_wd as u64) ~= 0 then bintl.intl_slot_set(vm, inst, DTF_WEEKDAY, core.val_from_str(o_wd)) end
+	if (o_era as u64) ~= 0 then bintl.intl_slot_set(vm, inst, DTF_ERA, core.val_from_str(o_era)) end
+	if (o_yr as u64) ~= 0 then bintl.intl_slot_set(vm, inst, DTF_YEAR, core.val_from_str(o_yr)) end
+	if (o_mo as u64) ~= 0 then bintl.intl_slot_set(vm, inst, DTF_MONTH, core.val_from_str(o_mo)) end
+	if (o_day as u64) ~= 0 then bintl.intl_slot_set(vm, inst, DTF_DAY, core.val_from_str(o_day)) end
+	if (o_dp as u64) ~= 0 then bintl.intl_slot_set(vm, inst, DTF_DAY_PERIOD, core.val_from_str(o_dp)) end
+	if (o_hr as u64) ~= 0 then bintl.intl_slot_set(vm, inst, DTF_HOUR, core.val_from_str(o_hr)) end
+	if (o_min as u64) ~= 0 then bintl.intl_slot_set(vm, inst, DTF_MINUTE, core.val_from_str(o_min)) end
+	if (o_sec as u64) ~= 0 then bintl.intl_slot_set(vm, inst, DTF_SECOND, core.val_from_str(o_sec)) end
+	if o_fsd >= 1 then bintl.intl_slot_set(vm, inst, DTF_FRAC_SEC, core.val_from_i32(o_fsd)) end
+	if (o_tzn as u64) ~= 0 then bintl.intl_slot_set(vm, inst, DTF_TZ_NAME, core.val_from_str(o_tzn)) end
+	if (o_dstyle as u64) ~= 0 then bintl.intl_slot_set(vm, inst, DTF_DATE_STYLE, core.val_from_str(o_dstyle)) end
+	if (o_tstyle as u64) ~= 0 then bintl.intl_slot_set(vm, inst, DTF_TIME_STYLE, core.val_from_str(o_tstyle)) end
 	local exp_i: i32 = 0
 	if has_style or has_date_comp or has_time_comp then exp_i = 1 end
-	bintl.intl_slot_set(inst, DTF_EXPLICIT, core.val_from_i32(exp_i))
+	bintl.intl_slot_set(vm, inst, DTF_EXPLICIT, core.val_from_i32(exp_i))
 
 	local out_v = bintl.intl_maybe_attach_fallback(vm, inst, this_val, is_ctor, vm.cur_realm.intl_dtfmt_proto)
 	core.gc_root_restore(vm, mark)
@@ -3950,9 +3952,10 @@ function _lf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u64
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_LISTFMT
 	inst.aux_ptr = bintl.intl_slots_new(vm, LF_SLOT_COUNT) as *u8
-	bintl.intl_slot_set(inst, LF_LOCALE, core.val_from_str(base_loc))
-	bintl.intl_slot_set(inst, LF_TYPE, core.val_from_str(type_s))
-	bintl.intl_slot_set(inst, LF_STYLE, core.val_from_str(style_s))
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
+	bintl.intl_slot_set(vm, inst, LF_LOCALE, core.val_from_str(base_loc))
+	bintl.intl_slot_set(vm, inst, LF_TYPE, core.val_from_str(type_s))
+	bintl.intl_slot_set(vm, inst, LF_STYLE, core.val_from_str(style_s))
 
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(inst)
@@ -4186,10 +4189,11 @@ function _rtf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u64
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_RELTIME
 	inst.aux_ptr = bintl.intl_slots_new(vm, RTF_SLOT_COUNT) as *u8
-	bintl.intl_slot_set(inst, RTF_LOCALE, core.val_from_str(base_loc))
-	bintl.intl_slot_set(inst, RTF_STYLE, core.val_from_str(style_s))
-	bintl.intl_slot_set(inst, RTF_NUMERIC, core.val_from_str(num_s))
-	bintl.intl_slot_set(inst, RTF_NUMSYS, core.val_from_str(res_nu))
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
+	bintl.intl_slot_set(vm, inst, RTF_LOCALE, core.val_from_str(base_loc))
+	bintl.intl_slot_set(vm, inst, RTF_STYLE, core.val_from_str(style_s))
+	bintl.intl_slot_set(vm, inst, RTF_NUMERIC, core.val_from_str(num_s))
+	bintl.intl_slot_set(vm, inst, RTF_NUMSYS, core.val_from_str(res_nu))
 
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(inst)
@@ -4275,20 +4279,21 @@ function _rtf_format_impl(vm: *core.VmState, rtf: *core.JsObject, val: u64, unit
 	core.gc_root_push_obj(vm, nf)
 	nf.gc.aux = core.CLS_INTL_NUMFMT
 	nf.aux_ptr = bintl.intl_slots_new(vm, NF_SLOT_COUNT) as *u8
-	bintl.intl_slot_set(nf, NF_LOCALE, core.val_from_str(loc_s))
-	bintl.intl_slot_set(nf, NF_NUMSYS, core.val_from_str(nu_s))
-	bintl.intl_slot_set(nf, NF_STYLE, core.val_from_str(core.str_intern_cstr(vm, "decimal")))
-	bintl.intl_slot_set(nf, NF_MIN_INT, core.val_from_i32(1))
-	bintl.intl_slot_set(nf, NF_MIN_FRAC, core.val_from_i32(0))
-	bintl.intl_slot_set(nf, NF_MAX_FRAC, core.val_from_i32(3))
-	bintl.intl_slot_set(nf, NF_USE_GROUP, core.val_from_str(core.str_intern_cstr(vm, "auto")))
-	bintl.intl_slot_set(nf, NF_NOTATION, core.val_from_str(core.str_intern_cstr(vm, "standard")))
-	bintl.intl_slot_set(nf, NF_SIGN_DISP, core.val_from_str(core.str_intern_cstr(vm, "auto")))
-	bintl.intl_slot_set(nf, NF_ROUND_INC, core.val_from_i32(1))
-	bintl.intl_slot_set(nf, NF_ROUND_MODE, core.val_from_str(core.str_intern_cstr(vm, "halfExpand")))
-	bintl.intl_slot_set(nf, NF_ROUND_PRIO, core.val_from_str(core.str_intern_cstr(vm, "auto")))
-	bintl.intl_slot_set(nf, NF_TRAIL_ZERO, core.val_from_str(core.str_intern_cstr(vm, "auto")))
-	bintl.intl_slot_set(nf, NF_ROUND_TYPE, core.val_from_i32(0))
+	core.gc_barrier_ptr(vm, nf as *core.GcHeader, nf.aux_ptr as *core.GcHeader)
+	bintl.intl_slot_set(vm, nf, NF_LOCALE, core.val_from_str(loc_s))
+	bintl.intl_slot_set(vm, nf, NF_NUMSYS, core.val_from_str(nu_s))
+	bintl.intl_slot_set(vm, nf, NF_STYLE, core.val_from_str(core.str_intern_cstr(vm, "decimal")))
+	bintl.intl_slot_set(vm, nf, NF_MIN_INT, core.val_from_i32(1))
+	bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(0))
+	bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(3))
+	bintl.intl_slot_set(vm, nf, NF_USE_GROUP, core.val_from_str(core.str_intern_cstr(vm, "auto")))
+	bintl.intl_slot_set(vm, nf, NF_NOTATION, core.val_from_str(core.str_intern_cstr(vm, "standard")))
+	bintl.intl_slot_set(vm, nf, NF_SIGN_DISP, core.val_from_str(core.str_intern_cstr(vm, "auto")))
+	bintl.intl_slot_set(vm, nf, NF_ROUND_INC, core.val_from_i32(1))
+	bintl.intl_slot_set(vm, nf, NF_ROUND_MODE, core.val_from_str(core.str_intern_cstr(vm, "halfExpand")))
+	bintl.intl_slot_set(vm, nf, NF_ROUND_PRIO, core.val_from_str(core.str_intern_cstr(vm, "auto")))
+	bintl.intl_slot_set(vm, nf, NF_TRAIL_ZERO, core.val_from_str(core.str_intern_cstr(vm, "auto")))
+	bintl.intl_slot_set(vm, nf, NF_ROUND_TYPE, core.val_from_i32(0))
 
 	local d: DecNum
 	_dec_from_f64_bits(vm, abs_b, &d)
@@ -4436,6 +4441,7 @@ function _durf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u6
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_DURFMT
 	inst.aux_ptr = bintl.intl_slots_new(vm, DUR_SLOT_COUNT) as *u8
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
 
 	local prev_style_num = false
 	for u in 0 ..< 10 do
@@ -4499,13 +4505,13 @@ function _durf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u6
 		if ui >= 4 and (_str_eq_cstr(us, "numeric") or _str_eq_cstr(us, "2-digit")) then
 			prev_style_num = true
 		end
-		bintl.intl_slot_set(inst, DUR_U_STYLE_BASE + ui, core.val_from_str(us))
-		bintl.intl_slot_set(inst, DUR_U_DISP_BASE + ui, core.val_from_str(ds))
+		bintl.intl_slot_set(vm, inst, DUR_U_STYLE_BASE + ui, core.val_from_str(us))
+		bintl.intl_slot_set(vm, inst, DUR_U_DISP_BASE + ui, core.val_from_str(ds))
 	end
 
 	local fd = bintl.intl_get_number_option(vm, opts, "fractionalDigits", 0, 9, -1)
 	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
-	if fd >= 0 then bintl.intl_slot_set(inst, DUR_FRAC_DIGITS, core.val_from_i32(fd)) end
+	if fd >= 0 then bintl.intl_slot_set(vm, inst, DUR_FRAC_DIGITS, core.val_from_i32(fd)) end
 
 	local base_loc, full_tag = bintl.intl_resolve_locale_simple(vm, req)
 	core.gc_root_push_str(vm, base_loc)
@@ -4530,9 +4536,9 @@ function _durf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u6
 	core.gc_root_push_str(vm, res_nu)
 	base_loc = _append_uext_to_loc(vm, base_loc, full_tag, 110, 117, res_nu)
 	core.gc_root_push_str(vm, base_loc)
-	bintl.intl_slot_set(inst, DUR_LOCALE, core.val_from_str(base_loc))
-	bintl.intl_slot_set(inst, DUR_NUMSYS, core.val_from_str(res_nu))
-	bintl.intl_slot_set(inst, DUR_STYLE, core.val_from_str(style_s))
+	bintl.intl_slot_set(vm, inst, DUR_LOCALE, core.val_from_str(base_loc))
+	bintl.intl_slot_set(vm, inst, DUR_NUMSYS, core.val_from_str(res_nu))
+	bintl.intl_slot_set(vm, inst, DUR_STYLE, core.val_from_str(style_s))
 
 	core.gc_root_restore(vm, mark)
 	return core.val_from_obj(inst)
@@ -5017,14 +5023,15 @@ function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, a
 	core.gc_root_push_obj(vm, nf)
 	nf.gc.aux = core.CLS_INTL_NUMFMT
 	nf.aux_ptr = bintl.intl_slots_new(vm, NF_SLOT_COUNT) as *u8
-	bintl.intl_slot_set(nf, NF_LOCALE, core.val_from_str(loc_s))
-	bintl.intl_slot_set(nf, NF_NUMSYS, core.val_from_str(nu_s))
-	bintl.intl_slot_set(nf, NF_NOTATION, core.val_from_str(core.str_intern_cstr(vm, "standard")))
-	bintl.intl_slot_set(nf, NF_ROUND_INC, core.val_from_i32(1))
-	bintl.intl_slot_set(nf, NF_ROUND_MODE, core.val_from_str(core.str_intern_cstr(vm, "trunc")))
-	bintl.intl_slot_set(nf, NF_ROUND_PRIO, core.val_from_str(core.str_intern_cstr(vm, "auto")))
-	bintl.intl_slot_set(nf, NF_TRAIL_ZERO, core.val_from_str(core.str_intern_cstr(vm, "auto")))
-	bintl.intl_slot_set(nf, NF_ROUND_TYPE, core.val_from_i32(0))
+	core.gc_barrier_ptr(vm, nf as *core.GcHeader, nf.aux_ptr as *core.GcHeader)
+	bintl.intl_slot_set(vm, nf, NF_LOCALE, core.val_from_str(loc_s))
+	bintl.intl_slot_set(vm, nf, NF_NUMSYS, core.val_from_str(nu_s))
+	bintl.intl_slot_set(vm, nf, NF_NOTATION, core.val_from_str(core.str_intern_cstr(vm, "standard")))
+	bintl.intl_slot_set(vm, nf, NF_ROUND_INC, core.val_from_i32(1))
+	bintl.intl_slot_set(vm, nf, NF_ROUND_MODE, core.val_from_str(core.str_intern_cstr(vm, "trunc")))
+	bintl.intl_slot_set(vm, nf, NF_ROUND_PRIO, core.val_from_str(core.str_intern_cstr(vm, "auto")))
+	bintl.intl_slot_set(vm, nf, NF_TRAIL_ZERO, core.val_from_str(core.str_intern_cstr(vm, "auto")))
+	bintl.intl_slot_set(vm, nf, NF_ROUND_TYPE, core.val_from_i32(0))
 
 	local emitted_any = false
 	local prev_was_digital = false
@@ -5103,22 +5110,22 @@ function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, a
 
 		local min_int: i32 = 1
 		if _str_eq_cstr(us, "2-digit") or (prev_was_digital and is_num_style and (ui == 5 or ui == 6)) then min_int = 2 end
-		bintl.intl_slot_set(nf, NF_MIN_INT, core.val_from_i32(min_int))
-		bintl.intl_slot_set(nf, NF_MIN_FRAC, core.val_from_i32(0))
-		bintl.intl_slot_set(nf, NF_MAX_FRAC, core.val_from_i32(0))
+		bintl.intl_slot_set(vm, nf, NF_MIN_INT, core.val_from_i32(min_int))
+		bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(0))
+		bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(0))
 		if is_num_style then
-			bintl.intl_slot_set(nf, NF_USE_GROUP, core.VAL_FALSE)
+			bintl.intl_slot_set(vm, nf, NF_USE_GROUP, core.VAL_FALSE)
 		else
-			bintl.intl_slot_set(nf, NF_USE_GROUP, core.val_from_str(core.str_intern_cstr(vm, "auto")))
+			bintl.intl_slot_set(vm, nf, NF_USE_GROUP, core.val_from_str(core.str_intern_cstr(vm, "auto")))
 		end
 		if neg ~= 0 then
-			bintl.intl_slot_set(nf, NF_SIGN_DISP, core.val_from_str(core.str_intern_cstr(vm, "auto")))
+			bintl.intl_slot_set(vm, nf, NF_SIGN_DISP, core.val_from_str(core.str_intern_cstr(vm, "auto")))
 		else
-			bintl.intl_slot_set(nf, NF_SIGN_DISP, core.val_from_str(core.str_intern_cstr(vm, "never")))
+			bintl.intl_slot_set(vm, nf, NF_SIGN_DISP, core.val_from_str(core.str_intern_cstr(vm, "never")))
 		end
 
 		if is_num_style then
-			bintl.intl_slot_set(nf, NF_STYLE, core.val_from_str(core.str_intern_cstr(vm, "decimal")))
+			bintl.intl_slot_set(vm, nf, NF_STYLE, core.val_from_str(core.str_intern_cstr(vm, "decimal")))
 			if ui == 6 then
 				local ms_us = core.val_as_str(bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + 7))
 				if _str_eq_cstr(ms_us, "numeric") then
@@ -5149,11 +5156,11 @@ function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, a
 						local _ = _dec_parse_str_bytes(&fbuf[0], fl, &d)
 						d.neg = neg
 						if fd_v ~= core.VAL_UNDEFINED then
-							bintl.intl_slot_set(nf, NF_MIN_FRAC, core.val_from_i32(fdig))
-							bintl.intl_slot_set(nf, NF_MAX_FRAC, core.val_from_i32(fdig))
+							bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(fdig))
+							bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(fdig))
 						else
-							bintl.intl_slot_set(nf, NF_MIN_FRAC, core.val_from_i32(0))
-							bintl.intl_slot_set(nf, NF_MAX_FRAC, core.val_from_i32(9))
+							bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(0))
+							bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(9))
 						end
 					end
 				end
@@ -5181,11 +5188,11 @@ function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, a
 						d.neg = neg
 						if fd_v7 ~= core.VAL_UNDEFINED then
 							local f7 = core.val_as_i32(fd_v7)
-							bintl.intl_slot_set(nf, NF_MIN_FRAC, core.val_from_i32(f7))
-							bintl.intl_slot_set(nf, NF_MAX_FRAC, core.val_from_i32(f7))
+							bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(f7))
+							bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(f7))
 						else
-							bintl.intl_slot_set(nf, NF_MIN_FRAC, core.val_from_i32(0))
-							bintl.intl_slot_set(nf, NF_MAX_FRAC, core.val_from_i32(6))
+							bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(0))
+							bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(6))
 						end
 					end
 				end
@@ -5208,18 +5215,18 @@ function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, a
 						d.neg = neg
 						if fd_v8 ~= core.VAL_UNDEFINED then
 							local f8 = core.val_as_i32(fd_v8)
-							bintl.intl_slot_set(nf, NF_MIN_FRAC, core.val_from_i32(f8))
-							bintl.intl_slot_set(nf, NF_MAX_FRAC, core.val_from_i32(f8))
+							bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(f8))
+							bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(f8))
 						else
-							bintl.intl_slot_set(nf, NF_MIN_FRAC, core.val_from_i32(0))
-							bintl.intl_slot_set(nf, NF_MAX_FRAC, core.val_from_i32(3))
+							bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(0))
+							bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(3))
 						end
 					end
 				end
 			end
-			bintl.intl_slot_set(nf, NF_STYLE, core.val_from_str(core.str_intern_cstr(vm, "unit")))
-			bintl.intl_slot_set(nf, NF_UNIT, core.val_from_str(core.str_intern_cstr(vm, _dur_unit_singular(ui))))
-			bintl.intl_slot_set(nf, NF_UNIT_DISP, core.val_from_str(us))
+			bintl.intl_slot_set(vm, nf, NF_STYLE, core.val_from_str(core.str_intern_cstr(vm, "unit")))
+			bintl.intl_slot_set(vm, nf, NF_UNIT, core.val_from_str(core.str_intern_cstr(vm, _dur_unit_singular(ui))))
+			bintl.intl_slot_set(vm, nf, NF_UNIT_DISP, core.val_from_str(us))
 			_nf_format_dec_to_parts(vm, nf, &d, parts, 0 as *const u8, _dur_unit_singular(ui))
 			prev_was_digital = false
 		end
@@ -5353,7 +5360,7 @@ export function intl_temporal_to_locale_string(vm: *core.VmState, val: u64, loca
 			core.gc_root_restore(vm, mark)
 			return obj.throw_range_error(vm, "ZonedDateTime calendar does not match DateTimeFormat calendar")
 		end
-		bintl.intl_slot_set(dtf, DTF_TZ, core.val_from_str(z_tz))
+		bintl.intl_slot_set(vm, dtf, DTF_TZ, core.val_from_str(z_tz))
 		local ms = _dtf_instant_ms_from_obj(o)
 		local off_sec, is_dst = _tz_get_offset(vm, z_tz, ms)
 		local df: dt.DateFields
@@ -5405,7 +5412,8 @@ export function dispatch_builtin_intl_fmt(vm: *core.VmState, nid: u32, this_val:
 		local bf = obj.fn_new_native(vm, NAT_NF_BOUND_FORMAT, "", 1, false)
 		if (bf as u64) == 0 then return core.VAL_UNDEFINED end
 		bf.aux_val = core.val_from_obj(nf)
-		bintl.intl_slot_set(nf, NF_BOUND_FMT, core.val_from_obj(bf))
+		core.gc_barrier_ptr(vm, bf as *core.GcHeader, nf as *core.GcHeader)
+		bintl.intl_slot_set(vm, nf, NF_BOUND_FMT, core.val_from_obj(bf))
 		return core.val_from_obj(bf)
 	elseif nid == NAT_NF_BOUND_FORMAT then
 		local callee = vm.frames[(vm.frame_top - 1) as u64].func
@@ -5443,7 +5451,8 @@ export function dispatch_builtin_intl_fmt(vm: *core.VmState, nid: u32, this_val:
 		local bf = obj.fn_new_native(vm, NAT_DTF_BOUND_FORMAT, "", 1, false)
 		if (bf as u64) == 0 then return core.VAL_UNDEFINED end
 		bf.aux_val = core.val_from_obj(dtf)
-		bintl.intl_slot_set(dtf, DTF_BOUND_FMT, core.val_from_obj(bf))
+		core.gc_barrier_ptr(vm, bf as *core.GcHeader, dtf as *core.GcHeader)
+		bintl.intl_slot_set(vm, dtf, DTF_BOUND_FMT, core.val_from_obj(bf))
 		return core.val_from_obj(bf)
 	elseif nid == NAT_DTF_BOUND_FORMAT then
 		local callee = vm.frames[(vm.frame_top - 1) as u64].func
@@ -5577,6 +5586,7 @@ export function init_builtin_intl_fmt(vm: *core.VmState)
 	local nf_p = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, nf_p)
 	rl.intl_numfmt_proto = nf_p
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	bintl.intl_set_to_string_tag(vm, nf_p, "Intl.NumberFormat")
 	bintl.intl_add_getter(vm, nf_p, "format", "get format", NAT_NF_GET_FORMAT)
 	bintl.intl_add_method(vm, nf_p, "formatToParts", NAT_NF_FORMAT_TO_PARTS, 1)
@@ -5587,6 +5597,7 @@ export function init_builtin_intl_fmt(vm: *core.VmState)
 	local nf_c = obj.fn_new_native(vm, NAT_NF_CTOR, "NumberFormat", 0, true)
 	core.gc_root_push_obj(vm, nf_c)
 	rl.intl_numfmt_ctor = nf_c
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	obj.obj_define_cstr(vm, nf_c, "prototype", core.val_from_obj(nf_p), 0)
 	bintl.intl_add_method(vm, nf_c, "supportedLocalesOf", NAT_NF_SUPPORTED, 1)
 	obj.obj_define_cstr(vm, nf_p, "constructor", core.val_from_obj(nf_c), core.ATTR_WC)
@@ -5596,6 +5607,7 @@ export function init_builtin_intl_fmt(vm: *core.VmState)
 	local dtf_p = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, dtf_p)
 	rl.intl_dtfmt_proto = dtf_p
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	bintl.intl_set_to_string_tag(vm, dtf_p, "Intl.DateTimeFormat")
 	bintl.intl_add_getter(vm, dtf_p, "format", "get format", NAT_DTF_GET_FORMAT)
 	bintl.intl_add_method(vm, dtf_p, "formatToParts", NAT_DTF_FORMAT_TO_PARTS, 1)
@@ -5606,6 +5618,7 @@ export function init_builtin_intl_fmt(vm: *core.VmState)
 	local dtf_c = obj.fn_new_native(vm, NAT_DTF_CTOR, "DateTimeFormat", 0, true)
 	core.gc_root_push_obj(vm, dtf_c)
 	rl.intl_dtfmt_ctor = dtf_c
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	obj.obj_define_cstr(vm, dtf_c, "prototype", core.val_from_obj(dtf_p), 0)
 	bintl.intl_add_method(vm, dtf_c, "supportedLocalesOf", NAT_DTF_SUPPORTED, 1)
 	obj.obj_define_cstr(vm, dtf_p, "constructor", core.val_from_obj(dtf_c), core.ATTR_WC)
@@ -5615,6 +5628,7 @@ export function init_builtin_intl_fmt(vm: *core.VmState)
 	local dur_p = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, dur_p)
 	rl.intl_durfmt_proto = dur_p
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	bintl.intl_set_to_string_tag(vm, dur_p, "Intl.DurationFormat")
 	bintl.intl_add_method(vm, dur_p, "format", NAT_DURF_FORMAT, 1)
 	bintl.intl_add_method(vm, dur_p, "formatToParts", NAT_DURF_FORMAT_TO_PARTS, 1)
@@ -5631,6 +5645,7 @@ export function init_builtin_intl_fmt(vm: *core.VmState)
 	local lf_p = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, lf_p)
 	rl.intl_listfmt_proto = lf_p
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	bintl.intl_set_to_string_tag(vm, lf_p, "Intl.ListFormat")
 	bintl.intl_add_method(vm, lf_p, "format", NAT_LF_FORMAT, 1)
 	bintl.intl_add_method(vm, lf_p, "formatToParts", NAT_LF_FORMAT_TO_PARTS, 1)
@@ -5647,6 +5662,7 @@ export function init_builtin_intl_fmt(vm: *core.VmState)
 	local rtf_p = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, rtf_p)
 	rl.intl_reltime_proto = rtf_p
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	bintl.intl_set_to_string_tag(vm, rtf_p, "Intl.RelativeTimeFormat")
 	bintl.intl_add_method(vm, rtf_p, "format", NAT_RTF_FORMAT, 2)
 	bintl.intl_add_method(vm, rtf_p, "formatToParts", NAT_RTF_FORMAT_TO_PARTS, 2)

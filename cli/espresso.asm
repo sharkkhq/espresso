@@ -514,7 +514,7 @@ main:
 		let src_ptr @ abi.s3, src_len @ abi.s4
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
 		let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(strict: u64, is_mod: u64, fuel: u64, from_stdin: u64, file_path: u64, heap_ptr: u64, no_jit: u64, max_mem: u64, base_dir: u64, t262: u64, preload_ptr: u64, preload_len: u64, preload_path: u64, no_can_block: u64, main_ag: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(strict: u64, is_mod: u64, fuel: u64, from_stdin: u64, file_path: u64, heap_ptr: u64, no_jit: u64, max_mem: u64, base_dir: u64, t262: u64, preload_ptr: u64, preload_len: u64, preload_path: u64, no_can_block: u64, main_ag: u64, gc_verify: u64), align 16
 			argc := a0
 			argv := a1
 			t0 = 0
@@ -532,6 +532,7 @@ main:
 			mem64[stack + frame.preload_path] = t0
 			mem64[stack + frame.no_can_block] = t0
 			mem64[stack + frame.main_ag] = t0
+			mem64[stack + frame.gc_verify] = t0
 			src_ptr = 0
 			src_len = 0
 
@@ -584,6 +585,18 @@ main:
 				if r0 ~= 0 then
 					t0 = 1
 					mem64[stack + frame.no_jit] = t0
+					arg_i += 1
+					continue
+				end
+				// Check --gc-verify
+				t0 := arg_i
+				t0 <<= 3
+				a0 = mem64[argv + t0]
+				addr @a1, s_flag_gcverify
+				invoke cstr_eq
+				if r0 ~= 0 then
+					t0 = 1
+					mem64[stack + frame.gc_verify] = t0
 					arg_i += 1
 					continue
 				end
@@ -898,6 +911,11 @@ main:
 				a1 := t0
 				invoke espresso.espresso_set_max_memory
 			end
+			t0 = mem64[stack + frame.gc_verify]
+			if t0 ~= 0 then
+				addr @a0, cli_vm
+				invoke espresso.espresso_enable_gc_verify
+			end
 
 			t0 = mem64[stack + frame.no_jit]
 			if t0 == 0 then
@@ -1088,6 +1106,7 @@ s_flag_ver:    byte "--version", 0
 s_flag_strict: byte "--strict", 0
 s_flag_module: byte "--module", 0
 s_flag_nojit:  byte "--no-jit", 0
+s_flag_gcverify: byte "--gc-verify", 0
 s_flag_test262: byte "--test262", 0
 s_flag_nocanblock: byte "--no-can-block", 0
 s_flag_fuel:   byte "--fuel", 0

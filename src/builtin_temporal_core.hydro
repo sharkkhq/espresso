@@ -2668,8 +2668,10 @@ export function instant_new(vm: *core.VmState, proto: *core.JsObject, lo: u64, h
 	local slots = temp_slots_new(vm, INST_SLOT_COUNT)
 	if (slots as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
 	inst.aux_ptr = slots as *u8
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, slots as *core.GcHeader)
 	local bv = i128_to_bigint(vm, lo, hi)
 	slots.elems[INST_SLOT_BI as u64] = core.val_from_bigint(bv)
+	core.gc_barrier_ptr(vm, slots as *core.GcHeader, bv as *core.GcHeader)
 	slots.elems[INST_SLOT_LO0 as u64] = core.val_from_i32((lo & 0xFFFFFFFF) as i32)
 	slots.elems[INST_SLOT_LO1 as u64] = core.val_from_i32(((lo >> 32) & 0xFFFFFFFF) as i32)
 	slots.elems[INST_SLOT_HI0 as u64] = core.val_from_i32(((hi as u64) & 0xFFFFFFFF) as i32)
@@ -2698,6 +2700,7 @@ export function zdt_new(vm: *core.VmState, proto: *core.JsObject, lo: u64, hi: i
 	local slots = temp_slots_new(vm, ZDT_SLOT_COUNT)
 	if (slots as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
 	inst.aux_ptr = slots as *u8
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, slots as *core.GcHeader)
 	local bv = i128_to_bigint(vm, lo, hi)
 	slots.elems[ZDT_SLOT_BI as u64] = core.val_from_bigint(bv)
 	slots.elems[ZDT_SLOT_LO0 as u64] = core.val_from_i32((lo & 0xFFFFFFFF) as i32)
@@ -2706,6 +2709,7 @@ export function zdt_new(vm: *core.VmState, proto: *core.JsObject, lo: u64, hi: i
 	slots.elems[ZDT_SLOT_HI1 as u64] = core.val_from_i32((((hi as u64) >> 32) & 0xFFFFFFFF) as i32)
 	slots.elems[ZDT_SLOT_TZ as u64] = core.val_from_str(tz)
 	slots.elems[ZDT_SLOT_CAL as u64] = core.val_from_str(cal)
+	core.gc_barrier(vm, slots as *core.GcHeader)
 	core.gc_root_restore(vm, mark)
 	return inst
 end
@@ -2847,6 +2851,7 @@ export function dur_new(vm: *core.VmState, proto: *core.JsObject, vals: *const u
 	local slots = temp_slots_new(vm, DUR_SLOT_COUNT)
 	if (slots as u64) == 0 then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
 	inst.aux_ptr = slots as *u8
+	core.gc_barrier_ptr(vm, inst as *core.GcHeader, slots as *core.GcHeader)
 	for i in 0 ..< 10 do
 		local fb = vals[i]
 		if (fb & 0x7FFFFFFFFFFFFFFF) == 0 then fb = 0 end // -0 -> +0
@@ -5615,10 +5620,12 @@ function _dispatch_now(vm: *core.VmState, nid: u32, argv: *u64, argc: u32): u64
 			inst.gc.aux = core.CLS_TEMPORAL_PD as u32
 			local slots = temp_slots_new(vm, PD_SLOT_COUNT)
 			inst.aux_ptr = slots as *u8
+			core.gc_barrier_ptr(vm, inst as *core.GcHeader, slots as *core.GcHeader)
 			slots.elems[PD_SLOT_Y as u64] = core.val_from_i32(dec.year)
 			slots.elems[PD_SLOT_M as u64] = core.val_from_i32(dec.month)
 			slots.elems[PD_SLOT_D as u64] = core.val_from_i32(dec.day)
 			slots.elems[PD_SLOT_CAL as u64] = core.val_from_str(core.str_intern_cstr(vm, "iso8601"))
+			core.gc_barrier(vm, slots as *core.GcHeader)
 			return core.val_from_obj(inst)
 		elseif nid == NAT_NOW_PT_ISO then
 			local inst = obj.obj_new(vm, vm.cur_realm.temporal_plain_time_proto)
@@ -5626,6 +5633,7 @@ function _dispatch_now(vm: *core.VmState, nid: u32, argv: *u64, argc: u32): u64
 			inst.gc.aux = core.CLS_TEMPORAL_PT as u32
 			local slots = temp_slots_new(vm, PT_SLOT_COUNT)
 			inst.aux_ptr = slots as *u8
+			core.gc_barrier_ptr(vm, inst as *core.GcHeader, slots as *core.GcHeader)
 			slots.elems[PT_SLOT_H as u64] = core.val_from_i32(dec.hour)
 			slots.elems[PT_SLOT_M as u64] = core.val_from_i32(dec.min)
 			slots.elems[PT_SLOT_S as u64] = core.val_from_i32(dec.sec)
@@ -5639,6 +5647,7 @@ function _dispatch_now(vm: *core.VmState, nid: u32, argv: *u64, argc: u32): u64
 			inst.gc.aux = core.CLS_TEMPORAL_PDT as u32
 			local slots = temp_slots_new(vm, PDT_SLOT_COUNT)
 			inst.aux_ptr = slots as *u8
+			core.gc_barrier_ptr(vm, inst as *core.GcHeader, slots as *core.GcHeader)
 			slots.elems[PDT_SLOT_Y as u64] = core.val_from_i32(dec.year)
 			slots.elems[PDT_SLOT_M as u64] = core.val_from_i32(dec.month)
 			slots.elems[PDT_SLOT_D as u64] = core.val_from_i32(dec.day)
@@ -5649,6 +5658,7 @@ function _dispatch_now(vm: *core.VmState, nid: u32, argv: *u64, argc: u32): u64
 			slots.elems[PDT_SLOT_US as u64] = core.val_from_i32(dec.us)
 			slots.elems[PDT_SLOT_NS as u64] = core.val_from_i32(dec.ns)
 			slots.elems[PDT_SLOT_CAL as u64] = core.val_from_str(core.str_intern_cstr(vm, "iso8601"))
+			core.gc_barrier(vm, slots as *core.GcHeader)
 			return core.val_from_obj(inst)
 		end
 	end
@@ -5705,6 +5715,7 @@ export function init_builtin_temporal_core(vm: *core.VmState)
 	local temp_o = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, temp_o)
 	rl.temporal_obj = temp_o
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	temp_set_tag(vm, temp_o, "Temporal")
 	obj.obj_define_cstr(vm, vm.global_obj, "Temporal", core.val_from_obj(temp_o), core.ATTR_WC)
 
@@ -5712,6 +5723,7 @@ export function init_builtin_temporal_core(vm: *core.VmState)
 	local inst_proto = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, inst_proto)
 	rl.temporal_instant_proto = inst_proto
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	local inst_ctor = obj.fn_new_native(vm, NAT_INSTANT_CTOR, "Instant", 1, true)
 	core.gc_root_push_obj(vm, inst_ctor)
 	obj.obj_define_cstr(vm, inst_ctor, "prototype", core.val_from_obj(inst_proto), 0)
@@ -5740,6 +5752,7 @@ export function init_builtin_temporal_core(vm: *core.VmState)
 	local dur_proto = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, dur_proto)
 	rl.temporal_duration_proto = dur_proto
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	local dur_ctor = obj.fn_new_native(vm, NAT_DUR_CTOR, "Duration", 0, true)
 	core.gc_root_push_obj(vm, dur_ctor)
 	obj.obj_define_cstr(vm, dur_ctor, "prototype", core.val_from_obj(dur_proto), 0)
@@ -5776,6 +5789,7 @@ export function init_builtin_temporal_core(vm: *core.VmState)
 	local now_o = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, now_o)
 	rl.temporal_now_obj = now_o
+	core.gc_barrier(vm, rl as *core.GcHeader)
 	temp_set_tag(vm, now_o, "Temporal.Now")
 	temp_add_method(vm, now_o, "timeZoneId", NAT_NOW_TZ_ID, 0)
 	temp_add_method(vm, now_o, "instant", NAT_NOW_INSTANT, 0)

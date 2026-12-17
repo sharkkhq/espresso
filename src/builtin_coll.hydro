@@ -579,6 +579,7 @@ function _mapdata_set(vm: *core.VmState, owner: *core.JsObject, md: *core.JsMapD
 		local existing = _mapdata_find_h(md, key, h)
 		if existing >= 0 then
 			md.entries[existing as u64].val = val
+			core.gc_barrier_val(vm, md as *core.GcHeader, val)
 			return true
 		end
 	end
@@ -591,6 +592,8 @@ function _mapdata_set(vm: *core.VmState, owner: *core.JsObject, md: *core.JsMapD
 		md.entries[idx as u64].hash = h
 		md.len += 1
 		md.live += 1
+		core.gc_barrier_val(vm, md as *core.GcHeader, key)
+		core.gc_barrier_val(vm, md as *core.GcHeader, val)
 		if (md.index as u64) ~= 0 and md.idx_cap > 0 then
 			local mask = (md.idx_cap - 1) as u64
 			local slot = (h as u64) & mask
@@ -635,6 +638,8 @@ function _mapdata_set(vm: *core.VmState, owner: *core.JsObject, md: *core.JsMapD
 	md.entries[idx as u64].hash = h
 	md.len += 1
 	md.live += 1
+	core.gc_barrier_val(vm, md as *core.GcHeader, key)
+	core.gc_barrier_val(vm, md as *core.GcHeader, val)
 
 	if md.len > 8 then
 		if md.idx_cap == 0 or (md.len * 4) >= (md.idx_cap * 3) then
@@ -737,6 +742,7 @@ function _make_coll_iter(vm: *core.VmState, coll: *core.JsObject, kind: u32, nex
 		return core.VAL_EXCEPTION
 	end
 	it.aux_val = core.val_from_obj(coll)
+	core.gc_barrier_ptr(vm, it as *core.GcHeader, coll as *core.GcHeader)
 	it.array_length = 0
 	it.priv_aux = kind | tag
 	core.gc_root_restore(vm, mark)
@@ -870,6 +876,7 @@ function _set_new_empty(vm: *core.VmState): (*core.JsObject, *core.JsMapData)
 		return 0 as *core.JsObject, 0 as *core.JsMapData
 	end
 	so.aux_ptr = md as *u8
+	core.gc_barrier_ptr(vm, so as *core.GcHeader, md as *core.GcHeader)
 	return so, md
 end
 
@@ -935,6 +942,7 @@ function _prom_make_resolving_pair(vm: *core.VmState, prom: *core.JsObject): (*c
 	rfd.native_aux = prom as u64
 	rfd.home_obj = prom
 	rfd.bound_this = core.val_from_obj(guard)
+	core.gc_barrier(vm, res_fn as *core.GcHeader)
 
 	local rej_fn = obj.fn_new_native(vm, NAT_PROM_REJECT_FN, "", 1, false)
 	if (rej_fn as u64) == 0 then
@@ -945,6 +953,7 @@ function _prom_make_resolving_pair(vm: *core.VmState, prom: *core.JsObject): (*c
 	jfd.native_aux = prom as u64
 	jfd.home_obj = prom
 	jfd.bound_this = core.val_from_obj(guard)
+	core.gc_barrier(vm, rej_fn as *core.GcHeader)
 
 	core.gc_root_restore(vm, mark)
 	return res_fn, rej_fn
@@ -1021,6 +1030,7 @@ export function promise_reject_obj(vm: *core.VmState, prom: *core.JsObject, reas
 	end
 	pd.state = 2
 	pd.result = reason
+	core.gc_barrier_val(vm, prom as *core.GcHeader, reason)
 	_prom_trigger_reactions(vm, prom, pd, 2, reason)
 end
 
@@ -1082,6 +1092,7 @@ export function promise_resolve_obj(vm: *core.VmState, prom: *core.JsObject, val
 	if pd.state == 0 then
 		pd.state = 1
 		pd.result = val
+		core.gc_barrier_val(vm, prom as *core.GcHeader, val)
 		_prom_trigger_reactions(vm, prom, pd, 1, val)
 	end
 	core.gc_root_restore(vm, mark)
@@ -1115,6 +1126,7 @@ function _promise_then_attach(vm: *core.VmState, prom: *core.JsObject, target_ob
 			end
 			tail.next = rec
 		end
+		core.gc_barrier(vm, prom as *core.GcHeader)
 	else
 		_prom_enqueue_reaction(vm, pd.state, target_obj, on_fulfill, on_reject, pd.result)
 	end
@@ -1280,9 +1292,11 @@ function _prom_finally_impl(vm: *core.VmState, this_val: u64, on_fin: u64): u64
 		local fd1 = f1.aux_ptr as *core.JsFuncData
 		fd1.bound_this = on_fin
 		f1.aux_val = sp_ctor
+		core.gc_barrier(vm, f1 as *core.GcHeader)
 		local fd2 = f2.aux_ptr as *core.JsFuncData
 		fd2.bound_this = on_fin
 		f2.aux_val = sp_ctor
+		core.gc_barrier(vm, f2 as *core.GcHeader)
 		tf = core.val_from_obj(f1)
 		cf = core.val_from_obj(f2)
 	end
@@ -1320,6 +1334,7 @@ function _prom_finally_cb_impl(vm: *core.VmState, native_id: u32, arg_v: u64): u
 	core.gc_root_push_obj(vm, thunk)
 	local tfd = thunk.aux_ptr as *core.JsFuncData
 	tfd.bound_this = arg_v
+	core.gc_barrier_val(vm, thunk as *core.GcHeader, arg_v)
 	local then_m = obj.val_get_prop(vm, p_val, core.val_from_str(core.str_intern_cstr(vm, "then")))
 	if then_m == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 	local thunk_v = core.val_from_obj(thunk)
@@ -1464,6 +1479,7 @@ function _new_promise_capability(vm: *core.VmState, ctor_val: u64): *core.JsObje
 			cap_arr.elems[0] = core.val_from_obj(out_prom)
 			cap_arr.elems[1] = core.val_from_obj(res_fn)
 			cap_arr.elems[2] = core.val_from_obj(rej_fn)
+			core.gc_barrier(vm, cap_arr as *core.GcHeader)
 			core.gc_root_restore(vm, mark)
 			return cap_arr
 		end
@@ -1477,6 +1493,7 @@ function _new_promise_capability(vm: *core.VmState, ctor_val: u64): *core.JsObje
 	core.gc_root_push_obj(vm, exec_fn)
 	local efd = exec_fn.aux_ptr as *core.JsFuncData
 	efd.home_obj = cap_arr
+	core.gc_barrier_ptr(vm, exec_fn as *core.GcHeader, cap_arr as *core.GcHeader)
 	local exec_arg = core.val_from_obj(exec_fn)
 	local prom_v = core.vm_construct(vm, ctor_val, ctor_val, &exec_arg, 1)
 	if prom_v == core.VAL_EXCEPTION then
@@ -1490,6 +1507,7 @@ function _new_promise_capability(vm: *core.VmState, ctor_val: u64): *core.JsObje
 		return 0 as *core.JsObject
 	end
 	cap_arr.elems[0] = prom_v
+	core.gc_barrier_val(vm, cap_arr as *core.GcHeader, prom_v)
 	core.gc_root_restore(vm, mark)
 	return cap_arr
 end
@@ -1565,6 +1583,7 @@ function _prom_combinator(vm: *core.VmState, this_val: u64, iterable: u64, mode:
 	core.gc_root_push_obj(vm, st)
 	st.aux_val = core.val_from_obj(cap_arr)
 	st.proto = res_arr
+	core.gc_barrier(vm, st as *core.GcHeader)
 	st.array_length = 1 // remaining count (starts at 1 for iteration itself)
 	st.priv_aux = mode
 
@@ -1645,6 +1664,7 @@ function _prom_combinator(vm: *core.VmState, this_val: u64, iterable: u64, mode:
 				cfd.home_obj = st
 				cfd.native_aux = idx as u64
 				cfd.bound_this = core.VAL_FALSE
+				core.gc_barrier_ptr(vm, cf as *core.GcHeader, st as *core.GcHeader)
 				on_f = core.val_from_obj(cf)
 				on_r = cap_arr.elems[2]
 			elseif mode == 1 then
@@ -1675,10 +1695,12 @@ function _prom_combinator(vm: *core.VmState, this_val: u64, iterable: u64, mode:
 				cfd.home_obj = st
 				cfd.native_aux = idx as u64
 				cfd.bound_this = core.val_from_obj(g)
+				core.gc_barrier(vm, cf as *core.GcHeader)
 				local crd = cr.aux_ptr as *core.JsFuncData
 				crd.home_obj = st
 				crd.native_aux = idx as u64
 				crd.bound_this = core.val_from_obj(g)
+				core.gc_barrier(vm, cr as *core.GcHeader)
 				on_f = core.val_from_obj(cf)
 				on_r = core.val_from_obj(cr)
 			else
@@ -1695,6 +1717,7 @@ function _prom_combinator(vm: *core.VmState, this_val: u64, iterable: u64, mode:
 				crd.home_obj = st
 				crd.native_aux = idx as u64
 				crd.bound_this = core.VAL_FALSE
+				core.gc_barrier_ptr(vm, cr as *core.GcHeader, st as *core.GcHeader)
 				on_r = core.val_from_obj(cr)
 			end
 			st.array_length += 1
@@ -2109,6 +2132,7 @@ function _dense_buf_push(vm: *core.VmState, arr: *core.JsObject, val: u64): bool
 	arr.elems[u as u64] = val
 	arr.elem_len = u + 1
 	arr.array_length = u + 1
+	core.gc_barrier_val(vm, arr as *core.GcHeader, val)
 	return true
 end
 
@@ -2293,6 +2317,7 @@ function _prom_keyed_combinator(vm: *core.VmState, this_val: u64, promises_val: 
 	core.gc_root_push_obj(vm, st)
 	st.aux_val = core.val_from_obj(cap_arr)
 	st.proto = res_arr
+	core.gc_barrier(vm, st as *core.GcHeader)
 	st.array_length = 1
 	if is_settled then
 		st.priv_aux = 5
@@ -2350,6 +2375,7 @@ function _prom_keyed_combinator(vm: *core.VmState, this_val: u64, promises_val: 
 				cfd.home_obj = st
 				cfd.native_aux = (idx * 2 + 1) as u64
 				cfd.bound_this = core.VAL_FALSE
+				core.gc_barrier_ptr(vm, cf as *core.GcHeader, st as *core.GcHeader)
 				on_f = core.val_from_obj(cf)
 				on_r = cap_arr.elems[2]
 			else
@@ -2376,10 +2402,12 @@ function _prom_keyed_combinator(vm: *core.VmState, this_val: u64, promises_val: 
 				cfd.home_obj = st
 				cfd.native_aux = (idx * 2 + 1) as u64
 				cfd.bound_this = core.val_from_obj(g)
+				core.gc_barrier(vm, cf as *core.GcHeader)
 				local crd = cr.aux_ptr as *core.JsFuncData
 				crd.home_obj = st
 				crd.native_aux = (idx * 2 + 1) as u64
 				crd.bound_this = core.val_from_obj(g)
+				core.gc_barrier(vm, cr as *core.GcHeader)
 				on_f = core.val_from_obj(cf)
 				on_r = core.val_from_obj(cr)
 			end
@@ -2472,8 +2500,10 @@ function _fa_await(vm: *core.VmState, st: *core.JsObject, val: u64)
 	core.gc_root_push_obj(vm, rf)
 	local ffd = ff.aux_ptr as *core.JsFuncData
 	ffd.home_obj = st
+	core.gc_barrier_ptr(vm, ff as *core.GcHeader, st as *core.GcHeader)
 	local rfd = rf.aux_ptr as *core.JsFuncData
 	rfd.home_obj = st
+	core.gc_barrier_ptr(vm, rf as *core.GcHeader, st as *core.GcHeader)
 	promise_then_internal(vm, p, core.val_from_obj(ff), core.val_from_obj(rf))
 	core.gc_root_restore(vm, mark)
 end
@@ -2512,6 +2542,7 @@ function _fa_close_on_err(vm: *core.VmState, st: *core.JsObject, err: u64)
 	if mode == 0 then
 		st.elems[9] = err
 		st.elems[8] = core.val_from_i32(3)
+		core.gc_barrier_val(vm, st as *core.GcHeader, err)
 		_fa_await(vm, st, r)
 	else
 		promise_reject_obj(vm, out_prom, err)
@@ -2765,6 +2796,7 @@ function _arr_from_async(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32
 	st.elems[3] = this_arg
 	st.elems[6] = core.val_from_i32(0)
 	st.elems[9] = core.VAL_UNDEFINED
+	core.gc_barrier(vm, st as *core.GcHeader)
 
 	if using_ai ~= core.VAL_UNDEFINED or using_si ~= core.VAL_UNDEFINED then
 		local method = using_ai
@@ -2819,6 +2851,7 @@ function _arr_from_async(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32
 		st.elems[4] = iter
 		st.elems[5] = next_fn
 		st.elems[7] = core.val_from_i32(mode)
+		core.gc_barrier(vm, st as *core.GcHeader)
 		_fa_step(vm, st)
 	else
 		// Array-like
@@ -2888,6 +2921,7 @@ function _arr_from_async(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32
 		st.elems[4] = al_val
 		st.elems[5] = core.val_from_i64(len)
 		st.elems[7] = core.val_from_i32(2)
+		core.gc_barrier(vm, st as *core.GcHeader)
 		_fa_step(vm, st)
 	end
 
@@ -2919,6 +2953,7 @@ export function init_builtin_coll(vm: *core.VmState)
 			local icache = core.val_as_obj(vm.iter_proto.aux_val)
 			if core.INTR_MAP_ITER_PROTO < (icache.elem_len as u64) then
 				icache.elems[core.INTR_MAP_ITER_PROTO] = core.val_from_obj(map_iter_proto)
+				core.gc_barrier_ptr(vm, icache as *core.GcHeader, map_iter_proto as *core.GcHeader)
 			end
 		end
 	end
@@ -2931,6 +2966,7 @@ export function init_builtin_coll(vm: *core.VmState)
 			local icache = core.val_as_obj(vm.iter_proto.aux_val)
 			if core.INTR_SET_ITER_PROTO < (icache.elem_len as u64) then
 				icache.elems[core.INTR_SET_ITER_PROTO] = core.val_from_obj(set_iter_proto)
+				core.gc_barrier_ptr(vm, icache as *core.GcHeader, set_iter_proto as *core.GcHeader)
 			end
 		end
 	end
@@ -3078,7 +3114,9 @@ export function init_builtin_coll(vm: *core.VmState)
 		if (jf_then as u64) ~= 0 then
 			job_cache.elems[2] = core.val_from_obj(jf_then)
 		end
+		core.gc_barrier(vm, job_cache as *core.GcHeader)
 		vm.prom_proto.aux_val = core.val_from_obj(job_cache)
+		core.gc_barrier_ptr(vm, vm.prom_proto as *core.GcHeader, job_cache as *core.GcHeader)
 	end
 	obj.obj_define_cstr(vm, g, "Promise", core.val_from_obj(prom_ctor), core.ATTR_WC)
 
@@ -3189,6 +3227,7 @@ export function make_suppressed_error(vm: *core.VmState, err: u64, suppressed: u
 	core.gc_root_push_obj(vm, eobj)
 	if (vm.cur_realm as u64) ~= 0 and (vm.cur_realm.suppressed_err_proto as u64) ~= 0 then
 		eobj.proto = vm.cur_realm.suppressed_err_proto
+		core.gc_barrier_ptr(vm, eobj as *core.GcHeader, vm.cur_realm.suppressed_err_proto as *core.GcHeader)
 	end
 	obj.obj_define_cstr(vm, eobj, "error", err, core.ATTR_WC)
 	obj.obj_define_cstr(vm, eobj, "suppressed", suppressed, core.ATTR_WC)
@@ -3234,6 +3273,8 @@ function _disp_buf_push3(vm: *core.VmState, buf: *core.JsObject, v0: u64, v1: u6
 	buf.elems[i + 1] = v1
 	buf.elems[i + 2] = core.val_from_i32(flags)
 	buf.elem_len = need
+	core.gc_barrier_val(vm, buf as *core.GcHeader, v0)
+	core.gc_barrier_val(vm, buf as *core.GcHeader, v1)
 	return true
 end
 
@@ -3379,8 +3420,10 @@ function _disp_async_await_val(vm: *core.VmState, st: *core.JsObject, await_v: u
 	core.gc_root_push_obj(vm, rf)
 	local ffd = ff.aux_ptr as *core.JsFuncData
 	ffd.home_obj = st
+	core.gc_barrier_ptr(vm, ff as *core.GcHeader, st as *core.GcHeader)
 	local rfd = rf.aux_ptr as *core.JsFuncData
 	rfd.home_obj = st
+	core.gc_barrier_ptr(vm, rf as *core.GcHeader, st as *core.GcHeader)
 	promise_then_internal(vm, p, core.val_from_obj(ff), core.val_from_obj(rf))
 	core.gc_root_restore(vm, mark)
 end
@@ -3445,6 +3488,7 @@ function _disp_async_step(vm: *core.VmState, st: *core.JsObject)
 				st.elems[4] = ne
 				st.elems[3] = core.val_from_i32(flg | 1)
 			end
+			core.gc_barrier_val(vm, st as *core.GcHeader, st.elems[4])
 			continue
 		end
 		if is_async_e then
@@ -3487,6 +3531,7 @@ export function disp_async_drain(vm: *core.VmState, buf: *core.JsObject, has_ini
 	if has_init_err then flg = 1 end
 	st.elems[3] = core.val_from_i32(flg)
 	st.elems[4] = init_err
+	core.gc_barrier(vm, st as *core.GcHeader)
 	_disp_async_step(vm, st)
 	core.gc_root_restore(vm, mark)
 	return out_prom
@@ -3520,6 +3565,7 @@ function _dispatch_erm(vm: *core.VmState, native_id: u32, this_val: u64, argv: *
 		local buf = disp_buf_new(vm)
 		if (buf as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		ds.aux_val = core.val_from_obj(buf)
+		core.gc_barrier_ptr(vm, ds as *core.GcHeader, buf as *core.GcHeader)
 		ds.priv_aux = 0
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(ds)
@@ -3600,6 +3646,7 @@ function _dispatch_erm(vm: *core.VmState, native_id: u32, this_val: u64, argv: *
 		core.gc_root_restore(vm, mark)
 		if (nds as u64) == 0 then return core.VAL_EXCEPTION end
 		nds.aux_val = ds.aux_val
+		core.gc_barrier_val(vm, nds as *core.GcHeader, nds.aux_val)
 		nds.priv_aux = 0
 		ds.aux_val = core.VAL_UNDEFINED
 		ds.priv_aux = 1
@@ -3619,6 +3666,7 @@ function _dispatch_erm(vm: *core.VmState, native_id: u32, this_val: u64, argv: *
 		local buf = disp_buf_new(vm)
 		if (buf as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		ds.aux_val = core.val_from_obj(buf)
+		core.gc_barrier_ptr(vm, ds as *core.GcHeader, buf as *core.GcHeader)
 		ds.priv_aux = 0
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(ds)
@@ -3713,6 +3761,7 @@ function _dispatch_erm(vm: *core.VmState, native_id: u32, this_val: u64, argv: *
 		core.gc_root_restore(vm, mark)
 		if (nds as u64) == 0 then return core.VAL_EXCEPTION end
 		nds.aux_val = ds.aux_val
+		core.gc_barrier_val(vm, nds as *core.GcHeader, nds.aux_val)
 		nds.priv_aux = 0
 		ds.aux_val = core.VAL_UNDEFINED
 		ds.priv_aux = 1
@@ -3790,6 +3839,7 @@ function _dispatch_erm(vm: *core.VmState, native_id: u32, this_val: u64, argv: *
 				st.elems[4] = ne
 				st.elems[3] = core.val_from_i32(flg | 1)
 			end
+			core.gc_barrier_val(vm, st as *core.GcHeader, st.elems[4])
 			_disp_async_step(vm, st)
 		end
 		return core.VAL_UNDEFINED
@@ -3896,7 +3946,9 @@ function _finreg_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: u32): u
 	fd.cells = 0 as *core.JsFinRegCell
 	fd.len = 0
 	fd.cap = 0
+	core.gc_barrier_val(vm, fd as *core.GcHeader, cb)
 	fo.aux_ptr = fd as *u8
+	core.gc_barrier_ptr(vm, fo as *core.GcHeader, fd as *core.GcHeader)
 	return core.val_from_obj(fo)
 end
 
@@ -3927,6 +3979,7 @@ function _finreg_register(vm: *core.VmState, this_val: u64, argv: *u64, argc: u3
 			fd.cells[i].held_val = hv
 			fd.cells[i].unreg_tok = tok
 			fd.cells[i].alive = 1
+			core.gc_barrier_val(vm, fd as *core.GcHeader, hv)
 			return core.VAL_UNDEFINED
 		end
 	end
@@ -3950,6 +4003,7 @@ function _finreg_register(vm: *core.VmState, this_val: u64, argv: *u64, argc: u3
 	fd.cells[idx].unreg_tok = tok
 	fd.cells[idx].alive = 1
 	fd.len += 1
+	core.gc_barrier_val(vm, fd as *core.GcHeader, hv)
 	return core.VAL_UNDEFINED
 end
 
@@ -4005,6 +4059,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		local md = _mapdata_alloc(vm, core.GC_MAP)
 		if (md as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		mo.aux_ptr = md as *u8
+		core.gc_barrier_ptr(vm, mo as *core.GcHeader, md as *core.GcHeader)
 
 		local a0 = _arg(argv, argc, 0)
 		if a0 ~= core.VAL_UNDEFINED and a0 ~= core.VAL_NULL then
@@ -4171,6 +4226,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 					if (pair as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 					pair.elems[0] = ek
 					pair.elems[1] = ev
+					core.gc_barrier(vm, pair as *core.GcHeader)
 					local res = _make_iter_result(vm, core.val_from_obj(pair), false)
 					core.gc_root_restore(vm, mark)
 					return res
@@ -4197,6 +4253,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		local md = _mapdata_alloc(vm, core.GC_MAP)
 		if (md as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		mo.aux_ptr = md as *u8
+		core.gc_barrier_ptr(vm, mo as *core.GcHeader, md as *core.GcHeader)
 
 		local iter, next_fn = _iter_open(vm, items)
 		if iter == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -4372,6 +4429,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 					if (pair as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 					pair.elems[0] = ek
 					pair.elems[1] = ek
+					core.gc_barrier(vm, pair as *core.GcHeader)
 					local res = _make_iter_result(vm, core.val_from_obj(pair), false)
 					core.gc_root_restore(vm, mark)
 					return res
@@ -4655,6 +4713,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		local md = _mapdata_alloc(vm, core.GC_WEAKMAP)
 		if (md as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		wm.aux_ptr = md as *u8
+		core.gc_barrier_ptr(vm, wm as *core.GcHeader, md as *core.GcHeader)
 
 		local a0 = _arg(argv, argc, 0)
 		if a0 ~= core.VAL_UNDEFINED and a0 ~= core.VAL_NULL then
@@ -4759,6 +4818,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		local md = _mapdata_alloc(vm, core.GC_WEAKSET)
 		if (md as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		ws.aux_ptr = md as *u8
+		core.gc_barrier_ptr(vm, ws as *core.GcHeader, md as *core.GcHeader)
 
 		local a0 = _arg(argv, argc, 0)
 		if a0 ~= core.VAL_UNDEFINED and a0 ~= core.VAL_NULL then
@@ -4831,6 +4891,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if (wr as u64) == 0 then return core.VAL_EXCEPTION end
 		wr.target = tgt
 		wr_obj.aux_ptr = wr as *u8
+		core.gc_barrier_ptr(vm, wr_obj as *core.GcHeader, wr as *core.GcHeader)
 		return core.val_from_obj(wr_obj)
 
 	elseif native_id == NAT_WREF_DEREF then
@@ -5202,6 +5263,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		end
 		cap_arr.elems[1] = _arg(argv, argc, 0)
 		cap_arr.elems[2] = _arg(argv, argc, 1)
+		core.gc_barrier(vm, cap_arr as *core.GcHeader)
 		return core.VAL_UNDEFINED
 
 	elseif native_id == NAT_COLL_SPECIES then
@@ -5249,6 +5311,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 				end
 				if idx < res_arr.elem_len then
 					res_arr.elems[idx as u64] = core.val_from_obj(entry)
+					core.gc_barrier_ptr(vm, res_arr as *core.GcHeader, entry as *core.GcHeader)
 				elseif mode ~= 5 then
 					local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
 					obj.obj_define_data(vm, res_arr, ik, core.val_from_obj(entry), core.ATTR_WEC)
@@ -5257,10 +5320,12 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		elseif mode == 4 then
 			if idx < res_arr.elem_len then
 				res_arr.elems[idx as u64] = val
+				core.gc_barrier_val(vm, res_arr as *core.GcHeader, val)
 			end
 		else
 			if idx < res_arr.elem_len then
 				res_arr.elems[idx as u64] = val
+				core.gc_barrier_val(vm, res_arr as *core.GcHeader, val)
 			else
 				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, idx as i32)))
 				obj.obj_define_data(vm, res_arr, ik, val, core.ATTR_WEC)
@@ -5343,6 +5408,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		local rfd = rev_fn.aux_ptr as *core.JsFuncData
 		rfd.native_aux = px as u64
 		rfd.home_obj = px
+		core.gc_barrier_ptr(vm, rev_fn as *core.GcHeader, px as *core.GcHeader)
 		local out = obj.obj_new(vm, vm.obj_proto)
 		if (out as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 		core.gc_root_push_obj(vm, out)

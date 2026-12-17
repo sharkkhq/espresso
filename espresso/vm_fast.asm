@@ -2026,6 +2026,12 @@ vmf_op24_ta_done:
 				mem64[stk - 24] = t0
 				stk -= 16
 				ip += 1
+				t1 = mem8[a1 + core.GcHeader.mark]
+				if t1 == core.GC_BLACK then
+					a2 := t0
+					a0 := vm_p
+					invoke core.gc_barrier_val
+				end
 				a0 = mem8[ip]
 				ip += 1
 				addr.near @t0, vmf_jt
@@ -2555,6 +2561,12 @@ vmf_op25_ta_done:
 				mem64[stk - 16] = t0
 				stk -= 8
 				ip += 7
+				t1 = mem8[a1 + core.GcHeader.mark]
+				if t1 == core.GC_BLACK then
+					a2 := t0
+					a0 := vm_p
+					invoke core.gc_barrier_val
+				end
 				a0 = mem8[ip]
 				ip += 1
 				addr.near @t0, vmf_jt
@@ -2578,6 +2590,12 @@ vmf_op25_ta_done:
 				mem64[stk - 16] = t0
 				stk -= 8
 				ip += 7
+				t1 = mem8[a1 + core.GcHeader.mark]
+				if t1 == core.GC_BLACK then
+					a2 := t0
+					a0 := vm_p
+					invoke core.gc_barrier_val
+				end
 				a0 = mem8[ip]
 				ip += 1
 				addr.near @t0, vmf_jt
@@ -2597,6 +2615,12 @@ vmf_op25_ta_done:
 			mem64[stk - 16] = t0
 			stk -= 8
 			ip += 7
+			t1 = mem8[a1 + core.GcHeader.mark]
+			if t1 == core.GC_BLACK then
+				a2 := t0
+				a0 := vm_p
+				invoke core.gc_barrier_val
+			end
 			a0 = mem8[ip]
 			ip += 1
 			addr.near @t0, vmf_jt
@@ -2902,6 +2926,12 @@ vmf_op25_ta_done:
 					a3 = mem64[stk - 8]
 					mem64[a0 + t0 * 8] = a3
 					ip += 5
+					t1 = mem8[a1 + core.GcHeader.mark]
+					if t1 == core.GC_BLACK then
+						a2 := a3
+						a0 := vm_p
+						invoke core.gc_barrier_val
+					end
 					a0 = mem8[ip]
 					ip += 1
 					addr.near @t0, vmf_jt
