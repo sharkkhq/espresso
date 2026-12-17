@@ -111,9 +111,10 @@ export struct JsRegExpData
 	std_re:          *u8
 	std_cache:       *u8
 	std_in_use:      u8
-	std_pad0:        u8
-	std_pad1:        u16
-	std_pad2:        u32
+	pf_mode:         u8
+	pf_b0:           u8
+	pf_b1:           u8
+	pf_arg:          u32
 end
 const assert(sizeof(JsRegExpData) == 112)
 
@@ -138,6 +139,14 @@ const assert(sizeof(_StdRegexMatch) == 24)
 export const RE_NO_MATCH: i32 = 0
 export const RE_MATCH:    i32 = 1
 export const RE_ABORT:    i32 = -1
+
+// Backtracking prefilter modes (stored in JsRegExpData.pf_mode)
+const PF_NONE:    u8 = 0
+const PF_BYTE:    u8 = 1 // exact leading byte pf_b0
+const PF_BYTE_CI: u8 = 2 // ASCII letter case-insensitive: pf_b0 (lo) or pf_b1 (hi)
+const PF_CCLASS:  u8 = 3 // leading CharClass index pf_arg (128-bit ASCII bitmap)
+const PF_BOL:     u8 = 4 // non-multiline '^' (only pos == 0)
+const PF_BOL_M:   u8 = 5 // multiline '^' (pos == 0 or after \n / \r)
 
 struct ReCompiler
 	vm:               *core.VmState
@@ -3146,6 +3155,89 @@ function _is_std_regex_eligible(pat: *core.JsString, flags: u32, num_groups: u32
 	return true
 end
 
+function _compute_prefilter(re: *JsRegExpData)
+	re.pf_mode = PF_NONE
+	re.pf_b0 = 0
+	re.pf_b1 = 0
+	re.pf_arg = 0
+	local code = re.code
+	local clen = re.code_len
+	local pc: u32 = 0
+	while pc < clen do
+		local op = code[pc as u64]
+		if op == ROP_SAVE_START then
+			if pc + 5 > clen then return end
+			pc += 5
+		elseif op == ROP_CLEAR_CAPS then
+			if pc + 9 > clen then return end
+			pc += 9
+		elseif op == ROP_REP_INIT then
+			if pc + 23 > clen then return end
+			if code[(pc + 5) as u64] ~= ROP_REP_STEP then return end
+			local qmin = _read_u32(code, pc + 10)
+			if qmin == 0 then return end
+			pc += 23
+		else
+			break
+		end
+	end
+	if pc >= clen then return end
+	local op = code[pc as u64]
+	if op == ROP_BOL then
+		re.pf_mode = PF_BOL
+	elseif op == ROP_BOL_M then
+		re.pf_mode = PF_BOL_M
+	elseif op == ROP_CHAR then
+		if pc + 3 <= clen then
+			local ch = _read_u16(code, pc + 1)
+			if ch < 256 then
+				re.pf_mode = PF_BYTE
+				re.pf_b0 = ch as u8
+			end
+		end
+	elseif op == ROP_CHAR_CI then
+		if pc + 3 <= clen then
+			local ch = _read_u16(code, pc + 1)
+			if ch >= 0x61 and ch <= 0x7A then
+				re.pf_mode = PF_BYTE_CI
+				re.pf_b0 = ch as u8
+				re.pf_b1 = (ch - 32) as u8
+			elseif ch < 128 then
+				re.pf_mode = PF_BYTE
+				re.pf_b0 = ch as u8
+			end
+		end
+	elseif op == ROP_CP then
+		if pc + 5 <= clen then
+			local cp = _read_u32(code, pc + 1)
+			if cp < 128 then
+				re.pf_mode = PF_BYTE
+				re.pf_b0 = cp as u8
+			end
+		end
+	elseif op == ROP_CP_CI then
+		if pc + 5 <= clen then
+			local cp = _read_u32(code, pc + 1)
+			if cp >= 0x61 and cp <= 0x7A then
+				re.pf_mode = PF_BYTE_CI
+				re.pf_b0 = cp as u8
+				re.pf_b1 = (cp - 32) as u8
+			elseif cp < 128 then
+				re.pf_mode = PF_BYTE
+				re.pf_b0 = cp as u8
+			end
+		end
+	elseif op == ROP_CCLASS then
+		if pc + 5 <= clen then
+			local cidx = _read_u32(code, pc + 1)
+			if cidx < re.cclass_len then
+				re.pf_mode = PF_CCLASS
+				re.pf_arg = cidx
+			end
+		end
+	end
+end
+
 export function regex_compile(vm: *core.VmState, pattern: *core.JsString, flags_str: *core.JsString): (*JsRegExpData, bool)
 	local flg, fok = regex_parse_flags(flags_str)
 	if not fok then
@@ -3216,6 +3308,9 @@ export function regex_compile(vm: *core.VmState, pattern: *core.JsString, flags_
 		cc.ascii_lo = lo
 		cc.ascii_hi = hi
 	end
+
+	// Precompute start-byte / anchor prefilter for backtracking VM
+	_compute_prefilter(re)
 
 	// Compile fast linear-time std/regex Hybrid Lazy DFA + SIMD prefilter when eligible!
 	if (vm.re_cfg as u64) ~= 0 and _is_std_regex_eligible(pattern, flg, re.num_groups, re.num_loops) then
@@ -3377,6 +3472,13 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 	local pc = start_pc
 	local spos = start_pos
 	local code = re.code
+	local code_addr = code as u64
+	local cclasses = re.cclasses
+	local is_latin1 = (input.gc.flags & core.STR_FLAG_UTF16) == 0
+	local in_data = input.data
+	local in_len = input.len
+	local has_fuel = vm.fuel_limit ~= 0
+	local fwd_latin1 = (not is_rev) and is_latin1
 	local ci = (re.flags & RE_FLAG_I) ~= 0
 	local ml = (re.flags & RE_FLAG_M) ~= 0
 	local is_u = (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0
@@ -3384,7 +3486,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 	local aborted = false
 
 	while true do
-		if vm.fuel_limit ~= 0 then
+		if has_fuel then
 			vm.fuel_used += 1
 			if vm.fuel_used > vm.fuel_limit then
 				aborted = true
@@ -3410,41 +3512,69 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				fail = true
 			end
 		elseif op == ROP_CHAR then
-			local want = _read_u16(code, pc + 1)
+			local want = ((code_addr + (pc as u64) + 1) as *const u16)[0]
 			pc += 3
-			if is_rev then
+			if fwd_latin1 then
+				if spos < in_len and (in_data[spos as u64] as u16) == want then
+					spos += 1
+				else
+					fail = true
+				end
+			elseif is_rev then
 				if spos > 0 and core.str_code_unit(input, spos - 1) == want then
 					spos -= 1
 				else
 					fail = true
 				end
 			else
-				if spos < input.len and core.str_code_unit(input, spos) == want then
+				if spos < in_len and core.str_code_unit(input, spos) == want then
 					spos += 1
 				else
 					fail = true
 				end
 			end
 		elseif op == ROP_CHAR_CI then
-			local want = _read_u16(code, pc + 1)
+			local want = ((code_addr + (pc as u64) + 1) as *const u16)[0]
 			pc += 3
-			if is_rev then
+			if fwd_latin1 then
+				if spos < in_len then
+					local b = in_data[spos as u64] as u16
+					if b >= 0x41 and b <= 0x5A then
+						b += 32
+					elseif b >= 0xC0 and ((b <= 0xD6) or (b >= 0xD8 and b <= 0xDE)) then
+						b += 32
+					end
+					if b == want then
+						spos += 1
+					else
+						fail = true
+					end
+				else
+					fail = true
+				end
+			elseif is_rev then
 				if spos > 0 and _fold_char(core.str_code_unit(input, spos - 1)) == want then
 					spos -= 1
 				else
 					fail = true
 				end
 			else
-				if spos < input.len and _fold_char(core.str_code_unit(input, spos)) == want then
+				if spos < in_len and _fold_char(core.str_code_unit(input, spos)) == want then
 					spos += 1
 				else
 					fail = true
 				end
 			end
 		elseif op == ROP_CP then
-			local want = _read_u32(code, pc + 1)
+			local want = ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			pc += 5
-			if is_rev then
+			if fwd_latin1 then
+				if spos < in_len and (in_data[spos as u64] as u32) == want then
+					spos += 1
+				else
+					fail = true
+				end
+			elseif is_rev then
 				if spos > 0 then
 					local cp, step = _decode_cp_prev(input, spos, is_u)
 					if cp == want then
@@ -3456,7 +3586,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					fail = true
 				end
 			else
-				if spos < input.len then
+				if spos < in_len then
 					local cp, step = _decode_cp(input, spos, is_u)
 					if cp == want then
 						spos += step
@@ -3468,9 +3598,25 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				end
 			end
 		elseif op == ROP_CP_CI then
-			local want = _read_u32(code, pc + 1)
+			local want = ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			pc += 5
-			if is_rev then
+			if fwd_latin1 then
+				if spos < in_len then
+					local b = in_data[spos as u64] as u32
+					if b >= 0x41 and b <= 0x5A then
+						b += 32
+					elseif b >= 0xC0 and ((b <= 0xD6) or (b >= 0xD8 and b <= 0xDE)) then
+						b += 32
+					end
+					if b == want then
+						spos += 1
+					else
+						fail = true
+					end
+				else
+					fail = true
+				end
+			elseif is_rev then
 				if spos > 0 then
 					local cp, step = _decode_cp_prev(input, spos, is_u)
 					if _fold_cp(cp) == want then
@@ -3482,7 +3628,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					fail = true
 				end
 			else
-				if spos < input.len then
+				if spos < in_len then
 					local cp, step = _decode_cp(input, spos, is_u)
 					if _fold_cp(cp) == want then
 						spos += step
@@ -3495,7 +3641,18 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 		elseif op == ROP_ANY then
 			pc += 1
-			if is_rev then
+			if fwd_latin1 then
+				if spos < in_len then
+					local b = in_data[spos as u64]
+					if b == 0x0A or b == 0x0D then
+						fail = true
+					else
+						spos += 1
+					end
+				else
+					fail = true
+				end
+			elseif is_rev then
 				if spos > 0 then
 					local cp, step = _decode_cp_prev(input, spos, is_u)
 					if cp <= 0xFFFF and _is_line_term(cp as u16) then
@@ -3507,7 +3664,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					fail = true
 				end
 			else
-				if spos < input.len then
+				if spos < in_len then
 					local cp, step = _decode_cp(input, spos, is_u)
 					if cp <= 0xFFFF and _is_line_term(cp as u16) then
 						fail = true
@@ -3520,7 +3677,13 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 		elseif op == ROP_ANY_ALL then
 			pc += 1
-			if is_rev then
+			if fwd_latin1 then
+				if spos < in_len then
+					spos += 1
+				else
+					fail = true
+				end
+			elseif is_rev then
 				if spos > 0 then
 					local _cp, step = _decode_cp_prev(input, spos, is_u)
 					spos -= step
@@ -3528,7 +3691,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					fail = true
 				end
 			else
-				if spos < input.len then
+				if spos < in_len then
 					local _cp, step = _decode_cp(input, spos, is_u)
 					spos += step
 				else
@@ -3536,11 +3699,36 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				end
 			end
 		elseif op == ROP_CCLASS then
-			local cidx = _read_u32(code, pc + 1)
+			local cidx = ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			pc += 5
-			local cc_p = &re.cclasses[cidx as u64]
-			local cc_ci = cc_p.ci ~= 0
-			if is_rev then
+			local cc_p = &cclasses[cidx as u64]
+			if fwd_latin1 then
+				if spos < in_len then
+					local b = in_data[spos as u64] as u32
+					if b < 64 then
+						if ((cc_p.ascii_lo >> (b as u64)) & 1) ~= 0 then
+							spos += 1
+						else
+							fail = true
+						end
+					elseif b < 128 then
+						if ((cc_p.ascii_hi >> ((b - 64) as u64)) & 1) ~= 0 then
+							spos += 1
+						else
+							fail = true
+						end
+					else
+						if _cclass_matches_slow(cc_p, b, cc_p.ci ~= 0) then
+							spos += 1
+						else
+							fail = true
+						end
+					end
+				else
+					fail = true
+				end
+			elseif is_rev then
+				local cc_ci = cc_p.ci ~= 0
 				if spos > 0 then
 					local cp, step = _decode_cp_prev(input, spos, is_u)
 					if _cclass_matches(cc_p, cp, cc_ci) then
@@ -3552,7 +3740,8 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					fail = true
 				end
 			else
-				if spos < input.len then
+				local cc_ci = cc_p.ci ~= 0
+				if spos < in_len then
 					local cp, step = _decode_cp(input, spos, is_u)
 					if _cclass_matches(cc_p, cp, cc_ci) then
 						spos += step
@@ -3564,9 +3753,9 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				end
 			end
 		elseif op == ROP_VCLASS then
-			local cidx = _read_u32(code, pc + 1)
+			local cidx = ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			pc += 5
-			local cc_p = &re.cclasses[cidx as u64]
+			local cc_p = &cclasses[cidx as u64]
 			local cc_ci = cc_p.ci ~= 0
 			local ends: [64]u32
 			local mcnt: u32 = 0
@@ -3712,7 +3901,19 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 		elseif op == ROP_CLASS_D or op == ROP_CLASS_ND then
 			pc += 1
-			if is_rev then
+			if fwd_latin1 then
+				if spos < in_len then
+					local b = in_data[spos as u64]
+					local isd = b >= 0x30 and b <= 0x39
+					if (op == ROP_CLASS_D and isd) or (op == ROP_CLASS_ND and not isd) then
+						spos += 1
+					else
+						fail = true
+					end
+				else
+					fail = true
+				end
+			elseif is_rev then
 				if spos > 0 then
 					local cp, step = _decode_cp_prev(input, spos, is_u)
 					local isd = cp >= 0x30 and cp <= 0x39
@@ -3725,7 +3926,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					fail = true
 				end
 			else
-				if spos < input.len then
+				if spos < in_len then
 					local cp, step = _decode_cp(input, spos, is_u)
 					local isd = cp >= 0x30 and cp <= 0x39
 					if (op == ROP_CLASS_D and isd) or (op == ROP_CLASS_ND and not isd) then
@@ -3741,7 +3942,19 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			pc += 1
 			local uci = (op == ROP_CLASS_W_UCI or op == ROP_CLASS_NW_UCI)
 			local want_w = (op == ROP_CLASS_W or op == ROP_CLASS_W_UCI)
-			if is_rev then
+			if fwd_latin1 then
+				if spos < in_len then
+					local b = in_data[spos as u64]
+					local isw = (b >= 0x30 and b <= 0x39) or (b >= 0x41 and b <= 0x5A) or (b >= 0x61 and b <= 0x7A) or b == 0x5F
+					if (want_w and isw) or (not want_w and not isw) then
+						spos += 1
+					else
+						fail = true
+					end
+				else
+					fail = true
+				end
+			elseif is_rev then
 				if spos > 0 then
 					local cp, step = _decode_cp_prev(input, spos, is_u)
 					local isw = (cp <= 0xFFFF and _is_word_char(cp as u16)) or (uci and (cp == 0x017F or cp == 0x212A))
@@ -3754,7 +3967,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					fail = true
 				end
 			else
-				if spos < input.len then
+				if spos < in_len then
 					local cp, step = _decode_cp(input, spos, is_u)
 					local isw = (cp <= 0xFFFF and _is_word_char(cp as u16)) or (uci and (cp == 0x017F or cp == 0x212A))
 					if (want_w and isw) or (not want_w and not isw) then
@@ -3768,7 +3981,19 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 		elseif op == ROP_CLASS_S or op == ROP_CLASS_NS then
 			pc += 1
-			if is_rev then
+			if fwd_latin1 then
+				if spos < in_len then
+					local b = in_data[spos as u64]
+					local iss = b == 0x20 or (b >= 0x09 and b <= 0x0D) or b == 0xA0
+					if (op == ROP_CLASS_S and iss) or (op == ROP_CLASS_NS and not iss) then
+						spos += 1
+					else
+						fail = true
+					end
+				else
+					fail = true
+				end
+			elseif is_rev then
 				if spos > 0 then
 					local cp, step = _decode_cp_prev(input, spos, is_u)
 					local iss = cp <= 0xFFFF and jstr.is_js_whitespace(cp as u16)
@@ -3781,7 +4006,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					fail = true
 				end
 			else
-				if spos < input.len then
+				if spos < in_len then
 					local cp, step = _decode_cp(input, spos, is_u)
 					local iss = cp <= 0xFFFF and jstr.is_js_whitespace(cp as u16)
 					if (op == ROP_CLASS_S and iss) or (op == ROP_CLASS_NS and not iss) then
@@ -3802,6 +4027,11 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			pc += 1
 			if spos == 0 then
 				// ok
+			elseif is_latin1 then
+				local b = in_data[(spos - 1) as u64]
+				if b ~= 0x0A and b ~= 0x0D then
+					fail = true
+				end
 			elseif _is_line_term(core.str_code_unit(input, spos - 1)) then
 				// ok
 			else
@@ -3809,13 +4039,18 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 		elseif op == ROP_EOL then
 			pc += 1
-			if spos ~= input.len then
+			if spos ~= in_len then
 				fail = true
 			end
 		elseif op == ROP_EOL_M then
 			pc += 1
-			if spos == input.len then
+			if spos == in_len then
 				// ok
+			elseif is_latin1 then
+				local b = in_data[spos as u64]
+				if b ~= 0x0A and b ~= 0x0D then
+					fail = true
+				end
 			elseif _is_line_term(core.str_code_unit(input, spos)) then
 				// ok
 			else
@@ -3823,11 +4058,11 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 		elseif op == ROP_EOL_Z then
 			pc += 1
-			if spos == input.len then
+			if spos == in_len then
 				// ok
-			elseif spos + 1 == input.len and _is_line_term(core.str_code_unit(input, spos)) then
+			elseif spos + 1 == in_len and _is_line_term(core.str_code_unit(input, spos)) then
 				// ok
-			elseif spos + 2 == input.len and core.str_code_unit(input, spos) == 0x0D and core.str_code_unit(input, spos + 1) == 0x0A then
+			elseif spos + 2 == in_len and core.str_code_unit(input, spos) == 0x0D and core.str_code_unit(input, spos + 1) == 0x0A then
 				// ok
 			else
 				fail = true
@@ -3837,21 +4072,32 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			local uci = (op == ROP_WORD_BOUND_UCI or op == ROP_NWORD_BOUND_UCI)
 			local want_b = (op == ROP_WORD_BOUND or op == ROP_WORD_BOUND_UCI)
 			local left_w = false
-			if spos > 0 then
-				local lc = core.str_code_unit(input, spos - 1)
-				left_w = _is_word_char(lc) or (uci and (lc == 0x017F or lc == 0x212A))
-			end
 			local right_w = false
-			if spos < input.len then
-				local rc_ch = core.str_code_unit(input, spos)
-				right_w = _is_word_char(rc_ch) or (uci and (rc_ch == 0x017F or rc_ch == 0x212A))
+			if is_latin1 then
+				if spos > 0 then
+					local lb = in_data[(spos - 1) as u64]
+					left_w = (lb >= 0x30 and lb <= 0x39) or (lb >= 0x41 and lb <= 0x5A) or (lb >= 0x61 and lb <= 0x7A) or lb == 0x5F
+				end
+				if spos < in_len then
+					local rb = in_data[spos as u64]
+					right_w = (rb >= 0x30 and rb <= 0x39) or (rb >= 0x41 and rb <= 0x5A) or (rb >= 0x61 and rb <= 0x7A) or rb == 0x5F
+				end
+			else
+				if spos > 0 then
+					local lc = core.str_code_unit(input, spos - 1)
+					left_w = _is_word_char(lc) or (uci and (lc == 0x017F or lc == 0x212A))
+				end
+				if spos < in_len then
+					local rc_ch = core.str_code_unit(input, spos)
+					right_w = _is_word_char(rc_ch) or (uci and (rc_ch == 0x017F or rc_ch == 0x212A))
+				end
 			end
 			local is_b = left_w ~= right_w
 			if (want_b and not is_b) or (not want_b and is_b) then
 				fail = true
 			end
 		elseif op == ROP_SAVE_START then
-			local g = _read_u32(code, pc + 1)
+			local g = ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			pc += 5
 			local idx = g * 2
 			local nv = spos as i32
@@ -3868,7 +4114,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 			caps[idx as u64] = nv
 		elseif op == ROP_SAVE_END then
-			local g = _read_u32(code, pc + 1)
+			local g = ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			pc += 5
 			local idx = g * 2 + 1
 			local nv = spos as i32
@@ -3885,8 +4131,8 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 			caps[idx as u64] = nv
 		elseif op == ROP_CLEAR_CAPS then
-			local g0 = _read_u32(code, pc + 1)
-			local g1 = _read_u32(code, pc + 5)
+			local g0 = ((code_addr + (pc as u64) + 1) as *const u32)[0]
+			local g1 = ((code_addr + (pc as u64) + 5) as *const u32)[0]
 			pc += 9
 			local g = g0
 			if bt_len > 0 then
@@ -3924,10 +4170,10 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				end
 			end
 		elseif op == ROP_JMP then
-			local rel = _read_u32(code, pc + 1) as i32
+			local rel = ((code_addr + (pc as u64) + 1) as *const u32)[0] as i32
 			pc = ((pc + 5) as i32 + rel) as u32
 		elseif op == ROP_SPLIT_FIRST or op == ROP_SPLIT_ALT then
-			local rel = _read_u32(code, pc + 1) as i32
+			local rel = ((code_addr + (pc as u64) + 1) as *const u32)[0] as i32
 			local next_pc = pc + 5
 			local alt_pc = ((next_pc as i32) + rel) as u32
 			push_pc = alt_pc
@@ -3938,7 +4184,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 			do_push = true
 		elseif op == ROP_REP_INIT then
-			local lid = _read_u32(code, pc + 1)
+			local lid = ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			pc += 5
 			local i0 = lid * 2
 			local i1 = i0 + 1
@@ -3965,11 +4211,11 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			loop_arr[i0 as u64] = -1
 			loop_arr[i1 as u64] = 0
 		elseif op == ROP_REP_STEP then
-			local lid = _read_u32(code, pc + 1)
-			local qmin = _read_u32(code, pc + 5)
-			local qmax = _read_u32(code, pc + 9)
+			local lid = ((code_addr + (pc as u64) + 1) as *const u32)[0]
+			local qmin = ((code_addr + (pc as u64) + 5) as *const u32)[0]
+			local qmax = ((code_addr + (pc as u64) + 9) as *const u32)[0]
 			local rflags = code[(pc + 13) as u64]
-			local exit_rel = _read_u32(code, pc + 14) as i32
+			local exit_rel = ((code_addr + (pc as u64) + 14) as *const u32)[0] as i32
 			local body_pc = pc + 18
 			local exit_pc = ((body_pc as i32) + exit_rel) as u32
 			local i0 = lid * 2
@@ -4038,9 +4284,9 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				post_lcnt = (cnt + 1) as i32
 			end
 		elseif op == ROP_REP_END then
-			local lid = _read_u32(code, pc + 1)
-			local qmin = _read_u32(code, pc + 5)
-			local step_rel = _read_u32(code, pc + 9) as i32
+			local lid = ((code_addr + (pc as u64) + 1) as *const u32)[0]
+			local qmin = ((code_addr + (pc as u64) + 5) as *const u32)[0]
+			local step_rel = ((code_addr + (pc as u64) + 9) as *const u32)[0] as i32
 			local next_pc = pc + 13
 			local cnt = loop_arr[(lid * 2 + 1) as u64] as u32
 			if cnt > qmin and loop_arr[(lid * 2) as u64] == (spos as i32) then
@@ -4049,7 +4295,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				pc = ((next_pc as i32) + step_rel) as u32
 			end
 		elseif op == ROP_BEGIN_LOOP then
-			local lid = _read_u32(code, pc + 1)
+			local lid = ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			pc += 5
 			local i0 = lid * 2
 			local nv = spos as i32
@@ -4066,13 +4312,13 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 			loop_arr[i0 as u64] = nv
 		elseif op == ROP_CHECK_EMPTY then
-			local lid = _read_u32(code, pc + 1)
+			local lid = ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			pc += 5
 			if loop_arr[(lid * 2) as u64] == (spos as i32) then
 				fail = true
 			end
 		elseif op == ROP_BACKREF or op == ROP_NAMED_BACKREF or op == ROP_BACKREF_CI or op == ROP_NAMED_BACKREF_CI then
-			local g = _read_u32(code, pc + 1)
+			local g = ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			pc += 5
 			local br_ci = (op == ROP_BACKREF_CI or op == ROP_NAMED_BACKREF_CI)
 			if (op == ROP_NAMED_BACKREF or op == ROP_NAMED_BACKREF_CI) and (re.group_names as u64) ~= 0 and g < re.group_names_cap then
@@ -4106,12 +4352,31 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 							cmp_start = spos - glen
 						end
 					else
-						if spos + glen > input.len then
+						if spos + glen > in_len then
 							fail = true
 						end
 					end
 					if not fail then
-						if is_u then
+						if is_latin1 then
+							local k: u32 = 0
+							local gsu = gs as u32
+							while k < glen do
+								local ca = in_data[(gsu + k) as u64] as u16
+								local cb = in_data[(cmp_start + k) as u64] as u16
+								if br_ci then
+									if _fold_char(ca) ~= _fold_char(cb) then
+										fail = true
+										break
+									end
+								else
+									if ca ~= cb then
+										fail = true
+										break
+									end
+								end
+								k += 1
+							end
+						elseif is_u then
 							local k: u32 = 0
 							while k < glen do
 								local cpa, step_a = _decode_cp(input, (gs as u32) + k, true)
@@ -4170,7 +4435,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			fail = true
 		elseif op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD then
 			local sub_pc = pc + 5
-			local sub_end = sub_pc + _read_u32(code, pc + 1)
+			local sub_end = sub_pc + ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			local sub_caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
 			if (sub_caps as u64) == 0 then
 				aborted = true
@@ -4219,7 +4484,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 		elseif op == ROP_LOOKBEHIND or op == ROP_NLOOKBEHIND then
 			local sub_pc = pc + 5
-			local sub_end = sub_pc + _read_u32(code, pc + 1)
+			local sub_end = sub_pc + ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			local sub_caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
 			if (sub_caps as u64) == 0 then
 				aborted = true
@@ -4489,6 +4754,153 @@ function _try_fast_anchored_repeat(vm: *core.VmState, re: *JsRegExpData, input: 
 	return RE_MATCH
 end
 
+function _regex_exec_bt(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_caps: *i32): i32
+	local ncaps = (re.num_groups + 1) * 2
+	local sticky = (re.flags & RE_FLAG_Y) ~= 0
+	local is_u = (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0
+	local is_latin1 = (input.gc.flags & core.STR_FLAG_UTF16) == 0
+	local in_data = input.data
+	local in_len = input.len
+	local pf_mode = re.pf_mode
+
+	if pf_mode == PF_BOL and start_idx > 0 then
+		return RE_NO_MATCH
+	end
+	local pos = start_idx
+	// Per ECMA-262 RegExpBuiltinExec: in fullUnicode (/u or /v) mode, if lastIndex is mid-surrogate pair, back up to lead surrogate
+	if is_u and not is_latin1 and pos > 0 and pos < in_len then
+		local c_cur = core.str_code_unit(input, pos)
+		local c_prev = core.str_code_unit(input, pos - 1)
+		if c_cur >= 0xDC00 and c_cur <= 0xDFFF and c_prev >= 0xD800 and c_prev <= 0xDBFF then
+			pos -= 1
+		end
+	end
+
+	// Sticky O(1) prefilter rejection for Latin1 (avoids _exec_at setup on mismatch!)
+	if sticky and is_latin1 then
+		if pf_mode == PF_BYTE then
+			if pos >= in_len or in_data[pos as u64] ~= re.pf_b0 then
+				return RE_NO_MATCH
+			end
+		elseif pf_mode == PF_BYTE_CI then
+			if pos >= in_len then return RE_NO_MATCH end
+			local b = in_data[pos as u64]
+			if b ~= re.pf_b0 and b ~= re.pf_b1 then
+				return RE_NO_MATCH
+			end
+		elseif pf_mode == PF_CCLASS then
+			if pos >= in_len then return RE_NO_MATCH end
+			local b = in_data[pos as u64] as u32
+			if b < 128 then
+				local cc = &re.cclasses[re.pf_arg as u64]
+				if b < 64 then
+					if ((cc.ascii_lo >> (b as u64)) & 1) == 0 then return RE_NO_MATCH end
+				else
+					if ((cc.ascii_hi >> ((b - 64) as u64)) & 1) == 0 then return RE_NO_MATCH end
+				end
+			end
+		elseif pf_mode == PF_BOL_M then
+			if pos > 0 then
+				local prev = in_data[(pos - 1) as u64]
+				if prev ~= 0x0A and prev ~= 0x0D then
+					return RE_NO_MATCH
+				end
+			end
+		end
+	end
+
+	local has_fuel = vm.fuel_limit ~= 0
+	local pf_cc_lo: u64 = 0
+	local pf_cc_hi: u64 = 0
+	if is_latin1 and not sticky and pf_mode == PF_CCLASS then
+		local cc = &re.cclasses[re.pf_arg as u64]
+		pf_cc_lo = cc.ascii_lo
+		pf_cc_hi = cc.ascii_hi
+	end
+
+	while pos <= in_len do
+		if is_latin1 and not sticky then
+			if pf_mode == PF_BYTE then
+				local b0 = re.pf_b0
+				while pos < in_len and in_data[pos as u64] ~= b0 do
+					pos += 1
+				end
+				if pos >= in_len then
+					return RE_NO_MATCH
+				end
+			elseif pf_mode == PF_BYTE_CI then
+				local b0 = re.pf_b0
+				local b1 = re.pf_b1
+				while pos < in_len do
+					local b = in_data[pos as u64]
+					if b == b0 or b == b1 then break end
+					pos += 1
+				end
+				if pos >= in_len then
+					return RE_NO_MATCH
+				end
+			elseif pf_mode == PF_CCLASS then
+				while pos < in_len do
+					local b = in_data[pos as u64] as u32
+					if b < 64 then
+						if ((pf_cc_lo >> (b as u64)) & 1) ~= 0 then break end
+					elseif b < 128 then
+						if ((pf_cc_hi >> ((b - 64) as u64)) & 1) ~= 0 then break end
+					else
+						break
+					end
+					pos += 1
+				end
+				if pos >= in_len then
+					return RE_NO_MATCH
+				end
+			elseif pf_mode == PF_BOL_M then
+				if pos > 0 then
+					while pos <= in_len do
+						local prev = in_data[(pos - 1) as u64]
+						if prev == 0x0A or prev == 0x0D then break end
+						pos += 1
+					end
+					if pos > in_len then
+						return RE_NO_MATCH
+					end
+				end
+			end
+		end
+
+		if has_fuel then
+			vm.fuel_used += 1
+			if vm.fuel_used > vm.fuel_limit then
+				return RE_ABORT
+			end
+		end
+		for i in 0 ..< (ncaps as u64) do
+			out_caps[i] = -1
+		end
+		local st = _exec_at(vm, re, input, 0, (pos as u64) | ((in_len as u64) << 32), out_caps)
+		if st == RE_MATCH then
+			return RE_MATCH
+		elseif st == RE_ABORT then
+			return RE_ABORT
+		end
+		if sticky or pf_mode == PF_BOL then
+			return RE_NO_MATCH
+		end
+		if is_u and not is_latin1 and pos + 1 < in_len then
+			local c0 = core.str_code_unit(input, pos)
+			local c1 = core.str_code_unit(input, pos + 1)
+			if c0 >= 0xD800 and c0 <= 0xDBFF and c1 >= 0xDC00 and c1 <= 0xDFFF then
+				pos += 2
+			else
+				pos += 1
+			end
+		else
+			pos += 1
+		end
+	end
+	return RE_NO_MATCH
+end
+
 export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_caps: *i32): i32
 	local ncaps = (re.num_groups + 1) * 2
 	local sticky = (re.flags & RE_FLAG_Y) ~= 0
@@ -4611,52 +5023,126 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 		core.gc_root_restore(vm, rmark)
 	end
 
-	local is_u = (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0
-	local bol_anchored = (re.flags & RE_FLAG_M) == 0 and re.code_len >= 6 and re.code[0] == ROP_SAVE_START and _read_u32(re.code, 1) == 0 and re.code[5] == ROP_BOL
-	if bol_anchored and start_idx > 0 then
+	return _regex_exec_bt(vm, re, input, start_idx, out_caps)
+end
+
+// Zero-capture find-only fast path (uses stdre.find even when re.num_groups > 0, avoiding PikeVM!)
+export function regex_find_only(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_pair: *i32): i32
+	local sticky = (re.flags & RE_FLAG_Y) ~= 0
+	if start_idx > input.len then
 		return RE_NO_MATCH
 	end
-	local pos = start_idx
-	// Per ECMA-262 RegExpBuiltinExec: in fullUnicode (/u or /v) mode, if lastIndex is mid-surrogate pair, back up to lead surrogate
-	if is_u and pos > 0 and pos < input.len then
-		local c_cur = core.str_code_unit(input, pos)
-		local c_prev = core.str_code_unit(input, pos - 1)
-		if c_cur >= 0xDC00 and c_cur <= 0xDFFF and c_prev >= 0xD800 and c_prev <= 0xDBFF then
-			pos -= 1
-		end
+
+	// Fast path 0: zero-allocation linear scan for anchored ^ATOM+$ / ^ATOM*$
+	local fast_rc = _try_fast_anchored_repeat(vm, re, input, start_idx, out_pair)
+	if fast_rc ~= 2 then
+		return fast_rc
 	end
-	while pos <= input.len do
-		if vm.fuel_limit ~= 0 then
-			vm.fuel_used += 1
-			if vm.fuel_used > vm.fuel_limit then
+
+	// Fast path 1: stdre.find (Hybrid Lazy DFA + SIMD prefilter, NEVER PikeVM!)
+	if (re.std_re as u64) ~= 0 and (input.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		local rmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, core.TAG_INTERNAL | ((re as u64) & core.PTR_MASK))
+		core.gc_root_push_str(vm, input)
+		if vm.gc_disabled == 0 and vm.bytes_used >= vm.gc_threshold then
+			core.gc_collect(vm)
+		end
+		local use_temp = false
+		local cache = 0 as *u8
+		if re.std_in_use == 0 then
+			if (re.std_cache as u64) == 0 then
+				re.std_cache = stdre.cache_new(re.std_re as *const u8, 16384)
+			end
+			cache = re.std_cache
+			if (cache as u64) ~= 0 then
+				re.std_in_use = 1
+			end
+		else
+			cache = stdre.cache_new(re.std_re as *const u8, 16384)
+			use_temp = true
+		end
+		if (cache as u64) ~= 0 then
+			local inp: _StdRegexInput
+			inp.hay = input.data as *const u8
+			inp.hay_len = input.len as u64
+			inp.start_idx = start_idx as u64
+			inp.flags = 0
+			if sticky then inp.flags = 8 end // stdre.RE_FLAG_ANCHORED
+			inp.pad0 = 0
+			local init_fuel: u64 = 0
+			if vm.fuel_limit ~= 0 then
+				if vm.fuel_used >= vm.fuel_limit then
+					vm.fuel_used = vm.fuel_limit + 1
+					if use_temp then
+						stdre.cache_free(cache)
+					else
+						re.std_in_use = 0
+					end
+					core.gc_root_restore(vm, rmark)
+					return RE_ABORT
+				end
+				init_fuel = vm.fuel_limit - vm.fuel_used
+			end
+			inp.fuel = init_fuel
+
+			local mat: _StdRegexMatch
+			local st = stdre.find(re.std_re as *const u8, cache, (&inp) as *u8, (&mat) as *u8)
+			if st == 1 then
+				out_pair[0] = mat.start as i32
+				out_pair[1] = mat.end_off as i32
+			end
+
+			if init_fuel ~= 0 then
+				if inp.fuel < init_fuel then
+					vm.fuel_used += (init_fuel - inp.fuel)
+				end
+			end
+			if use_temp then
+				stdre.cache_free(cache)
+			else
+				re.std_in_use = 0
+			end
+			core.gc_root_restore(vm, rmark)
+			if st == 1 then
+				return RE_MATCH
+			elseif st == 0 then
+				return RE_NO_MATCH
+			else
+				if st == -2 then
+					vm.oom_flag = 1
+				elseif vm.fuel_limit ~= 0 and st == -3 then
+					vm.fuel_used = vm.fuel_limit + 1
+				end
 				return RE_ABORT
 			end
 		end
-		for i in 0 ..< (ncaps as u64) do
-			out_caps[i] = -1
-		end
-		local st = _exec_at(vm, re, input, 0, (pos as u64) | ((input.len as u64) << 32), out_caps)
-		if st == RE_MATCH then
-			return RE_MATCH
-		elseif st == RE_ABORT then
+		core.gc_root_restore(vm, rmark)
+	end
+
+	// Fallback: backtracking VM (with prefilter)
+	if re.num_groups == 0 then
+		return _regex_exec_bt(vm, re, input, start_idx, out_pair)
+	end
+	local ncaps = (re.num_groups + 1) * 2
+	local fast_caps: [32]i32
+	local caps: *i32 = &fast_caps[0]
+	local caps_heap = false
+	if ncaps > 32 then
+		caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
+		if (caps as u64) == 0 then
 			return RE_ABORT
 		end
-		if sticky or bol_anchored then
-			return RE_NO_MATCH
-		end
-		if is_u and pos + 1 < input.len then
-			local c0 = core.str_code_unit(input, pos)
-			local c1 = core.str_code_unit(input, pos + 1)
-			if c0 >= 0xD800 and c0 <= 0xDBFF and c1 >= 0xDC00 and c1 <= 0xDFFF then
-				pos += 2
-			else
-				pos += 1
-			end
-		else
-			pos += 1
-		end
+		caps_heap = true
 	end
-	return RE_NO_MATCH
+	local rc = _regex_exec_bt(vm, re, input, start_idx, caps)
+	if rc == RE_MATCH then
+		out_pair[0] = caps[0]
+		out_pair[1] = caps[1]
+	end
+	if caps_heap then
+		core.raw_free(vm, caps as *u8)
+	end
+	return rc
 end
 
 end

@@ -1074,6 +1074,23 @@ function _re_record_legacy_lazy(re_obj: *core.JsObject, src: *core.JsString, re:
 	rl.re_legacy_lazy = 1
 end
 
+function _re_record_legacy_pair(re_obj: *core.JsObject, src: *core.JsString, m_start: i32, m_end: i32)
+	if not core.val_is_obj(re_obj.aux_val) then return end
+	local rc_o = core.val_as_obj(re_obj.aux_val)
+	if (rc_o.aux_ptr as u64) == 0 then return end
+	local rl = (rc_o.aux_ptr as *core.JsFuncData).realm
+	if (rl as u64) == 0 then return end
+	rl.re_legacy_input = src
+	rl.re_legacy_src = src
+	rl.re_legacy_off[0] = m_start
+	rl.re_legacy_off[1] = m_end
+	for gi in 1 ..< 11 do
+		rl.re_legacy_off[gi * 2] = -1
+		rl.re_legacy_off[gi * 2 + 1] = -1
+	end
+	rl.re_legacy_lazy = 1
+end
+
 function _re_materialize_legacy(vm: *core.VmState, rl: *core.JsRealm)
 	if rl.re_legacy_lazy == 0 then return end
 	rl.re_legacy_lazy = 0
@@ -1125,21 +1142,44 @@ function _re_test_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 
 	local is_g = (re.flags & regex.RE_FLAG_G) ~= 0
 	local is_y = (re.flags & regex.RE_FLAG_Y) ~= 0
-	local li_key = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
-	local li_val = obj.obj_get(vm, re_obj, li_key, core.val_from_obj(re_obj))
-	if li_val == core.VAL_EXCEPTION then
-		core.gc_root_restore(vm, mark)
-		return core.VAL_EXCEPTION
+	local ts = vm.timer_st
+	local li_key = core.val_from_str(ts.k_lastIndex)
+	local last_i64: i64 = 0
+	local li_fast = false
+	if (re_obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) == 0 and re_obj.prop_len > 0 then
+		local pe0 = &re_obj.props[0]
+		if pe0.key == li_key and (pe0.attrs & (core.ATTR_DELETED | core.ATTR_ACCESSOR)) == 0 then
+			local sv = pe0.val
+			if core.val_is_int32(sv) then
+				local iv = core.val_as_i32(sv)
+				if iv < 0 then
+					last_i64 = 0
+				else
+					last_i64 = iv as i64
+				end
+				li_fast = true
+			end
+		end
 	end
-	local last_i64, ok_li = _to_length(vm, li_val)
-	if not ok_li then
-		core.gc_root_restore(vm, mark)
-		return core.VAL_EXCEPTION
+	if not li_fast then
+		local li_val = obj.obj_get(vm, re_obj, li_key, core.val_from_obj(re_obj))
+		if li_val == core.VAL_EXCEPTION then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		local ltmp, ok_li = _to_length(vm, li_val)
+		if not ok_li then
+			core.gc_root_restore(vm, mark)
+			return core.VAL_EXCEPTION
+		end
+		last_i64 = ltmp
 	end
 	local start_idx: u32 = 0
 	if is_g or is_y then
 		if last_i64 > (src.len as i64) then
-			if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
+			if li_fast and (re_obj.props[0].attrs & core.ATTR_WRITABLE) ~= 0 then
+				re_obj.props[0].val = core.val_from_i32(0)
+			elseif not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
@@ -1149,28 +1189,19 @@ function _re_test_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 		start_idx = last_i64 as u32
 	end
 
-	local ncaps = (re.num_groups + 1) * 2
-	local fast_caps: [32]i32
-	local caps: *i32 = &fast_caps[0]
-	local caps_heap = false
-	if ncaps > 32 then
-		caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
-		if (caps as u64) == 0 then
-			core.gc_root_restore(vm, mark)
-			return core.VAL_EXCEPTION
-		end
-		caps_heap = true
-	end
-	local match_st = regex.regex_exec(vm, re, src, start_idx, caps)
+	local pair: [2]i32
+	pair[0] = -1
+	pair[1] = -1
+	local match_st = regex.regex_find_only(vm, re, src, start_idx, &pair[0])
 	if match_st == regex.RE_ABORT then
-		if caps_heap then core.raw_free(vm, caps as *u8) end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
 	if match_st == regex.RE_NO_MATCH then
-		if caps_heap then core.raw_free(vm, caps as *u8) end
 		if is_g or is_y then
-			if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
+			if li_fast and (re_obj.props[0].attrs & core.ATTR_WRITABLE) ~= 0 then
+				re_obj.props[0].val = core.val_from_i32(0)
+			elseif not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(0), core.val_from_obj(re_obj), true) then
 				core.gc_root_restore(vm, mark)
 				return core.VAL_EXCEPTION
 			end
@@ -1178,16 +1209,16 @@ function _re_test_internal(vm: *core.VmState, re_obj: *core.JsObject, src: *core
 		core.gc_root_restore(vm, mark)
 		return core.VAL_FALSE
 	end
-	local m_end = caps[1] as u32
+	local m_end = pair[1] as u32
 	if is_g or is_y then
-		if not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(m_end as i32), core.val_from_obj(re_obj), true) then
-			if caps_heap then core.raw_free(vm, caps as *u8) end
+		if li_fast and (re_obj.props[0].attrs & core.ATTR_WRITABLE) ~= 0 then
+			re_obj.props[0].val = core.val_from_i32(m_end as i32)
+		elseif not obj.obj_set(vm, re_obj, li_key, core.val_from_i32(m_end as i32), core.val_from_obj(re_obj), true) then
 			core.gc_root_restore(vm, mark)
 			return core.VAL_EXCEPTION
 		end
 	end
-	_re_record_legacy_lazy(re_obj, src, re, caps)
-	if caps_heap then core.raw_free(vm, caps as *u8) end
+	_re_record_legacy_pair(re_obj, src, pair[0], pair[1])
 	core.gc_root_restore(vm, mark)
 	return core.VAL_TRUE
 end
@@ -2187,7 +2218,81 @@ function _re_sym_search_impl(vm: *core.VmState, rx_val: u64, str_val: u64): u64
 		return core.VAL_EXCEPTION
 	end
 	core.gc_root_push_str(vm, s)
-	local li_k = core.val_from_str(core.str_intern_cstr(vm, "lastIndex"))
+	local ts = vm.timer_st
+	local li_k = core.val_from_str(ts.k_lastIndex)
+
+	// Zero-allocation, zero-PikeVM fast path when rx is a built-in RegExp with own writable lastIndex and intrinsic exec
+	if rx_obj.gc.aux == core.CLS_REGEXP and (rx_obj.aux_ptr as u64) ~= 0 and (rx_obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) == 0 and rx_obj.prop_len > 0 then
+		local pe0 = &rx_obj.props[0]
+		if pe0.key == li_k and (pe0.attrs & (core.ATTR_DELETED | core.ATTR_ACCESSOR)) == 0 and (pe0.attrs & core.ATTR_WRITABLE) ~= 0 then
+			local saved_li = pe0.val
+			core.gc_root_push(vm, saved_li)
+			pe0.val = core.val_from_i32(0)
+			local exec_k = core.val_from_str(core.str_intern_cstr(vm, "exec"))
+			local exec_v = obj.obj_get(vm, rx_obj, exec_k, rx_val)
+			if exec_v == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if _is_intrinsic_re_exec(exec_v) or not obj.val_is_callable(exec_v) then
+				local re = rx_obj.aux_ptr as *regex.JsRegExpData
+				local pair: [2]i32
+				pair[0] = -1
+				pair[1] = -1
+				local st = regex.regex_find_only(vm, re, s, 0, &pair[0])
+				if st == regex.RE_ABORT then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				// Restore lastIndex to saved_li
+				if (rx_obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) == 0 and rx_obj.prop_len > 0 and rx_obj.props[0].key == li_k and (rx_obj.props[0].attrs & (core.ATTR_DELETED | core.ATTR_ACCESSOR)) == 0 and (rx_obj.props[0].attrs & core.ATTR_WRITABLE) ~= 0 then
+					rx_obj.props[0].val = saved_li
+				elseif not obj.obj_set(vm, rx_obj, li_k, saved_li, rx_val, true) then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+				if st == regex.RE_NO_MATCH then
+					core.gc_root_restore(vm, mark)
+					return core.val_from_i32(-1)
+				end
+				_re_record_legacy_pair(rx_obj, s, pair[0], pair[1])
+				core.gc_root_restore(vm, mark)
+				return core.val_from_i32(pair[0])
+			end
+			// Custom callable exec: invoke directly without re-getting exec
+			core.gc_root_push(vm, exec_v)
+			local s_arg = core.val_from_str(s)
+			local res = core.vm_call(vm, exec_v, rx_val, &s_arg, 1)
+			if res == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if res ~= core.VAL_NULL and not core.val_is_obj(res) then
+				core.gc_root_restore(vm, mark)
+				return obj.throw_type_error(vm, "RegExp exec method returned something other than an Object or null")
+			end
+			core.gc_root_push(vm, res)
+			local cur_li = obj.obj_get(vm, rx_obj, li_k, rx_val)
+			if cur_li == core.VAL_EXCEPTION then
+				core.gc_root_restore(vm, mark)
+				return core.VAL_EXCEPTION
+			end
+			if cur_li ~= saved_li then
+				if not obj.obj_set(vm, rx_obj, li_k, saved_li, rx_val, true) then
+					core.gc_root_restore(vm, mark)
+					return core.VAL_EXCEPTION
+				end
+			end
+			if res == core.VAL_NULL then
+				core.gc_root_restore(vm, mark)
+				return core.val_from_i32(-1)
+			end
+			local idx_v = obj.obj_get(vm, core.val_as_obj(res), core.val_from_str(ts.k_index), res)
+			core.gc_root_restore(vm, mark)
+			return idx_v
+		end
+	end
+
 	local prev_li = obj.obj_get(vm, rx_obj, li_k, rx_val)
 	if prev_li == core.VAL_EXCEPTION then
 		core.gc_root_restore(vm, mark)
