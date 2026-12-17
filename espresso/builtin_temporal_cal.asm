@@ -1708,7 +1708,7 @@ _month_code_str:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, locals(l2: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, locals(l2: u64, e0: u64), align 16
             r_s1 := a0
             r_s0 := a1
             r_s0 = sext32(r_s0)
@@ -1730,8 +1730,6 @@ _month_code_str:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 48
-            mem64[stack + frame.e1] = t0
             t0 := r_s0
             t1 = 10
             if t1 == 0 then
@@ -1753,8 +1751,7 @@ _month_code_str:
                 end
             end
             t0 = sext32(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 48
             t0 += t1
             t0 = sext32(t0)
             t0 = zext8(t0)
@@ -1767,8 +1764,6 @@ _month_code_str:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 48
-            mem64[stack + frame.e1] = t0
             t0 := r_s0
             t1 = 10
             if t1 == 0 then
@@ -1791,8 +1786,7 @@ _month_code_str:
                 end
             end
             t0 = sext32(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 48
             t0 += t1
             t0 = sext32(t0)
             t0 = zext8(t0)
@@ -6233,12 +6227,9 @@ _to_plain_time:
                 goto .L120
             end
             a0 := r_s2
-            t0 = 3
-            mem64[stack + frame.e1] = t0
             t0 := r_s4
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 3
             t0 += t1
             t0:32 := t0:32
             a1 := t0
@@ -20088,13 +20079,10 @@ _dispatch_pdt:
             end
         // @loc builtin_temporal_cal.hydro:2292
             a0 = mem64[stack + frame.l39]
-            t0 = 3
-            mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 -= 1265
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 3
             t0 += t1
             t0:32 := t0:32
             a1 := t0
@@ -20354,12 +20342,9 @@ _dispatch_pdt:
             t0 += t1
             mem64[stack + frame.e1] = t0
             a0 = mem64[stack + frame.l45]
-            t0 = 3
-            mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l57]
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e2]
+            t1 = 3
             t0 += t1
             t0:32 := t0:32
             a1 := t0
@@ -23531,12 +23516,9 @@ _dispatch_pdt:
             t0 += t1
             mem64[stack + frame.e1] = t0
             a0 = mem64[stack + frame.l229]
-            t0 = 3
-            mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l231]
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e2]
+            t1 = 3
             t0 += t1
             t0:32 := t0:32
             a1 := t0
@@ -35081,19 +35063,19 @@ _hstr_27954:
     byte "PlainMonthDay", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
 // @hydro-input kind=hydro path=builtin_temporal_cal.hydro ver=1.0.0 blake3=2776bde502bad359bd07a98197f9da3cad455bdab4b643d771514f19e92fb093
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=f291f000017acf6b32e6ddc4ad3d0de21d511a5f48634d5951587fc60181e6bb
-// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=90af50b6d562ece4cd01fe5af6c930d4dff5ad607d305bfc412c976b44b4063b
-// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=a7418922f36bb849847e8fb46f389622c0e747a176644a92a58ddee1f133eeb1
-// @hydro-input kind=asm path=espresso/builtin_temporal_core.asm ver=1.0.0 blake3=39bc3d5f9187e42e3c687eab334ef72f3755be729eebb7e418f9a7629c7ab21a
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ec3585fe643b13c7ff624354b485c6caa04b12745bd77ab087f6f4e3edaa6cf
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=854f9807b83a390fa8221c1fdf81e72df9416b3e67b41b093559beb70491e898
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=065c613a551329fd8df626bb6b48bc81b77f283476decbbf0886867694b890c3
+// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=4808aa64b5a31fc2043c173a5854558412ac58ce7ebf2b53887bb9daa84d878e
+// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=6b4bf98a9060736863e18f68fb4bd2a4f371b770a820dc264303f345e18bec14
+// @hydro-input kind=asm path=espresso/builtin_temporal_core.asm ver=1.0.0 blake3=08bf3bab489805aef2a8722c6fa71a33129f9fb8bdecb13354cf64126cac1f0d
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=9ab9a7525aefe30ab990e43641ec37c46623d50a379508af560f458bc882d0b0
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=c0775c56a4a1b10f1c8c6bb095818159de534dfb2214fd459319859db0221648
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=1a9b28895f0f7875b4f2b8bc83dfdb26cb61013275d52c7bf663dfcd4de572d3
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=d7b1c33090973760bdc9e5dc43e0d0ccfb358b7a56d09671b00d19c05f6ec418
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=b6160a0c8a5443cc348cabdc3b8e65ec7a5e672a8fd3b37e88251915713ae820
-// @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=e2b09cd8d719f621c214dad88d12eaaa26abe919c773e4a44afe3d1e45a99b08
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=2d4493692476b3eeb825d937b5bf47c3ba7bc2e6a56939f4bf02c0c69acef2dd
+// @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=c68c7974bca18626214fea8ec5087ec5fc640ba69257dd1c699f37080c04a663
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba

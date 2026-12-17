@@ -923,7 +923,7 @@ _u16buf_push_cp:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64), align 16
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
@@ -947,23 +947,17 @@ _u16buf_push_cp:
             t0:32 := t0:32
             r_s3 := t0
         // @loc lexer.hydro:245
-            t0 = 55296
-            mem64[stack + frame.e0] = t0
             t0 := r_s3
             t0 >>= 10
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 55296
             t0 |= t1
             t0 = zext16(t0)
             r_s4 := t0
         // @loc lexer.hydro:246
-            t0 = 56320
-            mem64[stack + frame.e0] = t0
             t0 := r_s3
             t1 = 1023
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 56320
             t0 |= t1
             t0 = zext16(t0)
             mem64[stack + frame.l5] = t0
@@ -11148,10 +11142,10 @@ _hstr_10033:
     byte "Unexpected character", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ec3585fe643b13c7ff624354b485c6caa04b12745bd77ab087f6f4e3edaa6cf
+// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=9ab9a7525aefe30ab990e43641ec37c46623d50a379508af560f458bc882d0b0
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=b6160a0c8a5443cc348cabdc3b8e65ec7a5e672a8fd3b37e88251915713ae820
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=2d4493692476b3eeb825d937b5bf47c3ba7bc2e6a56939f4bf02c0c69acef2dd
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=hydro path=lexer.hydro ver=1.0.0 blake3=a28c8b87f5daea15dc36dbbb31c6beb33220edfc5d28ec711bdc7a9ca7f7683e
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43

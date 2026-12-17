@@ -219,6 +219,9 @@ struct Parser
 	depth:           u32
 	prev_start:      u32
 	prev_end:        u32
+	rooted_ptrs:     **core.JsString
+	rooted_cap:      u32
+	rooted_len:      u32
 end
 
 struct ParserMark
@@ -406,13 +409,72 @@ function _flush_scratch(p: *Parser, base: u32): (u32, u32)
 	return start, count
 end
 
-function _root_cur_strings(p: *Parser)
+function _root_str_dedup(p: *Parser, s: *core.JsString)
+	if (s as u64) == 0 then
+		return
+	end
 	local vm = p.arena.vm
+	local su = s as u64
+	local h = ((((su >> 4) ^ (su >> 16)) * 0x9E3779B97F4A7C15) >> 32) as u32
+	if (p.rooted_ptrs as u64) ~= 0 and p.rooted_cap > 0 then
+		local mask = p.rooted_cap - 1
+		local probe = h & mask
+		while true do
+			local ent = p.rooted_ptrs[probe as u64]
+			if ent == s then
+				return
+			end
+			if (ent as u64) == 0 then
+				break
+			end
+			probe = (probe + 1) & mask
+		end
+	end
+	core.gc_root_push_str(vm, s)
+	if (p.rooted_ptrs as u64) == 0 or (p.rooted_len as u64) * 10 >= (p.rooted_cap as u64) * 7 then
+		local ncap: u32 = 256
+		if p.rooted_cap >= 256 then
+			ncap = p.rooted_cap * 2
+		end
+		local nt = core.raw_alloc(vm, (ncap as u64) * 8) as **core.JsString
+		if (nt as u64) == 0 then
+			return
+		end
+		mem.zero(nt as *u8, ((ncap as u64) * 8) as usize)
+		local nmask = ncap - 1
+		if (p.rooted_ptrs as u64) ~= 0 then
+			for i in 0 ..< (p.rooted_cap as u64) do
+				local old = p.rooted_ptrs[i]
+				if (old as u64) ~= 0 then
+					local ou = old as u64
+					local oh = ((((ou >> 4) ^ (ou >> 16)) * 0x9E3779B97F4A7C15) >> 32) as u32
+					local pr = oh & nmask
+					while (nt[pr as u64] as u64) ~= 0 do
+						pr = (pr + 1) & nmask
+					end
+					nt[pr as u64] = old
+				end
+			end
+			core.raw_free(vm, p.rooted_ptrs as *u8)
+		end
+		p.rooted_ptrs = nt
+		p.rooted_cap = ncap
+	end
+	local mask = p.rooted_cap - 1
+	local probe = h & mask
+	while (p.rooted_ptrs[probe as u64] as u64) ~= 0 do
+		probe = (probe + 1) & mask
+	end
+	p.rooted_ptrs[probe as u64] = s
+	p.rooted_len += 1
+end
+
+function _root_cur_strings(p: *Parser)
 	if (p.cur.str_val as u64) ~= 0 then
-		core.gc_root_push_str(vm, p.cur.str_val)
+		_root_str_dedup(p, p.cur.str_val)
 	end
 	if (p.cur.raw_val as u64) ~= 0 then
-		core.gc_root_push_str(vm, p.cur.raw_val)
+		_root_str_dedup(p, p.cur.raw_val)
 	end
 end
 
@@ -3736,6 +3798,10 @@ export function parse_program(arena: *AstArena, src: *const u8, len: u64, strict
 	if (p.scratch as u64) ~= 0 then
 		core.raw_free(arena.vm, p.scratch as *u8)
 		p.scratch = 0 as *u32
+	end
+	if (p.rooted_ptrs as u64) ~= 0 then
+		core.raw_free(arena.vm, p.rooted_ptrs as *u8)
+		p.rooted_ptrs = 0 as **core.JsString
 	end
 
 	if arena.err ~= 0 then

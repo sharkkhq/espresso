@@ -85,6 +85,7 @@ VM_JIT            = core.VmState.jit
 VM_CUR_REALM      = core.VmState.cur_realm
 VM_TIMER_ST       = core.VmState.timer_st
 TS_ASCII_CHARS    = core.TimerState.ascii_chars
+TS_EVAL_VAR_EPOCH = core.TimerState.eval_var_epoch
 
 // JsCallFrame field offsets
 FR_FUNC           = core.JsCallFrame.func
@@ -156,8 +157,10 @@ ABD_BYTE_LEN      = core.JsArrayBufData.byte_len
 ABD_DETACHED      = core.JsArrayBufData.detached
 
 // JsEnv / JsString field offsets
+ENV_PARENT        = core.JsEnv.parent
 ENV_SLOTS         = core.JsEnv.slots
 ENV_NAMES         = core.JsEnv.names
+ENV_WITH_OBJ      = core.JsEnv.with_obj
 ENV_SLOT_COUNT    = core.JsEnv.slot_count
 ENV_SLOT_FLAGS    = core.JsEnv.slot_flags
 STR_LEN           = core.JsString.len
@@ -2395,16 +2398,94 @@ vm_fast_run:
 			if stk >=u t1 then
 				goto vmf_slow
 			end
+			// VarIC fast path: works for both closure envs and global_env!
+			t0 = mem16[ip + 4]
+			a2 = mem32[pr + PR_IC_LEN]
+			if t0 <u a2 then
+				t1 = mem64[pr + PR_IC_SLOTS]
+				if t1 ~= 0 then
+					a2 := t0
+					t0 <<= 2
+					t0 += a2
+					t0 <<= 3
+					t1 += t0
+					a2 = mem16[t1 + PIC_SLOTS + 2]
+					t0 = 0xFFFF
+					if a2 ~= t0 then
+						a3 = mem64[vm_p + VM_TIMER_ST]
+						a3 = mem32[a3 + TS_EVAL_VAR_EPOCH]
+						t0 = mem32[t1 + PIC_SHAPES + 4]
+						if t0 == a3 then
+							a1 = mem64[fr + FR_ENV]
+							while a2 ~= 0 do
+								if a1 == 0 then
+									goto .op_28_varic_miss
+								end
+								a3 = mem64[a1 + ENV_WITH_OBJ]
+								if a3 ~= 0 then
+									goto .op_28_varic_miss
+								end
+								a1 = mem64[a1 + ENV_PARENT]
+								a2 -= 1
+							end
+							if a1 == 0 then
+								goto .op_28_varic_miss
+							end
+							a2 = mem16[t1 + PIC_SLOTS + 4]
+							a3 = mem32[a1 + ENV_SLOT_COUNT]
+							if a2 >=u a3 then
+								goto .op_28_varic_miss
+							end
+							a0 = mem64[a1 + ENV_NAMES]
+							if a0 == 0 then
+								goto .op_28_varic_miss
+							end
+							a0 = mem64[a0 + a2 * 8]
+							t0 = mem32[ip]
+							a3 = mem64[pr + PR_CONSTS]
+							a3 = mem64[a3 + t0 * 8]
+							a3 <<= 16
+							a3 >>= 16
+							if a0 ~= a3 then
+								goto .op_28_varic_miss
+							end
+							a0 = mem64[a1 + ENV_SLOTS]
+							t0 = mem64[a0 + a2 * 8]
+							movi @t1, core.VAL_UNINIT
+							if t0 == t1 then
+								goto .op_28_slow
+							end
+							mem64[stk] = t0
+							stk += 8
+							ip += 6
+							a0 = mem8[ip]
+							ip += 1
+							addr.near @t0, vmf_jt
+							t1 = smem32[t0 + a0 * 4]
+							t1 += t0
+							if_arch x86
+								jmp @t1  // advise:jumptable vmf_jt
+							elseif_arch aarch64
+								br @t1  // advise:jumptable vmf_jt
+							end
+						end
+					end
+				end
+			end
+		.op_28_varic_miss:
 			a1 = mem64[fr + FR_ENV]
 			a2 = mem64[vm_p + VM_GLOBAL_ENV]
 			if a1 ~= a2 then
-				goto vmf_slow
+				goto .op_28_slow
 			end
 			t0 = mem32[ip]
 			a3 = mem64[pr + PR_CONSTS]
 			a3 = mem64[a3 + t0 * 8]
 			// Check global_env lexical bindings first (handles top-level let/const directly!)
 			a2 = mem32[a1 + ENV_SLOT_COUNT]
+			if a2 >u 32 then
+				goto .op_28_slow
+			end
 			if a2 ~= 0 then
 				t1 = a3
 				t1 <<= 16

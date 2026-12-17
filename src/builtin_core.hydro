@@ -1972,6 +1972,16 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 				if (fd.proto.source as u64) ~= 0 then
 					return core.val_from_str(fd.proto.source)
 				end
+				if (fd.proto.src_root as u64) ~= 0 and fd.proto.src_end > fd.proto.src_start and fd.proto.src_end <= fd.proto.src_root.len then
+					local mark = core.gc_root_mark(vm)
+					core.gc_root_push_obj(vm, fo)
+					local sr = fd.proto.src_root
+					local mat = core.str_new_utf8(vm, ((sr.data as u64) + (fd.proto.src_start as u64)) as *const u8, (fd.proto.src_end - fd.proto.src_start) as u64)
+					core.gc_root_restore(vm, mark)
+					if (mat as u64) == 0 then return core.VAL_EXCEPTION end
+					fd.proto.source = mat
+					return core.val_from_str(mat)
+				end
 				local mark = core.gc_root_mark(vm)
 				core.gc_root_push_obj(vm, fo)
 				local nm = core.str_intern_cstr(vm, "")

@@ -487,12 +487,9 @@ day_from_year:
         frame save abi.lr, abi.s0, locals(e0: u64), align 16
             r_s0 := a0
         // @loc date.hydro:59
-            t0 = 365
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 -= 1970
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 365
             t0 *= t1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1378,8 +1375,6 @@ date_decompose:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc date.hydro:183
-            t0 = 1970
-            mem64[stack + frame.e0] = t0
             t0 := r_s3
             t1 = 400
             t0 *= t1
@@ -1387,8 +1382,7 @@ date_decompose:
             movi @a1, 146097
             invoke _floor_div
             t0 := r0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 1970
             t0 += t1
             r_s0 := t0
         // @loc date.hydro:184
@@ -1500,7 +1494,7 @@ _write_pad:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, e0: u64, e1: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, e0: u64), align 16
             r_s3 := a0
             r_s2 := a1
             r_s2:32 := r_s2:32
@@ -1530,8 +1524,6 @@ _write_pad:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 48
-            mem64[stack + frame.e1] = t0
             t0 := r_s1
             t1 = 10
             if t1 == 0 then
@@ -1554,8 +1546,7 @@ _write_pad:
                 end
             end
             t0 = sext32(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 48
             t0 += t1
             t0 = sext32(t0)
             t0 = zext8(t0)
@@ -6493,11 +6484,11 @@ _hstr_2074:
     byte " GMT+0000 (UTC)", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
 // @hydro-input kind=hydro path=date.hydro ver=1.0.0 blake3=e5bba34062f1e4c8de6c03fa9fc9d3f1a052aaf0978062eeb8f8c800777d910d
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ec3585fe643b13c7ff624354b485c6caa04b12745bd77ab087f6f4e3edaa6cf
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=9ab9a7525aefe30ab990e43641ec37c46623d50a379508af560f458bc882d0b0
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=b6160a0c8a5443cc348cabdc3b8e65ec7a5e672a8fd3b37e88251915713ae820
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=2d4493692476b3eeb825d937b5bf47c3ba7bc2e6a56939f4bf02c0c69acef2dd
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace

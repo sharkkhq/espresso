@@ -265,6 +265,11 @@ struct LocalAnalysis
 	bound_cap:        u32
 	cap_names:        **core.JsString
 	bound_names:      **core.JsString
+	bound_head:       *i32
+	bound_next:       *i32
+	bound_head_cap:   u32
+	cap_ht_cap:       u32
+	cap_ht:           *u32
 end
 
 struct CompState
@@ -312,6 +317,12 @@ struct CompState
 	meta_obj:         *core.JsObject
 	cur_disp_slot_p1: u32
 	disp_seq:         u32
+	svar_head:        *i32
+	svar_next:        *i32
+	svar_head_cap:    u32
+	const_ht_cap:     u32
+	const_ht:         *u32
+	src_root:         *core.JsString
 end
 
 const EVAL_CTX_IN_PARAM:         u16 = 2
@@ -584,12 +595,69 @@ function _add_const_slot(cs: *CompState, val: u64): u32
 	return idx
 end
 
+function _hash_u64(val: u64): u32
+	local h = (val ^ (val >> 32)) * 0x9E3779B97F4A7C15
+	return ((h >> 32) ^ h) as u32
+end
+
+function _const_ht_insert(cs: *CompState, val: u64, idx: u32)
+	local pr = cs.proto
+	if (cs.const_ht as u64) == 0 or (pr.const_len as u64) * 10 >= (cs.const_ht_cap as u64) * 7 then
+		local ncap: u32 = 32
+		if cs.const_ht_cap >= 32 then
+			ncap = cs.const_ht_cap * 2
+		end
+		while (pr.const_len as u64) * 10 >= (ncap as u64) * 7 do
+			ncap = ncap * 2
+		end
+		local nt = core.raw_alloc(cs.vm, (ncap as u64) * 4) as *u32
+		if (nt as u64) == 0 then
+			return
+		end
+		mem.zero(nt as *u8, ((ncap as u64) * 4) as usize)
+		local nmask = ncap - 1
+		if (cs.const_ht as u64) ~= 0 then
+			for i in 0 ..< (cs.const_ht_cap as u64) do
+				local ent = cs.const_ht[i]
+				if ent ~= 0 then
+					local ci = ent - 1
+					local cv = pr.consts[ci as u64]
+					local p = _hash_u64(cv) & nmask
+					while nt[p as u64] ~= 0 do
+						p = (p + 1) & nmask
+					end
+					nt[p as u64] = ent
+				end
+			end
+			core.raw_free(cs.vm, cs.const_ht as *u8)
+		end
+		cs.const_ht = nt
+		cs.const_ht_cap = ncap
+	end
+	local mask = cs.const_ht_cap - 1
+	local p = _hash_u64(val) & mask
+	while cs.const_ht[p as u64] ~= 0 do
+		p = (p + 1) & mask
+	end
+	cs.const_ht[p as u64] = idx + 1
+end
+
 function _add_const(cs: *CompState, val: u64): u32
 	local pr = cs.proto
-	// Deduplicate identical primitive/string constants
-	for i in 0 ..< (pr.const_len as u64) do
-		if pr.consts[i] == val then
-			return i as u32
+	// Deduplicate identical primitive/string constants via open-addressed hash table
+	if (cs.const_ht as u64) ~= 0 and cs.const_ht_cap > 0 then
+		local mask = cs.const_ht_cap - 1
+		local p = _hash_u64(val) & mask
+		while true do
+			local ent = cs.const_ht[p as u64]
+			if ent == 0 then
+				break
+			end
+			local ci = ent - 1
+			if pr.consts[ci as u64] == val then
+				return ci
+			end
+			p = (p + 1) & mask
 		end
 	end
 	if pr.const_len >= pr.const_cap then
@@ -611,6 +679,10 @@ function _add_const(cs: *CompState, val: u64): u32
 	local idx = pr.const_len
 	pr.consts[idx as u64] = val
 	pr.const_len += 1
+	local mark2 = core.gc_root_mark(cs.vm)
+	core.gc_root_push(cs.vm, val)
+	_const_ht_insert(cs, val, idx)
+	core.gc_root_restore(cs.vm, mark2)
 	return idx
 end
 
@@ -654,13 +726,69 @@ end
 
 // ---- Per-Function Local & Escape Analysis ----
 
+function _la_free(vm: *core.VmState, la: *LocalAnalysis)
+	core.raw_free(vm, la.cap_names as *u8)
+	core.raw_free(vm, la.bound_names as *u8)
+	core.raw_free(vm, la.bound_head as *u8)
+	core.raw_free(vm, la.bound_next as *u8)
+	core.raw_free(vm, la.cap_ht as *u8)
+end
+
+function _la_cap_ht_ensure(vm: *core.VmState, la: *LocalAnalysis)
+	if (la.cap_ht as u64) ~= 0 and (la.cap_len as u64) * 10 < (la.cap_ht_cap as u64) * 7 then
+		return
+	end
+	local ncap: u32 = 32
+	if la.cap_ht_cap >= 32 then ncap = la.cap_ht_cap * 2 end
+	while (la.cap_len as u64) * 10 >= (ncap as u64) * 7 do
+		ncap = ncap * 2
+	end
+	local nt = core.raw_alloc(vm, (ncap as u64) * 4) as *u32
+	if (nt as u64) == 0 then
+		la.capture_all = 1
+		return
+	end
+	mem.zero(nt as *u8, ((ncap as u64) * 4) as usize)
+	local nmask = ncap - 1
+	for i in 0 ..< (la.cap_len as u64) do
+		local cn = la.cap_names[i]
+		local p = core.str_hash(cn) & nmask
+		while nt[p as u64] ~= 0 do
+			p = (p + 1) & nmask
+		end
+		nt[p as u64] = (i as u32) + 1
+	end
+	if (la.cap_ht as u64) ~= 0 then
+		core.raw_free(vm, la.cap_ht as *u8)
+	end
+	la.cap_ht = nt
+	la.cap_ht_cap = ncap
+end
+
+function _la_is_captured(la: *LocalAnalysis, name: *core.JsString): bool
+	if (la as u64) == 0 then return true end
+	if la.capture_all ~= 0 then return true end
+	if la.cap_len == 0 or (la.cap_ht as u64) == 0 or la.cap_ht_cap == 0 then
+		return false
+	end
+	local mask = la.cap_ht_cap - 1
+	local p = core.str_hash(name) & mask
+	while true do
+		local ent = la.cap_ht[p as u64]
+		if ent == 0 then
+			return false
+		end
+		local cn = la.cap_names[(ent - 1) as u64]
+		if cn == name or core.str_eq(cn, name) then
+			return true
+		end
+		p = (p + 1) & mask
+	end
+end
+
 function _la_add_cap(vm: *core.VmState, la: *LocalAnalysis, name: *core.JsString)
 	if (name as u64) == 0 or la.capture_all ~= 0 then return end
-	for i in 0 ..< (la.cap_len as u64) do
-		if core.str_eq(la.cap_names[i], name) then
-			return
-		end
-	end
+	if _la_is_captured(la, name) then return end
 	if la.cap_len >= la.cap_cap then
 		local ncap: u32 = 16
 		if la.cap_cap > 0 then ncap = la.cap_cap * 2 end
@@ -672,42 +800,104 @@ function _la_add_cap(vm: *core.VmState, la: *LocalAnalysis, name: *core.JsString
 		la.cap_names = np as **core.JsString
 		la.cap_cap = ncap
 	end
-	la.cap_names[la.cap_len as u64] = name
+	local idx = la.cap_len
+	la.cap_names[idx as u64] = name
 	la.cap_len += 1
+	if (la.cap_ht as u64) == 0 or (la.cap_len as u64) * 10 >= (la.cap_ht_cap as u64) * 7 then
+		_la_cap_ht_ensure(vm, la)
+	else
+		local mask = la.cap_ht_cap - 1
+		local p = core.str_hash(name) & mask
+		while la.cap_ht[p as u64] ~= 0 do
+			p = (p + 1) & mask
+		end
+		la.cap_ht[p as u64] = idx + 1
+	end
 end
 
-function _la_is_captured(la: *LocalAnalysis, name: *core.JsString): bool
-	if (la as u64) == 0 then return true end
-	if la.capture_all ~= 0 then return true end
-	for i in 0 ..< (la.cap_len as u64) do
-		if core.str_eq(la.cap_names[i], name) then
+function _la_is_bound(la: *LocalAnalysis, name: *core.JsString): bool
+	if la.bound_len == 0 or (la.bound_head as u64) == 0 or la.bound_head_cap == 0 then
+		return false
+	end
+	local b = (core.str_hash(name) & (la.bound_head_cap - 1)) as u64
+	local idx = la.bound_head[b]
+	while idx >= 0 do
+		local bn = la.bound_names[idx as u64]
+		if bn == name or core.str_eq(bn, name) then
 			return true
 		end
+		idx = la.bound_next[idx as u64]
 	end
 	return false
 end
 
+function _la_bound_head_ensure(vm: *core.VmState, la: *LocalAnalysis)
+	if (la.bound_head as u64) ~= 0 and (la.bound_len as u64) * 2 < (la.bound_head_cap as u64) then
+		return
+	end
+	local ncap: u32 = 64
+	if la.bound_head_cap >= 64 then ncap = la.bound_head_cap * 2 end
+	while (la.bound_len as u64) * 2 >= (ncap as u64) do
+		ncap = ncap * 2
+	end
+	local nh = core.raw_alloc(vm, (ncap as u64) * 4) as *i32
+	if (nh as u64) == 0 then return end
+	for i in 0 ..< (ncap as u64) do
+		nh[i] = -1
+	end
+	local mask = ncap - 1
+	for i in 0 ..< (la.bound_len as u64) do
+		local bn = la.bound_names[i]
+		local b = (core.str_hash(bn) & mask) as u64
+		la.bound_next[i] = nh[b]
+		nh[b] = i as i32
+	end
+	if (la.bound_head as u64) ~= 0 then
+		core.raw_free(vm, la.bound_head as *u8)
+	end
+	la.bound_head = nh
+	la.bound_head_cap = ncap
+end
+
 function _la_push_bound(vm: *core.VmState, la: *LocalAnalysis, name: *core.JsString)
 	if (name as u64) == 0 then return end
+	if _la_is_bound(la, name) then return end
 	if la.bound_len >= la.bound_cap then
 		local ncap: u32 = 32
 		if la.bound_cap > 0 then ncap = la.bound_cap * 2 end
 		local np = core.raw_realloc(vm, la.bound_names as *u8, (la.bound_cap as u64) * 8, (ncap as u64) * 8)
 		if (np as u64) == 0 then return end
 		la.bound_names = np as **core.JsString
+		local nn = core.raw_realloc(vm, la.bound_next as *u8, (la.bound_cap as u64) * 4, (ncap as u64) * 4)
+		if (nn as u64) == 0 then return end
+		la.bound_next = nn as *i32
 		la.bound_cap = ncap
 	end
-	la.bound_names[la.bound_len as u64] = name
-	la.bound_len += 1
+	if (la.bound_head as u64) == 0 or ((la.bound_len + 1) as u64) * 2 >= (la.bound_head_cap as u64) then
+		_la_bound_head_ensure(vm, la)
+	end
+	if (la.bound_head as u64) == 0 then return end
+	local idx = la.bound_len
+	local b = (core.str_hash(name) & (la.bound_head_cap - 1)) as u64
+	la.bound_names[idx as u64] = name
+	la.bound_next[idx as u64] = la.bound_head[b]
+	la.bound_head[b] = idx as i32
+	la.bound_len = idx + 1
 end
 
-function _la_is_bound(la: *LocalAnalysis, name: *core.JsString): bool
-	for i in 0 ..< (la.bound_len as u64) do
-		if la.bound_names[i] == name or core.str_eq(la.bound_names[i], name) then
-			return true
-		end
+function _la_pop_bound(la: *LocalAnalysis, saved_len: u32)
+	if (la.bound_head as u64) == 0 or la.bound_head_cap == 0 then
+		la.bound_len = saved_len
+		return
 	end
-	return false
+	local mask = la.bound_head_cap - 1
+	while la.bound_len > saved_len do
+		la.bound_len -= 1
+		local idx = la.bound_len
+		local nm = la.bound_names[idx as u64]
+		local b = (core.str_hash(nm) & mask) as u64
+		la.bound_head[b] = la.bound_next[idx as u64]
+	end
 end
 
 function _la_bind_pat(vm: *core.VmState, arena: *par.AstArena, pat_id: u32, la: *LocalAnalysis)
@@ -889,7 +1079,7 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 		end
 		_la_collect_body_vars(vm, arena, nd.c, la)
 		_analyze_walk(vm, arena, nd.c, la, child_mode)
-		la.bound_len = saved_bound
+		_la_pop_bound(la, saved_bound)
 		return
 	elseif k == par.AST_CLASS_DECL or k == par.AST_CLASS_EXPR then
 		_analyze_walk(vm, arena, nd.a, la, inner_mode)
@@ -909,7 +1099,7 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 			end
 			_analyze_walk(vm, arena, mnd.b, la, 2)
 		end
-		la.bound_len = saved_bound
+		_la_pop_bound(la, saved_bound)
 		return
 	elseif k == par.AST_BLOCK then
 		local saved_bound = la.bound_len
@@ -919,7 +1109,7 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 		for i in 0 ..< (nd.b as u64) do
 			_analyze_walk(vm, arena, par.ast_item(arena, nd.a + (i as u32)), la, inner_mode)
 		end
-		la.bound_len = saved_bound
+		_la_pop_bound(la, saved_bound)
 		return
 	elseif k == par.AST_PROGRAM or k == par.AST_ARRAY_EXPR or k == par.AST_OBJ_EXPR or k == par.AST_SEQ or k == par.AST_ARRAY_PAT or k == par.AST_OBJ_PAT or k == par.AST_VAR_DECL then
 		for i in 0 ..< (nd.b as u64) do
@@ -963,7 +1153,7 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 		_analyze_walk(vm, arena, nd.a, la, inner_mode)
 		_analyze_walk(vm, arena, nd.b, la, inner_mode)
 		_analyze_walk(vm, arena, nd.c, la, inner_mode)
-		la.bound_len = saved_bound
+		_la_pop_bound(la, saved_bound)
 		return
 	elseif k == par.AST_FOR then
 		local saved_bound = la.bound_len
@@ -980,7 +1170,7 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 		_analyze_walk(vm, arena, nd.b, la, inner_mode)
 		_analyze_walk(vm, arena, nd.c, la, inner_mode)
 		_analyze_walk(vm, arena, nd.d, la, inner_mode)
-		la.bound_len = saved_bound
+		_la_pop_bound(la, saved_bound)
 		return
 	elseif k == par.AST_TRY then
 		_analyze_walk(vm, arena, nd.a, la, inner_mode)
@@ -992,7 +1182,7 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 			_analyze_walk(vm, arena, nd.b, la, inner_mode)
 		end
 		_analyze_walk(vm, arena, nd.c, la, inner_mode)
-		la.bound_len = saved_bound
+		_la_pop_bound(la, saved_bound)
 		_analyze_walk(vm, arena, nd.d, la, inner_mode)
 		return
 	elseif k == par.AST_SWITCH then
@@ -1046,6 +1236,46 @@ end
 
 // ---- Compile-Time Scope Const & Stack-Local Tracking ----
 
+function _cs_free(cs: *CompState)
+	core.raw_free(cs.vm, cs.loops as *u8)
+	core.raw_free(cs.vm, cs.patches as *u8)
+	core.raw_free(cs.vm, cs.svars as *u8)
+	core.raw_free(cs.vm, cs.svar_head as *u8)
+	core.raw_free(cs.vm, cs.svar_next as *u8)
+	core.raw_free(cs.vm, cs.const_ht as *u8)
+end
+
+function _svar_head_ensure(cs: *CompState)
+	if (cs.svar_head as u64) ~= 0 and ((cs.svar_len + 1) as u64) * 2 < (cs.svar_head_cap as u64) then
+		return
+	end
+	local ncap: u32 = 64
+	if cs.svar_head_cap >= 64 then
+		ncap = cs.svar_head_cap * 2
+	end
+	while ((cs.svar_len + 1) as u64) * 2 >= (ncap as u64) do
+		ncap = ncap * 2
+	end
+	local nh = core.raw_alloc(cs.vm, (ncap as u64) * 4) as *i32
+	if (nh as u64) == 0 then
+		return
+	end
+	for i in 0 ..< (ncap as u64) do
+		nh[i] = -1
+	end
+	local mask = ncap - 1
+	for i in 0 ..< (cs.svar_len as u64) do
+		local b = (core.str_hash(cs.svars[i].name) & mask) as u64
+		cs.svar_next[i] = nh[b]
+		nh[b] = i as i32
+	end
+	if (cs.svar_head as u64) ~= 0 then
+		core.raw_free(cs.vm, cs.svar_head as *u8)
+	end
+	cs.svar_head = nh
+	cs.svar_head_cap = ncap
+end
+
 function _svar_push(cs: *CompState, name: *core.JsString, is_const: u8, slot: i32)
 	if cs.svar_len >= cs.svar_cap then
 		local ncap: u32 = 32
@@ -1057,67 +1287,112 @@ function _svar_push(cs: *CompState, name: *core.JsString, is_const: u8, slot: i3
 			return
 		end
 		cs.svars = np as *ScopeVar
+		local nn = core.raw_realloc(cs.vm, cs.svar_next as *u8, (cs.svar_cap as u64) * 4, (ncap as u64) * 4)
+		if (nn as u64) == 0 then
+			return
+		end
+		cs.svar_next = nn as *i32
 		cs.svar_cap = ncap
 	end
-	cs.svars[cs.svar_len as u64].name = name
-	cs.svars[cs.svar_len as u64].is_const = is_const
-	cs.svars[cs.svar_len as u64].is_lex = 0
-	cs.svars[cs.svar_len as u64].depth = cs.scope_depth
-	cs.svars[cs.svar_len as u64].slot = slot
-	cs.svar_len += 1
+	if (cs.svar_head as u64) == 0 or ((cs.svar_len + 1) as u64) * 2 >= (cs.svar_head_cap as u64) then
+		_svar_head_ensure(cs)
+	end
+	if (cs.svar_head as u64) == 0 then
+		return
+	end
+	local idx = cs.svar_len
+	cs.svars[idx as u64].name = name
+	cs.svars[idx as u64].is_const = is_const
+	cs.svars[idx as u64].is_lex = 0
+	cs.svars[idx as u64].depth = cs.scope_depth
+	cs.svars[idx as u64].slot = slot
+	local b = (core.str_hash(name) & (cs.svar_head_cap - 1)) as u64
+	cs.svar_next[idx as u64] = cs.svar_head[b]
+	cs.svar_head[b] = idx as i32
+	cs.svar_len = idx + 1
 end
 
 function _svar_is_fixed_let(cs: *CompState, name: *core.JsString): bool
 	if cs.with_depth ~= 0 or cs.is_eval ~= 0 or cs.is_module ~= 0 then return false end
 	if (cs.la as u64) == 0 or cs.la.has_eval_or_with ~= 0 then return false end
-	local i: i64 = (cs.svar_len as i64) - 1
+	if cs.svar_len == 0 or (cs.svar_head as u64) == 0 or cs.svar_head_cap == 0 then return false end
+	local b = (core.str_hash(name) & (cs.svar_head_cap - 1)) as u64
+	local i = cs.svar_head[b]
 	while i >= 0 do
-		if core.str_eq(cs.svars[i as u64].name, name) then
+		local sn = cs.svars[i as u64].name
+		if sn == name or core.str_eq(sn, name) then
 			return cs.svars[i as u64].is_const == 0 and cs.svars[i as u64].is_lex ~= 0
 		end
-		i -= 1
+		i = cs.svar_next[i as u64]
 	end
 	return false
 end
 
 function _svar_pop_scope(cs: *CompState)
+	local mask: u32 = 0
+	if cs.svar_head_cap > 0 then mask = cs.svar_head_cap - 1 end
 	while cs.svar_len > 0 and cs.svars[(cs.svar_len - 1) as u64].depth >= cs.scope_depth do
 		cs.svar_len -= 1
+		if (cs.svar_head as u64) ~= 0 and cs.svar_head_cap > 0 then
+			local idx = cs.svar_len
+			local b = (core.str_hash(cs.svars[idx as u64].name) & mask) as u64
+			cs.svar_head[b] = cs.svar_next[idx as u64]
+		end
 	end
 end
 
 function _svar_find(cs: *CompState, name: *core.JsString): (i32, bool)
-	local i: i64 = (cs.svar_len as i64) - 1
+	if cs.svar_len == 0 or (cs.svar_head as u64) == 0 or cs.svar_head_cap == 0 then
+		local neg0: i32 = -1
+		return neg0, false
+	end
+	local b = (core.str_hash(name) & (cs.svar_head_cap - 1)) as u64
+	local i = cs.svar_head[b]
 	while i >= 0 do
-		if core.str_eq(cs.svars[i as u64].name, name) then
+		local sn = cs.svars[i as u64].name
+		if sn == name or core.str_eq(sn, name) then
 			local sl = cs.svars[i as u64].slot
 			local ic = cs.svars[i as u64].is_const ~= 0
 			return sl, ic
 		end
-		i -= 1
+		i = cs.svar_next[i as u64]
 	end
 	local neg: i32 = -1
 	return neg, false
 end
 
 function _svar_has_at_depth(cs: *CompState, name: *core.JsString, depth: u32): bool
-	local i: i64 = (cs.svar_len as i64) - 1
+	if cs.svar_len == 0 or (cs.svar_head as u64) == 0 or cs.svar_head_cap == 0 then
+		return false
+	end
+	local b = (core.str_hash(name) & (cs.svar_head_cap - 1)) as u64
+	local i = cs.svar_head[b]
 	while i >= 0 do
-		if cs.svars[i as u64].depth == depth and core.str_eq(cs.svars[i as u64].name, name) then
-			return true
+		if cs.svars[i as u64].depth == depth then
+			local sn = cs.svars[i as u64].name
+			if sn == name or core.str_eq(sn, name) then
+				return true
+			end
 		end
-		i -= 1
+		i = cs.svar_next[i as u64]
 	end
 	return false
 end
 
 function _svar_find_at_depth(cs: *CompState, name: *core.JsString, depth: u32): i32
-	local i: i64 = (cs.svar_len as i64) - 1
+	if cs.svar_len == 0 or (cs.svar_head as u64) == 0 or cs.svar_head_cap == 0 then
+		return -1
+	end
+	local b = (core.str_hash(name) & (cs.svar_head_cap - 1)) as u64
+	local i = cs.svar_head[b]
 	while i >= 0 do
-		if cs.svars[i as u64].depth == depth and core.str_eq(cs.svars[i as u64].name, name) then
-			return cs.svars[i as u64].slot
+		if cs.svars[i as u64].depth == depth then
+			local sn = cs.svars[i as u64].name
+			if sn == name or core.str_eq(sn, name) then
+				return cs.svars[i as u64].slot
+			end
 		end
-		i -= 1
+		i = cs.svar_next[i as u64]
 	end
 	return -1
 end
@@ -2545,11 +2820,13 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 	end
 	fproto.flags = pflags
 	fproto.name = nd.str_val
-	if nd.num_val ~= 0 and (cs.arena.src as u64) ~= 0 then
+	if nd.num_val ~= 0 and (cs.src_root as u64) ~= 0 then
 		local s0 = nd.num_val & 0xFFFFFFFF
 		local s1 = nd.num_val >> 32
-		if s1 > s0 and s1 <= cs.arena.src_len then
-			fproto.source = core.str_new_utf8(cs.vm, ((cs.arena.src as u64) + s0) as *const u8, s1 - s0)
+		if s1 > s0 and s1 <= (cs.src_root.len as u64) then
+			fproto.src_root = cs.src_root
+			fproto.src_start = s0 as u32
+			fproto.src_end = s1 as u32
 		end
 	end
 
@@ -2576,6 +2853,7 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 	sub.with_depth = cs.with_depth
 	sub.in_class = cs.in_class
 	sub.meta_obj = cs.meta_obj
+	sub.src_root = cs.src_root
 	sub.ctor_init_mode = ctor_init_mode
 	if nd.kind == par.AST_ARROW_FN and cs.ctor_init_mode == 2 then
 		sub.ctor_init_mode = 2
@@ -2766,11 +3044,8 @@ function _compile_func_node_ex(cs: *CompState, fn_id: u32, ctor_init_mode: u32):
 		cs.err = sub.err
 		cs.err_msg = sub.err_msg
 	end
-	core.raw_free(cs.vm, la.cap_names as *u8)
-	core.raw_free(cs.vm, la.bound_names as *u8)
-	core.raw_free(cs.vm, sub.loops as *u8)
-	core.raw_free(cs.vm, sub.patches as *u8)
-	core.raw_free(cs.vm, sub.svars as *u8)
+	_la_free(cs.vm, &la)
+	_cs_free(&sub)
 	core.gc_root_restore(cs.vm, mark)
 	return fproto
 end
@@ -2911,6 +3186,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 			sub.proto = cproto
 			sub.strict = 1
 			sub.meta_obj = cs.meta_obj
+			sub.src_root = cs.src_root
 			if has_super ~= 0 then
 				cproto.flags |= core.PROTO_DERIVED_CTOR | core.PROTO_NEEDS_ENV
 				_emit_u8(&sub, OP_GET_REST_PARAMS)
@@ -2923,6 +3199,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 				_emit_u8(&sub, OP_UNDEF)
 				_emit_u8(&sub, OP_RETURN)
 			end
+			_cs_free(&sub)
 		end
 	end
 	if (cproto as u64) ~= 0 then
@@ -2939,11 +3216,13 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 		else
 			cproto.name = 0 as *core.JsString
 		end
-		if nd.num_val ~= 0 and (cs.arena.src as u64) ~= 0 then
+		if nd.num_val ~= 0 and (cs.src_root as u64) ~= 0 then
 			local s0 = nd.num_val & 0xFFFFFFFF
 			local s1 = nd.num_val >> 32
-			if s1 > s0 and s1 <= cs.arena.src_len then
-				cproto.source = core.str_new_utf8(cs.vm, ((cs.arena.src as u64) + s0) as *const u8, s1 - s0)
+			if s1 > s0 and s1 <= (cs.src_root.len as u64) then
+				cproto.src_root = cs.src_root
+				cproto.src_start = s0 as u32
+				cproto.src_end = s1 as u32
 			end
 		end
 		local pc = _add_const(cs, core.TAG_INTERNAL | ((cproto as u64) & core.PTR_MASK))
@@ -3087,6 +3366,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 			fsub.proto = fproto
 			fsub.strict = 1
 			fsub.meta_obj = cs.meta_obj
+			fsub.src_root = cs.src_root
 			fsub.eval_ctx_flags = EVAL_CTX_ALLOW_NEW_TARGET | EVAL_CTX_ALLOW_SUPER_PROP | EVAL_CTX_IN_FIELD_INIT
 			// First: install shared instance private methods/accessors (brands) before field initializers
 			for i in 0 ..< (nd.c as u64) do
@@ -3146,9 +3426,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 				cs.err = fsub.err
 				cs.err_msg = fsub.err_msg
 			end
-			core.raw_free(cs.vm, fsub.loops as *u8)
-			core.raw_free(cs.vm, fsub.patches as *u8)
-			core.raw_free(cs.vm, fsub.svars as *u8)
+			_cs_free(&fsub)
 			local fpc = _add_const(cs, core.TAG_INTERNAL | ((fproto as u64) & core.PTR_MASK))
 			_emit_u8(cs, OP_CLOSURE)
 			_emit_u32(cs, fpc)
@@ -3175,6 +3453,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 				sub.proto = blk_proto
 				sub.strict = 1
 				sub.meta_obj = cs.meta_obj
+				sub.src_root = cs.src_root
 				sub.eval_ctx_flags = EVAL_CTX_ALLOW_NEW_TARGET | EVAL_CTX_ALLOW_SUPER_PROP | EVAL_CTX_IN_FIELD_INIT
 				_hoist_vars_in_stmt(&sub, mnd.b)
 				_compile_stmt(&sub, mnd.b)
@@ -3184,9 +3463,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 					cs.err = sub.err
 					cs.err_msg = sub.err_msg
 				end
-				core.raw_free(cs.vm, sub.loops as *u8)
-				core.raw_free(cs.vm, sub.patches as *u8)
-				core.raw_free(cs.vm, sub.svars as *u8)
+				_cs_free(&sub)
 				// Stack: ctor, proto -> call blk with this = ctor
 				_emit_u8(cs, OP_SWAP) // proto, ctor
 				_emit_u8(cs, OP_DUP)  // proto, ctor, ctor (this)
@@ -3216,6 +3493,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 				sub.proto = sf_proto
 				sub.strict = 1
 				sub.meta_obj = cs.meta_obj
+				sub.src_root = cs.src_root
 				sub.eval_ctx_flags = EVAL_CTX_ALLOW_NEW_TARGET | EVAL_CTX_ALLOW_SUPER_PROP | EVAL_CTX_IN_FIELD_INIT
 				_emit_u8(&sub, OP_THIS)
 				if is_priv then
@@ -3245,9 +3523,7 @@ function _compile_class_expr(cs: *CompState, cid: u32)
 					cs.err = sub.err
 					cs.err_msg = sub.err_msg
 				end
-				core.raw_free(cs.vm, sub.loops as *u8)
-				core.raw_free(cs.vm, sub.patches as *u8)
-				core.raw_free(cs.vm, sub.svars as *u8)
+				_cs_free(&sub)
 				_emit_u8(cs, OP_SWAP) // proto, ctor
 				_emit_u8(cs, OP_DUP)  // proto, ctor, ctor (this)
 				local sc = _add_const(cs, core.TAG_INTERNAL | ((sf_proto as u64) & core.PTR_MASK))
@@ -6174,6 +6450,13 @@ function _compile_program(vm: *core.VmState, src: *const u8, len: u64, strict_an
 	cs.strict = eff_strict
 	cs.is_script = 1
 	cs.is_module = is_module
+	if (src as u64) ~= 0 and len > 0 and len <= 0xFFFFFFFF then
+		local sroot = core.str_new_latin1(vm, src, len as u32)
+		if (sroot as u64) ~= 0 then
+			core.gc_root_push_str(vm, sroot)
+			cs.src_root = sroot
+		end
+	end
 	if (md as u64) ~= 0 then
 		if (md.meta_obj as u64) == 0 then
 			md.meta_obj = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_ORDINARY, core.OBJ_FLAG_EXTENSIBLE)
@@ -6228,11 +6511,8 @@ function _compile_program(vm: *core.VmState, src: *const u8, len: u64, strict_an
 	if ok and (md as u64) ~= 0 and (md.dir as u64) ~= 0 then
 		_proto_set_mod_dir(proto, md.dir)
 	end
-	core.raw_free(vm, la.cap_names as *u8)
-	core.raw_free(vm, la.bound_names as *u8)
-	core.raw_free(vm, cs.loops as *u8)
-	core.raw_free(vm, cs.patches as *u8)
-	core.raw_free(vm, cs.svars as *u8)
+	_la_free(vm, &la)
+	_cs_free(&cs)
 	par.ast_free(&arena)
 	core.gc_root_restore(vm, mark)
 	if not ok then

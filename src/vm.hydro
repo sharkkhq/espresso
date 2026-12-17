@@ -141,14 +141,94 @@ end
 // 2. Lexical Environment Operations (JsEnv)
 // ============================================================================
 
+function _env_ht_insert(env: *core.JsEnv, slot_idx: u32, name: *core.JsString)
+	if (env.ht_slots as u64) == 0 or env.ht_cap == 0 or (name as u64) == 0 then
+		return
+	end
+	local mask = env.ht_cap - 1
+	local probe = core.str_hash(name) & mask
+	while true do
+		if env.ht_slots[probe as u64] == 0 then
+			env.ht_slots[probe as u64] = slot_idx + 1
+			return
+		end
+		probe = (probe + 1) & mask
+	end
+end
+
+function _env_ht_ensure(vm: *core.VmState, env: *core.JsEnv)
+	if env.slot_count <= 16 then
+		return
+	end
+	if (env.ht_slots as u64) ~= 0 and (env.slot_count as u64) * 10 < (env.ht_cap as u64) * 7 then
+		return
+	end
+	local ncap: u32 = 32
+	if env.ht_cap >= 32 then
+		ncap = env.ht_cap * 2
+	end
+	while (env.slot_count as u64) * 10 >= (ncap as u64) * 7 do
+		ncap = ncap * 2
+	end
+	local nt = core.raw_alloc(vm, (ncap as u64) * 4) as *u32
+	if (nt as u64) == 0 then
+		return
+	end
+	mem.zero(nt as *u8, ((ncap as u64) * 4) as usize)
+	if (env.ht_slots as u64) ~= 0 then
+		core.raw_free(vm, env.ht_slots as *u8)
+	end
+	env.ht_slots = nt
+	env.ht_cap = ncap
+	if (env.names as u64) ~= 0 then
+		for i in 0 ..< (env.slot_count as u64) do
+			local en = env.names[i]
+			if (en as u64) ~= 0 then
+				_env_ht_insert(env, i as u32, en)
+			end
+		end
+	end
+end
+
 function _env_find_slot(env: *core.JsEnv, name: *core.JsString): i32
-	if (env.names as u64) == 0 then
+	if (env.names as u64) == 0 or env.slot_count == 0 then
 		return -1
+	end
+	local name_interned = (name.gc.flags & core.STR_FLAG_INTERNED) ~= 0
+	if (env.ht_slots as u64) ~= 0 and env.ht_cap > 0 then
+		local mask = env.ht_cap - 1
+		local probe = core.str_hash(name) & mask
+		while true do
+			local entry = env.ht_slots[probe as u64]
+			if entry == 0 then
+				return -1
+			end
+			local slot = entry - 1
+			local en = env.names[slot as u64]
+			if (en as u64) ~= 0 then
+				if en == name then
+					return slot as i32
+				end
+				if not (name_interned and (en.gc.flags & core.STR_FLAG_INTERNED) ~= 0) then
+					if core.str_eq(en, name) then
+						return slot as i32
+					end
+				end
+			end
+			probe = (probe + 1) & mask
+		end
 	end
 	for i in 0 ..< (env.slot_count as u64) do
 		local en = env.names[i]
-		if (en as u64) ~= 0 and (en == name or core.str_eq(en, name)) then
-			return i as i32
+		if (en as u64) ~= 0 then
+			if en == name then
+				return i as i32
+			end
+			if not (name_interned and (en.gc.flags & core.STR_FLAG_INTERNED) ~= 0) then
+				if core.str_eq(en, name) then
+					return i as i32
+				end
+			end
 		end
 	end
 	return -1
@@ -372,6 +452,23 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 		bind_env.flags = bind_env.flags | ((1 as u32) << idx)
 	end
 	bind_env.slot_count += 1
+	if (bind_env.ht_slots as u64) ~= 0 then
+		if (bind_env.slot_count as u64) * 10 >= (bind_env.ht_cap as u64) * 7 then
+			_env_ht_ensure(vm, bind_env)
+		else
+			_env_ht_insert(bind_env, idx, name)
+		end
+	elseif bind_env.slot_count > 16 then
+		_env_ht_ensure(vm, bind_env)
+	end
+	if (flags & comp.BIND_EVAL) ~= 0 or (env.env_kind & core.ENV_FLAG_EVAL_LEX) ~= 0 or bind_env == vm.global_env then
+		if (vm.timer_st as u64) ~= 0 then
+			vm.timer_st.eval_var_epoch += 1
+			if vm.timer_st.eval_var_epoch == 0 then
+				vm.timer_st.eval_var_epoch = 1
+			end
+		end
+	end
 	core.gc_root_restore(vm, mark)
 	return true
 end
@@ -504,11 +601,14 @@ function _env_read_slot(vm: *core.VmState, env: *core.JsEnv, idx: i32): u64
 	return v
 end
 
-function _env_get(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsString, for_typeof: bool, strict: bool): u64
+function _env_get_ic(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsString, for_typeof: bool, strict: bool, ic: *core.PropIC): u64
 	local key = core.val_from_str(name)
 	local cur = start_env
+	local hops: u32 = 0
+	local can_cache = (ic as u64) ~= 0
 	while (cur as u64) ~= 0 do
 		if (cur.with_obj as u64) ~= 0 and cur ~= vm.global_env and not (name.len > 0 and name.data[0] == 33) then
+			can_cache = false
 			local wo = cur.with_obj
 			local has, ok = _with_has_binding(vm, wo, key)
 			if not ok then return core.VAL_EXCEPTION end
@@ -527,7 +627,20 @@ function _env_get(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsStrin
 		end
 		local idx = _env_find_slot(cur, name)
 		if idx >= 0 then
-			return _env_read_slot(vm, cur, idx)
+			local v = _env_read_slot(vm, cur, idx)
+			if v ~= core.VAL_EXCEPTION and can_cache and hops <= 8 and (idx as u32) < 0xFFFF then
+				local not_ind = (cur.slot_flags as u64) == 0 or (cur.slot_flags[idx as u64] & comp.BIND_INDIRECT) == 0
+				local target_ok = (cur.with_obj as u64) == 0 or cur == vm.global_env
+				if not_ind and target_ok and cur.names[idx as u64] == name and (vm.timer_st as u64) ~= 0 then
+					ic.shapes[1] = vm.timer_st.eval_var_epoch
+					ic.slots[1] = hops as u16
+					ic.slots[2] = idx as u16
+				end
+			end
+			return v
+		end
+		if (cur.with_obj as u64) ~= 0 then
+			can_cache = false
 		end
 		if cur == vm.global_env and (cur.with_obj as u64) ~= 0 then
 			local wo = cur.with_obj
@@ -538,11 +651,16 @@ function _env_get(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsStrin
 			end
 		end
 		cur = cur.parent
+		hops += 1
 	end
 	if for_typeof then
 		return core.VAL_UNDEFINED
 	end
 	return obj.throw_ref_error(vm, "Identifier is not defined")
+end
+
+function _env_get(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsString, for_typeof: bool, strict: bool): u64
+	return _env_get_ic(vm, start_env, name, for_typeof, strict, 0 as *core.PropIC)
 end
 
 function _env_resolve_ref_only(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsString): (u64, bool)
@@ -7615,24 +7733,39 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local key = pr.consts[nc as u64]
 			local name = core.val_as_str(key)
 			local hit = false
-			if fr.env == vm.global_env and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 and (vm.global_obj as u64) ~= 0 then
+			local has_ic = (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0
+			if has_ic then
+				local ic = &pr.ic_slots[ic_idx as u64]
+				local hops = ic.slots[1]
+				if hops ~= 0xFFFF and ic.shapes[1] == vm.timer_st.eval_var_epoch then
+					local cur = fr.env
+					local ok_walk = true
+					for _h in 0 ..< (hops as u64) do
+						if (cur as u64) == 0 or (cur.with_obj as u64) ~= 0 then
+							ok_walk = false
+							break
+						end
+						cur = cur.parent
+					end
+					if ok_walk and (cur as u64) ~= 0 then
+						local slot = ic.slots[2] as u32
+						if slot < cur.slot_count and (cur.names as u64) ~= 0 and cur.names[slot as u64] == name then
+							local v = cur.slots[slot as u64]
+							if v ~= core.VAL_UNINIT then
+								_push(vm, v)
+								hit = true
+							end
+						end
+					end
+				end
+			end
+			if not hit and fr.env == vm.global_env and has_ic and (vm.global_obj as u64) ~= 0 then
 				local ic_slot = pr.ic_slots[ic_idx as u64].slots[0]
 				local go = vm.global_obj
 				if ic_slot ~= 0xFFFF and (ic_slot as u32) < go.prop_len then
 					local pe = &go.props[ic_slot as u64]
 					if pe.key == key and (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
-						local shadowed = false
-						local ge = vm.global_env
-						if ge.slot_count > 0 then
-							for gi in 0 ..< (ge.slot_count as u64) do
-								local gn = ge.names[gi]
-								if (gn as u64) ~= 0 and (gn == name or core.str_eq(gn, name)) then
-									shadowed = true
-									break
-								end
-							end
-						end
-						if not shadowed then
+						if _env_find_slot(vm.global_env, name) < 0 then
 							_push(vm, pe.val)
 							hit = true
 						end
@@ -7641,12 +7774,16 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 			if not hit then
 				local is_st = (pr.flags & core.PROTO_STRICT) ~= 0
-				local r = _env_get(vm, fr.env, name, false, is_st)
+				local ic_ptr = 0 as *core.PropIC
+				if has_ic then
+					ic_ptr = &pr.ic_slots[ic_idx as u64]
+				end
+				local r = _env_get_ic(vm, fr.env, name, false, is_st, ic_ptr)
 				if r == core.VAL_EXCEPTION then
 					exc_hit = true
 				else
 					_push(vm, r)
-					if fr.env == vm.global_env and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 and (vm.global_obj as u64) ~= 0 then
+					if fr.env == vm.global_env and has_ic and (vm.global_obj as u64) ~= 0 then
 						local gslot = obj.obj_find_own_prop(vm.global_obj, key)
 						if gslot >= 0 and gslot < 0xFFFF then
 							pr.ic_slots[ic_idx as u64].slots[0] = gslot as u16

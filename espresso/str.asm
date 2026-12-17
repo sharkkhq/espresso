@@ -1217,12 +1217,9 @@ str_concat:
             end
         // @loc str.hydro:147
             a0 := r_s2
-            t0 = 16
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l21]
             t0 <<= 1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 16
             t0 += t1
             a1 := t0
             invoke core.raw_alloc
@@ -2596,8 +2593,6 @@ _unorm_compose:
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
         // @loc str.hydro:411
-            t0 = 44032
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
             t1 = 21
             t0 *= t1
@@ -2608,8 +2603,7 @@ _unorm_compose:
             t1 = 28
             t0 *= t1
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 44032
             t0 += t1
             t0:32 := t0:32
             r0 := t0
@@ -2833,16 +2827,13 @@ _decode_cp_at:
                 goto .L54
             end
         // @loc str.hydro:448
-            movi @t0, 65536
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = 55296
             t0 -= t1
             t0:32 := t0:32
             t0 <<= 10
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            movi @t1, 65536
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.e0] = t0
@@ -2970,16 +2961,13 @@ _is_final_sigma:
                 goto .L58
             end
         // @loc str.hydro:465
-            movi @t0, 65536
-            mem64[stack + frame.e0] = t0
             t0 := r_s4
             t1 = 55296
             t0 -= t1
             t0:32 := t0:32
             t0 <<= 10
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            movi @t1, 65536
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.e0] = t0
@@ -3121,7 +3109,7 @@ _u16_push_cp:
         elseif_arch aarch64
             mov @t0, x4
         end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l2: u64, l3: u64, l7: u64, l9: u64, l10: u64, l11: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l2: u64, l3: u64, l7: u64, l9: u64, l10: u64, l11: u64, e0: u64), align 16
             t0:32 := t0:32
             r_s1 := t0
             mem64[stack + frame.l0] = a0
@@ -3238,12 +3226,9 @@ _u16_push_cp:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 55296
-            mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l11]
             t0 >>= 10
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 55296
             t0 += t1
             t0:32 := t0:32
             t0 = zext16(t0)
@@ -3259,13 +3244,10 @@ _u16_push_cp:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 56320
-            mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l11]
             t1 = 1023
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 56320
             t0 += t1
             t0:32 := t0:32
             t0 = zext16(t0)
@@ -3986,8 +3968,6 @@ _unorm_push_decomp_cp:
             t0:32 := t0:32
             mem64[stack + frame.l6] = t0
         // @loc str.hydro:646
-            t0 = 4352
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             t1 = 588
             if t1 == 0 then
@@ -4003,14 +3983,11 @@ _unorm_push_decomp_cp:
                 end
             end
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 4352
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l7] = t0
         // @loc str.hydro:647
-            t0 = 4449
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             t1 = 588
             if t1 == 0 then
@@ -4041,8 +4018,7 @@ _unorm_push_decomp_cp:
                 end
             end
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 4449
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
@@ -5479,7 +5455,7 @@ str_to_utf8_alloc:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l7: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l7: u64, e0: u64), align 16
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
         // @loc str.hydro:926
@@ -5540,12 +5516,9 @@ str_to_utf8_alloc:
         // @loc str.hydro:939
             if r_s1 <u 2048 then
         // @loc str.hydro:940
-            t0 = 192
-            mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 >>= 6
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 192
             t0 |= t1
             t0 = zext8(t0)
             mem8[r_s3 + r_s0] = t0
@@ -5557,13 +5530,10 @@ str_to_utf8_alloc:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 128
-            mem64[stack + frame.e1] = t0
             t0 := r_s1
             t1 = 63
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 128
             t0 |= t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -5617,16 +5587,13 @@ str_to_utf8_alloc:
                 goto .L130
             end
         // @loc str.hydro:947
-            movi @t0, 65536
-            mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = 55296
             t0 -= t1
             t0:32 := t0:32
             t0 <<= 10
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            movi @t1, 65536
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.e0] = t0
@@ -5640,12 +5607,9 @@ str_to_utf8_alloc:
             t0:32 := t0:32
             r_s4 := t0
         // @loc str.hydro:948
-            t0 = 240
-            mem64[stack + frame.e0] = t0
             t0 := r_s4
             t0 >>= 18
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 240
             t0 |= t1
             t0 = zext8(t0)
             mem8[r_s3 + r_s0] = t0
@@ -5657,14 +5621,11 @@ str_to_utf8_alloc:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 128
-            mem64[stack + frame.e1] = t0
             t0 := r_s4
             t0 >>= 12
             t1 = 63
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 128
             t0 |= t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -5677,14 +5638,11 @@ str_to_utf8_alloc:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 128
-            mem64[stack + frame.e1] = t0
             t0 := r_s4
             t0 >>= 6
             t1 = 63
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 128
             t0 |= t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -5697,13 +5655,10 @@ str_to_utf8_alloc:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 128
-            mem64[stack + frame.e1] = t0
             t0 := r_s4
             t1 = 63
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 128
             t0 |= t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -5716,12 +5671,9 @@ str_to_utf8_alloc:
             goto .L131
             .L130:
         // @loc str.hydro:955
-            t0 = 224
-            mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 >>= 12
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 224
             t0 |= t1
             t0 = zext8(t0)
             mem8[r_s3 + r_s0] = t0
@@ -5733,14 +5685,11 @@ str_to_utf8_alloc:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 128
-            mem64[stack + frame.e1] = t0
             t0 := r_s1
             t0 >>= 6
             t1 = 63
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 128
             t0 |= t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -5753,13 +5702,10 @@ str_to_utf8_alloc:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 128
-            mem64[stack + frame.e1] = t0
             t0 := r_s1
             t1 = 63
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 128
             t0 |= t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -5773,12 +5719,9 @@ str_to_utf8_alloc:
             goto .L132
             .L129:
         // @loc str.hydro:962
-            t0 = 224
-            mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 >>= 12
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 224
             t0 |= t1
             t0 = zext8(t0)
             mem8[r_s3 + r_s0] = t0
@@ -5790,14 +5733,11 @@ str_to_utf8_alloc:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 128
-            mem64[stack + frame.e1] = t0
             t0 := r_s1
             t0 >>= 6
             t1 = 63
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 128
             t0 |= t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -5810,13 +5750,10 @@ str_to_utf8_alloc:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 128
-            mem64[stack + frame.e1] = t0
             t0 := r_s1
             t1 = 63
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 128
             t0 |= t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -6757,7 +6694,7 @@ f64_to_str_radix:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u8[1104], l11: u64, l12: u64, l13: u64, l15: u64, l16: u64, l18: u64, l19: u64, l21: u64, l23: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u8[1104], l11: u64, l12: u64, l13: u64, l15: u64, l16: u64, l18: u64, l19: u64, l21: u64, l23: u64, e0: u64), align 16
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             t0 := a2
@@ -6936,11 +6873,8 @@ f64_to_str_radix:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 48
-            mem64[stack + frame.e1] = t0
             t0 := r_s2
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 48
             t0 += t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -6953,12 +6887,9 @@ f64_to_str_radix:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 97
-            mem64[stack + frame.e1] = t0
             t0 := r_s2
             t0 -= 10
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 97
             t0 += t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -7129,11 +7060,8 @@ f64_to_str_radix:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 48
-            mem64[stack + frame.e1] = t0
             t0 := r_s0
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 48
             t0 += t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -7146,12 +7074,9 @@ f64_to_str_radix:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 97
-            mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 -= 10
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 97
             t0 += t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -7657,25 +7582,11 @@ _big_shl:
             t0 = mem32[r_s0 + t0 * 4]
             t1 = mem64[stack + frame.l8]
             t0:32 := t0:32
-            t1 &= 31
-            if t1 >=u 16 then
-                t0 >>= 16
-                t1 -= 16
-            end
-            if t1 >=u 8 then
-                t0 >>= 8
-                t1 -= 8
-            end
-            if t1 >=u 4 then
-                t0 >>= 4
-                t1 -= 4
-            end
-            if t1 >=u 2 then
-                t0 >>= 2
-                t1 -= 2
-            end
-            if t1 >=u 1 then
-                t0 >>= 1
+            if_arch x86
+                mov ecx, @t1:32
+                shr @t0:32, cl
+            elseif_arch aarch64
+                lsrv @t0:32, @t0:32, @t1:32
             end
             mem64[stack + frame.l9] = t0
         // @loc str.hydro:1372
@@ -7720,25 +7631,11 @@ _big_shl:
             t0 = mem32[r_s0 + t0 * 4]
             t1 = mem64[stack + frame.l8]
             t0:32 := t0:32
-            t1 &= 31
-            if t1 >=u 16 then
-                t0 >>= 16
-                t1 -= 16
-            end
-            if t1 >=u 8 then
-                t0 >>= 8
-                t1 -= 8
-            end
-            if t1 >=u 4 then
-                t0 >>= 4
-                t1 -= 4
-            end
-            if t1 >=u 2 then
-                t0 >>= 2
-                t1 -= 2
-            end
-            if t1 >=u 1 then
-                t0 >>= 1
+            if_arch x86
+                mov ecx, @t1:32
+                shr @t0:32, cl
+            elseif_arch aarch64
+                lsrv @t0:32, @t0:32, @t1:32
             end
             mem64[stack + frame.l11] = t0
             end
@@ -7761,25 +7658,11 @@ _big_shl:
             t0 := r_s1
             t0 = mem32[r_s0 + t0 * 4]
             t1 = mem64[stack + frame.l4]
-            t1 &= 31
-            if t1 >=u 16 then
-                t0 <<= 16
-                t1 -= 16
-            end
-            if t1 >=u 8 then
-                t0 <<= 8
-                t1 -= 8
-            end
-            if t1 >=u 4 then
-                t0 <<= 4
-                t1 -= 4
-            end
-            if t1 >=u 2 then
-                t0 <<= 2
-                t1 -= 2
-            end
-            if t1 >=u 1 then
-                t0 <<= 1
+            if_arch x86
+                mov ecx, @t1:32
+                shl @t0:32, cl
+            elseif_arch aarch64
+                lslv @t0:32, @t0:32, @t1:32
             end
             t0:32 := t0:32
             t1 = mem64[stack + frame.l11]
@@ -8621,29 +8504,11 @@ _dec_to_f64_exact:
             t0 = mem64[stack + frame.l22]
             t1 := t0
             t0 = mem64[stack + frame.e1]
-            t1 &= 63
-            if t1 >=u 32 then
-                t0 <<= 32
-                t1 -= 32
-            end
-            if t1 >=u 16 then
-                t0 <<= 16
-                t1 -= 16
-            end
-            if t1 >=u 8 then
-                t0 <<= 8
-                t1 -= 8
-            end
-            if t1 >=u 4 then
-                t0 <<= 4
-                t1 -= 4
-            end
-            if t1 >=u 2 then
-                t0 <<= 2
-                t1 -= 2
-            end
-            if t1 >=u 1 then
-                t0 <<= 1
+            if_arch x86
+                mov rcx, @t1
+                shl @t0, cl
+            elseif_arch aarch64
+                lslv @t0, @t0, @t1
             end
             t1 := t0
             t0 = mem64[stack + frame.e0]
@@ -10527,8 +10392,8 @@ _hstr_5450:
     byte "0", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ec3585fe643b13c7ff624354b485c6caa04b12745bd77ab087f6f4e3edaa6cf
+// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=9ab9a7525aefe30ab990e43641ec37c46623d50a379508af560f458bc882d0b0
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43

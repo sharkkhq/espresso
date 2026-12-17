@@ -58,82 +58,82 @@ $(BUILD_DIR):
 
 hydro: $(ESPRESSO_ASM) tests/m0_core_test.asm cli/agent_host.asm
 
-espresso/core.asm: src/core.hydro espresso/rt.asm
+espresso/core.asm: src/core.hydro espresso/rt.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/str.asm: src/str.hydro espresso/core.asm espresso/unorm.asm
+espresso/str.asm: src/str.hydro espresso/core.asm espresso/unorm.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/bigint.asm: src/bigint.hydro espresso/core.asm
+espresso/bigint.asm: src/bigint.hydro espresso/core.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/lexer.asm: src/lexer.hydro espresso/core.asm espresso/str.asm
+espresso/lexer.asm: src/lexer.hydro espresso/core.asm espresso/str.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/parser.asm: src/parser.hydro espresso/core.asm espresso/lexer.asm
+espresso/parser.asm: src/parser.hydro espresso/core.asm espresso/lexer.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/regex.asm: src/regex.hydro espresso/core.asm espresso/str.asm espresso/uprops.asm
+espresso/regex.asm: src/regex.hydro espresso/core.asm espresso/str.asm espresso/uprops.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/date.asm: src/date.hydro espresso/core.asm espresso/str.asm
+espresso/date.asm: src/date.hydro espresso/core.asm espresso/str.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/obj.asm: src/obj.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm
+espresso/obj.asm: src/obj.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/comp.asm: src/comp.hydro espresso/core.asm espresso/lexer.asm espresso/parser.asm espresso/bigint.asm espresso/str.asm
+espresso/comp.asm: src/comp.hydro espresso/core.asm espresso/lexer.asm espresso/parser.asm espresso/bigint.asm espresso/str.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_core.asm: src/builtin_core.hydro espresso/core.asm espresso/str.asm espresso/obj.asm
+espresso/builtin_core.asm: src/builtin_core.hydro espresso/core.asm espresso/str.asm espresso/obj.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_num.asm: src/builtin_num.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/obj.asm
+espresso/builtin_num.asm: src/builtin_num.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/obj.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_str.asm: src/builtin_str.hydro espresso/core.asm espresso/str.asm espresso/regex.asm espresso/obj.asm
+espresso/builtin_str.asm: src/builtin_str.hydro espresso/core.asm espresso/str.asm espresso/regex.asm espresso/obj.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_arr.asm: src/builtin_arr.hydro espresso/core.asm espresso/str.asm espresso/obj.asm espresso/comp.asm espresso/jit.asm
+espresso/builtin_arr.asm: src/builtin_arr.hydro espresso/core.asm espresso/str.asm espresso/obj.asm espresso/comp.asm espresso/jit.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_coll.asm: src/builtin_coll.hydro espresso/core.asm espresso/str.asm espresso/obj.asm
+espresso/builtin_coll.asm: src/builtin_coll.hydro espresso/core.asm espresso/str.asm espresso/obj.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_bin.asm: src/builtin_bin.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/builtin_coll.asm
+espresso/builtin_bin.asm: src/builtin_bin.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/builtin_coll.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_web.asm: src/builtin_web.hydro espresso/core.asm espresso/str.asm espresso/regex.asm espresso/obj.asm espresso/builtin_coll.asm espresso/builtin_bin.asm
+espresso/builtin_web.asm: src/builtin_web.hydro espresso/core.asm espresso/str.asm espresso/regex.asm espresso/obj.asm espresso/builtin_coll.asm espresso/builtin_bin.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_intl.asm: src/builtin_intl.hydro espresso/core.asm espresso/str.asm espresso/obj.asm espresso/intl_data.asm
+espresso/builtin_intl.asm: src/builtin_intl.hydro espresso/core.asm espresso/str.asm espresso/obj.asm espresso/intl_data.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_intl_fmt.asm: src/builtin_intl_fmt.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/intl_data.asm espresso/builtin_intl.asm espresso/temporal_cal.asm
+espresso/builtin_intl_fmt.asm: src/builtin_intl_fmt.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/intl_data.asm espresso/builtin_intl.asm espresso/temporal_cal.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/temporal_cal.asm: src/temporal_cal.hydro espresso/intl_data.asm
+espresso/temporal_cal.asm: src/temporal_cal.hydro espresso/intl_data.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_temporal_core.asm: src/builtin_temporal_core.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/intl_data.asm espresso/temporal_cal.asm espresso/builtin_intl_fmt.asm
+espresso/builtin_temporal_core.asm: src/builtin_temporal_core.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/intl_data.asm espresso/temporal_cal.asm espresso/builtin_intl_fmt.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_temporal_cal.asm: src/builtin_temporal_cal.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/intl_data.asm espresso/temporal_cal.asm espresso/builtin_intl_fmt.asm espresso/builtin_temporal_core.asm
+espresso/builtin_temporal_cal.asm: src/builtin_temporal_cal.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/intl_data.asm espresso/temporal_cal.asm espresso/builtin_intl_fmt.asm espresso/builtin_temporal_core.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/builtin_temporal_zdt.asm: src/builtin_temporal_zdt.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/temporal_cal.asm espresso/builtin_intl_fmt.asm espresso/builtin_temporal_core.asm espresso/builtin_temporal_cal.asm
+espresso/builtin_temporal_zdt.asm: src/builtin_temporal_zdt.hydro espresso/core.asm espresso/str.asm espresso/bigint.asm espresso/date.asm espresso/obj.asm espresso/temporal_cal.asm espresso/builtin_intl_fmt.asm espresso/builtin_temporal_core.asm espresso/builtin_temporal_cal.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/vm.asm: src/vm.hydro $(filter-out espresso/vm.asm espresso/jit.asm,$(ESPRESSO_ASM))
+espresso/vm.asm: src/vm.hydro $(filter-out espresso/vm.asm espresso/jit.asm,$(ESPRESSO_ASM)) $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-espresso/jit.asm: src/jit.hydro espresso/core.asm espresso/str.asm espresso/obj.asm espresso/comp.asm espresso/builtin_bin.asm espresso/rt.asm
+espresso/jit.asm: src/jit.hydro espresso/core.asm espresso/str.asm espresso/obj.asm espresso/comp.asm espresso/builtin_bin.asm espresso/rt.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-tests/m0_core_test.asm: tests/m0_core_test.hydro espresso/core.asm
+tests/m0_core_test.asm: tests/m0_core_test.hydro espresso/core.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
-cli/agent_host.asm: cli/agent_host.hydro espresso/lib.asm espresso/core.asm espresso/rt.asm
+cli/agent_host.asm: cli/agent_host.hydro espresso/lib.asm espresso/core.asm espresso/rt.asm $(HYDRO)
 	$(HYDRO) compile -t portable $< -o $@
 
 # Standalone cross-OS CLI binaries

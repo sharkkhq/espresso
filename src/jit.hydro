@@ -91,6 +91,7 @@ const VM_CUR_REALM:      i32 = 760
 
 const TS_ASCII_CHARS:    i32 = 160
 const TS_PROTO_HAS_IDX:  i32 = 176
+const TS_EVAL_VAR_EPOCH: i32 = 612
 
 const JIT_FRAME_LIMIT:   i32 = 32
 const JIT_MIN_FRAME_TOP: i32 = 36
@@ -2959,6 +2960,64 @@ function _emit_local_env_prefix_x64(b: *JitBuf, key_str: u64, is_set: bool, pc: 
 	return p_done
 end
 
+function _emit_varic_fast_x64(b: *JitBuf, pr: *core.JsProto, key_str: u64, ic_idx: u16, pc: u32): u32
+	if (ic_idx as u32) >= pr.ic_len or (pr.ic_slots as u64) == 0 then
+		return 0
+	end
+	local ic_ptr = (pr.ic_slots as u64) + ((ic_idx as u64) * 40)
+	_mov_ri64(b, X_R9, ic_ptr)
+	_movzx16_rm(b, X_RCX, X_R9, PIC_SLOTS + 2)
+	_alu_ri32(b, 7, X_RCX, 0xFFFF)
+	local p_m1 = _jcc_rel32_stub(b, CC_E)
+	_mov_rm64(b, X_RDX, X_RBX, VM_TIMER_ST)
+	_mov_rm32(b, X_R8, X_RDX, TS_EVAL_VAR_EPOCH)
+	_cmp_rm32(b, X_R8, X_R9, PIC_SHAPES + 4)
+	local p_m2 = _jcc_rel32_stub(b, CC_NE)
+	_mov_rm64(b, X_RAX, X_R12, FR_ENV)
+	_test_rr32(b, X_RCX, X_RCX)
+	local p_walk_done = _jcc_rel32_stub(b, CC_E)
+	local walk_loop = b.len
+	_test_rr64(b, X_RAX, X_RAX)
+	local p_m3 = _jcc_rel32_stub(b, CC_E)
+	_mov_rm64(b, X_RDX, X_RAX, ENV_WITH_OBJ)
+	_test_rr64(b, X_RDX, X_RDX)
+	local p_m4 = _jcc_rel32_stub(b, CC_NE)
+	_mov_rm64(b, X_RAX, X_RAX, ENV_PARENT)
+	_dec_r32(b, X_RCX)
+	local p_walk_back = _jcc_rel32_stub(b, CC_NE)
+	_patch_to(b, p_walk_back, walk_loop)
+	_patch_here(b, p_walk_done)
+	_test_rr64(b, X_RAX, X_RAX)
+	local p_m5 = _jcc_rel32_stub(b, CC_E)
+	_movzx16_rm(b, X_RCX, X_R9, PIC_SLOTS + 4)
+	_cmp_rm32(b, X_RCX, X_RAX, ENV_SLOT_COUNT)
+	local p_m6 = _jcc_rel32_stub(b, CC_AE)
+	_mov_rm64(b, X_R8, X_RAX, ENV_NAMES)
+	_test_rr64(b, X_R8, X_R8)
+	local p_m7 = _jcc_rel32_stub(b, CC_E)
+	_mov_rm64_idx8(b, X_RDX, X_R8, X_RCX, 0)
+	_mov_ri64(b, X_R10, key_str)
+	_alu_rr64(b, 0x39, X_RDX, X_R10)
+	local p_m8 = _jcc_rel32_stub(b, CC_NE)
+	_mov_rm64(b, X_R8, X_RAX, ENV_SLOTS)
+	_mov_rm64_idx8(b, X_RAX, X_R8, X_RCX, 0)
+	_mov_ri64(b, X_RDX, core.VAL_UNINIT)
+	_alu_rr64(b, 0x39, X_RAX, X_RDX)
+	_jcc_deopt(b, CC_E, pc)
+	_mov_mr64(b, X_R14, 0, X_RAX)
+	_alu_ri64(b, 0, X_R14, 8)
+	local p_done = _jmp_rel32_stub(b)
+	_patch_here(b, p_m1)
+	_patch_here(b, p_m2)
+	_patch_here(b, p_m3)
+	_patch_here(b, p_m4)
+	_patch_here(b, p_m5)
+	_patch_here(b, p_m6)
+	_patch_here(b, p_m7)
+	_patch_here(b, p_m8)
+	return p_done
+end
+
 function _emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, pc: u32)
 	if kc >= pr.const_len then
 		_jmp_deopt(b, pc)
@@ -2970,11 +3029,12 @@ function _emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, pc: 
 		return
 	end
 	local key_str = key_val & core.PTR_MASK
+	_guard_sp_avail(b, pc)
+	local p_varic = _emit_varic_fast_x64(b, pr, key_str, ic_idx, pc)
 	local ge = b.vm.global_env
 	local lex_idx = _find_global_lex(ge, key_str as *core.JsString)
 	if lex_idx >= 0 then
 		// Compile-time O(1) global_env lexical slot load (+ local env chain prefix)
-		_guard_sp_avail(b, pc)
 		local p_loc = _emit_local_env_prefix_x64(b, key_str, false, pc)
 		_mov_rm64(b, X_R9, X_RAX, ENV_SLOTS)
 		_mov_rm64(b, X_RAX, X_R9, lex_idx * 8)
@@ -2984,13 +3044,13 @@ function _emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, pc: 
 		_mov_mr64(b, X_R14, 0, X_RAX)
 		_alu_ri64(b, 0, X_R14, 8)
 		if p_loc ~= 0 then _patch_here(b, p_loc) end
+		if p_varic ~= 0 then _patch_here(b, p_varic) end
 		return
 	end
 	if lex_idx == -1 and (b.vm.global_obj as u64) ~= 0 then
 		local gslot = obj.obj_find_own_prop(b.vm.global_obj, key_val)
 		if gslot >= 0 then
 			// Compile-time O(1) global_obj slot load with 1-insn ENV_SLOT_COUNT guard (+ local env chain prefix)
-			_guard_sp_avail(b, pc)
 			local p_loc = _emit_local_env_prefix_x64(b, key_str, false, pc)
 			_cmp_mi32(b, X_RAX, ENV_SLOT_COUNT, ge.slot_count as i32)
 			_jcc_deopt(b, CC_NE, pc)
@@ -3010,14 +3070,15 @@ function _emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, pc: 
 			_mov_mr64(b, X_R14, 0, X_RAX)
 			_alu_ri64(b, 0, X_R14, 8)
 			if p_loc ~= 0 then _patch_here(b, p_loc) end
+			if p_varic ~= 0 then _patch_here(b, p_varic) end
 			return
 		end
 	end
-	_guard_sp_avail(b, pc)
 	local p_loc = _emit_local_env_prefix_x64(b, key_str, false, pc)
 	if (ic_idx as u32) >= pr.ic_len or (pr.ic_slots as u64) == 0 then
 		_jmp_deopt(b, pc)
 		if p_loc ~= 0 then _patch_here(b, p_loc) end
+		if p_varic ~= 0 then _patch_here(b, p_varic) end
 		return
 	end
 	local ic_ptr = (pr.ic_slots as u64) + ((ic_idx as u64) * 40)
@@ -3078,6 +3139,7 @@ function _emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, pc: 
 	_alu_ri64(b, 0, X_R14, 8)
 	_patch_here(b, p_done_env)
 	if p_loc ~= 0 then _patch_here(b, p_loc) end
+	if p_varic ~= 0 then _patch_here(b, p_varic) end
 end
 
 function _emit_set_var(b: *JitBuf, pr: *core.JsProto, kc: u32, pc: u32)
@@ -8333,6 +8395,64 @@ function _a64_emit_local_env_prefix(b: *JitBuf, key_str: u64, is_set: bool, pc: 
 	return p_done
 end
 
+function _a64_emit_varic_fast(b: *JitBuf, pr: *core.JsProto, key_str: u64, ic_idx: u16, pc: u32): u32
+	if (ic_idx as u32) >= pr.ic_len or (pr.ic_slots as u64) == 0 then
+		return 0
+	end
+	local ic_ptr = (pr.ic_slots as u64) + ((ic_idx as u64) * 40)
+	_a64_mov_u64(b, A_X9, ic_ptr)
+	_a64_ldrh(b, A_X11, A_X9, PIC_SLOTS + 2)
+	_a64_movz32(b, A_X0, 0xFFFF, 0)
+	_a64_cmp_rr32(b, A_X11, A_X0)
+	local p_m1 = _a64_bcond_stub(b, A_EQ)
+	_a64_ldr64(b, A_X10, A_VM, VM_TIMER_ST)
+	_a64_ldr32(b, A_X0, A_X10, TS_EVAL_VAR_EPOCH)
+	_a64_ldr32(b, A_X1, A_X9, PIC_SHAPES + 4)
+	_a64_cmp_rr32(b, A_X0, A_X1)
+	local p_m2 = _a64_bcond_stub(b, A_NE)
+	_a64_ldr64(b, A_X8, A_FR, FR_ENV)
+	local p_walk_done = _a64_cbz32_stub(b, A_X11)
+	local walk_loop = b.len
+	local p_m3 = _a64_cbz64_stub(b, A_X8)
+	_a64_ldr64(b, A_X0, A_X8, ENV_WITH_OBJ)
+	local p_m4 = _a64_cbnz64_stub(b, A_X0)
+	_a64_ldr64(b, A_X8, A_X8, ENV_PARENT)
+	_a64_sub_imm32(b, A_X11, A_X11, 1)
+	local p_walk_back = _a64_cbnz32_stub(b, A_X11)
+	if b.oom == 0 then
+		if not _a64_patch_branch(b.code, p_walk_back, walk_loop) then b.oom = 1 end
+	end
+	_a64_patch_here(b, p_walk_done)
+	local p_m5 = _a64_cbz64_stub(b, A_X8)
+	_a64_ldrh(b, A_X11, A_X9, PIC_SLOTS + 4)
+	_a64_ldr32(b, A_X0, A_X8, ENV_SLOT_COUNT)
+	_a64_cmp_rr32(b, A_X11, A_X0)
+	local p_m6 = _a64_bcond_stub(b, A_HS)
+	_a64_ldr64(b, A_X10, A_X8, ENV_NAMES)
+	local p_m7 = _a64_cbz64_stub(b, A_X10)
+	_a64_ldr64_idx8(b, A_X14, A_X10, A_X11)
+	_a64_mov_u64(b, A_X12, key_str)
+	_a64_cmp_rr64(b, A_X14, A_X12)
+	local p_m8 = _a64_bcond_stub(b, A_NE)
+	_a64_ldr64(b, A_X10, A_X8, ENV_SLOTS)
+	_a64_ldr64_idx8(b, A_X9, A_X10, A_X11)
+	_a64_mov_u64(b, A_X0, core.VAL_UNINIT)
+	_a64_cmp_rr64(b, A_X9, A_X0)
+	_a64_bcond_deopt(b, A_EQ, pc)
+	_a64_str64(b, A_X9, A_STK, 0)
+	_a64_add_imm64(b, A_STK, A_STK, 8)
+	local p_done = _a64_b_stub(b)
+	_a64_patch_here(b, p_m1)
+	_a64_patch_here(b, p_m2)
+	_a64_patch_here(b, p_m3)
+	_a64_patch_here(b, p_m4)
+	_a64_patch_here(b, p_m5)
+	_a64_patch_here(b, p_m6)
+	_a64_patch_here(b, p_m7)
+	_a64_patch_here(b, p_m8)
+	return p_done
+end
+
 function _a64_emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, pc: u32)
 	if kc >= pr.const_len then
 		_a64_b_deopt(b, pc)
@@ -8344,11 +8464,12 @@ function _a64_emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, 
 		return
 	end
 	local key_str = key_val & core.PTR_MASK
+	_a64_guard_sp_avail(b, pc)
+	local p_varic = _a64_emit_varic_fast(b, pr, key_str, ic_idx, pc)
 	local ge = b.vm.global_env
 	local lex_idx = _find_global_lex(ge, key_str as *core.JsString)
 	if lex_idx >= 0 then
 		// Compile-time O(1) global_env lexical slot load (+ local env chain prefix)
-		_a64_guard_sp_avail(b, pc)
 		local p_loc = _a64_emit_local_env_prefix(b, key_str, false, pc)
 		_a64_ldr64(b, A_X10, A_X8, ENV_SLOTS)
 		_a64_ldr64(b, A_X9, A_X10, lex_idx * 8)
@@ -8358,13 +8479,13 @@ function _a64_emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, 
 		_a64_str64(b, A_X9, A_STK, 0)
 		_a64_add_imm64(b, A_STK, A_STK, 8)
 		if p_loc ~= 0 then _a64_patch_here(b, p_loc) end
+		if p_varic ~= 0 then _a64_patch_here(b, p_varic) end
 		return
 	end
 	if lex_idx == -1 and (b.vm.global_obj as u64) ~= 0 then
 		local gslot = obj.obj_find_own_prop(b.vm.global_obj, key_val)
 		if gslot >= 0 then
 			// Compile-time O(1) global_obj slot load with 1-compare ENV_SLOT_COUNT guard (+ local env prefix)
-			_a64_guard_sp_avail(b, pc)
 			local p_loc = _a64_emit_local_env_prefix(b, key_str, false, pc)
 			_a64_ldr32(b, A_X0, A_X8, ENV_SLOT_COUNT)
 			if ge.slot_count <= 4095 then
@@ -8398,14 +8519,15 @@ function _a64_emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, 
 			_a64_str64(b, A_X9, A_STK, 0)
 			_a64_add_imm64(b, A_STK, A_STK, 8)
 			if p_loc ~= 0 then _a64_patch_here(b, p_loc) end
+			if p_varic ~= 0 then _a64_patch_here(b, p_varic) end
 			return
 		end
 	end
-	_a64_guard_sp_avail(b, pc)
 	local p_loc = _a64_emit_local_env_prefix(b, key_str, false, pc)
 	if (ic_idx as u32) >= pr.ic_len or (pr.ic_slots as u64) == 0 then
 		_a64_b_deopt(b, pc)
 		if p_loc ~= 0 then _a64_patch_here(b, p_loc) end
+		if p_varic ~= 0 then _a64_patch_here(b, p_varic) end
 		return
 	end
 	local ic_ptr = (pr.ic_slots as u64) + ((ic_idx as u64) * 40)
@@ -8470,6 +8592,7 @@ function _a64_emit_get_var(b: *JitBuf, pr: *core.JsProto, kc: u32, ic_idx: u16, 
 	_a64_add_imm64(b, A_STK, A_STK, 8)
 	_a64_patch_here(b, p_done_env)
 	if p_loc ~= 0 then _a64_patch_here(b, p_loc) end
+	if p_varic ~= 0 then _a64_patch_here(b, p_varic) end
 end
 
 function _a64_emit_set_var(b: *JitBuf, pr: *core.JsProto, kc: u32, pc: u32)

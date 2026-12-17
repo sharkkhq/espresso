@@ -1484,9 +1484,9 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 			end
 		end
 	end
+	core.gc_root_push_str(vm, res_nu)
 	base_loc = _append_uext_to_loc(vm, base_loc, full_tag, 110, 117, res_nu)
 	core.gc_root_push_str(vm, base_loc)
-	core.gc_root_push_str(vm, res_nu)
 
 	local inst = obj.obj_new(vm, proto)
 	if (inst as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
@@ -2861,8 +2861,8 @@ function _dtf_ctor_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 			end
 		end
 	end
-	base_loc = _append_uext_to_loc(vm, base_loc, full_tag, 110, 117, res_nu)
 	core.gc_root_push_str(vm, res_nu)
+	base_loc = _append_uext_to_loc(vm, base_loc, full_tag, 110, 117, res_nu)
 	core.gc_root_push_str(vm, base_loc)
 
 	// Resolve hourCycle / hour12 if hour is present, timeStyle is set, or hour12/hourCycle explicitly given
@@ -4178,9 +4178,9 @@ function _rtf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u64
 			res_nu = core.str_new_utf8(vm, &ub[0], ul as u64)
 		end
 	end
+	core.gc_root_push_str(vm, res_nu)
 	base_loc = _append_uext_to_loc(vm, base_loc, full_tag, 110, 117, res_nu)
 	core.gc_root_push_str(vm, base_loc)
-	core.gc_root_push_str(vm, res_nu)
 
 	local inst = obj.obj_new(vm, proto)
 	if (inst as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
@@ -4528,6 +4528,7 @@ function _durf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u6
 			res_nu = core.str_new_utf8(vm, &ub[0], ul as u64)
 		end
 	end
+	core.gc_root_push_str(vm, res_nu)
 	base_loc = _append_uext_to_loc(vm, base_loc, full_tag, 110, 117, res_nu)
 	core.gc_root_push_str(vm, base_loc)
 	bintl.intl_slot_set(inst, DUR_LOCALE, core.val_from_str(base_loc))

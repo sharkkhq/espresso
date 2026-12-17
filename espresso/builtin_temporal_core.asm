@@ -3230,29 +3230,11 @@ _u128_divmod_u64:
             t0 -= r_s3
             t1 := t0
             t0 = mem64[stack + frame.e1]
-            t1 &= 63
-            if t1 >=u 32 then
-                t0 >>= 32
-                t1 -= 32
-            end
-            if t1 >=u 16 then
-                t0 >>= 16
-                t1 -= 16
-            end
-            if t1 >=u 8 then
-                t0 >>= 8
-                t1 -= 8
-            end
-            if t1 >=u 4 then
-                t0 >>= 4
-                t1 -= 4
-            end
-            if t1 >=u 2 then
-                t0 >>= 2
-                t1 -= 2
-            end
-            if t1 >=u 1 then
-                t0 >>= 1
+            if_arch x86
+                mov rcx, @t1
+                shr @t0, cl
+            elseif_arch aarch64
+                lsrv @t0, @t0, @t1
             end
             t1 = 1
             t0 &= t1
@@ -8367,12 +8349,9 @@ _intl_tbl_has:
             end
         // @loc builtin_temporal_core.hydro:1118
             a0 := r_s1
-            t0 = 2
-            mem64[stack + frame.e1] = t0
             t0 := r_s2
             t0 <<= 2
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 2
             t0 += t1
             a1 := t0
             invoke _u32_le
@@ -8498,12 +8477,9 @@ _intl_alias_find:
             end
         // @loc builtin_temporal_core.hydro:1136
             a0 := r_s0
-            t0 = 2
-            mem64[stack + frame.e1] = t0
             t0 := r_s3
             t0 <<= 2
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 2
             t0 += t1
             a1 := t0
             invoke _u32_le
@@ -9718,8 +9694,6 @@ fmt_offset_exact:
             mem8[r_s2] = t0
             end
         // @loc builtin_temporal_core.hydro:1279
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l9]
             t1 = 10
             if t1 == 0 then
@@ -9735,15 +9709,12 @@ fmt_offset_exact:
                 end
             end
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0:32 := t0:32
             t0 = zext8(t0)
             mem8[r_s2 + 1] = t0
         // @loc builtin_temporal_core.hydro:1280
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l9]
             t1 = 10
             if t1 == 0 then
@@ -9760,8 +9731,7 @@ fmt_offset_exact:
                 end
             end
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0:32 := t0:32
             t0 = zext8(t0)
@@ -9770,8 +9740,6 @@ fmt_offset_exact:
             t0 = 58
             mem8[r_s2 + 3] = t0
         // @loc builtin_temporal_core.hydro:1282
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
             t1 = 10
             if t1 == 0 then
@@ -9787,15 +9755,12 @@ fmt_offset_exact:
                 end
             end
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0:32 := t0:32
             t0 = zext8(t0)
             mem8[r_s2 + 4] = t0
         // @loc builtin_temporal_core.hydro:1283
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
             t1 = 10
             if t1 == 0 then
@@ -9812,8 +9777,7 @@ fmt_offset_exact:
                 end
             end
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0:32 := t0:32
             t0 = zext8(t0)
@@ -9835,8 +9799,6 @@ fmt_offset_exact:
             t0 = 58
             mem8[r_s2 + 6] = t0
         // @loc builtin_temporal_core.hydro:1286
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             t1 = 10
             if t1 == 0 then
@@ -9852,15 +9814,12 @@ fmt_offset_exact:
                 end
             end
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0:32 := t0:32
             t0 = zext8(t0)
             mem8[r_s2 + 7] = t0
         // @loc builtin_temporal_core.hydro:1287
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             t1 = 10
             if t1 == 0 then
@@ -9877,8 +9836,7 @@ fmt_offset_exact:
                 end
             end
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0:32 := t0:32
             t0 = zext8(t0)
@@ -9910,8 +9868,6 @@ fmt_offset_exact:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 48
-            mem64[stack + frame.e1] = t0
             t0 := r_s4
             t1 = 10
             if t1 == 0 then
@@ -9933,8 +9889,7 @@ fmt_offset_exact:
                     msub @t0, @r0, @t1, @t0
                 end
             end
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 48
             t0 += t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -10035,7 +9990,7 @@ fmt_offset_hhmm:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l6: u64, e0: u64, e1: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l6: u64, e0: u64), align 16
             r_s0 := a0
             mem64[stack + frame.l1] = a1
         // @loc builtin_temporal_core.hydro:1306
@@ -10138,8 +10093,6 @@ fmt_offset_hhmm:
             mem8[r_s0] = t0
             end
         // @loc builtin_temporal_core.hydro:1317
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 := r_s4
             t1 = 10
             if t1 == 0 then
@@ -10155,15 +10108,12 @@ fmt_offset_hhmm:
                 end
             end
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0:32 := t0:32
             t0 = zext8(t0)
             mem8[r_s0 + 1] = t0
         // @loc builtin_temporal_core.hydro:1318
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 := r_s4
             t1 = 10
             if t1 == 0 then
@@ -10180,8 +10130,7 @@ fmt_offset_hhmm:
                 end
             end
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0:32 := t0:32
             t0 = zext8(t0)
@@ -10190,8 +10139,6 @@ fmt_offset_hhmm:
             t0 = 58
             mem8[r_s0 + 3] = t0
         // @loc builtin_temporal_core.hydro:1320
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             t1 = 10
             if t1 == 0 then
@@ -10207,15 +10154,12 @@ fmt_offset_hhmm:
                 end
             end
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0:32 := t0:32
             t0 = zext8(t0)
             mem8[r_s0 + 4] = t0
         // @loc builtin_temporal_core.hydro:1321
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             t1 = 10
             if t1 == 0 then
@@ -10232,8 +10176,7 @@ fmt_offset_hhmm:
                 end
             end
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0:32 := t0:32
             t0 = zext8(t0)
@@ -11051,12 +10994,9 @@ _tz_find_canon_idx:
             end
         // @loc builtin_temporal_core.hydro:1450
             a0 := r_s2
-            t0 = 2
-            mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 <<= 2
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 2
             t0 += t1
             a1 := t0
             invoke _u32_le
@@ -13135,13 +13075,10 @@ _tz_read_zone_hdr:
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
         // @loc builtin_temporal_core.hydro:1644
-            t0 = 8
-            mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = 12
             t0 *= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 8
             t0 += t1
             r_s2 := t0
         // @loc builtin_temporal_core.hydro:1645
@@ -21149,7 +21086,7 @@ fmt_iso_year:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l6: u64, e0: u64, e1: u64, e2: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l6: u64, e0: u64, e1: u64), align 16
             r_s3 := a0
             t0 := a1
             t0 = sext32(t0)
@@ -21205,8 +21142,6 @@ fmt_iso_year:
             t1 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.e1] = t0
-            t0 = 48
-            mem64[stack + frame.e2] = t0
             t0 := r_s1
             t1 := r_s0
             if t1 == 0 then
@@ -21228,8 +21163,7 @@ fmt_iso_year:
                 end
             end
             t0 = sext32(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e2]
+            t1 = 48
             t0 += t1
             t0 = sext32(t0)
             t0 = zext8(t0)
@@ -21298,8 +21232,6 @@ fmt_iso_year:
             t0 = mem64[stack + frame.l1]
             mem64[stack + frame.l6] = t0
         // @loc builtin_temporal_core.hydro:2582
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             t1 = 1000
             if t1 == 0 then
@@ -21321,15 +21253,12 @@ fmt_iso_year:
                 end
             end
             t0 = sext32(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0 = sext32(t0)
             t0 = zext8(t0)
             mem8[r_s3] = t0
         // @loc builtin_temporal_core.hydro:2583
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             t1 = 100
             if t1 == 0 then
@@ -21372,15 +21301,12 @@ fmt_iso_year:
                 end
             end
             t0 = sext32(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0 = sext32(t0)
             t0 = zext8(t0)
             mem8[r_s3 + 1] = t0
         // @loc builtin_temporal_core.hydro:2584
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             t1 = 10
             if t1 == 0 then
@@ -21423,15 +21349,12 @@ fmt_iso_year:
                 end
             end
             t0 = sext32(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0 = sext32(t0)
             t0 = zext8(t0)
             mem8[r_s3 + 2] = t0
         // @loc builtin_temporal_core.hydro:2585
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             t1 = 10
             if t1 == 0 then
@@ -21454,8 +21377,7 @@ fmt_iso_year:
                 end
             end
             t0 = sext32(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0 = sext32(t0)
             t0 = zext8(t0)
@@ -21478,13 +21400,11 @@ fmt_2d:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, locals(e0: u64, e1: u64), align 16
+        frame save abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
             r_s1 = sext32(r_s1)
         // @loc builtin_temporal_core.hydro:2590
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = 10
             if t1 == 0 then
@@ -21506,15 +21426,12 @@ fmt_2d:
                 end
             end
             t0 = sext32(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0 = sext32(t0)
             t0 = zext8(t0)
             mem8[r_s0] = t0
         // @loc builtin_temporal_core.hydro:2591
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = 10
             if t1 == 0 then
@@ -21537,8 +21454,7 @@ fmt_2d:
                 end
             end
             t0 = sext32(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0 = sext32(t0)
             t0 = zext8(t0)
@@ -21569,7 +21485,7 @@ fmt_iso_time:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l4: u64, l5: u8[16], e0: u64, e1: u64, e2: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l4: u64, l5: u8[16], e0: u64, e1: u64), align 16
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             t0 := a2
@@ -21726,8 +21642,6 @@ fmt_iso_time:
             t1 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.e1] = t0
-            t0 = 48
-            mem64[stack + frame.e2] = t0
             t0 := r_s2
             t1 = 10
             if t1 == 0 then
@@ -21743,8 +21657,7 @@ fmt_iso_time:
                     msub @t0, @r0, @t1, @t0
                 end
             end
-            t1 := t0
-            t0 = mem64[stack + frame.e2]
+            t1 = 48
             t0 += t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e1]
@@ -25903,7 +25816,7 @@ _append_u64_dec:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u8[24], e0: u64, e1: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u8[24], e0: u64), align 16
             r_s3 := a0
             r_s4 := a1
         // @loc builtin_temporal_core.hydro:3205
@@ -25931,8 +25844,6 @@ _append_u64_dec:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = 48
-            mem64[stack + frame.e1] = t0
             t0 := r_s1
             t1 = 10
             if t1 == 0 then
@@ -25948,8 +25859,7 @@ _append_u64_dec:
                     msub @t0, @r0, @t1, @t0
                 end
             end
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 48
             t0 += t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
@@ -26114,29 +26024,11 @@ _u128_shl:
             t0 = sext32(t0)
             t1 := t0
             t0 = mem64[stack + frame.e1]
-            t1 &= 63
-            if t1 >=u 32 then
-                t0 <<= 32
-                t1 -= 32
-            end
-            if t1 >=u 16 then
-                t0 <<= 16
-                t1 -= 16
-            end
-            if t1 >=u 8 then
-                t0 <<= 8
-                t1 -= 8
-            end
-            if t1 >=u 4 then
-                t0 <<= 4
-                t1 -= 4
-            end
-            if t1 >=u 2 then
-                t0 <<= 2
-                t1 -= 2
-            end
-            if t1 >=u 1 then
-                t0 <<= 1
+            if_arch x86
+                mov rcx, @t1
+                shl @t0, cl
+            elseif_arch aarch64
+                lslv @t0, @t0, @t1
             end
             r1 := t0
             r0 = mem64[stack + frame.e0]
@@ -26148,56 +26040,20 @@ _u128_shl:
         // @loc builtin_temporal_core.hydro:3239
             t0 := r_s1
             t1 := r_s2
-            t1 &= 63
-            if t1 >=u 32 then
-                t0 <<= 32
-                t1 -= 32
-            end
-            if t1 >=u 16 then
-                t0 <<= 16
-                t1 -= 16
-            end
-            if t1 >=u 8 then
-                t0 <<= 8
-                t1 -= 8
-            end
-            if t1 >=u 4 then
-                t0 <<= 4
-                t1 -= 4
-            end
-            if t1 >=u 2 then
-                t0 <<= 2
-                t1 -= 2
-            end
-            if t1 >=u 1 then
-                t0 <<= 1
+            if_arch x86
+                mov rcx, @t1
+                shl @t0, cl
+            elseif_arch aarch64
+                lslv @t0, @t0, @t1
             end
             mem64[stack + frame.e0] = t0
             t0 := r_s3
             t1 := r_s2
-            t1 &= 63
-            if t1 >=u 32 then
-                t0 <<= 32
-                t1 -= 32
-            end
-            if t1 >=u 16 then
-                t0 <<= 16
-                t1 -= 16
-            end
-            if t1 >=u 8 then
-                t0 <<= 8
-                t1 -= 8
-            end
-            if t1 >=u 4 then
-                t0 <<= 4
-                t1 -= 4
-            end
-            if t1 >=u 2 then
-                t0 <<= 2
-                t1 -= 2
-            end
-            if t1 >=u 1 then
-                t0 <<= 1
+            if_arch x86
+                mov rcx, @t1
+                shl @t0, cl
+            elseif_arch aarch64
+                lslv @t0, @t0, @t1
             end
             mem64[stack + frame.e1] = t0
             t0 := r_s1
@@ -26206,29 +26062,11 @@ _u128_shl:
             t0 -= r_s2
             t1 := t0
             t0 = mem64[stack + frame.e2]
-            t1 &= 63
-            if t1 >=u 32 then
-                t0 >>= 32
-                t1 -= 32
-            end
-            if t1 >=u 16 then
-                t0 >>= 16
-                t1 -= 16
-            end
-            if t1 >=u 8 then
-                t0 >>= 8
-                t1 -= 8
-            end
-            if t1 >=u 4 then
-                t0 >>= 4
-                t1 -= 4
-            end
-            if t1 >=u 2 then
-                t0 >>= 2
-                t1 -= 2
-            end
-            if t1 >=u 1 then
-                t0 >>= 1
+            if_arch x86
+                mov rcx, @t1
+                shr @t0, cl
+            elseif_arch aarch64
+                lsrv @t0, @t0, @t1
             end
             t1 := t0
             t0 = mem64[stack + frame.e1]
@@ -26837,7 +26675,7 @@ _dur_to_string_impl:
         elseif_arch aarch64
             mov @t0, x4
         end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u8[80], l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u8[80], l26: u8[80], l27: u64, l28: u64, l29: u8[256], l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u8[80], l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64, l44: u64, l45: u64, l46: u64, l47: u64, l48: u64, l49: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u8[16], l60: u64, l61: u64, l63: u64, e0: u64, e1: u64, e2: u64), outargs 48, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u8[80], l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u8[80], l26: u8[80], l27: u64, l28: u64, l29: u8[256], l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u8[80], l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64, l44: u64, l45: u64, l46: u64, l47: u64, l48: u64, l49: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u8[16], l60: u64, l61: u64, l63: u64, e0: u64, e1: u64), outargs 48, align 16
             t0:32 := t0:32
             mem64[stack + frame.l4] = t0
             r_s2 := a0
@@ -27845,8 +27683,6 @@ _dur_to_string_impl:
             t1 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.e1] = t0
-            t0 = 48
-            mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l60]
             t1 = 10
             if t1 == 0 then
@@ -27862,8 +27698,7 @@ _dur_to_string_impl:
                     msub @t0, @r0, @t1, @t0
                 end
             end
-            t1 := t0
-            t0 = mem64[stack + frame.e2]
+            t1 = 48
             t0 += t1
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e1]
@@ -31167,11 +31002,8 @@ round_cal_duration:
             mem64[stack + frame.l169] = r0
             mem64[stack + frame.l170] = r1
         // @loc builtin_temporal_core.hydro:3789
-            t0 = 7
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 7
             t0 *= t1
             mem64[stack + frame.l171] = t0
         // @loc builtin_temporal_core.hydro:3790
@@ -31508,11 +31340,8 @@ round_cal_duration:
         // @loc builtin_temporal_core.hydro:3836
             if r_s4 == 3 then
         // @loc builtin_temporal_core.hydro:3837
-            t0 = 7
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 7
             t0 *= t1
             mem64[stack + frame.l196] = t0
         // @loc builtin_temporal_core.hydro:3838
@@ -41823,12 +41652,9 @@ _dispatch_instant:
             mem64[stack + frame.l129] = r0
             mem64[stack + frame.l130] = r1
         // @loc builtin_temporal_core.hydro:5054
-            t0 = 1
-            mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 8
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 1
             t0 |= t1
             mem64[stack + frame.e0] = t0
             t0 = 3
@@ -48998,18 +48824,18 @@ _hstr_35227:
     byte "Now", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
 // @hydro-input kind=hydro path=builtin_temporal_core.hydro ver=1.0.0 blake3=d89babd3e2cef29f4810e357a601b525aacb15ef0236c6d2db72be63aac486d6
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=f291f000017acf6b32e6ddc4ad3d0de21d511a5f48634d5951587fc60181e6bb
-// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=90af50b6d562ece4cd01fe5af6c930d4dff5ad607d305bfc412c976b44b4063b
-// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=a7418922f36bb849847e8fb46f389622c0e747a176644a92a58ddee1f133eeb1
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ec3585fe643b13c7ff624354b485c6caa04b12745bd77ab087f6f4e3edaa6cf
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=854f9807b83a390fa8221c1fdf81e72df9416b3e67b41b093559beb70491e898
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=065c613a551329fd8df626bb6b48bc81b77f283476decbbf0886867694b890c3
+// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=4808aa64b5a31fc2043c173a5854558412ac58ce7ebf2b53887bb9daa84d878e
+// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=6b4bf98a9060736863e18f68fb4bd2a4f371b770a820dc264303f345e18bec14
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=9ab9a7525aefe30ab990e43641ec37c46623d50a379508af560f458bc882d0b0
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=c0775c56a4a1b10f1c8c6bb095818159de534dfb2214fd459319859db0221648
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=1a9b28895f0f7875b4f2b8bc83dfdb26cb61013275d52c7bf663dfcd4de572d3
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=d7b1c33090973760bdc9e5dc43e0d0ccfb358b7a56d09671b00d19c05f6ec418
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=b6160a0c8a5443cc348cabdc3b8e65ec7a5e672a8fd3b37e88251915713ae820
-// @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=e2b09cd8d719f621c214dad88d12eaaa26abe919c773e4a44afe3d1e45a99b08
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=2d4493692476b3eeb825d937b5bf47c3ba7bc2e6a56939f4bf02c0c69acef2dd
+// @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=c68c7974bca18626214fea8ec5087ec5fc640ba69257dd1c699f37080c04a663
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba

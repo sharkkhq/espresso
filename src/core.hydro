@@ -475,8 +475,11 @@ export struct JsEnv
 	flags:      u32
 	env_kind:   u32
 	slot_flags: *u8
+	ht_slots:   *u32
+	ht_cap:     u32
+	_ht_pad:    u32
 end
-const assert(sizeof(JsEnv) == 72)
+const assert(sizeof(JsEnv) == 88)
 
 export struct TryHandler
 	try_start:   u32
@@ -520,8 +523,11 @@ export struct JsProto
 	_jit_pad:       u16
 	_jit_pad2:      u32
 	mod_dir:        *JsString
+	src_root:       *JsString
+	src_start:      u32
+	src_end:        u32
 end
-const assert(sizeof(JsProto) == 184)
+const assert(sizeof(JsProto) == 200)
 
 export struct JsRealm
 	gc:                    GcHeader
@@ -859,7 +865,7 @@ export struct TimerState
 	k_defineProperty:     *JsString
 	k_typeof:             [8]*JsString // 0=undefined,1=object,2=boolean,3=number,4=string,5=symbol,6=bigint,7=function
 	iter_result_shape:    u32
-	_ts_pad3:             u32
+	eval_var_epoch:       u32
 	json_scan_u16_fn:     u64
 end
 const assert(sizeof(TimerState) == 624)
@@ -1917,6 +1923,7 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 		_gc_mark_obj(vm, pr.name as *GcHeader)
 		_gc_mark_obj(vm, pr.source as *GcHeader)
 		_gc_mark_obj(vm, pr.mod_dir as *GcHeader)
+		_gc_mark_obj(vm, pr.src_root as *GcHeader)
 		if (pr.consts as u64) ~= 0 then
 			for i in 0 ..< (pr.const_len as u64) do
 				_gc_mark_val(vm, pr.consts[i])
@@ -2728,6 +2735,7 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		raw_free(vm, e.slots as *u8)
 		raw_free(vm, e.names as *u8)
 		raw_free(vm, e.slot_flags)
+		raw_free(vm, e.ht_slots as *u8)
 	elseif kind == GC_PROTO then
 		local pr = hdr as *JsProto
 		if (pr.jit_base as u64) ~= 0 then
@@ -3162,6 +3170,9 @@ end
 export function str_eq(a: *JsString, b: *JsString): bool
 	if a == b then
 		return true
+	end
+	if ((a.gc.flags & b.gc.flags) & STR_FLAG_INTERNED) ~= 0 then
+		return false
 	end
 	if a.len ~= b.len then
 		return false
@@ -4368,6 +4379,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	mem.zero(vm.timer_st as *u8, sizeof(TimerState))
 	vm.timer_st.next_timer_id = 1
 	vm.timer_st.can_block = 1
+	vm.timer_st.eval_var_epoch = 1
 	vm.shape_tbl.cap = 128
 	vm.shape_tbl.len = 0
 	vm.shape_tbl.descs_cap = 64

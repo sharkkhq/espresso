@@ -2690,13 +2690,10 @@ _ab_alloc:
             end
         // @loc builtin_bin.hydro:535
             a0 := r_s0
-            movi @t0, 18446462598732840960
-            mem64[stack + frame.e0] = t0
             t0 := r_s1
             movi @t1, 281474976710655
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            movi @t1, 18446462598732840960
             t0 |= t1
             a1 := t0
             invoke core.gc_root_push
@@ -2862,13 +2859,10 @@ sab_wrap_block:
             mem32[r_s1 + 44] = t0
         // @loc builtin_bin.hydro:575
             a0 := r_s0
-            movi @t0, 18446462598732840960
-            mem64[stack + frame.e0] = t0
             t0 := r_s1
             movi @t1, 281474976710655
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            movi @t1, 18446462598732840960
             t0 |= t1
             a1 := t0
             invoke core.gc_root_push
@@ -11396,7 +11390,7 @@ _u8_b64_encode_char:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, locals(e0: u64), align 16
+        frame save abi.s0, abi.s1, align 16
             r_s0 := a0
             r_s0:32 := r_s0:32
             r_s1 := a1
@@ -11411,13 +11405,10 @@ _u8_b64_encode_char:
             end
         // @loc builtin_bin.hydro:2165
             if r_s0 <u 52 then
-            t0 = 97
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 -= 26
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 97
             t0 += t1
             t0:32 := t0:32
             t0 = zext8(t0)
@@ -11426,13 +11417,10 @@ _u8_b64_encode_char:
             end
         // @loc builtin_bin.hydro:2166
             if r_s0 <u 62 then
-            t0 = 48
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 -= 52
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 48
             t0 += t1
             t0:32 := t0:32
             t0 = zext8(t0)
@@ -32986,15 +32974,15 @@ _hstr_27804:
     byte "toISOString is not a function", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
 // @hydro-input kind=hydro path=builtin_bin.hydro ver=1.0.0 blake3=8e26c47d89ecfde71c3f77357065303713be2842fb88d340a57ed486027156ee
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=f291f000017acf6b32e6ddc4ad3d0de21d511a5f48634d5951587fc60181e6bb
-// @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=c7584670a83e1c9bf79f3ea6080b733dcf5ab8d2b01f19218ba6835f9898b256
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ec3585fe643b13c7ff624354b485c6caa04b12745bd77ab087f6f4e3edaa6cf
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=854f9807b83a390fa8221c1fdf81e72df9416b3e67b41b093559beb70491e898
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=1a9b28895f0f7875b4f2b8bc83dfdb26cb61013275d52c7bf663dfcd4de572d3
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=065c613a551329fd8df626bb6b48bc81b77f283476decbbf0886867694b890c3
+// @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=2f28e7e289efc396d66cf1ed344c13c0c45f0c422b06ad8e99298cf07e64e1df
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=9ab9a7525aefe30ab990e43641ec37c46623d50a379508af560f458bc882d0b0
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=c0775c56a4a1b10f1c8c6bb095818159de534dfb2214fd459319859db0221648
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=d7b1c33090973760bdc9e5dc43e0d0ccfb358b7a56d09671b00d19c05f6ec418
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=b6160a0c8a5443cc348cabdc3b8e65ec7a5e672a8fd3b37e88251915713ae820
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=2d4493692476b3eeb825d937b5bf47c3ba7bc2e6a56939f4bf02c0c69acef2dd
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba
