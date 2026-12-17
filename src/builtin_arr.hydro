@@ -2709,7 +2709,7 @@ function _arr_hof_try_batch(vm: *core.VmState, ctx: *_HofRunCtx): (i64, u32)
 			if vm.frame_top > 0 then
 				local top_pr = vm.frames[(vm.frame_top - 1) as u64].proto
 				top_pr.deopt_count += 1
-				if top_pr.deopt_count >= 48 then
+				if top_pr.deopt_count >= 96 then
 					top_pr.flags |= core.PROTO_JIT_SKIP
 					top_pr.jit_code = 0 as *u8
 				end

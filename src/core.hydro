@@ -526,8 +526,11 @@ export struct JsProto
 	src_root:       *JsString
 	src_start:      u32
 	src_end:        u32
+	sw_data:        *u32
+	sw_len:         u32
+	sw_cap:         u32
 end
-const assert(sizeof(JsProto) == 200)
+const assert(sizeof(JsProto) == 216)
 
 export struct JsRealm
 	gc:                    GcHeader
@@ -805,6 +808,18 @@ export struct AsyncWaiter
 end
 const assert(sizeof(AsyncWaiter) == 48)
 
+export struct MegaEntry
+	shape_id:    u32
+	slot:        u32
+	proto_epoch: u32
+	_pad:        u32
+	key:         u64
+	proto_val:   u64
+end
+const assert(sizeof(MegaEntry) == 32)
+export const MEGA_CACHE_SIZE: u32 = 2048
+export const MEGA_CACHE_MASK: u32 = 2047
+
 export struct TimerState
 	timers:            *JsTimer
 	timers_len:        u32
@@ -867,8 +882,9 @@ export struct TimerState
 	iter_result_shape:    u32
 	eval_var_epoch:       u32
 	json_scan_u16_fn:     u64
+	mega_get_cache:       *MegaEntry
 end
-const assert(sizeof(TimerState) == 624)
+const assert(sizeof(TimerState) == 632)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -2758,6 +2774,7 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		raw_free(vm, pr.var_names as *u8)
 		raw_free(vm, pr.line_table as *u8)
 		raw_free(vm, pr.ic_slots as *u8)
+		raw_free(vm, pr.sw_data as *u8)
 	elseif kind == GC_MAP or kind == GC_SET or kind == GC_WEAKMAP or kind == GC_WEAKSET then
 		local md = hdr as *JsMapData
 		raw_free(vm, md.entries as *u8)
@@ -2987,6 +3004,27 @@ export function gc_collect(vm: *VmState)
 
 	// 4. Sweep weak string intern table BEFORE freeing unmarked strings
 	_intern_sweep(vm)
+
+	// 4b. Sweep weak megamorphic property GET cache BEFORE freeing unmarked strings/symbols/objects
+	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.mega_get_cache as u64) ~= 0 then
+		local mc = vm.timer_st.mega_get_cache
+		for i in 0 ..< (MEGA_CACHE_SIZE as u64) do
+			local me = &mc[i]
+			if me.shape_id ~= 0 then
+				local dead = false
+				if val_is_gc_ptr(me.key) and val_as_gc(me.key).mark == GC_WHITE then
+					dead = true
+				elseif me.slot == 0xFFFF and val_is_gc_ptr(me.proto_val) and val_as_gc(me.proto_val).mark == GC_WHITE then
+					dead = true
+				end
+				if dead then
+					me.shape_id = 0
+					me.key = 0
+					me.proto_val = 0
+				end
+			end
+		end
+	end
 
 	// 4b. Clear per-GC shape key mark bits
 	if (vm.shape_tbl as u64) ~= 0 and (vm.shape_tbl.descs as u64) ~= 0 then
@@ -4380,6 +4418,11 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 	vm.timer_st.next_timer_id = 1
 	vm.timer_st.can_block = 1
 	vm.timer_st.eval_var_epoch = 1
+	local mega_bytes = (MEGA_CACHE_SIZE as u64) * (sizeof(MegaEntry) as u64)
+	vm.timer_st.mega_get_cache = raw_alloc_no_gc(vm, mega_bytes) as *MegaEntry
+	if (vm.timer_st.mega_get_cache as u64) ~= 0 then
+		mem.zero(vm.timer_st.mega_get_cache as *u8, mega_bytes as usize)
+	end
 	vm.shape_tbl.cap = 128
 	vm.shape_tbl.len = 0
 	vm.shape_tbl.descs_cap = 64
@@ -4537,6 +4580,10 @@ export function core_destroy(vm: *VmState)
 				end
 			end
 		end
+	end
+	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.mega_get_cache as u64) ~= 0 then
+		raw_free(vm, vm.timer_st.mega_get_cache as *u8)
+		vm.timer_st.mega_get_cache = 0 as *MegaEntry
 	end
 	// Free all host-allocated heap segments cleanly
 	local seg = vm.segments

@@ -2805,7 +2805,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 							if vm.frame_top ~= 0 then
 								local top_pr = vm.frames[(vm.frame_top - 1) as u64].proto
 								top_pr.deopt_count += 1
-								if top_pr.deopt_count >= 48 then
+								if top_pr.deopt_count >= 96 then
 									top_pr.flags |= core.PROTO_JIT_SKIP
 									top_pr.jit_code = 0 as *u8
 								end
@@ -6285,65 +6285,176 @@ function _exec_obj_spread_op(vm: *core.VmState, fr: *core.JsCallFrame, pr: *core
 	return exc_hit
 end
 
+function _karr_push_elem(vm: *core.VmState, karr: *core.JsObject, val: u64): bool
+	if karr.elem_len >= karr.elem_cap then
+		local ncap: u32 = 8
+		if karr.elem_cap > 0 then ncap = karr.elem_cap * 2 end
+		local np = core.raw_realloc(vm, karr.elems as *u8, (karr.elem_cap as u64) * 8, (ncap as u64) * 8)
+		if (np as u64) == 0 then return false end
+		karr.elems = np as *u64
+		karr.elem_cap = ncap
+	end
+	karr.elems[karr.elem_len as u64] = val
+	karr.elem_len += 1
+	karr.array_length = karr.elem_len
+	return true
+end
+
+function _proto_chain_has_enum_or_exotic(vm: *core.VmState, p_in: *core.JsObject): bool
+	local p = p_in
+	while (p as u64) ~= 0 do
+		local pcid = p.gc.aux
+		if pcid == core.CLS_PROXY or pcid == core.CLS_ARGUMENTS or pcid == core.CLS_TYPEDARRAY or pcid == core.CLS_STRING or pcid == core.CLS_MODULE_NS then
+			return true
+		end
+		if p.elem_len > 0 then
+			return true
+		end
+		if (p.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+			if p.shape_id ~= 0 and (vm.shape_tbl as u64) ~= 0 and p.shape_id < vm.shape_tbl.descs_cap then
+				if vm.shape_tbl.descs[p.shape_id as u64].prop_count > 0 then
+					return true
+				end
+			end
+		else
+			for i in 0 ..< (p.prop_len as u64) do
+				local a = p.props[i].attrs
+				if (a & core.ATTR_ENUMERABLE) ~= 0 and (a & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+					return true
+				end
+			end
+		end
+		p = p.proto
+	end
+	return false
+end
+
+export function vm_jit_for_in_init(vm: *core.VmState, o_v: u64): (u64, u32)
+	local fmark = core.gc_root_mark(vm)
+	core.gc_root_push(vm, o_v)
+	local karr = obj.arr_new(vm, 0)
+	if (karr as u64) == 0 then
+		core.gc_root_restore(vm, fmark)
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	core.gc_root_push_obj(vm, karr)
+	karr.priv_aux = 0
+	local exc_hit = false
+	if o_v ~= core.VAL_UNDEFINED and o_v ~= core.VAL_NULL then
+		local cur = obj.val_to_object(vm, o_v)
+		if (cur as u64) ~= 0 then
+			core.gc_root_push_obj(vm, cur)
+			local is_simple = (cur.gc.aux == core.CLS_ORDINARY) and (not _proto_chain_has_enum_or_exotic(vm, cur.proto))
+			local init_sid: u32 = 0
+			if is_simple and cur.elem_len == 0 and cur.shape_id ~= 0 then
+				init_sid = cur.shape_id
+			end
+			if not _karr_push_elem(vm, karr, core.val_from_obj(cur)) or not _karr_push_elem(vm, karr, core.TAG_INT32 | (init_sid as u64)) then
+				exc_hit = true
+			elseif is_simple then
+				// Fast path: ordinary object with no enumerable prototype properties — skip O(N^2) seen scan!
+				local klen: u32 = 0
+				local keys = obj.obj_own_keys(vm, cur, false, false, &klen)
+				local kmark = core.gc_root_mark(vm)
+				for i in 0 ..< (klen as u64) do core.gc_root_push(vm, keys[i]) end
+				local is_inl = (cur.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 and cur.elem_len == 0
+				for i in 0 ..< (klen as u64) do
+					if _fuel_exceeded(vm) then exc_hit = true; break end
+					if is_inl then
+						if not _karr_push_elem(vm, karr, keys[i]) then exc_hit = true; break end
+					else
+						local pe: core.PropEntry
+						local found_p, ok_p = obj.obj_get_own_prop(vm, cur, keys[i], &pe)
+						if not ok_p then exc_hit = true; break end
+						if found_p and (pe.attrs & core.ATTR_ENUMERABLE) ~= 0 then
+							if not _karr_push_elem(vm, karr, keys[i]) then exc_hit = true; break end
+						end
+					end
+				end
+				core.gc_root_restore(vm, kmark)
+				core.raw_free(vm, keys as *u8)
+			else
+				local seen = obj.arr_new(vm, 0)
+				if (seen as u64) == 0 then
+					exc_hit = true
+				else
+					core.gc_root_push_obj(vm, seen)
+					while (cur as u64) ~= 0 do
+						if _fuel_exceeded(vm) then exc_hit = true; break end
+						local klen: u32 = 0
+						local keys = obj.obj_own_keys(vm, cur, false, false, &klen)
+						local kmark = core.gc_root_mark(vm)
+						for i in 0 ..< (klen as u64) do core.gc_root_push(vm, keys[i]) end
+						for i in 0 ..< (klen as u64) do
+							if _fuel_exceeded(vm) then exc_hit = true; break end
+							local dup = false
+							for j in 0 ..< (seen.elem_len as u64) do
+								if obj.key_eq(seen.elems[j], keys[i]) then dup = true; break end
+							end
+							if not dup then
+								if not _karr_push_elem(vm, seen, keys[i]) then exc_hit = true; break end
+								local pe: core.PropEntry
+								local found_p, ok_p = obj.obj_get_own_prop(vm, cur, keys[i], &pe)
+								if not ok_p then exc_hit = true; break end
+								if found_p and (pe.attrs & core.ATTR_ENUMERABLE) ~= 0 then
+									if not _karr_push_elem(vm, karr, keys[i]) then exc_hit = true; break end
+								end
+							end
+						end
+						core.gc_root_restore(vm, kmark)
+						core.raw_free(vm, keys as *u8)
+						if exc_hit then break end
+						cur = cur.proto
+					end
+				end
+			end
+		end
+	end
+	core.gc_root_restore(vm, fmark)
+	karr.priv_aux = 2 // cursor index (slot 0 = target obj, slot 1 = init_shape_id)
+	if exc_hit then
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	return core.val_from_obj(karr), 0
+end
+
+export function vm_jit_for_in_next(vm: *core.VmState, karr_v: u64): (u64, u32)
+	local karr = core.val_as_obj(karr_v)
+	local target_v = core.VAL_UNDEFINED
+	local init_sid: u32 = 0
+	if karr.elem_len > 0 then target_v = karr.elems[0] end
+	if karr.elem_len > 1 then init_sid = (karr.elems[1] & 0xFFFFFFFF) as u32 end
+	local skip_has = false
+	if init_sid ~= 0 and core.val_is_obj(target_v) then
+		local to = core.val_as_obj(target_v)
+		if to.shape_id == init_sid and to.elem_len == 0 then
+			skip_has = true
+		end
+	end
+	while karr.priv_aux < karr.elem_len do
+		local kv = karr.elems[karr.priv_aux as u64]
+		karr.priv_aux += 1
+		if not skip_has and core.val_is_obj(target_v) then
+			local has_p, ok_p = obj.obj_has_prop(vm, core.val_as_obj(target_v), kv)
+			if not ok_p then
+				return core.VAL_EXCEPTION, RUN_EXC + 1
+			end
+			if not has_p then continue end
+		end
+		return kv, 1
+	end
+	return core.VAL_UNDEFINED, 0
+end
+
 function _exec_cold_iter_spread_op(vm: *core.VmState, op: u8): bool
 	local exc_hit = false
 	if op == comp.OP_FOR_IN_INIT then
 		local o_v = _pop(vm)
-		local fmark = core.gc_root_mark(vm)
-		core.gc_root_push(vm, o_v)
-		local karr = obj.arr_new(vm, 0)
-		if (karr as u64) == 0 then
-			core.gc_root_restore(vm, fmark)
+		local kv, st = vm_jit_for_in_init(vm, o_v)
+		if st ~= 0 then
 			exc_hit = true
 		else
-			core.gc_root_push_obj(vm, karr)
-			karr.priv_aux = 0 // keep length writable while populating!
-			if o_v ~= core.VAL_UNDEFINED and o_v ~= core.VAL_NULL then
-				local cur = obj.val_to_object(vm, o_v)
-				if (cur as u64) ~= 0 then
-					core.gc_root_push_obj(vm, cur)
-					local k0 = core.val_from_str(core.str_intern_cstr(vm, "0"))
-					obj.obj_define_data(vm, karr, k0, core.val_from_obj(cur), core.ATTR_WEC)
-					local seen = obj.arr_new(vm, 0)
-					if (seen as u64) == 0 then
-						exc_hit = true
-					else
-						core.gc_root_push_obj(vm, seen)
-						while (cur as u64) ~= 0 do
-							if _fuel_exceeded(vm) then exc_hit = true; break end
-							local klen: u32 = 0
-							local keys = obj.obj_own_keys(vm, cur, false, false, &klen)
-							local kmark = core.gc_root_mark(vm)
-							for i in 0 ..< (klen as u64) do core.gc_root_push(vm, keys[i]) end
-							for i in 0 ..< (klen as u64) do
-								if _fuel_exceeded(vm) then exc_hit = true; break end
-								local dup = false
-								for j in 0 ..< (seen.elem_len as u64) do
-									if obj.key_eq(seen.elems[j], keys[i]) then dup = true; break end
-								end
-								if not dup then
-									local sk = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, seen.array_length as i32)))
-									obj.obj_define_data(vm, seen, sk, keys[i], core.ATTR_WEC)
-									local pe: core.PropEntry
-									local found_p, ok_p = obj.obj_get_own_prop(vm, cur, keys[i], &pe)
-									if not ok_p then exc_hit = true; break end
-									if found_p and (pe.attrs & core.ATTR_ENUMERABLE) ~= 0 then
-										local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, karr.array_length as i32)))
-										obj.obj_define_data(vm, karr, ik, keys[i], core.ATTR_WEC)
-									end
-								end
-							end
-							core.gc_root_restore(vm, kmark)
-							core.raw_free(vm, keys as *u8)
-							if exc_hit then break end
-							cur = cur.proto
-						end
-					end
-				end
-			end
-			core.gc_root_restore(vm, fmark)
-			karr.priv_aux = 1 // cursor index (slot 0 holds target object)
-			if not exc_hit then _push(vm, core.val_from_obj(karr)) end
+			_push(vm, kv)
 		end
 	elseif op == comp.OP_ITER_NEXT then
 		local rec_v = _peek(vm)
@@ -6858,6 +6969,162 @@ export function vm_call_native_fast(vm: *core.VmState, call_base: u32, argc: u32
 	return nr, 0
 end
 
+export function vm_call_from_jit(vm: *core.VmState, call_base: u32, argc: u32, stop_depth: u32): (u64, u32)
+	local this_val = vm.stack[call_base as u64]
+	local callee = vm.stack[(call_base + 1) as u64]
+	local fast_args: [8]u64
+	local abuf: *u64 = &fast_args[0]
+	local heap_args = false
+	if argc > 8 then
+		abuf = core.raw_alloc(vm, (argc as u64) * 8) as *u64
+		if (abuf as u64) == 0 then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		heap_args = true
+	end
+	for ai in 0 ..< (argc as u64) do
+		abuf[ai] = vm.stack[((call_base + 2) as u64) + ai]
+	end
+	local r = _call_js(vm, callee, this_val, abuf, argc)
+	if heap_args then
+		core.raw_free(vm, abuf as *u8)
+	end
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		vm.stack_top = call_base
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if r == core.VAL_EXCEPTION or vm.has_exception ~= 0 then
+		vm.stack_top = call_base
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return r, 0
+end
+
+export function vm_get_prop_slow(vm: *core.VmState, pr: *core.JsProto, ic_idx: u32, base_v: u64, key_v: u64, stop_depth: u32): (u64, u32)
+	if core.val_is_obj(base_v) then
+		local fast = obj.jit_get_prop_mega_data(vm, pr, ic_idx, core.val_as_obj(base_v), key_v)
+		if fast ~= core.VAL_HOLE then
+			return fast, 0
+		end
+	end
+	local r = obj.val_get_prop(vm, base_v, key_v)
+	if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 then
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	end
+	if r == core.VAL_EXCEPTION or vm.has_exception ~= 0 then
+		if not _vm_unwind_exception(vm, stop_depth) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return 0, 1
+	end
+	return r, 0
+end
+
+export function vm_set_prop_slow(vm: *core.VmState, pr: *core.JsProto, ic_st: u32, base_v: u64, key_v: u64, val_v: u64): (u64, u32)
+	local ic_idx = (ic_st & 0xFFFF) as u32
+	local st = (ic_st & 0x10000) ~= 0
+	if base_v == core.VAL_UNDEFINED or base_v == core.VAL_NULL then
+		obj.throw_type_error(vm, "Cannot set properties of null or undefined")
+		return core.VAL_EXCEPTION, RUN_EXC + 1
+	elseif core.val_is_obj(base_v) then
+		local o = core.val_as_obj(base_v)
+		local pre_sid = o.shape_id
+		local pre_inline = (o.gc.flags & (core.OBJ_FLAG_INLINE_SLOTS | core.OBJ_FLAG_EXTENSIBLE)) == (core.OBJ_FLAG_INLINE_SLOTS | core.OBJ_FLAG_EXTENSIBLE)
+		if not obj.obj_set(vm, o, key_v, val_v, base_v, st) then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		if (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 or vm.has_exception ~= 0 then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		if o.shape_id ~= 0 and (pr as u64) ~= 0 and ic_idx < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
+			if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+				local islot = core.shape_find_slot(vm, o.shape_id, key_v)
+				if islot >= 0 then
+					if pre_inline and pre_sid ~= 0 and pre_sid ~= o.shape_id and o.gc.aux == core.CLS_ORDINARY then
+						local no_proxy = true
+						local p = o.proto
+						while (p as u64) ~= 0 do
+							if p.gc.aux == core.CLS_PROXY then no_proxy = false; break end
+							p = p.proto
+						end
+						if no_proxy then
+							_ic_insert_trans(&pr.ic_slots[ic_idx as u64], pre_sid, o.shape_id, islot as u16, vm.proto_epoch)
+						end
+					else
+						_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, (islot as u16) | core.PIC_SLOT_INLINE)
+					end
+				end
+			else
+				local pslot = obj.obj_find_own_prop(o, key_v)
+				if pslot >= 0 and pslot < 0x4000 then
+					local pe = &o.props[pslot as u64]
+					if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE | core.ATTR_WRITABLE)) == core.ATTR_WRITABLE then
+						_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, pslot as u16)
+					end
+				end
+			end
+		end
+		return val_v, 0
+	else
+		local pmark = core.gc_root_mark(vm)
+		core.gc_root_push(vm, base_v)
+		core.gc_root_push(vm, val_v)
+		local po = obj.val_to_object(vm, base_v)
+		local ok = false
+		if (po as u64) ~= 0 then
+			ok = obj.obj_set(vm, po, key_v, val_v, base_v, st)
+		end
+		core.gc_root_restore(vm, pmark)
+		if not ok or (vm.fuel_limit ~= 0 and vm.fuel_used > vm.fuel_limit) or vm.oom_flag ~= 0 or vm.has_exception ~= 0 then
+			return core.VAL_EXCEPTION, RUN_EXC + 1
+		end
+		return val_v, 0
+	end
+end
+
+export function vm_jit_push_env(vm: *core.VmState, sc: u32): u32
+	local is_simple_catch = (sc & 0x80000000) ~= 0
+	local is_func_body = (sc & 0x40000000) ~= 0
+	local cfr = &vm.frames[(vm.frame_top - 1) as u64]
+	local ne = core.env_alloc(vm, cfr.env, sc & 0x3FFFFFFF)
+	if (ne as u64) == 0 then
+		return RUN_EXC + 1
+	end
+	if is_simple_catch then ne.env_kind |= core.ENV_FLAG_CATCH_SIMPLE end
+	if is_func_body then ne.env_kind |= core.ENV_FLAG_FUNC end
+	cfr = &vm.frames[(vm.frame_top - 1) as u64]
+	cfr.env = ne
+	cfr.env_depth += 1
+	return 0
+end
+
+export function vm_jit_clone_env(vm: *core.VmState): u32
+	local cfr = &vm.frames[(vm.frame_top - 1) as u64]
+	local ce = _env_clone(vm, cfr.env)
+	if (ce as u64) == 0 then
+		return RUN_EXC + 1
+	end
+	vm.frames[(vm.frame_top - 1) as u64].env = ce
+	return 0
+end
+
+export function vm_jit_bind_var(vm: *core.VmState, name: *core.JsString, flg: u32): u32
+	local cfr = &vm.frames[(vm.frame_top - 1) as u64]
+	if not _env_bind(vm, cfr.env, name, flg as u8) then
+		return RUN_EXC + 1
+	end
+	return 0
+end
+
+export function vm_jit_init_var(vm: *core.VmState, name: *core.JsString, val: u64): u32
+	local cfr = &vm.frames[(vm.frame_top - 1) as u64]
+	_env_init(vm, cfr.env, name, val)
+	return 0
+end
+
 export function vm_call_new_fast(vm: *core.VmState, call_base: u32, argc: u32, stop_depth: u32): (u64, u32)
 	local ctor = vm.stack[call_base as u64]
 	local fast_args: [8]u64
@@ -7290,6 +7557,40 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 		elseif op == comp.OP_JMP_TRUE then
 			local rel = _read_u32(code, fr.pc) as i32; fr.pc += 4
 			if obj.val_to_boolean(_pop(vm)) then fr.pc = ((fr.pc as i32) + rel) as u32 end
+		elseif op == comp.OP_SWITCH_I32 then
+			local sw_off = _read_u32(code, fr.pc)
+			local disc = _pop(vm)
+			local sw = pr.sw_data
+			local min_v = sw[sw_off as u64]
+			local span = sw[(sw_off + 1) as u64]
+			local def_pc = sw[(sw_off + 2) as u64]
+			local has_i32 = false
+			local iv: i32 = 0
+			if core.val_is_int32(disc) then
+				iv = core.val_as_i32(disc)
+				has_i32 = true
+			elseif core.val_is_f64(disc) then
+				if disc == core.VAL_NEG_ZERO then
+					iv = 0
+					has_i32 = true
+				else
+					local iv64 = rt.f64_to_i64(disc)
+					if iv64 >= -2147483648 and iv64 <= 2147483647 and rt.f64_from_i64(iv64) == disc then
+						iv = iv64 as i32
+						has_i32 = true
+					end
+				end
+			end
+			if has_i32 then
+				local off = (iv as u32) - min_v
+				if off <= span then
+					fr.pc = sw[(sw_off + 3 + off) as u64]
+				else
+					fr.pc = def_pc
+				end
+			else
+				fr.pc = def_pc
+			end
 		elseif op == comp.OP_CALL or op == comp.OP_DIRECT_EVAL or op == comp.OP_TAIL_CALL or op == comp.OP_TAIL_DIRECT_EVAL then
 			local is_tail = (op == comp.OP_TAIL_CALL or op == comp.OP_TAIL_DIRECT_EVAL)
 			local is_de_op = (op == comp.OP_DIRECT_EVAL or op == comp.OP_TAIL_DIRECT_EVAL)
@@ -8526,27 +8827,15 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 		elseif op == comp.OP_FOR_IN_INIT then
 			exc_hit = _exec_cold_iter_spread_op(vm, op)
 		elseif op == comp.OP_FOR_IN_NEXT then
-			local karr = core.val_as_obj(_peek(vm))
-			local target_v = core.VAL_UNDEFINED
-			if karr.elem_len > 0 then target_v = karr.elems[0] end
-			local found_next = false
-			while karr.priv_aux < karr.array_length do
-				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, karr.priv_aux as i32)))
-				local kv = obj.obj_get(vm, karr, ik, core.val_from_obj(karr))
-				karr.priv_aux += 1
-				if core.val_is_obj(target_v) then
-					local has_p, ok_p = obj.obj_has_prop(vm, core.val_as_obj(target_v), kv)
-					if not ok_p then exc_hit = true; break end
-					if not has_p then continue end
-				end
+			local kv, st = vm_jit_for_in_next(vm, _peek(vm))
+			if st == 1 then
 				_push(vm, kv)
 				_push(vm, core.VAL_TRUE)
-				found_next = true
-				break
-			end
-			if not exc_hit and not found_next then
+			elseif st == 0 then
 				_push(vm, core.VAL_UNDEFINED)
 				_push(vm, core.VAL_FALSE)
+			else
+				exc_hit = true
 			end
 		elseif op == comp.OP_GET_ITER then
 			local itbl = _pop(vm)

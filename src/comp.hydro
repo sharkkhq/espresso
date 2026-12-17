@@ -206,6 +206,7 @@ export const OP_TAIL_CALL:         u8 = 167 // u32 argc: this, callee, args... -
 export const OP_TAIL_CALL_SPREAD:  u8 = 168 // this, callee, arg_arr -> res (TCO)
 export const OP_TAIL_DIRECT_EVAL:  u8 = 169 // u32 argc, u16 flags: this, callee, args... -> res (TCO if not %eval%)
 export const OP_TAIL_DIRECT_EVAL_SPREAD: u8 = 170 // u16 flags: this, callee, arg_arr -> res (TCO if not %eval%)
+export const OP_SWITCH_I32:        u8 = 171 // u32 sw_off: disc -> (dense i32 jump table)
 
 // ---- Variable Bind Flags ----
 export const BIND_CONST: u8 = 1
@@ -285,7 +286,6 @@ struct CompState
 	with_depth:  u32
 	try_depth:        u32
 	catch_depth:      u32
-	switch_try_depth: u32
 	fin_depth:        u32
 	cur_label:      *core.JsString
 	cur_label_node: u32
@@ -416,6 +416,7 @@ export function opcode_len(op: u8): u32
 	if op == 168 then return 1 end
 	if op == 169 then return 7 end
 	if op == 170 then return 3 end
+	if op == 171 then return 5 end
 	return 0
 end
 
@@ -3638,7 +3639,7 @@ function _emit_member_get(cs: *CompState, mnd: *par.AstNode)
 end
 
 function _can_tail_call(cs: *CompState): bool
-	if cs.strict == 0 or cs.is_script ~= 0 or cs.try_depth ~= cs.switch_try_depth or cs.catch_depth ~= 0 then
+	if cs.strict == 0 or cs.is_script ~= 0 or cs.try_depth ~= 0 or cs.catch_depth ~= 0 then
 		return false
 	end
 	if (cs.proto.flags & (core.PROTO_ASYNC | core.PROTO_GENERATOR | core.PROTO_CLASS_CTOR | core.PROTO_DERIVED_CTOR)) ~= 0 then
@@ -4941,6 +4942,55 @@ function _compile_if_branch(cs: *CompState, branch_id: u32)
 	_compile_stmt(cs, branch_id)
 end
 
+function _proto_alloc_sw_data(cs: *CompState, count: u32): u32
+	local pr = cs.proto
+	local need = pr.sw_len + count
+	if need > pr.sw_cap then
+		local ncap = pr.sw_cap
+		if ncap == 0 then ncap = 32 end
+		while ncap < need do
+			ncap = ncap * 2
+		end
+		local np = core.raw_realloc(cs.vm, pr.sw_data as *u8, (pr.sw_cap as u64) * 4, (ncap as u64) * 4)
+		if (np as u64) == 0 then
+			cs.err = 1
+			return 0
+		end
+		pr.sw_data = np as *u32
+		pr.sw_cap = ncap
+	end
+	local off = pr.sw_len
+	pr.sw_len = need
+	return off
+end
+
+function _try_case_i32(arena: *par.AstArena, expr_id: u32): (i32, bool)
+	local nd = par.ast_node(arena, expr_id)
+	if nd.kind == par.AST_NUMBER then
+		if nd.num_val == core.VAL_NEG_ZERO then
+			return 0, true
+		end
+		local v = core.val_from_number_bits(nd.num_val)
+		if core.val_is_int32(v) then
+			return core.val_as_i32(v), true
+		end
+		return 0, false
+	elseif nd.kind == par.AST_UNARY and nd.op == lex.TOK_MINUS then
+		local sub = par.ast_node(arena, nd.a)
+		if sub.kind == par.AST_NUMBER then
+			local neg_bits = sub.num_val ^ 0x8000000000000000
+			if neg_bits == core.VAL_NEG_ZERO then
+				return 0, true
+			end
+			local v = core.val_from_number_bits(neg_bits)
+			if core.val_is_int32(v) then
+				return core.val_as_i32(v), true
+			end
+		end
+	end
+	return 0, false
+end
+
 function _compile_stmt(cs: *CompState, id: u32)
 	if id == 0 then return end
 	local nd = par.ast_node(cs.arena, id)
@@ -5463,11 +5513,6 @@ function _compile_stmt(cs: *CompState, id: u32)
 			_emit_u8(cs, OP_SET_COMPLETION)
 		end
 		local lidx = _loop_push(cs, lbl, 1, 0)
-		local sw_outer_env_depth = cs.env_depth
-		cs.loop_stack_depth += 1
-		cs.try_depth += 1
-		cs.switch_try_depth += 1
-		local sw_try_start = cs.proto.code_len
 		local ncases = nd.c
 		// ECMA-262 CaseBlockEvaluation: shared lexical env for all case/default clauses!
 		local sw_has_lex = false
@@ -5482,18 +5527,32 @@ function _compile_stmt(cs: *CompState, id: u32)
 			end
 			if sw_has_lex then break end
 		end
+		local sw_uk = _switch_using_kind(cs.arena, nd)
+		local sw_needs_env = false
 		if sw_has_lex then
 			cs.scope_depth += 1
-			cs.proto.flags |= core.PROTO_NEEDS_ENV
-			_emit_u8(cs, OP_PUSH_ENV)
-			_emit_u32(cs, 0)
-			cs.env_depth += 1
+			if sw_uk > 0 then
+				sw_needs_env = true
+			else
+				for i in 0 ..< (ncases as u64) do
+					local cnd = par.ast_node(cs.arena, par.ast_item(cs.arena, nd.b + (i as u32)))
+					if _block_needs_env(cs, cnd.b, cnd.c) then
+						sw_needs_env = true
+						break
+					end
+				end
+			end
+			if sw_needs_env then
+				cs.proto.flags |= core.PROTO_NEEDS_ENV
+				_emit_u8(cs, OP_PUSH_ENV)
+				_emit_u32(cs, 0)
+				cs.env_depth += 1
+			end
 			for i in 0 ..< (ncases as u64) do
 				local cnd = par.ast_node(cs.arena, par.ast_item(cs.arena, nd.b + (i as u32)))
 				_hoist_block_lexicals(cs, cnd.b, cnd.c, false)
 			end
 		end
-		local sw_uk = _switch_using_kind(cs.arena, nd)
 		local sw_dslot: u32 = 0
 		local sw_disp_try_s: u32 = 0
 		local sw_disp_outer_env = cs.env_depth
@@ -5503,65 +5562,121 @@ function _compile_stmt(cs: *CompState, id: u32)
 			sw_dslot = ds
 			sw_disp_try_s = ts
 		end
-		local case_jmps = core.raw_alloc(cs.vm, ((ncases + 1) as u64) * 4) as *u32
+		// Check eligibility for dense O(1) OP_SWITCH_I32 jump table
 		local def_idx: i32 = -1
-		// Emit comparison chain (strict === per ECMA-262!)
+		local non_def_cnt: u32 = 0
+		local min_v: i64 = 0
+		local max_v: i64 = 0
+		local all_i32 = true
 		for i in 0 ..< (ncases as u64) do
 			local cnd = par.ast_node(cs.arena, par.ast_item(cs.arena, nd.b + (i as u32)))
 			if cnd.a == 0 then
 				def_idx = i as i32
-				case_jmps[i] = 0
 			else
-				_emit_u8(cs, OP_DUP)
-				_compile_expr(cs, cnd.a)
-				_emit_u8(cs, OP_SEQ)
-				case_jmps[i] = _emit_jmp(cs, OP_JMP_TRUE)
+				local iv, ok_i = _try_case_i32(cs.arena, cnd.a)
+				if not ok_i then
+					all_i32 = false
+				else
+					local iv64 = iv as i64
+					if non_def_cnt == 0 or iv64 < min_v then min_v = iv64 end
+					if non_def_cnt == 0 or iv64 > max_v then max_v = iv64 end
+				end
+				non_def_cnt += 1
 			end
 		end
-		local j_def_or_end = _emit_jmp(cs, OP_JMP)
-		// Emit case bodies (fallthrough supported naturally!)
+		local use_sw_tbl = all_i32 and non_def_cnt >= 4 and (max_v - min_v) <= 512
 		local def_pc: u32 = 0
-		for i in 0 ..< (ncases as u64) do
-			local cnd = par.ast_node(cs.arena, par.ast_item(cs.arena, nd.b + (i as u32)))
-			if (i as i32) == def_idx then
-				def_pc = cs.proto.code_len
-			else
-				_patch_jmp_here(cs, case_jmps[i])
+		if use_sw_tbl then
+			local span = (max_v - min_v) as u32
+			local sw_off = _proto_alloc_sw_data(cs, span + 4)
+			if cs.err == 0 then
+				cs.proto.sw_data[sw_off as u64] = (min_v as i32) as u32
+				cs.proto.sw_data[(sw_off + 1) as u64] = span
+				cs.proto.sw_data[(sw_off + 2) as u64] = 0
+				for k in 0 ..< ((span + 1) as u64) do
+					cs.proto.sw_data[(sw_off + 3) as u64 + k] = 0xFFFFFFFF
+				end
+				_emit_u8(cs, OP_SWITCH_I32)
+				_emit_u32(cs, sw_off)
+				for i in 0 ..< (ncases as u64) do
+					local cnd = par.ast_node(cs.arena, par.ast_item(cs.arena, nd.b + (i as u32)))
+					local cpc = cs.proto.code_len
+					if (i as i32) == def_idx then
+						def_pc = cpc
+					else
+						local iv, _ok_i = _try_case_i32(cs.arena, cnd.a)
+						local off = (iv as u32) - ((min_v as i32) as u32)
+						if cs.proto.sw_data[(sw_off + 3 + off) as u64] == 0xFFFFFFFF then
+							cs.proto.sw_data[(sw_off + 3 + off) as u64] = cpc
+						end
+					end
+					for j in 0 ..< (cnd.c as u64) do
+						_compile_stmt(cs, par.ast_item(cs.arena, cnd.b + (j as u32)))
+					end
+				end
+				local sw_body_end = cs.proto.code_len
+				local final_def = sw_body_end
+				if def_idx >= 0 then final_def = def_pc end
+				cs.proto.sw_data[(sw_off + 2) as u64] = final_def
+				for k in 0 ..< ((span + 1) as u64) do
+					if cs.proto.sw_data[(sw_off + 3) as u64 + k] == 0xFFFFFFFF then
+						cs.proto.sw_data[(sw_off + 3) as u64 + k] = final_def
+					end
+				end
 			end
-			for j in 0 ..< (cnd.c as u64) do
-				_compile_stmt(cs, par.ast_item(cs.arena, cnd.b + (j as u32)))
-			end
-		end
-		local sw_try_end = cs.proto.code_len
-		if def_idx >= 0 then
-			_patch_jmp_to(cs, j_def_or_end, def_pc)
 		else
-			_patch_jmp_to(cs, j_def_or_end, sw_try_end)
+			local case_jmps = core.raw_alloc(cs.vm, ((ncases + 1) as u64) * 4) as *u32
+			// Emit comparison chain (strict === per ECMA-262; pop discriminant BEFORE case body!)
+			for i in 0 ..< (ncases as u64) do
+				local cnd = par.ast_node(cs.arena, par.ast_item(cs.arena, nd.b + (i as u32)))
+				if cnd.a == 0 then
+					case_jmps[i] = 0
+				else
+					_emit_u8(cs, OP_DUP)
+					_compile_expr(cs, cnd.a)
+					_emit_u8(cs, OP_SEQ)
+					local jf = _emit_jmp(cs, OP_JMP_FALSE)
+					_emit_u8(cs, OP_POP)
+					case_jmps[i] = _emit_jmp(cs, OP_JMP)
+					_patch_jmp_here(cs, jf)
+				end
+			end
+			_emit_u8(cs, OP_POP)
+			local j_def_or_end = _emit_jmp(cs, OP_JMP)
+			// Emit case bodies (fallthrough supported naturally!)
+			for i in 0 ..< (ncases as u64) do
+				local cnd = par.ast_node(cs.arena, par.ast_item(cs.arena, nd.b + (i as u32)))
+				if (i as i32) == def_idx then
+					def_pc = cs.proto.code_len
+				else
+					_patch_jmp_here(cs, case_jmps[i])
+				end
+				for j in 0 ..< (cnd.c as u64) do
+					_compile_stmt(cs, par.ast_item(cs.arena, cnd.b + (j as u32)))
+				end
+			end
+			local sw_body_end = cs.proto.code_len
+			if def_idx >= 0 then
+				_patch_jmp_to(cs, j_def_or_end, def_pc)
+			else
+				_patch_jmp_to(cs, j_def_or_end, sw_body_end)
+			end
+			core.raw_free(cs.vm, case_jmps as *u8)
 		end
 		if sw_uk > 0 then
 			cs.cur_disp_slot_p1 = sw_prev_disp
 			_disp_scope_exit(cs, sw_dslot, sw_disp_try_s, sw_uk, sw_disp_outer_env)
-			sw_try_end = cs.proto.code_len
 		end
 		if sw_has_lex then
 			_svar_pop_scope(cs)
 			cs.scope_depth -= 1
-			cs.env_depth -= 1
-			_emit_u8(cs, OP_POP_ENV)
+			if sw_needs_env then
+				cs.env_depth -= 1
+				_emit_u8(cs, OP_POP_ENV)
+			end
 		end
-		_emit_u8(cs, OP_POP) // normal exit pops discriminant
-		local j_sw_done = _emit_jmp(cs, OP_JMP)
-		local sw_fin_pc = cs.proto.code_len
-		_emit_u8(cs, OP_POP) // abrupt exit pops discriminant
-		_emit_u8(cs, OP_FINALLY_END)
 		local sw_break_pc = cs.proto.code_len
-		_patch_jmp_here(cs, j_sw_done)
-		_add_handler(cs, sw_try_start, sw_try_end, 0, sw_fin_pc, sw_outer_env_depth)
-		cs.try_depth -= 1
-		cs.switch_try_depth -= 1
-		cs.loop_stack_depth -= 1
 		_resolve_loop_patches(cs, lidx, sw_break_pc, sw_break_pc)
-		core.raw_free(cs.vm, case_jmps as *u8)
 		cs.loop_len -= 1
 		return
 	elseif k == par.AST_TRY then

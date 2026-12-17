@@ -364,6 +364,24 @@ espresso_enable_jit:
 				mem64[a0 + jit.JitState.proxy_get_fn] = a1
 				addr @a1, vm.vm_proxy_set_fast
 				mem64[a0 + jit.JitState.proxy_set_fn] = a1
+				addr @a1, vm.vm_call_from_jit
+				mem64[a0 + jit.JitState.call_from_jit_fn] = a1
+				addr @a1, vm.vm_get_prop_slow
+				mem64[a0 + jit.JitState.get_prop_slow_fn] = a1
+				addr @a1, vm.vm_set_prop_slow
+				mem64[a0 + jit.JitState.set_prop_slow_fn] = a1
+				addr @a1, vm.vm_jit_push_env
+				mem64[a0 + jit.JitState.push_env_fn] = a1
+				addr @a1, vm.vm_jit_clone_env
+				mem64[a0 + jit.JitState.clone_env_fn] = a1
+				addr @a1, vm.vm_jit_bind_var
+				mem64[a0 + jit.JitState.bind_var_fn] = a1
+				addr @a1, vm.vm_jit_init_var
+				mem64[a0 + jit.JitState.init_var_fn] = a1
+				addr @a1, vm.vm_jit_for_in_init
+				mem64[a0 + jit.JitState.for_in_init_fn] = a1
+				addr @a1, vm.vm_jit_for_in_next
+				mem64[a0 + jit.JitState.for_in_next_fn] = a1
 			end
 		end
 		ret
@@ -397,6 +415,24 @@ espresso_enable_jit:
 				mem64[a0 + jit.JitState.proxy_get_fn] = a1
 				addr @a1, vm.vm_proxy_set_fast
 				mem64[a0 + jit.JitState.proxy_set_fn] = a1
+				addr @a1, vm.vm_call_from_jit
+				mem64[a0 + jit.JitState.call_from_jit_fn] = a1
+				addr @a1, vm.vm_get_prop_slow
+				mem64[a0 + jit.JitState.get_prop_slow_fn] = a1
+				addr @a1, vm.vm_set_prop_slow
+				mem64[a0 + jit.JitState.set_prop_slow_fn] = a1
+				addr @a1, vm.vm_jit_push_env
+				mem64[a0 + jit.JitState.push_env_fn] = a1
+				addr @a1, vm.vm_jit_clone_env
+				mem64[a0 + jit.JitState.clone_env_fn] = a1
+				addr @a1, vm.vm_jit_bind_var
+				mem64[a0 + jit.JitState.bind_var_fn] = a1
+				addr @a1, vm.vm_jit_init_var
+				mem64[a0 + jit.JitState.init_var_fn] = a1
+				addr @a1, vm.vm_jit_for_in_init
+				mem64[a0 + jit.JitState.for_in_init_fn] = a1
+				addr @a1, vm.vm_jit_for_in_next
+				mem64[a0 + jit.JitState.for_in_next_fn] = a1
 			end
 		end
 		ret

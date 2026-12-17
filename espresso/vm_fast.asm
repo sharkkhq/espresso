@@ -66,6 +66,7 @@ assert comp.OP_USHR == 89
 assert comp.OP_SEQ == 92
 assert comp.OP_SNE == 93
 assert comp.OP_GE == 94
+assert comp.OP_SWITCH_I32 == 171
 
 // VmState field offsets
 VM_STACK          = core.VmState.stack
@@ -118,6 +119,7 @@ PR_JIT_BASE       = core.JsProto.jit_base
 PR_JIT_CODE       = core.JsProto.jit_code
 PR_HOT_COUNT      = core.JsProto.hot_count
 PR_DEOPT_COUNT    = core.JsProto.deopt_count
+PR_SW_DATA        = core.JsProto.sw_data
 JIT_THRESHOLD     = jit.JitState.threshold
 
 // JsFuncData field offsets
@@ -374,7 +376,7 @@ vmf_jt:
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
-	dword (vmf_slow - vmf_jt)
+	dword (vmf_op_171 - vmf_jt)
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
 	dword (vmf_slow - vmf_jt)
@@ -479,7 +481,7 @@ vm_fast_run:
 
 		assert_distinct a0, a1, a2, a3, t0, t1
 
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(stop_depth: u64, code_base: u64, stack_mem: u64, sp_end: u64, save_op: u64, call_fn: u64, call_argp: u64, call_newsp: u64, save_fp: u8[32]), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, abi.s5, locals(stop_depth: u64, code_base: u64, stack_mem: u64, sp_end: u64, save_op: u64, save_ft: u64, _save_pad: u64, call_fn: u64, call_argp: u64, call_newsp: u64, save_fp: u8[32]), align 16
 			if_arch x86
 				movdqu [rsp + frame.save_fp], xmm0
 				movdqu [rsp + frame.save_fp + 16], xmm1
@@ -490,7 +492,8 @@ vm_fast_run:
 			t0:32 := a1:32
 			mem64[stack + frame.stop_depth] = t0
 
-			// Native-to-JIT Callback Entry (ONLY on initial entry, BEFORE vmf_reload so deopt at pc==0 never loops!)
+			// Native-to-JIT Callback Entry (ONLY on initial entry or new frame push, BEFORE vmf_reload so deopt at pc==0 never loops!)
+		vmf_check_entry_jit:
 			t0 = mem32[vm_p + VM_FRAME_TOP]
 			t1 = mem64[stack + frame.stop_depth]
 			if t0 <=u t1 then
@@ -3448,8 +3451,62 @@ vm_fast_run:
 			end
 			goto vmf_reload
 
+		// 171: OP_SWITCH_I32 u32 sw_off
+		vmf_op_171:
+			a2 = mem32[ip]
+			stk -= 8
+			a0 = mem64[stk]
+			a1 = mem64[pr + PR_SW_DATA]
+			a2 <<= 2
+			a1 += a2
+			t0 := a0
+			t0 >>= 48
+			t1 = 0xFFFA
+			if t0 == t1 then
+				a0:32 := a0:32
+				goto .op_171_i32
+			end
+			t1 = 0xFFF8
+			if t0 <u t1 then
+				if_arch x86
+					movq xmm0, @a0
+					cvttsd2si @t0:32, xmm0
+					cvtsi2sd xmm1, @t0:32
+					ucomisd xmm0, xmm1
+					jp .op_171_def
+					jne .op_171_def
+				elseif_arch aarch64
+					fmov d0, @a0
+					fcvtzs @t0:32, d0
+					scvtf d1, @t0:32
+					fcmp d0, d1
+					b.ne .op_171_def
+				end
+				a0:32 := t0:32
+				goto .op_171_i32
+			end
+		.op_171_def:
+			a0 = mem32[a1 + 8]
+			goto .op_171_jump
+		.op_171_i32:
+			t0 = mem32[a1]
+			a0:32 -= t0:32
+			t1 = mem32[a1 + 4]
+			if a0 >u t1 then
+				goto .op_171_def
+			end
+			a1 += 12
+			a0 = mem32[a1 + a0 * 4]
+		.op_171_jump:
+			t0 = mem64[stack + frame.code_base]
+			ip = t0
+			ip += a0
+			goto vmf_dispatch_fuel
+
 		vmf_slow:
 			mem64[stack + frame.save_op] = a0
+			t0 = mem32[vm_p + VM_FRAME_TOP]
+			mem64[stack + frame.save_ft] = t0
 			t0 = mem64[stack + frame.code_base]
 			t1 = ip
 			t1 -= t0
@@ -3466,6 +3523,11 @@ vm_fast_run:
 			if r1 ~= 0 then
 				r1 -= 1
 				goto vmf_exit
+			end
+			t0 = mem32[vm_p + VM_FRAME_TOP]
+			t1 = mem64[stack + frame.save_ft]
+			if t0 >u t1 then
+				goto vmf_check_entry_jit
 			end
 			goto vmf_reload
 

@@ -4197,6 +4197,174 @@ export function jit_instanceof_op(vm: *core.VmState, lhs: u64, rhs: u64): u64
 	return core.VAL_FALSE
 end
 
+export function jit_get_prop_mega_data(vm: *core.VmState, pr: *core.JsProto, ic_idx: u32, obj_ptr: *core.JsObject, key: u64): u64
+	if (obj_ptr as u64) == 0 then
+		return core.VAL_HOLE
+	end
+	local cid = obj_ptr.gc.aux
+	if cid == core.CLS_PROXY or cid == core.CLS_ARGUMENTS or cid == core.CLS_TYPEDARRAY or cid == core.CLS_STRING or cid == core.CLS_MODULE_NS then
+		return core.VAL_HOLE
+	end
+	local is_arr_idx = false
+	if core.val_is_str(key) then
+		local ks = core.val_as_str(key)
+		if (obj_ptr.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 then
+			if core.str_eq_ascii(ks, "length", 6) then
+				return core.val_from_i64(obj_ptr.array_length as i64)
+			end
+			if jstr.str_to_array_index(ks) ~= jstr.ARRAY_IDX_NONE then
+				return core.VAL_HOLE
+			end
+		else
+			if jstr.str_to_array_index(ks) ~= jstr.ARRAY_IDX_NONE then
+				is_arr_idx = true
+			end
+		end
+	end
+	local sid = obj_ptr.shape_id
+	local mc = 0 as *core.MegaEntry
+	if (vm.timer_st as u64) ~= 0 then
+		mc = vm.timer_st.mega_get_cache
+	end
+	local h: u32 = 0
+	if sid ~= 0 and (mc as u64) ~= 0 then
+		h = ((sid * 2654435761) ^ ((key >> 3) as u32)) & core.MEGA_CACHE_MASK
+		local me = &mc[h as u64]
+		if me.shape_id == sid and me.key == key then
+			local mslot = me.slot
+			if mslot == 0xFFFF then
+				if me.proto_epoch == vm.proto_epoch then
+					return me.proto_val
+				end
+			elseif (mslot & (core.PIC_SLOT_INLINE as u32)) ~= 0 then
+				local in_vals = ((obj_ptr as u64) + (sizeof(core.JsObject) as u64)) as *u64
+				return in_vals[(mslot & 7) as u64]
+			else
+				return obj_ptr.props[mslot as u64].val
+			end
+		end
+	end
+	// Own property lookup (inline, shaped props, or dictionary shape_id == 0)
+	local has_ic = sid ~= 0 and (pr as u64) ~= 0 and ic_idx < pr.ic_len and (pr.ic_slots as u64) ~= 0
+	if (obj_ptr.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+		local islot = core.shape_find_slot(vm, sid, key)
+		if islot >= 0 then
+			local enc_slot = (islot as u32) | (core.PIC_SLOT_INLINE as u32)
+			if sid ~= 0 and (mc as u64) ~= 0 then
+				local me = &mc[h as u64]
+				me.shape_id = sid
+				me.slot = enc_slot
+				me.proto_epoch = 0
+				me.key = key
+				me.proto_val = 0
+			end
+			if has_ic then
+				local ic = &pr.ic_slots[ic_idx as u64]
+				for w in 0 ..< 4 do
+					if ic.shapes[w] == 0 or ic.shapes[w] == sid then
+						ic.shapes[w] = sid
+						ic.slots[w] = enc_slot as u16
+						break
+					end
+				end
+			end
+			local in_vals = ((obj_ptr as u64) + (sizeof(core.JsObject) as u64)) as *u64
+			return in_vals[islot as u64]
+		end
+	else
+		local pslot = obj_find_own_prop(obj_ptr, key)
+		if pslot >= 0 then
+			local pe = &obj_ptr.props[pslot as u64]
+			if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 then
+				return core.VAL_HOLE
+			end
+			if sid ~= 0 and (mc as u64) ~= 0 then
+				local me = &mc[h as u64]
+				me.shape_id = sid
+				me.slot = pslot as u32
+				me.proto_epoch = 0
+				me.key = key
+				me.proto_val = 0
+			end
+			if has_ic and pslot < 0x4000 then
+				local ic = &pr.ic_slots[ic_idx as u64]
+				for w in 0 ..< 4 do
+					if ic.shapes[w] == 0 or ic.shapes[w] == sid then
+						ic.shapes[w] = sid
+						ic.slots[w] = pslot as u16
+						break
+					end
+				end
+			end
+			return pe.val
+		end
+	end
+	// Prototype chain pure-data walk (zero JS execution!)
+	local p = obj_ptr.proto
+	local found_val: u64 = core.VAL_UNDEFINED
+	while (p as u64) ~= 0 do
+		local pcid = p.gc.aux
+		if pcid == core.CLS_PROXY or pcid == core.CLS_ARGUMENTS or pcid == core.CLS_TYPEDARRAY or pcid == core.CLS_STRING or pcid == core.CLS_MODULE_NS then
+			return core.VAL_HOLE
+		end
+		if (p.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 then
+			if is_arr_idx then
+				return core.VAL_HOLE
+			end
+			if core.val_is_str(key) and core.str_eq_ascii(core.val_as_str(key), "length", 6) then
+				return core.VAL_HOLE
+			end
+		end
+		if (p.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+			local psl = core.shape_find_slot(vm, p.shape_id, key)
+			if psl >= 0 then
+				local pslots = ((p as u64) + (sizeof(core.JsObject) as u64)) as *u64
+				found_val = pslots[psl as u64]
+				break
+			end
+		else
+			local pidx = obj_find_own_prop(p, key)
+			if pidx >= 0 then
+				local pe = &p.props[pidx as u64]
+				if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 then
+					return core.VAL_HOLE
+				end
+				found_val = pe.val
+				break
+			end
+		end
+		p = p.proto
+	end
+	if sid ~= 0 and (mc as u64) ~= 0 and not is_arr_idx then
+		local me = &mc[h as u64]
+		me.shape_id = sid
+		me.slot = 0xFFFF
+		me.proto_epoch = vm.proto_epoch
+		me.key = key
+		me.proto_val = found_val
+	end
+	if has_ic and not is_arr_idx then
+		local ic = &pr.ic_slots[ic_idx as u64]
+		if ic.proto_epoch ~= vm.proto_epoch or ic.proto_val ~= found_val then
+			for w in 0 ..< 4 do
+				if ic.slots[w] == 0xFFFF then
+					ic.shapes[w] = 0
+				end
+			end
+			ic.proto_epoch = vm.proto_epoch
+			ic.proto_val = found_val
+		end
+		for w in 0 ..< 4 do
+			if ic.shapes[w] == 0 or ic.shapes[w] == sid then
+				ic.shapes[w] = sid
+				ic.slots[w] = 0xFFFF
+				break
+			end
+		end
+	end
+	return found_val
+end
+
 export function jit_get_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64): u64
 	if not core.val_is_obj(obj_val) or not core.val_is_str(key_val) then
 		return core.VAL_HOLE
