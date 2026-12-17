@@ -987,9 +987,57 @@ vm_fast_run:
 			t0 |= a3
 			t0 >>= 32
 			if t0 ~= 0 then
-				goto vmf_slow
+				t0 := a1
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					if t0 <=u 6 then
+						goto vmf_slow
+					end
+					t0 := a1
+					movi @a3, 0x7FFFFFFFFFFFFFFF
+					t0 &= a3
+					movi @a3, 0x43D0000000000000
+					if t0 >=u a3 then
+						goto vmf_slow
+					end
+					if_arch x86
+						movq xmm0, @a1
+						cvttsd2si @a1, xmm0
+					elseif_arch aarch64
+						fmov d0, @a1
+						fcvtzs @a1, d0
+					end
+				end
+				t0 := a2
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					if t0 <=u 6 then
+						goto vmf_slow
+					end
+					t0 := a2
+					movi @a3, 0x7FFFFFFFFFFFFFFF
+					t0 &= a3
+					movi @a3, 0x43D0000000000000
+					if t0 >=u a3 then
+						goto vmf_slow
+					end
+					if_arch x86
+						movq xmm0, @a2
+						cvttsd2si @a2, xmm0
+					elseif_arch aarch64
+						fmov d0, @a2
+						fcvtzs @a2, d0
+					end
+				end
+				a1 &= a2
+				a1:32 := a1:32
+				a1 |= t1
+				goto vmf_op12_st
 			end
 			a1 &= a2
+vmf_op12_st:
 			mem64[stk - 16] = a1
 			stk -= 8
 			a0 = mem8[ip]
@@ -1727,18 +1775,63 @@ vm_fast_run:
 					t0 = mem8[a3 + t1]
 					movi @t1, core.TAG_INT32
 					t0 |= t1
-					mem64[stk - 16] = t0
-					stk -= 8
-					a0 = mem8[ip]
-					ip += 1
-					addr.near @t0, vmf_jt
-					t1 = smem32[t0 + a0 * 4]
-					t1 += t0
-					if_arch x86
-						jmp @t1  // advise:jumptable vmf_jt
-					elseif_arch aarch64
-						br @t1  // advise:jumptable vmf_jt
+					goto vmf_op24_ta_done
+				end
+				if a3 == bbin.TA_U8C then
+					t1 += a2
+					a3 = mem64[t0 + ABD_BYTE_LEN]
+					if t1 >=u a3 then
+						goto vmf_slow
 					end
+					a3 = mem64[t0 + ABD_BYTES]
+					t0 = mem8[a3 + t1]
+					movi @t1, core.TAG_INT32
+					t0 |= t1
+					goto vmf_op24_ta_done
+				end
+				if a3 == bbin.TA_I8 then
+					t1 += a2
+					a3 = mem64[t0 + ABD_BYTE_LEN]
+					if t1 >=u a3 then
+						goto vmf_slow
+					end
+					a3 = mem64[t0 + ABD_BYTES]
+					t0 = smem8[a3 + t1]
+					t0:32 := t0:32
+					movi @t1, core.TAG_INT32
+					t0 |= t1
+					goto vmf_op24_ta_done
+				end
+				if a3 == bbin.TA_U16 then
+					a2 <<= 1
+					t1 += a2
+					a2 = t1
+					a2 += 2
+					a3 = mem64[t0 + ABD_BYTE_LEN]
+					if a2 >u a3 then
+						goto vmf_slow
+					end
+					a3 = mem64[t0 + ABD_BYTES]
+					t0 = mem16[a3 + t1]
+					movi @t1, core.TAG_INT32
+					t0 |= t1
+					goto vmf_op24_ta_done
+				end
+				if a3 == bbin.TA_I16 then
+					a2 <<= 1
+					t1 += a2
+					a2 = t1
+					a2 += 2
+					a3 = mem64[t0 + ABD_BYTE_LEN]
+					if a2 >u a3 then
+						goto vmf_slow
+					end
+					a3 = mem64[t0 + ABD_BYTES]
+					t0 = smem16[a3 + t1]
+					t0:32 := t0:32
+					movi @t1, core.TAG_INT32
+					t0 |= t1
+					goto vmf_op24_ta_done
 				end
 				if a3 == bbin.TA_I32 then
 					a2 <<= 2
@@ -1753,41 +1846,7 @@ vm_fast_run:
 					t0 = mem32[a3 + t1]
 					movi @t1, core.TAG_INT32
 					t0 |= t1
-					mem64[stk - 16] = t0
-					stk -= 8
-					a0 = mem8[ip]
-					ip += 1
-					addr.near @t0, vmf_jt
-					t1 = smem32[t0 + a0 * 4]
-					t1 += t0
-					if_arch x86
-						jmp @t1  // advise:jumptable vmf_jt
-					elseif_arch aarch64
-						br @t1  // advise:jumptable vmf_jt
-					end
-				end
-				if a3 == bbin.TA_U8C then
-					t1 += a2
-					a3 = mem64[t0 + ABD_BYTE_LEN]
-					if t1 >=u a3 then
-						goto vmf_slow
-					end
-					a3 = mem64[t0 + ABD_BYTES]
-					t0 = mem8[a3 + t1]
-					movi @t1, core.TAG_INT32
-					t0 |= t1
-					mem64[stk - 16] = t0
-					stk -= 8
-					a0 = mem8[ip]
-					ip += 1
-					addr.near @t0, vmf_jt
-					t1 = smem32[t0 + a0 * 4]
-					t1 += t0
-					if_arch x86
-						jmp @t1  // advise:jumptable vmf_jt
-					elseif_arch aarch64
-						br @t1  // advise:jumptable vmf_jt
-					end
+					goto vmf_op24_ta_done
 				end
 				if a3 == bbin.TA_U32 then
 					a2 <<= 2
@@ -1813,18 +1872,37 @@ vm_fast_run:
 							fmov @t0, d0
 						end
 					end
-					mem64[stk - 16] = t0
-					stk -= 8
-					a0 = mem8[ip]
-					ip += 1
-					addr.near @t0, vmf_jt
-					t1 = smem32[t0 + a0 * 4]
-					t1 += t0
-					if_arch x86
-						jmp @t1  // advise:jumptable vmf_jt
-					elseif_arch aarch64
-						br @t1  // advise:jumptable vmf_jt
+					goto vmf_op24_ta_done
+				end
+				if a3 == bbin.TA_F32 then
+					a2 <<= 2
+					t1 += a2
+					a2 = t1
+					a2 += 4
+					a3 = mem64[t0 + ABD_BYTE_LEN]
+					if a2 >u a3 then
+						goto vmf_slow
 					end
+					a3 = mem64[t0 + ABD_BYTES]
+					t0 = mem32[a3 + t1]
+					if_arch x86
+						movd xmm0, @t0:32
+						cvtss2sd xmm0, xmm0
+						movq @t0, xmm0
+					elseif_arch aarch64
+						fmov s0, @t0:32
+						fcvt d0, s0
+						fmov @t0, d0
+					end
+					// SECURITY INVARIANT: canonicalize any NaN to +qNaN!
+					a2 := t0
+					movi @t1, 0x7FFFFFFFFFFFFFFF
+					a2 &= t1
+					movi @t1, 0x7FF0000000000000
+					if a2 >u t1 then
+						movi @t0, core.VAL_NAN
+					end
+					goto vmf_op24_ta_done
 				end
 				if a3 == bbin.TA_F64 then
 					a2 <<= 3
@@ -1845,6 +1923,7 @@ vm_fast_run:
 					if a2 >u t1 then
 						movi @t0, core.VAL_NAN
 					end
+vmf_op24_ta_done:
 					mem64[stk - 16] = t0
 					stk -= 8
 					a0 = mem8[ip]
@@ -1969,23 +2048,50 @@ vm_fast_run:
 					end
 					a2 = mem64[t0 + ABD_BYTES]
 					mem64[a2 + t1] = a1
-					mem64[stk - 24] = a3
-					stk -= 16
-					ip += 1
-					a0 = mem8[ip]
-					ip += 1
-					addr.near @t0, vmf_jt
-					t1 = smem32[t0 + a0 * 4]
-					t1 += t0
-					if_arch x86
-						jmp @t1  // advise:jumptable vmf_jt
-					elseif_arch aarch64
-						br @t1  // advise:jumptable vmf_jt
+					goto vmf_op25_ta_done
+				end
+				if t1 == bbin.TA_F32 then
+					t1 = mem32[a1 + OBJ_ELEM_CAP]
+					a2 <<= 2
+					t1 += a2
+					a2 = t1
+					a2 += 4
+					a1 = mem64[t0 + ABD_BYTE_LEN]
+					if a2 >u a1 then
+						goto vmf_slow
 					end
+					a1 := a3
+					a1 = ~a1
+					a1 >>= 48
+					if a1 >u 6 then
+						if_arch x86
+							movq xmm0, @a3
+							cvtsd2ss xmm0, xmm0
+							movd @a1:32, xmm0
+						elseif_arch aarch64
+							fmov d0, @a3
+							fcvt s0, d0
+							fmov @a1:32, s0
+						end
+					elseif a1 == 5 then
+						if_arch x86
+							cvtsi2sd xmm0, @a3:32
+							cvtsd2ss xmm0, xmm0
+							movd @a1:32, xmm0
+						elseif_arch aarch64
+							scvtf d0, @a3:32
+							fcvt s0, d0
+							fmov @a1:32, s0
+						end
+					else
+						goto vmf_slow
+					end
+					a2 = mem64[t0 + ABD_BYTES]
+					mem32[a2 + t1] = a1
+					goto vmf_op25_ta_done
 				end
 				a1 = mem32[a1 + OBJ_ELEM_CAP]
-				// Remaining fast TA writes (TA_U8, TA_I32, TA_U32) require TAG_INT32 val
-				if t1 == bbin.TA_U8 then
+				if t1 == bbin.TA_U8C then
 					a1 += a2
 					a2 = mem64[t0 + ABD_BYTE_LEN]
 					if a1 >=u a2 then
@@ -1994,55 +2100,120 @@ vm_fast_run:
 					a2 := a3
 					a2 = ~a2
 					a2 >>= 48
-					if a2 ~= 5 then
+					if a2 == 5 then
+						t1 = sext32(a3)
+						if t1 <s 0 then
+							t1 = 0
+						elseif t1 >s 255 then
+							t1 = 255
+						end
+					elseif a2 >u 6 then
+						movi @a2, 0x406FE00000000000
+						if_arch x86
+							movq xmm0, @a3
+							xorpd xmm1, xmm1
+							ucomisd xmm0, xmm1
+							jbe vmf_op25_u8c_z
+							movq xmm1, @a2
+							ucomisd xmm0, xmm1
+							jae vmf_op25_u8c_255
+							cvtsd2si @t1:32, xmm0
+							jmp vmf_op25_u8c_st
+vmf_op25_u8c_z:
+							xor @t1:32, @t1:32
+							jmp vmf_op25_u8c_st
+vmf_op25_u8c_255:
+							mov @t1:32, 255
+vmf_op25_u8c_st:
+						elseif_arch aarch64
+							fmov d0, @a3
+							fcvtnu @t1:32, d0
+							cmp @t1:32, 255
+							b.ls vmf_op25_u8c_st
+							mov @t1:32, 255
+vmf_op25_u8c_st:
+						end
+					else
 						goto vmf_slow
 					end
 					a2 = mem64[t0 + ABD_BYTES]
-					mem8[a2 + a1] = a3
-					mem64[stk - 24] = a3
-					stk -= 16
-					ip += 1
-					a0 = mem8[ip]
-					ip += 1
-					addr.near @t0, vmf_jt
-					t1 = smem32[t0 + a0 * 4]
-					t1 += t0
-					if_arch x86
-						jmp @t1  // advise:jumptable vmf_jt
-					elseif_arch aarch64
-						br @t1  // advise:jumptable vmf_jt
-					end
+					mem8[a2 + a1] = t1
+					goto vmf_op25_ta_done
 				end
-				if t1 == bbin.TA_I32 then
+				// Integer TA writes (TA_I8/TA_U8/TA_I16/TA_U16/TA_I32/TA_U32): accept TAG_INT32 or finite f64 (|v| < 2^62)
+				if t1 >u bbin.TA_U32 then
+					goto vmf_slow
+				end
+				// Compute byte offset & bounds check before value conversion (MUST NOT clobber a0 before vmf_slow!)
+				if t1 <=u bbin.TA_U8 then
+					a1 += a2
+					a2 = mem64[t0 + ABD_BYTE_LEN]
+					if a1 >=u a2 then
+						goto vmf_slow
+					end
+				elseif t1 <=u bbin.TA_U16 then
+					a2 <<= 1
+					a1 += a2
+					a1 += 2
+					a2 = mem64[t0 + ABD_BYTE_LEN]
+					if a1 >u a2 then
+						goto vmf_slow
+					end
+					a1 -= 2
+				else
 					a2 <<= 2
 					a1 += a2
-					a2 = a1
-					a2 += 4
-					t1 = mem64[t0 + ABD_BYTE_LEN]
-					if a2 >u t1 then
+					a1 += 4
+					a2 = mem64[t0 + ABD_BYTE_LEN]
+					if a1 >u a2 then
 						goto vmf_slow
 					end
+					a1 -= 4
+				end
+				// Convert a3 -> i32 in a0 (preserve a3 for stk[-24] and preserve a0 on all vmf_slow paths!)
+				a2 := a3
+				a2 = ~a2
+				a2 >>= 48
+				if a2 == 5 then
+					a0 := a3
+				elseif a2 >u 6 then
 					a2 := a3
-					a2 = ~a2
-					a2 >>= 48
-					if a2 ~= 5 then
+					a2 <<= 1
+					a2 >>= 53
+					if a2 >=u 1085 then
 						goto vmf_slow
 					end
-					a2 = mem64[t0 + ABD_BYTES]
-					mem32[a2 + a1] = a3
-					mem64[stk - 24] = a3
-					stk -= 16
-					ip += 1
-					a0 = mem8[ip]
-					ip += 1
-					addr.near @t0, vmf_jt
-					t1 = smem32[t0 + a0 * 4]
-					t1 += t0
 					if_arch x86
-						jmp @t1  // advise:jumptable vmf_jt
+						movq xmm0, @a3
+						cvttsd2si @a0, xmm0
 					elseif_arch aarch64
-						br @t1  // advise:jumptable vmf_jt
+						fmov d0, @a3
+						fcvtzs @a0, d0
 					end
+				else
+					goto vmf_slow
+				end
+				a2 = mem64[t0 + ABD_BYTES]
+				if t1 <=u bbin.TA_U8 then
+					mem8[a2 + a1] = a0
+				elseif t1 <=u bbin.TA_U16 then
+					mem16[a2 + a1] = a0
+				else
+					mem32[a2 + a1] = a0
+				end
+vmf_op25_ta_done:
+				mem64[stk - 24] = a3
+				stk -= 16
+				ip += 1
+				a0 = mem8[ip]
+				ip += 1
+				addr.near @t0, vmf_jt
+				t1 = smem32[t0 + a0 * 4]
+				t1 += t0
+				if_arch x86
+					jmp @t1  // advise:jumptable vmf_jt
+				elseif_arch aarch64
+					br @t1  // advise:jumptable vmf_jt
 				end
 			end
 			goto vmf_slow
@@ -2943,9 +3114,57 @@ vm_fast_run:
 			t0 |= a3
 			t0 >>= 32
 			if t0 ~= 0 then
-				goto vmf_slow
+				t0 := a1
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					if t0 <=u 6 then
+						goto vmf_slow
+					end
+					t0 := a1
+					movi @a3, 0x7FFFFFFFFFFFFFFF
+					t0 &= a3
+					movi @a3, 0x43D0000000000000
+					if t0 >=u a3 then
+						goto vmf_slow
+					end
+					if_arch x86
+						movq xmm0, @a1
+						cvttsd2si @a1, xmm0
+					elseif_arch aarch64
+						fmov d0, @a1
+						fcvtzs @a1, d0
+					end
+				end
+				t0 := a2
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					if t0 <=u 6 then
+						goto vmf_slow
+					end
+					t0 := a2
+					movi @a3, 0x7FFFFFFFFFFFFFFF
+					t0 &= a3
+					movi @a3, 0x43D0000000000000
+					if t0 >=u a3 then
+						goto vmf_slow
+					end
+					if_arch x86
+						movq xmm0, @a2
+						cvttsd2si @a2, xmm0
+					elseif_arch aarch64
+						fmov d0, @a2
+						fcvtzs @a2, d0
+					end
+				end
+				a1 |= a2
+				a1:32 := a1:32
+				a1 |= t1
+				goto vmf_op85_st
 			end
 			a1 |= a2
+vmf_op85_st:
 			mem64[stk - 16] = a1
 			stk -= 8
 			a0 = mem8[ip]
@@ -2971,10 +3190,58 @@ vm_fast_run:
 			t0 |= a3
 			t0 >>= 32
 			if t0 ~= 0 then
-				goto vmf_slow
+				t0 := a1
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					if t0 <=u 6 then
+						goto vmf_slow
+					end
+					t0 := a1
+					movi @a3, 0x7FFFFFFFFFFFFFFF
+					t0 &= a3
+					movi @a3, 0x43D0000000000000
+					if t0 >=u a3 then
+						goto vmf_slow
+					end
+					if_arch x86
+						movq xmm0, @a1
+						cvttsd2si @a1, xmm0
+					elseif_arch aarch64
+						fmov d0, @a1
+						fcvtzs @a1, d0
+					end
+				end
+				t0 := a2
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					if t0 <=u 6 then
+						goto vmf_slow
+					end
+					t0 := a2
+					movi @a3, 0x7FFFFFFFFFFFFFFF
+					t0 &= a3
+					movi @a3, 0x43D0000000000000
+					if t0 >=u a3 then
+						goto vmf_slow
+					end
+					if_arch x86
+						movq xmm0, @a2
+						cvttsd2si @a2, xmm0
+					elseif_arch aarch64
+						fmov d0, @a2
+						fcvtzs @a2, d0
+					end
+				end
+				a1 ^= a2
+				a1:32 := a1:32
+				a1 |= t1
+				goto vmf_op86_st
 			end
 			a1 ^= a2
 			a1 |= t1
+vmf_op86_st:
 			mem64[stk - 16] = a1
 			stk -= 8
 			a0 = mem8[ip]
@@ -3000,7 +3267,50 @@ vm_fast_run:
 			t0 |= a3
 			t0 >>= 32
 			if t0 ~= 0 then
-				goto vmf_slow
+				t0 := a1
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					if t0 <=u 6 then
+						goto vmf_slow
+					end
+					t0 := a1
+					movi @a3, 0x7FFFFFFFFFFFFFFF
+					t0 &= a3
+					movi @a3, 0x43D0000000000000
+					if t0 >=u a3 then
+						goto vmf_slow
+					end
+					if_arch x86
+						movq xmm0, @a1
+						cvttsd2si @a1, xmm0
+					elseif_arch aarch64
+						fmov d0, @a1
+						fcvtzs @a1, d0
+					end
+				end
+				t0 := a2
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					if t0 <=u 6 then
+						goto vmf_slow
+					end
+					t0 := a2
+					movi @a3, 0x7FFFFFFFFFFFFFFF
+					t0 &= a3
+					movi @a3, 0x43D0000000000000
+					if t0 >=u a3 then
+						goto vmf_slow
+					end
+					if_arch x86
+						movq xmm0, @a2
+						cvttsd2si @a2, xmm0
+					elseif_arch aarch64
+						fmov d0, @a2
+						fcvtzs @a2, d0
+					end
+				end
 			end
 			if_arch x86
 				mov ecx, @a2:32
@@ -3034,7 +3344,50 @@ vm_fast_run:
 			t0 |= a3
 			t0 >>= 32
 			if t0 ~= 0 then
-				goto vmf_slow
+				t0 := a1
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					if t0 <=u 6 then
+						goto vmf_slow
+					end
+					t0 := a1
+					movi @a3, 0x7FFFFFFFFFFFFFFF
+					t0 &= a3
+					movi @a3, 0x43D0000000000000
+					if t0 >=u a3 then
+						goto vmf_slow
+					end
+					if_arch x86
+						movq xmm0, @a1
+						cvttsd2si @a1, xmm0
+					elseif_arch aarch64
+						fmov d0, @a1
+						fcvtzs @a1, d0
+					end
+				end
+				t0 := a2
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					if t0 <=u 6 then
+						goto vmf_slow
+					end
+					t0 := a2
+					movi @a3, 0x7FFFFFFFFFFFFFFF
+					t0 &= a3
+					movi @a3, 0x43D0000000000000
+					if t0 >=u a3 then
+						goto vmf_slow
+					end
+					if_arch x86
+						movq xmm0, @a2
+						cvttsd2si @a2, xmm0
+					elseif_arch aarch64
+						fmov d0, @a2
+						fcvtzs @a2, d0
+					end
+				end
 			end
 			if_arch x86
 				mov ecx, @a2:32
@@ -3068,7 +3421,50 @@ vm_fast_run:
 			t0 |= a3
 			t0 >>= 32
 			if t0 ~= 0 then
-				goto vmf_slow
+				t0 := a1
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					if t0 <=u 6 then
+						goto vmf_slow
+					end
+					t0 := a1
+					movi @a3, 0x7FFFFFFFFFFFFFFF
+					t0 &= a3
+					movi @a3, 0x43D0000000000000
+					if t0 >=u a3 then
+						goto vmf_slow
+					end
+					if_arch x86
+						movq xmm0, @a1
+						cvttsd2si @a1, xmm0
+					elseif_arch aarch64
+						fmov d0, @a1
+						fcvtzs @a1, d0
+					end
+				end
+				t0 := a2
+				t0 = ~t0
+				t0 >>= 48
+				if t0 ~= 5 then
+					if t0 <=u 6 then
+						goto vmf_slow
+					end
+					t0 := a2
+					movi @a3, 0x7FFFFFFFFFFFFFFF
+					t0 &= a3
+					movi @a3, 0x43D0000000000000
+					if t0 >=u a3 then
+						goto vmf_slow
+					end
+					if_arch x86
+						movq xmm0, @a2
+						cvttsd2si @a2, xmm0
+					elseif_arch aarch64
+						fmov d0, @a2
+						fcvtzs @a2, d0
+					end
+				end
 			end
 			if_arch x86
 				mov ecx, @a2:32

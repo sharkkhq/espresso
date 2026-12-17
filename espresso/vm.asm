@@ -64689,7 +64689,7 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
 // @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=ec4d4b6348a1e7df69429907580f93562f34f5a19f2bfa29bf98afb825f2cf34
-// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=2fe08f5fa2973e4eb63fc17c05bebeda4f9d5303c664ed7821a8d83834c8e520
+// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=733b6fb76919f687c6a3a830340e08fe39ae3a99db8f9dd5f8076e546338c390
 // @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=03634f3cc323c6be02e89f101ed5a4e678397f368ee473cb2815b958a2332a0a
 // @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=b7592a350b501c8dc1383e4ab0024c20ec47863848651b54bc764c5467c9e285
 // @hydro-input kind=asm path=espresso/builtin_core.asm ver=1.0.0 blake3=c5823e7ff011c5ac9d3cb264ff5ac16bb9348d8a584ca279bda2bc19fd5b0da5
@@ -64705,7 +64705,7 @@ end
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=1af38483777e180143a50ec162fa8f4ed359bd5425bec452f7c1b4ec5dad2db5
 // @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=48a84b91fabcf95b7c1f3c3cd6af533ffa55ead80d40ab420653219ec45de7d4
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=f4a8de4011ac41584550b0132c1ac12317e390ea04293cc3142efede4323a744
+// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=e41177c17a1286e5ccacab8296e59116ece62113d8570f6cf13752cfd5b0700e
 // @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=6bf6f20bd416c521e9972b9fe25a23adf1f977685631912c74375d76ea9bb815
 // @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=b583b841a0d479300bcbb974bf76502fb6ccba9f74f77562b6e6dc4ef01596bd
 // @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=25ed87b95a67ef149ae8ec23900142379e29c15aacbb14783ca9e79b014111f9
