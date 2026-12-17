@@ -4177,7 +4177,7 @@ _hex_lower:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
-        frame save abi.s0, locals(e0: u64), align 16
+        frame save abi.s0, align 16
             r_s0 := a0
             r_s0:32 := r_s0:32
         // @loc builtin_str.hydro:871
@@ -4191,13 +4191,10 @@ _hex_lower:
             goto .ret
             end
         // @loc builtin_str.hydro:874
-            t0 = 97
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 -= 10
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 97
             t0 += t1
             t0:32 := t0:32
             t0 = zext16(t0)
@@ -4679,13 +4676,10 @@ _re_new_obj:
             .L78:
         // @loc builtin_str.hydro:960
             a0 := r_s0
-            movi @t0, 18446462598732840960
-            mem64[stack + frame.e0] = t0
             t0 := r_s3
             movi @t1, 281474976710655
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            movi @t1, 18446462598732840960
             t0 |= t1
             a1 := t0
             invoke core.gc_root_push
@@ -8177,11 +8171,8 @@ _call_replacer_fn:
             .L179:
             mem64[stack + frame.l4] = t0
         // @loc builtin_str.hydro:1488
-            t0 = 1
-            mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 44]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 1
             t0 += t1
             t0:32 := t0:32
             t0 += 2
@@ -8312,11 +8303,8 @@ _call_replacer_fn:
             goto .L180
             .L182:
         // @loc builtin_str.hydro:1511
-            t0 = 1
-            mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 44]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 1
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l12] = t0
@@ -34150,12 +34138,9 @@ dispatch_builtin_str:
         // @loc builtin_str.hydro:6118
             addr_stack @t0, frame.l18
             mem64[stack + frame.e1] = t0
-            t0 = 55296
-            mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l23]
             t0 >>= 10
-            t1 := t0
-            t0 = mem64[stack + frame.e2]
+            t1 = 55296
             t0 |= t1
             t0 = zext16(t0)
             a1 := t0
@@ -34164,13 +34149,10 @@ dispatch_builtin_str:
         // @loc builtin_str.hydro:6119
             addr_stack @t0, frame.l18
             a0 := t0
-            t0 = 56320
-            mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l23]
             t1 = 1023
             t0 &= t1
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 56320
             t0 |= t1
             t0 = zext16(t0)
             a1 := t0
@@ -34893,24 +34875,21 @@ dispatch_builtin_str:
                 goto .L746
             end
         // @loc builtin_str.hydro:6251
-            movi @t0, 65536
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l55]
             t1 = 55296
             t0 -= t1
             t0:32 := t0:32
             t0 <<= 10
             t0:32 := t0:32
-            mem64[stack + frame.e1] = t0
+            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l56]
             t1 = 56320
             t0 -= t1
             t0:32 := t0:32
             t1 := t0
-            t0 = mem64[stack + frame.e1]
-            t0 |= t1
-            t1 := t0
             t0 = mem64[stack + frame.e0]
+            t0 |= t1
+            movi @t1, 65536
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l57] = t0
@@ -42946,12 +42925,12 @@ _hstr_36872:
     byte "RegExp.prototype flag getter called on incompatible receiver", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
 // @hydro-input kind=hydro path=builtin_str.hydro ver=1.0.0 blake3=cc517a458feb73a6ad845b41f3a5f8c9304fb6ec7fcc59e6f31de5cd62ba1cc7
 // @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=f291f000017acf6b32e6ddc4ad3d0de21d511a5f48634d5951587fc60181e6bb
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ec3585fe643b13c7ff624354b485c6caa04b12745bd77ab087f6f4e3edaa6cf
 // @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=1a9b28895f0f7875b4f2b8bc83dfdb26cb61013275d52c7bf663dfcd4de572d3
-// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=07d7da99b3f493a9776a13de48a5b10f3cfb3d60b08c74a304379f506a8b95b2
+// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=c5143244280554ad3a6d3a8d34fb7c4a52681068edfcc6f24e64cd780b676967
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
 // @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=b6160a0c8a5443cc348cabdc3b8e65ec7a5e672a8fd3b37e88251915713ae820
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec

@@ -67,6 +67,9 @@ const ROP_WORD_BOUND_UCI: u8 = 40  // \b with /u and local /i flag
 const ROP_NWORD_BOUND_UCI: u8 = 41 // \B with /u and local /i flag
 const ROP_VCLASS:      u8 = 42  // u32 cclass_idx (/v class with strings or empty)
 const ROP_EOL_Z:       u8 = 43  // '\Z' (end of input or before single trailing LineTerminator / CRLF)
+const ROP_REP_INIT:    u8 = 44  // u32 loop_id (resets loop_counts[loop_id]=0, loop_starts[loop_id]=-1)
+const ROP_REP_STEP:    u8 = 45  // u32 loop_id, u32 qmin, u32 qmax, u8 flags (bit0=lazy, bit1=unbounded), i32 exit_rel
+const ROP_REP_END:     u8 = 46  // u32 loop_id, u32 qmin, i32 step_rel
 
 export struct CharRange
 	lo: u32
@@ -2829,69 +2832,43 @@ function _compile_alt(rc: *ReCompiler)
 					if atom_len > 0 then
 						_emit_u8(rc, ROP_FAIL)
 					end
-					continue
-				end
-				local qmin32 = qmin as u32
-				local unbounded = (qmax == 0xFFFFFFFFFFFFFFFF)
-				local opt_n64: u64 = 0
-				if not unbounded and qmax > qmin then
-					opt_n64 = qmax - qmin
-				end
-				local copies: u64 = (qmin32 as u64) + opt_n64
-				if copies > 100000 then
-					if qmin32 > 100000 then
-						rc.re.code_len = atom_start
-						if atom_len > 0 then
-							_emit_u8(rc, ROP_FAIL)
-						end
-						continue
+				elseif qmin == 0 and qmax == 0 then
+					// {0,0}: matches empty string, emit nothing
+					rc.re.code_len = atom_start
+				elseif (qmin == 1 and qmax == 1) or atom_len == 0 then
+					// {1,1} or 0-byte empty atom: already emitted, zero loop overhead
+				else
+					local qmin32 = qmin as u32
+					local unbounded = (qmax == 0xFFFFFFFFFFFFFFFF) or (qmax > 0x7FFFFFFE)
+					local qmax32: u32 = 0
+					if not unbounded then
+						qmax32 = qmax as u32
 					end
-					// Huge finite upper bound: treat tail as unbounded
-					unbounded = true
-					opt_n64 = 0
-					copies = qmin32 as u64
-				end
-				local add_bytes = copies * ((atom_len as u64) + 24)
-				if add_bytes > 1048576 or (rc.re.code_len as u64) + add_bytes > 4194304 then
-					rc.err = 1
-					return
-				end
-				local atom_copy = core.raw_alloc(rc.vm, atom_len as u64)
-				if (atom_copy as u64) == 0 then
-					rc.err = 1
-					return
-				end
-				mem.copy(atom_copy, ((rc.re.code as u64) + (atom_start as u64)) as *const u8, atom_len as usize)
-				// Rewind code_len to atom_start and emit exact quantified structure
-				rc.re.code_len = atom_start
-
-				// 1. Emit `qmin32` mandatory copies (clear inner captures before copies 2..qmin32)
-				local r: u32 = 0
-				while r < qmin32 do
-					if r > 0 and grp_end_idx > grp_start_idx then
-						_emit_u8(rc, ROP_CLEAR_CAPS)
-						_emit_u32(rc, grp_start_idx)
-						_emit_u32(rc, grp_end_idx)
+					local atom_copy = core.raw_alloc(rc.vm, atom_len as u64)
+					if (atom_copy as u64) == 0 then
+						rc.err = 1
+						core.raw_free(rc.vm, atom_spans as *u8)
+						return
 					end
-					for bi in 0 ..< (atom_len as u64) do
-						_emit_u8(rc, atom_copy[bi])
-					end
-					r += 1
-				end
-
-				if unbounded then
-					// Unbounded tail: 0 or more repetitions with empty-match loop guard
+					mem.copy(atom_copy, ((rc.re.code as u64) + (atom_start as u64)) as *const u8, atom_len as usize)
+					// Rewind code_len to atom_start and emit O(1)-size counted-repeat bytecode
+					rc.re.code_len = atom_start
 					local loop_id = rc.re.num_loops
 					rc.re.num_loops += 1
-					local split_pos = rc.re.code_len
-					if qlazy then
-						_emit_u8(rc, ROP_SPLIT_ALT)
-					else
-						_emit_u8(rc, ROP_SPLIT_FIRST)
-					end
-					_emit_u32(rc, 0)
-					_emit_u8(rc, ROP_BEGIN_LOOP)
+					_emit_u8(rc, ROP_REP_INIT)
 					_emit_u32(rc, loop_id)
+					local step_pos = rc.re.code_len
+					_emit_u8(rc, ROP_REP_STEP)
+					_emit_u32(rc, loop_id)
+					_emit_u32(rc, qmin32)
+					_emit_u32(rc, qmax32)
+					local rflags: u8 = 0
+					if qlazy then rflags |= 1 end
+					if unbounded then rflags |= 2 end
+					_emit_u8(rc, rflags)
+					local exit_rel_pos = rc.re.code_len
+					_emit_u32(rc, 0)
+					local body_pos = rc.re.code_len
 					if grp_end_idx > grp_start_idx then
 						_emit_u8(rc, ROP_CLEAR_CAPS)
 						_emit_u32(rc, grp_start_idx)
@@ -2900,48 +2877,17 @@ function _compile_alt(rc: *ReCompiler)
 					for bi in 0 ..< (atom_len as u64) do
 						_emit_u8(rc, atom_copy[bi])
 					end
-					_emit_u8(rc, ROP_CHECK_EMPTY)
+					core.raw_free(rc.vm, atom_copy)
+					_emit_u8(rc, ROP_REP_END)
 					_emit_u32(rc, loop_id)
-					local jmp_pos = rc.re.code_len
-					_emit_u8(rc, ROP_JMP)
+					_emit_u32(rc, qmin32)
+					local step_rel_pos = rc.re.code_len
 					_emit_u32(rc, 0)
-					local after_pos = rc.re.code_len
-					// Patch split to after_pos, jmp back to split_pos
-					_patch_u32(rc.re, split_pos + 1, after_pos - (split_pos + 5))
-					local back_rel: i32 = (split_pos as i32) - ((jmp_pos + 5) as i32)
-					_patch_u32(rc.re, jmp_pos + 1, back_rel as u32)
-				elseif opt_n64 > 0 then
-					// Bounded optional copies: (qmax - qmin) times with ECMA-262 empty-match rejection
-					local loop_id = rc.re.num_loops
-					rc.re.num_loops += 1
-					local opt_n = opt_n64 as u32
-					local k: u32 = 0
-					while k < opt_n do
-						local split_pos = rc.re.code_len
-						if qlazy then
-							_emit_u8(rc, ROP_SPLIT_ALT)
-						else
-							_emit_u8(rc, ROP_SPLIT_FIRST)
-						end
-						_emit_u32(rc, 0)
-						_emit_u8(rc, ROP_BEGIN_LOOP)
-						_emit_u32(rc, loop_id)
-						if grp_end_idx > grp_start_idx then
-							_emit_u8(rc, ROP_CLEAR_CAPS)
-							_emit_u32(rc, grp_start_idx)
-							_emit_u32(rc, grp_end_idx)
-						end
-						for bi in 0 ..< (atom_len as u64) do
-							_emit_u8(rc, atom_copy[bi])
-						end
-						_emit_u8(rc, ROP_CHECK_EMPTY)
-						_emit_u32(rc, loop_id)
-						local after_pos = rc.re.code_len
-						_patch_u32(rc.re, split_pos + 1, after_pos - (split_pos + 5))
-						k += 1
-					end
+					local exit_pos = rc.re.code_len
+					_patch_u32(rc.re, exit_rel_pos, exit_pos - body_pos)
+					local back_rel: i32 = (step_pos as i32) - (exit_pos as i32)
+					_patch_u32(rc.re, step_rel_pos, back_rel as u32)
 				end
-				core.raw_free(rc.vm, atom_copy)
 			else
 				if rc.err ~= 0 then
 					core.raw_free(rc.vm, atom_spans as *u8)
@@ -3338,8 +3284,8 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 	local is_rev = (pos_pack >> 63) ~= 0
 	local ncaps = (re.num_groups + 1) * 2
 	local nloops = re.num_loops
-	local frame_words = ncaps + nloops
-	local stack_loops: [16]i32
+	local frame_words = ncaps + nloops * 2
+	local stack_loops: [32]i32
 	local stack_bt: [32]BtFrame
 	local stack_snap: [256]i32
 	local snap: *i32 = &stack_snap[0]
@@ -3352,14 +3298,15 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 		if nloops <= 16 then
 			loop_arr = &stack_loops[0]
 		else
-			loop_arr = core.raw_alloc(vm, (nloops as u64) * 4) as *i32
+			loop_arr = core.raw_alloc(vm, (nloops as u64) * 8) as *i32
 			if (loop_arr as u64) == 0 then
 				return RE_ABORT
 			end
 			loops_heap = true
 		end
 		for i in 0 ..< (nloops as u64) do
-			loop_arr[i] = -1
+			loop_arr[i * 2] = -1
+			loop_arr[i * 2 + 1] = 0
 		end
 	end
 
@@ -3387,6 +3334,13 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 		end
 		local op = code[pc as u64]
 		local fail = false
+		local do_push = false
+		local push_pc: u32 = 0
+		local go_pc: u32 = 0
+		local post_set_loop = false
+		local post_lid: u32 = 0
+		local post_lstart: i32 = 0
+		local post_lcnt: i32 = 0
 
 		if op == ROP_MATCH then
 			matched = true
@@ -3885,71 +3839,75 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			local rel = _read_u32(code, pc + 1) as i32
 			local next_pc = pc + 5
 			local alt_pc = ((next_pc as i32) + rel) as u32
-			local push_pc = alt_pc
-			local go_pc = next_pc
+			push_pc = alt_pc
+			go_pc = next_pc
 			if op == ROP_SPLIT_ALT then
 				push_pc = next_pc
 				go_pc = alt_pc
 			end
-			// Push backtrack frame with snapshot of captures & loop positions
-			if bt_len >= bt_cap then
-				local ncap = bt_cap * 2
-				local np = 0 as *u8
-				if bt_heap then
-					np = core.raw_realloc(vm, bt as *u8, (bt_cap as u64) * (sizeof(BtFrame) as u64), (ncap as u64) * (sizeof(BtFrame) as u64))
-				else
-					np = core.raw_alloc(vm, (ncap as u64) * (sizeof(BtFrame) as u64))
-					if (np as u64) ~= 0 then
-						mem.copy(np, bt as *const u8, ((bt_cap as u64) * (sizeof(BtFrame) as u64)) as usize)
-						bt_heap = true
-					end
-				end
-				if (np as u64) == 0 then
-					aborted = true
-					break
-				end
-				bt = np as *BtFrame
-				bt_cap = ncap
+			do_push = true
+		elseif op == ROP_REP_INIT then
+			local lid = _read_u32(code, pc + 1)
+			pc += 5
+			loop_arr[(lid * 2) as u64] = -1
+			loop_arr[(lid * 2 + 1) as u64] = 0
+		elseif op == ROP_REP_STEP then
+			local lid = _read_u32(code, pc + 1)
+			local qmin = _read_u32(code, pc + 5)
+			local qmax = _read_u32(code, pc + 9)
+			local rflags = code[(pc + 13) as u64]
+			local exit_rel = _read_u32(code, pc + 14) as i32
+			local body_pc = pc + 18
+			local exit_pc = ((body_pc as i32) + exit_rel) as u32
+			local cnt = loop_arr[(lid * 2 + 1) as u64] as u32
+			if cnt < qmin then
+				loop_arr[(lid * 2) as u64] = spos as i32
+				loop_arr[(lid * 2 + 1) as u64] = (cnt + 1) as i32
+				pc = body_pc
+			elseif (rflags & 2) == 0 and cnt >= qmax then
+				pc = exit_pc
+			elseif (rflags & 1) ~= 0 then
+				// Lazy optional iteration: snapshot body entry state (cnt+1, spos), try exit_pc first
+				local old_s = loop_arr[(lid * 2) as u64]
+				local old_c = loop_arr[(lid * 2 + 1) as u64]
+				loop_arr[(lid * 2) as u64] = spos as i32
+				loop_arr[(lid * 2 + 1) as u64] = (cnt + 1) as i32
+				do_push = true
+				push_pc = body_pc
+				go_pc = exit_pc
+				post_set_loop = true
+				post_lid = lid
+				post_lstart = old_s
+				post_lcnt = old_c
+			else
+				// Greedy optional iteration: snapshot exit_pc state (old_s, cnt), then enter body_pc with (spos, cnt+1)
+				do_push = true
+				push_pc = exit_pc
+				go_pc = body_pc
+				post_set_loop = true
+				post_lid = lid
+				post_lstart = spos as i32
+				post_lcnt = (cnt + 1) as i32
 			end
-			if snap_top + frame_words > snap_cap then
-				local nscap = snap_cap * 2
-				while nscap < snap_top + frame_words do nscap = nscap * 2 end
-				local nsp = 0 as *u8
-				if snap_heap then
-					nsp = core.raw_realloc(vm, snap as *u8, (snap_cap as u64) * 4, (nscap as u64) * 4)
-				else
-					nsp = core.raw_alloc(vm, (nscap as u64) * 4)
-					if (nsp as u64) ~= 0 then
-						mem.copy(nsp, snap as *const u8, ((snap_top as u64) * 4) as usize)
-						snap_heap = true
-					end
-				end
-				if (nsp as u64) == 0 then
-					aborted = true
-					break
-				end
-				snap = nsp as *i32
-				snap_cap = nscap
+		elseif op == ROP_REP_END then
+			local lid = _read_u32(code, pc + 1)
+			local qmin = _read_u32(code, pc + 5)
+			local step_rel = _read_u32(code, pc + 9) as i32
+			local next_pc = pc + 13
+			local cnt = loop_arr[(lid * 2 + 1) as u64] as u32
+			if cnt > qmin and loop_arr[(lid * 2) as u64] == (spos as i32) then
+				fail = true
+			else
+				pc = ((next_pc as i32) + step_rel) as u32
 			end
-			local off = snap_top
-			mem.copy((&snap[off as u64]) as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
-			if nloops > 0 then
-				mem.copy((&snap[(off + ncaps) as u64]) as *u8, loop_arr as *const u8, ((nloops as u64) * 4) as usize)
-			end
-			snap_top += frame_words
-			bt[bt_len as u64].pc = push_pc
-			bt[bt_len as u64].str_pos = spos
-			bt[bt_len as u64].snap_off = off
-			bt_len += 1
-			pc = go_pc
 		elseif op == ROP_BEGIN_LOOP then
 			local lid = _read_u32(code, pc + 1)
 			pc += 5
-			loop_arr[lid as u64] = spos as i32
+			loop_arr[(lid * 2) as u64] = spos as i32
 		elseif op == ROP_CHECK_EMPTY then
 			local lid = _read_u32(code, pc + 1)
 			pc += 5
-			if loop_arr[lid as u64] == (spos as i32) then
+			if loop_arr[(lid * 2) as u64] == (spos as i32) then
 				fail = true
 			end
 		elseif op == ROP_BACKREF or op == ROP_NAMED_BACKREF or op == ROP_BACKREF_CI or op == ROP_NAMED_BACKREF_CI then
@@ -4118,6 +4076,64 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			fail = true
 		end
 
+		if do_push then
+			// Push backtrack frame with snapshot of captures & loop state (starts + counts)
+			if bt_len >= bt_cap then
+				local ncap = bt_cap * 2
+				local np = 0 as *u8
+				if bt_heap then
+					np = core.raw_realloc(vm, bt as *u8, (bt_cap as u64) * (sizeof(BtFrame) as u64), (ncap as u64) * (sizeof(BtFrame) as u64))
+				else
+					np = core.raw_alloc(vm, (ncap as u64) * (sizeof(BtFrame) as u64))
+					if (np as u64) ~= 0 then
+						mem.copy(np, bt as *const u8, ((bt_cap as u64) * (sizeof(BtFrame) as u64)) as usize)
+						bt_heap = true
+					end
+				end
+				if (np as u64) == 0 then
+					aborted = true
+					break
+				end
+				bt = np as *BtFrame
+				bt_cap = ncap
+			end
+			if snap_top + frame_words > snap_cap then
+				local nscap = snap_cap * 2
+				while nscap < snap_top + frame_words do nscap = nscap * 2 end
+				local nsp = 0 as *u8
+				if snap_heap then
+					nsp = core.raw_realloc(vm, snap as *u8, (snap_cap as u64) * 4, (nscap as u64) * 4)
+				else
+					nsp = core.raw_alloc(vm, (nscap as u64) * 4)
+					if (nsp as u64) ~= 0 then
+						mem.copy(nsp, snap as *const u8, ((snap_top as u64) * 4) as usize)
+						snap_heap = true
+					end
+				end
+				if (nsp as u64) == 0 then
+					aborted = true
+					break
+				end
+				snap = nsp as *i32
+				snap_cap = nscap
+			end
+			local off = snap_top
+			mem.copy((&snap[off as u64]) as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
+			if nloops > 0 then
+				mem.copy((&snap[(off + ncaps) as u64]) as *u8, loop_arr as *const u8, ((nloops as u64) * 8) as usize)
+			end
+			snap_top += frame_words
+			bt[bt_len as u64].pc = push_pc
+			bt[bt_len as u64].str_pos = spos
+			bt[bt_len as u64].snap_off = off
+			bt_len += 1
+			if post_set_loop then
+				loop_arr[(post_lid * 2) as u64] = post_lstart
+				loop_arr[(post_lid * 2 + 1) as u64] = post_lcnt
+			end
+			pc = go_pc
+		end
+
 		if fail then
 			if bt_len == 0 then
 				break
@@ -4129,7 +4145,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			local off = fr.snap_off
 			mem.copy(caps as *u8, (&snap[off as u64]) as *const u8, ((ncaps as u64) * 4) as usize)
 			if nloops > 0 then
-				mem.copy(loop_arr as *u8, (&snap[(off + ncaps) as u64]) as *const u8, ((nloops as u64) * 4) as usize)
+				mem.copy(loop_arr as *u8, (&snap[(off + ncaps) as u64]) as *const u8, ((nloops as u64) * 8) as usize)
 			end
 			snap_top = off
 		end
@@ -4162,57 +4178,38 @@ end
 // (with RE_FLAG_M == 0 and no capture groups). Eliminates O(N) backtrack stack &
 // snapshot allocations on 1M+ code point strings (property escapes, \D/\W/\S, etc.).
 function _try_fast_anchored_repeat(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_caps: *i32): i32
-	if re.num_groups ~= 0 or (re.flags & RE_FLAG_M) ~= 0 or re.code_len < 34 then
+	if re.num_groups ~= 0 or (re.flags & RE_FLAG_M) ~= 0 or re.code_len < 50 then
 		return 2
 	end
 	local code = re.code
 	if code[0] ~= ROP_SAVE_START or _read_u32(code, 1) ~= 0 or code[5] ~= ROP_BOL then
 		return 2
 	end
-	local is_plus = false
-	local atom_len: u32 = 0
-	local split_pc: u32 = 6
-	if code[6] ~= ROP_SPLIT_FIRST then
-		is_plus = true
-		atom_len = _fast_atom_len(code[6])
-		if atom_len == 0 then
-			return 2
-		end
-		split_pc = 6 + atom_len
-		if split_pc + 28 > re.code_len or code[split_pc as u64] ~= ROP_SPLIT_FIRST then
-			return 2
-		end
-	end
-	local begin_pc = split_pc + 5
-	if code[begin_pc as u64] ~= ROP_BEGIN_LOOP then
+	if code[6] ~= ROP_REP_INIT or code[11] ~= ROP_REP_STEP then
 		return 2
 	end
-	local body_pc = begin_pc + 5
+	local qmin = _read_u32(code, 16)
+	local rflags = code[24]
+	if qmin > 1 or rflags ~= 2 then
+		return 2
+	end
+	local is_plus = (qmin == 1)
+	local body_pc: u32 = 29
 	local body_len = _fast_atom_len(code[body_pc as u64])
 	if body_len == 0 then
 		return 2
 	end
-	if is_plus then
-		if body_len ~= atom_len then
-			return 2
-		end
-		for bi in 0 ..< (atom_len as u64) do
-			if code[(6 as u64) + bi] ~= code[(body_pc as u64) + bi] then
-				return 2
-			end
-		end
-	end
-	local chk_pc = body_pc + body_len
-	if chk_pc + 17 ~= re.code_len then
+	local end_pc = body_pc + body_len
+	if end_pc + 20 ~= re.code_len then
 		return 2
 	end
-	if code[chk_pc as u64] ~= ROP_CHECK_EMPTY or code[(chk_pc + 5) as u64] ~= ROP_JMP then
+	if code[end_pc as u64] ~= ROP_REP_END then
 		return 2
 	end
-	local eol_pc = chk_pc + 10
-	local split_tgt = ((split_pc + 5) as i32 + (_read_u32(code, split_pc + 1) as i32)) as u32
-	local jmp_tgt = ((chk_pc + 10) as i32 + (_read_u32(code, chk_pc + 6) as i32)) as u32
-	if split_tgt ~= eol_pc or jmp_tgt ~= split_pc then
+	local eol_pc = end_pc + 13
+	local exit_tgt = ((body_pc as i32) + (_read_u32(code, 25) as i32)) as u32
+	local step_tgt = ((eol_pc as i32) + (_read_u32(code, end_pc + 9) as i32)) as u32
+	if exit_tgt ~= eol_pc or step_tgt ~= 11 then
 		return 2
 	end
 	if code[eol_pc as u64] ~= ROP_EOL or code[(eol_pc + 1) as u64] ~= ROP_SAVE_END or _read_u32(code, eol_pc + 2) ~= 0 or code[(eol_pc + 6) as u64] ~= ROP_MATCH then

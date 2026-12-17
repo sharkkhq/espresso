@@ -23732,13 +23732,10 @@ _iter_helper_next:
         // @loc builtin_arr.hydro:4072
             t0 = mem64[r_s0 + 40]
             mem64[stack + frame.e0] = t0
-            t0 = 5
-            mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l59]
             t0 <<= 1
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 5
             t0 += t1
             t0:32 := t0:32
             t0 <<= 3
@@ -23749,13 +23746,10 @@ _iter_helper_next:
         // @loc builtin_arr.hydro:4073
             t0 = mem64[r_s0 + 40]
             mem64[stack + frame.e0] = t0
-            t0 = 5
-            mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l59]
             t0 <<= 1
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 5
             t0 += t1
             t0:32 := t0:32
             t0 += 1
@@ -24151,15 +24145,12 @@ _iter_helper_next:
                 goto .L544
             end
         // @loc builtin_arr.hydro:4135
-            t0 = 5
-            mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l73]
             t0:32 := t0:32
             t1 = mem64[stack + frame.l70]
             t0 *= t1
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 5
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l74] = t0
@@ -24428,15 +24419,12 @@ _iter_helper_next:
                 goto .L548
             end
         // @loc builtin_arr.hydro:4169
-            t0 = 5
-            mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l80]
             t0:32 := t0:32
             t1 = mem64[stack + frame.l70]
             t0 *= t1
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e2]
+            t1 = 5
             t0 += t1
             t0:32 := t0:32
             r_s4 := t0
@@ -24854,15 +24842,12 @@ _iter_helper_next:
                 goto .L555
             end
         // @loc builtin_arr.hydro:4232
-            t0 = 5
-            mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l89]
             t0:32 := t0:32
             t1 = mem64[stack + frame.l70]
             t0 *= t1
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 5
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l90] = t0
@@ -25946,7 +25931,7 @@ _iter_zip:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l6: u64, l7: u64, l10: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, e0: u64, e1: u64, e2: u64), outargs 48, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l6: u64, l7: u64, l10: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, e0: u64, e1: u64), outargs 48, align 16
             r_s0 := a0
             mem64[stack + frame.l1] = a1
             t0 := a2
@@ -26419,15 +26404,12 @@ _iter_zip:
         // @loc builtin_arr.hydro:4512
             t0 = mem64[r_s1 + 40]
             mem64[stack + frame.e1] = t0
-            t0 = 5
-            mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l19]
             t0:32 := t0:32
             t1 = 3
             t0 *= t1
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e2]
+            t1 = 5
             t0 += t1
             t0:32 := t0:32
             t0 += 2
@@ -27086,14 +27068,11 @@ _iter_zip_keyed:
                 goto .L595
             end
         // @loc builtin_arr.hydro:4619
-            t0 = 5
-            mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l24]
             t0:32 := t0:32
             t0 <<= 2
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 5
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l25] = t0
@@ -27269,13 +27248,10 @@ _iter_concat:
             t0 := r0
             mem64[stack + frame.l4] = t0
         // @loc builtin_arr.hydro:4643
-            t0 = 5
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
             t0 <<= 1
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = 5
             t0 += t1
             t0:32 := t0:32
             mem64[stack + frame.l5] = t0
@@ -27490,16 +27466,13 @@ _iter_concat:
             t1 = mem64[stack + frame.e1]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4671
-            t0 = 5
-            mem64[stack + frame.e1] = t0
             t0 := r_s1
             t0:32 := t0:32
             t0 += 1
             t0:32 := t0:32
             t0 <<= 1
             t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t1 = 5
             t0 += t1
             t0:32 := t0:32
             mem32[r_s3 + 80] = t0
@@ -34413,7 +34386,7 @@ _hstr_29005:
     byte "constructor", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=2a159512175f43ef00950a84ce76892c5eb1cf645b2151b208c4caa16e9fa8c5 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=d9e24c3fe22b5a2cd8949d4e905677b3c94edb9b5f4b4eb693619ac75e0aa362 target=portable
 // @hydro-input kind=hydro path=builtin_arr.hydro ver=1.0.0 blake3=5bcd2a38914143e8baa9d5a49025f2d9b1d2ff5cd8b336453ad6ed449f1c1096
 // @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=f291f000017acf6b32e6ddc4ad3d0de21d511a5f48634d5951587fc60181e6bb
 // @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=1288d534e54944395cefb1cfc02e4dc6dc63d303c420df4724a4a7cb4b713b4c
@@ -34421,7 +34394,7 @@ end
 // @hydro-input kind=asm path=espresso/comp.asm ver=1.0.0 blake3=101e8c20e0f55266117b310da609e40400255527107a01df144239dd3685b064
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8ec3585fe643b13c7ff624354b485c6caa04b12745bd77ab087f6f4e3edaa6cf
 // @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=854f9807b83a390fa8221c1fdf81e72df9416b3e67b41b093559beb70491e898
-// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=51dee944b8bfa5ef62d4e815417297eb3cafee9e178047fb6552d1385141ea9f
+// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=4bfd69c40ae770de78598015beda4606d1dec5e154fc9ec567051687553515ff
 // @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=1e096969aba1ae883664c59a6fb8e9bb6bfd6569120db4a15cd5e58b2170124d
 // @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=1a9b28895f0f7875b4f2b8bc83dfdb26cb61013275d52c7bf663dfcd4de572d3
 // @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=549b8955443a9d30fdd5a10712fe584135ea4cc90d7231ed8731235e8f648442

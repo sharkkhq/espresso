@@ -3202,7 +3202,10 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 			_alu_rr64(b, 0x09, X_RDI, X_RAX)
 			local p_s_ok = _jmp_rel32_stub(b)
 			_patch_here(b, p_s_chk)
-			_guard_tag(b, X_RDI, 0xFFFE, pc)
+			_mov_rr64(b, X_RAX, X_RDI)
+			_shift_ri64(b, 5, X_RAX, 48)
+			_alu_ri32(b, 7, X_RAX, 0xFFFE)
+			_jcc_deopt(b, CC_NE, pc)
 			_patch_here(b, p_s_ok)
 		end
 		// ---- Point of No Return: push self JsCallFrame with paired 64-bit stores ----

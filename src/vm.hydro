@@ -6519,13 +6519,13 @@ function _exec_dense_arr_set_fast(vm: *core.VmState, o: *core.JsObject, iv: i32,
 			o.elems[uiv as u64] = val
 			return true
 		end
-		if o.proto == vm.arr_proto and vm.timer_st.proto_has_index_prop == 0 then
+		if o.prop_live == 0 and o.proto == vm.arr_proto and vm.timer_st.proto_has_index_prop == 0 then
 			o.elems[uiv as u64] = val
 			return true
 		end
 		return false
 	end
-	if uiv == o.elem_len and uiv < obj.DENSE_MAX_LEN and o.proto == vm.arr_proto and vm.timer_st.proto_has_index_prop == 0 then
+	if uiv == o.elem_len and o.prop_live == 0 and uiv < obj.DENSE_MAX_LEN and o.proto == vm.arr_proto and vm.timer_st.proto_has_index_prop == 0 then
 		if uiv >= o.elem_cap then
 			local ncap: u32 = 8
 			if o.elem_cap > 0 then ncap = o.elem_cap * 2 end
