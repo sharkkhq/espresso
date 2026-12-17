@@ -2935,7 +2935,7 @@ _slots_new:
                 goto .L58
             end
         // @loc builtin_intl.hydro:389
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 <<= 3
@@ -2974,7 +2974,7 @@ _slot_get:
             r_s2 := a1
             r_s2:32 := r_s2:32
         // @loc builtin_intl.hydro:395
-            t0 = mem64[r_s1 + 48]
+            t0 = mem64[r_s1 + 40]
             r_s0 := t0
         // @loc builtin_intl.hydro:396
             t0 := r_s0
@@ -2984,7 +2984,7 @@ _slot_get:
             goto .L59
             end
         // @loc builtin_intl.hydro:397
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -3018,13 +3018,13 @@ _slot_set:
             r_s2:32 := r_s2:32
             r_s3 := a2
         // @loc builtin_intl.hydro:402
-            t0 = mem64[r_s1 + 48]
+            t0 = mem64[r_s1 + 40]
             r_s0 := t0
         // @loc builtin_intl.hydro:403
             t0 := r_s0
             if t0 ~= 0 then
         // @loc builtin_intl.hydro:404
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -3073,7 +3073,7 @@ _arr_push:
             a1 := r_s2
             invoke core.gc_root_push
         // @loc builtin_intl.hydro:412
-            t0 = mem32[r_s1 + 88]
+            t0 = mem32[r_s1 + 68]
             r_s4 := t0
         // @loc builtin_intl.hydro:413
             a0 := r_s0
@@ -11091,7 +11091,7 @@ _canonicalize_locale_list:
         // @loc builtin_intl.hydro:1532
             t0 = 0
             r_s3 := t0
-            t0 = mem32[r_s4 + 88]
+            t0 = mem32[r_s4 + 68]
             mem64[stack + frame.e1] = t0
             .L372:
             t1 = mem64[stack + frame.e1]
@@ -11099,7 +11099,7 @@ _canonicalize_locale_list:
                 goto .L374
             end
         // @loc builtin_intl.hydro:1533
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0 + r_s3 * 8]
             a0 := t0
             invoke core.val_as_str
@@ -11697,7 +11697,7 @@ _supported_locales:
         // @loc builtin_intl.hydro:1650
             t0 = 0
             r_s1 := t0
-            t0 = mem32[r_s2 + 88]
+            t0 = mem32[r_s2 + 68]
             mem64[stack + frame.e0] = t0
             .L400:
             t1 = mem64[stack + frame.e0]
@@ -11705,7 +11705,7 @@ _supported_locales:
                 goto .L402
             end
         // @loc builtin_intl.hydro:1651
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             t0 = mem64[t0 + r_s1 * 8]
             a0 := t0
             invoke core.val_as_str
@@ -11753,7 +11753,7 @@ _supported_locales:
         // @loc builtin_intl.hydro:1656
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             t0 = mem64[t0 + r_s1 * 8]
             a2 := t0
             invoke _arr_push
@@ -12068,7 +12068,7 @@ _resolve_locale_simple:
             t0 = 0
             r_s0 := t0
             t0 = mem64[stack + frame.l1]
-            t0 = mem32[t0 + 88]
+            t0 = mem32[t0 + 68]
             mem64[stack + frame.e0] = t0
             .L418:
             t1 = mem64[stack + frame.e0]
@@ -12077,7 +12077,7 @@ _resolve_locale_simple:
             end
         // @loc builtin_intl.hydro:1714
             t0 = mem64[stack + frame.l1]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             t0 = mem64[t0 + r_s0 * 8]
             a0 := t0
             invoke core.val_as_str
@@ -17003,7 +17003,7 @@ _locale_ctor:
             mem64[stack + frame.l77] = t0
         // @loc builtin_intl.hydro:2355
             t0 = mem64[stack + frame.l76]
-            t0 += 48
+            t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l77]
             t1 = mem64[stack + frame.e0]
@@ -18152,7 +18152,7 @@ _locale_make_new:
             a1 = 15
             invoke _slots_new
             t0 := r0
-            mem64[r_s1 + 48] = t0
+            mem64[r_s1 + 40] = t0
         // @loc builtin_intl.hydro:2526
             a0 := r_s0
             a1 := r_s1
@@ -25223,7 +25223,7 @@ _collator_ctor:
             a1 = 8
             invoke _slots_new
             t0 := r0
-            mem64[r_s2 + 48] = t0
+            mem64[r_s2 + 40] = t0
         // @loc builtin_intl.hydro:3470
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -25406,7 +25406,7 @@ _collator_get_compare:
             a0 := r_s1
             invoke core.val_from_obj
             t0 := r0
-            mem64[r_s2 + 56] = t0
+            mem64[r_s2 + 48] = t0
         // @loc builtin_intl.hydro:3494
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -27791,7 +27791,7 @@ _plural_ctor:
             a1 = 13
             invoke _slots_new
             t0 := r0
-            mem64[r_s4 + 48] = t0
+            mem64[r_s4 + 40] = t0
         // @loc builtin_intl.hydro:3781
             t0 := r_s4
             mem64[stack + frame.e0] = t0
@@ -32290,7 +32290,7 @@ _segmenter_ctor:
             a1 = 2
             invoke _slots_new
             t0 := r0
-            mem64[r_s2 + 48] = t0
+            mem64[r_s2 + 40] = t0
         // @loc builtin_intl.hydro:4362
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -32456,7 +32456,7 @@ _segmenter_segment:
             a1 = 2
             invoke _slots_new
             t0 := r0
-            mem64[r_s1 + 48] = t0
+            mem64[r_s1 + 40] = t0
         // @loc builtin_intl.hydro:4385
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -32830,7 +32830,7 @@ _segments_iterator:
             a1 = 3
             invoke _slots_new
             t0 := r0
-            mem64[r_s1 + 48] = t0
+            mem64[r_s1 + 40] = t0
         // @loc builtin_intl.hydro:4446
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -33696,7 +33696,7 @@ _dispnames_ctor:
             a1 = 5
             invoke _slots_new
             t0 := r0
-            mem64[r_s2 + 48] = t0
+            mem64[r_s2 + 40] = t0
         // @loc builtin_intl.hydro:4575
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -36045,7 +36045,7 @@ _numfmt_ctor:
             a1 = 6
             invoke _slots_new
             t0 := r0
-            mem64[r_s2 + 48] = t0
+            mem64[r_s2 + 40] = t0
         // @loc builtin_intl.hydro:4881
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -37002,7 +37002,7 @@ _dtfmt_ctor:
             mem32[t1] = t0
         // @loc builtin_intl.hydro:5016
             t0 = mem64[stack + frame.l45]
-            t0 += 48
+            t0 += 40
             mem64[stack + frame.e0] = t0
             a0 := r_s1
             a1 = 5
@@ -38906,7 +38906,7 @@ dispatch_builtin_intl:
                 goto .L1181
             end
             t0 = mem64[stack + frame.l8]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_is_obj
             t0 := r0
@@ -38921,7 +38921,7 @@ dispatch_builtin_intl:
             .L1180:
         // @loc builtin_intl.hydro:5367
             t0 = mem64[stack + frame.l8]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
@@ -39491,7 +39491,7 @@ dispatch_builtin_intl:
             if t0 ~= 0 then
         // @loc builtin_intl.hydro:5448
             t0 = mem64[stack + frame.l21]
-            t0 += 56
+            t0 += 48
             mem64[stack + frame.e0] = t0
             a0 = mem64[stack + frame.l19]
             invoke core.val_from_obj
@@ -39807,7 +39807,7 @@ dispatch_builtin_intl:
             if t0 ~= 0 then
         // @loc builtin_intl.hydro:5481
             t0 = mem64[stack + frame.l29]
-            t0 += 56
+            t0 += 48
             mem64[stack + frame.e0] = t0
             a0 = mem64[stack + frame.l27]
             invoke core.val_from_obj
@@ -43251,12 +43251,12 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
 // @hydro-input kind=hydro path=builtin_intl.hydro ver=1.0.0 blake3=759247aee894637160a0179c53e53671ea7a55a4c1bba63dccdbee533d38d4f6
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=c4ef281ec13ab51753640dd5ea4d5098d460d7927a01f7e4d31a6c17029331ca
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=b014fb41e730d947532d71de83030f537cc22f5b162bbd289fa29c760671e6ca
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=398bd012ff9fb8b89b77efce3a2f9691adecd87561393bfec75231fe429fff7f
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=734a3aa72a6d4f8bdfca28f4754cee31d800c969b87ecf5b6d212805bc193928
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=220d34cd4c852f3746f4cc2d42a35bc844feda8965f3ade6dffeb3e5bf2010b4
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=91f672f034e36a93ec50f085fadde43447759b0ca0cf79bf7ea38ef3b91d72c4
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=93450614161753104b68adc2cd1de73bc863e2806ebf03fe3c4ff255d9ec97d3
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=d7fe12d0e5d6d79a22a0ce0da7fe04f0b72cfd35e54ef9e03b8f5c3e35f8dbe4
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba

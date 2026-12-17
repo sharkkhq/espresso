@@ -4399,7 +4399,7 @@ temp_slots_new:
                 goto .L74
             end
         // @loc builtin_temporal_core.hydro:619
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 <<= 3
@@ -4438,7 +4438,7 @@ temp_slot_get:
             r_s2 := a1
             r_s2:32 := r_s2:32
         // @loc builtin_temporal_core.hydro:625
-            t0 = mem64[r_s1 + 48]
+            t0 = mem64[r_s1 + 40]
             r_s0 := t0
         // @loc builtin_temporal_core.hydro:626
             t0 := r_s0
@@ -4448,7 +4448,7 @@ temp_slot_get:
             goto .L75
             end
         // @loc builtin_temporal_core.hydro:627
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -4482,13 +4482,13 @@ temp_slot_set:
             r_s2:32 := r_s2:32
             r_s3 := a2
         // @loc builtin_temporal_core.hydro:632
-            t0 = mem64[r_s1 + 48]
+            t0 = mem64[r_s1 + 40]
             r_s0 := t0
         // @loc builtin_temporal_core.hydro:633
             t0 := r_s0
             if t0 ~= 0 then
         // @loc builtin_temporal_core.hydro:634
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -22142,7 +22142,7 @@ instant_new:
             end
         // @loc builtin_temporal_core.hydro:2670
             t0 := r_s1
-            mem64[r_s2 + 48] = t0
+            mem64[r_s2 + 40] = t0
         // @loc builtin_temporal_core.hydro:2671
             a0 := r_s0
             a1 := r_s3
@@ -22151,7 +22151,7 @@ instant_new:
             t0 := r0
             mem64[stack + frame.l7] = t0
         // @loc builtin_temporal_core.hydro:2672
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -22164,7 +22164,7 @@ instant_new:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:2673
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -22181,7 +22181,7 @@ instant_new:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:2674
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 <<= 3
@@ -22199,7 +22199,7 @@ instant_new:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:2675
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -22216,7 +22216,7 @@ instant_new:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:2676
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -22427,7 +22427,7 @@ zdt_new:
             end
         // @loc builtin_temporal_core.hydro:2700
             t0 := r_s1
-            mem64[r_s2 + 48] = t0
+            mem64[r_s2 + 40] = t0
         // @loc builtin_temporal_core.hydro:2701
             a0 := r_s0
             a1 := r_s3
@@ -22436,7 +22436,7 @@ zdt_new:
             t0 := r0
             mem64[stack + frame.l9] = t0
         // @loc builtin_temporal_core.hydro:2702
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -22449,7 +22449,7 @@ zdt_new:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:2703
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -22466,7 +22466,7 @@ zdt_new:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:2704
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 <<= 3
@@ -22484,7 +22484,7 @@ zdt_new:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:2705
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -22501,7 +22501,7 @@ zdt_new:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:2706
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -22519,7 +22519,7 @@ zdt_new:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:2707
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 5
             t0 <<= 3
@@ -22532,7 +22532,7 @@ zdt_new:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:2708
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 6
             t0 <<= 3
@@ -23532,7 +23532,7 @@ dur_new:
             end
         // @loc builtin_temporal_core.hydro:2849
             t0 := r_s3
-            mem64[r_s4 + 48] = t0
+            mem64[r_s4 + 40] = t0
         // @loc builtin_temporal_core.hydro:2850
             t0 = 0
             r_s0 := t0
@@ -23555,7 +23555,7 @@ dur_new:
             r_s1 = 0
             end
         // @loc builtin_temporal_core.hydro:2853
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 <<= 3
@@ -46534,14 +46534,14 @@ _dispatch_now:
             mem64[stack + frame.l22] = t0
         // @loc builtin_temporal_core.hydro:5617
             t0 = mem64[stack + frame.l21]
-            t0 += 48
+            t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l22]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5618
             t0 = mem64[stack + frame.l22]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -46557,7 +46557,7 @@ _dispatch_now:
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5619
             t0 = mem64[stack + frame.l22]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -46573,7 +46573,7 @@ _dispatch_now:
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5620
             t0 = mem64[stack + frame.l22]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 <<= 3
@@ -46589,7 +46589,7 @@ _dispatch_now:
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5621
             t0 = mem64[stack + frame.l22]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -46644,13 +46644,13 @@ _dispatch_now:
             r_s3 := t0
         // @loc builtin_temporal_core.hydro:5628
             t0 = mem64[stack + frame.l23]
-            t0 += 48
+            t0 += 40
             mem64[stack + frame.e0] = t0
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5629
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -46665,7 +46665,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5630
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -46680,7 +46680,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5631
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 <<= 3
@@ -46695,7 +46695,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5632
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -46710,7 +46710,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5633
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -46725,7 +46725,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5634
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 5
             t0 <<= 3
@@ -46775,13 +46775,13 @@ _dispatch_now:
             r_s1 := t0
         // @loc builtin_temporal_core.hydro:5641
             t0 = mem64[stack + frame.l25]
-            t0 += 48
+            t0 += 40
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5642
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -46796,7 +46796,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5643
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -46811,7 +46811,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5644
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 <<= 3
@@ -46826,7 +46826,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5645
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -46841,7 +46841,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5646
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -46856,7 +46856,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5647
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 5
             t0 <<= 3
@@ -46871,7 +46871,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5648
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 6
             t0 <<= 3
@@ -46886,7 +46886,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5649
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 7
             t0 <<= 3
@@ -46901,7 +46901,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5650
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 8
             t0 <<= 3
@@ -46916,7 +46916,7 @@ _dispatch_now:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_core.hydro:5651
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 9
             t0 <<= 3
@@ -47026,7 +47026,7 @@ dispatch_builtin_temporal_core:
             end
         // @loc builtin_temporal_core.hydro:5667
             t0 = mem64[stack + frame.l6]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             mem64[stack + frame.l7] = t0
         // @loc builtin_temporal_core.hydro:5668
             t0 = mem64[stack + frame.l7]
@@ -49042,15 +49042,15 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
 // @hydro-input kind=hydro path=builtin_temporal_core.hydro ver=1.0.0 blake3=d89babd3e2cef29f4810e357a601b525aacb15ef0236c6d2db72be63aac486d6
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=c4ef281ec13ab51753640dd5ea4d5098d460d7927a01f7e4d31a6c17029331ca
-// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=bf3ca93bd49d08c1b0d464d129c37607435d93b409142de67a4307774a32b375
-// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=0270043a7fbde6d2526e94e19e0343fa3fa0da23696ae72692128fe9ef203c73
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=b014fb41e730d947532d71de83030f537cc22f5b162bbd289fa29c760671e6ca
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=b82b77ae84ce08fb683efcb7d7355b37d60e88abbdb7daf8a9fe14b3dc5858d8
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=398bd012ff9fb8b89b77efce3a2f9691adecd87561393bfec75231fe429fff7f
+// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=bd418e77692225eb21bd3cc4c70a35428de43bd17a914abee396f4d11790f5e0
+// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=7545f13811f296d0735597679ca4530dba522338367528661d7d9baa398dea54
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=734a3aa72a6d4f8bdfca28f4754cee31d800c969b87ecf5b6d212805bc193928
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=51ee19d69dc43e234ff731c399b5ffaa7557037596dc4fa10b383d44e0b0b3b9
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=220d34cd4c852f3746f4cc2d42a35bc844feda8965f3ade6dffeb3e5bf2010b4
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=91f672f034e36a93ec50f085fadde43447759b0ca0cf79bf7ea38ef3b91d72c4
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=93450614161753104b68adc2cd1de73bc863e2806ebf03fe3c4ff255d9ec97d3
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=d7fe12d0e5d6d79a22a0ce0da7fe04f0b72cfd35e54ef9e03b8f5c3e35f8dbe4
 // @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=09c4808cec9f6e9eb0aef673e296820cf108493b5e139eda66e94fdb48ee38f3
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43

@@ -3753,7 +3753,7 @@ _arr_push:
             a1 := r_s3
             invoke core.gc_root_push
         // @loc builtin_intl_fmt.hydro:508
-            t0 = mem32[r_s1 + 88]
+            t0 = mem32[r_s1 + 68]
             mem64[stack + frame.l4] = t0
         // @loc builtin_intl_fmt.hydro:509
             a0 := r_s0
@@ -4401,7 +4401,7 @@ _parts_join:
             t0 = 0
             r_s3 := t0
             t0 = mem64[stack + frame.l1]
-            t0 = mem32[t0 + 80]
+            t0 = mem32[t0 + 60]
             mem64[stack + frame.e0] = t0
             .L95:
             t1 = mem64[stack + frame.e0]
@@ -4410,7 +4410,7 @@ _parts_join:
             end
         // @loc builtin_intl_fmt.hydro:578
             t0 = mem64[stack + frame.l1]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             t0 = mem64[t0 + r_s3 * 8]
             r_s1 := t0
         // @loc builtin_intl_fmt.hydro:579
@@ -10039,7 +10039,7 @@ _nf_ctor:
             a1 = 23
             invoke bintl.intl_slots_new
             t0 := r0
-            mem64[r_s3 + 48] = t0
+            mem64[r_s3 + 40] = t0
         // @loc builtin_intl_fmt.hydro:1496
             t0 := r_s3
             mem64[stack + frame.e0] = t0
@@ -16294,18 +16294,18 @@ _nf_format_range_impl:
             t0 = 0
             mem64[stack + frame.l18] = t0
         // @loc builtin_intl_fmt.hydro:2288
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             if t0 <u 3 then
                 goto .L387
             end
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             if t0 <u 3 then
                 goto .L387
             end
         // @loc builtin_intl_fmt.hydro:2289
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             t0 -= 1
             t0:32 := t0:32
             t0 <<= 3
@@ -16317,9 +16317,9 @@ _nf_format_range_impl:
             t0 := r0
             mem64[stack + frame.l19] = t0
         // @loc builtin_intl_fmt.hydro:2290
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             t0 -= 1
             t0:32 := t0:32
             t0 <<= 3
@@ -16334,9 +16334,9 @@ _nf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l19]
             a2 = mem64[stack + frame.l14]
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             t0 -= 1
             t0:32 := t0:32
             t0 <<= 3
@@ -16351,9 +16351,9 @@ _nf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l20]
             a2 = mem64[stack + frame.l14]
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             t0 -= 1
             t0:32 := t0:32
             t0 <<= 3
@@ -16410,37 +16410,37 @@ _nf_format_range_impl:
             t0 = 0
             mem64[stack + frame.l23] = t0
         // @loc builtin_intl_fmt.hydro:2299
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             if t0 <u 3 then
                 goto .L389
             end
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             if t0 <u 3 then
                 goto .L389
             end
         // @loc builtin_intl_fmt.hydro:2300
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             t0 = mem64[t0]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l24] = t0
         // @loc builtin_intl_fmt.hydro:2301
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             t0 = mem64[t0 + 8]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l25] = t0
         // @loc builtin_intl_fmt.hydro:2302
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l26] = t0
         // @loc builtin_intl_fmt.hydro:2303
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 8]
             a0 := t0
             invoke core.val_as_obj
@@ -16450,7 +16450,7 @@ _nf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l24]
             a2 = mem64[stack + frame.l14]
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             t0 = mem64[t0]
             a3 := t0
             invoke obj.obj_get
@@ -16460,7 +16460,7 @@ _nf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l25]
             a2 = mem64[stack + frame.l14]
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             t0 = mem64[t0 + 8]
             a3 := t0
             invoke obj.obj_get
@@ -16470,7 +16470,7 @@ _nf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l26]
             a2 = mem64[stack + frame.l14]
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0]
             a3 := t0
             invoke obj.obj_get
@@ -16480,7 +16480,7 @@ _nf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l27]
             a2 = mem64[stack + frame.l14]
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 8]
             a3 := t0
             invoke obj.obj_get
@@ -16570,7 +16570,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2314
             t0 = 0
             r_s4 := t0
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             t0 -= 2
             t0:32 := t0:32
             mem64[stack + frame.e0] = t0
@@ -16582,7 +16582,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2315
             a0 := r_s0
             a1 := r_s2
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             t0 = mem64[t0 + r_s4 * 8]
             a2 := t0
             invoke _arr_push
@@ -16618,18 +16618,18 @@ _nf_format_range_impl:
             t0 = 0
             mem64[stack + frame.l33] = t0
         // @loc builtin_intl_fmt.hydro:2319
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             if t0 <u 1 then
                 goto .L394
             end
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             if t0 <u 1 then
                 goto .L394
             end
         // @loc builtin_intl_fmt.hydro:2320
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             t0 = mem64[t0]
             a0 := t0
             invoke core.val_as_obj
@@ -16637,7 +16637,7 @@ _nf_format_range_impl:
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l14]
             mem64[stack + frame.e2] = t0
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             t0 = mem64[t0]
             a3 := t0
             a0 = mem64[stack + frame.e0]
@@ -16649,7 +16649,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2321
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0]
             a0 := t0
             invoke core.val_as_obj
@@ -16657,7 +16657,7 @@ _nf_format_range_impl:
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l14]
             mem64[stack + frame.e2] = t0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0]
             a3 := t0
             a0 = mem64[stack + frame.e0]
@@ -16711,7 +16711,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2326
             t0 = mem64[stack + frame.l33]
             mem64[stack + frame.l36] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             t0 -= 2
             t0:32 := t0:32
             mem64[stack + frame.e0] = t0
@@ -16724,7 +16724,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2327
             a0 := r_s0
             a1 := r_s2
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l36]
             t0 <<= 3
@@ -16742,9 +16742,9 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2329
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             t0 -= 2
             t0:32 := t0:32
             t0 <<= 3
@@ -16776,9 +16776,9 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2330
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             t0 -= 1
             t0:32 := t0:32
             t0 <<= 3
@@ -16810,9 +16810,9 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2331
             a0 := r_s0
             a1 := r_s2
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             t0 -= 2
             t0:32 := t0:32
             t0 <<= 3
@@ -16824,9 +16824,9 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2332
             a0 := r_s0
             a1 := r_s2
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             t0 -= 1
             t0:32 := t0:32
             t0 <<= 3
@@ -16842,7 +16842,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2334
             t0 = 0
             mem64[stack + frame.l37] = t0
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             mem64[stack + frame.e0] = t0
             .L399:
             t1 = mem64[stack + frame.e0]
@@ -16853,7 +16853,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2335
             a0 := r_s0
             a1 := r_s2
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l37]
             t0 <<= 3
@@ -16900,7 +16900,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2338
             t0 = 2
             mem64[stack + frame.l38] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             mem64[stack + frame.e0] = t0
             .L402:
             t1 = mem64[stack + frame.e0]
@@ -16911,7 +16911,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2339
             a0 := r_s0
             a1 := r_s2
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l38]
             t0 <<= 3
@@ -16930,7 +16930,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2342
             t0 = 0
             mem64[stack + frame.l39] = t0
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             mem64[stack + frame.e0] = t0
             .L405:
             t1 = mem64[stack + frame.e0]
@@ -16941,7 +16941,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2343
             a0 := r_s0
             a1 := r_s2
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l39]
             t0 <<= 3
@@ -17157,7 +17157,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2357
             t0 = 0
             mem64[stack + frame.l45] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             mem64[stack + frame.e0] = t0
             .L412:
             t1 = mem64[stack + frame.e0]
@@ -17168,7 +17168,7 @@ _nf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:2358
             a0 := r_s0
             a1 := r_s2
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l45]
             t0 <<= 3
@@ -22369,7 +22369,7 @@ _dtf_ctor_impl:
             a1 = 21
             invoke bintl.intl_slots_new
             t0 := r0
-            mem64[r_s4 + 48] = t0
+            mem64[r_s4 + 40] = t0
         // @loc builtin_intl_fmt.hydro:2952
             t0 := r_s4
             mem64[stack + frame.e0] = t0
@@ -27936,7 +27936,7 @@ _temp_slot:
             r_s2 := a1
             r_s2:32 := r_s2:32
         // @loc builtin_intl_fmt.hydro:3542
-            t0 = mem64[r_s1 + 48]
+            t0 = mem64[r_s1 + 40]
             r_s0 := t0
         // @loc builtin_intl_fmt.hydro:3543
             t0 := r_s0
@@ -27946,7 +27946,7 @@ _temp_slot:
             goto .L714
             end
         // @loc builtin_intl_fmt.hydro:3544
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -30026,11 +30026,11 @@ _dtf_format_range_impl:
             t0 = 0
             mem64[stack + frame.l28] = t0
         // @loc builtin_intl_fmt.hydro:3803
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             if t0 ~= 5 then
                 goto .L773
             end
-            t0 = mem32[r_s4 + 80]
+            t0 = mem32[r_s4 + 60]
             if t0 ~= 5 then
                 goto .L773
             end
@@ -30065,35 +30065,35 @@ _dtf_format_range_impl:
             t0 := r0
             mem64[stack + frame.l31] = t0
         // @loc builtin_intl_fmt.hydro:3807
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l32] = t0
         // @loc builtin_intl_fmt.hydro:3808
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l33] = t0
         // @loc builtin_intl_fmt.hydro:3809
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 16]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l34] = t0
         // @loc builtin_intl_fmt.hydro:3810
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 32]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l35] = t0
         // @loc builtin_intl_fmt.hydro:3811
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0 + 32]
             a0 := t0
             invoke core.val_as_obj
@@ -30103,7 +30103,7 @@ _dtf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l32]
             a2 = mem64[stack + frame.l30]
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0]
             a3 := t0
             invoke obj.obj_get
@@ -30113,7 +30113,7 @@ _dtf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l34]
             a2 = mem64[stack + frame.l30]
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 16]
             a3 := t0
             invoke obj.obj_get
@@ -30123,7 +30123,7 @@ _dtf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l35]
             a2 = mem64[stack + frame.l30]
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 32]
             a3 := t0
             invoke obj.obj_get
@@ -30133,7 +30133,7 @@ _dtf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l32]
             a2 = mem64[stack + frame.l29]
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0]
             a3 := t0
             invoke obj.obj_get
@@ -30143,7 +30143,7 @@ _dtf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l33]
             a2 = mem64[stack + frame.l29]
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0]
             a3 := t0
             invoke obj.obj_get
@@ -30153,7 +30153,7 @@ _dtf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l35]
             a2 = mem64[stack + frame.l29]
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 32]
             a3 := t0
             invoke obj.obj_get
@@ -30163,7 +30163,7 @@ _dtf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l36]
             a2 = mem64[stack + frame.l29]
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0 + 32]
             a3 := t0
             invoke obj.obj_get
@@ -30172,7 +30172,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3819
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 8]
             a0 := t0
             invoke core.val_as_obj
@@ -30180,7 +30180,7 @@ _dtf_format_range_impl:
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l29]
             mem64[stack + frame.e2] = t0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 8]
             a3 := t0
             a0 = mem64[stack + frame.e0]
@@ -30344,7 +30344,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3826
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 8]
             a0 := t0
             invoke core.val_as_obj
@@ -30371,7 +30371,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3827
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 24]
             a0 := t0
             invoke core.val_as_obj
@@ -30413,21 +30413,21 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3829
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0]
             a2 := t0
             invoke _arr_push
         // @loc builtin_intl_fmt.hydro:3830
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 8]
             a2 := t0
             invoke _arr_push
         // @loc builtin_intl_fmt.hydro:3831
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 16]
             a2 := t0
             invoke _arr_push
@@ -30462,21 +30462,21 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3833
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0 + 16]
             a2 := t0
             invoke _arr_push
         // @loc builtin_intl_fmt.hydro:3834
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 24]
             a2 := t0
             invoke _arr_push
         // @loc builtin_intl_fmt.hydro:3835
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 32]
             a2 := t0
             invoke _arr_push
@@ -30488,7 +30488,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3839
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 24]
             a0 := t0
             invoke core.val_as_obj
@@ -30530,21 +30530,21 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3841
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0]
             a2 := t0
             invoke _arr_push
         // @loc builtin_intl_fmt.hydro:3842
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 8]
             a2 := t0
             invoke _arr_push
         // @loc builtin_intl_fmt.hydro:3843
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 16]
             a2 := t0
             invoke _arr_push
@@ -30579,35 +30579,35 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3845
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0]
             a2 := t0
             invoke _arr_push
         // @loc builtin_intl_fmt.hydro:3846
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0 + 8]
             a2 := t0
             invoke _arr_push
         // @loc builtin_intl_fmt.hydro:3847
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0 + 16]
             a2 := t0
             invoke _arr_push
         // @loc builtin_intl_fmt.hydro:3848
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 24]
             a2 := t0
             invoke _arr_push
         // @loc builtin_intl_fmt.hydro:3849
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 32]
             a2 := t0
             invoke _arr_push
@@ -30623,11 +30623,11 @@ _dtf_format_range_impl:
             if t0 ~= 0 then
                 goto .L778
             end
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             if t0 <=u 6 then
                 goto .L778
             end
-            t0 = mem32[r_s4 + 80]
+            t0 = mem32[r_s4 + 60]
             if t0 <=u 6 then
                 goto .L778
             end
@@ -30668,16 +30668,16 @@ _dtf_format_range_impl:
             r_s2 = 0
         // @loc builtin_intl_fmt.hydro:3863
             .L779:
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             if r_s2 >=u t0 then
                 goto .L780
             end
-            t0 = mem32[r_s4 + 80]
+            t0 = mem32[r_s4 + 60]
             if r_s2 >=u t0 then
                 goto .L780
             end
         // @loc builtin_intl_fmt.hydro:3864
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -30689,7 +30689,7 @@ _dtf_format_range_impl:
             t0 := r0
             mem64[stack + frame.l51] = t0
         // @loc builtin_intl_fmt.hydro:3865
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -30704,7 +30704,7 @@ _dtf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l51]
             a2 = mem64[stack + frame.l47]
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -30719,7 +30719,7 @@ _dtf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l52]
             a2 = mem64[stack + frame.l47]
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -30734,7 +30734,7 @@ _dtf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l51]
             a2 = mem64[stack + frame.l46]
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -30749,7 +30749,7 @@ _dtf_format_range_impl:
             a0 := r_s0
             a1 = mem64[stack + frame.l52]
             a2 = mem64[stack + frame.l46]
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -30865,7 +30865,7 @@ _dtf_format_range_impl:
             end
             t0 = mem64[stack + frame.l49]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
@@ -30873,7 +30873,7 @@ _dtf_format_range_impl:
             end
             t0 = mem64[stack + frame.l49]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s4 + 80]
+            t0 = mem32[r_s4 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
@@ -30903,7 +30903,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3881
             t0 := r_s0
             mem64[stack + frame.e1] = t0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l58]
             t0 <<= 3
@@ -30935,7 +30935,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3882
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l58]
             t0 <<= 3
@@ -30953,7 +30953,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3884
             t0 = mem64[stack + frame.l49]
             mem64[stack + frame.l59] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             mem64[stack + frame.e0] = t0
             .L790:
             t1 = mem64[stack + frame.e0]
@@ -30964,7 +30964,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3885
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l59]
             t0 <<= 3
@@ -31010,7 +31010,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3888
             t0 = mem64[stack + frame.l49]
             mem64[stack + frame.l60] = t0
-            t0 = mem32[r_s4 + 80]
+            t0 = mem32[r_s4 + 60]
             mem64[stack + frame.e0] = t0
             .L793:
             t1 = mem64[stack + frame.e0]
@@ -31021,7 +31021,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3889
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l60]
             t0 <<= 3
@@ -31049,7 +31049,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3895
             t0 = 0
             mem64[stack + frame.l61] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             mem64[stack + frame.e0] = t0
             .L797:
             t1 = mem64[stack + frame.e0]
@@ -31060,7 +31060,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3896
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l61]
             t0 <<= 3
@@ -31106,7 +31106,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3899
             t0 = 0
             mem64[stack + frame.l62] = t0
-            t0 = mem32[r_s4 + 80]
+            t0 = mem32[r_s4 + 60]
             mem64[stack + frame.e0] = t0
             .L800:
             t1 = mem64[stack + frame.e0]
@@ -31117,7 +31117,7 @@ _dtf_format_range_impl:
         // @loc builtin_intl_fmt.hydro:3900
             a0 := r_s0
             a1 := r_s3
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l62]
             t0 <<= 3
@@ -31439,7 +31439,7 @@ _lf_ctor:
             a1 = 3
             invoke bintl.intl_slots_new
             t0 := r0
-            mem64[r_s2 + 48] = t0
+            mem64[r_s2 + 40] = t0
         // @loc builtin_intl_fmt.hydro:3953
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -32146,7 +32146,7 @@ _lf_format_impl:
             a1 := r_s1
             invoke core.gc_root_push_obj
         // @loc builtin_intl_fmt.hydro:4058
-            t0 = mem32[r_s4 + 80]
+            t0 = mem32[r_s4 + 60]
             r_s3 := t0
         // @loc builtin_intl_fmt.hydro:4059
             if r_s3 == 1 then
@@ -32157,7 +32157,7 @@ _lf_format_impl:
             mem64[stack + frame.e1] = t0
             addr.near @t0, _hstr_24912
             mem64[stack + frame.e2] = t0
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0]
             a0 := t0
             invoke core.val_as_str
@@ -32387,7 +32387,7 @@ _lf_format_impl:
             mem64[stack + frame.e1] = t0
             addr.near @t0, _hstr_25093
             mem64[stack + frame.e2] = t0
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0]
             a0 := t0
             invoke core.val_as_str
@@ -32436,7 +32436,7 @@ _lf_format_impl:
             mem64[stack + frame.e1] = t0
             addr.near @t0, _hstr_25122
             mem64[stack + frame.e2] = t0
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0 + 8]
             a0 := t0
             invoke core.val_as_str
@@ -32497,7 +32497,7 @@ _lf_format_impl:
             mem64[stack + frame.e2] = t0
             addr.near @t0, _hstr_25163
             mem64[stack + frame.e3] = t0
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             t0 = mem64[t0 + r_s2 * 8]
             a0 := t0
             invoke core.val_as_str
@@ -33190,7 +33190,7 @@ _rtf_ctor:
             a1 = 4
             invoke bintl.intl_slots_new
             t0 := r0
-            mem64[r_s2 + 48] = t0
+            mem64[r_s2 + 40] = t0
         // @loc builtin_intl_fmt.hydro:4189
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -33952,7 +33952,7 @@ _rtf_format_impl:
             a1 = 23
             invoke bintl.intl_slots_new
             t0 := r0
-            mem64[r_s2 + 48] = t0
+            mem64[r_s2 + 40] = t0
         // @loc builtin_intl_fmt.hydro:4278
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -35140,7 +35140,7 @@ _durf_ctor:
             mem32[t1] = t0
         // @loc builtin_intl_fmt.hydro:4438
             t0 = mem64[stack + frame.l16]
-            t0 += 48
+            t0 += 40
             mem64[stack + frame.e0] = t0
             a0 := r_s0
             a1 = 24
@@ -39403,7 +39403,7 @@ _durf_format_impl:
             a1 = 23
             invoke bintl.intl_slots_new
             t0 := r0
-            mem64[r_s0 + 48] = t0
+            mem64[r_s0 + 40] = t0
         // @loc builtin_intl_fmt.hydro:5020
             t0 := r_s0
             mem64[stack + frame.e0] = t0
@@ -41352,7 +41352,7 @@ _num_to_locale_str:
             a0 := r_s1
             invoke core.val_as_obj
             t0 := r0
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             r_s2 := t0
             goto .L1073
             .L1072:
@@ -41490,7 +41490,7 @@ _bigint_to_locale_str:
             a0 := r_s1
             invoke core.val_as_obj
             t0 := r0
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             r_s2 := t0
             goto .L1078
             .L1077:
@@ -41638,7 +41638,7 @@ _date_to_locale_impl:
             a0 := r_s1
             invoke core.val_as_obj
             t0 := r0
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             r_s2 := t0
         // @loc builtin_intl_fmt.hydro:5285
             a0 := r_s2
@@ -42612,7 +42612,7 @@ dispatch_builtin_intl_fmt:
             end
         // @loc builtin_intl_fmt.hydro:5407
             t0 = mem64[stack + frame.l9]
-            t0 += 56
+            t0 += 48
             mem64[stack + frame.e0] = t0
             a0 = mem64[stack + frame.l7]
             invoke core.val_from_obj
@@ -42656,7 +42656,7 @@ dispatch_builtin_intl_fmt:
                 goto .L1101
             end
             t0 = mem64[stack + frame.l10]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_is_obj
             t0 := r0
@@ -42675,7 +42675,7 @@ dispatch_builtin_intl_fmt:
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l10]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
@@ -42961,7 +42961,7 @@ dispatch_builtin_intl_fmt:
             end
         // @loc builtin_intl_fmt.hydro:5445
             t0 = mem64[stack + frame.l17]
-            t0 += 56
+            t0 += 48
             mem64[stack + frame.e0] = t0
             a0 = mem64[stack + frame.l15]
             invoke core.val_from_obj
@@ -43005,7 +43005,7 @@ dispatch_builtin_intl_fmt:
                 goto .L1103
             end
             t0 = mem64[stack + frame.l18]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_is_obj
             t0 := r0
@@ -43024,7 +43024,7 @@ dispatch_builtin_intl_fmt:
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l18]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
@@ -46714,14 +46714,14 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
 // @hydro-input kind=hydro path=builtin_intl_fmt.hydro ver=1.0.0 blake3=7b94e08e415c362033c972397f865f2fb6f6934e65c909ff4e3e5b6230af9f4f
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=c4ef281ec13ab51753640dd5ea4d5098d460d7927a01f7e4d31a6c17029331ca
-// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=bf3ca93bd49d08c1b0d464d129c37607435d93b409142de67a4307774a32b375
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=b014fb41e730d947532d71de83030f537cc22f5b162bbd289fa29c760671e6ca
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=b82b77ae84ce08fb683efcb7d7355b37d60e88abbdb7daf8a9fe14b3dc5858d8
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=398bd012ff9fb8b89b77efce3a2f9691adecd87561393bfec75231fe429fff7f
+// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=bd418e77692225eb21bd3cc4c70a35428de43bd17a914abee396f4d11790f5e0
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=734a3aa72a6d4f8bdfca28f4754cee31d800c969b87ecf5b6d212805bc193928
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=51ee19d69dc43e234ff731c399b5ffaa7557037596dc4fa10b383d44e0b0b3b9
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=220d34cd4c852f3746f4cc2d42a35bc844feda8965f3ade6dffeb3e5bf2010b4
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=91f672f034e36a93ec50f085fadde43447759b0ca0cf79bf7ea38ef3b91d72c4
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=93450614161753104b68adc2cd1de73bc863e2806ebf03fe3c4ff255d9ec97d3
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=d7fe12d0e5d6d79a22a0ce0da7fe04f0b72cfd35e54ef9e03b8f5c3e35f8dbe4
 // @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=09c4808cec9f6e9eb0aef673e296820cf108493b5e139eda66e94fdb48ee38f3
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43

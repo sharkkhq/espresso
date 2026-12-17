@@ -1371,7 +1371,6 @@ function _make_iter_result(vm: *core.VmState, val: u64, done: bool): u64
 		core.gc_root_restore(vm, mark)
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		o.shape_id = ts.iter_result_shape
-		o.prop_live = 2
 		local slots = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
 		slots[0] = val
 		slots[1] = core.val_from_bool(done)
@@ -1429,7 +1428,7 @@ function _promise_resolve_intrinsic(vm: *core.VmState, val: u64): *core.JsObject
 	if core.val_is_obj(val) and core.val_as_obj(val).gc.aux == core.CLS_PROMISE then
 		local po = core.val_as_obj(val)
 		local k_ctor = core.val_from_str(vm.timer_st.k_constructor)
-		if po.proto == vm.prom_proto and po.prop_live == 0 and (vm.prom_proto as u64) ~= 0 then
+		if po.proto == vm.prom_proto and core.obj_prop_live(po) == 0 and (vm.prom_proto as u64) ~= 0 then
 			local cidx = obj.obj_find_own_prop(vm.prom_proto, k_ctor)
 			if cidx >= 0 then
 				local cpe = &vm.prom_proto.props[cidx as u64]
@@ -6778,13 +6777,13 @@ function _exec_dense_arr_set_fast(vm: *core.VmState, o: *core.JsObject, iv: i32,
 			o.elems[uiv as u64] = val
 			return true
 		end
-		if o.prop_live == 0 and o.proto == vm.arr_proto and vm.timer_st.proto_has_index_prop == 0 then
+		if core.obj_prop_live(o) == 0 and o.proto == vm.arr_proto and vm.timer_st.proto_has_index_prop == 0 then
 			o.elems[uiv as u64] = val
 			return true
 		end
 		return false
 	end
-	if uiv == o.elem_len and o.prop_live == 0 and uiv < obj.DENSE_MAX_LEN and o.proto == vm.arr_proto and vm.timer_st.proto_has_index_prop == 0 then
+	if uiv == o.elem_len and core.obj_prop_live(o) == 0 and uiv < obj.DENSE_MAX_LEN and o.proto == vm.arr_proto and vm.timer_st.proto_has_index_prop == 0 then
 		if uiv >= o.elem_cap then
 			local ncap: u32 = 8
 			if o.elem_cap > 0 then ncap = o.elem_cap * 2 end

@@ -1282,7 +1282,7 @@ _get_length:
                 goto .L10
             end
         // @loc builtin_arr.hydro:204
-            t0 = mem32[r_s1 + 88]
+            t0 = mem32[r_s1 + 68]
             mem64[stack + frame.e0] = t0
             t0 = 1
             r1 := t0
@@ -1540,7 +1540,7 @@ _is_array:
                 goto .L16
             end
         // @loc builtin_arr.hydro:248
-            t0 = mem64[r_s1 + 48]
+            t0 = mem64[r_s1 + 40]
             r_s0 := t0
         // @loc builtin_arr.hydro:249
             t0 := r_s0
@@ -1903,7 +1903,7 @@ _array_species_create:
             end
         // @loc builtin_arr.hydro:310
             t0 = mem64[stack + frame.l9]
-            t0 = mem64[t0 + 48]
+            t0 = mem64[t0 + 40]
             mem64[stack + frame.l12] = t0
         // @loc builtin_arr.hydro:311
             t0 = mem64[stack + frame.l12]
@@ -2025,7 +2025,7 @@ _array_species_create:
             if t0 == 3 then
         // @loc builtin_arr.hydro:338
             t0 = mem64[stack + frame.l14]
-            t0 = mem64[t0 + 48]
+            t0 = mem64[t0 + 40]
             mem64[stack + frame.l15] = t0
         // @loc builtin_arr.hydro:339
             t0 = mem64[stack + frame.l15]
@@ -2219,13 +2219,13 @@ _buf_obj_new:
             .L37:
         // @loc builtin_arr.hydro:379
             t0 := r_s3
-            mem64[r_s1 + 40] = t0
+            mem64[r_s1 + 32] = t0
         // @loc builtin_arr.hydro:380
             t0 = 0
-            mem32[r_s1 + 80] = t0
+            mem32[r_s1 + 60] = t0
         // @loc builtin_arr.hydro:381
             t0 := r_s4
-            mem32[r_s1 + 84] = t0
+            mem32[r_s1 + 64] = t0
         // @loc builtin_arr.hydro:382
             t0 := r_s1
             r0 := t0
@@ -2254,9 +2254,9 @@ _buf_obj_push:
             r_s0 := a1
             mem64[stack + frame.l2] = a2
         // @loc builtin_arr.hydro:386
-            t0 = mem32[r_s0 + 80]
+            t0 = mem32[r_s0 + 60]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 84]
+            t0 = mem32[r_s0 + 64]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
@@ -2277,19 +2277,19 @@ _buf_obj_push:
         // @loc builtin_arr.hydro:390
             r_s4 = 16
         // @loc builtin_arr.hydro:391
-            t0 = mem32[r_s0 + 84]
+            t0 = mem32[r_s0 + 64]
             if t0 >u 0 then
         // @loc builtin_arr.hydro:392
-            t0 = mem32[r_s0 + 84]
+            t0 = mem32[r_s0 + 64]
             t0 <<= 1
             t0:32 := t0:32
             r_s4 := t0
             end
         // @loc builtin_arr.hydro:394
             a0 := r_s3
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             a1 := t0
-            t0 = mem32[r_s0 + 84]
+            t0 = mem32[r_s0 + 64]
             t0 <<= 3
             a2 := t0
             t0 := r_s4
@@ -2311,7 +2311,7 @@ _buf_obj_push:
             goto .L38
             end
         // @loc builtin_arr.hydro:399
-            t0 = mem32[r_s0 + 84]
+            t0 = mem32[r_s0 + 64]
             r_s1 := t0
             t0 := r_s4
             mem64[stack + frame.e0] = t0
@@ -2329,15 +2329,15 @@ _buf_obj_push:
             .L41:
         // @loc builtin_arr.hydro:402
             t0 := r_s2
-            mem64[r_s0 + 40] = t0
+            mem64[r_s0 + 32] = t0
         // @loc builtin_arr.hydro:403
             t0 := r_s4
-            mem32[r_s0 + 84] = t0
+            mem32[r_s0 + 64] = t0
             end
         // @loc builtin_arr.hydro:405
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 80]
+            t0 = mem32[r_s0 + 60]
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
@@ -2346,10 +2346,10 @@ _buf_obj_push:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:406
-            t0 = mem32[r_s0 + 80]
+            t0 = mem32[r_s0 + 60]
             t0 += 1
             t0:32 := t0:32
-            mem32[r_s0 + 80] = t0
+            mem32[r_s0 + 60] = t0
         // @loc builtin_arr.hydro:407
             t0 = 1
             r0 := t0
@@ -4648,19 +4648,19 @@ _arr_p_push:
             if t0 == 0 then
                 goto .L98
             end
-            t0 = mem32[r_s1 + 92]
+            t0 = mem32[r_s1 + 76]
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
                 goto .L98
             end
-            t0 = mem32[r_s1 + 64]
+            t0 = mem32[r_s1 + 56]
             if t0 ~= 0 then
                 goto .L98
             end
-            t0 = mem32[r_s1 + 88]
+            t0 = mem32[r_s1 + 68]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
@@ -4675,7 +4675,7 @@ _arr_p_push:
                 goto .L98
             end
             t0 = mem64[r_s0 + 280]
-            t0 = mem32[t0 + 80]
+            t0 = mem32[t0 + 60]
             if t0 ~= 0 then
                 goto .L98
             end
@@ -4696,7 +4696,7 @@ _arr_p_push:
                 goto .L98
             end
             t0 = mem64[r_s0 + 264]
-            t0 = mem32[t0 + 80]
+            t0 = mem32[t0 + 60]
             if t0 ~= 0 then
                 goto .L98
             end
@@ -4712,7 +4712,7 @@ _arr_p_push:
             if t0 ~= 0 then
                 goto .L98
             end
-            t0 = mem32[r_s1 + 88]
+            t0 = mem32[r_s1 + 68]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
             t1 := t0
@@ -4723,7 +4723,7 @@ _arr_p_push:
                 goto .L98
             end
         // @loc builtin_arr.hydro:867
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             mem64[stack + frame.l5] = t0
         // @loc builtin_arr.hydro:868
             t0 = mem64[stack + frame.l5]
@@ -4734,7 +4734,7 @@ _arr_p_push:
         // @loc builtin_arr.hydro:869
             t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 84]
+            t0 = mem32[r_s1 + 64]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
@@ -4774,10 +4774,10 @@ _arr_p_push:
         // @loc builtin_arr.hydro:875
             r_s3 = 8
         // @loc builtin_arr.hydro:876
-            t0 = mem32[r_s1 + 84]
+            t0 = mem32[r_s1 + 64]
             if t0 >u 0 then
         // @loc builtin_arr.hydro:877
-            t0 = mem32[r_s1 + 84]
+            t0 = mem32[r_s1 + 64]
             t0 <<= 1
             t0:32 := t0:32
             r_s3 := t0
@@ -4795,9 +4795,9 @@ _arr_p_push:
             .L103:
         // @loc builtin_arr.hydro:882
             a0 := r_s0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             a1 := t0
-            t0 = mem32[r_s1 + 84]
+            t0 = mem32[r_s1 + 64]
             t0 <<= 3
             a2 := t0
             t0 := r_s3
@@ -4819,7 +4819,7 @@ _arr_p_push:
             goto .L97
             end
         // @loc builtin_arr.hydro:887
-            t0 = mem32[r_s1 + 84]
+            t0 = mem32[r_s1 + 64]
             mem64[stack + frame.l11] = t0
             t0 := r_s3
             mem64[stack + frame.e0] = t0
@@ -4848,10 +4848,10 @@ _arr_p_push:
             .L106:
         // @loc builtin_arr.hydro:890
             t0 = mem64[stack + frame.l10]
-            mem64[r_s1 + 40] = t0
+            mem64[r_s1 + 32] = t0
         // @loc builtin_arr.hydro:891
             t0 := r_s3
-            mem32[r_s1 + 84] = t0
+            mem32[r_s1 + 64] = t0
             end
         // @loc builtin_arr.hydro:893
             t0 = 0
@@ -4864,7 +4864,7 @@ _arr_p_push:
                 goto .L109
             end
         // @loc builtin_arr.hydro:894
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l5]
             t0 += r_s4
@@ -4881,10 +4881,10 @@ _arr_p_push:
             .L109:
         // @loc builtin_arr.hydro:896
             t0 = mem64[stack + frame.l6]
-            mem32[r_s1 + 80] = t0
+            mem32[r_s1 + 60] = t0
         // @loc builtin_arr.hydro:897
             t0 = mem64[stack + frame.l6]
-            mem32[r_s1 + 88] = t0
+            mem32[r_s1 + 68] = t0
         // @loc builtin_arr.hydro:898
             t0 = mem64[stack + frame.l6]
             a0 := t0
@@ -5131,26 +5131,26 @@ _arr_p_pop:
             if t0 == 0 then
                 goto .L120
             end
-            t0 = mem32[r_s1 + 92]
+            t0 = mem32[r_s1 + 76]
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
                 goto .L120
             end
-            t0 = mem32[r_s1 + 64]
+            t0 = mem32[r_s1 + 56]
             if t0 ~= 0 then
                 goto .L120
             end
-            t0 = mem32[r_s1 + 88]
+            t0 = mem32[r_s1 + 68]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
                 goto .L120
             end
         // @loc builtin_arr.hydro:942
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             if t0 == 0 then
         // @loc builtin_arr.hydro:943
             movi @t0, 18444773748872577024
@@ -5158,12 +5158,12 @@ _arr_p_pop:
             goto .L119
             end
         // @loc builtin_arr.hydro:945
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             t0 -= 1
             t0:32 := t0:32
             r_s4 := t0
         // @loc builtin_arr.hydro:946
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             t0 <<= 3
@@ -5176,7 +5176,7 @@ _arr_p_pop:
             movi @t1, 18444773748872577029
             if t0 ~= t1 then
         // @loc builtin_arr.hydro:948
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             t0 <<= 3
@@ -5188,10 +5188,10 @@ _arr_p_pop:
             mem64[t1] = t0
         // @loc builtin_arr.hydro:949
             t0 := r_s4
-            mem32[r_s1 + 80] = t0
+            mem32[r_s1 + 60] = t0
         // @loc builtin_arr.hydro:950
             t0 := r_s4
-            mem32[r_s1 + 88] = t0
+            mem32[r_s1 + 68] = t0
         // @loc builtin_arr.hydro:951
             t0 = mem64[stack + frame.l4]
             r0 := t0
@@ -8314,7 +8314,7 @@ _sort_cmp_jit:
             mem64[stack + frame.l3] = a3
         // @loc builtin_arr.hydro:1438
             t0 = mem64[stack + frame.l1]
-            t0 = mem64[t0 + 48]
+            t0 = mem64[t0 + 40]
             mem64[stack + frame.l5] = t0
         // @loc builtin_arr.hydro:1439
             t0 = mem64[stack + frame.l5]
@@ -8920,7 +8920,7 @@ _stable_merge_sort:
             mem64[stack + frame.l2] = a2
         // @loc builtin_arr.hydro:1530
             t0 = mem64[stack + frame.l1]
-            t0 = mem32[t0 + 80]
+            t0 = mem32[t0 + 60]
             mem64[stack + frame.l3] = t0
         // @loc builtin_arr.hydro:1531
             t0 = mem64[stack + frame.l3]
@@ -8964,7 +8964,7 @@ _stable_merge_sort:
             end
         // @loc builtin_arr.hydro:1542
             t0 = mem64[stack + frame.l5]
-            t0 += 80
+            t0 += 60
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
             t1 = mem64[stack + frame.e0]
@@ -9034,7 +9034,7 @@ _stable_merge_sort:
             if t0 == 2 then
         // @loc builtin_arr.hydro:1556
             t0 = mem64[stack + frame.l13]
-            t0 = mem64[t0 + 48]
+            t0 = mem64[t0 + 40]
             mem64[stack + frame.l14] = t0
         // @loc builtin_arr.hydro:1557
             t0 = mem64[stack + frame.l14]
@@ -9232,7 +9232,7 @@ _stable_merge_sort:
                 goto .L248
             end
         // @loc builtin_arr.hydro:1598
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 <<= 3
@@ -9241,7 +9241,7 @@ _stable_merge_sort:
             t0 = mem64[t0]
             mem64[stack + frame.l27] = t0
         // @loc builtin_arr.hydro:1599
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -9326,7 +9326,7 @@ _stable_merge_sort:
             t0 = mem64[stack + frame.l29]
             if t0 <=s 0 then
         // @loc builtin_arr.hydro:1617
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 <<= 3
@@ -9341,7 +9341,7 @@ _stable_merge_sort:
             r_s1:32 := r_s1:32
             else
         // @loc builtin_arr.hydro:1620
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 <<= 3
@@ -9367,14 +9367,14 @@ _stable_merge_sort:
                 goto .L253
             end
         // @loc builtin_arr.hydro:1626
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e1] = t0
             t0 := r_s1
             t0 <<= 3
@@ -9398,14 +9398,14 @@ _stable_merge_sort:
                 goto .L255
             end
         // @loc builtin_arr.hydro:1631
-            t0 = mem64[r_s4 + 40]
+            t0 = mem64[r_s4 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e1] = t0
             t0 := r_s2
             t0 <<= 3
@@ -9464,14 +9464,14 @@ _stable_merge_sort:
             end
         // @loc builtin_arr.hydro:1647
             t0 = mem64[stack + frame.l1]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l36]
             t0 <<= 3
             t1 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.e1] = t0
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l36]
             t0 <<= 3
@@ -9754,7 +9754,7 @@ _arr_p_sort:
             .L266:
         // @loc builtin_arr.hydro:1700
             t0 = mem64[stack + frame.l9]
-            t0 = mem32[t0 + 80]
+            t0 = mem32[t0 + 60]
             mem64[stack + frame.l17] = t0
         // @loc builtin_arr.hydro:1701
             r_s1 = 0
@@ -9766,7 +9766,7 @@ _arr_p_sort:
             end
         // @loc builtin_arr.hydro:1703
             t0 = mem64[stack + frame.l9]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 <<= 3
@@ -10803,7 +10803,7 @@ _arr_p_join_impl:
             if t0 == 0 then
                 goto .L304
             end
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             t1 = 2
             t0 &= t1
             if t0 == 0 then
@@ -10937,10 +10937,10 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:1885
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             t1 = 2
             t0 |= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:1886
             a0 := r_s2
@@ -11004,7 +11004,7 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:1899
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = ~t0
@@ -11012,7 +11012,7 @@ _arr_p_join_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:1900
             a0 := r_s0
@@ -11063,7 +11063,7 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:1911
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = ~t0
@@ -11071,7 +11071,7 @@ _arr_p_join_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:1912
             a0 := r_s0
@@ -11138,7 +11138,7 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:1924
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = ~t0
@@ -11146,7 +11146,7 @@ _arr_p_join_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:1925
             a0 := r_s0
@@ -11248,14 +11248,14 @@ _arr_p_join_impl:
             end
             t0 = mem64[stack + frame.l18]
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s2 + 80]
+            t0 = mem32[r_s2 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=s t1 then
                 goto .L319
             end
         // @loc builtin_arr.hydro:1945
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l18]
             t0 <<= 3
@@ -11297,7 +11297,7 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:1951
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = ~t0
@@ -11305,7 +11305,7 @@ _arr_p_join_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:1952
             a0 := r_s0
@@ -11362,7 +11362,7 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:1963
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = ~t0
@@ -11370,7 +11370,7 @@ _arr_p_join_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:1964
             a0 := r_s0
@@ -11395,7 +11395,7 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:1969
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = ~t0
@@ -11403,7 +11403,7 @@ _arr_p_join_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:1970
             a0 := r_s0
@@ -11480,7 +11480,7 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:1979
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = ~t0
@@ -11488,7 +11488,7 @@ _arr_p_join_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:1980
             a0 := r_s0
@@ -11535,7 +11535,7 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:1991
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = ~t0
@@ -11543,7 +11543,7 @@ _arr_p_join_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:1992
             a0 := r_s0
@@ -11578,7 +11578,7 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:2000
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = ~t0
@@ -11586,7 +11586,7 @@ _arr_p_join_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:2001
             a0 := r_s0
@@ -11657,7 +11657,7 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:2012
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = ~t0
@@ -11665,7 +11665,7 @@ _arr_p_join_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:2013
             a0 := r_s0
@@ -11775,7 +11775,7 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:2030
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = ~t0
@@ -11783,7 +11783,7 @@ _arr_p_join_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:2031
             a0 := r_s0
@@ -11891,7 +11891,7 @@ _arr_p_join_impl:
         // @loc builtin_arr.hydro:2052
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-            t0 = mem32[r_s2 + 92]
+            t0 = mem32[r_s2 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 = ~t0
@@ -11899,7 +11899,7 @@ _arr_p_join_impl:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s2 + 92] = t0
+            mem32[r_s2 + 76] = t0
             end
         // @loc builtin_arr.hydro:2053
             t0 = 0
@@ -12197,14 +12197,14 @@ _arr_p_to_string:
             end
         // @loc builtin_arr.hydro:2097
             t0 = mem64[r_s0 + 504]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
         // @loc builtin_arr.hydro:2098
             t0 = mem64[r_s0 + 504]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
@@ -12213,14 +12213,14 @@ _arr_p_to_string:
             t0 = 14
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l8]
-            t0 = mem32[t0 + 80]
+            t0 = mem32[t0 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
                 goto .L337
             end
             t0 = mem64[stack + frame.l8]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             t0 = mem64[t0 + 112]
             a0 := t0
             invoke obj.val_is_callable
@@ -12231,7 +12231,7 @@ _arr_p_to_string:
         // @loc builtin_arr.hydro:2100
             a0 := r_s0
             t0 = mem64[stack + frame.l8]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             t0 = mem64[t0 + 112]
             a1 := t0
             a2 := r_s3
@@ -14184,7 +14184,7 @@ _arr_fast_set_dense:
             if t0 == 0 then
                 goto .L383
             end
-            t0 = mem32[r_s0 + 64]
+            t0 = mem32[r_s0 + 56]
             if t0 ~= 0 then
                 goto .L383
             end
@@ -14211,7 +14211,7 @@ _arr_fast_set_dense:
             t0:32 := t0:32
             r_s2 := t0
         // @loc builtin_arr.hydro:2415
-            t0 = mem32[r_s0 + 80]
+            t0 = mem32[r_s0 + 60]
             t0 += 1024
             t0:32 := t0:32
             if r_s2 >u t0 then
@@ -14224,7 +14224,7 @@ _arr_fast_set_dense:
             goto .L381
             end
         // @loc builtin_arr.hydro:2418
-            t0 = mem32[r_s0 + 84]
+            t0 = mem32[r_s0 + 64]
             if r_s2 >=u t0 then
         // @loc builtin_arr.hydro:2419
             a0 := r_s4
@@ -14243,10 +14243,10 @@ _arr_fast_set_dense:
         // @loc builtin_arr.hydro:2422
             r_s1 = 8
         // @loc builtin_arr.hydro:2423
-            t0 = mem32[r_s0 + 84]
+            t0 = mem32[r_s0 + 64]
             if t0 >u 0 then
         // @loc builtin_arr.hydro:2424
-            t0 = mem32[r_s0 + 84]
+            t0 = mem32[r_s0 + 64]
             t0 <<= 1
             t0:32 := t0:32
             r_s1 := t0
@@ -14263,9 +14263,9 @@ _arr_fast_set_dense:
             .L385:
         // @loc builtin_arr.hydro:2429
             a0 := r_s4
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             a1 := t0
-            t0 = mem32[r_s0 + 84]
+            t0 = mem32[r_s0 + 64]
             t0 <<= 3
             a2 := t0
             t0 := r_s1
@@ -14287,7 +14287,7 @@ _arr_fast_set_dense:
             goto .L381
             end
         // @loc builtin_arr.hydro:2434
-            t0 = mem32[r_s0 + 84]
+            t0 = mem32[r_s0 + 64]
             r_s3 := t0
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -14306,13 +14306,13 @@ _arr_fast_set_dense:
             .L388:
         // @loc builtin_arr.hydro:2437
             t0 = mem64[stack + frame.l7]
-            mem64[r_s0 + 40] = t0
+            mem64[r_s0 + 32] = t0
         // @loc builtin_arr.hydro:2438
             t0 := r_s1
-            mem32[r_s0 + 84] = t0
+            mem32[r_s0 + 64] = t0
             end
         // @loc builtin_arr.hydro:2440
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 <<= 3
@@ -14323,22 +14323,22 @@ _arr_fast_set_dense:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:2441
-            t0 = mem32[r_s0 + 80]
+            t0 = mem32[r_s0 + 60]
             if r_s2 >=u t0 then
         // @loc builtin_arr.hydro:2442
             t0 := r_s2
             t0 += 1
             t0:32 := t0:32
-            mem32[r_s0 + 80] = t0
+            mem32[r_s0 + 60] = t0
             end
         // @loc builtin_arr.hydro:2444
-            t0 = mem32[r_s0 + 88]
+            t0 = mem32[r_s0 + 68]
             if r_s2 >=u t0 then
         // @loc builtin_arr.hydro:2445
             t0 := r_s2
             t0 += 1
             t0:32 := t0:32
-            mem32[r_s0 + 88] = t0
+            mem32[r_s0 + 68] = t0
             end
         // @loc builtin_arr.hydro:2447
             t0 = 1
@@ -14566,7 +14566,7 @@ _arr_hof_try_batch:
                 goto .L398
             end
             t0 = mem64[stack + frame.l5]
-            t0 = mem32[t0 + 64]
+            t0 = mem32[t0 + 56]
             if t0 == 0 then
                 goto .L397
             end
@@ -14616,7 +14616,7 @@ _arr_hof_try_batch:
             end
         // @loc builtin_arr.hydro:2511
             t0 = mem64[stack + frame.l7]
-            t0 = mem64[t0 + 48]
+            t0 = mem64[t0 + 40]
             mem64[stack + frame.l8] = t0
         // @loc builtin_arr.hydro:2512
             t0 = mem64[stack + frame.l8]
@@ -14907,7 +14907,7 @@ _arr_hof_try_batch:
                 goto .L412
             end
             t0 = mem64[stack + frame.l5]
-            t0 = mem32[t0 + 64]
+            t0 = mem32[t0 + 56]
             if t0 == 0 then
                 goto .L411
             end
@@ -15898,7 +15898,7 @@ _arr_p_for_each:
             if t0 == 0 then
                 goto .L428
             end
-            t0 = mem32[r_s2 + 64]
+            t0 = mem32[r_s2 + 56]
             t1 = 0
             if_arch aarch64
                 cmp @t0, @t1
@@ -15991,19 +15991,19 @@ _arr_p_for_each:
             if t0 == 0 then
                 goto .L432
             end
-            t0 = mem32[r_s2 + 64]
+            t0 = mem32[r_s2 + 56]
             if t0 ~= 0 then
                 goto .L432
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s2 + 80]
+            t0 = mem32[r_s2 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
                 goto .L432
             end
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 <<= 3
@@ -16067,14 +16067,14 @@ _arr_p_for_each:
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s2 + 80]
+            t0 = mem32[r_s2 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
                 goto .L433
             end
         // @loc builtin_arr.hydro:2801
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 <<= 3
@@ -16427,7 +16427,7 @@ _arr_p_map:
             if t0 == 0 then
                 goto .L439
             end
-            t0 = mem32[r_s2 + 64]
+            t0 = mem32[r_s2 + 56]
             t1 = 0
             if_arch aarch64
                 cmp @t0, @t1
@@ -16520,19 +16520,19 @@ _arr_p_map:
             if t0 == 0 then
                 goto .L443
             end
-            t0 = mem32[r_s2 + 64]
+            t0 = mem32[r_s2 + 56]
             if t0 ~= 0 then
                 goto .L443
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s2 + 80]
+            t0 = mem32[r_s2 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
                 goto .L443
             end
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 <<= 3
@@ -16596,14 +16596,14 @@ _arr_p_map:
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s2 + 80]
+            t0 = mem32[r_s2 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
                 goto .L444
             end
         // @loc builtin_arr.hydro:2877
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 <<= 3
@@ -16981,7 +16981,7 @@ _arr_p_filter:
             if t0 == 0 then
                 goto .L451
             end
-            t0 = mem32[r_s2 + 64]
+            t0 = mem32[r_s2 + 56]
             t1 = 0
             if_arch aarch64
                 cmp @t0, @t1
@@ -17074,19 +17074,19 @@ _arr_p_filter:
             if t0 == 0 then
                 goto .L455
             end
-            t0 = mem32[r_s2 + 64]
+            t0 = mem32[r_s2 + 56]
             if t0 ~= 0 then
                 goto .L455
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s2 + 80]
+            t0 = mem32[r_s2 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
                 goto .L455
             end
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 <<= 3
@@ -17161,14 +17161,14 @@ _arr_p_filter:
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s2 + 80]
+            t0 = mem32[r_s2 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
                 goto .L456
             end
         // @loc builtin_arr.hydro:2958
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 <<= 3
@@ -17578,14 +17578,14 @@ _arr_p_reduce_impl:
             end
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s2 + 80]
+            t0 = mem32[r_s2 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
                 goto .L468
             end
         // @loc builtin_arr.hydro:3030
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 <<= 3
@@ -17734,7 +17734,7 @@ _arr_p_reduce_impl:
             if t0 == 0 then
                 goto .L471
             end
-            t0 = mem32[r_s2 + 64]
+            t0 = mem32[r_s2 + 56]
             t1 = 0
             if_arch aarch64
                 cmp @t0, @t1
@@ -17840,19 +17840,19 @@ _arr_p_reduce_impl:
             if t0 == 0 then
                 goto .L478
             end
-            t0 = mem32[r_s2 + 64]
+            t0 = mem32[r_s2 + 56]
             if t0 ~= 0 then
                 goto .L478
             end
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s2 + 80]
+            t0 = mem32[r_s2 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
                 goto .L478
             end
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 <<= 3
@@ -17928,14 +17928,14 @@ _arr_p_reduce_impl:
             end
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s2 + 80]
+            t0 = mem32[r_s2 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
                 goto .L479
             end
         // @loc builtin_arr.hydro:3083
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 <<= 3
@@ -18286,14 +18286,14 @@ _arr_p_every_or_some:
             end
             t0 := r_s1
             mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
                 goto .L487
             end
         // @loc builtin_arr.hydro:3138
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 <<= 3
@@ -19281,7 +19281,7 @@ _arr_p_to_sorted:
             .L512:
         // @loc builtin_arr.hydro:3298
             t0 = mem64[stack + frame.l10]
-            t0 = mem32[t0 + 80]
+            t0 = mem32[t0 + 60]
             mem64[stack + frame.l15] = t0
         // @loc builtin_arr.hydro:3299
             r_s1 = 0
@@ -19296,7 +19296,7 @@ _arr_p_to_sorted:
             a1 = mem64[stack + frame.l9]
             a2 := r_s1
             t0 = mem64[stack + frame.l10]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 <<= 3
@@ -20066,7 +20066,7 @@ _get_sub_proto:
             mem64[stack + frame.l3] = t0
         // @loc builtin_arr.hydro:3432
             t0 = mem64[r_s2 + 504]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             r_s4 := t0
         // @loc builtin_arr.hydro:3433
             a0 := r_s4
@@ -20095,11 +20095,11 @@ _get_sub_proto:
             end
             end
         // @loc builtin_arr.hydro:3443
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             if r_s0 >=u t0 then
                 goto .L544
             end
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + r_s0 * 8]
             a0 := t0
             invoke core.val_is_obj
@@ -20108,7 +20108,7 @@ _get_sub_proto:
                 goto .L544
             end
         // @loc builtin_arr.hydro:3444
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + r_s0 * 8]
             a0 := t0
             invoke core.val_as_obj
@@ -20206,13 +20206,13 @@ _arr_iter_create:
             a0 := r_s2
             invoke core.val_from_obj
             t0 := r0
-            mem64[r_s1 + 56] = t0
+            mem64[r_s1 + 48] = t0
         // @loc builtin_arr.hydro:3460
             t0 := r_s4
-            mem32[r_s1 + 92] = t0
+            mem32[r_s1 + 76] = t0
         // @loc builtin_arr.hydro:3461
             t0 = 0
-            mem32[r_s1 + 88] = t0
+            mem32[r_s1 + 68] = t0
         // @loc builtin_arr.hydro:3462
             a0 := r_s1
             invoke core.val_from_obj
@@ -20269,13 +20269,13 @@ _arr_iter_next:
             if t0 ~= 28 then
                 goto .L549
             end
-            t0 = mem32[r_s1 + 92]
+            t0 = mem32[r_s1 + 76]
             movi @t1, 4294901760
             t0 &= t1
             if t0 ~= 0 then
                 goto .L549
             end
-            t0 = mem32[r_s1 + 88]
+            t0 = mem32[r_s1 + 68]
             movi @t1, 1398035017
             if t0 ~= t1 then
                 goto .L548
@@ -20289,13 +20289,13 @@ _arr_iter_next:
             goto .L546
             .L548:
         // @loc builtin_arr.hydro:3473
-            t0 = mem32[r_s1 + 92]
+            t0 = mem32[r_s1 + 76]
             t1 = 16
             t0 &= t1
             if t0 ~= 0 then
                 goto .L551
             end
-            t0 = mem64[r_s1 + 56]
+            t0 = mem64[r_s1 + 48]
             a0 := t0
             invoke core.val_is_obj
             t0 := r0
@@ -20321,13 +20321,13 @@ _arr_iter_next:
             a1 := r_s1
             invoke core.gc_root_push_obj
         // @loc builtin_arr.hydro:3478
-            t0 = mem64[r_s1 + 56]
+            t0 = mem64[r_s1 + 48]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             r_s3 := t0
         // @loc builtin_arr.hydro:3479
-            t0 = mem32[r_s1 + 88]
+            t0 = mem32[r_s1 + 68]
             r_s4 := t0
         // @loc builtin_arr.hydro:3480
             t0 = 0
@@ -20385,13 +20385,13 @@ _arr_iter_next:
             t0 = mem64[stack + frame.l6]
             if r_s4 >=s t0 then
         // @loc builtin_arr.hydro:3493
-            t0 = mem32[r_s1 + 92]
+            t0 = mem32[r_s1 + 76]
             t1 = 16
             t0 |= t1
-            mem32[r_s1 + 92] = t0
+            mem32[r_s1 + 76] = t0
         // @loc builtin_arr.hydro:3494
             movi @t0, 18444773748872577024
-            mem64[r_s1 + 56] = t0
+            mem64[r_s1 + 48] = t0
         // @loc builtin_arr.hydro:3495
             a0 := r_s0
             a1 := r_s2
@@ -20407,9 +20407,9 @@ _arr_iter_next:
             t0 := r_s4
             t0 += 1
             t0:32 := t0:32
-            mem32[r_s1 + 88] = t0
+            mem32[r_s1 + 68] = t0
         // @loc builtin_arr.hydro:3499
-            t0 = mem32[r_s1 + 92]
+            t0 = mem32[r_s1 + 76]
             t1 = 3
             t0 &= t1
             mem64[stack + frame.l9] = t0
@@ -20763,7 +20763,7 @@ _iter_wrap_create:
             goto .L558
             end
         // @loc builtin_arr.hydro:3563
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -20774,7 +20774,7 @@ _iter_wrap_create:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3564
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -20786,7 +20786,7 @@ _iter_wrap_create:
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3565
             t0 = 2
-            mem32[r_s1 + 80] = t0
+            mem32[r_s1 + 60] = t0
         // @loc builtin_arr.hydro:3566
             a0 := r_s0
             a1 := r_s1
@@ -20831,7 +20831,7 @@ _iter_wrap_create:
             a0 := r_s1
             invoke core.val_from_obj
             t0 := r0
-            mem64[r_s2 + 56] = t0
+            mem64[r_s2 + 48] = t0
         // @loc builtin_arr.hydro:3572
             a0 := r_s2
             invoke core.val_from_obj
@@ -20875,7 +20875,7 @@ _iter_wrap_next:
             t0 := r0
             r_s3 := t0
         // @loc builtin_arr.hydro:3580
-            t0 = mem64[r_s3 + 56]
+            t0 = mem64[r_s3 + 48]
             a0 := t0
             invoke core.val_is_obj
             t0 := r0
@@ -20890,13 +20890,13 @@ _iter_wrap_next:
             goto .L559
             .L561:
         // @loc builtin_arr.hydro:3583
-            t0 = mem64[r_s3 + 56]
+            t0 = mem64[r_s3 + 48]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             r_s1 := t0
         // @loc builtin_arr.hydro:3584
-            t0 = mem32[r_s1 + 80]
+            t0 = mem32[r_s1 + 60]
             if t0 <u 2 then
         // @loc builtin_arr.hydro:3585
             a0 := r_s0
@@ -20907,10 +20907,10 @@ _iter_wrap_next:
             end
         // @loc builtin_arr.hydro:3587
             a0 := r_s0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0 + 8]
             a1 := t0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             t0 = mem64[t0]
             a2 := t0
             t0 = 0
@@ -20970,7 +20970,7 @@ _iter_wrap_return:
             mem64[stack + frame.l2] = t0
         // @loc builtin_arr.hydro:3595
             t0 = mem64[stack + frame.l2]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_is_obj
             t0 := r0
@@ -20986,14 +20986,14 @@ _iter_wrap_return:
             .L564:
         // @loc builtin_arr.hydro:3598
             t0 = mem64[stack + frame.l2]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l3] = t0
         // @loc builtin_arr.hydro:3599
             t0 = mem64[stack + frame.l3]
-            t0 = mem32[t0 + 80]
+            t0 = mem32[t0 + 60]
             if t0 <u 2 then
         // @loc builtin_arr.hydro:3600
             a0 := r_s0
@@ -21004,7 +21004,7 @@ _iter_wrap_return:
             end
         // @loc builtin_arr.hydro:3602
             t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             t0 = mem64[t0]
             r_s2 := t0
         // @loc builtin_arr.hydro:3603
@@ -21395,7 +21395,7 @@ _iter_helper_create:
             goto .L572
             end
         // @loc builtin_arr.hydro:3670
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -21406,7 +21406,7 @@ _iter_helper_create:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3671
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -21417,7 +21417,7 @@ _iter_helper_create:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3672
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 <<= 3
@@ -21428,7 +21428,7 @@ _iter_helper_create:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3673
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -21439,7 +21439,7 @@ _iter_helper_create:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3674
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -21451,10 +21451,10 @@ _iter_helper_create:
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3675
             t0 = 5
-            mem32[r_s0 + 80] = t0
+            mem32[r_s0 + 60] = t0
         // @loc builtin_arr.hydro:3676
             t0 := r_s2
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3677
             if r_s2 == 3 then
                 goto .L574
@@ -21464,7 +21464,7 @@ _iter_helper_create:
             end
             .L574:
         // @loc builtin_arr.hydro:3678
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -21477,7 +21477,7 @@ _iter_helper_create:
             goto .L575
             .L573:
         // @loc builtin_arr.hydro:3680
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -21534,7 +21534,7 @@ _iter_helper_create:
             a0 := r_s0
             invoke core.val_from_obj
             t0 := r0
-            mem64[r_s4 + 56] = t0
+            mem64[r_s4 + 48] = t0
         // @loc builtin_arr.hydro:3688
             a0 := r_s4
             invoke core.val_from_obj
@@ -21673,7 +21673,7 @@ _iter_helper_next:
                 goto .L579
             end
             t0 = mem64[stack + frame.l2]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_is_obj
             t0 := r0
@@ -21690,13 +21690,13 @@ _iter_helper_next:
             .L578:
         // @loc builtin_arr.hydro:3699
             t0 = mem64[stack + frame.l2]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             r_s0 := t0
         // @loc builtin_arr.hydro:3700
-            t0 = mem32[r_s0 + 80]
+            t0 = mem32[r_s0 + 60]
             if t0 <u 5 then
         // @loc builtin_arr.hydro:3701
             a0 := r_s1
@@ -21706,7 +21706,7 @@ _iter_helper_next:
             goto .L576
             end
         // @loc builtin_arr.hydro:3703
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             t1 = 512
             t0 &= t1
             if t0 ~= 0 then
@@ -21718,7 +21718,7 @@ _iter_helper_next:
             goto .L576
             end
         // @loc builtin_arr.hydro:3706
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             t1 = 256
             t0 &= t1
             if t0 ~= 0 then
@@ -21744,23 +21744,23 @@ _iter_helper_next:
             a1 := r_s0
             invoke core.gc_root_push_obj
         // @loc builtin_arr.hydro:3713
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             t1 = 512
             t0 |= t1
             t1 = 64
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3715
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             t1 = 15
             t0 &= t1
             mem64[stack + frame.l5] = t0
         // @loc builtin_arr.hydro:3716
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0]
             mem64[stack + frame.l6] = t0
         // @loc builtin_arr.hydro:3717
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 8]
             mem64[stack + frame.l7] = t0
         // @loc builtin_arr.hydro:3719
@@ -21779,7 +21779,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l9]
             if t0 <s 0 then
         // @loc builtin_arr.hydro:3722
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -21789,7 +21789,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3723
             a0 := r_s1
             a1 := r_s2
@@ -21803,7 +21803,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l9]
             if t0 == 0 then
         // @loc builtin_arr.hydro:3727
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -21813,7 +21813,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3728
             a0 := r_s1
             a1 := r_s2
@@ -21827,13 +21827,13 @@ _iter_helper_next:
             end
         // @loc builtin_arr.hydro:3731
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 32]
             a1 := t0
             invoke _to_integer_or_infinity
             mem64[stack + frame.l10] = r0
         // @loc builtin_arr.hydro:3732
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -21874,7 +21874,7 @@ _iter_helper_next:
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3736
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 16]
             a1 := t0
             movi @a2, 18444773748872577024
@@ -21901,7 +21901,7 @@ _iter_helper_next:
             movi @t1, 18444773748872577030
             if t0 == t1 then
         // @loc builtin_arr.hydro:3738
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -21911,7 +21911,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3739
             a0 := r_s1
             a1 = mem64[stack + frame.l6]
@@ -21928,7 +21928,7 @@ _iter_helper_next:
             goto .L576
             end
         // @loc builtin_arr.hydro:3743
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -21936,7 +21936,7 @@ _iter_helper_next:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3744
             a0 := r_s1
             a1 := r_s2
@@ -21966,7 +21966,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l14]
             if t0 <s 0 then
         // @loc builtin_arr.hydro:3752
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -21976,7 +21976,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3753
             a0 := r_s1
             a1 := r_s2
@@ -21990,7 +21990,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l14]
             if t0 == 0 then
         // @loc builtin_arr.hydro:3757
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22000,7 +22000,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3758
             a0 := r_s1
             a1 := r_s2
@@ -22024,13 +22024,13 @@ _iter_helper_next:
             invoke core.gc_root_push
         // @loc builtin_arr.hydro:3763
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 32]
             a1 := t0
             invoke _to_integer_or_infinity
             mem64[stack + frame.l16] = r0
         // @loc builtin_arr.hydro:3764
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -22071,7 +22071,7 @@ _iter_helper_next:
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3768
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 16]
             a1 := t0
             movi @a2, 18444773748872577024
@@ -22098,7 +22098,7 @@ _iter_helper_next:
             movi @t1, 18444773748872577030
             if t0 == t1 then
         // @loc builtin_arr.hydro:3770
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22108,7 +22108,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3771
             a0 := r_s1
             a1 = mem64[stack + frame.l6]
@@ -22130,7 +22130,7 @@ _iter_helper_next:
             t0 := r0
             if t0 ~= 0 then
         // @loc builtin_arr.hydro:3776
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22138,7 +22138,7 @@ _iter_helper_next:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3777
             a0 := r_s1
             a1 := r_s2
@@ -22162,7 +22162,7 @@ _iter_helper_next:
             if t0 == 3 then
         // @loc builtin_arr.hydro:3785
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 24]
             a1 := t0
             invoke _to_integer_or_infinity
@@ -22171,7 +22171,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l19]
             if t0 <=s 0 then
         // @loc builtin_arr.hydro:3787
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22181,7 +22181,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3788
             a0 := r_s1
             a1 = mem64[stack + frame.l6]
@@ -22216,7 +22216,7 @@ _iter_helper_next:
             movi @t1, 9007199254740992
             if t0 <s t1 then
         // @loc builtin_arr.hydro:3796
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -22244,7 +22244,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l21]
             if t0 <s 0 then
         // @loc builtin_arr.hydro:3800
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22254,7 +22254,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3801
             a0 := r_s1
             a1 := r_s2
@@ -22268,7 +22268,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l21]
             if t0 == 0 then
         // @loc builtin_arr.hydro:3805
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22278,7 +22278,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3806
             a0 := r_s1
             a1 := r_s2
@@ -22291,7 +22291,7 @@ _iter_helper_next:
             goto .L576
             end
         // @loc builtin_arr.hydro:3809
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22299,7 +22299,7 @@ _iter_helper_next:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3810
             a0 := r_s1
             a1 := r_s2
@@ -22316,7 +22316,7 @@ _iter_helper_next:
             if t0 == 4 then
         // @loc builtin_arr.hydro:3815
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 24]
             a1 := t0
             invoke _to_integer_or_infinity
@@ -22336,7 +22336,7 @@ _iter_helper_next:
             t0 -= 1
             mem64[stack + frame.l22] = t0
         // @loc builtin_arr.hydro:3819
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -22361,7 +22361,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l23]
             if t0 <s 0 then
         // @loc builtin_arr.hydro:3823
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22371,7 +22371,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3824
             a0 := r_s1
             a1 := r_s2
@@ -22385,7 +22385,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l23]
             if t0 == 0 then
         // @loc builtin_arr.hydro:3828
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22395,7 +22395,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3829
             a0 := r_s1
             a1 := r_s2
@@ -22422,7 +22422,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l25]
             if t0 <s 0 then
         // @loc builtin_arr.hydro:3835
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22432,7 +22432,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3836
             a0 := r_s1
             a1 := r_s2
@@ -22446,7 +22446,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l25]
             if t0 == 0 then
         // @loc builtin_arr.hydro:3840
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22456,7 +22456,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3841
             a0 := r_s1
             a1 := r_s2
@@ -22469,7 +22469,7 @@ _iter_helper_next:
             goto .L576
             end
         // @loc builtin_arr.hydro:3844
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22477,7 +22477,7 @@ _iter_helper_next:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3845
             a0 := r_s1
             a1 := r_s2
@@ -22495,16 +22495,16 @@ _iter_helper_next:
         // @loc builtin_arr.hydro:3850
             .L585:
         // @loc builtin_arr.hydro:3851
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 24]
             movi @t1, 18444773748872577024
             if t0 ~= t1 then
         // @loc builtin_arr.hydro:3852
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 24]
             a1 := t0
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 32]
             a2 := t0
             invoke _iter_step
@@ -22516,7 +22516,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l27]
             if t0 <s 0 then
         // @loc builtin_arr.hydro:3854
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -22527,7 +22527,7 @@ _iter_helper_next:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3855
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -22538,7 +22538,7 @@ _iter_helper_next:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3856
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22548,7 +22548,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3857
             a0 := r_s1
             a1 = mem64[stack + frame.l6]
@@ -22568,7 +22568,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l27]
             if t0 >s 0 then
         // @loc builtin_arr.hydro:3862
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22576,7 +22576,7 @@ _iter_helper_next:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3863
             a0 := r_s1
             a1 := r_s2
@@ -22589,7 +22589,7 @@ _iter_helper_next:
             goto .L576
             end
         // @loc builtin_arr.hydro:3866
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -22600,7 +22600,7 @@ _iter_helper_next:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3867
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -22624,7 +22624,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l29]
             if t0 <s 0 then
         // @loc builtin_arr.hydro:3871
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22634,7 +22634,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3872
             a0 := r_s1
             a1 := r_s2
@@ -22648,7 +22648,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l29]
             if t0 == 0 then
         // @loc builtin_arr.hydro:3876
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22658,7 +22658,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3877
             a0 := r_s1
             a1 := r_s2
@@ -22671,13 +22671,13 @@ _iter_helper_next:
             goto .L576
             end
         // @loc builtin_arr.hydro:3880
-            t0 = mem32[r_s0 + 88]
+            t0 = mem32[r_s0 + 68]
             mem64[stack + frame.l30] = t0
         // @loc builtin_arr.hydro:3881
             t0 = mem64[stack + frame.l30]
             t0 += 1
             t0:32 := t0:32
-            mem32[r_s0 + 88] = t0
+            mem32[r_s0 + 68] = t0
         // @loc builtin_arr.hydro:3882
         // @loc builtin_arr.hydro:3883
             addr_stack @t0, frame.l31
@@ -22705,7 +22705,7 @@ _iter_helper_next:
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3885
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 16]
             a1 := t0
             movi @a2, 18444773748872577024
@@ -22732,7 +22732,7 @@ _iter_helper_next:
             movi @t1, 18444773748872577030
             if t0 == t1 then
         // @loc builtin_arr.hydro:3887
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22742,7 +22742,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3888
             a0 := r_s1
             a1 = mem64[stack + frame.l6]
@@ -22772,7 +22772,7 @@ _iter_helper_next:
             invoke obj.throw_type_error
             t0 := r0
         // @loc builtin_arr.hydro:3894
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22782,7 +22782,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3895
             a0 := r_s1
             a1 = mem64[stack + frame.l6]
@@ -22809,7 +22809,7 @@ _iter_helper_next:
             movi @t1, 18444773748872577030
             if t0 == t1 then
         // @loc builtin_arr.hydro:3901
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22819,7 +22819,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3902
             a0 := r_s1
             a1 = mem64[stack + frame.l6]
@@ -22874,7 +22874,7 @@ _iter_helper_next:
             movi @t1, 18444773748872577030
             if t0 == t1 then
         // @loc builtin_arr.hydro:3912
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22884,7 +22884,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3913
             a0 := r_s1
             a1 = mem64[stack + frame.l6]
@@ -22902,7 +22902,7 @@ _iter_helper_next:
             end
             end
         // @loc builtin_arr.hydro:3918
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -22913,7 +22913,7 @@ _iter_helper_next:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:3919
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -22930,7 +22930,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l5]
             if t0 == 6 then
         // @loc builtin_arr.hydro:3922
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 16]
             mem64[stack + frame.l36] = t0
         // @loc builtin_arr.hydro:3923
@@ -22964,7 +22964,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l38]
             if t0 == 0 then
         // @loc builtin_arr.hydro:3931
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -22974,7 +22974,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3932
             a0 := r_s1
             a1 := r_s2
@@ -22991,7 +22991,7 @@ _iter_helper_next:
         // @loc builtin_arr.hydro:3936
             .L588:
             t0 = mem64[stack + frame.l38]
-            t0 = mem32[t0 + 80]
+            t0 = mem32[t0 + 60]
             t1 = mem64[stack + frame.l37]
             if t0 >=u t1 then
                 goto .L589
@@ -23009,7 +23009,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l40]
             if t0 <s 0 then
         // @loc builtin_arr.hydro:3939
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23019,7 +23019,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3940
             a0 := r_s1
             a1 := r_s2
@@ -23033,7 +23033,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l40]
             if t0 == 0 then
         // @loc builtin_arr.hydro:3944
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23043,10 +23043,10 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3945
             t0 = mem64[stack + frame.l38]
-            t0 = mem32[t0 + 80]
+            t0 = mem32[t0 + 60]
             if t0 == 0 then
         // @loc builtin_arr.hydro:3946
             a0 := r_s1
@@ -23072,7 +23072,7 @@ _iter_helper_next:
                 goto .L590
             end
         // @loc builtin_arr.hydro:3952
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23082,7 +23082,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3953
             a0 := r_s1
             a1 := r_s2
@@ -23104,7 +23104,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l41]
             if t0 == 0 then
         // @loc builtin_arr.hydro:3959
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23114,7 +23114,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3960
             a0 := r_s1
             a1 := r_s2
@@ -23132,7 +23132,7 @@ _iter_helper_next:
             t0 = 0
             mem64[stack + frame.l42] = t0
             t0 = mem64[stack + frame.l38]
-            t0 = mem32[t0 + 80]
+            t0 = mem32[t0 + 60]
             mem64[stack + frame.e0] = t0
             .L591:
             t1 = mem64[stack + frame.e0]
@@ -23146,7 +23146,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l42]
             a2 := t0
             t0 = mem64[stack + frame.l38]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l42]
             t0 <<= 3
@@ -23160,7 +23160,7 @@ _iter_helper_next:
                 goto .L594
             end
         // @loc builtin_arr.hydro:3966
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e1] = t0
             t0 = 512
             t0 = ~t0
@@ -23170,7 +23170,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3967
             a0 := r_s1
             a1 := r_s2
@@ -23187,7 +23187,7 @@ _iter_helper_next:
             goto .L591
             .L593:
         // @loc builtin_arr.hydro:3971
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23195,7 +23195,7 @@ _iter_helper_next:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3972
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -23222,7 +23222,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l5]
             if t0 == 7 then
         // @loc builtin_arr.hydro:3977
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 16]
             mem64[stack + frame.l44] = t0
         // @loc builtin_arr.hydro:3978
@@ -23247,7 +23247,7 @@ _iter_helper_next:
             mem64[stack + frame.l45] = t0
             end
         // @loc builtin_arr.hydro:3984
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 32]
             movi @t1, 18444773748872577027
             if_arch aarch64
@@ -23261,14 +23261,14 @@ _iter_helper_next:
             mem64[stack + frame.l46] = t0
         // @loc builtin_arr.hydro:3985
         // @loc builtin_arr.hydro:3986
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 24]
             a0 := t0
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
         // @loc builtin_arr.hydro:3987
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 24]
             a0 := t0
             invoke core.val_as_obj
@@ -23285,7 +23285,7 @@ _iter_helper_next:
             t0 := r_s3
             if t0 == 0 then
         // @loc builtin_arr.hydro:3991
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23295,7 +23295,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:3992
             a0 := r_s1
             a1 := r_s2
@@ -23306,7 +23306,7 @@ _iter_helper_next:
             goto .L576
             end
         // @loc builtin_arr.hydro:3995
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -23338,7 +23338,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l49]
             if t0 <s 0 then
         // @loc builtin_arr.hydro:4001
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23348,7 +23348,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4002
             a0 := r_s1
             a1 := r_s2
@@ -23362,7 +23362,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l49]
             if t0 == 0 then
         // @loc builtin_arr.hydro:4006
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23372,17 +23372,17 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4007
             t0 = mem64[stack + frame.l46]
             if t0 == 0 then
                 goto .L597
             end
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             if t0 <=u 0 then
                 goto .L597
             end
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             t1 = mem64[stack + frame.l45]
             if t0 >=u t1 then
                 goto .L597
@@ -23412,7 +23412,7 @@ _iter_helper_next:
         // @loc builtin_arr.hydro:4014
             t0 = 0
             mem64[stack + frame.l51] = t0
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             mem64[stack + frame.e0] = t0
             .L598:
             t1 = mem64[stack + frame.e0]
@@ -23425,7 +23425,7 @@ _iter_helper_next:
             a1 = mem64[stack + frame.l50]
             t0 = mem64[stack + frame.l51]
             a2 := t0
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l51]
             t0 <<= 3
@@ -23487,11 +23487,11 @@ _iter_helper_next:
             goto .L576
             end
         // @loc builtin_arr.hydro:4027
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             t1 = mem64[stack + frame.l45]
             if t0 == t1 then
         // @loc builtin_arr.hydro:4028
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             mem64[stack + frame.l53] = t0
         // @loc builtin_arr.hydro:4029
             t0 = 1
@@ -23505,7 +23505,7 @@ _iter_helper_next:
                 goto .L604
             end
         // @loc builtin_arr.hydro:4030
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l54]
             t0 -= 1
@@ -23513,7 +23513,7 @@ _iter_helper_next:
             t1 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.e1] = t0
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l54]
             t0 <<= 3
@@ -23529,7 +23529,7 @@ _iter_helper_next:
             goto .L602
             .L604:
         // @loc builtin_arr.hydro:4032
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l53]
             t0 -= 1
@@ -23551,7 +23551,7 @@ _iter_helper_next:
                 goto .L605
             end
         // @loc builtin_arr.hydro:4035
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23561,7 +23561,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4036
             a0 := r_s1
             a1 := r_s2
@@ -23573,7 +23573,7 @@ _iter_helper_next:
             .L605:
             end
         // @loc builtin_arr.hydro:4040
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             t1 = mem64[stack + frame.l45]
             if t0 == t1 then
         // @loc builtin_arr.hydro:4041
@@ -23586,7 +23586,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l55]
             if t0 == 0 then
         // @loc builtin_arr.hydro:4043
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23596,7 +23596,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4044
             a0 := r_s1
             a1 := r_s2
@@ -23613,7 +23613,7 @@ _iter_helper_next:
         // @loc builtin_arr.hydro:4048
             t0 = 0
             mem64[stack + frame.l56] = t0
-            t0 = mem32[r_s3 + 80]
+            t0 = mem32[r_s3 + 60]
             mem64[stack + frame.e0] = t0
             .L606:
             t1 = mem64[stack + frame.e0]
@@ -23626,7 +23626,7 @@ _iter_helper_next:
             a1 = mem64[stack + frame.l55]
             t0 = mem64[stack + frame.l56]
             a2 := t0
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l56]
             t0 <<= 3
@@ -23640,7 +23640,7 @@ _iter_helper_next:
                 goto .L609
             end
         // @loc builtin_arr.hydro:4050
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e1] = t0
             t0 = 512
             t0 = ~t0
@@ -23650,7 +23650,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4051
             a0 := r_s1
             a1 := r_s2
@@ -23667,7 +23667,7 @@ _iter_helper_next:
             goto .L606
             .L608:
         // @loc builtin_arr.hydro:4055
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23675,7 +23675,7 @@ _iter_helper_next:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4056
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -23721,12 +23721,12 @@ _iter_helper_next:
         // @loc builtin_arr.hydro:4064
             .L610:
         // @loc builtin_arr.hydro:4065
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0]
             movi @t1, 18444773748872577024
             if t0 == t1 then
         // @loc builtin_arr.hydro:4066
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 16]
             a0 := t0
             invoke core.val_as_i32
@@ -23735,7 +23735,7 @@ _iter_helper_next:
             t0:32 := t0:32
             mem64[stack + frame.l59] = t0
         // @loc builtin_arr.hydro:4067
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 24]
             a0 := t0
             invoke core.val_as_i32
@@ -23751,7 +23751,7 @@ _iter_helper_next:
             goto .L611
             end
         // @loc builtin_arr.hydro:4071
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l59]
             t0 <<= 1
@@ -23765,7 +23765,7 @@ _iter_helper_next:
             t0 = mem64[t0]
             mem64[stack + frame.l61] = t0
         // @loc builtin_arr.hydro:4072
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l59]
             t0 <<= 1
@@ -23781,7 +23781,7 @@ _iter_helper_next:
             t0 = mem64[t0]
             mem64[stack + frame.l62] = t0
         // @loc builtin_arr.hydro:4073
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 <<= 3
@@ -23819,7 +23819,7 @@ _iter_helper_next:
             movi @t1, 18444773748872577030
             if t0 == t1 then
         // @loc builtin_arr.hydro:4076
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23829,7 +23829,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4077
             a0 := r_s1
             a1 := r_s2
@@ -23847,7 +23847,7 @@ _iter_helper_next:
                 goto .L612
             end
         // @loc builtin_arr.hydro:4081
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23857,7 +23857,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4082
             a0 := r_s1
             a1 := r_s2
@@ -23891,7 +23891,7 @@ _iter_helper_next:
             movi @t1, 18444773748872577030
             if t0 == t1 then
         // @loc builtin_arr.hydro:4087
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23901,7 +23901,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4088
             a0 := r_s1
             a1 := r_s2
@@ -23912,7 +23912,7 @@ _iter_helper_next:
             goto .L576
             end
         // @loc builtin_arr.hydro:4091
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -23923,7 +23923,7 @@ _iter_helper_next:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4092
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -23936,10 +23936,10 @@ _iter_helper_next:
             end
         // @loc builtin_arr.hydro:4094
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0]
             a1 := t0
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 8]
             a2 := t0
             invoke _iter_step
@@ -23951,7 +23951,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l66]
             if t0 <s 0 then
         // @loc builtin_arr.hydro:4096
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -23962,7 +23962,7 @@ _iter_helper_next:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4097
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -23973,7 +23973,7 @@ _iter_helper_next:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4098
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -23983,7 +23983,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4099
             a0 := r_s1
             a1 := r_s2
@@ -23997,7 +23997,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l66]
             if t0 == 0 then
         // @loc builtin_arr.hydro:4103
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -24008,7 +24008,7 @@ _iter_helper_next:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4104
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -24022,7 +24022,7 @@ _iter_helper_next:
             goto .L610
             end
         // @loc builtin_arr.hydro:4107
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -24030,7 +24030,7 @@ _iter_helper_next:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4108
             a0 := r_s1
             a1 = mem64[stack + frame.l65]
@@ -24060,12 +24060,12 @@ _iter_helper_next:
             end
             .L614:
         // @loc builtin_arr.hydro:4113
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             t1 = 64
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4114
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0]
             a0 := t0
             invoke core.val_as_i32
@@ -24073,7 +24073,7 @@ _iter_helper_next:
             t0 = sext32(t0)
             mem64[stack + frame.l68] = t0
         // @loc builtin_arr.hydro:4115
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 8]
             a0 := t0
             invoke core.val_as_i32
@@ -24085,7 +24085,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l69]
             if t0 == 0 then
         // @loc builtin_arr.hydro:4117
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -24095,7 +24095,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4118
             a0 := r_s1
             a1 := r_s2
@@ -24127,7 +24127,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l71]
             if t0 == 0 then
         // @loc builtin_arr.hydro:4127
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -24137,7 +24137,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4128
             a0 := r_s1
             a1 := r_s2
@@ -24176,7 +24176,7 @@ _iter_helper_next:
             t0:32 := t0:32
             mem64[stack + frame.l74] = t0
         // @loc builtin_arr.hydro:4135
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l74]
             t0 <<= 3
@@ -24190,14 +24190,14 @@ _iter_helper_next:
             if t0 == t1 then
         // @loc builtin_arr.hydro:4137
             t0 = mem64[stack + frame.l71]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l73]
             t0 <<= 3
             t1 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.e1] = t0
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l74]
             t0 += 2
@@ -24209,7 +24209,7 @@ _iter_helper_next:
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4138
             t0 = mem64[stack + frame.l71]
-            t0 += 80
+            t0 += 60
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l73]
             t0:32 := t0:32
@@ -24219,7 +24219,7 @@ _iter_helper_next:
             mem32[t1] = t0
             else
         // @loc builtin_arr.hydro:4140
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l74]
             t0 += 1
@@ -24241,7 +24241,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l78]
             if t0 <s 0 then
         // @loc builtin_arr.hydro:4143
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l74]
             t0 <<= 3
@@ -24253,7 +24253,7 @@ _iter_helper_next:
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4144
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             a1 := t0
             a2 = mem64[stack + frame.l69]
             a3 = mem64[stack + frame.l70]
@@ -24276,7 +24276,7 @@ _iter_helper_next:
             invoke _iter_close_all_buf
             t0 := r0
         // @loc builtin_arr.hydro:4145
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e1] = t0
             t0 = 512
             t0 = ~t0
@@ -24286,7 +24286,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4146
             a0 := r_s1
             a1 := r_s2
@@ -24300,7 +24300,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l78]
             if t0 == 0 then
         // @loc builtin_arr.hydro:4150
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l74]
             t0 <<= 3
@@ -24315,7 +24315,7 @@ _iter_helper_next:
             if t0 == 0 then
         // @loc builtin_arr.hydro:4152
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             a1 := t0
             a2 = mem64[stack + frame.l69]
             a3 = mem64[stack + frame.l70]
@@ -24339,7 +24339,7 @@ _iter_helper_next:
             t0 := r0
             mem64[stack + frame.l79] = t0
         // @loc builtin_arr.hydro:4153
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e1] = t0
             t0 = 512
             t0 = ~t0
@@ -24349,7 +24349,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4154
             a0 := r_s1
             a1 := r_s2
@@ -24385,7 +24385,7 @@ _iter_helper_next:
             t0 := r0
         // @loc builtin_arr.hydro:4162
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             a1 := t0
             a2 = mem64[stack + frame.l69]
             a3 = mem64[stack + frame.l70]
@@ -24408,7 +24408,7 @@ _iter_helper_next:
             invoke _iter_close_all_buf
             t0 := r0
         // @loc builtin_arr.hydro:4163
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e1] = t0
             t0 = 512
             t0 = ~t0
@@ -24418,7 +24418,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4164
             a0 := r_s1
             a1 := r_s2
@@ -24450,11 +24450,11 @@ _iter_helper_next:
             t0:32 := t0:32
             r_s4 := t0
         // @loc builtin_arr.hydro:4169
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + r_s4 * 8]
             mem64[stack + frame.l82] = t0
         // @loc builtin_arr.hydro:4170
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e2] = t0
             t0 := r_s4
             t0 += 1
@@ -24475,7 +24475,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l84]
             if t0 <s 0 then
         // @loc builtin_arr.hydro:4173
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e2] = t0
             t0 := r_s4
             t0 <<= 3
@@ -24487,7 +24487,7 @@ _iter_helper_next:
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4174
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             a1 := t0
             a2 = mem64[stack + frame.l69]
             a3 = mem64[stack + frame.l70]
@@ -24510,7 +24510,7 @@ _iter_helper_next:
             invoke _iter_close_all_buf
             t0 := r0
         // @loc builtin_arr.hydro:4175
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e2] = t0
             t0 = 512
             t0 = ~t0
@@ -24520,7 +24520,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4176
             a0 := r_s1
             a1 := r_s2
@@ -24534,7 +24534,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l84]
             if t0 == 0 then
         // @loc builtin_arr.hydro:4180
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e2] = t0
             t0 := r_s4
             t0 <<= 3
@@ -24553,7 +24553,7 @@ _iter_helper_next:
             t0 := r0
         // @loc builtin_arr.hydro:4183
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             a1 := t0
             a2 = mem64[stack + frame.l69]
             a3 = mem64[stack + frame.l70]
@@ -24576,7 +24576,7 @@ _iter_helper_next:
             invoke _iter_close_all_buf
             t0 := r0
         // @loc builtin_arr.hydro:4184
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e2] = t0
             t0 = 512
             t0 = ~t0
@@ -24586,7 +24586,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4185
             a0 := r_s1
             a1 := r_s2
@@ -24603,7 +24603,7 @@ _iter_helper_next:
             goto .L619
             .L621:
         // @loc builtin_arr.hydro:4189
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e1] = t0
             t0 = 512
             t0 = ~t0
@@ -24613,7 +24613,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4190
             a0 := r_s1
             a1 := r_s2
@@ -24627,14 +24627,14 @@ _iter_helper_next:
             else
         // @loc builtin_arr.hydro:4193
             t0 = mem64[stack + frame.l71]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l73]
             t0 <<= 3
             t1 = mem64[stack + frame.e1]
             t0 += t1
             mem64[stack + frame.e1] = t0
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l74]
             t0 += 2
@@ -24646,7 +24646,7 @@ _iter_helper_next:
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4194
             t0 = mem64[stack + frame.l71]
-            t0 += 80
+            t0 += 60
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l73]
             t0:32 := t0:32
@@ -24662,7 +24662,7 @@ _iter_helper_next:
             mem64[stack + frame.l72] = t0
         // @loc builtin_arr.hydro:4198
             t0 = mem64[stack + frame.l71]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l73]
             t0 <<= 3
@@ -24674,7 +24674,7 @@ _iter_helper_next:
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4199
             t0 = mem64[stack + frame.l71]
-            t0 += 80
+            t0 += 60
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l73]
             t0:32 := t0:32
@@ -24700,7 +24700,7 @@ _iter_helper_next:
                 goto .L622
             end
         // @loc builtin_arr.hydro:4204
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -24710,7 +24710,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4205
             a0 := r_s1
             a1 := r_s2
@@ -24738,7 +24738,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l86]
             if t0 == 0 then
         // @loc builtin_arr.hydro:4212
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -24748,7 +24748,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4213
             a0 := r_s1
             a1 := r_s2
@@ -24771,7 +24771,7 @@ _iter_helper_next:
             end
         // @loc builtin_arr.hydro:4217
             t0 = mem64[stack + frame.l86]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l87]
             t0 <<= 3
@@ -24779,7 +24779,7 @@ _iter_helper_next:
             t0 += t1
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l71]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e2] = t0
             t0 = mem64[stack + frame.l87]
             t0 <<= 3
@@ -24796,14 +24796,14 @@ _iter_helper_next:
             .L625:
         // @loc builtin_arr.hydro:4219
             t0 = mem64[stack + frame.l86]
-            t0 += 80
+            t0 += 60
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l69]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_arr.hydro:4220
             t0 = mem64[stack + frame.l86]
-            t0 += 88
+            t0 += 68
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l69]
             t1 = mem64[stack + frame.e0]
@@ -24827,7 +24827,7 @@ _iter_helper_next:
             t0 = mem64[stack + frame.l88]
             if t0 == 0 then
         // @loc builtin_arr.hydro:4225
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -24837,7 +24837,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4226
             a0 := r_s1
             a1 := r_s2
@@ -24873,7 +24873,7 @@ _iter_helper_next:
             t0:32 := t0:32
             mem64[stack + frame.l90] = t0
         // @loc builtin_arr.hydro:4232
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l90]
             t0 += 3
@@ -24887,7 +24887,7 @@ _iter_helper_next:
             a1 = mem64[stack + frame.l88]
             a2 = mem64[stack + frame.l91]
             t0 = mem64[stack + frame.l71]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l89]
             t0 <<= 3
@@ -24918,7 +24918,7 @@ _iter_helper_next:
             mem64[stack + frame.l85] = t0
             end
         // @loc builtin_arr.hydro:4237
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -24926,7 +24926,7 @@ _iter_helper_next:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 &= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4238
             a0 := r_s1
             a1 = mem64[stack + frame.l85]
@@ -24948,7 +24948,7 @@ _iter_helper_next:
             end
             end
         // @loc builtin_arr.hydro:4243
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -24958,7 +24958,7 @@ _iter_helper_next:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4244
             a0 := r_s1
             a1 := r_s2
@@ -25022,7 +25022,7 @@ _iter_helper_return:
             if t0 ~= 28 then
                 goto .L632
             end
-            t0 = mem64[r_s3 + 56]
+            t0 = mem64[r_s3 + 48]
             a0 := t0
             invoke core.val_is_obj
             t0 := r0
@@ -25038,13 +25038,13 @@ _iter_helper_return:
             goto .L629
             .L631:
         // @loc builtin_arr.hydro:4256
-            t0 = mem64[r_s3 + 56]
+            t0 = mem64[r_s3 + 48]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             r_s0 := t0
         // @loc builtin_arr.hydro:4257
-            t0 = mem32[r_s0 + 80]
+            t0 = mem32[r_s0 + 60]
             if t0 <u 5 then
         // @loc builtin_arr.hydro:4258
             a0 := r_s1
@@ -25054,7 +25054,7 @@ _iter_helper_return:
             goto .L629
             end
         // @loc builtin_arr.hydro:4260
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             t1 = 512
             t0 &= t1
             if t0 ~= 0 then
@@ -25066,7 +25066,7 @@ _iter_helper_return:
             goto .L629
             end
         // @loc builtin_arr.hydro:4263
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             t1 = 256
             t0 &= t1
             if t0 ~= 0 then
@@ -25078,7 +25078,7 @@ _iter_helper_return:
             goto .L629
             end
         // @loc builtin_arr.hydro:4266
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             t1 = 64
             t0 &= t1
             t1 = 0
@@ -25095,19 +25095,19 @@ _iter_helper_return:
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
         // @loc builtin_arr.hydro:4268
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             t1 = 512
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
             else
         // @loc builtin_arr.hydro:4270
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
             end
         // @loc builtin_arr.hydro:4272
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             t1 = 15
             t0 &= t1
             r_s2 := t0
@@ -25115,18 +25115,18 @@ _iter_helper_return:
             if r_s2 ~= 5 then
                 goto .L633
             end
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 24]
             movi @t1, 18444773748872577024
             if t0 == t1 then
                 goto .L633
             end
         // @loc builtin_arr.hydro:4274
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 24]
             mem64[stack + frame.l6] = t0
         // @loc builtin_arr.hydro:4275
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -25137,7 +25137,7 @@ _iter_helper_return:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4276
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -25158,14 +25158,14 @@ _iter_helper_return:
             end
         // @loc builtin_arr.hydro:4278
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0]
             a1 := t0
             a2 = 1
             invoke _iter_close
             t0 := r0
         // @loc builtin_arr.hydro:4279
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -25175,7 +25175,7 @@ _iter_helper_return:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4280
             movi @t0, 18444773748872577030
             r0 := t0
@@ -25185,11 +25185,11 @@ _iter_helper_return:
         // @loc builtin_arr.hydro:4283
             if r_s2 == 8 then
         // @loc builtin_arr.hydro:4284
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0]
             mem64[stack + frame.l7] = t0
         // @loc builtin_arr.hydro:4285
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -25200,7 +25200,7 @@ _iter_helper_return:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4286
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -25215,10 +25215,10 @@ _iter_helper_return:
             movi @t1, 18444773748872577024
             if t0 ~= t1 then
         // @loc builtin_arr.hydro:4288
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             t1 = 512
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4289
             a0 := r_s1
             a1 = mem64[stack + frame.l7]
@@ -25227,7 +25227,7 @@ _iter_helper_return:
             t0 := r0
             mem64[stack + frame.l8] = t0
         // @loc builtin_arr.hydro:4290
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -25237,7 +25237,7 @@ _iter_helper_return:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4291
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
@@ -25250,7 +25250,7 @@ _iter_helper_return:
             .L635:
             end
         // @loc builtin_arr.hydro:4295
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -25260,7 +25260,7 @@ _iter_helper_return:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4296
             a0 := r_s1
             movi @a1, 18444773748872577024
@@ -25277,7 +25277,7 @@ _iter_helper_return:
             end
             .L637:
         // @loc builtin_arr.hydro:4299
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0 + 8]
             a0 := t0
             invoke core.val_as_i32
@@ -25296,7 +25296,7 @@ _iter_helper_return:
             end
         // @loc builtin_arr.hydro:4304
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             a1 := t0
             a2 = mem64[stack + frame.l9]
             a3 = mem64[stack + frame.l10]
@@ -25320,7 +25320,7 @@ _iter_helper_return:
             t0 := r0
             mem64[stack + frame.l11] = t0
         // @loc builtin_arr.hydro:4305
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -25330,7 +25330,7 @@ _iter_helper_return:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4306
             t0 = mem64[stack + frame.l11]
             if t0 ~= 0 then
@@ -25350,7 +25350,7 @@ _iter_helper_return:
             .L636:
         // @loc builtin_arr.hydro:4311
             a0 := r_s1
-            t0 = mem64[r_s0 + 40]
+            t0 = mem64[r_s0 + 32]
             t0 = mem64[t0]
             a1 := t0
             a2 = 0
@@ -25358,7 +25358,7 @@ _iter_helper_return:
             t0 := r0
             mem64[stack + frame.l12] = t0
         // @loc builtin_arr.hydro:4312
-            t0 = mem32[r_s0 + 92]
+            t0 = mem32[r_s0 + 76]
             mem64[stack + frame.e0] = t0
             t0 = 512
             t0 = ~t0
@@ -25368,7 +25368,7 @@ _iter_helper_return:
             t0 &= t1
             t1 = 256
             t0 |= t1
-            mem32[r_s0 + 92] = t0
+            mem32[r_s0 + 76] = t0
         // @loc builtin_arr.hydro:4313
             t0 = mem64[stack + frame.l12]
             if t0 ~= 0 then
@@ -26096,7 +26096,7 @@ _iter_zip:
             t0 := r0
         // @loc builtin_arr.hydro:4448
             t0 = 9
-            mem32[r_s1 + 92] = t0
+            mem32[r_s1 + 76] = t0
         // @loc builtin_arr.hydro:4450
             a0 := r_s0
             a1 = mem64[stack + frame.l3]
@@ -26155,7 +26155,7 @@ _iter_zip:
             if t0 <s 0 then
         // @loc builtin_arr.hydro:4466
             a0 := r_s0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             a1 := t0
             a2 := r_s2
             a3 = 3
@@ -26204,7 +26204,7 @@ _iter_zip:
             if t0 == t1 then
         // @loc builtin_arr.hydro:4475
             a0 := r_s0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             a1 := t0
             a2 := r_s2
             a3 = 3
@@ -26265,7 +26265,7 @@ _iter_zip:
             goto .L651
             .L652:
         // @loc builtin_arr.hydro:4485
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -26320,7 +26320,7 @@ _iter_zip:
             end
         // @loc builtin_arr.hydro:4493
             a0 := r_s0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             a1 := t0
             a2 := r_s2
             a3 = 3
@@ -26390,7 +26390,7 @@ _iter_zip:
             if t0 <s 0 then
         // @loc builtin_arr.hydro:4504
             a0 := r_s0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             a1 := t0
             a2 := r_s2
             a3 = 3
@@ -26429,7 +26429,7 @@ _iter_zip:
             mem64[stack + frame.l18] = t0
             else
         // @loc builtin_arr.hydro:4511
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l19]
             t0:32 := t0:32
@@ -26470,7 +26470,7 @@ _iter_zip:
             end
         // @loc builtin_arr.hydro:4517
             a0 := r_s0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             a1 := t0
             a2 := r_s2
             a3 = 3
@@ -26541,7 +26541,7 @@ _iter_zip:
             end
         // @loc builtin_arr.hydro:4528
             t0 = mem64[stack + frame.l23]
-            t0 += 56
+            t0 += 48
             mem64[stack + frame.e0] = t0
             a0 := r_s1
             invoke core.val_from_obj
@@ -26732,7 +26732,7 @@ _iter_zip_keyed:
             t0 := r0
         // @loc builtin_arr.hydro:4557
             t0 = 10
-            mem32[r_s1 + 92] = t0
+            mem32[r_s1 + 76] = t0
         // @loc builtin_arr.hydro:4559
             a0 = mem64[stack + frame.l3]
             invoke core.val_as_obj
@@ -26859,7 +26859,7 @@ _iter_zip_keyed:
             end
         // @loc builtin_arr.hydro:4584
             t0 = mem64[stack + frame.l12]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l16]
             t0 <<= 3
@@ -26883,7 +26883,7 @@ _iter_zip_keyed:
             end
         // @loc builtin_arr.hydro:4587
             a0 := r_s0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             a1 := t0
             a2 := r_s2
             a3 = 4
@@ -26940,7 +26940,7 @@ _iter_zip_keyed:
             if t0 == t1 then
         // @loc builtin_arr.hydro:4594
             a0 := r_s0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             a1 := t0
             a2 := r_s2
             a3 = 4
@@ -26987,7 +26987,7 @@ _iter_zip_keyed:
             if t0 == t1 then
         // @loc builtin_arr.hydro:4601
             a0 := r_s0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             a1 := t0
             a2 := r_s2
             a3 = 4
@@ -27054,7 +27054,7 @@ _iter_zip_keyed:
             goto .L666
             .L668:
         // @loc builtin_arr.hydro:4613
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -27104,7 +27104,7 @@ _iter_zip_keyed:
             t0:32 := t0:32
             mem64[stack + frame.l25] = t0
         // @loc builtin_arr.hydro:4619
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l25]
             t0 += 3
@@ -27127,7 +27127,7 @@ _iter_zip_keyed:
             if t0 == t1 then
         // @loc builtin_arr.hydro:4622
             a0 := r_s0
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             a1 := t0
             a2 := r_s2
             a3 = 4
@@ -27159,7 +27159,7 @@ _iter_zip_keyed:
             goto .L660
             end
         // @loc builtin_arr.hydro:4626
-            t0 = mem64[r_s1 + 40]
+            t0 = mem64[r_s1 + 32]
             mem64[stack + frame.e1] = t0
             t0 = mem64[stack + frame.l25]
             t0 += 2
@@ -27215,7 +27215,7 @@ _iter_zip_keyed:
             end
         // @loc builtin_arr.hydro:4634
             t0 = mem64[stack + frame.l29]
-            t0 += 56
+            t0 += 48
             mem64[stack + frame.e0] = t0
             a0 := r_s1
             invoke core.val_from_obj
@@ -27303,7 +27303,7 @@ _iter_concat:
             a1 := r_s3
             invoke core.gc_root_push_obj
         // @loc builtin_arr.hydro:4646
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -27314,7 +27314,7 @@ _iter_concat:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4647
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -27325,7 +27325,7 @@ _iter_concat:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4648
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 <<= 3
@@ -27338,7 +27338,7 @@ _iter_concat:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4649
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -27353,7 +27353,7 @@ _iter_concat:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4650
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -27365,10 +27365,10 @@ _iter_concat:
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4651
             t0 = 5
-            mem32[r_s3 + 80] = t0
+            mem32[r_s3 + 60] = t0
         // @loc builtin_arr.hydro:4652
             t0 = 8
-            mem32[r_s3 + 92] = t0
+            mem32[r_s3 + 76] = t0
         // @loc builtin_arr.hydro:4653
             t0 = 0
             r_s1 := t0
@@ -27458,7 +27458,7 @@ _iter_concat:
             goto .L675
             .L680:
         // @loc builtin_arr.hydro:4668
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e1] = t0
             t0 = 5
             mem64[stack + frame.e2] = t0
@@ -27475,7 +27475,7 @@ _iter_concat:
             t1 = mem64[stack + frame.e1]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:4669
-            t0 = mem64[r_s3 + 40]
+            t0 = mem64[r_s3 + 32]
             mem64[stack + frame.e1] = t0
             t0 = 5
             mem64[stack + frame.e2] = t0
@@ -27502,7 +27502,7 @@ _iter_concat:
             t1 = 5
             t0 += t1
             t0:32 := t0:32
-            mem32[r_s3 + 80] = t0
+            mem32[r_s3 + 60] = t0
             .L677:
             r_s1 += 1
             goto .L676
@@ -27545,7 +27545,7 @@ _iter_concat:
             end
         // @loc builtin_arr.hydro:4676
             t0 = mem64[stack + frame.l11]
-            t0 += 56
+            t0 += 48
             mem64[stack + frame.e0] = t0
             a0 := r_s3
             invoke core.val_from_obj
@@ -28379,21 +28379,21 @@ _iter_p_chunks_or_windows:
             mem64[stack + frame.l18] = t0
         // @loc builtin_arr.hydro:4828
             t0 = mem64[stack + frame.l18]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
         // @loc builtin_arr.hydro:4829
             t0 = mem64[stack + frame.l18]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l19] = t0
         // @loc builtin_arr.hydro:4830
             t0 = mem64[stack + frame.l19]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 4
             t0 <<= 3
@@ -32306,14 +32306,14 @@ init_builtin_arr:
             r_s2 := t0
         // @loc builtin_arr.hydro:5371
             t0 = mem64[r_s0 + 504]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
         // @loc builtin_arr.hydro:5372
             t0 = mem64[r_s0 + 504]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             a0 := t0
             invoke core.val_as_obj
             t0 := r0
@@ -32339,7 +32339,7 @@ init_builtin_arr:
                 goto .L753
             end
         // @loc builtin_arr.hydro:5377
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e1] = t0
             t0 := r_s3
             t0 <<= 3
@@ -32355,10 +32355,10 @@ init_builtin_arr:
             .L753:
         // @loc builtin_arr.hydro:5379
             t0 = 16
-            mem32[r_s2 + 80] = t0
+            mem32[r_s2 + 60] = t0
         // @loc builtin_arr.hydro:5380
             t0 = mem64[r_s0 + 504]
-            t0 += 56
+            t0 += 48
             mem64[stack + frame.e0] = t0
             a0 := r_s2
             invoke core.val_from_obj
@@ -32371,7 +32371,7 @@ init_builtin_arr:
             t0 := r_s2
             if t0 ~= 0 then
         // @loc builtin_arr.hydro:5384
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
@@ -32384,7 +32384,7 @@ init_builtin_arr:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:5385
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 1
             t0 <<= 3
@@ -32397,7 +32397,7 @@ init_builtin_arr:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:5386
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 2
             t0 <<= 3
@@ -32410,7 +32410,7 @@ init_builtin_arr:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_arr.hydro:5387
-            t0 = mem64[r_s2 + 40]
+            t0 = mem64[r_s2 + 32]
             mem64[stack + frame.e0] = t0
             t0 = 3
             t0 <<= 3
@@ -33749,7 +33749,7 @@ dispatch_builtin_arr:
             if r_s1 == 380 then
         // @loc builtin_arr.hydro:5607
             t0 = mem64[r_s0 + 504]
-            t0 = mem64[t0 + 56]
+            t0 = mem64[t0 + 48]
             mem64[stack + frame.l16] = t0
         // @loc builtin_arr.hydro:5608
             a0 = mem64[stack + frame.l16]
@@ -33763,11 +33763,11 @@ dispatch_builtin_arr:
             mem64[stack + frame.l17] = t0
         // @loc builtin_arr.hydro:5610
             t0 = mem64[stack + frame.l17]
-            t0 = mem32[t0 + 80]
+            t0 = mem32[t0 + 60]
             if t0 >=u 4 then
         // @loc builtin_arr.hydro:5611
             t0 = mem64[stack + frame.l17]
-            t0 = mem64[t0 + 40]
+            t0 = mem64[t0 + 32]
             t0 = mem64[t0 + 24]
             r0 := t0
             goto .L761
@@ -34414,18 +34414,18 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=3f718e923a9c4512503a472a16393c1b49038a42187a1bfd998bb4cee6df5ab6 target=portable
 // @hydro-input kind=hydro path=builtin_arr.hydro ver=1.0.0 blake3=f47baefb9b8b6aa2ef8bce883d8746ec050f759830660043b2268107459ff6bf
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=c4ef281ec13ab51753640dd5ea4d5098d460d7927a01f7e4d31a6c17029331ca
-// @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=c594094c34d2e34cc9f021ee35ada94ddaeea976b83ca8302aa5a928dc9cc310
-// @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=95a34309b39735ea7265dedc49d38af7ff3d40335a95c3a348e84e91cfd7cf5a
-// @hydro-input kind=asm path=espresso/comp.asm ver=1.0.0 blake3=713071b125a5a07ae47ba857d9925d9f26cd910f38fb0995faefef4a998dd91b
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=b014fb41e730d947532d71de83030f537cc22f5b162bbd289fa29c760671e6ca
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=b82b77ae84ce08fb683efcb7d7355b37d60e88abbdb7daf8a9fe14b3dc5858d8
-// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=cc8cb92e0ce9b68918ba9b8dc991b3c95f292912b3269a558974f797cc35351a
-// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=907257f73c14b8da0ddb42d1fad32068d113bce2be1cda74a8cf789487105b63
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=220d34cd4c852f3746f4cc2d42a35bc844feda8965f3ade6dffeb3e5bf2010b4
-// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=cd8a17b36c377d3b76deffde3e4bd0bfc57ea3c54287651df6ba51f4a91998d6
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=398bd012ff9fb8b89b77efce3a2f9691adecd87561393bfec75231fe429fff7f
+// @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=1eaff0c16ef3ddc9b873c11e03c27f264d4424abf1cf0e29e61cd2e9273d8625
+// @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=dc6fb4f126948f9995c601ef551b7b3930560333e0b0aeb34f7a6ba966878247
+// @hydro-input kind=asm path=espresso/comp.asm ver=1.0.0 blake3=4a07ba69c2fc7e5b41234ec1624083f7446c8635a38b030e6508cbaac7f4d7b0
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=734a3aa72a6d4f8bdfca28f4754cee31d800c969b87ecf5b6d212805bc193928
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=51ee19d69dc43e234ff731c399b5ffaa7557037596dc4fa10b383d44e0b0b3b9
+// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=bb3feb29a43894463a58dd6db443e777e369a81303aca67fc961073617085b79
+// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=ad24cdab6bafc1a677961eda7aecbb15719f554ebf601484bd39d76bfb434684
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=91f672f034e36a93ec50f085fadde43447759b0ca0cf79bf7ea38ef3b91d72c4
+// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=1d84d320dbe749cf7c0e9ff618ba29563437c7b56abdd52d14a34529cdad7a2c
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=93450614161753104b68adc2cd1de73bc863e2806ebf03fe3c4ff255d9ec97d3
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=d7fe12d0e5d6d79a22a0ce0da7fe04f0b72cfd35e54ef9e03b8f5c3e35f8dbe4
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba

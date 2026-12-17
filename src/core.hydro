@@ -444,26 +444,28 @@ export struct ShapeTable
 end
 const assert(sizeof(ShapeTable) == 32)
 
-export struct JsObject
-	gc:             GcHeader
-	proto:          *JsObject
-	props:          *PropEntry
-	prop_index:     *u32
-	elems:          *u64
-	aux_ptr:        *u8
-	aux_val:        u64
-	prop_len:       u32
-	prop_cap:       u32
-	prop_live:      u32
-	prop_index_cap: u32
-	elem_len:       u32
-	elem_cap:       u32
-	array_length:   u32
-	priv_aux:       u32
-	shape_id:       u32
-	inst_shape:     u32
+export struct PropBufHdr
+	index:     *u32   // +0 (hash index; when non-null, index[0] = cap, index[1..cap] = slots)
+	prop_cap:  u32    // +8
+	prop_live: u32    // +12
 end
-const assert(sizeof(JsObject) == 104)
+const assert(sizeof(PropBufHdr) == 16)
+
+export struct JsObject
+	gc:           GcHeader
+	proto:        *JsObject
+	props:        *PropEntry
+	elems:        *u64
+	aux_ptr:      *u8
+	aux_val:      u64
+	prop_len:     u32
+	elem_len:     u32
+	elem_cap:     u32
+	array_length: u32
+	shape_id:     u32
+	priv_aux:     u32      // also holds inst_shape on CLS_ORDINARY OBJ_FLAG_IS_PROTO prototypes
+end
+const assert(sizeof(JsObject) == 80)
 
 export struct JsEnv
 	gc:         GcHeader
@@ -2861,12 +2863,15 @@ export function obj_spill_inline_to_props(vm: *VmState, o: *JsObject)
 					end
 					s = d.parent_shape
 				end
-				local props = raw_alloc_no_gc(vm, (INLINE_SLOTS as u64) * (sizeof(PropEntry) as u64)) as *PropEntry
-				if (props as u64) ~= 0 then
+				local raw = raw_alloc_no_gc(vm, 16 + (INLINE_SLOTS as u64) * (sizeof(PropEntry) as u64))
+				if (raw as u64) ~= 0 then
+					local hdr = raw as *PropBufHdr
+					hdr.index = 0 as *u32
+					hdr.prop_cap = INLINE_SLOTS
+					hdr.prop_live = cnt
+					local props = ((raw as u64) + 16) as *PropEntry
 					o.props = props
-					o.prop_cap = INLINE_SLOTS
 					o.prop_len = cnt
-					o.prop_live = cnt
 					for i in 0 ..< (cnt as u64) do
 						local k = keys[i]
 						props[i].key = k
@@ -3054,10 +3059,11 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 			raw_free(vm, o.aux_ptr)
 		end
 		if (o.props as u64) ~= 0 then
-			raw_free(vm, o.props as *u8)
-		end
-		if (o.prop_index as u64) ~= 0 then
-			raw_free(vm, o.prop_index as *u8)
+			local ph = ((o.props as u64) - 16) as *PropBufHdr
+			if (ph.index as u64) ~= 0 then
+				raw_free(vm, ph.index as *u8)
+			end
+			raw_free(vm, ph as *u8)
 		end
 		if (o.elems as u64) ~= 0 then
 			raw_free(vm, o.elems as *u8)
@@ -3455,7 +3461,7 @@ export function gc_collect(vm: *VmState)
 			if kind == GC_OBJECT then
 				if cur.aux == CLS_ORDINARY then
 					local o = cur as *JsObject
-					if ((o.props as u64) | (o.prop_index as u64) | (o.elems as u64)) == 0 then
+					if ((o.props as u64) | (o.elems as u64)) == 0 then
 						fast_freed = true
 					end
 				end
@@ -4199,8 +4205,44 @@ end
 // 8. Core Object Allocation & Basic Output / PRNG / Trampolines
 // ============================================================================
 
+export function obj_props_hdr(o: *JsObject): *PropBufHdr
+	return ((o.props as u64) - 16) as *PropBufHdr
+end
+
+export function obj_prop_live(o: *JsObject): u32
+	if (o.props as u64) == 0 then return 0 end
+	return (((o.props as u64) - 16) as *PropBufHdr).prop_live
+end
+
+export function obj_props_grow(vm: *VmState, o: *JsObject, ncap: u32): bool
+	local old_p = o.props as u64
+	local old_base = 0 as *u8
+	local old_bytes: u64 = 0
+	if old_p ~= 0 then
+		local oh = (old_p - 16) as *PropBufHdr
+		old_base = oh as *u8
+		old_bytes = 16 + (oh.prop_cap as u64) * (sizeof(PropEntry) as u64)
+	end
+	local new_bytes: u64 = 16 + (ncap as u64) * (sizeof(PropEntry) as u64)
+	local np = raw_realloc(vm, old_base, old_bytes, new_bytes)
+	if (np as u64) == 0 then
+		return false
+	end
+	local nh = np as *PropBufHdr
+	if old_p == 0 then
+		nh.index = 0 as *u32
+		nh.prop_live = 0
+	end
+	nh.prop_cap = ncap
+	o.props = ((np as u64) + 16) as *PropEntry
+	return true
+end
+
 function _alloc_inst_shape(vm: *VmState, proto: *JsObject): u32
-	if proto.inst_shape == 0 then
+	if proto.gc.aux ~= CLS_ORDINARY then
+		return 0
+	end
+	if proto.priv_aux == 0 then
 		if vm.next_shape_id ~= 0xFFFFFFFF and (vm.shape_tbl as u64) ~= 0 then
 			local sid = vm.next_shape_id
 			if _shape_descs_ensure(vm, vm.shape_tbl, sid) then
@@ -4212,11 +4254,11 @@ function _alloc_inst_shape(vm: *VmState, proto: *JsObject): u32
 				d.prop_count = 0
 				d.is_inline = 1
 				d.gc_mark = 0
-				proto.inst_shape = sid
+				proto.priv_aux = sid
 			end
 		end
 	end
-	return proto.inst_shape
+	return proto.priv_aux
 end
 
 export function obj_alloc(vm: *VmState, proto: *JsObject, class_id: u32, extra_flags: u16): *JsObject
@@ -4276,19 +4318,15 @@ export function obj_alloc_ordinary(vm: *VmState, proto: *JsObject): *JsObject
 	end
 	obj.proto = proto
 	obj.props = 0 as *PropEntry
-	obj.prop_index = 0 as *u32
 	obj.elems = 0 as *u64
 	obj.aux_ptr = 0 as *u8
 	obj.aux_val = VAL_UNDEFINED
 	obj.prop_len = 0
-	obj.prop_cap = 0
-	obj.prop_live = 0
-	obj.prop_index_cap = 0
 	obj.elem_len = 0
 	obj.elem_cap = 0
 	obj.array_length = 0
+	obj.shape_id = 0
 	obj.priv_aux = 0
-	obj.inst_shape = 0
 	local in_vals = ((obj as u64) + (sizeof(JsObject) as u64)) as *u64
 	in_vals[0] = VAL_UNDEFINED
 	in_vals[1] = VAL_UNDEFINED
@@ -4311,8 +4349,8 @@ export function obj_alloc_ordinary(vm: *VmState, proto: *JsObject): *JsObject
 		if (rl as u64) ~= 0 then sid = rl.empty_null_shape else sid = SHAPE_EMPTY_NULL end
 	elseif proto == vm.obj_proto then
 		if (rl as u64) ~= 0 then sid = rl.empty_obj_shape else sid = SHAPE_EMPTY_OBJ end
-	elseif proto.inst_shape ~= 0 then
-		sid = proto.inst_shape
+	elseif proto.gc.aux == CLS_ORDINARY and proto.priv_aux ~= 0 then
+		sid = proto.priv_aux
 	else
 		sid = _alloc_inst_shape(vm, proto)
 	end

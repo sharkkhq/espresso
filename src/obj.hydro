@@ -656,58 +656,68 @@ end
 // ============================================================================
 
 function _prop_rebuild_index(vm: *core.VmState, obj: *core.JsObject): bool
+	if (obj.props as u64) == 0 then return false end
 	local cap: u32 = 16
 	while cap < obj.prop_len * 2 do
 		cap *= 2
 	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, obj)
-	local idx = core.raw_alloc(vm, (cap as u64) * 4) as *u32
+	local idx = core.raw_alloc(vm, ((cap + 1) as u64) * 4) as *u32
 	core.gc_root_restore(vm, mark)
 	if (idx as u64) == 0 then
 		return false
 	end
-	mem.zero(idx as *u8, ((cap as u64) * 4) as usize)
+	mem.zero(idx as *u8, (((cap + 1) as u64) * 4) as usize)
+	idx[0] = cap
 	local mask = (cap - 1) as u64
 	for i in 0 ..< (obj.prop_len as u64) do
 		local pe = &obj.props[i]
 		if (pe.attrs & core.ATTR_DELETED) == 0 then
 			local slot = (pe.hash as u64) & mask
-			while idx[slot] ~= 0 do
+			while idx[slot + 1] ~= 0 do
 				slot = (slot + 1) & mask
 			end
-			idx[slot] = (i as u32) + 1
+			idx[slot + 1] = (i as u32) + 1
 		end
 	end
-	core.raw_free(vm, obj.prop_index as *u8)
-	obj.prop_index = idx
-	obj.prop_index_cap = cap
+	local ph = core.obj_props_hdr(obj)
+	core.raw_free(vm, ph.index as *u8)
+	ph.index = idx
 	return true
 end
 
 export function obj_find_own_prop(obj: *core.JsObject, key: u64): i32
-	if obj.prop_live == 0 or (obj.props as u64) == 0 then
+	if (obj.props as u64) == 0 then
+		return -1
+	end
+	local ph = core.obj_props_hdr(obj)
+	if ph.prop_live == 0 then
 		return -1
 	end
 	local h = key_hash(key)
-	if (obj.prop_index as u64) ~= 0 and obj.prop_index_cap > 0 then
-		local mask = (obj.prop_index_cap - 1) as u64
-		local slot = (h as u64) & mask
-		while true do
-			local ent = obj.prop_index[slot]
-			if ent == 0 then
-				return -1
-			end
-			if ent ~= 0xFFFFFFFF then
-				local idx = ent - 1
-				local pe = &obj.props[idx as u64]
-				if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 and pe.hash == h and key_eq(pe.key, key) then
-					return idx as i32
+	local p_idx = ph.index
+	if (p_idx as u64) ~= 0 then
+		local cap = p_idx[0]
+		if cap > 0 then
+			local mask = (cap - 1) as u64
+			local slot = (h as u64) & mask
+			while true do
+				local ent = p_idx[slot + 1]
+				if ent == 0 then
+					return -1
 				end
+				if ent ~= 0xFFFFFFFF then
+					local idx = ent - 1
+					local pe = &obj.props[idx as u64]
+					if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 and pe.hash == h and key_eq(pe.key, key) then
+						return idx as i32
+					end
+				end
+				slot = (slot + 1) & mask
 			end
-			slot = (slot + 1) & mask
+			return -1
 		end
-		return -1
 	end
 	// Small object fast path (<= 8 props): linear scan
 	for i in 0 ..< (obj.prop_len as u64) do
@@ -732,9 +742,16 @@ function _prop_append(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64
 	core.gc_root_push(vm, val)
 	core.gc_root_push(vm, setter)
 
-	if obj.prop_len >= obj.prop_cap then
+	local cur_cap: u32 = 0
+	local cur_live: u32 = 0
+	if (obj.props as u64) ~= 0 then
+		local ph0 = core.obj_props_hdr(obj)
+		cur_cap = ph0.prop_cap
+		cur_live = ph0.prop_live
+	end
+	if obj.prop_len >= cur_cap then
 		// If many deleted entries exist, compact in-place first!
-		if obj.prop_cap >= 8 and obj.prop_live * 2 <= obj.prop_len then
+		if cur_cap >= 8 and cur_live * 2 <= obj.prop_len then
 			local w: u32 = 0
 			for i in 0 ..< (obj.prop_len as u64) do
 				if (obj.props[i].attrs & core.ATTR_DELETED) == 0 then
@@ -745,21 +762,18 @@ function _prop_append(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64
 				end
 			end
 			obj.prop_len = w
-			if (obj.prop_index as u64) ~= 0 then
+			if (core.obj_props_hdr(obj).index as u64) ~= 0 then
 				_prop_rebuild_index(vm, obj)
 			end
 		else
 			local ncap: u32 = 4
-			if obj.prop_cap > 0 then
-				ncap = obj.prop_cap * 2
+			if cur_cap > 0 then
+				ncap = cur_cap * 2
 			end
-			local np = core.raw_realloc(vm, obj.props as *u8, (obj.prop_cap as u64) * (sizeof(core.PropEntry) as u64), (ncap as u64) * (sizeof(core.PropEntry) as u64))
-			if (np as u64) == 0 then
+			if not core.obj_props_grow(vm, obj, ncap) then
 				core.gc_root_restore(vm, mark)
 				return false
 			end
-			obj.props = np as *core.PropEntry
-			obj.prop_cap = ncap
 		end
 	end
 
@@ -778,7 +792,8 @@ function _prop_append(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64
 	obj.props[idx as u64].attrs = clean_attrs
 	obj.props[idx as u64].hash = h
 	obj.prop_len += 1
-	obj.prop_live += 1
+	local ph = core.obj_props_hdr(obj)
+	ph.prop_live += 1
 	_bump_proto_if_needed(vm, obj)
 	if obj.shape_id ~= 0 then
 		local cid = obj.gc.aux
@@ -790,15 +805,18 @@ function _prop_append(vm: *core.VmState, obj: *core.JsObject, key: u64, val: u64
 	end
 
 	if obj.prop_len > 8 then
-		if obj.prop_index_cap == 0 or (obj.prop_len * 4) >= (obj.prop_index_cap * 3) then
+		local p_idx = ph.index
+		local pcap: u32 = 0
+		if (p_idx as u64) ~= 0 then pcap = p_idx[0] end
+		if pcap == 0 or (obj.prop_len * 4) >= (pcap * 3) then
 			_prop_rebuild_index(vm, obj)
 		else
-			local mask = (obj.prop_index_cap - 1) as u64
+			local mask = (pcap - 1) as u64
 			local slot = (h as u64) & mask
-			while obj.prop_index[slot] ~= 0 and obj.prop_index[slot] ~= 0xFFFFFFFF do
+			while p_idx[slot + 1] ~= 0 and p_idx[slot + 1] ~= 0xFFFFFFFF do
 				slot = (slot + 1) & mask
 			end
-			obj.prop_index[slot] = idx + 1
+			p_idx[slot + 1] = idx + 1
 		end
 	end
 	core.gc_root_restore(vm, mark)
@@ -900,8 +918,9 @@ export function arr_set_length(vm: *core.VmState, arr: *core.JsObject, new_len: 
 					pe.attrs = pe.attrs | core.ATTR_DELETED
 					pe.val = core.VAL_UNDEFINED
 					pe.setter = core.VAL_UNDEFINED
-					if arr.prop_live > 0 then
-						arr.prop_live -= 1
+					local ph = core.obj_props_hdr(arr)
+					if ph.prop_live > 0 then
+						ph.prop_live -= 1
 					end
 					deleted_any = true
 				end
@@ -909,7 +928,7 @@ export function arr_set_length(vm: *core.VmState, arr: *core.JsObject, new_len: 
 		end
 		if deleted_any then
 			arr.shape_id = 0
-			if (arr.prop_index as u64) ~= 0 then
+			if (core.obj_props_hdr(arr).index as u64) ~= 0 then
 				_prop_rebuild_index(vm, arr)
 			end
 		end
@@ -2810,10 +2829,11 @@ export function obj_delete(vm: *core.VmState, obj: *core.JsObject, key: u64, str
 	end
 	obj.shape_id = 0
 	_bump_proto_if_needed(vm, obj)
-	if obj.prop_live > 0 then
-		obj.prop_live -= 1
+	local ph = core.obj_props_hdr(obj)
+	if ph.prop_live > 0 then
+		ph.prop_live -= 1
 	end
-	if (obj.prop_index as u64) ~= 0 then
+	if (ph.index as u64) ~= 0 then
 		_prop_rebuild_index(vm, obj)
 	end
 	return true, true
@@ -3212,7 +3232,11 @@ export function obj_own_keys(vm: *core.VmState, obj: *core.JsObject, enum_only: 
 	end
 
 	// Allocate output key array
-	local max_out = idx_len + obj.prop_live + 2
+	local live_props: u32 = core.obj_prop_live(obj)
+	if (obj.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+		live_props = core.INLINE_SLOTS
+	end
+	local max_out = idx_len + live_props + 2
 	local out = core.raw_alloc(vm, (max_out as u64) * 8) as *u64
 	if (out as u64) == 0 then
 		core.raw_free(vm, idx_arr as *u8)
@@ -3799,28 +3823,36 @@ end
 // ---- Private Brand Helpers (ECMA-262 PrivateElement, zero Proxy traps / proto walk) ----
 
 export function obj_priv_find(obj: *core.JsObject, sym_key: u64): i32
-	if obj.prop_live == 0 or (obj.props as u64) == 0 then
+	if (obj.props as u64) == 0 then
+		return -1
+	end
+	local ph = core.obj_props_hdr(obj)
+	if ph.prop_live == 0 then
 		return -1
 	end
 	local h = key_hash(sym_key)
-	if (obj.prop_index as u64) ~= 0 and obj.prop_index_cap > 0 then
-		local mask = (obj.prop_index_cap - 1) as u64
-		local slot = (h as u64) & mask
-		while true do
-			local ent = obj.prop_index[slot]
-			if ent == 0 then
-				return -1
-			end
-			if ent ~= 0xFFFFFFFF then
-				local idx = ent - 1
-				local pe = &obj.props[idx as u64]
-				if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == core.ATTR_PRIVATE and pe.hash == h and key_eq(pe.key, sym_key) then
-					return idx as i32
+	local p_idx = ph.index
+	if (p_idx as u64) ~= 0 then
+		local cap = p_idx[0]
+		if cap > 0 then
+			local mask = (cap - 1) as u64
+			local slot = (h as u64) & mask
+			while true do
+				local ent = p_idx[slot + 1]
+				if ent == 0 then
+					return -1
 				end
+				if ent ~= 0xFFFFFFFF then
+					local idx = ent - 1
+					local pe = &obj.props[idx as u64]
+					if (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == core.ATTR_PRIVATE and pe.hash == h and key_eq(pe.key, sym_key) then
+						return idx as i32
+					end
+				end
+				slot = (slot + 1) & mask
 			end
-			slot = (slot + 1) & mask
+			return -1
 		end
-		return -1
 	end
 	for i in 0 ..< (obj.prop_len as u64) do
 		local pe = &obj.props[i]
@@ -4008,7 +4040,7 @@ export function jit_arr_push(vm: *core.VmState, arr_val: u64, val: u64): u64
 		return 0
 	end
 	local idx = arr.array_length
-	if idx ~= arr.elem_len or idx >= DENSE_MAX_LEN or arr.prop_live ~= 0 then
+	if idx ~= arr.elem_len or idx >= DENSE_MAX_LEN or core.obj_prop_live(arr) ~= 0 then
 		return 0
 	end
 	if idx >= arr.elem_cap then
@@ -4445,7 +4477,6 @@ export function jit_set_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64, 
 						local nsh = core.shape_transition(vm, o.shape_id, core.val_from_str(iks), core.ATTR_WEC)
 						if nsh ~= 0 then
 							o.shape_id = nsh
-							o.prop_live += 1
 							local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
 							in_vals[cnt as u64] = val
 							return 1
@@ -4477,7 +4508,7 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 		return 0
 	end
 	if src.gc.aux == core.CLS_SET then
-		if src.proto ~= vm.set_proto or src.prop_live ~= 0 or (src.aux_ptr as u64) == 0 or (vm.set_proto as u64) == 0 or (vm.timer_st as u64) == 0 then
+		if src.proto ~= vm.set_proto or core.obj_prop_live(src) ~= 0 or (src.aux_ptr as u64) == 0 or (vm.set_proto as u64) == 0 or (vm.timer_st as u64) == 0 then
 			return 0
 		end
 		// Verify Set.prototype[Symbol.iterator] === NAT_SET_VALUES (421)
@@ -4550,7 +4581,7 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 	if src.gc.aux ~= core.CLS_ARRAY then
 		return 0
 	end
-	if src.proto ~= vm.arr_proto or src.prop_live ~= 0 or src.array_length > src.elem_len then
+	if src.proto ~= vm.arr_proto or core.obj_prop_live(src) ~= 0 or src.array_length > src.elem_len then
 		return 0
 	end
 	if (vm.timer_st as u64) == 0 or vm.timer_st.proto_has_index_prop ~= 0 then

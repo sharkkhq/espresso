@@ -1053,7 +1053,7 @@ export function promise_resolve_obj(vm: *core.VmState, prom: *core.JsObject, val
 			if core.shape_find_slot(vm, vo.shape_id, tkey) < 0 and obj.obj_find_own_prop(vm.obj_proto, tkey) < 0 then
 				skip_then = true
 			end
-		elseif vo.gc.aux == core.CLS_ARRAY and vo.proto == vm.arr_proto and vo.prop_live == 0 and (vm.arr_proto as u64) ~= 0 and (vm.obj_proto as u64) ~= 0 then
+		elseif vo.gc.aux == core.CLS_ARRAY and vo.proto == vm.arr_proto and core.obj_prop_live(vo) == 0 and (vm.arr_proto as u64) ~= 0 and (vm.obj_proto as u64) ~= 0 then
 			if obj.obj_find_own_prop(vm.arr_proto, tkey) < 0 and obj.obj_find_own_prop(vm.obj_proto, tkey) < 0 then
 				skip_then = true
 			end

@@ -3809,7 +3809,7 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 						end
 					end
 				end
-			elseif o.gc.aux == core.CLS_ORDINARY and (o.prop_index as u64) == 0 and o.prop_len < 16 then
+			elseif o.gc.aux == core.CLS_ORDINARY and ((o.props as u64) == 0 or (core.obj_props_hdr(o).index as u64) == 0) and o.prop_len < 16 then
 				local is_non_idx = true
 				if ks.len > 0 then
 					local c0: u16 = 0
@@ -3840,19 +3840,18 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 						o.props[found_idx as u64].val = val
 						fast_ok = true
 					else
-						if o.prop_len >= o.prop_cap then
-							local ncap: u32 = o.prop_cap * 2
+						local cur_cap: u32 = 0
+						if (o.props as u64) ~= 0 then cur_cap = core.obj_props_hdr(o).prop_cap end
+						if o.prop_len >= cur_cap then
+							local ncap: u32 = cur_cap * 2
 							if ncap < 8 then
 								ncap = 8
 							end
-							local np = core.raw_realloc(jp.vm, o.props as *u8, (o.prop_cap as u64) * (sizeof(core.PropEntry) as u64), (ncap as u64) * (sizeof(core.PropEntry) as u64)) as *core.PropEntry
-							if (np as u64) == 0 then
+							if not core.obj_props_grow(jp.vm, o, ncap) then
 								jp.err = 1
 								core.gc_root_restore(jp.vm, mark)
 								return core.VAL_UNDEFINED
 							end
-							o.props = np
-							o.prop_cap = ncap
 						end
 						local slot = o.prop_len as u64
 						o.props[slot].key = kv
@@ -3861,7 +3860,7 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 						o.props[slot].attrs = core.ATTR_WEC
 						o.props[slot].hash = core.str_hash(ks)
 						o.prop_len += 1
-						o.prop_live += 1
+						core.obj_props_hdr(o).prop_live += 1
 						o.shape_id = core.shape_transition(jp.vm, o.shape_id, kv, core.ATTR_WEC)
 						fast_ok = true
 					end

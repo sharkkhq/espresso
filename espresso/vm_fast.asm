@@ -13,7 +13,7 @@ import "espresso/jit_tramp.asm" as jtramp
 assert core.JsCallFrame.SIZE == 88
 assert core.PropEntry.SIZE == 32
 assert core.PropIC.SIZE == 40
-assert core.JsObject.SIZE == 104
+assert core.JsObject.SIZE == 80
 assert core.VmState.SIZE <= 768
 
 // Opcode number assertions matching vmf_jt layout
@@ -2442,7 +2442,7 @@ vmf_op25_ta_done:
 				t0 &= 7
 				t0 <<= 3
 				t0 += a1
-				t0 = mem64[t0 + 104]
+				t0 = mem64[t0 + 80]
 				mem64[stk - 8] = t0
 				ip += 6
 				a0 = mem8[ip]
@@ -2549,7 +2549,7 @@ vmf_op25_ta_done:
 				t1 = a1
 				t1 += t0
 				t0 = mem64[stk - 8]
-				mem64[t1 + 104] = t0
+				mem64[t1 + 80] = t0
 				a3 = mem32[a2 + PIC_PROTO_VAL]
 				mem32[a1 + OBJ_SHAPE_ID] = a3
 				mem64[stk - 16] = t0
@@ -2574,7 +2574,7 @@ vmf_op25_ta_done:
 				t1 = a1
 				t1 += t0
 				t0 = mem64[stk - 8]
-				mem64[t1 + 104] = t0
+				mem64[t1 + 80] = t0
 				mem64[stk - 16] = t0
 				stk -= 8
 				ip += 7
