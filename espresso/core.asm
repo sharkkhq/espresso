@@ -1188,7 +1188,7 @@ struct TimerState, layout=c
     gc_rem_overflow: u8
     gc_verify: u8
     gc_young_interns: u8
-    _gc_pad3: u8
+    iter_clean_flags: u8
     gc_minor_count: u32
     gc_barrier_fails: u32
 end
@@ -1275,7 +1275,7 @@ assert TimerState.gc_young_shapes == 832
 assert TimerState.gc_rem_overflow == 836
 assert TimerState.gc_verify == 837
 assert TimerState.gc_young_interns == 838
-assert TimerState._gc_pad3 == 839
+assert TimerState.iter_clean_flags == 839
 assert TimerState.gc_minor_count == 840
 assert TimerState.gc_barrier_fails == 844
 
@@ -29605,7 +29605,7 @@ _hstr_25254:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=af6156ce0dfa01e8e0019601a00f408c7965d6837493e2d52b94d9ad5972f612 target=portable
-// @hydro-input kind=hydro path=core.hydro ver=1.0.0 blake3=ca9f03da43a6b6c786110034c5bbf3ebed4b48726ab7f8ed694eb197e5d73395
+// @hydro-input kind=hydro path=core.hydro ver=1.0.0 blake3=6a31f01d17aabb657f53af6b83e8c39f8229670ff7b2d0630c63a3016525eae4
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3

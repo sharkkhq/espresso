@@ -907,7 +907,7 @@ export struct TimerState
 	gc_rem_overflow:      u8
 	gc_verify:            u8
 	gc_young_interns:     u8
-	_gc_pad3:             u8
+	iter_clean_flags:     u8 // bit0 = Set iter clean, bit1 = Array iter clean (validated by set_iter_clean_epoch)
 	gc_minor_count:       u32
 	gc_barrier_fails:     u32
 end

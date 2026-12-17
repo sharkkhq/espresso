@@ -4547,7 +4547,7 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 		if src.proto ~= vm.set_proto or core.obj_prop_live(src) ~= 0 or (src.aux_ptr as u64) == 0 or (vm.set_proto as u64) == 0 or (vm.timer_st as u64) == 0 then
 			return 0
 		end
-		if vm.timer_st.set_iter_clean_epoch ~= vm.proto_epoch or vm.proto_epoch == 0 then
+		if vm.timer_st.set_iter_clean_epoch ~= vm.proto_epoch or (vm.timer_st.iter_clean_flags & 1) == 0 or vm.proto_epoch == 0 then
 			// Verify Set.prototype[Symbol.iterator] === NAT_SET_VALUES (421)
 			local sit_idx = obj_find_own_prop(vm.set_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
 			if sit_idx < 0 then return 0 end
@@ -4587,7 +4587,12 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 				return 0
 			end
 			if (sip.gc.flags & core.OBJ_FLAG_IS_PROTO) ~= 0 and vm.proto_epoch ~= 0 then
-				vm.timer_st.set_iter_clean_epoch = vm.proto_epoch
+				if vm.timer_st.set_iter_clean_epoch ~= vm.proto_epoch then
+					vm.timer_st.set_iter_clean_epoch = vm.proto_epoch
+					vm.timer_st.iter_clean_flags = 1
+				else
+					vm.timer_st.iter_clean_flags |= 1
+				end
 			end
 		end
 		local md = src.aux_ptr as *core.JsMapData
@@ -4629,46 +4634,55 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 	if (vm.timer_st as u64) == 0 or vm.timer_st.proto_has_index_prop ~= 0 then
 		return 0
 	end
-	// Verify Array.prototype[Symbol.iterator] === intrinsic NAT_ARR_P_VALUES (355)
+	// Verify Array.prototype[Symbol.iterator] === intrinsic NAT_ARR_P_VALUES (355) & %ArrayIteratorPrototype%.next === 358
 	if (vm.arr_proto as u64) == 0 or (vm.cur_realm as u64) == 0 then
 		return 0
 	end
-	local it_idx = obj_find_own_prop(vm.arr_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
-	if it_idx < 0 then return 0 end
-	local it_pe = &vm.arr_proto.props[it_idx as u64]
-	if (it_pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 or not core.val_is_obj(it_pe.val) then
-		return 0
-	end
-	local it_fo = core.val_as_obj(it_pe.val)
-	if it_fo.gc.aux ~= core.CLS_NATIVE_FN or (it_fo.aux_ptr as u64) == 0 or (it_fo.aux_ptr as *core.JsFuncData).native_id ~= 355 then
-		return 0
-	end
-	// Verify %ArrayIteratorPrototype%.next === intrinsic NAT_ARR_ITER_NEXT (358)
-	if (vm.iter_proto as u64) == 0 or not core.val_is_obj(vm.iter_proto.aux_val) then return 0 end
-	local icache = core.val_as_obj(vm.iter_proto.aux_val)
-	if (core.INTR_ARR_ITER_PROTO as u64) >= (icache.elem_len as u64) or not core.val_is_obj(icache.elems[core.INTR_ARR_ITER_PROTO as u64]) then return 0 end
-	local aip = core.val_as_obj(icache.elems[core.INTR_ARR_ITER_PROTO as u64])
-	local nk = core.val_from_str(vm.timer_st.k_next)
-	local nval: u64 = core.VAL_HOLE
-	if (aip.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
-		local nsl = core.shape_find_slot(vm, aip.shape_id, nk)
-		if nsl >= 0 then
-			local slots = ((aip as u64) + (sizeof(core.JsObject) as u64)) as *u64
-			nval = slots[nsl as u64]
+	if vm.timer_st.set_iter_clean_epoch ~= vm.proto_epoch or (vm.timer_st.iter_clean_flags & 2) == 0 or vm.proto_epoch == 0 then
+		local it_idx = obj_find_own_prop(vm.arr_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
+		if it_idx < 0 then return 0 end
+		local it_pe = &vm.arr_proto.props[it_idx as u64]
+		if (it_pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 or not core.val_is_obj(it_pe.val) then
+			return 0
 		end
-	else
-		local nidx = obj_find_own_prop(aip, nk)
-		if nidx >= 0 then
-			local npe = &aip.props[nidx as u64]
-			if (npe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
-				nval = npe.val
+		local it_fo = core.val_as_obj(it_pe.val)
+		if it_fo.gc.aux ~= core.CLS_NATIVE_FN or (it_fo.aux_ptr as u64) == 0 or (it_fo.aux_ptr as *core.JsFuncData).native_id ~= 355 then
+			return 0
+		end
+		if (vm.iter_proto as u64) == 0 or not core.val_is_obj(vm.iter_proto.aux_val) then return 0 end
+		local icache = core.val_as_obj(vm.iter_proto.aux_val)
+		if (core.INTR_ARR_ITER_PROTO as u64) >= (icache.elem_len as u64) or not core.val_is_obj(icache.elems[core.INTR_ARR_ITER_PROTO as u64]) then return 0 end
+		local aip = core.val_as_obj(icache.elems[core.INTR_ARR_ITER_PROTO as u64])
+		local nk = core.val_from_str(vm.timer_st.k_next)
+		local nval: u64 = core.VAL_HOLE
+		if (aip.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+			local nsl = core.shape_find_slot(vm, aip.shape_id, nk)
+			if nsl >= 0 then
+				local slots = ((aip as u64) + (sizeof(core.JsObject) as u64)) as *u64
+				nval = slots[nsl as u64]
+			end
+		else
+			local nidx = obj_find_own_prop(aip, nk)
+			if nidx >= 0 then
+				local npe = &aip.props[nidx as u64]
+				if (npe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+					nval = npe.val
+				end
 			end
 		end
-	end
-	if not core.val_is_obj(nval) then return 0 end
-	local nfo = core.val_as_obj(nval)
-	if nfo.gc.aux ~= core.CLS_NATIVE_FN or (nfo.aux_ptr as u64) == 0 or (nfo.aux_ptr as *core.JsFuncData).native_id ~= 358 then
-		return 0
+		if not core.val_is_obj(nval) then return 0 end
+		local nfo = core.val_as_obj(nval)
+		if nfo.gc.aux ~= core.CLS_NATIVE_FN or (nfo.aux_ptr as u64) == 0 or (nfo.aux_ptr as *core.JsFuncData).native_id ~= 358 then
+			return 0
+		end
+		if (aip.gc.flags & core.OBJ_FLAG_IS_PROTO) ~= 0 and vm.proto_epoch ~= 0 then
+			if vm.timer_st.set_iter_clean_epoch ~= vm.proto_epoch then
+				vm.timer_st.set_iter_clean_epoch = vm.proto_epoch
+				vm.timer_st.iter_clean_flags = 2
+			else
+				vm.timer_st.iter_clean_flags |= 2
+			end
+		end
 	end
 	local slen = src.array_length as u64
 	local need = (dst.elem_len as u64) + slen
