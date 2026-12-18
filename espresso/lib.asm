@@ -41,6 +41,8 @@ module_version 1, 0, 0
 
 import "std/mem.asm" as mem
 import "std/simd/mem.asm" as smem
+import "std/math_ops.asm" as mops
+import "std/enc/codec.asm" as codec
 import "std/fmt_float.asm" as fmtf
 import "std/math_f16.asm" as mf16
 import "std/simd/cpu.asm" as cpu
@@ -564,6 +566,11 @@ end
 	emit mf16.text
 	emit fmtf.text
 	emit mem.text
+	emit mops.text
+	align 16
+	emit codec.rodata
+	align 16
+	emit codec.text
 	emit uprops.text
 	emit unorm.text
 	emit idata.text

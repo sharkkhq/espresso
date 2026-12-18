@@ -13,6 +13,8 @@ import "espresso/obj.asm" as obj
 import "espresso/builtin_coll.asm" as bcoll
 import "espresso/builtin_bin.asm" as bbin
 import "std/mem.asm" as mem
+import "std/simd/mem.asm" as smem
+import "std/enc/codec.asm" as codec
 
 // ---- Native IDs 700..799 ----
 export const NAT_DOM_EXC_CTOR:           u32 = 700
@@ -260,62 +262,110 @@ function _bb_push_bytes(vm: *core.VmState, b: *ByteBuf, ptr: *const u8, n: u64):
 	if not _bb_reserve(vm, b, n) then
 		return false
 	end
-	mem.copy(&b.data[b.len], ptr, n as usize)
+	smem.copy(&b.data[b.len], ptr, n as usize)
 	b.len += n
 	return true
 end
 
 function _bb_push_str_utf8(vm: *core.VmState, b: *ByteBuf, s: *core.JsString): bool
 	local slen = s.len
-	local i: u32 = 0
-	while i < slen do
-		local cu = core.str_code_unit(s, i) as u32
+	if slen == 0 then
+		return true
+	end
+	local n = slen as u64
+	if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		// Latin-1: bytes < 0x80 are 1-byte UTF-8, 0x80..0xFF are 2-byte UTF-8
+		if not _bb_reserve(vm, b, n) then return false end
+		local src = s.data
+		local dst = b.data
+		local out = b.len
+		local i: u64 = 0
+		while i < n do
+			// 8-byte SWAR ASCII fast path
+			while i + 8 <= n and out + 8 <= b.cap do
+				local w = (((src as u64) + i) as *const u64)[0]
+				if (w & 0x8080808080808080) ~= 0 then break end
+				(((dst as u64) + out) as *u64)[0] = w
+				out += 8
+				i += 8
+			end
+			if i >= n then break end
+			local c = src[i]
+			if c < 0x80 then
+				if out + 1 > b.cap then
+					b.len = out
+					if not _bb_reserve(vm, b, 1) then return false end
+					dst = b.data
+				end
+				dst[out] = c
+				out += 1
+			else
+				if b.cap - out < 2 then
+					b.len = out
+					if not _bb_reserve(vm, b, 2) then return false end
+					dst = b.data
+				end
+				dst[out] = (0xC0 | (c >> 6)) as u8
+				dst[out + 1] = (0x80 | (c & 0x3F)) as u8
+				out += 2
+			end
+			i += 1
+		end
+		b.len = out
+		return true
+	end
+	// UTF-16: every code unit produces at most 3 UTF-8 bytes (surrogate pair: 4 <= 6),
+	// so reserve the worst case upfront and avoid per-char _bb_reserve calls.
+	if not _bb_reserve(vm, b, n * 3) then return false end
+	local u16p = s.data as *const u16
+	local dst = b.data
+	local out = b.len
+	local i: u64 = 0
+	while i < n do
+		local cu = u16p[i] as u32
 		if cu < 0x80 then
-			if not _bb_push(vm, b, cu as u8) then return false end
+			dst[out] = cu as u8
+			out += 1
 			i += 1
 		elseif cu < 0x800 then
-			if not _bb_reserve(vm, b, 2) then return false end
-			b.data[b.len] = (0xC0 | (cu >> 6)) as u8
-			b.data[b.len + 1] = (0x80 | (cu & 0x3F)) as u8
-			b.len += 2
+			dst[out] = (0xC0 | (cu >> 6)) as u8
+			dst[out + 1] = (0x80 | (cu & 0x3F)) as u8
+			out += 2
 			i += 1
-		elseif cu >= 0xD800 and cu <= 0xDBFF and (i + 1) < slen then
-			local lo = core.str_code_unit(s, i + 1) as u32
+		elseif cu >= 0xD800 and cu <= 0xDBFF and i + 1 < n then
+			local lo = u16p[i + 1] as u32
 			if lo >= 0xDC00 and lo <= 0xDFFF then
 				local cp = 0x10000 + (((cu - 0xD800) << 10) | (lo - 0xDC00))
-				if not _bb_reserve(vm, b, 4) then return false end
-				b.data[b.len] = (0xF0 | (cp >> 18)) as u8
-				b.data[b.len + 1] = (0x80 | ((cp >> 12) & 0x3F)) as u8
-				b.data[b.len + 2] = (0x80 | ((cp >> 6) & 0x3F)) as u8
-				b.data[b.len + 3] = (0x80 | (cp & 0x3F)) as u8
-				b.len += 4
+				dst[out] = (0xF0 | (cp >> 18)) as u8
+				dst[out + 1] = (0x80 | ((cp >> 12) & 0x3F)) as u8
+				dst[out + 2] = (0x80 | ((cp >> 6) & 0x3F)) as u8
+				dst[out + 3] = (0x80 | (cp & 0x3F)) as u8
+				out += 4
 				i += 2
 			else
 				// Lone high surrogate -> U+FFFD
-				if not _bb_reserve(vm, b, 3) then return false end
-				b.data[b.len] = 0xEF
-				b.data[b.len + 1] = 0xBF
-				b.data[b.len + 2] = 0xBD
-				b.len += 3
+				dst[out] = 0xEF
+				dst[out + 1] = 0xBF
+				dst[out + 2] = 0xBD
+				out += 3
 				i += 1
 			end
 		elseif cu >= 0xD800 and cu <= 0xDFFF then
 			// Lone surrogate -> U+FFFD
-			if not _bb_reserve(vm, b, 3) then return false end
-			b.data[b.len] = 0xEF
-			b.data[b.len + 1] = 0xBF
-			b.data[b.len + 2] = 0xBD
-			b.len += 3
+			dst[out] = 0xEF
+			dst[out + 1] = 0xBF
+			dst[out + 2] = 0xBD
+			out += 3
 			i += 1
 		else
-			if not _bb_reserve(vm, b, 3) then return false end
-			b.data[b.len] = (0xE0 | (cu >> 12)) as u8
-			b.data[b.len + 1] = (0x80 | ((cu >> 6) & 0x3F)) as u8
-			b.data[b.len + 2] = (0x80 | (cu & 0x3F)) as u8
-			b.len += 3
+			dst[out] = (0xE0 | (cu >> 12)) as u8
+			dst[out + 1] = (0x80 | ((cu >> 6) & 0x3F)) as u8
+			dst[out + 2] = (0x80 | (cu & 0x3F)) as u8
+			out += 3
 			i += 1
 		end
 	end
+	b.len = out
 	return true
 end
 
@@ -490,19 +540,6 @@ end
 // 3. Base64: btoa / atob
 // ============================================================================
 
-function _b64_enc_char(v: u32): u8
-	if v < 26 then
-		return (0x41 + v) as u8
-	elseif v < 52 then
-		return (0x61 + (v - 26)) as u8
-	elseif v < 62 then
-		return (0x30 + (v - 52)) as u8
-	elseif v == 62 then
-		return 0x2B // '+'
-	end
-	return 0x2F // '/'
-end
-
 function _b64_dec_char(c: u8): i32
 	if c >= 0x41 and c <= 0x5A then
 		return (c - 0x41) as i32
@@ -550,39 +587,13 @@ function _impl_btoa(vm: *core.VmState, argv: *u64, argc: u32): u64
 		core.gc_root_restore(vm, mark)
 		return core.VAL_EXCEPTION
 	end
-	local i: u64 = 0
-	local o: u64 = 0
-	while i + 3 <= n do
-		local b0 = s.data[i] as u32
-		local b1 = s.data[i + 1] as u32
-		local b2 = s.data[i + 2] as u32
-		local trip = (b0 << 16) | (b1 << 8) | b2
-		out[o]     = _b64_enc_char((trip >> 18) & 63)
-		out[o + 1] = _b64_enc_char((trip >> 12) & 63)
-		out[o + 2] = _b64_enc_char((trip >> 6) & 63)
-		out[o + 3] = _b64_enc_char(trip & 63)
-		i += 3
-		o += 4
+	local written, ok64 = codec.base64_encode(s.data as *const u8, n as usize, out, out_len as usize)
+	if not ok64 then
+		core.raw_free(vm, out)
+		core.gc_root_restore(vm, mark)
+		return core.VAL_EXCEPTION
 	end
-	local rem = n - i
-	if rem == 1 then
-		local b0 = s.data[i] as u32
-		out[o]     = _b64_enc_char((b0 >> 2) & 63)
-		out[o + 1] = _b64_enc_char((b0 << 4) & 63)
-		out[o + 2] = 0x3D // '='
-		out[o + 3] = 0x3D
-		o += 4
-	elseif rem == 2 then
-		local b0 = s.data[i] as u32
-		local b1 = s.data[i + 1] as u32
-		local pair = (b0 << 8) | b1
-		out[o]     = _b64_enc_char((pair >> 10) & 63)
-		out[o + 1] = _b64_enc_char((pair >> 4) & 63)
-		out[o + 2] = _b64_enc_char((pair << 2) & 63)
-		out[o + 3] = 0x3D
-		o += 4
-	end
-	local res = core.str_new_latin1(vm, out as *const u8, o as u32)
+	local res = core.str_new_latin1(vm, out as *const u8, written as u32)
 	core.raw_free(vm, out)
 	core.gc_root_restore(vm, mark)
 	if (res as u64) == 0 then return core.VAL_EXCEPTION end
@@ -727,7 +738,7 @@ function _impl_text_enc_encode(vm: *core.VmState, argv: *u64, argc: u32): u64
 	end
 	if bb.len > 0 then
 		local abd = ab.aux_ptr as *core.JsArrayBufData
-		mem.copy(abd.bytes, bb.data as *const u8, bb.len as usize)
+		smem.copy(abd.bytes, bb.data as *const u8, bb.len as usize)
 	end
 	local blen = bb.len as u32
 	_bb_free(vm, &bb)
@@ -866,6 +877,31 @@ function _utf8_decode_strict(vm: *core.VmState, ptr: *const u8, blen: u64, fatal
 	local rem = blen - pos
 	if rem == 0 then
 		return core.str_new_latin1(vm, "" as *const u8, 0)
+	end
+	// Pure-ASCII fast path: every byte < 0x80 decodes directly to Latin-1
+	local ai: u64 = 0
+	local all_ascii = true
+	if rem >= 8 then
+		while ai + 8 <= rem do
+			local w = (((ptr as u64) + pos + ai) as *const u64)[0]
+			if (w & 0x8080808080808080) ~= 0 then
+				all_ascii = false
+				break
+			end
+			ai += 8
+		end
+	end
+	if all_ascii then
+		while ai < rem do
+			if ptr[pos + ai] >= 0x80 then
+				all_ascii = false
+				break
+			end
+			ai += 1
+		end
+	end
+	if all_ascii then
+		return core.str_new_latin1(vm, &ptr[pos], rem as u32)
 	end
 	// Worst case: every byte produces 1 UTF-16 code unit (4-byte UTF-8 produces 2 UTF-16 units)
 	local out = core.raw_alloc(vm, rem * 2) as *u16
@@ -2216,7 +2252,7 @@ function _structured_clone_rec(vm: *core.VmState, val: u64, ct: *CloneTable): u6
 		if (nab as u64) == 0 then return core.VAL_EXCEPTION end
 		if abd.byte_len > 0 then
 			local nabd = nab.aux_ptr as *core.JsArrayBufData
-			mem.copy(nabd.bytes, abd.bytes as *const u8, abd.byte_len as usize)
+			smem.copy(nabd.bytes, abd.bytes as *const u8, abd.byte_len as usize)
 		end
 		local cv = core.val_from_obj(nab)
 		if not _ct_put(vm, ct, val, cv) then return core.VAL_EXCEPTION end

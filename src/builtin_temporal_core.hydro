@@ -14,7 +14,7 @@ import "espresso/obj.asm" as obj
 import "espresso/intl_data.asm" as idata
 import "espresso/temporal_cal.asm" as tcal
 import "espresso/builtin_intl_fmt.asm" as bintlf
-import "std/mem.asm" as mem
+import "std/simd/mem.asm" as smem
 
 // ---- Native IDs 1100..1199 ----
 export const NAT_DATE_TO_TEMPORAL_INSTANT: u32 = 1100
@@ -279,17 +279,11 @@ function _eq_cstr_ci(a: *const u8, alen: u32, cstr: *const u8): bool
 end
 
 function _u16_le(p: *const u8, off: u64): u32
-	local b0 = p[off] as u32
-	local b1 = p[off + 1] as u32
-	return b0 | (b1 << 8)
+	return (((p as u64) + off) as *const u16)[0] as u32
 end
 
 function _u32_le(p: *const u8, off: u64): u32
-	local b0 = p[off] as u32
-	local b1 = p[off + 1] as u32
-	local b2 = p[off + 2] as u32
-	local b3 = p[off + 3] as u32
-	return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+	return (((p as u64) + off) as *const u32)[0]
 end
 
 export function str_to_ascii_temporal(s: *core.JsString, dst: *u8, cap: u32): (u32, bool)
@@ -298,12 +292,21 @@ export function str_to_ascii_temporal(s: *core.JsString, dst: *u8, cap: u32): (u
 	if s.len >= cap then return 0, false end
 	if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
 		local l1 = s.data as *const u8
-		for i in 0 ..< (s.len as u64) do
+		local n = s.len as u64
+		local i: u64 = 0
+		while i + 8 <= n do
+			local w = (((l1 as u64) + i) as *const u64)[0]
+			if (w & 0x8080808080808080) ~= 0 then return 0, false end
+			(((dst as u64) + i) as *u64)[0] = w
+			i += 8
+		end
+		while i < n do
 			local c = l1[i]
 			if c >= 128 then return 0, false end
 			dst[i] = c
+			i += 1
 		end
-		dst[s.len as u64] = 0
+		dst[n] = 0
 		return s.len, true
 	end
 	local u16 = s.data as *const u16
@@ -2301,7 +2304,7 @@ function _iso_date_valid(y: i32, m: i32, d: i32): bool
 end
 
 export function parse_iso_datetime(buf: *const u8, len: u32, kind: u32, out: *IsoParsed): bool
-	mem.zero(out as *u8, sizeof(IsoParsed) as usize)
+	smem.zero(out as *u8, sizeof(IsoParsed) as usize)
 	if len == 0 then return false end
 	local p: u32 = 0
 
@@ -2418,7 +2421,7 @@ export function parse_iso_datetime(buf: *const u8, len: u32, kind: u32, out: *Is
 				local pe, oka = _parse_annotations(buf, len, p, out)
 				if oka and pe == len then return true end
 			end
-			mem.zero(out as *u8, sizeof(IsoParsed) as usize)
+			smem.zero(out as *u8, sizeof(IsoParsed) as usize)
 		end
 	end
 
@@ -2535,7 +2538,7 @@ end
 
 // Decompose epoch nanoseconds (I128) into ISO date/time fields
 export function epoch_ns_to_iso_dt(lo: u64, hi: i64, out: *IsoParsed)
-	mem.zero(out as *u8, sizeof(IsoParsed) as usize)
+	smem.zero(out as *u8, sizeof(IsoParsed) as usize)
 	local day_rem: u64 = 0
 	local dlo, _ = i128_floor_divmod_u64(lo, hi, NS_PER_DAY, &day_rem)
 	local days = dlo as i64
