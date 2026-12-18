@@ -10,6 +10,7 @@ import "espresso/obj.asm" as obj
 import "espresso/comp.asm" as comp
 import "espresso/builtin_bin.asm" as bbin
 import "std/mem.asm" as mem
+import "std/simd/mem.asm" as smem
 
 // ============================================================================
 // 1. Public JIT State (First 24B layout locked to core.hydro!)
@@ -704,10 +705,7 @@ function _rd_u32(p: *u8, off: u32): u32
 end
 
 function _wr_u32(p: *u8, off: u32, v: u32)
-	p[off as u64] = (v & 0xFF) as u8
-	p[(off + 1) as u64] = ((v >> 8) & 0xFF) as u8
-	p[(off + 2) as u64] = ((v >> 16) & 0xFF) as u8
-	p[(off + 3) as u64] = ((v >> 24) & 0xFF) as u8
+	(((p as u64) + (off as u64)) as *u32)[0] = v
 end
 
 // ============================================================================
@@ -735,7 +733,7 @@ function _jb_grow(b: *JitBuf, need: u32): bool
 	end
 	if (b.code as u64) ~= 0 then
 		if b.len > 0 then
-			mem.copy(nb, b.code, b.len as usize)
+			smem.copy(nb, b.code, b.len as usize)
 		end
 		core.raw_free(b.vm, b.code)
 	end
@@ -758,9 +756,8 @@ function _b2(b: *JitBuf, v0: u8, v1: u8)
 	if n + 2 > b.cap then
 		if not _jb_grow(b, 2) then return end
 	end
-	local p = b.code
-	p[n as u64] = v0
-	p[(n + 1) as u64] = v1
+	local p = ((b.code as u64) + (n as u64)) as *u16
+	p[0] = (v0 as u16) | ((v1 as u16) << 8)
 	b.len = n + 2
 end
 
@@ -796,7 +793,7 @@ function _add_fixup(b: *JitBuf, patch_off: u32, target_pc: u32)
 		end
 		if (b.fixups as u64) ~= 0 then
 			if b.fix_len > 0 then
-				mem.copy(nf as *u8, b.fixups as *u8, ((b.fix_len as u64) * (sizeof(JitFixup) as u64)) as usize)
+				smem.copy(nf as *u8, b.fixups as *u8, ((b.fix_len as u64) * (sizeof(JitFixup) as u64)) as usize)
 			end
 			core.raw_free(b.vm, b.fixups as *u8)
 		end
@@ -821,7 +818,7 @@ function _add_sw_tbl(b: *JitBuf, tbl_off: u32, sw_off: u32, span: u32)
 		end
 		if (b.sw_tbls as u64) ~= 0 then
 			if b.sw_len > 0 then
-				mem.copy(ns as *u8, b.sw_tbls as *u8, ((b.sw_len as u64) * (sizeof(JitSwTbl) as u64)) as usize)
+				smem.copy(ns as *u8, b.sw_tbls as *u8, ((b.sw_len as u64) * (sizeof(JitSwTbl) as u64)) as usize)
 			end
 			core.raw_free(b.vm, b.sw_tbls as *u8)
 		end
@@ -848,7 +845,7 @@ function _add_deopt(b: *JitBuf, patch_off: u32, bc_pc: u32)
 		end
 		if (b.deopts as u64) ~= 0 then
 			if b.deopt_len > 0 then
-				mem.copy(nd as *u8, b.deopts as *u8, ((b.deopt_len as u64) * (sizeof(JitFixup) as u64)) as usize)
+				smem.copy(nd as *u8, b.deopts as *u8, ((b.deopt_len as u64) * (sizeof(JitFixup) as u64)) as usize)
 			end
 			core.raw_free(b.vm, b.deopts as *u8)
 		end
@@ -917,57 +914,213 @@ end
 
 // MOV variants
 function _mov_rr64(b: *JitBuf, dst: u8, src: u8)
-	_rex_w(b, src, 0, dst)
-	_b1(b, 0x89)
-	_modrm_rr(b, src, dst)
+	local n = b.len
+	if n + 3 > b.cap then
+		if not _jb_grow(b, 3) then return end
+	end
+	local p = b.code
+	local i = n as u64
+	p[i] = 0x48 | (((src >> 3) & 1) << 2) | ((dst >> 3) & 1)
+	p[i + 1] = 0x89
+	p[i + 2] = 0xC0 | ((src & 7) << 3) | (dst & 7)
+	b.len = n + 3
 end
 
 function _mov_rr32(b: *JitBuf, dst: u8, src: u8)
-	_rex(b, 0, src, 0, dst)
-	_b1(b, 0x89)
-	_modrm_rr(b, src, dst)
+	local n = b.len
+	if n + 3 > b.cap then
+		if not _jb_grow(b, 3) then return end
+	end
+	local p = b.code
+	local i = n as u64
+	local rx: u8 = 0x40 | (((src >> 3) & 1) << 2) | ((dst >> 3) & 1)
+	if rx ~= 0x40 then
+		p[i] = rx
+		i += 1
+	end
+	p[i] = 0x89
+	p[i + 1] = 0xC0 | ((src & 7) << 3) | (dst & 7)
+	b.len = (i + 2) as u32
 end
 
 function _mov_ri64(b: *JitBuf, dst: u8, imm: u64)
-	_rex_w(b, 0, 0, dst)
-	_b1(b, 0xB8 | (dst & 7))
-	_b8(b, imm)
+	local n = b.len
+	if n + 10 > b.cap then
+		if not _jb_grow(b, 10) then return end
+	end
+	local p = b.code
+	local i = n as u64
+	p[i] = 0x48 | ((dst >> 3) & 1)
+	p[i + 1] = 0xB8 | (dst & 7)
+	local q = ((p as u64) + i + 2) as *u64
+	q[0] = imm
+	b.len = n + 10
 end
 
 function _mov_ri32(b: *JitBuf, dst: u8, imm: u32)
+	local n = b.len
+	if n + 6 > b.cap then
+		if not _jb_grow(b, 6) then return end
+	end
+	local p = b.code
+	local i = n as u64
 	if imm == 0 then
-		_rex(b, 0, dst, 0, dst)
-		_b1(b, 0x31)
-		_modrm_rr(b, dst, dst)
+		local hi = (dst >> 3) & 1
+		if hi ~= 0 then
+			p[i] = 0x40 | (hi << 2) | hi
+			i += 1
+		end
+		local lo = dst & 7
+		p[i] = 0x31
+		p[i + 1] = 0xC0 | (lo << 3) | lo
+		b.len = (i + 2) as u32
 		return
 	end
-	_rex(b, 0, 0, 0, dst)
-	_b1(b, 0xB8 | (dst & 7))
-	_b4(b, imm)
+	local hi = (dst >> 3) & 1
+	if hi ~= 0 then
+		p[i] = 0x40 | hi
+		i += 1
+	end
+	p[i] = 0xB8 | (dst & 7)
+	local q = ((p as u64) + i + 1) as *u32
+	q[0] = imm
+	b.len = (i + 5) as u32
 end
 
 function _mov_rm64(b: *JitBuf, dst: u8, base: u8, disp: i32)
-	_rex_w(b, dst, 0, base)
-	_b1(b, 0x8B)
-	_modrm_mem(b, dst, base, disp)
+	local n = b.len
+	if n + 8 > b.cap then
+		if not _jb_grow(b, 8) then return end
+	end
+	local p = b.code
+	local i = n as u64
+	p[i] = 0x48 | (((dst >> 3) & 1) << 2) | ((base >> 3) & 1)
+	p[i + 1] = 0x8B
+	local rlo = dst & 7
+	local blo = base & 7
+	if disp == 0 and blo ~= 5 then
+		p[i + 2] = (rlo << 3) | blo
+		i += 3
+		if blo == 4 then p[i] = 0x24; i += 1 end
+	elseif disp >= -128 and disp <= 127 then
+		p[i + 2] = 0x40 | (rlo << 3) | blo
+		i += 3
+		if blo == 4 then p[i] = 0x24; i += 1 end
+		p[i] = (disp & 0xFF) as u8
+		i += 1
+	else
+		p[i + 2] = 0x80 | (rlo << 3) | blo
+		i += 3
+		if blo == 4 then p[i] = 0x24; i += 1 end
+		local q = ((p as u64) + i) as *u32
+		q[0] = disp as u32
+		i += 4
+	end
+	b.len = i as u32
 end
 
 function _mov_mr64(b: *JitBuf, base: u8, disp: i32, src: u8)
-	_rex_w(b, src, 0, base)
-	_b1(b, 0x89)
-	_modrm_mem(b, src, base, disp)
+	local n = b.len
+	if n + 8 > b.cap then
+		if not _jb_grow(b, 8) then return end
+	end
+	local p = b.code
+	local i = n as u64
+	p[i] = 0x48 | (((src >> 3) & 1) << 2) | ((base >> 3) & 1)
+	p[i + 1] = 0x89
+	local rlo = src & 7
+	local blo = base & 7
+	if disp == 0 and blo ~= 5 then
+		p[i + 2] = (rlo << 3) | blo
+		i += 3
+		if blo == 4 then p[i] = 0x24; i += 1 end
+	elseif disp >= -128 and disp <= 127 then
+		p[i + 2] = 0x40 | (rlo << 3) | blo
+		i += 3
+		if blo == 4 then p[i] = 0x24; i += 1 end
+		p[i] = (disp & 0xFF) as u8
+		i += 1
+	else
+		p[i + 2] = 0x80 | (rlo << 3) | blo
+		i += 3
+		if blo == 4 then p[i] = 0x24; i += 1 end
+		local q = ((p as u64) + i) as *u32
+		q[0] = disp as u32
+		i += 4
+	end
+	b.len = i as u32
 end
 
 function _mov_rm32(b: *JitBuf, dst: u8, base: u8, disp: i32)
-	_rex(b, 0, dst, 0, base)
-	_b1(b, 0x8B)
-	_modrm_mem(b, dst, base, disp)
+	local n = b.len
+	if n + 8 > b.cap then
+		if not _jb_grow(b, 8) then return end
+	end
+	local p = b.code
+	local i = n as u64
+	local rx: u8 = 0x40 | (((dst >> 3) & 1) << 2) | ((base >> 3) & 1)
+	if rx ~= 0x40 then
+		p[i] = rx
+		i += 1
+	end
+	p[i] = 0x8B
+	local rlo = dst & 7
+	local blo = base & 7
+	if disp == 0 and blo ~= 5 then
+		p[i + 1] = (rlo << 3) | blo
+		i += 2
+		if blo == 4 then p[i] = 0x24; i += 1 end
+	elseif disp >= -128 and disp <= 127 then
+		p[i + 1] = 0x40 | (rlo << 3) | blo
+		i += 2
+		if blo == 4 then p[i] = 0x24; i += 1 end
+		p[i] = (disp & 0xFF) as u8
+		i += 1
+	else
+		p[i + 1] = 0x80 | (rlo << 3) | blo
+		i += 2
+		if blo == 4 then p[i] = 0x24; i += 1 end
+		local q = ((p as u64) + i) as *u32
+		q[0] = disp as u32
+		i += 4
+	end
+	b.len = i as u32
 end
 
 function _mov_mr32(b: *JitBuf, base: u8, disp: i32, src: u8)
-	_rex(b, 0, src, 0, base)
-	_b1(b, 0x89)
-	_modrm_mem(b, src, base, disp)
+	local n = b.len
+	if n + 8 > b.cap then
+		if not _jb_grow(b, 8) then return end
+	end
+	local p = b.code
+	local i = n as u64
+	local rx: u8 = 0x40 | (((src >> 3) & 1) << 2) | ((base >> 3) & 1)
+	if rx ~= 0x40 then
+		p[i] = rx
+		i += 1
+	end
+	p[i] = 0x89
+	local rlo = src & 7
+	local blo = base & 7
+	if disp == 0 and blo ~= 5 then
+		p[i + 1] = (rlo << 3) | blo
+		i += 2
+		if blo == 4 then p[i] = 0x24; i += 1 end
+	elseif disp >= -128 and disp <= 127 then
+		p[i + 1] = 0x40 | (rlo << 3) | blo
+		i += 2
+		if blo == 4 then p[i] = 0x24; i += 1 end
+		p[i] = (disp & 0xFF) as u8
+		i += 1
+	else
+		p[i + 1] = 0x80 | (rlo << 3) | blo
+		i += 2
+		if blo == 4 then p[i] = 0x24; i += 1 end
+		local q = ((p as u64) + i) as *u32
+		q[0] = disp as u32
+		i += 4
+	end
+	b.len = i as u32
 end
 
 function _mov_mi32(b: *JitBuf, base: u8, disp: i32, imm: u32)
@@ -1396,9 +1549,16 @@ end
 
 // ALU reg-reg
 function _alu_rr64(b: *JitBuf, op: u8, dst: u8, src: u8)
-	_rex_w(b, src, 0, dst)
-	_b1(b, op)
-	_modrm_rr(b, src, dst)
+	local n = b.len
+	if n + 3 > b.cap then
+		if not _jb_grow(b, 3) then return end
+	end
+	local p = b.code
+	local i = n as u64
+	p[i] = 0x48 | (((src >> 3) & 1) << 2) | ((dst >> 3) & 1)
+	p[i + 1] = op
+	p[i + 2] = 0xC0 | ((src & 7) << 3) | (dst & 7)
+	b.len = n + 3
 end
 
 function _alu_rr32(b: *JitBuf, op: u8, dst: u8, src: u8)
@@ -1409,28 +1569,52 @@ end
 
 // ALU reg-imm (ext: 0=add, 1=or, 4=and, 5=sub, 6=xor, 7=cmp)
 function _alu_ri64(b: *JitBuf, ext: u8, dst: u8, imm: i32)
-	_rex_w(b, 0, 0, dst)
+	local n = b.len
+	if n + 7 > b.cap then
+		if not _jb_grow(b, 7) then return end
+	end
+	local p = b.code
+	local i = n as u64
+	p[i] = 0x48 | ((dst >> 3) & 1)
+	local modrm: u8 = 0xC0 | ((ext & 7) << 3) | (dst & 7)
 	if imm >= -128 and imm <= 127 then
-		_b1(b, 0x83)
-		_modrm_rr(b, ext, dst)
-		_b1(b, (imm & 0xFF) as u8)
+		p[i + 1] = 0x83
+		p[i + 2] = modrm
+		p[i + 3] = (imm & 0xFF) as u8
+		b.len = n + 4
 	else
-		_b1(b, 0x81)
-		_modrm_rr(b, ext, dst)
-		_b4(b, imm as u32)
+		p[i + 1] = 0x81
+		p[i + 2] = modrm
+		local q = ((p as u64) + i + 3) as *u32
+		q[0] = imm as u32
+		b.len = n + 7
 	end
 end
 
 function _alu_ri32(b: *JitBuf, ext: u8, dst: u8, imm: i32)
-	_rex(b, 0, 0, 0, dst)
+	local n = b.len
+	if n + 7 > b.cap then
+		if not _jb_grow(b, 7) then return end
+	end
+	local p = b.code
+	local i = n as u64
+	local hi = (dst >> 3) & 1
+	if hi ~= 0 then
+		p[i] = 0x40 | hi
+		i += 1
+	end
+	local modrm: u8 = 0xC0 | ((ext & 7) << 3) | (dst & 7)
 	if imm >= -128 and imm <= 127 then
-		_b1(b, 0x83)
-		_modrm_rr(b, ext, dst)
-		_b1(b, (imm & 0xFF) as u8)
+		p[i] = 0x83
+		p[i + 1] = modrm
+		p[i + 2] = (imm & 0xFF) as u8
+		b.len = (i + 3) as u32
 	else
-		_b1(b, 0x81)
-		_modrm_rr(b, ext, dst)
-		_b4(b, imm as u32)
+		p[i] = 0x81
+		p[i + 1] = modrm
+		local q = ((p as u64) + i + 2) as *u32
+		q[0] = imm as u32
+		b.len = (i + 6) as u32
 	end
 end
 
@@ -1592,17 +1776,32 @@ end
 
 // Jumps & local forward patches
 function _jmp_rel32_stub(b: *JitBuf): u32
-	_b1(b, 0xE9)
-	local off = b.len
-	_b4(b, 0)
-	return off
+	local n = b.len
+	if n + 5 > b.cap then
+		if not _jb_grow(b, 5) then return n end
+	end
+	local p = b.code
+	local i = n as u64
+	p[i] = 0xE9
+	local q = ((p as u64) + i + 1) as *u32
+	q[0] = 0
+	b.len = n + 5
+	return n + 1
 end
 
 function _jcc_rel32_stub(b: *JitBuf, cc: u8): u32
-	_b2(b, 0x0F, 0x80 | (cc & 15))
-	local off = b.len
-	_b4(b, 0)
-	return off
+	local n = b.len
+	if n + 6 > b.cap then
+		if not _jb_grow(b, 6) then return n end
+	end
+	local p = b.code
+	local i = n as u64
+	local q2 = ((p as u64) + i) as *u16
+	q2[0] = (0x0F as u16) | (((0x80 | (cc & 15)) as u16) << 8)
+	local q4 = ((p as u64) + i + 2) as *u32
+	q4[0] = 0
+	b.len = n + 6
+	return n + 2
 end
 
 function _patch_here(b: *JitBuf, patch_off: u32)
@@ -6682,7 +6881,7 @@ function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSel
 
 	local is_target = core.raw_alloc_no_gc(vm, (clen + 1) as u64)
 	if (is_target as u64) == 0 then return false end
-	mem.zero(is_target, (clen + 1) as usize)
+	smem.zero(is_target, (clen + 1) as usize)
 
 	// Pass 1a: Validate pure subset, zero backward branches, local bounds, and mark all branch targets
 	local written_mask: u8 = 0
@@ -6925,7 +7124,7 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	if (cs_match as u64) == 0 then return false end
 
 	local info: PureSelfInfo
-	mem.zero(&info as *u8, sizeof(PureSelfInfo))
+	smem.zero(&info as *u8, sizeof(PureSelfInfo))
 	if not _analyze_pure_self(vm, pr, &info, cs_match) then
 		core.raw_free(vm, cs_match as *u8)
 		return false
@@ -6944,7 +7143,7 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	end
 
 	local jb: JitBuf
-	mem.zero(&jb as *u8, sizeof(JitBuf))
+	smem.zero(&jb as *u8, sizeof(JitBuf))
 	jb.vm = vm
 	jb.inl_root = pr
 
@@ -7844,7 +8043,7 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 	if (end_pc - start_pc) > 1536 then return false end
 	local f64_hints = info.read_mask // caller stashes f64_hints here
 	local fn_has_float = (info.pad0 ~= 0)
-	mem.zero(info as *u8, sizeof(T2LoopInfo))
+	smem.zero(info as *u8, sizeof(T2LoopInfo))
 	info.start_pc = start_pc
 	info.end_pc = end_pc
 	for s in 0 ..< (T2_MAX_LOCALS as u64) do
@@ -7961,7 +8160,7 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 	local span = end_pc - start_pc
 	local live_in = core.raw_alloc_no_gc(vm, ((span + 1) as u64) * 4) as *u32
 	if (live_in as u64) == 0 then return false end
-	mem.zero(live_in as *u8, (((span + 1) as u64) * 4) as usize)
+	smem.zero(live_in as *u8, (((span + 1) as u64) * 4) as usize)
 	// Record instruction start list for reverse iteration
 	local inst_pcs = core.raw_alloc_no_gc(vm, ((span + 1) as u64) * 4) as *u32
 	if (inst_pcs as u64) == 0 then
@@ -8537,7 +8736,7 @@ function _t2_find_loops(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, lo
 	if c_cnt == 0 then return 0 end
 
 	local ta_hints: [32]u8
-	mem.zero(&ta_hints[0], 32)
+	smem.zero(&ta_hints[0], 32)
 	local f64_hints, fn_has_float = _t2_infer_fn_hints(pr, &ta_hints[0])
 
 	// Sort candidates by span descending so outermost loops are tried first!
@@ -8817,14 +9016,14 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 
 	local loop_pc_map = core.raw_alloc_no_gc(b.vm, ((span + 1) as u64) * 4) as *u32
 	if (loop_pc_map as u64) == 0 then return false, 0 end
-	mem.zero(loop_pc_map as *u8, (((span + 1) as u64) * 4) as usize)
+	smem.zero(loop_pc_map as *u8, (((span + 1) as u64) * 4) as usize)
 
 	local ec_ptr = core.raw_alloc_no_gc(b.vm, sizeof(T2EmitCtx) as u64) as *T2EmitCtx
 	if (ec_ptr as u64) == 0 then
 		core.raw_free(b.vm, loop_pc_map as *u8)
 		return false, 0
 	end
-	mem.zero(ec_ptr as *u8, sizeof(T2EmitCtx))
+	smem.zero(ec_ptr as *u8, sizeof(T2EmitCtx))
 	ec_ptr.b = b
 	ec_ptr.info = info
 
@@ -10045,7 +10244,7 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 	// ---- 3. Normal exit stubs (deduplicated by target_pc!) ----
 	local wb_exit_mask = info.write_mask & info.out_read_mask
 	local done_exit: [32]u8
-	mem.zero(&done_exit[0], 32)
+	smem.zero(&done_exit[0], 32)
 	for ei in 0 ..< (ec_ptr.n_ejmp as u64) do
 		if done_exit[ei] == 0 then
 			local tpc = ec_ptr.ejmps[ei].tgt_pc
@@ -10347,7 +10546,7 @@ function _inline_check_fn(vm: *core.VmState, caller_pr: *core.JsProto, fn_val: u
 	local clen = cpr.code_len
 	local sub_tgt: [160]u8
 	local sub_ic: [160]u16
-	mem.zero(&sub_tgt[0], clen as usize)
+	smem.zero(&sub_tgt[0], clen as usize)
 
 	// Pass 1: validate every opcode is pure-bailout & all jumps are strictly forward (no loops)
 	local uses_this = false
@@ -10534,7 +10733,7 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 	local sub_tgt: [160]u8
 	local sub_ic: [160]u16
 	local sub_map: [161]u32
-	mem.zero(&sub_tgt[0], clen as usize)
+	smem.zero(&sub_tgt[0], clen as usize)
 	for i in 0 ..< ((clen + 1) as u64) do sub_map[i] = 0xFFFFFFFF end
 	local spc: u32 = 0
 	while spc < clen do
@@ -11301,8 +11500,8 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	for i in 0 ..< ((clen + 1) as u64) do
 		bc_map[i] = 0xFFFFFFFF
 	end
-	mem.zero(is_osr, clen as usize)
-	mem.zero(is_target, clen as usize)
+	smem.zero(is_osr, clen as usize)
+	smem.zero(is_target, clen as usize)
 	for hi in 0 ..< (pr.handler_len as u64) do
 		local h = &pr.handlers[hi]
 		if h.try_start < clen then is_target[h.try_start as u64] = 1 end
@@ -11403,7 +11602,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 
 	// Init growable JitBuf (pre-size to clen * 24 + 1024 to avoid _jb_grow realloc churn)
 	local jb: JitBuf
-	mem.zero(&jb as *u8, sizeof(JitBuf))
+	smem.zero(&jb as *u8, sizeof(JitBuf))
 	jb.vm = vm
 	jb.inl_root = pr
 	local init_cap64 = (clen as u64) * 24 + 1024
@@ -11427,9 +11626,9 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	local t2_fb_start: [8]u32
 	local t2_fb_end:   [8]u32
 	local t2_emitted:  [8]u8
-	mem.zero(&t2_fb_start[0] as *u8, 32)
-	mem.zero(&t2_fb_end[0] as *u8, 32)
-	mem.zero(&t2_emitted[0], 8)
+	smem.zero(&t2_fb_start[0] as *u8, 32)
+	smem.zero(&t2_fb_end[0] as *u8, 32)
+	smem.zero(&t2_emitted[0], 8)
 	local t2_cnt: u32 = 0
 	if (t2_loops as u64) ~= 0 then
 		t2_cnt = _t2_find_loops(vm, pr, is_target, t2_loops)
@@ -18594,7 +18793,7 @@ function _try_compile_pure_self_a64(vm: *core.VmState, pr: *core.JsProto): bool
 	if (cs_match as u64) == 0 then return false end
 
 	local info: PureSelfInfo
-	mem.zero(&info as *u8, sizeof(PureSelfInfo))
+	smem.zero(&info as *u8, sizeof(PureSelfInfo))
 	if not _analyze_pure_self(vm, pr, &info, cs_match) then
 		core.raw_free(vm, cs_match as *u8)
 		return false
@@ -18613,7 +18812,7 @@ function _try_compile_pure_self_a64(vm: *core.VmState, pr: *core.JsProto): bool
 	end
 
 	local jb: JitBuf
-	mem.zero(&jb as *u8, sizeof(JitBuf))
+	smem.zero(&jb as *u8, sizeof(JitBuf))
 	jb.vm = vm
 	jb.inl_root = pr
 	if clen > 2048 then
@@ -19681,8 +19880,8 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 	for i in 0 ..< ((clen + 1) as u64) do
 		bc_map[i] = 0xFFFFFFFF
 	end
-	mem.zero(is_osr, clen as usize)
-	mem.zero(is_target, clen as usize)
+	smem.zero(is_osr, clen as usize)
+	smem.zero(is_target, clen as usize)
 	for hi in 0 ..< (pr.handler_len as u64) do
 		local h = &pr.handlers[hi]
 		if h.try_start < clen then is_target[h.try_start as u64] = 1 end
@@ -19773,7 +19972,7 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 
 	// Init growable JitBuf (use long 26-bit conditional branch trampolines for very large functions)
 	local jb: JitBuf
-	mem.zero(&jb as *u8, sizeof(JitBuf))
+	smem.zero(&jb as *u8, sizeof(JitBuf))
 	jb.vm = vm
 	jb.inl_root = pr
 	local init_cap64 = (clen as u64) * 24 + 1024
@@ -20977,7 +21176,7 @@ export function jit_enable(vm: *core.VmState, publish_fn: u64, free_fn: u64, ctx
 	if (jt as u64) == 0 then
 		jt = core.raw_alloc_no_gc(vm, sizeof(JitState) as u64) as *JitState
 		if (jt as u64) == 0 then return end
-		mem.zero(jt as *u8, sizeof(JitState))
+		smem.zero(jt as *u8, sizeof(JitState))
 		vm.jit = jt as *u8
 	end
 	jt.publish_jit_fn = publish_fn

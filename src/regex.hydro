@@ -10,6 +10,8 @@ import "espresso/core.asm" as core
 import "espresso/str.asm" as jstr
 import "espresso/uprops.asm" as uprops
 import "std/mem.asm" as mem
+import "std/simd/scan.asm" as scan
+import "std/simd/mem.asm" as smem
 import "espresso/rt.asm" as rt
 import "std/regex.asm" as stdre
 
@@ -144,6 +146,7 @@ const assert(sizeof(_StdRegexMatch) == 24)
 export const RE_NO_MATCH: i32 = 0
 export const RE_MATCH:    i32 = 1
 export const RE_ABORT:    i32 = -1
+const RE_JIT_BAIL:        i32 = 3
 
 // Backtracking prefilter modes (stored in JsRegExpData.pf_mode)
 const PF_NONE:    u8 = 0
@@ -2873,7 +2876,7 @@ function _compile_alt(rc: *ReCompiler)
 						core.raw_free(rc.vm, atom_spans as *u8)
 						return
 					end
-					mem.copy(atom_copy, ((rc.re.code as u64) + (atom_start as u64)) as *const u8, atom_len as usize)
+					smem.copy(atom_copy, ((rc.re.code as u64) + (atom_start as u64)) as *const u8, atom_len as usize)
 					// Rewind code_len to atom_start and emit O(1)-size counted-repeat bytecode
 					rc.re.code_len = atom_start
 					local loop_id = rc.re.num_loops
@@ -2951,14 +2954,14 @@ function _compile_alt(rc: *ReCompiler)
 				core.raw_free(rc.vm, atom_spans as *u8)
 				return
 			end
-			mem.copy(tmp, ((rc.re.code as u64) + (alt_code_start as u64)) as *const u8, total_len as usize)
+			smem.copy(tmp, ((rc.re.code as u64) + (alt_code_start as u64)) as *const u8, total_len as usize)
 			local dst_off = alt_code_start
 			local ai: i64 = (atom_cnt as i64) - 1
 			while ai >= 0 do
 				local s_off = atom_spans[(ai * 2) as u64] - alt_code_start
 				local s_len = atom_spans[(ai * 2 + 1) as u64]
 				if s_len > 0 then
-					mem.copy(((rc.re.code as u64) + (dst_off as u64)) as *u8, ((tmp as u64) + (s_off as u64)) as *const u8, s_len as usize)
+					smem.copy(((rc.re.code as u64) + (dst_off as u64)) as *u8, ((tmp as u64) + (s_off as u64)) as *const u8, s_len as usize)
 					dst_off += s_len
 				end
 				ai -= 1
@@ -3428,7 +3431,7 @@ function _undo_grow(vm: *core.VmState, undo_p: **UndoEntry, cap_p: *u32, top: u3
 	else
 		np = core.raw_alloc(vm, (ncap as u64) * 8)
 		if (np as u64) ~= 0 then
-			mem.copy(np, (undo_p[0]) as *const u8, ((top as u64) * 8) as usize)
+			smem.copy(np, (undo_p[0]) as *const u8, ((top as u64) * 8) as usize)
 			heap_p[0] = true
 		end
 	end
@@ -3889,7 +3892,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 						else
 							np = core.raw_alloc(vm, (ncap as u64) * (sizeof(BtFrame) as u64))
 							if (np as u64) ~= 0 then
-								mem.copy(np, bt as *const u8, ((bt_cap as u64) * (sizeof(BtFrame) as u64)) as usize)
+								smem.copy(np, bt as *const u8, ((bt_cap as u64) * (sizeof(BtFrame) as u64)) as usize)
 								bt_heap = true
 							end
 						end
@@ -4454,7 +4457,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				end
 				sub_heap = true
 			end
-			mem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
+			smem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
 			local st = _exec_at(vm, re, input, sub_pc, (spos as u64) | ((end_pos as u64) << 32), sub_caps)
 			if st == RE_ABORT then
 				if sub_heap then core.raw_free(vm, sub_caps as *u8) end
@@ -4479,7 +4482,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 							end
 						end
 					else
-						mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
+						smem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
 					end
 					pc = sub_end
 				else
@@ -4508,7 +4511,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				end
 				sub_heap = true
 			end
-			mem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
+			smem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
 			local rev_pack = (spos as u64) | ((input.len as u64) << 32) | ((1 as u64) << 63)
 			local st = _exec_at(vm, re, input, sub_pc, rev_pack, sub_caps)
 			if st == RE_ABORT then
@@ -4534,7 +4537,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 							end
 						end
 					else
-						mem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
+						smem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
 					end
 					pc = sub_end
 				else
@@ -4563,7 +4566,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				else
 					np = core.raw_alloc(vm, (ncap as u64) * (sizeof(BtFrame) as u64))
 					if (np as u64) ~= 0 then
-						mem.copy(np, bt as *const u8, ((bt_cap as u64) * (sizeof(BtFrame) as u64)) as usize)
+						smem.copy(np, bt as *const u8, ((bt_cap as u64) * (sizeof(BtFrame) as u64)) as usize)
 						bt_heap = true
 					end
 				end
@@ -5206,7 +5209,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 		core.raw_free(vm, is_tgt); core.raw_free(vm, pc_map as *u8)
 		re.jit_state = 2; return 0
 	end
-	mem.zero(is_tgt, (clen + 1) as usize)
+	smem.zero(is_tgt, (clen + 1) as usize)
 	for i in 0 ..< ((clen + 1) as u64) do pc_map[i] = 0xFFFFFFFF end
 
 	// Pass 1: validate opcodes & record jump targets (max lookahead depth = 1, zero captures inside LA)
@@ -5266,7 +5269,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	end
 
 	local jb: ReJitBuf
-	mem.zero(&jb as *u8, sizeof(ReJitBuf))
+	smem.zero(&jb as *u8, sizeof(ReJitBuf))
 	jb.vm = vm
 	local init_cap: u32 = clen * 16 + 512
 	jb.code = core.raw_alloc_no_gc(vm, init_cap as u64)
@@ -5825,6 +5828,128 @@ function _regex_run_jit_at(re: *JsRegExpData, in_data: *const u8, in_len: u32, p
 	return rt.call1(re.jit_base as u64, (&args) as u64) as i32
 end
 
+// Zero-allocation JIT execution loop for capture-bearing Latin-1 patterns.
+// Returns RE_MATCH, RE_NO_MATCH, or RE_JIT_BAIL when the JIT backtrack stack
+// overflows (caller falls back to linear-time stdre.captures for ReDoS safety).
+function _regex_exec_jit_fast(re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_caps: *i32): i32
+	local ncaps = (re.num_groups + 1) * 2
+	local sticky = (re.flags & RE_FLAG_Y) ~= 0
+	local in_data = input.data
+	local in_len = input.len
+	local pf_mode = re.pf_mode
+
+	if pf_mode == PF_BOL and start_idx > 0 then
+		return RE_NO_MATCH
+	end
+	local pos = start_idx
+
+	// Sticky O(1) prefilter rejection for Latin-1
+	if sticky then
+		if pf_mode == PF_BYTE then
+			if pos >= in_len or in_data[pos as u64] ~= re.pf_b0 then
+				return RE_NO_MATCH
+			end
+		elseif pf_mode == PF_BYTE_CI then
+			if pos >= in_len then return RE_NO_MATCH end
+			local b = in_data[pos as u64]
+			if b ~= re.pf_b0 and b ~= re.pf_b1 then
+				return RE_NO_MATCH
+			end
+		elseif pf_mode == PF_CCLASS then
+			if pos >= in_len then return RE_NO_MATCH end
+			local b = in_data[pos as u64] as u32
+			if b < 128 then
+				local cc = &re.cclasses[re.pf_arg as u64]
+				if b < 64 then
+					if ((cc.ascii_lo >> (b as u64)) & 1) == 0 then return RE_NO_MATCH end
+				else
+					if ((cc.ascii_hi >> ((b - 64) as u64)) & 1) == 0 then return RE_NO_MATCH end
+				end
+			end
+		elseif pf_mode == PF_BOL_M then
+			if pos > 0 then
+				local prev = in_data[(pos - 1) as u64]
+				if prev ~= 0x0A and prev ~= 0x0D then
+					return RE_NO_MATCH
+				end
+			end
+		end
+	end
+
+	local pf_cc_lo: u64 = 0
+	local pf_cc_hi: u64 = 0
+	if not sticky and pf_mode == PF_CCLASS then
+		local cc = &re.cclasses[re.pf_arg as u64]
+		pf_cc_lo = cc.ascii_lo
+		pf_cc_hi = cc.ascii_hi
+	end
+
+	while pos <= in_len do
+		if not sticky then
+			if pf_mode == PF_BYTE then
+				if pos >= in_len then
+					return RE_NO_MATCH
+				end
+				local off, found = scan.find_byte(((in_data as u64) + (pos as u64)) as *const u8, (in_len - pos) as usize, re.pf_b0)
+				if not found then
+					return RE_NO_MATCH
+				end
+				pos += off as u32
+			elseif pf_mode == PF_BYTE_CI then
+				if pos >= in_len then
+					return RE_NO_MATCH
+				end
+				local off, found = scan.find_byte2(((in_data as u64) + (pos as u64)) as *const u8, (in_len - pos) as usize, re.pf_b0, re.pf_b1)
+				if not found then
+					return RE_NO_MATCH
+				end
+				pos += off as u32
+			elseif pf_mode == PF_CCLASS then
+				while pos < in_len do
+					local b = in_data[pos as u64] as u32
+					if b < 64 then
+						if ((pf_cc_lo >> (b as u64)) & 1) ~= 0 then break end
+					elseif b < 128 then
+						if ((pf_cc_hi >> ((b - 64) as u64)) & 1) ~= 0 then break end
+					else
+						break
+					end
+					pos += 1
+				end
+				if pos >= in_len then
+					return RE_NO_MATCH
+				end
+			elseif pf_mode == PF_BOL_M then
+				if pos > 0 then
+					while pos <= in_len do
+						local prev = in_data[(pos - 1) as u64]
+						if prev == 0x0A or prev == 0x0D then break end
+						pos += 1
+					end
+					if pos > in_len then
+						return RE_NO_MATCH
+					end
+				end
+			end
+		end
+
+		for i in 0 ..< (ncaps as u64) do
+			out_caps[i] = -1
+		end
+		local rc = _regex_run_jit_at(re, in_data as *const u8, in_len, pos, out_caps)
+		if rc == 1 then
+			return RE_MATCH
+		elseif rc ~= 0 then
+			return RE_JIT_BAIL
+		end
+		if sticky or pf_mode == PF_BOL then
+			return RE_NO_MATCH
+		end
+		pos += 1
+	end
+	return RE_NO_MATCH
+end
+
 function _regex_exec_bt(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_caps: *i32): i32
 	local ncaps = (re.num_groups + 1) * 2
 	local sticky = (re.flags & RE_FLAG_Y) ~= 0
@@ -5912,24 +6037,23 @@ function _regex_exec_bt(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStr
 	while pos <= in_len do
 		if is_latin1 and not sticky then
 			if pf_mode == PF_BYTE then
-				local b0 = re.pf_b0
-				while pos < in_len and in_data[pos as u64] ~= b0 do
-					pos += 1
-				end
 				if pos >= in_len then
 					return RE_NO_MATCH
 				end
+				local off, found = scan.find_byte(((in_data as u64) + (pos as u64)) as *const u8, (in_len - pos) as usize, re.pf_b0)
+				if not found then
+					return RE_NO_MATCH
+				end
+				pos += off as u32
 			elseif pf_mode == PF_BYTE_CI then
-				local b0 = re.pf_b0
-				local b1 = re.pf_b1
-				while pos < in_len do
-					local b = in_data[pos as u64]
-					if b == b0 or b == b1 then break end
-					pos += 1
-				end
 				if pos >= in_len then
 					return RE_NO_MATCH
 				end
+				local off, found = scan.find_byte2(((in_data as u64) + (pos as u64)) as *const u8, (in_len - pos) as usize, re.pf_b0, re.pf_b1)
+				if not found then
+					return RE_NO_MATCH
+				end
+				pos += off as u32
 			elseif pf_mode == PF_CCLASS then
 				while pos < in_len do
 					local b = in_data[pos as u64] as u32
@@ -6019,7 +6143,33 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 		return fast_rc
 	end
 
-	// Fast path: zero-copy Sapphire std/regex (SIMD prefilters + Hybrid Lazy DFA + PikeVM)!
+	// Fast path 1: route hot capture-bearing Latin-1 patterns to the M9b native
+	// x86-64 backtracking RegExp JIT BEFORE stdre.captures (slow interpreted PikeVM).
+	if re.num_groups > 0 and (re.flags & (RE_FLAG_U | RE_FLAG_V)) == 0 and (input.gc.flags & core.STR_FLAG_UTF16) == 0 and vm.fuel_limit == 0 and (vm.jit as u64) ~= 0 and re.jit_state ~= 2 then
+		if re.jit_state == 0 then
+			re.run_count += 1
+			if re.run_count >= 4 then
+				local jt = vm.jit as *u64
+				local re_cfn = jt[30] // JitState.re_compile_fn (+240)
+				if re_cfn ~= 0 then
+					rt.call2(re_cfn, vm as u64, re as u64)
+				else
+					re.jit_state = 2
+				end
+			end
+		end
+		if re.jit_state == 1 and (re.jit_base as u64) ~= 0 then
+			local jrc = _regex_exec_jit_fast(re, input, start_idx, out_caps)
+			if jrc == RE_MATCH then
+				return RE_MATCH
+			elseif jrc == RE_NO_MATCH then
+				return RE_NO_MATCH
+			end
+			// RE_JIT_BAIL: fall through to linear-time stdre.captures for ReDoS safety
+		end
+	end
+
+	// Fast path 2: zero-copy Sapphire std/regex (SIMD prefilters + Hybrid Lazy DFA + PikeVM)!
 	if (re.std_re as u64) ~= 0 and (input.gc.flags & core.STR_FLAG_UTF16) == 0 then
 		local rmark = core.gc_root_mark(vm)
 		core.gc_root_push(vm, core.TAG_INTERNAL | ((re as u64) & core.PTR_MASK))

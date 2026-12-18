@@ -7520,7 +7520,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 	local exc_hit = false
 
 	// ---- Hot Opcodes (Frequency-Ordered Fast Dispatch) ----
-	if op <= comp.OP_GET_LOCAL_3 then
+	match op
+	when comp.OP_GET_LOCAL_0, comp.OP_GET_LOCAL_1, comp.OP_GET_LOCAL_2, comp.OP_GET_LOCAL_3 then
 		local lv = vm.stack[(fr.local_base + (op as u32)) as u64]
 		if lv == core.VAL_UNINIT then
 			obj.throw_ref_error(vm, "Cannot access lexical variable before initialization")
@@ -7528,7 +7529,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 		else
 			_push(vm, lv)
 		end
-	elseif op == comp.OP_GET_LOCAL then
+	when comp.OP_GET_LOCAL then
 		local slot = _read_u32(code, fr.pc); fr.pc += 4
 		local lv = vm.stack[(fr.local_base + slot) as u64]
 		if lv == core.VAL_UNINIT then
@@ -7537,7 +7538,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 		else
 			_push(vm, lv)
 		end
-	elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+	when comp.OP_LT_LOCAL_I32_JF, comp.OP_LE_LOCAL_I32_JF then
 		local slot = _read_u32(code, fr.pc); fr.pc += 4
 		local imm = _read_u32(code, fr.pc) as i32; fr.pc += 4
 		local rel = _read_u32(code, fr.pc) as i32; fr.pc += 4
@@ -7576,7 +7577,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				cfr.pc = ((cfr.pc as i32) + rel) as u32
 			end
 		end
-	elseif op == comp.OP_ADD_LOCAL_I32 then
+	when comp.OP_ADD_LOCAL_I32 then
 		local slot = _read_u32(code, fr.pc); fr.pc += 4
 		local imm = _read_u32(code, fr.pc) as i32; fr.pc += 4
 		local lv = vm.stack[(fr.local_base + slot) as u64]
@@ -7599,10 +7600,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 		end
-	elseif op == comp.OP_I32 then
+	when comp.OP_I32 then
 			local iv = _read_u32(code, fr.pc) as i32; fr.pc += 4
 			_push(vm, core.val_from_i32(iv))
-		elseif op == comp.OP_INC_LOCAL then
+	when comp.OP_INC_LOCAL then
 			local slot = _read_u32(code, fr.pc); fr.pc += 4
 			local idx = (fr.local_base + slot) as u64
 			local lv = vm.stack[idx]
@@ -7627,7 +7628,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					vm.stack[idx] = core.val_from_number_bits(rt.f64_add(core.val_as_f64_bits(nv), core.VAL_ONE_F64))
 				end
 			end
-		elseif op == comp.OP_DEC_LOCAL then
+	when comp.OP_DEC_LOCAL then
 			local slot = _read_u32(code, fr.pc); fr.pc += 4
 			local idx = (fr.local_base + slot) as u64
 			local lv = vm.stack[idx]
@@ -7652,7 +7653,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					vm.stack[idx] = core.val_from_number_bits(rt.f64_sub(core.val_as_f64_bits(nv), core.VAL_ONE_F64))
 				end
 			end
-		elseif op == comp.OP_SET_LOCAL then
+	when comp.OP_SET_LOCAL then
 			local slot = _read_u32(code, fr.pc); fr.pc += 4
 			local idx = (fr.local_base + slot) as u64
 			if vm.stack[idx] == core.VAL_UNINIT then
@@ -7661,7 +7662,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			else
 				vm.stack[idx] = _peek(vm)
 			end
-		elseif op == comp.OP_ADD then
+	when comp.OP_ADD then
 			local b = _pop(vm)
 			local a = _pop(vm)
 			if core.val_is_int32(a) and core.val_is_int32(b) then
@@ -7675,7 +7676,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				local r = _exec_add(vm, a, b)
 				if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 			end
-		elseif op == comp.OP_SUB or op == comp.OP_MUL or op == comp.OP_BITAND or (op >= comp.OP_DIV and op <= comp.OP_POW) or (op >= comp.OP_BITOR and op <= comp.OP_USHR) then
+	when comp.OP_SUB, comp.OP_MUL, comp.OP_BITAND, comp.OP_DIV, comp.OP_MOD, comp.OP_POW, comp.OP_BITOR, comp.OP_BITXOR, comp.OP_SHL, comp.OP_SHR, comp.OP_USHR then
 			local b = _pop(vm)
 			local a = _pop(vm)
 			if core.val_is_int32(a) and core.val_is_int32(b) then
@@ -7721,7 +7722,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				local r = _exec_numeric_binop(vm, op, a, b)
 				if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 			end
-		elseif op == comp.OP_LT or op == comp.OP_LE or op == comp.OP_GT or op == comp.OP_GE then
+	when comp.OP_LT, comp.OP_LE, comp.OP_GT, comp.OP_GE then
 			local b = _pop(vm); local a = _pop(vm)
 			if core.val_is_int32(a) and core.val_is_int32(b) then
 				local ia = core.val_as_i32(a)
@@ -7755,16 +7756,16 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				end
 				if not ok then exc_hit = true else _push(vm, core.val_from_bool(res == 1)) end
 			end
-		elseif op == comp.OP_JMP_FALSE then
+	when comp.OP_JMP_FALSE then
 			local rel = _read_u32(code, fr.pc) as i32; fr.pc += 4
 			if not obj.val_to_boolean(_pop(vm)) then fr.pc = ((fr.pc as i32) + rel) as u32 end
-		elseif op == comp.OP_JMP then
+	when comp.OP_JMP then
 			local rel = _read_u32(code, fr.pc) as i32; fr.pc += 4
 			fr.pc = ((fr.pc as i32) + rel) as u32
-		elseif op == comp.OP_JMP_TRUE then
+	when comp.OP_JMP_TRUE then
 			local rel = _read_u32(code, fr.pc) as i32; fr.pc += 4
 			if obj.val_to_boolean(_pop(vm)) then fr.pc = ((fr.pc as i32) + rel) as u32 end
-		elseif op == comp.OP_SWITCH_I32 then
+	when comp.OP_SWITCH_I32 then
 			local sw_off = _read_u32(code, fr.pc)
 			local disc = _pop(vm)
 			local sw = pr.sw_data
@@ -7798,7 +7799,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			else
 				fr.pc = def_pc
 			end
-		elseif op == comp.OP_CALL or op == comp.OP_DIRECT_EVAL or op == comp.OP_TAIL_CALL or op == comp.OP_TAIL_DIRECT_EVAL then
+	when comp.OP_CALL, comp.OP_DIRECT_EVAL, comp.OP_TAIL_CALL, comp.OP_TAIL_DIRECT_EVAL then
 			local is_tail = (op == comp.OP_TAIL_CALL or op == comp.OP_TAIL_DIRECT_EVAL)
 			local is_de_op = (op == comp.OP_DIRECT_EVAL or op == comp.OP_TAIL_DIRECT_EVAL)
 			local argc = _read_u32(code, fr.pc); fr.pc += 4
@@ -7896,7 +7897,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 				end
 			end
-		elseif op == comp.OP_RETURN then
+	when comp.OP_RETURN then
 			local rval = _pop(vm)
 			if _vm_try_return_finally(vm, fr, rval) then
 				// jumped into finally with COMP_RETURN saved!
@@ -7936,7 +7937,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					if not exc_hit then _push(vm, rval) end
 				end
 			end
-		elseif op == comp.OP_GET_ELEM then
+	when comp.OP_GET_ELEM then
 			local kv = _pop(vm)
 			local base = _pop(vm)
 			local fast_done = false
@@ -8002,7 +8003,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					core.gc_root_restore(vm, emark)
 				end
 			end
-		elseif op == comp.OP_SET_ELEM then
+	when comp.OP_SET_ELEM then
 			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
 			local val = _pop(vm)
 			local kv = _pop(vm)
@@ -8092,7 +8093,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				end
 				core.gc_root_restore(vm, pmark)
 			end
-		elseif op == comp.OP_GET_PROP then
+	when comp.OP_GET_PROP then
 			local kc = _read_u32(code, fr.pc); fr.pc += 4
 			local ic_idx = _read_u16(code, fr.pc); fr.pc += 2
 			local base = _peek(vm)
@@ -8205,7 +8206,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					vm.stack[(vm.stack_top - 1) as u64] = r
 				end
 			end
-		elseif op == comp.OP_SET_PROP then
+	when comp.OP_SET_PROP then
 			local kc = _read_u32(code, fr.pc); fr.pc += 4
 			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
 			local ic_idx = _read_u16(code, fr.pc); fr.pc += 2
@@ -8237,7 +8238,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				end
 				core.gc_root_restore(vm, pmark)
 			end
-		elseif op == comp.OP_GET_VAR then
+	when comp.OP_GET_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local ic_idx = _read_u16(code, fr.pc); fr.pc += 2
 			local key = pr.consts[nc as u64]
@@ -8322,35 +8323,40 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					end
 				end
 			end
-		elseif op == comp.OP_CONST then
+	when comp.OP_CONST then
 			local ci = _read_u32(code, fr.pc); fr.pc += 4
 			_push(vm, pr.consts[ci as u64])
-		elseif op == comp.OP_POP then
+	when comp.OP_POP then
 			_pop(vm)
-		elseif op == comp.OP_DUP then
+	when comp.OP_DUP then
 			_push(vm, _peek(vm))
-		elseif op == comp.OP_SEQ then
+	when comp.OP_SEQ then
 			local b = _pop(vm); local a = _pop(vm)
 			_push(vm, core.val_from_bool(obj.val_strict_eq(a, b)))
-		elseif op == comp.OP_SNE then
+	when comp.OP_SNE then
 			local b = _pop(vm); local a = _pop(vm)
 			_push(vm, core.val_from_bool(not obj.val_strict_eq(a, b)))
-		elseif op == comp.OP_INIT_LOCAL then
+	when comp.OP_INIT_LOCAL then
 			local slot = _read_u32(code, fr.pc); fr.pc += 4
 			vm.stack[(fr.local_base + slot) as u64] = _pop(vm)
-		elseif op == comp.OP_UNINIT_LOCAL then
+	when comp.OP_UNINIT_LOCAL then
 			local slot = _read_u32(code, fr.pc); fr.pc += 4
 			vm.stack[(fr.local_base + slot) as u64] = core.VAL_UNINIT
 
 		// ---- Remaining Stack & Constants ----
-		elseif op == comp.OP_NOP then
+	when comp.OP_NOP then
 			// nothing
-		elseif op == comp.OP_UNDEF then _push(vm, core.VAL_UNDEFINED)
-		elseif op == comp.OP_NULL then _push(vm, core.VAL_NULL)
-		elseif op == comp.OP_TRUE then _push(vm, core.VAL_TRUE)
-		elseif op == comp.OP_FALSE then _push(vm, core.VAL_FALSE)
-		elseif op == comp.OP_HOLE then _push(vm, core.VAL_HOLE)
-		elseif op == comp.OP_THIS then
+	when comp.OP_UNDEF then
+		_push(vm, core.VAL_UNDEFINED)
+	when comp.OP_NULL then
+		_push(vm, core.VAL_NULL)
+	when comp.OP_TRUE then
+		_push(vm, core.VAL_TRUE)
+	when comp.OP_FALSE then
+		_push(vm, core.VAL_FALSE)
+	when comp.OP_HOLE then
+		_push(vm, core.VAL_HOLE)
+	when comp.OP_THIS then
 			if fr.this_val == core.VAL_UNINIT then
 				local dt = _derived_get_this(vm, fr.env)
 				if dt == core.VAL_UNINIT then
@@ -8363,19 +8369,19 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			else
 				_push(vm, fr.this_val)
 			end
-		elseif op == comp.OP_NEW_TARGET then
+	when comp.OP_NEW_TARGET then
 			_push(vm, fr.new_target)
-		elseif op == comp.OP_DUP2 then
+	when comp.OP_DUP2 then
 			local b = vm.stack[(vm.stack_top - 1) as u64]
 			local a = vm.stack[(vm.stack_top - 2) as u64]
 			_push(vm, a)
 			_push(vm, b)
-		elseif op == comp.OP_SWAP then
+	when comp.OP_SWAP then
 			local b = vm.stack[(vm.stack_top - 1) as u64]
 			local a = vm.stack[(vm.stack_top - 2) as u64]
 			vm.stack[(vm.stack_top - 2) as u64] = b
 			vm.stack[(vm.stack_top - 1) as u64] = a
-		elseif op == comp.OP_ROT3 then
+	when comp.OP_ROT3 then
 			// a, b, c -> c, a, b
 			local c = vm.stack[(vm.stack_top - 1) as u64]
 			local b = vm.stack[(vm.stack_top - 2) as u64]
@@ -8383,14 +8389,14 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			vm.stack[(vm.stack_top - 3) as u64] = c
 			vm.stack[(vm.stack_top - 2) as u64] = a
 			vm.stack[(vm.stack_top - 1) as u64] = b
-		elseif op == comp.OP_OVER3 then
+	when comp.OP_OVER3 then
 			local a = vm.stack[(vm.stack_top - 3) as u64]
 			_push(vm, a)
-		elseif op == comp.OP_SET_COMPLETION then
+	when comp.OP_SET_COMPLETION then
 			vm.last_result = _pop(vm)
-		elseif op == comp.OP_GET_COMPLETION then
+	when comp.OP_GET_COMPLETION then
 			_push(vm, vm.last_result)
-		elseif op == comp.OP_CHECK_NOT_NULLISH then
+	when comp.OP_CHECK_NOT_NULLISH then
 			local v = _peek(vm)
 			if v == core.VAL_UNDEFINED or v == core.VAL_NULL then
 				obj.throw_type_error(vm, "Cannot destructure property of null or undefined")
@@ -8398,7 +8404,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 
 		// ---- Environments & Variables ----
-		elseif op == comp.OP_PUSH_ENV then
+	when comp.OP_PUSH_ENV then
 			local sc = _read_u32(code, fr.pc); fr.pc += 4
 			local is_simple_catch = (sc & 0x80000000) ~= 0
 			local is_func_body = (sc & 0x40000000) ~= 0
@@ -8410,17 +8416,17 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				cfr.env = ne
 				cfr.env_depth += 1
 			end
-		elseif op == comp.OP_POP_ENV then
+	when comp.OP_POP_ENV then
 			if (fr.env.parent as u64) ~= 0 then
 				fr.env = fr.env.parent
 				if fr.env_depth > 0 then fr.env_depth -= 1 end
 			end
-		elseif op == comp.OP_CLONE_ENV then
+	when comp.OP_CLONE_ENV then
 			local ce = _env_clone(vm, fr.env)
 			if (ce as u64) == 0 then exc_hit = true else
 				vm.frames[(vm.frame_top - 1) as u64].env = ce
 			end
-		elseif op == comp.OP_PUSH_WITH then
+	when comp.OP_PUSH_WITH then
 			local wv = _pop(vm)
 			local wo = obj.val_to_object(vm, wv)
 			if (wo as u64) == 0 then exc_hit = true else
@@ -8436,23 +8442,23 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					cfr.env_depth += 1
 				end
 			end
-		elseif op == comp.OP_BIND_VAR then
+	when comp.OP_BIND_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local flg = code[fr.pc as u64]; fr.pc += 1
 			local name = core.val_as_str(pr.consts[nc as u64])
 			if not _env_bind(vm, fr.env, name, flg) then exc_hit = true end
-		elseif op == comp.OP_INIT_VAR then
+	when comp.OP_INIT_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local val = _pop(vm)
 			local name = core.val_as_str(pr.consts[nc as u64])
 			_env_init(vm, fr.env, name, val)
-		elseif op == comp.OP_GET_VAR_TYPEOF then
+	when comp.OP_GET_VAR_TYPEOF then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local name = core.val_as_str(pr.consts[nc as u64])
 			local is_st = (pr.flags & core.PROTO_STRICT) ~= 0
 			local r = _env_get(vm, fr.env, name, true, is_st)
 			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
-		elseif op == comp.OP_SET_VAR then
+	when comp.OP_SET_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local st_byte = code[fr.pc as u64]; fr.pc += 1
 			local name = core.val_as_str(pr.consts[nc as u64])
@@ -8462,7 +8468,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			else
 				if not _env_set(vm, fr.env, name, val, st_byte ~= 0) then exc_hit = true end
 			end
-		elseif op == comp.OP_DEL_VAR then
+	when comp.OP_DEL_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
 			local name = core.val_as_str(pr.consts[nc as u64])
@@ -8503,17 +8509,17 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				local del, ok = obj.obj_delete(vm, vm.global_obj, key, st)
 				if not ok then exc_hit = true else _push(vm, core.val_from_bool(del)) end
 			end
-		elseif op == comp.OP_THROW_CONST then
+	when comp.OP_THROW_CONST then
 			obj.throw_type_error(vm, "Assignment to constant variable")
 			exc_hit = true
-		elseif op == comp.OP_GET_PARAM then
+	when comp.OP_GET_PARAM then
 			local idx = _read_u32(code, fr.pc); fr.pc += 4
 			if idx < fr.argc then
 				_push(vm, vm.stack[(fr.arg_base + idx) as u64])
 			else
 				_push(vm, core.VAL_UNDEFINED)
 			end
-		elseif op == comp.OP_GET_REST_PARAMS then
+	when comp.OP_GET_REST_PARAMS then
 			local start_i = _read_u32(code, fr.pc); fr.pc += 4
 			local cnt: u32 = 0
 			if fr.argc > start_i then cnt = fr.argc - start_i end
@@ -8528,14 +8534,14 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 
 		// ---- Objects, Arrays, Properties, Classes, Closures, RegExp ----
-		elseif op == comp.OP_NEW_OBJ then
+	when comp.OP_NEW_OBJ then
 			local o = obj.obj_new(vm, vm.obj_proto)
 			if (o as u64) == 0 then exc_hit = true else _push(vm, core.val_from_obj(o)) end
-		elseif op == comp.OP_NEW_ARR then
+	when comp.OP_NEW_ARR then
 			local ilen = _read_u32(code, fr.pc); fr.pc += 4
 			local a = obj.arr_new(vm, ilen)
 			if (a as u64) == 0 then exc_hit = true else _push(vm, core.val_from_obj(a)) end
-		elseif op == comp.OP_ARR_PUSH then
+	when comp.OP_ARR_PUSH then
 			local v = _pop(vm)
 			local av = _peek(vm)
 			if obj.jit_arr_push(vm, av, v) == 0 then
@@ -8546,12 +8552,12 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				obj.obj_define_data(vm, arr, ik, v, core.ATTR_WEC)
 				core.gc_root_restore(vm, amark)
 			end
-		elseif op == comp.OP_ARR_HOLE then
+	when comp.OP_ARR_HOLE then
 			local arr = core.val_as_obj(_peek(vm))
 			arr.array_length += 1
-		elseif op == comp.OP_ARR_SPREAD or op == comp.OP_OBJ_DEF_PROP or op == comp.OP_OBJ_DEF_GET or op == comp.OP_OBJ_DEF_SET or op == comp.OP_CLASS_DEF_METHOD or op == comp.OP_CLASS_DEF_GET or op == comp.OP_CLASS_DEF_SET or op == comp.OP_SET_FN_NAME or op == comp.OP_OBJ_SPREAD or op == comp.OP_OBJ_REST then
+	when comp.OP_ARR_SPREAD, comp.OP_OBJ_DEF_PROP, comp.OP_OBJ_DEF_GET, comp.OP_OBJ_DEF_SET, comp.OP_CLASS_DEF_METHOD, comp.OP_CLASS_DEF_GET, comp.OP_CLASS_DEF_SET, comp.OP_SET_FN_NAME, comp.OP_OBJ_SPREAD, comp.OP_OBJ_REST then
 			exc_hit = _exec_obj_spread_op(vm, fr, pr, op)
-		elseif op == comp.OP_OBJ_SET_PROTO then
+	when comp.OP_OBJ_SET_PROTO then
 			local pv = _pop(vm)
 			local o = core.val_as_obj(_peek(vm))
 			if pv == core.VAL_NULL then
@@ -8559,11 +8565,11 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			elseif core.val_is_obj(pv) then
 				local _s1, _s2 = obj.obj_set_proto(vm, o, core.val_as_obj(pv))
 			end
-		elseif op == comp.OP_TO_STRING then
+	when comp.OP_TO_STRING then
 			local v = _pop(vm)
 			local s = obj.val_to_string(vm, v)
 			if (s as u64) == 0 then exc_hit = true else _push(vm, core.val_from_str(s)) end
-		elseif op == comp.OP_DEL_PROP or op == comp.OP_DEL_ELEM then
+	when comp.OP_DEL_PROP, comp.OP_DEL_ELEM then
 			local key: u64 = 0
 			local st = false
 			if op == comp.OP_DEL_PROP then
@@ -8585,7 +8591,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			else
 				_push(vm, core.VAL_TRUE)
 			end
-		elseif op == comp.OP_CLOSURE then
+	when comp.OP_CLOSURE then
 			local pc = _read_u32(code, fr.pc); fr.pc += 4
 			local cproto = core.val_as_gc(pr.consts[pc as u64]) as *core.JsProto
 			local clo = obj.fn_new_closure(vm, cproto, fr.env)
@@ -8642,9 +8648,9 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					_push(vm, core.val_from_obj(clo))
 				end
 			end
-		elseif op == comp.OP_NEW_REGEXP then
+	when comp.OP_NEW_REGEXP then
 			exc_hit = _exec_new_regexp_op(vm, fr, pr)
-		elseif op == comp.OP_CLASS_SETUP then
+	when comp.OP_CLASS_SETUP then
 			local has_super = code[fr.pc as u64] ~= 0; fr.pc += 1
 			local ctor_v = _pop(vm)
 			local ctor_o = core.val_as_obj(ctor_v)
@@ -8690,12 +8696,12 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				end
 			end
 			core.gc_root_restore(vm, cmark)
-		elseif op >= comp.OP_SET_HOME_OBJ and op <= comp.OP_PRIV_IN then
+	when comp.OP_SET_HOME_OBJ, comp.OP_INIT_FIELDS, comp.OP_CLASS_SET_FIELDS_FN, comp.OP_NEW_PRIV_SYM, comp.OP_PRIV_DEF, comp.OP_PRIV_GET, comp.OP_PRIV_SET, comp.OP_PRIV_IN then
 			exc_hit = _exec_class_priv_op(vm, op)
-		elseif op == comp.OP_THROW_SUPER_DEL then
+	when comp.OP_THROW_SUPER_DEL then
 			obj.throw_ref_error(vm, "Unsupported reference to 'super'")
 			exc_hit = true
-		elseif op == comp.OP_GET_SUPER_BASE then
+	when comp.OP_GET_SUPER_BASE then
 			if fr.this_val == core.VAL_UNINIT then
 				obj.throw_ref_error(vm, "Must call super constructor in derived class before accessing 'this'")
 				exc_hit = true
@@ -8714,7 +8720,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					_push(vm, core.val_from_obj(sup_base))
 				end
 			end
-		elseif op == comp.OP_SUPER_GET_WITH_BASE then
+	when comp.OP_SUPER_GET_WITH_BASE then
 			local key = _pop(vm)
 			local sb_v = _pop(vm)
 			if fr.this_val == core.VAL_UNINIT then
@@ -8741,7 +8747,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 				end
 			end
-		elseif op == comp.OP_SUPER_SET_WITH_BASE then
+	when comp.OP_SUPER_SET_WITH_BASE then
 			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
 			local val = _pop(vm)
 			local key = _pop(vm)
@@ -8771,9 +8777,9 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					if not ok_s then exc_hit = true else _push(vm, val) end
 				end
 			end
-		elseif op >= comp.OP_GET_SUPER_PROP and op <= comp.OP_SET_SUPER_ELEM then
+	when comp.OP_GET_SUPER_PROP, comp.OP_GET_SUPER_ELEM, comp.OP_SET_SUPER_PROP, comp.OP_SET_SUPER_ELEM then
 			exc_hit = _exec_super_prop_op(vm, op)
-		elseif op == comp.OP_SUPER_CALL then
+	when comp.OP_SUPER_CALL then
 			local argc = _read_u32(code, fr.pc); fr.pc += 4
 			local base = vm.stack_top - argc
 			local sc_ctor, sc_nt = _super_resolve_ctor_nt(vm, fr)
@@ -8825,11 +8831,11 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					end
 				end
 			end
-		elseif op == comp.OP_SUPER_CALL_SPREAD then
+	when comp.OP_SUPER_CALL_SPREAD then
 			exc_hit = _exec_cold_iter_spread_op(vm, op)
 
 		// ---- Operators ----
-		elseif op == comp.OP_NEG then
+	when comp.OP_NEG then
 			local v = obj.val_to_numeric(vm, _pop(vm))
 			if v == core.VAL_EXCEPTION then exc_hit = true
 			elseif core.val_is_bigint(v) then
@@ -8843,10 +8849,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					_push(vm, core.val_from_number_bits(fb ^ 0x8000000000000000))
 				end
 			end
-		elseif op == comp.OP_POS then
+	when comp.OP_POS then
 			local fb, ok = obj.val_to_number_bits(vm, _pop(vm))
 			if not ok then exc_hit = true else _push(vm, core.val_from_number_bits(fb)) end
-		elseif op == comp.OP_BITNOT then
+	when comp.OP_BITNOT then
 			local v = obj.val_to_numeric(vm, _pop(vm))
 			if v == core.VAL_EXCEPTION then exc_hit = true
 			elseif core.val_is_bigint(v) then
@@ -8855,14 +8861,14 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				local iv = obj.f64_to_uint32(core.val_as_f64_bits(v)) as i32
 				_push(vm, core.val_from_i32(~iv))
 			end
-		elseif op == comp.OP_NOT then
+	when comp.OP_NOT then
 			_push(vm, core.val_from_bool(not obj.val_to_boolean(_pop(vm))))
-		elseif op == comp.OP_TYPEOF then
+	when comp.OP_TYPEOF then
 			_push(vm, core.val_from_str(obj.val_typeof(vm, _pop(vm))))
-		elseif op == comp.OP_VOID then
+	when comp.OP_VOID then
 			_pop(vm)
 			_push(vm, core.VAL_UNDEFINED)
-		elseif op == comp.OP_TO_NUMERIC then
+	when comp.OP_TO_NUMERIC then
 			local raw = _pop(vm)
 			if core.val_is_int32(raw) or core.val_is_bigint(raw) then
 				_push(vm, raw)
@@ -8870,7 +8876,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				local v = obj.val_to_numeric(vm, raw)
 				if v == core.VAL_EXCEPTION then exc_hit = true else _push(vm, v) end
 			end
-		elseif op == comp.OP_INC or op == comp.OP_DEC then
+	when comp.OP_INC, comp.OP_DEC then
 			local raw = _pop(vm)
 			if core.val_is_int32(raw) then
 				local iv = core.val_as_i32(raw)
@@ -8898,14 +8904,14 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					end
 				end
 			end
-		elseif op == comp.OP_EQ or op == comp.OP_NE then
+	when comp.OP_EQ, comp.OP_NE then
 			local b = _pop(vm); local a = _pop(vm)
 			local eq, ok = obj.val_loose_eq(vm, a, b)
 			if not ok then exc_hit = true else
 				if op == comp.OP_NE then eq = not eq end
 				_push(vm, core.val_from_bool(eq))
 			end
-		elseif op == comp.OP_IN then
+	when comp.OP_IN then
 			local r_v = _pop(vm); local l_v = _pop(vm)
 			if not core.val_is_obj(r_v) then
 				obj.throw_type_error(vm, "Cannot use 'in' operator to search non-object")
@@ -8922,23 +8928,23 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				end
 				core.gc_root_restore(vm, imark)
 			end
-		elseif op == comp.OP_INSTANCEOF then
+	when comp.OP_INSTANCEOF then
 			local r_v = _pop(vm); local l_v = _pop(vm)
 			local is_inst, ok = obj.val_instanceof(vm, l_v, r_v)
 			if not ok then exc_hit = true else _push(vm, core.val_from_bool(is_inst)) end
 
 		// ---- Control Flow & Calls ----
-		elseif op == comp.OP_JMP_NULLISH then
+	when comp.OP_JMP_NULLISH then
 			local rel = _read_u32(code, fr.pc) as i32; fr.pc += 4
 			local v = _peek(vm)
 			if v == core.VAL_UNDEFINED or v == core.VAL_NULL then fr.pc = ((fr.pc as i32) + rel) as u32 end
-		elseif op == comp.OP_JMP_NOT_NULLISH then
+	when comp.OP_JMP_NOT_NULLISH then
 			local rel = _read_u32(code, fr.pc) as i32; fr.pc += 4
 			local v = _peek(vm)
 			if v ~= core.VAL_UNDEFINED and v ~= core.VAL_NULL then fr.pc = ((fr.pc as i32) + rel) as u32 end
-		elseif op == comp.OP_CALL_SPREAD or op == comp.OP_NEW_SPREAD or op == comp.OP_TAIL_CALL_SPREAD then
+	when comp.OP_CALL_SPREAD, comp.OP_NEW_SPREAD, comp.OP_TAIL_CALL_SPREAD then
 			exc_hit = _exec_cold_iter_spread_op(vm, op)
-		elseif op == comp.OP_NEW then
+	when comp.OP_NEW then
 			local argc = _read_u32(code, fr.pc); fr.pc += 4
 			local base = vm.stack_top - argc
 			local callee = vm.stack[(base - 1) as u64]
@@ -8970,10 +8976,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 				end
 			end
-		elseif op == comp.OP_THROW then
+	when comp.OP_THROW then
 			core.vm_throw_val(vm, _pop(vm))
 			exc_hit = true
-		elseif op == comp.OP_ENTER_FINALLY then
+	when comp.OP_ENTER_FINALLY then
 			if core.vm_ensure_comp(vm, vm.comp_top + 1) then
 				local c = &vm.comp_stack[vm.comp_top as u64]
 				c.kind = COMP_NORMAL
@@ -8981,7 +8987,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				c.val = vm.last_result
 				vm.comp_top += 1
 			end
-		elseif op == comp.OP_JMP_FINALLY then
+	when comp.OP_JMP_FINALLY then
 			local off = _read_u32(code, fr.pc) as i32
 			fr.pc += 4
 			local dest = ((fr.pc as i64) + (off as i64)) as u32
@@ -8991,7 +8997,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				_vm_unwind_env(fr, target_env_depth)
 				fr.pc = dest
 			end
-		elseif op == comp.OP_FINALLY_END then
+	when comp.OP_FINALLY_END then
 			if vm.comp_top > fr.completion_sp then
 				vm.comp_top -= 1
 				local cp = &vm.comp_stack[vm.comp_top as u64]
@@ -9050,17 +9056,17 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					end
 				end
 			end
-		elseif op == comp.OP_POP_COMP then
+	when comp.OP_POP_COMP then
 			if vm.comp_top > fr.completion_sp then
 				vm.comp_top -= 1
 			end
-		elseif op == comp.OP_DISP_NEW or op == comp.OP_DISP_ADD or op == comp.OP_DISP_DISPOSE then
+	when comp.OP_DISP_NEW, comp.OP_DISP_ADD, comp.OP_DISP_DISPOSE then
 			exc_hit = _exec_disp_op(vm, op)
 
 		// ---- Iteration, Generators, Async ----
-		elseif op == comp.OP_FOR_IN_INIT then
+	when comp.OP_FOR_IN_INIT then
 			exc_hit = _exec_cold_iter_spread_op(vm, op)
-		elseif op == comp.OP_FOR_IN_NEXT then
+	when comp.OP_FOR_IN_NEXT then
 			local kv, st = vm_jit_for_in_next(vm, _peek(vm))
 			if st == 1 then
 				_push(vm, kv)
@@ -9071,7 +9077,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			else
 				exc_hit = true
 			end
-		elseif op == comp.OP_GET_ITER then
+	when comp.OP_GET_ITER then
 			local itbl = _pop(vm)
 			local imark = core.gc_root_mark(vm)
 			core.gc_root_push(vm, itbl)
@@ -9109,18 +9115,18 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				end
 			end
 			core.gc_root_restore(vm, imark)
-		elseif op == comp.OP_GET_ASYNC_ITER then
+	when comp.OP_GET_ASYNC_ITER then
 			local itbl = _pop(vm)
 			local ait = _get_async_iterator(vm, itbl)
 			if ait == core.VAL_EXCEPTION then exc_hit = true else _push(vm, ait) end
-		elseif op == comp.OP_ITER_NEXT_RAW then
+	when comp.OP_ITER_NEXT_RAW then
 			local it = _peek(vm)
 			local nfn = obj.val_get_prop(vm, it, core.val_from_str(vm.timer_st.k_next))
 			if nfn == core.VAL_EXCEPTION then exc_hit = true else
 				local step = _call_js(vm, nfn, it, 0 as *u64, 0)
 				if step == core.VAL_EXCEPTION then exc_hit = true else _push(vm, step) end
 			end
-		elseif op == comp.OP_ITER_STEP_UNPACK then
+	when comp.OP_ITER_STEP_UNPACK then
 			local step = _pop(vm)
 			if not core.val_is_obj(step) then
 				obj.throw_type_error(vm, "Iterator result is not an object")
@@ -9154,33 +9160,33 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					end
 				end
 			end
-		elseif op == comp.OP_ITER_NEXT or op == comp.OP_ITER_REST then
+	when comp.OP_ITER_NEXT, comp.OP_ITER_REST then
 			exc_hit = _exec_cold_iter_spread_op(vm, op)
-		elseif op == comp.OP_ITER_CLOSE then
+	when comp.OP_ITER_CLOSE then
 			exc_hit = _exec_iter_close(vm)
-		elseif op == comp.OP_ITER_CLOSE_ABRUPT then
+	when comp.OP_ITER_CLOSE_ABRUPT then
 			exc_hit = _exec_iter_close_abrupt(vm, fr)
-		elseif op == comp.OP_ASYNC_ITER_CLOSE_ABRUPT then
+	when comp.OP_ASYNC_ITER_CLOSE_ABRUPT then
 			local ac_v, ac_t = _exec_async_iter_close_abrupt(vm, fr)
 			if ac_t == 99 then
 				exc_hit = true
 			elseif ac_t ~= 0 then
 				return ac_v, ac_t
 			end
-		elseif op == comp.OP_YIELD then
+	when comp.OP_YIELD then
 			local yv = _pop(vm)
 			return yv, RUN_YIELDED + 1
-		elseif op == comp.OP_YIELD_STAR then
+	when comp.OP_YIELD_STAR then
 			local ys_v, ys_t = _exec_yield_star(vm, fr)
 			if ys_t == 99 then
 				exc_hit = true
 			elseif ys_t ~= 0 then
 				return ys_v, ys_t
 			end
-		elseif op == comp.OP_AWAIT then
+	when comp.OP_AWAIT then
 			local av = _pop(vm)
 			return av, RUN_AWAITED + 1
-		elseif op == comp.OP_IMPORT_MOD then
+	when comp.OP_IMPORT_MOD then
 			local sc = _read_u32(code, fr.pc); fr.pc += 4
 			local spec = pr.consts[sc as u64]
 			local ns = obj.obj_get(vm, vm.modules, spec, core.val_from_obj(vm.modules))
@@ -9188,7 +9194,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				ns = core.val_from_obj(obj.obj_new(vm, 0 as *core.JsObject))
 			end
 			_push(vm, ns)
-		elseif op == comp.OP_DYNAMIC_IMPORT then
+	when comp.OP_DYNAMIC_IMPORT then
 			fr.pc += 1
 			local di_v, di_ok = _op_dynamic_import(vm, fr, code[(fr.pc - 1) as u64] as u32)
 			if not di_ok then
@@ -9196,12 +9202,12 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			else
 				_push(vm, di_v)
 			end
-		elseif op == comp.OP_EXPORT_BIND then
+	when comp.OP_EXPORT_BIND then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local _ = nc // module namespace binding hook
-		elseif op == comp.OP_GEN_INIT_DONE then
+	when comp.OP_GEN_INIT_DONE then
 			return core.VAL_UNDEFINED, RUN_YIELDED + 1
-		elseif op == comp.OP_TO_PROP_KEY then
+	when comp.OP_TO_PROP_KEY then
 			local kv = _pop(vm)
 			if core.val_is_int32(kv) or core.val_is_str(kv) or core.val_is_sym(kv) then
 				_push(vm, kv)
@@ -9209,7 +9215,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				local key = obj.val_to_prop_key(vm, kv)
 				if key == core.VAL_EXCEPTION then exc_hit = true else _push(vm, key) end
 			end
-		elseif op == comp.OP_RESOLVE_REF_ONLY then
+	when comp.OP_RESOLVE_REF_ONLY then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local name = core.val_as_str(pr.consts[nc as u64])
 			local rref, rok = _env_resolve_ref_only(vm, fr.env, name)
@@ -9218,7 +9224,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			else
 				_push(vm, rref)
 			end
-		elseif op == comp.OP_GET_VAR_CALL then
+	when comp.OP_GET_VAR_CALL then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local name = core.val_as_str(pr.consts[nc as u64])
 			local is_st = (pr.flags & core.PROTO_STRICT) ~= 0
@@ -9233,7 +9239,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				_push(vm, tval)
 				_push(vm, rval)
 			end
-		elseif op == comp.OP_DIRECT_EVAL_SPREAD or op == comp.OP_TAIL_DIRECT_EVAL_SPREAD then
+	when comp.OP_DIRECT_EVAL_SPREAD, comp.OP_TAIL_DIRECT_EVAL_SPREAD then
 			local eval_strict = _read_u16(code, fr.pc) as u32; fr.pc += 2
 			local sarr = core.val_as_obj(_pop(vm))
 			local callee = _pop(vm)
@@ -9310,7 +9316,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			if not exc_hit then
 				if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 			end
-		elseif op == comp.OP_RESOLVE_WITH_REF then
+	when comp.OP_RESOLVE_WITH_REF then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local name = core.val_as_str(pr.consts[nc as u64])
 			local is_st = (pr.flags & core.PROTO_STRICT) ~= 0
@@ -9321,7 +9327,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				_push(vm, rref)
 				_push(vm, rval)
 			end
-		elseif op == comp.OP_SET_WITH_REF then
+	when comp.OP_SET_WITH_REF then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
 			local name = core.val_as_str(pr.consts[nc as u64])
@@ -9336,7 +9342,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				_push(vm, val)
 			end
 			core.gc_root_restore(vm, wmark)
-		elseif op == comp.OP_SET_FN_NAME_KEY then
+	when comp.OP_SET_FN_NAME_KEY then
 			local pfx = code[fr.pc as u64]; fr.pc += 1
 			local fn_v = vm.stack[(vm.stack_top - 1) as u64]
 			local key_v = vm.stack[(vm.stack_top - 2) as u64]
@@ -9398,7 +9404,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					core.gc_root_restore(vm, nmark)
 				end
 			end
-		elseif op == comp.OP_FREEZE_TEMPLATE then
+	when comp.OP_FREEZE_TEMPLATE then
 			local cci = _read_u32(code, fr.pc); fr.pc += 4
 			local raw_v = _pop(vm)
 			local cooked_v = _pop(vm)
@@ -9416,7 +9422,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			core.gc_barrier_val(vm, pr as *core.GcHeader, cooked_v)
 			_push(vm, cooked_v)
 			core.gc_root_restore(vm, tmark)
-		end
+	else
+	end
 
 	if exc_hit or vm.has_exception ~= 0 then
 		if not _vm_unwind_exception(vm, stop_depth) then
