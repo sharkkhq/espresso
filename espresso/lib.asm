@@ -140,7 +140,6 @@ end
 
 region rodata
 	emit vmf.rodata
-	emit comp.rodata
 	emit obj.rodata
 	emit dt.rodata
 	emit re.rodata
@@ -494,6 +493,7 @@ end
 	emit bstr.rodata
 	emit bnum.rodata
 	emit bcore.rodata
+	emit comp.rodata
 	align 4
 	emit vm.text
 	emit bstr.text
@@ -501,14 +501,14 @@ end
 	emit bcore.text
 	emit comp.text
 	emit jit.text
+	emit core.text
+	emit jstr.text
 	emit obj.text
 	emit dt.text
 	emit re.text
 	emit par.text
 	emit lex.text
 	emit bi.text
-	emit jstr.text
-	emit core.text
 	emit rt.text
 	emit stdre.text
 	emit cpu.text

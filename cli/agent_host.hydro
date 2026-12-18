@@ -45,7 +45,7 @@ export struct CliHostFns
 	can_block:      u64
 end
 
-struct WaiterNode
+export struct WaiterNode
 	next:        *WaiterNode
 	prev:        *WaiterNode
 	addr:        *u8
@@ -59,7 +59,7 @@ struct WaiterNode
 end
 const assert(sizeof(WaiterNode) == 64)
 
-struct ReportNode
+export struct ReportNode
 	next:      *ReportNode
 	msg_ptr:   *u8
 	msg_len:   u64

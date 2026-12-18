@@ -305,7 +305,7 @@ end
 contract cb_notify
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function cb_wait_async_reg(ctx: u64, req_u: u64): u64
@@ -319,21 +319,21 @@ end
 contract cb_wait_async_poll
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function cb_wait_async_cancel(ctx: u64, waiter_id: u64): u64
 contract cb_wait_async_cancel
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function cb_wait_vm_event(ctx: u64, timeout_ns: u64): u64
 contract cb_wait_vm_event
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _mark_agent_leaving
@@ -360,14 +360,14 @@ end
 contract cb_agent_broadcast
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function cb_agent_recv_bcast(ctx: u64, out_u: u64): u64
 contract cb_agent_recv_bcast
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function cb_agent_report(ctx: u64, msg_ptr_u: u64, msg_len: u64): u64
@@ -406,8 +406,7 @@ _round_page:
         // @loc agent_host.hydro:116
             if r_s0 == 0 then
         // @loc agent_host.hydro:117
-            t0 = 4096
-            r0 := t0
+            r0 = 4096
             goto .L0
             end
         // @loc agent_host.hydro:119
@@ -564,7 +563,7 @@ _waiter_append:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, locals(e0: u64), align 16
+        frame save abi.s0, abi.s1, align 16
             r_s1 := a0
             r_s0 := a1
         // @loc agent_host.hydro:163
@@ -578,9 +577,8 @@ _waiter_append:
             if t0 ~= 0 then
         // @loc agent_host.hydro:166
             t0 = mem64[r_s1 + 104]
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 := r_s0
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             else
         // @loc agent_host.hydro:168
@@ -599,11 +597,11 @@ _waiter_append:
     end
 
 // @hydro-local _async_node_alloc coord *AgentCoordinator agent_host.hydro 174 1 0 0 8 7
-// @hydro-local _async_node_alloc page *u8 agent_host.hydro 176 0 0 0 8 2
+// @hydro-local _async_node_alloc page *u8 agent_host.hydro 176 1 1 0 8 6
 // @hydro-local _async_node_alloc nodes *WaiterNode agent_host.hydro 180 1 3 0 8 6
 // @hydro-local _async_node_alloc i u64 agent_host.hydro 181 1 1 0 8 4
 // @hydro-local _async_node_alloc nd *WaiterNode agent_host.hydro 182 1 2 0 8 6
-// @hydro-local _async_node_alloc res *WaiterNode agent_host.hydro 187 1 4 0 8 6
+// @hydro-local _async_node_alloc res *WaiterNode agent_host.hydro 187 1 1 0 8 6
 // @loc agent_host.hydro:174
 align 4
 _async_node_alloc:
@@ -611,8 +609,8 @@ _async_node_alloc:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, e0: u64, e1: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
             r_s0 := a0
         // @loc agent_host.hydro:175
             t0 = mem64[r_s0 + 112]
@@ -621,9 +619,9 @@ _async_node_alloc:
             a0 = 4096
             invoke osvm.alloc_rw
             t0 := r0
-            mem64[stack + frame.l1] = t0
+            r_s1 := t0
         // @loc agent_host.hydro:177
-            t0 = mem64[stack + frame.l1]
+            t0 := r_s1
             if t0 == 0 then
         // @loc agent_host.hydro:178
             t0 = 0
@@ -631,25 +629,20 @@ _async_node_alloc:
             goto .L4
             end
         // @loc agent_host.hydro:180
-            t0 = mem64[stack + frame.l1]
+            t0 := r_s1
             r_s3 := t0
         // @loc agent_host.hydro:181
             t0 = 0
             r_s1 := t0
-            t0 = 64
-            mem64[stack + frame.e0] = t0
             .L5:
-            t1 = mem64[stack + frame.e0]
-            if r_s1 >=u t1 then
+            if r_s1 >=u 64 then
                 goto .L7
             end
         // @loc agent_host.hydro:182
-            t0 := r_s3
-            mem64[stack + frame.e1] = t0
             t0 := r_s1
             t1 = 64
             t0 *= t1
-            t1 = mem64[stack + frame.e1]
+            t1 := r_s3
             t0 += t1
             r_s2 := t0
         // @loc agent_host.hydro:183
@@ -665,19 +658,18 @@ _async_node_alloc:
             end
         // @loc agent_host.hydro:187
             t0 = mem64[r_s0 + 112]
-            r_s4 := t0
+            r_s1 := t0
         // @loc agent_host.hydro:188
-            t0 = mem64[r_s4]
+            t0 = mem64[r_s1]
             mem64[r_s0 + 112] = t0
         // @loc agent_host.hydro:189
-            t0 := r_s4
+            t0 := r_s1
             a0 := t0
             a1 = 64
             invoke mem.zero
             t0 := r0
         // @loc agent_host.hydro:190
-            t0 := r_s4
-            r0 := t0
+            r0 := r_s1
         .L4:
         end
         ret
@@ -713,7 +705,7 @@ _async_node_free:
 // @hydro-local agent_host_init fns *CliHostFns agent_host.hydro 201 1 2 0 8 7
 // @hydro-local agent_host_init c_sz u64 agent_host.hydro 202 1 3 0 8 6
 // @hydro-local agent_host_init coord *AgentCoordinator agent_host.hydro 203 1 0 0 8 6
-// @hydro-local agent_host_init a_sz u64 agent_host.hydro 207 1 4 0 8 6
+// @hydro-local agent_host_init a_sz u64 agent_host.hydro 207 1 1 0 8 6
 // @hydro-local agent_host_init main_ag *AgentCtx agent_host.hydro 208 1 1 0 8 6
 // @hydro-local agent_host_init _ i64 agent_host.hydro 210 0 0 0 8 2
 // @loc agent_host.hydro:201
@@ -723,14 +715,21 @@ agent_host_init:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l5: u64, e0: u64), align 16
             r_s2 := a0
         // @loc agent_host.hydro:202
             t0 = 160
-            a0 := t0
-            invoke _round_page
-            t0 := r0
+            mem64[stack + frame.e0] = t0
+            if t0 == 0 then
+            t0 = 4096
+            goto .L10
+            end
+            t0 = mem64[stack + frame.e0]
+            t0 += 4095
+            movi @t1, 18446744073709547520
+            t0 &= t1
+            .L10:
             r_s3 := t0
         // @loc agent_host.hydro:203
             t0 := r_s3
@@ -748,12 +747,19 @@ agent_host_init:
             end
         // @loc agent_host.hydro:207
             t0 = 280
-            a0 := t0
-            invoke _round_page
-            t0 := r0
-            r_s4 := t0
+            mem64[stack + frame.e0] = t0
+            if t0 == 0 then
+            t0 = 4096
+            goto .L11
+            end
+            t0 = mem64[stack + frame.e0]
+            t0 += 4095
+            movi @t1, 18446744073709547520
+            t0 &= t1
+            .L11:
+            r_s1 := t0
         // @loc agent_host.hydro:208
-            t0 := r_s4
+            t0 := r_s1
             a0 := t0
             invoke osvm.alloc_rw
             t0 := r0
@@ -823,20 +829,19 @@ agent_host_init:
             a3 := t0
             invoke _fill_hooks
         // @loc agent_host.hydro:225
-            t0 := r_s1
-            r0 := t0
+            r0 := r_s1
         .L9:
         end
         ret
     end
 
-// @hydro-local agent_host_shutdown main_ag *AgentCtx agent_host.hydro 228 0 0 0 8 3
+// @hydro-local agent_host_shutdown main_ag *AgentCtx agent_host.hydro 228 1 0 0 8 7
 // @hydro-local agent_host_shutdown coord *AgentCoordinator agent_host.hydro 232 1 1 0 8 6
 // @hydro-local agent_host_shutdown w *AgentCtx agent_host.hydro 240 1 0 0 8 6
-// @hydro-local agent_host_shutdown nxt *AgentCtx agent_host.hydro 246 1 2 0 8 6
-// @hydro-local agent_host_shutdown _ i64 agent_host.hydro 247 1 3 0 8 6
-// @hydro-local agent_host_shutdown _f1 i64 agent_host.hydro 249 1 4 0 8 6
-// @hydro-local agent_host_shutdown _f2 i64 agent_host.hydro 251 0 0 8 8 2
+// @hydro-local agent_host_shutdown nxt *AgentCtx agent_host.hydro 246 1 1 0 8 6
+// @hydro-local agent_host_shutdown _ i64 agent_host.hydro 247 1 2 0 8 6
+// @hydro-local agent_host_shutdown _f1 i64 agent_host.hydro 249 1 2 0 8 6
+// @hydro-local agent_host_shutdown _f2 i64 agent_host.hydro 251 1 2 0 8 6
 // @loc agent_host.hydro:228
 align 4
 agent_host_shutdown:
@@ -844,24 +849,23 @@ agent_host_shutdown:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l6: u64, e0: u64), align 16
-            mem64[stack + frame.l0] = a0
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64), align 16
+            r_s0 := a0
         // @loc agent_host.hydro:229
-            t0 = mem64[stack + frame.l0]
+            t0 := r_s0
             if t0 == 0 then
         // @loc agent_host.hydro:230
-            goto .L10
+            goto .L12
             end
         // @loc agent_host.hydro:232
-            t0 = mem64[stack + frame.l0]
-            t0 = mem64[t0]
+            t0 = mem64[r_s0]
             r_s1 := t0
         // @loc agent_host.hydro:233
             t0 := r_s1
             if t0 == 0 then
         // @loc agent_host.hydro:234
-            goto .L10
+            goto .L12
             end
         // @loc agent_host.hydro:237
             t0 := r_s1
@@ -886,21 +890,21 @@ agent_host_shutdown:
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:245
-            .L11:
+            .L13:
             t0 := r_s0
             if t0 == 0 then
-                goto .L12
+                goto .L14
             end
         // @loc agent_host.hydro:246
             t0 = mem64[r_s0 + 168]
-            r_s2 := t0
+            r_s1 := t0
         // @loc agent_host.hydro:247
             t0 := r_s0
             t0 += 176
             a0 := t0
             invoke thread.join
             t0 := r0
-            r_s3 := t0
+            r_s2 := t0
         // @loc agent_host.hydro:248
             t0 = mem64[r_s0 + 240]
             if t0 ~= 0 then
@@ -911,33 +915,40 @@ agent_host_shutdown:
             a1 := t0
             invoke osvm.free
             t0 := r0
-            r_s4 := t0
+            r_s2 := t0
             end
         // @loc agent_host.hydro:251
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = 280
-            a0 := t0
-            invoke _round_page
-            t0 := r0
+            mem64[stack + frame.e1] = t0
+            if t0 == 0 then
+            t0 = 4096
+            goto .L15
+            end
+            t0 = mem64[stack + frame.e1]
+            t0 += 4095
+            movi @t1, 18446744073709547520
+            t0 &= t1
+            .L15:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke osvm.free
             t0 := r0
-            mem64[stack + frame.l6] = t0
+            r_s2 := t0
         // @loc agent_host.hydro:252
-            r_s0 := r_s2
-            goto .L11
-            .L12:
-        .L10:
+            r_s0 := r_s1
+            goto .L13
+            .L14:
+        .L12:
         end
         ret
     end
 
 // @hydro-local cb_os_alloc ctx u64 agent_host.hydro 258 0 0 0 8 3
 // @hydro-local cb_os_alloc size u64 agent_host.hydro 258 1 0 0 8 7
-// @hydro-local cb_os_alloc sz u64 agent_host.hydro 259 1 1 0 8 6
-// @hydro-local cb_os_alloc p *u8 agent_host.hydro 260 1 2 0 8 6
+// @hydro-local cb_os_alloc sz u64 agent_host.hydro 259 1 0 0 8 6
+// @hydro-local cb_os_alloc p *u8 agent_host.hydro 260 1 0 0 8 6
 // @loc agent_host.hydro:258
 align 4
 cb_os_alloc:
@@ -945,25 +956,31 @@ cb_os_alloc:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l0: u64), align 16
+        let r_s0 @ abi.s0
+        frame save abi.lr, abi.s0, locals(l0: u64), align 16
             mem64[stack + frame.l0] = a0
             r_s0 := a1
         // @loc agent_host.hydro:259
-            a0 := r_s0
-            invoke _round_page
-            t0 := r0
-            r_s1 := t0
+            if r_s0 == 0 then
+            t0 = 4096
+            goto .L17
+            end
+            t0 := r_s0
+            t0 += 4095
+            movi @t1, 18446744073709547520
+            t0 &= t1
+            .L17:
+            r_s0 := t0
         // @loc agent_host.hydro:260
-            t0 := r_s1
+            t0 := r_s0
             a0 := t0
             invoke osvm.alloc_rw
             t0 := r0
-            r_s2 := t0
+            r_s0 := t0
         // @loc agent_host.hydro:261
-            t0 := r_s2
+            t0 := r_s0
             r0 := t0
-        .L13:
+        .L16:
         end
         ret
     end
@@ -971,7 +988,7 @@ cb_os_alloc:
 // @hydro-local cb_os_free ctx u64 agent_host.hydro 264 0 0 0 8 3
 // @hydro-local cb_os_free ptr u64 agent_host.hydro 264 1 0 0 8 7
 // @hydro-local cb_os_free size u64 agent_host.hydro 264 1 1 0 8 7
-// @hydro-local cb_os_free sz u64 agent_host.hydro 268 1 2 0 8 6
+// @hydro-local cb_os_free sz u64 agent_host.hydro 268 1 1 0 8 6
 // @hydro-local cb_os_free _ i64 agent_host.hydro 269 0 0 8 8 2
 // @loc agent_host.hydro:264
 align 4
@@ -980,52 +997,56 @@ cb_os_free:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l0: u64, l4: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1
+        frame save abi.lr, abi.s0, abi.s1, locals(l0: u64, l4: u64), align 16
             mem64[stack + frame.l0] = a0
             r_s0 := a1
             r_s1 := a2
         // @loc agent_host.hydro:265
             if r_s0 == 0 then
         // @loc agent_host.hydro:266
-            t0 = 0
-            r0 := t0
-            goto .L14
+            r0 = 0
+            goto .L18
             end
         // @loc agent_host.hydro:268
-            a0 := r_s1
-            invoke _round_page
-            t0 := r0
-            r_s2 := t0
+            if r_s1 == 0 then
+            t0 = 4096
+            goto .L19
+            end
+            t0 := r_s1
+            t0 += 4095
+            movi @t1, 18446744073709547520
+            t0 &= t1
+            .L19:
+            r_s1 := t0
         // @loc agent_host.hydro:269
             t0 := r_s0
             a0 := t0
-            t0 := r_s2
+            t0 := r_s1
             a1 := t0
             invoke osvm.free
             t0 := r0
             mem64[stack + frame.l4] = t0
         // @loc agent_host.hydro:270
-            t0 = 0
-            r0 := t0
-        .L14:
+            r0 = 0
+        .L18:
         end
         ret
     end
 
-// @hydro-local cb_wait_sync ctx u64 agent_host.hydro 273 0 0 0 8 3
-// @hydro-local cb_wait_sync req_u u64 agent_host.hydro 273 0 0 8 8 3
-// @hydro-local cb_wait_sync ag *AgentCtx agent_host.hydro 274 0 0 16 8 2
+// @hydro-local cb_wait_sync ctx u64 agent_host.hydro 273 1 0 0 8 7
+// @hydro-local cb_wait_sync req_u u64 agent_host.hydro 273 1 1 0 8 7
+// @hydro-local cb_wait_sync ag *AgentCtx agent_host.hydro 274 1 3 0 8 6
 // @hydro-local cb_wait_sync coord *AgentCoordinator agent_host.hydro 275 1 0 0 8 6
-// @hydro-local cb_wait_sync req *core.AtomicWaitReq agent_host.hydro 276 1 2 0 8 6
-// @hydro-local cb_wait_sync node WaiterNode agent_host.hydro 277 0 0 24 64 2
-// @hydro-local cb_wait_sync cur u64 agent_host.hydro 281 0 0 88 8 2
-// @hydro-local cb_wait_sync start_ns u64 agent_host.hydro 309 0 0 96 8 2
-// @hydro-local cb_wait_sync deadline_ns u64 agent_host.hydro 310 1 3 0 8 6
+// @hydro-local cb_wait_sync req *core.AtomicWaitReq agent_host.hydro 276 1 1 0 8 6
+// @hydro-local cb_wait_sync node WaiterNode agent_host.hydro 277 0 0 0 64 2
+// @hydro-local cb_wait_sync cur u64 agent_host.hydro 281 1 2 0 8 6
+// @hydro-local cb_wait_sync start_ns u64 agent_host.hydro 309 1 3 0 8 6
+// @hydro-local cb_wait_sync deadline_ns u64 agent_host.hydro 310 1 2 0 8 6
 // @hydro-local cb_wait_sync now_ns u64 agent_host.hydro 315 1 1 0 8 6
-// @hydro-local cb_wait_sync rem u64 agent_host.hydro 319 1 4 0 8 6
-// @hydro-local cb_wait_sync _ i64 agent_host.hydro 320 0 0 104 8 2
-// @hydro-local cb_wait_sync res u64 agent_host.hydro 325 0 0 112 8 2
+// @hydro-local cb_wait_sync rem u64 agent_host.hydro 319 1 1 0 8 6
+// @hydro-local cb_wait_sync _ i64 agent_host.hydro 320 1 1 0 8 6
+// @hydro-local cb_wait_sync res u64 agent_host.hydro 325 1 1 0 8 6
 // @loc agent_host.hydro:273
 align 4
 cb_wait_sync:
@@ -1033,20 +1054,19 @@ cb_wait_sync:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l5: u8[64], l6: u64, l7: u64, l11: u64, l12: u64, e0: u64), align 16
-            mem64[stack + frame.l0] = a0
-            mem64[stack + frame.l1] = a1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l5: u8[64], e0: u64, e1: u64), align 16
+            r_s0 := a0
+            r_s1 := a1
         // @loc agent_host.hydro:274
-            t0 = mem64[stack + frame.l0]
-            mem64[stack + frame.l2] = t0
+            t0 := r_s0
+            r_s3 := t0
         // @loc agent_host.hydro:275
-            t0 = mem64[stack + frame.l2]
-            t0 = mem64[t0]
+            t0 = mem64[r_s3]
             r_s0 := t0
         // @loc agent_host.hydro:276
-            t0 = mem64[stack + frame.l1]
-            r_s2 := t0
+            t0 := r_s1
+            r_s1 := t0
         // @loc agent_host.hydro:277
         // @loc agent_host.hydro:278
             addr_stack @t0, frame.l5
@@ -1059,59 +1079,51 @@ cb_wait_sync:
             a0 := t0
             invoke sync.mutex_lock
         // @loc agent_host.hydro:281
-            t0 = 0
-            mem64[stack + frame.l6] = t0
+            r_s2 = 0
         // @loc agent_host.hydro:282
-            t0 = mem32[r_s2 + 24]
+            t0 = mem32[r_s1 + 24]
             if t0 ~= 0 then
         // @loc agent_host.hydro:283
-            t0 = mem64[r_s2]
+            t0 = mem64[r_s1]
             a0 := t0
             invoke rt.atomic_load_u64
             t0 := r0
-            mem64[stack + frame.l6] = t0
+            r_s2 := t0
             else
         // @loc agent_host.hydro:285
-            t0 = mem64[r_s2]
+            t0 = mem64[r_s1]
             a0 := t0
             invoke rt.atomic_load_u32
             t0 := r0
-            mem64[stack + frame.l6] = t0
+            r_s2 := t0
             end
         // @loc agent_host.hydro:287
-            t0 = mem64[stack + frame.l6]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s2 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
+            t0 = mem64[r_s1 + 8]
+            if r_s2 ~= t0 then
         // @loc agent_host.hydro:288
             t0 := r_s0
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:289
-            t0 = 1
-            r0 := t0
-            goto .L15
+            r0 = 1
+            goto .L20
             end
         // @loc agent_host.hydro:291
-            t0 = mem64[r_s2 + 16]
+            t0 = mem64[r_s1 + 16]
             if t0 == 0 then
         // @loc agent_host.hydro:292
             t0 := r_s0
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:293
-            t0 = 2
-            r0 := t0
-            goto .L15
+            r0 = 2
+            goto .L20
             end
         // @loc agent_host.hydro:296
             addr_stack @t0, frame.l5
             t0 += 16
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s2]
-            t1 = mem64[stack + frame.e0]
+            t1 := t0
+            t0 = mem64[r_s1]
             mem64[t1] = t0
         // @loc agent_host.hydro:297
             addr_stack @t0, frame.l5
@@ -1129,39 +1141,61 @@ cb_wait_sync:
         // @loc agent_host.hydro:299
             addr_stack @t0, frame.l5
             t0 += 32
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l2]
-            t1 = mem64[stack + frame.e0]
+            t1 := t0
+            t0 := r_s3
             mem64[t1] = t0
         // @loc agent_host.hydro:300
             addr_stack @t0, frame.l5
             t0 += 48
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc agent_host.hydro:301
             addr_stack @t0, frame.l5
             t0 += 52
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc agent_host.hydro:302
-            a0 := r_s0
             addr_stack @t0, frame.l5
-            a1 := t0
-            invoke _waiter_append
+            mem64[stack + frame.e0] = t0
+            t0 += 8
+            t1 := t0
+            t0 = mem64[r_s0 + 104]
+            mem64[t1] = t0
+            t0 = mem64[stack + frame.e0]
+            mem64[stack + frame.e1] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e1]
+            mem64[t1] = t0
+            t0 = mem64[r_s0 + 104]
+            if t0 ~= 0 then
+            t0 = mem64[r_s0 + 104]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            else
+            t0 = mem64[stack + frame.e0]
+            mem64[r_s0 + 96] = t0
+            end
+            t0 = mem64[stack + frame.e0]
+            mem64[r_s0 + 104] = t0
+            t0 = mem64[stack + frame.e0]
+            t0 += 56
+            t1 := t0
+            t0 = 1
+            mem32[t1] = t0
+            .L21:
         // @loc agent_host.hydro:304
-            t0 = mem64[r_s2 + 16]
+            t0 = mem64[r_s1 + 16]
             movi @t1, 18446744073709551615
             if t0 == t1 then
         // @loc agent_host.hydro:305
-            .L16:
+            .L22:
             addr_stack @t0, frame.l5
             t0 = mem32[t0 + 48]
             if t0 ~= 0 then
-                goto .L17
+                goto .L23
             end
         // @loc agent_host.hydro:306
             addr_stack @t0, frame.l5
@@ -1170,65 +1204,58 @@ cb_wait_sync:
             t0 := r_s0
             a1 := t0
             invoke sync.cond_wait
-            goto .L16
-            .L17:
+            goto .L22
+            .L23:
             else
         // @loc agent_host.hydro:309
             invoke ostime.clock_monotonic_ns
             t0 := r0
-            mem64[stack + frame.l7] = t0
+            r_s3 := t0
         // @loc agent_host.hydro:310
-            movi @r_s3, 18446744073709551615
+            movi @r_s2, 18446744073709551615
         // @loc agent_host.hydro:311
             movi @t0, 18446744073709551615
-            t1 = mem64[stack + frame.l7]
-            t0 -= t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s2 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t0 -= r_s3
+            t1 = mem64[r_s1 + 16]
             if t0 >u t1 then
         // @loc agent_host.hydro:312
-            t0 = mem64[stack + frame.l7]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s2 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t0 := r_s3
+            t1 = mem64[r_s1 + 16]
             t0 += t1
-            r_s3 := t0
+            r_s2 := t0
             end
         // @loc agent_host.hydro:314
-            .L18:
+            .L24:
             addr_stack @t0, frame.l5
             t0 = mem32[t0 + 48]
             if t0 ~= 0 then
-                goto .L19
+                goto .L25
             end
         // @loc agent_host.hydro:315
             invoke ostime.clock_monotonic_ns
             t0 := r0
             r_s1 := t0
         // @loc agent_host.hydro:316
-            if r_s1 >=u r_s3 then
+            if r_s1 >=u r_s2 then
         // @loc agent_host.hydro:317
-            goto .L19
+            goto .L25
             end
         // @loc agent_host.hydro:319
-            t0 := r_s3
+            t0 := r_s2
             t0 -= r_s1
-            r_s4 := t0
+            r_s1 := t0
         // @loc agent_host.hydro:320
             addr_stack @t0, frame.l5
             t0 += 40
             a0 := t0
             t0 := r_s0
             a1 := t0
-            a2 := r_s4
+            a2 := r_s1
             invoke sync.cond_wait_timeout_ns
             t0 := r0
-            mem64[stack + frame.l11] = t0
-            goto .L18
-            .L19:
+            r_s1 := t0
+            goto .L24
+            .L25:
             end
         // @loc agent_host.hydro:324
             a0 := r_s0
@@ -1236,34 +1263,31 @@ cb_wait_sync:
             a1 := t0
             invoke _waiter_unlink
         // @loc agent_host.hydro:325
-            t0 = 2
-            mem64[stack + frame.l12] = t0
+            r_s1 = 2
         // @loc agent_host.hydro:326
             addr_stack @t0, frame.l5
             t0 = mem32[t0 + 48]
             if t0 == 1 then
         // @loc agent_host.hydro:327
-            t0 = 0
-            mem64[stack + frame.l12] = t0
+            r_s1 = 0
             end
         // @loc agent_host.hydro:329
             t0 := r_s0
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:330
-            t0 = mem64[stack + frame.l12]
-            r0 := t0
-        .L15:
+            r0 := r_s1
+        .L20:
         end
         ret
     end
 
-// @hydro-local cb_notify ctx u64 agent_host.hydro 333 0 0 0 8 3
-// @hydro-local cb_notify addr_u u64 agent_host.hydro 333 0 0 8 8 3
+// @hydro-local cb_notify ctx u64 agent_host.hydro 333 1 0 0 8 7
+// @hydro-local cb_notify addr_u u64 agent_host.hydro 333 1 1 0 8 7
 // @hydro-local cb_notify count u64 agent_host.hydro 333 1 4 0 8 7
-// @hydro-local cb_notify ag *AgentCtx agent_host.hydro 334 0 0 16 8 2
+// @hydro-local cb_notify ag *AgentCtx agent_host.hydro 334 1 0 0 8 6
 // @hydro-local cb_notify coord *AgentCoordinator agent_host.hydro 335 1 2 0 8 6
-// @hydro-local cb_notify addr *u8 agent_host.hydro 336 0 0 24 8 2
+// @hydro-local cb_notify addr *u8 agent_host.hydro 336 0 0 0 8 2
 // @hydro-local cb_notify woken u64 agent_host.hydro 337 1 1 0 8 6
 // @hydro-local cb_notify cur *WaiterNode agent_host.hydro 340 1 0 0 8 6
 // @hydro-local cb_notify nxt *WaiterNode agent_host.hydro 342 1 3 0 8 6
@@ -1275,19 +1299,18 @@ cb_notify:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l3: u64, l5: u64, e0: u64), align 16
-            mem64[stack + frame.l0] = a0
-            mem64[stack + frame.l1] = a1
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64), align 16
+            r_s0 := a0
+            r_s1 := a1
             r_s4 := a2
         // @loc agent_host.hydro:334
-            t0 = mem64[stack + frame.l0]
-            mem64[stack + frame.l3] = t0
+            t0 := r_s0
+            r_s0 := t0
         // @loc agent_host.hydro:335
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0]
+            t0 = mem64[r_s0]
             r_s2 := t0
         // @loc agent_host.hydro:336
-            t0 = mem64[stack + frame.l1]
+            t0 := r_s1
             mem64[stack + frame.l5] = t0
         // @loc agent_host.hydro:337
             r_s1 = 0
@@ -1299,13 +1322,13 @@ cb_notify:
             t0 = mem64[r_s2 + 96]
             r_s0 := t0
         // @loc agent_host.hydro:341
-            .L21:
+            .L27:
             t0 := r_s0
             if t0 == 0 then
-                goto .L22
+                goto .L28
             end
             if r_s1 >=u r_s4 then
-                goto .L22
+                goto .L28
             end
         // @loc agent_host.hydro:342
             t0 = mem64[r_s0]
@@ -1314,11 +1337,11 @@ cb_notify:
             t0 = mem64[r_s0 + 16]
             t1 = mem64[stack + frame.l5]
             if t0 ~= t1 then
-                goto .L23
+                goto .L29
             end
             t0 = mem32[r_s0 + 48]
             if t0 ~= 0 then
-                goto .L23
+                goto .L29
             end
         // @loc agent_host.hydro:344
             a0 := r_s2
@@ -1330,20 +1353,19 @@ cb_notify:
         // @loc agent_host.hydro:346
             t0 = mem32[r_s0 + 52]
             if t0 == 0 then
-                goto .L24
+                goto .L30
             end
             t0 = mem64[r_s0 + 32]
             if t0 == 0 then
-                goto .L24
+                goto .L30
             end
         // @loc agent_host.hydro:347
             t0 = mem64[r_s0 + 32]
             t0 += 144
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L24:
+            .L30:
         // @loc agent_host.hydro:349
             t0 = mem64[r_s0 + 24]
             if t0 ~= 0 then
@@ -1354,29 +1376,28 @@ cb_notify:
             end
         // @loc agent_host.hydro:352
             r_s1 += 1
-            .L23:
+            .L29:
         // @loc agent_host.hydro:354
             r_s0 := r_s3
-            goto .L21
-            .L22:
+            goto .L27
+            .L28:
         // @loc agent_host.hydro:356
             t0 := r_s2
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:357
-            t0 := r_s1
-            r0 := t0
-        .L20:
+            r0 := r_s1
+        .L26:
         end
         ret
     end
 
-// @hydro-local cb_wait_async_reg ctx u64 agent_host.hydro 360 0 0 0 8 3
-// @hydro-local cb_wait_async_reg req_u u64 agent_host.hydro 360 0 0 8 8 3
+// @hydro-local cb_wait_async_reg ctx u64 agent_host.hydro 360 1 0 0 8 7
+// @hydro-local cb_wait_async_reg req_u u64 agent_host.hydro 360 1 2 0 8 7
 // @hydro-local cb_wait_async_reg ag *AgentCtx agent_host.hydro 361 1 3 0 8 6
 // @hydro-local cb_wait_async_reg coord *AgentCoordinator agent_host.hydro 362 1 1 0 8 6
 // @hydro-local cb_wait_async_reg req *core.AtomicWaitReq agent_host.hydro 363 1 2 0 8 6
-// @hydro-local cb_wait_async_reg cur u64 agent_host.hydro 366 1 4 0 8 6
+// @hydro-local cb_wait_async_reg cur u64 agent_host.hydro 366 1 0 0 8 6
 // @hydro-local cb_wait_async_reg node *WaiterNode agent_host.hydro 376 1 0 0 8 6
 // @loc agent_host.hydro:360
 align 4
@@ -1385,25 +1406,25 @@ cb_wait_async_reg:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, e0: u64), align 16
-            mem64[stack + frame.l0] = a0
-            mem64[stack + frame.l1] = a1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+            r_s0 := a0
+            r_s2 := a1
         // @loc agent_host.hydro:361
-            t0 = mem64[stack + frame.l0]
+            t0 := r_s0
             r_s3 := t0
         // @loc agent_host.hydro:362
             t0 = mem64[r_s3]
             r_s1 := t0
         // @loc agent_host.hydro:363
-            t0 = mem64[stack + frame.l1]
+            t0 := r_s2
             r_s2 := t0
         // @loc agent_host.hydro:365
             t0 := r_s1
             a0 := t0
             invoke sync.mutex_lock
         // @loc agent_host.hydro:366
-            r_s4 = 0
+            r_s0 = 0
         // @loc agent_host.hydro:367
             t0 = mem32[r_s2 + 24]
             if t0 ~= 0 then
@@ -1412,26 +1433,25 @@ cb_wait_async_reg:
             a0 := t0
             invoke rt.atomic_load_u64
             t0 := r0
-            r_s4 := t0
+            r_s0 := t0
             else
         // @loc agent_host.hydro:370
             t0 = mem64[r_s2]
             a0 := t0
             invoke rt.atomic_load_u32
             t0 := r0
-            r_s4 := t0
+            r_s0 := t0
             end
         // @loc agent_host.hydro:372
             t0 = mem64[r_s2 + 8]
-            if r_s4 ~= t0 then
+            if r_s0 ~= t0 then
         // @loc agent_host.hydro:373
             t0 := r_s1
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:374
-            t0 = 1
-            r0 := t0
-            goto .L25
+            r0 = 1
+            goto .L31
             end
         // @loc agent_host.hydro:376
             a0 := r_s1
@@ -1446,9 +1466,8 @@ cb_wait_async_reg:
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:379
-            t0 = 1
-            r0 := t0
-            goto .L25
+            r0 = 1
+            goto .L31
             end
         // @loc agent_host.hydro:381
             t0 = mem64[r_s2]
@@ -1467,9 +1486,25 @@ cb_wait_async_reg:
             t0 = 1
             mem32[r_s0 + 52] = t0
         // @loc agent_host.hydro:386
-            a0 := r_s1
-            a1 := r_s0
-            invoke _waiter_append
+            t0 = mem64[r_s1 + 104]
+            mem64[r_s0 + 8] = t0
+            t0 = 0
+            mem64[r_s0] = t0
+            t0 = mem64[r_s1 + 104]
+            if t0 ~= 0 then
+            t0 = mem64[r_s1 + 104]
+            t1 := t0
+            t0 := r_s0
+            mem64[t1] = t0
+            else
+            t0 := r_s0
+            mem64[r_s1 + 96] = t0
+            end
+            t0 := r_s0
+            mem64[r_s1 + 104] = t0
+            t0 = 1
+            mem32[r_s0 + 56] = t0
+            .L32:
         // @loc agent_host.hydro:387
             t0 := r_s0
             mem64[r_s2 + 32] = t0
@@ -1478,16 +1513,15 @@ cb_wait_async_reg:
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:389
-            t0 = 0
-            r0 := t0
-        .L25:
+            r0 = 0
+        .L31:
         end
         ret
     end
 
-// @hydro-local cb_wait_async_poll ctx u64 agent_host.hydro 392 1 3 0 8 7
-// @hydro-local cb_wait_async_poll waiter_id u64 agent_host.hydro 392 1 4 0 8 7
-// @hydro-local cb_wait_async_poll ag *AgentCtx agent_host.hydro 393 0 0 0 8 2
+// @hydro-local cb_wait_async_poll ctx u64 agent_host.hydro 392 1 0 0 8 7
+// @hydro-local cb_wait_async_poll waiter_id u64 agent_host.hydro 392 1 1 0 8 7
+// @hydro-local cb_wait_async_poll ag *AgentCtx agent_host.hydro 393 1 0 0 8 6
 // @hydro-local cb_wait_async_poll coord *AgentCoordinator agent_host.hydro 394 1 0 0 8 6
 // @hydro-local cb_wait_async_poll node *WaiterNode agent_host.hydro 395 1 1 0 8 6
 // @hydro-local cb_wait_async_poll st u64 agent_host.hydro 400 1 2 0 8 6
@@ -1498,27 +1532,25 @@ cb_wait_async_poll:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64), align 16
-            r_s3 := a0
-            r_s4 := a1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            r_s0 := a0
+            r_s1 := a1
         // @loc agent_host.hydro:393
-            t0 := r_s3
-            mem64[stack + frame.l2] = t0
+            t0 := r_s0
+            r_s0 := t0
         // @loc agent_host.hydro:394
-            t0 = mem64[stack + frame.l2]
-            t0 = mem64[t0]
+            t0 = mem64[r_s0]
             r_s0 := t0
         // @loc agent_host.hydro:395
-            t0 := r_s4
+            t0 := r_s1
             r_s1 := t0
         // @loc agent_host.hydro:396
             t0 := r_s1
             if t0 == 0 then
         // @loc agent_host.hydro:397
-            t0 = 2
-            r0 := t0
-            goto .L26
+            r0 = 2
+            goto .L33
             end
         // @loc agent_host.hydro:399
             t0 := r_s0
@@ -1534,25 +1566,28 @@ cb_wait_async_poll:
             a1 := r_s1
             invoke _waiter_unlink
         // @loc agent_host.hydro:403
-            a0 := r_s0
-            a1 := r_s1
-            invoke _async_node_free
+            t0 = mem64[r_s0 + 112]
+            mem64[r_s1] = t0
+            t0 = 0
+            mem64[r_s1 + 8] = t0
+            t0 := r_s1
+            mem64[r_s0 + 112] = t0
+            .L34:
             end
         // @loc agent_host.hydro:405
             t0 := r_s0
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:406
-            t0 := r_s2
-            r0 := t0
-        .L26:
+            r0 := r_s2
+        .L33:
         end
         ret
     end
 
-// @hydro-local cb_wait_async_cancel ctx u64 agent_host.hydro 409 1 3 0 8 7
-// @hydro-local cb_wait_async_cancel waiter_id u64 agent_host.hydro 409 1 4 0 8 7
-// @hydro-local cb_wait_async_cancel ag *AgentCtx agent_host.hydro 410 0 0 0 8 2
+// @hydro-local cb_wait_async_cancel ctx u64 agent_host.hydro 409 1 0 0 8 7
+// @hydro-local cb_wait_async_cancel waiter_id u64 agent_host.hydro 409 1 1 0 8 7
+// @hydro-local cb_wait_async_cancel ag *AgentCtx agent_host.hydro 410 1 0 0 8 6
 // @hydro-local cb_wait_async_cancel coord *AgentCoordinator agent_host.hydro 411 1 0 0 8 6
 // @hydro-local cb_wait_async_cancel node *WaiterNode agent_host.hydro 412 1 1 0 8 6
 // @hydro-local cb_wait_async_cancel st u64 agent_host.hydro 417 1 2 0 8 6
@@ -1563,27 +1598,25 @@ cb_wait_async_cancel:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64), align 16
-            r_s3 := a0
-            r_s4 := a1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            r_s0 := a0
+            r_s1 := a1
         // @loc agent_host.hydro:410
-            t0 := r_s3
-            mem64[stack + frame.l2] = t0
+            t0 := r_s0
+            r_s0 := t0
         // @loc agent_host.hydro:411
-            t0 = mem64[stack + frame.l2]
-            t0 = mem64[t0]
+            t0 = mem64[r_s0]
             r_s0 := t0
         // @loc agent_host.hydro:412
-            t0 := r_s4
+            t0 := r_s1
             r_s1 := t0
         // @loc agent_host.hydro:413
             t0 := r_s1
             if t0 == 0 then
         // @loc agent_host.hydro:414
-            t0 = 2
-            r0 := t0
-            goto .L27
+            r0 = 2
+            goto .L35
             end
         // @loc agent_host.hydro:416
             t0 := r_s0
@@ -1602,22 +1635,25 @@ cb_wait_async_cancel:
             r_s2 = 2
             end
         // @loc agent_host.hydro:422
-            a0 := r_s0
-            a1 := r_s1
-            invoke _async_node_free
+            t0 = mem64[r_s0 + 112]
+            mem64[r_s1] = t0
+            t0 = 0
+            mem64[r_s1 + 8] = t0
+            t0 := r_s1
+            mem64[r_s0 + 112] = t0
+            .L36:
         // @loc agent_host.hydro:423
             t0 := r_s0
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:424
-            t0 := r_s2
-            r0 := t0
-        .L27:
+            r0 := r_s2
+        .L35:
         end
         ret
     end
 
-// @hydro-local cb_wait_vm_event ctx u64 agent_host.hydro 427 1 3 0 8 7
+// @hydro-local cb_wait_vm_event ctx u64 agent_host.hydro 427 1 0 0 8 7
 // @hydro-local cb_wait_vm_event timeout_ns u64 agent_host.hydro 427 1 2 0 8 7
 // @hydro-local cb_wait_vm_event ag *AgentCtx agent_host.hydro 428 1 0 0 8 6
 // @hydro-local cb_wait_vm_event coord *AgentCoordinator agent_host.hydro 429 1 1 0 8 6
@@ -1629,12 +1665,12 @@ cb_wait_vm_event:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l4: u64), align 16
-            r_s3 := a0
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l4: u64), align 16
+            r_s0 := a0
             r_s2 := a1
         // @loc agent_host.hydro:428
-            t0 := r_s3
+            t0 := r_s0
             r_s0 := t0
         // @loc agent_host.hydro:429
             t0 = mem64[r_s0]
@@ -1654,9 +1690,8 @@ cb_wait_vm_event:
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:434
-            t0 = 1
-            r0 := t0
-            goto .L28
+            r0 = 1
+            goto .L37
             end
         // @loc agent_host.hydro:436
             movi @t0, 18446744073709551615
@@ -1664,21 +1699,20 @@ cb_wait_vm_event:
         // @loc agent_host.hydro:437
             t0 = mem64[r_s1 + 32]
             if t0 ~= 0 then
-                goto .L29
+                goto .L38
             end
             t0 = mem32[r_s0 + 148]
             if t0 ~= 0 then
-                goto .L29
+                goto .L38
             end
         // @loc agent_host.hydro:438
             t0 := r_s1
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:439
-            t0 = 2
-            r0 := t0
-            goto .L28
-            .L29:
+            r0 = 2
+            goto .L37
+            .L38:
         // @loc agent_host.hydro:441
             t0 := r_s0
             t0 += 136
@@ -1706,17 +1740,16 @@ cb_wait_vm_event:
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:447
-            t0 = 1
-            r0 := t0
-        .L28:
+            r0 = 1
+        .L37:
         end
         ret
     end
 
 // @hydro-local _mark_agent_leaving ag *AgentCtx agent_host.hydro 450 1 1 0 8 7
 // @hydro-local _mark_agent_leaving coord *AgentCoordinator agent_host.hydro 451 1 0 0 8 6
-// @hydro-local _mark_agent_leaving old_rc u64 agent_host.hydro 461 1 2 0 8 6
-// @hydro-local _mark_agent_leaving sz u64 agent_host.hydro 463 1 3 0 8 6
+// @hydro-local _mark_agent_leaving old_rc u64 agent_host.hydro 461 1 1 0 8 6
+// @hydro-local _mark_agent_leaving sz u64 agent_host.hydro 463 1 1 0 8 6
 // @hydro-local _mark_agent_leaving _ i64 agent_host.hydro 464 0 0 0 8 2
 // @loc agent_host.hydro:450
 align 4
@@ -1725,8 +1758,8 @@ _mark_agent_leaving:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l4: u64, e0: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1
+        frame save abi.lr, abi.s0, abi.s1, locals(l4: u64, e0: u64), align 16
             r_s1 := a0
         // @loc agent_host.hydro:451
             t0 = mem64[r_s1]
@@ -1751,20 +1784,14 @@ _mark_agent_leaving:
             end
         // @loc agent_host.hydro:458
             t0 = mem64[r_s0 + 48]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s1 + 160]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s1 + 160]
             if t0 <=u t1 then
-                goto .L31
+                goto .L40
             end
             t0 = mem64[r_s0 + 88]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 80]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 80]
             if t0 >=u t1 then
-                goto .L31
+                goto .L40
             end
         // @loc agent_host.hydro:459
             t0 = mem64[r_s0 + 80]
@@ -1779,22 +1806,29 @@ _mark_agent_leaving:
             movi @a1, 18446744073709551615
             invoke rt.atomic_add_u64
             t0 := r0
-            r_s2 := t0
+            r_s1 := t0
         // @loc agent_host.hydro:462
-            if r_s2 == 1 then
+            if r_s1 == 1 then
         // @loc agent_host.hydro:463
             t0 = mem64[r_s0 + 56]
             t0 = mem64[t0 + 24]
             movi @t1, 9223372036854775807
             t0 &= t1
-            a0 := t0
-            invoke _round_page
-            t0 := r0
-            r_s3 := t0
+            mem64[stack + frame.e0] = t0
+            if t0 == 0 then
+            t0 = 4096
+            goto .L41
+            end
+            t0 = mem64[stack + frame.e0]
+            t0 += 4095
+            movi @t1, 18446744073709547520
+            t0 &= t1
+            .L41:
+            r_s1 := t0
         // @loc agent_host.hydro:464
             t0 = mem64[r_s0 + 56]
             a0 := t0
-            t0 := r_s3
+            t0 := r_s1
             a1 := t0
             invoke osvm.free
             t0 := r0
@@ -1803,10 +1837,7 @@ _mark_agent_leaving:
             end
         // @loc agent_host.hydro:467
             t0 = mem64[r_s0 + 88]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 80]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 80]
             if t0 >=u t1 then
         // @loc agent_host.hydro:468
             t0 := r_s0
@@ -1814,16 +1845,15 @@ _mark_agent_leaving:
             a0 := t0
             invoke sync.cond_broadcast
             end
-            .L31:
+            .L40:
         // @loc agent_host.hydro:471
             t0 = mem64[r_s0 + 144]
             if t0 ~= 0 then
         // @loc agent_host.hydro:472
             t0 = mem64[r_s0 + 144]
             t0 += 144
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc agent_host.hydro:473
             t0 = mem64[r_s0 + 144]
@@ -1836,25 +1866,25 @@ _mark_agent_leaving:
             t0 := r_s0
             a0 := t0
             invoke sync.mutex_unlock
-        .L30:
+        .L39:
         end
         ret
     end
 
-// @hydro-local worker_thread_entry arg *u8 agent_host.hydro 479 0 0 0 8 3
+// @hydro-local worker_thread_entry arg *u8 agent_host.hydro 479 1 0 0 8 7
 // @hydro-local worker_thread_entry w *AgentCtx agent_host.hydro 480 1 1 0 8 6
 // @hydro-local worker_thread_entry coord *AgentCoordinator agent_host.hydro 481 1 3 0 8 6
 // @hydro-local worker_thread_entry fns *CliHostFns agent_host.hydro 482 1 2 0 8 6
-// @hydro-local worker_thread_entry vm_sz u64 agent_host.hydro 485 0 0 8 8 2
+// @hydro-local worker_thread_entry vm_sz u64 agent_host.hydro 485 0 0 0 8 2
 // @hydro-local worker_thread_entry vm_p *u8 agent_host.hydro 486 1 0 0 8 6
 // @hydro-local worker_thread_entry heap_p *u8 agent_host.hydro 487 1 4 0 8 6
-// @hydro-local worker_thread_entry rc i32 agent_host.hydro 499 0 0 16 4 2
-// @hydro-local worker_thread_entry _rv u64 agent_host.hydro 519 0 0 24 8 2
-// @hydro-local worker_thread_entry _st i32 agent_host.hydro 519 0 0 32 4 2
-// @hydro-local worker_thread_entry _jrc i32 agent_host.hydro 520 0 0 40 4 2
-// @hydro-local worker_thread_entry _ i64 agent_host.hydro 526 0 0 48 8 2
-// @hydro-local worker_thread_entry _ i64 agent_host.hydro 530 0 0 56 8 2
-// @hydro-local worker_thread_entry _ i64 agent_host.hydro 533 0 0 64 8 2
+// @hydro-local worker_thread_entry rc i32 agent_host.hydro 499 1 3 0 4 6
+// @hydro-local worker_thread_entry _rv u64 agent_host.hydro 519 0 0 8 8 2
+// @hydro-local worker_thread_entry _st i32 agent_host.hydro 519 0 0 16 4 2
+// @hydro-local worker_thread_entry _jrc i32 agent_host.hydro 520 0 0 24 4 2
+// @hydro-local worker_thread_entry _ i64 agent_host.hydro 526 0 0 32 8 2
+// @hydro-local worker_thread_entry _ i64 agent_host.hydro 530 0 0 40 8 2
+// @hydro-local worker_thread_entry _ i64 agent_host.hydro 533 0 0 48 8 2
 // @loc agent_host.hydro:479
 align 4
 worker_thread_entry:
@@ -1863,10 +1893,10 @@ worker_thread_entry:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l4: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64), outargs 48, align 16
-            mem64[stack + frame.l0] = a0
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64), outargs 48, align 16
+            r_s0 := a0
         // @loc agent_host.hydro:480
-            t0 = mem64[stack + frame.l0]
+            t0 := r_s0
             r_s1 := t0
         // @loc agent_host.hydro:481
             t0 = mem64[r_s1]
@@ -1875,12 +1905,15 @@ worker_thread_entry:
             t0 = mem64[r_s3 + 152]
             r_s2 := t0
         // @loc agent_host.hydro:485
-            a0 = 768
-            invoke _round_page
-            t0 := r0
+            t0 = 768
+            if t0 == 0 then
+            t0 = 4096
+            goto .L43
+            end
+            t0 = 4096
+            .L43:
             mem64[stack + frame.l4] = t0
         // @loc agent_host.hydro:486
-            t0 = mem64[stack + frame.l4]
             a0 := t0
             invoke osvm.alloc_rw
             t0 := r0
@@ -1920,11 +1953,11 @@ worker_thread_entry:
         // @loc agent_host.hydro:498
             t0 := r_s0
             if t0 == 0 then
-                goto .L33
+                goto .L44
             end
             t0 := r_s4
             if t0 == 0 then
-                goto .L33
+                goto .L44
             end
         // @loc agent_host.hydro:499
             a0 := r_s0
@@ -1933,10 +1966,9 @@ worker_thread_entry:
             invoke espresso.espresso_init
             t0 := r0
             t0 = sext32(t0)
-            mem64[stack + frame.l7] = t0
+            r_s3 := t0
         // @loc agent_host.hydro:500
-            t0 = mem64[stack + frame.l7]
-            if t0 == 0 then
+            if r_s3 == 0 then
         // @loc agent_host.hydro:501
             a0 := r_s0
             t0 = mem64[r_s2]
@@ -2039,7 +2071,7 @@ worker_thread_entry:
             a0 := r_s0
             invoke espresso.espresso_destroy
             end
-            .L33:
+            .L44:
         // @loc agent_host.hydro:525
             t0 = mem64[r_s1 + 256]
             if t0 ~= 0 then
@@ -2080,30 +2112,30 @@ worker_thread_entry:
         // @loc agent_host.hydro:536
             a0 := r_s1
             invoke _mark_agent_leaving
-        .L32:
+        .L42:
         end
         ret
     end
 
-// @hydro-local cb_agent_start ctx u64 agent_host.hydro 539 0 0 0 8 3
-// @hydro-local cb_agent_start src_ptr_u u64 agent_host.hydro 539 0 0 8 8 3
+// @hydro-local cb_agent_start ctx u64 agent_host.hydro 539 1 0 0 8 7
+// @hydro-local cb_agent_start src_ptr_u u64 agent_host.hydro 539 0 0 0 8 3
 // @hydro-local cb_agent_start src_len u64 agent_host.hydro 539 1 3 0 8 7
-// @hydro-local cb_agent_start ag *AgentCtx agent_host.hydro 540 0 0 16 8 2
+// @hydro-local cb_agent_start ag *AgentCtx agent_host.hydro 540 1 0 0 8 6
 // @hydro-local cb_agent_start coord *AgentCoordinator agent_host.hydro 541 1 1 0 8 6
-// @hydro-local cb_agent_start fns *CliHostFns agent_host.hydro 542 0 0 24 8 2
+// @hydro-local cb_agent_start fns *CliHostFns agent_host.hydro 542 0 0 8 8 2
 // @hydro-local cb_agent_start w_sz u64 agent_host.hydro 544 1 4 0 8 6
 // @hydro-local cb_agent_start w *AgentCtx agent_host.hydro 545 1 0 0 8 6
 // @hydro-local cb_agent_start stk *u8 agent_host.hydro 549 1 2 0 8 6
-// @hydro-local cb_agent_start _ i64 agent_host.hydro 551 0 0 32 8 2
-// @hydro-local cb_agent_start src_alloc u64 agent_host.hydro 554 0 0 40 8 2
-// @hydro-local cb_agent_start src_copy *u8 agent_host.hydro 555 0 0 48 8 2
-// @hydro-local cb_agent_start _f1 i64 agent_host.hydro 557 0 0 56 8 2
-// @hydro-local cb_agent_start _f2 i64 agent_host.hydro 558 0 0 64 8 2
-// @hydro-local cb_agent_start ts thread.ThreadStack agent_host.hydro 576 0 0 72 16 2
-// @hydro-local cb_agent_start sp_rc i64 agent_host.hydro 579 0 0 88 8 2
-// @hydro-local cb_agent_start _f1 i64 agent_host.hydro 581 0 0 96 8 2
-// @hydro-local cb_agent_start _f2 i64 agent_host.hydro 582 0 0 104 8 2
-// @hydro-local cb_agent_start _f3 i64 agent_host.hydro 583 0 0 112 8 2
+// @hydro-local cb_agent_start _ i64 agent_host.hydro 551 0 0 16 8 2
+// @hydro-local cb_agent_start src_alloc u64 agent_host.hydro 554 0 0 24 8 2
+// @hydro-local cb_agent_start src_copy *u8 agent_host.hydro 555 0 0 32 8 2
+// @hydro-local cb_agent_start _f1 i64 agent_host.hydro 557 0 0 40 8 2
+// @hydro-local cb_agent_start _f2 i64 agent_host.hydro 558 0 0 48 8 2
+// @hydro-local cb_agent_start ts thread.ThreadStack agent_host.hydro 576 0 0 56 16 2
+// @hydro-local cb_agent_start sp_rc i64 agent_host.hydro 579 1 3 0 8 6
+// @hydro-local cb_agent_start _f1 i64 agent_host.hydro 581 0 0 72 8 2
+// @hydro-local cb_agent_start _f2 i64 agent_host.hydro 582 0 0 80 8 2
+// @hydro-local cb_agent_start _f3 i64 agent_host.hydro 583 0 0 88 8 2
 // @loc agent_host.hydro:539
 align 4
 cb_agent_start:
@@ -2112,25 +2144,31 @@ cb_agent_start:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l3: u64, l5: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u8[16], l15: u64, l16: u64, l17: u64, l18: u64, e0: u64), align 16
-            mem64[stack + frame.l0] = a0
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l5: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u8[16], l16: u64, l17: u64, l18: u64, e0: u64), align 16
+            r_s0 := a0
             mem64[stack + frame.l1] = a1
             r_s3 := a2
         // @loc agent_host.hydro:540
-            t0 = mem64[stack + frame.l0]
-            mem64[stack + frame.l3] = t0
+            t0 := r_s0
+            r_s0 := t0
         // @loc agent_host.hydro:541
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0]
+            t0 = mem64[r_s0]
             r_s1 := t0
         // @loc agent_host.hydro:542
             t0 = mem64[r_s1 + 152]
             mem64[stack + frame.l5] = t0
         // @loc agent_host.hydro:544
             t0 = 280
-            a0 := t0
-            invoke _round_page
-            t0 := r0
+            mem64[stack + frame.e0] = t0
+            if t0 == 0 then
+            t0 = 4096
+            goto .L46
+            end
+            t0 = mem64[stack + frame.e0]
+            t0 += 4095
+            movi @t1, 18446744073709547520
+            t0 &= t1
+            .L46:
             r_s4 := t0
         // @loc agent_host.hydro:545
             t0 := r_s4
@@ -2142,10 +2180,9 @@ cb_agent_start:
             t0 := r_s0
             if t0 == 0 then
         // @loc agent_host.hydro:547
-            t0 = 1
-            t0 = -t0
+            movi @t0, 18446744073709551615
             r0 := t0
-            goto .L34
+            goto .L45
             end
         // @loc agent_host.hydro:549
             movi @t0, 2097152
@@ -2165,26 +2202,30 @@ cb_agent_start:
             t0 := r0
             mem64[stack + frame.l9] = t0
         // @loc agent_host.hydro:552
-            t0 = 1
-            t0 = -t0
+            movi @t0, 18446744073709551615
             r0 := t0
-            goto .L34
+            goto .L45
             end
         // @loc agent_host.hydro:554
             t0 := r_s3
             t0 += 1
-            a0 := t0
-            invoke _round_page
-            t0 := r0
+            mem64[stack + frame.e0] = t0
+            if t0 == 0 then
+            t0 = 4096
+            goto .L47
+            end
+            t0 = mem64[stack + frame.e0]
+            t0 += 4095
+            movi @t1, 18446744073709547520
+            t0 &= t1
+            .L47:
             mem64[stack + frame.l10] = t0
         // @loc agent_host.hydro:555
-            t0 = mem64[stack + frame.l10]
             a0 := t0
             invoke osvm.alloc_rw
             t0 := r0
             mem64[stack + frame.l11] = t0
         // @loc agent_host.hydro:556
-            t0 = mem64[stack + frame.l11]
             if t0 == 0 then
         // @loc agent_host.hydro:557
             a0 := r_s2
@@ -2202,18 +2243,17 @@ cb_agent_start:
             t0 := r0
             mem64[stack + frame.l13] = t0
         // @loc agent_host.hydro:559
-            t0 = 1
-            t0 = -t0
+            movi @t0, 18446744073709551615
             r0 := t0
-            goto .L34
+            goto .L45
             end
         // @loc agent_host.hydro:561
             if r_s3 <=u 0 then
-                goto .L35
+                goto .L48
             end
             t0 = mem64[stack + frame.l1]
             if t0 == 0 then
-                goto .L35
+                goto .L48
             end
         // @loc agent_host.hydro:562
             a0 = mem64[stack + frame.l11]
@@ -2223,7 +2263,7 @@ cb_agent_start:
             a2 := t0
             invoke mem.copy
             t0 := r0
-            .L35:
+            .L48:
         // @loc agent_host.hydro:565
             t0 := r_s1
             mem64[r_s0] = t0
@@ -2266,9 +2306,8 @@ cb_agent_start:
         // @loc agent_host.hydro:578
             addr_stack @t0, frame.l14
             t0 += 8
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             movi @t0, 2097152
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc agent_host.hydro:579
             t0 := r_s0
@@ -2283,10 +2322,9 @@ cb_agent_start:
             a3 := t0
             invoke thread.spawn
             t0 := r0
-            mem64[stack + frame.l15] = t0
+            r_s3 := t0
         // @loc agent_host.hydro:580
-            t0 = mem64[stack + frame.l15]
-            if t0 <s 0 then
+            if r_s3 <s 0 then
         // @loc agent_host.hydro:581
             a0 = mem64[stack + frame.l11]
             t0 = mem64[stack + frame.l10]
@@ -2310,9 +2348,8 @@ cb_agent_start:
             t0 := r0
             mem64[stack + frame.l18] = t0
         // @loc agent_host.hydro:584
-            t0 = mem64[stack + frame.l15]
-            r0 := t0
-            goto .L34
+            r0 := r_s3
+            goto .L45
             end
         // @loc agent_host.hydro:588
             t0 := r_s1
@@ -2325,10 +2362,10 @@ cb_agent_start:
             t0 := r_s0
             mem64[r_s1 + 136] = t0
         // @loc agent_host.hydro:591
-            .L36:
+            .L49:
             t0 = mem32[r_s0 + 156]
             if t0 ~= 0 then
-                goto .L37
+                goto .L50
             end
         // @loc agent_host.hydro:592
             t0 := r_s1
@@ -2337,27 +2374,26 @@ cb_agent_start:
             t0 := r_s1
             a1 := t0
             invoke sync.cond_wait
-            goto .L36
-            .L37:
+            goto .L49
+            .L50:
         // @loc agent_host.hydro:594
             t0 := r_s1
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:595
-            t0 = 0
-            r0 := t0
-        .L34:
+            r0 = 0
+        .L45:
         end
         ret
     end
 
-// @hydro-local cb_agent_broadcast ctx u64 agent_host.hydro 598 1 3 0 8 7
-// @hydro-local cb_agent_broadcast req_u u64 agent_host.hydro 598 1 4 0 8 7
-// @hydro-local cb_agent_broadcast ag *AgentCtx agent_host.hydro 599 0 0 0 8 2
+// @hydro-local cb_agent_broadcast ctx u64 agent_host.hydro 598 1 0 0 8 7
+// @hydro-local cb_agent_broadcast req_u u64 agent_host.hydro 598 1 1 0 8 7
+// @hydro-local cb_agent_broadcast ag *AgentCtx agent_host.hydro 599 1 0 0 8 6
 // @hydro-local cb_agent_broadcast coord *AgentCoordinator agent_host.hydro 600 1 0 0 8 6
 // @hydro-local cb_agent_broadcast req *core.AgentBroadcastReq agent_host.hydro 601 1 1 0 8 6
 // @hydro-local cb_agent_broadcast n u64 agent_host.hydro 604 1 2 0 8 6
-// @hydro-local cb_agent_broadcast _ u64 agent_host.hydro 610 0 0 8 8 2
+// @hydro-local cb_agent_broadcast _ u64 agent_host.hydro 610 0 0 0 8 2
 // @loc agent_host.hydro:598
 align 4
 cb_agent_broadcast:
@@ -2365,19 +2401,18 @@ cb_agent_broadcast:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l6: u64, e0: u64), align 16
-            r_s3 := a0
-            r_s4 := a1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l6: u64), align 16
+            r_s0 := a0
+            r_s1 := a1
         // @loc agent_host.hydro:599
-            t0 := r_s3
-            mem64[stack + frame.l2] = t0
+            t0 := r_s0
+            r_s0 := t0
         // @loc agent_host.hydro:600
-            t0 = mem64[stack + frame.l2]
-            t0 = mem64[t0]
+            t0 = mem64[r_s0]
             r_s0 := t0
         // @loc agent_host.hydro:601
-            t0 := r_s4
+            t0 := r_s1
             r_s1 := t0
         // @loc agent_host.hydro:603
             t0 := r_s0
@@ -2393,9 +2428,8 @@ cb_agent_broadcast:
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:607
-            t0 = 0
-            r0 := t0
-            goto .L38
+            r0 = 0
+            goto .L51
             end
         // @loc agent_host.hydro:610
             t0 = mem64[r_s1]
@@ -2429,14 +2463,11 @@ cb_agent_broadcast:
             a0 := t0
             invoke sync.cond_broadcast
         // @loc agent_host.hydro:618
-            .L39:
+            .L52:
             t0 = mem64[r_s0 + 88]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 80]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 80]
             if t0 >=u t1 then
-                goto .L40
+                goto .L53
             end
         // @loc agent_host.hydro:619
             t0 := r_s0
@@ -2445,22 +2476,21 @@ cb_agent_broadcast:
             t0 := r_s0
             a1 := t0
             invoke sync.cond_wait
-            goto .L39
-            .L40:
+            goto .L52
+            .L53:
         // @loc agent_host.hydro:621
             t0 := r_s0
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:622
-            t0 = 0
-            r0 := t0
-        .L38:
+            r0 = 0
+        .L51:
         end
         ret
     end
 
-// @hydro-local cb_agent_recv_bcast ctx u64 agent_host.hydro 625 1 3 0 8 7
-// @hydro-local cb_agent_recv_bcast out_u u64 agent_host.hydro 625 1 4 0 8 7
+// @hydro-local cb_agent_recv_bcast ctx u64 agent_host.hydro 625 1 0 0 8 7
+// @hydro-local cb_agent_recv_bcast out_u u64 agent_host.hydro 625 1 2 0 8 7
 // @hydro-local cb_agent_recv_bcast ag *AgentCtx agent_host.hydro 626 1 1 0 8 6
 // @hydro-local cb_agent_recv_bcast coord *AgentCoordinator agent_host.hydro 627 1 0 0 8 6
 // @hydro-local cb_agent_recv_bcast out *core.AgentBroadcastReq agent_host.hydro 628 1 2 0 8 6
@@ -2471,36 +2501,33 @@ cb_agent_recv_bcast:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
-            r_s3 := a0
-            r_s4 := a1
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+            r_s0 := a0
+            r_s2 := a1
         // @loc agent_host.hydro:626
-            t0 := r_s3
+            t0 := r_s0
             r_s1 := t0
         // @loc agent_host.hydro:627
             t0 = mem64[r_s1]
             r_s0 := t0
         // @loc agent_host.hydro:628
-            t0 := r_s4
+            t0 := r_s2
             r_s2 := t0
         // @loc agent_host.hydro:630
             t0 := r_s0
             a0 := t0
             invoke sync.mutex_lock
         // @loc agent_host.hydro:631
-            .L42:
+            .L55:
             t0 = mem64[r_s0 + 48]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s1 + 160]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s1 + 160]
             if t0 ~= t1 then
-                goto .L43
+                goto .L56
             end
             t0 = mem32[r_s0 + 40]
             if t0 ~= 0 then
-                goto .L43
+                goto .L56
             end
         // @loc agent_host.hydro:632
             t0 := r_s0
@@ -2509,8 +2536,8 @@ cb_agent_recv_bcast:
             t0 := r_s0
             a1 := t0
             invoke sync.cond_wait
-            goto .L42
-            .L43:
+            goto .L55
+            .L56:
         // @loc agent_host.hydro:634
             t0 = mem32[r_s0 + 40]
             if t0 ~= 0 then
@@ -2519,9 +2546,8 @@ cb_agent_recv_bcast:
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:636
-            t0 = 0
-            r0 := t0
-            goto .L41
+            r0 = 0
+            goto .L54
             end
         // @loc agent_host.hydro:638
             t0 = mem64[r_s0 + 48]
@@ -2541,10 +2567,7 @@ cb_agent_recv_bcast:
             mem64[r_s0 + 88] = t0
         // @loc agent_host.hydro:643
             t0 = mem64[r_s0 + 88]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 80]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 80]
             if t0 >=u t1 then
         // @loc agent_host.hydro:644
             t0 := r_s0
@@ -2557,22 +2580,21 @@ cb_agent_recv_bcast:
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:647
-            t0 = 1
-            r0 := t0
-        .L41:
+            r0 = 1
+        .L54:
         end
         ret
     end
 
-// @hydro-local cb_agent_report ctx u64 agent_host.hydro 650 0 0 0 8 3
-// @hydro-local cb_agent_report msg_ptr_u u64 agent_host.hydro 650 0 0 8 8 3
+// @hydro-local cb_agent_report ctx u64 agent_host.hydro 650 1 1 0 8 7
+// @hydro-local cb_agent_report msg_ptr_u u64 agent_host.hydro 650 1 0 0 8 7
 // @hydro-local cb_agent_report msg_len u64 agent_host.hydro 650 1 2 0 8 7
-// @hydro-local cb_agent_report ag *AgentCtx agent_host.hydro 651 0 0 16 8 2
+// @hydro-local cb_agent_report ag *AgentCtx agent_host.hydro 651 1 1 0 8 6
 // @hydro-local cb_agent_report coord *AgentCoordinator agent_host.hydro 652 1 1 0 8 6
 // @hydro-local cb_agent_report msg_alloc u64 agent_host.hydro 653 1 4 0 8 6
 // @hydro-local cb_agent_report msg_buf *u8 agent_host.hydro 654 1 3 0 8 6
 // @hydro-local cb_agent_report rnode *ReportNode agent_host.hydro 661 1 0 0 8 6
-// @hydro-local cb_agent_report _ i64 agent_host.hydro 663 0 0 24 8 2
+// @hydro-local cb_agent_report _ i64 agent_host.hydro 663 0 0 0 8 2
 // @loc agent_host.hydro:650
 align 4
 cb_agent_report:
@@ -2581,21 +2603,26 @@ cb_agent_report:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l3: u64, l8: u64, e0: u64), align 16
-            mem64[stack + frame.l0] = a0
-            mem64[stack + frame.l1] = a1
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l8: u64), align 16
+            r_s1 := a0
+            r_s0 := a1
             r_s2 := a2
         // @loc agent_host.hydro:651
-            t0 = mem64[stack + frame.l0]
-            mem64[stack + frame.l3] = t0
+            t0 := r_s1
+            r_s1 := t0
         // @loc agent_host.hydro:652
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0]
+            t0 = mem64[r_s1]
             r_s1 := t0
         // @loc agent_host.hydro:653
-            a0 := r_s2
-            invoke _round_page
-            t0 := r0
+            if r_s2 == 0 then
+            t0 = 4096
+            goto .L58
+            end
+            t0 := r_s2
+            t0 += 4095
+            movi @t1, 18446744073709547520
+            t0 &= t1
+            .L58:
             r_s4 := t0
         // @loc agent_host.hydro:654
             t0 := r_s4
@@ -2607,27 +2634,25 @@ cb_agent_report:
             t0 := r_s3
             if t0 == 0 then
         // @loc agent_host.hydro:656
-            t0 = 0
-            r0 := t0
-            goto .L44
+            r0 = 0
+            goto .L57
             end
         // @loc agent_host.hydro:658
             if r_s2 <=u 0 then
-                goto .L45
+                goto .L59
             end
-            t0 = mem64[stack + frame.l1]
-            if t0 == 0 then
-                goto .L45
+            if r_s0 == 0 then
+                goto .L59
             end
         // @loc agent_host.hydro:659
             a0 := r_s3
-            t0 = mem64[stack + frame.l1]
+            t0 := r_s0
             a1 := t0
             t0 := r_s2
             a2 := t0
             invoke mem.copy
             t0 := r0
-            .L45:
+            .L59:
         // @loc agent_host.hydro:661
             a0 = 4096
             invoke osvm.alloc_rw
@@ -2644,9 +2669,8 @@ cb_agent_report:
             t0 := r0
             mem64[stack + frame.l8] = t0
         // @loc agent_host.hydro:664
-            t0 = 0
-            r0 := t0
-            goto .L44
+            r0 = 0
+            goto .L57
             end
         // @loc agent_host.hydro:666
             t0 = 0
@@ -2669,9 +2693,8 @@ cb_agent_report:
             if t0 ~= 0 then
         // @loc agent_host.hydro:673
             t0 = mem64[r_s1 + 128]
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 := r_s0
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             else
         // @loc agent_host.hydro:675
@@ -2686,22 +2709,21 @@ cb_agent_report:
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:679
-            t0 = 0
-            r0 := t0
-        .L44:
+            r0 = 0
+        .L57:
         end
         ret
     end
 
-// @hydro-local cb_agent_get_report ctx u64 agent_host.hydro 682 1 2 0 8 7
-// @hydro-local cb_agent_get_report out_ptr_u u64 agent_host.hydro 682 1 3 0 8 7
-// @hydro-local cb_agent_get_report out_len_u u64 agent_host.hydro 682 1 4 0 8 7
-// @hydro-local cb_agent_get_report ag *AgentCtx agent_host.hydro 683 0 0 0 8 2
+// @hydro-local cb_agent_get_report ctx u64 agent_host.hydro 682 1 0 0 8 7
+// @hydro-local cb_agent_get_report out_ptr_u u64 agent_host.hydro 682 1 2 0 8 7
+// @hydro-local cb_agent_get_report out_len_u u64 agent_host.hydro 682 1 3 0 8 7
+// @hydro-local cb_agent_get_report ag *AgentCtx agent_host.hydro 683 1 0 0 8 6
 // @hydro-local cb_agent_get_report coord *AgentCoordinator agent_host.hydro 684 1 0 0 8 6
 // @hydro-local cb_agent_get_report rnode *ReportNode agent_host.hydro 686 1 1 0 8 6
-// @hydro-local cb_agent_get_report out_p *u64 agent_host.hydro 697 0 0 8 8 2
-// @hydro-local cb_agent_get_report out_l *u64 agent_host.hydro 698 0 0 16 8 2
-// @hydro-local cb_agent_get_report _ i64 agent_host.hydro 701 0 0 24 8 2
+// @hydro-local cb_agent_get_report out_p *u64 agent_host.hydro 697 1 0 0 8 6
+// @hydro-local cb_agent_get_report out_l *u64 agent_host.hydro 698 1 2 0 8 6
+// @hydro-local cb_agent_get_report _ i64 agent_host.hydro 701 0 0 0 8 2
 // @loc agent_host.hydro:682
 align 4
 cb_agent_get_report:
@@ -2709,17 +2731,16 @@ cb_agent_get_report:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l6: u64, l7: u64, l8: u64, e0: u64), align 16
-            r_s2 := a0
-            r_s3 := a1
-            r_s4 := a2
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l8: u64), align 16
+            r_s0 := a0
+            r_s2 := a1
+            r_s3 := a2
         // @loc agent_host.hydro:683
-            t0 := r_s2
-            mem64[stack + frame.l3] = t0
+            t0 := r_s0
+            r_s0 := t0
         // @loc agent_host.hydro:684
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0]
+            t0 = mem64[r_s0]
             r_s0 := t0
         // @loc agent_host.hydro:685
             t0 := r_s0
@@ -2736,9 +2757,8 @@ cb_agent_get_report:
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:689
-            t0 = 0
-            r0 := t0
-            goto .L46
+            r0 = 0
+            goto .L60
             end
         // @loc agent_host.hydro:691
             t0 = mem64[r_s1]
@@ -2755,33 +2775,17 @@ cb_agent_get_report:
             a0 := t0
             invoke sync.mutex_unlock
         // @loc agent_host.hydro:697
-            t0 := r_s3
-            mem64[stack + frame.l6] = t0
+            t0 := r_s2
+            r_s0 := t0
         // @loc agent_host.hydro:698
-            t0 := r_s4
-            mem64[stack + frame.l7] = t0
+            t0 := r_s3
+            r_s2 := t0
         // @loc agent_host.hydro:699
-            t0 = mem64[stack + frame.l6]
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
             t0 = mem64[r_s1 + 8]
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
+            mem64[r_s0] = t0
         // @loc agent_host.hydro:700
-            t0 = mem64[stack + frame.l7]
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
             t0 = mem64[r_s1 + 16]
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
+            mem64[r_s2] = t0
         // @loc agent_host.hydro:701
             t0 := r_s1
             a0 := t0
@@ -2790,15 +2794,14 @@ cb_agent_get_report:
             t0 := r0
             mem64[stack + frame.l8] = t0
         // @loc agent_host.hydro:702
-            t0 = 1
-            r0 := t0
-        .L46:
+            r0 = 1
+        .L60:
         end
         ret
     end
 
 // @hydro-local cb_agent_leaving ctx u64 agent_host.hydro 705 1 0 0 8 7
-// @hydro-local cb_agent_leaving ag *AgentCtx agent_host.hydro 706 1 1 0 8 6
+// @hydro-local cb_agent_leaving ag *AgentCtx agent_host.hydro 706 1 0 0 8 6
 // @loc agent_host.hydro:705
 align 4
 cb_agent_leaving:
@@ -2806,19 +2809,18 @@ cb_agent_leaving:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
+        let r_s0 @ abi.s0
+        frame save abi.lr, abi.s0, align 16
             r_s0 := a0
         // @loc agent_host.hydro:706
             t0 := r_s0
-            r_s1 := t0
+            r_s0 := t0
         // @loc agent_host.hydro:707
-            a0 := r_s1
+            a0 := r_s0
             invoke _mark_agent_leaving
         // @loc agent_host.hydro:708
-            t0 = 0
-            r0 := t0
-        .L47:
+            r0 = 0
+        .L61:
         end
         ret
     end
@@ -2826,40 +2828,40 @@ cb_agent_leaving:
 end
 
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=af6156ce0dfa01e8e0019601a00f408c7965d6837493e2d52b94d9ad5972f612 target=portable
-// @hydro-input kind=hydro path=agent_host.hydro ver=1.0.0 blake3=9fe1ad4907ff96882db807b93f158cfa48e26925d9cdb1ed259809b2ed404b4f
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=4af341ad4e84031452d39ba227fdc07eb4ac8a2fb9fa0da136ad0e6f5d7bc727
-// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=0b768033bebb43e6e37c0f39d9b40a606d78bc3a2981d0e391e93d51c0c01cbd
-// @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=d718d39b690d167d7dcdca05dcced634ffdf410fa5d3da0892576f5838bde290
-// @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=7d0f25b0eca3b7796f07ebb58c7bc5186aa66596030aa09c08789f4b546d47e8
-// @hydro-input kind=asm path=espresso/builtin_core.asm ver=1.0.0 blake3=dff29ce4cb04db9be190a714de235982bf68a78541437cf31f78a86924d7ff01
-// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=46b22e66b04d20bb6717deaf86f99a85bf5a402970c9528888b9682381f5ac4a
-// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=f863860944bd59b46393475dfc09f94cbd7973606b01402e8b0de55dd70dd049
-// @hydro-input kind=asm path=espresso/builtin_num.asm ver=1.0.0 blake3=945de4485d4dff762c884deb65c3248a3d864109c2c0cbb8754a31827e3003ae
-// @hydro-input kind=asm path=espresso/builtin_str.asm ver=1.0.0 blake3=abefba9772912f627bfc21eecfab8dc59e76a6f657e76f7f588b8a0a35daf8cc
-// @hydro-input kind=asm path=espresso/builtin_temporal_cal.asm ver=1.0.0 blake3=062181e9f287cdc17f22e8ef6aaedaf687f4f81f193cef8077cbadefe39f0d35
-// @hydro-input kind=asm path=espresso/builtin_temporal_core.asm ver=1.0.0 blake3=5818b9caa9910ba28e5b59dc59106f5b76e80218fb56a3a885fcf5b1a30fef61
-// @hydro-input kind=asm path=espresso/builtin_temporal_zdt.asm ver=1.0.0 blake3=d618a7dff318761cff490be2b229bdfb5798ffdb4e7e4e0ca0f5e960134dceea
-// @hydro-input kind=asm path=espresso/builtin_web.asm ver=1.0.0 blake3=5cb1e66637205bc6124cb42ddb8e2514e8e11f4654996f949d22da0440930e61
-// @hydro-input kind=asm path=espresso/comp.asm ver=1.0.0 blake3=04ea30f4641a3104338ba5e410c474bb5b53c4074de634e1dd9c46ad1293f0c2
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=04b60e58f16c946ee7f5d6c78a1261e7979b26bf250cfc2567040a27ccb59a3d
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=92f1e1dad899758372498d8657a3a0c15c28d60db8a3885b2f0e15a6776ad817
+// @hydro-tool ver=0.1.0 commit=dev blake3=5135f2d4173f44e5b9648ea3cc917ac1e5c62caeb4aa5fed9f3673ddb8f4c865 target=portable
+// @hydro-input kind=hydro path=agent_host.hydro ver=1.0.0 blake3=be97994d247856bdeba6781984349a86bb9aecf08bfcfba3d2e70e7a54dedfaf
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=fe37810ad9dff7383c902a878c3e2efa35b9feb5e5c439bde0679d6b29098728
+// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=8c1bc81b3e7b4d43a3950885f6f6729232dcb3ddb6775e27d22e5c9d3d297fd9
+// @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=0fc7f62cddd4614179c55752e5b65cfc2d6bcddf513cadeded9f749dc1a49011
+// @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=f2b4ec82c4b093d9418b4234c732401bd378b6e353c1caf6b55ecedadae2dafa
+// @hydro-input kind=asm path=espresso/builtin_core.asm ver=1.0.0 blake3=b804da5a5f042adad6a67e9ae4cea820f20010f25ae8cf5033be8e189cebb899
+// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=a54d6b0232e4a6221811d05bff4b4aba54e483a0919f6054d4f01b6c6817469c
+// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=ee0ffd4edbb3016f0696e2118ee639dddf89674ae6ef8b76c524d445e8bdb256
+// @hydro-input kind=asm path=espresso/builtin_num.asm ver=1.0.0 blake3=0826d5bf29624e1889535f33cd67f389c26534346e683adbe66ccea34ed5c8fd
+// @hydro-input kind=asm path=espresso/builtin_str.asm ver=1.0.0 blake3=99c8f957fe25c21779bca28eb37dd96dac3257f40de79fbdb6e26656752adac5
+// @hydro-input kind=asm path=espresso/builtin_temporal_cal.asm ver=1.0.0 blake3=89d9bc1f2c5d6199acd6b596224fff85d720b8ccf369d1a87455aec3c21be160
+// @hydro-input kind=asm path=espresso/builtin_temporal_core.asm ver=1.0.0 blake3=c3562236420208529a20e1b687267715786182a6cb64d048f659f509dfd94c33
+// @hydro-input kind=asm path=espresso/builtin_temporal_zdt.asm ver=1.0.0 blake3=814fed6a4d403a5fe0f8d47af87d8d3a0038fe62d39e03541f17acb8a043bb22
+// @hydro-input kind=asm path=espresso/builtin_web.asm ver=1.0.0 blake3=7bf22d88008c30a7a6d4411274ac3a89611783ca69f7b53dbbb27f5da5c3fe37
+// @hydro-input kind=asm path=espresso/comp.asm ver=1.0.0 blake3=7a30e15568b937617e9e183528bd08bdd0770168f1824d7d1175d20a48bf4af9
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=a3095ba41c9c8ca43792c9c8bb39a033bd9f69d69d49efad187770b0e21ffd9b
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=8caa1ce3c6422582a8222731cce0a8f9ee85aa6cdad824da71a04e846479b50b
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=ae6d32b20c0963b92baa471cc2910d4fab7ef47df760a93e5fa23238c3251f65
+// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=7c6f021e075d0873e8a9c87ab60617237be8698da023a2842927dce7e074ff10
 // @hydro-input kind=asm path=espresso/jit_tramp.asm ver=1.0.0 blake3=9dddd38f7df46791d268c5ac31d292f65b362fc9ed7a24e8b0993d4146d2df18
-// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=218664fe44c209e48cdae73a690818bdf76c1ebce72c4dbecfd5b3119144f8c5
-// @hydro-input kind=asm path=espresso/lib.asm ver=1.0.0 blake3=378e953f490a38db9012e9a1334425f2bad325f13515c980d27f5a418ed19fc8
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=bad9edf492441a6700a112d6011e2136108d93539ae499cfc64090e0eca80e02
-// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=307f6ab5fbea575865d5cfcead80342ee5bff928203e636dd67e2c6321d122c6
-// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=b4ef81195da14d893e5deec05c3efadb65538e206f4766b00f436089973a35e2
+// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=6538c4deb3819a23cf6a88b0e22102eebcac200f113354332d5ecfcbf0476720
+// @hydro-input kind=asm path=espresso/lib.asm ver=1.0.0 blake3=7968e840039d5938afdf108ca402350c26642bcc740f0ea36f0ac7c45c08925f
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=88e54d9b3b85537334dde1334b3a04fdcb94807d69d1f3220091cbae87098751
+// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=0143bc563ef11fee364a3ef803772c75b6c0d53077896d09cee0739df8df0be3
+// @hydro-input kind=asm path=espresso/regex.asm ver=1.0.0 blake3=1663177d9396d1dac5afa143ce6f1143374fba074c08b4e0e65ca9dec8d45178
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=85cfb291bb42116daa97ee56db91c6040e7de2be37bd1bdf585b40faf643f7a9
-// @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=f4879938b00b1ba5195999d3cc3f232ff706d493c347a62aa24885935a854b39
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=dfdab38b088ffb159820848019f315a45283dfa429ed1c2f9c3f474b94a65aa5
+// @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=11df39d542e04c644512b3fc905e634f50a5f60ece9dc401dbbb4b06ae8feca6
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=espresso/uprops.asm ver=1.0.0 blake3=5301d5112bfee88d03529e77543ffeb554a916b355f983f1b973d80c475487ac
-// @hydro-input kind=asm path=espresso/vm.asm ver=1.0.0 blake3=ff0ca8957b1f0ff12e17e181ae036708ff579225bfabbbbb9885743809afbc06
+// @hydro-input kind=asm path=espresso/vm.asm ver=1.0.0 blake3=a810ad107fa55afe50eeabb15b5fc86a56e2639036fc60851c0179106ad48542
 // @hydro-input kind=asm path=espresso/vm_fast.asm ver=1.0.0 blake3=f96977af35fe2e1d5b9f149c181c8d294da4536f493a763f6f56613f9436dbbd
-// @hydro-input kind=asm path=std/abi/linux.asm ver=1.0.0 blake3=130132037f3261b2e6d5262fcfbc3889c9f6a7a48b5c1727e78d2a2b0b136f74
+// @hydro-input kind=asm path=std/abi/linux.asm ver=1.0.0 blake3=b8accf3457a884b8adb78f5ce6ca669439c433d749124100f874e0bc5f4ac6a9
 // @hydro-input kind=asm path=std/atomic.asm ver=1.0.0 blake3=608c5233af7a15885bf147a7730c5dd30b9a0789d99f6e869b136f9c3cc18d9f
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba

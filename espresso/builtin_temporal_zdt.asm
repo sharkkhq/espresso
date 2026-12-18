@@ -304,8 +304,7 @@ _eq_cstr:
                 goto .L4
             end
             .L5:
-            t0 = 0
-            r0 := t0
+            r0 = 0
             goto .L1
             .L4:
         // @loc builtin_temporal_zdt.hydro:92
@@ -333,16 +332,16 @@ _eq_cstr:
 
 // @hydro-local _zdt_local_fields lo u64 builtin_temporal_zdt.hydro 98 1 1 0 8 7
 // @hydro-local _zdt_local_fields hi i64 builtin_temporal_zdt.hydro 98 1 2 0 8 7
-// @hydro-local _zdt_local_fields tzs *core.JsString builtin_temporal_zdt.hydro 98 0 0 0 8 3
+// @hydro-local _zdt_local_fields tzs *core.JsString builtin_temporal_zdt.hydro 98 1 3 0 8 7
 // @hydro-local _zdt_local_fields out_f *i32 builtin_temporal_zdt.hydro 98 1 0 0 8 7
 // @hydro-local _zdt_local_fields ons i64 builtin_temporal_zdt.hydro 99 1 3 0 8 6
 // @hydro-local _zdt_local_fields dlo u64 builtin_temporal_zdt.hydro 100 1 4 0 8 6
-// @hydro-local _zdt_local_fields dhi i64 builtin_temporal_zdt.hydro 100 0 0 8 8 2
-// @hydro-local _zdt_local_fields olo u64 builtin_temporal_zdt.hydro 102 0 0 16 8 2
-// @hydro-local _zdt_local_fields ohi i64 builtin_temporal_zdt.hydro 102 0 0 24 8 2
-// @hydro-local _zdt_local_fields alo u64 builtin_temporal_zdt.hydro 103 0 0 32 8 2
-// @hydro-local _zdt_local_fields ahi i64 builtin_temporal_zdt.hydro 103 0 0 40 8 2
-// @hydro-local _zdt_local_fields dec tc.IsoParsed builtin_temporal_zdt.hydro 106 0 0 48 112 2
+// @hydro-local _zdt_local_fields dhi i64 builtin_temporal_zdt.hydro 100 0 0 0 8 2
+// @hydro-local _zdt_local_fields olo u64 builtin_temporal_zdt.hydro 102 0 0 8 8 2
+// @hydro-local _zdt_local_fields ohi i64 builtin_temporal_zdt.hydro 102 0 0 16 8 2
+// @hydro-local _zdt_local_fields alo u64 builtin_temporal_zdt.hydro 103 1 1 0 8 6
+// @hydro-local _zdt_local_fields ahi i64 builtin_temporal_zdt.hydro 103 1 2 0 8 6
+// @hydro-local _zdt_local_fields dec tc.IsoParsed builtin_temporal_zdt.hydro 106 0 0 24 112 2
 // @loc builtin_temporal_zdt.hydro:98
 align 4
 _zdt_local_fields:
@@ -351,13 +350,13 @@ _zdt_local_fields:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u8[112]), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l6: u64, l7: u64, l8: u64, l11: u8[112]), align 16
             r_s1 := a0
             r_s2 := a1
-            mem64[stack + frame.l2] = a2
+            r_s3 := a2
             r_s0 := a3
         // @loc builtin_temporal_zdt.hydro:99
-            a0 = mem64[stack + frame.l2]
+            a0 := r_s3
             a1 := r_s1
             a2 := r_s2
             invoke tc.tz_get_offset_ns
@@ -380,11 +379,11 @@ _zdt_local_fields:
             a2 = mem64[stack + frame.l7]
             a3 = mem64[stack + frame.l8]
             invoke tc.i128_add
-            mem64[stack + frame.l9] = r0
-            mem64[stack + frame.l10] = r1
+            r_s1 := r0
+            r_s2 := r1
         // @loc builtin_temporal_zdt.hydro:104
-            r_s4 = mem64[stack + frame.l9]
-            t0 = mem64[stack + frame.l10]
+            r_s4 := r_s1
+            t0 := r_s2
             mem64[stack + frame.l6] = t0
             end
         // @loc builtin_temporal_zdt.hydro:106
@@ -425,18 +424,17 @@ _zdt_local_fields:
             t0 = smem32[t0 + 32]
             mem32[r_s0 + 32] = t0
         // @loc builtin_temporal_zdt.hydro:111
-            t0 := r_s3
-            r0 := t0
+            r0 := r_s3
         .L6:
         end
         ret
     end
 
-// @hydro-local _round_off_to_min ons i64 builtin_temporal_zdt.hydro 114 1 3 0 8 7
+// @hydro-local _round_off_to_min ons i64 builtin_temporal_zdt.hydro 114 1 0 0 8 7
 // @hydro-local _round_off_to_min v i64 builtin_temporal_zdt.hydro 115 1 0 0 8 6
-// @hydro-local _round_off_to_min neg bool builtin_temporal_zdt.hydro 116 1 2 0 1 6
-// @hydro-local _round_off_to_min mins i64 builtin_temporal_zdt.hydro 118 1 4 0 8 6
-// @hydro-local _round_off_to_min r i64 builtin_temporal_zdt.hydro 119 1 1 0 8 6
+// @hydro-local _round_off_to_min neg bool builtin_temporal_zdt.hydro 116 1 1 0 1 6
+// @hydro-local _round_off_to_min mins i64 builtin_temporal_zdt.hydro 118 1 0 0 8 6
+// @hydro-local _round_off_to_min r i64 builtin_temporal_zdt.hydro 119 1 0 0 8 6
 // @loc builtin_temporal_zdt.hydro:114
 align 4
 _round_off_to_min:
@@ -444,16 +442,15 @@ _round_off_to_min:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
-            r_s3 := a0
+        let r_s0 @ abi.s0, r_s1 @ abi.s1
+        frame save abi.s0, abi.s1, align 16
+            r_s0 := a0
         // @loc builtin_temporal_zdt.hydro:115
-            r_s0 := r_s3
         // @loc builtin_temporal_zdt.hydro:116
-            r_s2 = 0
+            r_s1 = 0
         // @loc builtin_temporal_zdt.hydro:117
             if r_s0 <s 0 then
-            r_s2 = 1
+            r_s1 = 1
             t0 = 0
             t0 -= r_s0
             r_s0 := t0
@@ -481,21 +478,20 @@ _round_off_to_min:
                     sdiv @t0, @t0, @t1
                 end
             end
-            r_s4 := t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:119
-            t0 := r_s4
+            t0 := r_s0
             movi @t1, 60000000000
             t0 *= t1
-            r_s1 := t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:120
-            if r_s2 ~= 0 then
+            if r_s1 ~= 0 then
             t0 = 0
-            t0 -= r_s1
-            r_s1 := t0
+            t0 -= r_s0
+            r_s0 := t0
             end
         // @loc builtin_temporal_zdt.hydro:121
-            t0 := r_s1
-            r0 := t0
+            r0 := r_s0
         .L7:
         end
         ret
@@ -504,32 +500,32 @@ _round_off_to_min:
 // @hydro-local _interpret_offset vm *core.VmState builtin_temporal_zdt.hydro 126 1 4 0 8 7
 // @hydro-local _interpret_offset f const*i32 builtin_temporal_zdt.hydro 126 0 0 0 8 3
 // @hydro-local _interpret_offset tzs *core.JsString builtin_temporal_zdt.hydro 126 0 0 8 8 3
-// @hydro-local _interpret_offset ip const*i64 builtin_temporal_zdt.hydro 126 0 0 16 8 3
+// @hydro-local _interpret_offset ip const*i64 builtin_temporal_zdt.hydro 126 1 0 0 8 7
 // @hydro-local _interpret_offset ok_out *u32 builtin_temporal_zdt.hydro 126 1 1 0 8 7
-// @hydro-local _interpret_offset off_beh u32 builtin_temporal_zdt.hydro 127 0 0 24 4 2
-// @hydro-local _interpret_offset off_ns i64 builtin_temporal_zdt.hydro 128 0 0 32 8 2
-// @hydro-local _interpret_offset match_min bool builtin_temporal_zdt.hydro 129 0 0 40 1 2
-// @hydro-local _interpret_offset disambig u32 builtin_temporal_zdt.hydro 130 0 0 48 4 2
-// @hydro-local _interpret_offset off_opt u32 builtin_temporal_zdt.hydro 131 0 0 56 4 2
-// @hydro-local _interpret_offset elo u64 builtin_temporal_zdt.hydro 133 0 0 64 8 2
-// @hydro-local _interpret_offset ehi i64 builtin_temporal_zdt.hydro 133 0 0 72 8 2
-// @hydro-local _interpret_offset rlo u64 builtin_temporal_zdt.hydro 142 0 0 80 8 2
-// @hydro-local _interpret_offset rhi i64 builtin_temporal_zdt.hydro 142 0 0 88 8 2
-// @hydro-local _interpret_offset wlo u64 builtin_temporal_zdt.hydro 147 0 0 96 8 2
-// @hydro-local _interpret_offset whi i64 builtin_temporal_zdt.hydro 147 0 0 104 8 2
-// @hydro-local _interpret_offset olo u64 builtin_temporal_zdt.hydro 148 0 0 112 8 2
-// @hydro-local _interpret_offset ohi i64 builtin_temporal_zdt.hydro 148 0 0 120 8 2
-// @hydro-local _interpret_offset elo u64 builtin_temporal_zdt.hydro 149 0 0 128 8 2
-// @hydro-local _interpret_offset ehi i64 builtin_temporal_zdt.hydro 149 0 0 136 8 2
-// @hydro-local _interpret_offset wdays i64 builtin_temporal_zdt.hydro 158 0 0 144 8 2
-// @hydro-local _interpret_offset clo [2]u64 builtin_temporal_zdt.hydro 163 0 0 152 16 2
-// @hydro-local _interpret_offset chi [2]i64 builtin_temporal_zdt.hydro 164 0 0 168 16 2
-// @hydro-local _interpret_offset cnt u32 builtin_temporal_zdt.hydro 165 0 0 184 4 2
+// @hydro-local _interpret_offset off_beh u32 builtin_temporal_zdt.hydro 127 1 2 0 4 6
+// @hydro-local _interpret_offset off_ns i64 builtin_temporal_zdt.hydro 128 0 0 16 8 2
+// @hydro-local _interpret_offset match_min bool builtin_temporal_zdt.hydro 129 0 0 24 1 2
+// @hydro-local _interpret_offset disambig u32 builtin_temporal_zdt.hydro 130 0 0 32 4 2
+// @hydro-local _interpret_offset off_opt u32 builtin_temporal_zdt.hydro 131 0 0 40 4 2
+// @hydro-local _interpret_offset elo u64 builtin_temporal_zdt.hydro 133 1 0 0 8 6
+// @hydro-local _interpret_offset ehi i64 builtin_temporal_zdt.hydro 133 1 3 0 8 6
+// @hydro-local _interpret_offset rlo u64 builtin_temporal_zdt.hydro 142 1 0 0 8 6
+// @hydro-local _interpret_offset rhi i64 builtin_temporal_zdt.hydro 142 1 2 0 8 6
+// @hydro-local _interpret_offset wlo u64 builtin_temporal_zdt.hydro 147 1 0 0 8 6
+// @hydro-local _interpret_offset whi i64 builtin_temporal_zdt.hydro 147 1 2 0 8 6
+// @hydro-local _interpret_offset olo u64 builtin_temporal_zdt.hydro 148 1 3 0 8 6
+// @hydro-local _interpret_offset ohi i64 builtin_temporal_zdt.hydro 148 0 0 48 8 2
+// @hydro-local _interpret_offset elo u64 builtin_temporal_zdt.hydro 149 1 0 0 8 6
+// @hydro-local _interpret_offset ehi i64 builtin_temporal_zdt.hydro 149 1 2 0 8 6
+// @hydro-local _interpret_offset wdays i64 builtin_temporal_zdt.hydro 158 1 0 0 8 6
+// @hydro-local _interpret_offset clo [2]u64 builtin_temporal_zdt.hydro 163 0 0 56 16 2
+// @hydro-local _interpret_offset chi [2]i64 builtin_temporal_zdt.hydro 164 0 0 72 16 2
+// @hydro-local _interpret_offset cnt u32 builtin_temporal_zdt.hydro 165 0 0 88 4 2
 // @hydro-local _interpret_offset i u64 builtin_temporal_zdt.hydro 166 1 0 0 8 4
 // @hydro-local _interpret_offset cand_off i64 builtin_temporal_zdt.hydro 167 1 3 0 8 6
 // @hydro-local _interpret_offset matched bool builtin_temporal_zdt.hydro 168 1 2 0 1 6
-// @hydro-local _interpret_offset rlo u64 builtin_temporal_zdt.hydro 187 0 0 192 8 2
-// @hydro-local _interpret_offset rhi i64 builtin_temporal_zdt.hydro 187 0 0 200 8 2
+// @hydro-local _interpret_offset rlo u64 builtin_temporal_zdt.hydro 187 1 0 0 8 6
+// @hydro-local _interpret_offset rhi i64 builtin_temporal_zdt.hydro 187 1 1 0 8 6
 // @loc builtin_temporal_zdt.hydro:126
 align 4
 _interpret_offset:
@@ -545,24 +541,21 @@ _interpret_offset:
         elseif_arch aarch64
             mov @t0, x4
         end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u8[16], l22: u8[16], l23: u64, l27: u64, l28: u64, e0: u64, e1: u64), outargs 48, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l6: u64, l7: u64, l8: u64, l9: u64, l17: u64, l21: u8[16], l22: u8[16], l23: u64, e0: u64, e1: u64, e2: u64, e3: u64, e4: u64), outargs 48, align 16
             r_s1 := t0
             r_s4 := a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
-            mem64[stack + frame.l3] = a3
+            r_s0 := a3
         // @loc builtin_temporal_zdt.hydro:127
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0]
+            t0 = mem64[r_s0]
             t0:32 := t0:32
-            mem64[stack + frame.l5] = t0
+            r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:128
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0 + 8]
+            t0 = mem64[r_s0 + 8]
             mem64[stack + frame.l6] = t0
         // @loc builtin_temporal_zdt.hydro:129
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0 + 16]
+            t0 = mem64[r_s0 + 16]
             t1 = 0
             if_arch aarch64
                 cmp @t0, @t1
@@ -574,26 +567,23 @@ _interpret_offset:
             end
             mem64[stack + frame.l7] = t0
         // @loc builtin_temporal_zdt.hydro:130
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0 + 24]
+            t0 = mem64[r_s0 + 24]
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
         // @loc builtin_temporal_zdt.hydro:131
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0 + 32]
+            t0 = mem64[r_s0 + 32]
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
         // @loc builtin_temporal_zdt.hydro:132
-            t0 = mem64[stack + frame.l5]
-            if t0 == 0 then
+            if r_s2 == 0 then
         // @loc builtin_temporal_zdt.hydro:133
             a0 = mem64[stack + frame.l1]
             invoke tc.iso_dt_to_epoch_ns
-            mem64[stack + frame.l10] = r0
-            mem64[stack + frame.l11] = r1
+            r_s0 := r0
+            r_s3 := r1
         // @loc builtin_temporal_zdt.hydro:134
-            a0 = mem64[stack + frame.l10]
-            a1 = mem64[stack + frame.l11]
+            a0 := r_s0
+            a1 := r_s3
             invoke tc.i128_is_valid_epoch_ns
             t0 := r0
             if t0 ~= 0 then
@@ -619,16 +609,15 @@ _interpret_offset:
             t0 = 1
             mem32[r_s1] = t0
         // @loc builtin_temporal_zdt.hydro:139
-            t0 = mem64[stack + frame.l10]
+            t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l11]
+            t0 := r_s3
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .L10
             end
         // @loc builtin_temporal_zdt.hydro:141
-            t0 = mem64[stack + frame.l5]
-            if t0 == 1 then
+            if r_s2 == 1 then
                 goto .L13
             end
             t0 = mem64[stack + frame.l9]
@@ -650,12 +639,12 @@ _interpret_offset:
                 mov x4, @t0
             end
             invoke tc.tz_disambiguate
-            mem64[stack + frame.l12] = r0
-            mem64[stack + frame.l13] = r1
+            r_s0 := r0
+            r_s2 := r1
         // @loc builtin_temporal_zdt.hydro:143
-            t0 = mem64[stack + frame.l12]
+            t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l13]
+            t0 := r_s2
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .L10
@@ -666,24 +655,24 @@ _interpret_offset:
         // @loc builtin_temporal_zdt.hydro:147
             a0 = mem64[stack + frame.l1]
             invoke tc.iso_dt_to_epoch_ns
-            mem64[stack + frame.l14] = r0
-            mem64[stack + frame.l15] = r1
+            r_s0 := r0
+            r_s2 := r1
         // @loc builtin_temporal_zdt.hydro:148
             a0 = mem64[stack + frame.l6]
             invoke tc.i128_from_i64
-            mem64[stack + frame.l16] = r0
+            r_s3 := r0
             mem64[stack + frame.l17] = r1
         // @loc builtin_temporal_zdt.hydro:149
-            a0 = mem64[stack + frame.l14]
-            a1 = mem64[stack + frame.l15]
-            a2 = mem64[stack + frame.l16]
+            a0 := r_s0
+            a1 := r_s2
+            a2 := r_s3
             a3 = mem64[stack + frame.l17]
             invoke tc.i128_sub
-            mem64[stack + frame.l18] = r0
-            mem64[stack + frame.l19] = r1
+            r_s0 := r0
+            r_s2 := r1
         // @loc builtin_temporal_zdt.hydro:150
-            a0 = mem64[stack + frame.l18]
-            a1 = mem64[stack + frame.l19]
+            a0 := r_s0
+            a1 := r_s2
             invoke tc.i128_is_valid_epoch_ns
             t0 := r0
             if t0 ~= 0 then
@@ -709,9 +698,9 @@ _interpret_offset:
             t0 = 1
             mem32[r_s1] = t0
         // @loc builtin_temporal_zdt.hydro:155
-            t0 = mem64[stack + frame.l18]
+            t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l19]
+            t0 := r_s2
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .L10
@@ -728,20 +717,14 @@ _interpret_offset:
             a2 := t0
             invoke tcal.iso_date_to_days
             t0 := r0
-            mem64[stack + frame.l20] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:159
-            t0 = mem64[stack + frame.l20]
-            mem64[stack + frame.e0] = t0
-            movi @t0, 100000000
-            t0 = -t0
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 <s t1 then
+            movi @t0, 18446744073609551616
+            if r_s0 <s t0 then
                 goto .L16
             end
-            t0 = mem64[stack + frame.l20]
-            movi @t1, 100000000
-            if t0 <=s t1 then
+            movi @t0, 100000000
+            if r_s0 <=s t0 then
                 goto .L15
             end
             .L16:
@@ -811,9 +794,53 @@ _interpret_offset:
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
         // @loc builtin_temporal_zdt.hydro:170
-            a0 := r_s3
-            invoke _round_off_to_min
-            t0 := r0
+            t0 := r_s3
+            mem64[stack + frame.e1] = t0
+            t0 = 0
+            mem64[stack + frame.e2] = t0
+            t0 = mem64[stack + frame.e1]
+            if t0 <s 0 then
+            t0 = 1
+            mem64[stack + frame.e2] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.e1]
+            t0 -= t1
+            mem64[stack + frame.e1] = t0
+            end
+            t0 = mem64[stack + frame.e1]
+            movi @t1, 30000000000
+            t0 += t1
+            movi @t1, 60000000000
+            if t1 == 0 then
+                t0 = 0
+            else
+                if_arch x86
+                    cmp @t1, -1
+                    je .L21
+                    mov rax, @t0
+                    cqo
+                    idiv @t1
+                    mov @t0, rax
+                    jmp .L22
+                .L21:
+                    neg @t0
+                .L22:
+                elseif_arch aarch64
+                    sdiv @t0, @t0, @t1
+                end
+            end
+            movi @t1, 60000000000
+            t0 *= t1
+            mem64[stack + frame.e4] = t0
+            t0 = mem64[stack + frame.e2]
+            if t0 ~= 0 then
+            t0 = 0
+            t1 = mem64[stack + frame.e4]
+            t0 -= t1
+            mem64[stack + frame.e4] = t0
+            end
+            t0 = mem64[stack + frame.e4]
+            .L20:
             t1 = mem64[stack + frame.l6]
             if t0 == t1 then
             r_s2 = 1
@@ -837,7 +864,7 @@ _interpret_offset:
             invoke tc.i128_is_valid_epoch_ns
             t0 := r0
             if t0 ~= 0 then
-                goto .L20
+                goto .L23
             end
         // @loc builtin_temporal_zdt.hydro:176
             a0 := r_s4
@@ -854,7 +881,7 @@ _interpret_offset:
             r1 := t0
             r0 = mem64[stack + frame.e1]
             goto .L10
-            .L20:
+            .L23:
         // @loc builtin_temporal_zdt.hydro:179
             t0 = 1
             mem32[r_s1] = t0
@@ -905,12 +932,12 @@ _interpret_offset:
                 mov x4, @t0
             end
             invoke tc.tz_disambiguate
-            mem64[stack + frame.l27] = r0
-            mem64[stack + frame.l28] = r1
+            r_s0 := r0
+            r_s1 := r1
         // @loc builtin_temporal_zdt.hydro:188
-            t0 = mem64[stack + frame.l27]
+            t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l28]
+            t0 := r_s1
             r1 := t0
             r0 = mem64[stack + frame.e0]
         .L10:
@@ -925,116 +952,116 @@ _interpret_offset:
 // @hydro-local _to_zdt cal_out **core.JsString builtin_temporal_zdt.hydro 192 0 0 24 8 3
 // @hydro-local _to_zdt ok_out *u32 builtin_temporal_zdt.hydro 192 1 1 0 8 7
 // @hydro-local _to_zdt o *core.JsObject builtin_temporal_zdt.hydro 194 1 3 0 8 6
-// @hydro-local _to_zdt cid u32 builtin_temporal_zdt.hydro 195 0 0 32 4 2
-// @hydro-local _to_zdt opts *core.JsObject builtin_temporal_zdt.hydro 197 0 0 40 8 2
-// @hydro-local _to_zdt ook bool builtin_temporal_zdt.hydro 197 0 0 48 1 2
-// @hydro-local _to_zdt mark u32 builtin_temporal_zdt.hydro 199 0 0 56 4 2
-// @hydro-local _to_zdt dok bool builtin_temporal_zdt.hydro 201 0 0 64 1 2
-// @hydro-local _to_zdt ofok bool builtin_temporal_zdt.hydro 203 0 0 72 1 2
-// @hydro-local _to_zdt ovok bool builtin_temporal_zdt.hydro 205 0 0 80 1 2
-// @hydro-local _to_zdt lo u64 builtin_temporal_zdt.hydro 208 0 0 88 8 2
-// @hydro-local _to_zdt hi i64 builtin_temporal_zdt.hydro 208 0 0 96 8 2
+// @hydro-local _to_zdt cid u32 builtin_temporal_zdt.hydro 195 1 2 0 4 6
+// @hydro-local _to_zdt opts *core.JsObject builtin_temporal_zdt.hydro 197 1 2 0 8 6
+// @hydro-local _to_zdt ook bool builtin_temporal_zdt.hydro 197 1 4 0 1 6
+// @hydro-local _to_zdt mark u32 builtin_temporal_zdt.hydro 199 1 4 0 4 6
+// @hydro-local _to_zdt dok bool builtin_temporal_zdt.hydro 201 0 0 32 1 2
+// @hydro-local _to_zdt ofok bool builtin_temporal_zdt.hydro 203 0 0 40 1 2
+// @hydro-local _to_zdt ovok bool builtin_temporal_zdt.hydro 205 1 2 0 1 6
+// @hydro-local _to_zdt lo u64 builtin_temporal_zdt.hydro 208 1 2 0 8 6
+// @hydro-local _to_zdt hi i64 builtin_temporal_zdt.hydro 208 1 4 0 8 6
 // @hydro-local _to_zdt mark u32 builtin_temporal_zdt.hydro 216 1 2 0 4 6
-// @hydro-local _to_zdt calv u64 builtin_temporal_zdt.hydro 218 0 0 104 8 2
-// @hydro-local _to_zdt cal *core.JsString builtin_temporal_zdt.hydro 220 0 0 112 8 2
-// @hydro-local _to_zdt cal_id u32 builtin_temporal_zdt.hydro 225 0 0 120 4 2
-// @hydro-local _to_zdt dayv u64 builtin_temporal_zdt.hydro 226 0 0 128 8 2
-// @hydro-local _to_zdt day_i i64 builtin_temporal_zdt.hydro 228 0 0 136 8 2
-// @hydro-local _to_zdt has_d bool builtin_temporal_zdt.hydro 228 0 0 144 1 2
-// @hydro-local _to_zdt di i64 builtin_temporal_zdt.hydro 230 0 0 152 8 2
-// @hydro-local _to_zdt dok bool builtin_temporal_zdt.hydro 230 0 0 160 1 2
-// @hydro-local _to_zdt inp cal_eng.CalInputFields builtin_temporal_zdt.hydro 234 0 0 168 56 2
-// @hydro-local _to_zdt eok bool builtin_temporal_zdt.hydro 235 0 0 224 1 2
-// @hydro-local _to_zdt hv u64 builtin_temporal_zdt.hydro 237 0 0 232 8 2
-// @hydro-local _to_zdt tf [6]i64 builtin_temporal_zdt.hydro 239 0 0 240 48 2
-// @hydro-local _to_zdt i u64 builtin_temporal_zdt.hydro 240 0 0 288 8 0
-// @hydro-local _to_zdt has_time bool builtin_temporal_zdt.hydro 241 0 0 296 1 2
-// @hydro-local _to_zdt hi_v i64 builtin_temporal_zdt.hydro 243 0 0 304 8 2
-// @hydro-local _to_zdt hok bool builtin_temporal_zdt.hydro 243 0 0 312 1 2
-// @hydro-local _to_zdt usv u64 builtin_temporal_zdt.hydro 247 0 0 320 8 2
-// @hydro-local _to_zdt ui i64 builtin_temporal_zdt.hydro 250 0 0 328 8 2
-// @hydro-local _to_zdt uok bool builtin_temporal_zdt.hydro 250 0 0 336 1 2
-// @hydro-local _to_zdt msv u64 builtin_temporal_zdt.hydro 254 0 0 344 8 2
-// @hydro-local _to_zdt msi i64 builtin_temporal_zdt.hydro 257 0 0 352 8 2
-// @hydro-local _to_zdt msok bool builtin_temporal_zdt.hydro 257 0 0 360 1 2
-// @hydro-local _to_zdt minv u64 builtin_temporal_zdt.hydro 261 0 0 368 8 2
-// @hydro-local _to_zdt mi i64 builtin_temporal_zdt.hydro 264 0 0 376 8 2
-// @hydro-local _to_zdt mok bool builtin_temporal_zdt.hydro 264 0 0 384 1 2
-// @hydro-local _to_zdt mv u64 builtin_temporal_zdt.hydro 268 0 0 392 8 2
-// @hydro-local _to_zdt mon_i i64 builtin_temporal_zdt.hydro 270 0 0 400 8 2
-// @hydro-local _to_zdt has_m bool builtin_temporal_zdt.hydro 270 0 0 408 1 2
-// @hydro-local _to_zdt mi2 i64 builtin_temporal_zdt.hydro 272 0 0 416 8 2
-// @hydro-local _to_zdt mok2 bool builtin_temporal_zdt.hydro 272 0 0 424 1 2
-// @hydro-local _to_zdt mcv u64 builtin_temporal_zdt.hydro 276 0 0 432 8 2
-// @hydro-local _to_zdt mc_i i32 builtin_temporal_zdt.hydro 278 0 0 440 4 2
-// @hydro-local _to_zdt has_mc bool builtin_temporal_zdt.hydro 278 0 0 448 1 2
-// @hydro-local _to_zdt mci i32 builtin_temporal_zdt.hydro 280 0 0 456 4 2
-// @hydro-local _to_zdt mcok bool builtin_temporal_zdt.hydro 280 0 0 464 1 2
-// @hydro-local _to_zdt nsv u64 builtin_temporal_zdt.hydro 284 0 0 472 8 2
-// @hydro-local _to_zdt nsi i64 builtin_temporal_zdt.hydro 287 0 0 480 8 2
-// @hydro-local _to_zdt nsok bool builtin_temporal_zdt.hydro 287 0 0 488 1 2
-// @hydro-local _to_zdt offv u64 builtin_temporal_zdt.hydro 291 0 0 496 8 2
-// @hydro-local _to_zdt has_off bool builtin_temporal_zdt.hydro 293 0 0 504 1 2
-// @hydro-local _to_zdt off_ns i64 builtin_temporal_zdt.hydro 294 0 0 512 8 2
-// @hydro-local _to_zdt sv *core.JsString builtin_temporal_zdt.hydro 301 0 0 520 8 2
-// @hydro-local _to_zdt obuf [32]u8 builtin_temporal_zdt.hydro 303 0 0 528 32 2
-// @hydro-local _to_zdt olen u32 builtin_temporal_zdt.hydro 304 0 0 560 4 2
-// @hydro-local _to_zdt aok bool builtin_temporal_zdt.hydro 304 0 0 568 1 2
-// @hydro-local _to_zdt hsec u32 builtin_temporal_zdt.hydro 305 0 0 576 4 2
-// @hydro-local _to_zdt secv u64 builtin_temporal_zdt.hydro 312 0 0 584 8 2
-// @hydro-local _to_zdt si i64 builtin_temporal_zdt.hydro 315 0 0 592 8 2
-// @hydro-local _to_zdt sok bool builtin_temporal_zdt.hydro 315 0 0 600 1 2
-// @hydro-local _to_zdt tzv u64 builtin_temporal_zdt.hydro 319 0 0 608 8 2
-// @hydro-local _to_zdt dummy_off i64 builtin_temporal_zdt.hydro 325 0 0 616 8 2
-// @hydro-local _to_zdt tzs *core.JsString builtin_temporal_zdt.hydro 326 0 0 624 8 2
-// @hydro-local _to_zdt tok bool builtin_temporal_zdt.hydro 326 0 0 632 1 2
-// @hydro-local _to_zdt yv u64 builtin_temporal_zdt.hydro 328 0 0 640 8 2
-// @hydro-local _to_zdt yr_i i64 builtin_temporal_zdt.hydro 330 0 0 648 8 2
-// @hydro-local _to_zdt has_y bool builtin_temporal_zdt.hydro 330 0 0 656 1 2
-// @hydro-local _to_zdt yi i64 builtin_temporal_zdt.hydro 332 0 0 664 8 2
-// @hydro-local _to_zdt yok bool builtin_temporal_zdt.hydro 332 0 0 672 1 2
-// @hydro-local _to_zdt opts *core.JsObject builtin_temporal_zdt.hydro 343 0 0 680 8 2
-// @hydro-local _to_zdt ook bool builtin_temporal_zdt.hydro 343 0 0 688 1 2
-// @hydro-local _to_zdt disambig u32 builtin_temporal_zdt.hydro 346 0 0 696 4 2
-// @hydro-local _to_zdt dok bool builtin_temporal_zdt.hydro 346 0 0 704 1 2
-// @hydro-local _to_zdt off_opt u32 builtin_temporal_zdt.hydro 348 0 0 712 4 2
-// @hydro-local _to_zdt ofok bool builtin_temporal_zdt.hydro 348 0 0 720 1 2
-// @hydro-local _to_zdt overflow u32 builtin_temporal_zdt.hydro 350 0 0 728 4 2
-// @hydro-local _to_zdt ovok bool builtin_temporal_zdt.hydro 350 0 0 736 1 2
-// @hydro-local _to_zdt ymd_out [3]i32 builtin_temporal_zdt.hydro 354 0 0 744 12 2
-// @hydro-local _to_zdt rc u32 builtin_temporal_zdt.hydro 366 0 0 760 4 2
-// @hydro-local _to_zdt ymd_in [3]i64 builtin_temporal_zdt.hydro 385 0 0 768 24 2
-// @hydro-local _to_zdt rt_out [6]i32 builtin_temporal_zdt.hydro 389 0 0 792 24 2
-// @hydro-local _to_zdt f9 [9]i32 builtin_temporal_zdt.hydro 394 0 0 816 36 2
-// @hydro-local _to_zdt i u64 builtin_temporal_zdt.hydro 396 1 4 0 8 4
-// @hydro-local _to_zdt ob u32 builtin_temporal_zdt.hydro 397 0 0 856 4 2
-// @hydro-local _to_zdt ip [5]i64 builtin_temporal_zdt.hydro 399 0 0 864 40 2
-// @hydro-local _to_zdt rlo u64 builtin_temporal_zdt.hydro 400 0 0 904 8 2
-// @hydro-local _to_zdt rhi i64 builtin_temporal_zdt.hydro 400 0 0 912 8 2
-// @hydro-local _to_zdt buf [192]u8 builtin_temporal_zdt.hydro 408 0 0 920 192 2
-// @hydro-local _to_zdt blen u32 builtin_temporal_zdt.hydro 409 0 0 1112 4 2
-// @hydro-local _to_zdt aok bool builtin_temporal_zdt.hydro 409 0 0 1120 1 2
-// @hydro-local _to_zdt parsed tc.IsoParsed builtin_temporal_zdt.hydro 414 0 0 1128 112 2
-// @hydro-local _to_zdt dummy_off i64 builtin_temporal_zdt.hydro 421 0 0 1240 8 2
-// @hydro-local _to_zdt tzs *core.JsString builtin_temporal_zdt.hydro 422 0 0 1248 8 2
-// @hydro-local _to_zdt tok bool builtin_temporal_zdt.hydro 422 0 0 1256 1 2
-// @hydro-local _to_zdt cal *core.JsString builtin_temporal_zdt.hydro 424 0 0 1264 8 2
-// @hydro-local _to_zdt opts *core.JsObject builtin_temporal_zdt.hydro 429 0 0 1272 8 2
-// @hydro-local _to_zdt ook bool builtin_temporal_zdt.hydro 429 0 0 1280 1 2
-// @hydro-local _to_zdt mark u32 builtin_temporal_zdt.hydro 431 0 0 1288 4 2
-// @hydro-local _to_zdt disambig u32 builtin_temporal_zdt.hydro 433 0 0 1296 4 2
-// @hydro-local _to_zdt dok bool builtin_temporal_zdt.hydro 433 0 0 1304 1 2
-// @hydro-local _to_zdt off_opt u32 builtin_temporal_zdt.hydro 435 0 0 1312 4 2
-// @hydro-local _to_zdt ofok bool builtin_temporal_zdt.hydro 435 0 0 1320 1 2
-// @hydro-local _to_zdt ovok bool builtin_temporal_zdt.hydro 437 0 0 1328 1 2
-// @hydro-local _to_zdt rlo u64 builtin_temporal_zdt.hydro 444 0 0 1336 8 2
-// @hydro-local _to_zdt rhi i64 builtin_temporal_zdt.hydro 444 0 0 1344 8 2
-// @hydro-local _to_zdt f9 [9]i32 builtin_temporal_zdt.hydro 447 0 0 1352 36 2
-// @hydro-local _to_zdt ob u32 builtin_temporal_zdt.hydro 451 0 0 1392 4 2
-// @hydro-local _to_zdt match_min i64 builtin_temporal_zdt.hydro 452 0 0 1400 8 2
-// @hydro-local _to_zdt ip [5]i64 builtin_temporal_zdt.hydro 459 0 0 1408 40 2
-// @hydro-local _to_zdt rlo u64 builtin_temporal_zdt.hydro 460 0 0 1448 8 2
-// @hydro-local _to_zdt rhi i64 builtin_temporal_zdt.hydro 460 0 0 1456 8 2
+// @hydro-local _to_zdt calv u64 builtin_temporal_zdt.hydro 218 1 4 0 8 6
+// @hydro-local _to_zdt cal *core.JsString builtin_temporal_zdt.hydro 220 0 0 48 8 2
+// @hydro-local _to_zdt cal_id u32 builtin_temporal_zdt.hydro 225 0 0 56 4 2
+// @hydro-local _to_zdt dayv u64 builtin_temporal_zdt.hydro 226 1 4 0 8 6
+// @hydro-local _to_zdt day_i i64 builtin_temporal_zdt.hydro 228 0 0 64 8 2
+// @hydro-local _to_zdt has_d bool builtin_temporal_zdt.hydro 228 0 0 72 1 2
+// @hydro-local _to_zdt di i64 builtin_temporal_zdt.hydro 230 1 4 0 8 6
+// @hydro-local _to_zdt dok bool builtin_temporal_zdt.hydro 230 0 0 80 1 2
+// @hydro-local _to_zdt inp cal_eng.CalInputFields builtin_temporal_zdt.hydro 234 0 0 88 56 2
+// @hydro-local _to_zdt eok bool builtin_temporal_zdt.hydro 235 1 4 0 1 6
+// @hydro-local _to_zdt hv u64 builtin_temporal_zdt.hydro 237 0 0 144 8 2
+// @hydro-local _to_zdt tf [6]i64 builtin_temporal_zdt.hydro 239 0 0 152 48 2
+// @hydro-local _to_zdt i u64 builtin_temporal_zdt.hydro 240 1 4 0 8 4
+// @hydro-local _to_zdt has_time bool builtin_temporal_zdt.hydro 241 0 0 200 1 2
+// @hydro-local _to_zdt hi_v i64 builtin_temporal_zdt.hydro 243 1 4 0 8 6
+// @hydro-local _to_zdt hok bool builtin_temporal_zdt.hydro 243 0 0 208 1 2
+// @hydro-local _to_zdt usv u64 builtin_temporal_zdt.hydro 247 1 4 0 8 6
+// @hydro-local _to_zdt ui i64 builtin_temporal_zdt.hydro 250 1 4 0 8 6
+// @hydro-local _to_zdt uok bool builtin_temporal_zdt.hydro 250 0 0 216 1 2
+// @hydro-local _to_zdt msv u64 builtin_temporal_zdt.hydro 254 1 4 0 8 6
+// @hydro-local _to_zdt msi i64 builtin_temporal_zdt.hydro 257 1 4 0 8 6
+// @hydro-local _to_zdt msok bool builtin_temporal_zdt.hydro 257 0 0 224 1 2
+// @hydro-local _to_zdt minv u64 builtin_temporal_zdt.hydro 261 1 4 0 8 6
+// @hydro-local _to_zdt mi i64 builtin_temporal_zdt.hydro 264 1 4 0 8 6
+// @hydro-local _to_zdt mok bool builtin_temporal_zdt.hydro 264 0 0 232 1 2
+// @hydro-local _to_zdt mv u64 builtin_temporal_zdt.hydro 268 1 4 0 8 6
+// @hydro-local _to_zdt mon_i i64 builtin_temporal_zdt.hydro 270 0 0 240 8 2
+// @hydro-local _to_zdt has_m bool builtin_temporal_zdt.hydro 270 0 0 248 1 2
+// @hydro-local _to_zdt mi2 i64 builtin_temporal_zdt.hydro 272 1 4 0 8 6
+// @hydro-local _to_zdt mok2 bool builtin_temporal_zdt.hydro 272 0 0 256 1 2
+// @hydro-local _to_zdt mcv u64 builtin_temporal_zdt.hydro 276 0 0 264 8 2
+// @hydro-local _to_zdt mc_i i32 builtin_temporal_zdt.hydro 278 1 4 0 4 6
+// @hydro-local _to_zdt has_mc bool builtin_temporal_zdt.hydro 278 0 0 272 1 2
+// @hydro-local _to_zdt mci i32 builtin_temporal_zdt.hydro 280 0 0 280 4 2
+// @hydro-local _to_zdt mcok bool builtin_temporal_zdt.hydro 280 0 0 288 1 2
+// @hydro-local _to_zdt nsv u64 builtin_temporal_zdt.hydro 284 0 0 296 8 2
+// @hydro-local _to_zdt nsi i64 builtin_temporal_zdt.hydro 287 0 0 304 8 2
+// @hydro-local _to_zdt nsok bool builtin_temporal_zdt.hydro 287 0 0 312 1 2
+// @hydro-local _to_zdt offv u64 builtin_temporal_zdt.hydro 291 0 0 320 8 2
+// @hydro-local _to_zdt has_off bool builtin_temporal_zdt.hydro 293 0 0 328 1 2
+// @hydro-local _to_zdt off_ns i64 builtin_temporal_zdt.hydro 294 0 0 336 8 2
+// @hydro-local _to_zdt sv *core.JsString builtin_temporal_zdt.hydro 301 0 0 344 8 2
+// @hydro-local _to_zdt obuf [32]u8 builtin_temporal_zdt.hydro 303 0 0 352 32 2
+// @hydro-local _to_zdt olen u32 builtin_temporal_zdt.hydro 304 0 0 384 4 2
+// @hydro-local _to_zdt aok bool builtin_temporal_zdt.hydro 304 0 0 392 1 2
+// @hydro-local _to_zdt hsec u32 builtin_temporal_zdt.hydro 305 0 0 400 4 2
+// @hydro-local _to_zdt secv u64 builtin_temporal_zdt.hydro 312 0 0 408 8 2
+// @hydro-local _to_zdt si i64 builtin_temporal_zdt.hydro 315 0 0 416 8 2
+// @hydro-local _to_zdt sok bool builtin_temporal_zdt.hydro 315 0 0 424 1 2
+// @hydro-local _to_zdt tzv u64 builtin_temporal_zdt.hydro 319 0 0 432 8 2
+// @hydro-local _to_zdt dummy_off i64 builtin_temporal_zdt.hydro 325 0 0 440 8 2
+// @hydro-local _to_zdt tzs *core.JsString builtin_temporal_zdt.hydro 326 0 0 448 8 2
+// @hydro-local _to_zdt tok bool builtin_temporal_zdt.hydro 326 0 0 456 1 2
+// @hydro-local _to_zdt yv u64 builtin_temporal_zdt.hydro 328 1 3 0 8 6
+// @hydro-local _to_zdt yr_i i64 builtin_temporal_zdt.hydro 330 0 0 464 8 2
+// @hydro-local _to_zdt has_y bool builtin_temporal_zdt.hydro 330 0 0 472 1 2
+// @hydro-local _to_zdt yi i64 builtin_temporal_zdt.hydro 332 1 3 0 8 6
+// @hydro-local _to_zdt yok bool builtin_temporal_zdt.hydro 332 0 0 480 1 2
+// @hydro-local _to_zdt opts *core.JsObject builtin_temporal_zdt.hydro 343 1 3 0 8 6
+// @hydro-local _to_zdt ook bool builtin_temporal_zdt.hydro 343 0 0 488 1 2
+// @hydro-local _to_zdt disambig u32 builtin_temporal_zdt.hydro 346 0 0 496 4 2
+// @hydro-local _to_zdt dok bool builtin_temporal_zdt.hydro 346 0 0 504 1 2
+// @hydro-local _to_zdt off_opt u32 builtin_temporal_zdt.hydro 348 0 0 512 4 2
+// @hydro-local _to_zdt ofok bool builtin_temporal_zdt.hydro 348 0 0 520 1 2
+// @hydro-local _to_zdt overflow u32 builtin_temporal_zdt.hydro 350 1 3 0 4 6
+// @hydro-local _to_zdt ovok bool builtin_temporal_zdt.hydro 350 0 0 528 1 2
+// @hydro-local _to_zdt ymd_out [3]i32 builtin_temporal_zdt.hydro 354 0 0 536 12 2
+// @hydro-local _to_zdt rc u32 builtin_temporal_zdt.hydro 366 1 2 0 4 6
+// @hydro-local _to_zdt ymd_in [3]i64 builtin_temporal_zdt.hydro 385 0 0 552 24 2
+// @hydro-local _to_zdt rt_out [6]i32 builtin_temporal_zdt.hydro 389 0 0 576 24 2
+// @hydro-local _to_zdt f9 [9]i32 builtin_temporal_zdt.hydro 394 0 0 600 36 2
+// @hydro-local _to_zdt i u64 builtin_temporal_zdt.hydro 396 1 2 0 8 4
+// @hydro-local _to_zdt ob u32 builtin_temporal_zdt.hydro 397 1 2 0 4 6
+// @hydro-local _to_zdt ip [5]i64 builtin_temporal_zdt.hydro 399 0 0 640 40 2
+// @hydro-local _to_zdt rlo u64 builtin_temporal_zdt.hydro 400 1 2 0 8 6
+// @hydro-local _to_zdt rhi i64 builtin_temporal_zdt.hydro 400 1 3 0 8 6
+// @hydro-local _to_zdt buf [192]u8 builtin_temporal_zdt.hydro 408 0 0 680 192 2
+// @hydro-local _to_zdt blen u32 builtin_temporal_zdt.hydro 409 1 2 0 4 6
+// @hydro-local _to_zdt aok bool builtin_temporal_zdt.hydro 409 1 3 0 1 6
+// @hydro-local _to_zdt parsed tc.IsoParsed builtin_temporal_zdt.hydro 414 0 0 872 112 2
+// @hydro-local _to_zdt dummy_off i64 builtin_temporal_zdt.hydro 421 0 0 984 8 2
+// @hydro-local _to_zdt tzs *core.JsString builtin_temporal_zdt.hydro 422 1 3 0 8 6
+// @hydro-local _to_zdt tok bool builtin_temporal_zdt.hydro 422 1 2 0 1 6
+// @hydro-local _to_zdt cal *core.JsString builtin_temporal_zdt.hydro 424 1 4 0 8 6
+// @hydro-local _to_zdt opts *core.JsObject builtin_temporal_zdt.hydro 429 1 2 0 8 6
+// @hydro-local _to_zdt ook bool builtin_temporal_zdt.hydro 429 0 0 992 1 2
+// @hydro-local _to_zdt mark u32 builtin_temporal_zdt.hydro 431 0 0 1000 4 2
+// @hydro-local _to_zdt disambig u32 builtin_temporal_zdt.hydro 433 0 0 1008 4 2
+// @hydro-local _to_zdt dok bool builtin_temporal_zdt.hydro 433 0 0 1016 1 2
+// @hydro-local _to_zdt off_opt u32 builtin_temporal_zdt.hydro 435 0 0 1024 4 2
+// @hydro-local _to_zdt ofok bool builtin_temporal_zdt.hydro 435 0 0 1032 1 2
+// @hydro-local _to_zdt ovok bool builtin_temporal_zdt.hydro 437 1 2 0 1 6
+// @hydro-local _to_zdt rlo u64 builtin_temporal_zdt.hydro 444 1 2 0 8 6
+// @hydro-local _to_zdt rhi i64 builtin_temporal_zdt.hydro 444 1 4 0 8 6
+// @hydro-local _to_zdt f9 [9]i32 builtin_temporal_zdt.hydro 447 0 0 1040 36 2
+// @hydro-local _to_zdt ob u32 builtin_temporal_zdt.hydro 451 1 2 0 4 6
+// @hydro-local _to_zdt match_min i64 builtin_temporal_zdt.hydro 452 1 4 0 8 6
+// @hydro-local _to_zdt ip [5]i64 builtin_temporal_zdt.hydro 459 0 0 1080 40 2
+// @hydro-local _to_zdt rlo u64 builtin_temporal_zdt.hydro 460 1 0 0 8 6
+// @hydro-local _to_zdt rhi i64 builtin_temporal_zdt.hydro 460 1 1 0 8 6
 // @loc builtin_temporal_zdt.hydro:192
 align 4
 _to_zdt:
@@ -1053,7 +1080,7 @@ _to_zdt:
             mov @t0, x4
             mov @t1, x5
         end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u8[56], l26: u64, l27: u64, l28: u8[48], l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64, l44: u64, l45: u64, l46: u64, l47: u64, l48: u64, l49: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u8[32], l60: u64, l61: u64, l62: u64, l63: u64, l64: u64, l65: u64, l66: u64, l67: u64, l68: u64, l69: u64, l70: u64, l71: u64, l72: u64, l73: u64, l74: u64, l75: u64, l76: u64, l77: u64, l78: u64, l79: u64, l80: u64, l81: u64, l82: u64, l83: u8[16], l84: u64, l85: u8[24], l86: u8[24], l87: u8[40], l89: u64, l90: u8[40], l91: u64, l92: u64, l93: u8[192], l94: u64, l95: u64, l96: u8[112], l97: u64, l98: u64, l99: u64, l100: u64, l101: u64, l102: u64, l103: u64, l104: u64, l105: u64, l106: u64, l107: u64, l108: u64, l109: u64, l110: u64, l111: u8[40], l112: u64, l113: u64, l114: u8[40], l115: u64, l116: u64, e0: u64, e1: u64), outargs 48, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l11: u64, l12: u64, l18: u64, l19: u64, l21: u64, l22: u64, l24: u64, l25: u8[56], l27: u64, l28: u8[48], l30: u64, l32: u64, l35: u64, l38: u64, l41: u64, l43: u64, l44: u64, l46: u64, l47: u64, l49: u64, l50: u64, l51: u64, l52: u64, l53: u64, l54: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u8[32], l60: u64, l61: u64, l62: u64, l63: u64, l64: u64, l65: u64, l66: u64, l67: u64, l68: u64, l69: u64, l71: u64, l72: u64, l74: u64, l76: u64, l77: u64, l78: u64, l79: u64, l80: u64, l82: u64, l83: u8[16], l85: u8[24], l86: u8[24], l87: u8[40], l90: u8[40], l93: u8[192], l96: u8[112], l97: u64, l102: u64, l103: u64, l104: u64, l105: u64, l106: u64, l107: u64, l111: u8[40], l114: u8[40], e0: u64, e1: u64), outargs 48, align 16
             mem64[stack + frame.l4] = t0
             t0 := t1
             r_s1 := t0
@@ -1075,97 +1102,17 @@ _to_zdt:
             t0 := r_s3
             t0 = mem32[t0 + 12]
             t0:32 := t0:32
-            mem64[stack + frame.l7] = t0
+            r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:196
-            t0 = mem64[stack + frame.l7]
-            if t0 == 62 then
+            if r_s2 == 62 then
         // @loc builtin_temporal_zdt.hydro:197
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             invoke tc.get_options_obj
-            mem64[stack + frame.l8] = r0
-            mem64[stack + frame.l9] = r1
+            r_s2 := r0
+            r_s4 := r1
         // @loc builtin_temporal_zdt.hydro:198
-            t0 = mem64[stack + frame.l9]
-            if t0 ~= 0 then
-                goto .L22
-            end
-            t0 = 0
-            mem32[r_s1] = t0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L22:
-        // @loc builtin_temporal_zdt.hydro:199
-            a0 := r_s0
-            invoke core.gc_root_mark
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l10] = t0
-        // @loc builtin_temporal_zdt.hydro:200
-            a0 := r_s0
-            a1 = mem64[stack + frame.l8]
-            invoke core.gc_root_push_obj
-        // @loc builtin_temporal_zdt.hydro:201
-            a0 := r_s0
-            a1 = mem64[stack + frame.l8]
-            invoke tc.get_disambig_opt
-            mem64[stack + frame.l11] = r1
-        // @loc builtin_temporal_zdt.hydro:202
-            t0 = mem64[stack + frame.l11]
-            if t0 ~= 0 then
-                goto .L23
-            end
-            a0 := r_s0
-            a1 = mem64[stack + frame.l10]
-            invoke core.gc_root_restore
-            t0 = 0
-            mem32[r_s1] = t0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L23:
-        // @loc builtin_temporal_zdt.hydro:203
-            a0 := r_s0
-            a1 = mem64[stack + frame.l8]
-            a2 = 0
-            invoke tc.get_offset_opt
-            mem64[stack + frame.l12] = r1
-        // @loc builtin_temporal_zdt.hydro:204
-            t0 = mem64[stack + frame.l12]
-            if t0 ~= 0 then
-                goto .L24
-            end
-            a0 := r_s0
-            a1 = mem64[stack + frame.l10]
-            invoke core.gc_root_restore
-            t0 = 0
-            mem32[r_s1] = t0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L24:
-        // @loc builtin_temporal_zdt.hydro:205
-            a0 := r_s0
-            a1 = mem64[stack + frame.l8]
-            invoke tc.get_overflow_opt
-            mem64[stack + frame.l13] = r1
-        // @loc builtin_temporal_zdt.hydro:206
-            a0 := r_s0
-            a1 = mem64[stack + frame.l10]
-            invoke core.gc_root_restore
-        // @loc builtin_temporal_zdt.hydro:207
-            t0 = mem64[stack + frame.l13]
-            if t0 ~= 0 then
+            if r_s4 ~= 0 then
                 goto .L25
             end
             t0 = 0
@@ -1175,19 +1122,94 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             .L25:
+        // @loc builtin_temporal_zdt.hydro:199
+            a0 := r_s0
+            invoke core.gc_root_mark
+            t0 := r0
+            t0:32 := t0:32
+            r_s4 := t0
+        // @loc builtin_temporal_zdt.hydro:200
+            a0 := r_s0
+            a1 := r_s2
+            invoke core.gc_root_push_obj
+        // @loc builtin_temporal_zdt.hydro:201
+            a0 := r_s0
+            a1 := r_s2
+            invoke tc.get_disambig_opt
+            mem64[stack + frame.l11] = r1
+        // @loc builtin_temporal_zdt.hydro:202
+            t0 = mem64[stack + frame.l11]
+            if t0 ~= 0 then
+                goto .L26
+            end
+            a0 := r_s0
+            a1 := r_s4
+            invoke core.gc_root_restore
+            t0 = 0
+            mem32[r_s1] = t0
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .L24
+            .L26:
+        // @loc builtin_temporal_zdt.hydro:203
+            a0 := r_s0
+            a1 := r_s2
+            a2 = 0
+            invoke tc.get_offset_opt
+            mem64[stack + frame.l12] = r1
+        // @loc builtin_temporal_zdt.hydro:204
+            t0 = mem64[stack + frame.l12]
+            if t0 ~= 0 then
+                goto .L27
+            end
+            a0 := r_s0
+            a1 := r_s4
+            invoke core.gc_root_restore
+            t0 = 0
+            mem32[r_s1] = t0
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .L24
+            .L27:
+        // @loc builtin_temporal_zdt.hydro:205
+            a0 := r_s0
+            a1 := r_s2
+            invoke tc.get_overflow_opt
+            r_s2 := r1
+        // @loc builtin_temporal_zdt.hydro:206
+            a0 := r_s0
+            a1 := r_s4
+            invoke core.gc_root_restore
+        // @loc builtin_temporal_zdt.hydro:207
+            if r_s2 ~= 0 then
+                goto .L28
+            end
+            t0 = 0
+            mem32[r_s1] = t0
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .L24
+            .L28:
         // @loc builtin_temporal_zdt.hydro:208
             a0 := r_s3
             invoke tc.instant_get_i128
-            mem64[stack + frame.l14] = r0
-            mem64[stack + frame.l15] = r1
+            r_s2 := r0
+            r_s4 := r1
         // @loc builtin_temporal_zdt.hydro:209
-            t0 = mem64[stack + frame.l3]
-            mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
-            t1 = mem64[stack + frame.e0]
+            t1 = mem64[stack + frame.l3]
             t0 += t1
             mem64[stack + frame.e0] = t0
             a0 := r_s3
@@ -1200,11 +1222,9 @@ _to_zdt:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:210
-            t0 = mem64[stack + frame.l4]
-            mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
-            t1 = mem64[stack + frame.e0]
+            t1 = mem64[stack + frame.l4]
             t0 += t1
             mem64[stack + frame.e0] = t0
             a0 := r_s3
@@ -1220,12 +1240,12 @@ _to_zdt:
             t0 = 1
             mem32[r_s1] = t0
         // @loc builtin_temporal_zdt.hydro:212
-            t0 = mem64[stack + frame.l14]
+            t0 := r_s2
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l15]
+            t0 := r_s4
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:216
             a0 := r_s0
@@ -1244,11 +1264,10 @@ _to_zdt:
             a2 := t0
             invoke tc.temp_get_prop
             t0 := r0
-            mem64[stack + frame.l17] = t0
+            r_s4 := t0
         // @loc builtin_temporal_zdt.hydro:219
-            t0 = mem64[stack + frame.l17]
-            movi @t1, 18444773748872577030
-            if t0 == t1 then
+            movi @t0, 18444773748872577030
+            if r_s4 == t0 then
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_restore
@@ -1259,7 +1278,7 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:220
             a0 := r_s0
@@ -1269,17 +1288,15 @@ _to_zdt:
             t0 := r0
             mem64[stack + frame.l18] = t0
         // @loc builtin_temporal_zdt.hydro:221
-            t0 = mem64[stack + frame.l17]
-            movi @t1, 18444773748872577024
-            if t0 ~= t1 then
+            movi @t0, 18444773748872577024
+            if r_s4 ~= t0 then
         // @loc builtin_temporal_zdt.hydro:222
             a0 := r_s0
-            a1 = mem64[stack + frame.l17]
+            a1 := r_s4
             invoke tcal.to_cal_from_val
             t0 := r0
             mem64[stack + frame.l18] = t0
         // @loc builtin_temporal_zdt.hydro:223
-            t0 = mem64[stack + frame.l18]
             if t0 == 0 then
             a0 := r_s0
             a1 := r_s2
@@ -1291,7 +1308,7 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
             end
         // @loc builtin_temporal_zdt.hydro:225
@@ -1307,11 +1324,10 @@ _to_zdt:
             a2 := t0
             invoke tc.temp_get_prop
             t0 := r0
-            mem64[stack + frame.l20] = t0
+            r_s4 := t0
         // @loc builtin_temporal_zdt.hydro:227
-            t0 = mem64[stack + frame.l20]
-            movi @t1, 18444773748872577030
-            if t0 == t1 then
+            movi @t0, 18444773748872577030
+            if r_s4 == t0 then
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_restore
@@ -1322,7 +1338,7 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:228
             t0 = 0
@@ -1330,19 +1346,18 @@ _to_zdt:
             t0 = 0
             mem64[stack + frame.l22] = t0
         // @loc builtin_temporal_zdt.hydro:229
-            t0 = mem64[stack + frame.l20]
-            movi @t1, 18444773748872577024
-            if t0 ~= t1 then
+            movi @t0, 18444773748872577024
+            if r_s4 ~= t0 then
         // @loc builtin_temporal_zdt.hydro:230
             a0 := r_s0
-            a1 = mem64[stack + frame.l20]
+            a1 := r_s4
             invoke tc.to_pos_int_with_trunc
-            mem64[stack + frame.l23] = r0
+            r_s4 := r0
             mem64[stack + frame.l24] = r1
         // @loc builtin_temporal_zdt.hydro:231
             t0 = mem64[stack + frame.l24]
             if t0 ~= 0 then
-                goto .L26
+                goto .L29
             end
             a0 := r_s0
             a1 := r_s2
@@ -1354,10 +1369,10 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L26:
+            goto .L24
+            .L29:
         // @loc builtin_temporal_zdt.hydro:232
-            t0 = mem64[stack + frame.l23]
+            t0 := r_s4
             mem64[stack + frame.l21] = t0
             t0 = 1
             mem64[stack + frame.l22] = t0
@@ -1370,11 +1385,10 @@ _to_zdt:
             addr_stack @t0, frame.l25
             a3 := t0
             invoke tcal.read_era_fields
-            mem64[stack + frame.l26] = r1
+            r_s4 := r1
         // @loc builtin_temporal_zdt.hydro:236
-            t0 = mem64[stack + frame.l26]
-            if t0 ~= 0 then
-                goto .L27
+            if r_s4 ~= 0 then
+                goto .L30
             end
             a0 := r_s0
             a1 := r_s2
@@ -1386,8 +1400,8 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L27:
+            goto .L24
+            .L30:
         // @loc builtin_temporal_zdt.hydro:237
             a0 := r_s0
             a1 := r_s3
@@ -1397,7 +1411,6 @@ _to_zdt:
             t0 := r0
             mem64[stack + frame.l27] = t0
         // @loc builtin_temporal_zdt.hydro:238
-            t0 = mem64[stack + frame.l27]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -1410,36 +1423,23 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:239
         // @loc builtin_temporal_zdt.hydro:240
             t0 = 0
-            mem64[stack + frame.l29] = t0
-            t0 = 6
-            mem64[stack + frame.e0] = t0
-            .L28:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l29]
-            if t0 >=u t1 then
-                goto .L30
+            r_s4 := t0
+            .L31:
+            if r_s4 >=u 6 then
+                goto .L33
             end
-            addr_stack @t0, frame.l28
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l29]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
             t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            .L29:
-            t0 = mem64[stack + frame.l29]
-            t0 += 1
-            mem64[stack + frame.l29] = t0
-            goto .L28
-            .L30:
+            addr_stack @t1, frame.l28
+            mem64[t1 + r_s4 * 8] = t0
+            .L32:
+            r_s4 += 1
+            goto .L31
+            .L33:
         // @loc builtin_temporal_zdt.hydro:241
             t0 = 0
             mem64[stack + frame.l30] = t0
@@ -1451,205 +1451,10 @@ _to_zdt:
             a0 := r_s0
             a1 = mem64[stack + frame.l27]
             invoke tc.to_int_with_trunc
-            mem64[stack + frame.l31] = r0
+            r_s4 := r0
             mem64[stack + frame.l32] = r1
         // @loc builtin_temporal_zdt.hydro:244
             t0 = mem64[stack + frame.l32]
-            if t0 ~= 0 then
-                goto .L31
-            end
-            a0 := r_s0
-            a1 := r_s2
-            invoke core.gc_root_restore
-            t0 = 0
-            mem32[r_s1] = t0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L31:
-        // @loc builtin_temporal_zdt.hydro:245
-            addr_stack @t0, frame.l28
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l31]
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
-            t0 = 1
-            mem64[stack + frame.l30] = t0
-            end
-        // @loc builtin_temporal_zdt.hydro:247
-            a0 := r_s0
-            a1 := r_s3
-            addr.near @t0, _hstr_1238
-            a2 := t0
-            invoke tc.temp_get_prop
-            t0 := r0
-            mem64[stack + frame.l33] = t0
-        // @loc builtin_temporal_zdt.hydro:248
-            t0 = mem64[stack + frame.l33]
-            movi @t1, 18444773748872577030
-            if t0 == t1 then
-            a0 := r_s0
-            a1 := r_s2
-            invoke core.gc_root_restore
-            t0 = 0
-            mem32[r_s1] = t0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L21
-            end
-        // @loc builtin_temporal_zdt.hydro:249
-            t0 = mem64[stack + frame.l33]
-            movi @t1, 18444773748872577024
-            if t0 ~= t1 then
-        // @loc builtin_temporal_zdt.hydro:250
-            a0 := r_s0
-            a1 = mem64[stack + frame.l33]
-            invoke tc.to_int_with_trunc
-            mem64[stack + frame.l34] = r0
-            mem64[stack + frame.l35] = r1
-        // @loc builtin_temporal_zdt.hydro:251
-            t0 = mem64[stack + frame.l35]
-            if t0 ~= 0 then
-                goto .L32
-            end
-            a0 := r_s0
-            a1 := r_s2
-            invoke core.gc_root_restore
-            t0 = 0
-            mem32[r_s1] = t0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L32:
-        // @loc builtin_temporal_zdt.hydro:252
-            addr_stack @t0, frame.l28
-            mem64[stack + frame.e0] = t0
-            t0 = 4
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l34]
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
-            t0 = 1
-            mem64[stack + frame.l30] = t0
-            end
-        // @loc builtin_temporal_zdt.hydro:254
-            a0 := r_s0
-            a1 := r_s3
-            addr.near @t0, _hstr_1304
-            a2 := t0
-            invoke tc.temp_get_prop
-            t0 := r0
-            mem64[stack + frame.l36] = t0
-        // @loc builtin_temporal_zdt.hydro:255
-            t0 = mem64[stack + frame.l36]
-            movi @t1, 18444773748872577030
-            if t0 == t1 then
-            a0 := r_s0
-            a1 := r_s2
-            invoke core.gc_root_restore
-            t0 = 0
-            mem32[r_s1] = t0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L21
-            end
-        // @loc builtin_temporal_zdt.hydro:256
-            t0 = mem64[stack + frame.l36]
-            movi @t1, 18444773748872577024
-            if t0 ~= t1 then
-        // @loc builtin_temporal_zdt.hydro:257
-            a0 := r_s0
-            a1 = mem64[stack + frame.l36]
-            invoke tc.to_int_with_trunc
-            mem64[stack + frame.l37] = r0
-            mem64[stack + frame.l38] = r1
-        // @loc builtin_temporal_zdt.hydro:258
-            t0 = mem64[stack + frame.l38]
-            if t0 ~= 0 then
-                goto .L33
-            end
-            a0 := r_s0
-            a1 := r_s2
-            invoke core.gc_root_restore
-            t0 = 0
-            mem32[r_s1] = t0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L33:
-        // @loc builtin_temporal_zdt.hydro:259
-            addr_stack @t0, frame.l28
-            mem64[stack + frame.e0] = t0
-            t0 = 3
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l37]
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
-            t0 = 1
-            mem64[stack + frame.l30] = t0
-            end
-        // @loc builtin_temporal_zdt.hydro:261
-            a0 := r_s0
-            a1 := r_s3
-            addr.near @t0, _hstr_1370
-            a2 := t0
-            invoke tc.temp_get_prop
-            t0 := r0
-            mem64[stack + frame.l39] = t0
-        // @loc builtin_temporal_zdt.hydro:262
-            t0 = mem64[stack + frame.l39]
-            movi @t1, 18444773748872577030
-            if t0 == t1 then
-            a0 := r_s0
-            a1 := r_s2
-            invoke core.gc_root_restore
-            t0 = 0
-            mem32[r_s1] = t0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L21
-            end
-        // @loc builtin_temporal_zdt.hydro:263
-            t0 = mem64[stack + frame.l39]
-            movi @t1, 18444773748872577024
-            if t0 ~= t1 then
-        // @loc builtin_temporal_zdt.hydro:264
-            a0 := r_s0
-            a1 = mem64[stack + frame.l39]
-            invoke tc.to_int_with_trunc
-            mem64[stack + frame.l40] = r0
-            mem64[stack + frame.l41] = r1
-        // @loc builtin_temporal_zdt.hydro:265
-            t0 = mem64[stack + frame.l41]
             if t0 ~= 0 then
                 goto .L34
             end
@@ -1663,34 +1468,32 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             .L34:
-        // @loc builtin_temporal_zdt.hydro:266
+        // @loc builtin_temporal_zdt.hydro:245
             addr_stack @t0, frame.l28
             mem64[stack + frame.e0] = t0
-            t0 = 1
+            t0 = 0
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l40]
-            t1 = mem64[stack + frame.e0]
+            t1 := t0
+            t0 := r_s4
             mem64[t1] = t0
             t0 = 1
             mem64[stack + frame.l30] = t0
             end
-        // @loc builtin_temporal_zdt.hydro:268
+        // @loc builtin_temporal_zdt.hydro:247
             a0 := r_s0
             a1 := r_s3
-            addr.near @t0, _hstr_1436
+            addr.near @t0, _hstr_1238
             a2 := t0
             invoke tc.temp_get_prop
             t0 := r0
-            mem64[stack + frame.l42] = t0
-        // @loc builtin_temporal_zdt.hydro:269
-            t0 = mem64[stack + frame.l42]
-            movi @t1, 18444773748872577030
-            if t0 == t1 then
+            r_s4 := t0
+        // @loc builtin_temporal_zdt.hydro:248
+            movi @t0, 18444773748872577030
+            if r_s4 == t0 then
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_restore
@@ -1701,25 +1504,19 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
-        // @loc builtin_temporal_zdt.hydro:270
-            t0 = 0
-            mem64[stack + frame.l43] = t0
-            t0 = 0
-            mem64[stack + frame.l44] = t0
-        // @loc builtin_temporal_zdt.hydro:271
-            t0 = mem64[stack + frame.l42]
-            movi @t1, 18444773748872577024
-            if t0 ~= t1 then
-        // @loc builtin_temporal_zdt.hydro:272
+        // @loc builtin_temporal_zdt.hydro:249
+            movi @t0, 18444773748872577024
+            if r_s4 ~= t0 then
+        // @loc builtin_temporal_zdt.hydro:250
             a0 := r_s0
-            a1 = mem64[stack + frame.l42]
-            invoke tc.to_pos_int_with_trunc
-            mem64[stack + frame.l45] = r0
-            mem64[stack + frame.l46] = r1
-        // @loc builtin_temporal_zdt.hydro:273
-            t0 = mem64[stack + frame.l46]
+            a1 := r_s4
+            invoke tc.to_int_with_trunc
+            r_s4 := r0
+            mem64[stack + frame.l35] = r1
+        // @loc builtin_temporal_zdt.hydro:251
+            t0 = mem64[stack + frame.l35]
             if t0 ~= 0 then
                 goto .L35
             end
@@ -1733,10 +1530,201 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             .L35:
+        // @loc builtin_temporal_zdt.hydro:252
+            addr_stack @t0, frame.l28
+            mem64[stack + frame.e0] = t0
+            t0 = 4
+            t0 <<= 3
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t1 := t0
+            t0 := r_s4
+            mem64[t1] = t0
+            t0 = 1
+            mem64[stack + frame.l30] = t0
+            end
+        // @loc builtin_temporal_zdt.hydro:254
+            a0 := r_s0
+            a1 := r_s3
+            addr.near @t0, _hstr_1304
+            a2 := t0
+            invoke tc.temp_get_prop
+            t0 := r0
+            r_s4 := t0
+        // @loc builtin_temporal_zdt.hydro:255
+            movi @t0, 18444773748872577030
+            if r_s4 == t0 then
+            a0 := r_s0
+            a1 := r_s2
+            invoke core.gc_root_restore
+            t0 = 0
+            mem32[r_s1] = t0
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .L24
+            end
+        // @loc builtin_temporal_zdt.hydro:256
+            movi @t0, 18444773748872577024
+            if r_s4 ~= t0 then
+        // @loc builtin_temporal_zdt.hydro:257
+            a0 := r_s0
+            a1 := r_s4
+            invoke tc.to_int_with_trunc
+            r_s4 := r0
+            mem64[stack + frame.l38] = r1
+        // @loc builtin_temporal_zdt.hydro:258
+            t0 = mem64[stack + frame.l38]
+            if t0 ~= 0 then
+                goto .L36
+            end
+            a0 := r_s0
+            a1 := r_s2
+            invoke core.gc_root_restore
+            t0 = 0
+            mem32[r_s1] = t0
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .L24
+            .L36:
+        // @loc builtin_temporal_zdt.hydro:259
+            addr_stack @t0, frame.l28
+            mem64[stack + frame.e0] = t0
+            t0 = 3
+            t0 <<= 3
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t1 := t0
+            t0 := r_s4
+            mem64[t1] = t0
+            t0 = 1
+            mem64[stack + frame.l30] = t0
+            end
+        // @loc builtin_temporal_zdt.hydro:261
+            a0 := r_s0
+            a1 := r_s3
+            addr.near @t0, _hstr_1370
+            a2 := t0
+            invoke tc.temp_get_prop
+            t0 := r0
+            r_s4 := t0
+        // @loc builtin_temporal_zdt.hydro:262
+            movi @t0, 18444773748872577030
+            if r_s4 == t0 then
+            a0 := r_s0
+            a1 := r_s2
+            invoke core.gc_root_restore
+            t0 = 0
+            mem32[r_s1] = t0
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .L24
+            end
+        // @loc builtin_temporal_zdt.hydro:263
+            movi @t0, 18444773748872577024
+            if r_s4 ~= t0 then
+        // @loc builtin_temporal_zdt.hydro:264
+            a0 := r_s0
+            a1 := r_s4
+            invoke tc.to_int_with_trunc
+            r_s4 := r0
+            mem64[stack + frame.l41] = r1
+        // @loc builtin_temporal_zdt.hydro:265
+            t0 = mem64[stack + frame.l41]
+            if t0 ~= 0 then
+                goto .L37
+            end
+            a0 := r_s0
+            a1 := r_s2
+            invoke core.gc_root_restore
+            t0 = 0
+            mem32[r_s1] = t0
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .L24
+            .L37:
+        // @loc builtin_temporal_zdt.hydro:266
+            addr_stack @t0, frame.l28
+            mem64[stack + frame.e0] = t0
+            t0 = 1
+            t0 <<= 3
+            t1 = mem64[stack + frame.e0]
+            t0 += t1
+            t1 := t0
+            t0 := r_s4
+            mem64[t1] = t0
+            t0 = 1
+            mem64[stack + frame.l30] = t0
+            end
+        // @loc builtin_temporal_zdt.hydro:268
+            a0 := r_s0
+            a1 := r_s3
+            addr.near @t0, _hstr_1436
+            a2 := t0
+            invoke tc.temp_get_prop
+            t0 := r0
+            r_s4 := t0
+        // @loc builtin_temporal_zdt.hydro:269
+            movi @t0, 18444773748872577030
+            if r_s4 == t0 then
+            a0 := r_s0
+            a1 := r_s2
+            invoke core.gc_root_restore
+            t0 = 0
+            mem32[r_s1] = t0
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .L24
+            end
+        // @loc builtin_temporal_zdt.hydro:270
+            t0 = 0
+            mem64[stack + frame.l43] = t0
+            t0 = 0
+            mem64[stack + frame.l44] = t0
+        // @loc builtin_temporal_zdt.hydro:271
+            movi @t0, 18444773748872577024
+            if r_s4 ~= t0 then
+        // @loc builtin_temporal_zdt.hydro:272
+            a0 := r_s0
+            a1 := r_s4
+            invoke tc.to_pos_int_with_trunc
+            r_s4 := r0
+            mem64[stack + frame.l46] = r1
+        // @loc builtin_temporal_zdt.hydro:273
+            t0 = mem64[stack + frame.l46]
+            if t0 ~= 0 then
+                goto .L38
+            end
+            a0 := r_s0
+            a1 := r_s2
+            invoke core.gc_root_restore
+            t0 = 0
+            mem32[r_s1] = t0
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .L24
+            .L38:
         // @loc builtin_temporal_zdt.hydro:274
-            t0 = mem64[stack + frame.l45]
+            t0 := r_s4
             mem64[stack + frame.l43] = t0
             t0 = 1
             mem64[stack + frame.l44] = t0
@@ -1750,7 +1738,6 @@ _to_zdt:
             t0 := r0
             mem64[stack + frame.l47] = t0
         // @loc builtin_temporal_zdt.hydro:277
-            t0 = mem64[stack + frame.l47]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -1763,11 +1750,10 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:278
-            t0 = 0
-            mem64[stack + frame.l48] = t0
+            r_s4 = 0
             t0 = 0
             mem64[stack + frame.l49] = t0
         // @loc builtin_temporal_zdt.hydro:279
@@ -1785,7 +1771,7 @@ _to_zdt:
         // @loc builtin_temporal_zdt.hydro:281
             t0 = mem64[stack + frame.l51]
             if t0 ~= 0 then
-                goto .L36
+                goto .L39
             end
             a0 := r_s0
             a1 := r_s2
@@ -1797,11 +1783,10 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L36:
+            goto .L24
+            .L39:
         // @loc builtin_temporal_zdt.hydro:282
-            t0 = mem64[stack + frame.l50]
-            mem64[stack + frame.l48] = t0
+            r_s4 = mem64[stack + frame.l50]
             t0 = 1
             mem64[stack + frame.l49] = t0
             end
@@ -1814,7 +1799,6 @@ _to_zdt:
             t0 := r0
             mem64[stack + frame.l52] = t0
         // @loc builtin_temporal_zdt.hydro:285
-            t0 = mem64[stack + frame.l52]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -1827,7 +1811,7 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:286
             t0 = mem64[stack + frame.l52]
@@ -1842,7 +1826,7 @@ _to_zdt:
         // @loc builtin_temporal_zdt.hydro:288
             t0 = mem64[stack + frame.l54]
             if t0 ~= 0 then
-                goto .L37
+                goto .L40
             end
             a0 := r_s0
             a1 := r_s2
@@ -1854,8 +1838,8 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L37:
+            goto .L24
+            .L40:
         // @loc builtin_temporal_zdt.hydro:289
             addr_stack @t0, frame.l28
             mem64[stack + frame.e0] = t0
@@ -1863,9 +1847,8 @@ _to_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l53]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = 1
             mem64[stack + frame.l30] = t0
@@ -1879,7 +1862,6 @@ _to_zdt:
             t0 := r0
             mem64[stack + frame.l55] = t0
         // @loc builtin_temporal_zdt.hydro:292
-            t0 = mem64[stack + frame.l55]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -1892,7 +1874,7 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:293
             t0 = 0
@@ -1909,13 +1891,13 @@ _to_zdt:
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L38
+                goto .L41
             end
             a0 = mem64[stack + frame.l55]
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-                goto .L38
+                goto .L41
             end
         // @loc builtin_temporal_zdt.hydro:298
             a0 := r_s0
@@ -1934,8 +1916,8 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L38:
+            goto .L24
+            .L41:
         // @loc builtin_temporal_zdt.hydro:301
             a0 := r_s0
             a1 = mem64[stack + frame.l55]
@@ -1943,7 +1925,6 @@ _to_zdt:
             t0 := r0
             mem64[stack + frame.l58] = t0
         // @loc builtin_temporal_zdt.hydro:302
-            t0 = mem64[stack + frame.l58]
             if t0 == 0 then
             a0 := r_s0
             a1 := r_s2
@@ -1955,7 +1936,7 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:303
         // @loc builtin_temporal_zdt.hydro:304
@@ -1978,7 +1959,7 @@ _to_zdt:
         // @loc builtin_temporal_zdt.hydro:306
             t0 = mem64[stack + frame.l61]
             if t0 == 0 then
-                goto .L40
+                goto .L43
             end
             addr_stack @t0, frame.l59
             mem64[stack + frame.e0] = t0
@@ -2001,9 +1982,9 @@ _to_zdt:
             invoke tc.parse_offset_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L39
+                goto .L42
             end
-            .L40:
+            .L43:
         // @loc builtin_temporal_zdt.hydro:307
             a0 := r_s0
             addr.near @t0, _hstr_1772
@@ -2021,8 +2002,8 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L39:
+            goto .L24
+            .L42:
         // @loc builtin_temporal_zdt.hydro:310
             t0 = 1
             mem64[stack + frame.l56] = t0
@@ -2036,7 +2017,6 @@ _to_zdt:
             t0 := r0
             mem64[stack + frame.l63] = t0
         // @loc builtin_temporal_zdt.hydro:313
-            t0 = mem64[stack + frame.l63]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -2049,7 +2029,7 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:314
             t0 = mem64[stack + frame.l63]
@@ -2064,7 +2044,7 @@ _to_zdt:
         // @loc builtin_temporal_zdt.hydro:316
             t0 = mem64[stack + frame.l65]
             if t0 ~= 0 then
-                goto .L41
+                goto .L44
             end
             a0 := r_s0
             a1 := r_s2
@@ -2076,8 +2056,8 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L41:
+            goto .L24
+            .L44:
         // @loc builtin_temporal_zdt.hydro:317
             addr_stack @t0, frame.l28
             mem64[stack + frame.e0] = t0
@@ -2085,9 +2065,8 @@ _to_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l64]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = 1
             mem64[stack + frame.l30] = t0
@@ -2101,7 +2080,6 @@ _to_zdt:
             t0 := r0
             mem64[stack + frame.l66] = t0
         // @loc builtin_temporal_zdt.hydro:320
-            t0 = mem64[stack + frame.l66]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -2114,7 +2092,7 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:321
             t0 = mem64[stack + frame.l66]
@@ -2137,7 +2115,7 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:325
             t0 = 0
@@ -2153,7 +2131,7 @@ _to_zdt:
         // @loc builtin_temporal_zdt.hydro:327
             t0 = mem64[stack + frame.l69]
             if t0 ~= 0 then
-                goto .L42
+                goto .L45
             end
             a0 := r_s0
             a1 := r_s2
@@ -2165,8 +2143,8 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L42:
+            goto .L24
+            .L45:
         // @loc builtin_temporal_zdt.hydro:328
             a0 := r_s0
             a1 := r_s3
@@ -2174,11 +2152,10 @@ _to_zdt:
             a2 := t0
             invoke tc.temp_get_prop
             t0 := r0
-            mem64[stack + frame.l70] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:329
-            t0 = mem64[stack + frame.l70]
-            movi @t1, 18444773748872577030
-            if t0 == t1 then
+            movi @t0, 18444773748872577030
+            if r_s3 == t0 then
             a0 := r_s0
             a1 := r_s2
             invoke core.gc_root_restore
@@ -2189,7 +2166,7 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:330
             t0 = 0
@@ -2197,19 +2174,18 @@ _to_zdt:
             t0 = 0
             mem64[stack + frame.l72] = t0
         // @loc builtin_temporal_zdt.hydro:331
-            t0 = mem64[stack + frame.l70]
-            movi @t1, 18444773748872577024
-            if t0 ~= t1 then
+            movi @t0, 18444773748872577024
+            if r_s3 ~= t0 then
         // @loc builtin_temporal_zdt.hydro:332
             a0 := r_s0
-            a1 = mem64[stack + frame.l70]
+            a1 := r_s3
             invoke tc.to_int_with_trunc
-            mem64[stack + frame.l73] = r0
+            r_s3 := r0
             mem64[stack + frame.l74] = r1
         // @loc builtin_temporal_zdt.hydro:333
             t0 = mem64[stack + frame.l74]
             if t0 ~= 0 then
-                goto .L43
+                goto .L46
             end
             a0 := r_s0
             a1 := r_s2
@@ -2221,10 +2197,10 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L43:
+            goto .L24
+            .L46:
         // @loc builtin_temporal_zdt.hydro:334
-            t0 = mem64[stack + frame.l73]
+            t0 := r_s3
             mem64[stack + frame.l71] = t0
             t0 = 1
             mem64[stack + frame.l72] = t0
@@ -2235,21 +2211,21 @@ _to_zdt:
         // @loc builtin_temporal_zdt.hydro:337
             t0 = mem64[stack + frame.l72]
             if t0 == 0 then
-                goto .L45
+                goto .L48
             end
             t0 = mem64[stack + frame.l22]
             if t0 == 0 then
-                goto .L45
+                goto .L48
             end
             t0 = mem64[stack + frame.l44]
             if t0 ~= 0 then
-                goto .L44
+                goto .L47
             end
             t0 = mem64[stack + frame.l49]
             if t0 ~= 0 then
-                goto .L44
+                goto .L47
             end
-            .L45:
+            .L48:
         // @loc builtin_temporal_zdt.hydro:338
             a0 := r_s0
             addr.near @t0, _hstr_2032
@@ -2267,19 +2243,19 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L44:
+            goto .L24
+            .L47:
             end
         // @loc builtin_temporal_zdt.hydro:343
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             invoke tc.get_options_obj
-            mem64[stack + frame.l75] = r0
+            r_s3 := r0
             mem64[stack + frame.l76] = r1
         // @loc builtin_temporal_zdt.hydro:344
             t0 = mem64[stack + frame.l76]
             if t0 ~= 0 then
-                goto .L46
+                goto .L49
             end
             a0 := r_s0
             a1 := r_s2
@@ -2291,15 +2267,15 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L46:
+            goto .L24
+            .L49:
         // @loc builtin_temporal_zdt.hydro:345
             a0 := r_s0
-            a1 = mem64[stack + frame.l75]
+            a1 := r_s3
             invoke core.gc_root_push_obj
         // @loc builtin_temporal_zdt.hydro:346
             a0 := r_s0
-            a1 = mem64[stack + frame.l75]
+            a1 := r_s3
             invoke tc.get_disambig_opt
             t0 := r0
             t0:32 := t0:32
@@ -2308,7 +2284,7 @@ _to_zdt:
         // @loc builtin_temporal_zdt.hydro:347
             t0 = mem64[stack + frame.l78]
             if t0 ~= 0 then
-                goto .L47
+                goto .L50
             end
             a0 := r_s0
             a1 := r_s2
@@ -2320,11 +2296,11 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L47:
+            goto .L24
+            .L50:
         // @loc builtin_temporal_zdt.hydro:348
             a0 := r_s0
-            a1 = mem64[stack + frame.l75]
+            a1 := r_s3
             a2 = 0
             invoke tc.get_offset_opt
             t0 := r0
@@ -2334,7 +2310,7 @@ _to_zdt:
         // @loc builtin_temporal_zdt.hydro:349
             t0 = mem64[stack + frame.l80]
             if t0 ~= 0 then
-                goto .L48
+                goto .L51
             end
             a0 := r_s0
             a1 := r_s2
@@ -2346,15 +2322,15 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L48:
+            goto .L24
+            .L51:
         // @loc builtin_temporal_zdt.hydro:350
             a0 := r_s0
-            a1 = mem64[stack + frame.l75]
+            a1 := r_s3
             invoke tc.get_overflow_opt
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l81] = t0
+            r_s3 := t0
             mem64[stack + frame.l82] = r1
         // @loc builtin_temporal_zdt.hydro:351
             a0 := r_s0
@@ -2363,7 +2339,7 @@ _to_zdt:
         // @loc builtin_temporal_zdt.hydro:352
             t0 = mem64[stack + frame.l82]
             if t0 ~= 0 then
-                goto .L49
+                goto .L52
             end
             t0 = 0
             mem32[r_s1] = t0
@@ -2372,8 +2348,8 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L49:
+            goto .L24
+            .L52:
         // @loc builtin_temporal_zdt.hydro:354
         // @loc builtin_temporal_zdt.hydro:355
             t0 = mem64[stack + frame.l19]
@@ -2383,16 +2359,14 @@ _to_zdt:
             if t0 ~= 0 then
             addr_stack @t0, frame.l25
             t0 += 16
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
             addr_stack @t0, frame.l25
             t0 += 16
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
         // @loc builtin_temporal_zdt.hydro:357
@@ -2408,16 +2382,14 @@ _to_zdt:
             if t0 ~= 0 then
             addr_stack @t0, frame.l25
             t0 += 24
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
             addr_stack @t0, frame.l25
             t0 += 24
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
         // @loc builtin_temporal_zdt.hydro:359
@@ -2431,41 +2403,36 @@ _to_zdt:
         // @loc builtin_temporal_zdt.hydro:360
             t0 = mem64[stack + frame.l49]
             if t0 ~= 0 then
-                goto .L50
+                goto .L53
             end
             addr_stack @t0, frame.l25
             t0 += 32
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l25
             t0 += 36
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l25
             t0 += 40
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L51
-            .L50:
+            goto .L54
+            .L53:
         // @loc builtin_temporal_zdt.hydro:361
-            t0 = mem64[stack + frame.l48]
-            if t0 >s 100 then
+            if r_s4 >s 100 then
             addr_stack @t0, frame.l25
             t0 += 32
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l25
             t0 += 36
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l48]
+            t0 := r_s4
             t0 -= 100
             t0 = sext32(t0)
             t0:32 := t0:32
@@ -2473,48 +2440,43 @@ _to_zdt:
             mem32[t1] = t0
             addr_stack @t0, frame.l25
             t0 += 40
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
         // @loc builtin_temporal_zdt.hydro:362
             addr_stack @t0, frame.l25
             t0 += 32
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l25
             t0 += 36
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l48]
+            t0 := r_s4
             t0:32 := t0:32
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l25
             t0 += 40
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-            .L51:
+            .L54:
         // @loc builtin_temporal_zdt.hydro:363
             t0 = mem64[stack + frame.l22]
             if t0 ~= 0 then
             addr_stack @t0, frame.l25
             t0 += 44
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
             addr_stack @t0, frame.l25
             t0 += 44
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
         // @loc builtin_temporal_zdt.hydro:364
@@ -2528,9 +2490,8 @@ _to_zdt:
         // @loc builtin_temporal_zdt.hydro:365
             addr_stack @t0, frame.l25
             t0 += 52
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l81]
-            t1 = mem64[stack + frame.e0]
+            t1 := t0
+            t0 := r_s3
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:366
             a0 = mem64[stack + frame.l19]
@@ -2546,10 +2507,9 @@ _to_zdt:
             invoke cal_eng.cal_fields_to_iso
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l84] = t0
+            r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:367
-            t0 = mem64[stack + frame.l84]
-            if t0 == 1 then
+            if r_s2 == 1 then
         // @loc builtin_temporal_zdt.hydro:368
             a0 := r_s0
             addr.near @t0, _hstr_2297
@@ -2564,14 +2524,13 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             else
         // @loc builtin_temporal_zdt.hydro:370
-            t0 = mem64[stack + frame.l84]
-            if t0 ~= 0 then
+            if r_s2 ~= 0 then
         // @loc builtin_temporal_zdt.hydro:371
             a0 := r_s0
-            addr.near @t0, _hstr_2316
+            addr.near @t0, _hstr_2317
             a1 := t0
             invoke obj.throw_range_error
             t0 := r0
@@ -2583,27 +2542,25 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
             end
             else
         // @loc builtin_temporal_zdt.hydro:375
             t0 = mem64[stack + frame.l49]
             if t0 == 0 then
-                goto .L52
+                goto .L55
             end
-            t0 = mem64[stack + frame.l48]
-            if t0 <s 1 then
-                goto .L53
+            if r_s4 <s 1 then
+                goto .L56
             end
-            t0 = mem64[stack + frame.l48]
-            if t0 <=s 12 then
-                goto .L52
+            if r_s4 <=s 12 then
+                goto .L55
             end
-            .L53:
+            .L56:
         // @loc builtin_temporal_zdt.hydro:376
             a0 := r_s0
-            addr.near @t0, _hstr_2343
+            addr.near @t0, _hstr_2344
             a1 := t0
             invoke obj.throw_range_error
             t0 := r0
@@ -2615,28 +2572,28 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L52:
+            goto .L24
+            .L55:
         // @loc builtin_temporal_zdt.hydro:379
             t0 = mem64[stack + frame.l44]
             if t0 == 0 then
-                goto .L54
+                goto .L57
             end
             t0 = mem64[stack + frame.l49]
             if t0 == 0 then
-                goto .L54
+                goto .L57
             end
             t0 = mem64[stack + frame.l43]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l48]
+            t0 := r_s4
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L54
+                goto .L57
             end
         // @loc builtin_temporal_zdt.hydro:380
             a0 := r_s0
-            addr.near @t0, _hstr_2368
+            addr.near @t0, _hstr_2369
             a1 := t0
             invoke obj.throw_range_error
             t0 := r0
@@ -2648,16 +2605,16 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L54:
+            goto .L24
+            .L57:
         // @loc builtin_temporal_zdt.hydro:383
             t0 = mem64[stack + frame.l44]
             if t0 ~= 0 then
-                goto .L55
+                goto .L58
             end
-            t0 = mem64[stack + frame.l48]
+            t0 := r_s4
             mem64[stack + frame.l43] = t0
-            .L55:
+            .L58:
         // @loc builtin_temporal_zdt.hydro:385
         // @loc builtin_temporal_zdt.hydro:386
             addr_stack @t0, frame.l85
@@ -2666,9 +2623,8 @@ _to_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l71]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l85
             mem64[stack + frame.e0] = t0
@@ -2676,9 +2632,8 @@ _to_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l43]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l85
             mem64[stack + frame.e0] = t0
@@ -2686,9 +2641,8 @@ _to_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l21]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:387
             a0 := r_s0
@@ -2699,7 +2653,7 @@ _to_zdt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a1 := t0
-            a2 = mem64[stack + frame.l81]
+            a2 := r_s3
             addr_stack @t0, frame.l83
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2710,7 +2664,7 @@ _to_zdt:
             invoke tcal.regulate_iso_date
             t0 := r0
             if t0 ~= 0 then
-                goto .L56
+                goto .L59
             end
             t0 = 0
             mem32[r_s1] = t0
@@ -2719,8 +2673,8 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L56:
+            goto .L24
+            .L59:
             end
         // @loc builtin_temporal_zdt.hydro:389
         // @loc builtin_temporal_zdt.hydro:390
@@ -2732,7 +2686,7 @@ _to_zdt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a1 := t0
-            a2 = mem64[stack + frame.l81]
+            a2 := r_s3
             addr_stack @t0, frame.l86
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2743,7 +2697,7 @@ _to_zdt:
             invoke tcal.regulate_time
             t0 := r0
             if t0 ~= 0 then
-                goto .L57
+                goto .L60
             end
             t0 = 0
             mem32[r_s1] = t0
@@ -2752,29 +2706,23 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L57:
+            goto .L24
+            .L60:
         // @loc builtin_temporal_zdt.hydro:392
-            t0 = mem64[stack + frame.l3]
-            mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
-            t1 = mem64[stack + frame.e0]
+            t1 = mem64[stack + frame.l3]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l68]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:393
-            t0 = mem64[stack + frame.l4]
-            mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
-            t1 = mem64[stack + frame.e0]
+            t1 = mem64[stack + frame.l4]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l18]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:394
         // @loc builtin_temporal_zdt.hydro:395
@@ -2813,38 +2761,33 @@ _to_zdt:
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:396
             t0 = 0
-            r_s4 := t0
-            t0 = 6
-            mem64[stack + frame.e0] = t0
-            .L58:
-            t1 = mem64[stack + frame.e0]
-            if r_s4 >=u t1 then
-                goto .L60
+            r_s2 := t0
+            .L61:
+            if r_s2 >=u 6 then
+                goto .L63
             end
             addr_stack @t0, frame.l87
-            mem64[stack + frame.e1] = t0
+            mem64[stack + frame.e0] = t0
             t0 = 3
-            t0 += r_s4
+            t0 += r_s2
             t0 <<= 2
-            t1 = mem64[stack + frame.e1]
+            t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e1] = t0
+            mem64[stack + frame.e0] = t0
             addr_stack @t1, frame.l86
-            t0 = smem32[t1 + r_s4 * 4]
-            t1 = mem64[stack + frame.e1]
+            t0 = smem32[t1 + r_s2 * 4]
+            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L59:
-            r_s4 += 1
-            goto .L58
-            .L60:
+            .L62:
+            r_s2 += 1
+            goto .L61
+            .L63:
         // @loc builtin_temporal_zdt.hydro:397
-            t0 = 1
-            mem64[stack + frame.l89] = t0
+            r_s2 = 1
         // @loc builtin_temporal_zdt.hydro:398
             t0 = mem64[stack + frame.l56]
             if t0 ~= 0 then
-            t0 = 2
-            mem64[stack + frame.l89] = t0
+            r_s2 = 2
             end
         // @loc builtin_temporal_zdt.hydro:399
             addr_stack @t0, frame.l90
@@ -2854,7 +2797,7 @@ _to_zdt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l89]
+            t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l90
@@ -2863,9 +2806,8 @@ _to_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l57]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l90
             mem64[stack + frame.e0] = t0
@@ -2873,9 +2815,8 @@ _to_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l90
             mem64[stack + frame.e0] = t0
@@ -2923,22 +2864,22 @@ _to_zdt:
                 mov x4, @t0
             end
             invoke _interpret_offset
-            mem64[stack + frame.l91] = r0
-            mem64[stack + frame.l92] = r1
+            r_s2 := r0
+            r_s3 := r1
         // @loc builtin_temporal_zdt.hydro:401
-            t0 = mem64[stack + frame.l91]
+            t0 := r_s2
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l92]
+            t0 := r_s3
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:404
             a0 = mem64[stack + frame.l1]
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L61
+                goto .L64
             end
         // @loc builtin_temporal_zdt.hydro:405
             a0 := r_s0
@@ -2954,8 +2895,8 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L61:
+            goto .L24
+            .L64:
         // @loc builtin_temporal_zdt.hydro:408
         // @loc builtin_temporal_zdt.hydro:409
             a0 = mem64[stack + frame.l1]
@@ -2974,12 +2915,11 @@ _to_zdt:
             invoke tc.str_to_ascii_temporal
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l94] = t0
-            mem64[stack + frame.l95] = r1
+            r_s2 := t0
+            r_s3 := r1
         // @loc builtin_temporal_zdt.hydro:410
-            t0 = mem64[stack + frame.l95]
-            if t0 ~= 0 then
-                goto .L62
+            if r_s3 ~= 0 then
+                goto .L65
             end
         // @loc builtin_temporal_zdt.hydro:411
             a0 := r_s0
@@ -2995,8 +2935,8 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L62:
+            goto .L24
+            .L65:
         // @loc builtin_temporal_zdt.hydro:414
         // @loc builtin_temporal_zdt.hydro:415
             addr_stack @t0, frame.l93
@@ -3005,21 +2945,21 @@ _to_zdt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            a1 = mem64[stack + frame.l94]
+            a1 := r_s2
             a2 = 7
             addr_stack @t0, frame.l96
             a3 := t0
             invoke tc.parse_iso_datetime
             t0 := r0
             if t0 == 0 then
-                goto .L64
+                goto .L67
             end
             addr_stack @t0, frame.l96
             t0 = mem32[t0 + 52]
             if t0 ~= 0 then
-                goto .L63
+                goto .L66
             end
-            .L64:
+            .L67:
         // @loc builtin_temporal_zdt.hydro:416
             a0 := r_s0
             addr.near @t0, _hstr_2655
@@ -3034,8 +2974,8 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L63:
+            goto .L24
+            .L66:
         // @loc builtin_temporal_zdt.hydro:421
             t0 = 0
             mem64[stack + frame.l97] = t0
@@ -3054,12 +2994,11 @@ _to_zdt:
             addr_stack @t0, frame.l97
             a3 := t0
             invoke tc.canon_timezone_id_buf
-            mem64[stack + frame.l98] = r0
-            mem64[stack + frame.l99] = r1
+            r_s3 := r0
+            r_s2 := r1
         // @loc builtin_temporal_zdt.hydro:423
-            t0 = mem64[stack + frame.l99]
-            if t0 ~= 0 then
-                goto .L65
+            if r_s2 ~= 0 then
+                goto .L68
             end
             t0 = 0
             mem32[r_s1] = t0
@@ -3068,15 +3007,15 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L65:
+            goto .L24
+            .L68:
         // @loc builtin_temporal_zdt.hydro:424
             a0 := r_s0
             addr.near @t0, _hstr_2702
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
-            mem64[stack + frame.l100] = t0
+            r_s4 := t0
         // @loc builtin_temporal_zdt.hydro:425
             addr_stack @t0, frame.l96
             t0 = mem32[t0 + 56]
@@ -3095,9 +3034,9 @@ _to_zdt:
             a2 := t0
             invoke tc.canon_calendar_id_buf
             t0 := r0
-            mem64[stack + frame.l100] = t0
+            r_s4 := t0
         // @loc builtin_temporal_zdt.hydro:427
-            t0 = mem64[stack + frame.l100]
+            t0 := r_s4
             if t0 == 0 then
             t0 = 0
             mem32[r_s1] = t0
@@ -3106,101 +3045,17 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
             end
         // @loc builtin_temporal_zdt.hydro:429
             a0 := r_s0
             a1 = mem64[stack + frame.l2]
             invoke tc.get_options_obj
-            mem64[stack + frame.l101] = r0
+            r_s2 := r0
             mem64[stack + frame.l102] = r1
         // @loc builtin_temporal_zdt.hydro:430
             t0 = mem64[stack + frame.l102]
-            if t0 ~= 0 then
-                goto .L66
-            end
-            t0 = 0
-            mem32[r_s1] = t0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L66:
-        // @loc builtin_temporal_zdt.hydro:431
-            a0 := r_s0
-            invoke core.gc_root_mark
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l103] = t0
-        // @loc builtin_temporal_zdt.hydro:432
-            a0 := r_s0
-            a1 = mem64[stack + frame.l101]
-            invoke core.gc_root_push_obj
-        // @loc builtin_temporal_zdt.hydro:433
-            a0 := r_s0
-            a1 = mem64[stack + frame.l101]
-            invoke tc.get_disambig_opt
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l104] = t0
-            mem64[stack + frame.l105] = r1
-        // @loc builtin_temporal_zdt.hydro:434
-            t0 = mem64[stack + frame.l105]
-            if t0 ~= 0 then
-                goto .L67
-            end
-            a0 := r_s0
-            a1 = mem64[stack + frame.l103]
-            invoke core.gc_root_restore
-            t0 = 0
-            mem32[r_s1] = t0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L67:
-        // @loc builtin_temporal_zdt.hydro:435
-            a0 := r_s0
-            a1 = mem64[stack + frame.l101]
-            a2 = 0
-            invoke tc.get_offset_opt
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l106] = t0
-            mem64[stack + frame.l107] = r1
-        // @loc builtin_temporal_zdt.hydro:436
-            t0 = mem64[stack + frame.l107]
-            if t0 ~= 0 then
-                goto .L68
-            end
-            a0 := r_s0
-            a1 = mem64[stack + frame.l103]
-            invoke core.gc_root_restore
-            t0 = 0
-            mem32[r_s1] = t0
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L21
-            .L68:
-        // @loc builtin_temporal_zdt.hydro:437
-            a0 := r_s0
-            a1 = mem64[stack + frame.l101]
-            invoke tc.get_overflow_opt
-            mem64[stack + frame.l108] = r1
-        // @loc builtin_temporal_zdt.hydro:438
-            a0 := r_s0
-            a1 = mem64[stack + frame.l103]
-            invoke core.gc_root_restore
-        // @loc builtin_temporal_zdt.hydro:439
-            t0 = mem64[stack + frame.l108]
             if t0 ~= 0 then
                 goto .L69
             end
@@ -3211,29 +3066,106 @@ _to_zdt:
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             .L69:
-        // @loc builtin_temporal_zdt.hydro:441
-            t0 = mem64[stack + frame.l3]
+        // @loc builtin_temporal_zdt.hydro:431
+            a0 := r_s0
+            invoke core.gc_root_mark
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l103] = t0
+        // @loc builtin_temporal_zdt.hydro:432
+            a0 := r_s0
+            a1 := r_s2
+            invoke core.gc_root_push_obj
+        // @loc builtin_temporal_zdt.hydro:433
+            a0 := r_s0
+            a1 := r_s2
+            invoke tc.get_disambig_opt
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l104] = t0
+            mem64[stack + frame.l105] = r1
+        // @loc builtin_temporal_zdt.hydro:434
+            t0 = mem64[stack + frame.l105]
+            if t0 ~= 0 then
+                goto .L70
+            end
+            a0 := r_s0
+            a1 = mem64[stack + frame.l103]
+            invoke core.gc_root_restore
+            t0 = 0
+            mem32[r_s1] = t0
+            t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
-            t0 <<= 3
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .L24
+            .L70:
+        // @loc builtin_temporal_zdt.hydro:435
+            a0 := r_s0
+            a1 := r_s2
+            a2 = 0
+            invoke tc.get_offset_opt
+            t0 := r0
+            t0:32 := t0:32
+            mem64[stack + frame.l106] = t0
+            mem64[stack + frame.l107] = r1
+        // @loc builtin_temporal_zdt.hydro:436
+            t0 = mem64[stack + frame.l107]
+            if t0 ~= 0 then
+                goto .L71
+            end
+            a0 := r_s0
+            a1 = mem64[stack + frame.l103]
+            invoke core.gc_root_restore
+            t0 = 0
+            mem32[r_s1] = t0
+            t0 = 0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l98]
-            t1 = mem64[stack + frame.e0]
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .L24
+            .L71:
+        // @loc builtin_temporal_zdt.hydro:437
+            a0 := r_s0
+            a1 := r_s2
+            invoke tc.get_overflow_opt
+            r_s2 := r1
+        // @loc builtin_temporal_zdt.hydro:438
+            a0 := r_s0
+            a1 = mem64[stack + frame.l103]
+            invoke core.gc_root_restore
+        // @loc builtin_temporal_zdt.hydro:439
+            if r_s2 ~= 0 then
+                goto .L72
+            end
+            t0 = 0
+            mem32[r_s1] = t0
+            t0 = 0
+            mem64[stack + frame.e0] = t0
+            t0 = 0
+            r1 := t0
+            r0 = mem64[stack + frame.e0]
+            goto .L24
+            .L72:
+        // @loc builtin_temporal_zdt.hydro:441
+            t0 = 0
+            t0 <<= 3
+            t1 = mem64[stack + frame.l3]
+            t0 += t1
+            t1 := t0
+            t0 := r_s3
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:442
-            t0 = mem64[stack + frame.l4]
-            mem64[stack + frame.e0] = t0
             t0 = 0
             t0 <<= 3
-            t1 = mem64[stack + frame.e0]
+            t1 = mem64[stack + frame.l4]
             t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l100]
-            t1 = mem64[stack + frame.e0]
+            t1 := t0
+            t0 := r_s4
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:443
             addr_stack @t0, frame.l96
@@ -3241,7 +3173,7 @@ _to_zdt:
             if t0 == 0 then
         // @loc builtin_temporal_zdt.hydro:444
             a0 := r_s0
-            a1 = mem64[stack + frame.l98]
+            a1 := r_s3
             addr_stack @t0, frame.l96
             t0 = smem32[t0]
             a2 := t0
@@ -3266,15 +3198,15 @@ _to_zdt:
                 mov x5, @t0
             end
             invoke tc.tz_start_of_day
-            mem64[stack + frame.l109] = r0
-            mem64[stack + frame.l110] = r1
+            r_s2 := r0
+            r_s4 := r1
         // @loc builtin_temporal_zdt.hydro:445
-            t0 = mem64[stack + frame.l109]
+            t0 := r_s2
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l110]
+            t0 := r_s4
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L21
+            goto .L24
             end
         // @loc builtin_temporal_zdt.hydro:447
         // @loc builtin_temporal_zdt.hydro:448
@@ -3380,32 +3312,27 @@ _to_zdt:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:451
-            t0 = 1
-            mem64[stack + frame.l112] = t0
+            r_s2 = 1
         // @loc builtin_temporal_zdt.hydro:452
-            t0 = 0
-            mem64[stack + frame.l113] = t0
+            r_s4 = 0
         // @loc builtin_temporal_zdt.hydro:453
             addr_stack @t0, frame.l96
             t0 = mem32[t0 + 44]
             if t0 ~= 0 then
         // @loc builtin_temporal_zdt.hydro:454
-            t0 = 0
-            mem64[stack + frame.l112] = t0
+            r_s2 = 0
             else
         // @loc builtin_temporal_zdt.hydro:455
             addr_stack @t0, frame.l96
             t0 = mem32[t0 + 48]
             if t0 ~= 0 then
         // @loc builtin_temporal_zdt.hydro:456
-            t0 = 2
-            mem64[stack + frame.l112] = t0
+            r_s2 = 2
         // @loc builtin_temporal_zdt.hydro:457
             addr_stack @t0, frame.l96
             t0 = mem32[t0 + 60]
             if t0 == 0 then
-            t0 = 1
-            mem64[stack + frame.l113] = t0
+            r_s4 = 1
             end
             end
             end
@@ -3417,7 +3344,7 @@ _to_zdt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l112]
+            t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l114
@@ -3437,9 +3364,8 @@ _to_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l113]
-            t1 = mem64[stack + frame.e0]
+            t1 := t0
+            t0 := r_s4
             mem64[t1] = t0
             addr_stack @t0, frame.l114
             mem64[stack + frame.e0] = t0
@@ -3470,7 +3396,7 @@ _to_zdt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a1 := t0
-            a2 = mem64[stack + frame.l98]
+            a2 := r_s3
             addr_stack @t0, frame.l114
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -3487,56 +3413,56 @@ _to_zdt:
                 mov x4, @t0
             end
             invoke _interpret_offset
-            mem64[stack + frame.l115] = r0
-            mem64[stack + frame.l116] = r1
+            r_s0 := r0
+            r_s1 := r1
         // @loc builtin_temporal_zdt.hydro:461
-            t0 = mem64[stack + frame.l115]
+            t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l116]
+            t0 := r_s1
             r1 := t0
             r0 = mem64[stack + frame.e0]
-        .L21:
+        .L24:
         end
         ret
     end
 
-// @hydro-local _zdt_add_dur vm *core.VmState builtin_temporal_zdt.hydro 466 1 2 0 8 7
-// @hydro-local _zdt_add_dur z128 const*u64 builtin_temporal_zdt.hydro 466 0 0 0 8 3
-// @hydro-local _zdt_add_dur tzs *core.JsString builtin_temporal_zdt.hydro 466 0 0 8 8 3
-// @hydro-local _zdt_add_dur dvals const*u64 builtin_temporal_zdt.hydro 466 1 3 0 8 7
-// @hydro-local _zdt_add_dur ov_cal u32 builtin_temporal_zdt.hydro 466 0 0 16 4 3
-// @hydro-local _zdt_add_dur ok_out *u32 builtin_temporal_zdt.hydro 466 0 0 24 8 3
-// @hydro-local _zdt_add_dur overflow u32 builtin_temporal_zdt.hydro 467 0 0 32 4 2
-// @hydro-local _zdt_add_dur cal_id u32 builtin_temporal_zdt.hydro 468 0 0 40 4 2
-// @hydro-local _zdt_add_dur lo u64 builtin_temporal_zdt.hydro 469 0 0 48 8 2
-// @hydro-local _zdt_add_dur hi i64 builtin_temporal_zdt.hydro 469 0 0 56 8 2
-// @hydro-local _zdt_add_dur has_date bool builtin_temporal_zdt.hydro 470 0 0 64 1 2
-// @hydro-local _zdt_add_dur i u64 builtin_temporal_zdt.hydro 471 1 4 0 8 4
-// @hydro-local _zdt_add_dur cur_lo u64 builtin_temporal_zdt.hydro 474 0 0 72 8 2
-// @hydro-local _zdt_add_dur cur_hi i64 builtin_temporal_zdt.hydro 474 0 0 80 8 2
-// @hydro-local _zdt_add_dur f [9]i32 builtin_temporal_zdt.hydro 476 0 0 88 36 2
-// @hydro-local _zdt_add_dur _ i64 builtin_temporal_zdt.hydro 477 0 0 128 8 2
-// @hydro-local _zdt_add_dur ymd_in [3]i32 builtin_temporal_zdt.hydro 478 0 0 136 12 2
-// @hydro-local _zdt_add_dur delta [4]i64 builtin_temporal_zdt.hydro 480 0 0 152 32 2
+// @hydro-local _zdt_add_dur vm *core.VmState builtin_temporal_zdt.hydro 466 1 1 0 8 7
+// @hydro-local _zdt_add_dur z128 const*u64 builtin_temporal_zdt.hydro 466 1 0 0 8 7
+// @hydro-local _zdt_add_dur tzs *core.JsString builtin_temporal_zdt.hydro 466 0 0 0 8 3
+// @hydro-local _zdt_add_dur dvals const*u64 builtin_temporal_zdt.hydro 466 1 2 0 8 7
+// @hydro-local _zdt_add_dur ov_cal u32 builtin_temporal_zdt.hydro 466 1 3 0 4 7
+// @hydro-local _zdt_add_dur ok_out *u32 builtin_temporal_zdt.hydro 466 1 4 0 8 7
+// @hydro-local _zdt_add_dur overflow u32 builtin_temporal_zdt.hydro 467 0 0 8 4 2
+// @hydro-local _zdt_add_dur cal_id u32 builtin_temporal_zdt.hydro 468 0 0 16 4 2
+// @hydro-local _zdt_add_dur lo u64 builtin_temporal_zdt.hydro 469 0 0 24 8 2
+// @hydro-local _zdt_add_dur hi i64 builtin_temporal_zdt.hydro 469 0 0 32 8 2
+// @hydro-local _zdt_add_dur has_date bool builtin_temporal_zdt.hydro 470 1 3 0 1 6
+// @hydro-local _zdt_add_dur i u64 builtin_temporal_zdt.hydro 471 1 0 0 8 4
+// @hydro-local _zdt_add_dur cur_lo u64 builtin_temporal_zdt.hydro 474 0 0 40 8 2
+// @hydro-local _zdt_add_dur cur_hi i64 builtin_temporal_zdt.hydro 474 0 0 48 8 2
+// @hydro-local _zdt_add_dur f [9]i32 builtin_temporal_zdt.hydro 476 0 0 56 36 2
+// @hydro-local _zdt_add_dur _ i64 builtin_temporal_zdt.hydro 477 0 0 96 8 2
+// @hydro-local _zdt_add_dur ymd_in [3]i32 builtin_temporal_zdt.hydro 478 0 0 104 12 2
+// @hydro-local _zdt_add_dur delta [4]i64 builtin_temporal_zdt.hydro 480 0 0 120 32 2
 // @hydro-local _zdt_add_dur i u64 builtin_temporal_zdt.hydro 481 1 0 0 8 4
-// @hydro-local _zdt_add_dur ymd_out [3]i32 builtin_temporal_zdt.hydro 482 0 0 184 12 2
-// @hydro-local _zdt_add_dur dok u32 builtin_temporal_zdt.hydro 494 0 0 200 4 2
-// @hydro-local _zdt_add_dur mlo u64 builtin_temporal_zdt.hydro 495 0 0 208 8 2
-// @hydro-local _zdt_add_dur mhi i64 builtin_temporal_zdt.hydro 495 0 0 216 8 2
-// @hydro-local _zdt_add_dur t_ok u32 builtin_temporal_zdt.hydro 500 0 0 224 4 2
-// @hydro-local _zdt_add_dur tlo u64 builtin_temporal_zdt.hydro 501 0 0 232 8 2
-// @hydro-local _zdt_add_dur thi i64 builtin_temporal_zdt.hydro 501 0 0 240 8 2
-// @hydro-local _zdt_add_dur mults [6]i64 builtin_temporal_zdt.hydro 502 0 0 248 48 2
-// @hydro-local _zdt_add_dur i u64 builtin_temporal_zdt.hydro 509 1 1 0 8 4
-// @hydro-local _zdt_add_dur fb u64 builtin_temporal_zdt.hydro 510 0 0 296 8 2
-// @hydro-local _zdt_add_dur iv_lo u64 builtin_temporal_zdt.hydro 512 0 0 304 8 2
-// @hydro-local _zdt_add_dur iv_hi i64 builtin_temporal_zdt.hydro 512 0 0 312 8 2
-// @hydro-local _zdt_add_dur plo u64 builtin_temporal_zdt.hydro 517 0 0 320 8 2
-// @hydro-local _zdt_add_dur phi i64 builtin_temporal_zdt.hydro 517 0 0 328 8 2
-// @hydro-local _zdt_add_dur slo u64 builtin_temporal_zdt.hydro 518 0 0 336 8 2
-// @hydro-local _zdt_add_dur shi i64 builtin_temporal_zdt.hydro 518 0 0 344 8 2
-// @hydro-local _zdt_add_dur rlo u64 builtin_temporal_zdt.hydro 522 0 0 352 8 2
-// @hydro-local _zdt_add_dur rhi i64 builtin_temporal_zdt.hydro 522 0 0 360 8 2
+// @hydro-local _zdt_add_dur ymd_out [3]i32 builtin_temporal_zdt.hydro 482 0 0 152 12 2
+// @hydro-local _zdt_add_dur dok u32 builtin_temporal_zdt.hydro 494 0 0 168 4 2
+// @hydro-local _zdt_add_dur mlo u64 builtin_temporal_zdt.hydro 495 1 0 0 8 6
+// @hydro-local _zdt_add_dur mhi i64 builtin_temporal_zdt.hydro 495 1 3 0 8 6
+// @hydro-local _zdt_add_dur t_ok u32 builtin_temporal_zdt.hydro 500 0 0 176 4 2
+// @hydro-local _zdt_add_dur tlo u64 builtin_temporal_zdt.hydro 501 0 0 184 8 2
+// @hydro-local _zdt_add_dur thi i64 builtin_temporal_zdt.hydro 501 0 0 192 8 2
+// @hydro-local _zdt_add_dur mults [6]i64 builtin_temporal_zdt.hydro 502 0 0 200 48 2
+// @hydro-local _zdt_add_dur i u64 builtin_temporal_zdt.hydro 509 1 0 0 8 4
+// @hydro-local _zdt_add_dur fb u64 builtin_temporal_zdt.hydro 510 1 3 0 8 6
+// @hydro-local _zdt_add_dur iv_lo u64 builtin_temporal_zdt.hydro 512 1 3 0 8 6
+// @hydro-local _zdt_add_dur iv_hi i64 builtin_temporal_zdt.hydro 512 0 0 248 8 2
+// @hydro-local _zdt_add_dur plo u64 builtin_temporal_zdt.hydro 517 1 3 0 8 6
+// @hydro-local _zdt_add_dur phi i64 builtin_temporal_zdt.hydro 517 0 0 256 8 2
+// @hydro-local _zdt_add_dur slo u64 builtin_temporal_zdt.hydro 518 1 3 0 8 6
+// @hydro-local _zdt_add_dur shi i64 builtin_temporal_zdt.hydro 518 0 0 264 8 2
+// @hydro-local _zdt_add_dur rlo u64 builtin_temporal_zdt.hydro 522 1 0 0 8 6
+// @hydro-local _zdt_add_dur rhi i64 builtin_temporal_zdt.hydro 522 1 2 0 8 6
 // @loc builtin_temporal_zdt.hydro:466
 align 4
 _zdt_add_dur:
@@ -3555,67 +3481,59 @@ _zdt_add_dur:
             mov @t0, x4
             mov @t1, x5
         end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l12: u64, l13: u64, l14: u8[40], l15: u64, l16: u8[16], l17: u8[32], l19: u8[16], l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u8[48], l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, e0: u64, e1: u64), outargs 48, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l6: u64, l7: u64, l8: u64, l9: u64, l12: u64, l13: u64, l14: u8[40], l15: u64, l16: u8[16], l17: u8[32], l19: u8[16], l20: u64, l23: u64, l24: u64, l25: u64, l26: u8[48], l30: u64, l32: u64, l34: u64, e0: u64), outargs 48, align 16
             t0:32 := t0:32
-            mem64[stack + frame.l4] = t0
+            r_s3 := t0
             t0 := t1
-            mem64[stack + frame.l5] = t0
-            r_s2 := a0
-            mem64[stack + frame.l1] = a1
+            r_s4 := t0
+            r_s1 := a0
+            r_s0 := a1
             mem64[stack + frame.l2] = a2
-            r_s3 := a3
+            r_s2 := a3
         // @loc builtin_temporal_zdt.hydro:467
-            t0 = mem64[stack + frame.l4]
-            t1 = 255
-            t0 &= t1
+            t0 := r_s3
+            t0 &= 255
+            t0:32 := t0:32
             mem64[stack + frame.l6] = t0
         // @loc builtin_temporal_zdt.hydro:468
-            t0 = mem64[stack + frame.l4]
+            t0 := r_s3
             t0 >>= 8
-            t1 = 255
-            t0 &= t1
+            t0 &= 255
+            t0:32 := t0:32
             mem64[stack + frame.l7] = t0
         // @loc builtin_temporal_zdt.hydro:469
-            t0 = mem64[stack + frame.l1]
-            t0 = mem64[t0]
+            t0 = mem64[r_s0]
             mem64[stack + frame.l8] = t0
-            t0 = mem64[stack + frame.l1]
-            t0 = mem64[t0 + 8]
+            t0 = mem64[r_s0 + 8]
             mem64[stack + frame.l9] = t0
         // @loc builtin_temporal_zdt.hydro:470
-            t0 = 0
-            mem64[stack + frame.l10] = t0
+            r_s3 = 0
         // @loc builtin_temporal_zdt.hydro:471
             t0 = 0
-            r_s4 := t0
-            t0 = 4
-            mem64[stack + frame.e0] = t0
-            .L71:
-            t1 = mem64[stack + frame.e0]
-            if r_s4 >=u t1 then
-                goto .L73
+            r_s0 := t0
+            .L74:
+            if r_s0 >=u 4 then
+                goto .L76
             end
         // @loc builtin_temporal_zdt.hydro:472
-            t0 = mem64[r_s3 + r_s4 * 8]
+            t0 = mem64[r_s2 + r_s0 * 8]
             movi @t1, 9223372036854775807
             t0 &= t1
             if t0 ~= 0 then
-            t0 = 1
-            mem64[stack + frame.l10] = t0
-            goto .L73
+            r_s3 = 1
+            goto .L76
             end
-            .L72:
-            r_s4 += 1
-            goto .L71
-            .L73:
+            .L75:
+            r_s0 += 1
+            goto .L74
+            .L76:
         // @loc builtin_temporal_zdt.hydro:474
             t0 = mem64[stack + frame.l8]
             mem64[stack + frame.l12] = t0
             t0 = mem64[stack + frame.l9]
             mem64[stack + frame.l13] = t0
         // @loc builtin_temporal_zdt.hydro:475
-            t0 = mem64[stack + frame.l10]
-            if t0 ~= 0 then
+            if r_s3 ~= 0 then
         // @loc builtin_temporal_zdt.hydro:476
         // @loc builtin_temporal_zdt.hydro:477
             a0 = mem64[stack + frame.l8]
@@ -3670,23 +3588,20 @@ _zdt_add_dur:
         // @loc builtin_temporal_zdt.hydro:481
             t0 = 0
             r_s0 := t0
-            t0 = 4
-            mem64[stack + frame.e0] = t0
-            .L74:
-            t1 = mem64[stack + frame.e0]
-            if r_s0 >=u t1 then
-                goto .L76
+            .L77:
+            if r_s0 >=u 4 then
+                goto .L79
             end
-            t0 = mem64[r_s3 + r_s0 * 8]
+            t0 = mem64[r_s2 + r_s0 * 8]
             a0 := t0
             invoke rt.f64_to_i64
             t0 := r0
             addr_stack @t1, frame.l17
             mem64[t1 + r_s0 * 8] = t0
-            .L75:
+            .L78:
             r_s0 += 1
-            goto .L74
-            .L76:
+            goto .L77
+            .L79:
         // @loc builtin_temporal_zdt.hydro:482
         // @loc builtin_temporal_zdt.hydro:483
             t0 = mem64[stack + frame.l7]
@@ -3726,32 +3641,24 @@ _zdt_add_dur:
             t0:32 := t0:32
             if t0 ~= 0 then
         // @loc builtin_temporal_zdt.hydro:485
-            a0 := r_s2
+            a0 := r_s1
             addr.near @t0, _hstr_3185
             a1 := t0
             invoke obj.throw_range_error
             t0 := r0
         // @loc builtin_temporal_zdt.hydro:486
-            t0 = mem64[stack + frame.l5]
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t0 <<= 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
+            mem32[r_s4] = t0
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L70
+            goto .L73
             end
             else
         // @loc builtin_temporal_zdt.hydro:489
-            a0 := r_s2
+            a0 := r_s1
             addr_stack @t0, frame.l16
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -3783,26 +3690,18 @@ _zdt_add_dur:
             invoke tcal.add_iso_date
             t0 := r0
             if t0 ~= 0 then
-                goto .L77
+                goto .L80
             end
         // @loc builtin_temporal_zdt.hydro:490
-            t0 = mem64[stack + frame.l5]
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t0 <<= 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
+            mem32[r_s4] = t0
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L70
-            .L77:
+            goto .L73
+            .L80:
             end
         // @loc builtin_temporal_zdt.hydro:493
             addr_stack @t0, frame.l14
@@ -3842,7 +3741,7 @@ _zdt_add_dur:
             t0 = 0
             mem64[stack + frame.l20] = t0
         // @loc builtin_temporal_zdt.hydro:495
-            a0 := r_s2
+            a0 := r_s1
             a1 = mem64[stack + frame.l2]
             addr_stack @t0, frame.l14
             mem64[stack + frame.e0] = t0
@@ -3861,32 +3760,24 @@ _zdt_add_dur:
                 mov x4, @t0
             end
             invoke tc.tz_disambiguate
-            mem64[stack + frame.l21] = r0
-            mem64[stack + frame.l22] = r1
+            r_s0 := r0
+            r_s3 := r1
         // @loc builtin_temporal_zdt.hydro:496
             t0 = mem64[stack + frame.l20]
             if t0 == 0 then
-            t0 = mem64[stack + frame.l5]
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t0 <<= 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
+            mem32[r_s4] = t0
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L70
+            goto .L73
             end
         // @loc builtin_temporal_zdt.hydro:497
-            t0 = mem64[stack + frame.l21]
+            t0 := r_s0
             mem64[stack + frame.l12] = t0
-            t0 = mem64[stack + frame.l22]
+            t0 := r_s3
             mem64[stack + frame.l13] = t0
             end
         // @loc builtin_temporal_zdt.hydro:500
@@ -3905,9 +3796,8 @@ _zdt_add_dur:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             movi @t0, 3600000000000
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:504
             addr_stack @t0, frame.l26
@@ -3916,9 +3806,8 @@ _zdt_add_dur:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             movi @t0, 60000000000
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:505
             addr_stack @t0, frame.l26
@@ -3927,9 +3816,8 @@ _zdt_add_dur:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             movi @t0, 1000000000
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:506
             addr_stack @t0, frame.l26
@@ -3938,9 +3826,8 @@ _zdt_add_dur:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             movi @t0, 1000000
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:507
             addr_stack @t0, frame.l26
@@ -3949,9 +3836,8 @@ _zdt_add_dur:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1000
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:508
             addr_stack @t0, frame.l26
@@ -3960,150 +3846,122 @@ _zdt_add_dur:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:509
             t0 = 0
-            r_s1 := t0
-            t0 = 6
-            mem64[stack + frame.e0] = t0
-            .L78:
-            t1 = mem64[stack + frame.e0]
-            if r_s1 >=u t1 then
-                goto .L80
+            r_s0 := t0
+            .L81:
+            if r_s0 >=u 6 then
+                goto .L83
             end
         // @loc builtin_temporal_zdt.hydro:510
             t0 = 4
-            t0 += r_s1
-            t0 = mem64[r_s3 + t0 * 8]
-            mem64[stack + frame.l28] = t0
+            t0 += r_s0
+            t0 = mem64[r_s2 + t0 * 8]
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:511
-            t0 = mem64[stack + frame.l28]
+            t0 := r_s3
             movi @t1, 9223372036854775807
             t0 &= t1
             if t0 ~= 0 then
         // @loc builtin_temporal_zdt.hydro:512
-            a0 := r_s2
-            a1 = mem64[stack + frame.l28]
+            a0 := r_s1
+            a1 := r_s3
             addr_stack @t0, frame.l23
             a2 := t0
             invoke tc.i128_from_f64_int
-            mem64[stack + frame.l29] = r0
+            r_s3 := r0
             mem64[stack + frame.l30] = r1
         // @loc builtin_temporal_zdt.hydro:513
             t0 = mem64[stack + frame.l23]
             if t0 == 0 then
         // @loc builtin_temporal_zdt.hydro:514
-            a0 := r_s2
+            a0 := r_s1
             addr.near @t0, _hstr_3362
             a1 := t0
             invoke obj.throw_range_error
             t0 := r0
         // @loc builtin_temporal_zdt.hydro:515
-            t0 = mem64[stack + frame.l5]
-            mem64[stack + frame.e1] = t0
             t0 = 0
-            t0 <<= 2
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
+            mem32[r_s4] = t0
             t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem32[t1] = t0
-            t0 = 0
-            mem64[stack + frame.e1] = t0
+            mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
-            r0 = mem64[stack + frame.e1]
-            goto .L70
+            r0 = mem64[stack + frame.e0]
+            goto .L73
             end
         // @loc builtin_temporal_zdt.hydro:517
-            a0 = mem64[stack + frame.l29]
+            a0 := r_s3
             a1 = mem64[stack + frame.l30]
             addr_stack @t1, frame.l26
-            t0 = mem64[t1 + r_s1 * 8]
+            t0 = mem64[t1 + r_s0 * 8]
             a2 := t0
             invoke tc.i128_mul_i64
-            mem64[stack + frame.l31] = r0
+            r_s3 := r0
             mem64[stack + frame.l32] = r1
         // @loc builtin_temporal_zdt.hydro:518
             a0 = mem64[stack + frame.l24]
             a1 = mem64[stack + frame.l25]
-            a2 = mem64[stack + frame.l31]
+            a2 := r_s3
             a3 = mem64[stack + frame.l32]
             invoke tc.i128_add
-            mem64[stack + frame.l33] = r0
+            r_s3 := r0
             mem64[stack + frame.l34] = r1
         // @loc builtin_temporal_zdt.hydro:519
-            t0 = mem64[stack + frame.l33]
+            t0 := r_s3
             mem64[stack + frame.l24] = t0
             t0 = mem64[stack + frame.l34]
             mem64[stack + frame.l25] = t0
             end
-            .L79:
-            r_s1 += 1
-            goto .L78
-            .L80:
+            .L82:
+            r_s0 += 1
+            goto .L81
+            .L83:
         // @loc builtin_temporal_zdt.hydro:522
             a0 = mem64[stack + frame.l12]
             a1 = mem64[stack + frame.l13]
             a2 = mem64[stack + frame.l24]
             a3 = mem64[stack + frame.l25]
             invoke tc.i128_add
-            mem64[stack + frame.l35] = r0
-            mem64[stack + frame.l36] = r1
+            r_s0 := r0
+            r_s2 := r1
         // @loc builtin_temporal_zdt.hydro:523
-            a0 = mem64[stack + frame.l35]
-            a1 = mem64[stack + frame.l36]
+            a0 := r_s0
+            a1 := r_s2
             invoke tc.i128_is_valid_epoch_ns
             t0 := r0
             if t0 ~= 0 then
-                goto .L81
+                goto .L84
             end
         // @loc builtin_temporal_zdt.hydro:524
-            a0 := r_s2
+            a0 := r_s1
             addr.near @t0, _hstr_3420
             a1 := t0
             invoke obj.throw_range_error
             t0 := r0
         // @loc builtin_temporal_zdt.hydro:525
-            t0 = mem64[stack + frame.l5]
-            mem64[stack + frame.e0] = t0
             t0 = 0
-            t0 <<= 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
+            mem32[r_s4] = t0
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
             r0 = mem64[stack + frame.e0]
-            goto .L70
-            .L81:
+            goto .L73
+            .L84:
         // @loc builtin_temporal_zdt.hydro:527
-            t0 = mem64[stack + frame.l5]
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t0 <<= 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.e0] = t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
-            mem32[t1] = t0
+            mem32[r_s4] = t0
         // @loc builtin_temporal_zdt.hydro:528
-            t0 = mem64[stack + frame.l35]
+            t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l36]
+            t0 := r_s2
             r1 := t0
             r0 = mem64[stack + frame.e0]
-        .L70:
+        .L73:
         end
         ret
     end
@@ -4114,7 +3972,7 @@ _zdt_add_dur:
 // @hydro-local _next_iso_day oy *i32 builtin_temporal_zdt.hydro 532 1 3 0 8 7
 // @hydro-local _next_iso_day om *i32 builtin_temporal_zdt.hydro 532 1 4 0 8 7
 // @hydro-local _next_iso_day od *i32 builtin_temporal_zdt.hydro 532 0 0 0 8 3
-// @hydro-local _next_iso_day days i64 builtin_temporal_zdt.hydro 533 0 0 8 8 2
+// @hydro-local _next_iso_day days i64 builtin_temporal_zdt.hydro 533 1 0 0 8 6
 // @loc builtin_temporal_zdt.hydro:532
 align 4
 _next_iso_day:
@@ -4133,7 +3991,7 @@ _next_iso_day:
             mov @t0, x4
             mov @t1, x5
         end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l6: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64), align 16
             r_s4 := t0
             t0 := t1
             mem64[stack + frame.l5] = t0
@@ -4151,14 +4009,14 @@ _next_iso_day:
             invoke tcal.iso_date_to_days
             t0 := r0
             t0 += 1
-            mem64[stack + frame.l6] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:534
-            a0 = mem64[stack + frame.l6]
+            a0 := r_s0
             a1 := r_s3
             a2 := r_s4
             a3 = mem64[stack + frame.l5]
             invoke tc.days_to_iso_ymd
-        .L82:
+        .L85:
         end
         ret
     end
@@ -4168,25 +4026,25 @@ _next_iso_day:
 // @hydro-local _zdt_to_string_impl hi i64 builtin_temporal_zdt.hydro 539 0 0 16 8 3
 // @hydro-local _zdt_to_string_impl tzs *core.JsString builtin_temporal_zdt.hydro 539 0 0 24 8 3
 // @hydro-local _zdt_to_string_impl cal *core.JsString builtin_temporal_zdt.hydro 539 0 0 32 8 3
-// @hydro-local _zdt_to_string_impl opt_p const*i32 builtin_temporal_zdt.hydro 539 0 0 40 8 3
-// @hydro-local _zdt_to_string_impl fsd i32 builtin_temporal_zdt.hydro 540 0 0 48 4 2
-// @hydro-local _zdt_to_string_impl su u32 builtin_temporal_zdt.hydro 541 1 3 0 4 6
-// @hydro-local _zdt_to_string_impl rmode u32 builtin_temporal_zdt.hydro 542 0 0 56 4 2
-// @hydro-local _zdt_to_string_impl cal_opt u32 builtin_temporal_zdt.hydro 543 0 0 64 4 2
-// @hydro-local _zdt_to_string_impl off_opt u32 builtin_temporal_zdt.hydro 544 0 0 72 4 2
-// @hydro-local _zdt_to_string_impl tz_opt u32 builtin_temporal_zdt.hydro 545 0 0 80 4 2
-// @hydro-local _zdt_to_string_impl inc u64 builtin_temporal_zdt.hydro 546 0 0 88 8 2
-// @hydro-local _zdt_to_string_impl prec i32 builtin_temporal_zdt.hydro 547 0 0 96 4 2
-// @hydro-local _zdt_to_string_impl p10 u64 builtin_temporal_zdt.hydro 557 1 2 0 8 6
-// @hydro-local _zdt_to_string_impl _ u64 builtin_temporal_zdt.hydro 558 1 4 0 8 4
-// @hydro-local _zdt_to_string_impl rlo u64 builtin_temporal_zdt.hydro 561 0 0 104 8 2
-// @hydro-local _zdt_to_string_impl rhi i64 builtin_temporal_zdt.hydro 561 0 0 112 8 2
-// @hydro-local _zdt_to_string_impl f [9]i32 builtin_temporal_zdt.hydro 562 0 0 120 36 2
-// @hydro-local _zdt_to_string_impl ons i64 builtin_temporal_zdt.hydro 563 0 0 160 8 2
-// @hydro-local _zdt_to_string_impl buf [192]u8 builtin_temporal_zdt.hydro 564 0 0 168 192 2
+// @hydro-local _zdt_to_string_impl opt_p const*i32 builtin_temporal_zdt.hydro 539 1 1 0 8 7
+// @hydro-local _zdt_to_string_impl fsd i32 builtin_temporal_zdt.hydro 540 1 3 0 4 6
+// @hydro-local _zdt_to_string_impl su u32 builtin_temporal_zdt.hydro 541 1 0 0 4 6
+// @hydro-local _zdt_to_string_impl rmode u32 builtin_temporal_zdt.hydro 542 0 0 40 4 2
+// @hydro-local _zdt_to_string_impl cal_opt u32 builtin_temporal_zdt.hydro 543 0 0 48 4 2
+// @hydro-local _zdt_to_string_impl off_opt u32 builtin_temporal_zdt.hydro 544 0 0 56 4 2
+// @hydro-local _zdt_to_string_impl tz_opt u32 builtin_temporal_zdt.hydro 545 0 0 64 4 2
+// @hydro-local _zdt_to_string_impl inc u64 builtin_temporal_zdt.hydro 546 1 4 0 8 6
+// @hydro-local _zdt_to_string_impl prec i32 builtin_temporal_zdt.hydro 547 1 2 0 4 6
+// @hydro-local _zdt_to_string_impl p10 u64 builtin_temporal_zdt.hydro 557 1 0 0 8 6
+// @hydro-local _zdt_to_string_impl _ u64 builtin_temporal_zdt.hydro 558 1 1 0 8 4
+// @hydro-local _zdt_to_string_impl rlo u64 builtin_temporal_zdt.hydro 561 1 0 0 8 6
+// @hydro-local _zdt_to_string_impl rhi i64 builtin_temporal_zdt.hydro 561 1 1 0 8 6
+// @hydro-local _zdt_to_string_impl f [9]i32 builtin_temporal_zdt.hydro 562 0 0 72 36 2
+// @hydro-local _zdt_to_string_impl ons i64 builtin_temporal_zdt.hydro 563 1 1 0 8 6
+// @hydro-local _zdt_to_string_impl buf [192]u8 builtin_temporal_zdt.hydro 564 0 0 112 192 2
 // @hydro-local _zdt_to_string_impl p u32 builtin_temporal_zdt.hydro 565 1 0 0 4 6
-// @hydro-local _zdt_to_string_impl tbuf [64]u8 builtin_temporal_zdt.hydro 579 0 0 360 64 2
-// @hydro-local _zdt_to_string_impl tlen u32 builtin_temporal_zdt.hydro 580 0 0 424 4 2
+// @hydro-local _zdt_to_string_impl tbuf [64]u8 builtin_temporal_zdt.hydro 579 0 0 304 64 2
+// @hydro-local _zdt_to_string_impl tlen u32 builtin_temporal_zdt.hydro 580 1 2 0 4 6
 // @hydro-local _zdt_to_string_impl i u64 builtin_temporal_zdt.hydro 581 1 1 0 8 4
 // @loc builtin_temporal_zdt.hydro:539
 align 4
@@ -4206,82 +4064,67 @@ _zdt_to_string_impl:
             mov @t0, x4
             mov @t1, x5
         end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l16: u64, l17: u64, l18: u8[40], l19: u64, l20: u8[192], l22: u8[64], l23: u64, e0: u64, e1: u64, e2: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l8: u64, l9: u64, l10: u64, l11: u64, l18: u8[40], l20: u8[192], l22: u8[64], e0: u64, e1: u64, e2: u64), align 16
             mem64[stack + frame.l4] = t0
             t0 := t1
-            mem64[stack + frame.l5] = t0
+            r_s1 := t0
             mem64[stack + frame.l0] = a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
         // @loc builtin_temporal_zdt.hydro:540
-            t0 = mem64[stack + frame.l5]
-            t0 = smem32[t0]
-            mem64[stack + frame.l6] = t0
-        // @loc builtin_temporal_zdt.hydro:541
-            t0 = mem64[stack + frame.l5]
-            t0 = smem32[t0 + 4]
-            t0:32 := t0:32
+            t0 = smem32[r_s1]
             r_s3 := t0
+        // @loc builtin_temporal_zdt.hydro:541
+            t0 = smem32[r_s1 + 4]
+            t0:32 := t0:32
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:542
-            t0 = mem64[stack + frame.l5]
-            t0 = smem32[t0 + 8]
+            t0 = smem32[r_s1 + 8]
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
         // @loc builtin_temporal_zdt.hydro:543
-            t0 = mem64[stack + frame.l5]
-            t0 = smem32[t0 + 12]
+            t0 = smem32[r_s1 + 12]
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
         // @loc builtin_temporal_zdt.hydro:544
-            t0 = mem64[stack + frame.l5]
-            t0 = smem32[t0 + 16]
+            t0 = smem32[r_s1 + 16]
             t0:32 := t0:32
             mem64[stack + frame.l10] = t0
         // @loc builtin_temporal_zdt.hydro:545
-            t0 = mem64[stack + frame.l5]
-            t0 = smem32[t0 + 20]
+            t0 = smem32[r_s1 + 20]
             t0:32 := t0:32
             mem64[stack + frame.l11] = t0
         // @loc builtin_temporal_zdt.hydro:546
-            t0 = 1
-            mem64[stack + frame.l12] = t0
+            r_s4 = 1
         // @loc builtin_temporal_zdt.hydro:547
-            t0 = mem64[stack + frame.l6]
-            mem64[stack + frame.l13] = t0
+            r_s2 := r_s3
         // @loc builtin_temporal_zdt.hydro:548
-            if r_s3 ~= 0 then
+            if r_s0 ~= 0 then
         // @loc builtin_temporal_zdt.hydro:549
-            a0 := r_s3
+            a0 := r_s0
             invoke tc.unit_to_ns
             t0 := r0
-            mem64[stack + frame.l12] = t0
+            r_s4 := t0
         // @loc builtin_temporal_zdt.hydro:550
-            if r_s3 == 6 then
-            t0 = 2
-            t0 = -t0
-            t0 = sext32(t0)
-            mem64[stack + frame.l13] = t0
+            if r_s0 == 6 then
+            movi @r_s2, 18446744073709551614
             else
         // @loc builtin_temporal_zdt.hydro:551
-            if r_s3 == 7 then
-            t0 = 0
-            mem64[stack + frame.l13] = t0
+            if r_s0 == 7 then
+            r_s2 = 0
             else
         // @loc builtin_temporal_zdt.hydro:552
-            if r_s3 == 8 then
-            t0 = 3
-            mem64[stack + frame.l13] = t0
+            if r_s0 == 8 then
+            r_s2 = 3
             else
         // @loc builtin_temporal_zdt.hydro:553
-            if r_s3 == 9 then
-            t0 = 6
-            mem64[stack + frame.l13] = t0
+            if r_s0 == 9 then
+            r_s2 = 6
             else
         // @loc builtin_temporal_zdt.hydro:554
-            if r_s3 == 10 then
-            t0 = 9
-            mem64[stack + frame.l13] = t0
+            if r_s0 == 10 then
+            r_s2 = 9
             end
             end
             end
@@ -4289,34 +4132,31 @@ _zdt_to_string_impl:
             end
             else
         // @loc builtin_temporal_zdt.hydro:556
-            t0 = mem64[stack + frame.l6]
-            if t0 >=s 0 then
+            if r_s3 >=s 0 then
         // @loc builtin_temporal_zdt.hydro:557
-            r_s2 = 1
+            r_s0 = 1
         // @loc builtin_temporal_zdt.hydro:558
             t0 = 0
-            r_s4 := t0
+            r_s1 := t0
             t0 = 9
-            t1 = mem64[stack + frame.l6]
-            t0 -= t1
+            t0 -= r_s3
             t0 = sext32(t0)
             mem64[stack + frame.e0] = t0
-            .L84:
+            .L87:
             t1 = mem64[stack + frame.e0]
-            if r_s4 >=u t1 then
-                goto .L86
+            if r_s1 >=u t1 then
+                goto .L89
             end
-            t0 := r_s2
+            t0 := r_s0
             t1 = 10
             t0 *= t1
-            r_s2 := t0
-            .L85:
-            r_s4 += 1
-            goto .L84
-            .L86:
+            r_s0 := t0
+            .L88:
+            r_s1 += 1
+            goto .L87
+            .L89:
         // @loc builtin_temporal_zdt.hydro:559
-            t0 := r_s2
-            mem64[stack + frame.l12] = t0
+            r_s4 := r_s0
             end
             end
         // @loc builtin_temporal_zdt.hydro:561
@@ -4324,7 +4164,7 @@ _zdt_to_string_impl:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l12]
+            t0 := r_s4
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l8]
             invoke tc.unsigned_rounding_mode
@@ -4335,12 +4175,12 @@ _zdt_to_string_impl:
             a1 = mem64[stack + frame.e1]
             a2 = mem64[stack + frame.e2]
             invoke tc.i128_round_to_inc
-            mem64[stack + frame.l16] = r0
-            mem64[stack + frame.l17] = r1
+            r_s0 := r0
+            r_s1 := r1
         // @loc builtin_temporal_zdt.hydro:562
         // @loc builtin_temporal_zdt.hydro:563
-            a0 = mem64[stack + frame.l16]
-            a1 = mem64[stack + frame.l17]
+            a0 := r_s0
+            a1 := r_s1
             a2 = mem64[stack + frame.l3]
             addr_stack @t0, frame.l18
             mem64[stack + frame.e0] = t0
@@ -4351,7 +4191,7 @@ _zdt_to_string_impl:
             a3 := t0
             invoke _zdt_local_fields
             t0 := r0
-            mem64[stack + frame.l19] = t0
+            r_s1 := t0
         // @loc builtin_temporal_zdt.hydro:564
         // @loc builtin_temporal_zdt.hydro:565
             r_s0 = 0
@@ -4376,9 +4216,8 @@ _zdt_to_string_impl:
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 45
-            t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             r_s0 += 1
             r_s0:32 := r_s0:32
@@ -4403,9 +4242,8 @@ _zdt_to_string_impl:
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 45
-            t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             r_s0 += 1
             r_s0:32 := r_s0:32
@@ -4430,9 +4268,8 @@ _zdt_to_string_impl:
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 84
-            t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             r_s0 += 1
             r_s0:32 := r_s0:32
@@ -4450,7 +4287,7 @@ _zdt_to_string_impl:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a1 := t0
-            a2 = mem64[stack + frame.l13]
+            a2 := r_s2
             invoke tc.fmt_iso_time
             t0 := r0
             t0:32 := t0:32
@@ -4466,7 +4303,7 @@ _zdt_to_string_impl:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            a1 = mem64[stack + frame.l19]
+            a1 := r_s1
             invoke tc.fmt_offset_hhmm
             t0 := r0
             t0:32 := t0:32
@@ -4482,9 +4319,8 @@ _zdt_to_string_impl:
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 91
-            t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             r_s0 += 1
             r_s0:32 := r_s0:32
@@ -4496,9 +4332,8 @@ _zdt_to_string_impl:
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 33
-            t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             r_s0 += 1
             r_s0:32 := r_s0:32
@@ -4516,16 +4351,16 @@ _zdt_to_string_impl:
             invoke tc.str_to_ascii_temporal
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l23] = t0
+            r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:581
             t0 = 0
             r_s1 := t0
-            t0 = mem64[stack + frame.l23]
+            t0 := r_s2
             mem64[stack + frame.e0] = t0
-            .L87:
+            .L90:
             t1 = mem64[stack + frame.e0]
             if r_s1 >=u t1 then
-                goto .L89
+                goto .L92
             end
             addr_stack @t0, frame.l20
             mem64[stack + frame.e1] = t0
@@ -4539,19 +4374,18 @@ _zdt_to_string_impl:
             mem8[t1] = t0
             r_s0 += 1
             r_s0:32 := r_s0:32
-            .L88:
+            .L91:
             r_s1 += 1
-            goto .L87
-            .L89:
+            goto .L90
+            .L92:
         // @loc builtin_temporal_zdt.hydro:582
             addr_stack @t0, frame.l20
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 93
-            t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             r_s0 += 1
             r_s0:32 := r_s0:32
@@ -4583,42 +4417,42 @@ _zdt_to_string_impl:
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-        .L83:
+        .L86:
         end
         ret
     end
 
-// @hydro-local _zdt_diff_time_only vm *core.VmState builtin_temporal_zdt.hydro 590 0 0 0 8 3
-// @hydro-local _zdt_diff_time_only dlo u64 builtin_temporal_zdt.hydro 590 0 0 8 8 3
-// @hydro-local _zdt_diff_time_only dhi i64 builtin_temporal_zdt.hydro 590 0 0 16 8 3
-// @hydro-local _zdt_diff_time_only dp const*u64 builtin_temporal_zdt.hydro 590 0 0 24 8 3
-// @hydro-local _zdt_diff_time_only lu u32 builtin_temporal_zdt.hydro 591 0 0 32 4 2
-// @hydro-local _zdt_diff_time_only su u32 builtin_temporal_zdt.hydro 591 0 0 40 4 2
-// @hydro-local _zdt_diff_time_only rinc u64 builtin_temporal_zdt.hydro 591 0 0 48 8 2
-// @hydro-local _zdt_diff_time_only rmode u32 builtin_temporal_zdt.hydro 591 0 0 56 4 2
-// @hydro-local _zdt_diff_time_only inc_ns u64 builtin_temporal_zdt.hydro 592 0 0 64 8 2
-// @hydro-local _zdt_diff_time_only rlo u64 builtin_temporal_zdt.hydro 593 0 0 72 8 2
-// @hydro-local _zdt_diff_time_only rhi i64 builtin_temporal_zdt.hydro 593 0 0 80 8 2
-// @hydro-local _zdt_diff_time_only neg bool builtin_temporal_zdt.hydro 594 0 0 88 1 2
-// @hydro-local _zdt_diff_time_only alo u64 builtin_temporal_zdt.hydro 595 0 0 96 8 2
-// @hydro-local _zdt_diff_time_only ahi i64 builtin_temporal_zdt.hydro 595 0 0 104 8 2
-// @hydro-local _zdt_diff_time_only nl u64 builtin_temporal_zdt.hydro 596 0 0 112 8 2
-// @hydro-local _zdt_diff_time_only nh i64 builtin_temporal_zdt.hydro 596 0 0 120 8 2
-// @hydro-local _zdt_diff_time_only vals [10]u64 builtin_temporal_zdt.hydro 597 0 0 128 80 2
-// @hydro-local _zdt_diff_time_only i u64 builtin_temporal_zdt.hydro 598 1 2 0 8 4
-// @hydro-local _zdt_diff_time_only cur_lo u64 builtin_temporal_zdt.hydro 600 1 4 0 8 6
-// @hydro-local _zdt_diff_time_only cur_hi i64 builtin_temporal_zdt.hydro 600 0 0 208 8 2
-// @hydro-local _zdt_diff_time_only units [6]u32 builtin_temporal_zdt.hydro 601 0 0 216 24 2
+// @hydro-local _zdt_diff_time_only vm *core.VmState builtin_temporal_zdt.hydro 590 1 4 0 8 7
+// @hydro-local _zdt_diff_time_only dlo u64 builtin_temporal_zdt.hydro 590 1 1 0 8 7
+// @hydro-local _zdt_diff_time_only dhi i64 builtin_temporal_zdt.hydro 590 1 2 0 8 7
+// @hydro-local _zdt_diff_time_only dp const*u64 builtin_temporal_zdt.hydro 590 1 0 0 8 7
+// @hydro-local _zdt_diff_time_only lu u32 builtin_temporal_zdt.hydro 591 0 0 0 4 2
+// @hydro-local _zdt_diff_time_only su u32 builtin_temporal_zdt.hydro 591 1 3 0 4 6
+// @hydro-local _zdt_diff_time_only rinc u64 builtin_temporal_zdt.hydro 591 0 0 8 8 2
+// @hydro-local _zdt_diff_time_only rmode u32 builtin_temporal_zdt.hydro 591 1 0 0 4 6
+// @hydro-local _zdt_diff_time_only inc_ns u64 builtin_temporal_zdt.hydro 592 1 3 0 8 6
+// @hydro-local _zdt_diff_time_only rlo u64 builtin_temporal_zdt.hydro 593 1 1 0 8 6
+// @hydro-local _zdt_diff_time_only rhi i64 builtin_temporal_zdt.hydro 593 1 0 0 8 6
+// @hydro-local _zdt_diff_time_only neg bool builtin_temporal_zdt.hydro 594 0 0 16 1 2
+// @hydro-local _zdt_diff_time_only alo u64 builtin_temporal_zdt.hydro 595 1 2 0 8 6
+// @hydro-local _zdt_diff_time_only ahi i64 builtin_temporal_zdt.hydro 595 1 3 0 8 6
+// @hydro-local _zdt_diff_time_only nl u64 builtin_temporal_zdt.hydro 596 1 0 0 8 6
+// @hydro-local _zdt_diff_time_only nh i64 builtin_temporal_zdt.hydro 596 1 1 0 8 6
+// @hydro-local _zdt_diff_time_only vals [10]u64 builtin_temporal_zdt.hydro 597 0 0 24 80 2
+// @hydro-local _zdt_diff_time_only i u64 builtin_temporal_zdt.hydro 598 1 0 0 8 4
+// @hydro-local _zdt_diff_time_only cur_lo u64 builtin_temporal_zdt.hydro 600 1 2 0 8 6
+// @hydro-local _zdt_diff_time_only cur_hi i64 builtin_temporal_zdt.hydro 600 1 3 0 8 6
+// @hydro-local _zdt_diff_time_only units [6]u32 builtin_temporal_zdt.hydro 601 0 0 104 24 2
 // @hydro-local _zdt_diff_time_only i u64 builtin_temporal_zdt.hydro 604 1 1 0 8 4
-// @hydro-local _zdt_diff_time_only u u32 builtin_temporal_zdt.hydro 605 1 3 0 4 6
-// @hydro-local _zdt_diff_time_only div u64 builtin_temporal_zdt.hydro 607 0 0 240 8 2
-// @hydro-local _zdt_diff_time_only rem i64 builtin_temporal_zdt.hydro 608 0 0 248 8 2
-// @hydro-local _zdt_diff_time_only qlo u64 builtin_temporal_zdt.hydro 609 0 0 256 8 2
-// @hydro-local _zdt_diff_time_only qhi i64 builtin_temporal_zdt.hydro 609 0 0 264 8 2
+// @hydro-local _zdt_diff_time_only u u32 builtin_temporal_zdt.hydro 605 1 0 0 4 6
+// @hydro-local _zdt_diff_time_only div u64 builtin_temporal_zdt.hydro 607 1 0 0 8 6
+// @hydro-local _zdt_diff_time_only rem i64 builtin_temporal_zdt.hydro 608 0 0 128 8 2
+// @hydro-local _zdt_diff_time_only qlo u64 builtin_temporal_zdt.hydro 609 1 0 0 8 6
+// @hydro-local _zdt_diff_time_only qhi i64 builtin_temporal_zdt.hydro 609 0 0 136 8 2
 // @hydro-local _zdt_diff_time_only fb u64 builtin_temporal_zdt.hydro 610 1 0 0 8 6
-// @hydro-local _zdt_diff_time_only r2lo u64 builtin_temporal_zdt.hydro 613 0 0 272 8 2
-// @hydro-local _zdt_diff_time_only r2hi i64 builtin_temporal_zdt.hydro 613 0 0 280 8 2
-// @hydro-local _zdt_diff_time_only dur *core.JsObject builtin_temporal_zdt.hydro 618 0 0 288 8 2
+// @hydro-local _zdt_diff_time_only r2lo u64 builtin_temporal_zdt.hydro 613 1 0 0 8 6
+// @hydro-local _zdt_diff_time_only r2hi i64 builtin_temporal_zdt.hydro 613 0 0 144 8 2
+// @hydro-local _zdt_diff_time_only dur *core.JsObject builtin_temporal_zdt.hydro 618 1 0 0 8 6
 // @loc builtin_temporal_zdt.hydro:590
 align 4
 _zdt_diff_time_only:
@@ -4627,44 +4461,40 @@ _zdt_diff_time_only:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u8[80], l19: u64, l20: u8[24], l23: u64, l24: u64, l25: u64, l26: u64, l28: u64, l29: u64, l30: u64, e0: u64, e1: u64), align 16
-            mem64[stack + frame.l0] = a0
-            mem64[stack + frame.l1] = a1
-            mem64[stack + frame.l2] = a2
-            mem64[stack + frame.l3] = a3
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l6: u64, l11: u64, l16: u8[80], l20: u8[24], l24: u64, l26: u64, l29: u64, e0: u64), align 16
+            r_s4 := a0
+            r_s1 := a1
+            r_s2 := a2
+            r_s0 := a3
         // @loc builtin_temporal_zdt.hydro:591
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0]
+            t0 = mem64[r_s0]
             t0:32 := t0:32
             mem64[stack + frame.l4] = t0
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0 + 8]
+            t0 = mem64[r_s0 + 8]
             t0:32 := t0:32
-            mem64[stack + frame.l5] = t0
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0 + 16]
+            r_s3 := t0
+            t0 = mem64[r_s0 + 16]
             mem64[stack + frame.l6] = t0
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0 + 24]
+            t0 = mem64[r_s0 + 24]
             t0:32 := t0:32
-            mem64[stack + frame.l7] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:592
-            a0 = mem64[stack + frame.l5]
+            a0 := r_s3
             invoke tc.unit_to_ns
             t0 := r0
             t1 = mem64[stack + frame.l6]
             t0 *= t1
-            mem64[stack + frame.l8] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:593
-            a0 = mem64[stack + frame.l1]
-            a1 = mem64[stack + frame.l2]
-            a2 = mem64[stack + frame.l8]
-            a3 = mem64[stack + frame.l7]
+            a0 := r_s1
+            a1 := r_s2
+            a2 := r_s3
+            a3 := r_s0
             invoke tc.i128_round_to_inc
-            mem64[stack + frame.l9] = r0
-            mem64[stack + frame.l10] = r1
+            r_s1 := r0
+            r_s0 := r1
         // @loc builtin_temporal_zdt.hydro:594
-            t0 = mem64[stack + frame.l10]
+            t0 := r_s0
             t1 = 0
             if_arch aarch64
                 cmp @t0, @t1
@@ -4676,45 +4506,35 @@ _zdt_diff_time_only:
             end
             mem64[stack + frame.l11] = t0
         // @loc builtin_temporal_zdt.hydro:595
-            t0 = mem64[stack + frame.l9]
-            mem64[stack + frame.l12] = t0
-            t0 = mem64[stack + frame.l10]
-            mem64[stack + frame.l13] = t0
+            r_s2 := r_s1
+            r_s3 := r_s0
         // @loc builtin_temporal_zdt.hydro:596
             t0 = mem64[stack + frame.l11]
             if t0 ~= 0 then
-            a0 = mem64[stack + frame.l9]
-            a1 = mem64[stack + frame.l10]
+            a0 := r_s1
+            a1 := r_s0
             invoke tc.i128_neg
-            mem64[stack + frame.l14] = r0
-            mem64[stack + frame.l15] = r1
-            t0 = mem64[stack + frame.l14]
-            mem64[stack + frame.l12] = t0
-            t0 = mem64[stack + frame.l15]
-            mem64[stack + frame.l13] = t0
+            r_s0 := r0
+            r_s1 := r1
+            r_s2 := r_s0
+            r_s3 := r_s1
             end
         // @loc builtin_temporal_zdt.hydro:597
         // @loc builtin_temporal_zdt.hydro:598
             t0 = 0
-            r_s2 := t0
-            t0 = 10
-            mem64[stack + frame.e0] = t0
-            .L91:
-            t1 = mem64[stack + frame.e0]
-            if r_s2 >=u t1 then
-                goto .L93
+            r_s0 := t0
+            .L94:
+            if r_s0 >=u 10 then
+                goto .L96
             end
             t0 = 0
             addr_stack @t1, frame.l16
-            mem64[t1 + r_s2 * 8] = t0
-            .L92:
-            r_s2 += 1
-            goto .L91
-            .L93:
+            mem64[t1 + r_s0 * 8] = t0
+            .L95:
+            r_s0 += 1
+            goto .L94
+            .L96:
         // @loc builtin_temporal_zdt.hydro:600
-            r_s4 = mem64[stack + frame.l12]
-            t0 = mem64[stack + frame.l13]
-            mem64[stack + frame.l19] = t0
         // @loc builtin_temporal_zdt.hydro:601
         // @loc builtin_temporal_zdt.hydro:602
             addr_stack @t0, frame.l20
@@ -4723,9 +4543,8 @@ _zdt_diff_time_only:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 5
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l20
             mem64[stack + frame.e0] = t0
@@ -4733,9 +4552,8 @@ _zdt_diff_time_only:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 6
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l20
             mem64[stack + frame.e0] = t0
@@ -4743,9 +4561,8 @@ _zdt_diff_time_only:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 7
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:603
             addr_stack @t0, frame.l20
@@ -4754,9 +4571,8 @@ _zdt_diff_time_only:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 8
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l20
             mem64[stack + frame.e0] = t0
@@ -4764,9 +4580,8 @@ _zdt_diff_time_only:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 9
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l20
             mem64[stack + frame.e0] = t0
@@ -4774,47 +4589,43 @@ _zdt_diff_time_only:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 10
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:604
             t0 = 0
             r_s1 := t0
-            t0 = 6
-            mem64[stack + frame.e0] = t0
-            .L94:
-            t1 = mem64[stack + frame.e0]
-            if r_s1 >=u t1 then
-                goto .L96
+            .L97:
+            if r_s1 >=u 6 then
+                goto .L99
             end
         // @loc builtin_temporal_zdt.hydro:605
             addr_stack @t1, frame.l20
             t0 = mem32[t1 + r_s1 * 4]
-            r_s3 := t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:606
             t0 = mem64[stack + frame.l4]
-            if r_s3 >=u t0 then
+            if r_s0 >=u t0 then
         // @loc builtin_temporal_zdt.hydro:607
-            a0 := r_s3
+            a0 := r_s0
             invoke tc.unit_to_ns
             t0 := r0
-            mem64[stack + frame.l23] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:608
             t0 = 0
             mem64[stack + frame.l24] = t0
         // @loc builtin_temporal_zdt.hydro:609
-            a0 := r_s4
-            a1 = mem64[stack + frame.l19]
-            a2 = mem64[stack + frame.l23]
+            a0 := r_s2
+            a1 := r_s3
+            a2 := r_s0
             addr_stack @t0, frame.l24
             a3 := t0
             invoke tc.i128_divmod_u64
-            mem64[stack + frame.l25] = r0
+            r_s0 := r0
             mem64[stack + frame.l26] = r1
         // @loc builtin_temporal_zdt.hydro:610
-            a0 = mem64[stack + frame.l0]
-            a1 = mem64[stack + frame.l25]
+            a0 := r_s4
+            a1 := r_s0
             a2 = mem64[stack + frame.l26]
             invoke tc.i128_to_f64_bits
             t0 := r0
@@ -4822,47 +4633,45 @@ _zdt_diff_time_only:
         // @loc builtin_temporal_zdt.hydro:611
             t0 = mem64[stack + frame.l11]
             if t0 == 0 then
-                goto .L97
+                goto .L100
             end
             t0 := r_s0
             movi @t1, 9223372036854775807
             t0 &= t1
             if t0 == 0 then
-                goto .L97
+                goto .L100
             end
             t0 := r_s0
             movi @t1, 9223372036854775808
             t0 |= t1
             r_s0 := t0
-            .L97:
+            .L100:
         // @loc builtin_temporal_zdt.hydro:612
             addr_stack @t0, frame.l16
-            mem64[stack + frame.e1] = t0
+            mem64[stack + frame.e0] = t0
             t0 = 4
             t0 += r_s1
             t0 <<= 3
-            t1 = mem64[stack + frame.e1]
+            t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e1] = t0
+            t1 := t0
             t0 := r_s0
-            t1 = mem64[stack + frame.e1]
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:613
             a0 = mem64[stack + frame.l24]
             invoke tc.i128_from_i64
-            mem64[stack + frame.l28] = r0
+            r_s0 := r0
             mem64[stack + frame.l29] = r1
         // @loc builtin_temporal_zdt.hydro:614
-            r_s4 = mem64[stack + frame.l28]
-            t0 = mem64[stack + frame.l29]
-            mem64[stack + frame.l19] = t0
+            r_s2 := r_s0
+            r_s3 = mem64[stack + frame.l29]
             end
-            .L95:
+            .L98:
             r_s1 += 1
-            goto .L94
-            .L96:
+            goto .L97
+            .L99:
         // @loc builtin_temporal_zdt.hydro:617
-            a0 = mem64[stack + frame.l0]
+            a0 := r_s4
             addr_stack @t0, frame.l16
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -4873,16 +4682,15 @@ _zdt_diff_time_only:
             invoke tc.dur_validate
             t0 := r0
             if t0 ~= 0 then
-                goto .L98
+                goto .L101
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L90
-            .L98:
+            goto .L93
+            .L101:
         // @loc builtin_temporal_zdt.hydro:618
-            a0 = mem64[stack + frame.l0]
-            t0 = mem64[stack + frame.l0]
-            t0 = mem64[t0 + 760]
+            a0 := r_s4
+            t0 = mem64[r_s4 + 760]
             t0 = mem64[t0 + 760]
             a1 := t0
             addr_stack @t0, frame.l16
@@ -4894,156 +4702,156 @@ _zdt_diff_time_only:
             a2 := t0
             invoke tc.dur_new
             t0 := r0
-            mem64[stack + frame.l30] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:619
-            t0 = mem64[stack + frame.l30]
+            t0 := r_s0
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L90
+            goto .L93
             end
         // @loc builtin_temporal_zdt.hydro:620
-            a0 = mem64[stack + frame.l30]
+            a0 := r_s0
             invoke core.val_from_obj
-        .L90:
+        .L93:
         end
         ret
     end
 
 // @hydro-local _zdt_diff_with_date vm *core.VmState builtin_temporal_zdt.hydro 625 1 3 0 8 7
-// @hydro-local _zdt_diff_with_date zpair const*u64 builtin_temporal_zdt.hydro 625 0 0 0 8 3
-// @hydro-local _zdt_diff_with_date tzs *core.JsString builtin_temporal_zdt.hydro 625 0 0 8 8 3
-// @hydro-local _zdt_diff_with_date dp const*u64 builtin_temporal_zdt.hydro 625 0 0 16 8 3
-// @hydro-local _zdt_diff_with_date lo1 u64 builtin_temporal_zdt.hydro 626 0 0 24 8 2
-// @hydro-local _zdt_diff_with_date hi1 i64 builtin_temporal_zdt.hydro 626 0 0 32 8 2
-// @hydro-local _zdt_diff_with_date lo2 u64 builtin_temporal_zdt.hydro 627 0 0 40 8 2
-// @hydro-local _zdt_diff_with_date hi2 i64 builtin_temporal_zdt.hydro 627 0 0 48 8 2
-// @hydro-local _zdt_diff_with_date lu u32 builtin_temporal_zdt.hydro 628 0 0 56 4 2
-// @hydro-local _zdt_diff_with_date su u32 builtin_temporal_zdt.hydro 628 0 0 64 4 2
-// @hydro-local _zdt_diff_with_date rinc u64 builtin_temporal_zdt.hydro 628 0 0 72 8 2
-// @hydro-local _zdt_diff_with_date rmode u32 builtin_temporal_zdt.hydro 628 0 0 80 4 2
-// @hydro-local _zdt_diff_with_date cal_id u32 builtin_temporal_zdt.hydro 629 0 0 88 4 2
-// @hydro-local _zdt_diff_with_date ov_cal u32 builtin_temporal_zdt.hydro 630 0 0 96 4 2
-// @hydro-local _zdt_diff_with_date cmp i32 builtin_temporal_zdt.hydro 631 0 0 104 4 2
-// @hydro-local _zdt_diff_with_date zv [10]u64 builtin_temporal_zdt.hydro 633 0 0 112 80 2
-// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 634 0 0 192 8 0
-// @hydro-local _zdt_diff_with_date dur *core.JsObject builtin_temporal_zdt.hydro 635 0 0 200 8 2
+// @hydro-local _zdt_diff_with_date zpair const*u64 builtin_temporal_zdt.hydro 625 1 1 0 8 7
+// @hydro-local _zdt_diff_with_date tzs *core.JsString builtin_temporal_zdt.hydro 625 0 0 0 8 3
+// @hydro-local _zdt_diff_with_date dp const*u64 builtin_temporal_zdt.hydro 625 1 0 0 8 7
+// @hydro-local _zdt_diff_with_date lo1 u64 builtin_temporal_zdt.hydro 626 1 2 0 8 6
+// @hydro-local _zdt_diff_with_date hi1 i64 builtin_temporal_zdt.hydro 626 0 0 8 8 2
+// @hydro-local _zdt_diff_with_date lo2 u64 builtin_temporal_zdt.hydro 627 0 0 16 8 2
+// @hydro-local _zdt_diff_with_date hi2 i64 builtin_temporal_zdt.hydro 627 0 0 24 8 2
+// @hydro-local _zdt_diff_with_date lu u32 builtin_temporal_zdt.hydro 628 1 4 0 4 6
+// @hydro-local _zdt_diff_with_date su u32 builtin_temporal_zdt.hydro 628 0 0 32 4 2
+// @hydro-local _zdt_diff_with_date rinc u64 builtin_temporal_zdt.hydro 628 0 0 40 8 2
+// @hydro-local _zdt_diff_with_date rmode u32 builtin_temporal_zdt.hydro 628 0 0 48 4 2
+// @hydro-local _zdt_diff_with_date cal_id u32 builtin_temporal_zdt.hydro 629 0 0 56 4 2
+// @hydro-local _zdt_diff_with_date ov_cal u32 builtin_temporal_zdt.hydro 630 0 0 64 4 2
+// @hydro-local _zdt_diff_with_date cmp i32 builtin_temporal_zdt.hydro 631 0 0 72 4 2
+// @hydro-local _zdt_diff_with_date zv [10]u64 builtin_temporal_zdt.hydro 633 0 0 80 80 2
+// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 634 1 0 0 8 4
+// @hydro-local _zdt_diff_with_date dur *core.JsObject builtin_temporal_zdt.hydro 635 1 0 0 8 6
 // @hydro-local _zdt_diff_with_date sign i64 builtin_temporal_zdt.hydro 639 1 1 0 8 6
-// @hydro-local _zdt_diff_with_date f1 [9]i32 builtin_temporal_zdt.hydro 642 0 0 208 36 2
-// @hydro-local _zdt_diff_with_date f2 [9]i32 builtin_temporal_zdt.hydro 642 0 0 248 36 2
-// @hydro-local _zdt_diff_with_date _o1 i64 builtin_temporal_zdt.hydro 643 0 0 288 8 2
-// @hydro-local _zdt_diff_with_date _o2 i64 builtin_temporal_zdt.hydro 644 0 0 296 8 2
-// @hydro-local _zdt_diff_with_date d_date [4]i64 builtin_temporal_zdt.hydro 647 0 0 304 32 2
-// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 648 0 0 336 8 0
-// @hydro-local _zdt_diff_with_date d1_ymd [3]i32 builtin_temporal_zdt.hydro 650 0 0 344 12 2
-// @hydro-local _zdt_diff_with_date d2_ymd [3]i32 builtin_temporal_zdt.hydro 651 0 0 360 12 2
-// @hydro-local _zdt_diff_with_date z1_arr [2]u64 builtin_temporal_zdt.hydro 653 0 0 376 16 2
-// @hydro-local _zdt_diff_with_date d1_days i64 builtin_temporal_zdt.hydro 654 0 0 392 8 2
-// @hydro-local _zdt_diff_with_date d2_days i64 builtin_temporal_zdt.hydro 655 0 0 400 8 2
-// @hydro-local _zdt_diff_with_date dc i64 builtin_temporal_zdt.hydro 656 0 0 408 8 2
-// @hydro-local _zdt_diff_with_date mid_lo u64 builtin_temporal_zdt.hydro 657 0 0 416 8 2
-// @hydro-local _zdt_diff_with_date mid_hi i64 builtin_temporal_zdt.hydro 657 0 0 424 8 2
-// @hydro-local _zdt_diff_with_date tcmp i64 builtin_temporal_zdt.hydro 659 0 0 432 8 2
-// @hydro-local _zdt_diff_with_date ti u64 builtin_temporal_zdt.hydro 660 1 4 0 8 4
+// @hydro-local _zdt_diff_with_date f1 [9]i32 builtin_temporal_zdt.hydro 642 0 0 160 36 2
+// @hydro-local _zdt_diff_with_date f2 [9]i32 builtin_temporal_zdt.hydro 642 0 0 200 36 2
+// @hydro-local _zdt_diff_with_date _o1 i64 builtin_temporal_zdt.hydro 643 0 0 240 8 2
+// @hydro-local _zdt_diff_with_date _o2 i64 builtin_temporal_zdt.hydro 644 0 0 248 8 2
+// @hydro-local _zdt_diff_with_date d_date [4]i64 builtin_temporal_zdt.hydro 647 0 0 256 32 2
+// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 648 1 0 0 8 4
+// @hydro-local _zdt_diff_with_date d1_ymd [3]i32 builtin_temporal_zdt.hydro 650 0 0 288 12 2
+// @hydro-local _zdt_diff_with_date d2_ymd [3]i32 builtin_temporal_zdt.hydro 651 0 0 304 12 2
+// @hydro-local _zdt_diff_with_date z1_arr [2]u64 builtin_temporal_zdt.hydro 653 0 0 320 16 2
+// @hydro-local _zdt_diff_with_date d1_days i64 builtin_temporal_zdt.hydro 654 0 0 336 8 2
+// @hydro-local _zdt_diff_with_date d2_days i64 builtin_temporal_zdt.hydro 655 0 0 344 8 2
+// @hydro-local _zdt_diff_with_date dc i64 builtin_temporal_zdt.hydro 656 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date mid_lo u64 builtin_temporal_zdt.hydro 657 0 0 352 8 2
+// @hydro-local _zdt_diff_with_date mid_hi i64 builtin_temporal_zdt.hydro 657 0 0 360 8 2
+// @hydro-local _zdt_diff_with_date tcmp i64 builtin_temporal_zdt.hydro 659 0 0 368 8 2
+// @hydro-local _zdt_diff_with_date ti u64 builtin_temporal_zdt.hydro 660 1 0 0 8 4
 // @hydro-local _zdt_diff_with_date day_corr i64 builtin_temporal_zdt.hydro 664 1 2 0 8 6
-// @hydro-local _zdt_diff_with_date inter_days i64 builtin_temporal_zdt.hydro 667 0 0 440 8 2
-// @hydro-local _zdt_diff_with_date iy i32 builtin_temporal_zdt.hydro 671 0 0 448 4 2
-// @hydro-local _zdt_diff_with_date im i32 builtin_temporal_zdt.hydro 671 0 0 456 4 2
-// @hydro-local _zdt_diff_with_date id i32 builtin_temporal_zdt.hydro 671 0 0 464 4 2
-// @hydro-local _zdt_diff_with_date if9 [9]i32 builtin_temporal_zdt.hydro 673 0 0 472 36 2
+// @hydro-local _zdt_diff_with_date inter_days i64 builtin_temporal_zdt.hydro 667 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date iy i32 builtin_temporal_zdt.hydro 671 0 0 376 4 2
+// @hydro-local _zdt_diff_with_date im i32 builtin_temporal_zdt.hydro 671 0 0 384 4 2
+// @hydro-local _zdt_diff_with_date id i32 builtin_temporal_zdt.hydro 671 0 0 392 4 2
+// @hydro-local _zdt_diff_with_date if9 [9]i32 builtin_temporal_zdt.hydro 673 0 0 400 36 2
 // @hydro-local _zdt_diff_with_date ti u64 builtin_temporal_zdt.hydro 675 1 0 0 8 4
-// @hydro-local _zdt_diff_with_date iok u32 builtin_temporal_zdt.hydro 676 0 0 512 4 2
-// @hydro-local _zdt_diff_with_date ilo u64 builtin_temporal_zdt.hydro 677 0 0 520 8 2
-// @hydro-local _zdt_diff_with_date ihi i64 builtin_temporal_zdt.hydro 677 0 0 528 8 2
-// @hydro-local _zdt_diff_with_date mc i32 builtin_temporal_zdt.hydro 683 0 0 536 4 2
-// @hydro-local _zdt_diff_with_date inter_ymd [3]i32 builtin_temporal_zdt.hydro 685 0 0 544 12 2
-// @hydro-local _zdt_diff_with_date rem_lo u64 builtin_temporal_zdt.hydro 699 0 0 560 8 2
-// @hydro-local _zdt_diff_with_date rem_hi i64 builtin_temporal_zdt.hydro 699 0 0 568 8 2
-// @hydro-local _zdt_diff_with_date inc_ns u64 builtin_temporal_zdt.hydro 703 0 0 576 8 2
-// @hydro-local _zdt_diff_with_date rlo u64 builtin_temporal_zdt.hydro 704 0 0 584 8 2
-// @hydro-local _zdt_diff_with_date rhi i64 builtin_temporal_zdt.hydro 704 0 0 592 8 2
-// @hydro-local _zdt_diff_with_date dv_next [10]u64 builtin_temporal_zdt.hydro 707 0 0 600 80 2
-// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 708 0 0 680 8 0
-// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 709 0 0 688 8 0
-// @hydro-local _zdt_diff_with_date nok u32 builtin_temporal_zdt.hydro 711 0 0 696 4 2
-// @hydro-local _zdt_diff_with_date nlo u64 builtin_temporal_zdt.hydro 712 0 0 704 8 2
-// @hydro-local _zdt_diff_with_date nhi i64 builtin_temporal_zdt.hydro 712 0 0 712 8 2
-// @hydro-local _zdt_diff_with_date day_span_lo u64 builtin_temporal_zdt.hydro 714 0 0 720 8 2
-// @hydro-local _zdt_diff_with_date day_span_hi i64 builtin_temporal_zdt.hydro 714 0 0 728 8 2
-// @hydro-local _zdt_diff_with_date abs_r_lo u64 builtin_temporal_zdt.hydro 715 0 0 736 8 2
-// @hydro-local _zdt_diff_with_date abs_r_hi i64 builtin_temporal_zdt.hydro 715 0 0 744 8 2
-// @hydro-local _zdt_diff_with_date abs_s_lo u64 builtin_temporal_zdt.hydro 716 0 0 752 8 2
-// @hydro-local _zdt_diff_with_date abs_s_hi i64 builtin_temporal_zdt.hydro 716 0 0 760 8 2
-// @hydro-local _zdt_diff_with_date nl u64 builtin_temporal_zdt.hydro 717 0 0 768 8 2
-// @hydro-local _zdt_diff_with_date nh i64 builtin_temporal_zdt.hydro 717 0 0 776 8 2
-// @hydro-local _zdt_diff_with_date nl u64 builtin_temporal_zdt.hydro 718 0 0 784 8 2
-// @hydro-local _zdt_diff_with_date nh i64 builtin_temporal_zdt.hydro 718 0 0 792 8 2
-// @hydro-local _zdt_diff_with_date nf [9]i32 builtin_temporal_zdt.hydro 721 0 0 800 36 2
-// @hydro-local _zdt_diff_with_date _on i64 builtin_temporal_zdt.hydro 722 0 0 840 8 2
-// @hydro-local _zdt_diff_with_date n_ymd [3]i32 builtin_temporal_zdt.hydro 723 0 0 848 12 2
-// @hydro-local _zdt_diff_with_date adj_lo u64 builtin_temporal_zdt.hydro 729 0 0 864 8 2
-// @hydro-local _zdt_diff_with_date adj_hi i64 builtin_temporal_zdt.hydro 729 0 0 872 8 2
-// @hydro-local _zdt_diff_with_date neg bool builtin_temporal_zdt.hydro 733 0 0 880 1 2
-// @hydro-local _zdt_diff_with_date alo u64 builtin_temporal_zdt.hydro 734 0 0 888 8 2
-// @hydro-local _zdt_diff_with_date ahi i64 builtin_temporal_zdt.hydro 734 0 0 896 8 2
-// @hydro-local _zdt_diff_with_date nl u64 builtin_temporal_zdt.hydro 735 0 0 904 8 2
-// @hydro-local _zdt_diff_with_date nh i64 builtin_temporal_zdt.hydro 735 0 0 912 8 2
-// @hydro-local _zdt_diff_with_date vals [10]u64 builtin_temporal_zdt.hydro 736 0 0 920 80 2
-// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 737 0 0 1000 8 0
-// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 738 0 0 1008 8 0
-// @hydro-local _zdt_diff_with_date cur_lo u64 builtin_temporal_zdt.hydro 739 0 0 1016 8 2
-// @hydro-local _zdt_diff_with_date cur_hi i64 builtin_temporal_zdt.hydro 739 0 0 1024 8 2
-// @hydro-local _zdt_diff_with_date units [6]u32 builtin_temporal_zdt.hydro 740 0 0 1032 24 2
-// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 743 0 0 1056 8 0
-// @hydro-local _zdt_diff_with_date div u64 builtin_temporal_zdt.hydro 744 0 0 1064 8 2
-// @hydro-local _zdt_diff_with_date rem i64 builtin_temporal_zdt.hydro 745 0 0 1072 8 2
-// @hydro-local _zdt_diff_with_date qlo u64 builtin_temporal_zdt.hydro 746 0 0 1080 8 2
-// @hydro-local _zdt_diff_with_date qhi i64 builtin_temporal_zdt.hydro 746 0 0 1088 8 2
-// @hydro-local _zdt_diff_with_date fb u64 builtin_temporal_zdt.hydro 747 0 0 1096 8 2
-// @hydro-local _zdt_diff_with_date r2lo u64 builtin_temporal_zdt.hydro 750 0 0 1104 8 2
-// @hydro-local _zdt_diff_with_date r2hi i64 builtin_temporal_zdt.hydro 750 0 0 1112 8 2
-// @hydro-local _zdt_diff_with_date dur *core.JsObject builtin_temporal_zdt.hydro 754 0 0 1120 8 2
-// @hydro-local _zdt_diff_with_date su_idx u64 builtin_temporal_zdt.hydro 760 0 0 1128 8 2
-// @hydro-local _zdt_diff_with_date cur_u i64 builtin_temporal_zdt.hydro 761 0 0 1136 8 2
-// @hydro-local _zdt_diff_with_date inc_i i64 builtin_temporal_zdt.hydro 762 0 0 1144 8 2
-// @hydro-local _zdt_diff_with_date q i64 builtin_temporal_zdt.hydro 764 0 0 1152 8 2
-// @hydro-local _zdt_diff_with_date base_u i64 builtin_temporal_zdt.hydro 765 0 0 1160 8 2
-// @hydro-local _zdt_diff_with_date next_u i64 builtin_temporal_zdt.hydro 766 0 0 1168 8 2
-// @hydro-local _zdt_diff_with_date dv_lo [10]u64 builtin_temporal_zdt.hydro 767 0 0 1176 80 2
-// @hydro-local _zdt_diff_with_date dv_hi [10]u64 builtin_temporal_zdt.hydro 767 0 0 1256 80 2
-// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 768 0 0 1336 8 0
-// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 769 0 0 1344 8 0
-// @hydro-local _zdt_diff_with_date ok_a u32 builtin_temporal_zdt.hydro 775 0 0 1352 4 2
-// @hydro-local _zdt_diff_with_date ok_b u32 builtin_temporal_zdt.hydro 775 0 0 1360 4 2
-// @hydro-local _zdt_diff_with_date alo u64 builtin_temporal_zdt.hydro 776 0 0 1368 8 2
-// @hydro-local _zdt_diff_with_date ahi i64 builtin_temporal_zdt.hydro 776 0 0 1376 8 2
-// @hydro-local _zdt_diff_with_date blo u64 builtin_temporal_zdt.hydro 778 0 0 1384 8 2
-// @hydro-local _zdt_diff_with_date bhi i64 builtin_temporal_zdt.hydro 778 0 0 1392 8 2
-// @hydro-local _zdt_diff_with_date num_lo u64 builtin_temporal_zdt.hydro 781 0 0 1400 8 2
-// @hydro-local _zdt_diff_with_date num_hi i64 builtin_temporal_zdt.hydro 781 0 0 1408 8 2
-// @hydro-local _zdt_diff_with_date den_lo u64 builtin_temporal_zdt.hydro 782 0 0 1416 8 2
-// @hydro-local _zdt_diff_with_date den_hi i64 builtin_temporal_zdt.hydro 782 0 0 1424 8 2
-// @hydro-local _zdt_diff_with_date nl u64 builtin_temporal_zdt.hydro 783 0 0 1432 8 2
-// @hydro-local _zdt_diff_with_date nh i64 builtin_temporal_zdt.hydro 783 0 0 1440 8 2
-// @hydro-local _zdt_diff_with_date nl u64 builtin_temporal_zdt.hydro 784 0 0 1448 8 2
-// @hydro-local _zdt_diff_with_date nh i64 builtin_temporal_zdt.hydro 784 0 0 1456 8 2
-// @hydro-local _zdt_diff_with_date round_up bool builtin_temporal_zdt.hydro 785 0 0 1464 1 2
-// @hydro-local _zdt_diff_with_date urmode u32 builtin_temporal_zdt.hydro 787 0 0 1472 4 2
-// @hydro-local _zdt_diff_with_date n2_lo u64 builtin_temporal_zdt.hydro 795 0 0 1480 8 2
-// @hydro-local _zdt_diff_with_date n2_hi i64 builtin_temporal_zdt.hydro 795 0 0 1488 8 2
-// @hydro-local _zdt_diff_with_date hcmp i32 builtin_temporal_zdt.hydro 796 0 0 1496 4 2
-// @hydro-local _zdt_diff_with_date final_u i64 builtin_temporal_zdt.hydro 808 0 0 1504 8 2
-// @hydro-local _zdt_diff_with_date res_v [10]u64 builtin_temporal_zdt.hydro 810 0 0 1512 80 2
-// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 811 0 0 1592 8 0
-// @hydro-local _zdt_diff_with_date target_lo u64 builtin_temporal_zdt.hydro 814 0 0 1600 8 2
-// @hydro-local _zdt_diff_with_date target_hi i64 builtin_temporal_zdt.hydro 814 0 0 1608 8 2
-// @hydro-local _zdt_diff_with_date tf2 [9]i32 builtin_temporal_zdt.hydro 815 0 0 1616 36 2
-// @hydro-local _zdt_diff_with_date _ot i64 builtin_temporal_zdt.hydro 816 0 0 1656 8 2
-// @hydro-local _zdt_diff_with_date t_ymd [3]i32 builtin_temporal_zdt.hydro 817 0 0 1664 12 2
-// @hydro-local _zdt_diff_with_date b_date [4]i64 builtin_temporal_zdt.hydro 818 0 0 1680 32 2
-// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 824 0 0 1712 8 0
-// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 826 0 0 1720 8 0
-// @hydro-local _zdt_diff_with_date dur *core.JsObject builtin_temporal_zdt.hydro 830 0 0 1728 8 2
+// @hydro-local _zdt_diff_with_date iok u32 builtin_temporal_zdt.hydro 676 0 0 440 4 2
+// @hydro-local _zdt_diff_with_date ilo u64 builtin_temporal_zdt.hydro 677 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date ihi i64 builtin_temporal_zdt.hydro 677 0 0 448 8 2
+// @hydro-local _zdt_diff_with_date mc i32 builtin_temporal_zdt.hydro 683 0 0 456 4 2
+// @hydro-local _zdt_diff_with_date inter_ymd [3]i32 builtin_temporal_zdt.hydro 685 0 0 464 12 2
+// @hydro-local _zdt_diff_with_date rem_lo u64 builtin_temporal_zdt.hydro 699 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date rem_hi i64 builtin_temporal_zdt.hydro 699 1 2 0 8 6
+// @hydro-local _zdt_diff_with_date inc_ns u64 builtin_temporal_zdt.hydro 703 0 0 480 8 2
+// @hydro-local _zdt_diff_with_date rlo u64 builtin_temporal_zdt.hydro 704 0 0 488 8 2
+// @hydro-local _zdt_diff_with_date rhi i64 builtin_temporal_zdt.hydro 704 1 2 0 8 6
+// @hydro-local _zdt_diff_with_date dv_next [10]u64 builtin_temporal_zdt.hydro 707 0 0 496 80 2
+// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 708 1 0 0 8 4
+// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 709 1 0 0 8 4
+// @hydro-local _zdt_diff_with_date nok u32 builtin_temporal_zdt.hydro 711 0 0 576 4 2
+// @hydro-local _zdt_diff_with_date nlo u64 builtin_temporal_zdt.hydro 712 0 0 584 8 2
+// @hydro-local _zdt_diff_with_date nhi i64 builtin_temporal_zdt.hydro 712 0 0 592 8 2
+// @hydro-local _zdt_diff_with_date day_span_lo u64 builtin_temporal_zdt.hydro 714 0 0 600 8 2
+// @hydro-local _zdt_diff_with_date day_span_hi i64 builtin_temporal_zdt.hydro 714 0 0 608 8 2
+// @hydro-local _zdt_diff_with_date abs_r_lo u64 builtin_temporal_zdt.hydro 715 0 0 616 8 2
+// @hydro-local _zdt_diff_with_date abs_r_hi i64 builtin_temporal_zdt.hydro 715 0 0 624 8 2
+// @hydro-local _zdt_diff_with_date abs_s_lo u64 builtin_temporal_zdt.hydro 716 0 0 632 8 2
+// @hydro-local _zdt_diff_with_date abs_s_hi i64 builtin_temporal_zdt.hydro 716 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date nl u64 builtin_temporal_zdt.hydro 717 0 0 640 8 2
+// @hydro-local _zdt_diff_with_date nh i64 builtin_temporal_zdt.hydro 717 0 0 648 8 2
+// @hydro-local _zdt_diff_with_date nl u64 builtin_temporal_zdt.hydro 718 0 0 656 8 2
+// @hydro-local _zdt_diff_with_date nh i64 builtin_temporal_zdt.hydro 718 0 0 664 8 2
+// @hydro-local _zdt_diff_with_date nf [9]i32 builtin_temporal_zdt.hydro 721 0 0 672 36 2
+// @hydro-local _zdt_diff_with_date _on i64 builtin_temporal_zdt.hydro 722 0 0 712 8 2
+// @hydro-local _zdt_diff_with_date n_ymd [3]i32 builtin_temporal_zdt.hydro 723 0 0 720 12 2
+// @hydro-local _zdt_diff_with_date adj_lo u64 builtin_temporal_zdt.hydro 729 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date adj_hi i64 builtin_temporal_zdt.hydro 729 0 0 736 8 2
+// @hydro-local _zdt_diff_with_date neg bool builtin_temporal_zdt.hydro 733 0 0 744 1 2
+// @hydro-local _zdt_diff_with_date alo u64 builtin_temporal_zdt.hydro 734 0 0 752 8 2
+// @hydro-local _zdt_diff_with_date ahi i64 builtin_temporal_zdt.hydro 734 0 0 760 8 2
+// @hydro-local _zdt_diff_with_date nl u64 builtin_temporal_zdt.hydro 735 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date nh i64 builtin_temporal_zdt.hydro 735 1 2 0 8 6
+// @hydro-local _zdt_diff_with_date vals [10]u64 builtin_temporal_zdt.hydro 736 0 0 768 80 2
+// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 737 1 0 0 8 4
+// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 738 1 0 0 8 4
+// @hydro-local _zdt_diff_with_date cur_lo u64 builtin_temporal_zdt.hydro 739 0 0 848 8 2
+// @hydro-local _zdt_diff_with_date cur_hi i64 builtin_temporal_zdt.hydro 739 0 0 856 8 2
+// @hydro-local _zdt_diff_with_date units [6]u32 builtin_temporal_zdt.hydro 740 0 0 864 24 2
+// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 743 1 2 0 8 4
+// @hydro-local _zdt_diff_with_date div u64 builtin_temporal_zdt.hydro 744 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date rem i64 builtin_temporal_zdt.hydro 745 0 0 888 8 2
+// @hydro-local _zdt_diff_with_date qlo u64 builtin_temporal_zdt.hydro 746 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date qhi i64 builtin_temporal_zdt.hydro 746 0 0 896 8 2
+// @hydro-local _zdt_diff_with_date fb u64 builtin_temporal_zdt.hydro 747 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date r2lo u64 builtin_temporal_zdt.hydro 750 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date r2hi i64 builtin_temporal_zdt.hydro 750 0 0 904 8 2
+// @hydro-local _zdt_diff_with_date dur *core.JsObject builtin_temporal_zdt.hydro 754 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date su_idx u64 builtin_temporal_zdt.hydro 760 0 0 912 8 2
+// @hydro-local _zdt_diff_with_date cur_u i64 builtin_temporal_zdt.hydro 761 1 2 0 8 6
+// @hydro-local _zdt_diff_with_date inc_i i64 builtin_temporal_zdt.hydro 762 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date q i64 builtin_temporal_zdt.hydro 764 0 0 920 8 2
+// @hydro-local _zdt_diff_with_date base_u i64 builtin_temporal_zdt.hydro 765 0 0 928 8 2
+// @hydro-local _zdt_diff_with_date next_u i64 builtin_temporal_zdt.hydro 766 0 0 936 8 2
+// @hydro-local _zdt_diff_with_date dv_lo [10]u64 builtin_temporal_zdt.hydro 767 0 0 944 80 2
+// @hydro-local _zdt_diff_with_date dv_hi [10]u64 builtin_temporal_zdt.hydro 767 0 0 1024 80 2
+// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 768 1 0 0 8 4
+// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 769 1 0 0 8 4
+// @hydro-local _zdt_diff_with_date ok_a u32 builtin_temporal_zdt.hydro 775 0 0 1104 4 2
+// @hydro-local _zdt_diff_with_date ok_b u32 builtin_temporal_zdt.hydro 775 0 0 1112 4 2
+// @hydro-local _zdt_diff_with_date alo u64 builtin_temporal_zdt.hydro 776 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date ahi i64 builtin_temporal_zdt.hydro 776 1 2 0 8 6
+// @hydro-local _zdt_diff_with_date blo u64 builtin_temporal_zdt.hydro 778 0 0 1120 8 2
+// @hydro-local _zdt_diff_with_date bhi i64 builtin_temporal_zdt.hydro 778 0 0 1128 8 2
+// @hydro-local _zdt_diff_with_date num_lo u64 builtin_temporal_zdt.hydro 781 0 0 1136 8 2
+// @hydro-local _zdt_diff_with_date num_hi i64 builtin_temporal_zdt.hydro 781 0 0 1144 8 2
+// @hydro-local _zdt_diff_with_date den_lo u64 builtin_temporal_zdt.hydro 782 0 0 1152 8 2
+// @hydro-local _zdt_diff_with_date den_hi i64 builtin_temporal_zdt.hydro 782 0 0 1160 8 2
+// @hydro-local _zdt_diff_with_date nl u64 builtin_temporal_zdt.hydro 783 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date nh i64 builtin_temporal_zdt.hydro 783 1 2 0 8 6
+// @hydro-local _zdt_diff_with_date nl u64 builtin_temporal_zdt.hydro 784 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date nh i64 builtin_temporal_zdt.hydro 784 1 2 0 8 6
+// @hydro-local _zdt_diff_with_date round_up bool builtin_temporal_zdt.hydro 785 1 2 0 1 6
+// @hydro-local _zdt_diff_with_date urmode u32 builtin_temporal_zdt.hydro 787 1 0 0 4 6
+// @hydro-local _zdt_diff_with_date n2_lo u64 builtin_temporal_zdt.hydro 795 1 1 0 8 6
+// @hydro-local _zdt_diff_with_date n2_hi i64 builtin_temporal_zdt.hydro 795 0 0 1168 8 2
+// @hydro-local _zdt_diff_with_date hcmp i32 builtin_temporal_zdt.hydro 796 1 1 0 4 6
+// @hydro-local _zdt_diff_with_date final_u i64 builtin_temporal_zdt.hydro 808 1 1 0 8 6
+// @hydro-local _zdt_diff_with_date res_v [10]u64 builtin_temporal_zdt.hydro 810 0 0 1176 80 2
+// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 811 1 0 0 8 4
+// @hydro-local _zdt_diff_with_date target_lo u64 builtin_temporal_zdt.hydro 814 1 0 0 8 6
+// @hydro-local _zdt_diff_with_date target_hi i64 builtin_temporal_zdt.hydro 814 1 2 0 8 6
+// @hydro-local _zdt_diff_with_date tf2 [9]i32 builtin_temporal_zdt.hydro 815 0 0 1256 36 2
+// @hydro-local _zdt_diff_with_date _ot i64 builtin_temporal_zdt.hydro 816 0 0 1296 8 2
+// @hydro-local _zdt_diff_with_date t_ymd [3]i32 builtin_temporal_zdt.hydro 817 0 0 1304 12 2
+// @hydro-local _zdt_diff_with_date b_date [4]i64 builtin_temporal_zdt.hydro 818 0 0 1320 32 2
+// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 824 1 0 0 8 4
+// @hydro-local _zdt_diff_with_date i u64 builtin_temporal_zdt.hydro 826 1 0 0 8 4
+// @hydro-local _zdt_diff_with_date dur *core.JsObject builtin_temporal_zdt.hydro 830 1 0 0 8 6
 // @loc builtin_temporal_zdt.hydro:625
 align 4
 _zdt_diff_with_date:
@@ -5052,53 +4860,43 @@ _zdt_diff_with_date:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u8[80], l16: u64, l17: u64, l19: u8[40], l20: u8[40], l21: u64, l22: u64, l23: u8[32], l24: u64, l25: u8[16], l26: u8[16], l27: u8[16], l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u8[40], l42: u64, l43: u64, l44: u64, l45: u64, l46: u8[16], l47: u64, l48: u64, l49: u64, l50: u64, l51: u64, l52: u8[80], l53: u64, l54: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l63: u64, l64: u64, l65: u64, l66: u64, l67: u64, l68: u8[40], l69: u64, l70: u8[16], l71: u64, l72: u64, l73: u64, l74: u64, l75: u64, l76: u64, l77: u64, l78: u8[80], l79: u64, l80: u64, l81: u64, l82: u64, l83: u8[24], l84: u64, l85: u64, l86: u64, l87: u64, l88: u64, l89: u64, l90: u64, l91: u64, l92: u64, l93: u64, l94: u64, l95: u64, l96: u64, l97: u64, l98: u64, l99: u8[80], l100: u8[80], l101: u64, l102: u64, l103: u64, l104: u64, l105: u64, l106: u64, l107: u64, l108: u64, l109: u64, l110: u64, l111: u64, l112: u64, l113: u64, l114: u64, l115: u64, l116: u64, l117: u64, l118: u64, l119: u64, l120: u64, l121: u64, l122: u64, l123: u8[80], l124: u64, l125: u64, l126: u64, l127: u8[40], l128: u64, l129: u8[16], l130: u8[32], l131: u64, l132: u64, l133: u64, e0: u64, e1: u64), outargs 48, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l5: u64, l6: u64, l7: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u8[80], l19: u8[40], l20: u8[40], l21: u64, l22: u64, l23: u8[32], l25: u8[16], l26: u8[16], l27: u8[16], l28: u64, l29: u64, l31: u64, l32: u64, l33: u64, l37: u64, l38: u64, l39: u64, l40: u8[40], l42: u64, l44: u64, l45: u64, l46: u8[16], l49: u64, l50: u64, l52: u8[80], l55: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l64: u64, l65: u64, l66: u64, l67: u64, l68: u8[40], l69: u64, l70: u8[16], l72: u64, l73: u64, l74: u64, l75: u64, l78: u8[80], l81: u64, l82: u64, l83: u8[24], l86: u64, l88: u64, l91: u64, l93: u64, l96: u64, l97: u64, l98: u64, l99: u8[80], l100: u8[80], l103: u64, l104: u64, l107: u64, l108: u64, l109: u64, l110: u64, l111: u64, l112: u64, l120: u64, l123: u8[80], l127: u8[40], l128: u64, l129: u8[16], l130: u8[32], e0: u64), outargs 48, align 16
             r_s3 := a0
-            mem64[stack + frame.l1] = a1
+            r_s1 := a1
             mem64[stack + frame.l2] = a2
-            mem64[stack + frame.l3] = a3
+            r_s0 := a3
         // @loc builtin_temporal_zdt.hydro:626
-            t0 = mem64[stack + frame.l1]
-            t0 = mem64[t0]
-            mem64[stack + frame.l4] = t0
-            t0 = mem64[stack + frame.l1]
-            t0 = mem64[t0 + 8]
+            t0 = mem64[r_s1]
+            r_s2 := t0
+            t0 = mem64[r_s1 + 8]
             mem64[stack + frame.l5] = t0
         // @loc builtin_temporal_zdt.hydro:627
-            t0 = mem64[stack + frame.l1]
-            t0 = mem64[t0 + 16]
+            t0 = mem64[r_s1 + 16]
             mem64[stack + frame.l6] = t0
-            t0 = mem64[stack + frame.l1]
-            t0 = mem64[t0 + 24]
+            t0 = mem64[r_s1 + 24]
             mem64[stack + frame.l7] = t0
         // @loc builtin_temporal_zdt.hydro:628
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0]
+            t0 = mem64[r_s0]
             t0:32 := t0:32
-            mem64[stack + frame.l8] = t0
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0 + 8]
+            r_s4 := t0
+            t0 = mem64[r_s0 + 8]
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0 + 16]
+            t0 = mem64[r_s0 + 16]
             mem64[stack + frame.l10] = t0
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0 + 24]
+            t0 = mem64[r_s0 + 24]
             t0:32 := t0:32
             mem64[stack + frame.l11] = t0
         // @loc builtin_temporal_zdt.hydro:629
-            t0 = mem64[stack + frame.l3]
-            t0 = mem64[t0 + 32]
+            t0 = mem64[r_s0 + 32]
             t0:32 := t0:32
             mem64[stack + frame.l12] = t0
         // @loc builtin_temporal_zdt.hydro:630
-            t0 = mem64[stack + frame.l12]
             t0 <<= 8
             t0:32 := t0:32
             mem64[stack + frame.l13] = t0
         // @loc builtin_temporal_zdt.hydro:631
-            a0 = mem64[stack + frame.l4]
+            a0 := r_s2
             a1 = mem64[stack + frame.l5]
             a2 = mem64[stack + frame.l6]
             a3 = mem64[stack + frame.l7]
@@ -5107,36 +4905,22 @@ _zdt_diff_with_date:
             t0 = sext32(t0)
             mem64[stack + frame.l14] = t0
         // @loc builtin_temporal_zdt.hydro:632
-            t0 = mem64[stack + frame.l14]
             if t0 == 0 then
         // @loc builtin_temporal_zdt.hydro:633
         // @loc builtin_temporal_zdt.hydro:634
             t0 = 0
-            mem64[stack + frame.l16] = t0
-            t0 = 10
-            mem64[stack + frame.e0] = t0
-            .L100:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l16]
-            if t0 >=u t1 then
-                goto .L102
+            r_s0 := t0
+            .L103:
+            if r_s0 >=u 10 then
+                goto .L105
             end
-            addr_stack @t0, frame.l15
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l16]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
             t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            .L101:
-            t0 = mem64[stack + frame.l16]
-            t0 += 1
-            mem64[stack + frame.l16] = t0
-            goto .L100
-            .L102:
+            addr_stack @t1, frame.l15
+            mem64[t1 + r_s0 * 8] = t0
+            .L104:
+            r_s0 += 1
+            goto .L103
+            .L105:
         // @loc builtin_temporal_zdt.hydro:635
             a0 := r_s3
             t0 = mem64[r_s3 + 760]
@@ -5151,31 +4935,29 @@ _zdt_diff_with_date:
             a2 := t0
             invoke tc.dur_new
             t0 := r0
-            mem64[stack + frame.l17] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:636
-            t0 = mem64[stack + frame.l17]
+            t0 := r_s0
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L99
+            goto .L102
             end
         // @loc builtin_temporal_zdt.hydro:637
-            a0 = mem64[stack + frame.l17]
+            a0 := r_s0
             invoke core.val_from_obj
-            goto .L99
+            goto .L102
             end
         // @loc builtin_temporal_zdt.hydro:639
             r_s1 = 1
         // @loc builtin_temporal_zdt.hydro:640
             t0 = mem64[stack + frame.l14]
             if t0 >s 0 then
-            t0 = 1
-            t0 = -t0
-            r_s1 := t0
+            movi @r_s1, 18446744073709551615
             end
         // @loc builtin_temporal_zdt.hydro:642
         // @loc builtin_temporal_zdt.hydro:643
-            a0 = mem64[stack + frame.l4]
+            a0 := r_s2
             a1 = mem64[stack + frame.l5]
             a2 = mem64[stack + frame.l2]
             addr_stack @t0, frame.l19
@@ -5205,31 +4987,18 @@ _zdt_diff_with_date:
         // @loc builtin_temporal_zdt.hydro:647
         // @loc builtin_temporal_zdt.hydro:648
             t0 = 0
-            mem64[stack + frame.l24] = t0
-            t0 = 4
-            mem64[stack + frame.e0] = t0
-            .L103:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l24]
-            if t0 >=u t1 then
-                goto .L105
+            r_s0 := t0
+            .L106:
+            if r_s0 >=u 4 then
+                goto .L108
             end
-            addr_stack @t0, frame.l23
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l24]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
             t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            .L104:
-            t0 = mem64[stack + frame.l24]
-            t0 += 1
-            mem64[stack + frame.l24] = t0
-            goto .L103
-            .L105:
+            addr_stack @t1, frame.l23
+            mem64[t1 + r_s0 * 8] = t0
+            .L107:
+            r_s0 += 1
+            goto .L106
+            .L108:
         // @loc builtin_temporal_zdt.hydro:650
             addr_stack @t0, frame.l25
             mem64[stack + frame.e0] = t0
@@ -5305,9 +5074,8 @@ _zdt_diff_with_date:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l4]
-            t1 = mem64[stack + frame.e0]
+            t1 := t0
+            t0 := r_s2
             mem64[t1] = t0
             addr_stack @t0, frame.l27
             mem64[stack + frame.e0] = t0
@@ -5346,77 +5114,70 @@ _zdt_diff_with_date:
             t0 := r0
             mem64[stack + frame.l29] = t0
         // @loc builtin_temporal_zdt.hydro:656
-            t0 = mem64[stack + frame.l29]
             t1 = mem64[stack + frame.l28]
             t0 -= t1
-            mem64[stack + frame.l30] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:657
-            t0 = mem64[stack + frame.l4]
+            t0 := r_s2
             mem64[stack + frame.l31] = t0
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.l32] = t0
         // @loc builtin_temporal_zdt.hydro:658
             if r_s1 <=s 0 then
-                goto .L108
+                goto .L111
             end
-            t0 = mem64[stack + frame.l30]
-            if t0 >s 0 then
-                goto .L107
+            if r_s0 >s 0 then
+                goto .L110
             end
-            .L108:
+            .L111:
             if r_s1 >=s 0 then
-                goto .L106
+                goto .L109
             end
-            t0 = mem64[stack + frame.l30]
-            if t0 >=s 0 then
-                goto .L106
+            if r_s0 >=s 0 then
+                goto .L109
             end
-            .L107:
+            .L110:
         // @loc builtin_temporal_zdt.hydro:659
             t0 = 0
             mem64[stack + frame.l33] = t0
         // @loc builtin_temporal_zdt.hydro:660
             t0 = 3
-            r_s4 := t0
-            t0 = 9
-            mem64[stack + frame.e0] = t0
-            .L109:
-            t1 = mem64[stack + frame.e0]
-            if r_s4 >=u t1 then
-                goto .L111
+            r_s0 := t0
+            .L112:
+            if r_s0 >=u 9 then
+                goto .L114
             end
         // @loc builtin_temporal_zdt.hydro:661
             addr_stack @t1, frame.l20
-            t0 = smem32[t1 + r_s4 * 4]
-            mem64[stack + frame.e1] = t0
+            t0 = smem32[t1 + r_s0 * 4]
+            mem64[stack + frame.e0] = t0
             addr_stack @t1, frame.l19
-            t0 = smem32[t1 + r_s4 * 4]
+            t0 = smem32[t1 + r_s0 * 4]
             t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t0 = mem64[stack + frame.e0]
             if t0 >s t1 then
             t0 = 1
             mem64[stack + frame.l33] = t0
-            goto .L111
+            goto .L114
             else
         // @loc builtin_temporal_zdt.hydro:662
             addr_stack @t1, frame.l20
-            t0 = smem32[t1 + r_s4 * 4]
-            mem64[stack + frame.e1] = t0
+            t0 = smem32[t1 + r_s0 * 4]
+            mem64[stack + frame.e0] = t0
             addr_stack @t1, frame.l19
-            t0 = smem32[t1 + r_s4 * 4]
+            t0 = smem32[t1 + r_s0 * 4]
             t1 := t0
-            t0 = mem64[stack + frame.e1]
+            t0 = mem64[stack + frame.e0]
             if t0 <s t1 then
-            t0 = 1
-            t0 = -t0
+            movi @t0, 18446744073709551615
             mem64[stack + frame.l33] = t0
-            goto .L111
+            goto .L114
             end
             end
-            .L110:
-            r_s4 += 1
-            goto .L109
-            .L111:
+            .L113:
+            r_s0 += 1
+            goto .L112
+            .L114:
         // @loc builtin_temporal_zdt.hydro:664
             r_s2 = 0
         // @loc builtin_temporal_zdt.hydro:665
@@ -5430,9 +5191,9 @@ _zdt_diff_with_date:
             r_s2 = 1
             end
         // @loc builtin_temporal_zdt.hydro:666
-            .L112:
+            .L115:
             if r_s2 >s 2 then
-                goto .L113
+                goto .L116
             end
         // @loc builtin_temporal_zdt.hydro:667
             t0 = mem64[stack + frame.l29]
@@ -5442,29 +5203,27 @@ _zdt_diff_with_date:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 -= t1
-            mem64[stack + frame.l36] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:668
             if r_s1 <=s 0 then
-                goto .L116
+                goto .L119
             end
-            t0 = mem64[stack + frame.l36]
-            t1 = mem64[stack + frame.l28]
-            if t0 <=s t1 then
-                goto .L115
+            t0 = mem64[stack + frame.l28]
+            if r_s0 <=s t0 then
+                goto .L118
             end
-            .L116:
+            .L119:
             if r_s1 >=s 0 then
-                goto .L114
+                goto .L117
             end
-            t0 = mem64[stack + frame.l36]
-            t1 = mem64[stack + frame.l28]
-            if t0 <s t1 then
-                goto .L114
+            t0 = mem64[stack + frame.l28]
+            if r_s0 <s t0 then
+                goto .L117
             end
-            .L115:
+            .L118:
         // @loc builtin_temporal_zdt.hydro:669
-            goto .L113
-            .L114:
+            goto .L116
+            .L117:
         // @loc builtin_temporal_zdt.hydro:671
             t0 = 0
             mem64[stack + frame.l37] = t0
@@ -5473,7 +5232,7 @@ _zdt_diff_with_date:
             t0 = 0
             mem64[stack + frame.l39] = t0
         // @loc builtin_temporal_zdt.hydro:672
-            a0 = mem64[stack + frame.l36]
+            a0 := r_s0
             addr_stack @t0, frame.l37
             a1 := t0
             addr_stack @t0, frame.l38
@@ -5489,9 +5248,8 @@ _zdt_diff_with_date:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l37]
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l40
             mem64[stack + frame.e0] = t0
@@ -5499,9 +5257,8 @@ _zdt_diff_with_date:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l38]
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l40
             mem64[stack + frame.e0] = t0
@@ -5509,28 +5266,24 @@ _zdt_diff_with_date:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l39]
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:675
             t0 = 3
             r_s0 := t0
-            t0 = 9
-            mem64[stack + frame.e0] = t0
-            .L117:
-            t1 = mem64[stack + frame.e0]
-            if r_s0 >=u t1 then
-                goto .L119
+            .L120:
+            if r_s0 >=u 9 then
+                goto .L122
             end
             addr_stack @t1, frame.l19
             t0 = smem32[t1 + r_s0 * 4]
             addr_stack @t1, frame.l40
             mem32[t1 + r_s0 * 4] = t0
-            .L118:
+            .L121:
             r_s0 += 1
-            goto .L117
-            .L119:
+            goto .L120
+            .L122:
         // @loc builtin_temporal_zdt.hydro:676
             t0 = 0
             mem64[stack + frame.l42] = t0
@@ -5554,7 +5307,7 @@ _zdt_diff_with_date:
                 mov x4, @t0
             end
             invoke tc.tz_disambiguate
-            mem64[stack + frame.l43] = r0
+            r_s0 := r0
             mem64[stack + frame.l44] = r1
         // @loc builtin_temporal_zdt.hydro:678
             t0 = mem64[stack + frame.l42]
@@ -5565,10 +5318,10 @@ _zdt_diff_with_date:
         // @loc builtin_temporal_zdt.hydro:680
             r_s2 += 1
         // @loc builtin_temporal_zdt.hydro:681
-            goto .L112
+            goto .L115
             end
         // @loc builtin_temporal_zdt.hydro:683
-            a0 = mem64[stack + frame.l43]
+            a0 := r_s0
             a1 = mem64[stack + frame.l44]
             a2 = mem64[stack + frame.l6]
             a3 = mem64[stack + frame.l7]
@@ -5578,21 +5331,21 @@ _zdt_diff_with_date:
             mem64[stack + frame.l45] = t0
         // @loc builtin_temporal_zdt.hydro:684
             if r_s1 <=s 0 then
-                goto .L122
+                goto .L125
             end
             t0 = mem64[stack + frame.l45]
             if t0 <=s 0 then
-                goto .L121
+                goto .L124
             end
-            .L122:
+            .L125:
             if r_s1 >=s 0 then
-                goto .L120
+                goto .L123
             end
             t0 = mem64[stack + frame.l45]
             if t0 <s 0 then
-                goto .L120
+                goto .L123
             end
-            .L121:
+            .L124:
         // @loc builtin_temporal_zdt.hydro:685
             addr_stack @t0, frame.l46
             mem64[stack + frame.e0] = t0
@@ -5600,9 +5353,8 @@ _zdt_diff_with_date:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l37]
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l46
             mem64[stack + frame.e0] = t0
@@ -5610,9 +5362,8 @@ _zdt_diff_with_date:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l38]
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l46
             mem64[stack + frame.e0] = t0
@@ -5620,9 +5371,8 @@ _zdt_diff_with_date:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l39]
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:686
             t0 = mem64[stack + frame.l12]
@@ -5643,7 +5393,7 @@ _zdt_diff_with_date:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a2 := t0
-            a3 = mem64[stack + frame.l8]
+            a3 := r_s4
             addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5674,7 +5424,7 @@ _zdt_diff_with_date:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a1 := t0
-            a2 = mem64[stack + frame.l8]
+            a2 := r_s4
             addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -5685,26 +5435,26 @@ _zdt_diff_with_date:
             invoke tcal.diff_iso_date
             end
         // @loc builtin_temporal_zdt.hydro:691
-            t0 = mem64[stack + frame.l43]
+            t0 := r_s0
             mem64[stack + frame.l31] = t0
             t0 = mem64[stack + frame.l44]
             mem64[stack + frame.l32] = t0
         // @loc builtin_temporal_zdt.hydro:692
-            goto .L113
-            .L120:
+            goto .L116
+            .L123:
         // @loc builtin_temporal_zdt.hydro:694
             r_s2 += 1
-            goto .L112
-            .L113:
-            .L106:
+            goto .L115
+            .L116:
+            .L109:
         // @loc builtin_temporal_zdt.hydro:699
             a0 = mem64[stack + frame.l6]
             a1 = mem64[stack + frame.l7]
             a2 = mem64[stack + frame.l31]
             a3 = mem64[stack + frame.l32]
             invoke tc.i128_sub
-            mem64[stack + frame.l47] = r0
-            mem64[stack + frame.l48] = r1
+            r_s0 := r0
+            r_s2 := r1
         // @loc builtin_temporal_zdt.hydro:702
             t0 = mem64[stack + frame.l9]
             if t0 >=u 5 then
@@ -5716,83 +5466,56 @@ _zdt_diff_with_date:
             t0 *= t1
             mem64[stack + frame.l49] = t0
         // @loc builtin_temporal_zdt.hydro:704
-            a0 = mem64[stack + frame.l47]
-            a1 = mem64[stack + frame.l48]
+            a0 := r_s0
+            a1 := r_s2
             a2 = mem64[stack + frame.l49]
             a3 = mem64[stack + frame.l11]
             invoke tc.i128_round_to_inc
             mem64[stack + frame.l50] = r0
-            mem64[stack + frame.l51] = r1
+            r_s2 := r1
         // @loc builtin_temporal_zdt.hydro:706
             t0 = mem64[stack + frame.l9]
             if t0 ~= 10 then
-                goto .L124
+                goto .L127
             end
             t0 = mem64[stack + frame.l10]
             if t0 == 1 then
-                goto .L123
+                goto .L126
             end
-            .L124:
+            .L127:
         // @loc builtin_temporal_zdt.hydro:707
         // @loc builtin_temporal_zdt.hydro:708
             t0 = 0
-            mem64[stack + frame.l53] = t0
-            t0 = 10
-            mem64[stack + frame.e0] = t0
-            .L125:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l53]
-            if t0 >=u t1 then
-                goto .L127
-            end
-            addr_stack @t0, frame.l52
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l53]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            .L126:
-            t0 = mem64[stack + frame.l53]
-            t0 += 1
-            mem64[stack + frame.l53] = t0
-            goto .L125
-            .L127:
-        // @loc builtin_temporal_zdt.hydro:709
-            t0 = 0
-            mem64[stack + frame.l54] = t0
-            t0 = 4
-            mem64[stack + frame.e0] = t0
+            r_s0 := t0
             .L128:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l54]
-            if t0 >=u t1 then
+            if r_s0 >=u 10 then
                 goto .L130
             end
-            addr_stack @t0, frame.l52
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l54]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l54]
+            t0 = 0
+            addr_stack @t1, frame.l52
+            mem64[t1 + r_s0 * 8] = t0
+            .L129:
+            r_s0 += 1
+            goto .L128
+            .L130:
+        // @loc builtin_temporal_zdt.hydro:709
+            t0 = 0
+            r_s0 := t0
+            .L131:
+            if r_s0 >=u 4 then
+                goto .L133
+            end
             addr_stack @t1, frame.l23
-            t0 = mem64[t1 + t0 * 8]
+            t0 = mem64[t1 + r_s0 * 8]
             a0 := t0
             invoke rt.f64_from_i64
             t0 := r0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            .L129:
-            t0 = mem64[stack + frame.l54]
-            t0 += 1
-            mem64[stack + frame.l54] = t0
-            goto .L128
-            .L130:
+            addr_stack @t1, frame.l52
+            mem64[t1 + r_s0 * 8] = t0
+            .L132:
+            r_s0 += 1
+            goto .L131
+            .L133:
         // @loc builtin_temporal_zdt.hydro:710
             addr_stack @t0, frame.l52
             mem64[stack + frame.e0] = t0
@@ -5853,7 +5576,7 @@ _zdt_diff_with_date:
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L99
+            goto .L102
             end
         // @loc builtin_temporal_zdt.hydro:714
             a0 = mem64[stack + frame.l56]
@@ -5866,13 +5589,12 @@ _zdt_diff_with_date:
         // @loc builtin_temporal_zdt.hydro:715
             t0 = mem64[stack + frame.l50]
             mem64[stack + frame.l60] = t0
-            t0 = mem64[stack + frame.l51]
+            t0 := r_s2
             mem64[stack + frame.l61] = t0
         // @loc builtin_temporal_zdt.hydro:716
             t0 = mem64[stack + frame.l58]
             mem64[stack + frame.l62] = t0
-            t0 = mem64[stack + frame.l59]
-            mem64[stack + frame.l63] = t0
+            r_s0 = mem64[stack + frame.l59]
         // @loc builtin_temporal_zdt.hydro:717
             t0 = mem64[stack + frame.l61]
             if t0 <s 0 then
@@ -5887,38 +5609,35 @@ _zdt_diff_with_date:
             mem64[stack + frame.l61] = t0
             end
         // @loc builtin_temporal_zdt.hydro:718
-            t0 = mem64[stack + frame.l63]
-            if t0 <s 0 then
+            if r_s0 <s 0 then
             a0 = mem64[stack + frame.l62]
-            a1 = mem64[stack + frame.l63]
+            a1 := r_s0
             invoke tc.i128_neg
             mem64[stack + frame.l66] = r0
             mem64[stack + frame.l67] = r1
             t0 = mem64[stack + frame.l66]
             mem64[stack + frame.l62] = t0
-            t0 = mem64[stack + frame.l67]
-            mem64[stack + frame.l63] = t0
+            r_s0 = mem64[stack + frame.l67]
             end
         // @loc builtin_temporal_zdt.hydro:719
             a0 = mem64[stack + frame.l60]
             a1 = mem64[stack + frame.l61]
             a2 = mem64[stack + frame.l62]
-            a3 = mem64[stack + frame.l63]
+            a3 := r_s0
             invoke tc.i128_cmp
             t0 := r0
             t0 = sext32(t0)
             if t0 <s 0 then
-                goto .L131
+                goto .L134
             end
             t0 = mem64[stack + frame.l62]
             if t0 ~= 0 then
-                goto .L132
+                goto .L135
             end
-            t0 = mem64[stack + frame.l63]
-            if t0 == 0 then
-                goto .L131
+            if r_s0 == 0 then
+                goto .L134
             end
-            .L132:
+            .L135:
         // @loc builtin_temporal_zdt.hydro:721
         // @loc builtin_temporal_zdt.hydro:722
             a0 = mem64[stack + frame.l56]
@@ -5987,7 +5706,7 @@ _zdt_diff_with_date:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a2 := t0
-            a3 = mem64[stack + frame.l8]
+            a3 := r_s4
             addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -6018,7 +5737,7 @@ _zdt_diff_with_date:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a1 := t0
-            a2 = mem64[stack + frame.l8]
+            a2 := r_s4
             addr_stack @t0, frame.l23
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -6030,21 +5749,20 @@ _zdt_diff_with_date:
             end
         // @loc builtin_temporal_zdt.hydro:729
             a0 = mem64[stack + frame.l50]
-            a1 = mem64[stack + frame.l51]
+            a1 := r_s2
             a2 = mem64[stack + frame.l58]
             a3 = mem64[stack + frame.l59]
             invoke tc.i128_sub
-            mem64[stack + frame.l71] = r0
+            r_s0 := r0
             mem64[stack + frame.l72] = r1
         // @loc builtin_temporal_zdt.hydro:730
-            t0 = mem64[stack + frame.l71]
+            t0 := r_s0
             mem64[stack + frame.l50] = t0
-            t0 = mem64[stack + frame.l72]
-            mem64[stack + frame.l51] = t0
-            .L131:
-            .L123:
+            r_s2 = mem64[stack + frame.l72]
+            .L134:
+            .L126:
         // @loc builtin_temporal_zdt.hydro:733
-            t0 = mem64[stack + frame.l51]
+            t0 := r_s2
             t1 = 0
             if_arch aarch64
                 cmp @t0, @t1
@@ -6058,81 +5776,54 @@ _zdt_diff_with_date:
         // @loc builtin_temporal_zdt.hydro:734
             t0 = mem64[stack + frame.l50]
             mem64[stack + frame.l74] = t0
-            t0 = mem64[stack + frame.l51]
+            t0 := r_s2
             mem64[stack + frame.l75] = t0
         // @loc builtin_temporal_zdt.hydro:735
             t0 = mem64[stack + frame.l73]
             if t0 ~= 0 then
             a0 = mem64[stack + frame.l50]
-            a1 = mem64[stack + frame.l51]
+            a1 := r_s2
             invoke tc.i128_neg
-            mem64[stack + frame.l76] = r0
-            mem64[stack + frame.l77] = r1
-            t0 = mem64[stack + frame.l76]
+            r_s0 := r0
+            r_s2 := r1
+            t0 := r_s0
             mem64[stack + frame.l74] = t0
-            t0 = mem64[stack + frame.l77]
+            t0 := r_s2
             mem64[stack + frame.l75] = t0
             end
         // @loc builtin_temporal_zdt.hydro:736
         // @loc builtin_temporal_zdt.hydro:737
             t0 = 0
-            mem64[stack + frame.l79] = t0
-            t0 = 4
-            mem64[stack + frame.e0] = t0
-            .L133:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l79]
-            if t0 >=u t1 then
-                goto .L135
+            r_s0 := t0
+            .L136:
+            if r_s0 >=u 4 then
+                goto .L138
             end
-            addr_stack @t0, frame.l78
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l79]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l79]
             addr_stack @t1, frame.l23
-            t0 = mem64[t1 + t0 * 8]
+            t0 = mem64[t1 + r_s0 * 8]
             a0 := t0
             invoke rt.f64_from_i64
             t0 := r0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            .L134:
-            t0 = mem64[stack + frame.l79]
-            t0 += 1
-            mem64[stack + frame.l79] = t0
-            goto .L133
-            .L135:
-        // @loc builtin_temporal_zdt.hydro:738
-            t0 = 4
-            mem64[stack + frame.l80] = t0
-            t0 = 10
-            mem64[stack + frame.e0] = t0
-            .L136:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l80]
-            if t0 >=u t1 then
-                goto .L138
-            end
-            addr_stack @t0, frame.l78
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l80]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
+            addr_stack @t1, frame.l78
+            mem64[t1 + r_s0 * 8] = t0
             .L137:
-            t0 = mem64[stack + frame.l80]
-            t0 += 1
-            mem64[stack + frame.l80] = t0
+            r_s0 += 1
             goto .L136
             .L138:
+        // @loc builtin_temporal_zdt.hydro:738
+            t0 = 4
+            r_s0 := t0
+            .L139:
+            if r_s0 >=u 10 then
+                goto .L141
+            end
+            t0 = 0
+            addr_stack @t1, frame.l78
+            mem64[t1 + r_s0 * 8] = t0
+            .L140:
+            r_s0 += 1
+            goto .L139
+            .L141:
         // @loc builtin_temporal_zdt.hydro:739
             t0 = mem64[stack + frame.l74]
             mem64[stack + frame.l81] = t0
@@ -6146,9 +5837,8 @@ _zdt_diff_with_date:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 5
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l83
             mem64[stack + frame.e0] = t0
@@ -6156,9 +5846,8 @@ _zdt_diff_with_date:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 6
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l83
             mem64[stack + frame.e0] = t0
@@ -6166,9 +5855,8 @@ _zdt_diff_with_date:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 7
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:742
             addr_stack @t0, frame.l83
@@ -6177,9 +5865,8 @@ _zdt_diff_with_date:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 8
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l83
             mem64[stack + frame.e0] = t0
@@ -6187,9 +5874,8 @@ _zdt_diff_with_date:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 9
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l83
             mem64[stack + frame.e0] = t0
@@ -6197,93 +5883,83 @@ _zdt_diff_with_date:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 10
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:743
             t0 = 0
-            mem64[stack + frame.l84] = t0
-            t0 = 6
-            mem64[stack + frame.e0] = t0
-            .L139:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l84]
-            if t0 >=u t1 then
-                goto .L141
+            r_s2 := t0
+            .L142:
+            if r_s2 >=u 6 then
+                goto .L144
             end
         // @loc builtin_temporal_zdt.hydro:744
-            t0 = mem64[stack + frame.l84]
             addr_stack @t1, frame.l83
-            t0 = mem32[t1 + t0 * 4]
+            t0 = mem32[t1 + r_s2 * 4]
             a0 := t0
             invoke tc.unit_to_ns
             t0 := r0
-            mem64[stack + frame.l85] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:745
             t0 = 0
             mem64[stack + frame.l86] = t0
         // @loc builtin_temporal_zdt.hydro:746
             a0 = mem64[stack + frame.l81]
             a1 = mem64[stack + frame.l82]
-            a2 = mem64[stack + frame.l85]
+            a2 := r_s0
             addr_stack @t0, frame.l86
             a3 := t0
             invoke tc.i128_divmod_u64
-            mem64[stack + frame.l87] = r0
+            r_s0 := r0
             mem64[stack + frame.l88] = r1
         // @loc builtin_temporal_zdt.hydro:747
             a0 := r_s3
-            a1 = mem64[stack + frame.l87]
+            a1 := r_s0
             a2 = mem64[stack + frame.l88]
             invoke tc.i128_to_f64_bits
             t0 := r0
-            mem64[stack + frame.l89] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:748
             t0 = mem64[stack + frame.l73]
             if t0 == 0 then
-                goto .L142
+                goto .L145
             end
-            t0 = mem64[stack + frame.l89]
+            t0 := r_s0
             movi @t1, 9223372036854775807
             t0 &= t1
             if t0 == 0 then
-                goto .L142
+                goto .L145
             end
-            t0 = mem64[stack + frame.l89]
+            t0 := r_s0
             movi @t1, 9223372036854775808
             t0 |= t1
-            mem64[stack + frame.l89] = t0
-            .L142:
+            r_s0 := t0
+            .L145:
         // @loc builtin_temporal_zdt.hydro:749
             addr_stack @t0, frame.l78
-            mem64[stack + frame.e1] = t0
+            mem64[stack + frame.e0] = t0
             t0 = 4
-            t1 = mem64[stack + frame.l84]
-            t0 += t1
+            t0 += r_s2
             t0 <<= 3
-            t1 = mem64[stack + frame.e1]
+            t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l89]
-            t1 = mem64[stack + frame.e1]
+            t1 := t0
+            t0 := r_s0
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:750
             a0 = mem64[stack + frame.l86]
             invoke tc.i128_from_i64
-            mem64[stack + frame.l90] = r0
+            r_s0 := r0
             mem64[stack + frame.l91] = r1
         // @loc builtin_temporal_zdt.hydro:751
-            t0 = mem64[stack + frame.l90]
+            t0 := r_s0
             mem64[stack + frame.l81] = t0
             t0 = mem64[stack + frame.l91]
             mem64[stack + frame.l82] = t0
-            .L140:
-            t0 = mem64[stack + frame.l84]
-            t0 += 1
-            mem64[stack + frame.l84] = t0
-            goto .L139
-            .L141:
+            .L143:
+            r_s2 += 1
+            goto .L142
+            .L144:
         // @loc builtin_temporal_zdt.hydro:753
             a0 := r_s3
             addr_stack @t0, frame.l78
@@ -6296,12 +5972,12 @@ _zdt_diff_with_date:
             invoke tc.dur_validate
             t0 := r0
             if t0 ~= 0 then
-                goto .L143
+                goto .L146
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L99
-            .L143:
+            goto .L102
+            .L146:
         // @loc builtin_temporal_zdt.hydro:754
             a0 := r_s3
             t0 = mem64[r_s3 + 760]
@@ -6316,18 +5992,18 @@ _zdt_diff_with_date:
             a2 := t0
             invoke tc.dur_new
             t0 := r0
-            mem64[stack + frame.l92] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:755
-            t0 = mem64[stack + frame.l92]
+            t0 := r_s0
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L99
+            goto .L102
             end
         // @loc builtin_temporal_zdt.hydro:756
-            a0 = mem64[stack + frame.l92]
+            a0 := r_s0
             invoke core.val_from_obj
-            goto .L99
+            goto .L102
             end
         // @loc builtin_temporal_zdt.hydro:760
             t0 = mem64[stack + frame.l9]
@@ -6335,46 +6011,41 @@ _zdt_diff_with_date:
             t0:32 := t0:32
             mem64[stack + frame.l93] = t0
         // @loc builtin_temporal_zdt.hydro:761
-            t0 = mem64[stack + frame.l93]
             addr_stack @t1, frame.l23
             t0 = mem64[t1 + t0 * 8]
-            mem64[stack + frame.l94] = t0
+            r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:762
             t0 = mem64[stack + frame.l10]
-            mem64[stack + frame.l95] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:764
-            t0 = mem64[stack + frame.l94]
-            t1 = mem64[stack + frame.l95]
+            t0 := r_s2
+            t1 := r_s0
             if t1 == 0 then
                 t0 = 0
             else
                 if_arch x86
                     cmp @t1, -1
-                    je .L144
+                    je .L147
                     mov rax, @t0
                     cqo
                     idiv @t1
                     mov @t0, rax
-                    jmp .L145
-                .L144:
+                    jmp .L148
+                .L147:
                     neg @t0
-                .L145:
+                .L148:
                 elseif_arch aarch64
                     sdiv @t0, @t0, @t1
                 end
             end
             mem64[stack + frame.l96] = t0
         // @loc builtin_temporal_zdt.hydro:765
-            t0 = mem64[stack + frame.l96]
-            t1 = mem64[stack + frame.l95]
-            t0 *= t1
+            t0 *= r_s0
             mem64[stack + frame.l97] = t0
         // @loc builtin_temporal_zdt.hydro:766
-            t0 = mem64[stack + frame.l97]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
-            t1 = mem64[stack + frame.l95]
-            t0 *= t1
+            t0 *= r_s0
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
@@ -6382,90 +6053,51 @@ _zdt_diff_with_date:
         // @loc builtin_temporal_zdt.hydro:767
         // @loc builtin_temporal_zdt.hydro:768
             t0 = 0
-            mem64[stack + frame.l101] = t0
-            t0 = 10
-            mem64[stack + frame.e0] = t0
-            .L146:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l101]
-            if t0 >=u t1 then
-                goto .L148
-            end
-            addr_stack @t0, frame.l99
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l101]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            addr_stack @t0, frame.l100
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l101]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            .L147:
-            t0 = mem64[stack + frame.l101]
-            t0 += 1
-            mem64[stack + frame.l101] = t0
-            goto .L146
-            .L148:
-        // @loc builtin_temporal_zdt.hydro:769
-            t0 = 0
-            mem64[stack + frame.l102] = t0
-            t0 = mem64[stack + frame.l93]
-            mem64[stack + frame.e0] = t0
+            r_s0 := t0
             .L149:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l102]
-            if t0 >=u t1 then
+            if r_s0 >=u 10 then
                 goto .L151
             end
-        // @loc builtin_temporal_zdt.hydro:770
-            addr_stack @t0, frame.l99
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l102]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l102]
-            addr_stack @t1, frame.l23
-            t0 = mem64[t1 + t0 * 8]
-            a0 := t0
-            invoke rt.f64_from_i64
-            t0 := r0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-        // @loc builtin_temporal_zdt.hydro:771
-            addr_stack @t0, frame.l100
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l102]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l102]
-            addr_stack @t1, frame.l23
-            t0 = mem64[t1 + t0 * 8]
-            a0 := t0
-            invoke rt.f64_from_i64
-            t0 := r0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
+            t0 = 0
+            addr_stack @t1, frame.l99
+            mem64[t1 + r_s0 * 8] = t0
+            t0 = 0
+            addr_stack @t1, frame.l100
+            mem64[t1 + r_s0 * 8] = t0
             .L150:
-            t0 = mem64[stack + frame.l102]
-            t0 += 1
-            mem64[stack + frame.l102] = t0
+            r_s0 += 1
             goto .L149
             .L151:
+        // @loc builtin_temporal_zdt.hydro:769
+            t0 = 0
+            r_s0 := t0
+            t0 = mem64[stack + frame.l93]
+            mem64[stack + frame.e0] = t0
+            .L152:
+            t1 = mem64[stack + frame.e0]
+            if r_s0 >=u t1 then
+                goto .L154
+            end
+        // @loc builtin_temporal_zdt.hydro:770
+            addr_stack @t1, frame.l23
+            t0 = mem64[t1 + r_s0 * 8]
+            a0 := t0
+            invoke rt.f64_from_i64
+            t0 := r0
+            addr_stack @t1, frame.l99
+            mem64[t1 + r_s0 * 8] = t0
+        // @loc builtin_temporal_zdt.hydro:771
+            addr_stack @t1, frame.l23
+            t0 = mem64[t1 + r_s0 * 8]
+            a0 := t0
+            invoke rt.f64_from_i64
+            t0 := r0
+            addr_stack @t1, frame.l100
+            mem64[t1 + r_s0 * 8] = t0
+            .L153:
+            r_s0 += 1
+            goto .L152
+            .L154:
         // @loc builtin_temporal_zdt.hydro:773
             addr_stack @t0, frame.l99
             mem64[stack + frame.e0] = t0
@@ -6531,14 +6163,14 @@ _zdt_diff_with_date:
                 mov x5, @t0
             end
             invoke _zdt_add_dur
-            mem64[stack + frame.l105] = r0
-            mem64[stack + frame.l106] = r1
+            r_s0 := r0
+            r_s2 := r1
         // @loc builtin_temporal_zdt.hydro:777
             t0 = mem64[stack + frame.l103]
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L99
+            goto .L102
             end
         // @loc builtin_temporal_zdt.hydro:778
             a0 := r_s3
@@ -6581,21 +6213,21 @@ _zdt_diff_with_date:
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L99
+            goto .L102
             end
         // @loc builtin_temporal_zdt.hydro:781
             a0 = mem64[stack + frame.l6]
             a1 = mem64[stack + frame.l7]
-            a2 = mem64[stack + frame.l105]
-            a3 = mem64[stack + frame.l106]
+            a2 := r_s0
+            a3 := r_s2
             invoke tc.i128_sub
             mem64[stack + frame.l109] = r0
             mem64[stack + frame.l110] = r1
         // @loc builtin_temporal_zdt.hydro:782
             a0 = mem64[stack + frame.l107]
             a1 = mem64[stack + frame.l108]
-            a2 = mem64[stack + frame.l105]
-            a3 = mem64[stack + frame.l106]
+            a2 := r_s0
+            a3 := r_s2
             invoke tc.i128_sub
             mem64[stack + frame.l111] = r0
             mem64[stack + frame.l112] = r1
@@ -6605,11 +6237,11 @@ _zdt_diff_with_date:
             a0 = mem64[stack + frame.l109]
             a1 = mem64[stack + frame.l110]
             invoke tc.i128_neg
-            mem64[stack + frame.l113] = r0
-            mem64[stack + frame.l114] = r1
-            t0 = mem64[stack + frame.l113]
+            r_s0 := r0
+            r_s2 := r1
+            t0 := r_s0
             mem64[stack + frame.l109] = t0
-            t0 = mem64[stack + frame.l114]
+            t0 := r_s2
             mem64[stack + frame.l110] = t0
             end
         // @loc builtin_temporal_zdt.hydro:784
@@ -6618,183 +6250,146 @@ _zdt_diff_with_date:
             a0 = mem64[stack + frame.l111]
             a1 = mem64[stack + frame.l112]
             invoke tc.i128_neg
-            mem64[stack + frame.l115] = r0
-            mem64[stack + frame.l116] = r1
-            t0 = mem64[stack + frame.l115]
+            r_s0 := r0
+            r_s2 := r1
+            t0 := r_s0
             mem64[stack + frame.l111] = t0
-            t0 = mem64[stack + frame.l116]
+            t0 := r_s2
             mem64[stack + frame.l112] = t0
             end
         // @loc builtin_temporal_zdt.hydro:785
-            t0 = 0
-            mem64[stack + frame.l117] = t0
+            r_s2 = 0
         // @loc builtin_temporal_zdt.hydro:786
             t0 = mem64[stack + frame.l109]
             if t0 ~= 0 then
-                goto .L153
+                goto .L156
             end
             t0 = mem64[stack + frame.l110]
             if t0 == 0 then
-                goto .L152
+                goto .L155
             end
-            .L153:
+            .L156:
         // @loc builtin_temporal_zdt.hydro:787
-            t0 = mem64[stack + frame.l11]
-            mem64[stack + frame.l118] = t0
+            r_s0 = mem64[stack + frame.l11]
         // @loc builtin_temporal_zdt.hydro:788
             if r_s1 <s 0 then
             a0 = mem64[stack + frame.l11]
             invoke tc.negate_rounding_mode
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l118] = t0
+            r_s0 := t0
             end
         // @loc builtin_temporal_zdt.hydro:789
-            t0 = mem64[stack + frame.l118]
-            if t0 == 0 then
-                goto .L155
-            end
-            t0 = mem64[stack + frame.l118]
-            if t0 ~= 2 then
-                goto .L154
-            end
-            .L155:
-        // @loc builtin_temporal_zdt.hydro:790
-            t0 = 1
-            mem64[stack + frame.l117] = t0
-            goto .L156
-            .L154:
-        // @loc builtin_temporal_zdt.hydro:791
-            t0 = mem64[stack + frame.l118]
-            if t0 == 1 then
+            if r_s0 == 0 then
                 goto .L158
             end
-            t0 = mem64[stack + frame.l118]
-            if t0 ~= 3 then
+            if r_s0 ~= 2 then
                 goto .L157
             end
             .L158:
-        // @loc builtin_temporal_zdt.hydro:792
-            t0 = 0
-            mem64[stack + frame.l117] = t0
+        // @loc builtin_temporal_zdt.hydro:790
+            r_s2 = 1
             goto .L159
             .L157:
+        // @loc builtin_temporal_zdt.hydro:791
+            if r_s0 == 1 then
+                goto .L161
+            end
+            if r_s0 ~= 3 then
+                goto .L160
+            end
+            .L161:
+        // @loc builtin_temporal_zdt.hydro:792
+            r_s2 = 0
+            goto .L162
+            .L160:
         // @loc builtin_temporal_zdt.hydro:795
             a0 = mem64[stack + frame.l109]
             a1 = mem64[stack + frame.l110]
             a2 = mem64[stack + frame.l109]
             a3 = mem64[stack + frame.l110]
             invoke tc.i128_add
-            mem64[stack + frame.l119] = r0
+            r_s1 := r0
             mem64[stack + frame.l120] = r1
         // @loc builtin_temporal_zdt.hydro:796
-            a0 = mem64[stack + frame.l119]
+            a0 := r_s1
             a1 = mem64[stack + frame.l120]
             a2 = mem64[stack + frame.l111]
             a3 = mem64[stack + frame.l112]
             invoke tc.i128_cmp
             t0 := r0
             t0 = sext32(t0)
-            mem64[stack + frame.l121] = t0
+            r_s1 := t0
         // @loc builtin_temporal_zdt.hydro:797
-            t0 = mem64[stack + frame.l121]
-            if t0 >s 0 then
+            if r_s1 >s 0 then
         // @loc builtin_temporal_zdt.hydro:798
-            t0 = 1
-            mem64[stack + frame.l117] = t0
+            r_s2 = 1
             else
         // @loc builtin_temporal_zdt.hydro:799
-            t0 = mem64[stack + frame.l121]
-            if t0 == 0 then
+            if r_s1 == 0 then
         // @loc builtin_temporal_zdt.hydro:800
-            t0 = mem64[stack + frame.l118]
-            if t0 == 4 then
-                goto .L161
+            if r_s0 == 4 then
+                goto .L164
             end
-            t0 = mem64[stack + frame.l118]
-            if t0 ~= 6 then
-                goto .L160
+            if r_s0 ~= 6 then
+                goto .L163
             end
-            .L161:
+            .L164:
         // @loc builtin_temporal_zdt.hydro:801
-            t0 = 1
-            mem64[stack + frame.l117] = t0
-            goto .L162
-            .L160:
+            r_s2 = 1
+            goto .L165
+            .L163:
         // @loc builtin_temporal_zdt.hydro:802
-            t0 = mem64[stack + frame.l118]
-            if t0 == 8 then
+            if r_s0 == 8 then
         // @loc builtin_temporal_zdt.hydro:803
             t0 = mem64[stack + frame.l96]
-            t1 = 1
-            t0 &= t1
+            t0 &= 1
             if t0 ~= 0 then
-            t0 = 1
-            mem64[stack + frame.l117] = t0
+            r_s2 = 1
+            end
+            end
+            .L165:
             end
             end
             .L162:
-            end
-            end
             .L159:
-            .L156:
-            .L152:
+            .L155:
         // @loc builtin_temporal_zdt.hydro:808
-            t0 = mem64[stack + frame.l97]
-            mem64[stack + frame.l122] = t0
+            r_s1 = mem64[stack + frame.l97]
         // @loc builtin_temporal_zdt.hydro:809
-            t0 = mem64[stack + frame.l117]
-            if t0 ~= 0 then
-            t0 = mem64[stack + frame.l98]
-            mem64[stack + frame.l122] = t0
+            if r_s2 ~= 0 then
+            r_s1 = mem64[stack + frame.l98]
             end
         // @loc builtin_temporal_zdt.hydro:810
         // @loc builtin_temporal_zdt.hydro:811
             t0 = 0
-            mem64[stack + frame.l124] = t0
-            t0 = 10
-            mem64[stack + frame.e0] = t0
-            .L163:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l124]
-            if t0 >=u t1 then
-                goto .L165
+            r_s0 := t0
+            .L166:
+            if r_s0 >=u 10 then
+                goto .L168
             end
-            addr_stack @t0, frame.l123
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l124]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
             t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            .L164:
-            t0 = mem64[stack + frame.l124]
-            t0 += 1
-            mem64[stack + frame.l124] = t0
-            goto .L163
-            .L165:
+            addr_stack @t1, frame.l123
+            mem64[t1 + r_s0 * 8] = t0
+            .L167:
+            r_s0 += 1
+            goto .L166
+            .L168:
         // @loc builtin_temporal_zdt.hydro:812
-            t0 = mem64[stack + frame.l117]
-            if t0 == 0 then
-                goto .L166
+            if r_s2 == 0 then
+                goto .L169
             end
-            t0 = mem64[stack + frame.l8]
-            t1 = mem64[stack + frame.l9]
-            if t0 >=u t1 then
-                goto .L166
+            t0 = mem64[stack + frame.l9]
+            if r_s4 >=u t0 then
+                goto .L169
             end
         // @loc builtin_temporal_zdt.hydro:814
-            t0 = mem64[stack + frame.l107]
-            mem64[stack + frame.l125] = t0
-            t0 = mem64[stack + frame.l108]
-            mem64[stack + frame.l126] = t0
+            r_s0 = mem64[stack + frame.l107]
+            r_s2 = mem64[stack + frame.l108]
         // @loc builtin_temporal_zdt.hydro:815
         // @loc builtin_temporal_zdt.hydro:816
-            a0 = mem64[stack + frame.l125]
-            a1 = mem64[stack + frame.l126]
+            a0 := r_s0
+            a1 := r_s2
             a2 = mem64[stack + frame.l2]
             addr_stack @t0, frame.l127
             mem64[stack + frame.e0] = t0
@@ -6860,7 +6455,7 @@ _zdt_diff_with_date:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a2 := t0
-            a3 = mem64[stack + frame.l8]
+            a3 := r_s4
             addr_stack @t0, frame.l130
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -6891,7 +6486,7 @@ _zdt_diff_with_date:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a1 := t0
-            a2 = mem64[stack + frame.l8]
+            a2 := r_s4
             addr_stack @t0, frame.l130
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -6903,70 +6498,45 @@ _zdt_diff_with_date:
             end
         // @loc builtin_temporal_zdt.hydro:824
             t0 = 0
-            mem64[stack + frame.l131] = t0
-            t0 = 4
-            mem64[stack + frame.e0] = t0
-            .L167:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l131]
-            if t0 >=u t1 then
-                goto .L169
+            r_s0 := t0
+            .L170:
+            if r_s0 >=u 4 then
+                goto .L172
             end
-            addr_stack @t0, frame.l123
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l131]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l131]
             addr_stack @t1, frame.l130
-            t0 = mem64[t1 + t0 * 8]
+            t0 = mem64[t1 + r_s0 * 8]
             a0 := t0
             invoke rt.f64_from_i64
             t0 := r0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            .L168:
-            t0 = mem64[stack + frame.l131]
-            t0 += 1
-            mem64[stack + frame.l131] = t0
-            goto .L167
-            .L169:
+            addr_stack @t1, frame.l123
+            mem64[t1 + r_s0 * 8] = t0
+            .L171:
+            r_s0 += 1
             goto .L170
-            .L166:
+            .L172:
+            goto .L173
+            .L169:
         // @loc builtin_temporal_zdt.hydro:826
             t0 = 0
-            mem64[stack + frame.l132] = t0
+            r_s0 := t0
             t0 = mem64[stack + frame.l93]
             mem64[stack + frame.e0] = t0
-            .L171:
+            .L174:
             t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l132]
-            if t0 >=u t1 then
-                goto .L173
+            if r_s0 >=u t1 then
+                goto .L176
             end
-            addr_stack @t0, frame.l123
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l132]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l132]
             addr_stack @t1, frame.l23
-            t0 = mem64[t1 + t0 * 8]
+            t0 = mem64[t1 + r_s0 * 8]
             a0 := t0
             invoke rt.f64_from_i64
             t0 := r0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            .L172:
-            t0 = mem64[stack + frame.l132]
-            t0 += 1
-            mem64[stack + frame.l132] = t0
-            goto .L171
-            .L173:
+            addr_stack @t1, frame.l123
+            mem64[t1 + r_s0 * 8] = t0
+            .L175:
+            r_s0 += 1
+            goto .L174
+            .L176:
         // @loc builtin_temporal_zdt.hydro:827
             addr_stack @t0, frame.l123
             mem64[stack + frame.e0] = t0
@@ -6975,12 +6545,12 @@ _zdt_diff_with_date:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l122]
+            a0 := r_s1
             invoke rt.f64_from_i64
             t0 := r0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            .L170:
+            .L173:
         // @loc builtin_temporal_zdt.hydro:829
             a0 := r_s3
             addr_stack @t0, frame.l123
@@ -6993,12 +6563,12 @@ _zdt_diff_with_date:
             invoke tc.dur_validate
             t0 := r0
             if t0 ~= 0 then
-                goto .L174
+                goto .L177
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L99
-            .L174:
+            goto .L102
+            .L177:
         // @loc builtin_temporal_zdt.hydro:830
             a0 := r_s3
             t0 = mem64[r_s3 + 760]
@@ -7013,18 +6583,18 @@ _zdt_diff_with_date:
             a2 := t0
             invoke tc.dur_new
             t0 := r0
-            mem64[stack + frame.l133] = t0
+            r_s0 := t0
         // @loc builtin_temporal_zdt.hydro:831
-            t0 = mem64[stack + frame.l133]
+            t0 := r_s0
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L99
+            goto .L102
             end
         // @loc builtin_temporal_zdt.hydro:832
-            a0 = mem64[stack + frame.l133]
+            a0 := r_s0
             invoke core.val_from_obj
-        .L99:
+        .L102:
         end
         ret
     end
@@ -7034,299 +6604,299 @@ _zdt_diff_with_date:
 // @hydro-local dispatch_builtin_temporal_zdt this_val u64 builtin_temporal_zdt.hydro 839 0 0 0 8 3
 // @hydro-local dispatch_builtin_temporal_zdt argv *u64 builtin_temporal_zdt.hydro 839 0 0 8 8 3
 // @hydro-local dispatch_builtin_temporal_zdt argc u32 builtin_temporal_zdt.hydro 839 0 0 16 4 3
-// @hydro-local dispatch_builtin_temporal_zdt is_ctor u32 builtin_temporal_zdt.hydro 839 0 0 24 4 3
-// @hydro-local dispatch_builtin_temporal_zdt bv *core.JsBigInt builtin_temporal_zdt.hydro 848 0 0 32 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok1 u32 builtin_temporal_zdt.hydro 850 0 0 40 4 2
-// @hydro-local dispatch_builtin_temporal_zdt lo u64 builtin_temporal_zdt.hydro 851 0 0 48 8 2
-// @hydro-local dispatch_builtin_temporal_zdt hi i64 builtin_temporal_zdt.hydro 851 0 0 56 8 2
-// @hydro-local dispatch_builtin_temporal_zdt a1 u64 builtin_temporal_zdt.hydro 855 0 0 64 8 2
-// @hydro-local dispatch_builtin_temporal_zdt tbuf [64]u8 builtin_temporal_zdt.hydro 859 0 0 72 64 2
-// @hydro-local dispatch_builtin_temporal_zdt tlen u32 builtin_temporal_zdt.hydro 860 0 0 136 4 2
-// @hydro-local dispatch_builtin_temporal_zdt aok bool builtin_temporal_zdt.hydro 860 0 0 144 1 2
-// @hydro-local dispatch_builtin_temporal_zdt ons i64 builtin_temporal_zdt.hydro 862 0 0 152 8 2
-// @hydro-local dispatch_builtin_temporal_zdt tzs *core.JsString builtin_temporal_zdt.hydro 863 0 0 160 8 2
-// @hydro-local dispatch_builtin_temporal_zdt tok bool builtin_temporal_zdt.hydro 863 0 0 168 1 2
-// @hydro-local dispatch_builtin_temporal_zdt cal *core.JsString builtin_temporal_zdt.hydro 865 0 0 176 8 2
-// @hydro-local dispatch_builtin_temporal_zdt a2 u64 builtin_temporal_zdt.hydro 866 0 0 184 8 2
-// @hydro-local dispatch_builtin_temporal_zdt proto *core.JsObject builtin_temporal_zdt.hydro 874 0 0 192 8 2
-// @hydro-local dispatch_builtin_temporal_zdt pok bool builtin_temporal_zdt.hydro 874 0 0 200 1 2
-// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 876 0 0 208 8 2
-// @hydro-local dispatch_builtin_temporal_zdt tzs *core.JsString builtin_temporal_zdt.hydro 882 0 0 216 8 2
-// @hydro-local dispatch_builtin_temporal_zdt cal *core.JsString builtin_temporal_zdt.hydro 883 0 0 224 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok u32 builtin_temporal_zdt.hydro 884 0 0 232 4 2
-// @hydro-local dispatch_builtin_temporal_zdt lo u64 builtin_temporal_zdt.hydro 885 0 0 240 8 2
-// @hydro-local dispatch_builtin_temporal_zdt hi i64 builtin_temporal_zdt.hydro 885 0 0 248 8 2
-// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 887 0 0 256 8 2
-// @hydro-local dispatch_builtin_temporal_zdt tz1 *core.JsString builtin_temporal_zdt.hydro 893 0 0 264 8 2
-// @hydro-local dispatch_builtin_temporal_zdt cal1 *core.JsString builtin_temporal_zdt.hydro 893 0 0 272 8 2
-// @hydro-local dispatch_builtin_temporal_zdt tz2 *core.JsString builtin_temporal_zdt.hydro 894 0 0 280 8 2
-// @hydro-local dispatch_builtin_temporal_zdt cal2 *core.JsString builtin_temporal_zdt.hydro 894 0 0 288 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok1 u32 builtin_temporal_zdt.hydro 895 0 0 296 4 2
-// @hydro-local dispatch_builtin_temporal_zdt ok2 u32 builtin_temporal_zdt.hydro 895 0 0 304 4 2
-// @hydro-local dispatch_builtin_temporal_zdt lo1 u64 builtin_temporal_zdt.hydro 896 0 0 312 8 2
-// @hydro-local dispatch_builtin_temporal_zdt hi1 i64 builtin_temporal_zdt.hydro 896 0 0 320 8 2
-// @hydro-local dispatch_builtin_temporal_zdt lo2 u64 builtin_temporal_zdt.hydro 898 0 0 328 8 2
-// @hydro-local dispatch_builtin_temporal_zdt hi2 i64 builtin_temporal_zdt.hydro 898 0 0 336 8 2
-// @hydro-local dispatch_builtin_temporal_zdt o *core.JsObject builtin_temporal_zdt.hydro 904 0 0 344 8 2
+// @hydro-local dispatch_builtin_temporal_zdt is_ctor u32 builtin_temporal_zdt.hydro 839 1 2 0 4 7
+// @hydro-local dispatch_builtin_temporal_zdt bv *core.JsBigInt builtin_temporal_zdt.hydro 848 1 2 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt ok1 u32 builtin_temporal_zdt.hydro 850 0 0 24 4 2
+// @hydro-local dispatch_builtin_temporal_zdt lo u64 builtin_temporal_zdt.hydro 851 1 4 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt hi i64 builtin_temporal_zdt.hydro 851 0 0 32 8 2
+// @hydro-local dispatch_builtin_temporal_zdt a1 u64 builtin_temporal_zdt.hydro 855 1 2 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt tbuf [64]u8 builtin_temporal_zdt.hydro 859 0 0 40 64 2
+// @hydro-local dispatch_builtin_temporal_zdt tlen u32 builtin_temporal_zdt.hydro 860 1 2 0 4 6
+// @hydro-local dispatch_builtin_temporal_zdt aok bool builtin_temporal_zdt.hydro 860 1 3 0 1 6
+// @hydro-local dispatch_builtin_temporal_zdt ons i64 builtin_temporal_zdt.hydro 862 0 0 104 8 2
+// @hydro-local dispatch_builtin_temporal_zdt tzs *core.JsString builtin_temporal_zdt.hydro 863 0 0 112 8 2
+// @hydro-local dispatch_builtin_temporal_zdt tok bool builtin_temporal_zdt.hydro 863 1 2 0 1 6
+// @hydro-local dispatch_builtin_temporal_zdt cal *core.JsString builtin_temporal_zdt.hydro 865 1 2 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt a2 u64 builtin_temporal_zdt.hydro 866 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt proto *core.JsObject builtin_temporal_zdt.hydro 874 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt pok bool builtin_temporal_zdt.hydro 874 0 0 120 1 2
+// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 876 1 2 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt tzs *core.JsString builtin_temporal_zdt.hydro 882 0 0 128 8 2
+// @hydro-local dispatch_builtin_temporal_zdt cal *core.JsString builtin_temporal_zdt.hydro 883 0 0 136 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok u32 builtin_temporal_zdt.hydro 884 0 0 144 4 2
+// @hydro-local dispatch_builtin_temporal_zdt lo u64 builtin_temporal_zdt.hydro 885 1 2 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt hi i64 builtin_temporal_zdt.hydro 885 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 887 1 2 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt tz1 *core.JsString builtin_temporal_zdt.hydro 893 0 0 152 8 2
+// @hydro-local dispatch_builtin_temporal_zdt cal1 *core.JsString builtin_temporal_zdt.hydro 893 0 0 160 8 2
+// @hydro-local dispatch_builtin_temporal_zdt tz2 *core.JsString builtin_temporal_zdt.hydro 894 0 0 168 8 2
+// @hydro-local dispatch_builtin_temporal_zdt cal2 *core.JsString builtin_temporal_zdt.hydro 894 0 0 176 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok1 u32 builtin_temporal_zdt.hydro 895 0 0 184 4 2
+// @hydro-local dispatch_builtin_temporal_zdt ok2 u32 builtin_temporal_zdt.hydro 895 0 0 192 4 2
+// @hydro-local dispatch_builtin_temporal_zdt lo1 u64 builtin_temporal_zdt.hydro 896 1 2 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt hi1 i64 builtin_temporal_zdt.hydro 896 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt lo2 u64 builtin_temporal_zdt.hydro 898 1 4 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt hi2 i64 builtin_temporal_zdt.hydro 898 0 0 200 8 2
+// @hydro-local dispatch_builtin_temporal_zdt o *core.JsObject builtin_temporal_zdt.hydro 904 1 3 0 8 6
 // @hydro-local dispatch_builtin_temporal_zdt lo u64 builtin_temporal_zdt.hydro 906 1 4 0 8 6
-// @hydro-local dispatch_builtin_temporal_zdt hi i64 builtin_temporal_zdt.hydro 906 0 0 352 8 2
+// @hydro-local dispatch_builtin_temporal_zdt hi i64 builtin_temporal_zdt.hydro 906 0 0 208 8 2
 // @hydro-local dispatch_builtin_temporal_zdt tzs *core.JsString builtin_temporal_zdt.hydro 907 1 2 0 8 6
-// @hydro-local dispatch_builtin_temporal_zdt cal *core.JsString builtin_temporal_zdt.hydro 908 0 0 360 8 2
-// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 913 0 0 368 36 2
-// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 914 0 0 408 8 2
-// @hydro-local dispatch_builtin_temporal_zdt cal_id u32 builtin_temporal_zdt.hydro 915 0 0 416 4 2
-// @hydro-local dispatch_builtin_temporal_zdt rem u64 builtin_temporal_zdt.hydro 920 0 0 424 8 2
-// @hydro-local dispatch_builtin_temporal_zdt qlo u64 builtin_temporal_zdt.hydro 921 0 0 432 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ons i64 builtin_temporal_zdt.hydro 925 0 0 440 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ons i64 builtin_temporal_zdt.hydro 929 0 0 448 8 2
-// @hydro-local dispatch_builtin_temporal_zdt buf [32]u8 builtin_temporal_zdt.hydro 930 0 0 456 32 2
-// @hydro-local dispatch_builtin_temporal_zdt n u32 builtin_temporal_zdt.hydro 931 0 0 488 4 2
-// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 937 0 0 496 36 2
-// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 938 0 0 536 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok1 u32 builtin_temporal_zdt.hydro 946 0 0 544 4 2
-// @hydro-local dispatch_builtin_temporal_zdt ok2 u32 builtin_temporal_zdt.hydro 946 0 0 552 4 2
-// @hydro-local dispatch_builtin_temporal_zdt s1_lo u64 builtin_temporal_zdt.hydro 947 0 0 560 8 2
-// @hydro-local dispatch_builtin_temporal_zdt s1_hi i64 builtin_temporal_zdt.hydro 947 0 0 568 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ny i32 builtin_temporal_zdt.hydro 949 0 0 576 4 2
-// @hydro-local dispatch_builtin_temporal_zdt nm i32 builtin_temporal_zdt.hydro 949 0 0 584 4 2
-// @hydro-local dispatch_builtin_temporal_zdt nd i32 builtin_temporal_zdt.hydro 949 0 0 592 4 2
-// @hydro-local dispatch_builtin_temporal_zdt s2_lo u64 builtin_temporal_zdt.hydro 951 0 0 600 8 2
-// @hydro-local dispatch_builtin_temporal_zdt s2_hi i64 builtin_temporal_zdt.hydro 951 0 0 608 8 2
-// @hydro-local dispatch_builtin_temporal_zdt dlo u64 builtin_temporal_zdt.hydro 953 0 0 616 8 2
-// @hydro-local dispatch_builtin_temporal_zdt diff_ns i64 builtin_temporal_zdt.hydro 954 0 0 624 8 2
-// @hydro-local dispatch_builtin_temporal_zdt cal_id u32 builtin_temporal_zdt.hydro 957 0 0 632 4 2
-// @hydro-local dispatch_builtin_temporal_zdt which u32 builtin_temporal_zdt.hydro 958 0 0 640 4 2
-// @hydro-local dispatch_builtin_temporal_zdt inst *core.JsObject builtin_temporal_zdt.hydro 976 0 0 648 8 2
-// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 982 0 0 656 36 2
-// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 983 0 0 696 8 2
-// @hydro-local dispatch_builtin_temporal_zdt pd *core.JsObject builtin_temporal_zdt.hydro 984 0 0 704 8 2
-// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 990 0 0 712 36 2
-// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 991 0 0 752 8 2
-// @hydro-local dispatch_builtin_temporal_zdt pt *core.JsObject builtin_temporal_zdt.hydro 992 0 0 760 8 2
-// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 998 0 0 768 36 2
-// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 999 0 0 808 8 2
-// @hydro-local dispatch_builtin_temporal_zdt pdt *core.JsObject builtin_temporal_zdt.hydro 1000 0 0 816 8 2
-// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 1006 0 0 824 36 2
-// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 1007 0 0 864 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok1 u32 builtin_temporal_zdt.hydro 1008 0 0 872 4 2
-// @hydro-local dispatch_builtin_temporal_zdt slo u64 builtin_temporal_zdt.hydro 1009 0 0 880 8 2
-// @hydro-local dispatch_builtin_temporal_zdt shi i64 builtin_temporal_zdt.hydro 1009 0 0 888 8 2
-// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1011 0 0 896 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ons i64 builtin_temporal_zdt.hydro 1017 0 0 904 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ntz *core.JsString builtin_temporal_zdt.hydro 1018 0 0 912 8 2
-// @hydro-local dispatch_builtin_temporal_zdt tok bool builtin_temporal_zdt.hydro 1018 0 0 920 1 2
-// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1020 0 0 928 8 2
-// @hydro-local dispatch_builtin_temporal_zdt a0 u64 builtin_temporal_zdt.hydro 1026 0 0 936 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ncal *core.JsString builtin_temporal_zdt.hydro 1030 0 0 944 8 2
-// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1032 0 0 952 8 2
-// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 1038 0 0 960 36 2
-// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 1039 0 0 1000 8 2
-// @hydro-local dispatch_builtin_temporal_zdt a0 u64 builtin_temporal_zdt.hydro 1040 0 0 1008 8 2
-// @hydro-local dispatch_builtin_temporal_zdt rlo u64 builtin_temporal_zdt.hydro 1041 0 0 1016 8 2
-// @hydro-local dispatch_builtin_temporal_zdt rhi i64 builtin_temporal_zdt.hydro 1041 0 0 1024 8 2
-// @hydro-local dispatch_builtin_temporal_zdt okz u32 builtin_temporal_zdt.hydro 1041 0 0 1032 4 2
-// @hydro-local dispatch_builtin_temporal_zdt sl u64 builtin_temporal_zdt.hydro 1043 0 0 1040 8 2
-// @hydro-local dispatch_builtin_temporal_zdt sh i64 builtin_temporal_zdt.hydro 1043 0 0 1048 8 2
-// @hydro-local dispatch_builtin_temporal_zdt tf [6]i32 builtin_temporal_zdt.hydro 1046 0 0 1056 24 2
-// @hydro-local dispatch_builtin_temporal_zdt i u64 builtin_temporal_zdt.hydro 1048 0 0 1080 8 0
-// @hydro-local dispatch_builtin_temporal_zdt dl u64 builtin_temporal_zdt.hydro 1049 0 0 1088 8 2
-// @hydro-local dispatch_builtin_temporal_zdt dh i64 builtin_temporal_zdt.hydro 1049 0 0 1096 8 2
-// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1053 0 0 1104 8 2
-// @hydro-local dispatch_builtin_temporal_zdt a0 u64 builtin_temporal_zdt.hydro 1059 0 0 1112 8 2
-// @hydro-local dispatch_builtin_temporal_zdt bag *core.JsObject builtin_temporal_zdt.hydro 1063 0 0 1120 8 2
-// @hydro-local dispatch_builtin_temporal_zdt bcid u32 builtin_temporal_zdt.hydro 1064 0 0 1128 4 2
+// @hydro-local dispatch_builtin_temporal_zdt cal *core.JsString builtin_temporal_zdt.hydro 908 0 0 216 8 2
+// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 913 0 0 224 36 2
+// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 914 0 0 264 8 2
+// @hydro-local dispatch_builtin_temporal_zdt cal_id u32 builtin_temporal_zdt.hydro 915 0 0 272 4 2
+// @hydro-local dispatch_builtin_temporal_zdt rem u64 builtin_temporal_zdt.hydro 920 0 0 280 8 2
+// @hydro-local dispatch_builtin_temporal_zdt qlo u64 builtin_temporal_zdt.hydro 921 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt ons i64 builtin_temporal_zdt.hydro 925 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt ons i64 builtin_temporal_zdt.hydro 929 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt buf [32]u8 builtin_temporal_zdt.hydro 930 0 0 288 32 2
+// @hydro-local dispatch_builtin_temporal_zdt n u32 builtin_temporal_zdt.hydro 931 1 3 0 4 6
+// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 937 0 0 320 36 2
+// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 938 0 0 360 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok1 u32 builtin_temporal_zdt.hydro 946 0 0 368 4 2
+// @hydro-local dispatch_builtin_temporal_zdt ok2 u32 builtin_temporal_zdt.hydro 946 0 0 376 4 2
+// @hydro-local dispatch_builtin_temporal_zdt s1_lo u64 builtin_temporal_zdt.hydro 947 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt s1_hi i64 builtin_temporal_zdt.hydro 947 0 0 384 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ny i32 builtin_temporal_zdt.hydro 949 0 0 392 4 2
+// @hydro-local dispatch_builtin_temporal_zdt nm i32 builtin_temporal_zdt.hydro 949 0 0 400 4 2
+// @hydro-local dispatch_builtin_temporal_zdt nd i32 builtin_temporal_zdt.hydro 949 0 0 408 4 2
+// @hydro-local dispatch_builtin_temporal_zdt s2_lo u64 builtin_temporal_zdt.hydro 951 0 0 416 8 2
+// @hydro-local dispatch_builtin_temporal_zdt s2_hi i64 builtin_temporal_zdt.hydro 951 0 0 424 8 2
+// @hydro-local dispatch_builtin_temporal_zdt dlo u64 builtin_temporal_zdt.hydro 953 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt diff_ns i64 builtin_temporal_zdt.hydro 954 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt cal_id u32 builtin_temporal_zdt.hydro 957 0 0 432 4 2
+// @hydro-local dispatch_builtin_temporal_zdt which u32 builtin_temporal_zdt.hydro 958 1 3 0 4 6
+// @hydro-local dispatch_builtin_temporal_zdt inst *core.JsObject builtin_temporal_zdt.hydro 976 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 982 0 0 440 36 2
+// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 983 0 0 480 8 2
+// @hydro-local dispatch_builtin_temporal_zdt pd *core.JsObject builtin_temporal_zdt.hydro 984 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 990 0 0 488 36 2
+// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 991 0 0 528 8 2
+// @hydro-local dispatch_builtin_temporal_zdt pt *core.JsObject builtin_temporal_zdt.hydro 992 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 998 0 0 536 36 2
+// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 999 0 0 576 8 2
+// @hydro-local dispatch_builtin_temporal_zdt pdt *core.JsObject builtin_temporal_zdt.hydro 1000 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 1006 0 0 584 36 2
+// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 1007 0 0 624 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok1 u32 builtin_temporal_zdt.hydro 1008 0 0 632 4 2
+// @hydro-local dispatch_builtin_temporal_zdt slo u64 builtin_temporal_zdt.hydro 1009 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt shi i64 builtin_temporal_zdt.hydro 1009 0 0 640 8 2
+// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1011 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt ons i64 builtin_temporal_zdt.hydro 1017 0 0 648 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ntz *core.JsString builtin_temporal_zdt.hydro 1018 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt tok bool builtin_temporal_zdt.hydro 1018 0 0 656 1 2
+// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1020 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt a0 u64 builtin_temporal_zdt.hydro 1026 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt ncal *core.JsString builtin_temporal_zdt.hydro 1030 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1032 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 1038 0 0 664 36 2
+// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 1039 0 0 704 8 2
+// @hydro-local dispatch_builtin_temporal_zdt a0 u64 builtin_temporal_zdt.hydro 1040 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt rlo u64 builtin_temporal_zdt.hydro 1041 0 0 712 8 2
+// @hydro-local dispatch_builtin_temporal_zdt rhi i64 builtin_temporal_zdt.hydro 1041 0 0 720 8 2
+// @hydro-local dispatch_builtin_temporal_zdt okz u32 builtin_temporal_zdt.hydro 1041 0 0 728 4 2
+// @hydro-local dispatch_builtin_temporal_zdt sl u64 builtin_temporal_zdt.hydro 1043 0 0 736 8 2
+// @hydro-local dispatch_builtin_temporal_zdt sh i64 builtin_temporal_zdt.hydro 1043 0 0 744 8 2
+// @hydro-local dispatch_builtin_temporal_zdt tf [6]i32 builtin_temporal_zdt.hydro 1046 0 0 752 24 2
+// @hydro-local dispatch_builtin_temporal_zdt i u64 builtin_temporal_zdt.hydro 1048 1 3 0 8 4
+// @hydro-local dispatch_builtin_temporal_zdt dl u64 builtin_temporal_zdt.hydro 1049 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt dh i64 builtin_temporal_zdt.hydro 1049 0 0 776 8 2
+// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1053 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt a0 u64 builtin_temporal_zdt.hydro 1059 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt bag *core.JsObject builtin_temporal_zdt.hydro 1063 0 0 784 8 2
+// @hydro-local dispatch_builtin_temporal_zdt bcid u32 builtin_temporal_zdt.hydro 1064 1 3 0 4 6
 // @hydro-local dispatch_builtin_temporal_zdt mark u32 builtin_temporal_zdt.hydro 1068 1 3 0 4 6
-// @hydro-local dispatch_builtin_temporal_zdt calv u64 builtin_temporal_zdt.hydro 1071 0 0 1136 8 2
-// @hydro-local dispatch_builtin_temporal_zdt tzv u64 builtin_temporal_zdt.hydro 1077 0 0 1144 8 2
-// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 1084 0 0 1152 36 2
-// @hydro-local dispatch_builtin_temporal_zdt cur_ons i64 builtin_temporal_zdt.hydro 1085 0 0 1192 8 2
-// @hydro-local dispatch_builtin_temporal_zdt cal_id u32 builtin_temporal_zdt.hydro 1086 0 0 1200 4 2
-// @hydro-local dispatch_builtin_temporal_zdt ymd [3]i64 builtin_temporal_zdt.hydro 1087 0 0 1208 24 2
-// @hydro-local dispatch_builtin_temporal_zdt tf [6]i64 builtin_temporal_zdt.hydro 1088 0 0 1232 48 2
-// @hydro-local dispatch_builtin_temporal_zdt i u64 builtin_temporal_zdt.hydro 1088 0 0 1280 8 0
-// @hydro-local dispatch_builtin_temporal_zdt off_ns i64 builtin_temporal_zdt.hydro 1089 0 0 1288 8 2
-// @hydro-local dispatch_builtin_temporal_zdt any bool builtin_temporal_zdt.hydro 1090 0 0 1296 1 2
-// @hydro-local dispatch_builtin_temporal_zdt has_d bool builtin_temporal_zdt.hydro 1090 0 0 1304 1 2
-// @hydro-local dispatch_builtin_temporal_zdt has_y bool builtin_temporal_zdt.hydro 1090 0 0 1312 1 2
-// @hydro-local dispatch_builtin_temporal_zdt dv u64 builtin_temporal_zdt.hydro 1093 0 0 1320 8 2
-// @hydro-local dispatch_builtin_temporal_zdt di i64 builtin_temporal_zdt.hydro 1096 0 0 1328 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1096 0 0 1336 1 2
-// @hydro-local dispatch_builtin_temporal_zdt inp cal_eng.CalInputFields builtin_temporal_zdt.hydro 1100 0 0 1344 56 2
-// @hydro-local dispatch_builtin_temporal_zdt eany bool builtin_temporal_zdt.hydro 1101 0 0 1400 1 2
-// @hydro-local dispatch_builtin_temporal_zdt eok bool builtin_temporal_zdt.hydro 1101 0 0 1408 1 2
-// @hydro-local dispatch_builtin_temporal_zdt hv u64 builtin_temporal_zdt.hydro 1104 0 0 1416 8 2
-// @hydro-local dispatch_builtin_temporal_zdt hi2 i64 builtin_temporal_zdt.hydro 1107 0 0 1424 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1107 0 0 1432 1 2
-// @hydro-local dispatch_builtin_temporal_zdt usv u64 builtin_temporal_zdt.hydro 1111 0 0 1440 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ui i64 builtin_temporal_zdt.hydro 1114 0 0 1448 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1114 0 0 1456 1 2
-// @hydro-local dispatch_builtin_temporal_zdt msv u64 builtin_temporal_zdt.hydro 1118 0 0 1464 8 2
-// @hydro-local dispatch_builtin_temporal_zdt msi i64 builtin_temporal_zdt.hydro 1121 0 0 1472 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1121 0 0 1480 1 2
-// @hydro-local dispatch_builtin_temporal_zdt minv u64 builtin_temporal_zdt.hydro 1125 0 0 1488 8 2
-// @hydro-local dispatch_builtin_temporal_zdt mi i64 builtin_temporal_zdt.hydro 1128 0 0 1496 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1128 0 0 1504 1 2
-// @hydro-local dispatch_builtin_temporal_zdt mv u64 builtin_temporal_zdt.hydro 1132 0 0 1512 8 2
-// @hydro-local dispatch_builtin_temporal_zdt has_m bool builtin_temporal_zdt.hydro 1134 0 0 1520 1 2
-// @hydro-local dispatch_builtin_temporal_zdt m_val i64 builtin_temporal_zdt.hydro 1134 0 0 1528 8 2
-// @hydro-local dispatch_builtin_temporal_zdt mi2 i64 builtin_temporal_zdt.hydro 1136 0 0 1536 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1136 0 0 1544 1 2
-// @hydro-local dispatch_builtin_temporal_zdt mcv u64 builtin_temporal_zdt.hydro 1140 0 0 1552 8 2
-// @hydro-local dispatch_builtin_temporal_zdt has_mc bool builtin_temporal_zdt.hydro 1142 0 0 1560 1 2
-// @hydro-local dispatch_builtin_temporal_zdt mc_val i32 builtin_temporal_zdt.hydro 1142 0 0 1568 4 2
-// @hydro-local dispatch_builtin_temporal_zdt mci i32 builtin_temporal_zdt.hydro 1144 0 0 1576 4 2
-// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1144 0 0 1584 1 2
-// @hydro-local dispatch_builtin_temporal_zdt nsv u64 builtin_temporal_zdt.hydro 1148 0 0 1592 8 2
-// @hydro-local dispatch_builtin_temporal_zdt nsi i64 builtin_temporal_zdt.hydro 1151 0 0 1600 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1151 0 0 1608 1 2
-// @hydro-local dispatch_builtin_temporal_zdt offv u64 builtin_temporal_zdt.hydro 1155 0 0 1616 8 2
-// @hydro-local dispatch_builtin_temporal_zdt sv *core.JsString builtin_temporal_zdt.hydro 1162 0 0 1624 8 2
-// @hydro-local dispatch_builtin_temporal_zdt obuf [32]u8 builtin_temporal_zdt.hydro 1164 0 0 1632 32 2
-// @hydro-local dispatch_builtin_temporal_zdt olen u32 builtin_temporal_zdt.hydro 1165 0 0 1664 4 2
-// @hydro-local dispatch_builtin_temporal_zdt aok bool builtin_temporal_zdt.hydro 1165 0 0 1672 1 2
-// @hydro-local dispatch_builtin_temporal_zdt hsec u32 builtin_temporal_zdt.hydro 1166 0 0 1680 4 2
-// @hydro-local dispatch_builtin_temporal_zdt secv u64 builtin_temporal_zdt.hydro 1173 0 0 1688 8 2
-// @hydro-local dispatch_builtin_temporal_zdt si i64 builtin_temporal_zdt.hydro 1176 0 0 1696 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1176 0 0 1704 1 2
-// @hydro-local dispatch_builtin_temporal_zdt yv u64 builtin_temporal_zdt.hydro 1180 0 0 1712 8 2
-// @hydro-local dispatch_builtin_temporal_zdt yi i64 builtin_temporal_zdt.hydro 1183 0 0 1720 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1183 0 0 1728 1 2
-// @hydro-local dispatch_builtin_temporal_zdt opts *core.JsObject builtin_temporal_zdt.hydro 1192 0 0 1736 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ook bool builtin_temporal_zdt.hydro 1192 0 0 1744 1 2
-// @hydro-local dispatch_builtin_temporal_zdt disambig u32 builtin_temporal_zdt.hydro 1195 0 0 1752 4 2
-// @hydro-local dispatch_builtin_temporal_zdt dok bool builtin_temporal_zdt.hydro 1195 0 0 1760 1 2
-// @hydro-local dispatch_builtin_temporal_zdt off_opt u32 builtin_temporal_zdt.hydro 1197 0 0 1768 4 2
-// @hydro-local dispatch_builtin_temporal_zdt ofok bool builtin_temporal_zdt.hydro 1197 0 0 1776 1 2
-// @hydro-local dispatch_builtin_temporal_zdt overflow u32 builtin_temporal_zdt.hydro 1199 0 0 1784 4 2
-// @hydro-local dispatch_builtin_temporal_zdt ovok bool builtin_temporal_zdt.hydro 1199 0 0 1792 1 2
-// @hydro-local dispatch_builtin_temporal_zdt ymd_out [3]i32 builtin_temporal_zdt.hydro 1203 0 0 1800 12 2
-// @hydro-local dispatch_builtin_temporal_zdt cur cal_eng.CalDateFields builtin_temporal_zdt.hydro 1205 0 0 1816 48 2
-// @hydro-local dispatch_builtin_temporal_zdt rc u32 builtin_temporal_zdt.hydro 1226 0 0 1864 4 2
-// @hydro-local dispatch_builtin_temporal_zdt rt_out [6]i32 builtin_temporal_zdt.hydro 1240 0 0 1872 24 2
-// @hydro-local dispatch_builtin_temporal_zdt f9 [9]i32 builtin_temporal_zdt.hydro 1242 0 0 1896 36 2
-// @hydro-local dispatch_builtin_temporal_zdt i u64 builtin_temporal_zdt.hydro 1244 0 0 1936 8 0
-// @hydro-local dispatch_builtin_temporal_zdt okz u32 builtin_temporal_zdt.hydro 1245 0 0 1944 4 2
-// @hydro-local dispatch_builtin_temporal_zdt ip [5]i64 builtin_temporal_zdt.hydro 1246 0 0 1952 40 2
-// @hydro-local dispatch_builtin_temporal_zdt rlo u64 builtin_temporal_zdt.hydro 1247 0 0 1992 8 2
-// @hydro-local dispatch_builtin_temporal_zdt rhi i64 builtin_temporal_zdt.hydro 1247 0 0 2000 8 2
-// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1249 0 0 2008 8 2
-// @hydro-local dispatch_builtin_temporal_zdt dvals [10]u64 builtin_temporal_zdt.hydro 1255 0 0 2016 80 2
-// @hydro-local dispatch_builtin_temporal_zdt opts *core.JsObject builtin_temporal_zdt.hydro 1257 0 0 2096 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ook bool builtin_temporal_zdt.hydro 1257 0 0 2104 1 2
-// @hydro-local dispatch_builtin_temporal_zdt overflow u32 builtin_temporal_zdt.hydro 1259 0 0 2112 4 2
-// @hydro-local dispatch_builtin_temporal_zdt ovok bool builtin_temporal_zdt.hydro 1259 0 0 2120 1 2
-// @hydro-local dispatch_builtin_temporal_zdt i u64 builtin_temporal_zdt.hydro 1262 0 0 2128 8 0
-// @hydro-local dispatch_builtin_temporal_zdt okz u32 builtin_temporal_zdt.hydro 1268 0 0 2136 4 2
-// @hydro-local dispatch_builtin_temporal_zdt cal_id u32 builtin_temporal_zdt.hydro 1269 0 0 2144 4 2
-// @hydro-local dispatch_builtin_temporal_zdt z128 [2]u64 builtin_temporal_zdt.hydro 1270 0 0 2152 16 2
-// @hydro-local dispatch_builtin_temporal_zdt rlo u64 builtin_temporal_zdt.hydro 1271 0 0 2168 8 2
-// @hydro-local dispatch_builtin_temporal_zdt rhi i64 builtin_temporal_zdt.hydro 1271 0 0 2176 8 2
-// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1273 0 0 2184 8 2
-// @hydro-local dispatch_builtin_temporal_zdt tz2 *core.JsString builtin_temporal_zdt.hydro 1279 0 0 2192 8 2
-// @hydro-local dispatch_builtin_temporal_zdt cal2 *core.JsString builtin_temporal_zdt.hydro 1279 0 0 2200 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok2 u32 builtin_temporal_zdt.hydro 1280 0 0 2208 4 2
-// @hydro-local dispatch_builtin_temporal_zdt lo2 u64 builtin_temporal_zdt.hydro 1281 0 0 2216 8 2
-// @hydro-local dispatch_builtin_temporal_zdt hi2 i64 builtin_temporal_zdt.hydro 1281 0 0 2224 8 2
-// @hydro-local dispatch_builtin_temporal_zdt opts *core.JsObject builtin_temporal_zdt.hydro 1286 0 0 2232 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ook bool builtin_temporal_zdt.hydro 1286 0 0 2240 1 2
-// @hydro-local dispatch_builtin_temporal_zdt mark u32 builtin_temporal_zdt.hydro 1288 0 0 2248 4 2
-// @hydro-local dispatch_builtin_temporal_zdt lu u32 builtin_temporal_zdt.hydro 1291 0 0 2256 4 2
-// @hydro-local dispatch_builtin_temporal_zdt okl bool builtin_temporal_zdt.hydro 1291 0 0 2264 1 2
-// @hydro-local dispatch_builtin_temporal_zdt rinc u64 builtin_temporal_zdt.hydro 1293 0 0 2272 8 2
-// @hydro-local dispatch_builtin_temporal_zdt okri bool builtin_temporal_zdt.hydro 1293 0 0 2280 1 2
-// @hydro-local dispatch_builtin_temporal_zdt rmode u32 builtin_temporal_zdt.hydro 1295 0 0 2288 4 2
-// @hydro-local dispatch_builtin_temporal_zdt okrm bool builtin_temporal_zdt.hydro 1295 0 0 2296 1 2
-// @hydro-local dispatch_builtin_temporal_zdt su u32 builtin_temporal_zdt.hydro 1297 0 0 2304 4 2
-// @hydro-local dispatch_builtin_temporal_zdt oks bool builtin_temporal_zdt.hydro 1297 0 0 2312 1 2
-// @hydro-local dispatch_builtin_temporal_zdt eff_rmode u32 builtin_temporal_zdt.hydro 1316 0 0 2320 4 2
-// @hydro-local dispatch_builtin_temporal_zdt dp [5]u64 builtin_temporal_zdt.hydro 1320 0 0 2328 40 2
-// @hydro-local dispatch_builtin_temporal_zdt dlo u64 builtin_temporal_zdt.hydro 1322 0 0 2368 8 2
-// @hydro-local dispatch_builtin_temporal_zdt dhi i64 builtin_temporal_zdt.hydro 1322 0 0 2376 8 2
-// @hydro-local dispatch_builtin_temporal_zdt res u64 builtin_temporal_zdt.hydro 1323 0 0 2384 8 2
-// @hydro-local dispatch_builtin_temporal_zdt dur_o *core.JsObject builtin_temporal_zdt.hydro 1326 0 0 2392 8 2
-// @hydro-local dispatch_builtin_temporal_zdt vals [10]u64 builtin_temporal_zdt.hydro 1327 0 0 2400 80 2
-// @hydro-local dispatch_builtin_temporal_zdt i u64 builtin_temporal_zdt.hydro 1329 0 0 2480 8 0
-// @hydro-local dispatch_builtin_temporal_zdt d2 *core.JsObject builtin_temporal_zdt.hydro 1332 0 0 2488 8 2
-// @hydro-local dispatch_builtin_temporal_zdt zpair [4]u64 builtin_temporal_zdt.hydro 1338 0 0 2496 32 2
-// @hydro-local dispatch_builtin_temporal_zdt res u64 builtin_temporal_zdt.hydro 1339 0 0 2528 8 2
-// @hydro-local dispatch_builtin_temporal_zdt dur_o *core.JsObject builtin_temporal_zdt.hydro 1342 0 0 2536 8 2
-// @hydro-local dispatch_builtin_temporal_zdt vals [10]u64 builtin_temporal_zdt.hydro 1343 0 0 2544 80 2
-// @hydro-local dispatch_builtin_temporal_zdt i u64 builtin_temporal_zdt.hydro 1345 0 0 2624 8 0
-// @hydro-local dispatch_builtin_temporal_zdt d2 *core.JsObject builtin_temporal_zdt.hydro 1348 0 0 2632 8 2
-// @hydro-local dispatch_builtin_temporal_zdt a0 u64 builtin_temporal_zdt.hydro 1356 0 0 2640 8 2
-// @hydro-local dispatch_builtin_temporal_zdt su u32 builtin_temporal_zdt.hydro 1357 0 0 2648 4 2
-// @hydro-local dispatch_builtin_temporal_zdt rinc u64 builtin_temporal_zdt.hydro 1358 0 0 2656 8 2
-// @hydro-local dispatch_builtin_temporal_zdt rmode u32 builtin_temporal_zdt.hydro 1359 0 0 2664 4 2
-// @hydro-local dispatch_builtin_temporal_zdt buf [32]u8 builtin_temporal_zdt.hydro 1361 0 0 2672 32 2
-// @hydro-local dispatch_builtin_temporal_zdt blen u32 builtin_temporal_zdt.hydro 1362 0 0 2704 4 2
-// @hydro-local dispatch_builtin_temporal_zdt aok bool builtin_temporal_zdt.hydro 1362 0 0 2712 1 2
-// @hydro-local dispatch_builtin_temporal_zdt opts *core.JsObject builtin_temporal_zdt.hydro 1369 0 0 2720 8 2
-// @hydro-local dispatch_builtin_temporal_zdt mark u32 builtin_temporal_zdt.hydro 1370 0 0 2728 4 2
-// @hydro-local dispatch_builtin_temporal_zdt ri u64 builtin_temporal_zdt.hydro 1372 0 0 2736 8 2
-// @hydro-local dispatch_builtin_temporal_zdt okri bool builtin_temporal_zdt.hydro 1372 0 0 2744 1 2
-// @hydro-local dispatch_builtin_temporal_zdt rm u32 builtin_temporal_zdt.hydro 1374 0 0 2752 4 2
-// @hydro-local dispatch_builtin_temporal_zdt okrm bool builtin_temporal_zdt.hydro 1374 0 0 2760 1 2
-// @hydro-local dispatch_builtin_temporal_zdt u u32 builtin_temporal_zdt.hydro 1376 0 0 2768 4 2
-// @hydro-local dispatch_builtin_temporal_zdt oku bool builtin_temporal_zdt.hydro 1376 0 0 2776 1 2
-// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 1388 0 0 2784 36 2
-// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 1389 0 0 2824 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok1 u32 builtin_temporal_zdt.hydro 1390 0 0 2832 4 2
-// @hydro-local dispatch_builtin_temporal_zdt ok2 u32 builtin_temporal_zdt.hydro 1390 0 0 2840 4 2
-// @hydro-local dispatch_builtin_temporal_zdt s1_lo u64 builtin_temporal_zdt.hydro 1391 0 0 2848 8 2
-// @hydro-local dispatch_builtin_temporal_zdt s1_hi i64 builtin_temporal_zdt.hydro 1391 0 0 2856 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ny i32 builtin_temporal_zdt.hydro 1393 0 0 2864 4 2
-// @hydro-local dispatch_builtin_temporal_zdt nm i32 builtin_temporal_zdt.hydro 1393 0 0 2872 4 2
-// @hydro-local dispatch_builtin_temporal_zdt nd i32 builtin_temporal_zdt.hydro 1393 0 0 2880 4 2
-// @hydro-local dispatch_builtin_temporal_zdt s2_lo u64 builtin_temporal_zdt.hydro 1395 0 0 2888 8 2
-// @hydro-local dispatch_builtin_temporal_zdt s2_hi i64 builtin_temporal_zdt.hydro 1395 0 0 2896 8 2
-// @hydro-local dispatch_builtin_temporal_zdt day_lo u64 builtin_temporal_zdt.hydro 1397 0 0 2904 8 2
-// @hydro-local dispatch_builtin_temporal_zdt day_hi i64 builtin_temporal_zdt.hydro 1397 0 0 2912 8 2
-// @hydro-local dispatch_builtin_temporal_zdt el_lo u64 builtin_temporal_zdt.hydro 1398 0 0 2920 8 2
-// @hydro-local dispatch_builtin_temporal_zdt el_hi i64 builtin_temporal_zdt.hydro 1398 0 0 2928 8 2
-// @hydro-local dispatch_builtin_temporal_zdt rlo u64 builtin_temporal_zdt.hydro 1399 0 0 2936 8 2
-// @hydro-local dispatch_builtin_temporal_zdt rhi i64 builtin_temporal_zdt.hydro 1399 0 0 2944 8 2
-// @hydro-local dispatch_builtin_temporal_zdt rel_lo u64 builtin_temporal_zdt.hydro 1412 0 0 2952 8 2
-// @hydro-local dispatch_builtin_temporal_zdt rel_hi i64 builtin_temporal_zdt.hydro 1412 0 0 2960 8 2
-// @hydro-local dispatch_builtin_temporal_zdt alo u64 builtin_temporal_zdt.hydro 1413 0 0 2968 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ahi i64 builtin_temporal_zdt.hydro 1413 0 0 2976 8 2
-// @hydro-local dispatch_builtin_temporal_zdt inc_ns u64 builtin_temporal_zdt.hydro 1417 0 0 2984 8 2
-// @hydro-local dispatch_builtin_temporal_zdt rel_lo u64 builtin_temporal_zdt.hydro 1418 0 0 2992 8 2
-// @hydro-local dispatch_builtin_temporal_zdt rel_hi i64 builtin_temporal_zdt.hydro 1418 0 0 3000 8 2
-// @hydro-local dispatch_builtin_temporal_zdt alo u64 builtin_temporal_zdt.hydro 1419 0 0 3008 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ahi i64 builtin_temporal_zdt.hydro 1419 0 0 3016 8 2
-// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1425 0 0 3024 8 2
-// @hydro-local dispatch_builtin_temporal_zdt tz2 *core.JsString builtin_temporal_zdt.hydro 1431 0 0 3032 8 2
-// @hydro-local dispatch_builtin_temporal_zdt cal2 *core.JsString builtin_temporal_zdt.hydro 1431 0 0 3040 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ok2 u32 builtin_temporal_zdt.hydro 1432 0 0 3048 4 2
-// @hydro-local dispatch_builtin_temporal_zdt lo2 u64 builtin_temporal_zdt.hydro 1433 0 0 3056 8 2
-// @hydro-local dispatch_builtin_temporal_zdt hi2 i64 builtin_temporal_zdt.hydro 1433 0 0 3064 8 2
-// @hydro-local dispatch_builtin_temporal_zdt a0 u64 builtin_temporal_zdt.hydro 1442 0 0 3072 8 2
-// @hydro-local dispatch_builtin_temporal_zdt dir_v u64 builtin_temporal_zdt.hydro 1443 0 0 3080 8 2
-// @hydro-local dispatch_builtin_temporal_zdt sv *core.JsString builtin_temporal_zdt.hydro 1455 0 0 3088 8 2
-// @hydro-local dispatch_builtin_temporal_zdt buf [16]u8 builtin_temporal_zdt.hydro 1457 0 0 3096 16 2
-// @hydro-local dispatch_builtin_temporal_zdt blen u32 builtin_temporal_zdt.hydro 1458 0 0 3112 4 2
-// @hydro-local dispatch_builtin_temporal_zdt aok bool builtin_temporal_zdt.hydro 1458 0 0 3120 1 2
-// @hydro-local dispatch_builtin_temporal_zdt dir i32 builtin_temporal_zdt.hydro 1460 0 0 3128 4 2
-// @hydro-local dispatch_builtin_temporal_zdt tlo u64 builtin_temporal_zdt.hydro 1464 0 0 3136 8 2
-// @hydro-local dispatch_builtin_temporal_zdt thi i64 builtin_temporal_zdt.hydro 1464 0 0 3144 8 2
-// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1468 0 0 3152 8 2
-// @hydro-local dispatch_builtin_temporal_zdt opts *core.JsObject builtin_temporal_zdt.hydro 1474 0 0 3160 8 2
-// @hydro-local dispatch_builtin_temporal_zdt ook bool builtin_temporal_zdt.hydro 1474 0 0 3168 1 2
-// @hydro-local dispatch_builtin_temporal_zdt mark u32 builtin_temporal_zdt.hydro 1476 0 0 3176 4 2
-// @hydro-local dispatch_builtin_temporal_zdt cal_opt u32 builtin_temporal_zdt.hydro 1479 0 0 3184 4 2
-// @hydro-local dispatch_builtin_temporal_zdt okc bool builtin_temporal_zdt.hydro 1479 0 0 3192 1 2
-// @hydro-local dispatch_builtin_temporal_zdt fsd i32 builtin_temporal_zdt.hydro 1481 0 0 3200 4 2
-// @hydro-local dispatch_builtin_temporal_zdt okf bool builtin_temporal_zdt.hydro 1481 0 0 3208 1 2
-// @hydro-local dispatch_builtin_temporal_zdt off_opt u32 builtin_temporal_zdt.hydro 1483 0 0 3216 4 2
-// @hydro-local dispatch_builtin_temporal_zdt okof bool builtin_temporal_zdt.hydro 1483 0 0 3224 1 2
-// @hydro-local dispatch_builtin_temporal_zdt rmode u32 builtin_temporal_zdt.hydro 1485 0 0 3232 4 2
-// @hydro-local dispatch_builtin_temporal_zdt okm bool builtin_temporal_zdt.hydro 1485 0 0 3240 1 2
-// @hydro-local dispatch_builtin_temporal_zdt su u32 builtin_temporal_zdt.hydro 1487 0 0 3248 4 2
-// @hydro-local dispatch_builtin_temporal_zdt oks bool builtin_temporal_zdt.hydro 1487 0 0 3256 1 2
-// @hydro-local dispatch_builtin_temporal_zdt tz_opt u32 builtin_temporal_zdt.hydro 1489 0 0 3264 4 2
-// @hydro-local dispatch_builtin_temporal_zdt oktz bool builtin_temporal_zdt.hydro 1489 0 0 3272 1 2
-// @hydro-local dispatch_builtin_temporal_zdt op [6]i32 builtin_temporal_zdt.hydro 1495 0 0 3280 24 2
-// @hydro-local dispatch_builtin_temporal_zdt op [6]i32 builtin_temporal_zdt.hydro 1506 0 0 3304 24 2
+// @hydro-local dispatch_builtin_temporal_zdt calv u64 builtin_temporal_zdt.hydro 1071 0 0 792 8 2
+// @hydro-local dispatch_builtin_temporal_zdt tzv u64 builtin_temporal_zdt.hydro 1077 0 0 800 8 2
+// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 1084 0 0 808 36 2
+// @hydro-local dispatch_builtin_temporal_zdt cur_ons i64 builtin_temporal_zdt.hydro 1085 0 0 848 8 2
+// @hydro-local dispatch_builtin_temporal_zdt cal_id u32 builtin_temporal_zdt.hydro 1086 0 0 856 4 2
+// @hydro-local dispatch_builtin_temporal_zdt ymd [3]i64 builtin_temporal_zdt.hydro 1087 0 0 864 24 2
+// @hydro-local dispatch_builtin_temporal_zdt tf [6]i64 builtin_temporal_zdt.hydro 1088 0 0 888 48 2
+// @hydro-local dispatch_builtin_temporal_zdt i u64 builtin_temporal_zdt.hydro 1088 0 0 936 8 0
+// @hydro-local dispatch_builtin_temporal_zdt off_ns i64 builtin_temporal_zdt.hydro 1089 0 0 944 8 2
+// @hydro-local dispatch_builtin_temporal_zdt any bool builtin_temporal_zdt.hydro 1090 0 0 952 1 2
+// @hydro-local dispatch_builtin_temporal_zdt has_d bool builtin_temporal_zdt.hydro 1090 0 0 960 1 2
+// @hydro-local dispatch_builtin_temporal_zdt has_y bool builtin_temporal_zdt.hydro 1090 0 0 968 1 2
+// @hydro-local dispatch_builtin_temporal_zdt dv u64 builtin_temporal_zdt.hydro 1093 0 0 976 8 2
+// @hydro-local dispatch_builtin_temporal_zdt di i64 builtin_temporal_zdt.hydro 1096 0 0 984 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1096 0 0 992 1 2
+// @hydro-local dispatch_builtin_temporal_zdt inp cal_eng.CalInputFields builtin_temporal_zdt.hydro 1100 0 0 1000 56 2
+// @hydro-local dispatch_builtin_temporal_zdt eany bool builtin_temporal_zdt.hydro 1101 0 0 1056 1 2
+// @hydro-local dispatch_builtin_temporal_zdt eok bool builtin_temporal_zdt.hydro 1101 0 0 1064 1 2
+// @hydro-local dispatch_builtin_temporal_zdt hv u64 builtin_temporal_zdt.hydro 1104 0 0 1072 8 2
+// @hydro-local dispatch_builtin_temporal_zdt hi2 i64 builtin_temporal_zdt.hydro 1107 0 0 1080 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1107 0 0 1088 1 2
+// @hydro-local dispatch_builtin_temporal_zdt usv u64 builtin_temporal_zdt.hydro 1111 0 0 1096 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ui i64 builtin_temporal_zdt.hydro 1114 0 0 1104 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1114 0 0 1112 1 2
+// @hydro-local dispatch_builtin_temporal_zdt msv u64 builtin_temporal_zdt.hydro 1118 0 0 1120 8 2
+// @hydro-local dispatch_builtin_temporal_zdt msi i64 builtin_temporal_zdt.hydro 1121 0 0 1128 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1121 0 0 1136 1 2
+// @hydro-local dispatch_builtin_temporal_zdt minv u64 builtin_temporal_zdt.hydro 1125 0 0 1144 8 2
+// @hydro-local dispatch_builtin_temporal_zdt mi i64 builtin_temporal_zdt.hydro 1128 0 0 1152 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1128 0 0 1160 1 2
+// @hydro-local dispatch_builtin_temporal_zdt mv u64 builtin_temporal_zdt.hydro 1132 0 0 1168 8 2
+// @hydro-local dispatch_builtin_temporal_zdt has_m bool builtin_temporal_zdt.hydro 1134 0 0 1176 1 2
+// @hydro-local dispatch_builtin_temporal_zdt m_val i64 builtin_temporal_zdt.hydro 1134 0 0 1184 8 2
+// @hydro-local dispatch_builtin_temporal_zdt mi2 i64 builtin_temporal_zdt.hydro 1136 0 0 1192 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1136 0 0 1200 1 2
+// @hydro-local dispatch_builtin_temporal_zdt mcv u64 builtin_temporal_zdt.hydro 1140 0 0 1208 8 2
+// @hydro-local dispatch_builtin_temporal_zdt has_mc bool builtin_temporal_zdt.hydro 1142 0 0 1216 1 2
+// @hydro-local dispatch_builtin_temporal_zdt mc_val i32 builtin_temporal_zdt.hydro 1142 0 0 1224 4 2
+// @hydro-local dispatch_builtin_temporal_zdt mci i32 builtin_temporal_zdt.hydro 1144 0 0 1232 4 2
+// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1144 0 0 1240 1 2
+// @hydro-local dispatch_builtin_temporal_zdt nsv u64 builtin_temporal_zdt.hydro 1148 0 0 1248 8 2
+// @hydro-local dispatch_builtin_temporal_zdt nsi i64 builtin_temporal_zdt.hydro 1151 0 0 1256 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1151 0 0 1264 1 2
+// @hydro-local dispatch_builtin_temporal_zdt offv u64 builtin_temporal_zdt.hydro 1155 0 0 1272 8 2
+// @hydro-local dispatch_builtin_temporal_zdt sv *core.JsString builtin_temporal_zdt.hydro 1162 0 0 1280 8 2
+// @hydro-local dispatch_builtin_temporal_zdt obuf [32]u8 builtin_temporal_zdt.hydro 1164 0 0 1288 32 2
+// @hydro-local dispatch_builtin_temporal_zdt olen u32 builtin_temporal_zdt.hydro 1165 0 0 1320 4 2
+// @hydro-local dispatch_builtin_temporal_zdt aok bool builtin_temporal_zdt.hydro 1165 0 0 1328 1 2
+// @hydro-local dispatch_builtin_temporal_zdt hsec u32 builtin_temporal_zdt.hydro 1166 0 0 1336 4 2
+// @hydro-local dispatch_builtin_temporal_zdt secv u64 builtin_temporal_zdt.hydro 1173 0 0 1344 8 2
+// @hydro-local dispatch_builtin_temporal_zdt si i64 builtin_temporal_zdt.hydro 1176 0 0 1352 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1176 0 0 1360 1 2
+// @hydro-local dispatch_builtin_temporal_zdt yv u64 builtin_temporal_zdt.hydro 1180 0 0 1368 8 2
+// @hydro-local dispatch_builtin_temporal_zdt yi i64 builtin_temporal_zdt.hydro 1183 0 0 1376 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok bool builtin_temporal_zdt.hydro 1183 0 0 1384 1 2
+// @hydro-local dispatch_builtin_temporal_zdt opts *core.JsObject builtin_temporal_zdt.hydro 1192 0 0 1392 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ook bool builtin_temporal_zdt.hydro 1192 0 0 1400 1 2
+// @hydro-local dispatch_builtin_temporal_zdt disambig u32 builtin_temporal_zdt.hydro 1195 0 0 1408 4 2
+// @hydro-local dispatch_builtin_temporal_zdt dok bool builtin_temporal_zdt.hydro 1195 0 0 1416 1 2
+// @hydro-local dispatch_builtin_temporal_zdt off_opt u32 builtin_temporal_zdt.hydro 1197 0 0 1424 4 2
+// @hydro-local dispatch_builtin_temporal_zdt ofok bool builtin_temporal_zdt.hydro 1197 0 0 1432 1 2
+// @hydro-local dispatch_builtin_temporal_zdt overflow u32 builtin_temporal_zdt.hydro 1199 0 0 1440 4 2
+// @hydro-local dispatch_builtin_temporal_zdt ovok bool builtin_temporal_zdt.hydro 1199 0 0 1448 1 2
+// @hydro-local dispatch_builtin_temporal_zdt ymd_out [3]i32 builtin_temporal_zdt.hydro 1203 0 0 1456 12 2
+// @hydro-local dispatch_builtin_temporal_zdt cur cal_eng.CalDateFields builtin_temporal_zdt.hydro 1205 0 0 1472 48 2
+// @hydro-local dispatch_builtin_temporal_zdt rc u32 builtin_temporal_zdt.hydro 1226 1 3 0 4 6
+// @hydro-local dispatch_builtin_temporal_zdt rt_out [6]i32 builtin_temporal_zdt.hydro 1240 0 0 1520 24 2
+// @hydro-local dispatch_builtin_temporal_zdt f9 [9]i32 builtin_temporal_zdt.hydro 1242 0 0 1544 36 2
+// @hydro-local dispatch_builtin_temporal_zdt i u64 builtin_temporal_zdt.hydro 1244 1 3 0 8 4
+// @hydro-local dispatch_builtin_temporal_zdt okz u32 builtin_temporal_zdt.hydro 1245 0 0 1584 4 2
+// @hydro-local dispatch_builtin_temporal_zdt ip [5]i64 builtin_temporal_zdt.hydro 1246 0 0 1592 40 2
+// @hydro-local dispatch_builtin_temporal_zdt rlo u64 builtin_temporal_zdt.hydro 1247 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt rhi i64 builtin_temporal_zdt.hydro 1247 0 0 1632 8 2
+// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1249 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt dvals [10]u64 builtin_temporal_zdt.hydro 1255 0 0 1640 80 2
+// @hydro-local dispatch_builtin_temporal_zdt opts *core.JsObject builtin_temporal_zdt.hydro 1257 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt ook bool builtin_temporal_zdt.hydro 1257 0 0 1720 1 2
+// @hydro-local dispatch_builtin_temporal_zdt overflow u32 builtin_temporal_zdt.hydro 1259 0 0 1728 4 2
+// @hydro-local dispatch_builtin_temporal_zdt ovok bool builtin_temporal_zdt.hydro 1259 1 3 0 1 6
+// @hydro-local dispatch_builtin_temporal_zdt i u64 builtin_temporal_zdt.hydro 1262 1 3 0 8 4
+// @hydro-local dispatch_builtin_temporal_zdt okz u32 builtin_temporal_zdt.hydro 1268 0 0 1736 4 2
+// @hydro-local dispatch_builtin_temporal_zdt cal_id u32 builtin_temporal_zdt.hydro 1269 1 3 0 4 6
+// @hydro-local dispatch_builtin_temporal_zdt z128 [2]u64 builtin_temporal_zdt.hydro 1270 0 0 1744 16 2
+// @hydro-local dispatch_builtin_temporal_zdt rlo u64 builtin_temporal_zdt.hydro 1271 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt rhi i64 builtin_temporal_zdt.hydro 1271 0 0 1760 8 2
+// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1273 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt tz2 *core.JsString builtin_temporal_zdt.hydro 1279 0 0 1768 8 2
+// @hydro-local dispatch_builtin_temporal_zdt cal2 *core.JsString builtin_temporal_zdt.hydro 1279 0 0 1776 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok2 u32 builtin_temporal_zdt.hydro 1280 0 0 1784 4 2
+// @hydro-local dispatch_builtin_temporal_zdt lo2 u64 builtin_temporal_zdt.hydro 1281 0 0 1792 8 2
+// @hydro-local dispatch_builtin_temporal_zdt hi2 i64 builtin_temporal_zdt.hydro 1281 0 0 1800 8 2
+// @hydro-local dispatch_builtin_temporal_zdt opts *core.JsObject builtin_temporal_zdt.hydro 1286 0 0 1808 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ook bool builtin_temporal_zdt.hydro 1286 1 3 0 1 6
+// @hydro-local dispatch_builtin_temporal_zdt mark u32 builtin_temporal_zdt.hydro 1288 0 0 1816 4 2
+// @hydro-local dispatch_builtin_temporal_zdt lu u32 builtin_temporal_zdt.hydro 1291 1 3 0 4 6
+// @hydro-local dispatch_builtin_temporal_zdt okl bool builtin_temporal_zdt.hydro 1291 0 0 1824 1 2
+// @hydro-local dispatch_builtin_temporal_zdt rinc u64 builtin_temporal_zdt.hydro 1293 0 0 1832 8 2
+// @hydro-local dispatch_builtin_temporal_zdt okri bool builtin_temporal_zdt.hydro 1293 0 0 1840 1 2
+// @hydro-local dispatch_builtin_temporal_zdt rmode u32 builtin_temporal_zdt.hydro 1295 0 0 1848 4 2
+// @hydro-local dispatch_builtin_temporal_zdt okrm bool builtin_temporal_zdt.hydro 1295 0 0 1856 1 2
+// @hydro-local dispatch_builtin_temporal_zdt su u32 builtin_temporal_zdt.hydro 1297 0 0 1864 4 2
+// @hydro-local dispatch_builtin_temporal_zdt oks bool builtin_temporal_zdt.hydro 1297 0 0 1872 1 2
+// @hydro-local dispatch_builtin_temporal_zdt eff_rmode u32 builtin_temporal_zdt.hydro 1316 0 0 1880 4 2
+// @hydro-local dispatch_builtin_temporal_zdt dp [5]u64 builtin_temporal_zdt.hydro 1320 0 0 1888 40 2
+// @hydro-local dispatch_builtin_temporal_zdt dlo u64 builtin_temporal_zdt.hydro 1322 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt dhi i64 builtin_temporal_zdt.hydro 1322 0 0 1928 8 2
+// @hydro-local dispatch_builtin_temporal_zdt res u64 builtin_temporal_zdt.hydro 1323 0 0 1936 8 2
+// @hydro-local dispatch_builtin_temporal_zdt dur_o *core.JsObject builtin_temporal_zdt.hydro 1326 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt vals [10]u64 builtin_temporal_zdt.hydro 1327 0 0 1944 80 2
+// @hydro-local dispatch_builtin_temporal_zdt i u64 builtin_temporal_zdt.hydro 1329 1 3 0 8 4
+// @hydro-local dispatch_builtin_temporal_zdt d2 *core.JsObject builtin_temporal_zdt.hydro 1332 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt zpair [4]u64 builtin_temporal_zdt.hydro 1338 0 0 2024 32 2
+// @hydro-local dispatch_builtin_temporal_zdt res u64 builtin_temporal_zdt.hydro 1339 0 0 2056 8 2
+// @hydro-local dispatch_builtin_temporal_zdt dur_o *core.JsObject builtin_temporal_zdt.hydro 1342 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt vals [10]u64 builtin_temporal_zdt.hydro 1343 0 0 2064 80 2
+// @hydro-local dispatch_builtin_temporal_zdt i u64 builtin_temporal_zdt.hydro 1345 1 3 0 8 4
+// @hydro-local dispatch_builtin_temporal_zdt d2 *core.JsObject builtin_temporal_zdt.hydro 1348 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt a0 u64 builtin_temporal_zdt.hydro 1356 0 0 2144 8 2
+// @hydro-local dispatch_builtin_temporal_zdt su u32 builtin_temporal_zdt.hydro 1357 1 3 0 4 6
+// @hydro-local dispatch_builtin_temporal_zdt rinc u64 builtin_temporal_zdt.hydro 1358 0 0 2152 8 2
+// @hydro-local dispatch_builtin_temporal_zdt rmode u32 builtin_temporal_zdt.hydro 1359 0 0 2160 4 2
+// @hydro-local dispatch_builtin_temporal_zdt buf [32]u8 builtin_temporal_zdt.hydro 1361 0 0 2168 32 2
+// @hydro-local dispatch_builtin_temporal_zdt blen u32 builtin_temporal_zdt.hydro 1362 0 0 2200 4 2
+// @hydro-local dispatch_builtin_temporal_zdt aok bool builtin_temporal_zdt.hydro 1362 0 0 2208 1 2
+// @hydro-local dispatch_builtin_temporal_zdt opts *core.JsObject builtin_temporal_zdt.hydro 1369 0 0 2216 8 2
+// @hydro-local dispatch_builtin_temporal_zdt mark u32 builtin_temporal_zdt.hydro 1370 0 0 2224 4 2
+// @hydro-local dispatch_builtin_temporal_zdt ri u64 builtin_temporal_zdt.hydro 1372 0 0 2232 8 2
+// @hydro-local dispatch_builtin_temporal_zdt okri bool builtin_temporal_zdt.hydro 1372 0 0 2240 1 2
+// @hydro-local dispatch_builtin_temporal_zdt rm u32 builtin_temporal_zdt.hydro 1374 0 0 2248 4 2
+// @hydro-local dispatch_builtin_temporal_zdt okrm bool builtin_temporal_zdt.hydro 1374 0 0 2256 1 2
+// @hydro-local dispatch_builtin_temporal_zdt u u32 builtin_temporal_zdt.hydro 1376 0 0 2264 4 2
+// @hydro-local dispatch_builtin_temporal_zdt oku bool builtin_temporal_zdt.hydro 1376 0 0 2272 1 2
+// @hydro-local dispatch_builtin_temporal_zdt f [9]i32 builtin_temporal_zdt.hydro 1388 0 0 2280 36 2
+// @hydro-local dispatch_builtin_temporal_zdt _ i64 builtin_temporal_zdt.hydro 1389 0 0 2320 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok1 u32 builtin_temporal_zdt.hydro 1390 0 0 2328 4 2
+// @hydro-local dispatch_builtin_temporal_zdt ok2 u32 builtin_temporal_zdt.hydro 1390 0 0 2336 4 2
+// @hydro-local dispatch_builtin_temporal_zdt s1_lo u64 builtin_temporal_zdt.hydro 1391 0 0 2344 8 2
+// @hydro-local dispatch_builtin_temporal_zdt s1_hi i64 builtin_temporal_zdt.hydro 1391 0 0 2352 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ny i32 builtin_temporal_zdt.hydro 1393 0 0 2360 4 2
+// @hydro-local dispatch_builtin_temporal_zdt nm i32 builtin_temporal_zdt.hydro 1393 0 0 2368 4 2
+// @hydro-local dispatch_builtin_temporal_zdt nd i32 builtin_temporal_zdt.hydro 1393 0 0 2376 4 2
+// @hydro-local dispatch_builtin_temporal_zdt s2_lo u64 builtin_temporal_zdt.hydro 1395 0 0 2384 8 2
+// @hydro-local dispatch_builtin_temporal_zdt s2_hi i64 builtin_temporal_zdt.hydro 1395 0 0 2392 8 2
+// @hydro-local dispatch_builtin_temporal_zdt day_lo u64 builtin_temporal_zdt.hydro 1397 0 0 2400 8 2
+// @hydro-local dispatch_builtin_temporal_zdt day_hi i64 builtin_temporal_zdt.hydro 1397 0 0 2408 8 2
+// @hydro-local dispatch_builtin_temporal_zdt el_lo u64 builtin_temporal_zdt.hydro 1398 0 0 2416 8 2
+// @hydro-local dispatch_builtin_temporal_zdt el_hi i64 builtin_temporal_zdt.hydro 1398 0 0 2424 8 2
+// @hydro-local dispatch_builtin_temporal_zdt rlo u64 builtin_temporal_zdt.hydro 1399 0 0 2432 8 2
+// @hydro-local dispatch_builtin_temporal_zdt rhi i64 builtin_temporal_zdt.hydro 1399 0 0 2440 8 2
+// @hydro-local dispatch_builtin_temporal_zdt rel_lo u64 builtin_temporal_zdt.hydro 1412 0 0 2448 8 2
+// @hydro-local dispatch_builtin_temporal_zdt rel_hi i64 builtin_temporal_zdt.hydro 1412 0 0 2456 8 2
+// @hydro-local dispatch_builtin_temporal_zdt alo u64 builtin_temporal_zdt.hydro 1413 0 0 2464 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ahi i64 builtin_temporal_zdt.hydro 1413 0 0 2472 8 2
+// @hydro-local dispatch_builtin_temporal_zdt inc_ns u64 builtin_temporal_zdt.hydro 1417 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt rel_lo u64 builtin_temporal_zdt.hydro 1418 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt rel_hi i64 builtin_temporal_zdt.hydro 1418 0 0 2480 8 2
+// @hydro-local dispatch_builtin_temporal_zdt alo u64 builtin_temporal_zdt.hydro 1419 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt ahi i64 builtin_temporal_zdt.hydro 1419 0 0 2488 8 2
+// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1425 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt tz2 *core.JsString builtin_temporal_zdt.hydro 1431 0 0 2496 8 2
+// @hydro-local dispatch_builtin_temporal_zdt cal2 *core.JsString builtin_temporal_zdt.hydro 1431 0 0 2504 8 2
+// @hydro-local dispatch_builtin_temporal_zdt ok2 u32 builtin_temporal_zdt.hydro 1432 0 0 2512 4 2
+// @hydro-local dispatch_builtin_temporal_zdt lo2 u64 builtin_temporal_zdt.hydro 1433 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt hi2 i64 builtin_temporal_zdt.hydro 1433 0 0 2520 8 2
+// @hydro-local dispatch_builtin_temporal_zdt a0 u64 builtin_temporal_zdt.hydro 1442 0 0 2528 8 2
+// @hydro-local dispatch_builtin_temporal_zdt dir_v u64 builtin_temporal_zdt.hydro 1443 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt sv *core.JsString builtin_temporal_zdt.hydro 1455 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt buf [16]u8 builtin_temporal_zdt.hydro 1457 0 0 2536 16 2
+// @hydro-local dispatch_builtin_temporal_zdt blen u32 builtin_temporal_zdt.hydro 1458 0 0 2552 4 2
+// @hydro-local dispatch_builtin_temporal_zdt aok bool builtin_temporal_zdt.hydro 1458 1 3 0 1 6
+// @hydro-local dispatch_builtin_temporal_zdt dir i32 builtin_temporal_zdt.hydro 1460 1 3 0 4 6
+// @hydro-local dispatch_builtin_temporal_zdt tlo u64 builtin_temporal_zdt.hydro 1464 0 0 2560 8 2
+// @hydro-local dispatch_builtin_temporal_zdt thi i64 builtin_temporal_zdt.hydro 1464 0 0 2568 8 2
+// @hydro-local dispatch_builtin_temporal_zdt z *core.JsObject builtin_temporal_zdt.hydro 1468 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt opts *core.JsObject builtin_temporal_zdt.hydro 1474 1 3 0 8 6
+// @hydro-local dispatch_builtin_temporal_zdt ook bool builtin_temporal_zdt.hydro 1474 0 0 2576 1 2
+// @hydro-local dispatch_builtin_temporal_zdt mark u32 builtin_temporal_zdt.hydro 1476 0 0 2584 4 2
+// @hydro-local dispatch_builtin_temporal_zdt cal_opt u32 builtin_temporal_zdt.hydro 1479 0 0 2592 4 2
+// @hydro-local dispatch_builtin_temporal_zdt okc bool builtin_temporal_zdt.hydro 1479 0 0 2600 1 2
+// @hydro-local dispatch_builtin_temporal_zdt fsd i32 builtin_temporal_zdt.hydro 1481 0 0 2608 4 2
+// @hydro-local dispatch_builtin_temporal_zdt okf bool builtin_temporal_zdt.hydro 1481 0 0 2616 1 2
+// @hydro-local dispatch_builtin_temporal_zdt off_opt u32 builtin_temporal_zdt.hydro 1483 0 0 2624 4 2
+// @hydro-local dispatch_builtin_temporal_zdt okof bool builtin_temporal_zdt.hydro 1483 0 0 2632 1 2
+// @hydro-local dispatch_builtin_temporal_zdt rmode u32 builtin_temporal_zdt.hydro 1485 0 0 2640 4 2
+// @hydro-local dispatch_builtin_temporal_zdt okm bool builtin_temporal_zdt.hydro 1485 0 0 2648 1 2
+// @hydro-local dispatch_builtin_temporal_zdt su u32 builtin_temporal_zdt.hydro 1487 0 0 2656 4 2
+// @hydro-local dispatch_builtin_temporal_zdt oks bool builtin_temporal_zdt.hydro 1487 0 0 2664 1 2
+// @hydro-local dispatch_builtin_temporal_zdt tz_opt u32 builtin_temporal_zdt.hydro 1489 1 3 0 4 6
+// @hydro-local dispatch_builtin_temporal_zdt oktz bool builtin_temporal_zdt.hydro 1489 0 0 2672 1 2
+// @hydro-local dispatch_builtin_temporal_zdt op [6]i32 builtin_temporal_zdt.hydro 1495 0 0 2680 24 2
+// @hydro-local dispatch_builtin_temporal_zdt op [6]i32 builtin_temporal_zdt.hydro 1506 0 0 2704 24 2
 // @loc builtin_temporal_zdt.hydro:839
 align 4
 dispatch_builtin_temporal_zdt:
@@ -7345,12 +6915,12 @@ dispatch_builtin_temporal_zdt:
             mov @t0, x4
             mov @t1, x5
         end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u8[64], l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l40: u64, l42: u64, l43: u8[40], l44: u64, l45: u64, l46: u64, l47: u64, l48: u64, l49: u64, l50: u8[32], l51: u64, l52: u8[40], l53: u64, l54: u64, l55: u64, l56: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l63: u64, l64: u64, l65: u64, l66: u64, l67: u64, l68: u8[40], l69: u64, l70: u64, l71: u8[40], l72: u64, l73: u64, l74: u8[40], l75: u64, l76: u64, l77: u8[40], l78: u64, l79: u64, l80: u64, l81: u64, l82: u64, l83: u64, l84: u64, l85: u64, l86: u64, l87: u64, l88: u64, l89: u64, l90: u8[40], l91: u64, l92: u64, l93: u64, l94: u64, l95: u64, l96: u64, l97: u64, l98: u8[24], l99: u64, l100: u64, l101: u64, l102: u64, l103: u64, l104: u64, l105: u64, l107: u64, l108: u64, l109: u8[40], l110: u64, l111: u64, l112: u8[24], l113: u8[48], l114: u64, l115: u64, l116: u64, l117: u64, l118: u64, l119: u64, l120: u64, l121: u64, l122: u8[56], l123: u64, l124: u64, l125: u64, l126: u64, l127: u64, l128: u64, l129: u64, l130: u64, l131: u64, l132: u64, l133: u64, l134: u64, l135: u64, l136: u64, l137: u64, l138: u64, l139: u64, l140: u64, l141: u64, l142: u64, l143: u64, l144: u64, l145: u64, l146: u64, l147: u64, l148: u64, l149: u64, l150: u64, l151: u64, l152: u8[32], l153: u64, l154: u64, l155: u64, l156: u64, l157: u64, l158: u64, l159: u64, l160: u64, l161: u64, l162: u64, l163: u64, l164: u64, l165: u64, l166: u64, l167: u64, l168: u64, l169: u64, l170: u8[16], l171: u8[48], l172: u64, l173: u8[24], l174: u8[40], l175: u64, l176: u64, l177: u8[40], l178: u64, l179: u64, l180: u64, l181: u8[80], l182: u64, l183: u64, l184: u64, l185: u64, l186: u64, l187: u64, l188: u64, l189: u8[16], l190: u64, l191: u64, l192: u64, l193: u64, l194: u64, l195: u64, l196: u64, l197: u64, l198: u64, l199: u64, l200: u64, l201: u64, l202: u64, l203: u64, l204: u64, l205: u64, l206: u64, l207: u64, l208: u64, l209: u64, l210: u8[40], l211: u64, l212: u64, l213: u64, l214: u64, l215: u8[80], l216: u64, l217: u64, l218: u8[32], l219: u64, l220: u64, l221: u8[80], l222: u64, l223: u64, l224: u64, l225: u64, l226: u64, l227: u64, l228: u8[32], l229: u64, l230: u64, l231: u64, l232: u64, l233: u64, l234: u64, l235: u64, l236: u64, l237: u64, l238: u64, l239: u8[40], l240: u64, l241: u64, l242: u64, l243: u64, l244: u64, l245: u64, l246: u64, l247: u64, l248: u64, l249: u64, l250: u64, l251: u64, l252: u64, l253: u64, l254: u64, l255: u64, l256: u64, l257: u64, l258: u64, l259: u64, l260: u64, l261: u64, l262: u64, l263: u64, l264: u64, l265: u64, l266: u64, l267: u64, l268: u64, l269: u64, l270: u64, l271: u64, l272: u64, l273: u64, l274: u8[16], l275: u64, l276: u64, l277: u64, l278: u64, l279: u64, l280: u64, l281: u64, l282: u64, l283: u64, l284: u64, l285: u64, l286: u64, l287: u64, l288: u64, l289: u64, l290: u64, l291: u64, l292: u64, l293: u64, l294: u64, l295: u64, l296: u8[24], l297: u8[24], e0: u64, e1: u64, e2: u64, e3: u64, e4: u64), outargs 48, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l7: u64, l9: u64, l11: u8[64], l14: u64, l15: u64, l20: u64, l22: u64, l23: u64, l24: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l37: u64, l40: u64, l42: u64, l43: u8[40], l44: u64, l45: u64, l46: u64, l50: u8[32], l52: u8[40], l53: u64, l54: u64, l55: u64, l57: u64, l58: u64, l59: u64, l60: u64, l61: u64, l62: u64, l65: u64, l68: u8[40], l69: u64, l71: u8[40], l72: u64, l74: u8[40], l75: u64, l77: u8[40], l78: u64, l79: u64, l81: u64, l83: u64, l85: u64, l90: u8[40], l91: u64, l93: u64, l94: u64, l95: u64, l96: u64, l97: u64, l98: u8[24], l101: u64, l104: u64, l107: u64, l108: u64, l109: u8[40], l110: u64, l111: u64, l112: u8[24], l113: u8[48], l114: u64, l115: u64, l116: u64, l117: u64, l118: u64, l119: u64, l120: u64, l121: u64, l122: u8[56], l123: u64, l124: u64, l125: u64, l126: u64, l127: u64, l128: u64, l129: u64, l130: u64, l131: u64, l132: u64, l133: u64, l134: u64, l135: u64, l136: u64, l137: u64, l138: u64, l139: u64, l140: u64, l141: u64, l142: u64, l143: u64, l144: u64, l145: u64, l146: u64, l147: u64, l148: u64, l149: u64, l150: u64, l151: u64, l152: u8[32], l153: u64, l154: u64, l155: u64, l156: u64, l157: u64, l158: u64, l159: u64, l160: u64, l161: u64, l162: u64, l163: u64, l164: u64, l165: u64, l166: u64, l167: u64, l168: u64, l169: u64, l170: u8[16], l171: u8[48], l173: u8[24], l174: u8[40], l176: u64, l177: u8[40], l179: u64, l181: u8[80], l183: u64, l184: u64, l187: u64, l189: u8[16], l191: u64, l193: u64, l194: u64, l195: u64, l196: u64, l197: u64, l198: u64, l200: u64, l202: u64, l203: u64, l204: u64, l205: u64, l206: u64, l207: u64, l208: u64, l209: u64, l210: u8[40], l212: u64, l213: u64, l215: u8[80], l218: u8[32], l219: u64, l221: u8[80], l224: u64, l226: u64, l227: u64, l228: u8[32], l229: u64, l230: u64, l231: u64, l232: u64, l233: u64, l234: u64, l235: u64, l236: u64, l237: u64, l238: u64, l239: u8[40], l240: u64, l241: u64, l242: u64, l243: u64, l244: u64, l245: u64, l246: u64, l247: u64, l248: u64, l249: u64, l250: u64, l251: u64, l252: u64, l253: u64, l254: u64, l255: u64, l256: u64, l257: u64, l258: u64, l259: u64, l262: u64, l264: u64, l266: u64, l267: u64, l268: u64, l270: u64, l271: u64, l274: u8[16], l275: u64, l278: u64, l279: u64, l282: u64, l283: u64, l284: u64, l285: u64, l286: u64, l287: u64, l288: u64, l289: u64, l290: u64, l291: u64, l292: u64, l293: u64, l295: u64, l296: u8[24], l297: u8[24], e0: u64, e1: u64, e2: u64, e3: u64, e4: u64), outargs 48, align 16
             t0:32 := t0:32
             mem64[stack + frame.l4] = t0
             t0 := t1
             t0:32 := t0:32
-            mem64[stack + frame.l5] = t0
+            r_s2 := t0
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
@@ -7363,94 +6933,103 @@ dispatch_builtin_temporal_zdt:
             addr.near @t0, _hstr_5661
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:844
             if r_s1 == 1350 then
         // @loc builtin_temporal_zdt.hydro:845
-            t0 = mem64[stack + frame.l5]
-            if t0 == 0 then
+            if r_s2 == 0 then
         // @loc builtin_temporal_zdt.hydro:846
             a0 := r_s0
             addr.near @t0, _hstr_5676
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:848
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L179
+            end
+            movi @t0, 18444773748872577024
+            .L179:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke tc.to_bigint_val
             t0 := r0
-            mem64[stack + frame.l6] = t0
+            r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:849
-            t0 = mem64[stack + frame.l6]
+            t0 := r_s2
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:850
             t0 = 0
             mem64[stack + frame.l7] = t0
         // @loc builtin_temporal_zdt.hydro:851
-            a0 = mem64[stack + frame.l6]
+            a0 := r_s2
             addr_stack @t0, frame.l7
             a1 := t0
             invoke tc.i128_from_bigint
-            mem64[stack + frame.l8] = r0
+            r_s4 := r0
             mem64[stack + frame.l9] = r1
         // @loc builtin_temporal_zdt.hydro:852
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
-                goto .L177
+                goto .L181
             end
-            a0 = mem64[stack + frame.l8]
+            a0 := r_s4
             a1 = mem64[stack + frame.l9]
             invoke tc.i128_is_valid_epoch_ns
             t0 := r0
             if t0 ~= 0 then
-                goto .L176
+                goto .L180
             end
-            .L177:
+            .L181:
         // @loc builtin_temporal_zdt.hydro:853
             a0 := r_s0
             addr.near @t0, _hstr_5725
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L176:
+            goto .L178
+            .L180:
         // @loc builtin_temporal_zdt.hydro:855
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 1
-            invoke _arg
-            t0 := r0
-            mem64[stack + frame.l10] = t0
+            t0 = 1
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 1
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L182
+            end
+            movi @t0, 18444773748872577024
+            .L182:
+            r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:856
-            a0 = mem64[stack + frame.l10]
+            a0 := r_s2
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L178
+                goto .L183
             end
         // @loc builtin_temporal_zdt.hydro:857
             a0 := r_s0
             addr.near @t0, _hstr_5744
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
-            .L178:
+            goto .L178
+            .L183:
         // @loc builtin_temporal_zdt.hydro:859
         // @loc builtin_temporal_zdt.hydro:860
-            a0 = mem64[stack + frame.l10]
+            a0 := r_s2
             invoke core.val_as_str
             t0 := r0
             mem64[stack + frame.e0] = t0
@@ -7466,19 +7045,18 @@ dispatch_builtin_temporal_zdt:
             invoke tc.str_to_ascii_temporal
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l12] = t0
-            mem64[stack + frame.l13] = r1
+            r_s2 := t0
+            r_s3 := r1
         // @loc builtin_temporal_zdt.hydro:861
-            t0 = mem64[stack + frame.l13]
-            if t0 ~= 0 then
-                goto .L179
+            if r_s3 ~= 0 then
+                goto .L184
             end
             a0 := r_s0
             addr.near @t0, _hstr_5772
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L179:
+            goto .L178
+            .L184:
         // @loc builtin_temporal_zdt.hydro:862
             t0 = 0
             mem64[stack + frame.l14] = t0
@@ -7490,91 +7068,94 @@ dispatch_builtin_temporal_zdt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a1 := t0
-            a2 = mem64[stack + frame.l12]
+            a2 := r_s2
             addr_stack @t0, frame.l14
             a3 := t0
             invoke tc.canon_timezone_id_buf
             mem64[stack + frame.l15] = r0
-            mem64[stack + frame.l16] = r1
+            r_s2 := r1
         // @loc builtin_temporal_zdt.hydro:864
-            t0 = mem64[stack + frame.l16]
-            if t0 ~= 0 then
-                goto .L180
+            if r_s2 ~= 0 then
+                goto .L185
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L180:
+            goto .L178
+            .L185:
         // @loc builtin_temporal_zdt.hydro:865
             a0 := r_s0
             addr.near @t0, _hstr_5802
             a1 := t0
             invoke core.str_intern_cstr
             t0 := r0
-            mem64[stack + frame.l17] = t0
+            r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:866
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 2
-            invoke _arg
-            t0 := r0
-            mem64[stack + frame.l18] = t0
+            t0 = 2
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 2
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L186
+            end
+            movi @t0, 18444773748872577024
+            .L186:
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:867
-            t0 = mem64[stack + frame.l18]
-            movi @t1, 18444773748872577024
-            if t0 ~= t1 then
+            movi @t0, 18444773748872577024
+            if r_s3 ~= t0 then
         // @loc builtin_temporal_zdt.hydro:868
-            a0 = mem64[stack + frame.l18]
+            a0 := r_s3
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L181
+                goto .L187
             end
         // @loc builtin_temporal_zdt.hydro:869
             a0 := r_s0
             addr.near @t0, _hstr_5825
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
-            .L181:
+            goto .L178
+            .L187:
         // @loc builtin_temporal_zdt.hydro:871
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l18]
+            a0 := r_s3
             invoke core.val_as_str
             t0 := r0
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke tc.canon_calendar_id
             t0 := r0
-            mem64[stack + frame.l17] = t0
+            r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:872
-            t0 = mem64[stack + frame.l17]
+            t0 := r_s2
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
             end
         // @loc builtin_temporal_zdt.hydro:874
             a0 := r_s0
             a1 = 69
             invoke obj.proto_from_new_target
-            mem64[stack + frame.l19] = r0
+            r_s3 := r0
             mem64[stack + frame.l20] = r1
         // @loc builtin_temporal_zdt.hydro:875
             t0 = mem64[stack + frame.l20]
             if t0 ~= 0 then
-                goto .L182
+                goto .L188
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L182:
+            goto .L178
+            .L188:
         // @loc builtin_temporal_zdt.hydro:876
             a0 := r_s0
-            a1 = mem64[stack + frame.l19]
-            a2 = mem64[stack + frame.l8]
+            a1 := r_s3
+            a2 := r_s4
             a3 = mem64[stack + frame.l9]
             t0 = mem64[stack + frame.l15]
             if_abi win64_x64
@@ -7584,7 +7165,7 @@ dispatch_builtin_temporal_zdt:
             elseif_arch aarch64
                 mov x4, @t0
             end
-            t0 = mem64[stack + frame.l17]
+            t0 := r_s2
             if_abi win64_x64
                 mov [rsp + 40], @t0
             elseif_arch x86_64
@@ -7594,18 +7175,18 @@ dispatch_builtin_temporal_zdt:
             end
             invoke tc.zdt_new
             t0 := r0
-            mem64[stack + frame.l21] = t0
+            r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:877
-            t0 = mem64[stack + frame.l21]
+            t0 := r_s2
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:878
-            a0 = mem64[stack + frame.l21]
+            a0 := r_s2
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:881
             if r_s1 == 1351 then
@@ -7621,17 +7202,27 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:885
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L189
+            end
+            movi @t0, 18444773748872577024
+            .L189:
             mem64[stack + frame.e1] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 1
-            invoke _arg
-            t0 := r0
+            t0 = 1
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 1
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L190
+            end
+            movi @t0, 18444773748872577024
+            .L190:
             mem64[stack + frame.e2] = t0
             addr_stack @t0, frame.l22
             mem64[stack + frame.e3] = t0
@@ -7658,22 +7249,22 @@ dispatch_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke _to_zdt
-            mem64[stack + frame.l25] = r0
-            mem64[stack + frame.l26] = r1
+            r_s2 := r0
+            r_s3 := r1
         // @loc builtin_temporal_zdt.hydro:886
             t0 = mem64[stack + frame.l24]
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:887
             a0 := r_s0
             t0 = mem64[r_s0 + 760]
             t0 = mem64[t0 + 808]
             a1 := t0
-            a2 = mem64[stack + frame.l25]
-            a3 = mem64[stack + frame.l26]
+            a2 := r_s2
+            a3 := r_s3
             t0 = mem64[stack + frame.l22]
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -7692,18 +7283,18 @@ dispatch_builtin_temporal_zdt:
             end
             invoke tc.zdt_new
             t0 := r0
-            mem64[stack + frame.l27] = t0
+            r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:888
-            t0 = mem64[stack + frame.l27]
+            t0 := r_s2
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:889
-            a0 = mem64[stack + frame.l27]
+            a0 := r_s2
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:892
             if r_s1 == 1352 then
@@ -7725,11 +7316,16 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:896
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L191
+            end
+            movi @t0, 18444773748872577024
+            .L191:
             mem64[stack + frame.e1] = t0
             movi @t0, 18444773748872577024
             mem64[stack + frame.e2] = t0
@@ -7758,23 +7354,28 @@ dispatch_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke _to_zdt
-            mem64[stack + frame.l34] = r0
-            mem64[stack + frame.l35] = r1
+            r_s2 := r0
+            r_s3 := r1
         // @loc builtin_temporal_zdt.hydro:897
             t0 = mem64[stack + frame.l32]
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:898
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 1
-            invoke _arg
-            t0 := r0
+            t0 = 1
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 1
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L192
+            end
+            movi @t0, 18444773748872577024
+            .L192:
             mem64[stack + frame.e1] = t0
             movi @t0, 18444773748872577024
             mem64[stack + frame.e2] = t0
@@ -7803,26 +7404,26 @@ dispatch_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke _to_zdt
-            mem64[stack + frame.l36] = r0
+            r_s4 := r0
             mem64[stack + frame.l37] = r1
         // @loc builtin_temporal_zdt.hydro:899
             t0 = mem64[stack + frame.l33]
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:900
-            a0 = mem64[stack + frame.l34]
-            a1 = mem64[stack + frame.l35]
-            a2 = mem64[stack + frame.l36]
+            a0 := r_s2
+            a1 := r_s3
+            a2 := r_s4
             a3 = mem64[stack + frame.l37]
             invoke tc.i128_cmp
             t0 := r0
             t0 = sext32(t0)
             a0 := t0
             invoke core.val_from_i32
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:904
             a0 := r_s0
@@ -7830,21 +7431,21 @@ dispatch_builtin_temporal_zdt:
             a2 = 62
             invoke tc.temp_require_obj
             t0 := r0
-            mem64[stack + frame.l38] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:905
-            t0 = mem64[stack + frame.l38]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:906
-            a0 = mem64[stack + frame.l38]
+            a0 := r_s3
             invoke tc.instant_get_i128
             r_s4 := r0
             mem64[stack + frame.l40] = r1
         // @loc builtin_temporal_zdt.hydro:907
-            a0 = mem64[stack + frame.l38]
+            a0 := r_s3
             a1 = 5
             invoke tc.temp_slot_get
             t0 := r0
@@ -7853,7 +7454,7 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:908
-            a0 = mem64[stack + frame.l38]
+            a0 := r_s3
             a1 = 6
             invoke tc.temp_slot_get
             t0 := r0
@@ -7865,22 +7466,22 @@ dispatch_builtin_temporal_zdt:
             if r_s1 == 1353 then
             a0 = mem64[stack + frame.l42]
             invoke core.val_from_str
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:911
             if r_s1 == 1354 then
             a0 := r_s2
             invoke core.val_from_str
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:912
             if r_s1 == 1355 then
-                goto .L184
+                goto .L194
             end
             if r_s1 ~= 1356 then
-                goto .L183
+                goto .L193
             end
-            .L184:
+            .L194:
         // @loc builtin_temporal_zdt.hydro:913
         // @loc builtin_temporal_zdt.hydro:914
             a0 := r_s4
@@ -7931,14 +7532,14 @@ dispatch_builtin_temporal_zdt:
                 mov x5, @t0
             end
             invoke tcal.cal_getter_val
-            goto .L175
-            .L183:
+            goto .L178
+            .L193:
         // @loc builtin_temporal_zdt.hydro:918
             if r_s1 == 1368 then
-            a0 = mem64[stack + frame.l38]
+            a0 := r_s3
             a1 = 0
             invoke tc.temp_slot_get
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:919
             if r_s1 == 1367 then
@@ -7952,15 +7553,15 @@ dispatch_builtin_temporal_zdt:
             addr_stack @t0, frame.l46
             a3 := t0
             invoke tc.i128_floor_divmod_u64
-            mem64[stack + frame.l47] = r0
+            r_s3 := r0
         // @loc builtin_temporal_zdt.hydro:922
-            t0 = mem64[stack + frame.l47]
+            t0 := r_s3
             a0 := t0
             invoke rt.f64_from_i64
             t0 := r0
             a0 := t0
             invoke core.val_from_f64_bits
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:924
             if r_s1 == 1379 then
@@ -7970,14 +7571,14 @@ dispatch_builtin_temporal_zdt:
             a2 = mem64[stack + frame.l40]
             invoke tc.tz_get_offset_ns
             t0 := r0
-            mem64[stack + frame.l48] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:926
-            a0 = mem64[stack + frame.l48]
+            a0 := r_s3
             invoke rt.f64_from_i64
             t0 := r0
             a0 := t0
             invoke core.val_from_f64_bits
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:928
             if r_s1 == 1380 then
@@ -7987,7 +7588,7 @@ dispatch_builtin_temporal_zdt:
             a2 = mem64[stack + frame.l40]
             invoke tc.tz_get_offset_ns
             t0 := r0
-            mem64[stack + frame.l49] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:930
         // @loc builtin_temporal_zdt.hydro:931
             addr_stack @t0, frame.l50
@@ -7996,11 +7597,11 @@ dispatch_builtin_temporal_zdt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            a1 = mem64[stack + frame.l49]
+            a1 := r_s3
             invoke tc.fmt_offset_exact
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l51] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:932
             a0 := r_s0
             addr_stack @t0, frame.l50
@@ -8009,19 +7610,19 @@ dispatch_builtin_temporal_zdt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a1 := t0
-            a2 = mem64[stack + frame.l51]
+            a2 := r_s3
             invoke core.str_new_latin1
             t0 := r0
             a0 := t0
             invoke core.val_from_str
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:936
             if r_s1 <u 1357 then
-                goto .L185
+                goto .L195
             end
             if r_s1 >u 1378 then
-                goto .L185
+                goto .L195
             end
         // @loc builtin_temporal_zdt.hydro:937
         // @loc builtin_temporal_zdt.hydro:938
@@ -8044,7 +7645,7 @@ dispatch_builtin_temporal_zdt:
             t0 = smem32[t0 + 12]
             a0 := t0
             invoke core.val_from_i32
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:940
             if r_s1 == 1362 then
@@ -8052,7 +7653,7 @@ dispatch_builtin_temporal_zdt:
             t0 = smem32[t0 + 16]
             a0 := t0
             invoke core.val_from_i32
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:941
             if r_s1 == 1363 then
@@ -8060,7 +7661,7 @@ dispatch_builtin_temporal_zdt:
             t0 = smem32[t0 + 20]
             a0 := t0
             invoke core.val_from_i32
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:942
             if r_s1 == 1364 then
@@ -8068,7 +7669,7 @@ dispatch_builtin_temporal_zdt:
             t0 = smem32[t0 + 24]
             a0 := t0
             invoke core.val_from_i32
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:943
             if r_s1 == 1365 then
@@ -8076,7 +7677,7 @@ dispatch_builtin_temporal_zdt:
             t0 = smem32[t0 + 28]
             a0 := t0
             invoke core.val_from_i32
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:944
             if r_s1 == 1366 then
@@ -8084,7 +7685,7 @@ dispatch_builtin_temporal_zdt:
             t0 = smem32[t0 + 32]
             a0 := t0
             invoke core.val_from_i32
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:945
             if r_s1 == 1373 then
@@ -8120,14 +7721,14 @@ dispatch_builtin_temporal_zdt:
                 mov x5, @t0
             end
             invoke tc.tz_start_of_day
-            mem64[stack + frame.l56] = r0
+            r_s3 := r0
             mem64[stack + frame.l57] = r1
         // @loc builtin_temporal_zdt.hydro:948
             t0 = mem64[stack + frame.l54]
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:949
             t0 = 0
@@ -8194,20 +7795,20 @@ dispatch_builtin_temporal_zdt:
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:953
             a0 = mem64[stack + frame.l61]
             a1 = mem64[stack + frame.l62]
-            a2 = mem64[stack + frame.l56]
+            a2 := r_s3
             a3 = mem64[stack + frame.l57]
             invoke tc.i128_sub
-            mem64[stack + frame.l63] = r0
+            r_s3 := r0
         // @loc builtin_temporal_zdt.hydro:954
-            t0 = mem64[stack + frame.l63]
-            mem64[stack + frame.l64] = t0
+            t0 := r_s3
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:955
-            a0 = mem64[stack + frame.l64]
+            a0 := r_s3
             invoke rt.f64_from_i64
             t0 := r0
             mem64[stack + frame.e0] = t0
@@ -8220,7 +7821,7 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             a0 := t0
             invoke core.val_from_f64_bits
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:957
             a0 = mem64[stack + frame.l42]
@@ -8229,71 +7830,57 @@ dispatch_builtin_temporal_zdt:
             t0:32 := t0:32
             mem64[stack + frame.l65] = t0
         // @loc builtin_temporal_zdt.hydro:958
-            t0 = 2
-            mem64[stack + frame.l66] = t0
+            r_s3 = 2
         // @loc builtin_temporal_zdt.hydro:959
             if r_s1 == 1357 then
-            t0 = 2
-            mem64[stack + frame.l66] = t0
+            r_s3 = 2
             else
         // @loc builtin_temporal_zdt.hydro:960
             if r_s1 == 1358 then
-            t0 = 3
-            mem64[stack + frame.l66] = t0
+            r_s3 = 3
             else
         // @loc builtin_temporal_zdt.hydro:961
             if r_s1 == 1359 then
-            t0 = 4
-            mem64[stack + frame.l66] = t0
+            r_s3 = 4
             else
         // @loc builtin_temporal_zdt.hydro:962
             if r_s1 == 1360 then
-            t0 = 5
-            mem64[stack + frame.l66] = t0
+            r_s3 = 5
             else
         // @loc builtin_temporal_zdt.hydro:963
             if r_s1 == 1369 then
-            t0 = 6
-            mem64[stack + frame.l66] = t0
+            r_s3 = 6
             else
         // @loc builtin_temporal_zdt.hydro:964
             if r_s1 == 1370 then
-            t0 = 7
-            mem64[stack + frame.l66] = t0
+            r_s3 = 7
             else
         // @loc builtin_temporal_zdt.hydro:965
             if r_s1 == 1371 then
-            t0 = 8
-            mem64[stack + frame.l66] = t0
+            r_s3 = 8
             else
         // @loc builtin_temporal_zdt.hydro:966
             if r_s1 == 1372 then
-            t0 = 9
-            mem64[stack + frame.l66] = t0
+            r_s3 = 9
             else
         // @loc builtin_temporal_zdt.hydro:967
             if r_s1 == 1374 then
-            t0 = 10
-            mem64[stack + frame.l66] = t0
+            r_s3 = 10
             else
         // @loc builtin_temporal_zdt.hydro:968
             if r_s1 == 1375 then
-            t0 = 11
-            mem64[stack + frame.l66] = t0
+            r_s3 = 11
             else
         // @loc builtin_temporal_zdt.hydro:969
             if r_s1 == 1376 then
-            t0 = 12
-            mem64[stack + frame.l66] = t0
+            r_s3 = 12
             else
         // @loc builtin_temporal_zdt.hydro:970
             if r_s1 == 1377 then
-            t0 = 13
-            mem64[stack + frame.l66] = t0
+            r_s3 = 13
             else
         // @loc builtin_temporal_zdt.hydro:971
-            t0 = 14
-            mem64[stack + frame.l66] = t0
+            r_s3 = 14
             end
             end
             end
@@ -8324,7 +7911,7 @@ dispatch_builtin_temporal_zdt:
             elseif_arch aarch64
                 mov x4, @t0
             end
-            t0 = mem64[stack + frame.l66]
+            t0 := r_s3
             if_abi win64_x64
                 mov [rsp + 40], @t0
             elseif_arch x86_64
@@ -8333,8 +7920,8 @@ dispatch_builtin_temporal_zdt:
                 mov x5, @t0
             end
             invoke tcal.cal_getter_val
-            goto .L175
-            .L185:
+            goto .L178
+            .L195:
         // @loc builtin_temporal_zdt.hydro:975
             if r_s1 == 1393 then
         // @loc builtin_temporal_zdt.hydro:976
@@ -8346,18 +7933,18 @@ dispatch_builtin_temporal_zdt:
             a3 = mem64[stack + frame.l40]
             invoke tc.instant_new
             t0 := r0
-            mem64[stack + frame.l67] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:977
-            t0 = mem64[stack + frame.l67]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:978
-            a0 = mem64[stack + frame.l67]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:981
             if r_s1 == 1394 then
@@ -8406,18 +7993,18 @@ dispatch_builtin_temporal_zdt:
             end
             invoke tcal.pd_new
             t0 := r0
-            mem64[stack + frame.l70] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:985
-            t0 = mem64[stack + frame.l70]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:986
-            a0 = mem64[stack + frame.l70]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:989
             if r_s1 == 1395 then
@@ -8450,18 +8037,18 @@ dispatch_builtin_temporal_zdt:
             a2 := t0
             invoke tcal.pt_new
             t0 := r0
-            mem64[stack + frame.l73] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:993
-            t0 = mem64[stack + frame.l73]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:994
-            a0 = mem64[stack + frame.l73]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:997
             if r_s1 == 1396 then
@@ -8495,18 +8082,18 @@ dispatch_builtin_temporal_zdt:
             a3 = mem64[stack + frame.l42]
             invoke tcal.pdt_new
             t0 := r0
-            mem64[stack + frame.l76] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1001
-            t0 = mem64[stack + frame.l76]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1002
-            a0 = mem64[stack + frame.l76]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1005
             if r_s1 == 1391 then
@@ -8555,21 +8142,21 @@ dispatch_builtin_temporal_zdt:
                 mov x5, @t0
             end
             invoke tc.tz_start_of_day
-            mem64[stack + frame.l80] = r0
+            r_s3 := r0
             mem64[stack + frame.l81] = r1
         // @loc builtin_temporal_zdt.hydro:1010
             t0 = mem64[stack + frame.l79]
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1011
             a0 := r_s0
             t0 = mem64[r_s0 + 760]
             t0 = mem64[t0 + 808]
             a1 := t0
-            a2 = mem64[stack + frame.l80]
+            a2 := r_s3
             a3 = mem64[stack + frame.l81]
             t0 := r_s2
             if_abi win64_x64
@@ -8589,18 +8176,18 @@ dispatch_builtin_temporal_zdt:
             end
             invoke tc.zdt_new
             t0 := r0
-            mem64[stack + frame.l82] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1012
-            t0 = mem64[stack + frame.l82]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1013
-            a0 = mem64[stack + frame.l82]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1016
             if r_s1 == 1383 then
@@ -8610,28 +8197,33 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1018
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L196
+            end
+            movi @t0, 18444773748872577024
+            .L196:
             mem64[stack + frame.e1] = t0
             addr_stack @t0, frame.l83
             a2 := t0
             a0 = mem64[stack + frame.e0]
             a1 = mem64[stack + frame.e1]
             invoke tc.to_timezone_id
-            mem64[stack + frame.l84] = r0
+            r_s3 := r0
             mem64[stack + frame.l85] = r1
         // @loc builtin_temporal_zdt.hydro:1019
             t0 = mem64[stack + frame.l85]
             if t0 ~= 0 then
-                goto .L186
+                goto .L197
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L186:
+            goto .L178
+            .L197:
         // @loc builtin_temporal_zdt.hydro:1020
             a0 := r_s0
             t0 = mem64[r_s0 + 760]
@@ -8639,7 +8231,7 @@ dispatch_builtin_temporal_zdt:
             a1 := t0
             a2 := r_s4
             a3 = mem64[stack + frame.l40]
-            t0 = mem64[stack + frame.l84]
+            t0 := r_s3
             if_abi win64_x64
                 mov [rsp + 32], @t0
             elseif_arch x86_64
@@ -8657,51 +8249,55 @@ dispatch_builtin_temporal_zdt:
             end
             invoke tc.zdt_new
             t0 := r0
-            mem64[stack + frame.l86] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1021
-            t0 = mem64[stack + frame.l86]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1022
-            a0 = mem64[stack + frame.l86]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1025
             if r_s1 == 1384 then
         // @loc builtin_temporal_zdt.hydro:1026
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
-            mem64[stack + frame.l87] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L198
+            end
+            movi @t0, 18444773748872577024
+            .L198:
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1027
-            t0 = mem64[stack + frame.l87]
-            movi @t1, 18444773748872577024
-            if t0 == t1 then
+            movi @t0, 18444773748872577024
+            if r_s3 == t0 then
         // @loc builtin_temporal_zdt.hydro:1028
             a0 := r_s0
             addr.near @t0, _hstr_6945
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1030
             a0 := r_s0
-            a1 = mem64[stack + frame.l87]
+            a1 := r_s3
             invoke tcal.to_cal_from_val
             t0 := r0
-            mem64[stack + frame.l88] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1031
-            t0 = mem64[stack + frame.l88]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1032
             a0 := r_s0
@@ -8718,7 +8314,7 @@ dispatch_builtin_temporal_zdt:
             elseif_arch aarch64
                 mov x4, @t0
             end
-            t0 = mem64[stack + frame.l88]
+            t0 := r_s3
             if_abi win64_x64
                 mov [rsp + 40], @t0
             elseif_arch x86_64
@@ -8728,18 +8324,18 @@ dispatch_builtin_temporal_zdt:
             end
             invoke tc.zdt_new
             t0 := r0
-            mem64[stack + frame.l89] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1033
-            t0 = mem64[stack + frame.l89]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1034
-            a0 = mem64[stack + frame.l89]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1037
             if r_s1 == 1382 then
@@ -8759,12 +8355,17 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l91] = t0
         // @loc builtin_temporal_zdt.hydro:1040
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
-            mem64[stack + frame.l92] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L199
+            end
+            movi @t0, 18444773748872577024
+            .L199:
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1041
             t0 = 0
             mem64[stack + frame.l93] = t0
@@ -8773,9 +8374,8 @@ dispatch_builtin_temporal_zdt:
             t0 = 0
             mem64[stack + frame.l95] = t0
         // @loc builtin_temporal_zdt.hydro:1042
-            t0 = mem64[stack + frame.l92]
-            movi @t1, 18444773748872577024
-            if t0 == t1 then
+            movi @t0, 18444773748872577024
+            if r_s3 == t0 then
         // @loc builtin_temporal_zdt.hydro:1043
             a0 := r_s0
             a1 := r_s2
@@ -8814,7 +8414,7 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1046
         // @loc builtin_temporal_zdt.hydro:1047
             a0 := r_s0
-            a1 = mem64[stack + frame.l92]
+            a1 := r_s3
             movi @a2, 18444773748872577024
             addr_stack @t0, frame.l98
             mem64[stack + frame.e0] = t0
@@ -8826,43 +8426,35 @@ dispatch_builtin_temporal_zdt:
             invoke tcal.to_plain_time
             t0 := r0
             if t0 ~= 0 then
-                goto .L187
+                goto .L200
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L187:
+            goto .L178
+            .L200:
         // @loc builtin_temporal_zdt.hydro:1048
             t0 = 0
-            mem64[stack + frame.l99] = t0
-            t0 = 6
-            mem64[stack + frame.e0] = t0
-            .L188:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l99]
-            if t0 >=u t1 then
-                goto .L190
+            r_s3 := t0
+            .L201:
+            if r_s3 >=u 6 then
+                goto .L203
             end
             addr_stack @t0, frame.l90
-            mem64[stack + frame.e1] = t0
+            mem64[stack + frame.e0] = t0
             t0 = 3
-            t1 = mem64[stack + frame.l99]
-            t0 += t1
+            t0 += r_s3
             t0 <<= 2
-            t1 = mem64[stack + frame.e1]
+            t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l99]
+            mem64[stack + frame.e0] = t0
             addr_stack @t1, frame.l98
-            t0 = smem32[t1 + t0 * 4]
-            t1 = mem64[stack + frame.e1]
+            t0 = smem32[t1 + r_s3 * 4]
+            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L189:
-            t0 = mem64[stack + frame.l99]
-            t0 += 1
-            mem64[stack + frame.l99] = t0
-            goto .L188
-            .L190:
+            .L202:
+            r_s3 += 1
+            goto .L201
+            .L203:
         // @loc builtin_temporal_zdt.hydro:1049
             a0 := r_s0
             a1 := r_s2
@@ -8883,10 +8475,10 @@ dispatch_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke tc.tz_disambiguate
-            mem64[stack + frame.l100] = r0
+            r_s3 := r0
             mem64[stack + frame.l101] = r1
         // @loc builtin_temporal_zdt.hydro:1050
-            t0 = mem64[stack + frame.l100]
+            t0 := r_s3
             mem64[stack + frame.l93] = t0
             t0 = mem64[stack + frame.l101]
             mem64[stack + frame.l94] = t0
@@ -8896,7 +8488,7 @@ dispatch_builtin_temporal_zdt:
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1053
             a0 := r_s0
@@ -8923,68 +8515,70 @@ dispatch_builtin_temporal_zdt:
             end
             invoke tc.zdt_new
             t0 := r0
-            mem64[stack + frame.l102] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1054
-            t0 = mem64[stack + frame.l102]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1055
-            a0 = mem64[stack + frame.l102]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1058
             if r_s1 == 1381 then
         // @loc builtin_temporal_zdt.hydro:1059
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
-            mem64[stack + frame.l103] = t0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L204
+            end
+            movi @t0, 18444773748872577024
+            .L204:
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1060
-            a0 = mem64[stack + frame.l103]
+            a0 := r_s3
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-                goto .L191
+                goto .L205
             end
         // @loc builtin_temporal_zdt.hydro:1061
             a0 := r_s0
             addr.near @t0, _hstr_7169
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
-            .L191:
+            goto .L178
+            .L205:
         // @loc builtin_temporal_zdt.hydro:1063
-            a0 = mem64[stack + frame.l103]
+            a0 := r_s3
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.l104] = t0
         // @loc builtin_temporal_zdt.hydro:1064
-            t0 = mem64[stack + frame.l104]
             t0 = mem32[t0 + 12]
             t0:32 := t0:32
-            mem64[stack + frame.l105] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1065
-            t0 = mem64[stack + frame.l105]
-            if t0 <u 55 then
-                goto .L192
+            if r_s3 <u 55 then
+                goto .L206
             end
-            t0 = mem64[stack + frame.l105]
-            if t0 >u 62 then
-                goto .L192
+            if r_s3 >u 62 then
+                goto .L206
             end
         // @loc builtin_temporal_zdt.hydro:1066
             a0 := r_s0
             addr.near @t0, _hstr_7197
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
-            .L192:
+            goto .L178
+            .L206:
         // @loc builtin_temporal_zdt.hydro:1068
             a0 := r_s0
             invoke core.gc_root_mark
@@ -9004,7 +8598,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l107] = t0
         // @loc builtin_temporal_zdt.hydro:1072
-            t0 = mem64[stack + frame.l107]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9012,7 +8605,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1073
             t0 = mem64[stack + frame.l107]
@@ -9027,7 +8620,7 @@ dispatch_builtin_temporal_zdt:
             addr.near @t0, _hstr_7248
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1077
             a0 := r_s0
@@ -9038,7 +8631,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l108] = t0
         // @loc builtin_temporal_zdt.hydro:1078
-            t0 = mem64[stack + frame.l108]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9046,7 +8638,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1079
             t0 = mem64[stack + frame.l108]
@@ -9061,7 +8653,7 @@ dispatch_builtin_temporal_zdt:
             addr.near @t0, _hstr_7288
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1084
         // @loc builtin_temporal_zdt.hydro:1085
@@ -9121,34 +8713,31 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1088
             t0 = 0
             mem64[stack + frame.l114] = t0
-            t0 = 6
-            mem64[stack + frame.e0] = t0
-            .L193:
-            t1 = mem64[stack + frame.e0]
+            .L207:
             t0 = mem64[stack + frame.l114]
-            if t0 >=u t1 then
-                goto .L195
+            if t0 >=u 6 then
+                goto .L209
             end
             addr_stack @t0, frame.l113
-            mem64[stack + frame.e1] = t0
+            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l114]
             t0 <<= 3
-            t1 = mem64[stack + frame.e1]
+            t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e1] = t0
+            mem64[stack + frame.e0] = t0
             t0 = 3
             t1 = mem64[stack + frame.l114]
             t0 += t1
             addr_stack @t1, frame.l109
             t0 = smem32[t1 + t0 * 4]
-            t1 = mem64[stack + frame.e1]
+            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            .L194:
+            .L208:
             t0 = mem64[stack + frame.l114]
             t0 += 1
             mem64[stack + frame.l114] = t0
-            goto .L193
-            .L195:
+            goto .L207
+            .L209:
         // @loc builtin_temporal_zdt.hydro:1089
             t0 = mem64[stack + frame.l110]
             mem64[stack + frame.l115] = t0
@@ -9168,7 +8757,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l119] = t0
         // @loc builtin_temporal_zdt.hydro:1094
-            t0 = mem64[stack + frame.l119]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9176,7 +8764,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1095
             t0 = mem64[stack + frame.l119]
@@ -9191,15 +8779,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1097
             t0 = mem64[stack + frame.l121]
             if t0 ~= 0 then
-                goto .L196
+                goto .L210
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L196:
+            goto .L178
+            .L210:
         // @loc builtin_temporal_zdt.hydro:1098
             addr_stack @t0, frame.l112
             mem64[stack + frame.e0] = t0
@@ -9207,9 +8795,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l120]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = 1
             mem64[stack + frame.l117] = t0
@@ -9229,15 +8816,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1102
             t0 = mem64[stack + frame.l124]
             if t0 ~= 0 then
-                goto .L197
+                goto .L211
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L197:
+            goto .L178
+            .L211:
         // @loc builtin_temporal_zdt.hydro:1103
             t0 = mem64[stack + frame.l123]
             if t0 ~= 0 then
@@ -9253,7 +8840,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l125] = t0
         // @loc builtin_temporal_zdt.hydro:1105
-            t0 = mem64[stack + frame.l125]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9261,7 +8847,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1106
             t0 = mem64[stack + frame.l125]
@@ -9276,15 +8862,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1108
             t0 = mem64[stack + frame.l127]
             if t0 ~= 0 then
-                goto .L198
+                goto .L212
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L198:
+            goto .L178
+            .L212:
         // @loc builtin_temporal_zdt.hydro:1109
             addr_stack @t0, frame.l113
             mem64[stack + frame.e0] = t0
@@ -9292,9 +8878,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l126]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = 1
             mem64[stack + frame.l116] = t0
@@ -9308,7 +8893,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l128] = t0
         // @loc builtin_temporal_zdt.hydro:1112
-            t0 = mem64[stack + frame.l128]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9316,7 +8900,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1113
             t0 = mem64[stack + frame.l128]
@@ -9331,15 +8915,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1115
             t0 = mem64[stack + frame.l130]
             if t0 ~= 0 then
-                goto .L199
+                goto .L213
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L199:
+            goto .L178
+            .L213:
         // @loc builtin_temporal_zdt.hydro:1116
             addr_stack @t0, frame.l113
             mem64[stack + frame.e0] = t0
@@ -9347,9 +8931,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l129]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = 1
             mem64[stack + frame.l116] = t0
@@ -9363,7 +8946,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l131] = t0
         // @loc builtin_temporal_zdt.hydro:1119
-            t0 = mem64[stack + frame.l131]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9371,7 +8953,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1120
             t0 = mem64[stack + frame.l131]
@@ -9386,15 +8968,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1122
             t0 = mem64[stack + frame.l133]
             if t0 ~= 0 then
-                goto .L200
+                goto .L214
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L200:
+            goto .L178
+            .L214:
         // @loc builtin_temporal_zdt.hydro:1123
             addr_stack @t0, frame.l113
             mem64[stack + frame.e0] = t0
@@ -9402,9 +8984,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l132]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = 1
             mem64[stack + frame.l116] = t0
@@ -9418,7 +8999,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l134] = t0
         // @loc builtin_temporal_zdt.hydro:1126
-            t0 = mem64[stack + frame.l134]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9426,7 +9006,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1127
             t0 = mem64[stack + frame.l134]
@@ -9441,15 +9021,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1129
             t0 = mem64[stack + frame.l136]
             if t0 ~= 0 then
-                goto .L201
+                goto .L215
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L201:
+            goto .L178
+            .L215:
         // @loc builtin_temporal_zdt.hydro:1130
             addr_stack @t0, frame.l113
             mem64[stack + frame.e0] = t0
@@ -9457,9 +9037,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l135]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = 1
             mem64[stack + frame.l116] = t0
@@ -9473,7 +9052,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l137] = t0
         // @loc builtin_temporal_zdt.hydro:1133
-            t0 = mem64[stack + frame.l137]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9481,7 +9059,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1134
             t0 = 0
@@ -9501,15 +9079,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1137
             t0 = mem64[stack + frame.l141]
             if t0 ~= 0 then
-                goto .L202
+                goto .L216
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L202:
+            goto .L178
+            .L216:
         // @loc builtin_temporal_zdt.hydro:1138
             t0 = mem64[stack + frame.l140]
             mem64[stack + frame.l139] = t0
@@ -9527,7 +9105,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l142] = t0
         // @loc builtin_temporal_zdt.hydro:1141
-            t0 = mem64[stack + frame.l142]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9535,7 +9112,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1142
             t0 = 0
@@ -9557,15 +9134,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1145
             t0 = mem64[stack + frame.l146]
             if t0 ~= 0 then
-                goto .L203
+                goto .L217
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L203:
+            goto .L178
+            .L217:
         // @loc builtin_temporal_zdt.hydro:1146
             t0 = mem64[stack + frame.l145]
             mem64[stack + frame.l144] = t0
@@ -9583,7 +9160,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l147] = t0
         // @loc builtin_temporal_zdt.hydro:1149
-            t0 = mem64[stack + frame.l147]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9591,7 +9167,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1150
             t0 = mem64[stack + frame.l147]
@@ -9606,15 +9182,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1152
             t0 = mem64[stack + frame.l149]
             if t0 ~= 0 then
-                goto .L204
+                goto .L218
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L204:
+            goto .L178
+            .L218:
         // @loc builtin_temporal_zdt.hydro:1153
             addr_stack @t0, frame.l113
             mem64[stack + frame.e0] = t0
@@ -9622,9 +9198,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l148]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = 1
             mem64[stack + frame.l116] = t0
@@ -9638,7 +9213,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l150] = t0
         // @loc builtin_temporal_zdt.hydro:1156
-            t0 = mem64[stack + frame.l150]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9646,7 +9220,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1157
             t0 = mem64[stack + frame.l150]
@@ -9657,13 +9231,13 @@ dispatch_builtin_temporal_zdt:
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L205
+                goto .L219
             end
             a0 = mem64[stack + frame.l150]
             invoke core.val_is_obj
             t0 := r0
             if t0 ~= 0 then
-                goto .L205
+                goto .L219
             end
         // @loc builtin_temporal_zdt.hydro:1159
             a0 := r_s0
@@ -9674,8 +9248,8 @@ dispatch_builtin_temporal_zdt:
             addr.near @t0, _hstr_7914
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
-            .L205:
+            goto .L178
+            .L219:
         // @loc builtin_temporal_zdt.hydro:1162
             a0 := r_s0
             a1 = mem64[stack + frame.l150]
@@ -9683,14 +9257,13 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l151] = t0
         // @loc builtin_temporal_zdt.hydro:1163
-            t0 = mem64[stack + frame.l151]
             if t0 == 0 then
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1164
         // @loc builtin_temporal_zdt.hydro:1165
@@ -9713,7 +9286,7 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1167
             t0 = mem64[stack + frame.l154]
             if t0 == 0 then
-                goto .L207
+                goto .L221
             end
             addr_stack @t0, frame.l152
             mem64[stack + frame.e0] = t0
@@ -9736,9 +9309,9 @@ dispatch_builtin_temporal_zdt:
             invoke tc.parse_offset_str
             t0 := r0
             if t0 ~= 0 then
-                goto .L206
+                goto .L220
             end
-            .L207:
+            .L221:
         // @loc builtin_temporal_zdt.hydro:1168
             a0 := r_s0
             a1 := r_s3
@@ -9748,8 +9321,8 @@ dispatch_builtin_temporal_zdt:
             addr.near @t0, _hstr_7985
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L206:
+            goto .L178
+            .L220:
         // @loc builtin_temporal_zdt.hydro:1171
             t0 = 1
             mem64[stack + frame.l116] = t0
@@ -9763,7 +9336,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l156] = t0
         // @loc builtin_temporal_zdt.hydro:1174
-            t0 = mem64[stack + frame.l156]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9771,7 +9343,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1175
             t0 = mem64[stack + frame.l156]
@@ -9786,15 +9358,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1177
             t0 = mem64[stack + frame.l158]
             if t0 ~= 0 then
-                goto .L208
+                goto .L222
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L208:
+            goto .L178
+            .L222:
         // @loc builtin_temporal_zdt.hydro:1178
             addr_stack @t0, frame.l113
             mem64[stack + frame.e0] = t0
@@ -9802,9 +9374,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l157]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = 1
             mem64[stack + frame.l116] = t0
@@ -9818,7 +9389,6 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l159] = t0
         // @loc builtin_temporal_zdt.hydro:1181
-            t0 = mem64[stack + frame.l159]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             a0 := r_s0
@@ -9826,7 +9396,7 @@ dispatch_builtin_temporal_zdt:
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1182
             t0 = mem64[stack + frame.l159]
@@ -9841,15 +9411,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1184
             t0 = mem64[stack + frame.l161]
             if t0 ~= 0 then
-                goto .L209
+                goto .L223
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L209:
+            goto .L178
+            .L223:
         // @loc builtin_temporal_zdt.hydro:1185
             addr_stack @t0, frame.l112
             mem64[stack + frame.e0] = t0
@@ -9857,9 +9427,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l160]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = 1
             mem64[stack + frame.l118] = t0
@@ -9869,7 +9438,7 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1187
             t0 = mem64[stack + frame.l116]
             if t0 ~= 0 then
-                goto .L210
+                goto .L224
             end
         // @loc builtin_temporal_zdt.hydro:1188
             a0 := r_s0
@@ -9880,16 +9449,21 @@ dispatch_builtin_temporal_zdt:
             addr.near @t0, _hstr_8120
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
-            .L210:
+            goto .L178
+            .L224:
         // @loc builtin_temporal_zdt.hydro:1192
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 1
-            invoke _arg
-            t0 := r0
+            t0 = 1
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 1
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L225
+            end
+            movi @t0, 18444773748872577024
+            .L225:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke tc.get_options_obj
@@ -9898,15 +9472,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1193
             t0 = mem64[stack + frame.l163]
             if t0 ~= 0 then
-                goto .L211
+                goto .L226
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L211:
+            goto .L178
+            .L226:
         // @loc builtin_temporal_zdt.hydro:1194
             a0 := r_s0
             a1 = mem64[stack + frame.l162]
@@ -9922,15 +9496,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1196
             t0 = mem64[stack + frame.l165]
             if t0 ~= 0 then
-                goto .L212
+                goto .L227
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L212:
+            goto .L178
+            .L227:
         // @loc builtin_temporal_zdt.hydro:1197
             a0 := r_s0
             a1 = mem64[stack + frame.l162]
@@ -9943,15 +9517,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1198
             t0 = mem64[stack + frame.l167]
             if t0 ~= 0 then
-                goto .L213
+                goto .L228
             end
             a0 := r_s0
             a1 := r_s3
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L213:
+            goto .L178
+            .L228:
         // @loc builtin_temporal_zdt.hydro:1199
             a0 := r_s0
             a1 = mem64[stack + frame.l162]
@@ -9967,12 +9541,12 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1201
             t0 = mem64[stack + frame.l169]
             if t0 ~= 0 then
-                goto .L214
+                goto .L229
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L214:
+            goto .L178
+            .L229:
         // @loc builtin_temporal_zdt.hydro:1203
         // @loc builtin_temporal_zdt.hydro:1204
             t0 = mem64[stack + frame.l111]
@@ -10003,24 +9577,23 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1207
             t0 = mem64[stack + frame.l118]
             if t0 ~= 0 then
-                goto .L215
+                goto .L230
             end
             addr_stack @t0, frame.l122
             t0 = mem32[t0]
             if t0 ~= 0 then
-                goto .L215
+                goto .L230
             end
             addr_stack @t0, frame.l122
             t0 = mem32[t0 + 8]
             if t0 ~= 0 then
-                goto .L215
+                goto .L230
             end
         // @loc builtin_temporal_zdt.hydro:1208
             addr_stack @t0, frame.l122
             t0 += 16
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l122
             t0 += 20
@@ -10029,23 +9602,21 @@ dispatch_builtin_temporal_zdt:
             t0 = smem32[t0 + 8]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L216
-            .L215:
+            goto .L231
+            .L230:
         // @loc builtin_temporal_zdt.hydro:1210
             t0 = mem64[stack + frame.l118]
             if t0 ~= 0 then
             addr_stack @t0, frame.l122
             t0 += 16
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
             addr_stack @t0, frame.l122
             t0 += 16
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
         // @loc builtin_temporal_zdt.hydro:1211
@@ -10057,35 +9628,32 @@ dispatch_builtin_temporal_zdt:
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L216:
+            .L231:
         // @loc builtin_temporal_zdt.hydro:1213
             t0 = mem64[stack + frame.l138]
             if t0 ~= 0 then
-                goto .L217
+                goto .L232
             end
             t0 = mem64[stack + frame.l143]
             if t0 ~= 0 then
-                goto .L217
+                goto .L232
             end
         // @loc builtin_temporal_zdt.hydro:1214
             addr_stack @t0, frame.l122
             t0 += 24
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l122
             t0 += 28
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:1215
             addr_stack @t0, frame.l122
             t0 += 32
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l122
             t0 += 36
@@ -10101,23 +9669,21 @@ dispatch_builtin_temporal_zdt:
             t0 = mem32[t0 + 20]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L218
-            .L217:
+            goto .L233
+            .L232:
         // @loc builtin_temporal_zdt.hydro:1217
             t0 = mem64[stack + frame.l138]
             if t0 ~= 0 then
             addr_stack @t0, frame.l122
             t0 += 24
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
             addr_stack @t0, frame.l122
             t0 += 24
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
         // @loc builtin_temporal_zdt.hydro:1218
@@ -10131,36 +9697,32 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1219
             t0 = mem64[stack + frame.l143]
             if t0 ~= 0 then
-                goto .L219
+                goto .L234
             end
             addr_stack @t0, frame.l122
             t0 += 32
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l122
             t0 += 36
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l122
             t0 += 40
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            goto .L220
-            .L219:
+            goto .L235
+            .L234:
         // @loc builtin_temporal_zdt.hydro:1220
             t0 = mem64[stack + frame.l144]
             if t0 >s 100 then
             addr_stack @t0, frame.l122
             t0 += 32
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l122
             t0 += 36
@@ -10173,17 +9735,15 @@ dispatch_builtin_temporal_zdt:
             mem32[t1] = t0
             addr_stack @t0, frame.l122
             t0 += 40
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             else
         // @loc builtin_temporal_zdt.hydro:1221
             addr_stack @t0, frame.l122
             t0 += 32
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l122
             t0 += 36
@@ -10194,19 +9754,17 @@ dispatch_builtin_temporal_zdt:
             mem32[t1] = t0
             addr_stack @t0, frame.l122
             t0 += 40
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             end
-            .L220:
-            .L218:
+            .L235:
+            .L233:
         // @loc builtin_temporal_zdt.hydro:1223
             addr_stack @t0, frame.l122
             t0 += 44
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 1
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:1224
             t0 = mem64[stack + frame.l117]
@@ -10232,9 +9790,8 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1225
             addr_stack @t0, frame.l122
             t0 += 52
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l168]
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:1226
             a0 = mem64[stack + frame.l111]
@@ -10250,55 +9807,53 @@ dispatch_builtin_temporal_zdt:
             invoke cal_eng.cal_fields_to_iso
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l172] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1227
-            t0 = mem64[stack + frame.l172]
-            if t0 == 1 then
+            if r_s3 == 1 then
             a0 := r_s0
             addr.near @t0, _hstr_8438
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1228
-            t0 = mem64[stack + frame.l172]
-            if t0 ~= 0 then
+            if r_s3 ~= 0 then
             a0 := r_s0
             addr.near @t0, _hstr_8450
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
+            goto .L178
             end
             else
         // @loc builtin_temporal_zdt.hydro:1230
             t0 = mem64[stack + frame.l143]
             if t0 == 0 then
-                goto .L221
+                goto .L236
             end
             t0 = mem64[stack + frame.l144]
             if t0 <s 1 then
-                goto .L222
+                goto .L237
             end
             t0 = mem64[stack + frame.l144]
             if t0 <=s 12 then
-                goto .L221
+                goto .L236
             end
-            .L222:
+            .L237:
         // @loc builtin_temporal_zdt.hydro:1231
             a0 := r_s0
-            addr.near @t0, _hstr_8468
+            addr.near @t0, _hstr_8469
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L221:
+            goto .L178
+            .L236:
         // @loc builtin_temporal_zdt.hydro:1233
             t0 = mem64[stack + frame.l138]
             if t0 == 0 then
-                goto .L223
+                goto .L238
             end
             t0 = mem64[stack + frame.l143]
             if t0 == 0 then
-                goto .L223
+                goto .L238
             end
             t0 = mem64[stack + frame.l139]
             mem64[stack + frame.e0] = t0
@@ -10306,15 +9861,15 @@ dispatch_builtin_temporal_zdt:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L223
+                goto .L238
             end
         // @loc builtin_temporal_zdt.hydro:1234
             a0 := r_s0
-            addr.near @t0, _hstr_8485
+            addr.near @t0, _hstr_8486
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L223:
+            goto .L178
+            .L238:
         // @loc builtin_temporal_zdt.hydro:1236
             t0 = mem64[stack + frame.l138]
             if t0 ~= 0 then
@@ -10324,9 +9879,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l139]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             else
         // @loc builtin_temporal_zdt.hydro:1237
@@ -10364,12 +9918,12 @@ dispatch_builtin_temporal_zdt:
             invoke tcal.regulate_iso_date
             t0 := r0
             if t0 ~= 0 then
-                goto .L224
+                goto .L239
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L224:
+            goto .L178
+            .L239:
             end
         // @loc builtin_temporal_zdt.hydro:1240
         // @loc builtin_temporal_zdt.hydro:1241
@@ -10392,12 +9946,12 @@ dispatch_builtin_temporal_zdt:
             invoke tcal.regulate_time
             t0 := r0
             if t0 ~= 0 then
-                goto .L225
+                goto .L240
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L225:
+            goto .L178
+            .L240:
         // @loc builtin_temporal_zdt.hydro:1242
         // @loc builtin_temporal_zdt.hydro:1243
             addr_stack @t0, frame.l174
@@ -10435,35 +9989,27 @@ dispatch_builtin_temporal_zdt:
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:1244
             t0 = 0
-            mem64[stack + frame.l175] = t0
-            t0 = 6
-            mem64[stack + frame.e0] = t0
-            .L226:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l175]
-            if t0 >=u t1 then
-                goto .L228
+            r_s3 := t0
+            .L241:
+            if r_s3 >=u 6 then
+                goto .L243
             end
             addr_stack @t0, frame.l174
-            mem64[stack + frame.e1] = t0
+            mem64[stack + frame.e0] = t0
             t0 = 3
-            t1 = mem64[stack + frame.l175]
-            t0 += t1
+            t0 += r_s3
             t0 <<= 2
-            t1 = mem64[stack + frame.e1]
+            t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l175]
+            mem64[stack + frame.e0] = t0
             addr_stack @t1, frame.l173
-            t0 = smem32[t1 + t0 * 4]
-            t1 = mem64[stack + frame.e1]
+            t0 = smem32[t1 + r_s3 * 4]
+            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            .L227:
-            t0 = mem64[stack + frame.l175]
-            t0 += 1
-            mem64[stack + frame.l175] = t0
-            goto .L226
-            .L228:
+            .L242:
+            r_s3 += 1
+            goto .L241
+            .L243:
         // @loc builtin_temporal_zdt.hydro:1245
             t0 = 0
             mem64[stack + frame.l176] = t0
@@ -10484,9 +10030,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l115]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l177
             mem64[stack + frame.e0] = t0
@@ -10494,9 +10039,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l177
             mem64[stack + frame.e0] = t0
@@ -10544,21 +10088,21 @@ dispatch_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke _interpret_offset
-            mem64[stack + frame.l178] = r0
+            r_s3 := r0
             mem64[stack + frame.l179] = r1
         // @loc builtin_temporal_zdt.hydro:1248
             t0 = mem64[stack + frame.l176]
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1249
             a0 := r_s0
             t0 = mem64[r_s0 + 760]
             t0 = mem64[t0 + 808]
             a1 := t0
-            a2 = mem64[stack + frame.l178]
+            a2 := r_s3
             a3 = mem64[stack + frame.l179]
             t0 := r_s2
             if_abi win64_x64
@@ -10578,36 +10122,41 @@ dispatch_builtin_temporal_zdt:
             end
             invoke tc.zdt_new
             t0 := r0
-            mem64[stack + frame.l180] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1250
-            t0 = mem64[stack + frame.l180]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1251
-            a0 = mem64[stack + frame.l180]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1254
             if r_s1 == 1385 then
-                goto .L230
+                goto .L245
             end
             if r_s1 ~= 1386 then
-                goto .L229
+                goto .L244
             end
-            .L230:
+            .L245:
         // @loc builtin_temporal_zdt.hydro:1255
         // @loc builtin_temporal_zdt.hydro:1256
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L247
+            end
+            movi @t0, 18444773748872577024
+            .L247:
             mem64[stack + frame.e1] = t0
             addr_stack @t0, frame.l181
             mem64[stack + frame.e2] = t0
@@ -10621,93 +10170,82 @@ dispatch_builtin_temporal_zdt:
             invoke tc.to_duration_record
             t0 := r0
             if t0 ~= 0 then
-                goto .L231
+                goto .L246
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L231:
+            goto .L178
+            .L246:
         // @loc builtin_temporal_zdt.hydro:1257
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 1
-            invoke _arg
-            t0 := r0
+            t0 = 1
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 1
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L248
+            end
+            movi @t0, 18444773748872577024
+            .L248:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke tc.get_options_obj
-            mem64[stack + frame.l182] = r0
+            r_s3 := r0
             mem64[stack + frame.l183] = r1
         // @loc builtin_temporal_zdt.hydro:1258
             t0 = mem64[stack + frame.l183]
             if t0 ~= 0 then
-                goto .L232
+                goto .L249
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L232:
+            goto .L178
+            .L249:
         // @loc builtin_temporal_zdt.hydro:1259
             a0 := r_s0
-            a1 = mem64[stack + frame.l182]
+            a1 := r_s3
             invoke tc.get_overflow_opt
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l184] = t0
-            mem64[stack + frame.l185] = r1
+            r_s3 := r1
         // @loc builtin_temporal_zdt.hydro:1260
-            t0 = mem64[stack + frame.l185]
-            if t0 ~= 0 then
-                goto .L233
+            if r_s3 ~= 0 then
+                goto .L250
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L233:
+            goto .L178
+            .L250:
         // @loc builtin_temporal_zdt.hydro:1261
             if r_s1 == 1386 then
         // @loc builtin_temporal_zdt.hydro:1262
             t0 = 0
-            mem64[stack + frame.l186] = t0
-            t0 = 10
-            mem64[stack + frame.e0] = t0
-            .L234:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l186]
-            if t0 >=u t1 then
-                goto .L236
+            r_s3 := t0
+            .L251:
+            if r_s3 >=u 10 then
+                goto .L253
             end
         // @loc builtin_temporal_zdt.hydro:1263
-            t0 = mem64[stack + frame.l186]
             addr_stack @t1, frame.l181
-            t0 = mem64[t1 + t0 * 8]
+            t0 = mem64[t1 + r_s3 * 8]
             movi @t1, 9223372036854775807
             t0 &= t1
             if t0 ~= 0 then
         // @loc builtin_temporal_zdt.hydro:1264
-            addr_stack @t0, frame.l181
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l186]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l186]
             addr_stack @t1, frame.l181
-            t0 = mem64[t1 + t0 * 8]
+            t0 = mem64[t1 + r_s3 * 8]
             movi @t1, 9223372036854775808
             t0 ~= t1
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
+            addr_stack @t1, frame.l181
+            mem64[t1 + r_s3 * 8] = t0
             end
-            .L235:
-            t0 = mem64[stack + frame.l186]
-            t0 += 1
-            mem64[stack + frame.l186] = t0
-            goto .L234
-            .L236:
+            .L252:
+            r_s3 += 1
+            goto .L251
+            .L253:
             end
         // @loc builtin_temporal_zdt.hydro:1268
             t0 = 0
@@ -10717,7 +10255,7 @@ dispatch_builtin_temporal_zdt:
             invoke tc.cal_id_of_str
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l188] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1270
             addr_stack @t0, frame.l189
             mem64[stack + frame.e0] = t0
@@ -10725,9 +10263,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 := r_s4
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l189
             mem64[stack + frame.e0] = t0
@@ -10760,7 +10297,7 @@ dispatch_builtin_temporal_zdt:
             mem64[stack + frame.e3] = t0
             t0 = mem64[stack + frame.l184]
             mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.l188]
+            t0 := r_s3
             t0 <<= 8
             t0:32 := t0:32
             t1 := t0
@@ -10788,21 +10325,21 @@ dispatch_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke _zdt_add_dur
-            mem64[stack + frame.l190] = r0
+            r_s3 := r0
             mem64[stack + frame.l191] = r1
         // @loc builtin_temporal_zdt.hydro:1272
             t0 = mem64[stack + frame.l187]
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1273
             a0 := r_s0
             t0 = mem64[r_s0 + 760]
             t0 = mem64[t0 + 808]
             a1 := t0
-            a2 = mem64[stack + frame.l190]
+            a2 := r_s3
             a3 = mem64[stack + frame.l191]
             t0 := r_s2
             if_abi win64_x64
@@ -10822,27 +10359,27 @@ dispatch_builtin_temporal_zdt:
             end
             invoke tc.zdt_new
             t0 := r0
-            mem64[stack + frame.l192] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1274
-            t0 = mem64[stack + frame.l192]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1275
-            a0 = mem64[stack + frame.l192]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
-            .L229:
+            goto .L178
+            .L244:
         // @loc builtin_temporal_zdt.hydro:1278
             if r_s1 == 1387 then
-                goto .L238
+                goto .L255
             end
             if r_s1 ~= 1388 then
-                goto .L237
+                goto .L254
             end
-            .L238:
+            .L255:
         // @loc builtin_temporal_zdt.hydro:1279
             t0 = 0
             mem64[stack + frame.l193] = t0
@@ -10854,11 +10391,16 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1281
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L256
+            end
+            movi @t0, 18444773748872577024
+            .L256:
             mem64[stack + frame.e1] = t0
             movi @t0, 18444773748872577024
             mem64[stack + frame.e2] = t0
@@ -10894,7 +10436,7 @@ dispatch_builtin_temporal_zdt:
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1283
             a0 = mem64[stack + frame.l42]
@@ -10902,37 +10444,41 @@ dispatch_builtin_temporal_zdt:
             invoke tcal.cal_equals
             t0 := r0
             if t0 ~= 0 then
-                goto .L239
+                goto .L257
             end
         // @loc builtin_temporal_zdt.hydro:1284
             a0 := r_s0
             addr.near @t0, _hstr_8916
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L239:
+            goto .L178
+            .L257:
         // @loc builtin_temporal_zdt.hydro:1286
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 1
-            invoke _arg
-            t0 := r0
+            t0 = 1
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 1
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L258
+            end
+            movi @t0, 18444773748872577024
+            .L258:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke tc.get_options_obj
             mem64[stack + frame.l198] = r0
-            mem64[stack + frame.l199] = r1
+            r_s3 := r1
         // @loc builtin_temporal_zdt.hydro:1287
-            t0 = mem64[stack + frame.l199]
-            if t0 ~= 0 then
-                goto .L240
+            if r_s3 ~= 0 then
+                goto .L259
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L240:
+            goto .L178
+            .L259:
         // @loc builtin_temporal_zdt.hydro:1288
             a0 := r_s0
             invoke core.gc_root_mark
@@ -10968,20 +10514,20 @@ dispatch_builtin_temporal_zdt:
             invoke tc.get_unit_opt
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l201] = t0
+            r_s3 := t0
             mem64[stack + frame.l202] = r1
         // @loc builtin_temporal_zdt.hydro:1292
             t0 = mem64[stack + frame.l202]
             if t0 ~= 0 then
-                goto .L241
+                goto .L260
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l200]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L241:
+            goto .L178
+            .L260:
         // @loc builtin_temporal_zdt.hydro:1293
             a0 := r_s0
             a1 = mem64[stack + frame.l198]
@@ -10991,15 +10537,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1294
             t0 = mem64[stack + frame.l204]
             if t0 ~= 0 then
-                goto .L242
+                goto .L261
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l200]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L242:
+            goto .L178
+            .L261:
         // @loc builtin_temporal_zdt.hydro:1295
             a0 := r_s0
             a1 = mem64[stack + frame.l198]
@@ -11012,15 +10558,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1296
             t0 = mem64[stack + frame.l206]
             if t0 ~= 0 then
-                goto .L243
+                goto .L262
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l200]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L243:
+            goto .L178
+            .L262:
         // @loc builtin_temporal_zdt.hydro:1297
             a0 := r_s0
             a1 = mem64[stack + frame.l198]
@@ -11055,35 +10601,31 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1299
             t0 = mem64[stack + frame.l208]
             if t0 ~= 0 then
-                goto .L244
+                goto .L263
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L244:
+            goto .L178
+            .L263:
         // @loc builtin_temporal_zdt.hydro:1300
-            t0 = mem64[stack + frame.l201]
-            if t0 == 11 then
+            if r_s3 == 11 then
         // @loc builtin_temporal_zdt.hydro:1301
             t0 = mem64[stack + frame.l207]
             if t0 <u 5 then
-            t0 = mem64[stack + frame.l207]
-            mem64[stack + frame.l201] = t0
+            r_s3 = mem64[stack + frame.l207]
             else
-            t0 = 5
-            mem64[stack + frame.l201] = t0
+            r_s3 = 5
             end
             end
         // @loc builtin_temporal_zdt.hydro:1303
-            t0 = mem64[stack + frame.l201]
-            t1 = mem64[stack + frame.l207]
-            if t0 >u t1 then
+            t0 = mem64[stack + frame.l207]
+            if r_s3 >u t0 then
         // @loc builtin_temporal_zdt.hydro:1304
             a0 := r_s0
             addr.near @t0, _hstr_9070
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1307
             t0 = mem64[stack + frame.l207]
@@ -11104,31 +10646,30 @@ dispatch_builtin_temporal_zdt:
             invoke tc.validate_rounding_inc
             t0 := r0
             if t0 ~= 0 then
-                goto .L245
+                goto .L264
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L245:
+            goto .L178
+            .L264:
             end
         // @loc builtin_temporal_zdt.hydro:1311
-            t0 = mem64[stack + frame.l201]
-            if t0 <=u 4 then
+            if r_s3 <=u 4 then
         // @loc builtin_temporal_zdt.hydro:1312
             a0 := r_s2
             a1 = mem64[stack + frame.l193]
             invoke tc.tz_ids_equal
             t0 := r0
             if t0 ~= 0 then
-                goto .L246
+                goto .L265
             end
         // @loc builtin_temporal_zdt.hydro:1313
             a0 := r_s0
             addr.near @t0, _hstr_9111
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L246:
+            goto .L178
+            .L265:
             end
         // @loc builtin_temporal_zdt.hydro:1316
             t0 = mem64[stack + frame.l205]
@@ -11150,7 +10691,7 @@ dispatch_builtin_temporal_zdt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l201]
+            t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l210
@@ -11169,9 +10710,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l203]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l210
             mem64[stack + frame.e0] = t0
@@ -11197,19 +10737,18 @@ dispatch_builtin_temporal_zdt:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
         // @loc builtin_temporal_zdt.hydro:1321
-            t0 = mem64[stack + frame.l201]
-            if t0 >=u 5 then
+            if r_s3 >=u 5 then
         // @loc builtin_temporal_zdt.hydro:1322
             a0 = mem64[stack + frame.l196]
             a1 = mem64[stack + frame.l197]
             a2 := r_s4
             a3 = mem64[stack + frame.l40]
             invoke tc.i128_sub
-            mem64[stack + frame.l211] = r0
+            r_s3 := r0
             mem64[stack + frame.l212] = r1
         // @loc builtin_temporal_zdt.hydro:1323
             a0 := r_s0
-            a1 = mem64[stack + frame.l211]
+            a1 := r_s3
             a2 = mem64[stack + frame.l212]
             addr_stack @t0, frame.l210
             mem64[stack + frame.e0] = t0
@@ -11222,12 +10761,11 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l213] = t0
         // @loc builtin_temporal_zdt.hydro:1324
-            t0 = mem64[stack + frame.l213]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1325
             if r_s1 == 1388 then
@@ -11235,10 +10773,10 @@ dispatch_builtin_temporal_zdt:
             a0 = mem64[stack + frame.l213]
             invoke core.val_as_obj
             t0 := r0
-            mem64[stack + frame.l214] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1327
         // @loc builtin_temporal_zdt.hydro:1328
-            a0 = mem64[stack + frame.l214]
+            a0 := r_s3
             addr_stack @t0, frame.l215
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -11249,43 +10787,28 @@ dispatch_builtin_temporal_zdt:
             invoke tc.dur_read_f64
         // @loc builtin_temporal_zdt.hydro:1329
             t0 = 0
-            mem64[stack + frame.l216] = t0
-            t0 = 10
-            mem64[stack + frame.e0] = t0
-            .L247:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l216]
-            if t0 >=u t1 then
-                goto .L249
+            r_s3 := t0
+            .L266:
+            if r_s3 >=u 10 then
+                goto .L268
             end
         // @loc builtin_temporal_zdt.hydro:1330
-            t0 = mem64[stack + frame.l216]
             addr_stack @t1, frame.l215
-            t0 = mem64[t1 + t0 * 8]
+            t0 = mem64[t1 + r_s3 * 8]
             movi @t1, 9223372036854775807
             t0 &= t1
             if t0 ~= 0 then
-            addr_stack @t0, frame.l215
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l216]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l216]
             addr_stack @t1, frame.l215
-            t0 = mem64[t1 + t0 * 8]
+            t0 = mem64[t1 + r_s3 * 8]
             movi @t1, 9223372036854775808
             t0 ~= t1
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
+            addr_stack @t1, frame.l215
+            mem64[t1 + r_s3 * 8] = t0
             end
-            .L248:
-            t0 = mem64[stack + frame.l216]
-            t0 += 1
-            mem64[stack + frame.l216] = t0
-            goto .L247
-            .L249:
+            .L267:
+            r_s3 += 1
+            goto .L266
+            .L268:
         // @loc builtin_temporal_zdt.hydro:1332
             a0 := r_s0
             t0 = mem64[r_s0 + 760]
@@ -11300,23 +10823,23 @@ dispatch_builtin_temporal_zdt:
             a2 := t0
             invoke tc.dur_new
             t0 := r0
-            mem64[stack + frame.l217] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1333
-            t0 = mem64[stack + frame.l217]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1334
-            a0 = mem64[stack + frame.l217]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1336
             t0 = mem64[stack + frame.l213]
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1338
             addr_stack @t0, frame.l218
@@ -11325,9 +10848,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 := r_s4
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l218
             mem64[stack + frame.e0] = t0
@@ -11345,9 +10867,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l196]
-            t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l218
             mem64[stack + frame.e0] = t0
@@ -11380,12 +10901,11 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             mem64[stack + frame.l219] = t0
         // @loc builtin_temporal_zdt.hydro:1340
-            t0 = mem64[stack + frame.l219]
             movi @t1, 18444773748872577030
             if t0 == t1 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1341
             if r_s1 == 1388 then
@@ -11393,10 +10913,10 @@ dispatch_builtin_temporal_zdt:
             a0 = mem64[stack + frame.l219]
             invoke core.val_as_obj
             t0 := r0
-            mem64[stack + frame.l220] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1343
         // @loc builtin_temporal_zdt.hydro:1344
-            a0 = mem64[stack + frame.l220]
+            a0 := r_s3
             addr_stack @t0, frame.l221
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -11407,43 +10927,28 @@ dispatch_builtin_temporal_zdt:
             invoke tc.dur_read_f64
         // @loc builtin_temporal_zdt.hydro:1345
             t0 = 0
-            mem64[stack + frame.l222] = t0
-            t0 = 10
-            mem64[stack + frame.e0] = t0
-            .L250:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l222]
-            if t0 >=u t1 then
-                goto .L252
+            r_s3 := t0
+            .L269:
+            if r_s3 >=u 10 then
+                goto .L271
             end
         // @loc builtin_temporal_zdt.hydro:1346
-            t0 = mem64[stack + frame.l222]
             addr_stack @t1, frame.l221
-            t0 = mem64[t1 + t0 * 8]
+            t0 = mem64[t1 + r_s3 * 8]
             movi @t1, 9223372036854775807
             t0 &= t1
             if t0 ~= 0 then
-            addr_stack @t0, frame.l221
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l222]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l222]
             addr_stack @t1, frame.l221
-            t0 = mem64[t1 + t0 * 8]
+            t0 = mem64[t1 + r_s3 * 8]
             movi @t1, 9223372036854775808
             t0 ~= t1
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
+            addr_stack @t1, frame.l221
+            mem64[t1 + r_s3 * 8] = t0
             end
-            .L251:
-            t0 = mem64[stack + frame.l222]
-            t0 += 1
-            mem64[stack + frame.l222] = t0
-            goto .L250
-            .L252:
+            .L270:
+            r_s3 += 1
+            goto .L269
+            .L271:
         // @loc builtin_temporal_zdt.hydro:1348
             a0 := r_s0
             t0 = mem64[r_s0 + 760]
@@ -11458,36 +10963,40 @@ dispatch_builtin_temporal_zdt:
             a2 := t0
             invoke tc.dur_new
             t0 := r0
-            mem64[stack + frame.l223] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1349
-            t0 = mem64[stack + frame.l223]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1350
-            a0 = mem64[stack + frame.l223]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1352
             t0 = mem64[stack + frame.l219]
             r0 := t0
-            goto .L175
-            .L237:
+            goto .L178
+            .L254:
         // @loc builtin_temporal_zdt.hydro:1355
             if r_s1 == 1389 then
         // @loc builtin_temporal_zdt.hydro:1356
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L272
+            end
+            movi @t0, 18444773748872577024
+            .L272:
             mem64[stack + frame.l224] = t0
         // @loc builtin_temporal_zdt.hydro:1357
-            t0 = 0
-            mem64[stack + frame.l225] = t0
+            r_s3 = 0
         // @loc builtin_temporal_zdt.hydro:1358
             t0 = 1
             mem64[stack + frame.l226] = t0
@@ -11522,14 +11031,14 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1363
             t0 = mem64[stack + frame.l230]
             if t0 ~= 0 then
-                goto .L253
+                goto .L273
             end
             a0 := r_s0
             addr.near @t0, _hstr_9452
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L253:
+            goto .L178
+            .L273:
         // @loc builtin_temporal_zdt.hydro:1364
             addr_stack @t0, frame.l228
             mem64[stack + frame.e0] = t0
@@ -11541,24 +11050,24 @@ dispatch_builtin_temporal_zdt:
             invoke tc.parse_unit_str
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l225] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1365
-            a0 = mem64[stack + frame.l225]
+            a0 := r_s3
             a1 = 2
             a2 = 0
             a3 = 1
             invoke tc.unit_in_group
             t0 := r0
             if t0 ~= 0 then
-                goto .L254
+                goto .L274
             end
         // @loc builtin_temporal_zdt.hydro:1366
             a0 := r_s0
             addr.near @t0, _hstr_9479
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L254:
+            goto .L178
+            .L274:
             else
         // @loc builtin_temporal_zdt.hydro:1368
             a0 = mem64[stack + frame.l224]
@@ -11589,15 +11098,15 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1373
             t0 = mem64[stack + frame.l234]
             if t0 ~= 0 then
-                goto .L255
+                goto .L275
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l232]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L255:
+            goto .L178
+            .L275:
         // @loc builtin_temporal_zdt.hydro:1374
             a0 := r_s0
             a1 = mem64[stack + frame.l231]
@@ -11610,19 +11119,19 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1375
             t0 = mem64[stack + frame.l236]
             if t0 ~= 0 then
-                goto .L256
+                goto .L276
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l232]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L256:
+            goto .L178
+            .L276:
         // @loc builtin_temporal_zdt.hydro:1376
             a0 := r_s0
             a1 = mem64[stack + frame.l231]
-            addr.near @t0, _hstr_9550
+            addr.near @t0, _hstr_9551
             a2 := t0
             a3 = 2
             t0 = 0
@@ -11653,31 +11162,29 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1378
             t0 = mem64[stack + frame.l238]
             if t0 ~= 0 then
-                goto .L257
+                goto .L277
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L257:
+            goto .L178
+            .L277:
         // @loc builtin_temporal_zdt.hydro:1379
             t0 = mem64[stack + frame.l233]
             mem64[stack + frame.l226] = t0
             t0 = mem64[stack + frame.l235]
             mem64[stack + frame.l227] = t0
-            t0 = mem64[stack + frame.l237]
-            mem64[stack + frame.l225] = t0
+            r_s3 = mem64[stack + frame.l237]
             else
         // @loc builtin_temporal_zdt.hydro:1381
             a0 := r_s0
-            addr.near @t0, _hstr_9585
+            addr.near @t0, _hstr_9587
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
+            goto .L178
             end
             end
         // @loc builtin_temporal_zdt.hydro:1383
-            t0 = mem64[stack + frame.l225]
-            if t0 == 4 then
+            if r_s3 == 4 then
         // @loc builtin_temporal_zdt.hydro:1384
             a0 := r_s0
             a1 = mem64[stack + frame.l226]
@@ -11686,19 +11193,19 @@ dispatch_builtin_temporal_zdt:
             invoke tc.validate_rounding_inc
             t0 := r0
             if t0 ~= 0 then
-                goto .L258
+                goto .L278
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L258:
+            goto .L178
+            .L278:
             else
         // @loc builtin_temporal_zdt.hydro:1386
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l226]
             mem64[stack + frame.e1] = t0
-            a0 = mem64[stack + frame.l225]
+            a0 := r_s3
             invoke tc.max_inc_for_time_unit
             t0 := r0
             mem64[stack + frame.e2] = t0
@@ -11709,12 +11216,12 @@ dispatch_builtin_temporal_zdt:
             invoke tc.validate_rounding_inc
             t0 := r0
             if t0 ~= 0 then
-                goto .L259
+                goto .L279
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L259:
+            goto .L178
+            .L279:
             end
         // @loc builtin_temporal_zdt.hydro:1388
         // @loc builtin_temporal_zdt.hydro:1389
@@ -11770,7 +11277,7 @@ dispatch_builtin_temporal_zdt:
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1393
             t0 = 0
@@ -11837,7 +11344,7 @@ dispatch_builtin_temporal_zdt:
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1397
             a0 = mem64[stack + frame.l248]
@@ -11861,29 +11368,28 @@ dispatch_builtin_temporal_zdt:
             t0 = 0
             mem64[stack + frame.l255] = t0
         // @loc builtin_temporal_zdt.hydro:1400
-            t0 = mem64[stack + frame.l225]
-            if t0 == 4 then
+            if r_s3 == 4 then
         // @loc builtin_temporal_zdt.hydro:1401
             t0 = mem64[stack + frame.l251]
             if t0 <s 0 then
-                goto .L261
+                goto .L281
             end
             t0 = mem64[stack + frame.l250]
             if t0 ~= 0 then
-                goto .L260
+                goto .L280
             end
             t0 = mem64[stack + frame.l251]
             if t0 ~= 0 then
-                goto .L260
+                goto .L280
             end
-            .L261:
+            .L281:
         // @loc builtin_temporal_zdt.hydro:1402
             a0 := r_s0
             addr.near @t0, _hstr_9763
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L260:
+            goto .L178
+            .L280:
         // @loc builtin_temporal_zdt.hydro:1404
             a0 = mem64[stack + frame.l252]
             a1 = mem64[stack + frame.l253]
@@ -11896,26 +11402,26 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1406
             t0 = mem64[stack + frame.l227]
             if t0 == 1 then
-                goto .L263
+                goto .L283
             end
             t0 = mem64[stack + frame.l227]
             if t0 ~= 3 then
-                goto .L262
+                goto .L282
             end
-            .L263:
+            .L283:
         // @loc builtin_temporal_zdt.hydro:1407
             t0 = mem64[stack + frame.l243]
             mem64[stack + frame.l254] = t0
             t0 = mem64[stack + frame.l244]
             mem64[stack + frame.l255] = t0
-            goto .L264
-            .L262:
+            goto .L284
+            .L282:
         // @loc builtin_temporal_zdt.hydro:1409
             t0 = mem64[stack + frame.l248]
             mem64[stack + frame.l254] = t0
             t0 = mem64[stack + frame.l249]
             mem64[stack + frame.l255] = t0
-            .L264:
+            .L284:
             else
         // @loc builtin_temporal_zdt.hydro:1412
             t0 = mem64[stack + frame.l252]
@@ -11951,18 +11457,18 @@ dispatch_builtin_temporal_zdt:
             end
             else
         // @loc builtin_temporal_zdt.hydro:1417
-            a0 = mem64[stack + frame.l225]
+            a0 := r_s3
             invoke tc.unit_to_ns
             t0 := r0
             t1 = mem64[stack + frame.l226]
             t0 *= t1
-            mem64[stack + frame.l260] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1418
             t0 = mem64[stack + frame.l252]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l253]
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l260]
+            t0 := r_s3
             mem64[stack + frame.e2] = t0
             a0 = mem64[stack + frame.l227]
             invoke tc.unsigned_rounding_mode
@@ -11973,18 +11479,18 @@ dispatch_builtin_temporal_zdt:
             a1 = mem64[stack + frame.e1]
             a2 = mem64[stack + frame.e2]
             invoke tc.i128_round_to_inc
-            mem64[stack + frame.l261] = r0
+            r_s3 := r0
             mem64[stack + frame.l262] = r1
         // @loc builtin_temporal_zdt.hydro:1419
             a0 = mem64[stack + frame.l243]
             a1 = mem64[stack + frame.l244]
-            a2 = mem64[stack + frame.l261]
+            a2 := r_s3
             a3 = mem64[stack + frame.l262]
             invoke tc.i128_add
-            mem64[stack + frame.l263] = r0
+            r_s3 := r0
             mem64[stack + frame.l264] = r1
         // @loc builtin_temporal_zdt.hydro:1420
-            t0 = mem64[stack + frame.l263]
+            t0 := r_s3
             mem64[stack + frame.l254] = t0
             t0 = mem64[stack + frame.l264]
             mem64[stack + frame.l255] = t0
@@ -11995,15 +11501,15 @@ dispatch_builtin_temporal_zdt:
             invoke tc.i128_is_valid_epoch_ns
             t0 := r0
             if t0 ~= 0 then
-                goto .L265
+                goto .L285
             end
         // @loc builtin_temporal_zdt.hydro:1423
             a0 := r_s0
             addr.near @t0, _hstr_9876
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L265:
+            goto .L178
+            .L285:
         // @loc builtin_temporal_zdt.hydro:1425
             a0 := r_s0
             t0 = mem64[r_s0 + 760]
@@ -12029,18 +11535,18 @@ dispatch_builtin_temporal_zdt:
             end
             invoke tc.zdt_new
             t0 := r0
-            mem64[stack + frame.l265] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1426
-            t0 = mem64[stack + frame.l265]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1427
-            a0 = mem64[stack + frame.l265]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1430
             if r_s1 == 1390 then
@@ -12055,11 +11561,16 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1433
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L286
+            end
+            movi @t0, 18444773748872577024
+            .L286:
             mem64[stack + frame.e1] = t0
             movi @t0, 18444773748872577024
             mem64[stack + frame.e2] = t0
@@ -12088,19 +11599,19 @@ dispatch_builtin_temporal_zdt:
                 mov x4, @t0
             end
             invoke _to_zdt
-            mem64[stack + frame.l269] = r0
+            r_s3 := r0
             mem64[stack + frame.l270] = r1
         // @loc builtin_temporal_zdt.hydro:1434
             t0 = mem64[stack + frame.l268]
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1435
             a0 := r_s4
             a1 = mem64[stack + frame.l40]
-            a2 = mem64[stack + frame.l269]
+            a2 := r_s3
             a3 = mem64[stack + frame.l270]
             invoke tc.i128_cmp
             t0 := r0
@@ -12108,7 +11619,7 @@ dispatch_builtin_temporal_zdt:
             if t0 ~= 0 then
             movi @t0, 18444773748872577026
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1436
             a0 := r_s2
@@ -12116,49 +11627,52 @@ dispatch_builtin_temporal_zdt:
             invoke tc.tz_ids_equal
             t0 := r0
             if t0 ~= 0 then
-                goto .L266
+                goto .L287
             end
             movi @t0, 18444773748872577026
             r0 := t0
-            goto .L175
-            .L266:
+            goto .L178
+            .L287:
         // @loc builtin_temporal_zdt.hydro:1437
             a0 = mem64[stack + frame.l42]
             a1 = mem64[stack + frame.l267]
             invoke tcal.cal_equals
             t0 := r0
             if t0 ~= 0 then
-                goto .L267
+                goto .L288
             end
             movi @t0, 18444773748872577026
             r0 := t0
-            goto .L175
-            .L267:
+            goto .L178
+            .L288:
         // @loc builtin_temporal_zdt.hydro:1438
             movi @t0, 18444773748872577027
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1441
             if r_s1 == 1392 then
         // @loc builtin_temporal_zdt.hydro:1442
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L289
+            end
+            movi @t0, 18444773748872577024
+            .L289:
             mem64[stack + frame.l271] = t0
         // @loc builtin_temporal_zdt.hydro:1443
-            movi @t0, 18444773748872577024
-            mem64[stack + frame.l272] = t0
+            movi @r_s3, 18444773748872577024
         // @loc builtin_temporal_zdt.hydro:1444
             a0 = mem64[stack + frame.l271]
             invoke core.val_is_str
             t0 := r0
             if t0 ~= 0 then
         // @loc builtin_temporal_zdt.hydro:1445
-            t0 = mem64[stack + frame.l271]
-            mem64[stack + frame.l272] = t0
+            r_s3 = mem64[stack + frame.l271]
             else
         // @loc builtin_temporal_zdt.hydro:1446
             a0 = mem64[stack + frame.l271]
@@ -12172,57 +11686,55 @@ dispatch_builtin_temporal_zdt:
             invoke core.val_as_obj
             t0 := r0
             mem64[stack + frame.e1] = t0
-            addr.near @t0, _hstr_10033
+            addr.near @t0, _hstr_10034
             a2 := t0
             a0 = mem64[stack + frame.e0]
             a1 = mem64[stack + frame.e1]
             invoke tc.temp_get_prop
             t0 := r0
-            mem64[stack + frame.l272] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1448
-            t0 = mem64[stack + frame.l272]
-            movi @t1, 18444773748872577030
-            if t0 == t1 then
+            movi @t0, 18444773748872577030
+            if r_s3 == t0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1449
-            t0 = mem64[stack + frame.l272]
-            movi @t1, 18444773748872577024
-            if t0 == t1 then
+            movi @t0, 18444773748872577024
+            if r_s3 == t0 then
         // @loc builtin_temporal_zdt.hydro:1450
             a0 := r_s0
-            addr.near @t0, _hstr_10053
+            addr.near @t0, _hstr_10054
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
+            goto .L178
             end
             else
         // @loc builtin_temporal_zdt.hydro:1453
             a0 := r_s0
-            addr.near @t0, _hstr_10061
+            addr.near @t0, _hstr_10063
             a1 := t0
             invoke obj.throw_type_error
-            goto .L175
+            goto .L178
             end
             end
         // @loc builtin_temporal_zdt.hydro:1455
             a0 := r_s0
-            a1 = mem64[stack + frame.l272]
+            a1 := r_s3
             invoke obj.val_to_string
             t0 := r0
-            mem64[stack + frame.l273] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1456
-            t0 = mem64[stack + frame.l273]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1457
         // @loc builtin_temporal_zdt.hydro:1458
-            a0 = mem64[stack + frame.l273]
+            a0 := r_s3
             addr_stack @t0, frame.l274
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -12234,21 +11746,19 @@ dispatch_builtin_temporal_zdt:
             t0 := r0
             t0:32 := t0:32
             mem64[stack + frame.l275] = t0
-            mem64[stack + frame.l276] = r1
+            r_s3 := r1
         // @loc builtin_temporal_zdt.hydro:1459
-            t0 = mem64[stack + frame.l276]
-            if t0 ~= 0 then
-                goto .L268
+            if r_s3 ~= 0 then
+                goto .L290
             end
             a0 := r_s0
             addr.near @t0, _hstr_10103
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L268:
+            goto .L178
+            .L290:
         // @loc builtin_temporal_zdt.hydro:1460
-            t0 = 0
-            mem64[stack + frame.l277] = t0
+            r_s3 = 0
         // @loc builtin_temporal_zdt.hydro:1461
             addr_stack @t0, frame.l274
             mem64[stack + frame.e0] = t0
@@ -12262,8 +11772,7 @@ dispatch_builtin_temporal_zdt:
             invoke _eq_cstr
             t0 := r0
             if t0 ~= 0 then
-            t0 = 1
-            mem64[stack + frame.l277] = t0
+            r_s3 = 1
             else
         // @loc builtin_temporal_zdt.hydro:1462
             addr_stack @t0, frame.l274
@@ -12273,22 +11782,19 @@ dispatch_builtin_temporal_zdt:
             t0 += t1
             a0 := t0
             a1 = mem64[stack + frame.l275]
-            addr.near @t0, _hstr_10128
+            addr.near @t0, _hstr_10129
             a2 := t0
             invoke _eq_cstr
             t0 := r0
             if t0 ~= 0 then
-            t0 = 1
-            t0 = -t0
-            t0 = sext32(t0)
-            mem64[stack + frame.l277] = t0
+            movi @r_s3, 18446744073709551615
             else
         // @loc builtin_temporal_zdt.hydro:1463
             a0 := r_s0
-            addr.near @t0, _hstr_10139
+            addr.near @t0, _hstr_10141
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
+            goto .L178
             end
             end
         // @loc builtin_temporal_zdt.hydro:1464
@@ -12300,7 +11806,7 @@ dispatch_builtin_temporal_zdt:
             a0 := r_s2
             a1 := r_s4
             a2 = mem64[stack + frame.l40]
-            a3 = mem64[stack + frame.l277]
+            a3 := r_s3
             addr_stack @t0, frame.l278
             if_abi win64_x64
                 mov [rsp + 32], @t0
@@ -12320,13 +11826,13 @@ dispatch_builtin_temporal_zdt:
             invoke tc.tz_get_transition
             t0 := r0
             if t0 ~= 0 then
-                goto .L269
+                goto .L291
             end
         // @loc builtin_temporal_zdt.hydro:1466
             movi @t0, 18444773748872577025
             r0 := t0
-            goto .L175
-            .L269:
+            goto .L178
+            .L291:
         // @loc builtin_temporal_zdt.hydro:1468
             a0 := r_s0
             t0 = mem64[r_s0 + 760]
@@ -12352,43 +11858,48 @@ dispatch_builtin_temporal_zdt:
             end
             invoke tc.zdt_new
             t0 := r0
-            mem64[stack + frame.l280] = t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1469
-            t0 = mem64[stack + frame.l280]
+            t0 := r_s3
             if t0 == 0 then
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1470
-            a0 = mem64[stack + frame.l280]
+            a0 := r_s3
             invoke core.val_from_obj
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1473
             if r_s1 == 1397 then
         // @loc builtin_temporal_zdt.hydro:1474
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L292
+            end
+            movi @t0, 18444773748872577024
+            .L292:
             a1 := t0
             a0 = mem64[stack + frame.e0]
             invoke tc.get_options_obj
-            mem64[stack + frame.l281] = r0
+            r_s3 := r0
             mem64[stack + frame.l282] = r1
         // @loc builtin_temporal_zdt.hydro:1475
             t0 = mem64[stack + frame.l282]
             if t0 ~= 0 then
-                goto .L270
+                goto .L293
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L270:
+            goto .L178
+            .L293:
         // @loc builtin_temporal_zdt.hydro:1476
             a0 := r_s0
             invoke core.gc_root_mark
@@ -12397,11 +11908,11 @@ dispatch_builtin_temporal_zdt:
             mem64[stack + frame.l283] = t0
         // @loc builtin_temporal_zdt.hydro:1477
             a0 := r_s0
-            a1 = mem64[stack + frame.l281]
+            a1 := r_s3
             invoke core.gc_root_push_obj
         // @loc builtin_temporal_zdt.hydro:1479
             a0 := r_s0
-            a1 = mem64[stack + frame.l281]
+            a1 := r_s3
             invoke tc.get_cal_name_opt
             t0 := r0
             t0:32 := t0:32
@@ -12410,18 +11921,18 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1480
             t0 = mem64[stack + frame.l285]
             if t0 ~= 0 then
-                goto .L271
+                goto .L294
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l283]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L271:
+            goto .L178
+            .L294:
         // @loc builtin_temporal_zdt.hydro:1481
             a0 := r_s0
-            a1 = mem64[stack + frame.l281]
+            a1 := r_s3
             invoke tc.get_frac_sec_digits_opt
             t0 := r0
             t0 = sext32(t0)
@@ -12430,18 +11941,18 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1482
             t0 = mem64[stack + frame.l287]
             if t0 ~= 0 then
-                goto .L272
+                goto .L295
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l283]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L272:
+            goto .L178
+            .L295:
         // @loc builtin_temporal_zdt.hydro:1483
             a0 := r_s0
-            a1 = mem64[stack + frame.l281]
+            a1 := r_s3
             invoke tc.get_offset_name_opt
             t0 := r0
             t0:32 := t0:32
@@ -12450,18 +11961,18 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1484
             t0 = mem64[stack + frame.l289]
             if t0 ~= 0 then
-                goto .L273
+                goto .L296
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l283]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L273:
+            goto .L178
+            .L296:
         // @loc builtin_temporal_zdt.hydro:1485
             a0 := r_s0
-            a1 = mem64[stack + frame.l281]
+            a1 := r_s3
             a2 = 3
             invoke tc.get_rounding_mode_opt
             t0 := r0
@@ -12471,18 +11982,18 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1486
             t0 = mem64[stack + frame.l291]
             if t0 ~= 0 then
-                goto .L274
+                goto .L297
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l283]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L274:
+            goto .L178
+            .L297:
         // @loc builtin_temporal_zdt.hydro:1487
             a0 := r_s0
-            a1 = mem64[stack + frame.l281]
+            a1 := r_s3
             addr.near @t0, _hstr_10314
             a2 := t0
             a3 = 0
@@ -12502,22 +12013,22 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1488
             t0 = mem64[stack + frame.l293]
             if t0 ~= 0 then
-                goto .L275
+                goto .L298
             end
             a0 := r_s0
             a1 = mem64[stack + frame.l283]
             invoke core.gc_root_restore
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L275:
+            goto .L178
+            .L298:
         // @loc builtin_temporal_zdt.hydro:1489
             a0 := r_s0
-            a1 = mem64[stack + frame.l281]
+            a1 := r_s3
             invoke tc.get_tz_name_opt
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l294] = t0
+            r_s3 := t0
             mem64[stack + frame.l295] = r1
         // @loc builtin_temporal_zdt.hydro:1490
             a0 := r_s0
@@ -12526,33 +12037,33 @@ dispatch_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1491
             t0 = mem64[stack + frame.l295]
             if t0 ~= 0 then
-                goto .L276
+                goto .L299
             end
             movi @t0, 18444773748872577030
             r0 := t0
-            goto .L175
-            .L276:
+            goto .L178
+            .L299:
         // @loc builtin_temporal_zdt.hydro:1492
             t0 = mem64[stack + frame.l292]
             if t0 == 0 then
-                goto .L277
+                goto .L300
             end
             t0 = mem64[stack + frame.l292]
             if t0 <u 6 then
-                goto .L278
+                goto .L301
             end
             t0 = mem64[stack + frame.l292]
             if t0 <=u 10 then
-                goto .L277
+                goto .L300
             end
-            .L278:
+            .L301:
         // @loc builtin_temporal_zdt.hydro:1493
             a0 := r_s0
             addr.near @t0, _hstr_10372
             a1 := t0
             invoke obj.throw_range_error
-            goto .L175
-            .L277:
+            goto .L178
+            .L300:
         // @loc builtin_temporal_zdt.hydro:1495
         // @loc builtin_temporal_zdt.hydro:1496
             addr_stack @t0, frame.l296
@@ -12561,9 +12072,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = mem64[stack + frame.l286]
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l296
             mem64[stack + frame.e0] = t0
@@ -12617,7 +12127,7 @@ dispatch_builtin_temporal_zdt:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l294]
+            t0 := r_s3
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
@@ -12648,7 +12158,7 @@ dispatch_builtin_temporal_zdt:
                 mov x5, @t0
             end
             invoke _zdt_to_string_impl
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1501
             if r_s1 == 1399 then
@@ -12657,23 +12167,33 @@ dispatch_builtin_temporal_zdt:
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e1] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 0
-            invoke _arg
-            t0 := r0
+            t0 = 0
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 0
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L302
+            end
+            movi @t0, 18444773748872577024
+            .L302:
             mem64[stack + frame.e2] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l4]
-            a2 = 1
-            invoke _arg
-            t0 := r0
+            t0 = 1
+            t1 = mem64[stack + frame.l4]
+            if t0 <u t1 then
+            t0 = 1
+            t1 = mem64[stack + frame.l3]
+            t0 = mem64[t1 + t0 * 8]
+            goto .L303
+            end
+            movi @t0, 18444773748872577024
+            .L303:
             a3 := t0
             a0 = mem64[stack + frame.e0]
             a1 = mem64[stack + frame.e1]
             a2 = mem64[stack + frame.e2]
             invoke bintlf.intl_temporal_to_locale_string
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1505
             if r_s1 == 1398 then
@@ -12685,11 +12205,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            t0 = -t0
-            t0 = sext32(t0)
-            t1 = mem64[stack + frame.e0]
+            t1 := t0
+            movi @t0, 18446744073709551615
             mem32[t1] = t0
             addr_stack @t0, frame.l297
             mem64[stack + frame.e0] = t0
@@ -12720,9 +12237,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l297
             mem64[stack + frame.e0] = t0
@@ -12730,9 +12246,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             addr_stack @t0, frame.l297
             mem64[stack + frame.e0] = t0
@@ -12740,9 +12255,8 @@ dispatch_builtin_temporal_zdt:
             t0 <<= 2
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.e0] = t0
+            t1 := t0
             t0 = 0
-            t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
         // @loc builtin_temporal_zdt.hydro:1509
             a0 := r_s0
@@ -12771,20 +12285,20 @@ dispatch_builtin_temporal_zdt:
                 mov x5, @t0
             end
             invoke _zdt_to_string_impl
-            goto .L175
+            goto .L178
             end
         // @loc builtin_temporal_zdt.hydro:1512
             movi @t0, 18444773748872577024
             r0 := t0
-        .L175:
+        .L178:
         end
         ret
     end
 
 // @hydro-local init_builtin_temporal_zdt vm *core.VmState builtin_temporal_zdt.hydro 1519 1 0 0 8 7
-// @hydro-local init_builtin_temporal_zdt mark u32 builtin_temporal_zdt.hydro 1520 1 4 0 4 6
-// @hydro-local init_builtin_temporal_zdt rl *core.JsRealm builtin_temporal_zdt.hydro 1521 1 3 0 8 6
-// @hydro-local init_builtin_temporal_zdt temp_o *core.JsObject builtin_temporal_zdt.hydro 1522 0 0 0 8 2
+// @hydro-local init_builtin_temporal_zdt mark u32 builtin_temporal_zdt.hydro 1520 1 3 0 4 6
+// @hydro-local init_builtin_temporal_zdt rl *core.JsRealm builtin_temporal_zdt.hydro 1521 1 2 0 8 6
+// @hydro-local init_builtin_temporal_zdt temp_o *core.JsObject builtin_temporal_zdt.hydro 1522 1 4 0 8 6
 // @hydro-local init_builtin_temporal_zdt zdt_proto *core.JsObject builtin_temporal_zdt.hydro 1524 1 1 0 8 6
 // @hydro-local init_builtin_temporal_zdt zdt_ctor *core.JsObject builtin_temporal_zdt.hydro 1528 1 2 0 8 6
 // @loc builtin_temporal_zdt.hydro:1519
@@ -12795,20 +12309,20 @@ init_builtin_temporal_zdt:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, e0: u64, e1: u64, e2: u64, e3: u64), outargs 48, align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64), outargs 48, align 16
             r_s0 := a0
         // @loc builtin_temporal_zdt.hydro:1520
             a0 := r_s0
             invoke core.gc_root_mark
             t0 := r0
             t0:32 := t0:32
-            r_s4 := t0
+            r_s3 := t0
         // @loc builtin_temporal_zdt.hydro:1521
             t0 = mem64[r_s0 + 760]
-            r_s3 := t0
+            r_s2 := t0
         // @loc builtin_temporal_zdt.hydro:1522
-            t0 = mem64[r_s3 + 736]
-            mem64[stack + frame.l3] = t0
+            t0 = mem64[r_s2 + 736]
+            r_s4 := t0
         // @loc builtin_temporal_zdt.hydro:1524
             a0 := r_s0
             t0 = mem64[r_s0 + 264]
@@ -12822,10 +12336,10 @@ init_builtin_temporal_zdt:
             invoke core.gc_root_push_obj
         // @loc builtin_temporal_zdt.hydro:1526
             t0 := r_s1
-            mem64[r_s3 + 808] = t0
+            mem64[r_s2 + 808] = t0
         // @loc builtin_temporal_zdt.hydro:1527
             a0 := r_s0
-            t0 := r_s3
+            t0 := r_s2
             a1 := t0
             invoke core.gc_barrier
         // @loc builtin_temporal_zdt.hydro:1528
@@ -13686,7 +13200,7 @@ init_builtin_temporal_zdt:
         // @loc builtin_temporal_zdt.hydro:1587
             t0 := r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l3]
+            t0 := r_s4
             mem64[stack + frame.e1] = t0
             addr.near @t0, _hstr_11060
             mem64[stack + frame.e2] = t0
@@ -13710,9 +13224,9 @@ init_builtin_temporal_zdt:
             t0 := r0
         // @loc builtin_temporal_zdt.hydro:1588
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke core.gc_root_restore
-        .L279:
+        .L304:
         end
         ret
     end
@@ -13768,11 +13282,11 @@ _hstr_2032:
     byte "Missing required date fields for ZonedDateTime", 0
 _hstr_2297:
     byte "Missing required date fields for ZonedDateTime", 0
-_hstr_2316:
+_hstr_2317:
     byte "Invalid calendar date for ZonedDateTime", 0
-_hstr_2343:
+_hstr_2344:
     byte "Invalid monthCode for iso8601 calendar", 0
-_hstr_2368:
+_hstr_2369:
     byte "Conflicting month and monthCode", 0
 _hstr_2582:
     byte "Expected ZonedDateTime, string, or object", 0
@@ -13848,9 +13362,9 @@ _hstr_8438:
     byte "Missing required calendar fields", 0
 _hstr_8450:
     byte "Invalid calendar date", 0
-_hstr_8468:
+_hstr_8469:
     byte "Invalid monthCode for iso8601 calendar", 0
-_hstr_8485:
+_hstr_8486:
     byte "Conflicting month and monthCode", 0
 _hstr_8916:
     byte "Calendars must match for ZonedDateTime difference", 0
@@ -13866,27 +13380,27 @@ _hstr_9452:
     byte "Invalid smallestUnit", 0
 _hstr_9479:
     byte "Invalid smallestUnit for ZonedDateTime.round", 0
-_hstr_9550:
+_hstr_9551:
     byte "smallestUnit", 0
-_hstr_9585:
+_hstr_9587:
     byte "ZonedDateTime.prototype.round requires a string or options object", 0
 _hstr_9763:
     byte "Day length must be positive for rounding", 0
 _hstr_9876:
     byte "Rounded ZonedDateTime out of range", 0
-_hstr_10033:
+_hstr_10034:
     byte "direction", 0
-_hstr_10053:
+_hstr_10054:
     byte "direction option is required", 0
-_hstr_10061:
+_hstr_10063:
     byte "getTimeZoneTransition requires a direction string or options object", 0
 _hstr_10103:
     byte "Invalid direction", 0
 _hstr_10116:
     byte "next", 0
-_hstr_10128:
+_hstr_10129:
     byte "previous", 0
-_hstr_10139:
+_hstr_10141:
     byte "direction must be 'next' or 'previous'", 0
 _hstr_10314:
     byte "smallestUnit", 0
@@ -14060,20 +13574,20 @@ _hstr_11060:
     byte "ZonedDateTime", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=af6156ce0dfa01e8e0019601a00f408c7965d6837493e2d52b94d9ad5972f612 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=5135f2d4173f44e5b9648ea3cc917ac1e5c62caeb4aa5fed9f3673ddb8f4c865 target=portable
 // @hydro-input kind=hydro path=builtin_temporal_zdt.hydro ver=1.0.0 blake3=528883eab0ba258788d4038ab6ab361b924bee22637aecb23ff50d29e7a94800
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=4af341ad4e84031452d39ba227fdc07eb4ac8a2fb9fa0da136ad0e6f5d7bc727
-// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=46b22e66b04d20bb6717deaf86f99a85bf5a402970c9528888b9682381f5ac4a
-// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=f863860944bd59b46393475dfc09f94cbd7973606b01402e8b0de55dd70dd049
-// @hydro-input kind=asm path=espresso/builtin_temporal_cal.asm ver=1.0.0 blake3=062181e9f287cdc17f22e8ef6aaedaf687f4f81f193cef8077cbadefe39f0d35
-// @hydro-input kind=asm path=espresso/builtin_temporal_core.asm ver=1.0.0 blake3=5818b9caa9910ba28e5b59dc59106f5b76e80218fb56a3a885fcf5b1a30fef61
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=04b60e58f16c946ee7f5d6c78a1261e7979b26bf250cfc2567040a27ccb59a3d
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=92f1e1dad899758372498d8657a3a0c15c28d60db8a3885b2f0e15a6776ad817
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=fe37810ad9dff7383c902a878c3e2efa35b9feb5e5c439bde0679d6b29098728
+// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=a54d6b0232e4a6221811d05bff4b4aba54e483a0919f6054d4f01b6c6817469c
+// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=ee0ffd4edbb3016f0696e2118ee639dddf89674ae6ef8b76c524d445e8bdb256
+// @hydro-input kind=asm path=espresso/builtin_temporal_cal.asm ver=1.0.0 blake3=89d9bc1f2c5d6199acd6b596224fff85d720b8ccf369d1a87455aec3c21be160
+// @hydro-input kind=asm path=espresso/builtin_temporal_core.asm ver=1.0.0 blake3=c3562236420208529a20e1b687267715786182a6cb64d048f659f509dfd94c33
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=a3095ba41c9c8ca43792c9c8bb39a033bd9f69d69d49efad187770b0e21ffd9b
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=8caa1ce3c6422582a8222731cce0a8f9ee85aa6cdad824da71a04e846479b50b
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=bad9edf492441a6700a112d6011e2136108d93539ae499cfc64090e0eca80e02
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=88e54d9b3b85537334dde1334b3a04fdcb94807d69d1f3220091cbae87098751
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=85cfb291bb42116daa97ee56db91c6040e7de2be37bd1bdf585b40faf643f7a9
-// @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=f4879938b00b1ba5195999d3cc3f232ff706d493c347a62aa24885935a854b39
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=dfdab38b088ffb159820848019f315a45283dfa429ed1c2f9c3f474b94a65aa5
+// @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=11df39d542e04c644512b3fc905e634f50a5f60ece9dc401dbbb4b06ae8feca6
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba
