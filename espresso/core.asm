@@ -2,7 +2,7 @@
 
 module_version 1, 0, 0
 import "espresso/rt.asm" as rt
-import "std/mem.asm" as mem
+import "std/simd/mem.asm" as smem
 import "std/regex.asm" as stdre
 VAL_NAN = 9221120237041090560
 VAL_POS_INF = 9218868437227405312
@@ -2612,7 +2612,7 @@ end
 contract shape_find_slot
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
@@ -2912,14 +2912,14 @@ end
 contract str_eq
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function str_eq_ascii(s: *JsString, ptr: *const u8, len: u32): bool
 contract str_eq_ascii
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function str_cmp(a: *JsString, b: *JsString): i32
@@ -3265,7 +3265,7 @@ end
 contract vm_switch_realm
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function realm_get_intrinsic_proto(vm: *VmState, realm: *JsRealm, intr_id: u32): *JsObject
@@ -6336,7 +6336,7 @@ raw_realloc_no_gc:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            invoke mem.copy
+            invoke smem.copy
             t0 := r0
             end
         // @loc core.hydro:1817
@@ -10998,7 +10998,7 @@ _shape_tbl_sweep:
             t0 = mem64[stack + frame.e0]
             t0 *= t1
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:2729
             t0 = mem64[stack + frame.l2]
@@ -11215,7 +11215,7 @@ _shape_tbl_sweep:
             t0 = mem64[stack + frame.e0]
             t0 *= t1
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:2758
             t0 = mem64[stack + frame.l1]
@@ -11290,7 +11290,7 @@ _shape_tbl_grow:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:2773
             t0 = mem64[stack + frame.l2]
@@ -11566,7 +11566,7 @@ _shape_descs_ensure:
             t0 := r_s4
             t0 -= r_s2
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:2821
             t0 := r_s3
@@ -12712,7 +12712,7 @@ _intern_sweep:
             t0 = mem32[r_s1 + 136]
             t0 <<= 3
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:3021
             t0 = 0
@@ -18872,7 +18872,7 @@ raw_realloc:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            invoke mem.copy
+            invoke smem.copy
             t0 := r0
             end
         // @loc core.hydro:4121
@@ -19011,7 +19011,7 @@ gc_alloc:
             a0 := r_s1
             t0 := r_s3
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:4146
             t0 := r_s1
@@ -19618,7 +19618,7 @@ str_eq:
             a1 := t0
             t0 := r_s1
             a2 := t0
-            invoke mem.eq
+            invoke smem.eq
             goto .L797
             end
         // @loc core.hydro:4273
@@ -19636,7 +19636,7 @@ str_eq:
             t0 := r_s1
             t0 <<= 1
             a2 := t0
-            invoke mem.eq
+            invoke smem.eq
             goto .L797
             end
         // @loc core.hydro:4276
@@ -19780,7 +19780,7 @@ str_eq_ascii:
             a1 := r_s1
             t0 := r_s2
             a2 := t0
-            invoke mem.eq
+            invoke smem.eq
             goto .L806
             end
         // @loc core.hydro:4301
@@ -20090,7 +20090,7 @@ str_new_latin1:
             a1 := r_s1
             t0 := r_s0
             a2 := t0
-            invoke mem.copy
+            invoke smem.copy
             t0 := r0
             .L820:
         // @loc core.hydro:4348
@@ -20134,7 +20134,7 @@ str_new_latin1:
             a1 := r_s1
             t0 := r_s0
             a2 := t0
-            invoke mem.copy
+            invoke smem.copy
             t0 := r0
             end
         // @loc core.hydro:4361
@@ -20423,7 +20423,7 @@ str_new_utf16:
             t0 := r_s2
             t0 <<= 1
             a2 := t0
-            invoke mem.copy
+            invoke smem.copy
             t0 := r0
             .L832:
         // @loc core.hydro:4423
@@ -21279,7 +21279,7 @@ _intern_grow:
             t0 = mem64[stack + frame.l1]
             t0 <<= 3
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:4603
             t0 = mem64[stack + frame.l1]
@@ -23271,7 +23271,7 @@ vm_write_out:
             a1 := r_s2
             t0 := r_s1
             a2 := t0
-            invoke mem.copy
+            invoke smem.copy
             t0 := r0
         // @loc core.hydro:4983
             t0 = mem64[r_s0 + 592]
@@ -24552,7 +24552,7 @@ _init_well_known_symbols:
             t0 = 15
             t0 <<= 3
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:5210
             t0 := r_s1
@@ -26219,7 +26219,7 @@ vm_switch_realm:
             t1 = 8
             t0 *= t1
             a2 := t0
-            invoke mem.copy
+            invoke smem.copy
             t0 := r0
         // @loc core.hydro:5383
             t0 = mem64[r_s0 + 752]
@@ -26239,7 +26239,7 @@ vm_switch_realm:
             t1 = 8
             t0 *= t1
             a2 := t0
-            invoke mem.copy
+            invoke smem.copy
             t0 := r0
         // @loc core.hydro:5387
             t0 = mem64[r_s2 + 280]
@@ -26767,7 +26767,7 @@ core_init:
             t0 := r_s0
             a0 := t0
             a1 = 768
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:5483
             movi @t0, 18444773748872577024
@@ -26837,7 +26837,7 @@ core_init:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:5506
             t0 := r_s4
@@ -26970,7 +26970,7 @@ core_init:
             t0 = mem64[r_s0 + 680]
             a0 := t0
             a1 = 888
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:5529
             t0 = mem64[r_s0 + 680]
@@ -27018,7 +27018,7 @@ core_init:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
             end
         // @loc core.hydro:5537
@@ -27097,7 +27097,7 @@ core_init:
             a0 := t0
             t0 := r_s1
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:5550
             t0 = mem64[r_s0 + 688]
@@ -27105,7 +27105,7 @@ core_init:
             a0 := t0
             t0 := r_s2
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
         // @loc core.hydro:5551
             t0 = mem64[r_s0 + 688]
@@ -27216,7 +27216,7 @@ core_init:
             t0 = mem64[r_s0 + 672]
             a0 := t0
             a1 = 80
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
             end
         // @loc core.hydro:5575
@@ -28827,7 +28827,7 @@ core_set_base_dir:
             a1 := r_s3
             t0 := r_s1
             a2 := t0
-            invoke mem.copy
+            invoke smem.copy
             t0 := r0
         // @loc core.hydro:5887
             t0 := r_s1
@@ -28948,14 +28948,14 @@ shared_buf_alloc:
             a0 := r_s0
             t0 := r_s1
             a1 := t0
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
             goto .L1081
             .L1080:
         // @loc core.hydro:5915
             a0 := r_s0
             a1 = 32
-            invoke mem.zero
+            invoke smem.zero
             t0 := r0
             .L1081:
         // @loc core.hydro:5917
@@ -29251,7 +29251,7 @@ core_set_module_path:
             a1 := r_s3
             t0 := r_s1
             a2 := t0
-            invoke mem.copy
+            invoke smem.copy
             t0 := r0
         // @loc core.hydro:5978
             t0 := r_s1
@@ -29600,7 +29600,7 @@ _hstr_25264:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5135f2d4173f44e5b9648ea3cc917ac1e5c62caeb4aa5fed9f3673ddb8f4c865 target=portable
-// @hydro-input kind=hydro path=core.hydro ver=1.0.0 blake3=acb3037b66876322272f77f457ac41876d5f48db3e8d682d9660ec48ae459a36
+// @hydro-input kind=hydro path=core.hydro ver=1.0.0 blake3=e9a8944314ff532a92a4388259b4f8d899f06437934209d48d79d9c98bd5b1db
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=2f6b73cd2f848d9af67f78cb8d62095767f7400f7727c31c7dce4240a51e1be5
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
@@ -29608,5 +29608,6 @@ end
 // @hydro-input kind=asm path=std/regex/compile.asm ver=1.0.0 blake3=c193f86ecdff8d1481227635b954b723fff5289c7a53fb22e75ff23bff76fd5d
 // @hydro-input kind=asm path=std/regex/exec.asm ver=1.0.0 blake3=3fd6ab3ab517c2546a690c6797cda735e5cd7d7af3a404ac0a145130205e7e4a
 // @hydro-input kind=asm path=std/regex/types.asm ver=1.0.0 blake3=e0e8e1eca86a8de073961e1a0bc315e0b3d00e340fd9cb2c1ee831f765860e33
+// @hydro-input kind=asm path=std/simd/mem.asm ver=1.0.0 blake3=92e7b1c13625ed5f220db175b28b7c6c7d723d5ff744ce77b8906f3d769b986b
 // @hydro-input kind=asm path=std/simd/scan.asm ver=1.0.0 blake3=f7d2f65e5b6ec668a2cfe5774fc85a8bded97133884b3fc124d9d1595d32fd6e
 // @hydro-provenance-end

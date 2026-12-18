@@ -7,7 +7,8 @@ module_version 1, 0, 0
 import "espresso/core.asm" as core
 import "espresso/rt.asm" as rt
 import "espresso/unorm.asm" as unorm
-import "std/mem.asm" as mem
+import "std/simd/mem.asm" as smem
+import "std/simd/scan.asm" as scan
 import "std/fmt_float.asm" as fmtf
 
 export const ARRAY_IDX_NONE: u32 = 0xFFFFFFFF
@@ -65,7 +66,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 				if (res as u64) == 0 then
 					return 0 as *core.JsString
 				end
-				mem.copy(((a.data as u64) + (a.len as u64)) as *u8, b.data as *const u8, b.len as usize)
+				smem.copy(((a.data as u64) + (a.len as u64)) as *u8, b.data as *const u8, b.len as usize)
 				hdr[1] = total as u32
 				hdr[2] += 1
 				res.len = total as u32
@@ -80,8 +81,8 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 				return 0 as *core.JsString
 			end
 			local buf = ((res as u64) + (sizeof(core.JsString) as u64)) as *u8
-			mem.copy(buf, a.data as *const u8, a.len as usize)
-			mem.copy(((buf as u64) + (a.len as u64)) as *u8, b.data as *const u8, b.len as usize)
+			smem.copy(buf, a.data as *const u8, a.len as usize)
+			smem.copy(((buf as u64) + (a.len as u64)) as *u8, b.data as *const u8, b.len as usize)
 			buf[total] = 0
 			core.gc_root_restore(vm, mark)
 			res.len = total as u32
@@ -102,8 +103,8 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 		hdr[2] = 1
 		hdr[3] = 0
 		local buf = ((raw as u64) + 16) as *u8
-		mem.copy(buf, a.data as *const u8, a.len as usize)
-		mem.copy(((buf as u64) + (a.len as u64)) as *u8, b.data as *const u8, b.len as usize)
+		smem.copy(buf, a.data as *const u8, a.len as usize)
+		smem.copy(((buf as u64) + (a.len as u64)) as *u8, b.data as *const u8, b.len as usize)
 		local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, core.STR_FLAG_SHARED_BUF, 0) as *core.JsString
 		core.gc_root_restore(vm, mark)
 		if (res as u64) == 0 then
@@ -127,7 +128,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 			local dst = a.data as *u16
 			local off = a.len as u64
 			if b16 then
-				mem.copy(((a.data as u64) + off * 2) as *u8, b.data as *const u8, ((b.len as u64) * 2) as usize)
+				smem.copy(((a.data as u64) + off * 2) as *u8, b.data as *const u8, ((b.len as u64) * 2) as usize)
 			else
 				for i in 0 ..< (b.len as u64) do
 					dst[off + i] = b.data[i] as u16
@@ -157,7 +158,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 	local buf = ((raw as u64) + 16) as *u8
 	local dst = buf as *u16
 	if a16 then
-		mem.copy(buf, a.data as *const u8, ((a.len as u64) * 2) as usize)
+		smem.copy(buf, a.data as *const u8, ((a.len as u64) * 2) as usize)
 	else
 		for i in 0 ..< (a.len as u64) do
 			dst[i] = a.data[i] as u16
@@ -165,7 +166,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 	end
 	local off = a.len as u64
 	if b16 then
-		mem.copy(((buf as u64) + off * 2) as *u8, b.data as *const u8, ((b.len as u64) * 2) as usize)
+		smem.copy(((buf as u64) + off * 2) as *u8, b.data as *const u8, ((b.len as u64) * 2) as usize)
 	else
 		for i in 0 ..< (b.len as u64) do
 			dst[off + i] = b.data[i] as u16
@@ -227,17 +228,25 @@ export function str_index_of(hay: *core.JsString, needle: *core.JsString, from: 
 		local np = needle.data
 		local nlen = needle.len as u64
 		local first_b = np[0]
-		local i = f as u64
-		local lim = limit as u64
+		local hay_rem = (hay.len - f) as usize
 		if nlen == 1 then
-			while i <= lim do
-				if hp[i] == first_b then
-					return i as i32
-				end
-				i += 1
+			local off, found = scan.find_byte(((hp as u64) + (f as u64)) as *const u8, hay_rem, first_b)
+			if found then
+				return ((f as u64) + (off as u64)) as i32
 			end
 			return -1
 		end
+		if hay_rem >= 16 then
+			local nd: scan.MemNeedle
+			scan.mem_needle_init(&nd, np as *const u8, nlen as usize)
+			local off, found = scan.find_mem(((hp as u64) + (f as u64)) as *const u8, hay_rem, &nd)
+			if found then
+				return ((f as u64) + (off as u64)) as i32
+			end
+			return -1
+		end
+		local i = f as u64
+		local lim = limit as u64
 		while i <= lim do
 			if hp[i] == first_b then
 				local ok = true
@@ -290,6 +299,42 @@ export function str_last_index_of(hay: *core.JsString, needle: *core.JsString, f
 	end
 	if needle.len == 0 then
 		return f as i32
+	end
+	if (hay.gc.flags & core.STR_FLAG_UTF16) == 0 and (needle.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		local hp = hay.data
+		local np = needle.data
+		local nlen = needle.len as u64
+		local first_b = np[0]
+		local i: i64 = f as i64
+		if nlen >= 8 then
+			while i >= 0 do
+				local idx = i as u64
+				if hp[idx] == first_b and smem.eq(((hp as u64) + idx) as *const u8, np as *const u8, nlen as usize) then
+					return i as i32
+				end
+				i -= 1
+			end
+			return -1
+		end
+		while i >= 0 do
+			local idx = i as u64
+			if hp[idx] == first_b then
+				local ok = true
+				local j: u64 = 1
+				while j < nlen do
+					if hp[idx + j] ~= np[j] then
+						ok = false
+						break
+					end
+					j += 1
+				end
+				if ok then
+					return i as i32
+				end
+			end
+			i -= 1
+		end
+		return -1
 	end
 	local first = core.str_code_unit(needle, 0)
 	local i: i64 = f as i64
@@ -895,9 +940,9 @@ export function str_concat_i32(vm: *core.VmState, lhs: *core.JsString, iv: i32):
 			local sbuf: [64]u8
 			local dst = &sbuf[0]
 			if lhs.len > 0 then
-				mem.copy(dst, lhs.data as *const u8, lhs.len as usize)
+				smem.copy(dst, lhs.data as *const u8, lhs.len as usize)
 			end
-			mem.copy(((dst as u64) + (lhs.len as u64)) as *u8, &dig[0] as *const u8, dlen as usize)
+			smem.copy(((dst as u64) + (lhs.len as u64)) as *u8, &dig[0] as *const u8, dlen as usize)
 			return core.str_new_latin1(vm, dst as *const u8, total as u32)
 		end
 	end

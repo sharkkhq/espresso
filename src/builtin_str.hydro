@@ -9,7 +9,8 @@ import "espresso/rt.asm" as rt
 import "espresso/str.asm" as jstr
 import "espresso/obj.asm" as obj
 import "espresso/regex.asm" as regex
-import "std/mem.asm" as mem
+import "std/simd/mem.asm" as smem
+import "std/simd/scan.asm" as scan
 
 // ---- Native IDs 200..299 ----
 export const NAT_STR_CTOR:            u32 = 200
@@ -407,7 +408,7 @@ function _u16b_push_substr(ub: *U16Buf, src: *core.JsString, start: u32, end_idx
 	else
 		local dst = ((ub.data as u64) + base * 2) as *u8
 		local src_ptr = ((src.data as u64) + (start as u64) * 2) as *const u8
-		mem.copy(dst, src_ptr, ((n as u64) * 2) as usize)
+		smem.copy(dst, src_ptr, ((n as u64) * 2) as usize)
 	end
 	ub.len += n
 end
@@ -597,7 +598,7 @@ function _jbuf_push_ascii(jb: *JsonOutBuf, ptr: *const u8, n: u32)
 	end
 	if jb.is_u16 == 0 then
 		local dst = ((jb.bdata as u64) + (jb.len as u64)) as *u8
-		mem.copy(dst, ptr, n as usize)
+		smem.copy(dst, ptr, n as usize)
 	else
 		local base = jb.len as u64
 		for i in 0 ..< (n as u64) do
@@ -634,7 +635,7 @@ function _jbuf_push_str(jb: *JsonOutBuf, src: *core.JsString)
 		end
 	end
 	local dst = ((jb.udata as u64) + (jb.len as u64) * 2) as *u8
-	mem.copy(dst, src.data as *const u8, ((n as u64) * 2) as usize)
+	smem.copy(dst, src.data as *const u8, ((n as u64) * 2) as usize)
 	jb.len += n
 end
 
@@ -1579,6 +1580,50 @@ function _call_replacer_fn(vm: *core.VmState, rep_fn: u64, ctx: *SubstCtx): (*co
 	return rs, true
 end
 
+// SIMD-accelerated Latin-1 substring search for replace/split loops.
+// `nd` is preinitialized by the caller when sep.len >= 2.
+function _l1_find_next(src: *core.JsString, sep: *core.JsString, pos: u32, nd: *const scan.MemNeedle, ts: *core.TimerState): i32
+	if pos > src.len then
+		return -1
+	end
+	local nlen = sep.len
+	if nlen == 0 then
+		return pos as i32
+	end
+	local rem = src.len - pos
+	if nlen > rem then
+		return -1
+	end
+	local sp = ((src.data as u64) + (pos as u64)) as *const u8
+	if nlen == 1 then
+		local b = sep.data[0]
+		if (ts as u64) ~= 0 and ts.simd_find_byte_fn ~= 0 then
+			local off, found = rt.call_simd_find_byte(ts.simd_find_byte_fn, sp, rem as u64, b)
+			if found then
+				return ((pos as u64) + off) as i32
+			end
+			return -1
+		end
+		local off, found = scan.find_byte(sp, rem as usize, b)
+		if found then
+			return ((pos as u64) + (off as u64)) as i32
+		end
+		return -1
+	end
+	if (ts as u64) ~= 0 and ts.simd_find_mem_fn ~= 0 then
+		local off, found = rt.call_simd_find_mem(ts.simd_find_mem_fn, sp, rem as u64, (nd as u64) as *const u8)
+		if found then
+			return ((pos as u64) + off) as i32
+		end
+		return -1
+	end
+	local off, found = scan.find_mem(sp, rem as usize, nd)
+	if found then
+		return ((pos as u64) + (off as u64)) as i32
+	end
+	return -1
+end
+
 function _str_replace_str_impl(vm: *core.VmState, src: *core.JsString, search_v: u64, rep_v: u64, replace_all: bool): u64
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_str(vm, src)
@@ -1607,10 +1652,22 @@ function _str_replace_str_impl(vm: *core.VmState, src: *core.JsString, search_v:
 	local ub: U16Buf
 	_u16b_init(&ub, vm)
 
+	local latin_fast = ((src.gc.flags & core.STR_FLAG_UTF16) == 0) and ((search_s.gc.flags & core.STR_FLAG_UTF16) == 0)
+	local ts = vm.timer_st
+	local nd: scan.MemNeedle
+	if latin_fast and search_s.len >= 2 then
+		scan.mem_needle_init(&nd, search_s.data as *const u8, search_s.len as usize)
+	end
+
 	local last_end: u32 = 0
 	local search_pos: u32 = 0
 	while search_pos <= src.len do
-		local found = jstr.str_index_of(src, search_s, search_pos)
+		local found: i32 = -1
+		if latin_fast then
+			found = _l1_find_next(src, search_s, search_pos, &nd, ts)
+		else
+			found = jstr.str_index_of(src, search_s, search_pos)
+		end
 		if found < 0 then
 			break
 		end
@@ -1861,11 +1918,11 @@ function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64
 						bbuf = nb; bcap = ncap
 					end
 					if pre_n > 0 then
-						mem.copy((bbuf as u64 + blen as u64) as *u8, (src.data as u64 + last_end as u64) as *const u8, pre_n as usize)
+						smem.copy((bbuf as u64 + blen as u64) as *u8, (src.data as u64 + last_end as u64) as *const u8, pre_n as usize)
 						blen += pre_n
 					end
 					if rep_str.len > 0 then
-						mem.copy((bbuf as u64 + blen as u64) as *u8, rep_str.data as *const u8, rep_str.len as usize)
+						smem.copy((bbuf as u64 + blen as u64) as *u8, rep_str.data as *const u8, rep_str.len as usize)
 						blen += rep_str.len
 					end
 					last_end = m_end
@@ -1888,7 +1945,7 @@ function _str_replace_impl(vm: *core.VmState, src: *core.JsString, search_v: u64
 						if (nb as u64) == 0 then core.raw_free(vm, bbuf); core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
 						bbuf = nb
 					end
-					mem.copy((bbuf as u64 + blen as u64) as *u8, (src.data as u64 + last_end as u64) as *const u8, tail_n as usize)
+					smem.copy((bbuf as u64 + blen as u64) as *u8, (src.data as u64 + last_end as u64) as *const u8, tail_n as usize)
 					blen += tail_n
 				end
 				local out_s = core.str_new_latin1(vm, bbuf as *const u8, blen)
@@ -2127,9 +2184,21 @@ function _str_split_impl(vm: *core.VmState, src: *core.JsString, sep_v: u64, lim
 		return core.val_from_obj(arr)
 	end
 
+	local latin_fast = ((src.gc.flags & core.STR_FLAG_UTF16) == 0) and ((sep.gc.flags & core.STR_FLAG_UTF16) == 0)
+	local ts = vm.timer_st
+	local nd: scan.MemNeedle
+	if latin_fast and sep.len >= 2 then
+		scan.mem_needle_init(&nd, sep.data as *const u8, sep.len as usize)
+	end
+
 	local pos: u32 = 0
 	while out_len < lim do
-		local found = jstr.str_index_of(src, sep, pos)
+		local found: i32 = -1
+		if latin_fast then
+			found = _l1_find_next(src, sep, pos, &nd, ts)
+		else
+			found = jstr.str_index_of(src, sep, pos)
+		end
 		if found < 0 then
 			local tail = jstr.str_substr(vm, src, pos, src.len)
 			_arr_push_elem(vm, arr, out_len, core.val_from_str(tail))
@@ -4866,7 +4935,7 @@ function _js_emit_quoted_str(jb: *JsonOutBuf, s: *core.JsString)
 				if rem >= 16 and scan_fn ~= 0 then
 					local off = rt.call_simd_scan2(scan_fn, ((src as u64) + (pos as u64)) as *const u8, rem as u64) as u32
 					if off > 0 then
-						mem.copy(((jb.bdata as u64) + (jb.len as u64)) as *u8, ((src as u64) + (pos as u64)) as *const u8, off as usize)
+						smem.copy(((jb.bdata as u64) + (jb.len as u64)) as *u8, ((src as u64) + (pos as u64)) as *const u8, off as usize)
 						jb.len += off
 						pos += off
 					end
@@ -5013,7 +5082,7 @@ function _js_emit_quoted_str(jb: *JsonOutBuf, s: *core.JsString)
 		if rem >= 8 and u16_scan_fn ~= 0 then
 			local off = rt.call_simd_scan2(u16_scan_fn, (&u16p[i as u64]) as *const u8, rem as u64) as u32
 			if off > 0 then
-				mem.copy((&jb.udata[jb.len as u64]) as *u8, (&u16p[i as u64]) as *const u8, ((off as u64) * 2) as usize)
+				smem.copy((&jb.udata[jb.len as u64]) as *u8, (&u16p[i as u64]) as *const u8, ((off as u64) * 2) as usize)
 				jb.len += off
 				i += off
 			end

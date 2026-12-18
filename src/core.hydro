@@ -5,7 +5,7 @@
 module_version 1, 0, 0
 
 import "espresso/rt.asm" as rt
-import "std/mem.asm" as mem
+import "std/simd/mem.asm" as smem
 import "std/regex.asm" as stdre
 
 // ============================================================================
@@ -1812,7 +1812,7 @@ export function raw_realloc_no_gc(vm: *VmState, ptr: *u8, old_bytes: u64, new_by
 		copy_n = new_bytes
 	end
 	if copy_n > 0 then
-		mem.copy(np, ptr as *const u8, copy_n as usize)
+		smem.copy(np, ptr as *const u8, copy_n as usize)
 	end
 	raw_free(vm, ptr)
 	return np
@@ -2725,7 +2725,7 @@ function _shape_tbl_sweep(vm: *VmState)
 	end
 	local tmp = raw_alloc_no_gc(vm, cap * (sizeof(ShapeTrans) as u64)) as *ShapeTrans
 	if (tmp as u64) ~= 0 then
-		mem.zero(tmp as *u8, (cap * (sizeof(ShapeTrans) as u64)) as usize)
+		smem.zero(tmp as *u8, (cap * (sizeof(ShapeTrans) as u64)) as usize)
 		local mask = cap - 1
 		local new_len: u32 = 0
 		for i in 0 ..< cap do
@@ -2754,7 +2754,7 @@ function _shape_tbl_sweep(vm: *VmState)
 		tbl.len = new_len
 	else
 		// OOM fallback: clear transition table (existing objects keep valid shape_ids!)
-		mem.zero(entries as *u8, (cap * (sizeof(ShapeTrans) as u64)) as usize)
+		smem.zero(entries as *u8, (cap * (sizeof(ShapeTrans) as u64)) as usize)
 		tbl.len = 0
 	end
 end
@@ -2769,7 +2769,7 @@ function _shape_tbl_grow(vm: *VmState, tbl: *ShapeTable): bool
 	if (nb as u64) == 0 then
 		return false
 	end
-	mem.zero(nb as *u8, nbytes as usize)
+	smem.zero(nb as *u8, nbytes as usize)
 	local mask = (new_cap - 1) as u64
 	if (tbl.entries as u64) ~= 0 then
 		for i in 0 ..< (tbl.cap as u64) do
@@ -2817,7 +2817,7 @@ function _shape_descs_ensure(vm: *VmState, tbl: *ShapeTable, need_id: u32): bool
 	if (nb as u64) == 0 then
 		return false
 	end
-	mem.zero(((nb as u64) + old_bytes) as *u8, (new_bytes - old_bytes) as usize)
+	smem.zero(((nb as u64) + old_bytes) as *u8, (new_bytes - old_bytes) as usize)
 	tbl.descs = nb
 	tbl.descs_cap = new_cap
 	return true
@@ -3017,7 +3017,7 @@ function _intern_sweep(vm: *VmState)
 	// Re-insert any displaced entries to maintain linear-probe invariant
 	local tmp = raw_alloc_no_gc(vm, (vm.intern_cap as u64) * 8) as **JsString
 	if (tmp as u64) ~= 0 then
-		mem.zero(tmp as *u8, ((vm.intern_cap as u64) * 8) as usize)
+		smem.zero(tmp as *u8, ((vm.intern_cap as u64) * 8) as usize)
 		for i in 0 ..< (vm.intern_cap as u64) do
 			local s = vm.intern_buckets[i]
 			if (s as u64) ~= 0 then
@@ -4116,7 +4116,7 @@ export function raw_realloc(vm: *VmState, ptr: *u8, old_bytes: u64, new_bytes: u
 		copy_n = new_bytes
 	end
 	if copy_n > 0 then
-		mem.copy(np, ptr as *const u8, copy_n as usize)
+		smem.copy(np, ptr as *const u8, copy_n as usize)
 	end
 	raw_free(vm, ptr)
 	return np
@@ -4142,7 +4142,7 @@ export function gc_alloc(vm: *VmState, size: u64, kind: u8, flags: u16, aux: u32
 	if (p as u64) == 0 then
 		return 0 as *GcHeader
 	end
-	mem.zero(p, size as usize)
+	smem.zero(p, size as usize)
 	local hdr = p as *GcHeader
 	hdr.next = vm.gc_objects
 	hdr.kind = kind
@@ -4268,10 +4268,10 @@ export function str_eq(a: *JsString, b: *JsString): bool
 			end
 			return (ad as *u32)[0] == (bd as *u32)[0] and (((ad as u64) + (len as u64) - 4) as *u32)[0] == (((bd as u64) + (len as u64) - 4) as *u32)[0]
 		end
-		return mem.eq(ad as *const u8, bd as *const u8, len as usize)
+		return smem.eq(ad as *const u8, bd as *const u8, len as usize)
 	end
 	if ((af & bf) & STR_FLAG_UTF16) ~= 0 then
-		return mem.eq(a.data as *const u8, b.data as *const u8, ((len as u64) * 2) as usize)
+		return smem.eq(a.data as *const u8, b.data as *const u8, ((len as u64) * 2) as usize)
 	end
 	for i in 0 ..< (len as u64) do
 		if str_code_unit(a, i as u32) ~= str_code_unit(b, i as u32) then
@@ -4296,7 +4296,7 @@ export function str_eq_ascii(s: *JsString, ptr: *const u8, len: u32): bool
 		if len == 1 then
 			return true
 		end
-		return mem.eq(sd as *const u8, ptr, len as usize)
+		return smem.eq(sd as *const u8, ptr, len as usize)
 	end
 	local u16p = s.data as *u16
 	for i in 0 ..< (len as u64) do
@@ -4343,7 +4343,7 @@ export function str_new_latin1(vm: *VmState, ptr: *const u8, len: u32): *JsStrin
 		end
 		local buf = ((s as u64) + (sizeof(JsString) as u64)) as *u8
 		if len > 0 and (ptr as u64) ~= 0 then
-			mem.copy(buf, ptr, len as usize)
+			smem.copy(buf, ptr, len as usize)
 		end
 		buf[len as u64] = 0
 		s.len = len
@@ -4356,7 +4356,7 @@ export function str_new_latin1(vm: *VmState, ptr: *const u8, len: u32): *JsStrin
 		return 0 as *JsString
 	end
 	if (ptr as u64) ~= 0 then
-		mem.copy(buf, ptr, len as usize)
+		smem.copy(buf, ptr, len as usize)
 	end
 	local s = gc_alloc(vm, sizeof(JsString) as u64, GC_STRING, 0, 0) as *JsString
 	if (s as u64) == 0 then
@@ -4418,7 +4418,7 @@ export function str_new_utf16(vm: *VmState, ptr: *const u16, len: u32): *JsStrin
 		return 0 as *JsString
 	end
 	if (ptr as u64) ~= 0 and len > 0 then
-		mem.copy(buf, ptr as *const u8, ((len as u64) * 2) as usize)
+		smem.copy(buf, ptr as *const u8, ((len as u64) * 2) as usize)
 	end
 	local s = gc_alloc(vm, sizeof(JsString) as u64, GC_STRING, STR_FLAG_UTF16, 0) as *JsString
 	if (s as u64) == 0 then
@@ -4599,7 +4599,7 @@ function _intern_grow(vm: *VmState): bool
 	if (nb as u64) == 0 then
 		return false
 	end
-	mem.zero(nb as *u8, ((new_cap as u64) * 8) as usize)
+	smem.zero(nb as *u8, ((new_cap as u64) * 8) as usize)
 	local mask = (new_cap - 1) as u64
 	if (vm.intern_buckets as u64) ~= 0 then
 		for i in 0 ..< (vm.intern_cap as u64) do
@@ -4979,7 +4979,7 @@ export function vm_write_out(vm: *VmState, ptr: *const u8, len: u64)
 			n = rem
 		end
 		local dst = ((vm.out_buf as u64) + vm.out_len) as *u8
-		mem.copy(dst, ptr, n as usize)
+		smem.copy(dst, ptr, n as usize)
 		vm.out_len += n
 	end
 end
@@ -5206,7 +5206,7 @@ function _init_well_known_symbols(vm: *VmState): bool
 	if (wks as u64) == 0 then
 		return false
 	end
-	mem.zero(wks as *u8, ((WKS_COUNT as u64) * 8) as usize)
+	smem.zero(wks as *u8, ((WKS_COUNT as u64) * 8) as usize)
 	vm.wks = wks
 	wks[WKS_ITERATOR as u64]         = sym_new(vm, str_intern_cstr(vm, "Symbol.iterator"), false)
 	wks[WKS_ASYNC_ITERATOR as u64]   = sym_new(vm, str_intern_cstr(vm, "Symbol.asyncIterator"), false)
@@ -5379,11 +5379,11 @@ export function vm_switch_realm(vm: *VmState, target: *JsRealm): *JsRealm
 		return prev
 	end
 	if (prev as u64) ~= 0 then
-		mem.copy((&prev.global_obj) as *u8, (&vm.global_obj) as *const u8, (33 * 8) as usize)
+		smem.copy((&prev.global_obj) as *u8, (&vm.global_obj) as *const u8, (33 * 8) as usize)
 		prev.async_from_sync_proto = vm.async_from_sync_proto
 		prev.modules = vm.modules
 	end
-	mem.copy((&vm.global_obj) as *u8, (&target.global_obj) as *const u8, (33 * 8) as usize)
+	smem.copy((&vm.global_obj) as *u8, (&target.global_obj) as *const u8, (33 * 8) as usize)
 	vm.async_from_sync_proto = target.async_from_sync_proto
 	vm.modules = target.modules
 	vm.cur_realm = target
@@ -5479,7 +5479,7 @@ export function realm_get_intrinsic_proto(vm: *VmState, realm: *JsRealm, intr_id
 end
 
 export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
-	mem.zero(vm as *u8, sizeof(VmState))
+	smem.zero(vm as *u8, sizeof(VmState))
 	vm.exception = VAL_UNDEFINED
 	vm.last_result = VAL_UNDEFINED
 	vm.fast_run_fn = 0
@@ -5502,7 +5502,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 		return STATUS_OOM
 	end
 	local bins_ptr = ((heap_ptr as u64) + (sizeof(HeapSegment) as u64)) as *u64
-	mem.zero(bins_ptr as *u8, bins_bytes as usize)
+	smem.zero(bins_ptr as *u8, bins_bytes as usize)
 	vm.bins = bins_ptr
 
 	if not _add_segment(vm, heap_ptr, heap_bytes, 0, bins_bytes) then
@@ -5525,14 +5525,14 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 		vm.gc_disabled = 0
 		return STATUS_OOM
 	end
-	mem.zero(vm.timer_st as *u8, sizeof(TimerState))
+	smem.zero(vm.timer_st as *u8, sizeof(TimerState))
 	vm.timer_st.next_timer_id = 1
 	vm.timer_st.can_block = 1
 	vm.timer_st.eval_var_epoch = 1
 	local mega_bytes = (MEGA_CACHE_SIZE as u64) * (sizeof(MegaEntry) as u64)
 	vm.timer_st.mega_get_cache = raw_alloc_no_gc(vm, mega_bytes) as *MegaEntry
 	if (vm.timer_st.mega_get_cache as u64) ~= 0 then
-		mem.zero(vm.timer_st.mega_get_cache as *u8, mega_bytes as usize)
+		smem.zero(vm.timer_st.mega_get_cache as *u8, mega_bytes as usize)
 	end
 	vm.shape_tbl.cap = 128
 	vm.shape_tbl.len = 0
@@ -5546,8 +5546,8 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 		vm.gc_disabled = 0
 		return STATUS_OOM
 	end
-	mem.zero(vm.shape_tbl.entries as *u8, st_bytes as usize)
-	mem.zero(vm.shape_tbl.descs as *u8, sd_bytes as usize)
+	smem.zero(vm.shape_tbl.entries as *u8, st_bytes as usize)
+	smem.zero(vm.shape_tbl.descs as *u8, sd_bytes as usize)
 	vm.shape_tbl.descs[SHAPE_EMPTY_OBJ as u64].is_inline = 1
 	vm.shape_tbl.descs[SHAPE_EMPTY_OBJ as u64].prop_count = 0
 	vm.shape_tbl.descs[SHAPE_EMPTY_NULL as u64].is_inline = 1
@@ -5569,7 +5569,7 @@ export function core_init(vm: *VmState, heap_ptr: *u8, heap_bytes: u64): i32
 
 	vm.re_cfg = raw_alloc_no_gc(vm, 80)
 	if (vm.re_cfg as u64) ~= 0 then
-		mem.zero(vm.re_cfg, 80)
+		smem.zero(vm.re_cfg, 80)
 	end
 
 	local ts_init = vm.timer_st
@@ -5883,7 +5883,7 @@ export function core_set_base_dir(vm: *VmState, dir_ptr: *const u8, dir_len: u32
 	if (dir_ptr as u64) == 0 or dir_len == 0 then return end
 	local buf = raw_alloc(vm, (dir_len as u64) + 1)
 	if (buf as u64) == 0 then return end
-	mem.copy(buf, dir_ptr, dir_len as usize)
+	smem.copy(buf, dir_ptr, dir_len as usize)
 	buf[dir_len as u64] = 0
 	vm.timer_st.base_dir_ptr = buf
 	vm.timer_st.base_dir_len = dir_len
@@ -5910,9 +5910,9 @@ export function shared_buf_alloc(vm: *VmState, byte_len: u64, max_len: u64): *Sh
 		return 0 as *SharedBufBlock
 	end
 	if not from_host then
-		mem.zero(raw, total as usize)
+		smem.zero(raw, total as usize)
 	else
-		mem.zero(raw, 32)
+		smem.zero(raw, 32)
 	end
 	local blk = raw as *SharedBufBlock
 	blk.refcount = 1
@@ -5974,7 +5974,7 @@ export function core_set_module_path(vm: *VmState, path_ptr: *const u8, path_len
 	if (path_ptr as u64) == 0 or path_len == 0 then return end
 	local buf = raw_alloc(vm, (path_len as u64) + 1)
 	if (buf as u64) == 0 then return end
-	mem.copy(buf, path_ptr, path_len as usize)
+	smem.copy(buf, path_ptr, path_len as usize)
 	buf[path_len as u64] = 0
 	vm.timer_st.entry_path_ptr = buf
 	vm.timer_st.entry_path_len = path_len
