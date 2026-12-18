@@ -185,39 +185,39 @@ if_abi win64_x64
     contract _add_method
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   none
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _add_method
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _add_getter
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _add_species_getter
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _to_index
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _to_int_or_inf
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
@@ -238,13 +238,13 @@ end
 contract _val_to_bigint
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _f64_to_u8_clamp
     inputs    abi.arg0
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
@@ -342,14 +342,14 @@ if_abi win64_x64
     contract ab_alloc_ext
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract ab_alloc_ext
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -357,14 +357,14 @@ if_abi win64_x64
     contract _ab_alloc
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _ab_alloc
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -372,33 +372,33 @@ end
 contract sab_wrap_block
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _get_sab_data
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _get_ab_data
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _ab_ctor_impl
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _ab_ctor_impl
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -406,21 +406,21 @@ if_abi win64_x64
     contract _ab_transfer_impl
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _ab_transfer_impl
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _get_dv
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _dv_is_oob
@@ -438,42 +438,42 @@ end
 contract _dv_get_ptr
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _dv_get_impl
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _dv_get_impl
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _f64_to_f16_bits
     inputs    abi.arg0
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _dv_set_impl
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _dv_set_impl
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -525,13 +525,13 @@ end
 contract _ta_proto_for_kind
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _ta_default_ctor
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function ta_bpe_ext(kind: u32): u32
@@ -555,14 +555,14 @@ if_abi win64_x64
     contract ta_wrap_ext
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract ta_wrap_ext
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -570,157 +570,157 @@ if_abi win64_x64
     contract _ta_wrap
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _ta_wrap
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _ta_alloc_new
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _get_ta
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _ta_create_from_ctor
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _ta_species_create
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _ta_species_create
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _ta_check_attached
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _ta_check_writable
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function typed_array_get_elem(vm: *core.VmState, ta: *core.JsObject, idx: u32): u64
 contract typed_array_get_elem
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function typed_array_set_elem(vm: *core.VmState, ta: *core.JsObject, idx: u32, val: u64): bool
 contract typed_array_set_elem
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _ta_ctor_from_iterable
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _ta_ctor_impl
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _ta_ctor_impl
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _ta_default_cmp
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _ta_sort_in_place
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _ta_clone
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _ta_reverse_in_place
     inputs    abi.arg0, abi.arg1
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _ta_set_impl
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _get_date
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _date_adjust_year
     inputs    abi.arg0
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _date_make_from_args
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _date_set_fields
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _date_set_fields
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -730,7 +730,7 @@ B64_LC_STOP_BEFORE_PARTIAL = 2
 contract _u8_validate_receiver
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
@@ -802,145 +802,145 @@ end
 contract _u8_parse_from_b64_opts
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _u8_decode_b64_into
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _u8_decode_b64_into
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _u8_make_rw_result
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _u8_to_base64
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _u8_to_hex
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _u8_from_base64
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _u8_set_from_base64
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _u8_from_hex
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _u8_set_from_hex
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _init_one_ta
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function init_builtin_bin(vm: *core.VmState)
 contract init_builtin_bin
     inputs    abi.arg0
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _atomics_validate_ta
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _atomics_validate_ta
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _atomics_validate_access
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _atomics_revalidate_ptr
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _atomics_revalidate_ptr
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _atomics_box_val
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _atomics_coerce_val
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _atomics_coerce_timeout_ns
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _atomics_add_async_waiter
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _atomics_add_async_waiter
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -948,19 +948,19 @@ end
 contract atomics_poll_waiters
     inputs    abi.arg0
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _atomics_make_wait_async_res
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 contract _atomics_dispatch
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
@@ -968,14 +968,14 @@ if_abi win64_x64
     contract dispatch_builtin_bin
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract dispatch_builtin_bin
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -34276,13 +34276,13 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5135f2d4173f44e5b9648ea3cc917ac1e5c62caeb4aa5fed9f3673ddb8f4c865 target=portable
 // @hydro-input kind=hydro path=builtin_bin.hydro ver=1.0.0 blake3=64bfc3a0c6ddcd283d8b1393eed54752b92dba1cb9982b48ecf81a4fae7e8f58
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=fe37810ad9dff7383c902a878c3e2efa35b9feb5e5c439bde0679d6b29098728
-// @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=f2b4ec82c4b093d9418b4234c732401bd378b6e353c1caf6b55ecedadae2dafa
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=a3095ba41c9c8ca43792c9c8bb39a033bd9f69d69d49efad187770b0e21ffd9b
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=8caa1ce3c6422582a8222731cce0a8f9ee85aa6cdad824da71a04e846479b50b
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=88e54d9b3b85537334dde1334b3a04fdcb94807d69d1f3220091cbae87098751
-// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=dfdab38b088ffb159820848019f315a45283dfa429ed1c2f9c3f474b94a65aa5
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=eaa20235e19aca92dedf8f7458eb606e5a054205f17596fd38aecb3037cd78b1
+// @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=1a49ee13d169575635e344d19b6abc31f574ba828d837088a47226b2a6677793
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=207ad2e15c565cd8e916dfa5dd38ae424934e66ab721633728a3acc76c6a26d3
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=bb21aa73fbf8e67db27653921c9dd7cbc8020eb8d7df3c0bd893de46603cef44
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=2c4f66e007d7135130dbfd89b4fa586263f1c62c6daf835cea1269110badb962
+// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=2f6b73cd2f848d9af67f78cb8d62095767f7400f7727c31c7dce4240a51e1be5
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=8aa7a86b8545676eb1348eba2399f6ffe84650f9c42de1a389bc41fea837c099
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba

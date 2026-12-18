@@ -40,6 +40,7 @@
 module_version 1, 0, 0
 
 import "std/mem.asm" as mem
+import "std/simd/mem.asm" as smem
 import "std/fmt_float.asm" as fmtf
 import "std/math_f16.asm" as mf16
 import "std/simd/cpu.asm" as cpu
@@ -113,7 +114,7 @@ alias espresso_set_can_block   = core.core_set_can_block
 contract espresso_init
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
@@ -134,7 +135,7 @@ end
 contract espresso_enable_jit
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
@@ -246,6 +247,16 @@ _wire_json_simd:
 				if t0 ~= 0 then
 					addr @t1, scan.scan_json_str_u16_avx2
 					mem64[t0 + core.TimerState.json_scan_u16_fn] = t1
+					addr @t1, scan.find_byte_avx2
+					mem64[t0 + core.TimerState.simd_find_byte_fn] = t1
+					addr @t1, scan.find_byte2_avx2
+					mem64[t0 + core.TimerState.simd_find_byte2_fn] = t1
+					addr @t1, scan.find_mem_avx2
+					mem64[t0 + core.TimerState.simd_find_mem_fn] = t1
+					addr @t1, smem.copy_avx2
+					mem64[t0 + core.TimerState.simd_copy_fn] = t1
+					addr @t1, smem.eq_avx2
+					mem64[t0 + core.TimerState.simd_eq_fn] = t1
 				end
 			else
 				addr @t0, scan.scan_json_str_simd
@@ -256,6 +267,16 @@ _wire_json_simd:
 				if t0 ~= 0 then
 					addr @t1, scan.scan_json_str_u16_simd
 					mem64[t0 + core.TimerState.json_scan_u16_fn] = t1
+					addr @t1, scan.find_byte
+					mem64[t0 + core.TimerState.simd_find_byte_fn] = t1
+					addr @t1, scan.find_byte2
+					mem64[t0 + core.TimerState.simd_find_byte2_fn] = t1
+					addr @t1, scan.find_mem
+					mem64[t0 + core.TimerState.simd_find_mem_fn] = t1
+					addr @t1, smem.copy
+					mem64[t0 + core.TimerState.simd_copy_fn] = t1
+					addr @t1, smem.eq
+					mem64[t0 + core.TimerState.simd_eq_fn] = t1
 				end
 			end
 		end
@@ -273,6 +294,16 @@ _wire_json_simd:
 		if t0 ~= 0 then
 			addr @t1, scan.scan_json_str_u16_simd
 			mem64[t0 + core.TimerState.json_scan_u16_fn] = t1
+			addr @t1, scan.find_byte
+			mem64[t0 + core.TimerState.simd_find_byte_fn] = t1
+			addr @t1, scan.find_byte2
+			mem64[t0 + core.TimerState.simd_find_byte2_fn] = t1
+			addr @t1, scan.find_mem
+			mem64[t0 + core.TimerState.simd_find_mem_fn] = t1
+			addr @t1, smem.copy
+			mem64[t0 + core.TimerState.simd_copy_fn] = t1
+			addr @t1, smem.eq
+			mem64[t0 + core.TimerState.simd_eq_fn] = t1
 		end
 		ret
 	end
@@ -288,6 +319,16 @@ _wire_json_simd:
 		if t0 ~= 0 then
 			addr @t1, scan.scan_json_str_u16
 			mem64[t0 + core.TimerState.json_scan_u16_fn] = t1
+			addr @t1, scan.find_byte_scalar
+			mem64[t0 + core.TimerState.simd_find_byte_fn] = t1
+			addr @t1, scan.find_byte2_scalar
+			mem64[t0 + core.TimerState.simd_find_byte2_fn] = t1
+			addr @t1, scan.find_mem_scalar
+			mem64[t0 + core.TimerState.simd_find_mem_fn] = t1
+			addr @t1, mem.copy
+			mem64[t0 + core.TimerState.simd_copy_fn] = t1
+			addr @t1, mem.eq
+			mem64[t0 + core.TimerState.simd_eq_fn] = t1
 		end
 		ret
 	end
@@ -514,9 +555,11 @@ end
 	emit cpu.text
 	emit scan.text
 	emit scan.text_simd
+	emit smem.text
 	if_arch x86_64
 		emit scan.text_sse41
 		emit scan.text_avx2
+		emit smem.text_avx2
 	end
 	emit mf16.text
 	emit fmtf.text

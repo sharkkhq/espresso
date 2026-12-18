@@ -587,28 +587,28 @@ end
 contract i128_to_bigint
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function i128_from_f64_int(vm: *core.VmState, bits: u64, ok_out: *u32): (u64, i64)
 contract i128_from_f64_int
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function i128_to_f64_bits(vm: *core.VmState, lo: u64, hi: i64): u64
 contract i128_to_f64_bits
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function temp_slots_new(vm: *core.VmState, count: u32): *core.JsObject
 contract temp_slots_new
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function temp_slot_get(inst: *core.JsObject, idx: u32): u64
@@ -648,14 +648,14 @@ if_abi win64_x64
     contract temp_add_method
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   none
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract temp_add_method
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -664,14 +664,14 @@ if_abi win64_x64
     contract temp_add_getter
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   none
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract temp_add_getter
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -679,28 +679,28 @@ end
 contract temp_set_tag
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function temp_get_prop(vm: *core.VmState, o: *core.JsObject, name: *const u8): u64
 contract temp_get_prop
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function temp_require_obj(vm: *core.VmState, this_val: u64, cls_id: u32): *core.JsObject
 contract temp_require_obj
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function to_bigint_val(vm: *core.VmState, v: u64): *core.JsBigInt
 contract to_bigint_val
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
@@ -722,35 +722,35 @@ end
 contract to_int_with_trunc
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function to_pos_int_with_trunc(vm: *core.VmState, v: u64): (i64, bool)
 contract to_pos_int_with_trunc
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function to_int_if_integral_f64(vm: *core.VmState, v: u64): (u64, bool)
 contract to_int_if_integral_f64
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function to_int_if_integral(vm: *core.VmState, v: u64): (i64, bool)
 contract to_int_if_integral
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function get_options_obj(vm: *core.VmState, v: u64): (*core.JsObject, bool)
 contract get_options_obj
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function parse_unit_str(buf: *const u8, len: u32): u32
@@ -790,14 +790,14 @@ if_abi win64_x64
     contract get_unit_opt_raw
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract get_unit_opt_raw
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -806,14 +806,14 @@ if_abi win64_x64
     contract get_unit_opt
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract get_unit_opt
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -821,7 +821,7 @@ end
 contract get_rounding_mode_opt
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function unsigned_rounding_mode(mode: u32): u32
@@ -860,14 +860,14 @@ end
 contract get_rounding_inc_opt
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function validate_rounding_inc(vm: *core.VmState, inc: u64, maximum: u64, inclusive: bool): bool
 contract validate_rounding_inc
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function max_inc_for_time_unit(u: u32): u64
@@ -906,49 +906,49 @@ end
 contract get_overflow_opt
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function get_frac_sec_digits_opt(vm: *core.VmState, opts: *core.JsObject): (i32, bool)
 contract get_frac_sec_digits_opt
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function get_cal_name_opt(vm: *core.VmState, opts: *core.JsObject): (u32, bool)
 contract get_cal_name_opt
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function get_disambig_opt(vm: *core.VmState, opts: *core.JsObject): (u32, bool)
 contract get_disambig_opt
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function get_offset_opt(vm: *core.VmState, opts: *core.JsObject, def: u32): (u32, bool)
 contract get_offset_opt
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function get_tz_name_opt(vm: *core.VmState, opts: *core.JsObject): (u32, bool)
 contract get_tz_name_opt
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function get_offset_name_opt(vm: *core.VmState, opts: *core.JsObject): (u32, bool)
 contract get_offset_name_opt
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
@@ -989,14 +989,14 @@ end
 contract canon_calendar_id_buf
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function canon_calendar_id(vm: *core.VmState, s: *core.JsString): *core.JsString
 contract canon_calendar_id
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
@@ -1081,14 +1081,14 @@ end
 contract canon_timezone_id_buf
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function to_timezone_id(vm: *core.VmState, v: u64, offset_out: *i64): (*core.JsString, bool)
 contract to_timezone_id
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
@@ -1265,14 +1265,14 @@ if_abi win64_x64
     contract tz_disambiguate
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract tz_disambiguate
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -1281,14 +1281,14 @@ if_abi win64_x64
     contract tz_start_of_day
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract tz_start_of_day
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -1478,7 +1478,7 @@ end
 contract instant_new
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function instant_get_i128(inst: *core.JsObject): (u64, i64)
@@ -1493,35 +1493,35 @@ if_abi win64_x64
     contract zdt_new
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract zdt_new
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _to_temporal_instant
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _instant_to_string_impl
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _instant_to_string_impl
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -1529,14 +1529,14 @@ end
 contract dur_new
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function dur_read_f64(inst: *core.JsObject, out_vals: *u64)
 contract dur_read_f64
     inputs    abi.arg0, abi.arg1
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
@@ -1558,28 +1558,28 @@ end
 contract dur_time_ns
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function dur_validate(vm: *core.VmState, vals: *const u64): bool
 contract dur_validate
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function parse_iso_duration(vm: *core.VmState, buf: *const u8, len: u32, out_vals: *u64): bool
 contract parse_iso_duration
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function to_duration_record(vm: *core.VmState, v: u64, out_vals: *u64): bool
 contract to_duration_record
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function balance_time_ns(vm: *core.VmState, lo: u64, hi: i64, largest_unit: u32, out_vals: *u64)
@@ -1587,14 +1587,14 @@ if_abi win64_x64
     contract balance_time_ns
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   none
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract balance_time_ns
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -1692,14 +1692,14 @@ if_abi win64_x64
     contract _dur_to_string_impl
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _dur_to_string_impl
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -1759,14 +1759,14 @@ if_abi win64_x64
     contract round_cal_duration
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract round_cal_duration
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -1791,42 +1791,42 @@ assert RelToInfo.tzs == 32
 contract _parse_relative_to_full
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _parse_relative_to
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _parse_relative_to
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _dur_to_total_ns_rel
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _dur_to_total_ns
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _dur_to_total_ns
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -1840,14 +1840,14 @@ if_abi win64_x64
     contract _zdt_add_date_i64
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _zdt_add_date_i64
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -1876,14 +1876,14 @@ if_abi win64_x64
     contract _zdt_diff_iso_core
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _zdt_diff_iso_core
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -1891,14 +1891,14 @@ if_abi win64_x64
     contract _dur_round_zdt
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _dur_round_zdt
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -1906,35 +1906,35 @@ if_abi win64_x64
     contract _dur_total_zdt_date
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _dur_total_zdt_date
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _now_epoch_ns
     inputs    abi.arg0
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 if_abi win64_x64
     contract _dispatch_instant
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _dispatch_instant
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -1942,21 +1942,21 @@ if_abi win64_x64
     contract _dispatch_duration
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract _dispatch_duration
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
 contract _dispatch_now
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 // hydro: function dispatch_builtin_temporal_core(vm: *core.VmState, nid: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
@@ -1964,14 +1964,14 @@ if_abi win64_x64
     contract dispatch_builtin_temporal_core
         inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
         outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
+        clobbers  abi.volatile, flags
         stack_net 0
     end
 else
 contract dispatch_builtin_temporal_core
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 end
@@ -1979,7 +1979,7 @@ end
 contract init_builtin_temporal_core
     inputs    abi.arg0
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.volatile, flags
     stack_net 0
 end
 region text
@@ -48776,15 +48776,15 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5135f2d4173f44e5b9648ea3cc917ac1e5c62caeb4aa5fed9f3673ddb8f4c865 target=portable
 // @hydro-input kind=hydro path=builtin_temporal_core.hydro ver=1.0.0 blake3=8314f29d678dd72a20e03b0a5f173df9a5224922e8cadf20adeae1e7a1528638
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=fe37810ad9dff7383c902a878c3e2efa35b9feb5e5c439bde0679d6b29098728
-// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=a54d6b0232e4a6221811d05bff4b4aba54e483a0919f6054d4f01b6c6817469c
-// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=ee0ffd4edbb3016f0696e2118ee639dddf89674ae6ef8b76c524d445e8bdb256
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=a3095ba41c9c8ca43792c9c8bb39a033bd9f69d69d49efad187770b0e21ffd9b
-// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=8caa1ce3c6422582a8222731cce0a8f9ee85aa6cdad824da71a04e846479b50b
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=eaa20235e19aca92dedf8f7458eb606e5a054205f17596fd38aecb3037cd78b1
+// @hydro-input kind=asm path=espresso/builtin_intl.asm ver=1.0.0 blake3=f3f6d3be3a5ac9008e34a45431fe18c807828b58b1ca5eec6714076af33d04e6
+// @hydro-input kind=asm path=espresso/builtin_intl_fmt.asm ver=1.0.0 blake3=be430b71a70a2dc05013faba3d4af75b675cbdbd04b692780706e4b704f65b72
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=207ad2e15c565cd8e916dfa5dd38ae424934e66ab721633728a3acc76c6a26d3
+// @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=bb21aa73fbf8e67db27653921c9dd7cbc8020eb8d7df3c0bd893de46603cef44
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=88e54d9b3b85537334dde1334b3a04fdcb94807d69d1f3220091cbae87098751
-// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=b8a022103d630727d1b17828e583cba643082b2aab9555f94158a368cf2c565e
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=dfdab38b088ffb159820848019f315a45283dfa429ed1c2f9c3f474b94a65aa5
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=2c4f66e007d7135130dbfd89b4fa586263f1c62c6daf835cea1269110badb962
+// @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=2f6b73cd2f848d9af67f78cb8d62095767f7400f7727c31c7dce4240a51e1be5
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=8aa7a86b8545676eb1348eba2399f6ffe84650f9c42de1a389bc41fea837c099
 // @hydro-input kind=asm path=espresso/temporal_cal.asm ver=1.0.0 blake3=11df39d542e04c644512b3fc905e634f50a5f60ece9dc401dbbb4b06ae8feca6
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43

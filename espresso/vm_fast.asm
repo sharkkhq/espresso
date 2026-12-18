@@ -183,7 +183,7 @@ assert ATTR_SET_MASK == 57
 contract vm_fast_run
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0, abi.ret1
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_max 256
 	stack_net 0
 end

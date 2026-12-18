@@ -12,7 +12,7 @@ if_arch x86_64
 		callback
 		inputs    rdi
 		outputs   rax, rdx
-		clobbers  rax, rcx, rdx, rsi, rdi, r8, r9, r10, r11, rbp, r12, r13, r14, r15, xmm0, xmm1, flags
+		clobbers  rax, rcx, rdx, rsi, rdi, r8, r9, r10, r11, rbp, r12, r13, r14, r15, xmm0..xmm15, flags
 		stack_net 0
 	end
 elseif_arch aarch64
@@ -20,7 +20,7 @@ elseif_arch aarch64
 		callback
 		inputs    x0
 		outputs   x0, x1
-		clobbers  x0..x17, x20..x25, x30, v0, v1, flags
+		clobbers  x0..x17, x20..x25, x30, v0..v7, v16..v31, flags
 		stack_net 0
 	end
 end
@@ -28,14 +28,14 @@ end
 contract jit_enter
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0, abi.ret1
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
 contract jit_array_hof_batch
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0, abi.ret1
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
@@ -50,9 +50,7 @@ jit_enter:
 	push r13
 	push r14
 	push r15
-	sub rsp, 40
-	movdqu [rsp + 8], xmm0
-	movdqu [rsp + 24], xmm1
+	sub rsp, 8
 
 	mov rbx, rdi
 	mov r10, rsi
@@ -103,9 +101,7 @@ jit_enter:
 	mov r11, [rsp]
 	mov [r8 + jit.JitState.jit_frame_limit], r11
 
-	movdqu xmm1, [rsp + 24]
-	movdqu xmm0, [rsp + 8]
-	add rsp, 40
+	add rsp, 8
 	pop r15
 	pop r14
 	pop r13
@@ -122,9 +118,7 @@ jit_array_hof_batch:
 	push r13
 	push r14
 	push r15
-	sub rsp, 72
-	movdqu [rsp + 40], xmm0
-	movdqu [rsp + 56], xmm1
+	sub rsp, 40
 
 	mov rbx, rdi
 	mov [rsp + 8], rsi
@@ -400,9 +394,7 @@ jit_array_hof_batch:
 	mov r8, [rbx + core.VmState.jit]
 	mov r11, [rsp]
 	mov [r8 + jit.JitState.jit_frame_limit], r11
-	movdqu xmm1, [rsp + 56]
-	movdqu xmm0, [rsp + 40]
-	add rsp, 72
+	add rsp, 40
 	pop r15
 	pop r14
 	pop r13
@@ -413,12 +405,11 @@ jit_array_hof_batch:
 elseif_arch aarch64
 align 4
 jit_enter:
-	stp x29, x30, [sp, #-112]!
+	stp x29, x30, [sp, #-80]!
 	stp x19, x20, [sp, #16]
 	stp x21, x22, [sp, #32]
 	stp x23, x24, [sp, #48]
 	stp x25, x26, [sp, #64]
-	stp q0, q1, [sp, #80]
 
 	mov x19, x0
 	mov x10, x1
@@ -466,23 +457,21 @@ jit_enter:
 	ldr x8, [x19, #core.VmState.jit]
 	str x26, [x8, #jit.JitState.jit_frame_limit]
 
-	ldp q0, q1, [sp, #80]
 	ldp x25, x26, [sp, #64]
 	ldp x23, x24, [sp, #48]
 	ldp x21, x22, [sp, #32]
 	ldp x19, x20, [sp, #16]
-	ldp x29, x30, [sp], #112
+	ldp x29, x30, [sp], #80
 	ret
 
 align 4
 jit_array_hof_batch:
-	stp x29, x30, [sp, #-144]!
+	stp x29, x30, [sp, #-112]!
 	stp x19, x20, [sp, #16]
 	stp x21, x22, [sp, #32]
 	stp x23, x24, [sp, #48]
 	stp x25, x26, [sp, #64]
 	stp x27, x28, [sp, #80]
-	stp q0, q1, [sp, #112]
 
 	mov x19, x0
 	mov x26, x1
@@ -757,13 +746,12 @@ jit_array_hof_batch:
 	ldr x8, [x19, #core.VmState.jit]
 	ldr x9, [sp, #96]
 	str x9, [x8, #jit.JitState.jit_frame_limit]
-	ldp q0, q1, [sp, #112]
 	ldp x27, x28, [sp, #80]
 	ldp x25, x26, [sp, #64]
 	ldp x23, x24, [sp, #48]
 	ldp x21, x22, [sp, #32]
 	ldp x19, x20, [sp, #16]
-	ldp x29, x30, [sp], #144
+	ldp x29, x30, [sp], #112
 	ret
 end
 

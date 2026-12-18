@@ -1,8 +1,8 @@
 // espresso/rt.asm — Minimal Portable Dual-Arch Runtime Bridge (0 bytes on import)
 // Provides:
-//   - Indirect callback trampolines (<=4 GP args, portable across all 6 ABIs)
-//   - GP-clean IEEE-754 f64 arithmetic, conversions, comparisons, and std/math_f64.asm wrappers
-//     (saves/restores touched FP regs so contracts stay strictly `abi.volatile_gp, flags`)
+//   - Indirect callback & SIMD dispatch trampolines (<=4 GP args, portable across all 6 ABIs)
+//   - Zero-frame IEEE-754 f64 arithmetic, conversions, comparisons, and std/math_f64.asm bridges
+//     (contracts declare `abi.volatile, flags` so Hydro M3+ widens callers automatically)
 
 module_version 1, 0, 0
 
@@ -14,6 +14,11 @@ import "std/math_f64.asm" as mf
 // hydro: function call3(fn_ptr: u64, a: u64, b: u64, c: u64): u64
 // hydro: function call3_ret2(fn_ptr: u64, a: u64, b: u64, c: u64): (u64, u64)
 // hydro: function call_simd_scan2(fn_ptr: u64, ptr: *const u8, len: u64): u64
+// hydro: function call_simd_find_byte(fn_ptr: u64, ptr: *const u8, len: u64, b0: u8): (u64, bool)
+// hydro: function call_simd_find_byte2(fn_ptr: u64, ptr: *const u8, len: u64, packed_b01: u32): (u64, bool)
+// hydro: function call_simd_find_mem(fn_ptr: u64, hay: *const u8, hay_len: u64, nd: *const u8): (u64, bool)
+// hydro: function call_simd_copy(fn_ptr: u64, dst: *u8, src: *const u8, len: u64): *u8
+// hydro: function call_simd_eq(fn_ptr: u64, a: *const u8, b: *const u8, len: u64): bool
 // hydro: function f64_add(a: u64, b: u64): u64
 // hydro: function f64_sub(a: u64, b: u64): u64
 // hydro: function f64_mul(a: u64, b: u64): u64
@@ -79,7 +84,7 @@ contract _cb1
 	callback
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
@@ -87,7 +92,7 @@ contract _cb2
 	callback
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
@@ -95,7 +100,7 @@ contract _cb2_ret2
 	callback
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0, abi.ret1
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
@@ -103,7 +108,7 @@ contract _cb3
 	callback
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
@@ -111,7 +116,15 @@ contract _cb3_ret2
 	callback
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0, abi.ret1
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_net 0
+end
+
+contract _cb4_ret2
+	callback
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   abi.ret0, abi.ret1
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
@@ -130,13 +143,6 @@ if_arch x86
 		clobbers  rax, rcx, rdx, r8, r9, r10, r11, xmm0..xmm5, flags
 		stack_net 0
 	end
-	contract _simd_scan2_cb
-		callback
-		inputs    abi.arg0, abi.arg1
-		outputs   abi.ret0
-		clobbers  abi.volatile_gp, xmm0..xmm5, flags
-		stack_net 0
-	end
 elseif_arch aarch64
 	contract _mf1_cb
 		callback
@@ -152,275 +158,314 @@ elseif_arch aarch64
 		clobbers  x0..x3, x9..x11, v0..v6, flags
 		stack_net 0
 	end
-	contract _simd_scan2_cb
-		callback
-		inputs    abi.arg0, abi.arg1
-		outputs   abi.ret0
-		clobbers  abi.volatile_gp, v0..v6, flags
-		stack_net 0
-	end
 end
 
 contract _mf_call1
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
 contract _mf_call2
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
 contract call1
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract call2
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract call2_ret2
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0, abi.ret1
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract call3
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract call3_ret2
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0, abi.ret1
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract call_simd_scan2
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_net 0
+end
+contract call_simd_find_byte
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   abi.ret0, abi.ret1
+	clobbers  abi.volatile, flags
+	stack_net 0
+end
+contract call_simd_find_byte2
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   abi.ret0, abi.ret1
+	clobbers  abi.volatile, flags
+	stack_net 0
+end
+contract call_simd_find_mem
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   abi.ret0, abi.ret1
+	clobbers  abi.volatile, flags
+	stack_net 0
+end
+contract call_simd_copy
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   abi.ret0
+	clobbers  abi.volatile, flags
+	stack_net 0
+end
+contract call_simd_eq
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   abi.ret0
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 
 contract f64_add
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_sub
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_mul
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_div
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_sqrt
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_from_i64
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_to_i64
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_from_u64
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_to_u64
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_to_f32_bits
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_from_f32_bits
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_cmp_lt
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_cmp_le
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_cmp_gt
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_cmp_ge
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 contract f64_cmp_eq
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
+	stack_max 0
 	stack_net 0
 end
 
 contract f64_floor
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_ceil
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_trunc
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_fmod
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_sin
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_cos
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_tan
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_asin
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_acos
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_atan
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_atan2
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_exp
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_exp2
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_log
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_log2
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_pow
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_tanh
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_cbrt
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract f64_hypot
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract atomic_load_u8
@@ -668,7 +713,7 @@ call3_ret2:
 		ret
 	end
 
-// GP-clean SIMD scanner trampoline: call_simd_scan2(fn_ptr, ptr, len) -> offset
+// Zero-XMM-save SIMD scanner & memory dispatch trampolines
 align 4
 call_simd_scan2:
 	do
@@ -677,66 +722,132 @@ call_simd_scan2:
 			r0 = 0
 			ret
 		end
-		fn := a0
-		a0 := a1
-		a1 := a2
-		if_arch x86
-			// Stack: 8 (ret) + 104 (6*16 + 8 align) = 112 -> 16B aligned
-			sub rsp, 104
-			movdqu [rsp + 0], xmm0
-			movdqu [rsp + 16], xmm1
-			movdqu [rsp + 32], xmm2
-			movdqu [rsp + 48], xmm3
-			movdqu [rsp + 64], xmm4
-			movdqu [rsp + 80], xmm5
-			call @fn // advise:contract _simd_scan2_cb
-			movdqu xmm5, [rsp + 80]
-			movdqu xmm4, [rsp + 64]
-			movdqu xmm3, [rsp + 48]
-			movdqu xmm2, [rsp + 32]
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp + 0]
-			add rsp, 104
-		elseif_arch aarch64
-			stp x29, x30, [sp, #-128]!
-			stp q0, q1, [sp, #16]
-			stp q2, q3, [sp, #48]
-			stp q4, q5, [sp, #80]
-			str q6, [sp, #112]
-			blr @fn // advise:contract _simd_scan2_cb
-			ldr q6, [sp, #112]
-			ldp q4, q5, [sp, #80]
-			ldp q2, q3, [sp, #48]
-			ldp q0, q1, [sp, #16]
-			ldp x29, x30, [sp], #128
+		frame save abi.lr, align 16
+			fn := a0
+			a0 := a1
+			a1 := a2
+			invoke_ind @fn // advise:contract _cb2
 		end
 		ret
 	end
 
-// ---- GP-clean IEEE-754 Basic Ops (preserve xmm0..xmm1 / q0..q1) ----
+align 4
+call_simd_find_byte:
+	do
+		let fn @ abi.t0, a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		if a0 == 0 then
+			r0 = 0
+			r1 = 0
+			ret
+		end
+		frame save abi.lr, align 16
+			fn := a0
+			a0 := a1
+			a1 := a2
+			a2 := a3
+			invoke_ind @fn // advise:contract _cb3_ret2
+		end
+		ret
+	end
+
+align 4
+call_simd_find_byte2:
+	do
+		let fn @ abi.t0, pk @ abi.t1, a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		if a0 == 0 then
+			r0 = 0
+			r1 = 0
+			ret
+		end
+		frame save abi.lr, align 16
+			fn := a0
+			pk := a3
+			a0 := a1
+			a1 := a2
+			a2 := pk
+			a2 &= 255
+			a3 := pk
+			a3 >>= 8
+			a3 &= 255
+			invoke_ind @fn // advise:contract _cb4_ret2
+		end
+		ret
+	end
+
+align 4
+call_simd_find_mem:
+	do
+		let fn @ abi.t0, a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		if a0 == 0 then
+			r0 = 0
+			r1 = 0
+			ret
+		end
+		frame save abi.lr, align 16
+			fn := a0
+			a0 := a1
+			a1 := a2
+			a2 := a3
+			invoke_ind @fn // advise:contract _cb3_ret2
+		end
+		ret
+	end
+
+align 4
+call_simd_copy:
+	do
+		let fn @ abi.t0, a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, r0 @ abi.ret0
+		if a0 == 0 then
+			r0 := a1
+			ret
+		end
+		frame save abi.lr, align 16
+			fn := a0
+			a0 := a1
+			a1 := a2
+			a2 := a3
+			invoke_ind @fn // advise:contract _cb3
+		end
+		ret
+	end
+
+align 4
+call_simd_eq:
+	do
+		let fn @ abi.t0, a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, r0 @ abi.ret0
+		if a0 == 0 then
+			r0 = 0
+			ret
+		end
+		frame save abi.lr, align 16
+			fn := a0
+			a0 := a1
+			a1 := a2
+			a2 := a3
+			invoke_ind @fn // advise:contract _cb3
+		end
+		ret
+	end
+
+// ---- Zero-Frame IEEE-754 Basic Ops ----
 
 align 4
 f64_add:
 	do
 		let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 32
-			movdqu [rsp], xmm0
-			movdqu [rsp + 16], xmm1
 			movq xmm0, @a0
 			movq xmm1, @a1
 			addsd xmm0, xmm1
 			movq @r0, xmm0
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp]
-			add rsp, 32
 		elseif_arch aarch64
-			stp q0, q1, [sp, #-32]!
 			fmov d0, @a0
 			fmov d1, @a1
 			fadd d0, d0, d1
 			fmov @r0, d0
-			ldp q0, q1, [sp], #32
 		end
 		ret
 	end
@@ -746,23 +857,15 @@ f64_sub:
 	do
 		let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 32
-			movdqu [rsp], xmm0
-			movdqu [rsp + 16], xmm1
 			movq xmm0, @a0
 			movq xmm1, @a1
 			subsd xmm0, xmm1
 			movq @r0, xmm0
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp]
-			add rsp, 32
 		elseif_arch aarch64
-			stp q0, q1, [sp, #-32]!
 			fmov d0, @a0
 			fmov d1, @a1
 			fsub d0, d0, d1
 			fmov @r0, d0
-			ldp q0, q1, [sp], #32
 		end
 		ret
 	end
@@ -772,23 +875,15 @@ f64_mul:
 	do
 		let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 32
-			movdqu [rsp], xmm0
-			movdqu [rsp + 16], xmm1
 			movq xmm0, @a0
 			movq xmm1, @a1
 			mulsd xmm0, xmm1
 			movq @r0, xmm0
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp]
-			add rsp, 32
 		elseif_arch aarch64
-			stp q0, q1, [sp, #-32]!
 			fmov d0, @a0
 			fmov d1, @a1
 			fmul d0, d0, d1
 			fmov @r0, d0
-			ldp q0, q1, [sp], #32
 		end
 		ret
 	end
@@ -798,23 +893,15 @@ f64_div:
 	do
 		let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 32
-			movdqu [rsp], xmm0
-			movdqu [rsp + 16], xmm1
 			movq xmm0, @a0
 			movq xmm1, @a1
 			divsd xmm0, xmm1
 			movq @r0, xmm0
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp]
-			add rsp, 32
 		elseif_arch aarch64
-			stp q0, q1, [sp, #-32]!
 			fmov d0, @a0
 			fmov d1, @a1
 			fdiv d0, d0, d1
 			fmov @r0, d0
-			ldp q0, q1, [sp], #32
 		end
 		ret
 	end
@@ -824,19 +911,13 @@ f64_sqrt:
 	do
 		let a0 @ abi.arg0, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 16
-			movdqu [rsp], xmm0
 			movq xmm0, @a0
 			sqrtsd xmm0, xmm0
 			movq @r0, xmm0
-			movdqu xmm0, [rsp]
-			add rsp, 16
 		elseif_arch aarch64
-			str q0, [sp, #-16]!
 			fmov d0, @a0
 			fsqrt d0, d0
 			fmov @r0, d0
-			ldr q0, [sp], #16
 		end
 		ret
 	end
@@ -846,17 +927,11 @@ f64_from_i64:
 	do
 		let a0 @ abi.arg0, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 16
-			movdqu [rsp], xmm0
 			cvtsi2sd xmm0, @a0
 			movq @r0, xmm0
-			movdqu xmm0, [rsp]
-			add rsp, 16
 		elseif_arch aarch64
-			str q0, [sp, #-16]!
 			scvtf d0, @a0
 			fmov @r0, d0
-			ldr q0, [sp], #16
 		end
 		ret
 	end
@@ -866,17 +941,11 @@ f64_to_i64:
 	do
 		let a0 @ abi.arg0, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 16
-			movdqu [rsp], xmm0
 			movq xmm0, @a0
 			cvttsd2si @r0, xmm0
-			movdqu xmm0, [rsp]
-			add rsp, 16
 		elseif_arch aarch64
-			str q0, [sp, #-16]!
 			fmov d0, @a0
 			fcvtzs @r0, d0
-			ldr q0, [sp], #16
 		end
 		ret
 	end
@@ -886,8 +955,6 @@ f64_from_u64:
 	do
 		let a0 @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
 		if_arch x86
-			sub rsp, 16
-			movdqu [rsp], xmm0
 			mov @t0, @a0
 			test @t0, @t0
 			js .u64_hi
@@ -902,13 +969,9 @@ f64_from_u64:
 			addsd xmm0, xmm0
 		.u64_done:
 			movq @r0, xmm0
-			movdqu xmm0, [rsp]
-			add rsp, 16
 		elseif_arch aarch64
-			str q0, [sp, #-16]!
 			ucvtf d0, @a0
 			fmov @r0, d0
-			ldr q0, [sp], #16
 		end
 		ret
 	end
@@ -918,31 +981,22 @@ f64_to_u64:
 	do
 		let a0 @ abi.arg0, r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
 		if_arch x86
-			sub rsp, 32
-			movdqu [rsp], xmm0
-			movdqu [rsp + 16], xmm1
 			movq xmm0, @a0
 			mov @t1, 0x43E0000000000000
 			movq xmm1, @t1
 			ucomisd xmm0, xmm1
 			jae .tu64_hi
 			cvttsd2si @r0, xmm0
-			jmp .tu64_done
+			ret
 		.tu64_hi:
 			subsd xmm0, xmm1
 			cvttsd2si @r0, xmm0
 			mov @t0, 1
 			shl @t0, 63
 			or @r0, @t0
-		.tu64_done:
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp]
-			add rsp, 32
 		elseif_arch aarch64
-			str q0, [sp, #-16]!
 			fmov d0, @a0
 			fcvtzu @r0, d0
-			ldr q0, [sp], #16
 		end
 		ret
 	end
@@ -952,19 +1006,13 @@ f64_to_f32_bits:
 	do
 		let a0 @ abi.arg0, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 16
-			movdqu [rsp], xmm0
 			movq xmm0, @a0
 			cvtsd2ss xmm0, xmm0
 			movd @r0:32, xmm0
-			movdqu xmm0, [rsp]
-			add rsp, 16
 		elseif_arch aarch64
-			str q0, [sp, #-16]!
 			fmov d0, @a0
 			fcvt s0, d0
 			fmov @r0:32, s0
-			ldr q0, [sp], #16
 		end
 		ret
 	end
@@ -974,19 +1022,13 @@ f64_from_f32_bits:
 	do
 		let a0 @ abi.arg0, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 16
-			movdqu [rsp], xmm0
 			movd xmm0, @a0:32
 			cvtss2sd xmm0, xmm0
 			movq @r0, xmm0
-			movdqu xmm0, [rsp]
-			add rsp, 16
 		elseif_arch aarch64
-			str q0, [sp, #-16]!
 			fmov s0, @a0:32
 			fcvt d0, s0
 			fmov @r0, d0
-			ldr q0, [sp], #16
 		end
 		ret
 	end
@@ -996,24 +1038,16 @@ f64_cmp_lt:
 	do
 		let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 32
-			movdqu [rsp], xmm0
-			movdqu [rsp + 16], xmm1
 			movq xmm0, @a0
 			movq xmm1, @a1
 			xor eax, eax
 			ucomisd xmm1, xmm0
 			seta al
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp]
-			add rsp, 32
 		elseif_arch aarch64
-			stp q0, q1, [sp, #-32]!
 			fmov d0, @a0
 			fmov d1, @a1
 			fcmp d0, d1
 			cset @r0:32, mi
-			ldp q0, q1, [sp], #32
 		end
 		ret
 	end
@@ -1023,24 +1057,16 @@ f64_cmp_le:
 	do
 		let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 32
-			movdqu [rsp], xmm0
-			movdqu [rsp + 16], xmm1
 			movq xmm0, @a0
 			movq xmm1, @a1
 			xor eax, eax
 			ucomisd xmm1, xmm0
 			setae al
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp]
-			add rsp, 32
 		elseif_arch aarch64
-			stp q0, q1, [sp, #-32]!
 			fmov d0, @a0
 			fmov d1, @a1
 			fcmp d0, d1
 			cset @r0:32, ls
-			ldp q0, q1, [sp], #32
 		end
 		ret
 	end
@@ -1050,24 +1076,16 @@ f64_cmp_gt:
 	do
 		let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 32
-			movdqu [rsp], xmm0
-			movdqu [rsp + 16], xmm1
 			movq xmm0, @a0
 			movq xmm1, @a1
 			xor eax, eax
 			ucomisd xmm0, xmm1
 			seta al
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp]
-			add rsp, 32
 		elseif_arch aarch64
-			stp q0, q1, [sp, #-32]!
 			fmov d0, @a0
 			fmov d1, @a1
 			fcmp d0, d1
 			cset @r0:32, gt
-			ldp q0, q1, [sp], #32
 		end
 		ret
 	end
@@ -1077,24 +1095,16 @@ f64_cmp_ge:
 	do
 		let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 32
-			movdqu [rsp], xmm0
-			movdqu [rsp + 16], xmm1
 			movq xmm0, @a0
 			movq xmm1, @a1
 			xor eax, eax
 			ucomisd xmm0, xmm1
 			setae al
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp]
-			add rsp, 32
 		elseif_arch aarch64
-			stp q0, q1, [sp, #-32]!
 			fmov d0, @a0
 			fmov d1, @a1
 			fcmp d0, d1
 			cset @r0:32, ge
-			ldp q0, q1, [sp], #32
 		end
 		ret
 	end
@@ -1104,9 +1114,6 @@ f64_cmp_eq:
 	do
 		let a0 @ abi.arg0, a1 @ abi.arg1, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 32
-			movdqu [rsp], xmm0
-			movdqu [rsp + 16], xmm1
 			movq xmm0, @a0
 			movq xmm1, @a1
 			ucomisd xmm0, xmm1
@@ -1114,59 +1121,33 @@ f64_cmp_eq:
 			setnp r11b
 			and r10b, r11b
 			movzx eax, r10b
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp]
-			add rsp, 32
 		elseif_arch aarch64
-			stp q0, q1, [sp, #-32]!
 			fmov d0, @a0
 			fmov d1, @a1
 			fcmp d0, d1
 			cset @r0:32, eq
-			ldp q0, q1, [sp], #32
 		end
 		ret
 	end
 
-// ---- Shared FP-Preserving std/math_f64.asm Trampolines ----
+// ---- Shared std/math_f64.asm Trampolines (Zero XMM/Q Save Overhead) ----
 // _mf_call1(fn_addr, x_bits) -> res_bits
 align 4
 _mf_call1:
 	do
 		let fn @ abi.arg0, x @ abi.arg1, r0 @ abi.ret0
 		if_arch x86
-			// Stack: 8 (ret) + 104 (6*16 + 8 align) = 112 -> 16B aligned
-			sub rsp, 104
-			movdqu [rsp + 0], xmm0
-			movdqu [rsp + 16], xmm1
-			movdqu [rsp + 32], xmm2
-			movdqu [rsp + 48], xmm3
-			movdqu [rsp + 64], xmm4
-			movdqu [rsp + 80], xmm5
+			sub rsp, 8
 			movq xmm0, @x
 			call @fn // advise:contract _mf1_cb
 			movq @r0, xmm0
-			movdqu xmm5, [rsp + 80]
-			movdqu xmm4, [rsp + 64]
-			movdqu xmm3, [rsp + 48]
-			movdqu xmm2, [rsp + 32]
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp + 0]
-			add rsp, 104
+			add rsp, 8
 		elseif_arch aarch64
-			stp x29, x30, [sp, #-128]!
-			stp q0, q1, [sp, #16]
-			stp q2, q3, [sp, #48]
-			stp q4, q5, [sp, #80]
-			str q6, [sp, #112]
+			stp x29, x30, [sp, #-16]!
 			fmov d0, @x
 			blr @fn // advise:contract _mf1_cb
 			fmov @r0, d0
-			ldr q6, [sp, #112]
-			ldp q4, q5, [sp, #80]
-			ldp q2, q3, [sp, #48]
-			ldp q0, q1, [sp, #16]
-			ldp x29, x30, [sp], #128
+			ldp x29, x30, [sp], #16
 		end
 		ret
 	end
@@ -1177,39 +1158,19 @@ _mf_call2:
 	do
 		let fn @ abi.arg0, x @ abi.arg1, y @ abi.arg2, r0 @ abi.ret0
 		if_arch x86
-			sub rsp, 104
-			movdqu [rsp + 0], xmm0
-			movdqu [rsp + 16], xmm1
-			movdqu [rsp + 32], xmm2
-			movdqu [rsp + 48], xmm3
-			movdqu [rsp + 64], xmm4
-			movdqu [rsp + 80], xmm5
+			sub rsp, 8
 			movq xmm0, @x
 			movq xmm1, @y
 			call @fn // advise:contract _mf2_cb
 			movq @r0, xmm0
-			movdqu xmm5, [rsp + 80]
-			movdqu xmm4, [rsp + 64]
-			movdqu xmm3, [rsp + 48]
-			movdqu xmm2, [rsp + 32]
-			movdqu xmm1, [rsp + 16]
-			movdqu xmm0, [rsp + 0]
-			add rsp, 104
+			add rsp, 8
 		elseif_arch aarch64
-			stp x29, x30, [sp, #-128]!
-			stp q0, q1, [sp, #16]
-			stp q2, q3, [sp, #48]
-			stp q4, q5, [sp, #80]
-			str q6, [sp, #112]
+			stp x29, x30, [sp, #-16]!
 			fmov d0, @x
 			fmov d1, @y
 			blr @fn // advise:contract _mf2_cb
 			fmov @r0, d0
-			ldr q6, [sp, #112]
-			ldp q4, q5, [sp, #80]
-			ldp q2, q3, [sp, #48]
-			ldp q0, q1, [sp, #16]
-			ldp x29, x30, [sp], #128
+			ldp x29, x30, [sp], #16
 		end
 		ret
 	end

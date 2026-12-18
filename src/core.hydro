@@ -910,8 +910,13 @@ export struct TimerState
 	iter_clean_flags:     u8 // bit0 = Set iter clean, bit1 = Array iter clean (validated by set_iter_clean_epoch)
 	gc_minor_count:       u32
 	gc_barrier_fails:     u32
+	simd_find_byte_fn:    u64
+	simd_find_byte2_fn:   u64
+	simd_find_mem_fn:     u64
+	simd_copy_fn:         u64
+	simd_eq_fn:           u64
 end
-const assert(sizeof(TimerState) == 848)
+const assert(sizeof(TimerState) == 888)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
