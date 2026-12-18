@@ -39470,12 +39470,12 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5135f2d4173f44e5b9648ea3cc917ac1e5c62caeb4aa5fed9f3673ddb8f4c865 target=portable
 // @hydro-input kind=hydro path=comp.hydro ver=1.0.0 blake3=b73531d0688363ff2b876c65f833c1c52dccb7d58e364956d423cc27c48add85
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=f75aba9892e30d47c31ee8c8425049ac5fd5659c99699fd5cc2754b8c0f0fb04
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=54992ca4a77ed7218922f40baaf0b18de68a0ddcc6d77d68f5066f97272a7ea5
-// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=8e10aff92f4888124dc966aec63d8c81205dd9bcba2de39d2a5b7f168e805aee
-// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=69f2aa1addca71bdb0a57c9323861d2efb5187525953a21acfa40e894cb7fae6
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=bc64546f206595f53bbc2607d2f7f0c4b43d0ad9e73261e2899fb757f0e88822
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8f829544a86179de5f18c8b05b325001264b25153bf40e1daa73a892c5909f25
+// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=df4005d34622c516c49ffcb09aade8eea4d2ec12c9080e24aef3844a24ec0631
+// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=ebe69310e82ec90ae993e9a787e53a063ed2ca15ba56a30c14931ac643645284
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=2f6b73cd2f848d9af67f78cb8d62095767f7400f7727c31c7dce4240a51e1be5
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=05082558f6ae573b60a2ea4cac539b019f042a213a627157023f5ae29ac4c2ed
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=ddb26d84e3f752e68835c51e79673d933c44dc02a3d10ba199367a82da1fd34e
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace

@@ -15,6 +15,9 @@
 // hydro: function espresso_run_jobs(vm: *u8): i32
 // hydro: function espresso_destroy(vm: *u8)
 // hydro: function espresso_set_host_ctx(vm: *u8, ctx: u64)
+// hydro: function espresso_set_host_native_hook(vm: *u8, fn_ptr: u64)
+// hydro: function espresso_register_native(vm: *u8, name_ptr: *const u8, name_len: u64, native_id: u32, arity: i32): i32
+// hydro: function espresso_call_global(vm: *u8, name_ptr: *const u8, name_len: u64, argv: *u64, argc: u32): (u64, i32)
 // hydro: function espresso_set_page_hooks(vm: *u8, alloc_fn: u64, free_fn: u64)
 // hydro: function espresso_set_write_hook(vm: *u8, write_fn: u64)
 // hydro: function espresso_set_time_hook(vm: *u8, now_ms_fn: u64)
@@ -93,6 +96,9 @@ alias espresso_format_value    = vm.vm_format_value
 alias espresso_format_exception = vm.vm_format_exception
 alias espresso_destroy         = core.core_destroy
 alias espresso_set_host_ctx    = core.core_set_host_ctx
+alias espresso_set_host_native_hook = core.core_set_host_native_hook
+alias espresso_register_native = vm.vm_register_host_native
+alias espresso_call_global     = vm.vm_call_global
 alias espresso_set_page_hooks  = core.core_set_page_hooks
 alias espresso_set_write_hook  = core.core_set_write_hook
 alias espresso_set_time_hook       = core.core_set_time_hook

@@ -1074,6 +1074,17 @@ export struct JsGeneratorData
 end
 const assert(sizeof(JsGeneratorData) == 192)
 
+// Descriptor passed through rt.call2(vm.host_native_fn, vm, &desc) for embedder host natives
+export struct HostNativeDesc
+	native_id: u32
+	argc:      u32
+	this_val:  u64
+	argv:      *u64
+	is_ctor:   u32
+	_pad0:     u32
+end
+const assert(sizeof(HostNativeDesc) == 32)
+
 // Descriptor passed through rt.call2(vm.call_fn, vm, &desc) for re-entrant JS calls
 export struct CallDesc
 	callee:     u64
@@ -1214,7 +1225,7 @@ export struct VmState
 	max_call_depth:   u32           // 0 = unlimited
 	native_depth:     u32
 	max_native_depth: u32           // 0 = unlimited
-	pad_depth:        u32
+	bin_mask:         u32           // free-bin occupancy mask (uses former pad slot)
 	re_cfg:           *u8           // 80-byte std/regex RegexConfig (initialized in espresso_init)
 
 	// ---- Timers & High-Res Performance Clock (8 bytes -> heap TimerState) ----
@@ -1232,11 +1243,10 @@ export struct VmState
 	// ---- Baseline JIT State (8 bytes) ----
 	jit:              *u8           // *JitState (first 24B: {publish_jit_fn, free_jit_fn, jit_ctx})
 
-	// ---- Bump-Pointer Tail Allocator & Free-Bin Mask (24 bytes) ----
+	// ---- Bump-Pointer Tail Allocator & Host Native Hook (24 bytes) ----
 	bump_ptr:         u64
 	bump_end:         u64
-	bin_mask:         u32
-	_alloc_pad:       u32
+	host_native_fn:   u64           // embedder host-native dispatch hook (native_id >= 0x8000)
 
 	// ---- AsyncFromSyncIteratorPrototype & Current Realm (appended at tail to preserve JIT VmState offsets!) ----
 	async_from_sync_proto: *JsObject
@@ -5790,6 +5800,10 @@ end
 
 export function core_set_host_ctx(vm: *VmState, ctx: u64)
 	vm.host_ctx = ctx
+end
+
+export function core_set_host_native_hook(vm: *VmState, fn_ptr: u64)
+	vm.host_native_fn = fn_ptr
 end
 
 export function core_set_page_hooks(vm: *VmState, alloc_fn: u64, free_fn: u64)
