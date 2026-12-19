@@ -892,7 +892,9 @@ export struct TimerState
 	jit_proto_len:        u32
 	jit_proto_cap:        u32
 	shared_ab_cnt:        u32
-	_ts_pad3:             u32
+	has_custom_has_inst:  u8
+	_ts_pad3a:            u8
+	_ts_pad3b:            u16
 	fastbins:             [15]u64
 	fastbin_bytes:        u64
 	re_proto_clean_epoch: u32

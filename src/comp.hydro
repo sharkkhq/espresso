@@ -11,6 +11,7 @@
 module_version 1, 0, 0
 
 import "espresso/core.asm" as core
+import "espresso/rt.asm" as rt
 import "espresso/lexer.asm" as lex
 import "espresso/parser.asm" as par
 import "espresso/bigint.asm" as bi
@@ -4529,6 +4530,50 @@ function _compile_expr(cs: *CompState, id: u32)
 			_emit_u8(cs, OP_UNDEF)
 		end
 	elseif k == par.AST_BINARY then
+		local lnd0 = par.ast_node(cs.arena, nd.a)
+		local rnd0 = par.ast_node(cs.arena, nd.b)
+		if lnd0.kind == par.AST_NUMBER and rnd0.kind == par.AST_NUMBER then
+			local a_b = lnd0.num_val
+			local b_b = rnd0.num_val
+			local folded = false
+			local res_b: u64 = 0
+			if nd.op == lex.TOK_STAR_STAR then
+				// Bit-exact IEEE-754 fold for 2 ** k (-1022 <= k <= 1023) and a ** 2
+				if a_b == 0x4000000000000000 then // 2.0
+					local bv = core.val_from_number_bits(b_b)
+					if core.val_is_int32(bv) then
+						local ki = core.val_as_i32(bv)
+						if ki >= -1022 and ki <= 1023 then
+							res_b = ((1023 + ki) as u64) << 52
+							folded = true
+						end
+					end
+				elseif b_b == 0x4000000000000000 then // ** 2.0
+					res_b = rt.f64_mul(a_b, a_b)
+					folded = true
+				end
+			elseif nd.op == lex.TOK_PLUS then
+				res_b = rt.f64_add(a_b, b_b); folded = true
+			elseif nd.op == lex.TOK_MINUS then
+				res_b = rt.f64_sub(a_b, b_b); folded = true
+			elseif nd.op == lex.TOK_STAR then
+				res_b = rt.f64_mul(a_b, b_b); folded = true
+			elseif nd.op == lex.TOK_SLASH then
+				res_b = rt.f64_div(a_b, b_b); folded = true
+			end
+			if folded then
+				local fv = core.val_from_number_bits(res_b)
+				if core.val_is_int32(fv) then
+					_emit_u8(cs, OP_I32)
+					_emit_u32(cs, core.val_as_i32(fv) as u32)
+				else
+					local ci = _add_const(cs, fv)
+					_emit_u8(cs, OP_CONST)
+					_emit_u32(cs, ci)
+				end
+				return
+			end
+		end
 		if nd.op == lex.TOK_PLUS or nd.op == lex.TOK_MINUS then
 			local lnd = par.ast_node(cs.arena, nd.a)
 			local rnd = par.ast_node(cs.arena, nd.b)

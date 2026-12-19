@@ -1647,6 +1647,10 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 	if core.val_is_str(key) then
 		key = core.val_from_str(core.str_intern(vm, core.val_as_str(key)))
 		core.gc_root_push(vm, key)
+	elseif core.val_is_sym(key) and (vm.wks as u64) ~= 0 and (vm.timer_st as u64) ~= 0 and obj ~= vm.fn_proto then
+		if key == core.val_from_sym(vm.wks[core.WKS_HAS_INSTANCE as u64]) then
+			vm.timer_st.has_custom_has_inst = 1
+		end
 	end
 
 	// Module Namespace Exotic Object [[DefineOwnProperty]] (§10.4.6.6)
@@ -4318,12 +4322,30 @@ export function jit_instanceof_op(vm: *core.VmState, lhs: u64, rhs: u64): u64
 	if ro.gc.aux ~= core.CLS_FUNCTION or (ro.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
 		return 0
 	end
-	if ro.proto ~= vm.fn_proto then
-		return 0
+	// Verify ro's prototype chain reaches vm.fn_proto without Proxies (supports ES6 `class Sub extends Base`!)
+	local rp = ro.proto
+	if rp ~= vm.fn_proto then
+		local hops: u32 = 0
+		while (rp as u64) ~= 0 and rp ~= vm.fn_proto do
+			if rp.gc.aux == core.CLS_PROXY or hops >= 8 then
+				return 0
+			end
+			rp = rp.proto
+			hops += 1
+		end
+		if rp ~= vm.fn_proto then
+			return 0
+		end
 	end
-	local sym_hi = core.val_from_sym(vm.wks[core.WKS_HAS_INSTANCE as u64])
-	if obj_find_own_prop(ro, sym_hi) >= 0 then
-		return 0
+	if vm.timer_st.has_custom_has_inst ~= 0 then
+		local sym_hi = core.val_from_sym(vm.wks[core.WKS_HAS_INSTANCE as u64])
+		local rcur = ro
+		while (rcur as u64) ~= 0 and rcur ~= vm.fn_proto do
+			if obj_find_own_prop(rcur, sym_hi) >= 0 then
+				return 0
+			end
+			rcur = rcur.proto
+		end
 	end
 	if not core.val_is_obj(lhs) then
 		return core.VAL_FALSE
@@ -4356,7 +4378,7 @@ export function jit_get_prop_mega_data(vm: *core.VmState, pr: *core.JsProto, ic_
 		return core.VAL_HOLE
 	end
 	local cid = obj_ptr.gc.aux
-	if cid == core.CLS_PROXY or cid == core.CLS_ARGUMENTS or cid == core.CLS_TYPEDARRAY or cid == core.CLS_STRING or cid == core.CLS_MODULE_NS then
+	if cid == core.CLS_PROXY or cid == core.CLS_ARGUMENTS or cid == core.CLS_TYPEDARRAY or cid == core.CLS_STRING or cid == core.CLS_MODULE_NS or (obj_ptr.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
 		return core.VAL_HOLE
 	end
 	local is_arr_idx = false
@@ -4547,6 +4569,11 @@ export function jit_get_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64):
 	if (o.proto as u64) == 0 then
 		return core.VAL_UNDEFINED
 	end
+	if o.proto == vm.obj_proto and (vm.obj_proto.proto as u64) == 0 and vm.obj_proto.elem_len == 0 then
+		if obj_find_own_prop(vm.obj_proto, key_val) < 0 then
+			return core.VAL_UNDEFINED
+		end
+	end
 	return core.VAL_HOLE
 end
 
@@ -4582,7 +4609,12 @@ export function jit_set_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64, 
 		end
 	end
 	if (o.proto as u64) ~= 0 then
-		return 0
+		if o.proto ~= vm.obj_proto or (vm.obj_proto.proto as u64) ~= 0 or vm.obj_proto.elem_len ~= 0 then
+			return 0
+		end
+		if obj_find_own_prop(vm.obj_proto, key_val) >= 0 then
+			return 0
+		end
 	end
 	if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 and o.shape_id ~= 0 and (vm.shape_tbl as u64) ~= 0 then
 		local ks = core.val_as_str(key_val)

@@ -7080,6 +7080,22 @@ export function vm_make_closure_fast(vm: *core.VmState, cproto: *core.JsProto): 
 			cfd.home_obj = (fr.func.aux_ptr as *core.JsFuncData).home_obj
 		end
 	end
+	if (cproto.flags & core.PROTO_NAMED_EXPR) ~= 0 and (cproto.name as u64) ~= 0 then
+		local nmark = core.gc_root_mark(vm)
+		core.gc_root_push_obj(vm, clo)
+		local cfd = clo.aux_ptr as *core.JsFuncData
+		local nfe_env = core.env_alloc(vm, cfd.env, 0)
+		if (nfe_env as u64) == 0 then
+			core.gc_root_restore(vm, nmark)
+			return core.VAL_EXCEPTION
+		end
+		core.gc_root_push(vm, core.TAG_INTERNAL | ((nfe_env as u64) & core.PTR_MASK))
+		nfe_env.env_kind = core.ENV_FLAG_NFE
+		_env_bind(vm, nfe_env, cproto.name, comp.BIND_CONST)
+		_env_init(vm, nfe_env, cproto.name, core.val_from_obj(clo))
+		cfd.env = nfe_env
+		core.gc_root_restore(vm, nmark)
+	end
 	core.gc_barrier(vm, clo as *core.GcHeader)
 	return core.val_from_obj(clo)
 end
