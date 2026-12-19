@@ -243,6 +243,7 @@ export const PROTO_FAST_PARAMS:  u32 = 4096
 export const PROTO_JIT_SKIP:     u32 = 8192
 export const PROTO_NON_SIMPLE:   u32 = 16384
 export const PROTO_LAZY:         u32 = 32768
+export const PROTO_JIT_TIER2:    u32 = 65536
 
 // ---- Intrinsic Cache Slots (stored in vm.iter_proto.aux_val array) ----
 export const INTR_ARR_ITER_PROTO:       u64 = 0
@@ -915,8 +916,11 @@ export struct TimerState
 	simd_find_mem_fn:     u64
 	simd_copy_fn:         u64
 	simd_eq_fn:           u64
+	jit_retired:          *u64
+	jit_retired_len:      u32
+	jit_retired_cap:      u32
 end
-const assert(sizeof(TimerState) == 888)
+const assert(sizeof(TimerState) == 904)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1
@@ -4072,6 +4076,9 @@ end
 
 export function gc_collect(vm: *VmState)
 	_gc_collect_major(vm)
+	if vm.frame_top == 0 then
+		core_sweep_retired_jit(vm)
+	end
 end
 
 function _gc_collect_auto(vm: *VmState)
@@ -4087,9 +4094,15 @@ function _gc_collect_auto(vm: *VmState)
 		return
 	end
 	_gc_collect_major(vm)
+	if vm.frame_top == 0 then
+		core_sweep_retired_jit(vm)
+	end
 end
 
 export function core_refresh_gc_threshold(vm: *VmState)
+	if vm.frame_top == 0 then
+		core_sweep_retired_jit(vm)
+	end
 	if vm.bytes_total >= 16777216 then
 		_consolidate_fastbins(vm)
 	end
@@ -5716,6 +5729,46 @@ export function core_inc_shared_ab(vm: *VmState)
 	end
 end
 
+export function core_retire_jit_code(vm: *VmState, rx_ptr: *u8, map_sz: u64)
+	if (rx_ptr as u64) == 0 or map_sz == 0 then return end
+	local ts = vm.timer_st
+	if (ts as u64) == 0 then return end
+	if ts.jit_retired_len >= ts.jit_retired_cap then
+		local ncap: u32 = 16
+		if ts.jit_retired_cap > 0 then ncap = ts.jit_retired_cap * 2 end
+		local np = raw_realloc_no_gc(vm, ts.jit_retired as *u8, (ts.jit_retired_cap as u64) * 16, (ncap as u64) * 16) as *u64
+		if (np as u64) == 0 then return end
+		ts.jit_retired = np
+		ts.jit_retired_cap = ncap
+	end
+	local idx = (ts.jit_retired_len as u64) * 2
+	ts.jit_retired[idx] = rx_ptr as u64
+	ts.jit_retired[idx + 1] = map_sz
+	ts.jit_retired_len += 1
+end
+
+export function core_sweep_retired_jit(vm: *VmState)
+	local ts = vm.timer_st
+	if (ts as u64) == 0 or ts.jit_retired_len == 0 or (ts.jit_retired as u64) == 0 then return end
+	if (vm.jit as u64) == 0 then
+		ts.jit_retired_len = 0
+		return
+	end
+	local jt = vm.jit as *u64
+	local free_fn = jt[1]
+	local jctx = jt[2]
+	if free_fn ~= 0 then
+		for i in 0 ..< (ts.jit_retired_len as u64) do
+			local rx = ts.jit_retired[i * 2]
+			local sz = ts.jit_retired[i * 2 + 1]
+			if rx ~= 0 and sz ~= 0 then
+				local _ = rt.call3(free_fn, jctx, rx, sz)
+			end
+		end
+	end
+	ts.jit_retired_len = 0
+end
+
 export function core_destroy(vm: *VmState)
 	// Merge old-generation objects onto vm.gc_objects for unified teardown cleanup
 	if (vm.timer_st as u64) ~= 0 and (vm.timer_st.gc_old_objects as u64) ~= 0 then
@@ -5732,6 +5785,7 @@ export function core_destroy(vm: *VmState)
 		end
 	end
 	// Free all host-mapped RX JIT code pages BEFORE unmapping vm.segments!
+	core_sweep_retired_jit(vm)
 	if (vm.jit as u64) ~= 0 then
 		local jt = vm.jit as *u64
 		local free_fn = jt[1]
