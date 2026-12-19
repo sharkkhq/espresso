@@ -13,7 +13,7 @@ import "espresso/obj.asm" as obj
 import "espresso/builtin_coll.asm" as bcoll
 import "espresso/builtin_bin.asm" as bbin
 import "std/mem.asm" as mem
-import "std/simd/mem.asm" as smem
+import "std/mem_simd.asm" as smem
 import "std/enc/codec.asm" as codec
 
 // ---- Native IDs 700..799 ----

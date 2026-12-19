@@ -7,8 +7,8 @@ module_version 1, 0, 0
 import "espresso/core.asm" as core
 import "espresso/rt.asm" as rt
 import "espresso/unorm.asm" as unorm
-import "std/simd/mem.asm" as smem
-import "std/simd/scan.asm" as scan
+import "std/mem_simd.asm" as smem
+import "std/scan.asm" as scan
 import "std/fmt_float.asm" as fmtf
 
 export const ARRAY_IDX_NONE: u32 = 0xFFFFFFFF

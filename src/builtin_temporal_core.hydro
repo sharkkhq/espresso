@@ -14,7 +14,7 @@ import "espresso/obj.asm" as obj
 import "espresso/intl_data.asm" as idata
 import "espresso/temporal_cal.asm" as tcal
 import "espresso/builtin_intl_fmt.asm" as bintlf
-import "std/simd/mem.asm" as smem
+import "std/mem_simd.asm" as smem
 
 // ---- Native IDs 1100..1199 ----
 export const NAT_DATE_TO_TEMPORAL_INSTANT: u32 = 1100

@@ -9,8 +9,8 @@ import "espresso/rt.asm" as rt
 import "espresso/str.asm" as jstr
 import "espresso/obj.asm" as obj
 import "espresso/regex.asm" as regex
-import "std/simd/mem.asm" as smem
-import "std/simd/scan.asm" as scan
+import "std/mem_simd.asm" as smem
+import "std/scan.asm" as scan
 
 // ---- Native IDs 200..299 ----
 export const NAT_STR_CTOR:            u32 = 200

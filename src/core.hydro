@@ -5,7 +5,7 @@
 module_version 1, 0, 0
 
 import "espresso/rt.asm" as rt
-import "std/simd/mem.asm" as smem
+import "std/mem_simd.asm" as smem
 import "std/regex.asm" as stdre
 
 // ============================================================================

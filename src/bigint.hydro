@@ -8,8 +8,8 @@ module_version 1, 0, 0
 
 import "espresso/core.asm" as core
 import "espresso/rt.asm" as rt
-import "std/simd/mem.asm" as smem
-import "std/math_ops.asm" as mops
+import "std/mem_simd.asm" as smem
+import "std/math/ops.asm" as mops
 
 region text
 
@@ -75,6 +75,49 @@ function _bi_norm(b: *core.JsBigInt)
 	end
 end
 
+// Zero-root fast path for inline BigInt allocation directly from fastbins[3].
+// sizeof(JsBigInt)=64, raw_alloc adds the 16B block header => need=80B,
+// fastbin index = (80 - 32) >> 4 = 3 (exact bucket size 80B).
+// Only returns a block when GC cannot run (bytes_used < gc_threshold) and a
+// free fastbin block exists; any miss returns 0 so callers root and fall back.
+function _bi_alloc_fast_no_gc(vm: *core.VmState, cap: u32): *core.JsBigInt
+	if cap > 7 then
+		return 0 as *core.JsBigInt
+	end
+	if vm.bytes_used >= vm.gc_threshold then
+		return 0 as *core.JsBigInt
+	end
+	local ts = vm.timer_st
+	if (ts as u64) == 0 then
+		return 0 as *core.JsBigInt
+	end
+	local head = ts.fastbins[3]
+	if head == 0 then
+		return 0 as *core.JsBigInt
+	end
+	local pnext = (head + 16) as *u64
+	ts.fastbins[3] = pnext[0]
+	ts.fastbin_bytes -= 80
+	vm.bytes_used += 80
+	local b = (head + 16) as *core.JsBigInt
+	b.limbs = &b.inline_limbs[0]
+	b.len = 0
+	b.cap = 7
+	b.neg = 0
+	b.pad0 = 0
+	b.pad1 = 0
+	for i in 0 ..< 7 do
+		b.inline_limbs[i] = 0
+	end
+	b.gc.next = vm.gc_objects
+	b.gc.kind = core.GC_BIGINT
+	b.gc.mark = core.GC_WHITE
+	b.gc.flags = core.BI_FLAG_INLINE
+	b.gc.aux = 0
+	vm.gc_objects = b as *core.GcHeader
+	return b
+end
+
 function _bi_alloc(vm: *core.VmState, cap: u32): *core.JsBigInt
 	// Inline fast path: <= 7 limbs (224 bits) live inside the 64B JsBigInt object.
 	if cap <= 7 then
@@ -110,12 +153,15 @@ function _bi_alloc(vm: *core.VmState, cap: u32): *core.JsBigInt
 end
 
 function _bi_clone(vm: *core.VmState, a: *core.JsBigInt): *core.JsBigInt
-	local mark = vm.root_len
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
-	local r = _bi_alloc(vm, a.len)
-	vm.root_len = mark
+	local r = _bi_alloc_fast_no_gc(vm, a.len)
 	if (r as u64) == 0 then
-		return 0 as *core.JsBigInt
+		local mark = vm.root_len
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
+		r = _bi_alloc(vm, a.len)
+		vm.root_len = mark
+		if (r as u64) == 0 then
+			return 0 as *core.JsBigInt
+		end
 	end
 	if a.len > 0 then
 		smem.copy(r.limbs as *u8, a.limbs as *const u8, ((a.len as u64) * 4) as usize)
@@ -151,13 +197,16 @@ function _mag_add(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigInt, neg: 
 	if b.len > max_len then
 		max_len = b.len
 	end
-	local mark = vm.root_len
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((b as u64) & core.PTR_MASK)))
-	local r = _bi_alloc(vm, max_len + 1)
-	vm.root_len = mark
+	local r = _bi_alloc_fast_no_gc(vm, max_len + 1)
 	if (r as u64) == 0 then
-		return 0 as *core.JsBigInt
+		local mark = vm.root_len
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((b as u64) & core.PTR_MASK)))
+		r = _bi_alloc(vm, max_len + 1)
+		vm.root_len = mark
+		if (r as u64) == 0 then
+			return 0 as *core.JsBigInt
+		end
 	end
 	local carry: u64 = 0
 	for i in 0 ..< (max_len as u64) do
@@ -186,13 +235,16 @@ end
 
 // Requires |a| >= |b|
 function _mag_sub(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigInt, neg: u8): *core.JsBigInt
-	local mark = vm.root_len
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((b as u64) & core.PTR_MASK)))
-	local r = _bi_alloc(vm, a.len)
-	vm.root_len = mark
+	local r = _bi_alloc_fast_no_gc(vm, a.len)
 	if (r as u64) == 0 then
-		return 0 as *core.JsBigInt
+		local mark = vm.root_len
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((b as u64) & core.PTR_MASK)))
+		r = _bi_alloc(vm, a.len)
+		vm.root_len = mark
+		if (r as u64) == 0 then
+			return 0 as *core.JsBigInt
+		end
 	end
 	local borrow: u64 = 0
 	for i in 0 ..< (a.len as u64) do
@@ -217,12 +269,15 @@ function _mag_sub(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigInt, neg: 
 end
 
 function _mag_add_u32(vm: *core.VmState, a: *core.JsBigInt, addend: u32, neg: u8): *core.JsBigInt
-	local mark = vm.root_len
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
-	local r = _bi_alloc(vm, a.len + 1)
-	vm.root_len = mark
+	local r = _bi_alloc_fast_no_gc(vm, a.len + 1)
 	if (r as u64) == 0 then
-		return 0 as *core.JsBigInt
+		local mark = vm.root_len
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
+		r = _bi_alloc(vm, a.len + 1)
+		vm.root_len = mark
+		if (r as u64) == 0 then
+			return 0 as *core.JsBigInt
+		end
 	end
 	local carry: u64 = addend as u64
 	for i in 0 ..< (a.len as u64) do
@@ -243,12 +298,15 @@ end
 
 // Requires |a| >= sub_u32
 function _mag_sub_u32(vm: *core.VmState, a: *core.JsBigInt, sub_u32: u32, neg: u8): *core.JsBigInt
-	local mark = vm.root_len
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
-	local r = _bi_alloc(vm, a.len)
-	vm.root_len = mark
+	local r = _bi_alloc_fast_no_gc(vm, a.len)
 	if (r as u64) == 0 then
-		return 0 as *core.JsBigInt
+		local mark = vm.root_len
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
+		r = _bi_alloc(vm, a.len)
+		vm.root_len = mark
+		if (r as u64) == 0 then
+			return 0 as *core.JsBigInt
+		end
 	end
 	local borrow: u64 = sub_u32 as u64
 	for i in 0 ..< (a.len as u64) do
@@ -287,13 +345,16 @@ function _bi_bitop(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigInt, op: 
 	if rneg ~= 0 then
 		cap = max_len + 1
 	end
-	local mark = vm.root_len
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((b as u64) & core.PTR_MASK)))
-	local r = _bi_alloc(vm, cap)
-	vm.root_len = mark
+	local r = _bi_alloc_fast_no_gc(vm, cap)
 	if (r as u64) == 0 then
-		return 0 as *core.JsBigInt
+		local mark = vm.root_len
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((b as u64) & core.PTR_MASK)))
+		r = _bi_alloc(vm, cap)
+		vm.root_len = mark
+		if (r as u64) == 0 then
+			return 0 as *core.JsBigInt
+		end
 	end
 	local ca: u64 = 0
 	local cb: u64 = 0
@@ -374,12 +435,15 @@ function _bi_shl_u64(vm: *core.VmState, a: *core.JsBigInt, k: u64): *core.JsBigI
 		extra = 1
 	end
 	local new_len = a.len + (wshift as u32) + extra
-	local mark = vm.root_len
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
-	local r = _bi_alloc(vm, new_len)
-	vm.root_len = mark
+	local r = _bi_alloc_fast_no_gc(vm, new_len)
 	if (r as u64) == 0 then
-		return 0 as *core.JsBigInt
+		local mark = vm.root_len
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
+		r = _bi_alloc(vm, new_len)
+		vm.root_len = mark
+		if (r as u64) == 0 then
+			return 0 as *core.JsBigInt
+		end
 	end
 	if bshift == 0 then
 		smem.copy(((r.limbs as u64) + wshift * 4) as *u8, a.limbs as *const u8, ((a.len as u64) * 4) as usize)
@@ -427,12 +491,15 @@ function _bi_shr_u64(vm: *core.VmState, a: *core.JsBigInt, k: u64): *core.JsBigI
 	if round_down then
 		cap = out_len + 1
 	end
-	local mark = vm.root_len
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
-	local r = _bi_alloc(vm, cap)
-	vm.root_len = mark
+	local r = _bi_alloc_fast_no_gc(vm, cap)
 	if (r as u64) == 0 then
-		return 0 as *core.JsBigInt
+		local mark = vm.root_len
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
+		r = _bi_alloc(vm, cap)
+		vm.root_len = mark
+		if (r as u64) == 0 then
+			return 0 as *core.JsBigInt
+		end
 	end
 	if bshift == 0 then
 		for i in 0 ..< (out_len as u64) do
@@ -493,12 +560,16 @@ end
 // ============================================================================
 
 export function bigint_zero(vm: *core.VmState): *core.JsBigInt
+	local b = _bi_alloc_fast_no_gc(vm, 0)
+	if (b as u64) ~= 0 then
+		return b
+	end
 	return _bi_alloc(vm, 0)
 end
 
 export function bigint_from_i64(vm: *core.VmState, v: i64): *core.JsBigInt
 	if v == 0 then
-		return _bi_alloc(vm, 0)
+		return bigint_zero(vm)
 	end
 	local neg: u8 = 0
 	local mag: u64 = v as u64
@@ -512,9 +583,12 @@ export function bigint_from_i64(vm: *core.VmState, v: i64): *core.JsBigInt
 	if hi ~= 0 then
 		n = 2
 	end
-	local r = _bi_alloc(vm, n)
+	local r = _bi_alloc_fast_no_gc(vm, n)
 	if (r as u64) == 0 then
-		return 0 as *core.JsBigInt
+		r = _bi_alloc(vm, n)
+		if (r as u64) == 0 then
+			return 0 as *core.JsBigInt
+		end
 	end
 	r.limbs[0] = lo
 	if hi ~= 0 then
@@ -527,7 +601,7 @@ end
 
 export function bigint_from_u64(vm: *core.VmState, v: u64): *core.JsBigInt
 	if v == 0 then
-		return _bi_alloc(vm, 0)
+		return bigint_zero(vm)
 	end
 	local lo = (v & 0xFFFFFFFF) as u32
 	local hi = (v >> 32) as u32
@@ -535,9 +609,12 @@ export function bigint_from_u64(vm: *core.VmState, v: u64): *core.JsBigInt
 	if hi ~= 0 then
 		n = 2
 	end
-	local r = _bi_alloc(vm, n)
+	local r = _bi_alloc_fast_no_gc(vm, n)
 	if (r as u64) == 0 then
-		return 0 as *core.JsBigInt
+		r = _bi_alloc(vm, n)
+		if (r as u64) == 0 then
+			return 0 as *core.JsBigInt
+		end
 	end
 	r.limbs[0] = lo
 	if hi ~= 0 then
@@ -844,9 +921,12 @@ export function bigint_mul(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigI
 				nlimbs = 3
 			end
 		end
-		local r = _bi_alloc(vm, nlimbs)
+		local r = _bi_alloc_fast_no_gc(vm, nlimbs)
 		if (r as u64) == 0 then
-			return 0 as *core.JsBigInt
+			r = _bi_alloc(vm, nlimbs)
+			if (r as u64) == 0 then
+				return 0 as *core.JsBigInt
+			end
 		end
 		r.limbs[0] = (lo & 0xFFFFFFFF) as u32
 		if nlimbs >= 2 then
@@ -863,13 +943,16 @@ export function bigint_mul(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigI
 		return r
 	end
 	local n = a.len + b.len
-	local mark = vm.root_len
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
-	core.gc_root_push(vm, (core.TAG_BIGINT | ((b as u64) & core.PTR_MASK)))
-	local r = _bi_alloc(vm, n)
-	vm.root_len = mark
+	local r = _bi_alloc_fast_no_gc(vm, n)
 	if (r as u64) == 0 then
-		return 0 as *core.JsBigInt
+		local mark = vm.root_len
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((a as u64) & core.PTR_MASK)))
+		core.gc_root_push(vm, (core.TAG_BIGINT | ((b as u64) & core.PTR_MASK)))
+		r = _bi_alloc(vm, n)
+		vm.root_len = mark
+		if (r as u64) == 0 then
+			return 0 as *core.JsBigInt
+		end
 	end
 	for i in 0 ..< (a.len as u64) do
 		if _bi_fuel_exceeded(vm, b.len as u64) then
@@ -1045,7 +1128,10 @@ function _bi_div_rem_impl(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigIn
 		local d = b.limbs[0] as u64
 		local q = 0 as *core.JsBigInt
 		if want_q then
-			q = _bi_alloc(vm, a.len)
+			q = _bi_alloc_fast_no_gc(vm, a.len)
+			if (q as u64) == 0 then
+				q = _bi_alloc(vm, a.len)
+			end
 			if (q as u64) == 0 then
 				vm.root_len = mark
 				return 0 as *core.JsBigInt, 0 as *core.JsBigInt
@@ -1127,7 +1213,10 @@ function _bi_div_rem_impl(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigIn
 
 	local q = 0 as *core.JsBigInt
 	if want_q then
-		q = _bi_alloc(vm, (m + 1) as u32)
+		q = _bi_alloc_fast_no_gc(vm, (m + 1) as u32)
+		if (q as u64) == 0 then
+			q = _bi_alloc(vm, (m + 1) as u32)
+		end
 		if (q as u64) == 0 then
 			if v_heap then core.raw_free(vm, v as *u8) end
 			if u_heap then core.raw_free(vm, u as *u8) end
@@ -1203,7 +1292,10 @@ function _bi_div_rem_impl(vm: *core.VmState, a: *core.JsBigInt, b: *core.JsBigIn
 
 	local rem = 0 as *core.JsBigInt
 	if want_r then
-		rem = _bi_alloc(vm, n as u32)
+		rem = _bi_alloc_fast_no_gc(vm, n as u32)
+		if (rem as u64) == 0 then
+			rem = _bi_alloc(vm, n as u32)
+		end
 		if (rem as u64) == 0 then
 			if v_heap then core.raw_free(vm, v as *u8) end
 			if u_heap then core.raw_free(vm, u as *u8) end

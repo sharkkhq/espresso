@@ -12,8 +12,8 @@ import "espresso/obj.asm" as obj
 import "espresso/date.asm" as dt
 import "espresso/builtin_coll.asm" as bcoll
 import "std/mem.asm" as mem
-import "std/simd/mem.asm" as smem
-import "std/math_f16.asm" as mf16
+import "std/mem_simd.asm" as smem
+import "std/math/f16.asm" as mf16
 
 // ---- TypedArray Element Kinds (stored in JsObject.priv_aux) ----
 export const TA_I8:      u32 = 0

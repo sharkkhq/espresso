@@ -8,7 +8,7 @@ import "espresso/rt.asm" as rt
 import "espresso/str.asm" as jstr
 import "espresso/bigint.asm" as bi
 import "std/mem.asm" as mem
-import "std/math_f16.asm" as mf16
+import "std/math/f16.asm" as mf16
 
 // ---- ToPrimitive Hints ----
 export const HINT_DEFAULT: u32 = 0
@@ -737,6 +737,24 @@ export function obj_find_own_prop(obj: *core.JsObject, key: u64): i32
 			local mask = (cap - 1) as u64
 			local slot = (h as u64) & mask
 			local props = obj.props
+			if is_interned_or_sym then
+				while true do
+					local ent = p_idx[slot + 1]
+					if ent == 0 then
+						return -1
+					end
+					if ent ~= 0xFFFFFFFF then
+						local idx = ent - 1
+						local pe = &props[idx as u64]
+						if pe.key == key and (pe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+							return idx as i32
+						end
+					end
+					slot = (slot + 1) & mask
+				end
+				return -1
+			end
+			local ks = (key & core.PTR_MASK) as *core.JsString
 			while true do
 				local ent = p_idx[slot + 1]
 				if ent == 0 then
@@ -749,8 +767,8 @@ export function obj_find_own_prop(obj: *core.JsObject, key: u64): i32
 						if pe.key == key then
 							return idx as i32
 						end
-						if (not is_interned_or_sym) and pe.hash == h and (pe.key & core.TAG_MASK) == core.TAG_STRING then
-							if core.str_eq((pe.key & core.PTR_MASK) as *core.JsString, (key & core.PTR_MASK) as *core.JsString) then
+						if pe.hash == h and (pe.key & core.TAG_MASK) == core.TAG_STRING then
+							if core.str_eq((pe.key & core.PTR_MASK) as *core.JsString, ks) then
 								return idx as i32
 							end
 						end
@@ -4966,7 +4984,11 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 		return 0
 	end
 	if src.gc.aux == core.CLS_SET then
-		if src.proto ~= vm.set_proto or core.obj_prop_live(src) ~= 0 or (src.aux_ptr as u64) == 0 or (vm.set_proto as u64) == 0 or (vm.timer_st as u64) == 0 then
+		local src_prop_live = false
+		if (src.props as u64) ~= 0 then
+			src_prop_live = (((src.props as u64) - (sizeof(core.PropBufHdr) as u64)) as *core.PropBufHdr).prop_live ~= 0
+		end
+		if src.proto ~= vm.set_proto or src_prop_live or (src.aux_ptr as u64) == 0 or (vm.set_proto as u64) == 0 or (vm.timer_st as u64) == 0 then
 			return 0
 		end
 		if vm.timer_st.set_iter_clean_epoch ~= vm.proto_epoch or (vm.timer_st.iter_clean_flags & 1) == 0 or vm.proto_epoch == 0 then
@@ -5018,9 +5040,12 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 			end
 		end
 		local md = src.aux_ptr as *core.JsMapData
+		if md.live == 0 then
+			return 1
+		end
 		local need = (dst.elem_len as u64) + (md.live as u64)
 		if need > (DENSE_MAX_LEN as u64) then return 0 end
-		if need > (dst.elem_cap as u64) then
+		if ((dst.gc.flags & core.OBJ_FLAG_INLINE_ELEMS) == 0 or need > (core.INLINE_ELEMS as u64)) and need > (dst.elem_cap as u64) then
 			local ncap = dst.elem_cap * 2
 			if ncap < 8 then ncap = 8 end
 			while (ncap as u64) < need do ncap = ncap * 2 end
@@ -5034,10 +5059,17 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 		if (md.entries as u64) ~= 0 then
 			local de = dst.elems
 			local ent = md.entries
-			for mi in 0 ..< (md.len as u64) do
-				if ent[mi].alive ~= 0 then
-					de[out_i] = ent[mi].key
-					out_i += 1
+			if md.live == md.len then
+				for mi in 0 ..< (md.len as u64) do
+					de[out_i + mi] = ent[mi].key
+				end
+				out_i += md.len as u64
+			else
+				for mi in 0 ..< (md.len as u64) do
+					if ent[mi].alive ~= 0 then
+						de[out_i] = ent[mi].key
+						out_i += 1
+					end
 				end
 			end
 		end
@@ -5051,7 +5083,11 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 	if src.gc.aux ~= core.CLS_ARRAY then
 		return 0
 	end
-	if src.proto ~= vm.arr_proto or core.obj_prop_live(src) ~= 0 or src.array_length > src.elem_len then
+	local src_prop_live = false
+	if (src.props as u64) ~= 0 then
+		src_prop_live = (((src.props as u64) - (sizeof(core.PropBufHdr) as u64)) as *core.PropBufHdr).prop_live ~= 0
+	end
+	if src.proto ~= vm.arr_proto or src_prop_live or src.array_length > src.elem_len then
 		return 0
 	end
 	local ts = vm.timer_st
@@ -5108,12 +5144,15 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 			end
 		end
 	end
+	if src.array_length == 0 then
+		return 1
+	end
 	local slen = src.array_length as u64
 	local need = (dst.elem_len as u64) + slen
 	if need > (DENSE_MAX_LEN as u64) then
 		return 0
 	end
-	if need > (dst.elem_cap as u64) then
+	if ((dst.gc.flags & core.OBJ_FLAG_INLINE_ELEMS) == 0 or need > (core.INLINE_ELEMS as u64)) and need > (dst.elem_cap as u64) then
 		local ncap = dst.elem_cap * 2
 		if ncap < 8 then ncap = 8 end
 		while (ncap as u64) < need do ncap = ncap * 2 end

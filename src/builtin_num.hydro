@@ -13,7 +13,7 @@ import "espresso/bigint.asm" as bi
 import "espresso/obj.asm" as obj
 import "std/mem.asm" as mem
 import "std/fmt_float.asm" as fmtf
-import "std/math_f16.asm" as mf16
+import "std/math/f16.asm" as mf16
 
 // ---- Native IDs 100..199 ----
 

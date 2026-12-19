@@ -10,8 +10,8 @@ import "espresso/core.asm" as core
 import "espresso/str.asm" as jstr
 import "espresso/uprops.asm" as uprops
 import "std/mem.asm" as mem
-import "std/simd/scan.asm" as scan
-import "std/simd/mem.asm" as smem
+import "std/scan.asm" as scan
+import "std/mem_simd.asm" as smem
 import "espresso/rt.asm" as rt
 import "std/regex.asm" as stdre
 
