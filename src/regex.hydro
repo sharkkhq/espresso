@@ -6047,6 +6047,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	re.jit_state = 1
 	if (vm.timer_st as u64) ~= 0 then
 		vm.timer_st.re_jit_cnt += 1
+		core.core_register_jit_regex(vm, re.jit_base as u64, re.jit_map_sz)
 	end
 	return 1
 end

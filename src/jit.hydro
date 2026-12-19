@@ -129,6 +129,8 @@ const TS_FASTBIN_96:     i32 = 688 // TimerState.fastbins[4] (80B empty array Js
 const TS_FASTBIN_176:    i32 = 728 // TimerState.fastbins[9] (160B inline-4-slot JsEnv + 16B BlockHeader -> 176B class)
 const TS_FASTBIN_160:    i32 = 720 // TimerState.fastbins[8] (160B ordinary JsObject + 8 inline slots + 16B BlockHeader)
 const TS_FASTBIN_BYTES:  i32 = 776
+const TS_SET_ITER_CLEAN_EPOCH: i32 = 796
+const TS_ITER_CLEAN_FLAGS:     i32 = 839
 
 const JIT_FRAME_LIMIT:   i32 = 32
 const JIT_MIN_FRAME_TOP: i32 = 36
@@ -1825,6 +1827,13 @@ function _test_mi16(b: *JitBuf, base: u8, disp: i32, imm: u16)
 	_b1(b, 0xF7)
 	_modrm_mem(b, 0, base, disp)
 	_b2(b, (imm & 0xFF) as u8, ((imm >> 8) & 0xFF) as u8)
+end
+
+function _test_mi8(b: *JitBuf, base: u8, disp: i32, imm: u8)
+	_rex(b, 0, 0, 0, base)
+	_b1(b, 0xF6)
+	_modrm_mem(b, 0, base, disp)
+	_b1(b, imm)
 end
 
 function _shift_ri64(b: *JitBuf, ext: u8, dst: u8, cnt: u8)
@@ -7500,6 +7509,266 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 	end
 end
 
+function _emit_call_spread_x64(b: *JitBuf, pr: *core.JsProto, pc: u32, ret_pc: u32)
+	local sp_fn = (b.vm.jit as *JitState).spread_call_fn
+	if sp_fn == 0 then
+		_jmp_deopt(b, pc)
+		return
+	end
+	_emit_fuel_check(b, pc)
+
+	// Entry stack: [r14 - 24] = tval, [r14 - 16] = callee, [r14 - 8] = sarr
+	// 1. Guard sarr: TAG_OBJECT, CLS_ARRAY, argc <= 16, argc <= elem_len
+	_mov_rm64(b, X_RAX, X_R14, -8)
+	_mov_rr64(b, X_RCX, X_RAX)
+	_shift_ri64(b, 5, X_RCX, 48)
+	_alu_ri32(b, 7, X_RCX, 0xFFFE)
+	local p_fb1 = _jcc_rel32_stub(b, CC_NE)
+	_mov_ri64(b, X_RCX, core.PTR_MASK)
+	_mov_rr64(b, X_R8, X_RAX)
+	_alu_rr64(b, 0x21, X_R8, X_RCX) // r8 = sarr
+	_cmp_mi32(b, X_R8, OBJ_GC_AUX, core.CLS_ARRAY as i32)
+	local p_fb2 = _jcc_rel32_stub(b, CC_NE)
+	_mov_rm32(b, X_R11, X_R8, OBJ_ARRAY_LENGTH) // r11 = argc (zero-ext u64)
+	_alu_ri32(b, 7, X_R11, 16)
+	local p_fb3 = _jcc_rel32_stub(b, CC_A)
+	_cmp_rm32(b, X_R11, X_R8, OBJ_ELEM_LEN)
+	local p_fb4 = _jcc_rel32_stub(b, CC_A)
+
+	// 2. Guard callee: TAG_OBJECT, CLS_FUNCTION, fd ~= 0, fd.realm == cur_realm, cpr.jit_code ~= 0, flags
+	_mov_rm64(b, X_RAX, X_R14, -16)
+	_mov_rr64(b, X_RCX, X_RAX)
+	_shift_ri64(b, 5, X_RCX, 48)
+	_alu_ri32(b, 7, X_RCX, 0xFFFE)
+	local p_fb5 = _jcc_rel32_stub(b, CC_NE)
+	_mov_ri64(b, X_RCX, core.PTR_MASK)
+	_mov_rr64(b, X_R9, X_RAX)
+	_alu_rr64(b, 0x21, X_R9, X_RCX) // r9 = callee_obj
+	_cmp_mi32(b, X_R9, OBJ_GC_AUX, core.CLS_FUNCTION as i32)
+	local p_fb6 = _jcc_rel32_stub(b, CC_NE)
+	_mov_rm64(b, X_RCX, X_R9, OBJ_AUX_PTR) // rcx = fd
+	_test_rr64(b, X_RCX, X_RCX)
+	local p_fb7 = _jcc_rel32_stub(b, CC_E)
+	_mov_rm64(b, X_RAX, X_RCX, FD_REALM)
+	_cmp_rm64(b, X_RAX, X_RBX, VM_CUR_REALM)
+	local p_fb8 = _jcc_rel32_stub(b, CC_NE)
+	_mov_rm64(b, X_RDX, X_RCX, FD_PROTO)   // rdx = cpr
+	_mov_rm64(b, X_R10, X_RDX, PR_JIT_CODE) // r10 = cpr.jit_code
+	_test_rr64(b, X_R10, X_R10)
+	local p_fb9 = _jcc_rel32_stub(b, CC_E)
+	local spread_reject: u32 = core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS
+	_mov_rm32(b, X_RSI, X_RDX, PR_FLAGS) // esi = callee_flags
+	_test_ri32(b, X_RSI, spread_reject)
+	local p_fb10 = _jcc_rel32_stub(b, CC_NE)
+
+	// 3. Guard frame depth & stack capacity (new_sp + 512 <= rbp)
+	_mov_rm64(b, X_RAX, X_RBX, VM_JIT)
+	_mov_rm32(b, X_RDI, X_RBX, VM_FRAME_TOP)
+	_cmp_rm32(b, X_RDI, X_RAX, JIT_FRAME_LIMIT)
+	local p_fb11 = _jcc_rel32_stub(b, CC_AE)
+	_mov_rm32(b, X_RAX, X_RDX, PR_LOCAL_COUNT)
+	_alu_rr64(b, 0x01, X_RAX, X_R11) // rax = local_count + argc
+	_lea_idx8(b, X_RDI, X_R14, X_RAX, -8) // rdi = new_sp = (r14 - 8) + (argc + local_count)*8
+	_lea_rm(b, X_RAX, X_RDI, 512)
+	_alu_rr64(b, 0x39, X_RAX, X_RBP) // cmp rax, rbp
+	local p_fb12 = _jcc_rel32_stub(b, CC_A)
+
+	// 4. Resolve eff_this into rdi (preserving r8=sarr, r9=callee, rcx=fd, rdx=cpr, r11=argc, esi=flags)
+	_mov_rm64(b, X_RDI, X_R14, -24) // tval
+	_test_ri32(b, X_RSI, core.PROTO_ARROW)
+	local p_not_arrow = _jcc_rel32_stub(b, CC_E)
+	_mov_rm64(b, X_RAX, X_RCX, FD_BOUND_FN)
+	_test_rr64(b, X_RAX, X_RAX)
+	local p_fb13 = _jcc_rel32_stub(b, CC_NE)
+	_mov_rm64(b, X_RDI, X_RCX, FD_BOUND_THIS)
+	local p_this_ok1 = _jmp_rel32_stub(b)
+	_patch_here(b, p_not_arrow)
+	_test_ri32(b, X_RSI, core.PROTO_STRICT)
+	local p_this_ok2 = _jcc_rel32_stub(b, CC_NE)
+	_mov_ri64(b, X_RAX, core.VAL_UNDEFINED)
+	_alu_rr64(b, 0x31, X_RAX, X_RDI)
+	_alu_ri64(b, 7, X_RAX, 1)
+	local p_check_obj = _jcc_rel32_stub(b, CC_A)
+	_mov_rm64(b, X_RDI, X_RBX, VM_GLOBAL_OBJ)
+	_mov_ri64(b, X_RAX, core.TAG_OBJECT)
+	_alu_rr64(b, 0x09, X_RDI, X_RAX)
+	local p_this_ok3 = _jmp_rel32_stub(b)
+	_patch_here(b, p_check_obj)
+	_mov_rr64(b, X_RAX, X_RDI)
+	_shift_ri64(b, 5, X_RAX, 48)
+	_alu_ri32(b, 7, X_RAX, 0xFFFE)
+	local p_fb14 = _jcc_rel32_stub(b, CC_NE)
+	_patch_here(b, p_this_ok1)
+	_patch_here(b, p_this_ok2)
+	_patch_here(b, p_this_ok3)
+
+	// 5. Scan sarr.elems[0..argc-1] for VAL_HOLE BEFORE mutating [r14 - 8]!
+	_test_rr32(b, X_R11, X_R11)
+	local p_scan_done = _jcc_rel32_stub(b, CC_E)
+	_mov_rm64(b, X_R8, X_R8, OBJ_ELEMS) // r8 = sarr.elems
+	_test_rr64(b, X_R8, X_R8)
+	local p_fb15 = _jcc_rel32_stub(b, CC_E)
+	_mov_ri64(b, X_RSI, core.VAL_HOLE)
+	_alu_rr32(b, 0x31, X_RAX, X_RAX) // eax = 0
+	local scan_loop = b.len
+	_mov_rm64_idx8(b, X_R10, X_R8, X_RAX, 0)
+	_alu_rr64(b, 0x39, X_R10, X_RSI)
+	local p_fb16 = _jcc_rel32_stub(b, CC_E)
+	_alu_ri32(b, 0, X_RAX, 1)
+	_alu_rr32(b, 0x39, X_RAX, X_R11)
+	local p_scan_back = _jcc_rel32_stub(b, CC_B)
+	_patch_to(b, p_scan_back, scan_loop)
+	_patch_here(b, p_scan_done)
+
+	// ---- Point of No Return: push JsCallFrame, copy args & locals, direct JIT-to-JIT call ----
+	// Live: r9=callee_obj, rcx=fd, rdx=cpr, rdi=eff_this, r11=argc, r8=sarr.elems (if argc>0)
+	_mov_mi32(b, X_R12, FR_PC, ret_pc)
+	_alu_ri64(b, 0, X_R12, 88) // fr += 88
+	_mov_mr64(b, X_R12, FR_FUNC, X_R9)
+	_mov_mr64(b, X_R12, FR_PROTO, X_RDX)
+	_mov_rm64(b, X_RAX, X_RCX, FD_ENV)
+	_mov_mr64(b, X_R12, FR_ENV, X_RAX)
+	_mov_mr64(b, X_R12, FR_THIS_VAL, X_RDI)
+	_mov_ri64(b, X_RAX, core.VAL_UNDEFINED)
+	_mov_mr64(b, X_R12, FR_NEW_TARGET, X_RAX)
+	_alu_rr32(b, 0x31, X_RDI, X_RDI)
+	_mov_mr64(b, X_R12, FR_ARGS_OBJ, X_RDI)
+	_mov_mr32(b, X_R12, FR_PC, X_RDI)
+	_mov_mr32(b, X_R12, FR_FLAGS, X_RDI)
+	_mov_mr32(b, X_R12, FR_ENV_DEPTH, X_RDI)
+	_mov_mr32(b, X_R12, FR_PAD_L, X_RDI)
+	_mov_rm32(b, X_RDI, X_RBX, VM_COMP_TOP)
+	_mov_mr32(b, X_R12, FR_COMPLETION_SP, X_RDI)
+	_mov_mr32(b, X_R12, FR_ARGC, X_R11)
+
+	// Rewind r14 to arg_base (call_base + 2)
+	_alu_ri64(b, 5, X_R14, 8)
+	_mov_rm64(b, X_RCX, X_RBX, VM_STACK)
+	_mov_rr64(b, X_RDI, X_R14)
+	_alu_rr64(b, 0x29, X_RDI, X_RCX) // r14 - stack
+	_shift_ri64(b, 5, X_RDI, 3)      // rdi = arg_base
+	_mov_mr32(b, X_R12, FR_ARG_BASE, X_RDI)
+	_lea_rm(b, X_R9, X_RDI, -2)      // r9 = call_base = arg_base - 2
+	_mov_mr32(b, X_R12, FR_CALL_BASE, X_R9)
+	_alu_rr32(b, 0x01, X_RDI, X_R11) // edi = new_local_base = arg_base + argc
+	_mov_mr32(b, X_R12, FR_LOCAL_BASE, X_RDI)
+	_mov_rm32(b, X_R9, X_RDX, PR_LOCAL_COUNT)
+	_alu_rr32(b, 0x01, X_RDI, X_R9)  // edi = new_stack_base = new_local_base + local_count
+	_mov_mr32(b, X_R12, FR_STACK_BASE, X_RDI)
+
+	// Copy argc spread args from r8 (sarr.elems) to [r14 + i*8]
+	_test_rr32(b, X_R11, X_R11)
+	local p_copy_args_done = _jcc_rel32_stub(b, CC_E)
+	_alu_rr32(b, 0x31, X_RAX, X_RAX)
+	local copy_args_loop = b.len
+	_mov_rm64_idx8(b, X_RSI, X_R8, X_RAX, 0)
+	_mov_mr64_idx8(b, X_R14, X_RAX, 0, X_RSI)
+	_alu_ri32(b, 0, X_RAX, 1)
+	_alu_rr32(b, 0x39, X_RAX, X_R11)
+	local p_copy_args_back = _jcc_rel32_stub(b, CC_B)
+	_patch_to(b, p_copy_args_back, copy_args_loop)
+	_patch_here(b, p_copy_args_done)
+
+	// Set r8 = arg_base_ptr, r14 = r15 = new_local_base_ptr, rdi = new_sp_ptr
+	_mov_rr64(b, X_R8, X_R14)
+	_lea_idx8(b, X_R14, X_R14, X_R11, 0) // r14 = new_local_base_ptr
+	_mov_rr64(b, X_R15, X_R14)           // r15 = callee loc
+	_lea_idx8(b, X_RDI, X_R14, X_R9, 0)  // rdi = new_sp_ptr = new_local_base_ptr + local_count*8
+	_inc_m32(b, X_RBX, VM_FRAME_TOP)
+	_mov_rr64(b, X_R13, X_RDX)           // r13 = cpr
+
+	// Initialize locals [r14 .. rdi): copy min(argc, param_count) if PROTO_FAST_PARAMS, fill rest with VAL_UNDEFINED
+	_mov_ri64(b, X_RAX, core.VAL_UNDEFINED)
+	_mov_rm32(b, X_RSI, X_R13, PR_FLAGS)
+	_test_ri32(b, X_RSI, core.PROTO_FAST_PARAMS)
+	local p_fill = _jcc_rel32_stub(b, CC_E)
+	_mov_rm32(b, X_RCX, X_R13, PR_PARAM_COUNT)
+	_alu_rr32(b, 0x39, X_R11, X_RCX) // cmp r11d, ecx
+	_rex(b, 0, X_RCX, 0, X_R11)
+	_b2(b, 0x0F, 0x42)               // cmovb ecx, r11d
+	_modrm_rr(b, X_RCX, X_R11)
+	_test_rr32(b, X_RCX, X_RCX)
+	local p_fill2 = _jcc_rel32_stub(b, CC_E)
+	local pcopy_loop = b.len
+	_mov_rm64(b, X_RDX, X_R8, 0)
+	_mov_mr64(b, X_R14, 0, X_RDX)
+	_alu_ri64(b, 0, X_R8, 8)
+	_alu_ri64(b, 0, X_R14, 8)
+	_dec_r32(b, X_RCX)
+	local p_pcopy_back = _jcc_rel32_stub(b, CC_NE)
+	_patch_to(b, p_pcopy_back, pcopy_loop)
+	_patch_here(b, p_fill)
+	_patch_here(b, p_fill2)
+	_alu_rr64(b, 0x39, X_R14, X_RDI)
+	local p_locals_done = _jcc_rel32_stub(b, CC_AE)
+	local fill_loop = b.len
+	_mov_mr64(b, X_R14, 0, X_RAX)
+	_alu_ri64(b, 0, X_R14, 8)
+	_alu_rr64(b, 0x39, X_R14, X_RDI)
+	local p_fill_back = _jcc_rel32_stub(b, CC_B)
+	_patch_to(b, p_fill_back, fill_loop)
+	_patch_here(b, p_locals_done)
+
+	// Direct JIT-to-JIT call!
+	_mov_rm64(b, X_R10, X_R13, PR_JIT_CODE)
+	_call_r64(b, X_R10)
+	_test_rr32(b, X_RDX, X_RDX)
+	local p_bail = _jcc_rel32_stub(b, CC_NE)
+	_add_fixup(b, p_bail, FIX_BAILOUT)
+	local p_done = _jmp_rel32_stub(b)
+
+	// ---- Fallback: C call to vm_call_spread_fast (sp_fn) ----
+	_patch_here(b, p_fb1)
+	_patch_here(b, p_fb2)
+	_patch_here(b, p_fb3)
+	_patch_here(b, p_fb4)
+	_patch_here(b, p_fb5)
+	_patch_here(b, p_fb6)
+	_patch_here(b, p_fb7)
+	_patch_here(b, p_fb8)
+	_patch_here(b, p_fb9)
+	_patch_here(b, p_fb10)
+	_patch_here(b, p_fb11)
+	_patch_here(b, p_fb12)
+	_patch_here(b, p_fb13)
+	_patch_here(b, p_fb14)
+	_patch_here(b, p_fb15)
+	_patch_here(b, p_fb16)
+	_mov_rm64(b, X_R11, X_RBX, VM_JIT)
+	_mov_rm32(b, X_RDX, X_RBX, VM_FRAME_TOP) // arg2 = stop_depth
+	_cmp_rm32(b, X_RDX, X_R11, JIT_FRAME_LIMIT)
+	_jcc_deopt(b, CC_AE, pc)
+	_mov_mi32(b, X_R12, FR_PC, ret_pc)
+	_mov_rm64(b, X_R10, X_RBX, VM_STACK)
+	_mov_rr64(b, X_RAX, X_R14)
+	_alu_rr64(b, 0x29, X_RAX, X_R10)
+	_shift_ri64(b, 5, X_RAX, 3)
+	_mov_mr32(b, X_RBX, VM_STACK_TOP, X_RAX)
+	_mov_rr32(b, X_RSI, X_RAX)
+	_alu_ri32(b, 5, X_RSI, 3) // call_base = stack_top - 3
+	_mov_rr32(b, X_R12, X_RSI)
+	_mov_rr64(b, X_RDI, X_RBX)
+	_mov_ri64(b, X_RAX, sp_fn)
+	_call_r64(b, X_RAX)
+	_test_rr32(b, X_RDX, X_RDX)
+	local p_sbail = _jcc_rel32_stub(b, CC_NE)
+	_add_fixup(b, p_sbail, FIX_BAILOUT)
+	_mov_rm64(b, X_R10, X_RBX, VM_STACK)
+	_lea_idx8(b, X_R14, X_R10, X_R12, 0)
+	_mov_mr64(b, X_R14, 0, X_RAX)
+	_alu_ri64(b, 0, X_R14, 8)
+	_mov_rm32(b, X_RAX, X_RBX, VM_FRAME_TOP)
+	_dec_r32(b, X_RAX)
+	_imul_ri8_64(b, X_RAX, X_RAX, 88)
+	_mov_rm64(b, X_R12, X_RBX, VM_FRAMES)
+	_alu_rr64(b, 0x01, X_R12, X_RAX)
+	_mov_rm32(b, X_RCX, X_R12, FR_LOCAL_BASE)
+	_lea_idx8(b, X_R15, X_R10, X_RCX, 0)
+	_mov_rm32(b, X_RCX, X_RBX, VM_STACK_CAP)
+	_lea_idx8(b, X_RBP, X_R10, X_RCX, 0)
+	_patch_here(b, p_done)
+end
+
 function _emit_new_x64(b: *JitBuf, argc: u32, pc: u32)
 	_emit_fuel_check(b, pc)
 	local new_fn = (b.vm.jit as *JitState).new_call_fn
@@ -8760,6 +9029,223 @@ function _is_pure_self_op(op: u8): bool
 	return false
 end
 
+function _ps_analyze_general(
+	vm: *core.VmState,
+	pr: *core.JsProto,
+	info: *PureSelfInfo,
+	cs_match: *u32,
+	total_call: u32,
+	total_new: u32
+): bool
+	local code = pr.code
+	local clen = pr.code_len
+	for i in 0 ..< (clen as u64) do
+		cs_match[i] = 0xFFFFFFFF
+	end
+	local tgt_asp = core.raw_alloc_no_gc(vm, (clen + 1) as u64)
+	local tgt_state = core.raw_alloc_no_gc(vm, ((clen + 1) as u64) * 8) as *u64
+	if (tgt_asp as u64) == 0 or (tgt_state as u64) == 0 then
+		core.raw_free(vm, tgt_asp)
+		core.raw_free(vm, tgt_state as *u8)
+		return false
+	end
+	mem.set(tgt_asp, 0xFF, (clen + 1) as usize)
+	smem.zero(tgt_state as *u8, ((clen + 1) as usize) * 8)
+
+	local has_self: u32 = 0
+	local has_ctor: u32 = 0
+	local gen_calls: u32 = 0
+	local gen_news: u32 = 0
+	local asp: u32 = 0
+	local cur_state: u64 = 0
+	local reachable = true
+	local valid = true
+	local spc: u32 = 0
+	while spc < clen do
+		local ta = tgt_asp[spc as u64]
+		if not reachable then
+			if ta == 0xFF then valid = false; break end
+			reachable = true
+			asp = ta as u32
+			cur_state = tgt_state[spc as u64]
+		elseif ta ~= 0xFF then
+			if asp ~= (ta as u32) or cur_state ~= tgt_state[spc as u64] then
+				valid = false; break
+			end
+		end
+
+		local op = code[spc as u64]
+		local olen = comp.opcode_len(op)
+		if op <= 3 or op == comp.OP_GET_LOCAL or op == comp.OP_I32 or op == comp.OP_ADD_LOCAL_I32 or op == comp.OP_NULL or op == comp.OP_TRUE or op == comp.OP_FALSE then
+			if asp >= 16 then valid = false; break end
+			cur_state = _ps_stk_set(cur_state, asp, 0)
+			asp += 1
+		elseif op == comp.OP_UNDEF then
+			if asp >= 16 then valid = false; break end
+			cur_state = _ps_stk_set(cur_state, asp, 1)
+			asp += 1
+		elseif op == comp.OP_SET_LOCAL then
+			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > 1 then valid = false; break end
+		elseif op == comp.OP_INIT_LOCAL or op == comp.OP_POP then
+			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > 1 then valid = false; break end
+			asp -= 1
+			cur_state = _ps_stk_set(cur_state, asp, 0)
+		elseif op == comp.OP_DUP then
+			if asp < 1 or asp >= 16 then valid = false; break end
+			local topk = _ps_stk_get(cur_state, asp - 1)
+			if topk > 1 then valid = false; break end
+			cur_state = _ps_stk_set(cur_state, asp, topk)
+			asp += 1
+		elseif op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL then
+			// 0 pop, 0 push
+		elseif op == comp.OP_GET_PROP then
+			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > 1 then valid = false; break end
+			cur_state = _ps_stk_set(cur_state, asp - 1, 0)
+		elseif op == comp.OP_ADD or op == comp.OP_SUB or op == comp.OP_MUL or op == comp.OP_BITAND or op == comp.OP_LT or op == comp.OP_LE or op == comp.OP_GT or op == comp.OP_GE or op == comp.OP_SEQ or op == comp.OP_SNE or (op >= comp.OP_BITOR and op <= comp.OP_USHR) then
+			if asp < 2 or _ps_stk_get(cur_state, asp - 1) > 1 or _ps_stk_get(cur_state, asp - 2) > 1 then
+				valid = false; break
+			end
+			asp -= 1
+			cur_state = _ps_stk_set(cur_state, asp, 0)
+			cur_state = _ps_stk_set(cur_state, asp - 1, 0)
+		elseif op == comp.OP_GET_VAR then
+			local kc = _rd_u32(code, spc + 1)
+			if kc >= pr.const_len then valid = false; break end
+			local kv = pr.consts[kc as u64]
+			if (kv & core.TAG_MASK) ~= core.TAG_STRING then valid = false; break end
+			local l_idx: i32 = -1
+			local g_sl: i32 = -1
+			local g_cnt: u32 = 0
+			local ok_res, gval = _ps_resolve_global(vm, kv, &l_idx, &g_sl, &g_cnt)
+			if not ok_res or not core.val_is_obj(gval) then valid = false; break end
+			local gfn = core.val_as_obj(gval)
+			if gfn.gc.aux ~= core.CLS_FUNCTION or (gfn.aux_ptr as u64) == 0 then valid = false; break end
+			if (gfn.aux_ptr as *core.JsFuncData).proto == pr then
+				if has_self == 0 then
+					has_self = 1
+					info.key_val = kv
+					info.self_fn_val = gval
+					info.lex_idx = l_idx
+					info.gslot = g_sl
+					info.ge_snap_cnt = g_cnt
+				elseif kv ~= info.key_val then
+					valid = false; break
+				end
+				if asp < 1 or asp >= 16 or _ps_stk_get(cur_state, asp - 1) ~= 1 then
+					valid = false; break
+				end
+				cur_state = _ps_stk_set(cur_state, asp - 1, 2)
+				cur_state = _ps_stk_set(cur_state, asp, 3)
+				asp += 1
+				cs_match[spc as u64] = 1
+			else
+				if has_ctor == 0 then
+					if not _analyze_fast_ctor(vm, pr, gfn, &info.ctor) then valid = false; break end
+					has_ctor = 1
+					info.ctor_key_val = kv
+					info.ctor_fn_val = gval
+					info.ctor_lex_idx = l_idx
+					info.ctor_gslot = g_sl
+					info.ctor_ge_snap_cnt = g_cnt
+				elseif kv ~= info.ctor_key_val then
+					valid = false; break
+				end
+				if asp >= 16 then valid = false; break end
+				cur_state = _ps_stk_set(cur_state, asp, 4)
+				asp += 1
+				cs_match[spc as u64] = 2
+			end
+		elseif op == comp.OP_CALL or op == comp.OP_TAIL_CALL then
+			local argc = _rd_u32(code, spc + 1)
+			if argc > pr.param_count or asp < argc + 2 then valid = false; break end
+			local base = asp - argc - 2
+			if _ps_stk_get(cur_state, base) ~= 2 or _ps_stk_get(cur_state, base + 1) ~= 3 then
+				valid = false; break
+			end
+			local aok = true
+			for ai in 0 ..< (argc as u64) do
+				if _ps_stk_get(cur_state, base + 2 + (ai as u32)) > 1 then aok = false; break end
+			end
+			if not aok then valid = false; break end
+			for ci in ((base + 1) as u64) ..< (asp as u64) do
+				cur_state = _ps_stk_set(cur_state, ci as u32, 0)
+			end
+			cur_state = _ps_stk_set(cur_state, base, 0)
+			asp = base + 1
+			gen_calls += 1
+		elseif op == comp.OP_NEW then
+			local argc = _rd_u32(code, spc + 1)
+			if has_ctor == 0 or argc > 15 or asp < argc + 1 then valid = false; break end
+			local base = asp - argc - 1
+			if _ps_stk_get(cur_state, base) ~= 4 then valid = false; break end
+			local aok = true
+			for ai in 0 ..< (argc as u64) do
+				if _ps_stk_get(cur_state, base + 1 + (ai as u32)) > 1 then aok = false; break end
+			end
+			if not aok then valid = false; break end
+			for ci in ((base + 1) as u64) ..< (asp as u64) do
+				cur_state = _ps_stk_set(cur_state, ci as u32, 0)
+			end
+			cur_state = _ps_stk_set(cur_state, base, 0)
+			asp = base + 1
+			gen_news += 1
+		elseif op == comp.OP_JMP then
+			local rel = _rd_u32(code, spc + 1) as i32
+			local tgt = ((spc + 5) as i64 + (rel as i64)) as u32
+			if tgt_asp[tgt as u64] == 0xFF then
+				tgt_asp[tgt as u64] = asp as u8
+				tgt_state[tgt as u64] = cur_state
+			elseif (tgt_asp[tgt as u64] as u32) ~= asp or tgt_state[tgt as u64] ~= cur_state then
+				valid = false; break
+			end
+			reachable = false
+		elseif op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE then
+			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > 1 then valid = false; break end
+			asp -= 1
+			cur_state = _ps_stk_set(cur_state, asp, 0)
+			local rel = _rd_u32(code, spc + 1) as i32
+			local tgt = ((spc + 5) as i64 + (rel as i64)) as u32
+			if tgt_asp[tgt as u64] == 0xFF then
+				tgt_asp[tgt as u64] = asp as u8
+				tgt_state[tgt as u64] = cur_state
+			elseif (tgt_asp[tgt as u64] as u32) ~= asp or tgt_state[tgt as u64] ~= cur_state then
+				valid = false; break
+			end
+		elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			local rel = _rd_u32(code, spc + 9) as i32
+			local tgt = ((spc + 13) as i64 + (rel as i64)) as u32
+			if tgt_asp[tgt as u64] == 0xFF then
+				tgt_asp[tgt as u64] = asp as u8
+				tgt_state[tgt as u64] = cur_state
+			elseif (tgt_asp[tgt as u64] as u32) ~= asp or tgt_state[tgt as u64] ~= cur_state then
+				valid = false; break
+			end
+		elseif op == comp.OP_RETURN then
+			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > 1 then valid = false; break end
+			reachable = false
+		else
+			valid = false; break
+		end
+		spc += olen
+	end
+
+	core.raw_free(vm, tgt_asp)
+	core.raw_free(vm, tgt_state as *u8)
+
+	if not valid or has_self == 0 or gen_calls == 0 or gen_calls ~= total_call or gen_news ~= total_new then
+		return false
+	end
+	if total_new > 0 and has_ctor == 0 then
+		return false
+	end
+
+	info.call_count = gen_calls
+	info.param_ro_i32 = 0
+	info.is_general = 1
+	info.has_ctor = has_ctor as u8
+	return true
+end
+
 function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSelfInfo, cs_match: *u32): bool
 	local rej: u32 = core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS
 	if (pr.flags & rej) ~= 0 then return false end
@@ -9036,236 +9522,9 @@ function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSel
 		end
 	end
 
-	// Pass 1b (General Pure-Self Abstract Stack Validation):
-	// Supports arbitrary nested self-call expressions (e.g. tak(tak(...), tak(...), tak(...)))
-	// AND collapsed OP_NEW fast-constructors (e.g. new TreeNode(makeTree(...), makeTree(...), item))!
-	for i in 0 ..< (clen as u64) do
-		cs_match[i] = 0xFFFFFFFF
-	end
-	local tgt_asp = core.raw_alloc_no_gc(vm, (clen + 1) as u64)
-	local tgt_state = core.raw_alloc_no_gc(vm, ((clen + 1) as u64) * 8) as *u64
-	if (tgt_asp as u64) == 0 or (tgt_state as u64) == 0 then
-		core.raw_free(vm, is_target)
-		core.raw_free(vm, tgt_asp)
-		core.raw_free(vm, tgt_state as *u8)
-		return false
-	end
-	mem.set(tgt_asp, 0xFF, (clen + 1) as usize)
-	smem.zero(tgt_state as *u8, ((clen + 1) as usize) * 8)
-
-	local PS_VAL: u64 = 0
-	local PS_UNDEF: u64 = 1
-	local PS_SELF_UNDEF: u64 = 2
-	local PS_SELF_FN: u64 = 3
-	local PS_CTOR_FN: u64 = 4
-
-	local has_self: u32 = 0
-	local self_key: u64 = 0
-	local self_val: u64 = 0
-	local self_lex: i32 = -1
-	local self_gslot: i32 = -1
-	local self_ge_cnt: u32 = 0
-
-	local has_ctor: u32 = 0
-	local ctor_key: u64 = 0
-	local ctor_val: u64 = 0
-	local ctor_lex: i32 = -1
-	local ctor_gslot: i32 = -1
-	local ctor_ge_cnt: u32 = 0
-
-	local gen_calls: u32 = 0
-	local gen_news: u32 = 0
-	local asp: u32 = 0
-	local cur_state: u64 = 0
-	local reachable = true
-	local valid = true
-	spc = 0
-	while spc < clen do
-		local ta = tgt_asp[spc as u64]
-		if not reachable then
-			if ta == 0xFF then valid = false; break end
-			reachable = true
-			asp = ta as u32
-			cur_state = tgt_state[spc as u64]
-		elseif ta ~= 0xFF then
-			if asp ~= (ta as u32) or cur_state ~= tgt_state[spc as u64] then
-				valid = false; break
-			end
-		end
-
-		local op = code[spc as u64]
-		local olen = comp.opcode_len(op)
-		if op <= 3 or op == comp.OP_GET_LOCAL or op == comp.OP_I32 or op == comp.OP_ADD_LOCAL_I32 or op == comp.OP_NULL or op == comp.OP_TRUE or op == comp.OP_FALSE then
-			if asp >= 16 then valid = false; break end
-			cur_state = _ps_stk_set(cur_state, asp, PS_VAL)
-			asp += 1
-		elseif op == comp.OP_UNDEF then
-			if asp >= 16 then valid = false; break end
-			cur_state = _ps_stk_set(cur_state, asp, PS_UNDEF)
-			asp += 1
-		elseif op == comp.OP_SET_LOCAL then
-			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > PS_UNDEF then valid = false; break end
-		elseif op == comp.OP_INIT_LOCAL or op == comp.OP_POP then
-			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > PS_UNDEF then valid = false; break end
-			asp -= 1
-			cur_state = _ps_stk_set(cur_state, asp, 0)
-		elseif op == comp.OP_DUP then
-			if asp < 1 or asp >= 16 then valid = false; break end
-			local topk = _ps_stk_get(cur_state, asp - 1)
-			if topk > PS_UNDEF then valid = false; break end
-			cur_state = _ps_stk_set(cur_state, asp, topk)
-			asp += 1
-		elseif op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL then
-			// 0 pop, 0 push
-		elseif op == comp.OP_GET_PROP then
-			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > PS_UNDEF then valid = false; break end
-			cur_state = _ps_stk_set(cur_state, asp - 1, PS_VAL)
-		elseif op == comp.OP_ADD or op == comp.OP_SUB or op == comp.OP_MUL or op == comp.OP_BITAND or op == comp.OP_LT or op == comp.OP_LE or op == comp.OP_GT or op == comp.OP_GE or op == comp.OP_SEQ or op == comp.OP_SNE or (op >= comp.OP_BITOR and op <= comp.OP_USHR) then
-			if asp < 2 or _ps_stk_get(cur_state, asp - 1) > PS_UNDEF or _ps_stk_get(cur_state, asp - 2) > PS_UNDEF then
-				valid = false; break
-			end
-			asp -= 1
-			cur_state = _ps_stk_set(cur_state, asp, 0)
-			cur_state = _ps_stk_set(cur_state, asp - 1, PS_VAL)
-		elseif op == comp.OP_GET_VAR then
-			local kc = _rd_u32(code, spc + 1)
-			if kc >= pr.const_len then valid = false; break end
-			local kv = pr.consts[kc as u64]
-			if (kv & core.TAG_MASK) ~= core.TAG_STRING then valid = false; break end
-			local l_idx: i32 = -1
-			local g_sl: i32 = -1
-			local g_cnt: u32 = 0
-			local ok_res, gval = _ps_resolve_global(vm, kv, &l_idx, &g_sl, &g_cnt)
-			if not ok_res or not core.val_is_obj(gval) then valid = false; break end
-			local gfn = core.val_as_obj(gval)
-			if gfn.gc.aux ~= core.CLS_FUNCTION or (gfn.aux_ptr as u64) == 0 then valid = false; break end
-			if (gfn.aux_ptr as *core.JsFuncData).proto == pr then
-				if has_self == 0 then
-					has_self = 1; self_key = kv; self_val = gval
-					self_lex = l_idx; self_gslot = g_sl; self_ge_cnt = g_cnt
-				elseif kv ~= self_key then
-					valid = false; break
-				end
-				if asp < 1 or asp >= 16 or _ps_stk_get(cur_state, asp - 1) ~= PS_UNDEF then
-					valid = false; break
-				end
-				cur_state = _ps_stk_set(cur_state, asp - 1, PS_SELF_UNDEF)
-				cur_state = _ps_stk_set(cur_state, asp, PS_SELF_FN)
-				asp += 1
-				cs_match[spc as u64] = 1
-			else
-				if has_ctor == 0 then
-					if not _analyze_fast_ctor(vm, pr, gfn, &info.ctor) then valid = false; break end
-					has_ctor = 1; ctor_key = kv; ctor_val = gval
-					ctor_lex = l_idx; ctor_gslot = g_sl; ctor_ge_cnt = g_cnt
-				elseif kv ~= ctor_key then
-					valid = false; break
-				end
-				if asp >= 16 then valid = false; break end
-				cur_state = _ps_stk_set(cur_state, asp, PS_CTOR_FN)
-				asp += 1
-				cs_match[spc as u64] = 2
-			end
-		elseif op == comp.OP_CALL or op == comp.OP_TAIL_CALL then
-			local argc = _rd_u32(code, spc + 1)
-			if argc > pr.param_count or asp < argc + 2 then valid = false; break end
-			local base = asp - argc - 2
-			if _ps_stk_get(cur_state, base) ~= PS_SELF_UNDEF or _ps_stk_get(cur_state, base + 1) ~= PS_SELF_FN then
-				valid = false; break
-			end
-			local aok = true
-			for ai in 0 ..< (argc as u64) do
-				if _ps_stk_get(cur_state, base + 2 + (ai as u32)) > PS_UNDEF then aok = false; break end
-			end
-			if not aok then valid = false; break end
-			for ci in ((base + 1) as u64) ..< (asp as u64) do
-				cur_state = _ps_stk_set(cur_state, ci as u32, 0)
-			end
-			cur_state = _ps_stk_set(cur_state, base, PS_VAL)
-			asp = base + 1
-			gen_calls += 1
-		elseif op == comp.OP_NEW then
-			local argc = _rd_u32(code, spc + 1)
-			if has_ctor == 0 or argc > 15 or asp < argc + 1 then valid = false; break end
-			local base = asp - argc - 1
-			if _ps_stk_get(cur_state, base) ~= PS_CTOR_FN then valid = false; break end
-			local aok = true
-			for ai in 0 ..< (argc as u64) do
-				if _ps_stk_get(cur_state, base + 1 + (ai as u32)) > PS_UNDEF then aok = false; break end
-			end
-			if not aok then valid = false; break end
-			for ci in ((base + 1) as u64) ..< (asp as u64) do
-				cur_state = _ps_stk_set(cur_state, ci as u32, 0)
-			end
-			cur_state = _ps_stk_set(cur_state, base, PS_VAL)
-			asp = base + 1
-			gen_news += 1
-		elseif op == comp.OP_JMP then
-			local rel = _rd_u32(code, spc + 1) as i32
-			local tgt = ((spc + 5) as i64 + (rel as i64)) as u32
-			if tgt_asp[tgt as u64] == 0xFF then
-				tgt_asp[tgt as u64] = asp as u8
-				tgt_state[tgt as u64] = cur_state
-			elseif (tgt_asp[tgt as u64] as u32) ~= asp or tgt_state[tgt as u64] ~= cur_state then
-				valid = false; break
-			end
-			reachable = false
-		elseif op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE then
-			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > PS_UNDEF then valid = false; break end
-			asp -= 1
-			cur_state = _ps_stk_set(cur_state, asp, 0)
-			local rel = _rd_u32(code, spc + 1) as i32
-			local tgt = ((spc + 5) as i64 + (rel as i64)) as u32
-			if tgt_asp[tgt as u64] == 0xFF then
-				tgt_asp[tgt as u64] = asp as u8
-				tgt_state[tgt as u64] = cur_state
-			elseif (tgt_asp[tgt as u64] as u32) ~= asp or tgt_state[tgt as u64] ~= cur_state then
-				valid = false; break
-			end
-		elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
-			local rel = _rd_u32(code, spc + 9) as i32
-			local tgt = ((spc + 13) as i64 + (rel as i64)) as u32
-			if tgt_asp[tgt as u64] == 0xFF then
-				tgt_asp[tgt as u64] = asp as u8
-				tgt_state[tgt as u64] = cur_state
-			elseif (tgt_asp[tgt as u64] as u32) ~= asp or tgt_state[tgt as u64] ~= cur_state then
-				valid = false; break
-			end
-		elseif op == comp.OP_RETURN then
-			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > PS_UNDEF then valid = false; break end
-			reachable = false
-		else
-			valid = false; break
-		end
-		spc += olen
-	end
-
+	// Pass 1b (General Pure-Self Abstract Stack Validation)
 	core.raw_free(vm, is_target)
-	core.raw_free(vm, tgt_asp)
-	core.raw_free(vm, tgt_state as *u8)
-
-	if not valid or has_self == 0 or gen_calls == 0 or gen_calls ~= total_call or gen_news ~= total_new then
-		return false
-	end
-	if total_new > 0 and has_ctor == 0 then
-		return false
-	end
-
-	info.key_val = self_key
-	info.self_fn_val = self_val
-	info.lex_idx = self_lex
-	info.gslot = self_gslot
-	info.ge_snap_cnt = self_ge_cnt
-	info.call_count = gen_calls
-	info.param_ro_i32 = 0
-	info.is_general = 1
-	info.has_ctor = has_ctor as u8
-	info.ctor_key_val = ctor_key
-	info.ctor_fn_val = ctor_val
-	info.ctor_lex_idx = ctor_lex
-	info.ctor_gslot = ctor_gslot
-	info.ctor_ge_snap_cnt = ctor_ge_cnt
-	return true
+	return _ps_analyze_general(vm, pr, info, cs_match, total_call, total_new)
 end
 
 function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
@@ -16658,44 +16917,7 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 				_alu_ri64(&jb, 5, X_R14, 8)
 			end
 		elseif op == comp.OP_CALL_SPREAD then
-			local sp_fn = (jb.vm.jit as *JitState).spread_call_fn
-			if sp_fn ~= 0 then
-				_emit_fuel_check(&jb, pc)
-				_mov_rm64(&jb, X_R11, X_RBX, VM_JIT)
-				_mov_rm32(&jb, X_RDX, X_RBX, VM_FRAME_TOP) // arg2 = stop_depth
-				_cmp_rm32(&jb, X_RDX, X_R11, JIT_FRAME_LIMIT)
-				_jcc_deopt(&jb, CC_AE, pc)
-				_mov_mi32(&jb, X_R12, FR_PC, pc + 1)
-				_mov_rm64(&jb, X_R10, X_RBX, VM_STACK)
-				_mov_rr64(&jb, X_RAX, X_R14)
-				_alu_rr64(&jb, 0x29, X_RAX, X_R10)
-				_shift_ri64(&jb, 5, X_RAX, 3)
-				_mov_mr32(&jb, X_RBX, VM_STACK_TOP, X_RAX)
-				_mov_rr32(&jb, X_RSI, X_RAX)
-				_alu_ri32(&jb, 5, X_RSI, 3) // call_base = stack_top - 3
-				_mov_rr32(&jb, X_R12, X_RSI)
-				_mov_rr64(&jb, X_RDI, X_RBX)
-				_mov_ri64(&jb, X_RAX, sp_fn)
-				_call_r64(&jb, X_RAX)
-				_test_rr32(&jb, X_RDX, X_RDX)
-				local p_sbail = _jcc_rel32_stub(&jb, CC_NE)
-				_add_fixup(&jb, p_sbail, FIX_BAILOUT)
-				_mov_rm64(&jb, X_R10, X_RBX, VM_STACK)
-				_lea_idx8(&jb, X_R14, X_R10, X_R12, 0)
-				_mov_mr64(&jb, X_R14, 0, X_RAX)
-				_alu_ri64(&jb, 0, X_R14, 8)
-				_mov_rm32(&jb, X_RAX, X_RBX, VM_FRAME_TOP)
-				_dec_r32(&jb, X_RAX)
-				_imul_ri8_64(&jb, X_RAX, X_RAX, 88)
-				_mov_rm64(&jb, X_R12, X_RBX, VM_FRAMES)
-				_alu_rr64(&jb, 0x01, X_R12, X_RAX)
-				_mov_rm32(&jb, X_RCX, X_R12, FR_LOCAL_BASE)
-				_lea_idx8(&jb, X_R15, X_R10, X_RCX, 0)
-				_mov_rm32(&jb, X_RCX, X_RBX, VM_STACK_CAP)
-				_lea_idx8(&jb, X_RBP, X_R10, X_RCX, 0)
-			else
-				_jmp_deopt(&jb, pc)
-			end
+			_emit_call_spread_x64(&jb, pr, pc, pc + 1)
 		elseif op == comp.OP_GET_PARAM then
 			local idx = _rd_u32(code, pc + 1)
 			next_pc = pc + 5
@@ -16735,7 +16957,117 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 			_emit_new_obj_x64(&jb, pc)
 		elseif op == comp.OP_NEW_ARR then
 			local ilen = _rd_u32(code, pc + 1)
-			_emit_new_arr_x64(&jb, ilen, pc)
+			local fused_sp = false
+			if ilen == 0 and cur_t2 < 0 and jt.spread_call_fn ~= 0 and pc + 8 <= clen then
+				local p1 = pc + 5
+				if is_target[p1 as u64] == 0 then
+					local op1 = code[p1 as u64]
+					local loc_len: u32 = 0
+					local slot: u32 = 0
+					if op1 <= 3 then
+						loc_len = 1
+						slot = op1 as u32
+					elseif op1 == comp.OP_GET_LOCAL and p1 + 5 <= clen then
+						loc_len = 5
+						slot = _rd_u32(code, p1 + 1)
+					end
+					if loc_len ~= 0 and slot < pr.local_count then
+						local p2 = p1 + loc_len
+						local p3 = p2 + 1
+						if p3 < clen and is_target[p2 as u64] == 0 and is_target[p3 as u64] == 0 and code[p2 as u64] == comp.OP_ARR_SPREAD and code[p3 as u64] == comp.OP_CALL_SPREAD then
+							local after_pc = p3 + 1
+							// Zero-allocation single-spread call fusion: fn(...arr)
+							_mov_rm64(&jb, X_RAX, X_R15, (slot as i32) * 8)
+							_mov_rr64(&jb, X_RCX, X_RAX)
+							_shift_ri64(&jb, 5, X_RCX, 48)
+							_alu_ri32(&jb, 7, X_RCX, 0xFFFE)
+							local p_sf1 = _jcc_rel32_stub(&jb, CC_NE)
+							_mov_ri64(&jb, X_RCX, core.PTR_MASK)
+							_mov_rr64(&jb, X_R8, X_RAX)
+							_alu_rr64(&jb, 0x21, X_R8, X_RCX)
+							_cmp_mi32(&jb, X_R8, OBJ_GC_AUX, core.CLS_ARRAY as i32)
+							local p_sf2 = _jcc_rel32_stub(&jb, CC_NE)
+							_mov_rm64(&jb, X_RCX, X_R8, OBJ_PROTO)
+							_cmp_rm64(&jb, X_RCX, X_RBX, VM_ARR_PROTO)
+							local p_sf3 = _jcc_rel32_stub(&jb, CC_NE)
+							_cmp_mi32(&jb, X_R8, OBJ_PROP_LEN, 0)
+							local p_sf4 = _jcc_rel32_stub(&jb, CC_NE)
+							_mov_rm32(&jb, X_RCX, X_R8, OBJ_ARRAY_LENGTH)
+							_cmp_rm32(&jb, X_RCX, X_R8, OBJ_ELEM_LEN)
+							local p_sf5 = _jcc_rel32_stub(&jb, CC_A)
+							_mov_rm64(&jb, X_RCX, X_RBX, VM_TIMER_ST)
+							_test_rr64(&jb, X_RCX, X_RCX)
+							local p_sf6 = _jcc_rel32_stub(&jb, CC_E)
+							_cmp_mi32(&jb, X_RCX, TS_PROTO_HAS_IDX, 0)
+							local p_sf7 = _jcc_rel32_stub(&jb, CC_NE)
+							_test_mi8(&jb, X_RCX, TS_ITER_CLEAN_FLAGS, 2)
+							local p_sf8 = _jcc_rel32_stub(&jb, CC_E)
+							_mov_rm32(&jb, X_RDX, X_RBX, VM_PROTO_EPOCH)
+							_test_rr32(&jb, X_RDX, X_RDX)
+							local p_sf9 = _jcc_rel32_stub(&jb, CC_E)
+							_cmp_rm32(&jb, X_RDX, X_RCX, TS_SET_ITER_CLEAN_EPOCH)
+							local p_sf10 = _jcc_rel32_stub(&jb, CC_NE)
+							// Fast path: push arr directly (zero OP_NEW_ARR, zero jit_arr_spread!)
+							_guard_sp_avail(&jb, pc)
+							_mov_mr64(&jb, X_R14, 0, X_RAX)
+							_alu_ri64(&jb, 0, X_R14, 8)
+							local p_to_call = _jmp_rel32_stub(&jb)
+							// Cold slow path (warms iter_clean_flags |= 2 on first call with 0 deopts!)
+							_patch_here(&jb, p_sf1)
+							_patch_here(&jb, p_sf2)
+							_patch_here(&jb, p_sf3)
+							_patch_here(&jb, p_sf4)
+							_patch_here(&jb, p_sf5)
+							_patch_here(&jb, p_sf6)
+							_patch_here(&jb, p_sf7)
+							_patch_here(&jb, p_sf8)
+							_patch_here(&jb, p_sf9)
+							_patch_here(&jb, p_sf10)
+							if _slot_needs_tdz(slot, uninit_mask, has_high_uninit) then
+								_mov_rm64(&jb, X_RAX, X_R15, (slot as i32) * 8)
+								_mov_ri64(&jb, X_RCX, core.VAL_UNINIT)
+								_alu_rr64(&jb, 0x39, X_RAX, X_RCX)
+								_jcc_deopt(&jb, CC_E, pc)
+							end
+							_emit_new_arr_x64(&jb, 0, pc)
+							_guard_sp_avail(&jb, p1)
+							_mov_rm64(&jb, X_RAX, X_R15, (slot as i32) * 8)
+							_mov_mr64(&jb, X_R14, 0, X_RAX)
+							_alu_ri64(&jb, 0, X_R14, 8)
+							_mov_mi32(&jb, X_R12, FR_PC, p2)
+							_mov_rm64(&jb, X_R10, X_RBX, VM_STACK)
+							_mov_rr64(&jb, X_RAX, X_R14)
+							_alu_rr64(&jb, 0x29, X_RAX, X_R10)
+							_shift_ri64(&jb, 5, X_RAX, 3)
+							_mov_mr32(&jb, X_RBX, VM_STACK_TOP, X_RAX)
+							_mov_rr64(&jb, X_RDI, X_RBX)
+							_mov_rm64(&jb, X_RSI, X_R14, -16)
+							_mov_rm64(&jb, X_RDX, X_R14, -8)
+							_mov_ri64(&jb, X_RAX, obj.jit_arr_spread as u64)
+							_call_r64(&jb, X_RAX)
+							_test_rr32(&jb, X_RAX, X_RAX)
+							if jt.step_one_fn ~= 0 then
+								local p_sp_slow = _jcc_rel32_stub(&jb, CC_E)
+								_alu_ri64(&jb, 5, X_R14, 8)
+								local p_sp_done = _jmp_rel32_stub(&jb)
+								_patch_here(&jb, p_sp_slow)
+								_emit_step_one_x64(&jb, jt.step_one_fn, p2)
+								_patch_here(&jb, p_sp_done)
+							else
+								_jcc_deopt(&jb, CC_E, p2)
+								_alu_ri64(&jb, 5, X_R14, 8)
+							end
+							_patch_here(&jb, p_to_call)
+							_emit_call_spread_x64(&jb, pr, p3, after_pc)
+							next_pc = after_pc
+							fused_sp = true
+						end
+					end
+				end
+			end
+			if not fused_sp then
+				_emit_new_arr_x64(&jb, ilen, pc)
+			end
 		elseif op == comp.OP_ARR_PUSH then
 			_emit_arr_push_x64(&jb, pc)
 		elseif op == comp.OP_OBJ_DEF_PROP then

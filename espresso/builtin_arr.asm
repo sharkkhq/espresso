@@ -33893,15 +33893,15 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=e704382df72e62efd6e573efeba5455a8dc8b244fb94ae854d05b5a91a1e6a95 target=portable
 // @hydro-input kind=hydro path=builtin_arr.hydro ver=1.0.0 blake3=906e3e04054dd876ab28e84373f3fd174e001eb18fa46a8f1d6d45b324fbe958
-// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=e8f468e5f11812fb64995b06a294b6fe7200466781bd3ee1c62aa15b9777aaa1
-// @hydro-input kind=asm path=espresso/comp.asm ver=1.0.0 blake3=827dd416cd776d33520b1d8521c0ce13c6c60e8fe571ea609dcfadb02fb51692
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=22cad0ae53a19aa517fbcdce8112824a8cabfb5aab8099e61667a05303285f9a
-// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=2b2c657552d7beb81ed862053ede8e7d5d9b7452f9607580bc2b3a13eb474ddd
-// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=2812c855ee9a4ca1a293b62a6ed9498058a0c96174c890572baa23e73a4ad995
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=8cf1bc0d229264a8b5d0d9fa097d2b8331bf30f4a1cb3d0ba30e0008c964c925
-// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=7c46d5bac91cabf3ee75c5421b5759cd687daadc4f780cb392e5fe99c7f967a0
+// @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=0b0ac87e6f895af0788156dc872541d2a1e25748ea633f6d14f70e86dfb98810
+// @hydro-input kind=asm path=espresso/comp.asm ver=1.0.0 blake3=e253e2560d861c8a94dd8d7686f4e3e807930398c8133b697a2549f91c8068f5
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=12335a4cbd8ddcf739050c3b8da4314d4d56273358b0db3789fcacad35feed02
+// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=36fa72cde023f193b77d4ff585ddffa6d10dc73e22b3bf2847fc3cae5be74196
+// @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=abe40e0d3687c1a42af0f5509bce4728eaa4d3210ec2a61067704432cb69e023
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=2844cf64a6c574e074d264677c65790edb47a97ad8fe89055c060b9ab17a9d35
+// @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=53ddb1886e3a8addcee5728dff6216112e46bbdac297c021a81e60e9a4eb4b77
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=2f6b73cd2f848d9af67f78cb8d62095767f7400f7727c31c7dce4240a51e1be5
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=dd69a20f274b567cf6b3ae611fc6980c2dca1be1e2155996b080c6131fa14539
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=2f42fdb16f9034c59247f1057cff5ffaa28a2a4ee6b054c14a0087d8f5000c1f
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=8042697b58ad273cf06625f996fb4850c51b6133685aad3e72cc2bad539e3488
 // @hydro-input kind=asm path=std/math_f16.asm ver=1.0.0 blake3=8c38d43c6dd9d91eeea2812f7822ed7214b6133a8b26caa59e83d00ad44599ba
