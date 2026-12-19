@@ -729,10 +729,10 @@ function _register_group_name(rc: *ReCompiler, grp_idx: u32, name: *core.JsStrin
 		while ncap <= grp_idx do
 			ncap *= 2
 		end
-		local mark = core.gc_root_mark(rc.vm)
+		local mark = rc.vm.root_len
 		core.gc_root_push_str(rc.vm, name)
 		local np = core.raw_realloc(rc.vm, re.group_names as *u8, (rc.group_cap as u64) * 8, (ncap as u64) * 8)
-		core.gc_root_restore(rc.vm, mark)
+		rc.vm.root_len = mark
 		if (np as u64) == 0 then
 			rc.err = 1
 			return false
@@ -4902,6 +4902,11 @@ end
 // 8a. Native x86_64 Backtracking RegExp JIT (M9b — Strict W^X, 100% PIC)
 // ============================================================================
 
+// Field indices into JitState (src/jit.hydro:JitState, u64-indexed):
+const JT_PUB_FN:        u64 = 0  // JitState.publish_jit_fn (+0)
+const JT_CTX:           u64 = 2  // JitState.jit_ctx (+16)
+const JT_RE_COMPILE_FN: u64 = 30 // JitState.re_compile_fn (+240)
+
 struct ReJitArgs
 	data:     *const u8 // +0
 	len:      u64       // +8
@@ -5326,7 +5331,7 @@ function _rj_emit_is_word_edx(b: *ReJitBuf)
 end
 
 export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
-	if (vm.jit as u64) == 0 or (re.code as u64) == 0 or re.code_len == 0 or re.code_len > 16384 then
+	if (vm.jit as u64) == 0 or (re.code as u64) == 0 or re.code_len == 0 then
 		re.jit_state = 2
 		return 0
 	end
@@ -5335,8 +5340,8 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 		return 0
 	end
 	local jt = vm.jit as *u64
-	local pub_fn = jt[0]
-	local jctx = jt[2]
+	local pub_fn = jt[JT_PUB_FN]
+	local jctx = jt[JT_CTX]
 	if pub_fn == 0 then re.jit_state = 2; return 0 end
 
 	local code = re.code
@@ -5433,7 +5438,9 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	local off_la_undo: i32 = off_undo_end + 32
 	local frame_bytes: u32 = loops_bytes + 56 // % 16 == 8 (6 callee-saved pushes = 48B -> 16B aligned!)
 	jb.off_undo_end = off_undo_end
-	local init_cap: u32 = clen * 16 + 512
+	local init_cap64: u64 = (clen as u64) * 16 + 512
+	if init_cap64 > 0x7FFFFFFF then init_cap64 = 0x7FFFFFFF end
+	local init_cap: u32 = init_cap64 as u32
 	jb.code = core.raw_alloc_no_gc(vm, init_cap as u64)
 	if (jb.code as u64) == 0 then
 		core.raw_free(vm, is_tgt); core.raw_free(vm, pc_map as *u8)
@@ -5955,17 +5962,17 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 end
 
 function _regex_run_jit_at(re: *JsRegExpData, in_data: *const u8, in_len: u32, pos: u32, out_caps: *i32): i32
-	local bt_buf: [256]u64   // 64 frames * 32B = 2048B
-	local undo_buf: [128]u64 // 128 entries * 8B = 1024B
+	local bt_buf: [288]u64   // 72 frames * 32B = 2304B (fits <4095B portable AArch64 stack-offset range)
+	local undo_buf: [160]u64 // 160 entries * 8B = 1280B
 	local args: ReJitArgs
 	args.data = in_data
 	args.len = in_len as u64
 	args.start = pos as u64
 	args.caps = out_caps
 	args.bt_buf = &bt_buf[0]
-	args.bt_end = ((&bt_buf[0] as u64) + 2048) as *u64
+	args.bt_end = ((&bt_buf[0] as u64) + 2304) as *u64
 	args.undo_buf = &undo_buf[0]
-	args.undo_end = ((&undo_buf[0] as u64) + 1024) as *u64
+	args.undo_end = ((&undo_buf[0] as u64) + 1280) as *u64
 	return rt.call1(re.jit_base as u64, (&args) as u64) as i32
 end
 
@@ -6156,7 +6163,7 @@ function _regex_exec_bt(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStr
 			re.run_count += 1
 			if re.run_count >= 2 then
 				local jt = vm.jit as *u64
-				local re_cfn = jt[30] // JitState.re_compile_fn (+240)
+				local re_cfn = jt[JT_RE_COMPILE_FN]
 				if re_cfn ~= 0 then
 					if rt.call2(re_cfn, vm as u64, re as u64) ~= 0 then
 						use_jit = true
@@ -6291,7 +6298,7 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 			re.run_count += 1
 			if re.run_count >= 2 then
 				local jt = vm.jit as *u64
-				local re_cfn = jt[30] // JitState.re_compile_fn (+240)
+				local re_cfn = jt[JT_RE_COMPILE_FN]
 				if re_cfn ~= 0 then
 					rt.call2(re_cfn, vm as u64, re as u64)
 				else
@@ -6312,7 +6319,7 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 
 	// Fast path 2: zero-copy Sapphire std/regex (SIMD prefilters + Hybrid Lazy DFA + PikeVM)!
 	if (re.std_re as u64) ~= 0 and (input.gc.flags & core.STR_FLAG_UTF16) == 0 then
-		local rmark = core.gc_root_mark(vm)
+		local rmark = vm.root_len
 		core.gc_root_push(vm, core.TAG_INTERNAL | ((re as u64) & core.PTR_MASK))
 		core.gc_root_push_str(vm, input)
 		if vm.gc_disabled == 0 and vm.bytes_used >= vm.gc_threshold then
@@ -6349,7 +6356,7 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 					else
 						re.std_in_use = 0
 					end
-					core.gc_root_restore(vm, rmark)
+					vm.root_len = rmark
 					return RE_ABORT
 				end
 				init_fuel = vm.fuel_limit - vm.fuel_used
@@ -6376,7 +6383,7 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 						else
 							re.std_in_use = 0
 						end
-						core.gc_root_restore(vm, rmark)
+						vm.root_len = rmark
 						return RE_ABORT
 					end
 					slots_heap = true
@@ -6402,7 +6409,7 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 			else
 				re.std_in_use = 0
 			end
-			core.gc_root_restore(vm, rmark)
+			vm.root_len = rmark
 			if st == 1 then
 				return RE_MATCH
 			elseif st == 0 then
@@ -6416,7 +6423,7 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 				return RE_ABORT
 			end
 		end
-		core.gc_root_restore(vm, rmark)
+		vm.root_len = rmark
 	end
 
 	return _regex_exec_bt(vm, re, input, start_idx, out_caps)
@@ -6437,7 +6444,7 @@ export function regex_find_only(vm: *core.VmState, re: *JsRegExpData, input: *co
 
 	// Fast path 1: stdre.find (Hybrid Lazy DFA + SIMD prefilter, NEVER PikeVM!)
 	if (re.std_re as u64) ~= 0 and (input.gc.flags & core.STR_FLAG_UTF16) == 0 then
-		local rmark = core.gc_root_mark(vm)
+		local rmark = vm.root_len
 		core.gc_root_push(vm, core.TAG_INTERNAL | ((re as u64) & core.PTR_MASK))
 		core.gc_root_push_str(vm, input)
 		if vm.gc_disabled == 0 and vm.bytes_used >= vm.gc_threshold then
@@ -6474,7 +6481,7 @@ export function regex_find_only(vm: *core.VmState, re: *JsRegExpData, input: *co
 					else
 						re.std_in_use = 0
 					end
-					core.gc_root_restore(vm, rmark)
+					vm.root_len = rmark
 					return RE_ABORT
 				end
 				init_fuel = vm.fuel_limit - vm.fuel_used
@@ -6498,7 +6505,7 @@ export function regex_find_only(vm: *core.VmState, re: *JsRegExpData, input: *co
 			else
 				re.std_in_use = 0
 			end
-			core.gc_root_restore(vm, rmark)
+			vm.root_len = rmark
 			if st == 1 then
 				return RE_MATCH
 			elseif st == 0 then
@@ -6512,7 +6519,7 @@ export function regex_find_only(vm: *core.VmState, re: *JsRegExpData, input: *co
 				return RE_ABORT
 			end
 		end
-		core.gc_root_restore(vm, rmark)
+		vm.root_len = rmark
 	end
 
 	// Fallback: backtracking VM (with prefilter)

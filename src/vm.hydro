@@ -11,6 +11,7 @@ import "espresso/str.asm" as jstr
 import "espresso/bigint.asm" as bi
 import "espresso/regex.asm" as re
 import "espresso/obj.asm" as obj
+import "espresso/jit.asm" as jit
 import "espresso/comp.asm" as comp
 import "espresso/builtin_core.asm" as bcore
 import "espresso/builtin_num.asm" as bnum
@@ -421,7 +422,7 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 			return true
 		end
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((bind_env as u64) & core.PTR_MASK))
 	core.gc_root_push_str(vm, name)
 	if bind_env.slot_count >= bind_env.slot_cap then
@@ -438,7 +439,7 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 			end
 		end
 		if not core.env_grow_slots(vm, bind_env, ncap) then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return false
 		end
 	end
@@ -478,7 +479,7 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 			end
 		end
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return true
 end
 
@@ -512,7 +513,7 @@ function _env_set_b33(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString,
 		if not _can_declare_global_var(vm, key) then
 			return true
 		end
-		local _ok = obj.obj_set(vm, vm.global_obj, key, val, core.val_from_obj(vm.global_obj), false)
+		local _ok = obj.obj_set(vm, vm.global_obj, key, val, (core.TAG_OBJECT | (((vm.global_obj) as u64) & core.PTR_MASK)), false)
 		return _ok
 	end
 	if (eval_env as u64) ~= 0 and (eval_env.env_kind & core.ENV_FLAG_EVAL_PARAM) ~= 0 then
@@ -599,10 +600,10 @@ end
 function _env_read_slot(vm: *core.VmState, env: *core.JsEnv, idx: i32): u64
 	local v = env.slots[idx as u64]
 	if (env.slot_flags as u64) ~= 0 and (env.slot_flags[idx as u64] & comp.BIND_INDIRECT) ~= 0 then
-		if core.val_is_obj(v) then
-			local cell = core.val_as_obj(v)
+		if (((v) & core.TAG_MASK) == core.TAG_OBJECT) then
+			local cell = (((v) & core.PTR_MASK) as *core.JsObject)
 			local tenv = cell.aux_ptr as *core.JsEnv
-			local tname = core.val_as_str(cell.aux_val)
+			local tname = (((cell.aux_val) & core.PTR_MASK) as *core.JsString)
 			if (tenv as u64) ~= 0 and (tname as u64) ~= 0 then
 				local tidx = _env_find_slot(tenv, tname)
 				if tidx >= 0 then
@@ -639,7 +640,7 @@ function _env_get_ic(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsSt
 					end
 					return core.VAL_UNDEFINED
 				end
-				return obj.obj_get(vm, wo, key, core.val_from_obj(wo))
+				return obj.obj_get(vm, wo, key, (core.TAG_OBJECT | (((wo) as u64) & core.PTR_MASK)))
 			end
 		end
 		local idx = _env_find_slot(cur, name)
@@ -652,7 +653,7 @@ function _env_get_ic(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsSt
 					ic.shapes[1] = vm.timer_st.eval_var_epoch
 					ic.slots[1] = hops as u16
 					ic.slots[2] = idx as u16
-					if core.val_is_obj(v) then
+					if (((v) & core.TAG_MASK) == core.TAG_OBJECT) then
 						ic.proto_val = v
 					end
 				end
@@ -664,7 +665,7 @@ function _env_get_ic(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsSt
 			local has, ok = obj.obj_has_prop(vm, wo, key)
 			if not ok then return core.VAL_EXCEPTION end
 			if has then
-				local gv = obj.obj_get(vm, wo, key, core.val_from_obj(wo))
+				local gv = obj.obj_get(vm, wo, key, (core.TAG_OBJECT | (((wo) as u64) & core.PTR_MASK)))
 				if gv ~= core.VAL_EXCEPTION and can_cache and hops <= 32 and wo == vm.global_obj and (vm.timer_st as u64) ~= 0 then
 					if (wo.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) == 0 then
 						local gslot = obj.obj_find_own_prop(wo, key)
@@ -674,7 +675,7 @@ function _env_get_ic(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsSt
 								ic.shapes[1] = vm.timer_st.eval_var_epoch
 								ic.slots[1] = (0x8000 | hops) as u16
 								ic.slots[0] = gslot as u16
-								if core.val_is_obj(gv) then
+								if (((gv) & core.TAG_MASK) == core.TAG_OBJECT) then
 									ic.proto_val = gv
 								end
 							end
@@ -709,7 +710,7 @@ function _env_resolve_ref_only(vm: *core.VmState, start_env: *core.JsEnv, name: 
 			local has, ok = _with_has_binding(vm, wo, key)
 			if not ok then return core.VAL_UNDEFINED, false end
 			if has then
-				return core.val_from_obj(wo), true
+				return (core.TAG_OBJECT | (((wo) as u64) & core.PTR_MASK)), true
 			end
 		end
 		local idx = _env_find_slot(cur, name)
@@ -721,7 +722,7 @@ function _env_resolve_ref_only(vm: *core.VmState, start_env: *core.JsEnv, name: 
 	local has_g, ok_g = obj.obj_has_prop(vm, vm.global_obj, key)
 	if not ok_g then return core.VAL_UNDEFINED, false end
 	if has_g then
-		return core.val_from_obj(vm.global_obj), true
+		return (core.TAG_OBJECT | (((vm.global_obj) as u64) & core.PTR_MASK)), true
 	end
 	return core.VAL_UNDEFINED, true
 end
@@ -735,16 +736,16 @@ function _env_resolve_with_get(vm: *core.VmState, start_env: *core.JsEnv, name: 
 			local has, ok = _with_has_binding(vm, wo, key)
 			if not ok then return core.VAL_UNDEFINED, core.VAL_EXCEPTION end
 			if has then
-				local wv = core.val_from_obj(wo)
-				local rmark = core.gc_root_mark(vm)
+				local wv = (core.TAG_OBJECT | (((wo) as u64) & core.PTR_MASK))
+				local rmark = vm.root_len
 				core.gc_root_push(vm, wv)
 				local still, ok2 = obj.obj_has_prop(vm, wo, key)
 				if not ok2 then
-					core.gc_root_restore(vm, rmark)
+					vm.root_len = rmark
 					return core.VAL_UNDEFINED, core.VAL_EXCEPTION
 				end
 				if not still then
-					core.gc_root_restore(vm, rmark)
+					vm.root_len = rmark
 					if strict then
 						local err_v = obj.throw_ref_error(vm, "Identifier is not defined")
 						return core.VAL_UNDEFINED, err_v
@@ -752,7 +753,7 @@ function _env_resolve_with_get(vm: *core.VmState, start_env: *core.JsEnv, name: 
 					return wv, core.VAL_UNDEFINED
 				end
 				local v = obj.obj_get(vm, wo, key, wv)
-				core.gc_root_restore(vm, rmark)
+				vm.root_len = rmark
 				return wv, v
 			end
 		end
@@ -769,7 +770,7 @@ function _env_resolve_with_get(vm: *core.VmState, start_env: *core.JsEnv, name: 
 	local has_g, ok_g = obj.obj_has_prop(vm, vm.global_obj, key)
 	if not ok_g then return core.VAL_UNDEFINED, core.VAL_EXCEPTION end
 	if has_g then
-		local gv_obj = core.val_from_obj(vm.global_obj)
+		local gv_obj = (core.TAG_OBJECT | (((vm.global_obj) as u64) & core.PTR_MASK))
 		local gv = obj.obj_get(vm, vm.global_obj, key, gv_obj)
 		return gv_obj, gv
 	end
@@ -811,10 +812,10 @@ function _env_set_resolved(vm: *core.VmState, ref: u64, name: *core.JsString, va
 			obj.throw_ref_error(vm, "Assignment to undeclared variable in strict mode")
 			return false
 		end
-		return obj.obj_set(vm, vm.global_obj, key, val, core.val_from_obj(vm.global_obj), false)
+		return obj.obj_set(vm, vm.global_obj, key, val, (core.TAG_OBJECT | (((vm.global_obj) as u64) & core.PTR_MASK)), false)
 	end
-	if core.val_is_obj(ref) then
-		local wo = core.val_as_obj(ref)
+	if (((ref) & core.TAG_MASK) == core.TAG_OBJECT) then
+		local wo = (((ref) & core.PTR_MASK) as *core.JsObject)
 		local still, ok = obj.obj_has_prop(vm, wo, key)
 		if not ok then return false end
 		if not still and strict then
@@ -848,7 +849,7 @@ function _env_set(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsStrin
 					obj.throw_ref_error(vm, "Identifier is not defined")
 					return false
 				end
-				return obj.obj_set(vm, wo, key, val, core.val_from_obj(wo), strict)
+				return obj.obj_set(vm, wo, key, val, (core.TAG_OBJECT | (((wo) as u64) & core.PTR_MASK)), strict)
 			end
 		end
 		local idx = _env_find_slot(cur, name)
@@ -864,15 +865,15 @@ function _env_set(vm: *core.VmState, start_env: *core.JsEnv, name: *core.JsStrin
 		obj.throw_ref_error(vm, "Assignment to undeclared variable in strict mode")
 		return false
 	end
-	return obj.obj_set(vm, vm.global_obj, key, val, core.val_from_obj(vm.global_obj), strict)
+	return obj.obj_set(vm, vm.global_obj, key, val, (core.TAG_OBJECT | (((vm.global_obj) as u64) & core.PTR_MASK)), strict)
 end
 
 function _env_clone(vm: *core.VmState, env: *core.JsEnv): *core.JsEnv
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((env as u64) & core.PTR_MASK))
 	local cp = core.env_alloc(vm, env.parent, env.slot_count)
 	if (cp as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return cp
 	end
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((cp as u64) & core.PTR_MASK))
@@ -888,7 +889,7 @@ function _env_clone(vm: *core.VmState, env: *core.JsEnv): *core.JsEnv
 		end
 		core.gc_barrier(vm, cp as *core.GcHeader)
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return cp
 end
 
@@ -2838,8 +2839,8 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 							return core.VAL_EXCEPTION
 						end
 					end
-					local jt = vm.jit as *u64
-					local enter_fn = jt[7]
+					local jt = vm.jit as *jit.JitState
+					local enter_fn = jt.enter_fn
 					if enter_fn ~= 0 then
 						local jv, jst = rt.call3_ret2(enter_fn, vm as u64, fpr.jit_code as u64, 0)
 						if jst == 0 then
@@ -3382,12 +3383,12 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 
 	// Compile & enter JIT for PROTO_NEEDS_ENV / PROTO_USES_ARGS / .call() / .apply() calls too!
 	if is_ctor == 0 and (vm.jit as u64) ~= 0 and (pr.flags & (core.PROTO_JIT_SKIP | core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR)) == 0 then
-		local ju32 = vm.jit as *u32
-		if ju32[10] ~= 0 then
+		local jt = vm.jit as *jit.JitState
+		if jt.enabled ~= 0 then
 			if (pr.jit_base as u64) == 0 then
 				pr.hot_count += 1
-				if pr.hot_count >= ju32[11] then
-					local cfn = (vm.jit as *u64)[3]
+				if pr.hot_count >= jt.threshold then
+					local cfn = jt.compile_fn
 					if cfn ~= 0 then
 						if rt.call2(cfn, vm as u64, pr as u64) == 0 then
 							pr.flags |= core.PROTO_JIT_SKIP
@@ -3407,7 +3408,7 @@ function _vm_call_trampoline_impl(vm: *core.VmState, desc: *core.CallDesc): u64
 						return core.VAL_EXCEPTION
 					end
 				end
-				local enter_fn = (vm.jit as *u64)[7]
+				local enter_fn = jt.enter_fn
 				if enter_fn ~= 0 then
 					local jv, jst = rt.call3_ret2(enter_fn, vm as u64, pr.jit_base as u64, 0)
 					if jst == 0 then
@@ -3877,7 +3878,19 @@ function _mod_resolve_export(vm: *core.VmState, md: *core.JsModuleData, exp_name
 		end
 	end
 	if ctx.v_len >= ctx.v_cap then
-		return 0
+		local ncap: u32 = 16
+		if ctx.v_cap > 0 then ncap = ctx.v_cap * 2 end
+		local nm = core.raw_realloc(vm, ctx.v_mods as *u8, (ctx.v_cap as u64) * 8, (ncap as u64) * 8) as **core.JsModuleData
+		if (nm as u64) == 0 then
+			return 3
+		end
+		ctx.v_mods = nm
+		local nn = core.raw_realloc(vm, ctx.v_names as *u8, (ctx.v_cap as u64) * 8, (ncap as u64) * 8) as **core.JsString
+		if (nn as u64) == 0 then
+			return 3
+		end
+		ctx.v_names = nn
+		ctx.v_cap = ncap
 	end
 	local saved_vlen = ctx.v_len
 	ctx.v_mods[saved_vlen as u64] = md
@@ -3980,17 +3993,18 @@ function _mod_resolve_export(vm: *core.VmState, md: *core.JsModuleData, exp_name
 end
 
 function _mod_resolve_export_top(vm: *core.VmState, md: *core.JsModuleData, exp_name: *core.JsString, out: *_ModResolveOut): u32
-	local v_mods: [128]*core.JsModuleData
-	local v_names: [128]*core.JsString
 	local ctx: _ModResolveCtx
-	ctx.v_mods = &v_mods[0]
-	ctx.v_names = &v_names[0]
+	ctx.v_mods = 0 as **core.JsModuleData
+	ctx.v_names = 0 as **core.JsString
 	ctx.v_len = 0
-	ctx.v_cap = 128
+	ctx.v_cap = 0
 	out.target_mod = 0 as *core.JsModuleData
 	out.target_loc = 0 as *core.JsString
 	out.target_phase = 0
-	return _mod_resolve_export(vm, md, exp_name, &ctx, out)
+	local st = _mod_resolve_export(vm, md, exp_name, &ctx, out)
+	core.raw_free(vm, ctx.v_mods as *u8)
+	core.raw_free(vm, ctx.v_names as *u8)
+	return st
 end
 
 function _mod_name_push_unique(vm: *core.VmState, nc: *_ModNameCtx, en: *core.JsString): bool
@@ -4016,9 +4030,8 @@ function _mod_collect_exported_names(vm: *core.VmState, md: *core.JsModuleData, 
 	for i in 0 ..< (nc.slen as u64) do
 		if nc.seen[i] == md then return true end
 	end
-	if nc.slen < nc.scap then
-		nc.seen[nc.slen as u64] = md
-		nc.slen += 1
+	if not _mod_vec_push(vm, &nc.seen, &nc.slen, &nc.scap, md) then
+		return false
 	end
 	for i in 0 ..< (md.local_exp_len as u64) do
 		local en = md.local_exps[i].exp_name
@@ -4089,17 +4102,17 @@ function _mod_get_namespace_phase(vm: *core.VmState, md: *core.JsModuleData, is_
 		return ns
 	end
 
-	local seen: [128]*core.JsModuleData
 	local nc: _ModNameCtx
 	nc.names = 0 as **core.JsString
 	nc.nlen = 0
 	nc.ncap = 0
-	nc.seen = &seen[0]
+	nc.seen = 0 as **core.JsModuleData
 	nc.slen = 0
-	nc.scap = 128
+	nc.scap = 0
 	if not _mod_collect_exported_names(vm, md, &nc, false) then
 		if is_defer then md.defer_ns_obj = 0 as *core.JsObject else md.ns_obj = 0 as *core.JsObject end
 		core.raw_free(vm, nc.names as *u8)
+		core.raw_free(vm, nc.seen as *u8)
 		core.gc_root_restore(vm, mark)
 		return 0 as *core.JsObject
 	end
@@ -4111,6 +4124,7 @@ function _mod_get_namespace_phase(vm: *core.VmState, md: *core.JsModuleData, is_
 		if (res_arr as u64) == 0 then
 			if is_defer then md.defer_ns_obj = 0 as *core.JsObject else md.ns_obj = 0 as *core.JsObject end
 			core.raw_free(vm, nc.names as *u8)
+			core.raw_free(vm, nc.seen as *u8)
 			core.gc_root_restore(vm, mark)
 			return 0 as *core.JsObject
 		end
@@ -4129,6 +4143,7 @@ function _mod_get_namespace_phase(vm: *core.VmState, md: *core.JsModuleData, is_
 				md.resolved_cap = 0
 				core.raw_free(vm, res_arr as *u8)
 				core.raw_free(vm, nc.names as *u8)
+				core.raw_free(vm, nc.seen as *u8)
 				core.gc_root_restore(vm, mark)
 				return 0 as *core.JsObject
 			end
@@ -4182,6 +4197,7 @@ function _mod_get_namespace_phase(vm: *core.VmState, md: *core.JsModuleData, is_
 		core.gc_barrier(vm, md as *core.GcHeader)
 	end
 	core.raw_free(vm, nc.names as *u8)
+	core.raw_free(vm, nc.seen as *u8)
 	core.gc_root_restore(vm, mark)
 	return ns
 end
@@ -4220,7 +4236,7 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 	if md.status >= core.MOD_LINKING then
 		return true
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
 	md.status = core.MOD_LINKING
 
@@ -4229,7 +4245,7 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 		md.env = core.env_alloc(vm, vm.global_env, 0)
 		if (md.env as u64) == 0 then
 			md.status = core.MOD_UNLINKED
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return false
 		end
 		core.gc_barrier_ptr(vm, md as *core.GcHeader, md.env as *core.GcHeader)
@@ -4238,29 +4254,29 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 	// 2a. Load ALL requested modules FIRST (ECMA-262 LoadRequestedModules before Link)
 	for i in 0 ..< (md.import_len as u64) do
 		local dpath = _mod_resolve_from_mod(vm, md, md.imports[i].mod_spec)
-		if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+		if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 		local dep, dok = _mod_load(vm, dpath, md.imports[i].mod_type)
-		if not dok then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-		if not _mod_push_req(vm, md, dep, md.imports[i].phase) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+		if not dok then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
+		if not _mod_push_req(vm, md, dep, md.imports[i].phase) then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 	end
 	for i in 0 ..< (md.ind_exp_len as u64) do
 		local dpath = _mod_resolve_from_mod(vm, md, md.ind_exps[i].mod_spec)
-		if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+		if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 		local dep, dok = _mod_load(vm, dpath, md.ind_exps[i].mod_type)
-		if not dok then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-		if not _mod_push_req(vm, md, dep, md.ind_exps[i].phase) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+		if not dok then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
+		if not _mod_push_req(vm, md, dep, md.ind_exps[i].phase) then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 	end
 	for i in 0 ..< (md.star_exp_len as u64) do
 		local dpath = _mod_resolve_from_mod(vm, md, md.star_exps[i].mod_spec)
-		if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+		if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 		local dep, dok = _mod_load(vm, dpath, md.star_exps[i].mod_type)
-		if not dok then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
-		if not _mod_push_req(vm, md, dep, core.IMPORT_PHASE_EVAL) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+		if not dok then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
+		if not _mod_push_req(vm, md, dep, core.IMPORT_PHASE_EVAL) then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 	end
 	// 2b. Link all non-source requested modules
 	for i in 0 ..< (md.req_mod_len as u64) do
 		if (md.req_mod_phases[i] as u32) ~= core.IMPORT_PHASE_SOURCE then
-			if not _mod_link(vm, md.req_mods[i]) then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+			if not _mod_link(vm, md.req_mods[i]) then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 		end
 	end
 
@@ -4268,11 +4284,11 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 	local lout: _ModResolveOut
 	for i in 0 ..< (md.ind_exp_len as u64) do
 		local st = _mod_resolve_export_top(vm, md, md.ind_exps[i].exp_name, &lout)
-		if st == 3 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+		if st == 3 then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 		if st ~= 1 then
 			obj.throw_syntax_error(vm, "Ambiguous or missing indirect export")
 			md.status = core.MOD_UNLINKED
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return false
 		end
 	end
@@ -4282,9 +4298,9 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 		local lname = md.imports[i].loc_name
 		if (lname as u64) ~= 0 then
 			local dpath = _mod_resolve_from_mod(vm, md, md.imports[i].mod_spec)
-			if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+			if (dpath as u64) == 0 then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 			local dep, dok = _mod_load(vm, dpath, md.imports[i].mod_type)
-			if not dok then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+			if not dok then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 			local iname = md.imports[i].imp_name
 			local iphase = md.imports[i].phase
 			if iphase == core.IMPORT_PHASE_SOURCE then
@@ -4292,24 +4308,24 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 				if (dep.source_obj as u64) == 0 then
 					obj.throw_syntax_error(vm, "Module does not have a source phase representation")
 					md.status = core.MOD_UNLINKED
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return false
 				end
 				_env_bind(vm, md.env, lname, comp.BIND_CONST)
-				_env_init(vm, md.env, lname, core.val_from_obj(dep.source_obj))
+				_env_init(vm, md.env, lname, (core.TAG_OBJECT | (((dep.source_obj) as u64) & core.PTR_MASK)))
 			elseif (iname as u64) == 0 then
 				// `import * as ns from ...` or `import defer * as ns from ...`
 				local ns = _mod_get_namespace_phase(vm, dep, iphase == core.IMPORT_PHASE_DEFER)
-				if (ns as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+				if (ns as u64) == 0 then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 				_env_bind(vm, md.env, lname, comp.BIND_CONST)
-				_env_init(vm, md.env, lname, core.val_from_obj(ns))
+				_env_init(vm, md.env, lname, (core.TAG_OBJECT | (((ns) as u64) & core.PTR_MASK)))
 			else
 				local st = _mod_resolve_export_top(vm, dep, iname, &lout)
-				if st == 3 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+				if st == 3 then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 				if st ~= 1 then
 					obj.throw_syntax_error(vm, "Requested module does not provide requested export")
 					md.status = core.MOD_UNLINKED
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return false
 				end
 				local tmod = lout.target_mod
@@ -4320,26 +4336,26 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 						if (tmod.source_obj as u64) == 0 then
 							obj.throw_syntax_error(vm, "Module does not have a source phase representation")
 							md.status = core.MOD_UNLINKED
-							core.gc_root_restore(vm, mark)
+							vm.root_len = mark
 							return false
 						end
 						_env_bind(vm, md.env, lname, comp.BIND_CONST)
-						_env_init(vm, md.env, lname, core.val_from_obj(tmod.source_obj))
+						_env_init(vm, md.env, lname, (core.TAG_OBJECT | (((tmod.source_obj) as u64) & core.PTR_MASK)))
 					else
 						local ns = _mod_get_namespace_phase(vm, tmod, tphase == core.IMPORT_PHASE_DEFER)
-						if (ns as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+						if (ns as u64) == 0 then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 						_env_bind(vm, md.env, lname, comp.BIND_CONST)
-						_env_init(vm, md.env, lname, core.val_from_obj(ns))
+						_env_init(vm, md.env, lname, (core.TAG_OBJECT | (((ns) as u64) & core.PTR_MASK)))
 					end
 				else
 					local cell = core.obj_alloc(vm, 0 as *core.JsObject, core.CLS_MODULE_BIND, 0)
-					if (cell as u64) == 0 then md.status = core.MOD_UNLINKED; core.gc_root_restore(vm, mark); return false end
+					if (cell as u64) == 0 then md.status = core.MOD_UNLINKED; vm.root_len = mark; return false end
 					core.gc_root_push_obj(vm, cell)
 					cell.aux_ptr = tmod.env as *u8
 					cell.aux_val = core.val_from_str(tloc)
 					core.gc_barrier(vm, cell as *core.GcHeader)
 					_env_bind(vm, md.env, lname, comp.BIND_CONST | comp.BIND_INDIRECT)
-					_env_init(vm, md.env, lname, core.val_from_obj(cell))
+					_env_init(vm, md.env, lname, (core.TAG_OBJECT | (((cell) as u64) & core.PTR_MASK)))
 				end
 			end
 		end
@@ -4348,12 +4364,12 @@ function _mod_link(vm: *core.VmState, md: *core.JsModuleData): bool
 	// 5. Initialize module environment (hoist var/let/const/class/function bindings per ECMA-262 §16.2.1.6.4)
 	if not _mod_exec_body(vm, md, 0, true) then
 		md.status = core.MOD_UNLINKED
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return false
 	end
 
 	md.status = core.MOD_LINKED
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return true
 end
 
@@ -4410,6 +4426,23 @@ struct _ModSccCtx
 	next_idx: i32
 end
 
+function _mod_vec_push(vm: *core.VmState, list: ***core.JsModuleData, len: *u32, cap: *u32, md: *core.JsModuleData): bool
+	if len.* >= cap.* then
+		local ncap: u32 = 16
+		if cap.* > 0 then ncap = cap.* * 2 end
+		local np = core.raw_realloc(vm, list.* as *u8, (cap.* as u64) * 8, (ncap as u64) * 8) as **core.JsModuleData
+		if (np as u64) == 0 then
+			return false
+		end
+		list.* = np
+		cap.* = ncap
+	end
+	local arr = list.*
+	arr[len.* as u64] = md
+	len.* += 1
+	return true
+end
+
 function _mod_list_contains(list: **core.JsModuleData, len: u32, m: *core.JsModuleData): bool
 	for i in 0 ..< (len as u64) do
 		if list[i] == m then return true end
@@ -4429,89 +4462,102 @@ struct _ModGatherCtx
 end
 
 // ECMA-262 GatherAsynchronousTransitiveDependencies
-function _mod_gather_async_deps(md: *core.JsModuleData, g: *_ModGatherCtx)
-	if (md as u64) == 0 then return end
-	if _mod_list_contains(g.seen, g.seen_len, md) then return end
-	if g.seen_len < g.seen_cap then
-		g.seen[g.seen_len as u64] = md
-		g.seen_len += 1
-	end
+function _mod_gather_async_deps(vm: *core.VmState, md: *core.JsModuleData, g: *_ModGatherCtx): bool
+	if (md as u64) == 0 then return true end
+	if _mod_list_contains(g.seen, g.seen_len, md) then return true end
+	if not _mod_vec_push(vm, &g.seen, &g.seen_len, &g.seen_cap, md) then return false end
 	if (md.cycle_root as u64) ~= 0 and md.cycle_root.status == core.MOD_EVALUATING then
 		if g.include_eval ~= 0 then
 			local cr = md.cycle_root
-			if not _mod_list_contains(g.out, g.out_len, cr) and g.out_len < g.out_cap then
-				g.out[g.out_len as u64] = cr
-				g.out_len += 1
+			if not _mod_list_contains(g.out, g.out_len, cr) then
+				if not _mod_vec_push(vm, &g.out, &g.out_len, &g.out_cap, cr) then return false end
 			end
 		end
-		return
+		return true
 	end
-	if md.status == core.MOD_EVALUATED then return end
+	if md.status == core.MOD_EVALUATED then return true end
 	if g.include_eval == 0 and (md.status == core.MOD_EVALUATING or md.status == core.MOD_ERRORED) then
-		return
+		return true
 	end
 	if md.is_async ~= 0 then
-		if not _mod_list_contains(g.out, g.out_len, md) and g.out_len < g.out_cap then
-			g.out[g.out_len as u64] = md
-			g.out_len += 1
+		if not _mod_list_contains(g.out, g.out_len, md) then
+			if not _mod_vec_push(vm, &g.out, &g.out_len, &g.out_cap, md) then return false end
 		end
-		return
+		return true
 	end
 	for i in 0 ..< (md.req_mod_len as u64) do
 		local ph = md.req_mod_phases[i] as u32
 		if ph ~= core.IMPORT_PHASE_SOURCE then
-			_mod_gather_async_deps(md.req_mods[i], g)
+			if not _mod_gather_async_deps(vm, md.req_mods[i], g) then
+				return false
+			end
 		end
 	end
+	return true
 end
 
-function _mod_build_eval_list(md: *core.JsModuleData, out: **core.JsModuleData, out_cap: u32, include_eval: bool): u32
-	local seen: [128]*core.JsModuleData
+function _mod_build_eval_list(vm: *core.VmState, md: *core.JsModuleData, out_list: ***core.JsModuleData, out_len: *u32, out_cap: *u32, include_eval: bool): bool
 	local g: _ModGatherCtx
-	g.out = out
+	g.out = out_list.*
 	g.out_len = 0
-	g.out_cap = out_cap
-	g.seen = &seen[0]
+	g.out_cap = out_cap.*
+	g.seen = 0 as **core.JsModuleData
 	g.seen_len = 0
-	g.seen_cap = 128
+	g.seen_cap = 0
 	if include_eval then g.include_eval = 1 else g.include_eval = 0 end
 	g.pad = 0
+	local ok = true
 	for i in 0 ..< (md.req_mod_len as u64) do
 		local dep = md.req_mods[i]
 		local ph = md.req_mod_phases[i] as u32
 		if ph == core.IMPORT_PHASE_DEFER then
 			g.seen_len = 0
-			_mod_gather_async_deps(dep, &g)
+			if not _mod_gather_async_deps(vm, dep, &g) then
+				ok = false
+				break
+			end
 		elseif ph == core.IMPORT_PHASE_EVAL then
-			if not _mod_list_contains(g.out, g.out_len, dep) and g.out_len < g.out_cap then
-				g.out[g.out_len as u64] = dep
-				g.out_len += 1
+			if not _mod_list_contains(g.out, g.out_len, dep) then
+				if not _mod_vec_push(vm, &g.out, &g.out_len, &g.out_cap, dep) then
+					ok = false
+					break
+				end
 			end
 		end
 	end
-	return g.out_len
+	core.raw_free(vm, g.seen as *u8)
+	out_list.* = g.out
+	out_len.* = g.out_len
+	out_cap.* = g.out_cap
+	return ok
 end
 
-function _mod_tarjan(vm: *core.VmState, md: *core.JsModuleData, ctx: *_ModSccCtx)
-	if md.dfs_index ~= 0 or (md.cycle_root as u64) ~= 0 then return end
+function _mod_tarjan(vm: *core.VmState, md: *core.JsModuleData, ctx: *_ModSccCtx): bool
+	if md.dfs_index ~= 0 or (md.cycle_root as u64) ~= 0 then return true end
 	ctx.next_idx += 1
 	md.dfs_index = ctx.next_idx
 	md.dfs_anc = ctx.next_idx
-	if ctx.sp < ctx.cap then
-		ctx.stk[ctx.sp as u64] = md
-		ctx.sp += 1
+	if not _mod_vec_push(vm, &ctx.stk, &ctx.sp, &ctx.cap, md) then return false end
+	local elist = 0 as **core.JsModuleData
+	local elen: u32 = 0
+	local ecap: u32 = 0
+	if not _mod_build_eval_list(vm, md, &elist, &elen, &ecap, true) then
+		core.raw_free(vm, elist as *u8)
+		return false
 	end
-	local elist: [128]*core.JsModuleData
-	local elen = _mod_build_eval_list(md, &elist[0], 128, true)
 	for i in 0 ..< (elen as u64) do
 		local dep = elist[i]
 		if dep.dfs_index == 0 and (dep.cycle_root as u64) == 0 then
-			_mod_tarjan(vm, dep, ctx)
+			if not _mod_tarjan(vm, dep, ctx) then
+				core.raw_free(vm, elist as *u8)
+				return false
+			end
 			if dep.dfs_anc < md.dfs_anc then md.dfs_anc = dep.dfs_anc end
 		elseif (dep.cycle_root as u64) == 0 and dep.dfs_index < md.dfs_anc then
 			md.dfs_anc = dep.dfs_index
 		end
 	end
+	core.raw_free(vm, elist as *u8)
 	if md.dfs_anc == md.dfs_index then
 		while ctx.sp > 0 do
 			ctx.sp -= 1
@@ -4521,6 +4567,7 @@ function _mod_tarjan(vm: *core.VmState, md: *core.JsModuleData, ctx: *_ModSccCtx
 			if m == md then break end
 		end
 	end
+	return true
 end
 
 function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *core.JsObject)
@@ -4529,8 +4576,15 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 	core.gc_root_push_obj(vm, prom)
 
 	// Check if any dependency is errored or still pending (outside our SCC, or a forward tree edge within our SCC)
-	local elist: [128]*core.JsModuleData
-	local elen = _mod_build_eval_list(md, &elist[0], 128, true)
+	local elist = 0 as **core.JsModuleData
+	local elen: u32 = 0
+	local ecap: u32 = 0
+	if not _mod_build_eval_list(vm, md, &elist, &elen, &ecap, true) then
+		core.raw_free(vm, elist as *u8)
+		bcoll.promise_reject_obj(vm, prom, core.vm_clear_exception(vm))
+		core.gc_root_restore(vm, mark)
+		return
+	end
 	for i in 0 ..< (elen as u64) do
 		local dep = elist[i]
 		local wdep = dep
@@ -4547,6 +4601,7 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 			core.gc_barrier_val(vm, md as *core.GcHeader, wdep.eval_err)
 			md.has_eval_err = 1
 			bcoll.promise_reject_obj(vm, prom, wdep.eval_err)
+			core.raw_free(vm, elist as *u8)
 			core.gc_root_restore(vm, mark)
 			return
 		end
@@ -4566,10 +4621,12 @@ function _mod_continue_eval(vm: *core.VmState, md: *core.JsModuleData, prom: *co
 				core.gc_barrier_ptr(vm, on_err as *core.GcHeader, prom as *core.GcHeader)
 				bcoll.promise_then_internal(vm, wdep.eval_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
 			end
+			core.raw_free(vm, elist as *u8)
 			core.gc_root_restore(vm, mark)
 			return
 		end
 	end
+	core.raw_free(vm, elist as *u8)
 
 	if md.is_async ~= 0 then
 		// Run async module body directly in md.env (no child function env!) so all exports bind in md.env!
@@ -4692,13 +4749,16 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 
 	// Compute SCC cycle roots on first evaluation of this subgraph
 	if (md.cycle_root as u64) == 0 then
-		local stk: [128]*core.JsModuleData
 		local sctx: _ModSccCtx
-		sctx.stk = &stk[0]
+		sctx.stk = 0 as **core.JsModuleData
 		sctx.sp = 0
-		sctx.cap = 128
+		sctx.cap = 0
 		sctx.next_idx = 0
-		_mod_tarjan(vm, md, &sctx)
+		local tok = _mod_tarjan(vm, md, &sctx)
+		core.raw_free(vm, sctx.stk as *u8)
+		if not tok then
+			return 0 as *core.JsObject
+		end
 	end
 
 	local mark = core.gc_root_mark(vm)
@@ -4714,8 +4774,14 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 	md.status = core.MOD_EVALUATING
 
 	// Kick off evaluation of all dependencies in evaluationList (post-order DFS)
-	local elist: [128]*core.JsModuleData
-	local elen = _mod_build_eval_list(md, &elist[0], 128, false)
+	local elist = 0 as **core.JsModuleData
+	local elen: u32 = 0
+	local ecap: u32 = 0
+	if not _mod_build_eval_list(vm, md, &elist, &elen, &ecap, false) then
+		core.raw_free(vm, elist as *u8)
+		core.gc_root_restore(vm, mark)
+		return 0 as *core.JsObject
+	end
 	for i in 0 ..< (elen as u64) do
 		local dep = elist[i]
 		if dep.status == core.MOD_ERRORED then
@@ -4724,11 +4790,13 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 			core.gc_barrier_val(vm, md as *core.GcHeader, dep.eval_err)
 			md.has_eval_err = 1
 			bcoll.promise_reject_obj(vm, prom, dep.eval_err)
+			core.raw_free(vm, elist as *u8)
 			core.gc_root_restore(vm, mark)
 			return prom
 		elseif dep.status == core.MOD_LINKED then
 			local dp = _mod_evaluate(vm, dep)
 			if (dp as u64) == 0 then
+				core.raw_free(vm, elist as *u8)
 				core.gc_root_restore(vm, mark)
 				return 0 as *core.JsObject
 			end
@@ -4738,11 +4806,13 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 				core.gc_barrier_val(vm, md as *core.GcHeader, dep.eval_err)
 				md.has_eval_err = 1
 				bcoll.promise_reject_obj(vm, prom, dep.eval_err)
+				core.raw_free(vm, elist as *u8)
 				core.gc_root_restore(vm, mark)
 				return prom
 			end
 		end
 	end
+	core.raw_free(vm, elist as *u8)
 
 	_mod_continue_eval(vm, md, prom)
 	core.gc_root_restore(vm, mark)
@@ -4750,12 +4820,19 @@ function _mod_evaluate(vm: *core.VmState, md: *core.JsModuleData): *core.JsObjec
 end
 
 // ECMA-262 ReadyForSyncExecution(module, seen)
-function _mod_ready_for_sync_rec(md: *core.JsModuleData, seen: **core.JsModuleData, seen_len: *u32, seen_cap: u32): bool
+struct _ModSyncCtx
+	seen: **core.JsModuleData
+	slen: u32
+	scap: u32
+	oom:  u32
+end
+
+function _mod_ready_for_sync_rec(vm: *core.VmState, md: *core.JsModuleData, sc: *_ModSyncCtx): bool
 	if (md as u64) == 0 then return true end
-	if _mod_list_contains(seen, seen_len.*, md) then return true end
-	if seen_len.* < seen_cap then
-		seen[seen_len.* as u64] = md
-		seen_len.* += 1
+	if _mod_list_contains(sc.seen, sc.slen, md) then return true end
+	if not _mod_vec_push(vm, &sc.seen, &sc.slen, &sc.scap, md) then
+		sc.oom = 1
+		return false
 	end
 	if (md.cycle_root as u64) ~= 0 and md.cycle_root.status == core.MOD_EVALUATING then return false end
 	if md.status == core.MOD_EVALUATED or md.status == core.MOD_ERRORED then return true end
@@ -4764,7 +4841,7 @@ function _mod_ready_for_sync_rec(md: *core.JsModuleData, seen: **core.JsModuleDa
 	for i in 0 ..< (md.req_mod_len as u64) do
 		local ph = md.req_mod_phases[i] as u32
 		if ph ~= core.IMPORT_PHASE_SOURCE then
-			if not _mod_ready_for_sync_rec(md.req_mods[i], seen, seen_len, seen_cap) then
+			if not _mod_ready_for_sync_rec(vm, md.req_mods[i], sc) then
 				return false
 			end
 		end
@@ -4780,9 +4857,17 @@ function _mod_eval_sync(vm: *core.VmState, md: *core.JsModuleData): u64
 	if md.status == core.MOD_ERRORED then
 		return core.vm_throw_val(vm, md.eval_err)
 	end
-	local seen: [128]*core.JsModuleData
-	local slen: u32 = 0
-	if not _mod_ready_for_sync_rec(md, &seen[0], &slen, 128) then
+	local sc: _ModSyncCtx
+	sc.seen = 0 as **core.JsModuleData
+	sc.slen = 0
+	sc.scap = 0
+	sc.oom = 0
+	local ready = _mod_ready_for_sync_rec(vm, md, &sc)
+	core.raw_free(vm, sc.seen as *u8)
+	if not ready then
+		if sc.oom ~= 0 then
+			return core.VAL_EXCEPTION
+		end
 		return obj.throw_type_error(vm, "Cannot synchronously evaluate module")
 	end
 	local ep = _mod_evaluate(vm, md)
@@ -4802,29 +4887,36 @@ function _mod_defer_dyn_continue(vm: *core.VmState, md: *core.JsModuleData, prom
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push(vm, core.TAG_INTERNAL | ((md as u64) & core.PTR_MASK))
 	core.gc_root_push_obj(vm, prom)
-	local alist: [128]*core.JsModuleData
-	local seen: [128]*core.JsModuleData
 	local g: _ModGatherCtx
-	g.out = &alist[0]
+	g.out = 0 as **core.JsModuleData
 	g.out_len = 0
-	g.out_cap = 128
-	g.seen = &seen[0]
+	g.out_cap = 0
+	g.seen = 0 as **core.JsModuleData
 	g.seen_len = 0
-	g.seen_cap = 128
+	g.seen_cap = 0
 	g.include_eval = 1
 	g.pad = 0
-	_mod_gather_async_deps(md, &g)
+	local gok = _mod_gather_async_deps(vm, md, &g)
+	core.raw_free(vm, g.seen as *u8)
+	if not gok then
+		core.raw_free(vm, g.out as *u8)
+		bcoll.promise_reject_obj(vm, prom, core.vm_clear_exception(vm))
+		core.gc_root_restore(vm, mark)
+		return
+	end
 	for i in 0 ..< (g.out_len as u64) do
-		local ad = alist[i]
+		local ad = g.out[i]
 		local wdep = ad
 		if (ad.cycle_root as u64) ~= 0 then wdep = ad.cycle_root end
 		if ad.status == core.MOD_ERRORED then
 			bcoll.promise_reject_obj(vm, prom, ad.eval_err)
+			core.raw_free(vm, g.out as *u8)
 			core.gc_root_restore(vm, mark)
 			return
 		end
 		if wdep.status == core.MOD_ERRORED then
 			bcoll.promise_reject_obj(vm, prom, wdep.eval_err)
+			core.raw_free(vm, g.out as *u8)
 			core.gc_root_restore(vm, mark)
 			return
 		end
@@ -4843,10 +4935,12 @@ function _mod_defer_dyn_continue(vm: *core.VmState, md: *core.JsModuleData, prom
 				core.gc_root_push_obj(vm, on_err)
 				bcoll.promise_then_internal(vm, wdep.eval_prom, core.val_from_obj(on_ok), core.val_from_obj(on_err))
 			end
+			core.raw_free(vm, g.out as *u8)
 			core.gc_root_restore(vm, mark)
 			return
 		end
 	end
+	core.raw_free(vm, g.out as *u8)
 	local ns = _mod_get_namespace_phase(vm, md, true)
 	if (ns as u64) == 0 then
 		local exc = core.vm_clear_exception(vm)
@@ -4902,24 +4996,31 @@ function _finish_dynamic_import(vm: *core.VmState, prom: *core.JsObject, canon: 
 
 	if phase == core.IMPORT_PHASE_DEFER then
 		// Evaluate ONLY GatherAsynchronousTransitiveDependencies(md), then resolve with deferred namespace!
-		local alist: [128]*core.JsModuleData
-		local seen: [128]*core.JsModuleData
 		local g: _ModGatherCtx
-		g.out = &alist[0]
+		g.out = 0 as **core.JsModuleData
 		g.out_len = 0
-		g.out_cap = 128
-		g.seen = &seen[0]
+		g.out_cap = 0
+		g.seen = 0 as **core.JsModuleData
 		g.seen_len = 0
-		g.seen_cap = 128
+		g.seen_cap = 0
 		g.include_eval = 0
 		g.pad = 0
-		_mod_gather_async_deps(md, &g)
+		local gok = _mod_gather_async_deps(vm, md, &g)
+		core.raw_free(vm, g.seen as *u8)
+		if not gok then
+			core.raw_free(vm, g.out as *u8)
+			local exc = core.vm_clear_exception(vm)
+			bcoll.promise_reject_obj(vm, prom, exc)
+			core.gc_root_restore(vm, mark)
+			return
+		end
 		for i in 0 ..< (g.out_len as u64) do
-			local ad = alist[i]
+			local ad = g.out[i]
 			if ad.status == core.MOD_LINKED then
 				local _ = _mod_evaluate(vm, ad)
 			end
 		end
+		core.raw_free(vm, g.out as *u8)
 		_mod_defer_dyn_continue(vm, md, prom)
 		core.gc_root_restore(vm, mark)
 		return
@@ -5557,11 +5658,11 @@ function _push_js_call_frame(vm: *core.VmState, callee: u64, this_val: u64, new_
 	end
 	if (pr.jit_base as u64) == 0 and (vm.jit as u64) ~= 0 then
 		if (pr.flags & (core.PROTO_JIT_SKIP | core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR)) == 0 then
-			local ju32 = vm.jit as *u32
-			if ju32[10] ~= 0 then
+			local jt = vm.jit as *jit.JitState
+			if jt.enabled ~= 0 then
 				pr.hot_count += 1
-				if pr.hot_count >= ju32[11] then
-					local cfn = (vm.jit as *u64)[3]
+				if pr.hot_count >= jt.threshold then
+					local cfn = jt.compile_fn
 					if cfn ~= 0 then
 						if rt.call2(cfn, vm as u64, pr as u64) == 0 then
 							pr.flags |= core.PROTO_JIT_SKIP
@@ -7592,7 +7693,7 @@ function _try_enter_top_jit(vm: *core.VmState): bool
 	if (npr.jit_base as u64) == 0 or (npr.flags & (core.PROTO_JIT_SKIP | core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR)) ~= 0 then
 		return false
 	end
-	local enter_fn = (vm.jit as *u64)[7]
+	local enter_fn = (vm.jit as *jit.JitState).enter_fn
 	if enter_fn == 0 then
 		return false
 	end
@@ -7644,7 +7745,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 		local imm = _read_u32(code, fr.pc) as i32; fr.pc += 4
 		local rel = _read_u32(code, fr.pc) as i32; fr.pc += 4
 		local lv = vm.stack[(fr.local_base + slot) as u64]
-		if core.val_is_int32(lv) then
+		if (((lv) & core.TAG_MASK) == core.TAG_INT32) then
 			local ia = core.val_as_i32(lv)
 			local take_jump = false
 			if op == comp.OP_LT_LOCAL_I32_JF then
@@ -7682,7 +7783,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 		local slot = _read_u32(code, fr.pc); fr.pc += 4
 		local imm = _read_u32(code, fr.pc) as i32; fr.pc += 4
 		local lv = vm.stack[(fr.local_base + slot) as u64]
-		if core.val_is_int32(lv) then
+		if (((lv) & core.TAG_MASK) == core.TAG_INT32) then
 			local s = (core.val_as_i32(lv) as i64) + (imm as i64)
 			if s >= -2147483648 and s <= 2147483647 then
 				_push(vm, core.val_from_i32(s as i32))
@@ -7708,7 +7809,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local slot = _read_u32(code, fr.pc); fr.pc += 4
 			local idx = (fr.local_base + slot) as u64
 			local lv = vm.stack[idx]
-			if core.val_is_int32(lv) then
+			if (((lv) & core.TAG_MASK) == core.TAG_INT32) then
 				local iv = core.val_as_i32(lv)
 				if iv < 2147483647 then
 					vm.stack[idx] = core.val_from_i32(iv + 1)
@@ -7722,8 +7823,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				local nv = obj.val_to_numeric(vm, lv)
 				if nv == core.VAL_EXCEPTION then
 					exc_hit = true
-				elseif core.val_is_bigint(nv) then
-					local nb = bi.bigint_inc(vm, core.val_as_bigint(nv))
+				elseif (((nv) & core.TAG_MASK) == core.TAG_BIGINT) then
+					local nb = bi.bigint_inc(vm, (((nv) & core.PTR_MASK) as *core.JsBigInt))
 					if (nb as u64) == 0 then exc_hit = true else vm.stack[idx] = core.val_from_bigint(nb) end
 				else
 					vm.stack[idx] = core.val_from_number_bits(rt.f64_add(core.val_as_f64_bits(nv), core.VAL_ONE_F64))
@@ -7733,7 +7834,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local slot = _read_u32(code, fr.pc); fr.pc += 4
 			local idx = (fr.local_base + slot) as u64
 			local lv = vm.stack[idx]
-			if core.val_is_int32(lv) then
+			if (((lv) & core.TAG_MASK) == core.TAG_INT32) then
 				local iv = core.val_as_i32(lv)
 				if iv > -2147483648 then
 					vm.stack[idx] = core.val_from_i32(iv - 1)
@@ -7747,8 +7848,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				local nv = obj.val_to_numeric(vm, lv)
 				if nv == core.VAL_EXCEPTION then
 					exc_hit = true
-				elseif core.val_is_bigint(nv) then
-					local nb = bi.bigint_dec(vm, core.val_as_bigint(nv))
+				elseif (((nv) & core.TAG_MASK) == core.TAG_BIGINT) then
+					local nb = bi.bigint_dec(vm, (((nv) & core.PTR_MASK) as *core.JsBigInt))
 					if (nb as u64) == 0 then exc_hit = true else vm.stack[idx] = core.val_from_bigint(nb) end
 				else
 					vm.stack[idx] = core.val_from_number_bits(rt.f64_sub(core.val_as_f64_bits(nv), core.VAL_ONE_F64))
@@ -7766,7 +7867,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 	when comp.OP_ADD then
 			local b = _pop(vm)
 			local a = _pop(vm)
-			if core.val_is_int32(a) and core.val_is_int32(b) then
+			if (((a) & core.TAG_MASK) == core.TAG_INT32) and (((b) & core.TAG_MASK) == core.TAG_INT32) then
 				local s = (core.val_as_i32(a) as i64) + (core.val_as_i32(b) as i64)
 				if s >= -2147483648 and s <= 2147483647 then
 					_push(vm, core.val_from_i32(s as i32))
@@ -7780,7 +7881,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 	when comp.OP_SUB, comp.OP_MUL, comp.OP_BITAND, comp.OP_DIV, comp.OP_MOD, comp.OP_POW, comp.OP_BITOR, comp.OP_BITXOR, comp.OP_SHL, comp.OP_SHR, comp.OP_USHR then
 			local b = _pop(vm)
 			local a = _pop(vm)
-			if core.val_is_int32(a) and core.val_is_int32(b) then
+			if (((a) & core.TAG_MASK) == core.TAG_INT32) and (((b) & core.TAG_MASK) == core.TAG_INT32) then
 				local ia = core.val_as_i32(a)
 				local ib = core.val_as_i32(b)
 				if op == comp.OP_SUB then
@@ -7825,7 +7926,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 	when comp.OP_LT, comp.OP_LE, comp.OP_GT, comp.OP_GE then
 			local b = _pop(vm); local a = _pop(vm)
-			if core.val_is_int32(a) and core.val_is_int32(b) then
+			if (((a) & core.TAG_MASK) == core.TAG_INT32) and (((b) & core.TAG_MASK) == core.TAG_INT32) then
 				local ia = core.val_as_i32(a)
 				local ib = core.val_as_i32(b)
 				local cmp = false
@@ -7875,10 +7976,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local def_pc = sw[(sw_off + 2) as u64]
 			local has_i32 = false
 			local iv: i32 = 0
-			if core.val_is_int32(disc) then
+			if (((disc) & core.TAG_MASK) == core.TAG_INT32) then
 				iv = core.val_as_i32(disc)
 				has_i32 = true
-			elseif core.val_is_f64(disc) then
+			elseif ((disc) < core.TAG_BASE) then
 				if disc == core.VAL_NEG_ZERO then
 					iv = 0
 					has_i32 = true
@@ -7910,15 +8011,15 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local callee = vm.stack[(base - 1) as u64]
 			local tval = vm.stack[(base - 2) as u64]
 			local is_direct_eval = false
-			if is_de_op and core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_NATIVE_FN then
-				local efd = core.val_as_obj(callee).aux_ptr as *core.JsFuncData
+			if is_de_op and (((callee) & core.TAG_MASK) == core.TAG_OBJECT) and (((callee) & core.PTR_MASK) as *core.JsObject).gc.aux == core.CLS_NATIVE_FN then
+				local efd = (((callee) & core.PTR_MASK) as *core.JsObject).aux_ptr as *core.JsFuncData
 				if (efd as u64) ~= 0 and efd.native_id == bcore.NAT_GLOBAL_EVAL and efd.realm == vm.cur_realm then
 					is_direct_eval = true
 				end
 			end
 			local fast_js = false
-			if not is_direct_eval and obj.val_is_callable(callee) and core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_FUNCTION then
-				local cfd = core.val_as_obj(callee).aux_ptr as *core.JsFuncData
+			if not is_direct_eval and obj.val_is_callable(callee) and (((callee) & core.TAG_MASK) == core.TAG_OBJECT) and (((callee) & core.PTR_MASK) as *core.JsObject).gc.aux == core.CLS_FUNCTION then
+				local cfd = (((callee) & core.PTR_MASK) as *core.JsObject).aux_ptr as *core.JsFuncData
 				if (cfd as u64) ~= 0 and cfd.realm == vm.cur_realm and (cfd.proto.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC)) == 0 then
 					fast_js = true
 				end
@@ -7962,10 +8063,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					local r: u64 = 0
 					if is_direct_eval then
 						if argc == 0 then r = core.VAL_UNDEFINED
-						elseif not core.val_is_str(abuf[0]) then r = abuf[0]
+						elseif not (((abuf[0]) & core.TAG_MASK) == core.TAG_STRING) then r = abuf[0]
 						else
-							local es = core.val_as_str(abuf[0])
-							local emark = core.gc_root_mark(vm)
+							local es = (((abuf[0]) & core.PTR_MASK) as *core.JsString)
+							local emark = vm.root_len
 							core.gc_root_push(vm, abuf[0])
 							local u8b, ulen = jstr.str_to_utf8_alloc(vm, es)
 							if (u8b as u64) == 0 then
@@ -7989,7 +8090,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 									end
 								end
 							end
-							core.gc_root_restore(vm, emark)
+							vm.root_len = emark
 						end
 					else
 						r = _call_js(vm, callee, tval, abuf, argc)
@@ -8013,7 +8114,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				if vm.frame_top == stop_depth then
 					return rval, RUN_OK + 1
 				end
-				if (fr_flags & FR_IS_CTOR) ~= 0 and not core.val_is_obj(rval) then
+				if (fr_flags & FR_IS_CTOR) ~= 0 and not (((rval) & core.TAG_MASK) == core.TAG_OBJECT) then
 					if (fr_proto_flags & core.PROTO_DERIVED_CTOR) ~= 0 and rval ~= core.VAL_UNDEFINED then
 						obj.throw_type_error(vm, "Derived constructors may only return object or undefined")
 						exc_hit = true
@@ -8042,14 +8143,14 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local kv = _pop(vm)
 			local base = _pop(vm)
 			local fast_done = false
-			if core.val_is_str(base) and core.val_is_int32(kv) then
-				if core.val_as_i32(kv) >= 0 and (core.val_as_i32(kv) as u32) < core.val_as_str(base).len then
-					local ch = jstr.str_from_char(vm, core.str_code_unit(core.val_as_str(base), core.val_as_i32(kv) as u32))
+			if (((base) & core.TAG_MASK) == core.TAG_STRING) and (((kv) & core.TAG_MASK) == core.TAG_INT32) then
+				if core.val_as_i32(kv) >= 0 and (core.val_as_i32(kv) as u32) < (((base) & core.PTR_MASK) as *core.JsString).len then
+					local ch = jstr.str_from_char(vm, core.str_code_unit((((base) & core.PTR_MASK) as *core.JsString), core.val_as_i32(kv) as u32))
 					if (ch as u64) == 0 then exc_hit = true else _push(vm, core.val_from_str(ch)) end
 					fast_done = true
 				end
-			elseif core.val_is_obj(base) and core.val_is_int32(kv) then
-				local o = core.val_as_obj(base)
+			elseif (((base) & core.TAG_MASK) == core.TAG_OBJECT) and (((kv) & core.TAG_MASK) == core.TAG_INT32) then
+				local o = (((base) & core.PTR_MASK) as *core.JsObject)
 				local iv = core.val_as_i32(kv)
 				if o.gc.aux == core.CLS_ARRAY and iv >= 0 and (iv as u32) < o.elem_len then
 					local ev = o.elems[iv as u64]
@@ -8092,7 +8193,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					obj.throw_type_error(vm, "Cannot read properties of null or undefined")
 					exc_hit = true
 				else
-					local emark = core.gc_root_mark(vm)
+					local emark = vm.root_len
 					core.gc_root_push(vm, base)
 					core.gc_root_push(vm, kv)
 					local key = obj.val_to_prop_key(vm, kv)
@@ -8101,7 +8202,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 						local r = obj.val_get_prop(vm, base, key)
 						if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 					end
-					core.gc_root_restore(vm, emark)
+					vm.root_len = emark
 				end
 			end
 	when comp.OP_SET_ELEM then
@@ -8112,10 +8213,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			if base == core.VAL_UNDEFINED or base == core.VAL_NULL then
 				obj.throw_type_error(vm, "Cannot set properties of null or undefined")
 				exc_hit = true
-			elseif core.val_is_obj(base) then
-				local o = core.val_as_obj(base)
+			elseif (((base) & core.TAG_MASK) == core.TAG_OBJECT) then
+				local o = (((base) & core.PTR_MASK) as *core.JsObject)
 				local fast_done = false
-				if core.val_is_int32(kv) then
+				if (((kv) & core.TAG_MASK) == core.TAG_INT32) then
 					local iv = core.val_as_i32(kv)
 					if o.gc.aux == core.CLS_ARRAY then
 						if _exec_dense_arr_set_fast(vm, o, iv, val) then
@@ -8129,7 +8230,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 							if (abd as u64) ~= 0 then
 								if (abd.gc.flags & core.AB_FLAG_IMMUTABLE) ~= 0 then
 									ta_imm = true
-								elseif core.val_is_int32(val) and iv >= 0 and (iv as u32) < o.array_length and abd.detached == 0 and (abd.gc.flags & core.AB_FLAG_RESIZABLE) == 0 then
+								elseif (((val) & core.TAG_MASK) == core.TAG_INT32) and iv >= 0 and (iv as u32) < o.array_length and abd.detached == 0 and (abd.gc.flags & core.AB_FLAG_RESIZABLE) == 0 then
 									if o.priv_aux == bbin.TA_U8 then
 										local boff = (o.elem_cap as u64) + (iv as u64)
 										if boff < abd.byte_len then
@@ -8160,7 +8261,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					end
 				end
 				if not fast_done then
-					local emark = core.gc_root_mark(vm)
+					local emark = vm.root_len
 					core.gc_root_push(vm, base)
 					core.gc_root_push(vm, kv)
 					core.gc_root_push(vm, val)
@@ -8171,10 +8272,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 						else _push(vm, val)
 						end
 					end
-					core.gc_root_restore(vm, emark)
+					vm.root_len = emark
 				end
 			else
-				local pmark = core.gc_root_mark(vm)
+				local pmark = vm.root_len
 				core.gc_root_push(vm, base)
 				core.gc_root_push(vm, kv)
 				core.gc_root_push(vm, val)
@@ -8192,7 +8293,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 						_push(vm, val)
 					end
 				end
-				core.gc_root_restore(vm, pmark)
+				vm.root_len = pmark
 			end
 	when comp.OP_GET_PROP then
 			local kc = _read_u32(code, fr.pc); fr.pc += 4
@@ -8200,14 +8301,14 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local base = _peek(vm)
 			local key = pr.consts[kc as u64]
 			local hit = false
-			if core.val_is_str(base) then
-				if core.val_is_str(key) and core.str_eq_ascii(core.val_as_str(key), "length", 6) then
-					vm.stack[(vm.stack_top - 1) as u64] = core.val_from_i32(core.val_as_str(base).len as i32)
+			if (((base) & core.TAG_MASK) == core.TAG_STRING) then
+				if (((key) & core.TAG_MASK) == core.TAG_STRING) and core.str_eq_ascii((((key) & core.PTR_MASK) as *core.JsString), "length", 6) then
+					vm.stack[(vm.stack_top - 1) as u64] = core.val_from_i32((((base) & core.PTR_MASK) as *core.JsString).len as i32)
 					hit = true
 				end
-			elseif core.val_is_obj(base) then
-				local o = core.val_as_obj(base)
-				if o.gc.aux == core.CLS_ARRAY and core.val_is_str(key) and core.str_eq_ascii(core.val_as_str(key), "length", 6) then
+			elseif (((base) & core.TAG_MASK) == core.TAG_OBJECT) then
+				local o = (((base) & core.PTR_MASK) as *core.JsObject)
+				if o.gc.aux == core.CLS_ARRAY and (((key) & core.TAG_MASK) == core.TAG_STRING) and core.str_eq_ascii((((key) & core.PTR_MASK) as *core.JsString), "length", 6) then
 					vm.stack[(vm.stack_top - 1) as u64] = core.val_from_i64(o.array_length as i64)
 					hit = true
 				elseif o.shape_id ~= 0 and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
@@ -8242,8 +8343,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					_pop(vm)
 					exc_hit = true
 				else
-					if core.val_is_obj(base) and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
-						local o = core.val_as_obj(base)
+					if (((base) & core.TAG_MASK) == core.TAG_OBJECT) and (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
+						local o = (((base) & core.PTR_MASK) as *core.JsObject)
 						if o.shape_id ~= 0 then
 							local pslot: i32 = -1
 							local is_inline_hit = false
@@ -8265,8 +8366,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 							elseif pslot < 0 then
 								local cid = o.gc.aux
 								local o_ok = (cid ~= core.CLS_PROXY and cid ~= core.CLS_ARGUMENTS and cid ~= core.CLS_TYPEDARRAY and cid ~= core.CLS_STRING and cid ~= core.CLS_MODULE_NS and (o.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) == 0)
-								local is_arr_len = ((o.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and core.val_is_str(key) and core.str_eq_ascii(core.val_as_str(key), "length", 6))
-								local is_arr_idx = core.val_is_str(key) and jstr.str_to_array_index(core.val_as_str(key)) ~= jstr.ARRAY_IDX_NONE
+								local is_arr_len = ((o.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and (((key) & core.TAG_MASK) == core.TAG_STRING) and core.str_eq_ascii((((key) & core.PTR_MASK) as *core.JsString), "length", 6))
+								local is_arr_idx = (((key) & core.TAG_MASK) == core.TAG_STRING) and jstr.str_to_array_index((((key) & core.PTR_MASK) as *core.JsString)) ~= jstr.ARRAY_IDX_NONE
 								if o_ok and not is_arr_len and not is_arr_idx then
 									local p = o.proto
 									local can_cache = true
@@ -8278,7 +8379,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 											can_cache = false
 											break
 										end
-										if (p.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and core.val_is_str(key) and core.str_eq_ascii(core.val_as_str(key), "length", 6) then
+										if (p.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and (((key) & core.TAG_MASK) == core.TAG_STRING) and core.str_eq_ascii((((key) & core.PTR_MASK) as *core.JsString), "length", 6) then
 											can_cache = false
 											break
 										end
@@ -8295,8 +8396,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 												local pe = &p.props[pidx as u64]
 												if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
 													found_val = pe.val
-												elseif (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == core.ATTR_ACCESSOR and core.val_is_obj(pe.val) then
-													local gobj = core.val_as_obj(pe.val)
+												elseif (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == core.ATTR_ACCESSOR and (((pe.val) & core.TAG_MASK) == core.TAG_OBJECT) then
+													local gobj = (((pe.val) & core.PTR_MASK) as *core.JsObject)
 													if gobj.gc.aux == core.CLS_FUNCTION and (gobj.aux_ptr as u64) ~= 0 then
 														local gfd = gobj.aux_ptr as *core.JsFuncData
 														local gj_rej: u32 = core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_USES_ARGS | core.PROTO_NEEDS_ENV
@@ -8342,12 +8443,12 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				vm.stack_top -= 2
 				obj.throw_type_error(vm, "Cannot set properties of null or undefined")
 				exc_hit = true
-			elseif core.val_is_obj(base) then
+			elseif (((base) & core.TAG_MASK) == core.TAG_OBJECT) then
 				local ic_st: u32 = ic_idx as u32
 				if st then ic_st |= 0x10000 end
 				exc_hit = _exec_set_prop_ic(vm, pr, ic_st, base, key, val)
 			else
-				local pmark = core.gc_root_mark(vm)
+				local pmark = vm.root_len
 				core.gc_root_push(vm, base)
 				core.gc_root_push(vm, val)
 				local po = obj.val_to_object(vm, base)
@@ -8361,13 +8462,13 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					vm.stack[(vm.stack_top - 2) as u64] = val
 					vm.stack_top -= 1
 				end
-				core.gc_root_restore(vm, pmark)
+				vm.root_len = pmark
 			end
 	when comp.OP_GET_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local ic_idx = _read_u16(code, fr.pc); fr.pc += 2
 			local key = pr.consts[nc as u64]
-			local name = core.val_as_str(key)
+			local name = (((key) & core.PTR_MASK) as *core.JsString)
 			local hit = false
 			local has_ic = (ic_idx as u32) < pr.ic_len and (pr.ic_slots as u64) ~= 0
 			if has_ic then
@@ -8440,7 +8541,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 						local gslot = obj.obj_find_own_prop(vm.global_obj, key)
 						if gslot >= 0 and gslot < 0xFFFF then
 							pr.ic_slots[ic_idx as u64].slots[0] = gslot as u16
-							if core.val_is_obj(r) then
+							if (((r) & core.TAG_MASK) == core.TAG_OBJECT) then
 								pr.ic_slots[ic_idx as u64].proto_val = r
 								core.gc_barrier_val(vm, pr as *core.GcHeader, r)
 							end
@@ -8555,10 +8656,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local wv = _pop(vm)
 			local wo = obj.val_to_object(vm, wv)
 			if (wo as u64) == 0 then exc_hit = true else
-				local wmark = core.gc_root_mark(vm)
+				local wmark = vm.root_len
 				core.gc_root_push_obj(vm, wo)
 				local ne = core.env_alloc(vm, vm.frames[(vm.frame_top - 1) as u64].env, 0)
-				core.gc_root_restore(vm, wmark)
+				vm.root_len = wmark
 				if (ne as u64) == 0 then exc_hit = true else
 					ne.with_obj = wo
 					core.gc_barrier_ptr(vm, ne as *core.GcHeader, wo as *core.GcHeader)
@@ -8570,23 +8671,23 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 	when comp.OP_BIND_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local flg = code[fr.pc as u64]; fr.pc += 1
-			local name = core.val_as_str(pr.consts[nc as u64])
+			local name = (((pr.consts[nc as u64]) & core.PTR_MASK) as *core.JsString)
 			if not _env_bind(vm, fr.env, name, flg) then exc_hit = true end
 	when comp.OP_INIT_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local val = _pop(vm)
-			local name = core.val_as_str(pr.consts[nc as u64])
+			local name = (((pr.consts[nc as u64]) & core.PTR_MASK) as *core.JsString)
 			_env_init(vm, fr.env, name, val)
 	when comp.OP_GET_VAR_TYPEOF then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
-			local name = core.val_as_str(pr.consts[nc as u64])
+			local name = (((pr.consts[nc as u64]) & core.PTR_MASK) as *core.JsString)
 			local is_st = (pr.flags & core.PROTO_STRICT) ~= 0
 			local r = _env_get(vm, fr.env, name, true, is_st)
 			if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 	when comp.OP_SET_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local st_byte = code[fr.pc as u64]; fr.pc += 1
-			local name = core.val_as_str(pr.consts[nc as u64])
+			local name = (((pr.consts[nc as u64]) & core.PTR_MASK) as *core.JsString)
 			local val = _peek(vm)
 			if st_byte == 2 then
 				if not _env_set_b33(vm, fr.env, name, val) then exc_hit = true end
@@ -8596,7 +8697,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 	when comp.OP_DEL_VAR then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
-			local name = core.val_as_str(pr.consts[nc as u64])
+			local name = (((pr.consts[nc as u64]) & core.PTR_MASK) as *core.JsString)
 			local key = core.val_from_str(name)
 			local cur = fr.env
 			local handled = false
@@ -8655,30 +8756,30 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					rarr.elems[i] = vm.stack[base + i]
 				end
 				core.gc_barrier(vm, rarr as *core.GcHeader)
-				_push(vm, core.val_from_obj(rarr))
+				_push(vm, (core.TAG_OBJECT | (((rarr) as u64) & core.PTR_MASK)))
 			end
 
 		// ---- Objects, Arrays, Properties, Classes, Closures, RegExp ----
 	when comp.OP_NEW_OBJ then
 			local o = obj.obj_new(vm, vm.obj_proto)
-			if (o as u64) == 0 then exc_hit = true else _push(vm, core.val_from_obj(o)) end
+			if (o as u64) == 0 then exc_hit = true else _push(vm, (core.TAG_OBJECT | (((o) as u64) & core.PTR_MASK))) end
 	when comp.OP_NEW_ARR then
 			local ilen = _read_u32(code, fr.pc); fr.pc += 4
 			local a = obj.arr_new(vm, ilen)
-			if (a as u64) == 0 then exc_hit = true else _push(vm, core.val_from_obj(a)) end
+			if (a as u64) == 0 then exc_hit = true else _push(vm, (core.TAG_OBJECT | (((a) as u64) & core.PTR_MASK))) end
 	when comp.OP_ARR_PUSH then
 			local v = _pop(vm)
 			local av = _peek(vm)
 			if obj.jit_arr_push(vm, av, v) == 0 then
-				local arr = core.val_as_obj(av)
-				local amark = core.gc_root_mark(vm)
+				local arr = (((av) & core.PTR_MASK) as *core.JsObject)
+				local amark = vm.root_len
 				core.gc_root_push(vm, v)
 				local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, arr.array_length as i32)))
 				obj.obj_define_data(vm, arr, ik, v, core.ATTR_WEC)
-				core.gc_root_restore(vm, amark)
+				vm.root_len = amark
 			end
 	when comp.OP_ARR_HOLE then
-			local arr = core.val_as_obj(_peek(vm))
+			local arr = (((_peek(vm)) & core.PTR_MASK) as *core.JsObject)
 			arr.array_length += 1
 	when comp.OP_OBJ_DEF_PROP_IC then
 			local kc = _read_u32(code, fr.pc); fr.pc += 4
@@ -8686,14 +8787,14 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local val = _pop(vm)
 			local obj_v = _peek(vm)
 			local key_v = pr.consts[kc as u64]
-			local dmark = core.gc_root_mark(vm)
+			local dmark = vm.root_len
 			core.gc_root_push(vm, val)
 			core.gc_root_push(vm, key_v)
 			if obj.jit_obj_def_prop_ic(vm, pr, ic_idx as u32, obj_v, key_v, val) == 0 then
 				if vm.has_exception ~= 0 then
 					exc_hit = true
 				else
-					local o = core.val_as_obj(obj_v)
+					local o = (((obj_v) & core.PTR_MASK) as *core.JsObject)
 					local key = obj.val_to_prop_key(vm, key_v)
 					if key == core.VAL_EXCEPTION then
 						exc_hit = true
@@ -8705,16 +8806,16 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					end
 				end
 			end
-			core.gc_root_restore(vm, dmark)
+			vm.root_len = dmark
 	when comp.OP_ARR_SPREAD, comp.OP_OBJ_DEF_PROP, comp.OP_OBJ_DEF_GET, comp.OP_OBJ_DEF_SET, comp.OP_CLASS_DEF_METHOD, comp.OP_CLASS_DEF_GET, comp.OP_CLASS_DEF_SET, comp.OP_SET_FN_NAME, comp.OP_OBJ_SPREAD, comp.OP_OBJ_REST then
 			exc_hit = _exec_obj_spread_op(vm, fr, pr, op)
 	when comp.OP_OBJ_SET_PROTO then
 			local pv = _pop(vm)
-			local o = core.val_as_obj(_peek(vm))
+			local o = (((_peek(vm)) & core.PTR_MASK) as *core.JsObject)
 			if pv == core.VAL_NULL then
 				local _s1, _s2 = obj.obj_set_proto(vm, o, 0 as *core.JsObject)
-			elseif core.val_is_obj(pv) then
-				local _s1, _s2 = obj.obj_set_proto(vm, o, core.val_as_obj(pv))
+			elseif (((pv) & core.TAG_MASK) == core.TAG_OBJECT) then
+				local _s1, _s2 = obj.obj_set_proto(vm, o, (((pv) & core.PTR_MASK) as *core.JsObject))
 			end
 	when comp.OP_TO_STRING then
 			local v = _pop(vm)
@@ -8736,8 +8837,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			elseif base == core.VAL_UNDEFINED or base == core.VAL_NULL then
 				obj.throw_type_error(vm, "Cannot delete property of null or undefined")
 				exc_hit = true
-			elseif core.val_is_obj(base) then
-				local del, ok = obj.obj_delete(vm, core.val_as_obj(base), key, st)
+			elseif (((base) & core.TAG_MASK) == core.TAG_OBJECT) then
+				local del, ok = obj.obj_delete(vm, (((base) & core.PTR_MASK) as *core.JsObject), key, st)
 				if not ok then exc_hit = true else _push(vm, core.val_from_bool(del)) end
 			else
 				_push(vm, core.VAL_TRUE)
@@ -8749,21 +8850,21 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			if (clo as u64) == 0 then exc_hit = true else
 				if (cproto.flags & core.PROTO_GENERATOR) ~= 0 then
 					if (cproto.flags & core.PROTO_ASYNC) ~= 0 then
-						if core.val_is_obj(vm.async_gen_proto.aux_val) then
-							clo.proto = core.val_as_obj(vm.async_gen_proto.aux_val)
+						if (((vm.async_gen_proto.aux_val) & core.TAG_MASK) == core.TAG_OBJECT) then
+							clo.proto = (((vm.async_gen_proto.aux_val) & core.PTR_MASK) as *core.JsObject)
 							clo.shape_id = 0
 						end
 					else
-						if core.val_is_obj(vm.gen_proto.aux_val) then
-							clo.proto = core.val_as_obj(vm.gen_proto.aux_val)
+						if (((vm.gen_proto.aux_val) & core.TAG_MASK) == core.TAG_OBJECT) then
+							clo.proto = (((vm.gen_proto.aux_val) & core.PTR_MASK) as *core.JsObject)
 							clo.shape_id = 0
 						end
 					end
 				elseif (cproto.flags & core.PROTO_ASYNC) ~= 0 then
-					if core.val_is_obj(vm.iter_proto.aux_val) then
-						local ic = core.val_as_obj(vm.iter_proto.aux_val)
-						if core.INTR_ASYNC_FN_PROTO < (ic.elem_len as u64) and core.val_is_obj(ic.elems[core.INTR_ASYNC_FN_PROTO]) then
-							clo.proto = core.val_as_obj(ic.elems[core.INTR_ASYNC_FN_PROTO])
+					if (((vm.iter_proto.aux_val) & core.TAG_MASK) == core.TAG_OBJECT) then
+						local ic = (((vm.iter_proto.aux_val) & core.PTR_MASK) as *core.JsObject)
+						if core.INTR_ASYNC_FN_PROTO < (ic.elem_len as u64) and (((ic.elems[core.INTR_ASYNC_FN_PROTO]) & core.TAG_MASK) == core.TAG_OBJECT) then
+							clo.proto = (((ic.elems[core.INTR_ASYNC_FN_PROTO]) & core.PTR_MASK) as *core.JsObject)
 							clo.shape_id = 0
 						end
 					end
@@ -8774,29 +8875,29 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					if (fr.func as u64) ~= 0 then
 						cfd.home_obj = (fr.func.aux_ptr as *core.JsFuncData).home_obj
 					end
-					if core.val_is_obj(fr.new_target) then
-						cfd.bound_fn = core.val_as_obj(fr.new_target)
+					if (((fr.new_target) & core.TAG_MASK) == core.TAG_OBJECT) then
+						cfd.bound_fn = (((fr.new_target) & core.PTR_MASK) as *core.JsObject)
 					end
 				end
 				if (cproto.flags & core.PROTO_NAMED_EXPR) ~= 0 and (cproto.name as u64) ~= 0 then
-					local nmark = core.gc_root_mark(vm)
+					local nmark = vm.root_len
 					core.gc_root_push_obj(vm, clo)
 					local nfe_env = core.env_alloc(vm, cfd.env, 0)
 					if (nfe_env as u64) == 0 then
-						core.gc_root_restore(vm, nmark)
+						vm.root_len = nmark
 						exc_hit = true
 					else
 						core.gc_root_push(vm, core.TAG_INTERNAL | ((nfe_env as u64) & core.PTR_MASK))
 						nfe_env.env_kind = core.ENV_FLAG_NFE
 						_env_bind(vm, nfe_env, cproto.name, comp.BIND_CONST)
-						_env_init(vm, nfe_env, cproto.name, core.val_from_obj(clo))
+						_env_init(vm, nfe_env, cproto.name, (core.TAG_OBJECT | (((clo) as u64) & core.PTR_MASK)))
 						cfd.env = nfe_env
-						core.gc_root_restore(vm, nmark)
+						vm.root_len = nmark
 					end
 				end
 				if not exc_hit then
 					core.gc_barrier(vm, clo as *core.GcHeader)
-					_push(vm, core.val_from_obj(clo))
+					_push(vm, (core.TAG_OBJECT | (((clo) as u64) & core.PTR_MASK)))
 				end
 			end
 	when comp.OP_NEW_REGEXP then
@@ -8804,27 +8905,27 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 	when comp.OP_CLASS_SETUP then
 			local has_super = code[fr.pc as u64] ~= 0; fr.pc += 1
 			local ctor_v = _pop(vm)
-			local ctor_o = core.val_as_obj(ctor_v)
-			local cmark = core.gc_root_mark(vm)
+			local ctor_o = (((ctor_v) & core.PTR_MASK) as *core.JsObject)
+			local cmark = vm.root_len
 			core.gc_root_push(vm, ctor_v)
 			local proto_v = obj.obj_get(vm, ctor_o, core.val_from_str(core.str_intern_cstr(vm, "prototype")), ctor_v)
 			if proto_v == core.VAL_EXCEPTION then
 				exc_hit = true
 			else
 				core.gc_root_push(vm, proto_v)
-				local proto_o = core.val_as_obj(proto_v)
+				local proto_o = (((proto_v) & core.PTR_MASK) as *core.JsObject)
 				if has_super then
 					local sup_v = _pop(vm)
 					core.gc_root_push(vm, sup_v)
 					if sup_v == core.VAL_NULL then
 						local _s1, _s2 = obj.obj_set_proto(vm, proto_o, 0 as *core.JsObject)
 					elseif obj.val_is_constructor(sup_v) then
-						local sup_o = core.val_as_obj(sup_v)
+						local sup_o = (((sup_v) & core.PTR_MASK) as *core.JsObject)
 						local _c1, _c2 = obj.obj_set_proto(vm, ctor_o, sup_o)
 						local sp = obj.obj_get(vm, sup_o, core.val_from_str(core.str_intern_cstr(vm, "prototype")), sup_v)
 						if sp == core.VAL_EXCEPTION then exc_hit = true
-						elseif core.val_is_obj(sp) then
-							local _p1, _p2 = obj.obj_set_proto(vm, proto_o, core.val_as_obj(sp))
+						elseif (((sp) & core.TAG_MASK) == core.TAG_OBJECT) then
+							local _p1, _p2 = obj.obj_set_proto(vm, proto_o, (((sp) & core.PTR_MASK) as *core.JsObject))
 						elseif sp == core.VAL_NULL then
 							local _p1, _p2 = obj.obj_set_proto(vm, proto_o, 0 as *core.JsObject)
 						else
@@ -8846,7 +8947,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					_push(vm, proto_v)
 				end
 			end
-			core.gc_root_restore(vm, cmark)
+			vm.root_len = cmark
 	when comp.OP_SET_HOME_OBJ, comp.OP_INIT_FIELDS, comp.OP_CLASS_SET_FIELDS_FN, comp.OP_NEW_PRIV_SYM, comp.OP_PRIV_DEF, comp.OP_PRIV_GET, comp.OP_PRIV_SET, comp.OP_PRIV_IN then
 			exc_hit = _exec_class_priv_op(vm, op)
 	when comp.OP_THROW_SUPER_DEL then
@@ -8868,7 +8969,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				if (sup_base as u64) == 0 then
 					_push(vm, core.VAL_NULL)
 				else
-					_push(vm, core.val_from_obj(sup_base))
+					_push(vm, (core.TAG_OBJECT | (((sup_base) as u64) & core.PTR_MASK)))
 				end
 			end
 	when comp.OP_SUPER_GET_WITH_BASE then
@@ -8878,23 +8979,23 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				obj.throw_ref_error(vm, "Must call super constructor in derived class before accessing 'this'")
 				exc_hit = true
 			else
-				local smark = core.gc_root_mark(vm)
+				local smark = vm.root_len
 				core.gc_root_push(vm, sb_v)
 				core.gc_root_push(vm, key)
-				if not core.val_is_str(key) and not core.val_is_sym(key) then
+				if not (((key) & core.TAG_MASK) == core.TAG_STRING) and not (((key) & core.TAG_MASK) == core.TAG_SYMBOL) then
 					key = obj.val_to_prop_key(vm, key)
 				end
 				if key == core.VAL_EXCEPTION then
-					core.gc_root_restore(vm, smark)
+					vm.root_len = smark
 					exc_hit = true
-				elseif not core.val_is_obj(sb_v) then
-					core.gc_root_restore(vm, smark)
+				elseif not (((sb_v) & core.TAG_MASK) == core.TAG_OBJECT) then
+					vm.root_len = smark
 					obj.throw_type_error(vm, "Cannot access properties of null (super)")
 					exc_hit = true
 				else
 					core.gc_root_push(vm, key)
-					local r = obj.obj_get(vm, core.val_as_obj(sb_v), key, fr.this_val)
-					core.gc_root_restore(vm, smark)
+					local r = obj.obj_get(vm, (((sb_v) & core.PTR_MASK) as *core.JsObject), key, fr.this_val)
+					vm.root_len = smark
 					if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 				end
 			end
@@ -8907,24 +9008,24 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				obj.throw_ref_error(vm, "Must call super constructor in derived class before accessing 'this'")
 				exc_hit = true
 			else
-				local smark = core.gc_root_mark(vm)
+				local smark = vm.root_len
 				core.gc_root_push(vm, sb_v)
 				core.gc_root_push(vm, key)
 				core.gc_root_push(vm, val)
-				if not core.val_is_str(key) and not core.val_is_sym(key) then
+				if not (((key) & core.TAG_MASK) == core.TAG_STRING) and not (((key) & core.TAG_MASK) == core.TAG_SYMBOL) then
 					key = obj.val_to_prop_key(vm, key)
 				end
 				if key == core.VAL_EXCEPTION then
-					core.gc_root_restore(vm, smark)
+					vm.root_len = smark
 					exc_hit = true
-				elseif not core.val_is_obj(sb_v) then
-					core.gc_root_restore(vm, smark)
+				elseif not (((sb_v) & core.TAG_MASK) == core.TAG_OBJECT) then
+					vm.root_len = smark
 					obj.throw_type_error(vm, "Cannot set properties of null (super)")
 					exc_hit = true
 				else
 					core.gc_root_push(vm, key)
-					local ok_s = obj.obj_set(vm, core.val_as_obj(sb_v), key, val, fr.this_val, st)
-					core.gc_root_restore(vm, smark)
+					local ok_s = obj.obj_set(vm, (((sb_v) & core.PTR_MASK) as *core.JsObject), key, val, fr.this_val, st)
+					vm.root_len = smark
 					if not ok_s then exc_hit = true else _push(vm, val) end
 				end
 			end
@@ -8939,13 +9040,13 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				exc_hit = true
 			else
 				local sup_ctor = sc_ctor.proto
-				if (sup_ctor as u64) == 0 or not obj.val_is_constructor(core.val_from_obj(sup_ctor)) then
+				if (sup_ctor as u64) == 0 or not obj.val_is_constructor((core.TAG_OBJECT | (((sup_ctor) as u64) & core.PTR_MASK))) then
 					obj.throw_type_error(vm, "Super constructor is not a constructor")
 					exc_hit = true
 				else
 					local nt = sc_nt
-					if nt == core.VAL_UNDEFINED then nt = core.val_from_obj(sc_ctor) end
-					local sup_v = core.val_from_obj(sup_ctor)
+					if nt == core.VAL_UNDEFINED then nt = (core.TAG_OBJECT | (((sc_ctor) as u64) & core.PTR_MASK)) end
+					local sup_v = (core.TAG_OBJECT | (((sup_ctor) as u64) & core.PTR_MASK))
 					local fast_ok = false
 					if sup_ctor.gc.aux == core.CLS_FUNCTION then
 						local sfd = sup_ctor.aux_ptr as *core.JsFuncData
@@ -8989,8 +9090,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 	when comp.OP_NEG then
 			local v = obj.val_to_numeric(vm, _pop(vm))
 			if v == core.VAL_EXCEPTION then exc_hit = true
-			elseif core.val_is_bigint(v) then
-				_push(vm, core.val_from_bigint(bi.bigint_neg(vm, core.val_as_bigint(v))))
+			elseif (((v) & core.TAG_MASK) == core.TAG_BIGINT) then
+				_push(vm, core.val_from_bigint(bi.bigint_neg(vm, (((v) & core.PTR_MASK) as *core.JsBigInt))))
 			else
 				local fb = core.val_as_f64_bits(v)
 				if fb == core.VAL_NAN then
@@ -9006,8 +9107,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 	when comp.OP_BITNOT then
 			local v = obj.val_to_numeric(vm, _pop(vm))
 			if v == core.VAL_EXCEPTION then exc_hit = true
-			elseif core.val_is_bigint(v) then
-				_push(vm, core.val_from_bigint(bi.bigint_bitnot(vm, core.val_as_bigint(v))))
+			elseif (((v) & core.TAG_MASK) == core.TAG_BIGINT) then
+				_push(vm, core.val_from_bigint(bi.bigint_bitnot(vm, (((v) & core.PTR_MASK) as *core.JsBigInt))))
 			else
 				local iv = obj.f64_to_uint32(core.val_as_f64_bits(v)) as i32
 				_push(vm, core.val_from_i32(~iv))
@@ -9021,7 +9122,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			_push(vm, core.VAL_UNDEFINED)
 	when comp.OP_TO_NUMERIC then
 			local raw = _pop(vm)
-			if core.val_is_int32(raw) or core.val_is_bigint(raw) then
+			if (((raw) & core.TAG_MASK) == core.TAG_INT32) or (((raw) & core.TAG_MASK) == core.TAG_BIGINT) then
 				_push(vm, raw)
 			else
 				local v = obj.val_to_numeric(vm, raw)
@@ -9029,7 +9130,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 	when comp.OP_INC, comp.OP_DEC then
 			local raw = _pop(vm)
-			if core.val_is_int32(raw) then
+			if (((raw) & core.TAG_MASK) == core.TAG_INT32) then
 				local iv = core.val_as_i32(raw)
 				if op == comp.OP_INC and iv < 2147483647 then
 					_push(vm, core.val_from_i32(iv + 1))
@@ -9044,9 +9145,9 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			else
 				local v = obj.val_to_numeric(vm, raw)
 				if v == core.VAL_EXCEPTION then exc_hit = true
-				elseif core.val_is_bigint(v) then
-					if op == comp.OP_INC then _push(vm, core.val_from_bigint(bi.bigint_inc(vm, core.val_as_bigint(v))))
-					else _push(vm, core.val_from_bigint(bi.bigint_dec(vm, core.val_as_bigint(v))))
+				elseif (((v) & core.TAG_MASK) == core.TAG_BIGINT) then
+					if op == comp.OP_INC then _push(vm, core.val_from_bigint(bi.bigint_inc(vm, (((v) & core.PTR_MASK) as *core.JsBigInt))))
+					else _push(vm, core.val_from_bigint(bi.bigint_dec(vm, (((v) & core.PTR_MASK) as *core.JsBigInt))))
 					end
 				else
 					local fb = core.val_as_f64_bits(v)
@@ -9064,20 +9165,20 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 	when comp.OP_IN then
 			local r_v = _pop(vm); local l_v = _pop(vm)
-			if not core.val_is_obj(r_v) then
+			if not (((r_v) & core.TAG_MASK) == core.TAG_OBJECT) then
 				obj.throw_type_error(vm, "Cannot use 'in' operator to search non-object")
 				exc_hit = true
 			else
-				local imark = core.gc_root_mark(vm)
+				local imark = vm.root_len
 				core.gc_root_push(vm, r_v)
 				core.gc_root_push(vm, l_v)
 				local key = obj.val_to_prop_key(vm, l_v)
 				if key == core.VAL_EXCEPTION then exc_hit = true else
 					core.gc_root_push(vm, key)
-					local has, ok = obj.obj_has_prop(vm, core.val_as_obj(r_v), key)
+					local has, ok = obj.obj_has_prop(vm, (((r_v) & core.PTR_MASK) as *core.JsObject), key)
 					if not ok then exc_hit = true else _push(vm, core.val_from_bool(has)) end
 				end
-				core.gc_root_restore(vm, imark)
+				vm.root_len = imark
 			end
 	when comp.OP_INSTANCEOF then
 			local r_v = _pop(vm); local l_v = _pop(vm)
@@ -9100,8 +9201,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			local base = vm.stack_top - argc
 			local callee = vm.stack[(base - 1) as u64]
 			local fast_new = false
-			if obj.val_is_constructor(callee) and core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_FUNCTION then
-				local cfd = core.val_as_obj(callee).aux_ptr as *core.JsFuncData
+			if obj.val_is_constructor(callee) and (((callee) & core.TAG_MASK) == core.TAG_OBJECT) and (((callee) & core.PTR_MASK) as *core.JsObject).gc.aux == core.CLS_FUNCTION then
+				local cfd = (((callee) & core.PTR_MASK) as *core.JsObject).aux_ptr as *core.JsFuncData
 				if (cfd as u64) ~= 0 and cfd.realm == vm.cur_realm and (cfd.proto.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC)) == 0 then
 					fast_new = true
 				end
@@ -9170,7 +9271,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 						if vm.frame_top == stop_depth then
 							return c_val, RUN_OK + 1
 						end
-						if (fr_flags & FR_IS_CTOR) ~= 0 and not core.val_is_obj(c_val) then
+						if (fr_flags & FR_IS_CTOR) ~= 0 and not (((c_val) & core.TAG_MASK) == core.TAG_OBJECT) then
 							if (fr_proto_flags & core.PROTO_DERIVED_CTOR) ~= 0 and c_val ~= core.VAL_UNDEFINED then
 								obj.throw_type_error(vm, "Derived constructors may only return object or undefined")
 								exc_hit = true
@@ -9230,7 +9331,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 	when comp.OP_GET_ITER then
 			local itbl = _pop(vm)
-			local imark = core.gc_root_mark(vm)
+			local imark = vm.root_len
 			core.gc_root_push(vm, itbl)
 			local ifn = obj.val_get_prop(vm, itbl, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
 			if ifn == core.VAL_EXCEPTION or not obj.val_is_callable(ifn) then
@@ -9241,12 +9342,12 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				local it = _call_js(vm, ifn, itbl, 0 as *u64, 0)
 				if it == core.VAL_EXCEPTION then
 					exc_hit = true
-				elseif not core.val_is_obj(it) then
+				elseif not (((it) & core.TAG_MASK) == core.TAG_OBJECT) then
 					obj.throw_type_error(vm, "Iterator is not an object")
 					exc_hit = true
 				else
 					core.gc_root_push(vm, it)
-					local nfn = obj.obj_get(vm, core.val_as_obj(it), core.val_from_str(core.str_intern_cstr(vm, "next")), it)
+					local nfn = obj.obj_get(vm, (((it) & core.PTR_MASK) as *core.JsObject), core.val_from_str(core.str_intern_cstr(vm, "next")), it)
 					if nfn == core.VAL_EXCEPTION then
 						exc_hit = true
 					else
@@ -9260,12 +9361,12 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 							core.gc_barrier(vm, rec as *core.GcHeader)
 							rec.elem_len = 2
 							rec.array_length = 2
-							_push(vm, core.val_from_obj(rec))
+							_push(vm, (core.TAG_OBJECT | (((rec) as u64) & core.PTR_MASK)))
 						end
 					end
 				end
 			end
-			core.gc_root_restore(vm, imark)
+			vm.root_len = imark
 	when comp.OP_GET_ASYNC_ITER then
 			local itbl = _pop(vm)
 			local ait = _get_async_iterator(vm, itbl)
@@ -9279,11 +9380,11 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 	when comp.OP_ITER_STEP_UNPACK then
 			local step = _pop(vm)
-			if not core.val_is_obj(step) then
+			if not (((step) & core.TAG_MASK) == core.TAG_OBJECT) then
 				obj.throw_type_error(vm, "Iterator result is not an object")
 				exc_hit = true
-			elseif (vm.timer_st as u64) ~= 0 and vm.timer_st.iter_result_shape ~= 0 and core.val_as_obj(step).shape_id == vm.timer_st.iter_result_shape then
-				local slots = ((core.val_as_obj(step) as u64) + (sizeof(core.JsObject) as u64)) as *u64
+			elseif (vm.timer_st as u64) ~= 0 and vm.timer_st.iter_result_shape ~= 0 and (((step) & core.PTR_MASK) as *core.JsObject).shape_id == vm.timer_st.iter_result_shape then
+				local slots = (((((step) & core.PTR_MASK) as *core.JsObject) as u64) + (sizeof(core.JsObject) as u64)) as *u64
 				if obj.val_to_boolean(slots[1]) then
 					_push(vm, core.VAL_UNDEFINED)
 					_push(vm, core.VAL_TRUE)
@@ -9292,19 +9393,19 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					_push(vm, core.VAL_FALSE)
 				end
 			else
-				local smark = core.gc_root_mark(vm)
+				local smark = vm.root_len
 				core.gc_root_push(vm, step)
-				local done = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(vm.timer_st.k_done), step)
+				local done = obj.obj_get(vm, (((step) & core.PTR_MASK) as *core.JsObject), core.val_from_str(vm.timer_st.k_done), step)
 				if done == core.VAL_EXCEPTION then
-					core.gc_root_restore(vm, smark)
+					vm.root_len = smark
 					exc_hit = true
 				elseif obj.val_to_boolean(done) then
-					core.gc_root_restore(vm, smark)
+					vm.root_len = smark
 					_push(vm, core.VAL_UNDEFINED)
 					_push(vm, core.VAL_TRUE)
 				else
-					local val = obj.obj_get(vm, core.val_as_obj(step), core.val_from_str(vm.timer_st.k_value), step)
-					core.gc_root_restore(vm, smark)
+					local val = obj.obj_get(vm, (((step) & core.PTR_MASK) as *core.JsObject), core.val_from_str(vm.timer_st.k_value), step)
+					vm.root_len = smark
 					if val == core.VAL_EXCEPTION then exc_hit = true else
 						_push(vm, val)
 						_push(vm, core.VAL_FALSE)
@@ -9340,9 +9441,9 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 	when comp.OP_IMPORT_MOD then
 			local sc = _read_u32(code, fr.pc); fr.pc += 4
 			local spec = pr.consts[sc as u64]
-			local ns = obj.obj_get(vm, vm.modules, spec, core.val_from_obj(vm.modules))
+			local ns = obj.obj_get(vm, vm.modules, spec, (core.TAG_OBJECT | (((vm.modules) as u64) & core.PTR_MASK)))
 			if ns == core.VAL_UNDEFINED then
-				ns = core.val_from_obj(obj.obj_new(vm, 0 as *core.JsObject))
+				ns = (core.TAG_OBJECT | (((obj.obj_new(vm, 0 as *core.JsObject)) as u64) & core.PTR_MASK))
 			end
 			_push(vm, ns)
 	when comp.OP_DYNAMIC_IMPORT then
@@ -9360,7 +9461,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			return core.VAL_UNDEFINED, RUN_YIELDED + 1
 	when comp.OP_TO_PROP_KEY then
 			local kv = _pop(vm)
-			if core.val_is_int32(kv) or core.val_is_str(kv) or core.val_is_sym(kv) then
+			if (((kv) & core.TAG_MASK) == core.TAG_INT32) or (((kv) & core.TAG_MASK) == core.TAG_STRING) or (((kv) & core.TAG_MASK) == core.TAG_SYMBOL) then
 				_push(vm, kv)
 			else
 				local key = obj.val_to_prop_key(vm, kv)
@@ -9368,7 +9469,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 	when comp.OP_RESOLVE_REF_ONLY then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
-			local name = core.val_as_str(pr.consts[nc as u64])
+			local name = (((pr.consts[nc as u64]) & core.PTR_MASK) as *core.JsString)
 			local rref, rok = _env_resolve_ref_only(vm, fr.env, name)
 			if not rok then
 				exc_hit = true
@@ -9377,14 +9478,14 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 	when comp.OP_GET_VAR_CALL then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
-			local name = core.val_as_str(pr.consts[nc as u64])
+			local name = (((pr.consts[nc as u64]) & core.PTR_MASK) as *core.JsString)
 			local is_st = (pr.flags & core.PROTO_STRICT) ~= 0
 			local rref, rval = _env_resolve_with_get(vm, fr.env, name, is_st)
 			if rval == core.VAL_EXCEPTION then
 				exc_hit = true
 			else
 				local tval = core.VAL_UNDEFINED
-				if core.val_is_obj(rref) and core.val_as_obj(rref) ~= vm.global_obj then
+				if (((rref) & core.TAG_MASK) == core.TAG_OBJECT) and (((rref) & core.PTR_MASK) as *core.JsObject) ~= vm.global_obj then
 					tval = rref
 				end
 				_push(vm, tval)
@@ -9392,16 +9493,16 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			end
 	when comp.OP_DIRECT_EVAL_SPREAD, comp.OP_TAIL_DIRECT_EVAL_SPREAD then
 			local eval_strict = _read_u16(code, fr.pc) as u32; fr.pc += 2
-			local sarr = core.val_as_obj(_pop(vm))
+			local sarr = (((_pop(vm)) & core.PTR_MASK) as *core.JsObject)
 			local callee = _pop(vm)
 			local tval = _pop(vm)
-			local cmark = core.gc_root_mark(vm)
+			local cmark = vm.root_len
 			core.gc_root_push_obj(vm, sarr)
 			core.gc_root_push(vm, callee)
 			core.gc_root_push(vm, tval)
 			local is_de = false
-			if core.val_is_obj(callee) and core.val_as_obj(callee).gc.aux == core.CLS_NATIVE_FN then
-				local efd = core.val_as_obj(callee).aux_ptr as *core.JsFuncData
+			if (((callee) & core.TAG_MASK) == core.TAG_OBJECT) and (((callee) & core.PTR_MASK) as *core.JsObject).gc.aux == core.CLS_NATIVE_FN then
+				local efd = (((callee) & core.PTR_MASK) as *core.JsObject).aux_ptr as *core.JsFuncData
 				if (efd as u64) ~= 0 and efd.native_id == bcore.NAT_GLOBAL_EVAL and efd.realm == vm.cur_realm then
 					is_de = true
 				end
@@ -9413,14 +9514,14 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					r = core.VAL_UNDEFINED
 				else
 					local k0 = core.val_from_str(core.str_intern_cstr(vm, "0"))
-					local a0 = obj.obj_get(vm, sarr, k0, core.val_from_obj(sarr))
+					local a0 = obj.obj_get(vm, sarr, k0, (core.TAG_OBJECT | (((sarr) as u64) & core.PTR_MASK)))
 					if a0 == core.VAL_EXCEPTION then
 						r = core.VAL_EXCEPTION
-					elseif not core.val_is_str(a0) then
+					elseif not (((a0) & core.TAG_MASK) == core.TAG_STRING) then
 						r = a0
 					else
 						core.gc_root_push(vm, a0)
-						local u8b, ulen = jstr.str_to_utf8_alloc(vm, core.val_as_str(a0))
+						local u8b, ulen = jstr.str_to_utf8_alloc(vm, (((a0) & core.PTR_MASK) as *core.JsString))
 						if (u8b as u64) == 0 then
 							r = core.VAL_EXCEPTION
 						else
@@ -9451,7 +9552,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 					if (abuf as u64) == 0 then exc_hit = true else
 						for i in 0 ..< (argc as u64) do
 							local ik = core.val_from_str(core.str_intern(vm, jstr.i32_to_str(vm, i as i32)))
-							local av = obj.obj_get(vm, sarr, ik, core.val_from_obj(sarr))
+							local av = obj.obj_get(vm, sarr, ik, (core.TAG_OBJECT | (((sarr) as u64) & core.PTR_MASK)))
 							if av == core.VAL_EXCEPTION then exc_hit = true; break end
 							abuf[i] = av
 							core.gc_root_push(vm, av)
@@ -9463,13 +9564,13 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 				end
 				core.raw_free(vm, abuf as *u8)
 			end
-			core.gc_root_restore(vm, cmark)
+			vm.root_len = cmark
 			if not exc_hit then
 				if r == core.VAL_EXCEPTION then exc_hit = true else _push(vm, r) end
 			end
 	when comp.OP_RESOLVE_WITH_REF then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
-			local name = core.val_as_str(pr.consts[nc as u64])
+			local name = (((pr.consts[nc as u64]) & core.PTR_MASK) as *core.JsString)
 			local is_st = (pr.flags & core.PROTO_STRICT) ~= 0
 			local rref, rval = _env_resolve_with_get(vm, fr.env, name, is_st)
 			if rval == core.VAL_EXCEPTION then
@@ -9481,10 +9582,10 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 	when comp.OP_SET_WITH_REF then
 			local nc = _read_u32(code, fr.pc); fr.pc += 4
 			local st = code[fr.pc as u64] ~= 0; fr.pc += 1
-			local name = core.val_as_str(pr.consts[nc as u64])
+			local name = (((pr.consts[nc as u64]) & core.PTR_MASK) as *core.JsString)
 			local val = _pop(vm)
 			local wref = _pop(vm)
-			local wmark = core.gc_root_mark(vm)
+			local wmark = vm.root_len
 			core.gc_root_push(vm, val)
 			core.gc_root_push(vm, wref)
 			if not _env_set_resolved(vm, wref, name, val, st) then
@@ -9492,15 +9593,15 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			else
 				_push(vm, val)
 			end
-			core.gc_root_restore(vm, wmark)
+			vm.root_len = wmark
 	when comp.OP_SET_FN_NAME_KEY then
 			local pfx = code[fr.pc as u64]; fr.pc += 1
 			local fn_v = vm.stack[(vm.stack_top - 1) as u64]
 			local key_v = vm.stack[(vm.stack_top - 2) as u64]
-			if core.val_is_obj(fn_v) then
-				local fo = core.val_as_obj(fn_v)
+			if (((fn_v) & core.TAG_MASK) == core.TAG_OBJECT) then
+				local fo = (((fn_v) & core.PTR_MASK) as *core.JsObject)
 				if fo.gc.aux == core.CLS_FUNCTION then
-					local nmark = core.gc_root_mark(vm)
+					local nmark = vm.root_len
 					core.gc_root_push(vm, fn_v)
 					core.gc_root_push(vm, key_v)
 					if (fo.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
@@ -9514,14 +9615,14 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 						should_set = true
 					else
 						local pe = &fo.props[nidx as u64]
-						if (pe.attrs & core.ATTR_ACCESSOR) == 0 and core.val_is_str(pe.val) and core.val_as_str(pe.val).len == 0 then
+						if (pe.attrs & core.ATTR_ACCESSOR) == 0 and (((pe.val) & core.TAG_MASK) == core.TAG_STRING) and (((pe.val) & core.PTR_MASK) as *core.JsString).len == 0 then
 							should_set = true
 						end
 					end
 					if should_set then
 						local bstr = 0 as *core.JsString
-						if core.val_is_sym(key_v) then
-							local sym = core.val_as_sym(key_v)
+						if (((key_v) & core.TAG_MASK) == core.TAG_SYMBOL) then
+							local sym = (((key_v) & core.PTR_MASK) as *core.JsSymbol)
 							if (sym.desc as u64) == 0 then
 								bstr = core.str_intern_cstr(vm, "")
 							else
@@ -9552,18 +9653,18 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 							end
 						end
 					end
-					core.gc_root_restore(vm, nmark)
+					vm.root_len = nmark
 				end
 			end
 	when comp.OP_FREEZE_TEMPLATE then
 			local cci = _read_u32(code, fr.pc); fr.pc += 4
 			local raw_v = _pop(vm)
 			local cooked_v = _pop(vm)
-			local tmark = core.gc_root_mark(vm)
+			local tmark = vm.root_len
 			core.gc_root_push(vm, cooked_v)
 			core.gc_root_push(vm, raw_v)
-			local cooked_o = core.val_as_obj(cooked_v)
-			local raw_o = core.val_as_obj(raw_v)
+			local cooked_o = (((cooked_v) & core.PTR_MASK) as *core.JsObject)
+			local raw_o = (((raw_v) & core.PTR_MASK) as *core.JsObject)
 			obj.obj_seal_or_freeze(vm, raw_o, true)
 			local rk = core.val_from_str(core.str_intern_cstr(vm, "raw"))
 			core.gc_root_push(vm, rk)
@@ -9572,7 +9673,7 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 			pr.consts[cci as u64] = cooked_v
 			core.gc_barrier_val(vm, pr as *core.GcHeader, cooked_v)
 			_push(vm, cooked_v)
-			core.gc_root_restore(vm, tmark)
+			vm.root_len = tmark
 	else
 	end
 

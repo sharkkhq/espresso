@@ -1470,13 +1470,11 @@ _iter_open:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, e1: u64, e2: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), outargs 48, align 16
 			r_s0 := a0
 			r_s3 := a1
 			// @loc builtin_coll.hydro:231
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s2 := t0
 			// @loc builtin_coll.hydro:232
 			a0 := r_s0
@@ -1505,9 +1503,8 @@ _iter_open:
 			movi @t0, 18444773748872577030
 			if r_s1 == t0 then
 				// @loc builtin_coll.hydro:236
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:237
 				movi @t0, 18444773748872577030
 				mem64[stack + frame.e0] = t0
@@ -1525,14 +1522,13 @@ _iter_open:
 			end
 			// @loc builtin_coll.hydro:240
 			a0 := r_s0
-			addr @t0, _hstr_921
+			addr @t0, _hstr_917
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
 			// @loc builtin_coll.hydro:241
-			a0 := r_s0
-			a1 := r_s2
-			invoke core.gc_root_restore
+			t0 := r_s2
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:242
 			movi @t0, 18444773748872577030
 			mem64[stack + frame.e0] = t0
@@ -1566,9 +1562,8 @@ _iter_open:
 			movi @t0, 18444773748872577030
 			if r_s1 == t0 then
 				// @loc builtin_coll.hydro:247
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:248
 				movi @t0, 18444773748872577030
 				mem64[stack + frame.e0] = t0
@@ -1578,22 +1573,22 @@ _iter_open:
 				goto .L12
 			end
 			// @loc builtin_coll.hydro:250
-			a0 := r_s1
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s1
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L14
 			end
 			// @loc builtin_coll.hydro:251
 			a0 := r_s0
-			addr @t0, _hstr_980
+			addr @t0, _hstr_975
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
 			// @loc builtin_coll.hydro:252
-			a0 := r_s0
-			a1 := r_s2
-			invoke core.gc_root_restore
+			t0 := r_s2
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:253
 			movi @t0, 18444773748872577030
 			mem64[stack + frame.e0] = t0
@@ -1608,7 +1603,7 @@ _iter_open:
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:256
 			a0 := r_s0
-			addr @t0, _hstr_1006
+			addr @t0, _hstr_999
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -1617,26 +1612,19 @@ _iter_open:
 			t0 := r0
 			r_s3 := t0
 			// @loc builtin_coll.hydro:257
-			t0 := r_s0
-			mem64[stack + frame.e0] = t0
-			a0 := r_s1
-			invoke core.val_as_obj
-			t0 := r0
-			mem64[stack + frame.e1] = t0
-			t0 := r_s3
-			mem64[stack + frame.e2] = t0
+			a0 := r_s0
 			t0 := r_s1
-			a3 := t0
-			a0 = mem64[stack + frame.e0]
-			a1 = mem64[stack + frame.e1]
-			a2 = mem64[stack + frame.e2]
+			movi @t1, 281474976710655
+			t0 &= t1
+			a1 := t0
+			a2 := r_s3
+			a3 := r_s1
 			invoke obj.obj_get
 			t0 := r0
 			r_s3 := t0
 			// @loc builtin_coll.hydro:258
-			a0 := r_s0
-			a1 := r_s2
-			invoke core.gc_root_restore
+			t0 := r_s2
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:259
 			movi @t0, 18444773748872577030
 			if r_s3 == t0 then
@@ -1690,7 +1678,7 @@ _iter_step:
 			end
 			// @loc builtin_coll.hydro:268
 			a0 := r_s0
-			addr @t0, _hstr_1062
+			addr @t0, _hstr_1057
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -1703,9 +1691,7 @@ _iter_step:
 			goto .L15
 			.L16:
 			// @loc builtin_coll.hydro:271
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s2 := t0
 			// @loc builtin_coll.hydro:272
 			a0 := r_s0
@@ -1736,9 +1722,8 @@ _iter_step:
 			movi @t0, 18444773748872577030
 			if r_s1 == t0 then
 				// @loc builtin_coll.hydro:276
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:277
 				movi @t0, 18444773748872577030
 				mem64[stack + frame.e0] = t0
@@ -1748,22 +1733,22 @@ _iter_step:
 				goto .L15
 			end
 			// @loc builtin_coll.hydro:279
-			a0 := r_s1
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s1
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L17
 			end
 			// @loc builtin_coll.hydro:280
 			a0 := r_s0
-			addr @t0, _hstr_1126
+			addr @t0, _hstr_1120
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
 			// @loc builtin_coll.hydro:281
-			a0 := r_s0
-			a1 := r_s2
-			invoke core.gc_root_restore
+			t0 := r_s2
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:282
 			movi @t0, 18444773748872577030
 			mem64[stack + frame.e0] = t0
@@ -1777,13 +1762,13 @@ _iter_step:
 			a1 := r_s1
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:285
-			a0 := r_s1
-			invoke core.val_as_obj
-			t0 := r0
+			t0 := r_s1
+			movi @t1, 281474976710655
+			t0 &= t1
 			r_s3 := t0
 			// @loc builtin_coll.hydro:286
 			a0 := r_s0
-			addr @t0, _hstr_1157
+			addr @t0, _hstr_1153
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -1803,9 +1788,8 @@ _iter_step:
 			movi @t0, 18444773748872577030
 			if r_s4 == t0 then
 				// @loc builtin_coll.hydro:289
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:290
 				movi @t0, 18444773748872577030
 				mem64[stack + frame.e0] = t0
@@ -1820,9 +1804,8 @@ _iter_step:
 			t0 := r0
 			if t0 ~= 0 then
 				// @loc builtin_coll.hydro:293
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:294
 				movi @t0, 18444773748872577024
 				mem64[stack + frame.e0] = t0
@@ -1833,7 +1816,7 @@ _iter_step:
 			end
 			// @loc builtin_coll.hydro:296
 			a0 := r_s0
-			addr @t0, _hstr_1207
+			addr @t0, _hstr_1199
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -1850,9 +1833,8 @@ _iter_step:
 			t0 := r0
 			r_s1 := t0
 			// @loc builtin_coll.hydro:298
-			a0 := r_s0
-			a1 := r_s2
-			invoke core.gc_root_restore
+			t0 := r_s2
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:299
 			movi @t0, 18444773748872577030
 			if r_s1 == t0 then
@@ -1879,7 +1861,7 @@ _iter_step:
 // @hydro-local _iter_close_abrupt iter u64 builtin_coll.hydro 306 1 1 0 8 7
 // @hydro-local _iter_close_abrupt saved_exc u64 builtin_coll.hydro 310 1 3 0 8 6
 // @hydro-local _iter_close_abrupt saved_has u32 builtin_coll.hydro 311 1 4 0 4 6
-// @hydro-local _iter_close_abrupt mark u32 builtin_coll.hydro 314 0 0 24 4 2
+// @hydro-local _iter_close_abrupt mark u32 builtin_coll.hydro 314 0 0 0 4 2
 // @hydro-local _iter_close_abrupt rkey u64 builtin_coll.hydro 317 1 2 0 8 6
 // @hydro-local _iter_close_abrupt rfn u64 builtin_coll.hydro 318 1 2 0 8 6
 // @hydro-local _iter_close_abrupt r_res u64 builtin_coll.hydro 320 1 1 0 8 6
@@ -1891,14 +1873,15 @@ _iter_close_abrupt:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l4: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64), outargs 48, align 16
 			r_s0 := a0
 			r_s1 := a1
 			// @loc builtin_coll.hydro:307
-			a0 := r_s1
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s1
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L19
 			end
 			// @loc builtin_coll.hydro:308
@@ -1917,9 +1900,7 @@ _iter_close_abrupt:
 			t0 = 0
 			mem32[r_s0 + 224] = t0
 			// @loc builtin_coll.hydro:314
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			mem64[stack + frame.l4] = t0
 			// @loc builtin_coll.hydro:315
 			a0 := r_s0
@@ -1931,7 +1912,7 @@ _iter_close_abrupt:
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:317
 			a0 := r_s0
-			addr @t0, _hstr_1292
+			addr @t0, _hstr_1283
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -1940,19 +1921,13 @@ _iter_close_abrupt:
 			t0 := r0
 			r_s2 := t0
 			// @loc builtin_coll.hydro:318
-			t0 := r_s0
-			mem64[stack + frame.e0] = t0
-			a0 := r_s1
-			invoke core.val_as_obj
-			t0 := r0
-			mem64[stack + frame.e1] = t0
-			t0 := r_s2
-			mem64[stack + frame.e2] = t0
+			a0 := r_s0
 			t0 := r_s1
-			a3 := t0
-			a0 = mem64[stack + frame.e0]
-			a1 = mem64[stack + frame.e1]
-			a2 = mem64[stack + frame.e2]
+			movi @t1, 281474976710655
+			t0 &= t1
+			a1 := t0
+			a2 := r_s2
+			a3 := r_s1
 			invoke obj.obj_get
 			t0 := r0
 			r_s2 := t0
@@ -1993,9 +1968,8 @@ _iter_close_abrupt:
 			end
 			.L20:
 			// @loc builtin_coll.hydro:325
-			a0 := r_s0
-			a1 = mem64[stack + frame.l4]
-			invoke core.gc_root_restore
+			t0 = mem64[stack + frame.l4]
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:326
 			t0 := r_s3
 			mem64[r_s0 + 216] = t0
@@ -2021,14 +1995,15 @@ _iter_close_normal:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, e1: u64, e2: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, outargs 48, align 16
 			r_s0 := a0
 			r_s1 := a1
 			// @loc builtin_coll.hydro:332
-			a0 := r_s1
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s1
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L22
 			end
 			// @loc builtin_coll.hydro:333
@@ -2036,9 +2011,7 @@ _iter_close_normal:
 			goto .L21
 			.L22:
 			// @loc builtin_coll.hydro:335
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s3 := t0
 			// @loc builtin_coll.hydro:336
 			a0 := r_s0
@@ -2046,7 +2019,7 @@ _iter_close_normal:
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:337
 			a0 := r_s0
-			addr @t0, _hstr_1388
+			addr @t0, _hstr_1382
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -2055,19 +2028,13 @@ _iter_close_normal:
 			t0 := r0
 			r_s2 := t0
 			// @loc builtin_coll.hydro:338
-			t0 := r_s0
-			mem64[stack + frame.e0] = t0
-			a0 := r_s1
-			invoke core.val_as_obj
-			t0 := r0
-			mem64[stack + frame.e1] = t0
-			t0 := r_s2
-			mem64[stack + frame.e2] = t0
+			a0 := r_s0
 			t0 := r_s1
-			a3 := t0
-			a0 = mem64[stack + frame.e0]
-			a1 = mem64[stack + frame.e1]
-			a2 = mem64[stack + frame.e2]
+			movi @t1, 281474976710655
+			t0 &= t1
+			a1 := t0
+			a2 := r_s2
+			a3 := r_s1
 			invoke obj.obj_get
 			t0 := r0
 			r_s2 := t0
@@ -2075,9 +2042,8 @@ _iter_close_normal:
 			movi @t0, 18444773748872577030
 			if r_s2 == t0 then
 				// @loc builtin_coll.hydro:340
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:341
 				r0 = 0
 				goto .L21
@@ -2093,9 +2059,8 @@ _iter_close_normal:
 			end
 			.L24:
 			// @loc builtin_coll.hydro:344
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:345
 			r0 = 1
 			goto .L21
@@ -2109,14 +2074,13 @@ _iter_close_normal:
 			end
 			// @loc builtin_coll.hydro:348
 			a0 := r_s0
-			addr @t0, _hstr_1445
+			addr @t0, _hstr_1439
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
 			// @loc builtin_coll.hydro:349
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:350
 			r0 = 0
 			goto .L21
@@ -2139,9 +2103,8 @@ _iter_close_normal:
 			t0 := r0
 			r_s1 := t0
 			// @loc builtin_coll.hydro:353
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:354
 			movi @t0, 18444773748872577030
 			if r_s1 == t0 then
@@ -2150,15 +2113,16 @@ _iter_close_normal:
 				goto .L21
 			end
 			// @loc builtin_coll.hydro:357
-			a0 := r_s1
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s1
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L26
 			end
 			// @loc builtin_coll.hydro:358
 			a0 := r_s0
-			addr @t0, _hstr_1492
+			addr @t0, _hstr_1485
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -2246,10 +2210,11 @@ _hash_svz:
 			goto .L30
 			.L31:
 			// @loc builtin_coll.hydro:382
-			a0 := r_s0
-			invoke core.val_is_int32
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s0
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18445055223849287680
+			if t0 == t1 then
 				// @loc builtin_coll.hydro:383
 				t0 := r_s0
 				movi @t1, 4294967295
@@ -2307,14 +2272,15 @@ _hash_svz:
 				goto .L30
 			end
 			// @loc builtin_coll.hydro:395
-			a0 := r_s0
-			invoke core.val_is_str
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s0
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18445336698825998336
+			if t0 == t1 then
 				// @loc builtin_coll.hydro:396
-				a0 := r_s0
-				invoke core.val_as_str
-				t0 := r0
+				t0 := r_s0
+				movi @t1, 281474976710655
+				t0 &= t1
 				r_s1 := t0
 				// @loc builtin_coll.hydro:397
 				a0 := r_s1
@@ -2325,14 +2291,15 @@ _hash_svz:
 				goto .L30
 			end
 			// @loc builtin_coll.hydro:399
-			a0 := r_s0
-			invoke core.val_is_sym
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s0
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18445618173802708992
+			if t0 == t1 then
 				// @loc builtin_coll.hydro:400
-				a0 := r_s0
-				invoke core.val_as_sym
-				t0 := r0
+				t0 := r_s0
+				movi @t1, 281474976710655
+				t0 &= t1
 				r_s1 := t0
 				// @loc builtin_coll.hydro:401
 				t0 = mem64[r_s1 + 24]
@@ -2344,14 +2311,15 @@ _hash_svz:
 				goto .L30
 			end
 			// @loc builtin_coll.hydro:403
-			a0 := r_s0
-			invoke core.val_is_bigint
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s0
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18445899648779419648
+			if t0 == t1 then
 				// @loc builtin_coll.hydro:404
-				a0 := r_s0
-				invoke core.val_as_bigint
-				t0 := r0
+				t0 := r_s0
+				movi @t1, 281474976710655
+				t0 &= t1
 				r_s1 := t0
 				// @loc builtin_coll.hydro:405
 				t0 = mem32[r_s1 + 24]
@@ -2869,29 +2837,28 @@ _mapdata_find_h:
 							if t0 == t1 then
 								// @loc builtin_coll.hydro:495
 								t0 = mem64[r_s1]
-								a0 := t0
-								invoke core.val_is_str
-								t0 := r0
-								if t0 == 0 then
+								movi @t1, 18446462598732840960
+								t0 &= t1
+								movi @t1, 18445336698825998336
+								if t0 ~= t1 then
 									goto .L53
 								end
-								a0 := r_s0
-								invoke core.val_is_str
-								t0 := r0
-								if t0 == 0 then
+								t0 := r_s0
+								movi @t1, 18446462598732840960
+								t0 &= t1
+								movi @t1, 18445336698825998336
+								if t0 ~= t1 then
 									goto .L53
 								end
 								// @loc builtin_coll.hydro:496
 								t0 = mem64[r_s1]
+								movi @t1, 281474976710655
+								t0 &= t1
 								a0 := t0
-								invoke core.val_as_str
-								t0 := r0
-								mem64[stack + frame.e0] = t0
-								a0 := r_s0
-								invoke core.val_as_str
-								t0 := r0
+								t0 := r_s0
+								movi @t1, 281474976710655
+								t0 &= t1
 								a1 := t0
-								a0 = mem64[stack + frame.e0]
 								invoke core.str_eq
 								t0 := r0
 								if t0 ~= 0 then
@@ -2905,16 +2872,17 @@ _mapdata_find_h:
 								.L53:
 								// @loc builtin_coll.hydro:499
 								t0 = mem64[r_s1]
-								a0 := t0
-								invoke core.val_is_str
-								t0 := r0
-								if t0 ~= 0 then
+								movi @t1, 18446462598732840960
+								t0 &= t1
+								movi @t1, 18445336698825998336
+								if t0 == t1 then
 									goto .L55
 								end
-								a0 := r_s0
-								invoke core.val_is_str
-								t0 := r0
-								if t0 ~= 0 then
+								t0 := r_s0
+								movi @t1, 18446462598732840960
+								t0 &= t1
+								movi @t1, 18445336698825998336
+								if t0 == t1 then
 									goto .L55
 								end
 								// @loc builtin_coll.hydro:500
@@ -2987,29 +2955,28 @@ _mapdata_find_h:
 					if t0 == t1 then
 						// @loc builtin_coll.hydro:517
 						t0 = mem64[r_s1]
-						a0 := t0
-						invoke core.val_is_str
-						t0 := r0
-						if t0 == 0 then
+						movi @t1, 18446462598732840960
+						t0 &= t1
+						movi @t1, 18445336698825998336
+						if t0 ~= t1 then
 							goto .L59
 						end
-						a0 := r_s0
-						invoke core.val_is_str
-						t0 := r0
-						if t0 == 0 then
+						t0 := r_s0
+						movi @t1, 18446462598732840960
+						t0 &= t1
+						movi @t1, 18445336698825998336
+						if t0 ~= t1 then
 							goto .L59
 						end
 						// @loc builtin_coll.hydro:518
 						t0 = mem64[r_s1]
+						movi @t1, 281474976710655
+						t0 &= t1
 						a0 := t0
-						invoke core.val_as_str
-						t0 := r0
-						mem64[stack + frame.e1] = t0
-						a0 := r_s0
-						invoke core.val_as_str
-						t0 := r0
+						t0 := r_s0
+						movi @t1, 281474976710655
+						t0 &= t1
 						a1 := t0
-						a0 = mem64[stack + frame.e1]
 						invoke core.str_eq
 						t0 := r0
 						if t0 ~= 0 then
@@ -3023,16 +2990,17 @@ _mapdata_find_h:
 						.L59:
 						// @loc builtin_coll.hydro:521
 						t0 = mem64[r_s1]
-						a0 := t0
-						invoke core.val_is_str
-						t0 := r0
-						if t0 ~= 0 then
+						movi @t1, 18446462598732840960
+						t0 &= t1
+						movi @t1, 18445336698825998336
+						if t0 == t1 then
 							goto .L61
 						end
-						a0 := r_s0
-						invoke core.val_is_str
-						t0 := r0
-						if t0 ~= 0 then
+						t0 := r_s0
+						movi @t1, 18446462598732840960
+						t0 &= t1
+						movi @t1, 18445336698825998336
+						if t0 == t1 then
 							goto .L61
 						end
 						// @loc builtin_coll.hydro:522
@@ -3109,9 +3077,9 @@ _mapdata_find:
 			t0 = 65531
 			if r_s3 == t0 then
 				// @loc builtin_coll.hydro:540
-				a0 := r_s0
-				invoke core.val_as_str
-				t0 := r0
+				t0 := r_s0
+				movi @t1, 281474976710655
+				t0 &= t1
 				a0 := t0
 				invoke core.str_hash
 				t0:32 := r0:32
@@ -3242,9 +3210,9 @@ _mapdata_set:
 			t1 = 65531
 			if t0 == t1 then
 				// @loc builtin_coll.hydro:563
-				a0 := r_s1
-				invoke core.val_as_str
-				t0 := r0
+				t0 := r_s1
+				movi @t1, 281474976710655
+				t0 &= t1
 				a0 := t0
 				invoke core.str_hash
 				t0:32 := r0:32
@@ -3506,9 +3474,7 @@ _mapdata_set:
 			goto .L65
 			.L66:
 			// @loc builtin_coll.hydro:607
-			a0 := r_s2
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s2 + 104]
 			mem64[stack + frame.l14] = t0
 			// @loc builtin_coll.hydro:608
 			a0 := r_s2
@@ -3592,9 +3558,8 @@ _mapdata_set:
 				// @loc builtin_coll.hydro:625
 				if t0 == 0 then
 					// @loc builtin_coll.hydro:626
-					a0 := r_s2
-					a1 = mem64[stack + frame.l14]
-					invoke core.gc_root_restore
+					t0 = mem64[stack + frame.l14]
+					mem32[r_s2 + 104] = t0
 					// @loc builtin_coll.hydro:627
 					r0 = 0
 					goto .L65
@@ -3799,9 +3764,8 @@ _mapdata_set:
 				.L79:
 			end
 			// @loc builtin_coll.hydro:663
-			a0 := r_s2
-			a1 = mem64[stack + frame.l14]
-			invoke core.gc_root_restore
+			t0 = mem64[stack + frame.l14]
+			mem32[r_s2 + 104] = t0
 			// @loc builtin_coll.hydro:664
 			r0 = 1
 			.L65:
@@ -4128,9 +4092,7 @@ _make_coll_iter:
 			mem64[stack + frame.l2] = t0
 			r_s3:32 := a3:32
 			// @loc builtin_coll.hydro:724
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s4 := t0
 			// @loc builtin_coll.hydro:725
 			a0 := r_s0
@@ -4155,16 +4117,15 @@ _make_coll_iter:
 			// @loc builtin_coll.hydro:733
 			t0 = mem64[r_s0 + 504]
 			t0 = mem64[t0 + 48]
-			a0 := t0
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				// @loc builtin_coll.hydro:734
 				t0 = mem64[r_s0 + 504]
 				t0 = mem64[t0 + 48]
-				a0 := t0
-				invoke core.val_as_obj
-				t0 := r0
+				movi @t1, 281474976710655
+				t0 &= t1
 				r_s3 := t0
 				// @loc builtin_coll.hydro:735
 				t0 = mem32[r_s3 + 60]
@@ -4173,18 +4134,17 @@ _make_coll_iter:
 				end
 				t0 = mem64[r_s3 + 32]
 				t0 = mem64[t0 + r_s1 * 8]
-				a0 := t0
-				invoke core.val_is_obj
-				t0 := r0
-				if t0 == 0 then
+				movi @t1, 18446462598732840960
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				if t0 ~= t1 then
 					goto .L96
 				end
 				// @loc builtin_coll.hydro:736
 				t0 = mem64[r_s3 + 32]
 				t0 = mem64[t0 + r_s1 * 8]
-				a0 := t0
-				invoke core.val_as_obj
-				t0 := r0
+				movi @t1, 281474976710655
+				t0 &= t1
 				mem64[stack + frame.l5] = t0
 				.L96:
 			end
@@ -4200,18 +4160,19 @@ _make_coll_iter:
 			t0 := r_s1
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:741
-				a0 := r_s0
-				a1 := r_s4
-				invoke core.gc_root_restore
+				t0 := r_s4
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:742
 				movi @t0, 18444773748872577030
 				r0 := t0
 				goto .L95
 			end
 			// @loc builtin_coll.hydro:744
-			a0 := r_s2
-			invoke core.val_from_obj
-			t0 := r0
+			t0 := r_s2
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			mem64[r_s1 + 48] = t0
 			// @loc builtin_coll.hydro:745
 			a0 := r_s0
@@ -4229,12 +4190,15 @@ _make_coll_iter:
 			t0:32 |= t1:32
 			mem32[r_s1 + 76] = t0
 			// @loc builtin_coll.hydro:748
-			a0 := r_s0
-			a1 := r_s4
-			invoke core.gc_root_restore
+			t0 := r_s4
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:749
-			a0 := r_s1
-			invoke core.val_from_obj
+			t0 := r_s1
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
+			r0 := t0
 			.L95:
 		end
 		ret
@@ -4266,15 +4230,16 @@ _get_set_record:
 			r_s2 := a1
 			r_s3 := a2
 			// @loc builtin_coll.hydro:766
-			a0 := r_s2
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s2
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L98
 			end
 			// @loc builtin_coll.hydro:767
 			a0 := r_s0
-			addr @t0, _hstr_3528
+			addr @t0, _hstr_3608
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -4283,14 +4248,12 @@ _get_set_record:
 			goto .L97
 			.L98:
 			// @loc builtin_coll.hydro:770
-			a0 := r_s2
-			invoke core.val_as_obj
-			t0 := r0
+			t0 := r_s2
+			movi @t1, 281474976710655
+			t0 &= t1
 			mem64[stack + frame.l3] = t0
 			// @loc builtin_coll.hydro:771
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s1 := t0
 			// @loc builtin_coll.hydro:772
 			a0 := r_s0
@@ -4302,7 +4265,7 @@ _get_set_record:
 			t0 = mem64[stack + frame.l3]
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_3559
+			addr @t0, _hstr_3641
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -4322,9 +4285,8 @@ _get_set_record:
 			movi @t0, 18444773748872577030
 			if r_s4 == t0 then
 				// @loc builtin_coll.hydro:776
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:777
 				r0 = 0
 				goto .L97
@@ -4341,9 +4303,8 @@ _get_set_record:
 				goto .L99
 			end
 			// @loc builtin_coll.hydro:781
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:782
 			r0 = 0
 			goto .L97
@@ -4353,14 +4314,13 @@ _get_set_record:
 			if r_s4 == t0 then
 				// @loc builtin_coll.hydro:785
 				a0 := r_s0
-				addr @t0, _hstr_3606
+				addr @t0, _hstr_3684
 				a1 := t0
 				invoke obj.throw_type_error
 				t0 := r0
 				// @loc builtin_coll.hydro:786
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:787
 				r0 = 0
 				goto .L97
@@ -4380,14 +4340,13 @@ _get_set_record:
 			.L101:
 			// @loc builtin_coll.hydro:790
 			a0 := r_s0
-			addr @t0, _hstr_3633
+			addr @t0, _hstr_3709
 			a1 := t0
 			invoke obj.throw_range_error
 			t0 := r0
 			// @loc builtin_coll.hydro:791
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:792
 			r0 = 0
 			goto .L97
@@ -4439,7 +4398,7 @@ _get_set_record:
 			t0 = mem64[stack + frame.l3]
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_3698
+			addr @t0, _hstr_3772
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -4459,9 +4418,8 @@ _get_set_record:
 			movi @t0, 18444773748872577030
 			if r_s4 == t0 then
 				// @loc builtin_coll.hydro:811
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:812
 				r0 = 0
 				goto .L97
@@ -4475,14 +4433,13 @@ _get_set_record:
 			end
 			// @loc builtin_coll.hydro:815
 			a0 := r_s0
-			addr @t0, _hstr_3727
+			addr @t0, _hstr_3799
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
 			// @loc builtin_coll.hydro:816
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:817
 			r0 = 0
 			goto .L97
@@ -4497,7 +4454,7 @@ _get_set_record:
 			t0 = mem64[stack + frame.l3]
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_3754
+			addr @t0, _hstr_3824
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -4517,9 +4474,8 @@ _get_set_record:
 			movi @t1, 18444773748872577030
 			if t0 == t1 then
 				// @loc builtin_coll.hydro:823
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:824
 				r0 = 0
 				goto .L97
@@ -4533,14 +4489,13 @@ _get_set_record:
 			end
 			// @loc builtin_coll.hydro:827
 			a0 := r_s0
-			addr @t0, _hstr_3783
+			addr @t0, _hstr_3851
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
 			// @loc builtin_coll.hydro:828
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:829
 			r0 = 0
 			goto .L97
@@ -4564,9 +4519,8 @@ _get_set_record:
 			t0 = mem64[stack + frame.l12]
 			mem64[r_s3 + 32] = t0
 			// @loc builtin_coll.hydro:838
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:839
 			r0 = 1
 			.L97:
@@ -4591,9 +4545,7 @@ _set_record_open_keys:
 			r_s0 := a0
 			r_s1 := a1
 			// @loc builtin_coll.hydro:843
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s2 := t0
 			// @loc builtin_coll.hydro:844
 			a0 := r_s0
@@ -4628,9 +4580,8 @@ _set_record_open_keys:
 			movi @t0, 18444773748872577030
 			if r_s1 == t0 then
 				// @loc builtin_coll.hydro:848
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:849
 				movi @t0, 18444773748872577030
 				mem64[stack + frame.e0] = t0
@@ -4640,22 +4591,22 @@ _set_record_open_keys:
 				goto .L104
 			end
 			// @loc builtin_coll.hydro:851
-			a0 := r_s1
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s1
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L105
 			end
 			// @loc builtin_coll.hydro:852
 			a0 := r_s0
-			addr @t0, _hstr_3897
+			addr @t0, _hstr_3960
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
 			// @loc builtin_coll.hydro:853
-			a0 := r_s0
-			a1 := r_s2
-			invoke core.gc_root_restore
+			t0 := r_s2
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:854
 			movi @t0, 18444773748872577030
 			mem64[stack + frame.e0] = t0
@@ -4671,12 +4622,12 @@ _set_record_open_keys:
 			// @loc builtin_coll.hydro:857
 			t0 := r_s0
 			mem64[stack + frame.e0] = t0
-			a0 := r_s1
-			invoke core.val_as_obj
-			t0 := r0
+			t0 := r_s1
+			movi @t1, 281474976710655
+			t0 &= t1
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_3930
+			addr @t0, _hstr_3995
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -4693,9 +4644,8 @@ _set_record_open_keys:
 			t0 := r0
 			r_s3 := t0
 			// @loc builtin_coll.hydro:858
-			a0 := r_s0
-			a1 := r_s2
-			invoke core.gc_root_restore
+			t0 := r_s2
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:859
 			movi @t0, 18444773748872577030
 			if r_s3 == t0 then
@@ -4846,9 +4796,7 @@ _set_clone:
 			r_s0 := a1
 			mem64[stack + frame.l2] = a2
 			// @loc builtin_coll.hydro:884
-			a0 := r_s1
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s1 + 104]
 			r_s4 := t0
 			// @loc builtin_coll.hydro:885
 			a0 := r_s1
@@ -4863,9 +4811,8 @@ _set_clone:
 			t0 := r_s3
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:888
-				a0 := r_s1
-				a1 := r_s4
-				invoke core.gc_root_restore
+				t0 := r_s4
+				mem32[r_s1 + 104] = t0
 				// @loc builtin_coll.hydro:889
 				t0 = 0
 				mem64[stack + frame.e0] = t0
@@ -4922,9 +4869,8 @@ _set_clone:
 					goto .L112
 				end
 				// @loc builtin_coll.hydro:896
-				a0 := r_s1
-				a1 := r_s4
-				invoke core.gc_root_restore
+				t0 := r_s4
+				mem32[r_s1 + 104] = t0
 				// @loc builtin_coll.hydro:897
 				t0 = 0
 				mem64[stack + frame.e1] = t0
@@ -4939,9 +4885,8 @@ _set_clone:
 			goto .L109
 			.L111:
 			// @loc builtin_coll.hydro:901
-			a0 := r_s1
-			a1 := r_s4
-			invoke core.gc_root_restore
+			t0 := r_s4
+			mem32[r_s1 + 104] = t0
 			// @loc builtin_coll.hydro:902
 			t0 := r_s3
 			mem64[stack + frame.e0] = t0
@@ -5076,7 +5021,7 @@ _prom_make_resolving_pair:
 			// @loc builtin_coll.hydro:935
 			a0 := r_s0
 			a1 = 462
-			addr @t0, _hstr_4338
+			addr @t0, _hstr_4393
 			a2 := t0
 			a3 = 1
 			t0 = 0
@@ -5141,7 +5086,7 @@ _prom_make_resolving_pair:
 			// @loc builtin_coll.hydro:947
 			a0 := r_s0
 			a1 = 463
-			addr @t0, _hstr_4411
+			addr @t0, _hstr_4466
 			a2 := t0
 			a3 = 1
 			t0 = 0
@@ -5273,7 +5218,7 @@ _prom_get_job_fn:
 			// @loc builtin_coll.hydro:972
 			a0 := r_s0
 			a1 := r_s3
-			addr @t0, _hstr_4541
+			addr @t0, _hstr_4596
 			a2 := t0
 			a3 = 2
 			t0 = 0
@@ -5716,7 +5661,7 @@ promise_resolve_obj:
 			t0 = 1
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_4929
+			addr @t0, _hstr_4984
 			a1 := t0
 			invoke core.str_new_cstr
 			t0 := r0
@@ -6476,23 +6421,22 @@ _prom_resolve_with_ctor:
 			r_s3 := a1
 			r_s1 := a2
 			// @loc builtin_coll.hydro:1180
-			a0 := r_s3
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s3
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L149
 			end
 			// @loc builtin_coll.hydro:1181
 			a0 := r_s0
-			addr @t0, _hstr_5592
+			addr @t0, _hstr_5650
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L148
 			.L149:
 			// @loc builtin_coll.hydro:1183
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s2 := t0
 			// @loc builtin_coll.hydro:1184
 			a0 := r_s0
@@ -6503,22 +6447,23 @@ _prom_resolve_with_ctor:
 			a1 := r_s1
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:1186
-			a0 := r_s1
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 == 0 then
+			t0 := r_s1
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 ~= t1 then
 				goto .L150
 			end
-			a0 := r_s1
-			invoke core.val_as_obj
-			t0 := r0
+			t0 := r_s1
+			movi @t1, 281474976710655
+			t0 &= t1
 			t0 = mem32[t0 + 12]
 			if t0 ~= 13 then
 				goto .L150
 			end
 			// @loc builtin_coll.hydro:1187
 			a0 := r_s0
-			addr @t0, _hstr_5633
+			addr @t0, _hstr_5696
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -6527,19 +6472,13 @@ _prom_resolve_with_ctor:
 			t0 := r0
 			r_s4 := t0
 			// @loc builtin_coll.hydro:1188
-			t0 := r_s0
-			mem64[stack + frame.e0] = t0
-			a0 := r_s1
-			invoke core.val_as_obj
-			t0 := r0
-			mem64[stack + frame.e1] = t0
-			t0 := r_s4
-			mem64[stack + frame.e2] = t0
+			a0 := r_s0
 			t0 := r_s1
-			a3 := t0
-			a0 = mem64[stack + frame.e0]
-			a1 = mem64[stack + frame.e1]
-			a2 = mem64[stack + frame.e2]
+			movi @t1, 281474976710655
+			t0 &= t1
+			a1 := t0
+			a2 := r_s4
+			a3 := r_s1
 			invoke obj.obj_get
 			t0 := r0
 			r_s4 := t0
@@ -6547,9 +6486,8 @@ _prom_resolve_with_ctor:
 			movi @t0, 18444773748872577030
 			if r_s4 == t0 then
 				// @loc builtin_coll.hydro:1190
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1191
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -6558,9 +6496,8 @@ _prom_resolve_with_ctor:
 			// @loc builtin_coll.hydro:1193
 			if r_s4 == r_s3 then
 				// @loc builtin_coll.hydro:1194
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1195
 				r0 := r_s1
 				goto .L148
@@ -6628,9 +6565,8 @@ _prom_resolve_with_ctor:
 				t0 := r_s4
 				if t0 == 0 then
 					// @loc builtin_coll.hydro:1201
-					a0 := r_s0
-					a1 := r_s2
-					invoke core.gc_root_restore
+					t0 := r_s2
+					mem32[r_s0 + 104] = t0
 					// @loc builtin_coll.hydro:1202
 					movi @t0, 18444773748872577030
 					r0 := t0
@@ -6646,12 +6582,15 @@ _prom_resolve_with_ctor:
 				a2 := r_s1
 				invoke promise_resolve_obj
 				// @loc builtin_coll.hydro:1206
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1207
-				a0 := r_s4
-				invoke core.val_from_obj
+				t0 := r_s4
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
+				r0 := t0
 				goto .L148
 			end
 			// @loc builtin_coll.hydro:1209
@@ -6664,9 +6603,8 @@ _prom_resolve_with_ctor:
 			t0 := r_s3
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:1211
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1212
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -6702,9 +6640,8 @@ _prom_resolve_with_ctor:
 			movi @t0, 18444773748872577030
 			if r_s1 == t0 then
 				// @loc builtin_coll.hydro:1218
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1219
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -6715,9 +6652,8 @@ _prom_resolve_with_ctor:
 			t0 = mem64[t0]
 			r_s1 := t0
 			// @loc builtin_coll.hydro:1222
-			a0 := r_s0
-			a1 := r_s2
-			invoke core.gc_root_restore
+			t0 := r_s2
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1223
 			r0 := r_s1
 			.L148:
@@ -6742,7 +6678,7 @@ _prom_species_ctor:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
 			r_s0 := a0
 			r_s2 := a1
 			// @loc builtin_coll.hydro:1227
@@ -6750,16 +6686,15 @@ _prom_species_ctor:
 			// @loc builtin_coll.hydro:1228
 			t0 = mem64[r_s0 + 408]
 			t0 = mem64[t0 + 48]
-			a0 := t0
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				// @loc builtin_coll.hydro:1229
 				t0 = mem64[r_s0 + 408]
 				t0 = mem64[t0 + 48]
-				a0 := t0
-				invoke core.val_as_obj
-				t0 := r0
+				movi @t1, 281474976710655
+				t0 &= t1
 				r_s1 := t0
 				// @loc builtin_coll.hydro:1230
 				t0 = mem32[r_s1 + 60]
@@ -6771,9 +6706,7 @@ _prom_species_ctor:
 				end
 			end
 			// @loc builtin_coll.hydro:1234
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s1 := t0
 			// @loc builtin_coll.hydro:1235
 			a0 := r_s0
@@ -6785,7 +6718,7 @@ _prom_species_ctor:
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:1237
 			a0 := r_s0
-			addr @t0, _hstr_5858
+			addr @t0, _hstr_5921
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -6794,19 +6727,13 @@ _prom_species_ctor:
 			t0 := r0
 			r_s4 := t0
 			// @loc builtin_coll.hydro:1238
-			t0 := r_s0
-			mem64[stack + frame.e0] = t0
-			a0 := r_s2
-			invoke core.val_as_obj
-			t0 := r0
-			mem64[stack + frame.e1] = t0
-			t0 := r_s4
-			mem64[stack + frame.e2] = t0
+			a0 := r_s0
 			t0 := r_s2
-			a3 := t0
-			a0 = mem64[stack + frame.e0]
-			a1 = mem64[stack + frame.e1]
-			a2 = mem64[stack + frame.e2]
+			movi @t1, 281474976710655
+			t0 &= t1
+			a1 := t0
+			a2 := r_s4
+			a3 := r_s2
 			invoke obj.obj_get
 			t0 := r0
 			r_s2 := t0
@@ -6814,9 +6741,8 @@ _prom_species_ctor:
 			movi @t0, 18444773748872577030
 			if r_s2 == t0 then
 				// @loc builtin_coll.hydro:1240
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1241
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -6826,27 +6752,26 @@ _prom_species_ctor:
 			movi @t0, 18444773748872577024
 			if r_s2 == t0 then
 				// @loc builtin_coll.hydro:1244
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1245
 				r0 := r_s3
 				goto .L153
 			end
 			// @loc builtin_coll.hydro:1247
-			a0 := r_s2
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s2
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L154
 			end
 			// @loc builtin_coll.hydro:1248
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1249
 			a0 := r_s0
-			addr @t0, _hstr_5917
+			addr @t0, _hstr_5981
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L153
@@ -6868,19 +6793,13 @@ _prom_species_ctor:
 			t0 := r0
 			r_s4 := t0
 			// @loc builtin_coll.hydro:1253
-			t0 := r_s0
-			mem64[stack + frame.e0] = t0
-			a0 := r_s2
-			invoke core.val_as_obj
-			t0 := r0
-			mem64[stack + frame.e1] = t0
-			t0 := r_s4
-			mem64[stack + frame.e2] = t0
+			a0 := r_s0
 			t0 := r_s2
-			a3 := t0
-			a0 = mem64[stack + frame.e0]
-			a1 = mem64[stack + frame.e1]
-			a2 = mem64[stack + frame.e2]
+			movi @t1, 281474976710655
+			t0 &= t1
+			a1 := t0
+			a2 := r_s4
+			a3 := r_s2
 			invoke obj.obj_get
 			t0 := r0
 			r_s2 := t0
@@ -6888,9 +6807,8 @@ _prom_species_ctor:
 			movi @t0, 18444773748872577030
 			if r_s2 == t0 then
 				// @loc builtin_coll.hydro:1255
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1256
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -6907,9 +6825,8 @@ _prom_species_ctor:
 			end
 			.L156:
 			// @loc builtin_coll.hydro:1259
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1260
 			r0 := r_s3
 			goto .L153
@@ -6922,20 +6839,18 @@ _prom_species_ctor:
 				goto .L157
 			end
 			// @loc builtin_coll.hydro:1263
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1264
 			a0 := r_s0
-			addr @t0, _hstr_5998
+			addr @t0, _hstr_6060
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L153
 			.L157:
 			// @loc builtin_coll.hydro:1266
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1267
 			r0 := r_s2
 			.L153:
@@ -6970,23 +6885,22 @@ _prom_finally_impl:
 			r_s1 := a1
 			r_s2 := a2
 			// @loc builtin_coll.hydro:1271
-			a0 := r_s1
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s1
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L159
 			end
 			// @loc builtin_coll.hydro:1272
 			a0 := r_s0
-			addr @t0, _hstr_6030
+			addr @t0, _hstr_6093
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L158
 			.L159:
 			// @loc builtin_coll.hydro:1274
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			mem64[stack + frame.l3] = t0
 			// @loc builtin_coll.hydro:1275
 			a0 := r_s0
@@ -7006,9 +6920,8 @@ _prom_finally_impl:
 			movi @t1, 18444773748872577030
 			if t0 == t1 then
 				// @loc builtin_coll.hydro:1279
-				a0 := r_s0
-				a1 = mem64[stack + frame.l3]
-				invoke core.gc_root_restore
+				t0 = mem64[stack + frame.l3]
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1280
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -7032,7 +6945,7 @@ _prom_finally_impl:
 				// @loc builtin_coll.hydro:1286
 				a0 := r_s0
 				a1 = 467
-				addr @t0, _hstr_6090
+				addr @t0, _hstr_6149
 				a2 := t0
 				a3 = 1
 				t0 = 0
@@ -7049,9 +6962,8 @@ _prom_finally_impl:
 				// @loc builtin_coll.hydro:1287
 				t0 := r_s3
 				if t0 == 0 then
-					a0 := r_s0
-					a1 = mem64[stack + frame.l3]
-					invoke core.gc_root_restore
+					t0 = mem64[stack + frame.l3]
+					mem32[r_s0 + 104] = t0
 					movi @t0, 18444773748872577030
 					r0 := t0
 					goto .L158
@@ -7063,7 +6975,7 @@ _prom_finally_impl:
 				// @loc builtin_coll.hydro:1289
 				a0 := r_s0
 				a1 = 468
-				addr @t0, _hstr_6121
+				addr @t0, _hstr_6178
 				a2 := t0
 				a3 = 1
 				t0 = 0
@@ -7080,9 +6992,8 @@ _prom_finally_impl:
 				// @loc builtin_coll.hydro:1290
 				t0 := r_s4
 				if t0 == 0 then
-					a0 := r_s0
-					a1 = mem64[stack + frame.l3]
-					invoke core.gc_root_restore
+					t0 = mem64[stack + frame.l3]
+					mem32[r_s0 + 104] = t0
 					movi @t0, 18444773748872577030
 					r0 := t0
 					goto .L158
@@ -7124,25 +7035,29 @@ _prom_finally_impl:
 				a1 := t0
 				invoke core.gc_barrier
 				// @loc builtin_coll.hydro:1300
-				a0 := r_s3
-				invoke core.val_from_obj
-				t0 := r0
+				t0 := r_s3
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
 				mem64[stack + frame.l5] = t0
 				// @loc builtin_coll.hydro:1301
-				a0 := r_s4
-				invoke core.val_from_obj
-				t0 := r0
+				t0 := r_s4
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
 				mem64[stack + frame.l6] = t0
 			end
 			// @loc builtin_coll.hydro:1303
 			t0 := r_s0
 			mem64[stack + frame.e0] = t0
-			a0 := r_s1
-			invoke core.val_as_obj
-			t0 := r0
+			t0 := r_s1
+			movi @t1, 281474976710655
+			t0 &= t1
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_6223
+			addr @t0, _hstr_6292
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -7161,9 +7076,8 @@ _prom_finally_impl:
 			// @loc builtin_coll.hydro:1304
 			movi @t0, 18444773748872577030
 			if r_s2 == t0 then
-				a0 := r_s0
-				a1 = mem64[stack + frame.l3]
-				invoke core.gc_root_restore
+				t0 = mem64[stack + frame.l3]
+				mem32[r_s0 + 104] = t0
 				movi @t0, 18444773748872577030
 				r0 := t0
 				goto .L158
@@ -7212,9 +7126,8 @@ _prom_finally_impl:
 			t0 := r0
 			r_s1 := t0
 			// @loc builtin_coll.hydro:1309
-			a0 := r_s0
-			a1 = mem64[stack + frame.l3]
-			invoke core.gc_root_restore
+			t0 = mem64[stack + frame.l3]
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1310
 			r0 := r_s1
 			.L158:
@@ -7293,9 +7206,7 @@ _prom_finally_cb_impl:
 			t0 = mem64[r_s1 + 48]
 			r_s3 := t0
 			// @loc builtin_coll.hydro:1320
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s1 := t0
 			// @loc builtin_coll.hydro:1321
 			a0 := r_s0
@@ -7329,9 +7240,8 @@ _prom_finally_cb_impl:
 			// @loc builtin_coll.hydro:1325
 			movi @t0, 18444773748872577030
 			if r_s2 == t0 then
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				movi @t0, 18444773748872577030
 				r0 := t0
 				goto .L160
@@ -7350,9 +7260,8 @@ _prom_finally_cb_impl:
 			// @loc builtin_coll.hydro:1328
 			movi @t0, 18444773748872577030
 			if r_s3 == t0 then
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				movi @t0, 18444773748872577030
 				r0 := t0
 				goto .L160
@@ -7371,7 +7280,7 @@ _prom_finally_cb_impl:
 			// @loc builtin_coll.hydro:1332
 			a0 := r_s0
 			a1 := r_s2
-			addr @t0, _hstr_6437
+			addr @t0, _hstr_6496
 			a2 := t0
 			a3 = 0
 			t0 = 0
@@ -7388,9 +7297,8 @@ _prom_finally_cb_impl:
 			// @loc builtin_coll.hydro:1333
 			t0 := r_s2
 			if t0 == 0 then
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				movi @t0, 18444773748872577030
 				r0 := t0
 				goto .L160
@@ -7419,7 +7327,7 @@ _prom_finally_cb_impl:
 			t0 := r_s3
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_6495
+			addr @t0, _hstr_6552
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -7435,17 +7343,18 @@ _prom_finally_cb_impl:
 			// @loc builtin_coll.hydro:1339
 			movi @t0, 18444773748872577030
 			if r_s4 == t0 then
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				movi @t0, 18444773748872577030
 				r0 := t0
 				goto .L160
 			end
 			// @loc builtin_coll.hydro:1340
-			a0 := r_s2
-			invoke core.val_from_obj
-			t0 := r0
+			t0 := r_s2
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			mem64[stack + frame.l14] = t0
 			// @loc builtin_coll.hydro:1341
 			a0 := r_s0
@@ -7465,9 +7374,8 @@ _prom_finally_cb_impl:
 			t0 := r0
 			r_s2 := t0
 			// @loc builtin_coll.hydro:1342
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1343
 			r0 := r_s2
 			.L160:
@@ -7498,15 +7406,16 @@ _prom_reject_impl:
 			r_s1 := a1
 			r_s2 := a2
 			// @loc builtin_coll.hydro:1347
-			a0 := r_s1
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s1
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L164
 			end
 			// @loc builtin_coll.hydro:1348
 			a0 := r_s0
-			addr @t0, _hstr_6558
+			addr @t0, _hstr_6619
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L163
@@ -7519,9 +7428,7 @@ _prom_reject_impl:
 			.L165:
 			if t0 ~= 0 then
 				// @loc builtin_coll.hydro:1351
-				a0 := r_s0
-				invoke core.gc_root_mark
-				t0:32 := r0:32
+				t0 = mem32[r_s0 + 104]
 				r_s4 := t0
 				// @loc builtin_coll.hydro:1352
 				a0 := r_s0
@@ -7581,9 +7488,8 @@ _prom_reject_impl:
 				// @loc builtin_coll.hydro:1354
 				t0 := r_s3
 				if t0 == 0 then
-					a0 := r_s0
-					a1 := r_s4
-					invoke core.gc_root_restore
+					t0 := r_s4
+					mem32[r_s0 + 104] = t0
 					movi @t0, 18444773748872577030
 					r0 := t0
 					goto .L163
@@ -7598,18 +7504,19 @@ _prom_reject_impl:
 				a2 := r_s2
 				invoke promise_reject_obj
 				// @loc builtin_coll.hydro:1357
-				a0 := r_s0
-				a1 := r_s4
-				invoke core.gc_root_restore
+				t0 := r_s4
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1358
-				a0 := r_s3
-				invoke core.val_from_obj
+				t0 := r_s3
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
+				r0 := t0
 				goto .L163
 			end
 			// @loc builtin_coll.hydro:1360
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s3 := t0
 			// @loc builtin_coll.hydro:1361
 			a0 := r_s0
@@ -7628,9 +7535,8 @@ _prom_reject_impl:
 			// @loc builtin_coll.hydro:1364
 			t0 := r_s1
 			if t0 == 0 then
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				movi @t0, 18444773748872577030
 				r0 := t0
 				goto .L163
@@ -7664,9 +7570,8 @@ _prom_reject_impl:
 			// @loc builtin_coll.hydro:1368
 			movi @t0, 18444773748872577030
 			if r_s2 == t0 then
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				movi @t0, 18444773748872577030
 				r0 := t0
 				goto .L163
@@ -7676,9 +7581,8 @@ _prom_reject_impl:
 			t0 = mem64[t0]
 			r_s1 := t0
 			// @loc builtin_coll.hydro:1370
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1371
 			r0 := r_s1
 			.L163:
@@ -7703,23 +7607,22 @@ _prom_with_resolvers_impl:
 			r_s0 := a0
 			r_s1 := a1
 			// @loc builtin_coll.hydro:1375
-			a0 := r_s1
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s1
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L168
 			end
 			// @loc builtin_coll.hydro:1376
 			a0 := r_s0
-			addr @t0, _hstr_6728
+			addr @t0, _hstr_6783
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L167
 			.L168:
 			// @loc builtin_coll.hydro:1378
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s3 := t0
 			// @loc builtin_coll.hydro:1379
 			a0 := r_s0
@@ -7734,9 +7637,8 @@ _prom_with_resolvers_impl:
 			// @loc builtin_coll.hydro:1381
 			t0 := r_s2
 			if t0 == 0 then
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				movi @t0, 18444773748872577030
 				r0 := t0
 				goto .L167
@@ -7755,9 +7657,8 @@ _prom_with_resolvers_impl:
 			// @loc builtin_coll.hydro:1384
 			t0 := r_s1
 			if t0 == 0 then
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				movi @t0, 18444773748872577030
 				r0 := t0
 				goto .L167
@@ -7769,7 +7670,7 @@ _prom_with_resolvers_impl:
 			// @loc builtin_coll.hydro:1386
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_6803
+			addr @t0, _hstr_6852
 			a2 := t0
 			t0 = mem64[r_s2 + 32]
 			t0 = mem64[t0]
@@ -7787,7 +7688,7 @@ _prom_with_resolvers_impl:
 			// @loc builtin_coll.hydro:1387
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_6816
+			addr @t0, _hstr_6865
 			a2 := t0
 			t0 = mem64[r_s2 + 32]
 			t0 = mem64[t0 + 8]
@@ -7805,7 +7706,7 @@ _prom_with_resolvers_impl:
 			// @loc builtin_coll.hydro:1388
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_6829
+			addr @t0, _hstr_6878
 			a2 := t0
 			t0 = mem64[r_s2 + 32]
 			t0 = mem64[t0 + 16]
@@ -7821,12 +7722,15 @@ _prom_with_resolvers_impl:
 			invoke obj.obj_define_cstr
 			t0 := r0
 			// @loc builtin_coll.hydro:1389
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1390
-			a0 := r_s1
-			invoke core.val_from_obj
+			t0 := r_s1
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
+			r0 := t0
 			.L167:
 		end
 		ret
@@ -7861,15 +7765,16 @@ _prom_try_impl:
 			mem64[stack + frame.l2] = a2
 			r_s3:32 := a3:32
 			// @loc builtin_coll.hydro:1394
-			a0 := r_s1
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 := r_s1
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L170
 			end
 			// @loc builtin_coll.hydro:1395
 			a0 := r_s0
-			addr @t0, _hstr_6872
+			addr @t0, _hstr_6927
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L169
@@ -7886,9 +7791,7 @@ _prom_try_impl:
 			.L171:
 			r_s4 := t0
 			// @loc builtin_coll.hydro:1398
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s2 := t0
 			// @loc builtin_coll.hydro:1399
 			a0 := r_s0
@@ -7942,7 +7845,7 @@ _prom_try_impl:
 			else
 				// @loc builtin_coll.hydro:1411
 				a0 := r_s0
-				addr @t0, _hstr_6951
+				addr @t0, _hstr_7004
 				a1 := t0
 				invoke obj.throw_type_error
 				t0 := r0
@@ -7969,9 +7872,8 @@ _prom_try_impl:
 				// @loc builtin_coll.hydro:1417
 				t0 := r_s3
 				if t0 == 0 then
-					a0 := r_s0
-					a1 := r_s2
-					invoke core.gc_root_restore
+					t0 := r_s2
+					mem32[r_s0 + 104] = t0
 					movi @t0, 18444773748872577030
 					r0 := t0
 					goto .L169
@@ -8005,9 +7907,8 @@ _prom_try_impl:
 				// @loc builtin_coll.hydro:1421
 				movi @t0, 18444773748872577030
 				if r_s4 == t0 then
-					a0 := r_s0
-					a1 := r_s2
-					invoke core.gc_root_restore
+					t0 := r_s2
+					mem32[r_s0 + 104] = t0
 					movi @t0, 18444773748872577030
 					r0 := t0
 					goto .L169
@@ -8017,9 +7918,8 @@ _prom_try_impl:
 				t0 = mem64[t0]
 				r_s3 := t0
 				// @loc builtin_coll.hydro:1423
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1424
 				r0 := r_s3
 				goto .L169
@@ -8032,9 +7932,8 @@ _prom_try_impl:
 			t0 := r0
 			r_s1 := t0
 			// @loc builtin_coll.hydro:1427
-			a0 := r_s0
-			a1 := r_s2
-			invoke core.gc_root_restore
+			t0 := r_s2
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1428
 			r0 := r_s1
 			.L169:
@@ -8185,10 +8084,11 @@ _new_promise_capability:
 			r_s0 := a0
 			r_s3 := a1
 			// @loc builtin_coll.hydro:1448
-			a0 := r_s3
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 == 0 then
+			t0 := r_s3
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 ~= t1 then
 				goto .L177
 			end
 			a0 := r_s3
@@ -8200,7 +8100,7 @@ _new_promise_capability:
 			.L177:
 			// @loc builtin_coll.hydro:1449
 			a0 := r_s0
-			addr @t0, _hstr_7156
+			addr @t0, _hstr_7204
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -8210,9 +8110,7 @@ _new_promise_capability:
 			goto .L175
 			.L176:
 			// @loc builtin_coll.hydro:1452
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s2 := t0
 			// @loc builtin_coll.hydro:1453
 			a0 := r_s0
@@ -8228,9 +8126,8 @@ _new_promise_capability:
 			t0 := r_s1
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:1456
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1457
 				t0 = 0
 				r0 := t0
@@ -8271,9 +8168,9 @@ _new_promise_capability:
 			movi @t0, 18444773748872577024
 			mem64[t1] = t0
 			// @loc builtin_coll.hydro:1464
-			a0 := r_s3
-			invoke core.val_as_obj
-			t0 := r0
+			t0 := r_s3
+			movi @t1, 281474976710655
+			t0 &= t1
 			r_s4 := t0
 			// @loc builtin_coll.hydro:1465
 			t0 := r_s4
@@ -8353,9 +8250,8 @@ _new_promise_capability:
 			t0 := r_s4
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:1470
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1471
 				t0 = 0
 				r0 := t0
@@ -8375,9 +8271,8 @@ _new_promise_capability:
 			t0 = mem64[stack + frame.l7]
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:1476
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1477
 				t0 = 0
 				r0 := t0
@@ -8391,9 +8286,11 @@ _new_promise_capability:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			a0 := r_s4
-			invoke core.val_from_obj
-			t0 := r0
+			t0 := r_s4
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			t1 = mem64[stack + frame.e0]
 			mem64[t1] = t0
 			// @loc builtin_coll.hydro:1480
@@ -8404,9 +8301,11 @@ _new_promise_capability:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			a0 = mem64[stack + frame.l7]
-			invoke core.val_from_obj
-			t0 := r0
+			t0 = mem64[stack + frame.l7]
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			t1 = mem64[stack + frame.e0]
 			mem64[t1] = t0
 			// @loc builtin_coll.hydro:1481
@@ -8417,9 +8316,11 @@ _new_promise_capability:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			a0 = mem64[stack + frame.l8]
-			invoke core.val_from_obj
-			t0 := r0
+			t0 = mem64[stack + frame.l8]
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			t1 = mem64[stack + frame.e0]
 			mem64[t1] = t0
 			// @loc builtin_coll.hydro:1482
@@ -8428,9 +8329,8 @@ _new_promise_capability:
 			a1 := t0
 			invoke core.gc_barrier
 			// @loc builtin_coll.hydro:1483
-			a0 := r_s0
-			a1 := r_s2
-			invoke core.gc_root_restore
+			t0 := r_s2
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1484
 			r0 := r_s1
 			goto .L175
@@ -8439,7 +8339,7 @@ _new_promise_capability:
 			// @loc builtin_coll.hydro:1488
 			a0 := r_s0
 			a1 = 473
-			addr @t0, _hstr_7371
+			addr @t0, _hstr_7428
 			a2 := t0
 			a3 = 2
 			t0 = 0
@@ -8457,9 +8357,8 @@ _new_promise_capability:
 			t0 := r_s4
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:1490
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1491
 				t0 = 0
 				r0 := t0
@@ -8485,9 +8384,11 @@ _new_promise_capability:
 			a2 := t0
 			invoke core.gc_barrier_ptr
 			// @loc builtin_coll.hydro:1497
-			a0 := r_s4
-			invoke core.val_from_obj
-			t0 := r0
+			t0 := r_s4
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			mem64[stack + frame.l11] = t0
 			// @loc builtin_coll.hydro:1498
 			a0 := r_s0
@@ -8510,9 +8411,8 @@ _new_promise_capability:
 			movi @t0, 18444773748872577030
 			if r_s3 == t0 then
 				// @loc builtin_coll.hydro:1500
-				a0 := r_s0
-				a1 := r_s2
-				invoke core.gc_root_restore
+				t0 := r_s2
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1501
 				t0 = 0
 				r0 := t0
@@ -8542,14 +8442,13 @@ _new_promise_capability:
 			.L182:
 			// @loc builtin_coll.hydro:1505
 			a0 := r_s0
-			addr @t0, _hstr_7487
+			addr @t0, _hstr_7545
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
 			// @loc builtin_coll.hydro:1506
-			a0 := r_s0
-			a1 := r_s2
-			invoke core.gc_root_restore
+			t0 := r_s2
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1507
 			t0 = 0
 			r0 := t0
@@ -8572,9 +8471,8 @@ _new_promise_capability:
 			a2 := r_s3
 			invoke core.gc_barrier_val
 			// @loc builtin_coll.hydro:1511
-			a0 := r_s0
-			a1 := r_s2
-			invoke core.gc_root_restore
+			t0 := r_s2
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1512
 			r0 := r_s1
 			.L175:
@@ -8657,56 +8555,56 @@ _reject_cap_and_return:
 	end
 
 // @hydro-local _prom_combinator vm *core.VmState builtin_coll.hydro 1530 1 0 0 8 7
-// @hydro-local _prom_combinator this_val u64 builtin_coll.hydro 1530 0 0 32 8 3
+// @hydro-local _prom_combinator this_val u64 builtin_coll.hydro 1530 0 0 16 8 3
 // @hydro-local _prom_combinator iterable u64 builtin_coll.hydro 1530 1 1 0 8 7
-// @hydro-local _prom_combinator mode u32 builtin_coll.hydro 1530 0 0 40 4 3
+// @hydro-local _prom_combinator mode u32 builtin_coll.hydro 1530 0 0 24 4 3
 // @hydro-local _prom_combinator mark u32 builtin_coll.hydro 1534 1 3 0 4 6
 // @hydro-local _prom_combinator cap_arr *core.JsObject builtin_coll.hydro 1538 1 4 0 8 6
 // @hydro-local _prom_combinator rkey u64 builtin_coll.hydro 1546 1 2 0 8 6
-// @hydro-local _prom_combinator resolve_fn u64 builtin_coll.hydro 1547 0 0 48 8 2
+// @hydro-local _prom_combinator resolve_fn u64 builtin_coll.hydro 1547 0 0 32 8 2
 // @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1549 1 2 0 8 6
 // @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1555 1 2 0 8 6
-// @hydro-local _prom_combinator iter u64 builtin_coll.hydro 1561 0 0 56 8 2
-// @hydro-local _prom_combinator next_fn u64 builtin_coll.hydro 1561 0 0 64 8 2
+// @hydro-local _prom_combinator iter u64 builtin_coll.hydro 1561 0 0 40 8 2
+// @hydro-local _prom_combinator next_fn u64 builtin_coll.hydro 1561 0 0 48 8 2
 // @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1563 1 1 0 8 6
 // @hydro-local _prom_combinator res_arr *core.JsObject builtin_coll.hydro 1571 1 1 0 8 6
-// @hydro-local _prom_combinator st *core.JsObject builtin_coll.hydro 1578 0 0 72 8 2
-// @hydro-local _prom_combinator then_key u64 builtin_coll.hydro 1590 0 0 80 8 2
+// @hydro-local _prom_combinator st *core.JsObject builtin_coll.hydro 1578 0 0 56 8 2
+// @hydro-local _prom_combinator then_key u64 builtin_coll.hydro 1590 0 0 64 8 2
 // @hydro-local _prom_combinator idx u32 builtin_coll.hydro 1593 1 2 0 4 6
-// @hydro-local _prom_combinator item u64 builtin_coll.hydro 1595 0 0 88 8 2
-// @hydro-local _prom_combinator status i32 builtin_coll.hydro 1595 0 0 96 4 2
-// @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1597 0 0 104 8 2
-// @hydro-local _prom_combinator step_mark u32 builtin_coll.hydro 1604 0 0 112 4 2
-// @hydro-local _prom_combinator ncap u32 builtin_coll.hydro 1611 0 0 120 4 2
-// @hydro-local _prom_combinator np *u64 builtin_coll.hydro 1613 0 0 128 8 2
-// @hydro-local _prom_combinator old_c u32 builtin_coll.hydro 1615 0 0 136 4 2
-// @hydro-local _prom_combinator hi u64 builtin_coll.hydro 1618 0 0 144 8 0
-// @hydro-local _prom_combinator ik u64 builtin_coll.hydro 1626 0 0 152 8 2
-// @hydro-local _prom_combinator ik u64 builtin_coll.hydro 1631 0 0 160 8 2
-// @hydro-local _prom_combinator next_p u64 builtin_coll.hydro 1637 0 0 168 8 2
-// @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1640 0 0 176 8 2
-// @hydro-local _prom_combinator on_f u64 builtin_coll.hydro 1646 0 0 184 8 2
-// @hydro-local _prom_combinator on_r u64 builtin_coll.hydro 1647 0 0 192 8 2
-// @hydro-local _prom_combinator cf *core.JsObject builtin_coll.hydro 1656 0 0 200 8 2
-// @hydro-local _prom_combinator cfd *core.JsFuncData builtin_coll.hydro 1663 0 0 208 8 2
-// @hydro-local _prom_combinator g *core.JsObject builtin_coll.hydro 1672 0 0 216 8 2
-// @hydro-local _prom_combinator cf *core.JsObject builtin_coll.hydro 1680 0 0 224 8 2
-// @hydro-local _prom_combinator cr *core.JsObject builtin_coll.hydro 1687 0 0 232 8 2
-// @hydro-local _prom_combinator cfd *core.JsFuncData builtin_coll.hydro 1694 0 0 240 8 2
-// @hydro-local _prom_combinator crd *core.JsFuncData builtin_coll.hydro 1699 0 0 248 8 2
-// @hydro-local _prom_combinator cr *core.JsObject builtin_coll.hydro 1709 0 0 256 8 2
-// @hydro-local _prom_combinator crd *core.JsFuncData builtin_coll.hydro 1716 0 0 264 8 2
-// @hydro-local _prom_combinator then_fn u64 builtin_coll.hydro 1729 0 0 272 8 2
-// @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1732 0 0 280 8 2
-// @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1739 0 0 288 8 2
-// @hydro-local _prom_combinator targs [2]u64 builtin_coll.hydro 1744 0 0 328 16 2
-// @hydro-local _prom_combinator tres u64 builtin_coll.hydro 1747 0 0 296 8 2
-// @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1750 0 0 304 8 2
+// @hydro-local _prom_combinator item u64 builtin_coll.hydro 1595 0 0 72 8 2
+// @hydro-local _prom_combinator status i32 builtin_coll.hydro 1595 0 0 80 4 2
+// @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1597 0 0 88 8 2
+// @hydro-local _prom_combinator step_mark u32 builtin_coll.hydro 1604 0 0 96 4 2
+// @hydro-local _prom_combinator ncap u32 builtin_coll.hydro 1611 0 0 104 4 2
+// @hydro-local _prom_combinator np *u64 builtin_coll.hydro 1613 0 0 112 8 2
+// @hydro-local _prom_combinator old_c u32 builtin_coll.hydro 1615 0 0 120 4 2
+// @hydro-local _prom_combinator hi u64 builtin_coll.hydro 1618 0 0 128 8 0
+// @hydro-local _prom_combinator ik u64 builtin_coll.hydro 1626 0 0 136 8 2
+// @hydro-local _prom_combinator ik u64 builtin_coll.hydro 1631 0 0 144 8 2
+// @hydro-local _prom_combinator next_p u64 builtin_coll.hydro 1637 0 0 152 8 2
+// @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1640 0 0 160 8 2
+// @hydro-local _prom_combinator on_f u64 builtin_coll.hydro 1646 0 0 168 8 2
+// @hydro-local _prom_combinator on_r u64 builtin_coll.hydro 1647 0 0 176 8 2
+// @hydro-local _prom_combinator cf *core.JsObject builtin_coll.hydro 1656 0 0 184 8 2
+// @hydro-local _prom_combinator cfd *core.JsFuncData builtin_coll.hydro 1663 0 0 192 8 2
+// @hydro-local _prom_combinator g *core.JsObject builtin_coll.hydro 1672 0 0 200 8 2
+// @hydro-local _prom_combinator cf *core.JsObject builtin_coll.hydro 1680 0 0 208 8 2
+// @hydro-local _prom_combinator cr *core.JsObject builtin_coll.hydro 1687 0 0 216 8 2
+// @hydro-local _prom_combinator cfd *core.JsFuncData builtin_coll.hydro 1694 0 0 224 8 2
+// @hydro-local _prom_combinator crd *core.JsFuncData builtin_coll.hydro 1699 0 0 232 8 2
+// @hydro-local _prom_combinator cr *core.JsObject builtin_coll.hydro 1709 0 0 240 8 2
+// @hydro-local _prom_combinator crd *core.JsFuncData builtin_coll.hydro 1716 0 0 248 8 2
+// @hydro-local _prom_combinator then_fn u64 builtin_coll.hydro 1729 0 0 256 8 2
+// @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1732 0 0 264 8 2
+// @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1739 0 0 272 8 2
+// @hydro-local _prom_combinator targs [2]u64 builtin_coll.hydro 1744 0 0 312 16 2
+// @hydro-local _prom_combinator tres u64 builtin_coll.hydro 1747 0 0 280 8 2
+// @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1750 0 0 288 8 2
 // @hydro-local _prom_combinator agg *core.JsObject builtin_coll.hydro 1763 1 2 0 8 6
-// @hydro-local _prom_combinator agg_v u64 builtin_coll.hydro 1767 0 0 312 8 2
+// @hydro-local _prom_combinator agg_v u64 builtin_coll.hydro 1767 0 0 296 8 2
 // @hydro-local _prom_combinator rr u64 builtin_coll.hydro 1768 1 2 0 8 6
 // @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1770 1 2 0 8 6
-// @hydro-local _prom_combinator rv u64 builtin_coll.hydro 1776 0 0 320 8 2
+// @hydro-local _prom_combinator rv u64 builtin_coll.hydro 1776 0 0 304 8 2
 // @hydro-local _prom_combinator rr u64 builtin_coll.hydro 1777 1 1 0 8 6
 // @hydro-local _prom_combinator ret u64 builtin_coll.hydro 1779 1 1 0 8 6
 // @hydro-local _prom_combinator out_v u64 builtin_coll.hydro 1787 1 1 0 8 6
@@ -8718,30 +8616,29 @@ _prom_combinator:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l1: u64, l3: u64, l7: u64, l10: u64, l11: u64, l14: u64, l15: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l44: u64, l45: u64, l47: u64, l50: u64, l43: u8[16]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l1: u64, l3: u64, l7: u64, l10: u64, l11: u64, l14: u64, l15: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l44: u64, l45: u64, l47: u64, l50: u64, l43: u8[16]), outargs 48, align 16
 			r_s0 := a0
 			mem64[stack + frame.l1] = a1
 			r_s1 := a2
 			t0:32 := a3:32
 			mem64[stack + frame.l3] = t0
 			// @loc builtin_coll.hydro:1531
-			a0 = mem64[stack + frame.l1]
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 = mem64[stack + frame.l1]
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L185
 			end
 			// @loc builtin_coll.hydro:1532
 			a0 := r_s0
-			addr @t0, _hstr_7617
+			addr @t0, _hstr_7674
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L184
 			.L185:
 			// @loc builtin_coll.hydro:1534
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s3 := t0
 			// @loc builtin_coll.hydro:1535
 			a0 := r_s0
@@ -8761,9 +8658,8 @@ _prom_combinator:
 			t0 := r_s4
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:1540
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1541
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -8775,7 +8671,7 @@ _prom_combinator:
 			invoke core.gc_root_push_obj
 			// @loc builtin_coll.hydro:1546
 			a0 := r_s0
-			addr @t0, _hstr_7670
+			addr @t0, _hstr_7723
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -8784,19 +8680,13 @@ _prom_combinator:
 			t0 := r0
 			r_s2 := t0
 			// @loc builtin_coll.hydro:1547
-			t0 := r_s0
-			mem64[stack + frame.e0] = t0
-			a0 = mem64[stack + frame.l1]
-			invoke core.val_as_obj
-			t0 := r0
-			mem64[stack + frame.e1] = t0
-			t0 := r_s2
-			mem64[stack + frame.e2] = t0
+			a0 := r_s0
 			t0 = mem64[stack + frame.l1]
-			a3 := t0
-			a0 = mem64[stack + frame.e0]
-			a1 = mem64[stack + frame.e1]
-			a2 = mem64[stack + frame.e2]
+			movi @t1, 281474976710655
+			t0 &= t1
+			a1 := t0
+			a2 := r_s2
+			a3 = mem64[stack + frame.l1]
 			invoke obj.obj_get
 			t0 := r0
 			mem64[stack + frame.l7] = t0
@@ -8810,9 +8700,8 @@ _prom_combinator:
 				t0 := r0
 				r_s2 := t0
 				// @loc builtin_coll.hydro:1550
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1551
 				r0 := r_s2
 				goto .L184
@@ -8826,7 +8715,7 @@ _prom_combinator:
 			end
 			// @loc builtin_coll.hydro:1554
 			a0 := r_s0
-			addr @t0, _hstr_7713
+			addr @t0, _hstr_7768
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -8837,9 +8726,8 @@ _prom_combinator:
 			t0 := r0
 			r_s2 := t0
 			// @loc builtin_coll.hydro:1556
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1557
 			r0 := r_s2
 			goto .L184
@@ -8865,9 +8753,8 @@ _prom_combinator:
 				t0 := r0
 				r_s1 := t0
 				// @loc builtin_coll.hydro:1564
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1565
 				r0 := r_s1
 				goto .L184
@@ -8890,9 +8777,8 @@ _prom_combinator:
 			t0 := r_s1
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:1573
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1574
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -8912,9 +8798,8 @@ _prom_combinator:
 			// @loc builtin_coll.hydro:1579
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:1580
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1581
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -8928,9 +8813,11 @@ _prom_combinator:
 			t0 = mem64[stack + frame.l14]
 			t0 += 48
 			mem64[stack + frame.e0] = t0
-			a0 := r_s4
-			invoke core.val_from_obj
-			t0 := r0
+			t0 := r_s4
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			t1 = mem64[stack + frame.e0]
 			mem64[t1] = t0
 			// @loc builtin_coll.hydro:1585
@@ -8958,7 +8845,7 @@ _prom_combinator:
 			mem32[t1] = t0
 			// @loc builtin_coll.hydro:1590
 			a0 := r_s0
-			addr @t0, _hstr_7867
+			addr @t0, _hstr_7919
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -8992,9 +8879,8 @@ _prom_combinator:
 				t0 := r0
 				mem64[stack + frame.l19] = t0
 				// @loc builtin_coll.hydro:1598
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1599
 				t0 = mem64[stack + frame.l19]
 				r0 := t0
@@ -9007,9 +8893,7 @@ _prom_combinator:
 				goto .L188
 			end
 			// @loc builtin_coll.hydro:1604
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			mem64[stack + frame.l20] = t0
 			// @loc builtin_coll.hydro:1605
 			a0 := r_s0
@@ -9223,9 +9107,8 @@ _prom_combinator:
 				t0 := r0
 				mem64[stack + frame.l28] = t0
 				// @loc builtin_coll.hydro:1641
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1642
 				t0 = mem64[stack + frame.l28]
 				r0 := t0
@@ -9259,7 +9142,7 @@ _prom_combinator:
 					// @loc builtin_coll.hydro:1656
 					a0 := r_s0
 					a1 = 471
-					addr @t0, _hstr_8185
+					addr @t0, _hstr_8231
 					a2 := t0
 					a3 = 1
 					t0 = 0
@@ -9280,9 +9163,8 @@ _prom_combinator:
 						a1 = mem64[stack + frame.l10]
 						invoke _iter_close_abrupt
 						// @loc builtin_coll.hydro:1659
-						a0 := r_s0
-						a1 := r_s3
-						invoke core.gc_root_restore
+						t0 := r_s3
+						mem32[r_s0 + 104] = t0
 						// @loc builtin_coll.hydro:1660
 						movi @t0, 18444773748872577030
 						r0 := t0
@@ -9322,9 +9204,11 @@ _prom_combinator:
 					a2 := t0
 					invoke core.gc_barrier_ptr
 					// @loc builtin_coll.hydro:1668
-					a0 = mem64[stack + frame.l31]
-					invoke core.val_from_obj
-					t0 := r0
+					t0 = mem64[stack + frame.l31]
+					movi @t1, 281474976710655
+					t0 &= t1
+					movi @t1, 18446181123756130304
+					t0 |= t1
 					mem64[stack + frame.l29] = t0
 					// @loc builtin_coll.hydro:1669
 					t0 = mem64[r_s4 + 32]
@@ -9348,9 +9232,8 @@ _prom_combinator:
 							a1 = mem64[stack + frame.l10]
 							invoke _iter_close_abrupt
 							// @loc builtin_coll.hydro:1675
-							a0 := r_s0
-							a1 := r_s3
-							invoke core.gc_root_restore
+							t0 := r_s3
+							mem32[r_s0 + 104] = t0
 							// @loc builtin_coll.hydro:1676
 							movi @t0, 18444773748872577030
 							r0 := t0
@@ -9369,7 +9252,7 @@ _prom_combinator:
 						// @loc builtin_coll.hydro:1680
 						a0 := r_s0
 						a1 = 471
-						addr @t0, _hstr_8317
+						addr @t0, _hstr_8364
 						a2 := t0
 						a3 = 1
 						t0 = 0
@@ -9390,9 +9273,8 @@ _prom_combinator:
 							a1 = mem64[stack + frame.l10]
 							invoke _iter_close_abrupt
 							// @loc builtin_coll.hydro:1683
-							a0 := r_s0
-							a1 := r_s3
-							invoke core.gc_root_restore
+							t0 := r_s3
+							mem32[r_s0 + 104] = t0
 							// @loc builtin_coll.hydro:1684
 							movi @t0, 18444773748872577030
 							r0 := t0
@@ -9405,7 +9287,7 @@ _prom_combinator:
 						// @loc builtin_coll.hydro:1687
 						a0 := r_s0
 						a1 = 472
-						addr @t0, _hstr_8353
+						addr @t0, _hstr_8398
 						a2 := t0
 						a3 = 1
 						t0 = 0
@@ -9426,9 +9308,8 @@ _prom_combinator:
 							a1 = mem64[stack + frame.l10]
 							invoke _iter_close_abrupt
 							// @loc builtin_coll.hydro:1690
-							a0 := r_s0
-							a1 := r_s3
-							invoke core.gc_root_restore
+							t0 := r_s3
+							mem32[r_s0 + 104] = t0
 							// @loc builtin_coll.hydro:1691
 							movi @t0, 18444773748872577030
 							r0 := t0
@@ -9458,9 +9339,11 @@ _prom_combinator:
 						t0 = mem64[stack + frame.l36]
 						t0 += 24
 						mem64[stack + frame.e0] = t0
-						a0 = mem64[stack + frame.l33]
-						invoke core.val_from_obj
-						t0 := r0
+						t0 = mem64[stack + frame.l33]
+						movi @t1, 281474976710655
+						t0 &= t1
+						movi @t1, 18446181123756130304
+						t0 |= t1
 						t1 = mem64[stack + frame.e0]
 						mem64[t1] = t0
 						// @loc builtin_coll.hydro:1698
@@ -9488,9 +9371,11 @@ _prom_combinator:
 						t0 = mem64[stack + frame.l37]
 						t0 += 24
 						mem64[stack + frame.e0] = t0
-						a0 = mem64[stack + frame.l33]
-						invoke core.val_from_obj
-						t0 := r0
+						t0 = mem64[stack + frame.l33]
+						movi @t1, 281474976710655
+						t0 &= t1
+						movi @t1, 18446181123756130304
+						t0 |= t1
 						t1 = mem64[stack + frame.e0]
 						mem64[t1] = t0
 						// @loc builtin_coll.hydro:1703
@@ -9499,14 +9384,18 @@ _prom_combinator:
 						a1 := t0
 						invoke core.gc_barrier
 						// @loc builtin_coll.hydro:1704
-						a0 = mem64[stack + frame.l34]
-						invoke core.val_from_obj
-						t0 := r0
+						t0 = mem64[stack + frame.l34]
+						movi @t1, 281474976710655
+						t0 &= t1
+						movi @t1, 18446181123756130304
+						t0 |= t1
 						mem64[stack + frame.l29] = t0
 						// @loc builtin_coll.hydro:1705
-						a0 = mem64[stack + frame.l35]
-						invoke core.val_from_obj
-						t0 := r0
+						t0 = mem64[stack + frame.l35]
+						movi @t1, 281474976710655
+						t0 &= t1
+						movi @t1, 18446181123756130304
+						t0 |= t1
 						mem64[stack + frame.l30] = t0
 					else
 						// @loc builtin_coll.hydro:1708
@@ -9516,7 +9405,7 @@ _prom_combinator:
 						// @loc builtin_coll.hydro:1709
 						a0 := r_s0
 						a1 = 472
-						addr @t0, _hstr_8477
+						addr @t0, _hstr_8540
 						a2 := t0
 						a3 = 1
 						t0 = 0
@@ -9537,9 +9426,8 @@ _prom_combinator:
 							a1 = mem64[stack + frame.l10]
 							invoke _iter_close_abrupt
 							// @loc builtin_coll.hydro:1712
-							a0 := r_s0
-							a1 := r_s3
-							invoke core.gc_root_restore
+							t0 := r_s3
+							mem32[r_s0 + 104] = t0
 							// @loc builtin_coll.hydro:1713
 							movi @t0, 18444773748872577030
 							r0 := t0
@@ -9579,9 +9467,11 @@ _prom_combinator:
 						a2 := t0
 						invoke core.gc_barrier_ptr
 						// @loc builtin_coll.hydro:1721
-						a0 = mem64[stack + frame.l38]
-						invoke core.val_from_obj
-						t0 := r0
+						t0 = mem64[stack + frame.l38]
+						movi @t1, 281474976710655
+						t0 &= t1
+						movi @t1, 18446181123756130304
+						t0 |= t1
 						mem64[stack + frame.l30] = t0
 					end
 				end
@@ -9623,9 +9513,8 @@ _prom_combinator:
 				t0 := r0
 				mem64[stack + frame.l41] = t0
 				// @loc builtin_coll.hydro:1733
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1734
 				t0 = mem64[stack + frame.l41]
 				r0 := t0
@@ -9640,7 +9529,7 @@ _prom_combinator:
 			end
 			// @loc builtin_coll.hydro:1737
 			a0 := r_s0
-			addr @t0, _hstr_8608
+			addr @t0, _hstr_8672
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -9655,9 +9544,8 @@ _prom_combinator:
 			t0 := r0
 			mem64[stack + frame.l42] = t0
 			// @loc builtin_coll.hydro:1740
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1741
 			t0 = mem64[stack + frame.l42]
 			r0 := t0
@@ -9724,9 +9612,8 @@ _prom_combinator:
 				t0 := r0
 				mem64[stack + frame.l45] = t0
 				// @loc builtin_coll.hydro:1751
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:1752
 				t0 = mem64[stack + frame.l45]
 				r0 := t0
@@ -9735,9 +9622,8 @@ _prom_combinator:
 			// @loc builtin_coll.hydro:1755
 			r_s2:32 += 1
 			// @loc builtin_coll.hydro:1756
-			a0 := r_s0
-			a1 = mem64[stack + frame.l20]
-			invoke core.gc_root_restore
+			t0 = mem64[stack + frame.l20]
+			mem32[r_s0 + 104] = t0
 			goto .L187
 			.L188:
 			// @loc builtin_coll.hydro:1759
@@ -9764,7 +9650,7 @@ _prom_combinator:
 						t0 = 7
 						mem64[stack + frame.e1] = t0
 						a0 := r_s0
-						addr @t0, _hstr_8721
+						addr @t0, _hstr_8779
 						a1 := t0
 						invoke core.str_new_cstr
 						t0 := r0
@@ -9782,16 +9668,16 @@ _prom_combinator:
 							a1 := r_s2
 							invoke core.gc_root_push_obj
 							// @loc builtin_coll.hydro:1766
-							t0 := r_s0
-							mem64[stack + frame.e0] = t0
-							t0 := r_s2
-							mem64[stack + frame.e1] = t0
-							addr @t0, _hstr_8741
-							mem64[stack + frame.e2] = t0
-							a0 := r_s1
-							invoke core.val_from_obj
-							t0 := r0
-							mem64[stack + frame.e3] = t0
+							a0 := r_s0
+							a1 := r_s2
+							addr @t0, _hstr_8799
+							a2 := t0
+							t0 := r_s1
+							movi @t1, 281474976710655
+							t0 &= t1
+							movi @t1, 18446181123756130304
+							t0 |= t1
+							a3 := t0
 							t0 = 5
 							if_abi win64_x64
 								mov [rsp + 32], @t0
@@ -9800,16 +9686,14 @@ _prom_combinator:
 							elseif_arch aarch64
 								mov x4, @t0
 							end
-							a0 = mem64[stack + frame.e0]
-							a1 = mem64[stack + frame.e1]
-							a2 = mem64[stack + frame.e2]
-							a3 = mem64[stack + frame.e3]
 							invoke obj.obj_define_cstr
 							t0 := r0
 							// @loc builtin_coll.hydro:1767
-							a0 := r_s2
-							invoke core.val_from_obj
-							t0 := r0
+							t0 := r_s2
+							movi @t1, 281474976710655
+							t0 &= t1
+							movi @t1, 18446181123756130304
+							t0 |= t1
 							mem64[stack + frame.l47] = t0
 							// @loc builtin_coll.hydro:1768
 							a0 := r_s0
@@ -9840,9 +9724,8 @@ _prom_combinator:
 								t0 := r0
 								r_s2 := t0
 								// @loc builtin_coll.hydro:1771
-								a0 := r_s0
-								a1 := r_s3
-								invoke core.gc_root_restore
+								t0 := r_s3
+								mem32[r_s0 + 104] = t0
 								// @loc builtin_coll.hydro:1772
 								r0 := r_s2
 								goto .L184
@@ -9850,9 +9733,11 @@ _prom_combinator:
 						end
 					else
 						// @loc builtin_coll.hydro:1776
-						a0 := r_s1
-						invoke core.val_from_obj
-						t0 := r0
+						t0 := r_s1
+						movi @t1, 281474976710655
+						t0 &= t1
+						movi @t1, 18446181123756130304
+						t0 |= t1
 						mem64[stack + frame.l50] = t0
 						// @loc builtin_coll.hydro:1777
 						a0 := r_s0
@@ -9883,9 +9768,8 @@ _prom_combinator:
 							t0 := r0
 							r_s1 := t0
 							// @loc builtin_coll.hydro:1780
-							a0 := r_s0
-							a1 := r_s3
-							invoke core.gc_root_restore
+							t0 := r_s3
+							mem32[r_s0 + 104] = t0
 							// @loc builtin_coll.hydro:1781
 							r0 := r_s1
 							goto .L184
@@ -9898,9 +9782,8 @@ _prom_combinator:
 			t0 = mem64[t0]
 			r_s1 := t0
 			// @loc builtin_coll.hydro:1788
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:1789
 			r0 := r_s1
 			.L184:
@@ -9968,7 +9851,7 @@ _prop_entry_to_desc:
 				// @loc builtin_coll.hydro:1807
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_8916
+				addr @t0, _hstr_8983
 				a2 := t0
 				t0 = mem64[r_s2 + 8]
 				a3 := t0
@@ -9985,7 +9868,7 @@ _prop_entry_to_desc:
 				// @loc builtin_coll.hydro:1808
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_8927
+				addr @t0, _hstr_8994
 				a2 := t0
 				t0 = mem64[r_s2 + 16]
 				a3 := t0
@@ -10003,7 +9886,7 @@ _prop_entry_to_desc:
 				// @loc builtin_coll.hydro:1810
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_8940
+				addr @t0, _hstr_9007
 				a2 := t0
 				t0 = mem64[r_s2 + 8]
 				a3 := t0
@@ -10022,7 +9905,7 @@ _prop_entry_to_desc:
 				mem64[stack + frame.e0] = t0
 				t0 := r_s1
 				mem64[stack + frame.e1] = t0
-				addr @t0, _hstr_8951
+				addr @t0, _hstr_9018
 				mem64[stack + frame.e2] = t0
 				t0 = mem32[r_s2 + 24]
 				t0:32 &= 1
@@ -10059,7 +9942,7 @@ _prop_entry_to_desc:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_8970
+			addr @t0, _hstr_9037
 			mem64[stack + frame.e2] = t0
 			t0 = mem32[r_s2 + 24]
 			t1 = 2
@@ -10096,7 +9979,7 @@ _prop_entry_to_desc:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_8989
+			addr @t0, _hstr_9056
 			mem64[stack + frame.e2] = t0
 			t0 = mem32[r_s2 + 24]
 			t1 = 4
@@ -10195,7 +10078,7 @@ _reflect_define_prop:
 			end
 			// @loc builtin_coll.hydro:1822
 			a0 := r_s0
-			addr @t0, _hstr_9037
+			addr @t0, _hstr_9104
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -10242,7 +10125,7 @@ _reflect_define_prop:
 			mem64[stack + frame.l9] = t0
 			// @loc builtin_coll.hydro:1836
 			a0 := r_s0
-			addr @t0, _hstr_9089
+			addr @t0, _hstr_9156
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -10312,7 +10195,7 @@ _reflect_define_prop:
 			end
 			// @loc builtin_coll.hydro:1846
 			a0 := r_s0
-			addr @t0, _hstr_9159
+			addr @t0, _hstr_9226
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -10382,7 +10265,7 @@ _reflect_define_prop:
 			end
 			// @loc builtin_coll.hydro:1856
 			a0 := r_s0
-			addr @t0, _hstr_9229
+			addr @t0, _hstr_9296
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -10446,7 +10329,7 @@ _reflect_define_prop:
 			end
 			// @loc builtin_coll.hydro:1866
 			a0 := r_s0
-			addr @t0, _hstr_9296
+			addr @t0, _hstr_9363
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -10516,7 +10399,7 @@ _reflect_define_prop:
 			end
 			// @loc builtin_coll.hydro:1876
 			a0 := r_s0
-			addr @t0, _hstr_9366
+			addr @t0, _hstr_9433
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -10587,7 +10470,7 @@ _reflect_define_prop:
 				end
 				// @loc builtin_coll.hydro:1884
 				a0 := r_s0
-				addr @t0, _hstr_9435
+				addr @t0, _hstr_9502
 				a1 := t0
 				invoke obj.throw_type_error
 				t0 := r0
@@ -10610,7 +10493,7 @@ _reflect_define_prop:
 			end
 			// @loc builtin_coll.hydro:1891
 			a0 := r_s0
-			addr @t0, _hstr_9460
+			addr @t0, _hstr_9527
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -10681,7 +10564,7 @@ _reflect_define_prop:
 				end
 				// @loc builtin_coll.hydro:1899
 				a0 := r_s0
-				addr @t0, _hstr_9529
+				addr @t0, _hstr_9596
 				a1 := t0
 				invoke obj.throw_type_error
 				t0 := r0
@@ -10723,7 +10606,7 @@ _reflect_define_prop:
 			.L208:
 			// @loc builtin_coll.hydro:1907
 			a0 := r_s0
-			addr @t0, _hstr_9560
+			addr @t0, _hstr_9627
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -10982,7 +10865,7 @@ _reflect_set:
 				.L214:
 				// @loc builtin_coll.hydro:1952
 				a0 := r_s0
-				addr @t0, _hstr_9773
+				addr @t0, _hstr_9840
 				a1 := t0
 				invoke obj.throw_type_error
 				t0 := r0
@@ -11090,7 +10973,7 @@ _reflect_set:
 				end
 				// @loc builtin_coll.hydro:1969
 				a0 := r_s0
-				addr @t0, _hstr_9862
+				addr @t0, _hstr_9929
 				a1 := t0
 				invoke obj.throw_type_error
 				t0 := r0
@@ -11617,15 +11500,16 @@ _extract_array_like:
 			mem64[stack + frame.l1] = a1
 			r_s4 := a2
 			// @loc builtin_coll.hydro:2058
-			a0 = mem64[stack + frame.l1]
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 = mem64[stack + frame.l1]
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L227
 			end
 			// @loc builtin_coll.hydro:2059
 			a0 := r_s0
-			addr @t0, _hstr_10290
+			addr @t0, _hstr_10360
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -11641,14 +11525,12 @@ _extract_array_like:
 			goto .L226
 			.L227:
 			// @loc builtin_coll.hydro:2063
-			a0 = mem64[stack + frame.l1]
-			invoke core.val_as_obj
-			t0 := r0
+			t0 = mem64[stack + frame.l1]
+			movi @t1, 281474976710655
+			t0 &= t1
 			mem64[stack + frame.l3] = t0
 			// @loc builtin_coll.hydro:2064
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			mem64[stack + frame.l4] = t0
 			// @loc builtin_coll.hydro:2065
 			a0 := r_s0
@@ -11660,7 +11542,7 @@ _extract_array_like:
 			t0 = mem64[stack + frame.l3]
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_10329
+			addr @t0, _hstr_10401
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -11680,9 +11562,8 @@ _extract_array_like:
 			movi @t0, 18444773748872577030
 			if r_s1 == t0 then
 				// @loc builtin_coll.hydro:2068
-				a0 := r_s0
-				a1 = mem64[stack + frame.l4]
-				invoke core.gc_root_restore
+				t0 = mem64[stack + frame.l4]
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2069
 				t0 = 0
 				mem32[r_s4] = t0
@@ -11706,9 +11587,8 @@ _extract_array_like:
 				goto .L228
 			end
 			// @loc builtin_coll.hydro:2074
-			a0 := r_s0
-			a1 = mem64[stack + frame.l4]
-			invoke core.gc_root_restore
+			t0 = mem64[stack + frame.l4]
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2075
 			t0 = 0
 			mem32[r_s4] = t0
@@ -11738,9 +11618,8 @@ _extract_array_like:
 				t0 := r_s3
 				if t0 == 0 then
 					// @loc builtin_coll.hydro:2082
-					a0 := r_s0
-					a1 = mem64[stack + frame.l4]
-					invoke core.gc_root_restore
+					t0 = mem64[stack + frame.l4]
+					mem32[r_s0 + 104] = t0
 					// @loc builtin_coll.hydro:2083
 					t0 = 0
 					mem32[r_s4] = t0
@@ -11796,9 +11675,8 @@ _extract_array_like:
 					a1 := t0
 					invoke core.raw_free
 					// @loc builtin_coll.hydro:2091
-					a0 := r_s0
-					a1 = mem64[stack + frame.l4]
-					invoke core.gc_root_restore
+					t0 = mem64[stack + frame.l4]
+					mem32[r_s0 + 104] = t0
 					// @loc builtin_coll.hydro:2092
 					t0 = 0
 					mem32[r_s4] = t0
@@ -11823,9 +11701,8 @@ _extract_array_like:
 				.L231:
 			end
 			// @loc builtin_coll.hydro:2099
-			a0 := r_s0
-			a1 = mem64[stack + frame.l4]
-			invoke core.gc_root_restore
+			t0 = mem64[stack + frame.l4]
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2100
 			t0 = mem64[stack + frame.l6]
 			mem32[r_s4] = t0
@@ -11992,20 +11869,20 @@ _dense_buf_push:
 
 // @hydro-local _own_keys_to_arr vm *core.VmState builtin_coll.hydro 2139 1 0 0 8 7
 // @hydro-local _own_keys_to_arr to_in *core.JsObject builtin_coll.hydro 2139 1 1 0 8 7
-// @hydro-local _own_keys_to_arr to *core.JsObject builtin_coll.hydro 2140 0 0 32 8 2
+// @hydro-local _own_keys_to_arr to *core.JsObject builtin_coll.hydro 2140 0 0 8 8 2
 // @hydro-local _own_keys_to_arr mark u32 builtin_coll.hydro 2141 1 1 0 4 6
-// @hydro-local _own_keys_to_arr pd *core.JsProxyData builtin_coll.hydro 2144 0 0 40 8 2
+// @hydro-local _own_keys_to_arr pd *core.JsProxyData builtin_coll.hydro 2144 0 0 16 8 2
 // @hydro-local _own_keys_to_arr tkey u64 builtin_coll.hydro 2150 1 2 0 8 6
 // @hydro-local _own_keys_to_arr trap u64 builtin_coll.hydro 2151 1 2 0 8 6
-// @hydro-local _own_keys_to_arr arg0 u64 builtin_coll.hydro 2159 0 0 48 8 2
+// @hydro-local _own_keys_to_arr arg0 u64 builtin_coll.hydro 2159 0 0 24 8 2
 // @hydro-local _own_keys_to_arr trap_res u64 builtin_coll.hydro 2160 1 2 0 8 6
-// @hydro-local _own_keys_to_arr kn u32 builtin_coll.hydro 2163 0 0 56 4 2
+// @hydro-local _own_keys_to_arr kn u32 builtin_coll.hydro 2163 0 0 32 4 2
 // @hydro-local _own_keys_to_arr kbuf *u64 builtin_coll.hydro 2164 1 3 0 8 6
 // @hydro-local _own_keys_to_arr ok_k bool builtin_coll.hydro 2164 1 2 0 1 6
-// @hydro-local _own_keys_to_arr out_arr *core.JsObject builtin_coll.hydro 2166 0 0 64 8 2
+// @hydro-local _own_keys_to_arr out_arr *core.JsObject builtin_coll.hydro 2166 0 0 40 8 2
 // @hydro-local _own_keys_to_arr i u64 builtin_coll.hydro 2173 1 4 0 8 4
 // @hydro-local _own_keys_to_arr kv u64 builtin_coll.hydro 2174 1 2 0 8 6
-// @hydro-local _own_keys_to_arr klen u32 builtin_coll.hydro 2193 0 0 72 4 2
+// @hydro-local _own_keys_to_arr klen u32 builtin_coll.hydro 2193 0 0 48 4 2
 // @hydro-local _own_keys_to_arr keys *u64 builtin_coll.hydro 2194 1 3 0 8 6
 // @hydro-local _own_keys_to_arr res *core.JsObject builtin_coll.hydro 2195 1 4 0 8 6
 // @hydro-local _own_keys_to_arr i u64 builtin_coll.hydro 2202 1 2 0 8 4
@@ -12017,16 +11894,14 @@ _own_keys_to_arr:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, e3: u64, l2: u64, l4: u64, l7: u64, l9: u64, l12: u64, l15: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l2: u64, l4: u64, l7: u64, l9: u64, l12: u64, l15: u64), outargs 48, align 16
 			r_s0 := a0
 			r_s1 := a1
 			// @loc builtin_coll.hydro:2140
 			t0 := r_s1
 			mem64[stack + frame.l2] = t0
 			// @loc builtin_coll.hydro:2141
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s1 := t0
 			// @loc builtin_coll.hydro:2142
 			a0 := r_s0
@@ -12051,12 +11926,11 @@ _own_keys_to_arr:
 				end
 				.L240:
 				// @loc builtin_coll.hydro:2146
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2147
 				a0 := r_s0
-				addr @t0, _hstr_10746
+				addr @t0, _hstr_10804
 				a1 := t0
 				invoke obj.throw_type_error
 				t0 := r0
@@ -12067,7 +11941,7 @@ _own_keys_to_arr:
 				.L239:
 				// @loc builtin_coll.hydro:2150
 				a0 := r_s0
-				addr @t0, _hstr_10761
+				addr @t0, _hstr_10819
 				a1 := t0
 				invoke core.str_intern_cstr
 				t0 := r0
@@ -12076,31 +11950,26 @@ _own_keys_to_arr:
 				t0 := r0
 				r_s2 := t0
 				// @loc builtin_coll.hydro:2151
-				t0 := r_s0
-				mem64[stack + frame.e0] = t0
+				a0 := r_s0
 				t0 = mem64[stack + frame.l4]
 				t0 = mem64[t0 + 24]
-				mem64[stack + frame.e1] = t0
-				t0 := r_s2
-				mem64[stack + frame.e2] = t0
+				a1 := t0
+				a2 := r_s2
 				t0 = mem64[stack + frame.l4]
 				t0 = mem64[t0 + 24]
-				a0 := t0
-				invoke core.val_from_obj
-				t0 := r0
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
 				a3 := t0
-				a0 = mem64[stack + frame.e0]
-				a1 = mem64[stack + frame.e1]
-				a2 = mem64[stack + frame.e2]
 				invoke obj.obj_get
 				t0 := r0
 				r_s2 := t0
 				// @loc builtin_coll.hydro:2152
 				movi @t0, 18444773748872577030
 				if r_s2 == t0 then
-					a0 := r_s0
-					a1 := r_s1
-					invoke core.gc_root_restore
+					t0 := r_s1
+					mem32[r_s0 + 104] = t0
 					t0 = 0
 					r0 := t0
 					goto .L238
@@ -12122,12 +11991,11 @@ _own_keys_to_arr:
 					goto .L242
 				end
 				// @loc builtin_coll.hydro:2155
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2156
 				a0 := r_s0
-				addr @t0, _hstr_10821
+				addr @t0, _hstr_10880
 				a1 := t0
 				invoke obj.throw_type_error
 				t0 := r0
@@ -12139,23 +12007,23 @@ _own_keys_to_arr:
 				// @loc builtin_coll.hydro:2159
 				t0 = mem64[stack + frame.l4]
 				t0 = mem64[t0 + 16]
-				a0 := t0
-				invoke core.val_from_obj
-				t0 := r0
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
 				mem64[stack + frame.l7] = t0
 				// @loc builtin_coll.hydro:2160
-				t0 := r_s0
-				mem64[stack + frame.e0] = t0
-				t0 := r_s2
-				mem64[stack + frame.e1] = t0
+				a0 := r_s0
+				a1 := r_s2
 				t0 = mem64[stack + frame.l4]
 				t0 = mem64[t0 + 24]
-				a0 := t0
-				invoke core.val_from_obj
-				t0 := r0
-				mem64[stack + frame.e2] = t0
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
+				a2 := t0
 				addr_stack @t0, frame.l7
-				mem64[stack + frame.e3] = t0
+				a3 := t0
 				t0 = 1
 				if_abi win64_x64
 					mov [rsp + 32], @t0
@@ -12164,19 +12032,14 @@ _own_keys_to_arr:
 				elseif_arch aarch64
 					mov x4, @t0
 				end
-				a0 = mem64[stack + frame.e0]
-				a1 = mem64[stack + frame.e1]
-				a2 = mem64[stack + frame.e2]
-				a3 = mem64[stack + frame.e3]
 				invoke core.vm_call
 				t0 := r0
 				r_s2 := t0
 				// @loc builtin_coll.hydro:2161
 				movi @t0, 18444773748872577030
 				if r_s2 == t0 then
-					a0 := r_s0
-					a1 := r_s1
-					invoke core.gc_root_restore
+					t0 := r_s1
+					mem32[r_s0 + 104] = t0
 					t0 = 0
 					r0 := t0
 					goto .L238
@@ -12200,9 +12063,8 @@ _own_keys_to_arr:
 				if r_s2 ~= 0 then
 					goto .L243
 				end
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				t0 = 0
 				r0 := t0
 				goto .L238
@@ -12221,9 +12083,8 @@ _own_keys_to_arr:
 					a1 := t0
 					invoke core.raw_free
 					// @loc builtin_coll.hydro:2169
-					a0 := r_s0
-					a1 := r_s1
-					invoke core.gc_root_restore
+					t0 := r_s1
+					mem32[r_s0 + 104] = t0
 					// @loc builtin_coll.hydro:2170
 					t0 = 0
 					r0 := t0
@@ -12247,16 +12108,18 @@ _own_keys_to_arr:
 				t0 = mem64[r_s3 + r_s4 * 8]
 				r_s2 := t0
 				// @loc builtin_coll.hydro:2175
-				a0 := r_s2
-				invoke core.val_is_str
-				t0 := r0
-				if t0 ~= 0 then
+				t0 := r_s2
+				movi @t1, 18446462598732840960
+				t0 &= t1
+				movi @t1, 18445336698825998336
+				if t0 == t1 then
 					goto .L247
 				end
-				a0 := r_s2
-				invoke core.val_is_sym
-				t0 := r0
-				if t0 ~= 0 then
+				t0 := r_s2
+				movi @t1, 18446462598732840960
+				t0 &= t1
+				movi @t1, 18445618173802708992
+				if t0 == t1 then
 					goto .L247
 				end
 				// @loc builtin_coll.hydro:2176
@@ -12265,12 +12128,11 @@ _own_keys_to_arr:
 				a1 := t0
 				invoke core.raw_free
 				// @loc builtin_coll.hydro:2177
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2178
 				a0 := r_s0
-				addr @t0, _hstr_10981
+				addr @t0, _hstr_11048
 				a1 := t0
 				invoke obj.throw_type_error
 				t0 := r0
@@ -12294,9 +12156,8 @@ _own_keys_to_arr:
 				a1 := t0
 				invoke core.raw_free
 				// @loc builtin_coll.hydro:2183
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2184
 				t0 = 0
 				r0 := t0
@@ -12312,9 +12173,8 @@ _own_keys_to_arr:
 				a1 := t0
 				invoke core.raw_free
 				// @loc builtin_coll.hydro:2188
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2189
 				t0 = mem64[stack + frame.l12]
 				r0 := t0
@@ -12359,9 +12219,8 @@ _own_keys_to_arr:
 				a1 := t0
 				invoke core.raw_free
 				// @loc builtin_coll.hydro:2198
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2199
 				t0 = 0
 				r0 := t0
@@ -12397,9 +12256,8 @@ _own_keys_to_arr:
 			a1 := t0
 			invoke core.raw_free
 			// @loc builtin_coll.hydro:2205
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2206
 			t0 = 0
 			r0 := t0
@@ -12415,9 +12273,8 @@ _own_keys_to_arr:
 			a1 := t0
 			invoke core.raw_free
 			// @loc builtin_coll.hydro:2210
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2211
 			r0 := r_s4
 			.L238:
@@ -12710,51 +12567,51 @@ _prom_keyed_build_result:
 	end
 
 // @hydro-local _prom_keyed_combinator vm *core.VmState builtin_coll.hydro 2259 1 0 0 8 7
-// @hydro-local _prom_keyed_combinator this_val u64 builtin_coll.hydro 2259 0 0 24 8 3
-// @hydro-local _prom_keyed_combinator promises_val u64 builtin_coll.hydro 2259 0 0 32 8 3
-// @hydro-local _prom_keyed_combinator is_settled bool builtin_coll.hydro 2259 0 0 40 1 3
+// @hydro-local _prom_keyed_combinator this_val u64 builtin_coll.hydro 2259 0 0 16 8 3
+// @hydro-local _prom_keyed_combinator promises_val u64 builtin_coll.hydro 2259 0 0 24 8 3
+// @hydro-local _prom_keyed_combinator is_settled bool builtin_coll.hydro 2259 0 0 32 1 3
 // @hydro-local _prom_keyed_combinator mark u32 builtin_coll.hydro 2263 1 1 0 4 6
 // @hydro-local _prom_keyed_combinator cap_arr *core.JsObject builtin_coll.hydro 2267 1 2 0 8 6
 // @hydro-local _prom_keyed_combinator rkey u64 builtin_coll.hydro 2275 1 3 0 8 6
-// @hydro-local _prom_keyed_combinator resolve_fn u64 builtin_coll.hydro 2276 0 0 48 8 2
+// @hydro-local _prom_keyed_combinator resolve_fn u64 builtin_coll.hydro 2276 0 0 40 8 2
 // @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2278 1 3 0 8 6
 // @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2284 1 3 0 8 6
 // @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2292 1 3 0 8 6
-// @hydro-local _prom_keyed_combinator pobj *core.JsObject builtin_coll.hydro 2296 0 0 56 8 2
-// @hydro-local _prom_keyed_combinator keys_arr *core.JsObject builtin_coll.hydro 2297 0 0 64 8 2
+// @hydro-local _prom_keyed_combinator pobj *core.JsObject builtin_coll.hydro 2296 0 0 48 8 2
+// @hydro-local _prom_keyed_combinator keys_arr *core.JsObject builtin_coll.hydro 2297 0 0 56 8 2
 // @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2299 1 3 0 8 6
-// @hydro-local _prom_keyed_combinator res_arr *core.JsObject builtin_coll.hydro 2305 0 0 72 8 2
+// @hydro-local _prom_keyed_combinator res_arr *core.JsObject builtin_coll.hydro 2305 0 0 64 8 2
 // @hydro-local _prom_keyed_combinator st *core.JsObject builtin_coll.hydro 2312 1 3 0 8 6
-// @hydro-local _prom_keyed_combinator then_key u64 builtin_coll.hydro 2328 0 0 80 8 2
-// @hydro-local _prom_keyed_combinator idx u32 builtin_coll.hydro 2331 0 0 88 4 2
-// @hydro-local _prom_keyed_combinator ki u64 builtin_coll.hydro 2332 0 0 96 8 0
-// @hydro-local _prom_keyed_combinator step_mark u32 builtin_coll.hydro 2333 0 0 104 4 2
+// @hydro-local _prom_keyed_combinator then_key u64 builtin_coll.hydro 2328 0 0 72 8 2
+// @hydro-local _prom_keyed_combinator idx u32 builtin_coll.hydro 2331 0 0 80 4 2
+// @hydro-local _prom_keyed_combinator ki u64 builtin_coll.hydro 2332 0 0 88 8 0
+// @hydro-local _prom_keyed_combinator step_mark u32 builtin_coll.hydro 2333 0 0 96 4 2
 // @hydro-local _prom_keyed_combinator key u64 builtin_coll.hydro 2334 1 4 0 8 6
-// @hydro-local _prom_keyed_combinator pe core.PropEntry builtin_coll.hydro 2336 0 0 240 32 2
-// @hydro-local _prom_keyed_combinator found bool builtin_coll.hydro 2337 0 0 112 1 2
-// @hydro-local _prom_keyed_combinator ok_p bool builtin_coll.hydro 2337 0 0 120 1 2
-// @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2339 0 0 128 8 2
-// @hydro-local _prom_keyed_combinator item u64 builtin_coll.hydro 2344 0 0 136 8 2
-// @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2346 0 0 144 8 2
-// @hydro-local _prom_keyed_combinator next_p u64 builtin_coll.hydro 2357 0 0 152 8 2
+// @hydro-local _prom_keyed_combinator pe core.PropEntry builtin_coll.hydro 2336 0 0 232 32 2
+// @hydro-local _prom_keyed_combinator found bool builtin_coll.hydro 2337 0 0 104 1 2
+// @hydro-local _prom_keyed_combinator ok_p bool builtin_coll.hydro 2337 0 0 112 1 2
+// @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2339 0 0 120 8 2
+// @hydro-local _prom_keyed_combinator item u64 builtin_coll.hydro 2344 0 0 128 8 2
+// @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2346 0 0 136 8 2
+// @hydro-local _prom_keyed_combinator next_p u64 builtin_coll.hydro 2357 0 0 144 8 2
 // @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2359 1 4 0 8 6
-// @hydro-local _prom_keyed_combinator on_f u64 builtin_coll.hydro 2365 0 0 160 8 2
-// @hydro-local _prom_keyed_combinator on_r u64 builtin_coll.hydro 2366 0 0 168 8 2
+// @hydro-local _prom_keyed_combinator on_f u64 builtin_coll.hydro 2365 0 0 152 8 2
+// @hydro-local _prom_keyed_combinator on_r u64 builtin_coll.hydro 2366 0 0 160 8 2
 // @hydro-local _prom_keyed_combinator cf *core.JsObject builtin_coll.hydro 2368 1 4 0 8 6
-// @hydro-local _prom_keyed_combinator cfd *core.JsFuncData builtin_coll.hydro 2374 0 0 176 8 2
+// @hydro-local _prom_keyed_combinator cfd *core.JsFuncData builtin_coll.hydro 2374 0 0 168 8 2
 // @hydro-local _prom_keyed_combinator g *core.JsObject builtin_coll.hydro 2382 1 4 0 8 6
-// @hydro-local _prom_keyed_combinator cf *core.JsObject builtin_coll.hydro 2389 0 0 184 8 2
-// @hydro-local _prom_keyed_combinator cr *core.JsObject builtin_coll.hydro 2395 0 0 192 8 2
-// @hydro-local _prom_keyed_combinator cfd *core.JsFuncData builtin_coll.hydro 2401 0 0 200 8 2
-// @hydro-local _prom_keyed_combinator crd *core.JsFuncData builtin_coll.hydro 2406 0 0 208 8 2
+// @hydro-local _prom_keyed_combinator cf *core.JsObject builtin_coll.hydro 2389 0 0 176 8 2
+// @hydro-local _prom_keyed_combinator cr *core.JsObject builtin_coll.hydro 2395 0 0 184 8 2
+// @hydro-local _prom_keyed_combinator cfd *core.JsFuncData builtin_coll.hydro 2401 0 0 192 8 2
+// @hydro-local _prom_keyed_combinator crd *core.JsFuncData builtin_coll.hydro 2406 0 0 200 8 2
 // @hydro-local _prom_keyed_combinator then_fn u64 builtin_coll.hydro 2417 1 4 0 8 6
-// @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2419 0 0 216 8 2
-// @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2425 0 0 224 8 2
-// @hydro-local _prom_keyed_combinator targs [2]u64 builtin_coll.hydro 2430 0 0 272 16 2
+// @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2419 0 0 208 8 2
+// @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2425 0 0 216 8 2
+// @hydro-local _prom_keyed_combinator targs [2]u64 builtin_coll.hydro 2430 0 0 264 16 2
 // @hydro-local _prom_keyed_combinator tres u64 builtin_coll.hydro 2433 1 4 0 8 6
 // @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2435 1 4 0 8 6
 // @hydro-local _prom_keyed_combinator out_obj *core.JsObject builtin_coll.hydro 2446 1 3 0 8 6
-// @hydro-local _prom_keyed_combinator rv u64 builtin_coll.hydro 2448 0 0 232 8 2
+// @hydro-local _prom_keyed_combinator rv u64 builtin_coll.hydro 2448 0 0 224 8 2
 // @hydro-local _prom_keyed_combinator rr u64 builtin_coll.hydro 2449 1 3 0 8 6
 // @hydro-local _prom_keyed_combinator ret u64 builtin_coll.hydro 2451 1 3 0 8 6
 // @hydro-local _prom_keyed_combinator out_v u64 builtin_coll.hydro 2458 1 2 0 8 6
@@ -12766,29 +12623,28 @@ _prom_keyed_combinator:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l1: u64, l2: u64, l3: u64, l7: u64, l11: u64, l12: u64, l14: u64, l16: u64, l17: u64, l18: u64, l19: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l29: u64, l30: u64, l32: u64, l34: u64, l35: u64, l36: u64, l37: u64, l39: u64, l40: u64, l45: u64, l21: u8[32], l41: u8[16]), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l1: u64, l2: u64, l3: u64, l7: u64, l11: u64, l12: u64, l14: u64, l16: u64, l17: u64, l18: u64, l19: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l29: u64, l30: u64, l32: u64, l34: u64, l35: u64, l36: u64, l37: u64, l39: u64, l40: u64, l45: u64, l21: u8[32], l41: u8[16]), outargs 48, align 16
 			r_s0 := a0
 			mem64[stack + frame.l1] = a1
 			mem64[stack + frame.l2] = a2
 			mem64[stack + frame.l3] = a3
 			// @loc builtin_coll.hydro:2260
-			a0 = mem64[stack + frame.l1]
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 = mem64[stack + frame.l1]
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L264
 			end
 			// @loc builtin_coll.hydro:2261
 			a0 := r_s0
-			addr @t0, _hstr_11421
+			addr @t0, _hstr_11481
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L263
 			.L264:
 			// @loc builtin_coll.hydro:2263
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s1 := t0
 			// @loc builtin_coll.hydro:2264
 			a0 := r_s0
@@ -12808,9 +12664,8 @@ _prom_keyed_combinator:
 			t0 := r_s2
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:2269
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2270
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -12822,7 +12677,7 @@ _prom_keyed_combinator:
 			invoke core.gc_root_push_obj
 			// @loc builtin_coll.hydro:2275
 			a0 := r_s0
-			addr @t0, _hstr_11474
+			addr @t0, _hstr_11530
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -12831,19 +12686,13 @@ _prom_keyed_combinator:
 			t0 := r0
 			r_s3 := t0
 			// @loc builtin_coll.hydro:2276
-			t0 := r_s0
-			mem64[stack + frame.e0] = t0
-			a0 = mem64[stack + frame.l1]
-			invoke core.val_as_obj
-			t0 := r0
-			mem64[stack + frame.e1] = t0
-			t0 := r_s3
-			mem64[stack + frame.e2] = t0
+			a0 := r_s0
 			t0 = mem64[stack + frame.l1]
-			a3 := t0
-			a0 = mem64[stack + frame.e0]
-			a1 = mem64[stack + frame.e1]
-			a2 = mem64[stack + frame.e2]
+			movi @t1, 281474976710655
+			t0 &= t1
+			a1 := t0
+			a2 := r_s3
+			a3 = mem64[stack + frame.l1]
 			invoke obj.obj_get
 			t0 := r0
 			mem64[stack + frame.l7] = t0
@@ -12857,9 +12706,8 @@ _prom_keyed_combinator:
 				t0 := r0
 				r_s3 := t0
 				// @loc builtin_coll.hydro:2279
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2280
 				r0 := r_s3
 				goto .L263
@@ -12873,7 +12721,7 @@ _prom_keyed_combinator:
 			end
 			// @loc builtin_coll.hydro:2283
 			a0 := r_s0
-			addr @t0, _hstr_11517
+			addr @t0, _hstr_11575
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -12884,9 +12732,8 @@ _prom_keyed_combinator:
 			t0 := r0
 			r_s3 := t0
 			// @loc builtin_coll.hydro:2285
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2286
 			r0 := r_s3
 			goto .L263
@@ -12896,15 +12743,16 @@ _prom_keyed_combinator:
 			a1 = mem64[stack + frame.l7]
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:2290
-			a0 = mem64[stack + frame.l2]
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 = mem64[stack + frame.l2]
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L266
 			end
 			// @loc builtin_coll.hydro:2291
 			a0 := r_s0
-			addr @t0, _hstr_11549
+			addr @t0, _hstr_11608
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -12915,17 +12763,16 @@ _prom_keyed_combinator:
 			t0 := r0
 			r_s3 := t0
 			// @loc builtin_coll.hydro:2293
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2294
 			r0 := r_s3
 			goto .L263
 			.L266:
 			// @loc builtin_coll.hydro:2296
-			a0 = mem64[stack + frame.l2]
-			invoke core.val_as_obj
-			t0 := r0
+			t0 = mem64[stack + frame.l2]
+			movi @t1, 281474976710655
+			t0 &= t1
 			mem64[stack + frame.l11] = t0
 			// @loc builtin_coll.hydro:2297
 			a0 := r_s0
@@ -12942,9 +12789,8 @@ _prom_keyed_combinator:
 				t0 := r0
 				r_s3 := t0
 				// @loc builtin_coll.hydro:2300
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2301
 				r0 := r_s3
 				goto .L263
@@ -12962,9 +12808,8 @@ _prom_keyed_combinator:
 			// @loc builtin_coll.hydro:2306
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:2307
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2308
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -12985,9 +12830,8 @@ _prom_keyed_combinator:
 			t0 := r_s3
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:2314
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2315
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -12998,9 +12842,11 @@ _prom_keyed_combinator:
 			a1 := r_s3
 			invoke core.gc_root_push_obj
 			// @loc builtin_coll.hydro:2318
-			a0 := r_s2
-			invoke core.val_from_obj
-			t0 := r0
+			t0 := r_s2
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			mem64[r_s3 + 48] = t0
 			// @loc builtin_coll.hydro:2319
 			t0 = mem64[stack + frame.l14]
@@ -13026,7 +12872,7 @@ _prom_keyed_combinator:
 			end
 			// @loc builtin_coll.hydro:2328
 			a0 := r_s0
-			addr @t0, _hstr_11704
+			addr @t0, _hstr_11764
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -13054,9 +12900,7 @@ _prom_keyed_combinator:
 				goto .L269
 			end
 			// @loc builtin_coll.hydro:2333
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			mem64[stack + frame.l19] = t0
 			// @loc builtin_coll.hydro:2334
 			t0 = mem64[stack + frame.l12]
@@ -13094,9 +12938,8 @@ _prom_keyed_combinator:
 			t0 := r0
 			mem64[stack + frame.l24] = t0
 			// @loc builtin_coll.hydro:2340
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2341
 			t0 = mem64[stack + frame.l24]
 			r0 := t0
@@ -13132,9 +12975,8 @@ _prom_keyed_combinator:
 				t0 := r0
 				mem64[stack + frame.l26] = t0
 				// @loc builtin_coll.hydro:2347
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2348
 				t0 = mem64[stack + frame.l26]
 				r0 := t0
@@ -13163,9 +13005,8 @@ _prom_keyed_combinator:
 			end
 			.L273:
 			// @loc builtin_coll.hydro:2353
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2354
 			movi @t0, 18444773748872577030
 			r0 := t0
@@ -13198,9 +13039,8 @@ _prom_keyed_combinator:
 				t0 := r0
 				r_s4 := t0
 				// @loc builtin_coll.hydro:2360
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2361
 				r0 := r_s4
 				goto .L263
@@ -13223,7 +13063,7 @@ _prom_keyed_combinator:
 			// @loc builtin_coll.hydro:2368
 			a0 := r_s0
 			a1 = 471
-			addr @t0, _hstr_11885
+			addr @t0, _hstr_11935
 			a2 := t0
 			a3 = 1
 			t0 = 0
@@ -13241,9 +13081,8 @@ _prom_keyed_combinator:
 			t0 := r_s4
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:2370
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2371
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -13284,9 +13123,11 @@ _prom_keyed_combinator:
 			a2 := t0
 			invoke core.gc_barrier_ptr
 			// @loc builtin_coll.hydro:2379
-			a0 := r_s4
-			invoke core.val_from_obj
-			t0 := r0
+			t0 := r_s4
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			mem64[stack + frame.l29] = t0
 			// @loc builtin_coll.hydro:2380
 			t0 = mem64[r_s2 + 32]
@@ -13305,9 +13146,8 @@ _prom_keyed_combinator:
 			t0 := r_s4
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:2384
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2385
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -13323,7 +13163,7 @@ _prom_keyed_combinator:
 			// @loc builtin_coll.hydro:2389
 			a0 := r_s0
 			a1 = 471
-			addr @t0, _hstr_12008
+			addr @t0, _hstr_12059
 			a2 := t0
 			a3 = 1
 			t0 = 0
@@ -13340,9 +13180,8 @@ _prom_keyed_combinator:
 			// @loc builtin_coll.hydro:2390
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:2391
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2392
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -13355,7 +13194,7 @@ _prom_keyed_combinator:
 			// @loc builtin_coll.hydro:2395
 			a0 := r_s0
 			a1 = 472
-			addr @t0, _hstr_12039
+			addr @t0, _hstr_12088
 			a2 := t0
 			a3 = 1
 			t0 = 0
@@ -13372,9 +13211,8 @@ _prom_keyed_combinator:
 			// @loc builtin_coll.hydro:2396
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:2397
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2398
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -13406,9 +13244,11 @@ _prom_keyed_combinator:
 			t0 = mem64[stack + frame.l36]
 			t0 += 24
 			mem64[stack + frame.e1] = t0
-			a0 := r_s4
-			invoke core.val_from_obj
-			t0 := r0
+			t0 := r_s4
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			t1 = mem64[stack + frame.e1]
 			mem64[t1] = t0
 			// @loc builtin_coll.hydro:2405
@@ -13438,9 +13278,11 @@ _prom_keyed_combinator:
 			t0 = mem64[stack + frame.l37]
 			t0 += 24
 			mem64[stack + frame.e1] = t0
-			a0 := r_s4
-			invoke core.val_from_obj
-			t0 := r0
+			t0 := r_s4
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			t1 = mem64[stack + frame.e1]
 			mem64[t1] = t0
 			// @loc builtin_coll.hydro:2410
@@ -13449,14 +13291,18 @@ _prom_keyed_combinator:
 			a1 := t0
 			invoke core.gc_barrier
 			// @loc builtin_coll.hydro:2411
-			a0 = mem64[stack + frame.l34]
-			invoke core.val_from_obj
-			t0 := r0
+			t0 = mem64[stack + frame.l34]
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			mem64[stack + frame.l29] = t0
 			// @loc builtin_coll.hydro:2412
-			a0 = mem64[stack + frame.l35]
-			invoke core.val_from_obj
-			t0 := r0
+			t0 = mem64[stack + frame.l35]
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			mem64[stack + frame.l30] = t0
 			.L275:
 			// @loc builtin_coll.hydro:2415
@@ -13480,9 +13326,8 @@ _prom_keyed_combinator:
 				t0 := r0
 				mem64[stack + frame.l39] = t0
 				// @loc builtin_coll.hydro:2420
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2421
 				t0 = mem64[stack + frame.l39]
 				r0 := t0
@@ -13497,7 +13342,7 @@ _prom_keyed_combinator:
 			end
 			// @loc builtin_coll.hydro:2424
 			a0 := r_s0
-			addr @t0, _hstr_12193
+			addr @t0, _hstr_12258
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -13508,9 +13353,8 @@ _prom_keyed_combinator:
 			t0 := r0
 			mem64[stack + frame.l40] = t0
 			// @loc builtin_coll.hydro:2426
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2427
 			t0 = mem64[stack + frame.l40]
 			r0 := t0
@@ -13573,9 +13417,8 @@ _prom_keyed_combinator:
 				t0 := r0
 				r_s4 := t0
 				// @loc builtin_coll.hydro:2436
-				a0 := r_s0
-				a1 := r_s1
-				invoke core.gc_root_restore
+				t0 := r_s1
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2437
 				r0 := r_s4
 				goto .L263
@@ -13586,9 +13429,8 @@ _prom_keyed_combinator:
 			mem64[stack + frame.l17] = t0
 			.L271:
 			// @loc builtin_coll.hydro:2441
-			a0 := r_s0
-			a1 = mem64[stack + frame.l19]
-			invoke core.gc_root_restore
+			t0 = mem64[stack + frame.l19]
+			mem32[r_s0 + 104] = t0
 			.L268:
 			t0 = mem64[stack + frame.l18]
 			t0 += 1
@@ -13612,9 +13454,11 @@ _prom_keyed_combinator:
 				t0 := r_s3
 				if t0 ~= 0 then
 					// @loc builtin_coll.hydro:2448
-					a0 := r_s3
-					invoke core.val_from_obj
-					t0 := r0
+					t0 := r_s3
+					movi @t1, 281474976710655
+					t0 &= t1
+					movi @t1, 18446181123756130304
+					t0 |= t1
 					mem64[stack + frame.l45] = t0
 					// @loc builtin_coll.hydro:2449
 					a0 := r_s0
@@ -13645,9 +13489,8 @@ _prom_keyed_combinator:
 						t0 := r0
 						r_s3 := t0
 						// @loc builtin_coll.hydro:2452
-						a0 := r_s0
-						a1 := r_s1
-						invoke core.gc_root_restore
+						t0 := r_s1
+						mem32[r_s0 + 104] = t0
 						// @loc builtin_coll.hydro:2453
 						r0 := r_s3
 						goto .L263
@@ -13659,9 +13502,8 @@ _prom_keyed_combinator:
 			t0 = mem64[t0]
 			r_s2 := t0
 			// @loc builtin_coll.hydro:2459
-			a0 := r_s0
-			a1 := r_s1
-			invoke core.gc_root_restore
+			t0 := r_s1
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2460
 			r0 := r_s2
 			.L263:
@@ -13730,7 +13572,7 @@ _fa_get_method:
 			end
 			// @loc builtin_coll.hydro:2473
 			a0 := r_s1
-			addr @t0, _hstr_12398
+			addr @t0, _hstr_12458
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -13809,7 +13651,7 @@ _fa_await:
 			// @loc builtin_coll.hydro:2489
 			a0 := r_s0
 			a1 = 497
-			addr @t0, _hstr_12467
+			addr @t0, _hstr_12527
 			a2 := t0
 			a3 = 1
 			t0 = 0
@@ -13840,7 +13682,7 @@ _fa_await:
 			// @loc builtin_coll.hydro:2495
 			a0 := r_s0
 			a1 = 498
-			addr @t0, _hstr_12496
+			addr @t0, _hstr_12556
 			a2 := t0
 			a3 = 1
 			t0 = 0
@@ -13992,7 +13834,7 @@ _fa_close_on_err:
 			mem64[stack + frame.l6] = t0
 			// @loc builtin_coll.hydro:2522
 			a0 := r_s0
-			addr @t0, _hstr_12659
+			addr @t0, _hstr_12719
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -14171,7 +14013,7 @@ _fa_finish:
 			r_s3 := t0
 			// @loc builtin_coll.hydro:2557
 			a0 := r_s0
-			addr @t0, _hstr_12832
+			addr @t0, _hstr_12892
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -14339,7 +14181,7 @@ _fa_step:
 			if t0 >=s t1 then
 				// @loc builtin_coll.hydro:2579
 				a0 := r_s0
-				addr @t0, _hstr_12942
+				addr @t0, _hstr_13002
 				a1 := t0
 				invoke obj.throw_type_error
 				t0 := r0
@@ -14380,7 +14222,7 @@ _fa_step:
 				end
 				// @loc builtin_coll.hydro:2591
 				a0 := r_s0
-				addr @t0, _hstr_12987
+				addr @t0, _hstr_13047
 				a1 := t0
 				invoke obj.throw_type_error
 				t0 := r0
@@ -14482,7 +14324,7 @@ _fa_step:
 					end
 					// @loc builtin_coll.hydro:2613
 					a0 := r_s0
-					addr @t0, _hstr_13091
+					addr @t0, _hstr_13151
 					a1 := t0
 					invoke obj.throw_type_error
 					t0 := r0
@@ -14549,7 +14391,7 @@ _fa_step:
 					end
 					// @loc builtin_coll.hydro:2627
 					a0 := r_s0
-					addr @t0, _hstr_13158
+					addr @t0, _hstr_13218
 					a1 := t0
 					invoke obj.throw_type_error
 					t0 := r0
@@ -14581,7 +14423,7 @@ _fa_step:
 					mem64[stack + frame.l19] = t0
 					// @loc builtin_coll.hydro:2635
 					a0 := r_s0
-					addr @t0, _hstr_13196
+					addr @t0, _hstr_13256
 					a1 := t0
 					invoke core.str_intern_cstr
 					t0 := r0
@@ -14636,7 +14478,7 @@ _fa_step:
 					end
 					// @loc builtin_coll.hydro:2648
 					a0 := r_s0
-					addr @t0, _hstr_13256
+					addr @t0, _hstr_13316
 					a1 := t0
 					invoke core.str_intern_cstr
 					t0 := r0
@@ -14946,7 +14788,7 @@ _fa_store_and_next:
 			end
 			// @loc builtin_coll.hydro:2709
 			a0 := r_s0
-			addr @t0, _hstr_13549
+			addr @t0, _hstr_13609
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -15134,45 +14976,45 @@ _fa_apply_val:
 // @hydro-local _arr_from_async argv *u64 builtin_coll.hydro 2742 1 1 0 8 7
 // @hydro-local _arr_from_async argc u32 builtin_coll.hydro 2742 1 2 0 4 7
 // @hydro-local _arr_from_async mark u32 builtin_coll.hydro 2743 1 3 0 4 6
-// @hydro-local _arr_from_async items u64 builtin_coll.hydro 2745 0 0 24 8 2
-// @hydro-local _arr_from_async mapfn u64 builtin_coll.hydro 2746 0 0 32 8 2
-// @hydro-local _arr_from_async this_arg u64 builtin_coll.hydro 2747 0 0 40 8 2
+// @hydro-local _arr_from_async items u64 builtin_coll.hydro 2745 0 0 8 8 2
+// @hydro-local _arr_from_async mapfn u64 builtin_coll.hydro 2746 0 0 16 8 2
+// @hydro-local _arr_from_async this_arg u64 builtin_coll.hydro 2747 0 0 24 8 2
 // @hydro-local _arr_from_async out_prom *core.JsObject builtin_coll.hydro 2752 1 1 0 8 6
 // @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2761 1 2 0 8 6
 // @hydro-local _arr_from_async sym_ai u64 builtin_coll.hydro 2767 1 2 0 8 6
-// @hydro-local _arr_from_async using_ai u64 builtin_coll.hydro 2768 0 0 48 8 2
+// @hydro-local _arr_from_async using_ai u64 builtin_coll.hydro 2768 0 0 32 8 2
 // @hydro-local _arr_from_async ok_ai bool builtin_coll.hydro 2768 1 2 0 1 6
 // @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2770 1 2 0 8 6
-// @hydro-local _arr_from_async using_si u64 builtin_coll.hydro 2775 0 0 56 8 2
+// @hydro-local _arr_from_async using_si u64 builtin_coll.hydro 2775 0 0 40 8 2
 // @hydro-local _arr_from_async sym_si u64 builtin_coll.hydro 2777 1 2 0 8 6
 // @hydro-local _arr_from_async si u64 builtin_coll.hydro 2778 1 2 0 8 6
-// @hydro-local _arr_from_async ok_si bool builtin_coll.hydro 2778 0 0 64 1 2
-// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2780 0 0 72 8 2
+// @hydro-local _arr_from_async ok_si bool builtin_coll.hydro 2778 0 0 48 1 2
+// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2780 0 0 56 8 2
 // @hydro-local _arr_from_async st *core.JsObject builtin_coll.hydro 2788 1 2 0 8 6
-// @hydro-local _arr_from_async method u64 builtin_coll.hydro 2802 0 0 80 8 2
-// @hydro-local _arr_from_async mode i32 builtin_coll.hydro 2803 0 0 88 4 2
-// @hydro-local _arr_from_async iter u64 builtin_coll.hydro 2809 0 0 96 8 2
-// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2811 0 0 104 8 2
-// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2818 0 0 112 8 2
-// @hydro-local _arr_from_async nkey u64 builtin_coll.hydro 2824 0 0 120 8 2
-// @hydro-local _arr_from_async next_fn u64 builtin_coll.hydro 2825 0 0 128 8 2
-// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2827 0 0 136 8 2
-// @hydro-local _arr_from_async a_val u64 builtin_coll.hydro 2833 0 0 144 8 2
-// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2837 0 0 152 8 2
-// @hydro-local _arr_from_async arr *core.JsObject builtin_coll.hydro 2843 0 0 160 8 2
-// @hydro-local _arr_from_async al_obj *core.JsObject builtin_coll.hydro 2858 0 0 168 8 2
-// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2860 0 0 176 8 2
-// @hydro-local _arr_from_async al_val u64 builtin_coll.hydro 2866 0 0 184 8 2
-// @hydro-local _arr_from_async lkey u64 builtin_coll.hydro 2867 0 0 192 8 2
-// @hydro-local _arr_from_async lv u64 builtin_coll.hydro 2868 0 0 200 8 2
-// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2870 0 0 208 8 2
-// @hydro-local _arr_from_async lnb u64 builtin_coll.hydro 2875 0 0 216 8 2
-// @hydro-local _arr_from_async lok bool builtin_coll.hydro 2875 0 0 224 1 2
-// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2877 0 0 232 8 2
-// @hydro-local _arr_from_async len i64 builtin_coll.hydro 2882 0 0 240 8 2
-// @hydro-local _arr_from_async tr u64 builtin_coll.hydro 2887 0 0 248 8 2
-// @hydro-local _arr_from_async a_val u64 builtin_coll.hydro 2895 0 0 256 8 2
-// @hydro-local _arr_from_async larg u64 builtin_coll.hydro 2897 0 0 264 8 2
+// @hydro-local _arr_from_async method u64 builtin_coll.hydro 2802 0 0 64 8 2
+// @hydro-local _arr_from_async mode i32 builtin_coll.hydro 2803 0 0 72 4 2
+// @hydro-local _arr_from_async iter u64 builtin_coll.hydro 2809 0 0 80 8 2
+// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2811 0 0 88 8 2
+// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2818 0 0 96 8 2
+// @hydro-local _arr_from_async nkey u64 builtin_coll.hydro 2824 0 0 104 8 2
+// @hydro-local _arr_from_async next_fn u64 builtin_coll.hydro 2825 0 0 112 8 2
+// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2827 0 0 120 8 2
+// @hydro-local _arr_from_async a_val u64 builtin_coll.hydro 2833 0 0 128 8 2
+// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2837 0 0 136 8 2
+// @hydro-local _arr_from_async arr *core.JsObject builtin_coll.hydro 2843 0 0 144 8 2
+// @hydro-local _arr_from_async al_obj *core.JsObject builtin_coll.hydro 2858 0 0 152 8 2
+// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2860 0 0 160 8 2
+// @hydro-local _arr_from_async al_val u64 builtin_coll.hydro 2866 0 0 168 8 2
+// @hydro-local _arr_from_async lkey u64 builtin_coll.hydro 2867 0 0 176 8 2
+// @hydro-local _arr_from_async lv u64 builtin_coll.hydro 2868 0 0 184 8 2
+// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2870 0 0 192 8 2
+// @hydro-local _arr_from_async lnb u64 builtin_coll.hydro 2875 0 0 200 8 2
+// @hydro-local _arr_from_async lok bool builtin_coll.hydro 2875 0 0 208 1 2
+// @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2877 0 0 216 8 2
+// @hydro-local _arr_from_async len i64 builtin_coll.hydro 2882 0 0 224 8 2
+// @hydro-local _arr_from_async tr u64 builtin_coll.hydro 2887 0 0 232 8 2
+// @hydro-local _arr_from_async a_val u64 builtin_coll.hydro 2895 0 0 240 8 2
+// @hydro-local _arr_from_async larg u64 builtin_coll.hydro 2897 0 0 248 8 2
 // @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2900 1 4 0 8 6
 // @hydro-local _arr_from_async exc u64 builtin_coll.hydro 2908 1 4 0 8 6
 // @hydro-local _arr_from_async arr *core.JsObject builtin_coll.hydro 2913 1 4 0 8 6
@@ -15184,15 +15026,13 @@ _arr_from_async:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64, l5: u64, l6: u64, l7: u64, l11: u64, l14: u64, l17: u64, l18: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l5: u64, l6: u64, l7: u64, l11: u64, l14: u64, l17: u64, l18: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64), outargs 48, align 16
 			r_s0 := a0
 			r_s4 := a1
 			r_s1 := a2
 			r_s2:32 := a3:32
 			// @loc builtin_coll.hydro:2743
-			a0 := r_s0
-			invoke core.gc_root_mark
-			t0:32 := r0:32
+			t0 = mem32[r_s0 + 104]
 			r_s3 := t0
 			// @loc builtin_coll.hydro:2744
 			a0 := r_s0
@@ -15249,9 +15089,8 @@ _arr_from_async:
 			t0 := r_s1
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:2754
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2755
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -15275,7 +15114,7 @@ _arr_from_async:
 			end
 			// @loc builtin_coll.hydro:2760
 			a0 := r_s0
-			addr @t0, _hstr_13806
+			addr @t0, _hstr_13862
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -15290,12 +15129,15 @@ _arr_from_async:
 			a2 := r_s2
 			invoke promise_reject_obj
 			// @loc builtin_coll.hydro:2763
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2764
-			a0 := r_s1
-			invoke core.val_from_obj
+			t0 := r_s1
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
+			r0 := t0
 			goto .L294
 			.L298:
 			// @loc builtin_coll.hydro:2767
@@ -15332,12 +15174,15 @@ _arr_from_async:
 			a2 := r_s2
 			invoke promise_reject_obj
 			// @loc builtin_coll.hydro:2772
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2773
-			a0 := r_s1
-			invoke core.val_from_obj
+			t0 := r_s1
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
+			r0 := t0
 			goto .L294
 			.L299:
 			// @loc builtin_coll.hydro:2775
@@ -15382,12 +15227,15 @@ _arr_from_async:
 				a2 = mem64[stack + frame.l18]
 				invoke promise_reject_obj
 				// @loc builtin_coll.hydro:2782
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2783
-				a0 := r_s1
-				invoke core.val_from_obj
+				t0 := r_s1
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
+				r0 := t0
 				goto .L294
 				.L300:
 				// @loc builtin_coll.hydro:2785
@@ -15404,9 +15252,8 @@ _arr_from_async:
 			t0 := r_s2
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:2790
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2791
 				movi @t0, 18444773748872577030
 				r0 := t0
@@ -15424,9 +15271,11 @@ _arr_from_async:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			a0 := r_s1
-			invoke core.val_from_obj
-			t0 := r0
+			t0 := r_s1
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			t1 = mem64[stack + frame.e0]
 			mem64[t1] = t0
 			// @loc builtin_coll.hydro:2795
@@ -15541,24 +15390,28 @@ _arr_from_async:
 				a2 = mem64[stack + frame.l23]
 				invoke promise_reject_obj
 				// @loc builtin_coll.hydro:2813
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2814
-				a0 := r_s1
-				invoke core.val_from_obj
+				t0 := r_s1
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
+				r0 := t0
 				goto .L294
 			end
 			// @loc builtin_coll.hydro:2816
-			a0 = mem64[stack + frame.l22]
-			invoke core.val_is_obj
-			t0 := r0
-			if t0 ~= 0 then
+			t0 = mem64[stack + frame.l22]
+			movi @t1, 18446462598732840960
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			if t0 == t1 then
 				goto .L303
 			end
 			// @loc builtin_coll.hydro:2817
 			a0 := r_s0
-			addr @t0, _hstr_14089
+			addr @t0, _hstr_14163
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -15573,12 +15426,15 @@ _arr_from_async:
 			a2 = mem64[stack + frame.l24]
 			invoke promise_reject_obj
 			// @loc builtin_coll.hydro:2820
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2821
-			a0 := r_s1
-			invoke core.val_from_obj
+			t0 := r_s1
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
+			r0 := t0
 			goto .L294
 			.L303:
 			// @loc builtin_coll.hydro:2823
@@ -15587,7 +15443,7 @@ _arr_from_async:
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:2824
 			a0 := r_s0
-			addr @t0, _hstr_14126
+			addr @t0, _hstr_14203
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -15596,19 +15452,13 @@ _arr_from_async:
 			t0 := r0
 			mem64[stack + frame.l25] = t0
 			// @loc builtin_coll.hydro:2825
-			t0 := r_s0
-			mem64[stack + frame.e0] = t0
-			a0 = mem64[stack + frame.l22]
-			invoke core.val_as_obj
-			t0 := r0
-			mem64[stack + frame.e1] = t0
-			t0 = mem64[stack + frame.l25]
-			mem64[stack + frame.e2] = t0
+			a0 := r_s0
 			t0 = mem64[stack + frame.l22]
-			a3 := t0
-			a0 = mem64[stack + frame.e0]
-			a1 = mem64[stack + frame.e1]
-			a2 = mem64[stack + frame.e2]
+			movi @t1, 281474976710655
+			t0 &= t1
+			a1 := t0
+			a2 = mem64[stack + frame.l25]
+			a3 = mem64[stack + frame.l22]
 			invoke obj.obj_get
 			t0 := r0
 			mem64[stack + frame.l26] = t0
@@ -15626,12 +15476,15 @@ _arr_from_async:
 				a2 = mem64[stack + frame.l27]
 				invoke promise_reject_obj
 				// @loc builtin_coll.hydro:2829
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2830
-				a0 := r_s1
-				invoke core.val_from_obj
+				t0 := r_s1
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
+				r0 := t0
 				goto .L294
 			end
 			// @loc builtin_coll.hydro:2832
@@ -15677,12 +15530,15 @@ _arr_from_async:
 					a2 = mem64[stack + frame.l29]
 					invoke promise_reject_obj
 					// @loc builtin_coll.hydro:2839
-					a0 := r_s0
-					a1 := r_s3
-					invoke core.gc_root_restore
+					t0 := r_s3
+					mem32[r_s0 + 104] = t0
 					// @loc builtin_coll.hydro:2840
-					a0 := r_s1
-					invoke core.val_from_obj
+					t0 := r_s1
+					movi @t1, 281474976710655
+					t0 &= t1
+					movi @t1, 18446181123756130304
+					t0 |= t1
+					r0 := t0
 					goto .L294
 				end
 			else
@@ -15695,18 +15551,19 @@ _arr_from_async:
 				// @loc builtin_coll.hydro:2844
 				if t0 == 0 then
 					// @loc builtin_coll.hydro:2845
-					a0 := r_s0
-					a1 := r_s3
-					invoke core.gc_root_restore
+					t0 := r_s3
+					mem32[r_s0 + 104] = t0
 					// @loc builtin_coll.hydro:2846
 					movi @t0, 18444773748872577030
 					r0 := t0
 					goto .L294
 				end
 				// @loc builtin_coll.hydro:2848
-				a0 = mem64[stack + frame.l30]
-				invoke core.val_from_obj
-				t0 := r0
+				t0 = mem64[stack + frame.l30]
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
 				mem64[stack + frame.l28] = t0
 			end
 			// @loc builtin_coll.hydro:2850
@@ -15782,12 +15639,15 @@ _arr_from_async:
 				a2 = mem64[stack + frame.l32]
 				invoke promise_reject_obj
 				// @loc builtin_coll.hydro:2862
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2863
-				a0 := r_s1
-				invoke core.val_from_obj
+				t0 := r_s1
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
+				r0 := t0
 				goto .L294
 			end
 			// @loc builtin_coll.hydro:2865
@@ -15795,13 +15655,15 @@ _arr_from_async:
 			a1 = mem64[stack + frame.l31]
 			invoke core.gc_root_push_obj
 			// @loc builtin_coll.hydro:2866
-			a0 = mem64[stack + frame.l31]
-			invoke core.val_from_obj
-			t0 := r0
+			t0 = mem64[stack + frame.l31]
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
 			mem64[stack + frame.l33] = t0
 			// @loc builtin_coll.hydro:2867
 			a0 := r_s0
-			addr @t0, _hstr_14349
+			addr @t0, _hstr_14447
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -15831,12 +15693,15 @@ _arr_from_async:
 				a2 = mem64[stack + frame.l36]
 				invoke promise_reject_obj
 				// @loc builtin_coll.hydro:2872
-				a0 := r_s0
-				a1 := r_s3
-				invoke core.gc_root_restore
+				t0 := r_s3
+				mem32[r_s0 + 104] = t0
 				// @loc builtin_coll.hydro:2873
-				a0 := r_s1
-				invoke core.val_from_obj
+				t0 := r_s1
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
+				r0 := t0
 				goto .L294
 			end
 			// @loc builtin_coll.hydro:2875
@@ -15861,12 +15726,15 @@ _arr_from_async:
 			a2 = mem64[stack + frame.l39]
 			invoke promise_reject_obj
 			// @loc builtin_coll.hydro:2879
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2880
-			a0 := r_s1
-			invoke core.val_from_obj
+			t0 := r_s1
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
+			r0 := t0
 			goto .L294
 			.L305:
 			// @loc builtin_coll.hydro:2882
@@ -15965,12 +15833,15 @@ _arr_from_async:
 					a2 := r_s4
 					invoke promise_reject_obj
 					// @loc builtin_coll.hydro:2902
-					a0 := r_s0
-					a1 := r_s3
-					invoke core.gc_root_restore
+					t0 := r_s3
+					mem32[r_s0 + 104] = t0
 					// @loc builtin_coll.hydro:2903
-					a0 := r_s1
-					invoke core.val_from_obj
+					t0 := r_s1
+					movi @t1, 281474976710655
+					t0 &= t1
+					movi @t1, 18446181123756130304
+					t0 |= t1
+					r0 := t0
 					goto .L294
 				end
 			else
@@ -15980,7 +15851,7 @@ _arr_from_async:
 				if t0 >s t1 then
 					// @loc builtin_coll.hydro:2907
 					a0 := r_s0
-					addr @t0, _hstr_14537
+					addr @t0, _hstr_14644
 					a1 := t0
 					invoke obj.throw_range_error
 					t0 := r0
@@ -15995,12 +15866,15 @@ _arr_from_async:
 					a2 := r_s4
 					invoke promise_reject_obj
 					// @loc builtin_coll.hydro:2910
-					a0 := r_s0
-					a1 := r_s3
-					invoke core.gc_root_restore
+					t0 := r_s3
+					mem32[r_s0 + 104] = t0
 					// @loc builtin_coll.hydro:2911
-					a0 := r_s1
-					invoke core.val_from_obj
+					t0 := r_s1
+					movi @t1, 281474976710655
+					t0 &= t1
+					movi @t1, 18446181123756130304
+					t0 |= t1
+					r0 := t0
 					goto .L294
 				end
 				// @loc builtin_coll.hydro:2913
@@ -16015,18 +15889,19 @@ _arr_from_async:
 				t0 := r_s4
 				if t0 == 0 then
 					// @loc builtin_coll.hydro:2915
-					a0 := r_s0
-					a1 := r_s3
-					invoke core.gc_root_restore
+					t0 := r_s3
+					mem32[r_s0 + 104] = t0
 					// @loc builtin_coll.hydro:2916
 					movi @t0, 18444773748872577030
 					r0 := t0
 					goto .L294
 				end
 				// @loc builtin_coll.hydro:2918
-				a0 := r_s4
-				invoke core.val_from_obj
-				t0 := r0
+				t0 := r_s4
+				movi @t1, 281474976710655
+				t0 &= t1
+				movi @t1, 18446181123756130304
+				t0 |= t1
 				mem64[stack + frame.l42] = t0
 			end
 			// @loc builtin_coll.hydro:2920
@@ -16086,12 +15961,15 @@ _arr_from_async:
 			invoke _fa_step
 			.L304:
 			// @loc builtin_coll.hydro:2928
-			a0 := r_s0
-			a1 := r_s3
-			invoke core.gc_root_restore
+			t0 := r_s3
+			mem32[r_s0 + 104] = t0
 			// @loc builtin_coll.hydro:2929
-			a0 := r_s1
-			invoke core.val_from_obj
+			t0 := r_s1
+			movi @t1, 281474976710655
+			t0 &= t1
+			movi @t1, 18446181123756130304
+			t0 |= t1
+			r0 := t0
 			.L294:
 		end
 		ret
@@ -16150,7 +16028,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:2941
 			a0 := r_s0
 			a1 = 413
-			addr @t0, _hstr_14667
+			addr @t0, _hstr_14783
 			a2 := t0
 			a3 = 0
 			t0 = 0
@@ -16219,7 +16097,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:2950
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_14724
+				addr @t0, _hstr_14840
 				a2 := t0
 				a3 = 412
 				t0 = 0
@@ -16234,7 +16112,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:2951
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_14732
+				addr @t0, _hstr_14848
 				a2 := t0
 				invoke _set_to_string_tag
 				// @loc builtin_coll.hydro:2952
@@ -16296,7 +16174,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:2963
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_14807
+				addr @t0, _hstr_14923
 				a2 := t0
 				a3 = 424
 				t0 = 0
@@ -16311,7 +16189,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:2964
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_14815
+				addr @t0, _hstr_14931
 				a2 := t0
 				invoke _set_to_string_tag
 				// @loc builtin_coll.hydro:2965
@@ -16359,7 +16237,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:2975
 			a0 := r_s0
 			a1 = 400
-			addr @t0, _hstr_14872
+			addr @t0, _hstr_14988
 			a2 := t0
 			a3 = 0
 			t0 = 1
@@ -16382,7 +16260,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_14887
+			addr @t0, _hstr_15003
 			mem64[stack + frame.e2] = t0
 			t0 = mem64[r_s0 + 416]
 			a0 := t0
@@ -16408,7 +16286,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[r_s0 + 416]
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_14901
+			addr @t0, _hstr_15017
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -16431,7 +16309,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:2979
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_14913
+			addr @t0, _hstr_15029
 			a2 := t0
 			a3 = 411
 			t0 = 2
@@ -16452,7 +16330,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 416]
 			a1 := t0
-			addr @t0, _hstr_14928
+			addr @t0, _hstr_15044
 			a2 := t0
 			a3 = 401
 			t0 = 1
@@ -16468,7 +16346,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 416]
 			a1 := t0
-			addr @t0, _hstr_14937
+			addr @t0, _hstr_15053
 			a2 := t0
 			a3 = 402
 			t0 = 2
@@ -16484,7 +16362,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 416]
 			a1 := t0
-			addr @t0, _hstr_14946
+			addr @t0, _hstr_15062
 			a2 := t0
 			a3 = 414
 			t0 = 2
@@ -16500,7 +16378,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 416]
 			a1 := t0
-			addr @t0, _hstr_14955
+			addr @t0, _hstr_15071
 			a2 := t0
 			a3 = 432
 			t0 = 2
@@ -16516,7 +16394,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 416]
 			a1 := t0
-			addr @t0, _hstr_14964
+			addr @t0, _hstr_15080
 			a2 := t0
 			a3 = 403
 			t0 = 1
@@ -16532,7 +16410,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 416]
 			a1 := t0
-			addr @t0, _hstr_14973
+			addr @t0, _hstr_15089
 			a2 := t0
 			a3 = 404
 			t0 = 1
@@ -16548,7 +16426,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 416]
 			a1 := t0
-			addr @t0, _hstr_14982
+			addr @t0, _hstr_15098
 			a2 := t0
 			a3 = 405
 			t0 = 0
@@ -16564,7 +16442,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 416]
 			a1 := t0
-			addr @t0, _hstr_14991
+			addr @t0, _hstr_15107
 			a2 := t0
 			a3 = 406
 			t0 = 1
@@ -16580,7 +16458,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 416]
 			a1 := t0
-			addr @t0, _hstr_15000
+			addr @t0, _hstr_15116
 			a2 := t0
 			a3 = 407
 			t0 = 0
@@ -16596,7 +16474,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 416]
 			a1 := t0
-			addr @t0, _hstr_15009
+			addr @t0, _hstr_15125
 			a2 := t0
 			a3 = 408
 			t0 = 0
@@ -16611,7 +16489,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:2991
 			a0 := r_s0
 			a1 = 409
-			addr @t0, _hstr_15018
+			addr @t0, _hstr_15134
 			a2 := t0
 			a3 = 0
 			t0 = 0
@@ -16637,7 +16515,7 @@ init_builtin_coll:
 				mem64[stack + frame.e0] = t0
 				t0 = mem64[r_s0 + 416]
 				mem64[stack + frame.e1] = t0
-				addr @t0, _hstr_15040
+				addr @t0, _hstr_15156
 				mem64[stack + frame.e2] = t0
 				a0 := r_s3
 				invoke core.val_from_obj
@@ -16696,9 +16574,9 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 416]
 			a1 := t0
-			addr @t0, _hstr_15077
+			addr @t0, _hstr_15193
 			a2 := t0
-			addr @t0, _hstr_15078
+			addr @t0, _hstr_15194
 			a3 := t0
 			t0 = 410
 			if_abi win64_x64
@@ -16713,7 +16591,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 416]
 			a1 := t0
-			addr @t0, _hstr_15086
+			addr @t0, _hstr_15202
 			a2 := t0
 			invoke _set_to_string_tag
 			// @loc builtin_coll.hydro:2999
@@ -16721,7 +16599,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15093
+			addr @t0, _hstr_15209
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -16744,7 +16622,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3002
 			a0 := r_s0
 			a1 = 415
-			addr @t0, _hstr_15106
+			addr @t0, _hstr_15222
 			a2 := t0
 			a3 = 0
 			t0 = 1
@@ -16767,7 +16645,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15121
+			addr @t0, _hstr_15237
 			mem64[stack + frame.e2] = t0
 			t0 = mem64[r_s0 + 424]
 			a0 := t0
@@ -16793,7 +16671,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[r_s0 + 424]
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15135
+			addr @t0, _hstr_15251
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -16822,7 +16700,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15154
+			addr @t0, _hstr_15270
 			a2 := t0
 			a3 = 416
 			t0 = 1
@@ -16838,7 +16716,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15163
+			addr @t0, _hstr_15279
 			a2 := t0
 			a3 = 417
 			t0 = 1
@@ -16854,7 +16732,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15172
+			addr @t0, _hstr_15288
 			a2 := t0
 			a3 = 418
 			t0 = 1
@@ -16870,7 +16748,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15181
+			addr @t0, _hstr_15297
 			a2 := t0
 			a3 = 419
 			t0 = 0
@@ -16886,7 +16764,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15190
+			addr @t0, _hstr_15306
 			a2 := t0
 			a3 = 420
 			t0 = 1
@@ -16901,7 +16779,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3012
 			a0 := r_s0
 			a1 = 421
-			addr @t0, _hstr_15199
+			addr @t0, _hstr_15315
 			a2 := t0
 			a3 = 0
 			t0 = 0
@@ -16927,7 +16805,7 @@ init_builtin_coll:
 				mem64[stack + frame.e0] = t0
 				t0 = mem64[r_s0 + 424]
 				mem64[stack + frame.e1] = t0
-				addr @t0, _hstr_15221
+				addr @t0, _hstr_15337
 				mem64[stack + frame.e2] = t0
 				a0 := r_s3
 				invoke core.val_from_obj
@@ -16952,7 +16830,7 @@ init_builtin_coll:
 				mem64[stack + frame.e0] = t0
 				t0 = mem64[r_s0 + 424]
 				mem64[stack + frame.e1] = t0
-				addr @t0, _hstr_15235
+				addr @t0, _hstr_15351
 				mem64[stack + frame.e2] = t0
 				a0 := r_s3
 				invoke core.val_from_obj
@@ -17011,7 +16889,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15272
+			addr @t0, _hstr_15388
 			a2 := t0
 			a3 = 422
 			t0 = 0
@@ -17027,9 +16905,9 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15281
+			addr @t0, _hstr_15397
 			a2 := t0
-			addr @t0, _hstr_15282
+			addr @t0, _hstr_15398
 			a3 := t0
 			t0 = 423
 			if_abi win64_x64
@@ -17044,7 +16922,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15290
+			addr @t0, _hstr_15406
 			a2 := t0
 			a3 = 425
 			t0 = 1
@@ -17060,7 +16938,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15299
+			addr @t0, _hstr_15415
 			a2 := t0
 			a3 = 426
 			t0 = 1
@@ -17076,7 +16954,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15308
+			addr @t0, _hstr_15424
 			a2 := t0
 			a3 = 427
 			t0 = 1
@@ -17092,7 +16970,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15317
+			addr @t0, _hstr_15433
 			a2 := t0
 			a3 = 428
 			t0 = 1
@@ -17108,7 +16986,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15326
+			addr @t0, _hstr_15442
 			a2 := t0
 			a3 = 429
 			t0 = 1
@@ -17124,7 +17002,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15335
+			addr @t0, _hstr_15451
 			a2 := t0
 			a3 = 430
 			t0 = 1
@@ -17140,7 +17018,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15344
+			addr @t0, _hstr_15460
 			a2 := t0
 			a3 = 431
 			t0 = 1
@@ -17156,7 +17034,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 424]
 			a1 := t0
-			addr @t0, _hstr_15353
+			addr @t0, _hstr_15469
 			a2 := t0
 			invoke _set_to_string_tag
 			// @loc builtin_coll.hydro:3029
@@ -17164,7 +17042,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15360
+			addr @t0, _hstr_15476
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -17187,7 +17065,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3032
 			a0 := r_s0
 			a1 = 435
-			addr @t0, _hstr_15373
+			addr @t0, _hstr_15489
 			a2 := t0
 			a3 = 0
 			t0 = 1
@@ -17210,7 +17088,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15388
+			addr @t0, _hstr_15504
 			mem64[stack + frame.e2] = t0
 			t0 = mem64[r_s0 + 432]
 			a0 := t0
@@ -17236,7 +17114,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[r_s0 + 432]
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15402
+			addr @t0, _hstr_15518
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -17260,7 +17138,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 432]
 			a1 := t0
-			addr @t0, _hstr_15415
+			addr @t0, _hstr_15531
 			a2 := t0
 			a3 = 436
 			t0 = 1
@@ -17276,7 +17154,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 432]
 			a1 := t0
-			addr @t0, _hstr_15424
+			addr @t0, _hstr_15540
 			a2 := t0
 			a3 = 437
 			t0 = 2
@@ -17292,7 +17170,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 432]
 			a1 := t0
-			addr @t0, _hstr_15433
+			addr @t0, _hstr_15549
 			a2 := t0
 			a3 = 446
 			t0 = 2
@@ -17308,7 +17186,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 432]
 			a1 := t0
-			addr @t0, _hstr_15442
+			addr @t0, _hstr_15558
 			a2 := t0
 			a3 = 447
 			t0 = 2
@@ -17324,7 +17202,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 432]
 			a1 := t0
-			addr @t0, _hstr_15451
+			addr @t0, _hstr_15567
 			a2 := t0
 			a3 = 438
 			t0 = 1
@@ -17340,7 +17218,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 432]
 			a1 := t0
-			addr @t0, _hstr_15460
+			addr @t0, _hstr_15576
 			a2 := t0
 			a3 = 439
 			t0 = 1
@@ -17356,7 +17234,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 432]
 			a1 := t0
-			addr @t0, _hstr_15469
+			addr @t0, _hstr_15585
 			a2 := t0
 			invoke _set_to_string_tag
 			// @loc builtin_coll.hydro:3043
@@ -17364,7 +17242,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15476
+			addr @t0, _hstr_15592
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -17387,7 +17265,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3046
 			a0 := r_s0
 			a1 = 448
-			addr @t0, _hstr_15489
+			addr @t0, _hstr_15605
 			a2 := t0
 			a3 = 1
 			t0 = 1
@@ -17410,7 +17288,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15504
+			addr @t0, _hstr_15620
 			mem64[stack + frame.e2] = t0
 			t0 = mem64[r_s0 + 456]
 			a0 := t0
@@ -17436,7 +17314,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[r_s0 + 456]
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15518
+			addr @t0, _hstr_15634
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -17460,7 +17338,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 456]
 			a1 := t0
-			addr @t0, _hstr_15531
+			addr @t0, _hstr_15647
 			a2 := t0
 			a3 = 449
 			t0 = 2
@@ -17476,7 +17354,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 456]
 			a1 := t0
-			addr @t0, _hstr_15540
+			addr @t0, _hstr_15656
 			a2 := t0
 			a3 = 474
 			t0 = 1
@@ -17492,7 +17370,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 456]
 			a1 := t0
-			addr @t0, _hstr_15549
+			addr @t0, _hstr_15665
 			a2 := t0
 			invoke _set_to_string_tag
 			// @loc builtin_coll.hydro:3053
@@ -17500,7 +17378,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15556
+			addr @t0, _hstr_15672
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -17523,7 +17401,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3056
 			a0 := r_s0
 			a1 = 440
-			addr @t0, _hstr_15569
+			addr @t0, _hstr_15685
 			a2 := t0
 			a3 = 0
 			t0 = 1
@@ -17546,7 +17424,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15584
+			addr @t0, _hstr_15700
 			mem64[stack + frame.e2] = t0
 			t0 = mem64[r_s0 + 440]
 			a0 := t0
@@ -17572,7 +17450,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[r_s0 + 440]
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15598
+			addr @t0, _hstr_15714
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -17596,7 +17474,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 440]
 			a1 := t0
-			addr @t0, _hstr_15611
+			addr @t0, _hstr_15727
 			a2 := t0
 			a3 = 441
 			t0 = 1
@@ -17612,7 +17490,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 440]
 			a1 := t0
-			addr @t0, _hstr_15620
+			addr @t0, _hstr_15736
 			a2 := t0
 			a3 = 442
 			t0 = 1
@@ -17628,7 +17506,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 440]
 			a1 := t0
-			addr @t0, _hstr_15629
+			addr @t0, _hstr_15745
 			a2 := t0
 			a3 = 443
 			t0 = 1
@@ -17644,7 +17522,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 440]
 			a1 := t0
-			addr @t0, _hstr_15638
+			addr @t0, _hstr_15754
 			a2 := t0
 			invoke _set_to_string_tag
 			// @loc builtin_coll.hydro:3064
@@ -17652,7 +17530,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15645
+			addr @t0, _hstr_15761
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -17675,7 +17553,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3067
 			a0 := r_s0
 			a1 = 444
-			addr @t0, _hstr_15658
+			addr @t0, _hstr_15774
 			a2 := t0
 			a3 = 1
 			t0 = 1
@@ -17698,7 +17576,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15673
+			addr @t0, _hstr_15789
 			mem64[stack + frame.e2] = t0
 			t0 = mem64[r_s0 + 448]
 			a0 := t0
@@ -17724,7 +17602,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[r_s0 + 448]
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15687
+			addr @t0, _hstr_15803
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -17748,7 +17626,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 448]
 			a1 := t0
-			addr @t0, _hstr_15700
+			addr @t0, _hstr_15816
 			a2 := t0
 			a3 = 445
 			t0 = 0
@@ -17764,7 +17642,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 448]
 			a1 := t0
-			addr @t0, _hstr_15709
+			addr @t0, _hstr_15825
 			a2 := t0
 			invoke _set_to_string_tag
 			// @loc builtin_coll.hydro:3073
@@ -17772,7 +17650,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15716
+			addr @t0, _hstr_15832
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -17795,7 +17673,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3076
 			a0 := r_s0
 			a1 = 450
-			addr @t0, _hstr_15729
+			addr @t0, _hstr_15845
 			a2 := t0
 			a3 = 1
 			t0 = 1
@@ -17818,7 +17696,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15744
+			addr @t0, _hstr_15860
 			mem64[stack + frame.e2] = t0
 			t0 = mem64[r_s0 + 408]
 			a0 := t0
@@ -17844,7 +17722,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[r_s0 + 408]
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_15758
+			addr @t0, _hstr_15874
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -17867,7 +17745,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3080
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_15770
+			addr @t0, _hstr_15886
 			a2 := t0
 			a3 = 454
 			t0 = 1
@@ -17882,7 +17760,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3081
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_15778
+			addr @t0, _hstr_15894
 			a2 := t0
 			a3 = 455
 			t0 = 1
@@ -17897,7 +17775,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3082
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_15786
+			addr @t0, _hstr_15902
 			a2 := t0
 			a3 = 456
 			t0 = 1
@@ -17912,7 +17790,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3083
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_15794
+			addr @t0, _hstr_15910
 			a2 := t0
 			a3 = 457
 			t0 = 1
@@ -17927,7 +17805,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3084
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_15802
+			addr @t0, _hstr_15918
 			a2 := t0
 			a3 = 494
 			t0 = 1
@@ -17942,7 +17820,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3085
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_15810
+			addr @t0, _hstr_15926
 			a2 := t0
 			a3 = 495
 			t0 = 1
@@ -17957,7 +17835,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3086
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_15818
+			addr @t0, _hstr_15934
 			a2 := t0
 			a3 = 458
 			t0 = 1
@@ -17972,7 +17850,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3087
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_15826
+			addr @t0, _hstr_15942
 			a2 := t0
 			a3 = 459
 			t0 = 1
@@ -17987,7 +17865,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3088
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_15834
+			addr @t0, _hstr_15950
 			a2 := t0
 			a3 = 460
 			t0 = 0
@@ -18002,7 +17880,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3089
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_15842
+			addr @t0, _hstr_15958
 			a2 := t0
 			a3 = 461
 			t0 = 1
@@ -18033,7 +17911,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 408]
 			a1 := t0
-			addr @t0, _hstr_15867
+			addr @t0, _hstr_15983
 			a2 := t0
 			a3 = 451
 			t0 = 2
@@ -18049,7 +17927,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 408]
 			a1 := t0
-			addr @t0, _hstr_15876
+			addr @t0, _hstr_15992
 			a2 := t0
 			a3 = 452
 			t0 = 1
@@ -18065,7 +17943,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 408]
 			a1 := t0
-			addr @t0, _hstr_15885
+			addr @t0, _hstr_16001
 			a2 := t0
 			a3 = 453
 			t0 = 1
@@ -18081,7 +17959,7 @@ init_builtin_coll:
 			a0 := r_s0
 			t0 = mem64[r_s0 + 408]
 			a1 := t0
-			addr @t0, _hstr_15894
+			addr @t0, _hstr_16010
 			a2 := t0
 			invoke _set_to_string_tag
 			// @loc builtin_coll.hydro:3097
@@ -18156,7 +18034,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3105
 				a0 := r_s0
 				a1 = 464
-				addr @t0, _hstr_15958
+				addr @t0, _hstr_16074
 				a2 := t0
 				a3 = 2
 				t0 = 0
@@ -18190,7 +18068,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3109
 				a0 := r_s0
 				a1 = 465
-				addr @t0, _hstr_15983
+				addr @t0, _hstr_16099
 				a2 := t0
 				a3 = 2
 				t0 = 0
@@ -18224,7 +18102,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3113
 				a0 := r_s0
 				a1 = 466
-				addr @t0, _hstr_16008
+				addr @t0, _hstr_16124
 				a2 := t0
 				a3 = 2
 				t0 = 0
@@ -18282,7 +18160,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_16068
+			addr @t0, _hstr_16184
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -18308,7 +18186,7 @@ init_builtin_coll:
 			t0 := r_s2
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_16086
+			addr @t0, _hstr_16202
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -18338,7 +18216,7 @@ init_builtin_coll:
 				invoke core.val_as_obj
 				t0 := r0
 				mem64[stack + frame.e1] = t0
-				addr @t0, _hstr_16106
+				addr @t0, _hstr_16222
 				mem64[stack + frame.e2] = t0
 				t0 = 496
 				mem64[stack + frame.e3] = t0
@@ -18359,7 +18237,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3130
 			a0 := r_s0
 			a1 = 475
-			addr @t0, _hstr_16116
+			addr @t0, _hstr_16232
 			a2 := t0
 			a3 = 2
 			t0 = 1
@@ -18380,7 +18258,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3132
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16130
+			addr @t0, _hstr_16246
 			a2 := t0
 			a3 = 476
 			t0 = 2
@@ -18397,7 +18275,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_16139
+			addr @t0, _hstr_16255
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -18431,7 +18309,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3138
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16164
+			addr @t0, _hstr_16280
 			a2 := t0
 			a3 = 480
 			t0 = 2
@@ -18446,7 +18324,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3139
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16172
+			addr @t0, _hstr_16288
 			a2 := t0
 			a3 = 481
 			t0 = 3
@@ -18461,7 +18339,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3140
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16180
+			addr @t0, _hstr_16296
 			a2 := t0
 			a3 = 482
 			t0 = 2
@@ -18476,7 +18354,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3141
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16188
+			addr @t0, _hstr_16304
 			a2 := t0
 			a3 = 483
 			t0 = 2
@@ -18491,7 +18369,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3142
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16196
+			addr @t0, _hstr_16312
 			a2 := t0
 			a3 = 484
 			t0 = 3
@@ -18506,7 +18384,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3143
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16204
+			addr @t0, _hstr_16320
 			a2 := t0
 			a3 = 485
 			t0 = 2
@@ -18521,7 +18399,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3144
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16212
+			addr @t0, _hstr_16328
 			a2 := t0
 			a3 = 486
 			t0 = 3
@@ -18536,7 +18414,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3145
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16220
+			addr @t0, _hstr_16336
 			a2 := t0
 			a3 = 487
 			t0 = 2
@@ -18551,7 +18429,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3146
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16228
+			addr @t0, _hstr_16344
 			a2 := t0
 			a3 = 488
 			t0 = 1
@@ -18566,7 +18444,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3147
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16236
+			addr @t0, _hstr_16352
 			a2 := t0
 			a3 = 489
 			t0 = 2
@@ -18581,7 +18459,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3148
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16244
+			addr @t0, _hstr_16360
 			a2 := t0
 			a3 = 490
 			t0 = 1
@@ -18596,7 +18474,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3149
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16252
+			addr @t0, _hstr_16368
 			a2 := t0
 			a3 = 491
 			t0 = 1
@@ -18611,7 +18489,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3150
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16260
+			addr @t0, _hstr_16376
 			a2 := t0
 			a3 = 492
 			t0 = 1
@@ -18626,7 +18504,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3151
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16268
+			addr @t0, _hstr_16384
 			a2 := t0
 			invoke _set_to_string_tag
 			// @loc builtin_coll.hydro:3152
@@ -18634,7 +18512,7 @@ init_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_16275
+			addr @t0, _hstr_16391
 			mem64[stack + frame.e2] = t0
 			a0 := r_s1
 			invoke core.val_from_obj
@@ -18671,7 +18549,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3157
 			a0 := r_s0
 			a1 = 864
-			addr @t0, _hstr_16307
+			addr @t0, _hstr_16423
 			a2 := t0
 			a3 = 0
 			t0 = 0
@@ -18741,7 +18619,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3166
 			a0 := r_s0
 			a1 = 850
-			addr @t0, _hstr_16365
+			addr @t0, _hstr_16481
 			a2 := t0
 			a3 = 0
 			t0 = 1
@@ -18767,7 +18645,7 @@ init_builtin_coll:
 				mem64[stack + frame.e0] = t0
 				t0 := r_s3
 				mem64[stack + frame.e1] = t0
-				addr @t0, _hstr_16386
+				addr @t0, _hstr_16502
 				mem64[stack + frame.e2] = t0
 				a0 := r_s1
 				invoke core.val_from_obj
@@ -18792,7 +18670,7 @@ init_builtin_coll:
 				mem64[stack + frame.e0] = t0
 				t0 := r_s1
 				mem64[stack + frame.e1] = t0
-				addr @t0, _hstr_16398
+				addr @t0, _hstr_16514
 				mem64[stack + frame.e2] = t0
 				a0 := r_s3
 				invoke core.val_from_obj
@@ -18815,9 +18693,9 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3171
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_16410
+				addr @t0, _hstr_16526
 				a2 := t0
-				addr @t0, _hstr_16411
+				addr @t0, _hstr_16527
 				a3 := t0
 				t0 = 851
 				if_abi win64_x64
@@ -18831,7 +18709,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3172
 				a0 := r_s0
 				a1 = 852
-				addr @t0, _hstr_16419
+				addr @t0, _hstr_16535
 				a2 := t0
 				a3 = 0
 				t0 = 0
@@ -18857,7 +18735,7 @@ init_builtin_coll:
 					mem64[stack + frame.e0] = t0
 					t0 := r_s1
 					mem64[stack + frame.e1] = t0
-					addr @t0, _hstr_16440
+					addr @t0, _hstr_16556
 					mem64[stack + frame.e2] = t0
 					a0 := r_s4
 					invoke core.val_from_obj
@@ -18915,7 +18793,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3178
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_16475
+				addr @t0, _hstr_16591
 				a2 := t0
 				a3 = 853
 				t0 = 1
@@ -18930,7 +18808,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3179
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_16483
+				addr @t0, _hstr_16599
 				a2 := t0
 				a3 = 854
 				t0 = 2
@@ -18945,7 +18823,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3180
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_16491
+				addr @t0, _hstr_16607
 				a2 := t0
 				a3 = 855
 				t0 = 1
@@ -18960,7 +18838,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3181
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_16499
+				addr @t0, _hstr_16615
 				a2 := t0
 				a3 = 856
 				t0 = 0
@@ -18975,7 +18853,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3182
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_16507
+				addr @t0, _hstr_16623
 				a2 := t0
 				invoke _set_to_string_tag
 				// @loc builtin_coll.hydro:3183
@@ -18983,7 +18861,7 @@ init_builtin_coll:
 				mem64[stack + frame.e0] = t0
 				t0 := r_s2
 				mem64[stack + frame.e1] = t0
-				addr @t0, _hstr_16514
+				addr @t0, _hstr_16630
 				mem64[stack + frame.e2] = t0
 				a0 := r_s3
 				invoke core.val_from_obj
@@ -19022,7 +18900,7 @@ init_builtin_coll:
 			// @loc builtin_coll.hydro:3188
 			a0 := r_s0
 			a1 = 857
-			addr @t0, _hstr_16548
+			addr @t0, _hstr_16664
 			a2 := t0
 			a3 = 0
 			t0 = 1
@@ -19048,7 +18926,7 @@ init_builtin_coll:
 				mem64[stack + frame.e0] = t0
 				t0 := r_s3
 				mem64[stack + frame.e1] = t0
-				addr @t0, _hstr_16569
+				addr @t0, _hstr_16685
 				mem64[stack + frame.e2] = t0
 				a0 := r_s1
 				invoke core.val_from_obj
@@ -19073,7 +18951,7 @@ init_builtin_coll:
 				mem64[stack + frame.e0] = t0
 				t0 := r_s1
 				mem64[stack + frame.e1] = t0
-				addr @t0, _hstr_16581
+				addr @t0, _hstr_16697
 				mem64[stack + frame.e2] = t0
 				a0 := r_s3
 				invoke core.val_from_obj
@@ -19096,9 +18974,9 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3193
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_16593
+				addr @t0, _hstr_16709
 				a2 := t0
-				addr @t0, _hstr_16594
+				addr @t0, _hstr_16710
 				a3 := t0
 				t0 = 858
 				if_abi win64_x64
@@ -19112,7 +18990,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3194
 				a0 := r_s0
 				a1 = 859
-				addr @t0, _hstr_16602
+				addr @t0, _hstr_16718
 				a2 := t0
 				a3 = 0
 				t0 = 0
@@ -19138,7 +19016,7 @@ init_builtin_coll:
 					mem64[stack + frame.e0] = t0
 					t0 := r_s1
 					mem64[stack + frame.e1] = t0
-					addr @t0, _hstr_16623
+					addr @t0, _hstr_16739
 					mem64[stack + frame.e2] = t0
 					a0 := r_s4
 					invoke core.val_from_obj
@@ -19196,7 +19074,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3200
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_16658
+				addr @t0, _hstr_16774
 				a2 := t0
 				a3 = 860
 				t0 = 1
@@ -19211,7 +19089,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3201
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_16666
+				addr @t0, _hstr_16782
 				a2 := t0
 				a3 = 861
 				t0 = 2
@@ -19226,7 +19104,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3202
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_16674
+				addr @t0, _hstr_16790
 				a2 := t0
 				a3 = 862
 				t0 = 1
@@ -19241,7 +19119,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3203
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_16682
+				addr @t0, _hstr_16798
 				a2 := t0
 				a3 = 863
 				t0 = 0
@@ -19256,7 +19134,7 @@ init_builtin_coll:
 				// @loc builtin_coll.hydro:3204
 				a0 := r_s0
 				a1 := r_s1
-				addr @t0, _hstr_16690
+				addr @t0, _hstr_16806
 				a2 := t0
 				invoke _set_to_string_tag
 				// @loc builtin_coll.hydro:3205
@@ -19264,7 +19142,7 @@ init_builtin_coll:
 				mem64[stack + frame.e0] = t0
 				t0 := r_s2
 				mem64[stack + frame.e1] = t0
-				addr @t0, _hstr_16697
+				addr @t0, _hstr_16813
 				mem64[stack + frame.e2] = t0
 				a0 := r_s3
 				invoke core.val_from_obj
@@ -19328,7 +19206,7 @@ make_suppressed_error:
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:3220
 			a0 := r_s0
-			addr @t0, _hstr_16745
+			addr @t0, _hstr_16861
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -19385,7 +19263,7 @@ make_suppressed_error:
 			// @loc builtin_coll.hydro:3232
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16825
+			addr @t0, _hstr_16941
 			a2 := t0
 			a3 := r_s2
 			t0 = 5
@@ -19401,7 +19279,7 @@ make_suppressed_error:
 			// @loc builtin_coll.hydro:3233
 			a0 := r_s0
 			a1 := r_s1
-			addr @t0, _hstr_16835
+			addr @t0, _hstr_16951
 			a2 := t0
 			a3 := r_s3
 			t0 = 5
@@ -19706,7 +19584,7 @@ disp_add_resource:
 			end
 			// @loc builtin_coll.hydro:3290
 			a0 := r_s0
-			addr @t0, _hstr_17133
+			addr @t0, _hstr_17249
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -19779,7 +19657,7 @@ disp_add_resource:
 			.L323:
 			// @loc builtin_coll.hydro:3305
 			a0 := r_s0
-			addr @t0, _hstr_17210
+			addr @t0, _hstr_17326
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -19800,7 +19678,7 @@ disp_add_resource:
 			end
 			// @loc builtin_coll.hydro:3310
 			a0 := r_s0
-			addr @t0, _hstr_17231
+			addr @t0, _hstr_17347
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -19885,7 +19763,7 @@ disp_add_resource:
 			end
 			// @loc builtin_coll.hydro:3326
 			a0 := r_s0
-			addr @t0, _hstr_17312
+			addr @t0, _hstr_17428
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -19964,7 +19842,7 @@ disp_add_resource:
 			.L328:
 			// @loc builtin_coll.hydro:3341
 			a0 := r_s0
-			addr @t0, _hstr_17387
+			addr @t0, _hstr_17503
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -19985,7 +19863,7 @@ disp_add_resource:
 			end
 			// @loc builtin_coll.hydro:3346
 			a0 := r_s0
-			addr @t0, _hstr_17408
+			addr @t0, _hstr_17524
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -20314,7 +20192,7 @@ _disp_async_await_val:
 			// @loc builtin_coll.hydro:3415
 			a0 := r_s0
 			a1 = 866
-			addr @t0, _hstr_17700
+			addr @t0, _hstr_17816
 			a2 := t0
 			a3 = 1
 			t0 = 0
@@ -20343,7 +20221,7 @@ _disp_async_await_val:
 			// @loc builtin_coll.hydro:3418
 			a0 := r_s0
 			a1 = 867
-			addr @t0, _hstr_17729
+			addr @t0, _hstr_17845
 			a2 := t0
 			a3 = 1
 			t0 = 0
@@ -21337,7 +21215,7 @@ _dispatch_erm:
 				if t0 == 0 then
 					// @loc builtin_coll.hydro:3556
 					a0 := r_s0
-					addr @t0, _hstr_18585
+					addr @t0, _hstr_18701
 					a1 := t0
 					invoke obj.throw_type_error
 					goto .L346
@@ -21435,7 +21313,7 @@ _dispatch_erm:
 					a0 := r_s0
 					a1 := r_s2
 					a2 = 40
-					addr @t0, _hstr_18719
+					addr @t0, _hstr_18835
 					a3 := t0
 					invoke _check_disp_stack
 					t0 := r0
@@ -21468,7 +21346,7 @@ _dispatch_erm:
 						a0 := r_s0
 						a1 := r_s2
 						a2 = 40
-						addr @t0, _hstr_18750
+						addr @t0, _hstr_18866
 						a3 := t0
 						invoke _check_disp_stack
 						t0 := r0
@@ -21537,7 +21415,7 @@ _dispatch_erm:
 							a0 := r_s0
 							a1 := r_s2
 							a2 = 40
-							addr @t0, _hstr_18819
+							addr @t0, _hstr_18935
 							a3 := t0
 							invoke _check_disp_stack
 							t0 := r0
@@ -21554,7 +21432,7 @@ _dispatch_erm:
 							if t0 ~= 0 then
 								// @loc builtin_coll.hydro:3598
 								a0 := r_s0
-								addr @t0, _hstr_18840
+								addr @t0, _hstr_18956
 								a1 := t0
 								invoke obj.throw_ref_error
 								goto .L346
@@ -21605,7 +21483,7 @@ _dispatch_erm:
 								a0 := r_s0
 								a1 := r_s2
 								a2 = 40
-								addr @t0, _hstr_18878
+								addr @t0, _hstr_18994
 								a3 := t0
 								invoke _check_disp_stack
 								t0 := r0
@@ -21622,7 +21500,7 @@ _dispatch_erm:
 								if t0 ~= 0 then
 									// @loc builtin_coll.hydro:3610
 									a0 := r_s0
-									addr @t0, _hstr_18899
+									addr @t0, _hstr_19015
 									a1 := t0
 									invoke obj.throw_ref_error
 									goto .L346
@@ -21658,7 +21536,7 @@ _dispatch_erm:
 								end
 								// @loc builtin_coll.hydro:3615
 								a0 := r_s0
-								addr @t0, _hstr_18924
+								addr @t0, _hstr_19040
 								a1 := t0
 								invoke obj.throw_type_error
 								goto .L346
@@ -21708,7 +21586,7 @@ _dispatch_erm:
 									a0 := r_s0
 									a1 := r_s2
 									a2 = 40
-									addr @t0, _hstr_18957
+									addr @t0, _hstr_19073
 									a3 := t0
 									invoke _check_disp_stack
 									t0 := r0
@@ -21725,7 +21603,7 @@ _dispatch_erm:
 									if t0 ~= 0 then
 										// @loc builtin_coll.hydro:3626
 										a0 := r_s0
-										addr @t0, _hstr_18978
+										addr @t0, _hstr_19094
 										a1 := t0
 										invoke obj.throw_ref_error
 										goto .L346
@@ -21750,7 +21628,7 @@ _dispatch_erm:
 									end
 									// @loc builtin_coll.hydro:3630
 									a0 := r_s0
-									addr @t0, _hstr_18997
+									addr @t0, _hstr_19113
 									a1 := t0
 									invoke obj.throw_type_error
 									goto .L346
@@ -21800,7 +21678,7 @@ _dispatch_erm:
 										a0 := r_s0
 										a1 := r_s2
 										a2 = 40
-										addr @t0, _hstr_19032
+										addr @t0, _hstr_19148
 										a3 := t0
 										invoke _check_disp_stack
 										t0 := r0
@@ -21817,7 +21695,7 @@ _dispatch_erm:
 										if t0 ~= 0 then
 											// @loc builtin_coll.hydro:3641
 											a0 := r_s0
-											addr @t0, _hstr_19053
+											addr @t0, _hstr_19169
 											a1 := t0
 											invoke obj.throw_ref_error
 											goto .L346
@@ -21890,7 +21768,7 @@ _dispatch_erm:
 											if t0 == 0 then
 												// @loc builtin_coll.hydro:3657
 												a0 := r_s0
-												addr @t0, _hstr_19142
+												addr @t0, _hstr_19258
 												a1 := t0
 												invoke obj.throw_type_error
 												goto .L346
@@ -21988,7 +21866,7 @@ _dispatch_erm:
 												a0 := r_s0
 												a1 := r_s2
 												a2 = 41
-												addr @t0, _hstr_19276
+												addr @t0, _hstr_19392
 												a3 := t0
 												invoke _check_disp_stack
 												t0 := r0
@@ -22055,7 +21933,7 @@ _dispatch_erm:
 													invoke core.gc_root_push_obj
 													// @loc builtin_coll.hydro:3685
 													a0 := r_s0
-													addr @t0, _hstr_19346
+													addr @t0, _hstr_19462
 													a1 := t0
 													invoke obj.throw_type_error
 													t0 := r0
@@ -22156,7 +22034,7 @@ _dispatch_erm:
 														a0 := r_s0
 														a1 := r_s2
 														a2 = 41
-														addr @t0, _hstr_19472
+														addr @t0, _hstr_19588
 														a3 := t0
 														invoke _check_disp_stack
 														t0 := r0
@@ -22173,7 +22051,7 @@ _dispatch_erm:
 														if t0 ~= 0 then
 															// @loc builtin_coll.hydro:3713
 															a0 := r_s0
-															addr @t0, _hstr_19493
+															addr @t0, _hstr_19609
 															a1 := t0
 															invoke obj.throw_ref_error
 															goto .L346
@@ -22224,7 +22102,7 @@ _dispatch_erm:
 															a0 := r_s0
 															a1 := r_s2
 															a2 = 41
-															addr @t0, _hstr_19531
+															addr @t0, _hstr_19647
 															a3 := t0
 															invoke _check_disp_stack
 															t0 := r0
@@ -22241,7 +22119,7 @@ _dispatch_erm:
 															if t0 ~= 0 then
 																// @loc builtin_coll.hydro:3725
 																a0 := r_s0
-																addr @t0, _hstr_19552
+																addr @t0, _hstr_19668
 																a1 := t0
 																invoke obj.throw_ref_error
 																goto .L346
@@ -22277,7 +22155,7 @@ _dispatch_erm:
 															end
 															// @loc builtin_coll.hydro:3730
 															a0 := r_s0
-															addr @t0, _hstr_19577
+															addr @t0, _hstr_19693
 															a1 := t0
 															invoke obj.throw_type_error
 															goto .L346
@@ -22327,7 +22205,7 @@ _dispatch_erm:
 																a0 := r_s0
 																a1 := r_s2
 																a2 = 41
-																addr @t0, _hstr_19610
+																addr @t0, _hstr_19726
 																a3 := t0
 																invoke _check_disp_stack
 																t0 := r0
@@ -22344,7 +22222,7 @@ _dispatch_erm:
 																if t0 ~= 0 then
 																	// @loc builtin_coll.hydro:3741
 																	a0 := r_s0
-																	addr @t0, _hstr_19631
+																	addr @t0, _hstr_19747
 																	a1 := t0
 																	invoke obj.throw_ref_error
 																	goto .L346
@@ -22369,7 +22247,7 @@ _dispatch_erm:
 																end
 																// @loc builtin_coll.hydro:3745
 																a0 := r_s0
-																addr @t0, _hstr_19650
+																addr @t0, _hstr_19766
 																a1 := t0
 																invoke obj.throw_type_error
 																goto .L346
@@ -22419,7 +22297,7 @@ _dispatch_erm:
 																	a0 := r_s0
 																	a1 := r_s2
 																	a2 = 41
-																	addr @t0, _hstr_19685
+																	addr @t0, _hstr_19801
 																	a3 := t0
 																	invoke _check_disp_stack
 																	t0 := r0
@@ -22436,7 +22314,7 @@ _dispatch_erm:
 																	if t0 ~= 0 then
 																		// @loc builtin_coll.hydro:3756
 																		a0 := r_s0
-																		addr @t0, _hstr_19706
+																		addr @t0, _hstr_19822
 																		a1 := t0
 																		invoke obj.throw_ref_error
 																		goto .L346
@@ -22534,7 +22412,7 @@ _dispatch_erm:
 																		invoke core.gc_root_push_obj
 																		// @loc builtin_coll.hydro:3776
 																		a0 := r_s0
-																		addr @t0, _hstr_19830
+																		addr @t0, _hstr_19946
 																		a1 := t0
 																		invoke core.str_intern_cstr
 																		t0 := r0
@@ -22606,7 +22484,7 @@ _dispatch_erm:
 																		end
 																		// @loc builtin_coll.hydro:3790
 																		a0 := r_s0
-																		addr @t0, _hstr_19907
+																		addr @t0, _hstr_20023
 																		a1 := t0
 																		invoke obj.throw_type_error
 																		t0 := r0
@@ -22707,7 +22585,7 @@ _dispatch_erm:
 																		// @loc builtin_coll.hydro:3812
 																		a0 := r_s0
 																		a1 = 865
-																		addr @t0, _hstr_20023
+																		addr @t0, _hstr_20139
 																		a2 := t0
 																		a3 = 0
 																		t0 = 0
@@ -22971,7 +22849,7 @@ _map_get_or_insert:
 			a0 := r_s0
 			a1 := r_s1
 			a2 = 14
-			addr @t0, _hstr_20247
+			addr @t0, _hstr_20363
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r0
@@ -23018,7 +22896,7 @@ _map_get_or_insert:
 			end
 			// @loc builtin_coll.hydro:3860
 			a0 := r_s0
-			addr @t0, _hstr_20284
+			addr @t0, _hstr_20400
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L376
@@ -23221,7 +23099,7 @@ _wmap_get_or_insert:
 			a0 := r_s0
 			a1 := r_s2
 			a2 = 16
-			addr @t0, _hstr_20443
+			addr @t0, _hstr_20559
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r0
@@ -23264,7 +23142,7 @@ _wmap_get_or_insert:
 			end
 			// @loc builtin_coll.hydro:3895
 			a0 := r_s0
-			addr @t0, _hstr_20477
+			addr @t0, _hstr_20593
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L382
@@ -23282,7 +23160,7 @@ _wmap_get_or_insert:
 			end
 			// @loc builtin_coll.hydro:3898
 			a0 := r_s0
-			addr @t0, _hstr_20492
+			addr @t0, _hstr_20608
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L382
@@ -23464,7 +23342,7 @@ _finreg_ctor:
 			if r_s3 == 0 then
 				// @loc builtin_coll.hydro:3928
 				a0 := r_s0
-				addr @t0, _hstr_20639
+				addr @t0, _hstr_20755
 				a1 := t0
 				invoke obj.throw_type_error
 				goto .L389
@@ -23488,7 +23366,7 @@ _finreg_ctor:
 			end
 			// @loc builtin_coll.hydro:3932
 			a0 := r_s0
-			addr @t0, _hstr_20658
+			addr @t0, _hstr_20774
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L389
@@ -23645,7 +23523,7 @@ _finreg_register:
 			end
 			// @loc builtin_coll.hydro:3957
 			a0 := r_s2
-			addr @t0, _hstr_20846
+			addr @t0, _hstr_20962
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L393
@@ -23668,7 +23546,7 @@ _finreg_register:
 			.L396:
 			// @loc builtin_coll.hydro:3961
 			a0 := r_s2
-			addr @t0, _hstr_20872
+			addr @t0, _hstr_20988
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L393
@@ -23712,7 +23590,7 @@ _finreg_register:
 			end
 			// @loc builtin_coll.hydro:3967
 			a0 := r_s2
-			addr @t0, _hstr_20902
+			addr @t0, _hstr_21018
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L393
@@ -23725,7 +23603,7 @@ _finreg_register:
 			if t0 ~= 0 then
 				// @loc builtin_coll.hydro:3970
 				a0 := r_s2
-				addr @t0, _hstr_20915
+				addr @t0, _hstr_21031
 				a1 := t0
 				invoke obj.throw_type_error
 				goto .L393
@@ -23744,7 +23622,7 @@ _finreg_register:
 			end
 			// @loc builtin_coll.hydro:3973
 			a0 := r_s2
-			addr @t0, _hstr_20932
+			addr @t0, _hstr_21048
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L393
@@ -23998,7 +23876,7 @@ _finreg_unregister:
 			end
 			// @loc builtin_coll.hydro:4012
 			a0 := r_s0
-			addr @t0, _hstr_21183
+			addr @t0, _hstr_21299
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L405
@@ -24021,7 +23899,7 @@ _finreg_unregister:
 			.L408:
 			// @loc builtin_coll.hydro:4016
 			a0 := r_s0
-			addr @t0, _hstr_21209
+			addr @t0, _hstr_21325
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L405
@@ -24045,7 +23923,7 @@ _finreg_unregister:
 			end
 			// @loc builtin_coll.hydro:4020
 			a0 := r_s0
-			addr @t0, _hstr_21227
+			addr @t0, _hstr_21343
 			a1 := t0
 			invoke obj.throw_type_error
 			goto .L405
@@ -24645,7 +24523,7 @@ dispatch_builtin_coll:
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:4048
 				a0 := r_s0
-				addr @t0, _hstr_21355
+				addr @t0, _hstr_21471
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
@@ -24771,7 +24649,7 @@ dispatch_builtin_coll:
 			t0 = mem64[stack + frame.l9]
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_21491
+			addr @t0, _hstr_21607
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -24812,7 +24690,7 @@ dispatch_builtin_coll:
 			invoke core.gc_root_restore
 			// @loc builtin_coll.hydro:4068
 			a0 := r_s0
-			addr @t0, _hstr_21530
+			addr @t0, _hstr_21646
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -24848,7 +24726,7 @@ dispatch_builtin_coll:
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:4075
 			a0 := r_s0
-			addr @t0, _hstr_21578
+			addr @t0, _hstr_21694
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -24862,7 +24740,7 @@ dispatch_builtin_coll:
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:4077
 			a0 := r_s0
-			addr @t0, _hstr_21593
+			addr @t0, _hstr_21709
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -24908,7 +24786,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:4084
 			a0 := r_s0
-			addr @t0, _hstr_21641
+			addr @t0, _hstr_21757
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -25074,7 +24952,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 14
-			addr @t0, _hstr_21813
+			addr @t0, _hstr_21929
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -25124,7 +25002,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 14
-			addr @t0, _hstr_21860
+			addr @t0, _hstr_21976
 			a3 := t0
 			invoke _check_coll
 			mem64[stack + frame.l27] = r0
@@ -25221,7 +25099,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 14
-			addr @t0, _hstr_21927
+			addr @t0, _hstr_22043
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -25265,7 +25143,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 14
-			addr @t0, _hstr_21963
+			addr @t0, _hstr_22079
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -25299,7 +25177,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 14
-			addr @t0, _hstr_21997
+			addr @t0, _hstr_22113
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -25322,7 +25200,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 14
-			addr @t0, _hstr_22026
+			addr @t0, _hstr_22142
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -25343,7 +25221,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 14
-			addr @t0, _hstr_22056
+			addr @t0, _hstr_22172
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r0
@@ -25374,7 +25252,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:4161
 			a0 := r_s0
-			addr @t0, _hstr_22085
+			addr @t0, _hstr_22201
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -25527,7 +25405,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 14
-			addr @t0, _hstr_22218
+			addr @t0, _hstr_22334
 			a3 := t0
 			invoke _check_coll
 			mem64[stack + frame.l41] = r0
@@ -25569,7 +25447,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:4197
 			a0 := r_s0
-			addr @t0, _hstr_22270
+			addr @t0, _hstr_22386
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -25595,7 +25473,7 @@ dispatch_builtin_coll:
 		_L527:
 			// @loc builtin_coll.hydro:4201
 			a0 := r_s0
-			addr @t0, _hstr_22296
+			addr @t0, _hstr_22412
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -25841,7 +25719,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:4243
 			a0 := r_s0
-			addr @t0, _hstr_22524
+			addr @t0, _hstr_22640
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -26177,7 +26055,7 @@ dispatch_builtin_coll:
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:4300
 				a0 := r_s0
-				addr @t0, _hstr_22890
+				addr @t0, _hstr_23006
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
@@ -26262,7 +26140,7 @@ dispatch_builtin_coll:
 			t0 = mem64[stack + frame.l73]
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_22992
+			addr @t0, _hstr_23108
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -26303,7 +26181,7 @@ dispatch_builtin_coll:
 			invoke core.gc_root_restore
 			// @loc builtin_coll.hydro:4317
 			a0 := r_s0
-			addr @t0, _hstr_23031
+			addr @t0, _hstr_23147
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -26418,7 +26296,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_23157
+			addr @t0, _hstr_23273
 			a3 := t0
 			invoke _check_coll
 			mem64[stack + frame.l82] = r0
@@ -26470,7 +26348,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_23202
+			addr @t0, _hstr_23318
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -26511,7 +26389,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_23238
+			addr @t0, _hstr_23354
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -26542,7 +26420,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_23272
+			addr @t0, _hstr_23388
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -26565,7 +26443,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_23301
+			addr @t0, _hstr_23417
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -26586,7 +26464,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_23331
+			addr @t0, _hstr_23447
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r0
@@ -26614,7 +26492,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:4370
 			a0 := r_s0
-			addr @t0, _hstr_23360
+			addr @t0, _hstr_23476
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -26764,7 +26642,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_23492
+			addr @t0, _hstr_23608
 			a3 := t0
 			invoke _check_coll
 			mem64[stack + frame.l97] = r0
@@ -26800,7 +26678,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:4404
 			a0 := r_s0
-			addr @t0, _hstr_23536
+			addr @t0, _hstr_23652
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -26826,7 +26704,7 @@ dispatch_builtin_coll:
 		_L549:
 			// @loc builtin_coll.hydro:4408
 			a0 := r_s0
-			addr @t0, _hstr_23562
+			addr @t0, _hstr_23678
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -27021,7 +26899,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_23749
+			addr @t0, _hstr_23865
 			a3 := t0
 			invoke _check_coll
 			mem64[stack + frame.l109] = r0
@@ -27195,7 +27073,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_23941
+			addr @t0, _hstr_24057
 			a3 := t0
 			invoke _check_coll
 			mem64[stack + frame.l120] = r0
@@ -27510,7 +27388,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_24251
+			addr @t0, _hstr_24367
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r0
@@ -27763,7 +27641,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_24516
+			addr @t0, _hstr_24632
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r0
@@ -27977,7 +27855,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_24736
+			addr @t0, _hstr_24852
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r0
@@ -28150,7 +28028,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_24901
+			addr @t0, _hstr_25017
 			a3 := t0
 			invoke _check_coll
 			mem64[stack + frame.l166] = r0
@@ -28325,7 +28203,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 15
-			addr @t0, _hstr_25089
+			addr @t0, _hstr_25205
 			a3 := t0
 			invoke _check_coll
 			mem64[stack + frame.l174] = r0
@@ -28591,7 +28469,7 @@ dispatch_builtin_coll:
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:4702
 				a0 := r_s0
-				addr @t0, _hstr_25357
+				addr @t0, _hstr_25473
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
@@ -28696,7 +28574,7 @@ dispatch_builtin_coll:
 			t0 = mem64[stack + frame.l188]
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_25493
+			addr @t0, _hstr_25609
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -28737,7 +28615,7 @@ dispatch_builtin_coll:
 			invoke core.gc_root_restore
 			// @loc builtin_coll.hydro:4722
 			a0 := r_s0
-			addr @t0, _hstr_25532
+			addr @t0, _hstr_25648
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -28773,7 +28651,7 @@ dispatch_builtin_coll:
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:4729
 			a0 := r_s0
-			addr @t0, _hstr_25580
+			addr @t0, _hstr_25696
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -28787,7 +28665,7 @@ dispatch_builtin_coll:
 			invoke core.gc_root_push
 			// @loc builtin_coll.hydro:4731
 			a0 := r_s0
-			addr @t0, _hstr_25595
+			addr @t0, _hstr_25711
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -28833,7 +28711,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:4738
 			a0 := r_s0
-			addr @t0, _hstr_25643
+			addr @t0, _hstr_25759
 			a1 := t0
 			invoke obj.throw_type_error
 			t0 := r0
@@ -28997,7 +28875,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 16
-			addr @t0, _hstr_25815
+			addr @t0, _hstr_25931
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -29055,7 +28933,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 16
-			addr @t0, _hstr_25873
+			addr @t0, _hstr_25989
 			a3 := t0
 			invoke _check_coll
 			mem64[stack + frame.l207] = r0
@@ -29083,7 +28961,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:4780
 			a0 := r_s0
-			addr @t0, _hstr_25901
+			addr @t0, _hstr_26017
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -29162,7 +29040,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 16
-			addr @t0, _hstr_25954
+			addr @t0, _hstr_26070
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -29214,7 +29092,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 16
-			addr @t0, _hstr_26001
+			addr @t0, _hstr_26117
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -29257,7 +29135,7 @@ dispatch_builtin_coll:
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:4807
 				a0 := r_s0
-				addr @t0, _hstr_26048
+				addr @t0, _hstr_26164
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
@@ -29362,7 +29240,7 @@ dispatch_builtin_coll:
 			t0 = mem64[stack + frame.l217]
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_26184
+			addr @t0, _hstr_26300
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -29403,7 +29281,7 @@ dispatch_builtin_coll:
 			invoke core.gc_root_restore
 			// @loc builtin_coll.hydro:4827
 			a0 := r_s0
-			addr @t0, _hstr_26223
+			addr @t0, _hstr_26339
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -29518,7 +29396,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 17
-			addr @t0, _hstr_26349
+			addr @t0, _hstr_26465
 			a3 := t0
 			invoke _check_coll
 			mem64[stack + frame.l226] = r0
@@ -29546,7 +29424,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:4852
 			a0 := r_s0
-			addr @t0, _hstr_26377
+			addr @t0, _hstr_26493
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -29581,7 +29459,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 17
-			addr @t0, _hstr_26405
+			addr @t0, _hstr_26521
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -29633,7 +29511,7 @@ dispatch_builtin_coll:
 			a0 := r_s0
 			a1 := r_s3
 			a2 = 17
-			addr @t0, _hstr_26452
+			addr @t0, _hstr_26568
 			a3 := t0
 			invoke _check_coll
 			r_s4 := r1
@@ -29676,7 +29554,7 @@ dispatch_builtin_coll:
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:4873
 				a0 := r_s0
-				addr @t0, _hstr_26499
+				addr @t0, _hstr_26615
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
@@ -29697,7 +29575,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:4877
 			a0 := r_s0
-			addr @t0, _hstr_26517
+			addr @t0, _hstr_26633
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -29813,7 +29691,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:4897
 			a0 := r_s0
-			addr @t0, _hstr_26667
+			addr @t0, _hstr_26783
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -29836,7 +29714,7 @@ dispatch_builtin_coll:
 		_L626:
 			// @loc builtin_coll.hydro:4901
 			a0 := r_s0
-			addr @t0, _hstr_26693
+			addr @t0, _hstr_26809
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -29878,7 +29756,7 @@ dispatch_builtin_coll:
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:4920
 				a0 := r_s0
-				addr @t0, _hstr_26747
+				addr @t0, _hstr_26863
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
@@ -29899,7 +29777,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:4924
 			a0 := r_s0
-			addr @t0, _hstr_26766
+			addr @t0, _hstr_26882
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -30551,7 +30429,7 @@ dispatch_builtin_coll:
 		_L636:
 			// @loc builtin_coll.hydro:5045
 			a0 := r_s0
-			addr @t0, _hstr_27407
+			addr @t0, _hstr_27523
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -30678,7 +30556,7 @@ dispatch_builtin_coll:
 		_L638:
 			// @loc builtin_coll.hydro:5069
 			a0 := r_s0
-			addr @t0, _hstr_27551
+			addr @t0, _hstr_27667
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -30726,7 +30604,7 @@ dispatch_builtin_coll:
 				invoke core.gc_root_restore
 				// @loc builtin_coll.hydro:5079
 				a0 := r_s0
-				addr @t0, _hstr_27600
+				addr @t0, _hstr_27716
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
@@ -30800,7 +30678,7 @@ dispatch_builtin_coll:
 				invoke core.gc_root_restore
 				// @loc builtin_coll.hydro:5091
 				a0 := r_s0
-				addr @t0, _hstr_27672
+				addr @t0, _hstr_27788
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
@@ -30972,7 +30850,7 @@ dispatch_builtin_coll:
 			t0 := r_s3
 			mem64[stack + frame.e1] = t0
 			a0 := r_s0
-			addr @t0, _hstr_27856
+			addr @t0, _hstr_27972
 			a1 := t0
 			invoke core.str_intern_cstr
 			t0 := r0
@@ -31334,7 +31212,7 @@ dispatch_builtin_coll:
 				end
 				// @loc builtin_coll.hydro:5188
 				a0 := r_s0
-				addr @t0, _hstr_28185
+				addr @t0, _hstr_28301
 				a1 := t0
 				invoke obj.throw_type_error
 				t0 := r0
@@ -31364,7 +31242,7 @@ dispatch_builtin_coll:
 				mem64[stack + frame.l300] = t0
 				// @loc builtin_coll.hydro:5195
 				a0 := r_s0
-				addr @t0, _hstr_28219
+				addr @t0, _hstr_28335
 				a1 := t0
 				invoke core.str_intern_cstr
 				t0 := r0
@@ -31448,7 +31326,7 @@ dispatch_builtin_coll:
 				end
 				// @loc builtin_coll.hydro:5215
 				a0 := r_s0
-				addr @t0, _hstr_28312
+				addr @t0, _hstr_28428
 				a1 := t0
 				invoke core.str_intern_cstr
 				t0 := r0
@@ -31660,7 +31538,7 @@ dispatch_builtin_coll:
 		_L655:
 			// @loc builtin_coll.hydro:5260
 			a0 := r_s0
-			addr @t0, _hstr_28540
+			addr @t0, _hstr_28656
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -31855,7 +31733,7 @@ dispatch_builtin_coll:
 					t0 := r0
 					mem64[stack + frame.e2] = t0
 					a0 := r_s0
-					addr @t0, _hstr_28748
+					addr @t0, _hstr_28864
 					a1 := t0
 					invoke core.str_intern_cstr
 					t0 := r0
@@ -31917,7 +31795,7 @@ dispatch_builtin_coll:
 					t0 := r0
 					mem64[stack + frame.e2] = t0
 					a0 := r_s0
-					addr @t0, _hstr_28785
+					addr @t0, _hstr_28901
 					a1 := t0
 					invoke core.str_intern_cstr
 					t0 := r0
@@ -32149,7 +32027,7 @@ dispatch_builtin_coll:
 					t0 = 7
 					mem64[stack + frame.e1] = t0
 					a0 := r_s0
-					addr @t0, _hstr_28982
+					addr @t0, _hstr_29098
 					a1 := t0
 					invoke core.str_new_cstr
 					t0 := r0
@@ -32170,7 +32048,7 @@ dispatch_builtin_coll:
 						mem64[stack + frame.e0] = t0
 						t0 = mem64[stack + frame.l330]
 						mem64[stack + frame.e1] = t0
-						addr @t0, _hstr_29002
+						addr @t0, _hstr_29118
 						mem64[stack + frame.e2] = t0
 						a0 := r_s4
 						invoke core.val_from_obj
@@ -32355,7 +32233,7 @@ dispatch_builtin_coll:
 			if t0 == 0 then
 				// @loc builtin_coll.hydro:5382
 				a0 := r_s0
-				addr @t0, _hstr_29175
+				addr @t0, _hstr_29291
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
@@ -32390,7 +32268,7 @@ dispatch_builtin_coll:
 		_L665:
 			// @loc builtin_coll.hydro:5387
 			a0 := r_s0
-			addr @t0, _hstr_29206
+			addr @t0, _hstr_29322
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -32453,7 +32331,7 @@ dispatch_builtin_coll:
 		_L667:
 			// @loc builtin_coll.hydro:5397
 			a0 := r_s0
-			addr @t0, _hstr_29268
+			addr @t0, _hstr_29384
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -32496,7 +32374,7 @@ dispatch_builtin_coll:
 			// @loc builtin_coll.hydro:5403
 			a0 := r_s0
 			a1 = 477
-			addr @t0, _hstr_29316
+			addr @t0, _hstr_29432
 			a2 := t0
 			a3 = 0
 			t0 = 0
@@ -32571,7 +32449,7 @@ dispatch_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[stack + frame.l347]
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_29408
+			addr @t0, _hstr_29524
 			mem64[stack + frame.e2] = t0
 			a0 := r_s4
 			invoke core.val_from_obj
@@ -32596,7 +32474,7 @@ dispatch_builtin_coll:
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[stack + frame.l347]
 			mem64[stack + frame.e1] = t0
-			addr @t0, _hstr_29421
+			addr @t0, _hstr_29537
 			mem64[stack + frame.e2] = t0
 			a0 = mem64[stack + frame.l345]
 			invoke core.val_from_obj
@@ -32696,7 +32574,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5439
 			a0 := r_s0
-			addr @t0, _hstr_29534
+			addr @t0, _hstr_29650
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -32762,7 +32640,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5450
 			a0 := r_s0
-			addr @t0, _hstr_29598
+			addr @t0, _hstr_29714
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -32858,7 +32736,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5464
 			a0 := r_s0
-			addr @t0, _hstr_29681
+			addr @t0, _hstr_29797
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -32927,7 +32805,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5475
 			a0 := r_s0
-			addr @t0, _hstr_29745
+			addr @t0, _hstr_29861
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -32998,7 +32876,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5486
 			a0 := r_s0
-			addr @t0, _hstr_29810
+			addr @t0, _hstr_29926
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -33118,7 +32996,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5506
 			a0 := r_s0
-			addr @t0, _hstr_29923
+			addr @t0, _hstr_30039
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -33140,7 +33018,7 @@ dispatch_builtin_coll:
 				end
 				// @loc builtin_coll.hydro:5512
 				a0 := r_s0
-				addr @t0, _hstr_29947
+				addr @t0, _hstr_30063
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
@@ -33254,7 +33132,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5532
 			a0 := r_s0
-			addr @t0, _hstr_30055
+			addr @t0, _hstr_30171
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -33330,7 +33208,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5543
 			a0 := r_s0
-			addr @t0, _hstr_30123
+			addr @t0, _hstr_30239
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -33416,7 +33294,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5556
 			a0 := r_s0
-			addr @t0, _hstr_30203
+			addr @t0, _hstr_30319
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -33469,7 +33347,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5566
 			a0 := r_s0
-			addr @t0, _hstr_30257
+			addr @t0, _hstr_30373
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -33504,7 +33382,7 @@ dispatch_builtin_coll:
 				else
 					// @loc builtin_coll.hydro:5575
 					a0 := r_s0
-					addr @t0, _hstr_30302
+					addr @t0, _hstr_30418
 					a1 := t0
 					invoke obj.throw_type_error
 					goto _L415
@@ -33554,7 +33432,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5584
 			a0 := r_s0
-			addr @t0, _hstr_30346
+			addr @t0, _hstr_30462
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -33600,7 +33478,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5594
 			a0 := r_s0
-			addr @t0, _hstr_30392
+			addr @t0, _hstr_30508
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -33646,7 +33524,7 @@ dispatch_builtin_coll:
 			end
 			// @loc builtin_coll.hydro:5604
 			a0 := r_s0
-			addr @t0, _hstr_30438
+			addr @t0, _hstr_30554
 			a1 := t0
 			invoke obj.throw_type_error
 			goto _L415
@@ -33689,14 +33567,14 @@ dispatch_builtin_coll:
 				invoke core.gc_root_restore
 				// @loc builtin_coll.hydro:5613
 				a0 := r_s0
-				addr @t0, _hstr_30492
+				addr @t0, _hstr_30608
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
 			_L701:
 				// @loc builtin_coll.hydro:5615
 				a0 := r_s0
-				addr @t0, _hstr_30501
+				addr @t0, _hstr_30617
 				a1 := t0
 				invoke core.str_intern_cstr
 				t0 := r0
@@ -33756,7 +33634,7 @@ dispatch_builtin_coll:
 				invoke core.gc_root_restore
 				// @loc builtin_coll.hydro:5621
 				a0 := r_s0
-				addr @t0, _hstr_30558
+				addr @t0, _hstr_30674
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
@@ -33880,7 +33758,7 @@ dispatch_builtin_coll:
 				invoke core.gc_root_restore
 				// @loc builtin_coll.hydro:5637
 				a0 := r_s0
-				addr @t0, _hstr_30678
+				addr @t0, _hstr_30794
 				a1 := t0
 				invoke obj.throw_type_error
 				goto _L415
@@ -34178,833 +34056,833 @@ _hstr_826:
 	byte "value", 0
 _hstr_836:
 	byte "done", 0
-_hstr_921:
+_hstr_917:
 	byte "Value is not iterable", 0
-_hstr_980:
+_hstr_975:
 	byte "Iterator must be an object", 0
-_hstr_1006:
+_hstr_999:
 	byte "next", 0
-_hstr_1062:
+_hstr_1057:
 	byte "Iterator next is not a function", 0
-_hstr_1126:
+_hstr_1120:
 	byte "Iterator result is not an object", 0
-_hstr_1157:
+_hstr_1153:
 	byte "done", 0
-_hstr_1207:
+_hstr_1199:
 	byte "value", 0
-_hstr_1292:
+_hstr_1283:
 	byte "return", 0
-_hstr_1388:
+_hstr_1382:
 	byte "return", 0
-_hstr_1445:
+_hstr_1439:
 	byte "Iterator return is not a function", 0
-_hstr_1492:
+_hstr_1485:
 	byte "Iterator return result is not an object", 0
-_hstr_3528:
+_hstr_3608:
 	byte "Set operation argument must be an object", 0
-_hstr_3559:
+_hstr_3641:
 	byte "size", 0
-_hstr_3606:
+_hstr_3684:
 	byte "Set-like object size is NaN", 0
-_hstr_3633:
+_hstr_3709:
 	byte "Set-like object size must be non-negative", 0
-_hstr_3698:
+_hstr_3772:
 	byte "has", 0
-_hstr_3727:
+_hstr_3799:
 	byte "Set-like object 'has' is not callable", 0
-_hstr_3754:
+_hstr_3824:
 	byte "keys", 0
-_hstr_3783:
+_hstr_3851:
 	byte "Set-like object 'keys' is not callable", 0
-_hstr_3897:
+_hstr_3960:
 	byte "Set-like keys() did not return an object", 0
-_hstr_3930:
+_hstr_3995:
 	byte "next", 0
-_hstr_4338:
+_hstr_4393:
 	byte 0
-_hstr_4411:
+_hstr_4466:
 	byte 0
-_hstr_4541:
+_hstr_4596:
 	byte 0
-_hstr_4929:
+_hstr_4984:
 	byte "Chaining cycle detected for promise", 0
-_hstr_5592:
+_hstr_5650:
 	byte "Promise.resolve requires an object receiver", 0
-_hstr_5633:
+_hstr_5696:
 	byte "constructor", 0
-_hstr_5858:
+_hstr_5921:
 	byte "constructor", 0
-_hstr_5917:
+_hstr_5981:
 	byte "Promise constructor is not an object", 0
-_hstr_5998:
+_hstr_6060:
 	byte "Promise species is not a constructor", 0
-_hstr_6030:
+_hstr_6093:
 	byte "Promise.prototype.finally called on non-object", 0
-_hstr_6090:
+_hstr_6149:
 	byte 0
-_hstr_6121:
+_hstr_6178:
 	byte 0
-_hstr_6223:
+_hstr_6292:
 	byte "then", 0
-_hstr_6437:
+_hstr_6496:
 	byte 0
-_hstr_6495:
+_hstr_6552:
 	byte "then", 0
-_hstr_6558:
+_hstr_6619:
 	byte "Promise.reject requires an object receiver", 0
-_hstr_6728:
+_hstr_6783:
 	byte "Promise.withResolvers requires an object receiver", 0
-_hstr_6803:
+_hstr_6852:
 	byte "promise", 0
-_hstr_6816:
+_hstr_6865:
 	byte "resolve", 0
-_hstr_6829:
+_hstr_6878:
 	byte "reject", 0
-_hstr_6872:
+_hstr_6927:
 	byte "Promise.try requires an object receiver", 0
-_hstr_6951:
+_hstr_7004:
 	byte "Promise.try callback is not a function", 0
-_hstr_7156:
+_hstr_7204:
 	byte "Promise capability requires a constructor", 0
-_hstr_7371:
+_hstr_7428:
 	byte 0
-_hstr_7487:
+_hstr_7545:
 	byte "Promise resolve or reject function is not callable", 0
-_hstr_7617:
+_hstr_7674:
 	byte "Promise combinator requires an object receiver", 0
-_hstr_7670:
+_hstr_7723:
 	byte "resolve", 0
-_hstr_7713:
+_hstr_7768:
 	byte "Promise.resolve is not a function", 0
-_hstr_7867:
+_hstr_7919:
 	byte "then", 0
-_hstr_8185:
+_hstr_8231:
 	byte 0
-_hstr_8317:
+_hstr_8364:
 	byte 0
-_hstr_8353:
+_hstr_8398:
 	byte 0
-_hstr_8477:
+_hstr_8540:
 	byte 0
-_hstr_8608:
+_hstr_8672:
 	byte "Promise then is not a function", 0
-_hstr_8721:
+_hstr_8779:
 	byte "All promises were rejected", 0
-_hstr_8741:
+_hstr_8799:
 	byte "errors", 0
-_hstr_8916:
+_hstr_8983:
 	byte "get", 0
-_hstr_8927:
+_hstr_8994:
 	byte "set", 0
-_hstr_8940:
+_hstr_9007:
 	byte "value", 0
-_hstr_8951:
+_hstr_9018:
 	byte "writable", 0
-_hstr_8970:
-	byte "enumerable", 0
-_hstr_8989:
-	byte "configurable", 0
 _hstr_9037:
-	byte "Property description must be an object", 0
-_hstr_9089:
 	byte "enumerable", 0
-_hstr_9159:
+_hstr_9056:
 	byte "configurable", 0
-_hstr_9229:
-	byte "value", 0
+_hstr_9104:
+	byte "Property description must be an object", 0
+_hstr_9156:
+	byte "enumerable", 0
+_hstr_9226:
+	byte "configurable", 0
 _hstr_9296:
-	byte "writable", 0
-_hstr_9366:
-	byte "get", 0
-_hstr_9435:
-	byte "Getter must be a function", 0
-_hstr_9460:
-	byte "set", 0
-_hstr_9529:
-	byte "Setter must be a function", 0
-_hstr_9560:
-	byte "Invalid property descriptor: cannot specify both accessors and value/writable", 0
-_hstr_9773:
-	byte "Cannot perform 'set' on a proxy that has been revoked", 0
-_hstr_9862:
-	byte "Proxy set trap is not callable", 0
-_hstr_10290:
-	byte "CreateListFromArrayLike called on non-object", 0
-_hstr_10329:
-	byte "length", 0
-_hstr_10746:
-	byte "Cannot perform 'ownKeys' on a proxy that has been revoked", 0
-_hstr_10761:
-	byte "ownKeys", 0
-_hstr_10821:
-	byte "Proxy ownKeys trap is not callable", 0
-_hstr_10981:
-	byte "Proxy ownKeys trap returned non-string/symbol key", 0
-_hstr_11421:
-	byte "Promise combinator requires an object receiver", 0
-_hstr_11474:
-	byte "resolve", 0
-_hstr_11517:
-	byte "Promise.resolve is not a function", 0
-_hstr_11549:
-	byte "Promise.allKeyed argument must be an object", 0
-_hstr_11704:
-	byte "then", 0
-_hstr_11885:
-	byte 0
-_hstr_12008:
-	byte 0
-_hstr_12039:
-	byte 0
-_hstr_12193:
-	byte "Promise then is not a function", 0
-_hstr_12398:
-	byte "Method is not callable", 0
-_hstr_12467:
-	byte 0
-_hstr_12496:
-	byte 0
-_hstr_12659:
-	byte "return", 0
-_hstr_12832:
-	byte "length", 0
-_hstr_12942:
-	byte "Array.fromAsync length exceeded", 0
-_hstr_12987:
-	byte "Iterator next is not callable", 0
-_hstr_13091:
-	byte "Iterator next is not callable", 0
-_hstr_13158:
-	byte "Iterator result is not an object", 0
-_hstr_13196:
-	byte "done", 0
-_hstr_13256:
 	byte "value", 0
-_hstr_13549:
-	byte "Cannot define array element", 0
-_hstr_13806:
-	byte "Array.fromAsync mapper is not callable", 0
-_hstr_14089:
-	byte "Iterator must be an object", 0
-_hstr_14126:
-	byte "next", 0
-_hstr_14349:
+_hstr_9363:
+	byte "writable", 0
+_hstr_9433:
+	byte "get", 0
+_hstr_9502:
+	byte "Getter must be a function", 0
+_hstr_9527:
+	byte "set", 0
+_hstr_9596:
+	byte "Setter must be a function", 0
+_hstr_9627:
+	byte "Invalid property descriptor: cannot specify both accessors and value/writable", 0
+_hstr_9840:
+	byte "Cannot perform 'set' on a proxy that has been revoked", 0
+_hstr_9929:
+	byte "Proxy set trap is not callable", 0
+_hstr_10360:
+	byte "CreateListFromArrayLike called on non-object", 0
+_hstr_10401:
 	byte "length", 0
-_hstr_14537:
+_hstr_10804:
+	byte "Cannot perform 'ownKeys' on a proxy that has been revoked", 0
+_hstr_10819:
+	byte "ownKeys", 0
+_hstr_10880:
+	byte "Proxy ownKeys trap is not callable", 0
+_hstr_11048:
+	byte "Proxy ownKeys trap returned non-string/symbol key", 0
+_hstr_11481:
+	byte "Promise combinator requires an object receiver", 0
+_hstr_11530:
+	byte "resolve", 0
+_hstr_11575:
+	byte "Promise.resolve is not a function", 0
+_hstr_11608:
+	byte "Promise.allKeyed argument must be an object", 0
+_hstr_11764:
+	byte "then", 0
+_hstr_11935:
+	byte 0
+_hstr_12059:
+	byte 0
+_hstr_12088:
+	byte 0
+_hstr_12258:
+	byte "Promise then is not a function", 0
+_hstr_12458:
+	byte "Method is not callable", 0
+_hstr_12527:
+	byte 0
+_hstr_12556:
+	byte 0
+_hstr_12719:
+	byte "return", 0
+_hstr_12892:
+	byte "length", 0
+_hstr_13002:
+	byte "Array.fromAsync length exceeded", 0
+_hstr_13047:
+	byte "Iterator next is not callable", 0
+_hstr_13151:
+	byte "Iterator next is not callable", 0
+_hstr_13218:
+	byte "Iterator result is not an object", 0
+_hstr_13256:
+	byte "done", 0
+_hstr_13316:
+	byte "value", 0
+_hstr_13609:
+	byte "Cannot define array element", 0
+_hstr_13862:
+	byte "Array.fromAsync mapper is not callable", 0
+_hstr_14163:
+	byte "Iterator must be an object", 0
+_hstr_14203:
+	byte "next", 0
+_hstr_14447:
+	byte "length", 0
+_hstr_14644:
 	byte "Invalid array length", 0
-_hstr_14667:
+_hstr_14783:
 	byte "[Symbol.iterator]", 0
-_hstr_14724:
+_hstr_14840:
 	byte "next", 0
-_hstr_14732:
+_hstr_14848:
 	byte "Map Iterator", 0
-_hstr_14807:
+_hstr_14923:
 	byte "next", 0
-_hstr_14815:
+_hstr_14931:
 	byte "Set Iterator", 0
-_hstr_14872:
+_hstr_14988:
 	byte "Map", 0
-_hstr_14887:
+_hstr_15003:
 	byte "prototype", 0
-_hstr_14901:
+_hstr_15017:
 	byte "constructor", 0
-_hstr_14913:
+_hstr_15029:
 	byte "groupBy", 0
-_hstr_14928:
+_hstr_15044:
 	byte "get", 0
-_hstr_14937:
+_hstr_15053:
 	byte "set", 0
-_hstr_14946:
+_hstr_15062:
 	byte "getOrInsert", 0
-_hstr_14955:
+_hstr_15071:
 	byte "getOrInsertComputed", 0
-_hstr_14964:
+_hstr_15080:
 	byte "has", 0
-_hstr_14973:
+_hstr_15089:
 	byte "delete", 0
-_hstr_14982:
+_hstr_15098:
 	byte "clear", 0
-_hstr_14991:
+_hstr_15107:
 	byte "forEach", 0
-_hstr_15000:
+_hstr_15116:
 	byte "keys", 0
-_hstr_15009:
+_hstr_15125:
 	byte "values", 0
-_hstr_15018:
+_hstr_15134:
 	byte "entries", 0
-_hstr_15040:
+_hstr_15156:
 	byte "entries", 0
-_hstr_15077:
+_hstr_15193:
 	byte "size", 0
-_hstr_15078:
+_hstr_15194:
 	byte "get size", 0
-_hstr_15086:
+_hstr_15202:
 	byte "Map", 0
-_hstr_15093:
+_hstr_15209:
 	byte "Map", 0
-_hstr_15106:
+_hstr_15222:
 	byte "Set", 0
-_hstr_15121:
+_hstr_15237:
 	byte "prototype", 0
-_hstr_15135:
+_hstr_15251:
 	byte "constructor", 0
-_hstr_15154:
+_hstr_15270:
 	byte "add", 0
-_hstr_15163:
+_hstr_15279:
 	byte "has", 0
-_hstr_15172:
+_hstr_15288:
 	byte "delete", 0
-_hstr_15181:
+_hstr_15297:
 	byte "clear", 0
-_hstr_15190:
+_hstr_15306:
 	byte "forEach", 0
-_hstr_15199:
+_hstr_15315:
 	byte "values", 0
-_hstr_15221:
+_hstr_15337:
 	byte "values", 0
-_hstr_15235:
+_hstr_15351:
 	byte "keys", 0
-_hstr_15272:
-	byte "entries", 0
-_hstr_15281:
-	byte "size", 0
-_hstr_15282:
-	byte "get size", 0
-_hstr_15290:
-	byte "union", 0
-_hstr_15299:
-	byte "intersection", 0
-_hstr_15308:
-	byte "difference", 0
-_hstr_15317:
-	byte "symmetricDifference", 0
-_hstr_15326:
-	byte "isSubsetOf", 0
-_hstr_15335:
-	byte "isSupersetOf", 0
-_hstr_15344:
-	byte "isDisjointFrom", 0
-_hstr_15353:
-	byte "Set", 0
-_hstr_15360:
-	byte "Set", 0
-_hstr_15373:
-	byte "WeakMap", 0
 _hstr_15388:
-	byte "prototype", 0
-_hstr_15402:
-	byte "constructor", 0
+	byte "entries", 0
+_hstr_15397:
+	byte "size", 0
+_hstr_15398:
+	byte "get size", 0
+_hstr_15406:
+	byte "union", 0
 _hstr_15415:
-	byte "get", 0
+	byte "intersection", 0
 _hstr_15424:
-	byte "set", 0
+	byte "difference", 0
 _hstr_15433:
-	byte "getOrInsert", 0
+	byte "symmetricDifference", 0
 _hstr_15442:
-	byte "getOrInsertComputed", 0
+	byte "isSubsetOf", 0
 _hstr_15451:
-	byte "has", 0
+	byte "isSupersetOf", 0
 _hstr_15460:
-	byte "delete", 0
+	byte "isDisjointFrom", 0
 _hstr_15469:
-	byte "WeakMap", 0
+	byte "Set", 0
 _hstr_15476:
-	byte "WeakMap", 0
+	byte "Set", 0
 _hstr_15489:
-	byte "FinalizationRegistry", 0
+	byte "WeakMap", 0
 _hstr_15504:
 	byte "prototype", 0
 _hstr_15518:
 	byte "constructor", 0
 _hstr_15531:
-	byte "register", 0
-_hstr_15540:
-	byte "unregister", 0
-_hstr_15549:
-	byte "FinalizationRegistry", 0
-_hstr_15556:
-	byte "FinalizationRegistry", 0
-_hstr_15569:
-	byte "WeakSet", 0
-_hstr_15584:
-	byte "prototype", 0
-_hstr_15598:
-	byte "constructor", 0
-_hstr_15611:
-	byte "add", 0
-_hstr_15620:
-	byte "has", 0
-_hstr_15629:
-	byte "delete", 0
-_hstr_15638:
-	byte "WeakSet", 0
-_hstr_15645:
-	byte "WeakSet", 0
-_hstr_15658:
-	byte "WeakRef", 0
-_hstr_15673:
-	byte "prototype", 0
-_hstr_15687:
-	byte "constructor", 0
-_hstr_15700:
-	byte "deref", 0
-_hstr_15709:
-	byte "WeakRef", 0
-_hstr_15716:
-	byte "WeakRef", 0
-_hstr_15729:
-	byte "Promise", 0
-_hstr_15744:
-	byte "prototype", 0
-_hstr_15758:
-	byte "constructor", 0
-_hstr_15770:
-	byte "resolve", 0
-_hstr_15778:
-	byte "reject", 0
-_hstr_15786:
-	byte "all", 0
-_hstr_15794:
-	byte "allSettled", 0
-_hstr_15802:
-	byte "allKeyed", 0
-_hstr_15810:
-	byte "allSettledKeyed", 0
-_hstr_15818:
-	byte "any", 0
-_hstr_15826:
-	byte "race", 0
-_hstr_15834:
-	byte "withResolvers", 0
-_hstr_15842:
-	byte "try", 0
-_hstr_15867:
-	byte "then", 0
-_hstr_15876:
-	byte "catch", 0
-_hstr_15885:
-	byte "finally", 0
-_hstr_15894:
-	byte "Promise", 0
-_hstr_15958:
-	byte 0
-_hstr_15983:
-	byte 0
-_hstr_16008:
-	byte 0
-_hstr_16068:
-	byte "Promise", 0
-_hstr_16086:
-	byte "Array", 0
-_hstr_16106:
-	byte "fromAsync", 0
-_hstr_16116:
-	byte "Proxy", 0
-_hstr_16130:
-	byte "revocable", 0
-_hstr_16139:
-	byte "Proxy", 0
-_hstr_16164:
 	byte "get", 0
-_hstr_16172:
+_hstr_15540:
 	byte "set", 0
-_hstr_16180:
+_hstr_15549:
+	byte "getOrInsert", 0
+_hstr_15558:
+	byte "getOrInsertComputed", 0
+_hstr_15567:
 	byte "has", 0
-_hstr_16188:
-	byte "deleteProperty", 0
-_hstr_16196:
-	byte "apply", 0
-_hstr_16204:
-	byte "construct", 0
-_hstr_16212:
-	byte "defineProperty", 0
-_hstr_16220:
-	byte "getOwnPropertyDescriptor", 0
-_hstr_16228:
-	byte "getPrototypeOf", 0
-_hstr_16236:
-	byte "setPrototypeOf", 0
-_hstr_16244:
-	byte "isExtensible", 0
-_hstr_16252:
-	byte "preventExtensions", 0
-_hstr_16260:
-	byte "ownKeys", 0
-_hstr_16268:
-	byte "Reflect", 0
-_hstr_16275:
-	byte "Reflect", 0
-_hstr_16307:
-	byte "[Symbol.asyncDispose]", 0
-_hstr_16365:
-	byte "DisposableStack", 0
-_hstr_16386:
+_hstr_15576:
+	byte "delete", 0
+_hstr_15585:
+	byte "WeakMap", 0
+_hstr_15592:
+	byte "WeakMap", 0
+_hstr_15605:
+	byte "FinalizationRegistry", 0
+_hstr_15620:
 	byte "prototype", 0
-_hstr_16398:
+_hstr_15634:
 	byte "constructor", 0
-_hstr_16410:
-	byte "disposed", 0
-_hstr_16411:
-	byte "get disposed", 0
-_hstr_16419:
-	byte "dispose", 0
-_hstr_16440:
-	byte "dispose", 0
-_hstr_16475:
-	byte "use", 0
-_hstr_16483:
-	byte "adopt", 0
-_hstr_16491:
-	byte "defer", 0
-_hstr_16499:
-	byte "move", 0
-_hstr_16507:
-	byte "DisposableStack", 0
-_hstr_16514:
-	byte "DisposableStack", 0
-_hstr_16548:
-	byte "AsyncDisposableStack", 0
-_hstr_16569:
+_hstr_15647:
+	byte "register", 0
+_hstr_15656:
+	byte "unregister", 0
+_hstr_15665:
+	byte "FinalizationRegistry", 0
+_hstr_15672:
+	byte "FinalizationRegistry", 0
+_hstr_15685:
+	byte "WeakSet", 0
+_hstr_15700:
 	byte "prototype", 0
-_hstr_16581:
+_hstr_15714:
 	byte "constructor", 0
-_hstr_16593:
-	byte "disposed", 0
-_hstr_16594:
-	byte "get disposed", 0
-_hstr_16602:
-	byte "disposeAsync", 0
-_hstr_16623:
-	byte "disposeAsync", 0
-_hstr_16658:
-	byte "use", 0
-_hstr_16666:
-	byte "adopt", 0
-_hstr_16674:
-	byte "defer", 0
-_hstr_16682:
-	byte "move", 0
-_hstr_16690:
-	byte "AsyncDisposableStack", 0
-_hstr_16697:
-	byte "AsyncDisposableStack", 0
-_hstr_16745:
-	byte "An error was suppressed during disposal.", 0
-_hstr_16825:
-	byte "error", 0
-_hstr_16835:
-	byte "suppressed", 0
-_hstr_17133:
-	byte "Disposable resource must be an object, null, or undefined", 0
-_hstr_17210:
-	byte "Object is not disposable", 0
-_hstr_17231:
-	byte "Symbol.dispose is not callable", 0
-_hstr_17312:
-	byte "Symbol.asyncDispose is not callable", 0
-_hstr_17387:
-	byte "Object is not async disposable", 0
-_hstr_17408:
-	byte "Symbol.dispose is not callable", 0
-_hstr_17700:
-	byte 0
-_hstr_17729:
-	byte 0
-_hstr_18585:
-	byte "Constructor DisposableStack requires 'new'", 0
-_hstr_18719:
-	byte "get DisposableStack.prototype.disposed requires a DisposableStack", 0
-_hstr_18750:
-	byte "DisposableStack.prototype.dispose requires a DisposableStack", 0
-_hstr_18819:
-	byte "DisposableStack.prototype.use requires a DisposableStack", 0
-_hstr_18840:
-	byte "DisposableStack has already been disposed", 0
-_hstr_18878:
-	byte "DisposableStack.prototype.adopt requires a DisposableStack", 0
-_hstr_18899:
-	byte "DisposableStack has already been disposed", 0
-_hstr_18924:
-	byte "DisposableStack.prototype.adopt onDispose is not callable", 0
-_hstr_18957:
-	byte "DisposableStack.prototype.defer requires a DisposableStack", 0
-_hstr_18978:
-	byte "DisposableStack has already been disposed", 0
-_hstr_18997:
-	byte "DisposableStack.prototype.defer onDispose is not callable", 0
-_hstr_19032:
-	byte "DisposableStack.prototype.move requires a DisposableStack", 0
-_hstr_19053:
-	byte "DisposableStack has already been disposed", 0
-_hstr_19142:
-	byte "Constructor AsyncDisposableStack requires 'new'", 0
-_hstr_19276:
-	byte "get AsyncDisposableStack.prototype.disposed requires an AsyncDisposableStack", 0
-_hstr_19346:
-	byte "AsyncDisposableStack.prototype.disposeAsync requires an AsyncDisposableStack", 0
-_hstr_19472:
-	byte "AsyncDisposableStack.prototype.use requires an AsyncDisposableStack", 0
-_hstr_19493:
-	byte "AsyncDisposableStack has already been disposed", 0
-_hstr_19531:
-	byte "AsyncDisposableStack.prototype.adopt requires an AsyncDisposableStack", 0
-_hstr_19552:
-	byte "AsyncDisposableStack has already been disposed", 0
-_hstr_19577:
-	byte "AsyncDisposableStack.prototype.adopt onDisposeAsync is not callable", 0
-_hstr_19610:
-	byte "AsyncDisposableStack.prototype.defer requires an AsyncDisposableStack", 0
-_hstr_19631:
-	byte "AsyncDisposableStack has already been disposed", 0
-_hstr_19650:
-	byte "AsyncDisposableStack.prototype.defer onDisposeAsync is not callable", 0
-_hstr_19685:
-	byte "AsyncDisposableStack.prototype.move requires an AsyncDisposableStack", 0
-_hstr_19706:
-	byte "AsyncDisposableStack has already been disposed", 0
-_hstr_19830:
-	byte "return", 0
-_hstr_19907:
-	byte "AsyncIterator return is not callable", 0
-_hstr_20023:
-	byte 0
-_hstr_20247:
-	byte "Map.prototype.getOrInsert requires a Map", 0
-_hstr_20284:
-	byte "Map.prototype.getOrInsertComputed callback is not a function", 0
-_hstr_20443:
-	byte "WeakMap.prototype.getOrInsert requires a WeakMap", 0
-_hstr_20477:
-	byte "Invalid value used as weak map key", 0
-_hstr_20492:
-	byte "WeakMap.prototype.getOrInsertComputed callback is not a function", 0
-_hstr_20639:
-	byte "Constructor FinalizationRegistry requires 'new'", 0
-_hstr_20658:
-	byte "FinalizationRegistry cleanupCallback must be a function", 0
-_hstr_20846:
-	byte "FinalizationRegistry.prototype.register requires a FinalizationRegistry", 0
-_hstr_20872:
-	byte "FinalizationRegistry.prototype.register requires a FinalizationRegistry", 0
-_hstr_20902:
-	byte "FinalizationRegistry.prototype.register: target must be an object or unregistered symbol", 0
-_hstr_20915:
-	byte "FinalizationRegistry.prototype.register: target and heldValue cannot be the same", 0
-_hstr_20932:
-	byte "FinalizationRegistry.prototype.register: unregisterToken must be an object, unregistered symbol, or undefined", 0
-_hstr_21183:
-	byte "FinalizationRegistry.prototype.unregister requires a FinalizationRegistry", 0
-_hstr_21209:
-	byte "FinalizationRegistry.prototype.unregister requires a FinalizationRegistry", 0
-_hstr_21227:
-	byte "FinalizationRegistry.prototype.unregister: unregisterToken must be an object or unregistered symbol", 0
-_hstr_21355:
-	byte "Constructor Map requires 'new'", 0
-_hstr_21491:
-	byte "set", 0
-_hstr_21530:
-	byte "Map.prototype.set is not callable", 0
-_hstr_21578:
-	byte "0", 0
-_hstr_21593:
-	byte "1", 0
-_hstr_21641:
-	byte "Iterator value is not an entry object", 0
-_hstr_21813:
-	byte "Map.prototype.get requires a Map", 0
-_hstr_21860:
-	byte "Map.prototype.set requires a Map", 0
-_hstr_21927:
-	byte "Map.prototype.has requires a Map", 0
-_hstr_21963:
-	byte "Map.prototype.delete requires a Map", 0
-_hstr_21997:
-	byte "Map.prototype.clear requires a Map", 0
-_hstr_22026:
-	byte "get Map.prototype.size requires a Map", 0
-_hstr_22056:
-	byte "Map.prototype.forEach requires a Map", 0
-_hstr_22085:
-	byte "Map.prototype.forEach callback is not a function", 0
-_hstr_22218:
-	byte "Map iterator method requires a Map", 0
-_hstr_22270:
-	byte "Map Iterator.prototype.next requires a Map Iterator", 0
-_hstr_22296:
-	byte "Map Iterator.prototype.next requires a Map Iterator", 0
-_hstr_22524:
-	byte "Map.groupBy callback is not a function", 0
-_hstr_22890:
-	byte "Constructor Set requires 'new'", 0
-_hstr_22992:
+_hstr_15727:
 	byte "add", 0
-_hstr_23031:
-	byte "Set.prototype.add is not callable", 0
-_hstr_23157:
-	byte "Set.prototype.add requires a Set", 0
-_hstr_23202:
-	byte "Set.prototype.has requires a Set", 0
-_hstr_23238:
-	byte "Set.prototype.delete requires a Set", 0
-_hstr_23272:
-	byte "Set.prototype.clear requires a Set", 0
-_hstr_23301:
-	byte "get Set.prototype.size requires a Set", 0
-_hstr_23331:
-	byte "Set.prototype.forEach requires a Set", 0
-_hstr_23360:
-	byte "Set.prototype.forEach callback is not a function", 0
-_hstr_23492:
-	byte "Set iterator method requires a Set", 0
-_hstr_23536:
-	byte "Set Iterator.prototype.next requires a Set Iterator", 0
-_hstr_23562:
-	byte "Set Iterator.prototype.next requires a Set Iterator", 0
-_hstr_23749:
-	byte "Set.prototype.union requires a Set", 0
-_hstr_23941:
-	byte "Set.prototype.intersection requires a Set", 0
-_hstr_24251:
-	byte "Set.prototype.difference requires a Set", 0
-_hstr_24516:
-	byte "Set.prototype.symmetricDifference requires a Set", 0
-_hstr_24736:
-	byte "Set.prototype.isSubsetOf requires a Set", 0
-_hstr_24901:
-	byte "Set.prototype.isSupersetOf requires a Set", 0
-_hstr_25089:
-	byte "Set.prototype.isDisjointFrom requires a Set", 0
-_hstr_25357:
-	byte "Constructor WeakMap requires 'new'", 0
-_hstr_25493:
-	byte "set", 0
-_hstr_25532:
-	byte "WeakMap.prototype.set is not callable", 0
-_hstr_25580:
-	byte "0", 0
-_hstr_25595:
-	byte "1", 0
-_hstr_25643:
-	byte "Iterator value is not an entry object", 0
-_hstr_25815:
-	byte "WeakMap.prototype.get requires a WeakMap", 0
-_hstr_25873:
-	byte "WeakMap.prototype.set requires a WeakMap", 0
-_hstr_25901:
-	byte "Invalid value used as weak map key", 0
-_hstr_25954:
-	byte "WeakMap.prototype.has requires a WeakMap", 0
-_hstr_26001:
-	byte "WeakMap.prototype.delete requires a WeakMap", 0
-_hstr_26048:
-	byte "Constructor WeakSet requires 'new'", 0
-_hstr_26184:
-	byte "add", 0
-_hstr_26223:
-	byte "WeakSet.prototype.add is not callable", 0
-_hstr_26349:
-	byte "WeakSet.prototype.add requires a WeakSet", 0
-_hstr_26377:
-	byte "Invalid value used in weak set", 0
-_hstr_26405:
-	byte "WeakSet.prototype.has requires a WeakSet", 0
-_hstr_26452:
-	byte "WeakSet.prototype.delete requires a WeakSet", 0
-_hstr_26499:
-	byte "Constructor WeakRef requires 'new'", 0
-_hstr_26517:
-	byte "WeakRef: target must be an object or unregistered symbol", 0
-_hstr_26667:
-	byte "WeakRef.prototype.deref requires a WeakRef", 0
-_hstr_26693:
-	byte "WeakRef.prototype.deref requires a WeakRef", 0
-_hstr_26747:
-	byte "Promise constructor cannot be invoked without 'new'", 0
-_hstr_26766:
-	byte "Promise resolver is not a function", 0
-_hstr_27407:
-	byte "Promise.prototype.then requires a Promise", 0
-_hstr_27551:
+_hstr_15736:
+	byte "has", 0
+_hstr_15745:
+	byte "delete", 0
+_hstr_15754:
+	byte "WeakSet", 0
+_hstr_15761:
+	byte "WeakSet", 0
+_hstr_15774:
+	byte "WeakRef", 0
+_hstr_15789:
+	byte "prototype", 0
+_hstr_15803:
 	byte "constructor", 0
-_hstr_27600:
-	byte "Promise constructor is not an object", 0
-_hstr_27672:
-	byte "Promise species is not a constructor", 0
-_hstr_27856:
+_hstr_15816:
+	byte "deref", 0
+_hstr_15825:
+	byte "WeakRef", 0
+_hstr_15832:
+	byte "WeakRef", 0
+_hstr_15845:
+	byte "Promise", 0
+_hstr_15860:
+	byte "prototype", 0
+_hstr_15874:
+	byte "constructor", 0
+_hstr_15886:
+	byte "resolve", 0
+_hstr_15894:
+	byte "reject", 0
+_hstr_15902:
+	byte "all", 0
+_hstr_15910:
+	byte "allSettled", 0
+_hstr_15918:
+	byte "allKeyed", 0
+_hstr_15926:
+	byte "allSettledKeyed", 0
+_hstr_15934:
+	byte "any", 0
+_hstr_15942:
+	byte "race", 0
+_hstr_15950:
+	byte "withResolvers", 0
+_hstr_15958:
+	byte "try", 0
+_hstr_15983:
 	byte "then", 0
-_hstr_28185:
-	byte "Iterator result is not an object", 0
-_hstr_28219:
-	byte "done", 0
-_hstr_28312:
-	byte "value", 0
-_hstr_28540:
-	byte "Promise executor already called", 0
-_hstr_28748:
-	byte "fulfilled", 0
-_hstr_28785:
-	byte "rejected", 0
-_hstr_28982:
-	byte "All promises were rejected", 0
-_hstr_29002:
-	byte "errors", 0
-_hstr_29175:
-	byte "Constructor Proxy requires 'new'", 0
-_hstr_29206:
-	byte "Cannot create proxy with a non-object as target or handler", 0
-_hstr_29268:
-	byte "Cannot create proxy with a non-object as target or handler", 0
-_hstr_29316:
+_hstr_15992:
+	byte "catch", 0
+_hstr_16001:
+	byte "finally", 0
+_hstr_16010:
+	byte "Promise", 0
+_hstr_16074:
 	byte 0
-_hstr_29408:
-	byte "proxy", 0
-_hstr_29421:
-	byte "revoke", 0
-_hstr_29534:
-	byte "Reflect.get called on non-object", 0
-_hstr_29598:
-	byte "Reflect.set called on non-object", 0
-_hstr_29681:
-	byte "Reflect.has called on non-object", 0
-_hstr_29745:
-	byte "Reflect.deleteProperty called on non-object", 0
-_hstr_29810:
-	byte "Reflect.apply target is not callable", 0
-_hstr_29923:
-	byte "Reflect.construct target is not a constructor", 0
-_hstr_29947:
-	byte "Reflect.construct newTarget is not a constructor", 0
-_hstr_30055:
-	byte "Reflect.defineProperty called on non-object", 0
-_hstr_30123:
-	byte "Reflect.getOwnPropertyDescriptor called on non-object", 0
-_hstr_30203:
-	byte "Reflect.getPrototypeOf called on non-object", 0
-_hstr_30257:
-	byte "Reflect.setPrototypeOf called on non-object", 0
-_hstr_30302:
-	byte "Object prototype may only be an Object or null", 0
-_hstr_30346:
-	byte "Reflect.isExtensible called on non-object", 0
-_hstr_30392:
-	byte "Reflect.preventExtensions called on non-object", 0
-_hstr_30438:
-	byte "Reflect.ownKeys called on non-object", 0
-_hstr_30492:
-	byte "Cannot perform 'ownKeys' on a proxy that has been revoked", 0
-_hstr_30501:
+_hstr_16099:
+	byte 0
+_hstr_16124:
+	byte 0
+_hstr_16184:
+	byte "Promise", 0
+_hstr_16202:
+	byte "Array", 0
+_hstr_16222:
+	byte "fromAsync", 0
+_hstr_16232:
+	byte "Proxy", 0
+_hstr_16246:
+	byte "revocable", 0
+_hstr_16255:
+	byte "Proxy", 0
+_hstr_16280:
+	byte "get", 0
+_hstr_16288:
+	byte "set", 0
+_hstr_16296:
+	byte "has", 0
+_hstr_16304:
+	byte "deleteProperty", 0
+_hstr_16312:
+	byte "apply", 0
+_hstr_16320:
+	byte "construct", 0
+_hstr_16328:
+	byte "defineProperty", 0
+_hstr_16336:
+	byte "getOwnPropertyDescriptor", 0
+_hstr_16344:
+	byte "getPrototypeOf", 0
+_hstr_16352:
+	byte "setPrototypeOf", 0
+_hstr_16360:
+	byte "isExtensible", 0
+_hstr_16368:
+	byte "preventExtensions", 0
+_hstr_16376:
 	byte "ownKeys", 0
-_hstr_30558:
+_hstr_16384:
+	byte "Reflect", 0
+_hstr_16391:
+	byte "Reflect", 0
+_hstr_16423:
+	byte "[Symbol.asyncDispose]", 0
+_hstr_16481:
+	byte "DisposableStack", 0
+_hstr_16502:
+	byte "prototype", 0
+_hstr_16514:
+	byte "constructor", 0
+_hstr_16526:
+	byte "disposed", 0
+_hstr_16527:
+	byte "get disposed", 0
+_hstr_16535:
+	byte "dispose", 0
+_hstr_16556:
+	byte "dispose", 0
+_hstr_16591:
+	byte "use", 0
+_hstr_16599:
+	byte "adopt", 0
+_hstr_16607:
+	byte "defer", 0
+_hstr_16615:
+	byte "move", 0
+_hstr_16623:
+	byte "DisposableStack", 0
+_hstr_16630:
+	byte "DisposableStack", 0
+_hstr_16664:
+	byte "AsyncDisposableStack", 0
+_hstr_16685:
+	byte "prototype", 0
+_hstr_16697:
+	byte "constructor", 0
+_hstr_16709:
+	byte "disposed", 0
+_hstr_16710:
+	byte "get disposed", 0
+_hstr_16718:
+	byte "disposeAsync", 0
+_hstr_16739:
+	byte "disposeAsync", 0
+_hstr_16774:
+	byte "use", 0
+_hstr_16782:
+	byte "adopt", 0
+_hstr_16790:
+	byte "defer", 0
+_hstr_16798:
+	byte "move", 0
+_hstr_16806:
+	byte "AsyncDisposableStack", 0
+_hstr_16813:
+	byte "AsyncDisposableStack", 0
+_hstr_16861:
+	byte "An error was suppressed during disposal.", 0
+_hstr_16941:
+	byte "error", 0
+_hstr_16951:
+	byte "suppressed", 0
+_hstr_17249:
+	byte "Disposable resource must be an object, null, or undefined", 0
+_hstr_17326:
+	byte "Object is not disposable", 0
+_hstr_17347:
+	byte "Symbol.dispose is not callable", 0
+_hstr_17428:
+	byte "Symbol.asyncDispose is not callable", 0
+_hstr_17503:
+	byte "Object is not async disposable", 0
+_hstr_17524:
+	byte "Symbol.dispose is not callable", 0
+_hstr_17816:
+	byte 0
+_hstr_17845:
+	byte 0
+_hstr_18701:
+	byte "Constructor DisposableStack requires 'new'", 0
+_hstr_18835:
+	byte "get DisposableStack.prototype.disposed requires a DisposableStack", 0
+_hstr_18866:
+	byte "DisposableStack.prototype.dispose requires a DisposableStack", 0
+_hstr_18935:
+	byte "DisposableStack.prototype.use requires a DisposableStack", 0
+_hstr_18956:
+	byte "DisposableStack has already been disposed", 0
+_hstr_18994:
+	byte "DisposableStack.prototype.adopt requires a DisposableStack", 0
+_hstr_19015:
+	byte "DisposableStack has already been disposed", 0
+_hstr_19040:
+	byte "DisposableStack.prototype.adopt onDispose is not callable", 0
+_hstr_19073:
+	byte "DisposableStack.prototype.defer requires a DisposableStack", 0
+_hstr_19094:
+	byte "DisposableStack has already been disposed", 0
+_hstr_19113:
+	byte "DisposableStack.prototype.defer onDispose is not callable", 0
+_hstr_19148:
+	byte "DisposableStack.prototype.move requires a DisposableStack", 0
+_hstr_19169:
+	byte "DisposableStack has already been disposed", 0
+_hstr_19258:
+	byte "Constructor AsyncDisposableStack requires 'new'", 0
+_hstr_19392:
+	byte "get AsyncDisposableStack.prototype.disposed requires an AsyncDisposableStack", 0
+_hstr_19462:
+	byte "AsyncDisposableStack.prototype.disposeAsync requires an AsyncDisposableStack", 0
+_hstr_19588:
+	byte "AsyncDisposableStack.prototype.use requires an AsyncDisposableStack", 0
+_hstr_19609:
+	byte "AsyncDisposableStack has already been disposed", 0
+_hstr_19647:
+	byte "AsyncDisposableStack.prototype.adopt requires an AsyncDisposableStack", 0
+_hstr_19668:
+	byte "AsyncDisposableStack has already been disposed", 0
+_hstr_19693:
+	byte "AsyncDisposableStack.prototype.adopt onDisposeAsync is not callable", 0
+_hstr_19726:
+	byte "AsyncDisposableStack.prototype.defer requires an AsyncDisposableStack", 0
+_hstr_19747:
+	byte "AsyncDisposableStack has already been disposed", 0
+_hstr_19766:
+	byte "AsyncDisposableStack.prototype.defer onDisposeAsync is not callable", 0
+_hstr_19801:
+	byte "AsyncDisposableStack.prototype.move requires an AsyncDisposableStack", 0
+_hstr_19822:
+	byte "AsyncDisposableStack has already been disposed", 0
+_hstr_19946:
+	byte "return", 0
+_hstr_20023:
+	byte "AsyncIterator return is not callable", 0
+_hstr_20139:
+	byte 0
+_hstr_20363:
+	byte "Map.prototype.getOrInsert requires a Map", 0
+_hstr_20400:
+	byte "Map.prototype.getOrInsertComputed callback is not a function", 0
+_hstr_20559:
+	byte "WeakMap.prototype.getOrInsert requires a WeakMap", 0
+_hstr_20593:
+	byte "Invalid value used as weak map key", 0
+_hstr_20608:
+	byte "WeakMap.prototype.getOrInsertComputed callback is not a function", 0
+_hstr_20755:
+	byte "Constructor FinalizationRegistry requires 'new'", 0
+_hstr_20774:
+	byte "FinalizationRegistry cleanupCallback must be a function", 0
+_hstr_20962:
+	byte "FinalizationRegistry.prototype.register requires a FinalizationRegistry", 0
+_hstr_20988:
+	byte "FinalizationRegistry.prototype.register requires a FinalizationRegistry", 0
+_hstr_21018:
+	byte "FinalizationRegistry.prototype.register: target must be an object or unregistered symbol", 0
+_hstr_21031:
+	byte "FinalizationRegistry.prototype.register: target and heldValue cannot be the same", 0
+_hstr_21048:
+	byte "FinalizationRegistry.prototype.register: unregisterToken must be an object, unregistered symbol, or undefined", 0
+_hstr_21299:
+	byte "FinalizationRegistry.prototype.unregister requires a FinalizationRegistry", 0
+_hstr_21325:
+	byte "FinalizationRegistry.prototype.unregister requires a FinalizationRegistry", 0
+_hstr_21343:
+	byte "FinalizationRegistry.prototype.unregister: unregisterToken must be an object or unregistered symbol", 0
+_hstr_21471:
+	byte "Constructor Map requires 'new'", 0
+_hstr_21607:
+	byte "set", 0
+_hstr_21646:
+	byte "Map.prototype.set is not callable", 0
+_hstr_21694:
+	byte "0", 0
+_hstr_21709:
+	byte "1", 0
+_hstr_21757:
+	byte "Iterator value is not an entry object", 0
+_hstr_21929:
+	byte "Map.prototype.get requires a Map", 0
+_hstr_21976:
+	byte "Map.prototype.set requires a Map", 0
+_hstr_22043:
+	byte "Map.prototype.has requires a Map", 0
+_hstr_22079:
+	byte "Map.prototype.delete requires a Map", 0
+_hstr_22113:
+	byte "Map.prototype.clear requires a Map", 0
+_hstr_22142:
+	byte "get Map.prototype.size requires a Map", 0
+_hstr_22172:
+	byte "Map.prototype.forEach requires a Map", 0
+_hstr_22201:
+	byte "Map.prototype.forEach callback is not a function", 0
+_hstr_22334:
+	byte "Map iterator method requires a Map", 0
+_hstr_22386:
+	byte "Map Iterator.prototype.next requires a Map Iterator", 0
+_hstr_22412:
+	byte "Map Iterator.prototype.next requires a Map Iterator", 0
+_hstr_22640:
+	byte "Map.groupBy callback is not a function", 0
+_hstr_23006:
+	byte "Constructor Set requires 'new'", 0
+_hstr_23108:
+	byte "add", 0
+_hstr_23147:
+	byte "Set.prototype.add is not callable", 0
+_hstr_23273:
+	byte "Set.prototype.add requires a Set", 0
+_hstr_23318:
+	byte "Set.prototype.has requires a Set", 0
+_hstr_23354:
+	byte "Set.prototype.delete requires a Set", 0
+_hstr_23388:
+	byte "Set.prototype.clear requires a Set", 0
+_hstr_23417:
+	byte "get Set.prototype.size requires a Set", 0
+_hstr_23447:
+	byte "Set.prototype.forEach requires a Set", 0
+_hstr_23476:
+	byte "Set.prototype.forEach callback is not a function", 0
+_hstr_23608:
+	byte "Set iterator method requires a Set", 0
+_hstr_23652:
+	byte "Set Iterator.prototype.next requires a Set Iterator", 0
+_hstr_23678:
+	byte "Set Iterator.prototype.next requires a Set Iterator", 0
+_hstr_23865:
+	byte "Set.prototype.union requires a Set", 0
+_hstr_24057:
+	byte "Set.prototype.intersection requires a Set", 0
+_hstr_24367:
+	byte "Set.prototype.difference requires a Set", 0
+_hstr_24632:
+	byte "Set.prototype.symmetricDifference requires a Set", 0
+_hstr_24852:
+	byte "Set.prototype.isSubsetOf requires a Set", 0
+_hstr_25017:
+	byte "Set.prototype.isSupersetOf requires a Set", 0
+_hstr_25205:
+	byte "Set.prototype.isDisjointFrom requires a Set", 0
+_hstr_25473:
+	byte "Constructor WeakMap requires 'new'", 0
+_hstr_25609:
+	byte "set", 0
+_hstr_25648:
+	byte "WeakMap.prototype.set is not callable", 0
+_hstr_25696:
+	byte "0", 0
+_hstr_25711:
+	byte "1", 0
+_hstr_25759:
+	byte "Iterator value is not an entry object", 0
+_hstr_25931:
+	byte "WeakMap.prototype.get requires a WeakMap", 0
+_hstr_25989:
+	byte "WeakMap.prototype.set requires a WeakMap", 0
+_hstr_26017:
+	byte "Invalid value used as weak map key", 0
+_hstr_26070:
+	byte "WeakMap.prototype.has requires a WeakMap", 0
+_hstr_26117:
+	byte "WeakMap.prototype.delete requires a WeakMap", 0
+_hstr_26164:
+	byte "Constructor WeakSet requires 'new'", 0
+_hstr_26300:
+	byte "add", 0
+_hstr_26339:
+	byte "WeakSet.prototype.add is not callable", 0
+_hstr_26465:
+	byte "WeakSet.prototype.add requires a WeakSet", 0
+_hstr_26493:
+	byte "Invalid value used in weak set", 0
+_hstr_26521:
+	byte "WeakSet.prototype.has requires a WeakSet", 0
+_hstr_26568:
+	byte "WeakSet.prototype.delete requires a WeakSet", 0
+_hstr_26615:
+	byte "Constructor WeakRef requires 'new'", 0
+_hstr_26633:
+	byte "WeakRef: target must be an object or unregistered symbol", 0
+_hstr_26783:
+	byte "WeakRef.prototype.deref requires a WeakRef", 0
+_hstr_26809:
+	byte "WeakRef.prototype.deref requires a WeakRef", 0
+_hstr_26863:
+	byte "Promise constructor cannot be invoked without 'new'", 0
+_hstr_26882:
+	byte "Promise resolver is not a function", 0
+_hstr_27523:
+	byte "Promise.prototype.then requires a Promise", 0
+_hstr_27667:
+	byte "constructor", 0
+_hstr_27716:
+	byte "Promise constructor is not an object", 0
+_hstr_27788:
+	byte "Promise species is not a constructor", 0
+_hstr_27972:
+	byte "then", 0
+_hstr_28301:
+	byte "Iterator result is not an object", 0
+_hstr_28335:
+	byte "done", 0
+_hstr_28428:
+	byte "value", 0
+_hstr_28656:
+	byte "Promise executor already called", 0
+_hstr_28864:
+	byte "fulfilled", 0
+_hstr_28901:
+	byte "rejected", 0
+_hstr_29098:
+	byte "All promises were rejected", 0
+_hstr_29118:
+	byte "errors", 0
+_hstr_29291:
+	byte "Constructor Proxy requires 'new'", 0
+_hstr_29322:
+	byte "Cannot create proxy with a non-object as target or handler", 0
+_hstr_29384:
+	byte "Cannot create proxy with a non-object as target or handler", 0
+_hstr_29432:
+	byte 0
+_hstr_29524:
+	byte "proxy", 0
+_hstr_29537:
+	byte "revoke", 0
+_hstr_29650:
+	byte "Reflect.get called on non-object", 0
+_hstr_29714:
+	byte "Reflect.set called on non-object", 0
+_hstr_29797:
+	byte "Reflect.has called on non-object", 0
+_hstr_29861:
+	byte "Reflect.deleteProperty called on non-object", 0
+_hstr_29926:
+	byte "Reflect.apply target is not callable", 0
+_hstr_30039:
+	byte "Reflect.construct target is not a constructor", 0
+_hstr_30063:
+	byte "Reflect.construct newTarget is not a constructor", 0
+_hstr_30171:
+	byte "Reflect.defineProperty called on non-object", 0
+_hstr_30239:
+	byte "Reflect.getOwnPropertyDescriptor called on non-object", 0
+_hstr_30319:
+	byte "Reflect.getPrototypeOf called on non-object", 0
+_hstr_30373:
+	byte "Reflect.setPrototypeOf called on non-object", 0
+_hstr_30418:
+	byte "Object prototype may only be an Object or null", 0
+_hstr_30462:
+	byte "Reflect.isExtensible called on non-object", 0
+_hstr_30508:
+	byte "Reflect.preventExtensions called on non-object", 0
+_hstr_30554:
+	byte "Reflect.ownKeys called on non-object", 0
+_hstr_30608:
+	byte "Cannot perform 'ownKeys' on a proxy that has been revoked", 0
+_hstr_30617:
+	byte "ownKeys", 0
+_hstr_30674:
 	byte "Proxy ownKeys trap is not callable", 0
-_hstr_30678:
+_hstr_30794:
 	byte "Proxy ownKeys trap returned non-string/symbol key", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=e704382df72e62efd6e573efeba5455a8dc8b244fb94ae854d05b5a91a1e6a95 target=portable
-// @hydro-input kind=hydro path=builtin_coll.hydro ver=1.0.0 blake3=a45c1cad20e78771dc73de816d16f1cedd70429fa43e475f4b5f88f852fc99de
+// @hydro-input kind=hydro path=builtin_coll.hydro ver=1.0.0 blake3=e21693f80dd8b0f182113afb71d4d8f0bf4a18dab47b2df04a42c1414a29c9f8
 // @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=a13bab062be9e2b67a8a223d7ee7581ccdddcb53ddfb7eaba700a6ec0f2c4b4c
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=1c10ed25cd6308b79eccbdeb59c76e0d0bfe8e86d566d1c4066904705cf4a86c
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=bae65aa6bcf0e063d10d32449ad101f521bbea70c60ae7dbc65448ab0ae8d1d9
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=669928ab906a68beb1a327a8503f17dca573a55372c82503215163b2602838a5
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=2f6b73cd2f848d9af67f78cb8d62095767f7400f7727c31c7dce4240a51e1be5
 // @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=ffba88c7e585d37b4d457e9ef215772c695ccda6adbc0975571a112affecb20a
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec

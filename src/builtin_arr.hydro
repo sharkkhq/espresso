@@ -1443,20 +1443,20 @@ function _sort_cmp_jit(vm: *core.VmState, cb_obj: *core.JsObject, eff_this: u64,
 	local fpr = cfd.proto
 	local enter_fn = (vm.jit as *jit.JitState).enter_fn
 	if (fpr.jit_code as u64) == 0 or (vm.max_call_depth ~= 0 and (vm.frame_top + 1) >= vm.max_call_depth) then
-		local c, ok = _sort_compare(vm, va, vb, core.val_from_obj(cb_obj))
+		local c, ok = _sort_compare(vm, va, vb, core.TAG_OBJECT | ((cb_obj as u64) & core.PTR_MASK))
 		return c, ok
 	end
 	local need_fr = vm.frame_top + 1
 	local need_sp = vm.stack_top + 2 + fpr.local_count + 64
 	if need_fr > vm.frame_cap then
 		if not core.vm_ensure_frames(vm, need_fr) then
-			local c, ok = _sort_compare(vm, va, vb, core.val_from_obj(cb_obj))
+			local c, ok = _sort_compare(vm, va, vb, core.TAG_OBJECT | ((cb_obj as u64) & core.PTR_MASK))
 			return c, ok
 		end
 	end
 	if need_sp > vm.stack_cap then
 		if not core.vm_ensure_stack(vm, need_sp) then
-			local c, ok = _sort_compare(vm, va, vb, core.val_from_obj(cb_obj))
+			local c, ok = _sort_compare(vm, va, vb, core.TAG_OBJECT | ((cb_obj as u64) & core.PTR_MASK))
 			return c, ok
 		end
 	end
@@ -1526,7 +1526,7 @@ function _sort_cmp_jit(vm: *core.VmState, cb_obj: *core.JsObject, eff_this: u64,
 		vm.stack_top = fbase_sp
 		vm.comp_top = fbase_cp
 	end
-	if core.val_is_int32(r) then
+	if (r & core.TAG_MASK) == core.TAG_INT32 then
 		local iv = (r & 0xFFFFFFFF) as i32
 		if iv < 0 then return -1, true end
 		if iv > 0 then return 1, true end
@@ -1546,12 +1546,12 @@ function _stable_merge_sort(vm: *core.VmState, bo: *core.JsObject, cmp_fn: u64):
 	if n <= 1 then
 		return true
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, bo)
 	core.gc_root_push(vm, cmp_fn)
 	local tmp = _buf_obj_new(vm, n)
 	if (tmp as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return false
 	end
 	tmp.elem_len = n
@@ -1563,10 +1563,10 @@ function _stable_merge_sort(vm: *core.VmState, bo: *core.JsObject, cmp_fn: u64):
 	local fpr = 0 as *core.JsProto
 	local eff_this = core.VAL_UNDEFINED
 	local enter_fn: u64 = 0
-	if cmp_fn ~= core.VAL_UNDEFINED and core.val_is_obj(cmp_fn) and (vm.jit as u64) ~= 0 then
+	if cmp_fn ~= core.VAL_UNDEFINED and (cmp_fn & core.TAG_MASK) == core.TAG_OBJECT and (vm.jit as u64) ~= 0 then
 		local jt = vm.jit as *jit.JitState
 		if jt.enabled ~= 0 and jt.enter_fn ~= 0 then
-			local co = core.val_as_obj(cmp_fn)
+			local co = (cmp_fn & core.PTR_MASK) as *core.JsObject
 			if co.gc.aux == core.CLS_FUNCTION then
 				local fd = co.aux_ptr as *core.JsFuncData
 				if (fd as u64) ~= 0 and fd.realm == vm.cur_realm then
@@ -1581,7 +1581,7 @@ function _stable_merge_sort(vm: *core.VmState, bo: *core.JsObject, cmp_fn: u64):
 							if (pr.flags & core.PROTO_ARROW) ~= 0 then
 								et = fd.bound_this
 							elseif (pr.flags & core.PROTO_STRICT) == 0 then
-								et = core.val_from_obj(vm.global_obj)
+								et = core.TAG_OBJECT | ((vm.global_obj as u64) & core.PTR_MASK)
 							end
 							use_jit = true
 							cb_obj = co
@@ -1624,7 +1624,7 @@ function _stable_merge_sort(vm: *core.VmState, bo: *core.JsObject, cmp_fn: u64):
 					cok = ok
 				end
 				if not cok then
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return false
 				end
 				// <= 0 takes left element -> preserves stability!
@@ -1666,7 +1666,7 @@ function _stable_merge_sort(vm: *core.VmState, bo: *core.JsObject, cmp_fn: u64):
 		end
 		core.gc_barrier(vm, bo as *core.GcHeader)
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return true
 end
 
@@ -1870,12 +1870,79 @@ function _arr_p_concat(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 	return core.val_from_obj(out_arr)
 end
 
+struct _JoinBuf
+	ptr:    *u8
+	cap:    u64
+	len:    u64
+	is_u16: u32
+	_pad:   u32
+end
+
+function _join_buf_append(vm: *core.VmState, jb: *_JoinBuf, s: *core.JsString): bool
+	local sl = s.len as u64
+	if sl == 0 then
+		return true
+	end
+	local b_len = jb.len
+	local need = b_len + sl
+	if need > 0x7FFFFFFF then
+		vm.oom_flag = 1
+		return false
+	end
+	local s16 = (s.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	if s16 and jb.is_u16 == 0 then
+		local m = vm.root_len
+		core.gc_root_push_str(vm, s)
+		local ncap = jb.cap
+		while ncap < need do ncap = ncap * 2 end
+		local np = core.raw_alloc(vm, ncap * 2)
+		vm.root_len = m
+		if (np as u64) == 0 then
+			return false
+		end
+		local dst = np as *u16
+		local old_p = jb.ptr
+		for wi in 0 ..< b_len do dst[wi] = old_p[wi] as u16 end
+		core.raw_free(vm, old_p)
+		jb.ptr = np
+		jb.cap = ncap
+		jb.is_u16 = 1
+	elseif need > jb.cap then
+		local m = vm.root_len
+		core.gc_root_push_str(vm, s)
+		local ncap = jb.cap * 2
+		while ncap < need do ncap = ncap * 2 end
+		local scale: u64 = 1
+		if jb.is_u16 ~= 0 then scale = 2 end
+		local np = core.raw_realloc(vm, jb.ptr, jb.cap * scale, ncap * scale)
+		vm.root_len = m
+		if (np as u64) == 0 then
+			return false
+		end
+		jb.ptr = np
+		jb.cap = ncap
+	end
+	local b_ptr = jb.ptr
+	if jb.is_u16 ~= 0 then
+		local dst = b_ptr as *u16
+		if s16 then
+			mem.copy(((b_ptr as u64) + b_len * 2) as *u8, s.data as *const u8, (sl * 2) as usize)
+		else
+			for pi in 0 ..< sl do dst[b_len + pi] = s.data[pi] as u16 end
+		end
+	else
+		mem.copy(((b_ptr as u64) + b_len) as *u8, s.data as *const u8, sl as usize)
+	end
+	jb.len = need
+	return true
+end
+
 function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, use_locale: bool, loc_argv: *u64, loc_argc: u32): u64
 	local is_arr_cls = (o.gc.aux == core.CLS_ARRAY)
 	if is_arr_cls and (o.priv_aux & PRIV_JOIN_ACTIVE) ~= 0 then
 		return core.val_from_str(jstr.str_empty(vm))
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, o)
 	core.gc_root_push(vm, sep_val)
 	if use_locale and (loc_argv as u64) ~= 0 then
@@ -1885,79 +1952,52 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 	end
 
 	local len, lok = _get_length(vm, o)
-	if not lok then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+	if not lok then vm.root_len = mark; return core.VAL_EXCEPTION end
 
 	local sep_s = 0 as *core.JsString
 	if sep_val == core.VAL_UNDEFINED then
 		sep_s = core.str_intern_cstr(vm, ",")
 	else
 		sep_s = obj.val_to_string(vm, sep_val)
-		if (sep_s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+		if (sep_s as u64) == 0 then vm.root_len = mark; return core.VAL_EXCEPTION end
 	end
 	core.gc_root_push_str(vm, sep_s)
 
 	if len == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_str(jstr.str_empty(vm))
 	end
 
 	if is_arr_cls then o.priv_aux = o.priv_aux | PRIV_JOIN_ACTIVE end
-	local ov = core.val_from_obj(o)
+	local ov = core.TAG_OBJECT | ((o as u64) & core.PTR_MASK)
 
 	// Linear O(N) growable buffer for Array.prototype.join (starts Latin-1, widens to UTF-16 on demand)
-	local b_u16: bool = (sep_s.gc.flags & core.STR_FLAG_UTF16) ~= 0
-	local b_cap: u64 = 64
+	local jb: _JoinBuf
+	jb.is_u16 = 0
+	if (sep_s.gc.flags & core.STR_FLAG_UTF16) ~= 0 then jb.is_u16 = 1 end
+	jb.cap = 64
 	if len > 16 and len < 1048576 then
-		b_cap = (len as u64) * 4
+		jb.cap = (len as u64) * 4
 	end
-	local b_len: u64 = 0
-	local init_bytes = b_cap
-	if b_u16 then init_bytes = b_cap * 2 end
-	local b_ptr: *u8 = core.raw_alloc(vm, init_bytes)
-	if (b_ptr as u64) == 0 then
+	jb.len = 0
+	local init_bytes = jb.cap
+	if jb.is_u16 ~= 0 then init_bytes = jb.cap * 2 end
+	jb.ptr = core.raw_alloc(vm, init_bytes)
+	if (jb.ptr as u64) == 0 then
 		if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_EXCEPTION
 	end
 
 	local k: i64 = 0
 	while k < len do
 		if k > 0 and sep_s.len > 0 then
-			local sl = sep_s.len as u64
-			local need = b_len + sl
-			if need > 0x7FFFFFFF then
-				core.raw_free(vm, b_ptr)
+			if not _join_buf_append(vm, &jb, sep_s) then
+				core.raw_free(vm, jb.ptr)
 				if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
-				core.gc_root_restore(vm, mark)
-				vm.oom_flag = 1
+				vm.root_len = mark
 				return core.VAL_EXCEPTION
 			end
-			if need > b_cap then
-				local ncap = b_cap * 2
-				while ncap < need do ncap = ncap * 2 end
-				local scale: u64 = 1
-				if b_u16 then scale = 2 end
-				local np = core.raw_realloc(vm, b_ptr, b_cap * scale, ncap * scale)
-				if (np as u64) == 0 then
-					core.raw_free(vm, b_ptr)
-					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
-					core.gc_root_restore(vm, mark)
-					return core.VAL_EXCEPTION
-				end
-				b_ptr = np
-				b_cap = ncap
-			end
-			if b_u16 then
-				local dst = b_ptr as *u16
-				if (sep_s.gc.flags & core.STR_FLAG_UTF16) ~= 0 then
-					mem.copy(((b_ptr as u64) + b_len * 2) as *u8, sep_s.data as *const u8, (sl * 2) as usize)
-				else
-					for si in 0 ..< sl do dst[b_len + si] = sep_s.data[si] as u16 end
-				end
-			else
-				mem.copy(((b_ptr as u64) + b_len) as *u8, sep_s.data as *const u8, sl as usize)
-			end
-			b_len = need
 		end
 		local elem: u64 = core.VAL_HOLE
 		if is_arr_cls and k < (o.elem_len as i64) then
@@ -1966,27 +2006,34 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 		if elem == core.VAL_HOLE then
 			elem = obj.obj_get(vm, o, _idx_key(vm, k), ov)
 			if elem == core.VAL_EXCEPTION then
-				core.raw_free(vm, b_ptr)
+				core.raw_free(vm, jb.ptr)
 				if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return core.VAL_EXCEPTION
 			end
 		end
 		if elem ~= core.VAL_UNDEFINED and elem ~= core.VAL_NULL then
 			local part = 0 as *core.JsString
 			if use_locale then
-				local lkey = core.val_from_str(core.str_intern_cstr(vm, "toLocaleString"))
+				local lstr = core.str_intern_cstr(vm, "toLocaleString")
+				if (lstr as u64) == 0 then
+					core.raw_free(vm, jb.ptr)
+					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
+					vm.root_len = mark
+					return core.VAL_EXCEPTION
+				end
+				local lkey = core.TAG_STRING | ((lstr as u64) & core.PTR_MASK)
 				local lfn = obj.val_get_prop(vm, elem, lkey)
 				if lfn == core.VAL_EXCEPTION then
-					core.raw_free(vm, b_ptr)
+					core.raw_free(vm, jb.ptr)
 					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return core.VAL_EXCEPTION
 				end
 				if not obj.val_is_callable(lfn) then
-					core.raw_free(vm, b_ptr)
+					core.raw_free(vm, jb.ptr)
 					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return obj.throw_type_error(vm, "toLocaleString is not callable")
 				end
 				local la: [2]u64
@@ -1994,93 +2041,47 @@ function _arr_p_join_impl(vm: *core.VmState, o: *core.JsObject, sep_val: u64, us
 				la[1] = _arg(loc_argv, loc_argc, 1)
 				local lr = core.vm_call(vm, lfn, elem, &la[0], 2)
 				if lr == core.VAL_EXCEPTION then
-					core.raw_free(vm, b_ptr)
+					core.raw_free(vm, jb.ptr)
 					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return core.VAL_EXCEPTION
 				end
 				part = obj.val_to_string(vm, lr)
-			elseif core.val_is_str(elem) then
-				part = core.val_as_str(elem)
+			elseif (elem & core.TAG_MASK) == core.TAG_STRING then
+				part = (elem & core.PTR_MASK) as *core.JsString
 			else
 				part = obj.val_to_string(vm, elem)
 			end
 			if (part as u64) == 0 then
-				core.raw_free(vm, b_ptr)
+				core.raw_free(vm, jb.ptr)
 				if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return core.VAL_EXCEPTION
 			end
 			if part.len > 0 then
-				local pl = part.len as u64
-				local need = b_len + pl
-				if need > 0x7FFFFFFF then
-					core.raw_free(vm, b_ptr)
+				if not _join_buf_append(vm, &jb, part) then
+					core.raw_free(vm, jb.ptr)
 					if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
-					core.gc_root_restore(vm, mark)
-					vm.oom_flag = 1
+					vm.root_len = mark
 					return core.VAL_EXCEPTION
 				end
-				local p16 = (part.gc.flags & core.STR_FLAG_UTF16) ~= 0
-				if p16 and not b_u16 then
-					local ncap = b_cap
-					while ncap < need do ncap = ncap * 2 end
-					local np = core.raw_alloc(vm, ncap * 2)
-					if (np as u64) == 0 then
-						core.raw_free(vm, b_ptr)
-						if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
-						core.gc_root_restore(vm, mark)
-						return core.VAL_EXCEPTION
-					end
-					local dst = np as *u16
-					for wi in 0 ..< b_len do dst[wi] = b_ptr[wi] as u16 end
-					core.raw_free(vm, b_ptr)
-					b_ptr = np
-					b_cap = ncap
-					b_u16 = true
-				elseif need > b_cap then
-					local ncap = b_cap * 2
-					while ncap < need do ncap = ncap * 2 end
-					local scale: u64 = 1
-					if b_u16 then scale = 2 end
-					local np = core.raw_realloc(vm, b_ptr, b_cap * scale, ncap * scale)
-					if (np as u64) == 0 then
-						core.raw_free(vm, b_ptr)
-						if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
-						core.gc_root_restore(vm, mark)
-						return core.VAL_EXCEPTION
-					end
-					b_ptr = np
-					b_cap = ncap
-				end
-				if b_u16 then
-					local dst = b_ptr as *u16
-					if p16 then
-						mem.copy(((b_ptr as u64) + b_len * 2) as *u8, part.data as *const u8, (pl * 2) as usize)
-					else
-						for pi in 0 ..< pl do dst[b_len + pi] = part.data[pi] as u16 end
-					end
-				else
-					mem.copy(((b_ptr as u64) + b_len) as *u8, part.data as *const u8, pl as usize)
-				end
-				b_len = need
 			end
 		end
 		k += 1
 	end
 	if is_arr_cls then o.priv_aux = o.priv_aux & (~PRIV_JOIN_ACTIVE) end
 	local out_s = 0 as *core.JsString
-	if b_u16 then
-		out_s = core.str_new_utf16(vm, b_ptr as *const u16, b_len as u32)
+	if jb.is_u16 ~= 0 then
+		out_s = core.str_new_utf16(vm, jb.ptr as *const u16, jb.len as u32)
 	else
-		out_s = core.str_new_latin1(vm, b_ptr as *const u8, b_len as u32)
+		out_s = core.str_new_latin1(vm, jb.ptr as *const u8, jb.len as u32)
 	end
-	core.raw_free(vm, b_ptr)
-	core.gc_root_restore(vm, mark)
+	core.raw_free(vm, jb.ptr)
+	vm.root_len = mark
 	if (out_s as u64) == 0 then
 		return core.VAL_EXCEPTION
 	end
-	return core.val_from_str(out_s)
+	return core.TAG_STRING | ((out_s as u64) & core.PTR_MASK)
 end
 
 function _arr_p_join(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u64
@@ -2435,7 +2436,7 @@ function _arr_fast_set_dense(vm: *core.VmState, out: *core.JsObject, idx: i64, v
 		return _create_data_prop(vm, out, idx, val)
 	end
 	if u >= out.elem_cap then
-		local mark = core.gc_root_mark(vm)
+		local mark = vm.root_len
 		core.gc_root_push_obj(vm, out)
 		core.gc_root_push(vm, val)
 		local ncap: u32 = 8
@@ -2446,7 +2447,7 @@ function _arr_fast_set_dense(vm: *core.VmState, out: *core.JsObject, idx: i64, v
 			ncap *= 2
 		end
 		local np = core.raw_realloc(vm, out.elems as *u8, (out.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		if (np as u64) == 0 then
 			return false
 		end
@@ -2469,17 +2470,17 @@ end
 
 function _hof_run_from_depth(vm: *core.VmState, stop_depth: u32): (u64, u32)
 	local saved_comp = vm.last_result
-	local root_comp = core.val_is_gc_ptr(saved_comp)
+	local root_comp = saved_comp >= core.TAG_STRING
 	local rmark: u32 = 0
 	if root_comp then
-		rmark = core.gc_root_mark(vm)
+		rmark = vm.root_len
 		core.gc_root_push(vm, saved_comp)
 	end
 	vm.last_result = core.VAL_UNDEFINED
 	local frv, frt = rt.call2_ret2(vm.fast_run_fn, vm as u64, stop_depth as u64)
 	vm.last_result = saved_comp
 	if root_comp then
-		core.gc_root_restore(vm, rmark)
+		vm.root_len = rmark
 	end
 	return frv, frt as u32
 end
@@ -2496,6 +2497,125 @@ struct _HofRunCtx
 	acc_slot: u64
 	mode:     u32
 	_pad:     u32
+end
+
+// Cold slow-path handler for _arr_hof_try_batch (HOF_GROW_OUT, HOF_FILTER_BOOL, HOF_DEOPT).
+// Returns 0 to continue batch at next_k + 1, 1 on exception, 3 on early stop.
+function _arr_hof_handle_slow(vm: *core.VmState, ctx: *_HofRunCtx, desc: *jit.HofBatchDesc, st: u64, next_k: i64, fbase_depth: u32): u32
+	local out_arr = ctx.out_arr
+	local mode = ctx.mode
+	local acc_slot = ctx.acc_slot
+	local acc_val = desc.acc
+	local fr0 = &vm.frames[fbase_depth as u64]
+	local fbase_sp = fr0.arg_base
+	local fbase_cp = fr0.completion_sp
+	if st == jit.HOF_GROW_OUT then
+		vm.frame_top = fbase_depth
+		vm.stack_top = fbase_sp
+		vm.comp_top = fbase_cp
+		local m2 = vm.root_len
+		core.gc_root_push(vm, acc_val)
+		local w_idx = next_k
+		if mode == jit.HOF_MODE_FILTER then
+			w_idx = ctx.out_idx
+		end
+		local wok = _arr_fast_set_dense(vm, out_arr, w_idx, acc_val)
+		vm.root_len = m2
+		if not wok then
+			return 1
+		end
+		if mode == jit.HOF_MODE_FILTER then
+			ctx.out_idx = w_idx + 1
+		end
+		return 0
+	elseif st == jit.HOF_FILTER_BOOL then
+		local pinned_el = vm.stack[fbase_sp as u64]
+		vm.frame_top = fbase_depth
+		vm.stack_top = fbase_sp
+		vm.comp_top = fbase_cp
+		local truth = obj.val_to_boolean(acc_val)
+		local stop = false
+		if mode == jit.HOF_MODE_FILTER then
+			if truth then
+				local m2 = vm.root_len
+				core.gc_root_push(vm, pinned_el)
+				local w_idx = ctx.out_idx
+				local wok = _arr_fast_set_dense(vm, out_arr, w_idx, pinned_el)
+				vm.root_len = m2
+				if not wok then
+					return 1
+				end
+				ctx.out_idx = w_idx + 1
+			end
+		elseif mode == jit.HOF_MODE_EVERY then
+			stop = not truth
+		elseif mode == jit.HOF_MODE_SOME then
+			stop = truth
+		end
+		if stop then
+			return 3
+		end
+		return 0
+	end
+	// HOF_DEOPT (1): save pinned_el, bump deopt_count, finish iteration next_k in interpreter
+	local pinned_el = vm.stack[fbase_sp as u64]
+	local m2 = vm.root_len
+	core.gc_root_push(vm, pinned_el)
+	if vm.frame_top > 0 then
+		local top_pr = vm.frames[(vm.frame_top - 1) as u64].proto
+		top_pr.deopt_count += 1
+		if top_pr.deopt_count >= 96 then
+			top_pr.flags |= core.PROTO_JIT_SKIP
+			top_pr.jit_code = 0 as *u8
+		end
+	end
+	local rv, rtag = _hof_run_from_depth(vm, fbase_depth)
+	vm.frame_top = fbase_depth
+	vm.stack_top = fbase_sp
+	vm.comp_top = fbase_cp
+	if rtag == 1 then
+		vm.root_len = m2
+		return 1
+	end
+	if mode == jit.HOF_MODE_MAP then
+		core.gc_root_push(vm, rv)
+		local wok = _arr_fast_set_dense(vm, out_arr, next_k, rv)
+		vm.root_len = m2
+		if not wok then
+			return 1
+		end
+	elseif mode == jit.HOF_MODE_FILTER then
+		if obj.val_to_boolean(rv) then
+			local w_idx = ctx.out_idx
+			local wok = _arr_fast_set_dense(vm, out_arr, w_idx, pinned_el)
+			vm.root_len = m2
+			if not wok then
+				return 1
+			end
+			ctx.out_idx = w_idx + 1
+		else
+			vm.root_len = m2
+		end
+	elseif mode == jit.HOF_MODE_REDUCE then
+		ctx.acc = rv
+		vm.roots[acc_slot] = rv
+		vm.root_len = m2
+	elseif mode == jit.HOF_MODE_EVERY or mode == jit.HOF_MODE_SOME then
+		local rtruth = obj.val_to_boolean(rv)
+		local stop = false
+		if mode == jit.HOF_MODE_EVERY then
+			stop = not rtruth
+		else
+			stop = rtruth
+		end
+		vm.root_len = m2
+		if stop then
+			return 3
+		end
+	else
+		vm.root_len = m2
+	end
+	return 0
 end
 
 // Shared hoisted-frame direct JIT batch driver for forEach/map/filter/reduce/every/some.
@@ -2522,10 +2642,10 @@ function _arr_hof_try_batch(vm: *core.VmState, ctx: *_HofRunCtx): (i64, u32)
 		return k_start, 2
 	end
 	local cb = ctx.cb
-	if not core.val_is_obj(cb) then
+	if (cb & core.TAG_MASK) ~= core.TAG_OBJECT then
 		return k_start, 2
 	end
-	local cb_obj = core.val_as_obj(cb)
+	local cb_obj = (cb & core.PTR_MASK) as *core.JsObject
 	if cb_obj.gc.aux ~= core.CLS_FUNCTION then
 		return k_start, 2
 	end
@@ -2553,8 +2673,8 @@ function _arr_hof_try_batch(vm: *core.VmState, ctx: *_HofRunCtx): (i64, u32)
 		eff_this = cfd.bound_this
 	elseif (fflags & core.PROTO_STRICT) == 0 then
 		if eff_this == core.VAL_UNDEFINED or eff_this == core.VAL_NULL then
-			eff_this = core.val_from_obj(vm.global_obj)
-		elseif not core.val_is_obj(eff_this) then
+			eff_this = core.TAG_OBJECT | ((vm.global_obj as u64) & core.PTR_MASK)
+		elseif (eff_this & core.TAG_MASK) ~= core.TAG_OBJECT then
 			return k_start, 2
 		end
 	end
@@ -2587,7 +2707,7 @@ function _arr_hof_try_batch(vm: *core.VmState, ctx: *_HofRunCtx): (i64, u32)
 		end_k_i64 = 0x7FFFFFFF
 	end
 	local k = k_start
-	local ov = core.val_from_obj(o)
+	local ov = core.TAG_OBJECT | ((o as u64) & core.PTR_MASK)
 
 	while k < end_k_i64 do
 		if (fpr.jit_code as u64) == 0 or o.prop_len ~= 0 then
@@ -2667,7 +2787,7 @@ function _arr_hof_try_batch(vm: *core.VmState, ctx: *_HofRunCtx): (i64, u32)
 			ctx.out_idx = desc.out_idx as i64
 		end
 
-		if st == jit.HOF_DONE then
+		if st == jit.HOF_DONE or st == jit.HOF_FALLBACK then
 			vm.frame_top = fbase_depth
 			vm.stack_top = fbase_sp
 			vm.comp_top = fbase_cp
@@ -2679,128 +2799,17 @@ function _arr_hof_try_batch(vm: *core.VmState, ctx: *_HofRunCtx): (i64, u32)
 			vm.stack_top = fbase_sp
 			vm.comp_top = fbase_cp
 			return next_k, 1
-		elseif st == jit.HOF_FALLBACK then
-			vm.frame_top = fbase_depth
-			vm.stack_top = fbase_sp
-			vm.comp_top = fbase_cp
-			return next_k, 0
-		elseif st == jit.HOF_GROW_OUT then
-			vm.frame_top = fbase_depth
-			vm.stack_top = fbase_sp
-			vm.comp_top = fbase_cp
-			local v_out = desc.acc
-			local m2 = core.gc_root_mark(vm)
-			core.gc_root_push(vm, v_out)
-			local w_idx = next_k
-			if mode == jit.HOF_MODE_FILTER then
-				w_idx = ctx.out_idx
-			end
-			local wok = _arr_fast_set_dense(vm, out_arr, w_idx, v_out)
-			core.gc_root_restore(vm, m2)
-			if not wok then
-				return next_k, 1
-			end
-			if mode == jit.HOF_MODE_FILTER then
-				ctx.out_idx = w_idx + 1
-			end
-			k = next_k + 1
-		elseif st == jit.HOF_FILTER_BOOL then
-			local pinned_el = vm.stack[fbase_sp as u64]
-			vm.frame_top = fbase_depth
-			vm.stack_top = fbase_sp
-			vm.comp_top = fbase_cp
-			local truth = obj.val_to_boolean(desc.acc)
-			local stop = false
-			if mode == jit.HOF_MODE_FILTER then
-				if truth then
-					local m2 = core.gc_root_mark(vm)
-					core.gc_root_push(vm, pinned_el)
-					local w_idx = ctx.out_idx
-					local wok = _arr_fast_set_dense(vm, out_arr, w_idx, pinned_el)
-					core.gc_root_restore(vm, m2)
-					if not wok then
-						return next_k, 1
-					end
-					ctx.out_idx = w_idx + 1
-				end
-			elseif mode == jit.HOF_MODE_EVERY then
-				stop = not truth
-			elseif mode == jit.HOF_MODE_SOME then
-				stop = truth
-			end
-			if stop then
-				return next_k, 3
-			end
-			k = next_k + 1
 		elseif st == jit.HOF_EARLY_STOP then
 			vm.frame_top = fbase_depth
 			vm.stack_top = fbase_sp
 			vm.comp_top = fbase_cp
 			return next_k, 3
-		else
-			// HOF_DEOPT (1): save pinned_el, bump deopt_count, finish iteration next_k in interpreter
-			local pinned_el = vm.stack[fbase_sp as u64]
-			local m2 = core.gc_root_mark(vm)
-			core.gc_root_push(vm, pinned_el)
-			if vm.frame_top > 0 then
-				local top_pr = vm.frames[(vm.frame_top - 1) as u64].proto
-				top_pr.deopt_count += 1
-				if top_pr.deopt_count >= 96 then
-					top_pr.flags |= core.PROTO_JIT_SKIP
-					top_pr.jit_code = 0 as *u8
-				end
-			end
-			local rv, rtag = _hof_run_from_depth(vm, fbase_depth)
-			if rtag == 1 then
-				vm.frame_top = fbase_depth
-				vm.stack_top = fbase_sp
-				vm.comp_top = fbase_cp
-				core.gc_root_restore(vm, m2)
-				return next_k, 1
-			end
-			vm.frame_top = fbase_depth
-			vm.stack_top = fbase_sp
-			vm.comp_top = fbase_cp
-			if mode == jit.HOF_MODE_MAP then
-				core.gc_root_push(vm, rv)
-				local wok = _arr_fast_set_dense(vm, out_arr, next_k, rv)
-				core.gc_root_restore(vm, m2)
-				if not wok then
-					return next_k, 1
-				end
-			elseif mode == jit.HOF_MODE_FILTER then
-				if obj.val_to_boolean(rv) then
-					local w_idx = ctx.out_idx
-					local wok = _arr_fast_set_dense(vm, out_arr, w_idx, pinned_el)
-					core.gc_root_restore(vm, m2)
-					if not wok then
-						return next_k, 1
-					end
-					ctx.out_idx = w_idx + 1
-				else
-					core.gc_root_restore(vm, m2)
-				end
-			elseif mode == jit.HOF_MODE_REDUCE then
-				ctx.acc = rv
-				vm.roots[acc_slot] = rv
-				core.gc_root_restore(vm, m2)
-			elseif mode == jit.HOF_MODE_EVERY or mode == jit.HOF_MODE_SOME then
-				local rtruth = obj.val_to_boolean(rv)
-				local stop = false
-				if mode == jit.HOF_MODE_EVERY then
-					stop = not rtruth
-				else
-					stop = rtruth
-				end
-				core.gc_root_restore(vm, m2)
-				if stop then
-					return next_k, 3
-				end
-			else
-				core.gc_root_restore(vm, m2)
-			end
-			k = next_k + 1
 		end
+		local slow_rc = _arr_hof_handle_slow(vm, ctx, &desc, st, next_k, fbase_depth)
+		if slow_rc ~= 0 then
+			return next_k, slow_rc
+		end
+		k = next_k + 1
 	end
 	return k, 0
 end
