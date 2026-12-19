@@ -119,19 +119,19 @@ TOK_FLAG_HEX = 16
 TOK_FLAG_BINARY = 32
 TOK_FLAG_OCTAL = 64
 struct Token, layout=c
-    kind: u32
-    start: u32
-    end_pos: u32
-    line: u32
-    col: u32
-    had_newline: u32
-    flags: u32
-    had_escape: u32
-    str_val: u64 // hydro: *core.JsString
-    raw_val: u64 // hydro: *core.JsString
-    num_bits: u64
-    invalid_cooked: u32
-    pad0: u32
+	kind: u32
+	start: u32
+	end_pos: u32
+	line: u32
+	col: u32
+	had_newline: u32
+	flags: u32
+	had_escape: u32
+	str_val: u64 // hydro: *core.JsString
+	raw_val: u64 // hydro: *core.JsString
+	num_bits: u64
+	invalid_cooked: u32
+	pad0: u32
 end
 assert Token.SIZE == 64
 assert Token.kind == 0
@@ -149,16 +149,16 @@ assert Token.invalid_cooked == 56
 assert Token.pad0 == 60
 
 struct Lexer, layout=c
-    vm: u64 // hydro: *core.VmState
-    src: u64 // hydro: *const u8
-    len: u64
-    pos: u64
-    line: u32
-    strict: u32
-    line_start: u64
-    is_module: u32
-    error: u32
-    err_msg: u64 // hydro: *const u8
+	vm: u64 // hydro: *core.VmState
+	src: u64 // hydro: *const u8
+	len: u64
+	pos: u64
+	line: u32
+	strict: u32
+	line_start: u64
+	is_module: u32
+	error: u32
+	err_msg: u64 // hydro: *const u8
 end
 assert Lexer.SIZE == 64
 assert Lexer.vm == 0
@@ -173,9 +173,9 @@ assert Lexer.error == 52
 assert Lexer.err_msg == 56
 
 struct U16Buf, layout=c
-    data: u64 // hydro: *u16
-    len: u32
-    cap: u32
+	data: u64 // hydro: *u16
+	len: u32
+	cap: u32
 end
 assert U16Buf.SIZE == 16
 assert U16Buf.data == 0
@@ -183,9 +183,9 @@ assert U16Buf.len == 8
 assert U16Buf.cap == 12
 
 struct U8Buf, layout=c
-    data: u64 // hydro: *u8
-    len: u32
-    cap: u32
+	data: u64 // hydro: *u8
+	len: u32
+	cap: u32
 end
 assert U8Buf.SIZE == 16
 assert U8Buf.data == 0
@@ -193,644 +193,662 @@ assert U8Buf.len == 8
 assert U8Buf.cap == 12
 
 // hydro: function tok_is_keyword(kind: u32): bool
-if_abi win64_x64
-    contract tok_is_keyword
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract tok_is_keyword
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract tok_is_keyword
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract tok_is_keyword
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 // hydro: function tok_is_ident_name(kind: u32): bool
-if_abi win64_x64
-    contract tok_is_ident_name
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract tok_is_ident_name
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract tok_is_ident_name
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract tok_is_ident_name
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _u16buf_init
-        inputs    abi.arg0
-        outputs   none
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _u16buf_init
+		inputs    abi.arg0
+		outputs   none
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _u16buf_init
-    inputs    abi.arg0
-    outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _u16buf_init
+		inputs    abi.arg0
+		outputs   none
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-contract _u16buf_free
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+if_arch x86
+	contract _u16buf_free
+		inputs    abi.arg0, abi.arg1
+		outputs   none
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
+else
+	contract _u16buf_free
+		inputs    abi.arg0, abi.arg1
+		outputs   none
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 contract _u16buf_push
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   abi.ret0
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 contract _u16buf_push_cp
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   abi.ret0
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 contract _u16buf_finish
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   abi.ret0
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
-if_abi win64_x64
-    contract _u8buf_init
-        inputs    abi.arg0
-        outputs   none
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _u8buf_init
+		inputs    abi.arg0
+		outputs   none
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _u8buf_init
-    inputs    abi.arg0
-    outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _u8buf_init
+		inputs    abi.arg0
+		outputs   none
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-contract _u8buf_free
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+if_arch x86
+	contract _u8buf_free
+		inputs    abi.arg0, abi.arg1
+		outputs   none
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
+else
+	contract _u8buf_free
+		inputs    abi.arg0, abi.arg1
+		outputs   none
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 contract _u8buf_push
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   abi.ret0
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 contract _u8buf_finish
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   abi.ret0
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
-if_abi win64_x64
-    contract _is_ascii_digit
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _is_ascii_digit
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _is_ascii_digit
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _is_ascii_digit
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _is_hex_digit
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _is_hex_digit
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _is_hex_digit
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _is_hex_digit
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _hex_val
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _hex_val
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _hex_val
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _hex_val
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _is_ascii_ident_start
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _is_ascii_ident_start
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _is_ascii_ident_start
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _is_ascii_ident_start
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _is_ascii_ident_part
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _is_ascii_ident_part
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _is_ascii_ident_part
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _is_ascii_ident_part
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _is_unicode_ident_start
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _is_unicode_ident_start
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _is_unicode_ident_start
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _is_unicode_ident_start
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _is_unicode_ident_part
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _is_unicode_ident_part
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _is_unicode_ident_part
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _is_unicode_ident_part
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _decode_utf8
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _decode_utf8
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _decode_utf8
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _decode_utf8
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _at_line_term
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _at_line_term
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _at_line_term
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _at_line_term
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _consume_line_term
-        inputs    abi.arg0
-        outputs   none
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _consume_line_term
+		inputs    abi.arg0
+		outputs   none
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _consume_line_term
-    inputs    abi.arg0
-    outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _consume_line_term
+		inputs    abi.arg0
+		outputs   none
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _try_consume_ws
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _try_consume_ws
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _try_consume_ws
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _try_consume_ws
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _set_error
-        inputs    abi.arg0, abi.arg1, abi.arg2
-        outputs   none
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _set_error
+		inputs    abi.arg0, abi.arg1, abi.arg2
+		outputs   none
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _set_error
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract _set_error
+		inputs    abi.arg0, abi.arg1, abi.arg2
+		outputs   none
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 contract _lookup_keyword
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0
+	outputs   abi.ret0
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 // hydro: function lexer_init(lex: *Lexer, vm: *core.VmState, src: *const u8, len: u64, strict: u32, is_module: u32)
-if_abi win64_x64
-    contract lexer_init
-        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-        outputs   none
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	if_abi win64_x64
+		contract lexer_init
+			inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+			outputs   none
+			clobbers  abi.volatile_gp, flags
+			stack_net 0
+		end
+	else
+		contract lexer_init
+			inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+			outputs   none
+			clobbers  abi.volatile_gp, flags
+			stack_net 0
+		end
+	end
 else
-contract lexer_init
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
-    outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract lexer_init
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+		outputs   none
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 // hydro: function lexer_save(lex: *Lexer): u64
-if_abi win64_x64
-    contract lexer_save
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract lexer_save
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract lexer_save
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract lexer_save
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 // hydro: function lexer_restore(lex: *Lexer, pos: u64, line: u32, line_start: u64)
-if_abi win64_x64
-    contract lexer_restore
-        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-        outputs   none
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract lexer_restore
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+		outputs   none
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract lexer_restore
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract lexer_restore
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+		outputs   none
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _skip_line_comment
-        inputs    abi.arg0
-        outputs   none
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _skip_line_comment
+		inputs    abi.arg0
+		outputs   none
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _skip_line_comment
-    inputs    abi.arg0
-    outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _skip_line_comment
+		inputs    abi.arg0
+		outputs   none
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _skip_ws_and_comments
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _skip_ws_and_comments
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _skip_ws_and_comments
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _skip_ws_and_comments
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _scan_unicode_escape
-        inputs    abi.arg0
-        outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _scan_unicode_escape
+		inputs    abi.arg0
+		outputs   abi.ret0, abi.ret1
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _scan_unicode_escape
-    inputs    abi.arg0
-    outputs   abi.ret0, abi.ret1
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract _scan_unicode_escape
+		inputs    abi.arg0
+		outputs   abi.ret0, abi.ret1
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 contract _scan_ident
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 contract _scan_string
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 contract _scan_template_body
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 // hydro: function lexer_next_template(lex: *Lexer, tok: *Token)
 contract lexer_next_template
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 contract _scan_regexp
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
-if_abi win64_x64
-    contract _is_radix_digit
-        inputs    abi.arg0, abi.arg1
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _is_radix_digit
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _is_radix_digit
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract _is_radix_digit
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 contract _parse_decimal_f64_bits
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   abi.ret0
+	clobbers  abi.volatile, flags
+	stack_net 0
+end
+if_arch x86
+	contract _check_num_boundary
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
+else
+	contract _check_num_boundary
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 if_abi win64_x64
-    contract _check_num_boundary
-        inputs    abi.arg0, abi.arg1
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+	contract _scan_radix_number
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+		outputs   none
+		clobbers  abi.volatile, flags
+		stack_net 0
+	end
 else
-contract _check_num_boundary
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
-end
-if_abi win64_x64
-    contract _scan_radix_number
-        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-        outputs   none
-        clobbers  abi.volatile, flags
-        stack_net 0
-    end
-else
-contract _scan_radix_number
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
-    outputs   none
-    clobbers  abi.volatile, flags
-    stack_net 0
-end
+	contract _scan_radix_number
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+		outputs   none
+		clobbers  abi.volatile, flags
+		stack_net 0
+	end
 end
 contract _scan_number
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 // hydro: function lexer_next(lex: *Lexer, tok: *Token, allow_regexp: bool)
 contract lexer_next
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 region text
-// @hydro-local tok_is_keyword kind u32 lexer.hydro 195 1 0 0 4 7
+// @hydro-local tok_is_keyword kind u32 lexer.hydro 195 2 0 0 4 7
 // @loc lexer.hydro:195
 align 4
 tok_is_keyword:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, align 16
-            r_s0 := a0
-            r_s0:32 := r_s0:32
-        // @loc lexer.hydro:196
-            t0 := r_s0
-            t1 = 20
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L1
-            end
-            t0 := r_s0
-            t1 = 55
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L1:
-            r0 := t0
-        .L0:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0
+		r_s5:32 := a0:32
+		// @loc lexer.hydro:196
+		t0 := r_s5
+		t1 = 20
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, hs
+		elseif_arch x86
+			cmp @t0, @t1
+			setae r10b
+			movzx @t0:32, r10b
+		end
+		if t0 == 0 then
+			goto .L1
+		end
+		t0 := r_s5
+		t1 = 55
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, ls
+		elseif_arch x86
+			cmp @t0, @t1
+			setbe r10b
+			movzx @t0:32, r10b
+		end
+		.L1:
+		r0 := t0
+		.L0:
+		ret
+	end
 
-// @hydro-local tok_is_ident_name kind u32 lexer.hydro 199 1 0 0 4 7
+// @hydro-local tok_is_ident_name kind u32 lexer.hydro 199 2 0 0 4 7
 // @loc lexer.hydro:199
 align 4
 tok_is_ident_name:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, align 16
-            r_s0 := a0
-            r_s0:32 := r_s0:32
-        // @loc lexer.hydro:200
-            t0 := r_s0
-            t1 = 2
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L3
-            end
-            t0 := r_s0
-            t1 = 20
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L4
-            end
-            t0 := r_s0
-            t1 = 55
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L4:
-            .L3:
-            r0 := t0
-        .L2:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0
+		r_s5:32 := a0:32
+		// @loc lexer.hydro:200
+		t0 := r_s5
+		t1 = 2
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, eq
+		elseif_arch x86
+			cmp @t0, @t1
+			sete r10b
+			movzx @t0:32, r10b
+		end
+		if t0 ~= 0 then
+			goto .L3
+		end
+		t0 := r_s5
+		t1 = 20
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, hs
+		elseif_arch x86
+			cmp @t0, @t1
+			setae r10b
+			movzx @t0:32, r10b
+		end
+		if t0 == 0 then
+			goto .L4
+		end
+		t0 := r_s5
+		t1 = 55
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, ls
+		elseif_arch x86
+			cmp @t0, @t1
+			setbe r10b
+			movzx @t0:32, r10b
+		end
+		.L4:
+		.L3:
+		r0 := t0
+		.L2:
+		ret
+	end
 
-// @hydro-local _u16buf_init buf *U16Buf lexer.hydro 207 1 0 0 8 7
+// @hydro-local _u16buf_init buf *U16Buf lexer.hydro 207 2 0 0 8 7
 // @loc lexer.hydro:207
 align 4
 _u16buf_init:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, align 16
-            r_s0 := a0
-        // @loc lexer.hydro:208
-            t0 = 0
-            mem64[r_s0] = t0
-        // @loc lexer.hydro:209
-            t0 = 0
-            mem32[r_s0 + 8] = t0
-        // @loc lexer.hydro:210
-            t0 = 0
-            mem32[r_s0 + 12] = t0
-        .L5:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0
+		// @loc lexer.hydro:208
+		t0 = 0
+		mem64[r_s5] = t0
+		// @loc lexer.hydro:209
+		t0 = 0
+		mem32[r_s5 + 8] = t0
+		// @loc lexer.hydro:210
+		t0 = 0
+		mem32[r_s5 + 12] = t0
+		.L5:
+		ret
+	end
 
 // @hydro-local _u16buf_free vm *core.VmState lexer.hydro 213 1 1 0 8 7
 // @hydro-local _u16buf_free buf *U16Buf lexer.hydro 213 1 0 0 8 7
 // @loc lexer.hydro:213
 align 4
 _u16buf_free:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s1 := a0
-            r_s0 := a1
-        // @loc lexer.hydro:214
-            t0 = mem64[r_s0]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:215
-            a0 := r_s1
-            t0 = mem64[r_s0]
-            a1 := t0
-            invoke core.raw_free
-        // @loc lexer.hydro:216
-            t0 = 0
-            mem64[r_s0] = t0
-            end
-        // @loc lexer.hydro:218
-            t0 = 0
-            mem32[r_s0 + 8] = t0
-        // @loc lexer.hydro:219
-            t0 = 0
-            mem32[r_s0 + 12] = t0
-        .L6:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, align 16
+			r_s1 := a0
+			r_s0 := a1
+			// @loc lexer.hydro:214
+			t0 = mem64[r_s0]
+			if t0 ~= 0 then
+				// @loc lexer.hydro:215
+				a0 := r_s1
+				t0 = mem64[r_s0]
+				a1 := t0
+				invoke core.raw_free
+				// @loc lexer.hydro:216
+				t0 = 0
+				mem64[r_s0] = t0
+			end
+			// @loc lexer.hydro:218
+			t0 = 0
+			mem32[r_s0 + 8] = t0
+			// @loc lexer.hydro:219
+			t0 = 0
+			mem32[r_s0 + 12] = t0
+			.L6:
+		end
+		ret
+	end
 
 // @hydro-local _u16buf_push vm *core.VmState lexer.hydro 222 1 2 0 8 7
 // @hydro-local _u16buf_push buf *U16Buf lexer.hydro 222 1 0 0 8 7
@@ -840,79 +858,77 @@ _u16buf_free:
 // @loc lexer.hydro:222
 align 4
 _u16buf_push:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
-            r_s2 := a0
-            r_s0 := a1
-            r_s3 := a2
-            r_s3 = zext16(r_s3)
-        // @loc lexer.hydro:223
-            t0 = mem32[r_s0 + 8]
-            t1 = mem32[r_s0 + 12]
-            if t0 >=u t1 then
-        // @loc lexer.hydro:224
-            r_s1 = 32
-        // @loc lexer.hydro:225
-            t0 = mem32[r_s0 + 12]
-            if t0 >u 0 then
-        // @loc lexer.hydro:226
-            t0 = mem32[r_s0 + 12]
-            t0 <<= 1
-            t0:32 := t0:32
-            r_s1 := t0
-            end
-        // @loc lexer.hydro:228
-            a0 := r_s2
-            t0 = mem64[r_s0]
-            a1 := t0
-            t0 = mem32[r_s0 + 12]
-            t0 <<= 1
-            a2 := t0
-            t0 := r_s1
-            t0 <<= 1
-            a3 := t0
-            invoke core.raw_realloc
-            t0 := r0
-            r_s2 := t0
-        // @loc lexer.hydro:229
-            t0 := r_s2
-            if t0 == 0 then
-        // @loc lexer.hydro:230
-            r0 = 0
-            goto .L7
-            end
-        // @loc lexer.hydro:232
-            t0 := r_s2
-            mem64[r_s0] = t0
-        // @loc lexer.hydro:233
-            t0 := r_s1
-            mem32[r_s0 + 12] = t0
-            end
-        // @loc lexer.hydro:235
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 8]
-            t0 <<= 1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t1 := t0
-            t0 := r_s3
-            mem16[t1] = t0
-        // @loc lexer.hydro:236
-            t0 = mem32[r_s0 + 8]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s0 + 8] = t0
-        // @loc lexer.hydro:237
-            r0 = 1
-        .L7:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
+			r_s2 := a0
+			r_s0 := a1
+			r_s3 := a2
+			r_s3 = zext16(r_s3)
+			// @loc lexer.hydro:223
+			t0 = mem32[r_s0 + 8]
+			t1 = mem32[r_s0 + 12]
+			if t0 >=u t1 then
+				// @loc lexer.hydro:224
+				r_s1 = 32
+				// @loc lexer.hydro:225
+				t0 = mem32[r_s0 + 12]
+				if t0 >u 0 then
+					// @loc lexer.hydro:226
+					t0 = mem32[r_s0 + 12]
+					t0:32 <<= 1
+					r_s1 := t0
+				end
+				// @loc lexer.hydro:228
+				a0 := r_s2
+				t0 = mem64[r_s0]
+				a1 := t0
+				t0 = mem32[r_s0 + 12]
+				t0 <<= 1
+				a2 := t0
+				t0 := r_s1
+				t0 <<= 1
+				a3 := t0
+				invoke core.raw_realloc
+				t0 := r0
+				r_s2 := t0
+				// @loc lexer.hydro:229
+				t0 := r_s2
+				if t0 == 0 then
+					// @loc lexer.hydro:230
+					r0 = 0
+					goto .L7
+				end
+				// @loc lexer.hydro:232
+				t0 := r_s2
+				mem64[r_s0] = t0
+				// @loc lexer.hydro:233
+				t0 := r_s1
+				mem32[r_s0 + 12] = t0
+			end
+			// @loc lexer.hydro:235
+			t0 = mem64[r_s0]
+			mem64[stack + frame.e0] = t0
+			t0 = mem32[r_s0 + 8]
+			t0 <<= 1
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t1 := t0
+			t0 := r_s3
+			mem16[t1] = t0
+			// @loc lexer.hydro:236
+			t0 = mem32[r_s0 + 8]
+			t0:32 += 1
+			mem32[r_s0 + 8] = t0
+			// @loc lexer.hydro:237
+			r0 = 1
+			.L7:
+		end
+		ret
+	end
 
 // @hydro-local _u16buf_push_cp vm *core.VmState lexer.hydro 240 1 0 0 8 7
 // @hydro-local _u16buf_push_cp buf *U16Buf lexer.hydro 240 1 1 0 8 7
@@ -923,71 +939,68 @@ _u16buf_push:
 // @loc lexer.hydro:240
 align 4
 _u16buf_push_cp:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s2 := a2
-            r_s2:32 := r_s2:32
-        // @loc lexer.hydro:241
-            t0 = 65535
-            if r_s2 <=u t0 then
-        // @loc lexer.hydro:242
-            a0 := r_s0
-            a1 := r_s1
-            t0 := r_s2
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            goto .L8
-            end
-        // @loc lexer.hydro:244
-            t0 := r_s2
-            movi @t1, 65536
-            t0 -= t1
-            t0:32 := t0:32
-            r_s2 := t0
-        // @loc lexer.hydro:245
-            t0 := r_s2
-            t0 >>= 10
-            t1 = 55296
-            t0 |= t1
-            t0 = zext16(t0)
-            r_s3 := t0
-        // @loc lexer.hydro:246
-            t0 := r_s2
-            t0 &= 1023
-            t0:32 := t0:32
-            t1 = 56320
-            t0 |= t1
-            t0 = zext16(t0)
-            r_s2 := t0
-        // @loc lexer.hydro:247
-            a0 := r_s0
-            a1 := r_s1
-            a2 := r_s3
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L9
-            end
-        // @loc lexer.hydro:248
-            r0 = 0
-            goto .L8
-            .L9:
-        // @loc lexer.hydro:250
-            a0 := r_s0
-            a1 := r_s1
-            a2 := r_s2
-            invoke _u16buf_push
-        .L8:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+			r_s0 := a0
+			r_s1 := a1
+			r_s2:32 := a2:32
+			// @loc lexer.hydro:241
+			t0 = 65535
+			if r_s2 <=u t0 then
+				// @loc lexer.hydro:242
+				a0 := r_s0
+				a1 := r_s1
+				t0 := r_s2
+				t0 = zext16(t0)
+				a2 := t0
+				invoke _u16buf_push
+				goto .L8
+			end
+			// @loc lexer.hydro:244
+			t0 := r_s2
+			movi @t1, 65536
+			t0:32 -= t1:32
+			r_s2 := t0
+			// @loc lexer.hydro:245
+			t0 := r_s2
+			t0 >>= 10
+			t1 = 55296
+			t0:32 |= t1:32
+			t0 = zext16(t0)
+			r_s3 := t0
+			// @loc lexer.hydro:246
+			t0 := r_s2
+			t0:32 &= 1023
+			t1 = 56320
+			t0:32 |= t1:32
+			t0 = zext16(t0)
+			r_s2 := t0
+			// @loc lexer.hydro:247
+			a0 := r_s0
+			a1 := r_s1
+			a2 := r_s3
+			invoke _u16buf_push
+			t0 := r0
+			if t0 ~= 0 then
+				goto .L9
+			end
+			// @loc lexer.hydro:248
+			r0 = 0
+			goto .L8
+			.L9:
+			// @loc lexer.hydro:250
+			a0 := r_s0
+			a1 := r_s1
+			a2 := r_s2
+			invoke _u16buf_push
+			.L8:
+		end
+		ret
+	end
 
 // @hydro-local _u16buf_finish vm *core.VmState lexer.hydro 253 1 1 0 8 7
 // @hydro-local _u16buf_finish buf *U16Buf lexer.hydro 253 1 0 0 8 7
@@ -995,105 +1008,102 @@ _u16buf_push_cp:
 // @loc lexer.hydro:253
 align 4
 _u16buf_finish:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
-            r_s1 := a0
-            r_s0 := a1
-        // @loc lexer.hydro:254
-            a0 := r_s1
-            t0 = mem64[r_s0]
-            a1 := t0
-            t0 = mem32[r_s0 + 8]
-            a2 := t0
-            invoke core.str_new_utf16
-            t0 := r0
-            r_s2 := t0
-        // @loc lexer.hydro:255
-            t0 = mem64[r_s0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[r_s0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = 0
-            mem64[r_s0] = t0
-            end
-            t0 = 0
-            mem32[r_s0 + 8] = t0
-            t0 = 0
-            mem32[r_s0 + 12] = t0
-            .L11:
-        // @loc lexer.hydro:256
-            r0 := r_s2
-        .L10:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+			r_s1 := a0
+			r_s0 := a1
+			// @loc lexer.hydro:254
+			a0 := r_s1
+			t0 = mem64[r_s0]
+			a1 := t0
+			t0 = mem32[r_s0 + 8]
+			a2 := t0
+			invoke core.str_new_utf16
+			t0 := r0
+			r_s2 := t0
+			// @loc lexer.hydro:255
+			t0 = mem64[r_s0]
+			if t0 ~= 0 then
+				a0 := r_s1
+				t0 = mem64[r_s0]
+				a1 := t0
+				invoke core.raw_free
+				t0 = 0
+				mem64[r_s0] = t0
+			end
+			t0 = 0
+			mem32[r_s0 + 8] = t0
+			t0 = 0
+			mem32[r_s0 + 12] = t0
+			.L11:
+			// @loc lexer.hydro:256
+			r0 := r_s2
+			.L10:
+		end
+		ret
+	end
 
-// @hydro-local _u8buf_init buf *U8Buf lexer.hydro 259 1 0 0 8 7
+// @hydro-local _u8buf_init buf *U8Buf lexer.hydro 259 2 0 0 8 7
 // @loc lexer.hydro:259
 align 4
 _u8buf_init:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, align 16
-            r_s0 := a0
-        // @loc lexer.hydro:260
-            t0 = 0
-            mem64[r_s0] = t0
-        // @loc lexer.hydro:261
-            t0 = 0
-            mem32[r_s0 + 8] = t0
-        // @loc lexer.hydro:262
-            t0 = 0
-            mem32[r_s0 + 12] = t0
-        .L12:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0
+		// @loc lexer.hydro:260
+		t0 = 0
+		mem64[r_s5] = t0
+		// @loc lexer.hydro:261
+		t0 = 0
+		mem32[r_s5 + 8] = t0
+		// @loc lexer.hydro:262
+		t0 = 0
+		mem32[r_s5 + 12] = t0
+		.L12:
+		ret
+	end
 
 // @hydro-local _u8buf_free vm *core.VmState lexer.hydro 265 1 1 0 8 7
 // @hydro-local _u8buf_free buf *U8Buf lexer.hydro 265 1 0 0 8 7
 // @loc lexer.hydro:265
 align 4
 _u8buf_free:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s1 := a0
-            r_s0 := a1
-        // @loc lexer.hydro:266
-            t0 = mem64[r_s0]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:267
-            a0 := r_s1
-            t0 = mem64[r_s0]
-            a1 := t0
-            invoke core.raw_free
-        // @loc lexer.hydro:268
-            t0 = 0
-            mem64[r_s0] = t0
-            end
-        // @loc lexer.hydro:270
-            t0 = 0
-            mem32[r_s0 + 8] = t0
-        // @loc lexer.hydro:271
-            t0 = 0
-            mem32[r_s0 + 12] = t0
-        .L13:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, align 16
+			r_s1 := a0
+			r_s0 := a1
+			// @loc lexer.hydro:266
+			t0 = mem64[r_s0]
+			if t0 ~= 0 then
+				// @loc lexer.hydro:267
+				a0 := r_s1
+				t0 = mem64[r_s0]
+				a1 := t0
+				invoke core.raw_free
+				// @loc lexer.hydro:268
+				t0 = 0
+				mem64[r_s0] = t0
+			end
+			// @loc lexer.hydro:270
+			t0 = 0
+			mem32[r_s0 + 8] = t0
+			// @loc lexer.hydro:271
+			t0 = 0
+			mem32[r_s0 + 12] = t0
+			.L13:
+		end
+		ret
+	end
 
 // @hydro-local _u8buf_push vm *core.VmState lexer.hydro 274 1 2 0 8 7
 // @hydro-local _u8buf_push buf *U8Buf lexer.hydro 274 1 0 0 8 7
@@ -1103,76 +1113,74 @@ _u8buf_free:
 // @loc lexer.hydro:274
 align 4
 _u8buf_push:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
-            r_s2 := a0
-            r_s0 := a1
-            r_s3 := a2
-            r_s3 = zext8(r_s3)
-        // @loc lexer.hydro:275
-            t0 = mem32[r_s0 + 8]
-            t1 = mem32[r_s0 + 12]
-            if t0 >=u t1 then
-        // @loc lexer.hydro:276
-            r_s1 = 32
-        // @loc lexer.hydro:277
-            t0 = mem32[r_s0 + 12]
-            if t0 >u 0 then
-        // @loc lexer.hydro:278
-            t0 = mem32[r_s0 + 12]
-            t0 <<= 1
-            t0:32 := t0:32
-            r_s1 := t0
-            end
-        // @loc lexer.hydro:280
-            a0 := r_s2
-            t0 = mem64[r_s0]
-            a1 := t0
-            t0 = mem32[r_s0 + 12]
-            a2 := t0
-            t0 := r_s1
-            a3 := t0
-            invoke core.raw_realloc
-            t0 := r0
-            r_s2 := t0
-        // @loc lexer.hydro:281
-            t0 := r_s2
-            if t0 == 0 then
-        // @loc lexer.hydro:282
-            r0 = 0
-            goto .L14
-            end
-        // @loc lexer.hydro:284
-            t0 := r_s2
-            mem64[r_s0] = t0
-        // @loc lexer.hydro:285
-            t0 := r_s1
-            mem32[r_s0 + 12] = t0
-            end
-        // @loc lexer.hydro:287
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem32[r_s0 + 8]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t1 := t0
-            t0 := r_s3
-            mem8[t1] = t0
-        // @loc lexer.hydro:288
-            t0 = mem32[r_s0 + 8]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s0 + 8] = t0
-        // @loc lexer.hydro:289
-            r0 = 1
-        .L14:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
+			r_s2 := a0
+			r_s0 := a1
+			r_s3 := a2
+			r_s3 = zext8(r_s3)
+			// @loc lexer.hydro:275
+			t0 = mem32[r_s0 + 8]
+			t1 = mem32[r_s0 + 12]
+			if t0 >=u t1 then
+				// @loc lexer.hydro:276
+				r_s1 = 32
+				// @loc lexer.hydro:277
+				t0 = mem32[r_s0 + 12]
+				if t0 >u 0 then
+					// @loc lexer.hydro:278
+					t0 = mem32[r_s0 + 12]
+					t0:32 <<= 1
+					r_s1 := t0
+				end
+				// @loc lexer.hydro:280
+				a0 := r_s2
+				t0 = mem64[r_s0]
+				a1 := t0
+				t0 = mem32[r_s0 + 12]
+				a2 := t0
+				t0 := r_s1
+				a3 := t0
+				invoke core.raw_realloc
+				t0 := r0
+				r_s2 := t0
+				// @loc lexer.hydro:281
+				t0 := r_s2
+				if t0 == 0 then
+					// @loc lexer.hydro:282
+					r0 = 0
+					goto .L14
+				end
+				// @loc lexer.hydro:284
+				t0 := r_s2
+				mem64[r_s0] = t0
+				// @loc lexer.hydro:285
+				t0 := r_s1
+				mem32[r_s0 + 12] = t0
+			end
+			// @loc lexer.hydro:287
+			t0 = mem64[r_s0]
+			mem64[stack + frame.e0] = t0
+			t0 = mem32[r_s0 + 8]
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t1 := t0
+			t0 := r_s3
+			mem8[t1] = t0
+			// @loc lexer.hydro:288
+			t0 = mem32[r_s0 + 8]
+			t0:32 += 1
+			mem32[r_s0 + 8] = t0
+			// @loc lexer.hydro:289
+			r0 = 1
+			.L14:
+		end
+		ret
+	end
 
 // @hydro-local _u8buf_finish vm *core.VmState lexer.hydro 292 1 1 0 8 7
 // @hydro-local _u8buf_finish buf *U8Buf lexer.hydro 292 1 0 0 8 7
@@ -1180,1260 +1188,1207 @@ _u8buf_push:
 // @loc lexer.hydro:292
 align 4
 _u8buf_finish:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
-            r_s1 := a0
-            r_s0 := a1
-        // @loc lexer.hydro:293
-            a0 := r_s1
-            t0 = mem64[r_s0]
-            a1 := t0
-            t0 = mem32[r_s0 + 8]
-            a2 := t0
-            invoke core.str_new_latin1
-            t0 := r0
-            r_s2 := t0
-        // @loc lexer.hydro:294
-            t0 = mem64[r_s0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[r_s0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = 0
-            mem64[r_s0] = t0
-            end
-            t0 = 0
-            mem32[r_s0 + 8] = t0
-            t0 = 0
-            mem32[r_s0 + 12] = t0
-            .L16:
-        // @loc lexer.hydro:295
-            r0 := r_s2
-        .L15:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+			r_s1 := a0
+			r_s0 := a1
+			// @loc lexer.hydro:293
+			a0 := r_s1
+			t0 = mem64[r_s0]
+			a1 := t0
+			t0 = mem32[r_s0 + 8]
+			a2 := t0
+			invoke core.str_new_latin1
+			t0 := r0
+			r_s2 := t0
+			// @loc lexer.hydro:294
+			t0 = mem64[r_s0]
+			if t0 ~= 0 then
+				a0 := r_s1
+				t0 = mem64[r_s0]
+				a1 := t0
+				invoke core.raw_free
+				t0 = 0
+				mem64[r_s0] = t0
+			end
+			t0 = 0
+			mem32[r_s0 + 8] = t0
+			t0 = 0
+			mem32[r_s0 + 12] = t0
+			.L16:
+			// @loc lexer.hydro:295
+			r0 := r_s2
+			.L15:
+		end
+		ret
+	end
 
-// @hydro-local _is_ascii_digit c u8 lexer.hydro 302 1 0 0 1 7
-// @hydro-local _is_ascii_digit ok bool lexer.hydro 303 1 0 0 1 6
+// @hydro-local _is_ascii_digit c u8 lexer.hydro 302 2 0 0 1 7
+// @hydro-local _is_ascii_digit ok bool lexer.hydro 303 2 3 0 1 6
 // @loc lexer.hydro:302
 align 4
 _is_ascii_digit:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, align 16
-            r_s0 := a0
-            r_s0 = zext8(r_s0)
-        // @loc lexer.hydro:303
-            t0 := r_s0
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L18
-            end
-            t0 := r_s0
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L18:
-            r_s0 := t0
-        // @loc lexer.hydro:304
-            r0 := r_s0
-        .L17:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s8 @ abi.arg3
+		r_s5 = zext8(r_s5)
+		// @loc lexer.hydro:303
+		t0 := r_s5
+		t1 = 48
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, hs
+		elseif_arch x86
+			cmp @t0, @t1
+			setae r10b
+			movzx @t0:32, r10b
+		end
+		if t0 == 0 then
+			goto .L18
+		end
+		t0 := r_s5
+		t1 = 57
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, ls
+		elseif_arch x86
+			cmp @t0, @t1
+			setbe r10b
+			movzx @t0:32, r10b
+		end
+		.L18:
+		r_s8 := t0
+		// @loc lexer.hydro:304
+		r0 := r_s8
+		.L17:
+		ret
+	end
 
-// @hydro-local _is_hex_digit c u8 lexer.hydro 307 1 0 0 1 7
+// @hydro-local _is_hex_digit c u8 lexer.hydro 307 2 0 0 1 7
 // @loc lexer.hydro:307
 align 4
 _is_hex_digit:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, align 16
-            r_s0 := a0
-            r_s0 = zext8(r_s0)
-        // @loc lexer.hydro:308
-            if r_s0 <u 48 then
-                goto .L20
-            end
-            if r_s0 >u 57 then
-                goto .L20
-            end
-        // @loc lexer.hydro:309
-            r0 = 1
-            goto .L19
-            .L20:
-        // @loc lexer.hydro:311
-            if r_s0 <u 65 then
-                goto .L21
-            end
-            if r_s0 >u 70 then
-                goto .L21
-            end
-        // @loc lexer.hydro:312
-            r0 = 1
-            goto .L19
-            .L21:
-        // @loc lexer.hydro:314
-            t0 := r_s0
-            t1 = 97
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L22
-            end
-            t0 := r_s0
-            t1 = 102
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L22:
-            r0 := t0
-        .L19:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0
+		r_s5 = zext8(r_s5)
+		// @loc lexer.hydro:308
+		if r_s5 <u 48 then
+			goto .L20
+		end
+		if r_s5 >u 57 then
+			goto .L20
+		end
+		// @loc lexer.hydro:309
+		r0 = 1
+		goto .L19
+		.L20:
+		// @loc lexer.hydro:311
+		if r_s5 <u 65 then
+			goto .L21
+		end
+		if r_s5 >u 70 then
+			goto .L21
+		end
+		// @loc lexer.hydro:312
+		r0 = 1
+		goto .L19
+		.L21:
+		// @loc lexer.hydro:314
+		t0 := r_s5
+		t1 = 97
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, hs
+		elseif_arch x86
+			cmp @t0, @t1
+			setae r10b
+			movzx @t0:32, r10b
+		end
+		if t0 == 0 then
+			goto .L22
+		end
+		t0 := r_s5
+		t1 = 102
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, ls
+		elseif_arch x86
+			cmp @t0, @t1
+			setbe r10b
+			movzx @t0:32, r10b
+		end
+		.L22:
+		r0 := t0
+		.L19:
+		ret
+	end
 
-// @hydro-local _hex_val c u8 lexer.hydro 317 1 0 0 1 7
+// @hydro-local _hex_val c u8 lexer.hydro 317 2 0 0 1 7
 // @loc lexer.hydro:317
 align 4
 _hex_val:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, align 16
-            r_s0 := a0
-            r_s0 = zext8(r_s0)
-        // @loc lexer.hydro:318
-            if r_s0 <u 48 then
-                goto .L24
-            end
-            if r_s0 >u 57 then
-                goto .L24
-            end
-        // @loc lexer.hydro:319
-            t0 := r_s0
-            t0 -= 48
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            r0 := t0
-            goto .L23
-            .L24:
-        // @loc lexer.hydro:321
-            if r_s0 <u 65 then
-                goto .L25
-            end
-            if r_s0 >u 70 then
-                goto .L25
-            end
-        // @loc lexer.hydro:322
-            t0 := r_s0
-            t0 -= 55
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            r0 := t0
-            goto .L23
-            .L25:
-        // @loc lexer.hydro:324
-            if r_s0 <u 97 then
-                goto .L26
-            end
-            if r_s0 >u 102 then
-                goto .L26
-            end
-        // @loc lexer.hydro:325
-            t0 := r_s0
-            t0 -= 87
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            r0 := t0
-            goto .L23
-            .L26:
-        // @loc lexer.hydro:327
-            r0 = 255
-        .L23:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0
+		r_s5 = zext8(r_s5)
+		// @loc lexer.hydro:318
+		if r_s5 <u 48 then
+			goto .L24
+		end
+		if r_s5 >u 57 then
+			goto .L24
+		end
+		// @loc lexer.hydro:319
+		t0 := r_s5
+		t0 -= 48
+		t0 = zext8(t0)
+		r0 := t0
+		goto .L23
+		.L24:
+		// @loc lexer.hydro:321
+		if r_s5 <u 65 then
+			goto .L25
+		end
+		if r_s5 >u 70 then
+			goto .L25
+		end
+		// @loc lexer.hydro:322
+		t0 := r_s5
+		t0 -= 55
+		t0 = zext8(t0)
+		r0 := t0
+		goto .L23
+		.L25:
+		// @loc lexer.hydro:324
+		if r_s5 <u 97 then
+			goto .L26
+		end
+		if r_s5 >u 102 then
+			goto .L26
+		end
+		// @loc lexer.hydro:325
+		t0 := r_s5
+		t0 -= 87
+		t0 = zext8(t0)
+		r0 := t0
+		goto .L23
+		.L26:
+		// @loc lexer.hydro:327
+		r0 = 255
+		.L23:
+		ret
+	end
 
-// @hydro-local _is_ascii_ident_start c u8 lexer.hydro 330 1 0 0 1 7
-// @hydro-local _is_ascii_ident_start lc u8 lexer.hydro 331 1 1 0 1 6
+// @hydro-local _is_ascii_ident_start c u8 lexer.hydro 330 2 0 0 1 7
+// @hydro-local _is_ascii_ident_start lc u8 lexer.hydro 331 2 3 0 1 6
 // @loc lexer.hydro:330
 align 4
 _is_ascii_ident_start:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s0 = zext8(r_s0)
-        // @loc lexer.hydro:331
-            t0 := r_s0
-            t1 = 32
-            t0 |= t1
-            r_s1 := t0
-        // @loc lexer.hydro:332
-            if r_s1 <u 97 then
-                goto .L28
-            end
-            if r_s1 >u 122 then
-                goto .L28
-            end
-        // @loc lexer.hydro:333
-            r0 = 1
-            goto .L27
-            .L28:
-        // @loc lexer.hydro:335
-            t0 := r_s0
-            t1 = 95
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L29
-            end
-            t0 := r_s0
-            t1 = 36
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L29:
-            r0 := t0
-        .L27:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s8 @ abi.arg3
+		r_s5 = zext8(r_s5)
+		// @loc lexer.hydro:331
+		t0 := r_s5
+		t1 = 32
+		t0 |= t1
+		r_s8 := t0
+		// @loc lexer.hydro:332
+		if r_s8 <u 97 then
+			goto .L28
+		end
+		if r_s8 >u 122 then
+			goto .L28
+		end
+		// @loc lexer.hydro:333
+		r0 = 1
+		goto .L27
+		.L28:
+		// @loc lexer.hydro:335
+		t0 := r_s5
+		t1 = 95
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, eq
+		elseif_arch x86
+			cmp @t0, @t1
+			sete r10b
+			movzx @t0:32, r10b
+		end
+		if t0 ~= 0 then
+			goto .L29
+		end
+		t0 := r_s5
+		t1 = 36
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, eq
+		elseif_arch x86
+			cmp @t0, @t1
+			sete r10b
+			movzx @t0:32, r10b
+		end
+		.L29:
+		r0 := t0
+		.L27:
+		ret
+	end
 
-// @hydro-local _is_ascii_ident_part c u8 lexer.hydro 338 1 0 0 1 7
-// @hydro-local _is_ascii_ident_part lc u8 lexer.hydro 339 1 1 0 1 6
+// @hydro-local _is_ascii_ident_part c u8 lexer.hydro 338 2 0 0 1 7
+// @hydro-local _is_ascii_ident_part lc u8 lexer.hydro 339 2 3 0 1 6
 // @loc lexer.hydro:338
 align 4
 _is_ascii_ident_part:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s0 = zext8(r_s0)
-        // @loc lexer.hydro:339
-            t0 := r_s0
-            t1 = 32
-            t0 |= t1
-            r_s1 := t0
-        // @loc lexer.hydro:340
-            if r_s1 <u 97 then
-                goto .L31
-            end
-            if r_s1 >u 122 then
-                goto .L31
-            end
-        // @loc lexer.hydro:341
-            r0 = 1
-            goto .L30
-            .L31:
-        // @loc lexer.hydro:343
-            if r_s0 <u 48 then
-                goto .L32
-            end
-            if r_s0 >u 57 then
-                goto .L32
-            end
-        // @loc lexer.hydro:344
-            r0 = 1
-            goto .L30
-            .L32:
-        // @loc lexer.hydro:346
-            t0 := r_s0
-            t1 = 95
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L33
-            end
-            t0 := r_s0
-            t1 = 36
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L33:
-            r0 := t0
-        .L30:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s8 @ abi.arg3
+		r_s5 = zext8(r_s5)
+		// @loc lexer.hydro:339
+		t0 := r_s5
+		t1 = 32
+		t0 |= t1
+		r_s8 := t0
+		// @loc lexer.hydro:340
+		if r_s8 <u 97 then
+			goto .L31
+		end
+		if r_s8 >u 122 then
+			goto .L31
+		end
+		// @loc lexer.hydro:341
+		r0 = 1
+		goto .L30
+		.L31:
+		// @loc lexer.hydro:343
+		if r_s5 <u 48 then
+			goto .L32
+		end
+		if r_s5 >u 57 then
+			goto .L32
+		end
+		// @loc lexer.hydro:344
+		r0 = 1
+		goto .L30
+		.L32:
+		// @loc lexer.hydro:346
+		t0 := r_s5
+		t1 = 95
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, eq
+		elseif_arch x86
+			cmp @t0, @t1
+			sete r10b
+			movzx @t0:32, r10b
+		end
+		if t0 ~= 0 then
+			goto .L33
+		end
+		t0 := r_s5
+		t1 = 36
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, eq
+		elseif_arch x86
+			cmp @t0, @t1
+			sete r10b
+			movzx @t0:32, r10b
+		end
+		.L33:
+		r0 := t0
+		.L30:
+		ret
+	end
 
 // @hydro-local _is_unicode_ident_start cp u32 lexer.hydro 349 1 0 0 4 7
 // @loc lexer.hydro:349
 align 4
 _is_unicode_ident_start:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.lr, abi.s0, locals(e0: u64, e1: u64), align 16
-            r_s0 := a0
-            r_s0:32 := r_s0:32
-        // @loc lexer.hydro:350
-            if r_s0 <u 128 then
-        // @loc lexer.hydro:351
-            t0 := r_s0
-            t0 = zext8(t0)
-            mem64[stack + frame.e0] = t0
-            t1 = 32
-            t0 |= t1
-            mem64[stack + frame.e1] = t0
-            if t0 <u 97 then
-                goto .L36
-            end
-            t0 = mem64[stack + frame.e1]
-            if t0 >u 122 then
-                goto .L36
-            end
-            t0 = 1
-            goto .L35
-            .L36:
-            t0 = mem64[stack + frame.e0]
-            t1 = 95
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L37
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 36
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L37:
-            .L35:
-            r0 := t0
-            goto .L34
-            end
-        // @loc lexer.hydro:354
-            if r_s0 == 160 then
-                goto .L39
-            end
-            t0 = 65279
-            if r_s0 == t0 then
-                goto .L39
-            end
-            t0 = 5760
-            if r_s0 == t0 then
-                goto .L39
-            end
-            t0 = 6158
-            if r_s0 == t0 then
-                goto .L39
-            end
-            t0 = 8232
-            if r_s0 == t0 then
-                goto .L39
-            end
-            t0 = 8233
-            if r_s0 ~= t0 then
-                goto .L38
-            end
-            .L39:
-        // @loc lexer.hydro:355
-            r0 = 0
-            goto .L34
-            .L38:
-        // @loc lexer.hydro:357
-            t0 = 8239
-            if r_s0 == t0 then
-                goto .L41
-            end
-            t0 = 8287
-            if r_s0 == t0 then
-                goto .L41
-            end
-            t0 = 12288
-            if r_s0 ~= t0 then
-                goto .L40
-            end
-            .L41:
-        // @loc lexer.hydro:358
-            r0 = 0
-            goto .L34
-            .L40:
-        // @loc lexer.hydro:360
-            t0 = 8192
-            if r_s0 <u t0 then
-                goto .L42
-            end
-            t0 = 8202
-            if r_s0 >u t0 then
-                goto .L42
-            end
-        // @loc lexer.hydro:361
-            r0 = 0
-            goto .L34
-            .L42:
-        // @loc lexer.hydro:363
-            t0 = 55296
-            if r_s0 <u t0 then
-                goto .L43
-            end
-            t0 = 57343
-            if r_s0 >u t0 then
-                goto .L43
-            end
-        // @loc lexer.hydro:364
-            r0 = 0
-            goto .L34
-            .L43:
-        // @loc lexer.hydro:366
-            t0 := r_s0
-            movi @t1, 1114111
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            r0 := t0
-        .L34:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0
+		frame save abi.lr, abi.s0, locals(e0: u64, e1: u64), align 16
+			r_s0:32 := a0:32
+			// @loc lexer.hydro:350
+			if r_s0 <u 128 then
+				// @loc lexer.hydro:351
+				t0 := r_s0
+				t0 = zext8(t0)
+				mem64[stack + frame.e0] = t0
+				t1 = 32
+				t0 |= t1
+				mem64[stack + frame.e1] = t0
+				if t0 <u 97 then
+					goto .L36
+				end
+				t0 = mem64[stack + frame.e1]
+				if t0 >u 122 then
+					goto .L36
+				end
+				t0 = 1
+				goto .L35
+				.L36:
+				t0 = mem64[stack + frame.e0]
+				t1 = 95
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				if t0 ~= 0 then
+					goto .L37
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 36
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				.L37:
+				.L35:
+				r0 := t0
+				goto .L34
+			end
+			// @loc lexer.hydro:354
+			if r_s0 == 160 then
+				goto .L39
+			end
+			t0 = 65279
+			if r_s0 == t0 then
+				goto .L39
+			end
+			t0 = 5760
+			if r_s0 == t0 then
+				goto .L39
+			end
+			t0 = 6158
+			if r_s0 == t0 then
+				goto .L39
+			end
+			t0 = 8232
+			if r_s0 == t0 then
+				goto .L39
+			end
+			t0 = 8233
+			if r_s0 ~= t0 then
+				goto .L38
+			end
+			.L39:
+			// @loc lexer.hydro:355
+			r0 = 0
+			goto .L34
+			.L38:
+			// @loc lexer.hydro:357
+			t0 = 8239
+			if r_s0 == t0 then
+				goto .L41
+			end
+			t0 = 8287
+			if r_s0 == t0 then
+				goto .L41
+			end
+			t0 = 12288
+			if r_s0 ~= t0 then
+				goto .L40
+			end
+			.L41:
+			// @loc lexer.hydro:358
+			r0 = 0
+			goto .L34
+			.L40:
+			// @loc lexer.hydro:360
+			t0 = 8192
+			if r_s0 <u t0 then
+				goto .L42
+			end
+			t0 = 8202
+			if r_s0 >u t0 then
+				goto .L42
+			end
+			// @loc lexer.hydro:361
+			r0 = 0
+			goto .L34
+			.L42:
+			// @loc lexer.hydro:363
+			t0 = 55296
+			if r_s0 <u t0 then
+				goto .L43
+			end
+			t0 = 57343
+			if r_s0 >u t0 then
+				goto .L43
+			end
+			// @loc lexer.hydro:364
+			r0 = 0
+			goto .L34
+			.L43:
+			// @loc lexer.hydro:366
+			t0 := r_s0
+			movi @t1, 1114111
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, ls
+			elseif_arch x86
+				cmp @t0, @t1
+				setbe r10b
+				movzx @t0:32, r10b
+			end
+			r0 := t0
+			.L34:
+		end
+		ret
+	end
 
 // @hydro-local _is_unicode_ident_part cp u32 lexer.hydro 369 1 0 0 4 7
 // @loc lexer.hydro:369
 align 4
 _is_unicode_ident_part:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.lr, abi.s0, locals(e0: u64, e1: u64), align 16
-            r_s0 := a0
-            r_s0:32 := r_s0:32
-        // @loc lexer.hydro:370
-            if r_s0 <u 128 then
-        // @loc lexer.hydro:371
-            t0 := r_s0
-            t0 = zext8(t0)
-            mem64[stack + frame.e0] = t0
-            t1 = 32
-            t0 |= t1
-            mem64[stack + frame.e1] = t0
-            if t0 <u 97 then
-                goto .L46
-            end
-            t0 = mem64[stack + frame.e1]
-            if t0 >u 122 then
-                goto .L46
-            end
-            t0 = 1
-            goto .L45
-            .L46:
-            t0 = mem64[stack + frame.e0]
-            if t0 <u 48 then
-                goto .L47
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 57 then
-                goto .L47
-            end
-            t0 = 1
-            goto .L45
-            .L47:
-            t0 = mem64[stack + frame.e0]
-            t1 = 95
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L48
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 36
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L48:
-            .L45:
-            r0 := t0
-            goto .L44
-            end
-        // @loc lexer.hydro:373
-            t0 = 8204
-            if r_s0 == t0 then
-                goto .L50
-            end
-            t0 = 8205
-            if r_s0 ~= t0 then
-                goto .L49
-            end
-            .L50:
-        // @loc lexer.hydro:374
-            r0 = 1
-            goto .L44
-            .L49:
-        // @loc lexer.hydro:376
-            a0 := r_s0
-            invoke _is_unicode_ident_start
-        .L44:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0
+		frame save abi.lr, abi.s0, locals(e0: u64, e1: u64), align 16
+			r_s0:32 := a0:32
+			// @loc lexer.hydro:370
+			if r_s0 <u 128 then
+				// @loc lexer.hydro:371
+				t0 := r_s0
+				t0 = zext8(t0)
+				mem64[stack + frame.e0] = t0
+				t1 = 32
+				t0 |= t1
+				mem64[stack + frame.e1] = t0
+				if t0 <u 97 then
+					goto .L46
+				end
+				t0 = mem64[stack + frame.e1]
+				if t0 >u 122 then
+					goto .L46
+				end
+				t0 = 1
+				goto .L45
+				.L46:
+				t0 = mem64[stack + frame.e0]
+				if t0 <u 48 then
+					goto .L47
+				end
+				t0 = mem64[stack + frame.e0]
+				if t0 >u 57 then
+					goto .L47
+				end
+				t0 = 1
+				goto .L45
+				.L47:
+				t0 = mem64[stack + frame.e0]
+				t1 = 95
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				if t0 ~= 0 then
+					goto .L48
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 36
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				.L48:
+				.L45:
+				r0 := t0
+				goto .L44
+			end
+			// @loc lexer.hydro:373
+			t0 = 8204
+			if r_s0 == t0 then
+				goto .L50
+			end
+			t0 = 8205
+			if r_s0 ~= t0 then
+				goto .L49
+			end
+			.L50:
+			// @loc lexer.hydro:374
+			r0 = 1
+			goto .L44
+			.L49:
+			// @loc lexer.hydro:376
+			a0 := r_s0
+			invoke _is_unicode_ident_start
+			.L44:
+		end
+		ret
+	end
 
-// @hydro-local _decode_utf8 lex *Lexer lexer.hydro 380 1 1 0 8 7
-// @hydro-local _decode_utf8 p u64 lexer.hydro 381 1 0 0 8 6
-// @hydro-local _decode_utf8 n u64 lexer.hydro 382 1 4 0 8 6
-// @hydro-local _decode_utf8 s const*u8 lexer.hydro 383 1 3 0 8 6
-// @hydro-local _decode_utf8 c0 u32 lexer.hydro 384 1 2 0 4 6
-// @hydro-local _decode_utf8 c1 u32 lexer.hydro 390 0 0 0 4 2
-// @hydro-local _decode_utf8 c1 u32 lexer.hydro 396 0 0 8 4 2
-// @hydro-local _decode_utf8 c2 u32 lexer.hydro 397 0 0 16 4 2
-// @hydro-local _decode_utf8 c1 u32 lexer.hydro 403 1 4 0 4 6
-// @hydro-local _decode_utf8 c2 u32 lexer.hydro 404 0 0 24 4 2
-// @hydro-local _decode_utf8 c3 u32 lexer.hydro 405 1 3 0 4 6
+// @hydro-local _decode_utf8 lex *Lexer lexer.hydro 380 2 0 0 8 7
+// @hydro-local _decode_utf8 p u64 lexer.hydro 381 2 3 0 8 6
+// @hydro-local _decode_utf8 n u64 lexer.hydro 382 1 0 0 8 6
+// @hydro-local _decode_utf8 s const*u8 lexer.hydro 383 2 1 0 8 6
+// @hydro-local _decode_utf8 c0 u32 lexer.hydro 384 2 2 0 4 6
+// @hydro-local _decode_utf8 c1 u32 lexer.hydro 390 1 1 0 4 6
+// @hydro-local _decode_utf8 c1 u32 lexer.hydro 396 1 1 0 4 6
+// @hydro-local _decode_utf8 c2 u32 lexer.hydro 397 1 2 0 4 6
+// @hydro-local _decode_utf8 c1 u32 lexer.hydro 403 1 0 0 4 6
+// @hydro-local _decode_utf8 c2 u32 lexer.hydro 404 1 1 0 4 6
+// @hydro-local _decode_utf8 c3 u32 lexer.hydro 405 2 1 0 4 6
 // @loc lexer.hydro:380
 align 4
 _decode_utf8:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l6: u64, l7: u64, l9: u64, e0: u64), align 16
-            r_s1 := a0
-        // @loc lexer.hydro:381
-            t0 = mem64[r_s1 + 24]
-            r_s0 := t0
-        // @loc lexer.hydro:382
-            t0 = mem64[r_s1 + 16]
-            r_s4 := t0
-        // @loc lexer.hydro:383
-            t0 = mem64[r_s1 + 8]
-            r_s3 := t0
-        // @loc lexer.hydro:384
-            t0 = mem8[r_s3 + r_s0]
-            t0:32 := t0:32
-            r_s2 := t0
-        // @loc lexer.hydro:385
-            if r_s2 <u 128 then
-        // @loc lexer.hydro:386
-            t0 := r_s0
-            t0 += 1
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:387
-            r0 := r_s2
-            goto .L51
-            end
-        // @loc lexer.hydro:389
-            t0 := r_s2
-            t1 = 224
-            t0 &= t1
-            if t0 ~= 192 then
-                goto .L52
-            end
-            t0 := r_s0
-            t0 += 1
-            if t0 >=u r_s4 then
-                goto .L52
-            end
-        // @loc lexer.hydro:390
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s3 + t0]
-            t0:32 := t0:32
-            mem64[stack + frame.l5] = t0
-        // @loc lexer.hydro:391
-            t1 = 192
-            t0 &= t1
-            if t0 == 128 then
-        // @loc lexer.hydro:392
-            t0 := r_s0
-            t0 += 2
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:393
-            t0 := r_s2
-            t0 &= 31
-            t0:32 := t0:32
-            t0 <<= 6
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l5]
-            t0 &= 63
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            r0 := t0
-            goto .L51
-            end
-            goto .L53
-            .L52:
-        // @loc lexer.hydro:395
-            t0 := r_s2
-            t1 = 240
-            t0 &= t1
-            if t0 ~= 224 then
-                goto .L54
-            end
-            t0 := r_s0
-            t0 += 2
-            if t0 >=u r_s4 then
-                goto .L54
-            end
-        // @loc lexer.hydro:396
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s3 + t0]
-            t0:32 := t0:32
-            mem64[stack + frame.l6] = t0
-        // @loc lexer.hydro:397
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s3 + t0]
-            t0:32 := t0:32
-            mem64[stack + frame.l7] = t0
-        // @loc lexer.hydro:398
-            t0 = mem64[stack + frame.l6]
-            t1 = 192
-            t0 &= t1
-            if t0 ~= 128 then
-                goto .L55
-            end
-            t0 = mem64[stack + frame.l7]
-            t1 = 192
-            t0 &= t1
-            if t0 ~= 128 then
-                goto .L55
-            end
-        // @loc lexer.hydro:399
-            t0 := r_s0
-            t0 += 3
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:400
-            t0 := r_s2
-            t0 &= 15
-            t0:32 := t0:32
-            t0 <<= 12
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l6]
-            t0 &= 63
-            t0:32 := t0:32
-            t0 <<= 6
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l7]
-            t0 &= 63
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            r0 := t0
-            goto .L51
-            .L55:
-            goto .L56
-            .L54:
-        // @loc lexer.hydro:402
-            t0 := r_s2
-            t1 = 248
-            t0 &= t1
-            if t0 ~= 240 then
-                goto .L57
-            end
-            t0 := r_s0
-            t0 += 3
-            if t0 >=u r_s4 then
-                goto .L57
-            end
-        // @loc lexer.hydro:403
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s3 + t0]
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc lexer.hydro:404
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s3 + t0]
-            t0:32 := t0:32
-            mem64[stack + frame.l9] = t0
-        // @loc lexer.hydro:405
-            t0 := r_s0
-            t0 += 3
-            t0 = mem8[r_s3 + t0]
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc lexer.hydro:406
-            t0 := r_s4
-            t1 = 192
-            t0 &= t1
-            if t0 ~= 128 then
-                goto .L58
-            end
-            t0 = mem64[stack + frame.l9]
-            t1 = 192
-            t0 &= t1
-            if t0 ~= 128 then
-                goto .L58
-            end
-            t0 := r_s3
-            t1 = 192
-            t0 &= t1
-            if t0 ~= 128 then
-                goto .L58
-            end
-        // @loc lexer.hydro:407
-            t0 := r_s0
-            t0 += 4
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:408
-            t0 := r_s2
-            t0 &= 7
-            t0:32 := t0:32
-            t0 <<= 18
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 := r_s4
-            t0 &= 63
-            t0:32 := t0:32
-            t0 <<= 12
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l9]
-            t0 &= 63
-            t0:32 := t0:32
-            t0 <<= 6
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s3
-            t0 &= 63
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            r0 := t0
-            goto .L51
-            .L58:
-            .L57:
-            .L56:
-            .L53:
-        // @loc lexer.hydro:411
-            t0 := r_s0
-            t0 += 1
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:412
-            r0 = 65533
-        .L51:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
+		frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
+			// @loc lexer.hydro:381
+			t0 = mem64[r_s5 + 24]
+			r_s8 := t0
+			// @loc lexer.hydro:382
+			t0 = mem64[r_s5 + 16]
+			r_s0 := t0
+			// @loc lexer.hydro:383
+			t0 = mem64[r_s5 + 8]
+			r_s6 := t0
+			// @loc lexer.hydro:384
+			t0 = mem8[r_s6 + r_s8]
+			r_s7 := t0
+			// @loc lexer.hydro:385
+			if r_s7 <u 128 then
+				// @loc lexer.hydro:386
+				t0 := r_s8
+				t0 += 1
+				mem64[r_s5 + 24] = t0
+				// @loc lexer.hydro:387
+				r0 := r_s7
+				goto .L51
+			end
+			// @loc lexer.hydro:389
+			t0 := r_s7
+			t1 = 224
+			t0:32 &= t1:32
+			if t0 ~= 192 then
+				goto .L52
+			end
+			t0 := r_s8
+			t0 += 1
+			if t0 >=u r_s0 then
+				goto .L52
+			end
+			// @loc lexer.hydro:390
+			t0 := r_s8
+			t0 += 1
+			t0 = mem8[r_s6 + t0]
+			r_s1 := t0
+			// @loc lexer.hydro:391
+			t0 := r_s1
+			t1 = 192
+			t0:32 &= t1:32
+			if t0 == 128 then
+				// @loc lexer.hydro:392
+				t0 := r_s8
+				t0 += 2
+				mem64[r_s5 + 24] = t0
+				// @loc lexer.hydro:393
+				t0 := r_s7
+				t0:32 &= 31
+				t0:32 <<= 6
+				mem64[stack + frame.e0] = t0
+				t0 := r_s1
+				t0:32 &= 63
+				t1 := t0
+				t0 = mem64[stack + frame.e0]
+				t0:32 |= t1:32
+				r0 := t0
+				goto .L51
+			end
+			goto .L53
+			.L52:
+			// @loc lexer.hydro:395
+			t0 := r_s7
+			t1 = 240
+			t0:32 &= t1:32
+			if t0 ~= 224 then
+				goto .L54
+			end
+			t0 := r_s8
+			t0 += 2
+			if t0 >=u r_s0 then
+				goto .L54
+			end
+			// @loc lexer.hydro:396
+			t0 := r_s8
+			t0 += 1
+			t0 = mem8[r_s6 + t0]
+			r_s1 := t0
+			// @loc lexer.hydro:397
+			t0 := r_s8
+			t0 += 2
+			t0 = mem8[r_s6 + t0]
+			r_s2 := t0
+			// @loc lexer.hydro:398
+			t0 := r_s1
+			t1 = 192
+			t0:32 &= t1:32
+			if t0 ~= 128 then
+				goto .L55
+			end
+			t0 := r_s2
+			t1 = 192
+			t0:32 &= t1:32
+			if t0 ~= 128 then
+				goto .L55
+			end
+			// @loc lexer.hydro:399
+			t0 := r_s8
+			t0 += 3
+			mem64[r_s5 + 24] = t0
+			// @loc lexer.hydro:400
+			t0 := r_s7
+			t0:32 &= 15
+			t0:32 <<= 12
+			mem64[stack + frame.e0] = t0
+			t0 := r_s1
+			t0:32 &= 63
+			t0:32 <<= 6
+			t1 := t0
+			t0 = mem64[stack + frame.e0]
+			t0:32 |= t1:32
+			mem64[stack + frame.e0] = t0
+			t0 := r_s2
+			t0:32 &= 63
+			t1 := t0
+			t0 = mem64[stack + frame.e0]
+			t0:32 |= t1:32
+			r0 := t0
+			goto .L51
+			.L55:
+			goto .L56
+			.L54:
+			// @loc lexer.hydro:402
+			t0 := r_s7
+			t1 = 248
+			t0:32 &= t1:32
+			if t0 ~= 240 then
+				goto .L57
+			end
+			t0 := r_s8
+			t0 += 3
+			if t0 >=u r_s0 then
+				goto .L57
+			end
+			// @loc lexer.hydro:403
+			t0 := r_s8
+			t0 += 1
+			t0 = mem8[r_s6 + t0]
+			r_s0 := t0
+			// @loc lexer.hydro:404
+			t0 := r_s8
+			t0 += 2
+			t0 = mem8[r_s6 + t0]
+			r_s1 := t0
+			// @loc lexer.hydro:405
+			t0 := r_s8
+			t0 += 3
+			t0 = mem8[r_s6 + t0]
+			r_s6 := t0
+			// @loc lexer.hydro:406
+			t0 := r_s0
+			t1 = 192
+			t0:32 &= t1:32
+			if t0 ~= 128 then
+				goto .L58
+			end
+			t0 := r_s1
+			t1 = 192
+			t0:32 &= t1:32
+			if t0 ~= 128 then
+				goto .L58
+			end
+			t0 := r_s6
+			t1 = 192
+			t0:32 &= t1:32
+			if t0 ~= 128 then
+				goto .L58
+			end
+			// @loc lexer.hydro:407
+			t0 := r_s8
+			t0 += 4
+			mem64[r_s5 + 24] = t0
+			// @loc lexer.hydro:408
+			t0 := r_s7
+			t0:32 &= 7
+			t0:32 <<= 18
+			mem64[stack + frame.e0] = t0
+			t0 := r_s0
+			t0:32 &= 63
+			t0:32 <<= 12
+			t1 := t0
+			t0 = mem64[stack + frame.e0]
+			t0:32 |= t1:32
+			mem64[stack + frame.e0] = t0
+			t0 := r_s1
+			t0:32 &= 63
+			t0:32 <<= 6
+			t1 := t0
+			t0 = mem64[stack + frame.e0]
+			t0:32 |= t1:32
+			mem64[stack + frame.e0] = t0
+			t0 := r_s6
+			t0:32 &= 63
+			t1 := t0
+			t0 = mem64[stack + frame.e0]
+			t0:32 |= t1:32
+			r0 := t0
+			goto .L51
+			.L58:
+			.L57:
+			.L56:
+			.L53:
+			// @loc lexer.hydro:411
+			t0 := r_s8
+			t0 += 1
+			mem64[r_s5 + 24] = t0
+			// @loc lexer.hydro:412
+			r0 = 65533
+			.L51:
+		end
+		ret
+	end
 
-// @hydro-local _at_line_term lex *Lexer lexer.hydro 416 1 0 0 8 7
-// @hydro-local _at_line_term p u64 lexer.hydro 417 1 1 0 8 6
-// @hydro-local _at_line_term c u8 lexer.hydro 421 1 2 0 1 6
-// @hydro-local _at_line_term c2 u8 lexer.hydro 427 1 0 0 1 6
+// @hydro-local _at_line_term lex *Lexer lexer.hydro 416 2 0 0 8 7
+// @hydro-local _at_line_term p u64 lexer.hydro 417 2 3 0 8 6
+// @hydro-local _at_line_term c u8 lexer.hydro 421 2 2 0 1 6
+// @hydro-local _at_line_term c2 u8 lexer.hydro 427 2 3 0 1 6
 // @loc lexer.hydro:416
 align 4
 _at_line_term:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
-            r_s0 := a0
-        // @loc lexer.hydro:417
-            t0 = mem64[r_s0 + 24]
-            r_s1 := t0
-        // @loc lexer.hydro:418
-            t0 = mem64[r_s0 + 16]
-            if r_s1 >=u t0 then
-        // @loc lexer.hydro:419
-            r0 = 0
-            goto .L59
-            end
-        // @loc lexer.hydro:421
-            t0 = mem64[r_s0 + 8]
-            t0 = mem8[t0 + r_s1]
-            r_s2 := t0
-        // @loc lexer.hydro:422
-            if r_s2 == 10 then
-                goto .L61
-            end
-            if r_s2 ~= 13 then
-                goto .L60
-            end
-            .L61:
-        // @loc lexer.hydro:423
-            r0 = 1
-            goto .L59
-            .L60:
-        // @loc lexer.hydro:425
-            if r_s2 ~= 226 then
-                goto .L62
-            end
-            t0 := r_s1
-            t0 += 2
-            t1 = mem64[r_s0 + 16]
-            if t0 >=u t1 then
-                goto .L62
-            end
-        // @loc lexer.hydro:426
-            t0 = mem64[r_s0 + 8]
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t0 += 1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            if t0 == 128 then
-        // @loc lexer.hydro:427
-            t0 = mem64[r_s0 + 8]
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t0 += 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            r_s0 := t0
-        // @loc lexer.hydro:428
-            if r_s0 == 168 then
-                goto .L64
-            end
-            if r_s0 ~= 169 then
-                goto .L63
-            end
-            .L64:
-        // @loc lexer.hydro:429
-            r0 = 1
-            goto .L59
-            .L63:
-            end
-            .L62:
-        // @loc lexer.hydro:433
-            r0 = 0
-        .L59:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s7 @ abi.arg2, r_s8 @ abi.arg3
+		frame locals(e0: u64), align 16
+			// @loc lexer.hydro:417
+			t0 = mem64[r_s5 + 24]
+			r_s8 := t0
+			// @loc lexer.hydro:418
+			t0 = mem64[r_s5 + 16]
+			if r_s8 >=u t0 then
+				// @loc lexer.hydro:419
+				r0 = 0
+				goto .L59
+			end
+			// @loc lexer.hydro:421
+			t0 = mem64[r_s5 + 8]
+			t0 = mem8[t0 + r_s8]
+			r_s7 := t0
+			// @loc lexer.hydro:422
+			if r_s7 == 10 then
+				goto .L61
+			end
+			if r_s7 ~= 13 then
+				goto .L60
+			end
+			.L61:
+			// @loc lexer.hydro:423
+			r0 = 1
+			goto .L59
+			.L60:
+			// @loc lexer.hydro:425
+			if r_s7 ~= 226 then
+				goto .L62
+			end
+			t0 := r_s8
+			t0 += 2
+			t1 = mem64[r_s5 + 16]
+			if t0 >=u t1 then
+				goto .L62
+			end
+			// @loc lexer.hydro:426
+			t0 = mem64[r_s5 + 8]
+			mem64[stack + frame.e0] = t0
+			t0 := r_s8
+			t0 += 1
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem8[t0]
+			if t0 == 128 then
+				// @loc lexer.hydro:427
+				t0 = mem64[r_s5 + 8]
+				mem64[stack + frame.e0] = t0
+				t0 := r_s8
+				t0 += 2
+				t1 = mem64[stack + frame.e0]
+				t0 += t1
+				t0 = mem8[t0]
+				r_s8 := t0
+				// @loc lexer.hydro:428
+				if r_s8 == 168 then
+					goto .L64
+				end
+				if r_s8 ~= 169 then
+					goto .L63
+				end
+				.L64:
+				// @loc lexer.hydro:429
+				r0 = 1
+				goto .L59
+				.L63:
+			end
+			.L62:
+			// @loc lexer.hydro:433
+			r0 = 0
+			.L59:
+		end
+		ret
+	end
 
-// @hydro-local _consume_line_term lex *Lexer lexer.hydro 437 1 0 0 8 7
-// @hydro-local _consume_line_term c u8 lexer.hydro 438 1 1 0 1 6
+// @hydro-local _consume_line_term lex *Lexer lexer.hydro 437 2 0 0 8 7
+// @hydro-local _consume_line_term c u8 lexer.hydro 438 2 3 0 1 6
 // @loc lexer.hydro:437
 align 4
 _consume_line_term:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, locals(e0: u64), align 16
-            r_s0 := a0
-        // @loc lexer.hydro:438
-            t0 = mem64[r_s0 + 8]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            r_s1 := t0
-        // @loc lexer.hydro:439
-            if r_s1 == 10 then
-        // @loc lexer.hydro:440
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            else
-        // @loc lexer.hydro:441
-            if r_s1 == 13 then
-        // @loc lexer.hydro:442
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:443
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[r_s0 + 16]
-            if t0 >=u t1 then
-                goto .L66
-            end
-            t0 = mem64[r_s0 + 8]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            if t0 ~= 10 then
-                goto .L66
-            end
-        // @loc lexer.hydro:444
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            .L66:
-            else
-        // @loc lexer.hydro:448
-            t0 = mem64[r_s0 + 24]
-            t0 += 3
-            mem64[r_s0 + 24] = t0
-            end
-            end
-        // @loc lexer.hydro:450
-            t0 = mem32[r_s0 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s0 + 32] = t0
-        // @loc lexer.hydro:451
-            t0 = mem64[r_s0 + 24]
-            mem64[r_s0 + 40] = t0
-        .L65:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s8 @ abi.arg3
+		frame locals(e0: u64), align 16
+			// @loc lexer.hydro:438
+			t0 = mem64[r_s5 + 8]
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[r_s5 + 24]
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem8[t0]
+			r_s8 := t0
+			// @loc lexer.hydro:439
+			if r_s8 == 10 then
+				// @loc lexer.hydro:440
+				t0 = mem64[r_s5 + 24]
+				t0 += 1
+				mem64[r_s5 + 24] = t0
+			else
+				// @loc lexer.hydro:441
+				if r_s8 == 13 then
+					// @loc lexer.hydro:442
+					t0 = mem64[r_s5 + 24]
+					t0 += 1
+					mem64[r_s5 + 24] = t0
+					// @loc lexer.hydro:443
+					t0 = mem64[r_s5 + 24]
+					t1 = mem64[r_s5 + 16]
+					if t0 >=u t1 then
+						goto .L66
+					end
+					t0 = mem64[r_s5 + 8]
+					mem64[stack + frame.e0] = t0
+					t0 = mem64[r_s5 + 24]
+					t1 = mem64[stack + frame.e0]
+					t0 += t1
+					t0 = mem8[t0]
+					if t0 ~= 10 then
+						goto .L66
+					end
+					// @loc lexer.hydro:444
+					t0 = mem64[r_s5 + 24]
+					t0 += 1
+					mem64[r_s5 + 24] = t0
+					.L66:
+				else
+					// @loc lexer.hydro:448
+					t0 = mem64[r_s5 + 24]
+					t0 += 3
+					mem64[r_s5 + 24] = t0
+				end
+			end
+			// @loc lexer.hydro:450
+			t0 = mem32[r_s5 + 32]
+			t0:32 += 1
+			mem32[r_s5 + 32] = t0
+			// @loc lexer.hydro:451
+			t0 = mem64[r_s5 + 24]
+			mem64[r_s5 + 40] = t0
+			.L65:
+		end
+		ret
+	end
 
-// @hydro-local _try_consume_ws lex *Lexer lexer.hydro 455 1 1 0 8 7
-// @hydro-local _try_consume_ws p u64 lexer.hydro 456 1 0 0 8 6
-// @hydro-local _try_consume_ws n u64 lexer.hydro 457 1 4 0 8 6
-// @hydro-local _try_consume_ws s const*u8 lexer.hydro 461 1 2 0 8 6
-// @hydro-local _try_consume_ws c u8 lexer.hydro 462 1 3 0 1 6
-// @hydro-local _try_consume_ws c1 u8 lexer.hydro 481 0 0 0 1 2
-// @hydro-local _try_consume_ws c2 u8 lexer.hydro 482 1 4 0 1 6
+// @hydro-local _try_consume_ws lex *Lexer lexer.hydro 455 2 0 0 8 7
+// @hydro-local _try_consume_ws p u64 lexer.hydro 456 2 3 0 8 6
+// @hydro-local _try_consume_ws n u64 lexer.hydro 457 1 0 0 8 6
+// @hydro-local _try_consume_ws s const*u8 lexer.hydro 461 2 2 0 8 6
+// @hydro-local _try_consume_ws c u8 lexer.hydro 462 2 1 0 1 6
+// @hydro-local _try_consume_ws c1 u8 lexer.hydro 481 1 1 0 1 6
+// @hydro-local _try_consume_ws c2 u8 lexer.hydro 482 1 0 0 1 6
 // @loc lexer.hydro:455
 align 4
 _try_consume_ws:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64), align 16
-            r_s1 := a0
-        // @loc lexer.hydro:456
-            t0 = mem64[r_s1 + 24]
-            r_s0 := t0
-        // @loc lexer.hydro:457
-            t0 = mem64[r_s1 + 16]
-            r_s4 := t0
-        // @loc lexer.hydro:458
-            if r_s0 >=u r_s4 then
-        // @loc lexer.hydro:459
-            r0 = 0
-            goto .L67
-            end
-        // @loc lexer.hydro:461
-            t0 = mem64[r_s1 + 8]
-            r_s2 := t0
-        // @loc lexer.hydro:462
-            t0 = mem8[r_s2 + r_s0]
-            r_s3 := t0
-        // @loc lexer.hydro:463
-            if r_s3 == 32 then
-                goto .L69
-            end
-            if r_s3 == 9 then
-                goto .L69
-            end
-            if r_s3 == 11 then
-                goto .L69
-            end
-            if r_s3 ~= 12 then
-                goto .L68
-            end
-            .L69:
-        // @loc lexer.hydro:464
-            t0 := r_s0
-            t0 += 1
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:465
-            r0 = 1
-            goto .L67
-            .L68:
-        // @loc lexer.hydro:467
-            if r_s3 ~= 194 then
-                goto .L70
-            end
-            t0 := r_s0
-            t0 += 1
-            if t0 >=u r_s4 then
-                goto .L70
-            end
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 160 then
-                goto .L70
-            end
-        // @loc lexer.hydro:468
-            t0 := r_s0
-            t0 += 2
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:469
-            r0 = 1
-            goto .L67
-            .L70:
-        // @loc lexer.hydro:471
-            t0 := r_s0
-            t0 += 2
-            if t0 <u r_s4 then
-        // @loc lexer.hydro:472
-            if r_s3 ~= 239 then
-                goto .L71
-            end
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 187 then
-                goto .L71
-            end
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 191 then
-                goto .L71
-            end
-        // @loc lexer.hydro:473
-            t0 := r_s0
-            t0 += 3
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:474
-            r0 = 1
-            goto .L67
-            .L71:
-        // @loc lexer.hydro:476
-            if r_s3 ~= 225 then
-                goto .L72
-            end
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 154 then
-                goto .L72
-            end
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 128 then
-                goto .L72
-            end
-        // @loc lexer.hydro:477
-            t0 := r_s0
-            t0 += 3
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:478
-            r0 = 1
-            goto .L67
-            .L72:
-        // @loc lexer.hydro:480
-            if r_s3 == 226 then
-        // @loc lexer.hydro:481
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            mem64[stack + frame.l5] = t0
-        // @loc lexer.hydro:482
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s2 + t0]
-            r_s4 := t0
-        // @loc lexer.hydro:483
-            t0 = mem64[stack + frame.l5]
-            if t0 ~= 128 then
-                goto .L73
-            end
-            if r_s4 <u 128 then
-                goto .L75
-            end
-            if r_s4 <=u 138 then
-                goto .L74
-            end
-            .L75:
-            if r_s4 ~= 175 then
-                goto .L73
-            end
-            .L74:
-        // @loc lexer.hydro:484
-            t0 := r_s0
-            t0 += 3
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:485
-            r0 = 1
-            goto .L67
-            .L73:
-        // @loc lexer.hydro:487
-            t0 = mem64[stack + frame.l5]
-            if t0 ~= 129 then
-                goto .L76
-            end
-            if r_s4 ~= 159 then
-                goto .L76
-            end
-        // @loc lexer.hydro:488
-            t0 := r_s0
-            t0 += 3
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:489
-            r0 = 1
-            goto .L67
-            .L76:
-            end
-        // @loc lexer.hydro:492
-            if r_s3 ~= 227 then
-                goto .L77
-            end
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 128 then
-                goto .L77
-            end
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 128 then
-                goto .L77
-            end
-        // @loc lexer.hydro:493
-            t0 := r_s0
-            t0 += 3
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:494
-            r0 = 1
-            goto .L67
-            .L77:
-            end
-        // @loc lexer.hydro:497
-            r0 = 0
-        .L67:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
+		frame save abi.s0, abi.s1, align 16
+			// @loc lexer.hydro:456
+			t0 = mem64[r_s5 + 24]
+			r_s8 := t0
+			// @loc lexer.hydro:457
+			t0 = mem64[r_s5 + 16]
+			r_s0 := t0
+			// @loc lexer.hydro:458
+			if r_s8 >=u r_s0 then
+				// @loc lexer.hydro:459
+				r0 = 0
+				goto .L67
+			end
+			// @loc lexer.hydro:461
+			t0 = mem64[r_s5 + 8]
+			r_s7 := t0
+			// @loc lexer.hydro:462
+			t0 = mem8[r_s7 + r_s8]
+			r_s6 := t0
+			// @loc lexer.hydro:463
+			if r_s6 == 32 then
+				goto .L69
+			end
+			if r_s6 == 9 then
+				goto .L69
+			end
+			if r_s6 == 11 then
+				goto .L69
+			end
+			if r_s6 ~= 12 then
+				goto .L68
+			end
+			.L69:
+			// @loc lexer.hydro:464
+			t0 := r_s8
+			t0 += 1
+			mem64[r_s5 + 24] = t0
+			// @loc lexer.hydro:465
+			r0 = 1
+			goto .L67
+			.L68:
+			// @loc lexer.hydro:467
+			if r_s6 ~= 194 then
+				goto .L70
+			end
+			t0 := r_s8
+			t0 += 1
+			if t0 >=u r_s0 then
+				goto .L70
+			end
+			t0 := r_s8
+			t0 += 1
+			t0 = mem8[r_s7 + t0]
+			if t0 ~= 160 then
+				goto .L70
+			end
+			// @loc lexer.hydro:468
+			t0 := r_s8
+			t0 += 2
+			mem64[r_s5 + 24] = t0
+			// @loc lexer.hydro:469
+			r0 = 1
+			goto .L67
+			.L70:
+			// @loc lexer.hydro:471
+			t0 := r_s8
+			t0 += 2
+			if t0 <u r_s0 then
+				// @loc lexer.hydro:472
+				if r_s6 ~= 239 then
+					goto .L71
+				end
+				t0 := r_s8
+				t0 += 1
+				t0 = mem8[r_s7 + t0]
+				if t0 ~= 187 then
+					goto .L71
+				end
+				t0 := r_s8
+				t0 += 2
+				t0 = mem8[r_s7 + t0]
+				if t0 ~= 191 then
+					goto .L71
+				end
+				// @loc lexer.hydro:473
+				t0 := r_s8
+				t0 += 3
+				mem64[r_s5 + 24] = t0
+				// @loc lexer.hydro:474
+				r0 = 1
+				goto .L67
+				.L71:
+				// @loc lexer.hydro:476
+				if r_s6 ~= 225 then
+					goto .L72
+				end
+				t0 := r_s8
+				t0 += 1
+				t0 = mem8[r_s7 + t0]
+				if t0 ~= 154 then
+					goto .L72
+				end
+				t0 := r_s8
+				t0 += 2
+				t0 = mem8[r_s7 + t0]
+				if t0 ~= 128 then
+					goto .L72
+				end
+				// @loc lexer.hydro:477
+				t0 := r_s8
+				t0 += 3
+				mem64[r_s5 + 24] = t0
+				// @loc lexer.hydro:478
+				r0 = 1
+				goto .L67
+				.L72:
+				// @loc lexer.hydro:480
+				if r_s6 == 226 then
+					// @loc lexer.hydro:481
+					t0 := r_s8
+					t0 += 1
+					t0 = mem8[r_s7 + t0]
+					r_s1 := t0
+					// @loc lexer.hydro:482
+					t0 := r_s8
+					t0 += 2
+					t0 = mem8[r_s7 + t0]
+					r_s0 := t0
+					// @loc lexer.hydro:483
+					if r_s1 ~= 128 then
+						goto .L73
+					end
+					if r_s0 <u 128 then
+						goto .L75
+					end
+					if r_s0 <=u 138 then
+						goto .L74
+					end
+					.L75:
+					if r_s0 ~= 175 then
+						goto .L73
+					end
+					.L74:
+					// @loc lexer.hydro:484
+					t0 := r_s8
+					t0 += 3
+					mem64[r_s5 + 24] = t0
+					// @loc lexer.hydro:485
+					r0 = 1
+					goto .L67
+					.L73:
+					// @loc lexer.hydro:487
+					if r_s1 ~= 129 then
+						goto .L76
+					end
+					if r_s0 ~= 159 then
+						goto .L76
+					end
+					// @loc lexer.hydro:488
+					t0 := r_s8
+					t0 += 3
+					mem64[r_s5 + 24] = t0
+					// @loc lexer.hydro:489
+					r0 = 1
+					goto .L67
+					.L76:
+				end
+				// @loc lexer.hydro:492
+				if r_s6 ~= 227 then
+					goto .L77
+				end
+				t0 := r_s8
+				t0 += 1
+				t0 = mem8[r_s7 + t0]
+				if t0 ~= 128 then
+					goto .L77
+				end
+				t0 := r_s8
+				t0 += 2
+				t0 = mem8[r_s7 + t0]
+				if t0 ~= 128 then
+					goto .L77
+				end
+				// @loc lexer.hydro:493
+				t0 := r_s8
+				t0 += 3
+				mem64[r_s5 + 24] = t0
+				// @loc lexer.hydro:494
+				r0 = 1
+				goto .L67
+				.L77:
+			end
+			// @loc lexer.hydro:497
+			r0 = 0
+			.L67:
+		end
+		ret
+	end
 
-// @hydro-local _set_error lex *Lexer lexer.hydro 500 1 0 0 8 7
-// @hydro-local _set_error tok *Token lexer.hydro 500 1 1 0 8 7
-// @hydro-local _set_error msg const*u8 lexer.hydro 500 1 2 0 8 7
+// @hydro-local _set_error lex *Lexer lexer.hydro 500 2 0 0 8 7
+// @hydro-local _set_error tok *Token lexer.hydro 500 2 1 0 8 7
+// @hydro-local _set_error msg const*u8 lexer.hydro 500 2 2 0 8 7
 // @loc lexer.hydro:500
 align 4
 _set_error:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.s0, abi.s1, abi.s2, align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s2 := a2
-        // @loc lexer.hydro:501
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-        // @loc lexer.hydro:502
-            t0 := r_s2
-            mem64[r_s0 + 56] = t0
-        // @loc lexer.hydro:503
-            t0 = 1
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:504
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        .L78:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2
+		// @loc lexer.hydro:501
+		t0 = 1
+		mem32[r_s5 + 52] = t0
+		// @loc lexer.hydro:502
+		t0 := r_s7
+		mem64[r_s5 + 56] = t0
+		// @loc lexer.hydro:503
+		t0 = 1
+		mem32[r_s6] = t0
+		// @loc lexer.hydro:504
+		t0 = mem64[r_s5 + 24]
+		t0:32 := t0:32
+		mem32[r_s6 + 8] = t0
+		.L78:
+		ret
+	end
 
 // @hydro-local _lookup_keyword s *core.JsString lexer.hydro 511 1 0 0 8 7
 // @hydro-local _lookup_keyword n u32 lexer.hydro 515 1 1 0 4 6
@@ -2441,491 +2396,491 @@ _set_error:
 // @loc lexer.hydro:511
 align 4
 _lookup_keyword:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-        // @loc lexer.hydro:512
-            t0 := r_s0
-            if t0 == 0 then
-        // @loc lexer.hydro:513
-            r0 = 2
-            goto .L79
-            end
-        // @loc lexer.hydro:515
-            t0 = mem32[r_s0 + 16]
-            r_s1 := t0
-        // @loc lexer.hydro:516
-            if r_s1 <u 2 then
-                goto .L81
-            end
-            if r_s1 <=u 10 then
-                goto .L80
-            end
-            .L81:
-        // @loc lexer.hydro:517
-            r0 = 2
-            goto .L79
-            .L80:
-        // @loc lexer.hydro:519
-            a0 := r_s0
-            a1 = 0
-            invoke core.str_code_unit
-            t0 := r0
-            t0 = zext16(t0)
-            r_s1 := t0
-        // @loc lexer.hydro:520
-            if r_s1 == 98 then
-        // @loc lexer.hydro:521
-            a0 := r_s0
-            addr.near @t0, _hstr_1836
-            a1 := t0
-            a2 = 5
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 20
-            goto .L79
-            end
-            else
-        // @loc lexer.hydro:522
-            if r_s1 == 99 then
-        // @loc lexer.hydro:523
-            a0 := r_s0
-            addr.near @t0, _hstr_1851
-            a1 := t0
-            a2 = 4
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 21
-            goto .L79
-            end
-        // @loc lexer.hydro:524
-            a0 := r_s0
-            addr.near @t0, _hstr_1861
-            a1 := t0
-            a2 = 5
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 22
-            goto .L79
-            end
-        // @loc lexer.hydro:525
-            a0 := r_s0
-            addr.near @t0, _hstr_1871
-            a1 := t0
-            a2 = 5
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 23
-            goto .L79
-            end
-        // @loc lexer.hydro:526
-            a0 := r_s0
-            addr.near @t0, _hstr_1881
-            a1 := t0
-            a2 = 5
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 24
-            goto .L79
-            end
-        // @loc lexer.hydro:527
-            a0 := r_s0
-            addr.near @t0, _hstr_1891
-            a1 := t0
-            a2 = 8
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 25
-            goto .L79
-            end
-            else
-        // @loc lexer.hydro:528
-            if r_s1 == 100 then
-        // @loc lexer.hydro:529
-            a0 := r_s0
-            addr.near @t0, _hstr_1906
-            a1 := t0
-            a2 = 8
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 26
-            goto .L79
-            end
-        // @loc lexer.hydro:530
-            a0 := r_s0
-            addr.near @t0, _hstr_1916
-            a1 := t0
-            a2 = 7
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 27
-            goto .L79
-            end
-        // @loc lexer.hydro:531
-            a0 := r_s0
-            addr.near @t0, _hstr_1926
-            a1 := t0
-            a2 = 6
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 28
-            goto .L79
-            end
-        // @loc lexer.hydro:532
-            a0 := r_s0
-            addr.near @t0, _hstr_1936
-            a1 := t0
-            a2 = 2
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 29
-            goto .L79
-            end
-            else
-        // @loc lexer.hydro:533
-            if r_s1 == 101 then
-        // @loc lexer.hydro:534
-            a0 := r_s0
-            addr.near @t0, _hstr_1951
-            a1 := t0
-            a2 = 4
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 30
-            goto .L79
-            end
-        // @loc lexer.hydro:535
-            a0 := r_s0
-            addr.near @t0, _hstr_1961
-            a1 := t0
-            a2 = 4
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 31
-            goto .L79
-            end
-        // @loc lexer.hydro:536
-            a0 := r_s0
-            addr.near @t0, _hstr_1971
-            a1 := t0
-            a2 = 6
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 32
-            goto .L79
-            end
-        // @loc lexer.hydro:537
-            a0 := r_s0
-            addr.near @t0, _hstr_1981
-            a1 := t0
-            a2 = 7
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 33
-            goto .L79
-            end
-            else
-        // @loc lexer.hydro:538
-            if r_s1 == 102 then
-        // @loc lexer.hydro:539
-            a0 := r_s0
-            addr.near @t0, _hstr_1996
-            a1 := t0
-            a2 = 5
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 34
-            goto .L79
-            end
-        // @loc lexer.hydro:540
-            a0 := r_s0
-            addr.near @t0, _hstr_2006
-            a1 := t0
-            a2 = 7
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 35
-            goto .L79
-            end
-        // @loc lexer.hydro:541
-            a0 := r_s0
-            addr.near @t0, _hstr_2016
-            a1 := t0
-            a2 = 3
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 36
-            goto .L79
-            end
-        // @loc lexer.hydro:542
-            a0 := r_s0
-            addr.near @t0, _hstr_2026
-            a1 := t0
-            a2 = 8
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 37
-            goto .L79
-            end
-            else
-        // @loc lexer.hydro:543
-            if r_s1 == 105 then
-        // @loc lexer.hydro:544
-            a0 := r_s0
-            addr.near @t0, _hstr_2041
-            a1 := t0
-            a2 = 2
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 38
-            goto .L79
-            end
-        // @loc lexer.hydro:545
-            a0 := r_s0
-            addr.near @t0, _hstr_2051
-            a1 := t0
-            a2 = 6
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 39
-            goto .L79
-            end
-        // @loc lexer.hydro:546
-            a0 := r_s0
-            addr.near @t0, _hstr_2061
-            a1 := t0
-            a2 = 2
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 40
-            goto .L79
-            end
-        // @loc lexer.hydro:547
-            a0 := r_s0
-            addr.near @t0, _hstr_2071
-            a1 := t0
-            a2 = 10
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 41
-            goto .L79
-            end
-            else
-        // @loc lexer.hydro:548
-            if r_s1 == 110 then
-        // @loc lexer.hydro:549
-            a0 := r_s0
-            addr.near @t0, _hstr_2086
-            a1 := t0
-            a2 = 3
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 42
-            goto .L79
-            end
-        // @loc lexer.hydro:550
-            a0 := r_s0
-            addr.near @t0, _hstr_2096
-            a1 := t0
-            a2 = 4
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 43
-            goto .L79
-            end
-            else
-        // @loc lexer.hydro:551
-            if r_s1 == 114 then
-        // @loc lexer.hydro:552
-            a0 := r_s0
-            addr.near @t0, _hstr_2111
-            a1 := t0
-            a2 = 6
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 44
-            goto .L79
-            end
-            else
-        // @loc lexer.hydro:553
-            if r_s1 == 115 then
-        // @loc lexer.hydro:554
-            a0 := r_s0
-            addr.near @t0, _hstr_2126
-            a1 := t0
-            a2 = 5
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 45
-            goto .L79
-            end
-        // @loc lexer.hydro:555
-            a0 := r_s0
-            addr.near @t0, _hstr_2136
-            a1 := t0
-            a2 = 6
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 46
-            goto .L79
-            end
-            else
-        // @loc lexer.hydro:556
-            if r_s1 == 116 then
-        // @loc lexer.hydro:557
-            a0 := r_s0
-            addr.near @t0, _hstr_2151
-            a1 := t0
-            a2 = 4
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 47
-            goto .L79
-            end
-        // @loc lexer.hydro:558
-            a0 := r_s0
-            addr.near @t0, _hstr_2161
-            a1 := t0
-            a2 = 5
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 48
-            goto .L79
-            end
-        // @loc lexer.hydro:559
-            a0 := r_s0
-            addr.near @t0, _hstr_2171
-            a1 := t0
-            a2 = 4
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 49
-            goto .L79
-            end
-        // @loc lexer.hydro:560
-            a0 := r_s0
-            addr.near @t0, _hstr_2181
-            a1 := t0
-            a2 = 3
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 50
-            goto .L79
-            end
-        // @loc lexer.hydro:561
-            a0 := r_s0
-            addr.near @t0, _hstr_2191
-            a1 := t0
-            a2 = 6
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 51
-            goto .L79
-            end
-            else
-        // @loc lexer.hydro:562
-            if r_s1 == 118 then
-        // @loc lexer.hydro:563
-            a0 := r_s0
-            addr.near @t0, _hstr_2206
-            a1 := t0
-            a2 = 3
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 52
-            goto .L79
-            end
-        // @loc lexer.hydro:564
-            a0 := r_s0
-            addr.near @t0, _hstr_2216
-            a1 := t0
-            a2 = 4
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 53
-            goto .L79
-            end
-            else
-        // @loc lexer.hydro:565
-            if r_s1 == 119 then
-        // @loc lexer.hydro:566
-            a0 := r_s0
-            addr.near @t0, _hstr_2231
-            a1 := t0
-            a2 = 5
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 54
-            goto .L79
-            end
-        // @loc lexer.hydro:567
-            a0 := r_s0
-            addr.near @t0, _hstr_2241
-            a1 := t0
-            a2 = 4
-            invoke core.str_eq_ascii
-            t0 := r0
-            if t0 ~= 0 then
-            r0 = 55
-            goto .L79
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-        // @loc lexer.hydro:569
-            r0 = 2
-        .L79:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, align 16
+			r_s0 := a0
+			// @loc lexer.hydro:512
+			t0 := r_s0
+			if t0 == 0 then
+				// @loc lexer.hydro:513
+				r0 = 2
+				goto .L79
+			end
+			// @loc lexer.hydro:515
+			t0 = mem32[r_s0 + 16]
+			r_s1 := t0
+			// @loc lexer.hydro:516
+			if r_s1 <u 2 then
+				goto .L81
+			end
+			if r_s1 <=u 10 then
+				goto .L80
+			end
+			.L81:
+			// @loc lexer.hydro:517
+			r0 = 2
+			goto .L79
+			.L80:
+			// @loc lexer.hydro:519
+			a0 := r_s0
+			a1 = 0
+			invoke core.str_code_unit
+			t0 := r0
+			t0 = zext16(t0)
+			r_s1 := t0
+			// @loc lexer.hydro:520
+			if r_s1 == 98 then
+				// @loc lexer.hydro:521
+				a0 := r_s0
+				addr @t0, _hstr_1836
+				a1 := t0
+				a2 = 5
+				invoke core.str_eq_ascii
+				t0 := r0
+				if t0 ~= 0 then
+					r0 = 20
+					goto .L79
+				end
+			else
+				// @loc lexer.hydro:522
+				if r_s1 == 99 then
+					// @loc lexer.hydro:523
+					a0 := r_s0
+					addr @t0, _hstr_1851
+					a1 := t0
+					a2 = 4
+					invoke core.str_eq_ascii
+					t0 := r0
+					if t0 ~= 0 then
+						r0 = 21
+						goto .L79
+					end
+					// @loc lexer.hydro:524
+					a0 := r_s0
+					addr @t0, _hstr_1861
+					a1 := t0
+					a2 = 5
+					invoke core.str_eq_ascii
+					t0 := r0
+					if t0 ~= 0 then
+						r0 = 22
+						goto .L79
+					end
+					// @loc lexer.hydro:525
+					a0 := r_s0
+					addr @t0, _hstr_1871
+					a1 := t0
+					a2 = 5
+					invoke core.str_eq_ascii
+					t0 := r0
+					if t0 ~= 0 then
+						r0 = 23
+						goto .L79
+					end
+					// @loc lexer.hydro:526
+					a0 := r_s0
+					addr @t0, _hstr_1881
+					a1 := t0
+					a2 = 5
+					invoke core.str_eq_ascii
+					t0 := r0
+					if t0 ~= 0 then
+						r0 = 24
+						goto .L79
+					end
+					// @loc lexer.hydro:527
+					a0 := r_s0
+					addr @t0, _hstr_1891
+					a1 := t0
+					a2 = 8
+					invoke core.str_eq_ascii
+					t0 := r0
+					if t0 ~= 0 then
+						r0 = 25
+						goto .L79
+					end
+				else
+					// @loc lexer.hydro:528
+					if r_s1 == 100 then
+						// @loc lexer.hydro:529
+						a0 := r_s0
+						addr @t0, _hstr_1906
+						a1 := t0
+						a2 = 8
+						invoke core.str_eq_ascii
+						t0 := r0
+						if t0 ~= 0 then
+							r0 = 26
+							goto .L79
+						end
+						// @loc lexer.hydro:530
+						a0 := r_s0
+						addr @t0, _hstr_1916
+						a1 := t0
+						a2 = 7
+						invoke core.str_eq_ascii
+						t0 := r0
+						if t0 ~= 0 then
+							r0 = 27
+							goto .L79
+						end
+						// @loc lexer.hydro:531
+						a0 := r_s0
+						addr @t0, _hstr_1926
+						a1 := t0
+						a2 = 6
+						invoke core.str_eq_ascii
+						t0 := r0
+						if t0 ~= 0 then
+							r0 = 28
+							goto .L79
+						end
+						// @loc lexer.hydro:532
+						a0 := r_s0
+						addr @t0, _hstr_1936
+						a1 := t0
+						a2 = 2
+						invoke core.str_eq_ascii
+						t0 := r0
+						if t0 ~= 0 then
+							r0 = 29
+							goto .L79
+						end
+					else
+						// @loc lexer.hydro:533
+						if r_s1 == 101 then
+							// @loc lexer.hydro:534
+							a0 := r_s0
+							addr @t0, _hstr_1951
+							a1 := t0
+							a2 = 4
+							invoke core.str_eq_ascii
+							t0 := r0
+							if t0 ~= 0 then
+								r0 = 30
+								goto .L79
+							end
+							// @loc lexer.hydro:535
+							a0 := r_s0
+							addr @t0, _hstr_1961
+							a1 := t0
+							a2 = 4
+							invoke core.str_eq_ascii
+							t0 := r0
+							if t0 ~= 0 then
+								r0 = 31
+								goto .L79
+							end
+							// @loc lexer.hydro:536
+							a0 := r_s0
+							addr @t0, _hstr_1971
+							a1 := t0
+							a2 = 6
+							invoke core.str_eq_ascii
+							t0 := r0
+							if t0 ~= 0 then
+								r0 = 32
+								goto .L79
+							end
+							// @loc lexer.hydro:537
+							a0 := r_s0
+							addr @t0, _hstr_1981
+							a1 := t0
+							a2 = 7
+							invoke core.str_eq_ascii
+							t0 := r0
+							if t0 ~= 0 then
+								r0 = 33
+								goto .L79
+							end
+						else
+							// @loc lexer.hydro:538
+							if r_s1 == 102 then
+								// @loc lexer.hydro:539
+								a0 := r_s0
+								addr @t0, _hstr_1996
+								a1 := t0
+								a2 = 5
+								invoke core.str_eq_ascii
+								t0 := r0
+								if t0 ~= 0 then
+									r0 = 34
+									goto .L79
+								end
+								// @loc lexer.hydro:540
+								a0 := r_s0
+								addr @t0, _hstr_2006
+								a1 := t0
+								a2 = 7
+								invoke core.str_eq_ascii
+								t0 := r0
+								if t0 ~= 0 then
+									r0 = 35
+									goto .L79
+								end
+								// @loc lexer.hydro:541
+								a0 := r_s0
+								addr @t0, _hstr_2016
+								a1 := t0
+								a2 = 3
+								invoke core.str_eq_ascii
+								t0 := r0
+								if t0 ~= 0 then
+									r0 = 36
+									goto .L79
+								end
+								// @loc lexer.hydro:542
+								a0 := r_s0
+								addr @t0, _hstr_2026
+								a1 := t0
+								a2 = 8
+								invoke core.str_eq_ascii
+								t0 := r0
+								if t0 ~= 0 then
+									r0 = 37
+									goto .L79
+								end
+							else
+								// @loc lexer.hydro:543
+								if r_s1 == 105 then
+									// @loc lexer.hydro:544
+									a0 := r_s0
+									addr @t0, _hstr_2041
+									a1 := t0
+									a2 = 2
+									invoke core.str_eq_ascii
+									t0 := r0
+									if t0 ~= 0 then
+										r0 = 38
+										goto .L79
+									end
+									// @loc lexer.hydro:545
+									a0 := r_s0
+									addr @t0, _hstr_2051
+									a1 := t0
+									a2 = 6
+									invoke core.str_eq_ascii
+									t0 := r0
+									if t0 ~= 0 then
+										r0 = 39
+										goto .L79
+									end
+									// @loc lexer.hydro:546
+									a0 := r_s0
+									addr @t0, _hstr_2061
+									a1 := t0
+									a2 = 2
+									invoke core.str_eq_ascii
+									t0 := r0
+									if t0 ~= 0 then
+										r0 = 40
+										goto .L79
+									end
+									// @loc lexer.hydro:547
+									a0 := r_s0
+									addr @t0, _hstr_2071
+									a1 := t0
+									a2 = 10
+									invoke core.str_eq_ascii
+									t0 := r0
+									if t0 ~= 0 then
+										r0 = 41
+										goto .L79
+									end
+								else
+									// @loc lexer.hydro:548
+									if r_s1 == 110 then
+										// @loc lexer.hydro:549
+										a0 := r_s0
+										addr @t0, _hstr_2086
+										a1 := t0
+										a2 = 3
+										invoke core.str_eq_ascii
+										t0 := r0
+										if t0 ~= 0 then
+											r0 = 42
+											goto .L79
+										end
+										// @loc lexer.hydro:550
+										a0 := r_s0
+										addr @t0, _hstr_2096
+										a1 := t0
+										a2 = 4
+										invoke core.str_eq_ascii
+										t0 := r0
+										if t0 ~= 0 then
+											r0 = 43
+											goto .L79
+										end
+									else
+										// @loc lexer.hydro:551
+										if r_s1 == 114 then
+											// @loc lexer.hydro:552
+											a0 := r_s0
+											addr @t0, _hstr_2111
+											a1 := t0
+											a2 = 6
+											invoke core.str_eq_ascii
+											t0 := r0
+											if t0 ~= 0 then
+												r0 = 44
+												goto .L79
+											end
+										else
+											// @loc lexer.hydro:553
+											if r_s1 == 115 then
+												// @loc lexer.hydro:554
+												a0 := r_s0
+												addr @t0, _hstr_2126
+												a1 := t0
+												a2 = 5
+												invoke core.str_eq_ascii
+												t0 := r0
+												if t0 ~= 0 then
+													r0 = 45
+													goto .L79
+												end
+												// @loc lexer.hydro:555
+												a0 := r_s0
+												addr @t0, _hstr_2136
+												a1 := t0
+												a2 = 6
+												invoke core.str_eq_ascii
+												t0 := r0
+												if t0 ~= 0 then
+													r0 = 46
+													goto .L79
+												end
+											else
+												// @loc lexer.hydro:556
+												if r_s1 == 116 then
+													// @loc lexer.hydro:557
+													a0 := r_s0
+													addr @t0, _hstr_2151
+													a1 := t0
+													a2 = 4
+													invoke core.str_eq_ascii
+													t0 := r0
+													if t0 ~= 0 then
+														r0 = 47
+														goto .L79
+													end
+													// @loc lexer.hydro:558
+													a0 := r_s0
+													addr @t0, _hstr_2161
+													a1 := t0
+													a2 = 5
+													invoke core.str_eq_ascii
+													t0 := r0
+													if t0 ~= 0 then
+														r0 = 48
+														goto .L79
+													end
+													// @loc lexer.hydro:559
+													a0 := r_s0
+													addr @t0, _hstr_2171
+													a1 := t0
+													a2 = 4
+													invoke core.str_eq_ascii
+													t0 := r0
+													if t0 ~= 0 then
+														r0 = 49
+														goto .L79
+													end
+													// @loc lexer.hydro:560
+													a0 := r_s0
+													addr @t0, _hstr_2181
+													a1 := t0
+													a2 = 3
+													invoke core.str_eq_ascii
+													t0 := r0
+													if t0 ~= 0 then
+														r0 = 50
+														goto .L79
+													end
+													// @loc lexer.hydro:561
+													a0 := r_s0
+													addr @t0, _hstr_2191
+													a1 := t0
+													a2 = 6
+													invoke core.str_eq_ascii
+													t0 := r0
+													if t0 ~= 0 then
+														r0 = 51
+														goto .L79
+													end
+												else
+													// @loc lexer.hydro:562
+													if r_s1 == 118 then
+														// @loc lexer.hydro:563
+														a0 := r_s0
+														addr @t0, _hstr_2206
+														a1 := t0
+														a2 = 3
+														invoke core.str_eq_ascii
+														t0 := r0
+														if t0 ~= 0 then
+															r0 = 52
+															goto .L79
+														end
+														// @loc lexer.hydro:564
+														a0 := r_s0
+														addr @t0, _hstr_2216
+														a1 := t0
+														a2 = 4
+														invoke core.str_eq_ascii
+														t0 := r0
+														if t0 ~= 0 then
+															r0 = 53
+															goto .L79
+														end
+													else
+														// @loc lexer.hydro:565
+														if r_s1 == 119 then
+															// @loc lexer.hydro:566
+															a0 := r_s0
+															addr @t0, _hstr_2231
+															a1 := t0
+															a2 = 5
+															invoke core.str_eq_ascii
+															t0 := r0
+															if t0 ~= 0 then
+																r0 = 54
+																goto .L79
+															end
+															// @loc lexer.hydro:567
+															a0 := r_s0
+															addr @t0, _hstr_2241
+															a1 := t0
+															a2 = 4
+															invoke core.str_eq_ascii
+															t0 := r0
+															if t0 ~= 0 then
+																r0 = 55
+																goto .L79
+															end
+														end
+													end
+												end
+											end
+										end
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+			// @loc lexer.hydro:569
+			r0 = 2
+			.L79:
+		end
+		ret
+	end
 
 // @hydro-local lexer_init lex *Lexer lexer.hydro 576 1 0 0 8 7
 // @hydro-local lexer_init vm *core.VmState lexer.hydro 576 1 3 0 8 7
@@ -2936,279 +2891,270 @@ _lookup_keyword:
 // @loc lexer.hydro:576
 align 4
 lexer_init:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        if_abi win64_x64
-            mov @t0, [rsp + 40]
-            mov @t1, [rsp + 48]
-        elseif_arch x86_64
-            mov @t0, r8
-            mov @t1, r9
-        elseif_arch aarch64
-            mov @t0, x4
-            mov @t1, x5
-        end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64), align 16
-            t0:32 := t0:32
-            r_s4 := t0
-            t0 := t1
-            t0:32 := t0:32
-            mem64[stack + frame.l5] = t0
-            r_s0 := a0
-            r_s3 := a1
-            r_s2 := a2
-            r_s1 := a3
-        // @loc lexer.hydro:577
-            t0 := r_s3
-            mem64[r_s0] = t0
-        // @loc lexer.hydro:578
-            t0 := r_s2
-            mem64[r_s0 + 8] = t0
-        // @loc lexer.hydro:579
-            t0 := r_s1
-            mem64[r_s0 + 16] = t0
-        // @loc lexer.hydro:580
-            t0 = 0
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:581
-            t0 = 1
-            mem32[r_s0 + 32] = t0
-        // @loc lexer.hydro:582
-            t0 = 0
-            mem64[r_s0 + 40] = t0
-        // @loc lexer.hydro:583
-            t0 := r_s4
-            mem32[r_s0 + 36] = t0
-        // @loc lexer.hydro:584
-            t0 = mem64[stack + frame.l5]
-            mem32[r_s0 + 48] = t0
-        // @loc lexer.hydro:585
-            t0 = 0
-            mem32[r_s0 + 52] = t0
-        // @loc lexer.hydro:586
-            t0 = 0
-            mem64[r_s0 + 56] = t0
-        // @loc lexer.hydro:589
-            if r_s1 <u 3 then
-                goto .L83
-            end
-            t0 = mem8[r_s2]
-            if t0 ~= 239 then
-                goto .L83
-            end
-            t0 = mem8[r_s2 + 1]
-            if t0 ~= 187 then
-                goto .L83
-            end
-            t0 = mem8[r_s2 + 2]
-            if t0 ~= 191 then
-                goto .L83
-            end
-        // @loc lexer.hydro:590
-            t0 = 3
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:591
-            t0 = 3
-            mem64[r_s0 + 40] = t0
-            .L83:
-        // @loc lexer.hydro:595
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            if t0 >=u r_s1 then
-                goto .L84
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 35 then
-                goto .L84
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 33 then
-                goto .L84
-            end
-        // @loc lexer.hydro:596
-            t0 = mem64[r_s0 + 24]
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:597
-            .L85:
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s1 then
-                goto .L86
-            end
-            a0 := r_s0
-            invoke _at_line_term
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L86
-            end
-        // @loc lexer.hydro:598
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            goto .L85
-            .L86:
-            .L84:
-        .L82:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		if_abi win64_x64
+			mov @t0, [rsp + 40]
+			mov @t1, [rsp + 48]
+		elseif_arch x86_64
+			mov @t0, r8
+			mov @t1, r9
+		elseif_arch aarch64
+			mov @t0, x4
+			mov @t1, x5
+		end
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64), align 16
+			t0:32 := t0:32
+			r_s4 := t0
+			t0 := t1
+			t0:32 := t0:32
+			mem64[stack + frame.l5] = t0
+			r_s0 := a0
+			r_s3 := a1
+			r_s2 := a2
+			r_s1 := a3
+			// @loc lexer.hydro:577
+			t0 := r_s3
+			mem64[r_s0] = t0
+			// @loc lexer.hydro:578
+			t0 := r_s2
+			mem64[r_s0 + 8] = t0
+			// @loc lexer.hydro:579
+			t0 := r_s1
+			mem64[r_s0 + 16] = t0
+			// @loc lexer.hydro:580
+			t0 = 0
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:581
+			t0 = 1
+			mem32[r_s0 + 32] = t0
+			// @loc lexer.hydro:582
+			t0 = 0
+			mem64[r_s0 + 40] = t0
+			// @loc lexer.hydro:583
+			t0 := r_s4
+			mem32[r_s0 + 36] = t0
+			// @loc lexer.hydro:584
+			t0 = mem64[stack + frame.l5]
+			mem32[r_s0 + 48] = t0
+			// @loc lexer.hydro:585
+			t0 = 0
+			mem32[r_s0 + 52] = t0
+			// @loc lexer.hydro:586
+			t0 = 0
+			mem64[r_s0 + 56] = t0
+			// @loc lexer.hydro:589
+			if r_s1 <u 3 then
+				goto .L83
+			end
+			t0 = mem8[r_s2]
+			if t0 ~= 239 then
+				goto .L83
+			end
+			t0 = mem8[r_s2 + 1]
+			if t0 ~= 187 then
+				goto .L83
+			end
+			t0 = mem8[r_s2 + 2]
+			if t0 ~= 191 then
+				goto .L83
+			end
+			// @loc lexer.hydro:590
+			t0 = 3
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:591
+			t0 = 3
+			mem64[r_s0 + 40] = t0
+			.L83:
+			// @loc lexer.hydro:595
+			t0 = mem64[r_s0 + 24]
+			t0 += 1
+			if t0 >=u r_s1 then
+				goto .L84
+			end
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s2 + t0]
+			if t0 ~= 35 then
+				goto .L84
+			end
+			t0 = mem64[r_s0 + 24]
+			t0 += 1
+			t0 = mem8[r_s2 + t0]
+			if t0 ~= 33 then
+				goto .L84
+			end
+			// @loc lexer.hydro:596
+			t0 = mem64[r_s0 + 24]
+			t0 += 2
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:597
+			.L85:
+			t0 = mem64[r_s0 + 24]
+			if t0 >=u r_s1 then
+				goto .L86
+			end
+			a0 := r_s0
+			invoke _at_line_term
+			t0 := r0
+			if t0 ~= 0 then
+				goto .L86
+			end
+			// @loc lexer.hydro:598
+			t0 = mem64[r_s0 + 24]
+			t0 += 1
+			mem64[r_s0 + 24] = t0
+			goto .L85
+			.L86:
+			.L84:
+			.L82:
+		end
+		ret
+	end
 
-// @hydro-local lexer_save lex *Lexer lexer.hydro 603 1 0 0 8 7
+// @hydro-local lexer_save lex *Lexer lexer.hydro 603 2 0 0 8 7
 // @loc lexer.hydro:603
 align 4
 lexer_save:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, align 16
-            r_s0 := a0
-        // @loc lexer.hydro:604
-            t0 = mem64[r_s0 + 24]
-            r0 := t0
-        .L87:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0
+		// @loc lexer.hydro:604
+		t0 = mem64[r_s5 + 24]
+		r0 := t0
+		.L87:
+		ret
+	end
 
-// @hydro-local lexer_restore lex *Lexer lexer.hydro 607 1 0 0 8 7
-// @hydro-local lexer_restore pos u64 lexer.hydro 607 1 1 0 8 7
-// @hydro-local lexer_restore line u32 lexer.hydro 607 1 2 0 4 7
-// @hydro-local lexer_restore line_start u64 lexer.hydro 607 1 3 0 8 7
+// @hydro-local lexer_restore lex *Lexer lexer.hydro 607 2 0 0 8 7
+// @hydro-local lexer_restore pos u64 lexer.hydro 607 2 1 0 8 7
+// @hydro-local lexer_restore line u32 lexer.hydro 607 2 2 0 4 7
+// @hydro-local lexer_restore line_start u64 lexer.hydro 607 2 3 0 8 7
 // @loc lexer.hydro:607
 align 4
 lexer_restore:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s2 := a2
-            r_s2:32 := r_s2:32
-            r_s3 := a3
-        // @loc lexer.hydro:608
-            t0 := r_s1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:609
-            t0 := r_s2
-            mem32[r_s0 + 32] = t0
-        // @loc lexer.hydro:610
-            t0 := r_s3
-            mem64[r_s0 + 40] = t0
-        // @loc lexer.hydro:611
-            t0 = 0
-            mem32[r_s0 + 52] = t0
-        // @loc lexer.hydro:612
-            t0 = 0
-            mem64[r_s0 + 56] = t0
-        .L88:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
+		r_s7:32 := a2:32
+		// @loc lexer.hydro:608
+		t0 := r_s6
+		mem64[r_s5 + 24] = t0
+		// @loc lexer.hydro:609
+		t0 := r_s7
+		mem32[r_s5 + 32] = t0
+		// @loc lexer.hydro:610
+		t0 := r_s8
+		mem64[r_s5 + 40] = t0
+		// @loc lexer.hydro:611
+		t0 = 0
+		mem32[r_s5 + 52] = t0
+		// @loc lexer.hydro:612
+		t0 = 0
+		mem64[r_s5 + 56] = t0
+		.L88:
+		ret
+	end
 
-// @hydro-local _skip_line_comment lex *Lexer lexer.hydro 619 1 4 0 8 7
-// @hydro-local _skip_line_comment p u64 lexer.hydro 620 1 0 0 8 6
-// @hydro-local _skip_line_comment n u64 lexer.hydro 621 1 3 0 8 6
-// @hydro-local _skip_line_comment s const*u8 lexer.hydro 622 1 2 0 8 6
-// @hydro-local _skip_line_comment c u8 lexer.hydro 624 1 1 0 1 6
-// @hydro-local _skip_line_comment c2 u8 lexer.hydro 632 1 1 0 1 6
+// @hydro-local _skip_line_comment lex *Lexer lexer.hydro 619 1 0 0 8 7
+// @hydro-local _skip_line_comment p u64 lexer.hydro 620 2 3 0 8 6
+// @hydro-local _skip_line_comment n u64 lexer.hydro 621 2 0 0 8 6
+// @hydro-local _skip_line_comment s const*u8 lexer.hydro 622 2 1 0 8 6
+// @hydro-local _skip_line_comment c u8 lexer.hydro 624 2 2 0 1 6
+// @hydro-local _skip_line_comment c2 u8 lexer.hydro 632 2 2 0 1 6
 // @loc lexer.hydro:619
 align 4
 _skip_line_comment:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
-            r_s4 := a0
-        // @loc lexer.hydro:620
-            t0 = mem64[r_s4 + 24]
-            r_s0 := t0
-        // @loc lexer.hydro:621
-            t0 = mem64[r_s4 + 16]
-            r_s3 := t0
-        // @loc lexer.hydro:622
-            t0 = mem64[r_s4 + 8]
-            r_s2 := t0
-        // @loc lexer.hydro:623
-            .L90:
-            if r_s0 >=u r_s3 then
-                goto .L91
-            end
-        // @loc lexer.hydro:624
-            t0 = mem8[r_s2 + r_s0]
-            r_s1 := t0
-        // @loc lexer.hydro:625
-            if r_s1 <u 128 then
-        // @loc lexer.hydro:626
-            if r_s1 == 10 then
-                goto .L93
-            end
-            if r_s1 ~= 13 then
-                goto .L92
-            end
-            .L93:
-        // @loc lexer.hydro:627
-            goto .L91
-            .L92:
-        // @loc lexer.hydro:629
-            r_s0 += 1
-            else
-        // @loc lexer.hydro:631
-            if r_s1 ~= 226 then
-                goto .L94
-            end
-            t0 := r_s0
-            t0 += 2
-            if t0 >=u r_s3 then
-                goto .L94
-            end
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 128 then
-                goto .L94
-            end
-        // @loc lexer.hydro:632
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s2 + t0]
-            r_s1 := t0
-        // @loc lexer.hydro:633
-            if r_s1 == 168 then
-                goto .L96
-            end
-            if r_s1 ~= 169 then
-                goto .L95
-            end
-            .L96:
-        // @loc lexer.hydro:634
-            goto .L91
-            .L95:
-            .L94:
-        // @loc lexer.hydro:637
-            r_s0 += 1
-            end
-            goto .L90
-            .L91:
-        // @loc lexer.hydro:640
-            t0 := r_s0
-            mem64[r_s4 + 24] = t0
-        .L89:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
+		frame save abi.s0, align 16
+			r_s0 := a0
+			// @loc lexer.hydro:620
+			t0 = mem64[r_s0 + 24]
+			r_s8 := t0
+			// @loc lexer.hydro:621
+			t0 = mem64[r_s0 + 16]
+			r_s5 := t0
+			// @loc lexer.hydro:622
+			t0 = mem64[r_s0 + 8]
+			r_s6 := t0
+			// @loc lexer.hydro:623
+			.L90:
+			if r_s8 >=u r_s5 then
+				goto .L91
+			end
+			// @loc lexer.hydro:624
+			t0 = mem8[r_s6 + r_s8]
+			r_s7 := t0
+			// @loc lexer.hydro:625
+			if r_s7 <u 128 then
+				// @loc lexer.hydro:626
+				if r_s7 == 10 then
+					goto .L93
+				end
+				if r_s7 ~= 13 then
+					goto .L92
+				end
+				.L93:
+				// @loc lexer.hydro:627
+				goto .L91
+				.L92:
+				// @loc lexer.hydro:629
+				r_s8 += 1
+			else
+				// @loc lexer.hydro:631
+				if r_s7 ~= 226 then
+					goto .L94
+				end
+				t0 := r_s8
+				t0 += 2
+				if t0 >=u r_s5 then
+					goto .L94
+				end
+				t0 := r_s8
+				t0 += 1
+				t0 = mem8[r_s6 + t0]
+				if t0 ~= 128 then
+					goto .L94
+				end
+				// @loc lexer.hydro:632
+				t0 := r_s8
+				t0 += 2
+				t0 = mem8[r_s6 + t0]
+				r_s7 := t0
+				// @loc lexer.hydro:633
+				if r_s7 == 168 then
+					goto .L96
+				end
+				if r_s7 ~= 169 then
+					goto .L95
+				end
+				.L96:
+				// @loc lexer.hydro:634
+				goto .L91
+				.L95:
+				.L94:
+				// @loc lexer.hydro:637
+				r_s8 += 1
+			end
+			goto .L90
+			.L91:
+			// @loc lexer.hydro:640
+			t0 := r_s8
+			mem64[r_s0 + 24] = t0
+			.L89:
+		end
+		ret
+	end
 
 // @hydro-local _skip_ws_and_comments lex *Lexer lexer.hydro 644 1 1 0 8 7
 // @hydro-local _skip_ws_and_comments had_nl u32 lexer.hydro 645 0 0 0 4 2
@@ -3226,547 +3172,542 @@ _skip_line_comment:
 // @loc lexer.hydro:644
 align 4
 _skip_ws_and_comments:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l5: u64, l7: u64, l8: u64, l11: u64), align 16
-            r_s1 := a0
-        // @loc lexer.hydro:645
-            t0 = 0
-            mem64[stack + frame.l1] = t0
-        // @loc lexer.hydro:646
-            t0 = mem64[r_s1 + 24]
-            r_s0 := t0
-        // @loc lexer.hydro:647
-            t0 = mem64[r_s1 + 16]
-            r_s3 := t0
-        // @loc lexer.hydro:648
-            t0 = mem64[r_s1 + 8]
-            r_s2 := t0
-        // @loc lexer.hydro:649
-            t0 := r_s0
-            t1 = mem64[r_s1 + 40]
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            mem64[stack + frame.l5] = t0
-        // @loc lexer.hydro:650
-            .L98:
-            if r_s0 >=u r_s3 then
-                goto .L99
-            end
-        // @loc lexer.hydro:652
-            .L100:
-            if r_s0 >=u r_s3 then
-                goto .L101
-            end
-        // @loc lexer.hydro:653
-            t0 = mem8[r_s2 + r_s0]
-            r_s4 := t0
-        // @loc lexer.hydro:654
-            if r_s4 == 32 then
-                goto .L103
-            end
-            if r_s4 ~= 9 then
-                goto .L102
-            end
-            .L103:
-        // @loc lexer.hydro:655
-            r_s0 += 1
-            goto .L104
-            .L102:
-        // @loc lexer.hydro:656
-            if r_s4 == 10 then
-        // @loc lexer.hydro:657
-            r_s0 += 1
-        // @loc lexer.hydro:658
-            t0 = mem32[r_s1 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s1 + 32] = t0
-        // @loc lexer.hydro:659
-            t0 := r_s0
-            mem64[r_s1 + 40] = t0
-        // @loc lexer.hydro:660
-            t0 = 1
-            mem64[stack + frame.l1] = t0
-        // @loc lexer.hydro:661
-            t0 = 1
-            mem64[stack + frame.l5] = t0
-            else
-        // @loc lexer.hydro:662
-            if r_s4 == 13 then
-        // @loc lexer.hydro:663
-            r_s0 += 1
-        // @loc lexer.hydro:664
-            if r_s0 >=u r_s3 then
-                goto .L105
-            end
-            t0 = mem8[r_s2 + r_s0]
-            if t0 ~= 10 then
-                goto .L105
-            end
-        // @loc lexer.hydro:665
-            r_s0 += 1
-            .L105:
-        // @loc lexer.hydro:667
-            t0 = mem32[r_s1 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s1 + 32] = t0
-        // @loc lexer.hydro:668
-            t0 := r_s0
-            mem64[r_s1 + 40] = t0
-        // @loc lexer.hydro:669
-            t0 = 1
-            mem64[stack + frame.l1] = t0
-        // @loc lexer.hydro:670
-            t0 = 1
-            mem64[stack + frame.l5] = t0
-            else
-        // @loc lexer.hydro:672
-            goto .L101
-            end
-            end
-            .L104:
-            goto .L100
-            .L101:
-        // @loc lexer.hydro:675
-            if r_s0 >=u r_s3 then
-        // @loc lexer.hydro:676
-            goto .L99
-            end
-        // @loc lexer.hydro:678
-            t0 = mem8[r_s2 + r_s0]
-            mem64[stack + frame.l7] = t0
-        // @loc lexer.hydro:679
-            if t0 ~= 47 then
-                goto .L106
-            end
-            t0 := r_s0
-            t0 += 1
-            if t0 >=u r_s3 then
-                goto .L106
-            end
-        // @loc lexer.hydro:680
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            mem64[stack + frame.l8] = t0
-        // @loc lexer.hydro:681
-            if t0 == 47 then
-        // @loc lexer.hydro:682
-            r_s0 += 2
-        // @loc lexer.hydro:683
-            .L107:
-            if r_s0 >=u r_s3 then
-                goto .L108
-            end
-        // @loc lexer.hydro:684
-            t0 = mem8[r_s2 + r_s0]
-            r_s4 := t0
-        // @loc lexer.hydro:685
-            if r_s4 <u 128 then
-        // @loc lexer.hydro:686
-            if r_s4 == 10 then
-                goto .L110
-            end
-            if r_s4 ~= 13 then
-                goto .L109
-            end
-            .L110:
-        // @loc lexer.hydro:687
-            goto .L108
-            .L109:
-        // @loc lexer.hydro:689
-            r_s0 += 1
-            else
-        // @loc lexer.hydro:691
-            if r_s4 ~= 226 then
-                goto .L111
-            end
-            t0 := r_s0
-            t0 += 2
-            if t0 >=u r_s3 then
-                goto .L111
-            end
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 128 then
-                goto .L111
-            end
-        // @loc lexer.hydro:692
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s2 + t0]
-            r_s4 := t0
-        // @loc lexer.hydro:693
-            if r_s4 == 168 then
-                goto .L113
-            end
-            if r_s4 ~= 169 then
-                goto .L112
-            end
-            .L113:
-        // @loc lexer.hydro:694
-            goto .L108
-            .L112:
-            .L111:
-        // @loc lexer.hydro:697
-            r_s0 += 1
-            end
-            goto .L107
-            .L108:
-            else
-        // @loc lexer.hydro:700
-            t0 = mem64[stack + frame.l8]
-            if t0 == 42 then
-        // @loc lexer.hydro:701
-            r_s0 += 2
-        // @loc lexer.hydro:702
-            t0 = 0
-            mem64[stack + frame.l11] = t0
-        // @loc lexer.hydro:703
-            .L114:
-            if r_s0 >=u r_s3 then
-                goto .L115
-            end
-        // @loc lexer.hydro:704
-            t0 = mem8[r_s2 + r_s0]
-            r_s4 := t0
-        // @loc lexer.hydro:705
-            if r_s4 >=u 128 then
-                goto .L116
-            end
-            if r_s4 == 42 then
-                goto .L116
-            end
-            if r_s4 == 10 then
-                goto .L116
-            end
-            if r_s4 == 13 then
-                goto .L116
-            end
-        // @loc lexer.hydro:706
-            r_s0 += 1
-            goto .L117
-            .L116:
-        // @loc lexer.hydro:707
-            if r_s4 == 42 then
-        // @loc lexer.hydro:708
-            t0 := r_s0
-            t0 += 1
-            if t0 >=u r_s3 then
-                goto .L118
-            end
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 47 then
-                goto .L118
-            end
-        // @loc lexer.hydro:709
-            r_s0 += 2
-        // @loc lexer.hydro:710
-            t0 = 1
-            mem64[stack + frame.l11] = t0
-        // @loc lexer.hydro:711
-            goto .L115
-            .L118:
-        // @loc lexer.hydro:713
-            r_s0 += 1
-            else
-        // @loc lexer.hydro:714
-            if r_s4 == 10 then
-        // @loc lexer.hydro:715
-            r_s0 += 1
-        // @loc lexer.hydro:716
-            t0 = mem32[r_s1 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s1 + 32] = t0
-        // @loc lexer.hydro:717
-            t0 := r_s0
-            mem64[r_s1 + 40] = t0
-        // @loc lexer.hydro:718
-            t0 = 1
-            mem64[stack + frame.l1] = t0
-        // @loc lexer.hydro:719
-            t0 = 1
-            mem64[stack + frame.l5] = t0
-            else
-        // @loc lexer.hydro:720
-            if r_s4 == 13 then
-        // @loc lexer.hydro:721
-            r_s0 += 1
-        // @loc lexer.hydro:722
-            if r_s0 >=u r_s3 then
-                goto .L119
-            end
-            t0 = mem8[r_s2 + r_s0]
-            if t0 ~= 10 then
-                goto .L119
-            end
-        // @loc lexer.hydro:723
-            r_s0 += 1
-            .L119:
-        // @loc lexer.hydro:725
-            t0 = mem32[r_s1 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s1 + 32] = t0
-        // @loc lexer.hydro:726
-            t0 := r_s0
-            mem64[r_s1 + 40] = t0
-        // @loc lexer.hydro:727
-            t0 = 1
-            mem64[stack + frame.l1] = t0
-        // @loc lexer.hydro:728
-            t0 = 1
-            mem64[stack + frame.l5] = t0
-            else
-        // @loc lexer.hydro:729
-            if r_s4 ~= 226 then
-                goto .L120
-            end
-            t0 := r_s0
-            t0 += 2
-            if t0 >=u r_s3 then
-                goto .L120
-            end
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 128 then
-                goto .L120
-            end
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s2 + t0]
-            if t0 == 168 then
-                goto .L121
-            end
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 169 then
-                goto .L120
-            end
-            .L121:
-        // @loc lexer.hydro:730
-            r_s0 += 3
-        // @loc lexer.hydro:731
-            t0 = mem32[r_s1 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s1 + 32] = t0
-        // @loc lexer.hydro:732
-            t0 := r_s0
-            mem64[r_s1 + 40] = t0
-        // @loc lexer.hydro:733
-            t0 = 1
-            mem64[stack + frame.l1] = t0
-        // @loc lexer.hydro:734
-            t0 = 1
-            mem64[stack + frame.l5] = t0
-            goto .L122
-            .L120:
-        // @loc lexer.hydro:736
-            r_s0 += 1
-            .L122:
-            end
-            end
-            end
-            .L117:
-            goto .L114
-            .L115:
-        // @loc lexer.hydro:739
-            t0 = mem64[stack + frame.l11]
-            if t0 ~= 0 then
-                goto .L123
-            end
-        // @loc lexer.hydro:740
-            t0 := r_s0
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:741
-            r0 = 2
-            goto .L97
-            .L123:
-            else
-        // @loc lexer.hydro:744
-            goto .L99
-            end
-            end
-            goto .L124
-            .L106:
-        // @loc lexer.hydro:746
-            t0 = mem64[stack + frame.l7]
-            if t0 == 11 then
-                goto .L126
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 ~= 12 then
-                goto .L125
-            end
-            .L126:
-        // @loc lexer.hydro:747
-            r_s0 += 1
-            goto .L127
-            .L125:
-        // @loc lexer.hydro:748
-            t0 = mem64[stack + frame.l7]
-            if t0 >=u 128 then
-        // @loc lexer.hydro:749
-            t0 := r_s0
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:750
-            a0 := r_s1
-            invoke _try_consume_ws
-            t0 := r0
-            if t0 ~= 0 then
-        // @loc lexer.hydro:751
-            t0 = mem64[r_s1 + 24]
-            r_s0 := t0
-            else
-        // @loc lexer.hydro:752
-            a0 := r_s1
-            invoke _at_line_term
-            t0 := r0
-            if t0 ~= 0 then
-        // @loc lexer.hydro:753
-            a0 := r_s1
-            invoke _consume_line_term
-        // @loc lexer.hydro:754
-            t0 = mem64[r_s1 + 24]
-            r_s0 := t0
-        // @loc lexer.hydro:755
-            t0 = 1
-            mem64[stack + frame.l1] = t0
-        // @loc lexer.hydro:756
-            t0 = 1
-            mem64[stack + frame.l5] = t0
-            else
-        // @loc lexer.hydro:758
-            goto .L99
-            end
-            end
-            else
-        // @loc lexer.hydro:760
-            t0 = mem32[r_s1 + 48]
-            if t0 ~= 0 then
-                goto .L128
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 ~= 60 then
-                goto .L128
-            end
-            t0 := r_s0
-            t0 += 3
-            if t0 >=u r_s3 then
-                goto .L128
-            end
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 33 then
-                goto .L128
-            end
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 45 then
-                goto .L128
-            end
-            t0 := r_s0
-            t0 += 3
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 45 then
-                goto .L128
-            end
-        // @loc lexer.hydro:762
-            t0 := r_s0
-            t0 += 4
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:763
-            a0 := r_s1
-            invoke _skip_line_comment
-        // @loc lexer.hydro:764
-            t0 = mem64[r_s1 + 24]
-            r_s0 := t0
-            goto .L129
-            .L128:
-        // @loc lexer.hydro:765
-            t0 = mem32[r_s1 + 48]
-            if t0 ~= 0 then
-                goto .L130
-            end
-            t0 = mem64[stack + frame.l5]
-            if t0 == 0 then
-                goto .L130
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 ~= 45 then
-                goto .L130
-            end
-            t0 := r_s0
-            t0 += 2
-            if t0 >=u r_s3 then
-                goto .L130
-            end
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 45 then
-                goto .L130
-            end
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s2 + t0]
-            if t0 ~= 62 then
-                goto .L130
-            end
-        // @loc lexer.hydro:767
-            t0 := r_s0
-            t0 += 3
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:768
-            a0 := r_s1
-            invoke _skip_line_comment
-        // @loc lexer.hydro:769
-            t0 = mem64[r_s1 + 24]
-            r_s0 := t0
-            goto .L131
-            .L130:
-        // @loc lexer.hydro:771
-            goto .L99
-            .L131:
-            .L129:
-            end
-            .L127:
-            .L124:
-            goto .L98
-            .L99:
-        // @loc lexer.hydro:774
-            t0 := r_s0
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:775
-            t0 = mem64[stack + frame.l1]
-            r0 := t0
-        .L97:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l5: u64, l7: u64, l8: u64, l11: u64), align 16
+			r_s1 := a0
+			// @loc lexer.hydro:645
+			t0 = 0
+			mem64[stack + frame.l1] = t0
+			// @loc lexer.hydro:646
+			t0 = mem64[r_s1 + 24]
+			r_s0 := t0
+			// @loc lexer.hydro:647
+			t0 = mem64[r_s1 + 16]
+			r_s3 := t0
+			// @loc lexer.hydro:648
+			t0 = mem64[r_s1 + 8]
+			r_s2 := t0
+			// @loc lexer.hydro:649
+			t0 := r_s0
+			t1 = mem64[r_s1 + 40]
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, eq
+			elseif_arch x86
+				cmp @t0, @t1
+				sete r10b
+				movzx @t0:32, r10b
+			end
+			mem64[stack + frame.l5] = t0
+			// @loc lexer.hydro:650
+			.L98:
+			if r_s0 >=u r_s3 then
+				goto .L99
+			end
+			// @loc lexer.hydro:652
+			.L100:
+			if r_s0 >=u r_s3 then
+				goto .L101
+			end
+			// @loc lexer.hydro:653
+			t0 = mem8[r_s2 + r_s0]
+			r_s4 := t0
+			// @loc lexer.hydro:654
+			if r_s4 == 32 then
+				goto .L103
+			end
+			if r_s4 ~= 9 then
+				goto .L102
+			end
+			.L103:
+			// @loc lexer.hydro:655
+			r_s0 += 1
+			goto .L104
+			.L102:
+			// @loc lexer.hydro:656
+			if r_s4 == 10 then
+				// @loc lexer.hydro:657
+				r_s0 += 1
+				// @loc lexer.hydro:658
+				t0 = mem32[r_s1 + 32]
+				t0:32 += 1
+				mem32[r_s1 + 32] = t0
+				// @loc lexer.hydro:659
+				t0 := r_s0
+				mem64[r_s1 + 40] = t0
+				// @loc lexer.hydro:660
+				t0 = 1
+				mem64[stack + frame.l1] = t0
+				// @loc lexer.hydro:661
+				t0 = 1
+				mem64[stack + frame.l5] = t0
+			else
+				// @loc lexer.hydro:662
+				if r_s4 == 13 then
+					// @loc lexer.hydro:663
+					r_s0 += 1
+					// @loc lexer.hydro:664
+					if r_s0 >=u r_s3 then
+						goto .L105
+					end
+					t0 = mem8[r_s2 + r_s0]
+					if t0 ~= 10 then
+						goto .L105
+					end
+					// @loc lexer.hydro:665
+					r_s0 += 1
+					.L105:
+					// @loc lexer.hydro:667
+					t0 = mem32[r_s1 + 32]
+					t0:32 += 1
+					mem32[r_s1 + 32] = t0
+					// @loc lexer.hydro:668
+					t0 := r_s0
+					mem64[r_s1 + 40] = t0
+					// @loc lexer.hydro:669
+					t0 = 1
+					mem64[stack + frame.l1] = t0
+					// @loc lexer.hydro:670
+					t0 = 1
+					mem64[stack + frame.l5] = t0
+				else
+					// @loc lexer.hydro:672
+					goto .L101
+				end
+			end
+			.L104:
+			goto .L100
+			.L101:
+			// @loc lexer.hydro:675
+			if r_s0 >=u r_s3 then
+				// @loc lexer.hydro:676
+				goto .L99
+			end
+			// @loc lexer.hydro:678
+			t0 = mem8[r_s2 + r_s0]
+			mem64[stack + frame.l7] = t0
+			// @loc lexer.hydro:679
+			if t0 ~= 47 then
+				goto .L106
+			end
+			t0 := r_s0
+			t0 += 1
+			if t0 >=u r_s3 then
+				goto .L106
+			end
+			// @loc lexer.hydro:680
+			t0 := r_s0
+			t0 += 1
+			t0 = mem8[r_s2 + t0]
+			mem64[stack + frame.l8] = t0
+			// @loc lexer.hydro:681
+			if t0 == 47 then
+				// @loc lexer.hydro:682
+				r_s0 += 2
+				// @loc lexer.hydro:683
+				.L107:
+				if r_s0 >=u r_s3 then
+					goto .L108
+				end
+				// @loc lexer.hydro:684
+				t0 = mem8[r_s2 + r_s0]
+				r_s4 := t0
+				// @loc lexer.hydro:685
+				if r_s4 <u 128 then
+					// @loc lexer.hydro:686
+					if r_s4 == 10 then
+						goto .L110
+					end
+					if r_s4 ~= 13 then
+						goto .L109
+					end
+					.L110:
+					// @loc lexer.hydro:687
+					goto .L108
+					.L109:
+					// @loc lexer.hydro:689
+					r_s0 += 1
+				else
+					// @loc lexer.hydro:691
+					if r_s4 ~= 226 then
+						goto .L111
+					end
+					t0 := r_s0
+					t0 += 2
+					if t0 >=u r_s3 then
+						goto .L111
+					end
+					t0 := r_s0
+					t0 += 1
+					t0 = mem8[r_s2 + t0]
+					if t0 ~= 128 then
+						goto .L111
+					end
+					// @loc lexer.hydro:692
+					t0 := r_s0
+					t0 += 2
+					t0 = mem8[r_s2 + t0]
+					r_s4 := t0
+					// @loc lexer.hydro:693
+					if r_s4 == 168 then
+						goto .L113
+					end
+					if r_s4 ~= 169 then
+						goto .L112
+					end
+					.L113:
+					// @loc lexer.hydro:694
+					goto .L108
+					.L112:
+					.L111:
+					// @loc lexer.hydro:697
+					r_s0 += 1
+				end
+				goto .L107
+				.L108:
+			else
+				// @loc lexer.hydro:700
+				t0 = mem64[stack + frame.l8]
+				if t0 == 42 then
+					// @loc lexer.hydro:701
+					r_s0 += 2
+					// @loc lexer.hydro:702
+					t0 = 0
+					mem64[stack + frame.l11] = t0
+					// @loc lexer.hydro:703
+					.L114:
+					if r_s0 >=u r_s3 then
+						goto .L115
+					end
+					// @loc lexer.hydro:704
+					t0 = mem8[r_s2 + r_s0]
+					r_s4 := t0
+					// @loc lexer.hydro:705
+					if r_s4 >=u 128 then
+						goto .L116
+					end
+					if r_s4 == 42 then
+						goto .L116
+					end
+					if r_s4 == 10 then
+						goto .L116
+					end
+					if r_s4 == 13 then
+						goto .L116
+					end
+					// @loc lexer.hydro:706
+					r_s0 += 1
+					goto .L117
+					.L116:
+					// @loc lexer.hydro:707
+					if r_s4 == 42 then
+						// @loc lexer.hydro:708
+						t0 := r_s0
+						t0 += 1
+						if t0 >=u r_s3 then
+							goto .L118
+						end
+						t0 := r_s0
+						t0 += 1
+						t0 = mem8[r_s2 + t0]
+						if t0 ~= 47 then
+							goto .L118
+						end
+						// @loc lexer.hydro:709
+						r_s0 += 2
+						// @loc lexer.hydro:710
+						t0 = 1
+						mem64[stack + frame.l11] = t0
+						// @loc lexer.hydro:711
+						goto .L115
+						.L118:
+						// @loc lexer.hydro:713
+						r_s0 += 1
+					else
+						// @loc lexer.hydro:714
+						if r_s4 == 10 then
+							// @loc lexer.hydro:715
+							r_s0 += 1
+							// @loc lexer.hydro:716
+							t0 = mem32[r_s1 + 32]
+							t0:32 += 1
+							mem32[r_s1 + 32] = t0
+							// @loc lexer.hydro:717
+							t0 := r_s0
+							mem64[r_s1 + 40] = t0
+							// @loc lexer.hydro:718
+							t0 = 1
+							mem64[stack + frame.l1] = t0
+							// @loc lexer.hydro:719
+							t0 = 1
+							mem64[stack + frame.l5] = t0
+						else
+							// @loc lexer.hydro:720
+							if r_s4 == 13 then
+								// @loc lexer.hydro:721
+								r_s0 += 1
+								// @loc lexer.hydro:722
+								if r_s0 >=u r_s3 then
+									goto .L119
+								end
+								t0 = mem8[r_s2 + r_s0]
+								if t0 ~= 10 then
+									goto .L119
+								end
+								// @loc lexer.hydro:723
+								r_s0 += 1
+								.L119:
+								// @loc lexer.hydro:725
+								t0 = mem32[r_s1 + 32]
+								t0:32 += 1
+								mem32[r_s1 + 32] = t0
+								// @loc lexer.hydro:726
+								t0 := r_s0
+								mem64[r_s1 + 40] = t0
+								// @loc lexer.hydro:727
+								t0 = 1
+								mem64[stack + frame.l1] = t0
+								// @loc lexer.hydro:728
+								t0 = 1
+								mem64[stack + frame.l5] = t0
+							else
+								// @loc lexer.hydro:729
+								if r_s4 ~= 226 then
+									goto .L120
+								end
+								t0 := r_s0
+								t0 += 2
+								if t0 >=u r_s3 then
+									goto .L120
+								end
+								t0 := r_s0
+								t0 += 1
+								t0 = mem8[r_s2 + t0]
+								if t0 ~= 128 then
+									goto .L120
+								end
+								t0 := r_s0
+								t0 += 2
+								t0 = mem8[r_s2 + t0]
+								if t0 == 168 then
+									goto .L121
+								end
+								t0 := r_s0
+								t0 += 2
+								t0 = mem8[r_s2 + t0]
+								if t0 ~= 169 then
+									goto .L120
+								end
+								.L121:
+								// @loc lexer.hydro:730
+								r_s0 += 3
+								// @loc lexer.hydro:731
+								t0 = mem32[r_s1 + 32]
+								t0:32 += 1
+								mem32[r_s1 + 32] = t0
+								// @loc lexer.hydro:732
+								t0 := r_s0
+								mem64[r_s1 + 40] = t0
+								// @loc lexer.hydro:733
+								t0 = 1
+								mem64[stack + frame.l1] = t0
+								// @loc lexer.hydro:734
+								t0 = 1
+								mem64[stack + frame.l5] = t0
+								goto .L122
+								.L120:
+								// @loc lexer.hydro:736
+								r_s0 += 1
+								.L122:
+							end
+						end
+					end
+					.L117:
+					goto .L114
+					.L115:
+					// @loc lexer.hydro:739
+					t0 = mem64[stack + frame.l11]
+					if t0 ~= 0 then
+						goto .L123
+					end
+					// @loc lexer.hydro:740
+					t0 := r_s0
+					mem64[r_s1 + 24] = t0
+					// @loc lexer.hydro:741
+					r0 = 2
+					goto .L97
+					.L123:
+				else
+					// @loc lexer.hydro:744
+					goto .L99
+				end
+			end
+			goto .L124
+			.L106:
+			// @loc lexer.hydro:746
+			t0 = mem64[stack + frame.l7]
+			if t0 == 11 then
+				goto .L126
+			end
+			t0 = mem64[stack + frame.l7]
+			if t0 ~= 12 then
+				goto .L125
+			end
+			.L126:
+			// @loc lexer.hydro:747
+			r_s0 += 1
+			goto .L127
+			.L125:
+			// @loc lexer.hydro:748
+			t0 = mem64[stack + frame.l7]
+			if t0 >=u 128 then
+				// @loc lexer.hydro:749
+				t0 := r_s0
+				mem64[r_s1 + 24] = t0
+				// @loc lexer.hydro:750
+				a0 := r_s1
+				invoke _try_consume_ws
+				t0 := r0
+				if t0 ~= 0 then
+					// @loc lexer.hydro:751
+					t0 = mem64[r_s1 + 24]
+					r_s0 := t0
+				else
+					// @loc lexer.hydro:752
+					a0 := r_s1
+					invoke _at_line_term
+					t0 := r0
+					if t0 ~= 0 then
+						// @loc lexer.hydro:753
+						a0 := r_s1
+						invoke _consume_line_term
+						// @loc lexer.hydro:754
+						t0 = mem64[r_s1 + 24]
+						r_s0 := t0
+						// @loc lexer.hydro:755
+						t0 = 1
+						mem64[stack + frame.l1] = t0
+						// @loc lexer.hydro:756
+						t0 = 1
+						mem64[stack + frame.l5] = t0
+					else
+						// @loc lexer.hydro:758
+						goto .L99
+					end
+				end
+			else
+				// @loc lexer.hydro:760
+				t0 = mem32[r_s1 + 48]
+				if t0 ~= 0 then
+					goto .L128
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 ~= 60 then
+					goto .L128
+				end
+				t0 := r_s0
+				t0 += 3
+				if t0 >=u r_s3 then
+					goto .L128
+				end
+				t0 := r_s0
+				t0 += 1
+				t0 = mem8[r_s2 + t0]
+				if t0 ~= 33 then
+					goto .L128
+				end
+				t0 := r_s0
+				t0 += 2
+				t0 = mem8[r_s2 + t0]
+				if t0 ~= 45 then
+					goto .L128
+				end
+				t0 := r_s0
+				t0 += 3
+				t0 = mem8[r_s2 + t0]
+				if t0 ~= 45 then
+					goto .L128
+				end
+				// @loc lexer.hydro:762
+				t0 := r_s0
+				t0 += 4
+				mem64[r_s1 + 24] = t0
+				// @loc lexer.hydro:763
+				a0 := r_s1
+				invoke _skip_line_comment
+				// @loc lexer.hydro:764
+				t0 = mem64[r_s1 + 24]
+				r_s0 := t0
+				goto .L129
+				.L128:
+				// @loc lexer.hydro:765
+				t0 = mem32[r_s1 + 48]
+				if t0 ~= 0 then
+					goto .L130
+				end
+				t0 = mem64[stack + frame.l5]
+				if t0 == 0 then
+					goto .L130
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 ~= 45 then
+					goto .L130
+				end
+				t0 := r_s0
+				t0 += 2
+				if t0 >=u r_s3 then
+					goto .L130
+				end
+				t0 := r_s0
+				t0 += 1
+				t0 = mem8[r_s2 + t0]
+				if t0 ~= 45 then
+					goto .L130
+				end
+				t0 := r_s0
+				t0 += 2
+				t0 = mem8[r_s2 + t0]
+				if t0 ~= 62 then
+					goto .L130
+				end
+				// @loc lexer.hydro:767
+				t0 := r_s0
+				t0 += 3
+				mem64[r_s1 + 24] = t0
+				// @loc lexer.hydro:768
+				a0 := r_s1
+				invoke _skip_line_comment
+				// @loc lexer.hydro:769
+				t0 = mem64[r_s1 + 24]
+				r_s0 := t0
+				goto .L131
+				.L130:
+				// @loc lexer.hydro:771
+				goto .L99
+				.L131:
+				.L129:
+			end
+			.L127:
+			.L124:
+			goto .L98
+			.L99:
+			// @loc lexer.hydro:774
+			t0 := r_s0
+			mem64[r_s1 + 24] = t0
+			// @loc lexer.hydro:775
+			t0 = mem64[stack + frame.l1]
+			r0 := t0
+			.L97:
+		end
+		ret
+	end
 
 // @hydro-local _scan_unicode_escape lex *Lexer lexer.hydro 784 1 0 0 8 7
-// @hydro-local _scan_unicode_escape n u64 lexer.hydro 785 0 0 0 8 2
+// @hydro-local _scan_unicode_escape n u64 lexer.hydro 785 0 0 8 8 2
 // @hydro-local _scan_unicode_escape s const*u8 lexer.hydro 786 1 2 0 8 6
 // @hydro-local _scan_unicode_escape cp u32 lexer.hydro 795 1 1 0 4 6
 // @hydro-local _scan_unicode_escape overflow bool lexer.hydro 796 1 4 0 1 6
@@ -3778,453 +3719,413 @@ _skip_ws_and_comments:
 // @loc lexer.hydro:784
 align 4
 _scan_unicode_escape:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, e0: u64), align 16
-            r_s0 := a0
-        // @loc lexer.hydro:785
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.l1] = t0
-        // @loc lexer.hydro:786
-            t0 = mem64[r_s0 + 8]
-            r_s2 := t0
-        // @loc lexer.hydro:787
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l1]
-            if t0 >=u t1 then
-        // @loc lexer.hydro:788
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L132
-            end
-        // @loc lexer.hydro:790
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s2 + t0]
-            if t0 == 123 then
-        // @loc lexer.hydro:791
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:792
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l1]
-            if t0 >=u t1 then
-                goto .L134
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s2 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 48 then
-                goto .L136
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 57 then
-                goto .L136
-            end
-            t0 = 1
-            goto .L135
-            .L136:
-            t0 = mem64[stack + frame.e0]
-            if t0 <u 65 then
-                goto .L137
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 70 then
-                goto .L137
-            end
-            t0 = 1
-            goto .L135
-            .L137:
-            t0 = mem64[stack + frame.e0]
-            t1 = 97
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L138
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 102
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L138:
-            .L135:
-            if t0 ~= 0 then
-                goto .L133
-            end
-            .L134:
-        // @loc lexer.hydro:793
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L132
-            .L133:
-        // @loc lexer.hydro:795
-            r_s1 = 0
-        // @loc lexer.hydro:796
-            r_s4 = 0
-        // @loc lexer.hydro:797
-            .L139:
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l1]
-            if t0 >=u t1 then
-                goto .L140
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s2 + t0]
-            if t0 == 125 then
-                goto .L140
-            end
-        // @loc lexer.hydro:798
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s2 + t0]
-            r_s3 := t0
-        // @loc lexer.hydro:799
-            if r_s3 <u 48 then
-                goto .L143
-            end
-            if r_s3 >u 57 then
-                goto .L143
-            end
-            t0 = 1
-            goto .L142
-            .L143:
-            if r_s3 <u 65 then
-                goto .L144
-            end
-            if r_s3 >u 70 then
-                goto .L144
-            end
-            t0 = 1
-            goto .L142
-            .L144:
-            t0 := r_s3
-            t1 = 97
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L145
-            end
-            t0 := r_s3
-            t1 = 102
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L145:
-            .L142:
-            if t0 ~= 0 then
-                goto .L141
-            end
-        // @loc lexer.hydro:800
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L132
-            .L141:
-        // @loc lexer.hydro:802
-            if r_s3 <u 48 then
-                goto .L147
-            end
-            if r_s3 >u 57 then
-                goto .L147
-            end
-            t0 := r_s3
-            t0 -= 48
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L146
-            .L147:
-            if r_s3 <u 65 then
-                goto .L148
-            end
-            if r_s3 >u 70 then
-                goto .L148
-            end
-            t0 := r_s3
-            t0 -= 55
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L146
-            .L148:
-            if r_s3 <u 97 then
-                goto .L149
-            end
-            if r_s3 >u 102 then
-                goto .L149
-            end
-            t0 := r_s3
-            t0 -= 87
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L146
-            .L149:
-            t0 = 255
-            .L146:
-            r_s3 := t0
-        // @loc lexer.hydro:803
-            movi @t0, 1114111
-            if r_s1 >u t0 then
-        // @loc lexer.hydro:804
-            r_s4 = 1
-            else
-        // @loc lexer.hydro:806
-            t0 := r_s1
-            t0 <<= 4
-            t0:32 := t0:32
-            t0 |= r_s3
-            r_s1 := t0
-        // @loc lexer.hydro:807
-            movi @t0, 1114111
-            if r_s1 >u t0 then
-        // @loc lexer.hydro:808
-            r_s4 = 1
-            end
-            end
-        // @loc lexer.hydro:811
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            goto .L139
-            .L140:
-        // @loc lexer.hydro:813
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l1]
-            if t0 >=u t1 then
-                goto .L151
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s2 + t0]
-            if t0 == 125 then
-                goto .L150
-            end
-            .L151:
-        // @loc lexer.hydro:814
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L132
-            .L150:
-        // @loc lexer.hydro:816
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:817
-            if r_s4 ~= 0 then
-        // @loc lexer.hydro:818
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L132
-            end
-        // @loc lexer.hydro:820
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L132
-            end
-        // @loc lexer.hydro:823
-            t0 = mem64[r_s0 + 24]
-            t0 += 4
-            t1 = mem64[stack + frame.l1]
-            if t0 >u t1 then
-        // @loc lexer.hydro:824
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L132
-            end
-        // @loc lexer.hydro:826
-            r_s4 = 0
-        // @loc lexer.hydro:827
-            t0 = 0
-            r_s1 := t0
-            .L152:
-            if r_s1 >=u 4 then
-                goto .L154
-            end
-        // @loc lexer.hydro:828
-            t0 = mem64[r_s0 + 24]
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[r_s2 + t0]
-            r_s3 := t0
-        // @loc lexer.hydro:829
-            if r_s3 <u 48 then
-                goto .L157
-            end
-            if r_s3 >u 57 then
-                goto .L157
-            end
-            t0 = 1
-            goto .L156
-            .L157:
-            if r_s3 <u 65 then
-                goto .L158
-            end
-            if r_s3 >u 70 then
-                goto .L158
-            end
-            t0 = 1
-            goto .L156
-            .L158:
-            t0 := r_s3
-            t1 = 97
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L159
-            end
-            t0 := r_s3
-            t1 = 102
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L159:
-            .L156:
-            if t0 ~= 0 then
-                goto .L155
-            end
-        // @loc lexer.hydro:830
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L132
-            .L155:
-        // @loc lexer.hydro:832
-            t0 := r_s4
-            t0 <<= 4
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            if r_s3 <u 48 then
-                goto .L161
-            end
-            if r_s3 >u 57 then
-                goto .L161
-            end
-            t0 := r_s3
-            t0 -= 48
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L160
-            .L161:
-            if r_s3 <u 65 then
-                goto .L162
-            end
-            if r_s3 >u 70 then
-                goto .L162
-            end
-            t0 := r_s3
-            t0 -= 55
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L160
-            .L162:
-            if r_s3 <u 97 then
-                goto .L163
-            end
-            if r_s3 >u 102 then
-                goto .L163
-            end
-            t0 := r_s3
-            t0 -= 87
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L160
-            .L163:
-            t0 = 255
-            .L160:
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            r_s4 := t0
-            .L153:
-            r_s1 += 1
-            goto .L152
-            .L154:
-        // @loc lexer.hydro:834
-            t0 = mem64[r_s0 + 24]
-            t0 += 4
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:835
-            t0 := r_s4
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-        .L132:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, l1: u64), align 16
+			r_s0 := a0
+			// @loc lexer.hydro:785
+			t0 = mem64[r_s0 + 16]
+			mem64[stack + frame.l1] = t0
+			// @loc lexer.hydro:786
+			t0 = mem64[r_s0 + 8]
+			r_s2 := t0
+			// @loc lexer.hydro:787
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[stack + frame.l1]
+			if t0 >=u t1 then
+				// @loc lexer.hydro:788
+				t0 = 0
+				mem64[stack + frame.e0] = t0
+				t0 = 0
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L132
+			end
+			// @loc lexer.hydro:790
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s2 + t0]
+			if t0 == 123 then
+				// @loc lexer.hydro:791
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:792
+				t0 = mem64[r_s0 + 24]
+				t1 = mem64[stack + frame.l1]
+				if t0 >=u t1 then
+					goto .L134
+				end
+				t0 = mem64[r_s0 + 24]
+				t0 = mem8[r_s2 + t0]
+				mem64[stack + frame.e0] = t0
+				if t0 <u 48 then
+					goto .L136
+				end
+				t0 = mem64[stack + frame.e0]
+				if t0 >u 57 then
+					goto .L136
+				end
+				t0 = 1
+				goto .L135
+				.L136:
+				t0 = mem64[stack + frame.e0]
+				if t0 <u 65 then
+					goto .L137
+				end
+				t0 = mem64[stack + frame.e0]
+				if t0 >u 70 then
+					goto .L137
+				end
+				t0 = 1
+				goto .L135
+				.L137:
+				t0 = mem64[stack + frame.e0]
+				t1 = 97
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, hs
+				elseif_arch x86
+					cmp @t0, @t1
+					setae r10b
+					movzx @t0:32, r10b
+				end
+				if t0 == 0 then
+					goto .L138
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 102
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, ls
+				elseif_arch x86
+					cmp @t0, @t1
+					setbe r10b
+					movzx @t0:32, r10b
+				end
+				.L138:
+				.L135:
+				if t0 ~= 0 then
+					goto .L133
+				end
+				.L134:
+				// @loc lexer.hydro:793
+				t0 = 0
+				mem64[stack + frame.e0] = t0
+				t0 = 0
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L132
+				.L133:
+				// @loc lexer.hydro:795
+				r_s1 = 0
+				// @loc lexer.hydro:796
+				r_s4 = 0
+				// @loc lexer.hydro:797
+				.L139:
+				t0 = mem64[r_s0 + 24]
+				t1 = mem64[stack + frame.l1]
+				if t0 >=u t1 then
+					goto .L140
+				end
+				t0 = mem64[r_s0 + 24]
+				t0 = mem8[r_s2 + t0]
+				if t0 == 125 then
+					goto .L140
+				end
+				// @loc lexer.hydro:798
+				t0 = mem64[r_s0 + 24]
+				t0 = mem8[r_s2 + t0]
+				r_s3 := t0
+				// @loc lexer.hydro:799
+				if r_s3 <u 48 then
+					goto .L143
+				end
+				if r_s3 >u 57 then
+					goto .L143
+				end
+				t0 = 1
+				goto .L142
+				.L143:
+				if r_s3 <u 65 then
+					goto .L144
+				end
+				if r_s3 >u 70 then
+					goto .L144
+				end
+				t0 = 1
+				goto .L142
+				.L144:
+				t0 := r_s3
+				t1 = 97
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, hs
+				elseif_arch x86
+					cmp @t0, @t1
+					setae r10b
+					movzx @t0:32, r10b
+				end
+				if t0 == 0 then
+					goto .L145
+				end
+				t0 := r_s3
+				t1 = 102
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, ls
+				elseif_arch x86
+					cmp @t0, @t1
+					setbe r10b
+					movzx @t0:32, r10b
+				end
+				.L145:
+				.L142:
+				if t0 ~= 0 then
+					goto .L141
+				end
+				// @loc lexer.hydro:800
+				t0 = 0
+				mem64[stack + frame.e0] = t0
+				t0 = 0
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L132
+				.L141:
+				// @loc lexer.hydro:802
+				if r_s3 <u 48 then
+					goto .L147
+				end
+				if r_s3 >u 57 then
+					goto .L147
+				end
+				t0 := r_s3
+				t0 -= 48
+				t0 = zext8(t0)
+				goto .L146
+				.L147:
+				if r_s3 <u 65 then
+					goto .L148
+				end
+				if r_s3 >u 70 then
+					goto .L148
+				end
+				t0 := r_s3
+				t0 -= 55
+				t0 = zext8(t0)
+				goto .L146
+				.L148:
+				if r_s3 <u 97 then
+					goto .L149
+				end
+				if r_s3 >u 102 then
+					goto .L149
+				end
+				t0 := r_s3
+				t0 -= 87
+				t0 = zext8(t0)
+				goto .L146
+				.L149:
+				t0 = 255
+				.L146:
+				r_s3 := t0
+				// @loc lexer.hydro:803
+				movi @t0, 1114111
+				if r_s1 >u t0 then
+					// @loc lexer.hydro:804
+					r_s4 = 1
+				else
+					// @loc lexer.hydro:806
+					t0 := r_s1
+					t0:32 <<= 4
+					t0:32 |= r_s3:32
+					r_s1 := t0
+					// @loc lexer.hydro:807
+					movi @t0, 1114111
+					if r_s1 >u t0 then
+						// @loc lexer.hydro:808
+						r_s4 = 1
+					end
+				end
+				// @loc lexer.hydro:811
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				goto .L139
+				.L140:
+				// @loc lexer.hydro:813
+				t0 = mem64[r_s0 + 24]
+				t1 = mem64[stack + frame.l1]
+				if t0 >=u t1 then
+					goto .L151
+				end
+				t0 = mem64[r_s0 + 24]
+				t0 = mem8[r_s2 + t0]
+				if t0 == 125 then
+					goto .L150
+				end
+				.L151:
+				// @loc lexer.hydro:814
+				t0 = 0
+				mem64[stack + frame.e0] = t0
+				t0 = 0
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L132
+				.L150:
+				// @loc lexer.hydro:816
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:817
+				if r_s4 ~= 0 then
+					// @loc lexer.hydro:818
+					t0 = 0
+					mem64[stack + frame.e0] = t0
+					t0 = 0
+					r1 := t0
+					r0 = mem64[stack + frame.e0]
+					goto .L132
+				end
+				// @loc lexer.hydro:820
+				t0 := r_s1
+				mem64[stack + frame.e0] = t0
+				t0 = 1
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L132
+			end
+			// @loc lexer.hydro:823
+			t0 = mem64[r_s0 + 24]
+			t0 += 4
+			t1 = mem64[stack + frame.l1]
+			if t0 >u t1 then
+				// @loc lexer.hydro:824
+				t0 = 0
+				mem64[stack + frame.e0] = t0
+				t0 = 0
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L132
+			end
+			// @loc lexer.hydro:826
+			r_s4 = 0
+			// @loc lexer.hydro:827
+			t0 = 0
+			r_s1 := t0
+			.L152:
+			if r_s1 >=u 4 then
+				goto .L154
+			end
+			// @loc lexer.hydro:828
+			t0 = mem64[r_s0 + 24]
+			mem64[stack + frame.e0] = t0
+			t0 := r_s1
+			t1 := t0
+			t0 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem8[r_s2 + t0]
+			r_s3 := t0
+			// @loc lexer.hydro:829
+			if r_s3 <u 48 then
+				goto .L157
+			end
+			if r_s3 >u 57 then
+				goto .L157
+			end
+			t0 = 1
+			goto .L156
+			.L157:
+			if r_s3 <u 65 then
+				goto .L158
+			end
+			if r_s3 >u 70 then
+				goto .L158
+			end
+			t0 = 1
+			goto .L156
+			.L158:
+			t0 := r_s3
+			t1 = 97
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, hs
+			elseif_arch x86
+				cmp @t0, @t1
+				setae r10b
+				movzx @t0:32, r10b
+			end
+			if t0 == 0 then
+				goto .L159
+			end
+			t0 := r_s3
+			t1 = 102
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, ls
+			elseif_arch x86
+				cmp @t0, @t1
+				setbe r10b
+				movzx @t0:32, r10b
+			end
+			.L159:
+			.L156:
+			if t0 ~= 0 then
+				goto .L155
+			end
+			// @loc lexer.hydro:830
+			t0 = 0
+			mem64[stack + frame.e0] = t0
+			t0 = 0
+			r1 := t0
+			r0 = mem64[stack + frame.e0]
+			goto .L132
+			.L155:
+			// @loc lexer.hydro:832
+			t0 := r_s4
+			t0:32 <<= 4
+			mem64[stack + frame.e0] = t0
+			a0 := r_s3
+			invoke _hex_val
+			t0:32 := r0:32
+			t1 := t0
+			t0 = mem64[stack + frame.e0]
+			t0:32 |= t1:32
+			r_s4 := t0
+			.L153:
+			r_s1 += 1
+			goto .L152
+			.L154:
+			// @loc lexer.hydro:834
+			t0 = mem64[r_s0 + 24]
+			t0 += 4
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:835
+			t0 := r_s4
+			mem64[stack + frame.e0] = t0
+			t0 = 1
+			r1 := t0
+			r0 = mem64[stack + frame.e0]
+			.L132:
+		end
+		ret
+	end
 
 // @hydro-local _scan_ident lex *Lexer lexer.hydro 842 1 0 0 8 7
 // @hydro-local _scan_ident tok *Token lexer.hydro 842 1 2 0 8 7
-// @hydro-local _scan_ident is_private bool lexer.hydro 842 0 0 0 1 3
-// @hydro-local _scan_ident s const*u8 lexer.hydro 843 0 0 8 8 2
-// @hydro-local _scan_ident n u64 lexer.hydro 844 0 0 16 8 2
+// @hydro-local _scan_ident is_private bool lexer.hydro 842 0 0 16 1 3
+// @hydro-local _scan_ident s const*u8 lexer.hydro 843 0 0 24 8 2
+// @hydro-local _scan_ident n u64 lexer.hydro 844 0 0 32 8 2
 // @hydro-local _scan_ident vm *core.VmState lexer.hydro 845 1 1 0 8 6
-// @hydro-local _scan_ident start_p u64 lexer.hydro 848 0 0 24 8 2
+// @hydro-local _scan_ident start_p u64 lexer.hydro 848 0 0 40 8 2
 // @hydro-local _scan_ident p u64 lexer.hydro 850 1 4 0 8 6
 // @hydro-local _scan_ident c u8 lexer.hydro 852 1 3 0 1 6
-// @hydro-local _scan_ident lc u8 lexer.hydro 853 0 0 32 1 2
+// @hydro-local _scan_ident lc u8 lexer.hydro 853 0 0 48 1 2
 // @hydro-local _scan_ident slen u32 lexer.hydro 862 1 3 0 4 6
 // @hydro-local _scan_ident js_str *core.JsString lexer.hydro 863 1 3 0 8 6
-// @hydro-local _scan_ident buf U16Buf lexer.hydro 876 0 0 40 16 2
+// @hydro-local _scan_ident buf U16Buf lexer.hydro 876 0 0 80 16 2
 // @hydro-local _scan_ident first bool lexer.hydro 886 1 3 0 1 6
 // @hydro-local _scan_ident c u8 lexer.hydro 888 1 4 0 1 6
 // @hydro-local _scan_ident cp u32 lexer.hydro 899 0 0 56 4 2
@@ -4235,1043 +4136,689 @@ _scan_unicode_escape:
 // @loc lexer.hydro:842
 align 4
 _scan_ident:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l6: u64, l9: u64, l12: u8[16], l15: u64, l16: u64, l17: u64, e0: u64, e1: u64), align 16
-            r_s0 := a0
-            r_s2 := a1
-            mem64[stack + frame.l2] = a2
-        // @loc lexer.hydro:843
-            t0 = mem64[r_s0 + 8]
-            mem64[stack + frame.l3] = t0
-        // @loc lexer.hydro:844
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.l4] = t0
-        // @loc lexer.hydro:845
-            t0 = mem64[r_s0]
-            r_s1 := t0
-        // @loc lexer.hydro:848
-            t0 = mem64[r_s0 + 24]
-            mem64[stack + frame.l6] = t0
-        // @loc lexer.hydro:849
-            t0 = mem64[stack + frame.l2]
-            if t0 ~= 0 then
-                goto .L165
-            end
-            t0 = mem64[stack + frame.l6]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L165
-            end
-            t0 = mem64[stack + frame.l6]
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            mem64[stack + frame.e0] = t0
-            t1 = 32
-            t0 |= t1
-            mem64[stack + frame.e1] = t0
-            if t0 <u 97 then
-                goto .L167
-            end
-            t0 = mem64[stack + frame.e1]
-            if t0 >u 122 then
-                goto .L167
-            end
-            t0 = 1
-            goto .L166
-            .L167:
-            t0 = mem64[stack + frame.e0]
-            t1 = 95
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L168
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 36
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L168:
-            .L166:
-            if t0 == 0 then
-                goto .L165
-            end
-        // @loc lexer.hydro:850
-            t0 = mem64[stack + frame.l6]
-            t0 += 1
-            r_s4 := t0
-        // @loc lexer.hydro:851
-            .L169:
-            t0 = mem64[stack + frame.l4]
-            if r_s4 >=u t0 then
-                goto .L170
-            end
-        // @loc lexer.hydro:852
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + r_s4]
-            r_s3 := t0
-        // @loc lexer.hydro:853
-            t0 := r_s3
-            t1 = 32
-            t0 |= t1
-            mem64[stack + frame.l9] = t0
-        // @loc lexer.hydro:854
-            if t0 <u 97 then
-                goto .L173
-            end
-            t0 = mem64[stack + frame.l9]
-            if t0 <=u 122 then
-                goto .L172
-            end
-            .L173:
-            if r_s3 <u 48 then
-                goto .L174
-            end
-            if r_s3 <=u 57 then
-                goto .L172
-            end
-            .L174:
-            if r_s3 == 95 then
-                goto .L172
-            end
-            if r_s3 ~= 36 then
-                goto .L171
-            end
-            .L172:
-        // @loc lexer.hydro:855
-            r_s4 += 1
-            goto .L175
-            .L171:
-        // @loc lexer.hydro:857
-            goto .L170
-            .L175:
-            goto .L169
-            .L170:
-        // @loc lexer.hydro:860
-            t0 = mem64[stack + frame.l4]
-            if r_s4 >=u t0 then
-                goto .L177
-            end
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + r_s4]
-            if t0 >=u 128 then
-                goto .L176
-            end
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + r_s4]
-            if t0 == 92 then
-                goto .L176
-            end
-            .L177:
-        // @loc lexer.hydro:861
-            t0 := r_s4
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:862
-            t0 := r_s4
-            t1 = mem64[stack + frame.l6]
-            t0 -= t1
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc lexer.hydro:863
-            a0 := r_s1
-            t0 = mem64[stack + frame.l3]
-            t1 = mem64[stack + frame.l6]
-            t0 += t1
-            a1 := t0
-            a2 := r_s3
-            invoke core.str_intern_latin1
-            t0 := r0
-            r_s3 := t0
-        // @loc lexer.hydro:864
-            t0 := r_s3
-            if t0 == 0 then
-        // @loc lexer.hydro:865
-            addr.near @t0, _hstr_3406
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L178:
-        // @loc lexer.hydro:866
-            goto .L164
-            end
-        // @loc lexer.hydro:868
-            t0 := r_s3
-            mem64[r_s2 + 32] = t0
-        // @loc lexer.hydro:869
-            a0 := r_s3
-            invoke _lookup_keyword
-            t0 := r0
-            t0:32 := t0:32
-            mem32[r_s2] = t0
-        // @loc lexer.hydro:870
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-        // @loc lexer.hydro:871
-            goto .L164
-            .L176:
-            .L165:
-        // @loc lexer.hydro:876
-        // @loc lexer.hydro:877
-            addr_stack @t0, frame.l12
-            mem64[stack + frame.e0] = t0
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L179:
-        // @loc lexer.hydro:878
-            t0 = mem64[stack + frame.l2]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:879
-            a0 := r_s1
-            addr_stack @t0, frame.l12
-            a1 := t0
-            a2 = 35
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L180
-            end
-        // @loc lexer.hydro:880
-            addr_stack @t0, frame.l12
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L181:
-        // @loc lexer.hydro:881
-            addr.near @t0, _hstr_3457
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L182:
-        // @loc lexer.hydro:882
-            goto .L164
-            .L180:
-            end
-        // @loc lexer.hydro:886
-            r_s3 = 1
-        // @loc lexer.hydro:887
-            .L183:
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L184
-            end
-        // @loc lexer.hydro:888
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            r_s4 := t0
-        // @loc lexer.hydro:889
-            if r_s4 == 92 then
-        // @loc lexer.hydro:890
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L186
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            if t0 == 117 then
-                goto .L185
-            end
-            .L186:
-        // @loc lexer.hydro:891
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:892
-            addr_stack @t0, frame.l12
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L187:
-        // @loc lexer.hydro:893
-            addr.near @t0, _hstr_3506
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L188:
-        // @loc lexer.hydro:894
-            goto .L164
-            end
-        // @loc lexer.hydro:896
-            goto .L184
-            .L185:
-        // @loc lexer.hydro:898
-            t0 = mem64[r_s0 + 24]
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:899
-            a0 := r_s0
-            invoke _scan_unicode_escape
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l15] = t0
-            mem64[stack + frame.l16] = r1
-        // @loc lexer.hydro:900
-            t0 = mem64[stack + frame.l16]
-            if t0 ~= 0 then
-                goto .L189
-            end
-        // @loc lexer.hydro:901
-            addr_stack @t0, frame.l12
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L190:
-        // @loc lexer.hydro:902
-            addr.near @t0, _hstr_3534
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L191:
-        // @loc lexer.hydro:903
-            goto .L164
-            .L189:
-        // @loc lexer.hydro:905
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:906
-            a0 = mem64[stack + frame.l15]
-            invoke _is_unicode_ident_start
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L192
-            end
-        // @loc lexer.hydro:907
-            addr_stack @t0, frame.l12
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L193:
-        // @loc lexer.hydro:908
-            addr.near @t0, _hstr_3555
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L194:
-        // @loc lexer.hydro:909
-            goto .L164
-            .L192:
-            else
-        // @loc lexer.hydro:912
-            a0 = mem64[stack + frame.l15]
-            invoke _is_unicode_ident_part
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L195
-            end
-        // @loc lexer.hydro:913
-            addr_stack @t0, frame.l12
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L196:
-        // @loc lexer.hydro:914
-            addr.near @t0, _hstr_3576
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L197:
-        // @loc lexer.hydro:915
-            goto .L164
-            .L195:
-            end
-        // @loc lexer.hydro:918
-            t0 = 1
-            mem32[r_s2 + 28] = t0
-        // @loc lexer.hydro:919
-            a0 := r_s1
-            addr_stack @t0, frame.l12
-            a1 := t0
-            a2 = mem64[stack + frame.l15]
-            invoke _u16buf_push_cp
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L198
-            end
-        // @loc lexer.hydro:920
-            addr_stack @t0, frame.l12
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L199:
-        // @loc lexer.hydro:921
-            addr.near @t0, _hstr_3602
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L200:
-        // @loc lexer.hydro:922
-            goto .L164
-            .L198:
-        // @loc lexer.hydro:924
-            r_s3 = 0
-            else
-        // @loc lexer.hydro:925
-            if r_s4 <u 128 then
-        // @loc lexer.hydro:926
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:927
-            t0 := r_s4
-            t1 = 32
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            if t0 <u 97 then
-                goto .L203
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 122 then
-                goto .L203
-            end
-            t0 = 1
-            goto .L202
-            .L203:
-            t0 := r_s4
-            t1 = 95
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L204
-            end
-            t0 := r_s4
-            t1 = 36
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L204:
-            .L202:
-            if t0 ~= 0 then
-                goto .L201
-            end
-        // @loc lexer.hydro:928
-            addr_stack @t0, frame.l12
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L205:
-        // @loc lexer.hydro:929
-            addr.near @t0, _hstr_3631
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L206:
-        // @loc lexer.hydro:930
-            goto .L164
-            .L201:
-            else
-        // @loc lexer.hydro:933
-            t0 := r_s4
-            t1 = 32
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            if t0 <u 97 then
-                goto .L209
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 122 then
-                goto .L209
-            end
-            t0 = 1
-            goto .L208
-            .L209:
-            if r_s4 <u 48 then
-                goto .L210
-            end
-            if r_s4 >u 57 then
-                goto .L210
-            end
-            t0 = 1
-            goto .L208
-            .L210:
-            t0 := r_s4
-            t1 = 95
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L211
-            end
-            t0 := r_s4
-            t1 = 36
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L211:
-            .L208:
-            if t0 ~= 0 then
-                goto .L207
-            end
-        // @loc lexer.hydro:934
-            goto .L184
-            .L207:
-            end
-        // @loc lexer.hydro:937
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:938
-            a0 := r_s1
-            addr_stack @t0, frame.l12
-            a1 := t0
-            t0 := r_s4
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L212
-            end
-        // @loc lexer.hydro:939
-            addr_stack @t0, frame.l12
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L213:
-        // @loc lexer.hydro:940
-            addr.near @t0, _hstr_3668
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L214:
-        // @loc lexer.hydro:941
-            goto .L164
-            .L212:
-        // @loc lexer.hydro:943
-            r_s3 = 0
-            else
-        // @loc lexer.hydro:945
-            t0 = mem64[r_s0 + 24]
-            mem64[stack + frame.l17] = t0
-        // @loc lexer.hydro:946
-            a0 := r_s0
-            invoke _decode_utf8
-            t0 := r0
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc lexer.hydro:947
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:948
-            a0 := r_s4
-            invoke _is_unicode_ident_start
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L215
-            end
-        // @loc lexer.hydro:949
-            t0 = mem64[stack + frame.l17]
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:950
-            addr_stack @t0, frame.l12
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L216:
-        // @loc lexer.hydro:951
-            addr.near @t0, _hstr_3705
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L217:
-        // @loc lexer.hydro:952
-            goto .L164
-            .L215:
-            else
-        // @loc lexer.hydro:955
-            a0 := r_s4
-            invoke _is_unicode_ident_part
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L218
-            end
-        // @loc lexer.hydro:956
-            t0 = mem64[stack + frame.l17]
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:957
-            goto .L184
-            .L218:
-            end
-        // @loc lexer.hydro:960
-            a0 := r_s1
-            addr_stack @t0, frame.l12
-            a1 := t0
-            a2 := r_s4
-            invoke _u16buf_push_cp
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L219
-            end
-        // @loc lexer.hydro:961
-            addr_stack @t0, frame.l12
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L220:
-        // @loc lexer.hydro:962
-            addr.near @t0, _hstr_3740
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L221:
-        // @loc lexer.hydro:963
-            goto .L164
-            .L219:
-        // @loc lexer.hydro:965
-            r_s3 = 0
-            end
-            end
-            goto .L183
-            .L184:
-        // @loc lexer.hydro:969
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:970
-            addr_stack @t0, frame.l12
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L222:
-        // @loc lexer.hydro:971
-            addr.near @t0, _hstr_3760
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L223:
-        // @loc lexer.hydro:972
-            goto .L164
-            end
-        // @loc lexer.hydro:975
-            a0 := r_s1
-            addr_stack @t0, frame.l12
-            a1 := t0
-            invoke _u16buf_finish
-            t0 := r0
-            r_s3 := t0
-        // @loc lexer.hydro:976
-            t0 := r_s3
-            if t0 == 0 then
-        // @loc lexer.hydro:977
-            addr.near @t0, _hstr_3780
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L224:
-        // @loc lexer.hydro:978
-            goto .L164
-            end
-        // @loc lexer.hydro:980
-            a0 := r_s1
-            a1 := r_s3
-            invoke core.str_intern
-            t0 := r0
-            r_s3 := t0
-        // @loc lexer.hydro:981
-            t0 := r_s3
-            mem64[r_s2 + 32] = t0
-        // @loc lexer.hydro:982
-            t0 = mem64[stack + frame.l2]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:983
-            t0 = 3
-            mem32[r_s2] = t0
-            else
-        // @loc lexer.hydro:985
-            a0 := r_s3
-            invoke _lookup_keyword
-            t0 := r0
-            t0:32 := t0:32
-            mem32[r_s2] = t0
-            end
-        // @loc lexer.hydro:987
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-        .L164:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l2: u64, l3: u64, l4: u64, l6: u64, l9: u64, l15: u64, l16: u64, l17: u64, l12: u8[16]), align 16
+			r_s0 := a0
+			r_s2 := a1
+			mem64[stack + frame.l2] = a2
+			// @loc lexer.hydro:843
+			t0 = mem64[r_s0 + 8]
+			mem64[stack + frame.l3] = t0
+			// @loc lexer.hydro:844
+			t0 = mem64[r_s0 + 16]
+			mem64[stack + frame.l4] = t0
+			// @loc lexer.hydro:845
+			t0 = mem64[r_s0]
+			r_s1 := t0
+			// @loc lexer.hydro:848
+			t0 = mem64[r_s0 + 24]
+			mem64[stack + frame.l6] = t0
+			// @loc lexer.hydro:849
+			t0 = mem64[stack + frame.l2]
+			if t0 ~= 0 then
+				goto .L161
+			end
+			t0 = mem64[stack + frame.l6]
+			t1 = mem64[stack + frame.l4]
+			if t0 >=u t1 then
+				goto .L161
+			end
+			t0 = mem64[stack + frame.l6]
+			t1 = mem64[stack + frame.l3]
+			t0 = mem8[t1 + t0]
+			mem64[stack + frame.e0] = t0
+			t1 = 32
+			t0 |= t1
+			mem64[stack + frame.e1] = t0
+			if t0 <u 97 then
+				goto .L163
+			end
+			t0 = mem64[stack + frame.e1]
+			if t0 >u 122 then
+				goto .L163
+			end
+			t0 = 1
+			goto .L162
+			.L163:
+			t0 = mem64[stack + frame.e0]
+			t1 = 95
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, eq
+			elseif_arch x86
+				cmp @t0, @t1
+				sete r10b
+				movzx @t0:32, r10b
+			end
+			if t0 ~= 0 then
+				goto .L164
+			end
+			t0 = mem64[stack + frame.e0]
+			t1 = 36
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, eq
+			elseif_arch x86
+				cmp @t0, @t1
+				sete r10b
+				movzx @t0:32, r10b
+			end
+			.L164:
+			.L162:
+			if t0 == 0 then
+				goto .L161
+			end
+			// @loc lexer.hydro:850
+			t0 = mem64[stack + frame.l6]
+			t0 += 1
+			r_s4 := t0
+			// @loc lexer.hydro:851
+			.L165:
+			t0 = mem64[stack + frame.l4]
+			if r_s4 >=u t0 then
+				goto .L166
+			end
+			// @loc lexer.hydro:852
+			t1 = mem64[stack + frame.l3]
+			t0 = mem8[t1 + r_s4]
+			r_s3 := t0
+			// @loc lexer.hydro:853
+			t0 := r_s3
+			t1 = 32
+			t0 |= t1
+			mem64[stack + frame.l9] = t0
+			// @loc lexer.hydro:854
+			if t0 <u 97 then
+				goto .L169
+			end
+			t0 = mem64[stack + frame.l9]
+			if t0 <=u 122 then
+				goto .L168
+			end
+			.L169:
+			if r_s3 <u 48 then
+				goto .L170
+			end
+			if r_s3 <=u 57 then
+				goto .L168
+			end
+			.L170:
+			if r_s3 == 95 then
+				goto .L168
+			end
+			if r_s3 ~= 36 then
+				goto .L167
+			end
+			.L168:
+			// @loc lexer.hydro:855
+			r_s4 += 1
+			goto .L171
+			.L167:
+			// @loc lexer.hydro:857
+			goto .L166
+			.L171:
+			goto .L165
+			.L166:
+			// @loc lexer.hydro:860
+			t0 = mem64[stack + frame.l4]
+			if r_s4 >=u t0 then
+				goto .L173
+			end
+			t1 = mem64[stack + frame.l3]
+			t0 = mem8[t1 + r_s4]
+			if t0 >=u 128 then
+				goto .L172
+			end
+			t1 = mem64[stack + frame.l3]
+			t0 = mem8[t1 + r_s4]
+			if t0 == 92 then
+				goto .L172
+			end
+			.L173:
+			// @loc lexer.hydro:861
+			t0 := r_s4
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:862
+			t0 := r_s4
+			t1 = mem64[stack + frame.l6]
+			t0 -= t1
+			t0:32 := t0:32
+			r_s3 := t0
+			// @loc lexer.hydro:863
+			a0 := r_s1
+			t0 = mem64[stack + frame.l3]
+			t1 = mem64[stack + frame.l6]
+			t0 += t1
+			a1 := t0
+			a2 := r_s3
+			invoke core.str_intern_latin1
+			t0 := r0
+			r_s3 := t0
+			// @loc lexer.hydro:864
+			t0 := r_s3
+			if t0 == 0 then
+				// @loc lexer.hydro:865
+				addr @t0, _hstr_3406
+				mem64[stack + frame.e0] = t0
+				t0 = 1
+				mem32[r_s0 + 52] = t0
+				t0 = mem64[stack + frame.e0]
+				mem64[r_s0 + 56] = t0
+				t0 = 1
+				mem32[r_s2] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s2 + 8] = t0
+				.L174:
+				// @loc lexer.hydro:866
+				goto .L160
+			end
+			// @loc lexer.hydro:868
+			t0 := r_s3
+			mem64[r_s2 + 32] = t0
+			// @loc lexer.hydro:869
+			a0 := r_s3
+			invoke _lookup_keyword
+			t0:32 := r0:32
+			mem32[r_s2] = t0
+			// @loc lexer.hydro:870
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s2 + 8] = t0
+			// @loc lexer.hydro:871
+			goto .L160
+			.L172:
+			.L161:
+			// @loc lexer.hydro:876
+			// @loc lexer.hydro:877
+			addr_stack @t0, frame.l12
+			mem64[stack + frame.e0] = t0
+			mem64[stack + frame.e1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e1]
+			mem64[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 8
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 12
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			.L175:
+			// @loc lexer.hydro:878
+			t0 = mem64[stack + frame.l2]
+			if t0 ~= 0 then
+				// @loc lexer.hydro:879
+				a0 := r_s1
+				addr_stack @t0, frame.l12
+				a1 := t0
+				a2 = 35
+				invoke _u16buf_push
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L176
+				end
+				// @loc lexer.hydro:880
+				addr_stack @t0, frame.l12
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[t0]
+				if t0 ~= 0 then
+					a0 := r_s1
+					t0 = mem64[stack + frame.e0]
+					t0 = mem64[t0]
+					a1 := t0
+					invoke core.raw_free
+					t0 = mem64[stack + frame.e0]
+					mem64[stack + frame.e1] = t0
+					t0 = 0
+					t1 = mem64[stack + frame.e1]
+					mem64[t1] = t0
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 += 8
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				t0 = mem64[stack + frame.e0]
+				t0 += 12
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				.L177:
+				// @loc lexer.hydro:881
+				addr @t0, _hstr_3457
+				mem64[stack + frame.e0] = t0
+				t0 = 1
+				mem32[r_s0 + 52] = t0
+				t0 = mem64[stack + frame.e0]
+				mem64[r_s0 + 56] = t0
+				t0 = 1
+				mem32[r_s2] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s2 + 8] = t0
+				.L178:
+				// @loc lexer.hydro:882
+				goto .L160
+				.L176:
+			end
+			// @loc lexer.hydro:886
+			r_s3 = 1
+			// @loc lexer.hydro:887
+			.L179:
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[stack + frame.l4]
+			if t0 >=u t1 then
+				goto .L180
+			end
+			// @loc lexer.hydro:888
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[stack + frame.l3]
+			t0 = mem8[t1 + t0]
+			r_s4 := t0
+			// @loc lexer.hydro:889
+			if r_s4 == 92 then
+				// @loc lexer.hydro:890
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				t1 = mem64[stack + frame.l4]
+				if t0 >=u t1 then
+					goto .L182
+				end
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				t1 = mem64[stack + frame.l3]
+				t0 = mem8[t1 + t0]
+				if t0 == 117 then
+					goto .L181
+				end
+				.L182:
+				// @loc lexer.hydro:891
+				if r_s3 ~= 0 then
+					// @loc lexer.hydro:892
+					addr_stack @t0, frame.l12
+					mem64[stack + frame.e0] = t0
+					t0 = mem64[t0]
+					if t0 ~= 0 then
+						a0 := r_s1
+						t0 = mem64[stack + frame.e0]
+						t0 = mem64[t0]
+						a1 := t0
+						invoke core.raw_free
+						t0 = mem64[stack + frame.e0]
+						mem64[stack + frame.e1] = t0
+						t0 = 0
+						t1 = mem64[stack + frame.e1]
+						mem64[t1] = t0
+					end
+					t0 = mem64[stack + frame.e0]
+					t0 += 8
+					t1 := t0
+					t0 = 0
+					mem32[t1] = t0
+					t0 = mem64[stack + frame.e0]
+					t0 += 12
+					t1 := t0
+					t0 = 0
+					mem32[t1] = t0
+					.L183:
+					// @loc lexer.hydro:893
+					addr @t0, _hstr_3506
+					mem64[stack + frame.e0] = t0
+					t0 = 1
+					mem32[r_s0 + 52] = t0
+					t0 = mem64[stack + frame.e0]
+					mem64[r_s0 + 56] = t0
+					t0 = 1
+					mem32[r_s2] = t0
+					t0 = mem64[r_s0 + 24]
+					t0:32 := t0:32
+					mem32[r_s2 + 8] = t0
+					.L184:
+					// @loc lexer.hydro:894
+					goto .L160
+				end
+				// @loc lexer.hydro:896
+				goto .L180
+				.L181:
+				// @loc lexer.hydro:898
+				t0 = mem64[r_s0 + 24]
+				t0 += 2
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:899
+				a0 := r_s0
+				invoke _scan_unicode_escape
+				t0:32 := r0:32
+				mem64[stack + frame.l15] = t0
+				mem64[stack + frame.l16] = r1
+				// @loc lexer.hydro:900
+				t0 := r1
+				if t0 ~= 0 then
+					goto .L185
+				end
+				// @loc lexer.hydro:901
+				a0 := r_s1
+				addr_stack @t0, frame.l12
+				a1 := t0
+				invoke _u16buf_free
+				// @loc lexer.hydro:902
+				a0 := r_s0
+				a1 := r_s2
+				addr @t0, _hstr_3534
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:903
+				goto .L160
+				.L185:
+				// @loc lexer.hydro:905
+				if r_s3 ~= 0 then
+					// @loc lexer.hydro:906
+					a0 = mem64[stack + frame.l15]
+					invoke _is_unicode_ident_start
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L186
+					end
+					// @loc lexer.hydro:907
+					a0 := r_s1
+					addr_stack @t0, frame.l12
+					a1 := t0
+					invoke _u16buf_free
+					// @loc lexer.hydro:908
+					a0 := r_s0
+					a1 := r_s2
+					addr @t0, _hstr_3555
+					a2 := t0
+					invoke _set_error
+					// @loc lexer.hydro:909
+					goto .L160
+					.L186:
+				else
+					// @loc lexer.hydro:912
+					a0 = mem64[stack + frame.l15]
+					invoke _is_unicode_ident_part
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L187
+					end
+					// @loc lexer.hydro:913
+					a0 := r_s1
+					addr_stack @t0, frame.l12
+					a1 := t0
+					invoke _u16buf_free
+					// @loc lexer.hydro:914
+					a0 := r_s0
+					a1 := r_s2
+					addr @t0, _hstr_3576
+					a2 := t0
+					invoke _set_error
+					// @loc lexer.hydro:915
+					goto .L160
+					.L187:
+				end
+				// @loc lexer.hydro:918
+				t0 = 1
+				mem32[r_s2 + 28] = t0
+				// @loc lexer.hydro:919
+				a0 := r_s1
+				addr_stack @t0, frame.l12
+				a1 := t0
+				a2 = mem64[stack + frame.l15]
+				invoke _u16buf_push_cp
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L188
+				end
+				// @loc lexer.hydro:920
+				a0 := r_s1
+				addr_stack @t0, frame.l12
+				a1 := t0
+				invoke _u16buf_free
+				// @loc lexer.hydro:921
+				a0 := r_s0
+				a1 := r_s2
+				addr @t0, _hstr_3602
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:922
+				goto .L160
+				.L188:
+				// @loc lexer.hydro:924
+				r_s3 = 0
+			else
+				// @loc lexer.hydro:925
+				if r_s4 <u 128 then
+					// @loc lexer.hydro:926
+					if r_s3 ~= 0 then
+						// @loc lexer.hydro:927
+						a0 := r_s4
+						invoke _is_ascii_ident_start
+						t0 := r0
+						if t0 ~= 0 then
+							goto .L189
+						end
+						// @loc lexer.hydro:928
+						a0 := r_s1
+						addr_stack @t0, frame.l12
+						a1 := t0
+						invoke _u16buf_free
+						// @loc lexer.hydro:929
+						a0 := r_s0
+						a1 := r_s2
+						addr @t0, _hstr_3631
+						a2 := t0
+						invoke _set_error
+						// @loc lexer.hydro:930
+						goto .L160
+						.L189:
+					else
+						// @loc lexer.hydro:933
+						a0 := r_s4
+						invoke _is_ascii_ident_part
+						t0 := r0
+						if t0 ~= 0 then
+							goto .L190
+						end
+						// @loc lexer.hydro:934
+						goto .L180
+						.L190:
+					end
+					// @loc lexer.hydro:937
+					t0 = mem64[r_s0 + 24]
+					t0 += 1
+					mem64[r_s0 + 24] = t0
+					// @loc lexer.hydro:938
+					a0 := r_s1
+					addr_stack @t0, frame.l12
+					a1 := t0
+					t0 := r_s4
+					a2 := t0
+					invoke _u16buf_push
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L191
+					end
+					// @loc lexer.hydro:939
+					a0 := r_s1
+					addr_stack @t0, frame.l12
+					a1 := t0
+					invoke _u16buf_free
+					// @loc lexer.hydro:940
+					a0 := r_s0
+					a1 := r_s2
+					addr @t0, _hstr_3668
+					a2 := t0
+					invoke _set_error
+					// @loc lexer.hydro:941
+					goto .L160
+					.L191:
+					// @loc lexer.hydro:943
+					r_s3 = 0
+				else
+					// @loc lexer.hydro:945
+					t0 = mem64[r_s0 + 24]
+					mem64[stack + frame.l17] = t0
+					// @loc lexer.hydro:946
+					a0 := r_s0
+					invoke _decode_utf8
+					t0:32 := r0:32
+					r_s4 := t0
+					// @loc lexer.hydro:947
+					if r_s3 ~= 0 then
+						// @loc lexer.hydro:948
+						a0 := r_s4
+						invoke _is_unicode_ident_start
+						t0 := r0
+						if t0 ~= 0 then
+							goto .L192
+						end
+						// @loc lexer.hydro:949
+						t0 = mem64[stack + frame.l17]
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:950
+						a0 := r_s1
+						addr_stack @t0, frame.l12
+						a1 := t0
+						invoke _u16buf_free
+						// @loc lexer.hydro:951
+						a0 := r_s0
+						a1 := r_s2
+						addr @t0, _hstr_3705
+						a2 := t0
+						invoke _set_error
+						// @loc lexer.hydro:952
+						goto .L160
+						.L192:
+					else
+						// @loc lexer.hydro:955
+						a0 := r_s4
+						invoke _is_unicode_ident_part
+						t0 := r0
+						if t0 ~= 0 then
+							goto .L193
+						end
+						// @loc lexer.hydro:956
+						t0 = mem64[stack + frame.l17]
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:957
+						goto .L180
+						.L193:
+					end
+					// @loc lexer.hydro:960
+					a0 := r_s1
+					addr_stack @t0, frame.l12
+					a1 := t0
+					a2 := r_s4
+					invoke _u16buf_push_cp
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L194
+					end
+					// @loc lexer.hydro:961
+					a0 := r_s1
+					addr_stack @t0, frame.l12
+					a1 := t0
+					invoke _u16buf_free
+					// @loc lexer.hydro:962
+					a0 := r_s0
+					a1 := r_s2
+					addr @t0, _hstr_3740
+					a2 := t0
+					invoke _set_error
+					// @loc lexer.hydro:963
+					goto .L160
+					.L194:
+					// @loc lexer.hydro:965
+					r_s3 = 0
+				end
+			end
+			goto .L179
+			.L180:
+			// @loc lexer.hydro:969
+			if r_s3 ~= 0 then
+				// @loc lexer.hydro:970
+				a0 := r_s1
+				addr_stack @t0, frame.l12
+				a1 := t0
+				invoke _u16buf_free
+				// @loc lexer.hydro:971
+				a0 := r_s0
+				a1 := r_s2
+				addr @t0, _hstr_3760
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:972
+				goto .L160
+			end
+			// @loc lexer.hydro:975
+			a0 := r_s1
+			addr_stack @t0, frame.l12
+			a1 := t0
+			invoke _u16buf_finish
+			t0 := r0
+			r_s3 := t0
+			// @loc lexer.hydro:976
+			t0 := r_s3
+			if t0 == 0 then
+				// @loc lexer.hydro:977
+				a0 := r_s0
+				a1 := r_s2
+				addr @t0, _hstr_3780
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:978
+				goto .L160
+			end
+			// @loc lexer.hydro:980
+			a0 := r_s1
+			a1 := r_s3
+			invoke core.str_intern
+			t0 := r0
+			r_s3 := t0
+			// @loc lexer.hydro:981
+			t0 := r_s3
+			mem64[r_s2 + 32] = t0
+			// @loc lexer.hydro:982
+			t0 = mem64[stack + frame.l2]
+			if t0 ~= 0 then
+				// @loc lexer.hydro:983
+				t0 = 3
+				mem32[r_s2] = t0
+			else
+				// @loc lexer.hydro:985
+				a0 := r_s3
+				invoke _lookup_keyword
+				t0:32 := r0:32
+				mem32[r_s2] = t0
+			end
+			// @loc lexer.hydro:987
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s2 + 8] = t0
+			.L160:
+		end
+		ret
+	end
 
 // @hydro-local _scan_string lex *Lexer lexer.hydro 994 1 0 0 8 7
 // @hydro-local _scan_string tok *Token lexer.hydro 994 1 2 0 8 7
-// @hydro-local _scan_string quote u8 lexer.hydro 994 0 0 0 1 3
+// @hydro-local _scan_string quote u8 lexer.hydro 994 0 0 16 1 3
 // @hydro-local _scan_string s const*u8 lexer.hydro 995 1 4 0 8 6
-// @hydro-local _scan_string n u64 lexer.hydro 996 0 0 8 8 2
+// @hydro-local _scan_string n u64 lexer.hydro 996 0 0 24 8 2
 // @hydro-local _scan_string vm *core.VmState lexer.hydro 997 1 1 0 8 6
-// @hydro-local _scan_string content_start u64 lexer.hydro 1001 0 0 16 8 2
-// @hydro-local _scan_string p u64 lexer.hydro 1002 0 0 24 8 2
+// @hydro-local _scan_string content_start u64 lexer.hydro 1001 0 0 32 8 2
+// @hydro-local _scan_string p u64 lexer.hydro 1002 0 0 40 8 2
 // @hydro-local _scan_string c u8 lexer.hydro 1004 1 3 0 1 6
 // @hydro-local _scan_string slen u32 lexer.hydro 1012 1 3 0 4 6
 // @hydro-local _scan_string js_str *core.JsString lexer.hydro 1014 1 3 0 8 6
-// @hydro-local _scan_string buf U16Buf lexer.hydro 1026 0 0 32 16 2
+// @hydro-local _scan_string buf U16Buf lexer.hydro 1026 0 0 88 16 2
 // @hydro-local _scan_string c u8 lexer.hydro 1030 0 0 48 1 2
 // @hydro-local _scan_string js_str *core.JsString lexer.hydro 1033 1 3 0 8 6
 // @hydro-local _scan_string ec u8 lexer.hydro 1060 1 3 0 1 6
@@ -5284,5147 +4831,2650 @@ _scan_ident:
 // @loc lexer.hydro:994
 align 4
 _scan_string:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l4: u64, l6: u64, l7: u64, l11: u8[16], l12: u64, l15: u64, l16: u64, l17: u64, l18: u64, e0: u64, e1: u64), align 16
-            r_s0 := a0
-            r_s2 := a1
-            t0 := a2
-            t0 = zext8(t0)
-            mem64[stack + frame.l2] = t0
-        // @loc lexer.hydro:995
-            t0 = mem64[r_s0 + 8]
-            r_s4 := t0
-        // @loc lexer.hydro:996
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.l4] = t0
-        // @loc lexer.hydro:997
-            t0 = mem64[r_s0]
-            r_s1 := t0
-        // @loc lexer.hydro:998
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1001
-            t0 = mem64[r_s0 + 24]
-            mem64[stack + frame.l6] = t0
-        // @loc lexer.hydro:1002
-            mem64[stack + frame.l7] = t0
-        // @loc lexer.hydro:1003
-            .L226:
-            t0 = mem64[stack + frame.l7]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L227
-            end
-        // @loc lexer.hydro:1004
-            t0 = mem64[stack + frame.l7]
-            t0 = mem8[r_s4 + t0]
-            r_s3 := t0
-        // @loc lexer.hydro:1005
-            t0 = mem64[stack + frame.l2]
-            if r_s3 == t0 then
-                goto .L228
-            end
-            if r_s3 == 92 then
-                goto .L228
-            end
-            if r_s3 == 10 then
-                goto .L228
-            end
-            if r_s3 == 13 then
-                goto .L228
-            end
-            if r_s3 >=u 128 then
-                goto .L228
-            end
-        // @loc lexer.hydro:1006
-            t0 = mem64[stack + frame.l7]
-            t0 += 1
-            mem64[stack + frame.l7] = t0
-            goto .L229
-            .L228:
-        // @loc lexer.hydro:1008
-            goto .L227
-            .L229:
-            goto .L226
-            .L227:
-        // @loc lexer.hydro:1011
-            t0 = mem64[stack + frame.l7]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L230
-            end
-            t0 = mem64[stack + frame.l7]
-            t0 = mem8[r_s4 + t0]
-            t1 = mem64[stack + frame.l2]
-            if t0 ~= t1 then
-                goto .L230
-            end
-        // @loc lexer.hydro:1012
-            t0 = mem64[stack + frame.l7]
-            t1 = mem64[stack + frame.l6]
-            t0 -= t1
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc lexer.hydro:1013
-            t0 = mem64[stack + frame.l7]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1014
-            a0 := r_s1
-            t0 := r_s4
-            t1 = mem64[stack + frame.l6]
-            t0 += t1
-            a1 := t0
-            a2 := r_s3
-            invoke core.str_new_latin1
-            t0 := r0
-            r_s3 := t0
-        // @loc lexer.hydro:1015
-            t0 := r_s3
-            if t0 == 0 then
-        // @loc lexer.hydro:1016
-            addr.near @t0, _hstr_3925
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L231:
-        // @loc lexer.hydro:1017
-            goto .L225
-            end
-        // @loc lexer.hydro:1019
-            t0 = 6
-            mem32[r_s2] = t0
-        // @loc lexer.hydro:1020
-            t0 := r_s3
-            mem64[r_s2 + 32] = t0
-        // @loc lexer.hydro:1021
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-        // @loc lexer.hydro:1022
-            goto .L225
-            .L230:
-        // @loc lexer.hydro:1026
-        // @loc lexer.hydro:1027
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L232:
-        // @loc lexer.hydro:1029
-            .L233:
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L234
-            end
-        // @loc lexer.hydro:1030
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.l12] = t0
-        // @loc lexer.hydro:1031
-            t1 = mem64[stack + frame.l2]
-            if t0 == t1 then
-        // @loc lexer.hydro:1032
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1033
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            invoke _u16buf_finish
-            t0 := r0
-            r_s3 := t0
-        // @loc lexer.hydro:1034
-            t0 := r_s3
-            if t0 == 0 then
-        // @loc lexer.hydro:1035
-            addr.near @t0, _hstr_3987
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L235:
-        // @loc lexer.hydro:1036
-            goto .L225
-            end
-        // @loc lexer.hydro:1038
-            t0 = 6
-            mem32[r_s2] = t0
-        // @loc lexer.hydro:1039
-            t0 := r_s3
-            mem64[r_s2 + 32] = t0
-        // @loc lexer.hydro:1040
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-        // @loc lexer.hydro:1041
-            goto .L225
-            end
-        // @loc lexer.hydro:1043
-            t0 = mem64[stack + frame.l12]
-            if t0 == 10 then
-                goto .L237
-            end
-            t0 = mem64[stack + frame.l12]
-            if t0 ~= 13 then
-                goto .L236
-            end
-            .L237:
-        // @loc lexer.hydro:1044
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L238:
-        // @loc lexer.hydro:1045
-            addr.near @t0, _hstr_4026
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L239:
-        // @loc lexer.hydro:1046
-            goto .L225
-            .L236:
-        // @loc lexer.hydro:1048
-            t0 = mem64[stack + frame.l12]
-            if t0 == 92 then
-        // @loc lexer.hydro:1049
-            t0 = 1
-            mem32[r_s2 + 28] = t0
-        // @loc lexer.hydro:1050
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1051
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-        // @loc lexer.hydro:1052
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L240:
-        // @loc lexer.hydro:1053
-            addr.near @t0, _hstr_4057
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L241:
-        // @loc lexer.hydro:1054
-            goto .L225
-            end
-        // @loc lexer.hydro:1056
-            a0 := r_s0
-            invoke _at_line_term
-            t0 := r0
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1058
-            a0 := r_s0
-            invoke _consume_line_term
-            else
-        // @loc lexer.hydro:1060
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            r_s3 := t0
-        // @loc lexer.hydro:1061
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1062
-            if r_s3 == 110 then
-        // @loc lexer.hydro:1063
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            a2 = 10
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L242
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L243:
-            addr.near @t0, _hstr_4102
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L244:
-            goto .L225
-            .L242:
-            else
-        // @loc lexer.hydro:1064
-            if r_s3 == 114 then
-        // @loc lexer.hydro:1065
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            a2 = 13
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L245
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L246:
-            addr.near @t0, _hstr_4129
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L247:
-            goto .L225
-            .L245:
-            else
-        // @loc lexer.hydro:1066
-            if r_s3 == 116 then
-        // @loc lexer.hydro:1067
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            a2 = 9
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L248
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L249:
-            addr.near @t0, _hstr_4156
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L250:
-            goto .L225
-            .L248:
-            else
-        // @loc lexer.hydro:1068
-            if r_s3 == 98 then
-        // @loc lexer.hydro:1069
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            a2 = 8
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L251
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L252:
-            addr.near @t0, _hstr_4183
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L253:
-            goto .L225
-            .L251:
-            else
-        // @loc lexer.hydro:1070
-            if r_s3 == 102 then
-        // @loc lexer.hydro:1071
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            a2 = 12
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L254
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L255:
-            addr.near @t0, _hstr_4210
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L256:
-            goto .L225
-            .L254:
-            else
-        // @loc lexer.hydro:1072
-            if r_s3 == 118 then
-        // @loc lexer.hydro:1073
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            a2 = 11
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L257
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L258:
-            addr.near @t0, _hstr_4237
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L259:
-            goto .L225
-            .L257:
-            else
-        // @loc lexer.hydro:1074
-            if r_s3 == 39 then
-                goto .L261
-            end
-            if r_s3 == 34 then
-                goto .L261
-            end
-            if r_s3 ~= 92 then
-                goto .L260
-            end
-            .L261:
-        // @loc lexer.hydro:1075
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            t0 := r_s3
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L262
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L263:
-            addr.near @t0, _hstr_4274
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L264:
-            goto .L225
-            .L262:
-            goto .L265
-            .L260:
-        // @loc lexer.hydro:1076
-            if r_s3 == 120 then
-        // @loc lexer.hydro:1077
-            t0 = mem64[r_s0 + 24]
-            t0 += 2
-            t1 = mem64[stack + frame.l4]
-            if t0 >u t1 then
-                goto .L267
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 48 then
-                goto .L269
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 57 then
-                goto .L269
-            end
-            t0 = 1
-            goto .L268
-            .L269:
-            t0 = mem64[stack + frame.e0]
-            if t0 <u 65 then
-                goto .L270
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 70 then
-                goto .L270
-            end
-            t0 = 1
-            goto .L268
-            .L270:
-            t0 = mem64[stack + frame.e0]
-            t1 = 97
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L271
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 102
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L271:
-            .L268:
-            if t0 == 0 then
-                goto .L267
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 48 then
-                goto .L273
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 57 then
-                goto .L273
-            end
-            t0 = 1
-            goto .L272
-            .L273:
-            t0 = mem64[stack + frame.e0]
-            if t0 <u 65 then
-                goto .L274
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 70 then
-                goto .L274
-            end
-            t0 = 1
-            goto .L272
-            .L274:
-            t0 = mem64[stack + frame.e0]
-            t1 = 97
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L275
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 102
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L275:
-            .L272:
-            if t0 ~= 0 then
-                goto .L266
-            end
-            .L267:
-        // @loc lexer.hydro:1078
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L276:
-        // @loc lexer.hydro:1079
-            addr.near @t0, _hstr_4318
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L277:
-        // @loc lexer.hydro:1080
-            goto .L225
-            .L266:
-        // @loc lexer.hydro:1082
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 48 then
-                goto .L279
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 57 then
-                goto .L279
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 -= 48
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L278
-            .L279:
-            t0 = mem64[stack + frame.e0]
-            if t0 <u 65 then
-                goto .L280
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 70 then
-                goto .L280
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 -= 55
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L278
-            .L280:
-            t0 = mem64[stack + frame.e0]
-            if t0 <u 97 then
-                goto .L281
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 102 then
-                goto .L281
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 -= 87
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L278
-            .L281:
-            t0 = 255
-            .L278:
-            t0 <<= 4
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.e1] = t0
-            if t0 <u 48 then
-                goto .L283
-            end
-            t0 = mem64[stack + frame.e1]
-            if t0 >u 57 then
-                goto .L283
-            end
-            t0 = mem64[stack + frame.e1]
-            t0 -= 48
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L282
-            .L283:
-            t0 = mem64[stack + frame.e1]
-            if t0 <u 65 then
-                goto .L284
-            end
-            t0 = mem64[stack + frame.e1]
-            if t0 >u 70 then
-                goto .L284
-            end
-            t0 = mem64[stack + frame.e1]
-            t0 -= 55
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L282
-            .L284:
-            t0 = mem64[stack + frame.e1]
-            if t0 <u 97 then
-                goto .L285
-            end
-            t0 = mem64[stack + frame.e1]
-            if t0 >u 102 then
-                goto .L285
-            end
-            t0 = mem64[stack + frame.e1]
-            t0 -= 87
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L282
-            .L285:
-            t0 = 255
-            .L282:
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            mem64[stack + frame.l15] = t0
-        // @loc lexer.hydro:1083
-            t0 = mem64[r_s0 + 24]
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1084
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            t0 = mem64[stack + frame.l15]
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L286
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L287:
-            addr.near @t0, _hstr_4364
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L288:
-            goto .L225
-            .L286:
-            else
-        // @loc lexer.hydro:1085
-            if r_s3 == 117 then
-        // @loc lexer.hydro:1086
-            a0 := r_s0
-            invoke _scan_unicode_escape
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l16] = t0
-            mem64[stack + frame.l17] = r1
-        // @loc lexer.hydro:1087
-            t0 = mem64[stack + frame.l17]
-            if t0 ~= 0 then
-                goto .L289
-            end
-        // @loc lexer.hydro:1088
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L290:
-        // @loc lexer.hydro:1089
-            addr.near @t0, _hstr_4391
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L291:
-        // @loc lexer.hydro:1090
-            goto .L225
-            .L289:
-        // @loc lexer.hydro:1092
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            a2 = mem64[stack + frame.l16]
-            invoke _u16buf_push_cp
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L292
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L293:
-            addr.near @t0, _hstr_4413
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L294:
-            goto .L225
-            .L292:
-            else
-        // @loc lexer.hydro:1093
-            if r_s3 <u 48 then
-                goto .L295
-            end
-            if r_s3 >u 55 then
-                goto .L295
-            end
-        // @loc lexer.hydro:1094
-            if r_s3 ~= 48 then
-                goto .L296
-            end
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L297
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.e0] = t0
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L299
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L299:
-            mem64[stack + frame.e1] = t0
-            .L298:
-            if t0 ~= 0 then
-                goto .L296
-            end
-            .L297:
-        // @loc lexer.hydro:1096
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            a2 = 0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L300
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L301:
-            addr.near @t0, _hstr_4461
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L302:
-            goto .L225
-            .L300:
-            goto .L303
-            .L296:
-        // @loc lexer.hydro:1099
-            t0 = mem32[r_s2 + 24]
-            t0 |= 1
-            t0:32 := t0:32
-            mem32[r_s2 + 24] = t0
-        // @loc lexer.hydro:1100
-            t0 = mem32[r_s0 + 36]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1101
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L304:
-        // @loc lexer.hydro:1102
-            addr.near @t0, _hstr_4489
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L305:
-        // @loc lexer.hydro:1103
-            goto .L225
-            end
-        // @loc lexer.hydro:1105
-            t0 := r_s3
-            t0 -= 48
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            mem64[stack + frame.l18] = t0
-        // @loc lexer.hydro:1106
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L306
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            if t0 <u 48 then
-                goto .L306
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            if t0 >u 55 then
-                goto .L306
-            end
-        // @loc lexer.hydro:1107
-            t0 = mem64[stack + frame.l18]
-            t0 <<= 3
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            t0 -= 48
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            mem64[stack + frame.l18] = t0
-        // @loc lexer.hydro:1108
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1109
-            t0 = mem64[stack + frame.l18]
-            if t0 >u 31 then
-                goto .L307
-            end
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L307
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            if t0 <u 48 then
-                goto .L307
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            if t0 >u 55 then
-                goto .L307
-            end
-        // @loc lexer.hydro:1110
-            t0 = mem64[stack + frame.l18]
-            t0 <<= 3
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            t0 -= 48
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            mem64[stack + frame.l18] = t0
-        // @loc lexer.hydro:1111
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            .L307:
-            .L306:
-        // @loc lexer.hydro:1114
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            t0 = mem64[stack + frame.l18]
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L308
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L309:
-            addr.near @t0, _hstr_4600
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L310:
-            goto .L225
-            .L308:
-            .L303:
-            goto .L311
-            .L295:
-        // @loc lexer.hydro:1116
-            if r_s3 == 56 then
-                goto .L313
-            end
-            if r_s3 ~= 57 then
-                goto .L312
-            end
-            .L313:
-        // @loc lexer.hydro:1117
-            t0 = mem32[r_s2 + 24]
-            t1 = 2
-            t0 |= t1
-            mem32[r_s2 + 24] = t0
-        // @loc lexer.hydro:1118
-            t0 = mem32[r_s0 + 36]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1119
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L314:
-        // @loc lexer.hydro:1120
-            addr.near @t0, _hstr_4635
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L315:
-        // @loc lexer.hydro:1121
-            goto .L225
-            end
-        // @loc lexer.hydro:1123
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            t0 := r_s3
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L316
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L317:
-            addr.near @t0, _hstr_4659
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L318:
-            goto .L225
-            .L316:
-            goto .L319
-            .L312:
-        // @loc lexer.hydro:1124
-            if r_s3 <u 128 then
-        // @loc lexer.hydro:1126
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            t0 := r_s3
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L320
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L321:
-            addr.near @t0, _hstr_4688
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L322:
-            goto .L225
-            .L320:
-            else
-        // @loc lexer.hydro:1129
-            t0 = mem64[r_s0 + 24]
-            t0 -= 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1130
-            a0 := r_s0
-            invoke _decode_utf8
-            t0 := r0
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc lexer.hydro:1131
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            a2 := r_s3
-            invoke _u16buf_push_cp
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L323
-            end
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L324:
-            addr.near @t0, _hstr_4720
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L325:
-            goto .L225
-            .L323:
-            end
-            .L319:
-            .L311:
-            end
-            end
-            .L265:
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-            else
-        // @loc lexer.hydro:1134
-            t0 = mem64[stack + frame.l12]
-            if t0 <u 128 then
-        // @loc lexer.hydro:1135
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1136
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            t0 = mem64[stack + frame.l12]
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L326
-            end
-        // @loc lexer.hydro:1137
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L327:
-        // @loc lexer.hydro:1138
-            addr.near @t0, _hstr_4753
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L328:
-        // @loc lexer.hydro:1139
-            goto .L225
-            .L326:
-            else
-        // @loc lexer.hydro:1143
-            a0 := r_s0
-            invoke _decode_utf8
-            t0 := r0
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc lexer.hydro:1144
-            t0 = 8232
-            if r_s3 == t0 then
-                goto .L330
-            end
-            t0 = 8233
-            if r_s3 ~= t0 then
-                goto .L329
-            end
-            .L330:
-        // @loc lexer.hydro:1145
-            t0 = mem32[r_s0 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s0 + 32] = t0
-        // @loc lexer.hydro:1146
-            t0 = mem64[r_s0 + 24]
-            mem64[r_s0 + 40] = t0
-            .L329:
-        // @loc lexer.hydro:1148
-            a0 := r_s1
-            addr_stack @t0, frame.l11
-            a1 := t0
-            a2 := r_s3
-            invoke _u16buf_push_cp
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L331
-            end
-        // @loc lexer.hydro:1149
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L332:
-        // @loc lexer.hydro:1150
-            addr.near @t0, _hstr_4799
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L333:
-        // @loc lexer.hydro:1151
-            goto .L225
-            .L331:
-            end
-            end
-            goto .L233
-            .L234:
-        // @loc lexer.hydro:1156
-            addr_stack @t0, frame.l11
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L334:
-        // @loc lexer.hydro:1157
-            addr.near @t0, _hstr_4814
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L335:
-        .L225:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l2: u64, l4: u64, l6: u64, l7: u64, l12: u64, l15: u64, l16: u64, l17: u64, l18: u64, l11: u8[16]), align 16
+			r_s0 := a0
+			r_s2 := a1
+			t0 := a2
+			t0 = zext8(t0)
+			mem64[stack + frame.l2] = t0
+			// @loc lexer.hydro:995
+			t0 = mem64[r_s0 + 8]
+			r_s4 := t0
+			// @loc lexer.hydro:996
+			t0 = mem64[r_s0 + 16]
+			mem64[stack + frame.l4] = t0
+			// @loc lexer.hydro:997
+			t0 = mem64[r_s0]
+			r_s1 := t0
+			// @loc lexer.hydro:998
+			t0 = mem64[r_s0 + 24]
+			t0 += 1
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:1001
+			t0 = mem64[r_s0 + 24]
+			mem64[stack + frame.l6] = t0
+			// @loc lexer.hydro:1002
+			mem64[stack + frame.l7] = t0
+			// @loc lexer.hydro:1003
+			.L196:
+			t0 = mem64[stack + frame.l7]
+			t1 = mem64[stack + frame.l4]
+			if t0 >=u t1 then
+				goto .L197
+			end
+			// @loc lexer.hydro:1004
+			t0 = mem64[stack + frame.l7]
+			t0 = mem8[r_s4 + t0]
+			r_s3 := t0
+			// @loc lexer.hydro:1005
+			t0 = mem64[stack + frame.l2]
+			if r_s3 == t0 then
+				goto .L198
+			end
+			if r_s3 == 92 then
+				goto .L198
+			end
+			if r_s3 == 10 then
+				goto .L198
+			end
+			if r_s3 == 13 then
+				goto .L198
+			end
+			if r_s3 >=u 128 then
+				goto .L198
+			end
+			// @loc lexer.hydro:1006
+			t0 = mem64[stack + frame.l7]
+			t0 += 1
+			mem64[stack + frame.l7] = t0
+			goto .L199
+			.L198:
+			// @loc lexer.hydro:1008
+			goto .L197
+			.L199:
+			goto .L196
+			.L197:
+			// @loc lexer.hydro:1011
+			t0 = mem64[stack + frame.l7]
+			t1 = mem64[stack + frame.l4]
+			if t0 >=u t1 then
+				goto .L200
+			end
+			t0 = mem64[stack + frame.l7]
+			t0 = mem8[r_s4 + t0]
+			t1 = mem64[stack + frame.l2]
+			if t0 ~= t1 then
+				goto .L200
+			end
+			// @loc lexer.hydro:1012
+			t0 = mem64[stack + frame.l7]
+			t1 = mem64[stack + frame.l6]
+			t0 -= t1
+			t0:32 := t0:32
+			r_s3 := t0
+			// @loc lexer.hydro:1013
+			t0 = mem64[stack + frame.l7]
+			t0 += 1
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:1014
+			a0 := r_s1
+			t0 := r_s4
+			t1 = mem64[stack + frame.l6]
+			t0 += t1
+			a1 := t0
+			a2 := r_s3
+			invoke core.str_new_latin1
+			t0 := r0
+			r_s3 := t0
+			// @loc lexer.hydro:1015
+			t0 := r_s3
+			if t0 == 0 then
+				// @loc lexer.hydro:1016
+				addr @t0, _hstr_3925
+				mem64[stack + frame.e0] = t0
+				t0 = 1
+				mem32[r_s0 + 52] = t0
+				t0 = mem64[stack + frame.e0]
+				mem64[r_s0 + 56] = t0
+				t0 = 1
+				mem32[r_s2] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s2 + 8] = t0
+				.L201:
+				// @loc lexer.hydro:1017
+				goto .L195
+			end
+			// @loc lexer.hydro:1019
+			t0 = 6
+			mem32[r_s2] = t0
+			// @loc lexer.hydro:1020
+			t0 := r_s3
+			mem64[r_s2 + 32] = t0
+			// @loc lexer.hydro:1021
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s2 + 8] = t0
+			// @loc lexer.hydro:1022
+			goto .L195
+			.L200:
+			// @loc lexer.hydro:1026
+			// @loc lexer.hydro:1027
+			addr_stack @t0, frame.l11
+			mem64[stack + frame.e0] = t0
+			mem64[stack + frame.e1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e1]
+			mem64[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 8
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 12
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			.L202:
+			// @loc lexer.hydro:1029
+			.L203:
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[stack + frame.l4]
+			if t0 >=u t1 then
+				goto .L204
+			end
+			// @loc lexer.hydro:1030
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s4 + t0]
+			mem64[stack + frame.l12] = t0
+			// @loc lexer.hydro:1031
+			t1 = mem64[stack + frame.l2]
+			if t0 == t1 then
+				// @loc lexer.hydro:1032
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:1033
+				a0 := r_s1
+				addr_stack @t0, frame.l11
+				a1 := t0
+				invoke _u16buf_finish
+				t0 := r0
+				r_s3 := t0
+				// @loc lexer.hydro:1034
+				t0 := r_s3
+				if t0 == 0 then
+					// @loc lexer.hydro:1035
+					addr @t0, _hstr_3987
+					mem64[stack + frame.e0] = t0
+					t0 = 1
+					mem32[r_s0 + 52] = t0
+					t0 = mem64[stack + frame.e0]
+					mem64[r_s0 + 56] = t0
+					t0 = 1
+					mem32[r_s2] = t0
+					t0 = mem64[r_s0 + 24]
+					t0:32 := t0:32
+					mem32[r_s2 + 8] = t0
+					.L205:
+					// @loc lexer.hydro:1036
+					goto .L195
+				end
+				// @loc lexer.hydro:1038
+				t0 = 6
+				mem32[r_s2] = t0
+				// @loc lexer.hydro:1039
+				t0 := r_s3
+				mem64[r_s2 + 32] = t0
+				// @loc lexer.hydro:1040
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s2 + 8] = t0
+				// @loc lexer.hydro:1041
+				goto .L195
+			end
+			// @loc lexer.hydro:1043
+			t0 = mem64[stack + frame.l12]
+			if t0 == 10 then
+				goto .L207
+			end
+			t0 = mem64[stack + frame.l12]
+			if t0 ~= 13 then
+				goto .L206
+			end
+			.L207:
+			// @loc lexer.hydro:1044
+			addr_stack @t0, frame.l11
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[t0]
+			if t0 ~= 0 then
+				a0 := r_s1
+				t0 = mem64[stack + frame.e0]
+				t0 = mem64[t0]
+				a1 := t0
+				invoke core.raw_free
+				t0 = mem64[stack + frame.e0]
+				mem64[stack + frame.e1] = t0
+				t0 = 0
+				t1 = mem64[stack + frame.e1]
+				mem64[t1] = t0
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 += 8
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 12
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			.L208:
+			// @loc lexer.hydro:1045
+			addr @t0, _hstr_4026
+			mem64[stack + frame.e0] = t0
+			t0 = 1
+			mem32[r_s0 + 52] = t0
+			t0 = mem64[stack + frame.e0]
+			mem64[r_s0 + 56] = t0
+			t0 = 1
+			mem32[r_s2] = t0
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s2 + 8] = t0
+			.L209:
+			// @loc lexer.hydro:1046
+			goto .L195
+			.L206:
+			// @loc lexer.hydro:1048
+			t0 = mem64[stack + frame.l12]
+			if t0 == 92 then
+				// @loc lexer.hydro:1049
+				t0 = 1
+				mem32[r_s2 + 28] = t0
+				// @loc lexer.hydro:1050
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:1051
+				t0 = mem64[r_s0 + 24]
+				t1 = mem64[stack + frame.l4]
+				if t0 >=u t1 then
+					// @loc lexer.hydro:1052
+					addr_stack @t0, frame.l11
+					mem64[stack + frame.e0] = t0
+					t0 = mem64[t0]
+					if t0 ~= 0 then
+						a0 := r_s1
+						t0 = mem64[stack + frame.e0]
+						t0 = mem64[t0]
+						a1 := t0
+						invoke core.raw_free
+						t0 = mem64[stack + frame.e0]
+						mem64[stack + frame.e1] = t0
+						t0 = 0
+						t1 = mem64[stack + frame.e1]
+						mem64[t1] = t0
+					end
+					t0 = mem64[stack + frame.e0]
+					t0 += 8
+					t1 := t0
+					t0 = 0
+					mem32[t1] = t0
+					t0 = mem64[stack + frame.e0]
+					t0 += 12
+					t1 := t0
+					t0 = 0
+					mem32[t1] = t0
+					.L210:
+					// @loc lexer.hydro:1053
+					addr @t0, _hstr_4057
+					mem64[stack + frame.e0] = t0
+					t0 = 1
+					mem32[r_s0 + 52] = t0
+					t0 = mem64[stack + frame.e0]
+					mem64[r_s0 + 56] = t0
+					t0 = 1
+					mem32[r_s2] = t0
+					t0 = mem64[r_s0 + 24]
+					t0:32 := t0:32
+					mem32[r_s2 + 8] = t0
+					.L211:
+					// @loc lexer.hydro:1054
+					goto .L195
+				end
+				// @loc lexer.hydro:1056
+				a0 := r_s0
+				invoke _at_line_term
+				t0 := r0
+				if t0 ~= 0 then
+					// @loc lexer.hydro:1058
+					a0 := r_s0
+					invoke _consume_line_term
+				else
+					// @loc lexer.hydro:1060
+					t0 = mem64[r_s0 + 24]
+					t0 = mem8[r_s4 + t0]
+					r_s3 := t0
+					// @loc lexer.hydro:1061
+					t0 = mem64[r_s0 + 24]
+					t0 += 1
+					mem64[r_s0 + 24] = t0
+					// @loc lexer.hydro:1062
+					if r_s3 == 110 then
+						// @loc lexer.hydro:1063
+						a0 := r_s1
+						addr_stack @t0, frame.l11
+						a1 := t0
+						a2 = 10
+						invoke _u16buf_push
+						t0 := r0
+						if t0 ~= 0 then
+							goto .L212
+						end
+						a0 := r_s1
+						addr_stack @t0, frame.l11
+						a1 := t0
+						invoke _u16buf_free
+						a0 := r_s0
+						a1 := r_s2
+						addr @t0, _hstr_4102
+						a2 := t0
+						invoke _set_error
+						goto .L195
+						.L212:
+					else
+						// @loc lexer.hydro:1064
+						if r_s3 == 114 then
+							// @loc lexer.hydro:1065
+							a0 := r_s1
+							addr_stack @t0, frame.l11
+							a1 := t0
+							a2 = 13
+							invoke _u16buf_push
+							t0 := r0
+							if t0 ~= 0 then
+								goto .L213
+							end
+							a0 := r_s1
+							addr_stack @t0, frame.l11
+							a1 := t0
+							invoke _u16buf_free
+							a0 := r_s0
+							a1 := r_s2
+							addr @t0, _hstr_4129
+							a2 := t0
+							invoke _set_error
+							goto .L195
+							.L213:
+						else
+							// @loc lexer.hydro:1066
+							if r_s3 == 116 then
+								// @loc lexer.hydro:1067
+								a0 := r_s1
+								addr_stack @t0, frame.l11
+								a1 := t0
+								a2 = 9
+								invoke _u16buf_push
+								t0 := r0
+								if t0 ~= 0 then
+									goto .L214
+								end
+								a0 := r_s1
+								addr_stack @t0, frame.l11
+								a1 := t0
+								invoke _u16buf_free
+								a0 := r_s0
+								a1 := r_s2
+								addr @t0, _hstr_4156
+								a2 := t0
+								invoke _set_error
+								goto .L195
+								.L214:
+							else
+								// @loc lexer.hydro:1068
+								if r_s3 == 98 then
+									// @loc lexer.hydro:1069
+									a0 := r_s1
+									addr_stack @t0, frame.l11
+									a1 := t0
+									a2 = 8
+									invoke _u16buf_push
+									t0 := r0
+									if t0 ~= 0 then
+										goto .L215
+									end
+									a0 := r_s1
+									addr_stack @t0, frame.l11
+									a1 := t0
+									invoke _u16buf_free
+									a0 := r_s0
+									a1 := r_s2
+									addr @t0, _hstr_4183
+									a2 := t0
+									invoke _set_error
+									goto .L195
+									.L215:
+								else
+									// @loc lexer.hydro:1070
+									if r_s3 == 102 then
+										// @loc lexer.hydro:1071
+										a0 := r_s1
+										addr_stack @t0, frame.l11
+										a1 := t0
+										a2 = 12
+										invoke _u16buf_push
+										t0 := r0
+										if t0 ~= 0 then
+											goto .L216
+										end
+										a0 := r_s1
+										addr_stack @t0, frame.l11
+										a1 := t0
+										invoke _u16buf_free
+										a0 := r_s0
+										a1 := r_s2
+										addr @t0, _hstr_4210
+										a2 := t0
+										invoke _set_error
+										goto .L195
+										.L216:
+									else
+										// @loc lexer.hydro:1072
+										if r_s3 == 118 then
+											// @loc lexer.hydro:1073
+											a0 := r_s1
+											addr_stack @t0, frame.l11
+											a1 := t0
+											a2 = 11
+											invoke _u16buf_push
+											t0 := r0
+											if t0 ~= 0 then
+												goto .L217
+											end
+											a0 := r_s1
+											addr_stack @t0, frame.l11
+											a1 := t0
+											invoke _u16buf_free
+											a0 := r_s0
+											a1 := r_s2
+											addr @t0, _hstr_4237
+											a2 := t0
+											invoke _set_error
+											goto .L195
+											.L217:
+										else
+											// @loc lexer.hydro:1074
+											if r_s3 == 39 then
+												goto .L219
+											end
+											if r_s3 == 34 then
+												goto .L219
+											end
+											if r_s3 ~= 92 then
+												goto .L218
+											end
+											.L219:
+											// @loc lexer.hydro:1075
+											a0 := r_s1
+											addr_stack @t0, frame.l11
+											a1 := t0
+											t0 := r_s3
+											a2 := t0
+											invoke _u16buf_push
+											t0 := r0
+											if t0 ~= 0 then
+												goto .L220
+											end
+											a0 := r_s1
+											addr_stack @t0, frame.l11
+											a1 := t0
+											invoke _u16buf_free
+											a0 := r_s0
+											a1 := r_s2
+											addr @t0, _hstr_4274
+											a2 := t0
+											invoke _set_error
+											goto .L195
+											.L220:
+											goto .L221
+											.L218:
+											// @loc lexer.hydro:1076
+											if r_s3 == 120 then
+												// @loc lexer.hydro:1077
+												t0 = mem64[r_s0 + 24]
+												t0 += 2
+												t1 = mem64[stack + frame.l4]
+												if t0 >u t1 then
+													goto .L223
+												end
+												t0 = mem64[r_s0 + 24]
+												t0 = mem8[r_s4 + t0]
+												a0 := t0
+												invoke _is_hex_digit
+												t0 := r0
+												if t0 == 0 then
+													goto .L223
+												end
+												t0 = mem64[r_s0 + 24]
+												t0 += 1
+												t0 = mem8[r_s4 + t0]
+												a0 := t0
+												invoke _is_hex_digit
+												t0 := r0
+												if t0 ~= 0 then
+													goto .L222
+												end
+												.L223:
+												// @loc lexer.hydro:1078
+												a0 := r_s1
+												addr_stack @t0, frame.l11
+												a1 := t0
+												invoke _u16buf_free
+												// @loc lexer.hydro:1079
+												a0 := r_s0
+												a1 := r_s2
+												addr @t0, _hstr_4318
+												a2 := t0
+												invoke _set_error
+												// @loc lexer.hydro:1080
+												goto .L195
+												.L222:
+												// @loc lexer.hydro:1082
+												t0 = mem64[r_s0 + 24]
+												t0 = mem8[r_s4 + t0]
+												a0 := t0
+												invoke _hex_val
+												t0:32 := r0:32
+												t0:32 <<= 4
+												mem64[stack + frame.e0] = t0
+												t0 = mem64[r_s0 + 24]
+												t0 += 1
+												t0 = mem8[r_s4 + t0]
+												a0 := t0
+												invoke _hex_val
+												t0:32 := r0:32
+												t1 := t0
+												t0 = mem64[stack + frame.e0]
+												t0:32 |= t1:32
+												mem64[stack + frame.l15] = t0
+												// @loc lexer.hydro:1083
+												t0 = mem64[r_s0 + 24]
+												t0 += 2
+												mem64[r_s0 + 24] = t0
+												// @loc lexer.hydro:1084
+												a0 := r_s1
+												addr_stack @t0, frame.l11
+												a1 := t0
+												t0 = mem64[stack + frame.l15]
+												t0 = zext16(t0)
+												a2 := t0
+												invoke _u16buf_push
+												t0 := r0
+												if t0 ~= 0 then
+													goto .L224
+												end
+												a0 := r_s1
+												addr_stack @t0, frame.l11
+												a1 := t0
+												invoke _u16buf_free
+												a0 := r_s0
+												a1 := r_s2
+												addr @t0, _hstr_4364
+												a2 := t0
+												invoke _set_error
+												goto .L195
+												.L224:
+											else
+												// @loc lexer.hydro:1085
+												if r_s3 == 117 then
+													// @loc lexer.hydro:1086
+													a0 := r_s0
+													invoke _scan_unicode_escape
+													t0:32 := r0:32
+													mem64[stack + frame.l16] = t0
+													mem64[stack + frame.l17] = r1
+													// @loc lexer.hydro:1087
+													t0 := r1
+													if t0 ~= 0 then
+														goto .L225
+													end
+													// @loc lexer.hydro:1088
+													a0 := r_s1
+													addr_stack @t0, frame.l11
+													a1 := t0
+													invoke _u16buf_free
+													// @loc lexer.hydro:1089
+													a0 := r_s0
+													a1 := r_s2
+													addr @t0, _hstr_4391
+													a2 := t0
+													invoke _set_error
+													// @loc lexer.hydro:1090
+													goto .L195
+													.L225:
+													// @loc lexer.hydro:1092
+													a0 := r_s1
+													addr_stack @t0, frame.l11
+													a1 := t0
+													a2 = mem64[stack + frame.l16]
+													invoke _u16buf_push_cp
+													t0 := r0
+													if t0 ~= 0 then
+														goto .L226
+													end
+													a0 := r_s1
+													addr_stack @t0, frame.l11
+													a1 := t0
+													invoke _u16buf_free
+													a0 := r_s0
+													a1 := r_s2
+													addr @t0, _hstr_4413
+													a2 := t0
+													invoke _set_error
+													goto .L195
+													.L226:
+												else
+													// @loc lexer.hydro:1093
+													if r_s3 <u 48 then
+														goto .L227
+													end
+													if r_s3 >u 55 then
+														goto .L227
+													end
+													// @loc lexer.hydro:1094
+													if r_s3 ~= 48 then
+														goto .L228
+													end
+													t0 = mem64[r_s0 + 24]
+													t1 = mem64[stack + frame.l4]
+													if t0 >=u t1 then
+														goto .L229
+													end
+													t0 = mem64[r_s0 + 24]
+													t0 = mem8[r_s4 + t0]
+													mem64[stack + frame.e0] = t0
+													t1 = 48
+													if_arch aarch64
+														cmp @t0, @t1
+														cset @t0:32, hs
+													elseif_arch x86
+														cmp @t0, @t1
+														setae r10b
+														movzx @t0:32, r10b
+													end
+													if t0 == 0 then
+														goto .L231
+													end
+													t0 = mem64[stack + frame.e0]
+													t1 = 57
+													if_arch aarch64
+														cmp @t0, @t1
+														cset @t0:32, ls
+													elseif_arch x86
+														cmp @t0, @t1
+														setbe r10b
+														movzx @t0:32, r10b
+													end
+													.L231:
+													mem64[stack + frame.e1] = t0
+													.L230:
+													if t0 ~= 0 then
+														goto .L228
+													end
+													.L229:
+													// @loc lexer.hydro:1096
+													a0 := r_s1
+													addr_stack @t0, frame.l11
+													a1 := t0
+													a2 = 0
+													invoke _u16buf_push
+													t0 := r0
+													if t0 ~= 0 then
+														goto .L232
+													end
+													a0 := r_s1
+													addr_stack @t0, frame.l11
+													a1 := t0
+													invoke _u16buf_free
+													a0 := r_s0
+													a1 := r_s2
+													addr @t0, _hstr_4461
+													a2 := t0
+													invoke _set_error
+													goto .L195
+													.L232:
+													goto .L233
+													.L228:
+													// @loc lexer.hydro:1099
+													t0 = mem32[r_s2 + 24]
+													t0:32 |= 1
+													mem32[r_s2 + 24] = t0
+													// @loc lexer.hydro:1100
+													t0 = mem32[r_s0 + 36]
+													if t0 ~= 0 then
+														// @loc lexer.hydro:1101
+														a0 := r_s1
+														addr_stack @t0, frame.l11
+														a1 := t0
+														invoke _u16buf_free
+														// @loc lexer.hydro:1102
+														a0 := r_s0
+														a1 := r_s2
+														addr @t0, _hstr_4489
+														a2 := t0
+														invoke _set_error
+														// @loc lexer.hydro:1103
+														goto .L195
+													end
+													// @loc lexer.hydro:1105
+													t0 := r_s3
+													t0 -= 48
+													t0 = zext8(t0)
+													mem64[stack + frame.l18] = t0
+													// @loc lexer.hydro:1106
+													t0 = mem64[r_s0 + 24]
+													t1 = mem64[stack + frame.l4]
+													if t0 >=u t1 then
+														goto .L234
+													end
+													t0 = mem64[r_s0 + 24]
+													t0 = mem8[r_s4 + t0]
+													if t0 <u 48 then
+														goto .L234
+													end
+													t0 = mem64[r_s0 + 24]
+													t0 = mem8[r_s4 + t0]
+													if t0 >u 55 then
+														goto .L234
+													end
+													// @loc lexer.hydro:1107
+													t0 = mem64[stack + frame.l18]
+													t0:32 <<= 3
+													mem64[stack + frame.e0] = t0
+													t0 = mem64[r_s0 + 24]
+													t0 = mem8[r_s4 + t0]
+													t0 -= 48
+													t0 = zext8(t0)
+													t1 := t0
+													t0 = mem64[stack + frame.e0]
+													t0:32 |= t1:32
+													mem64[stack + frame.l18] = t0
+													// @loc lexer.hydro:1108
+													t0 = mem64[r_s0 + 24]
+													t0 += 1
+													mem64[r_s0 + 24] = t0
+													// @loc lexer.hydro:1109
+													t0 = mem64[stack + frame.l18]
+													if t0 >u 31 then
+														goto .L235
+													end
+													t0 = mem64[r_s0 + 24]
+													t1 = mem64[stack + frame.l4]
+													if t0 >=u t1 then
+														goto .L235
+													end
+													t0 = mem64[r_s0 + 24]
+													t0 = mem8[r_s4 + t0]
+													if t0 <u 48 then
+														goto .L235
+													end
+													t0 = mem64[r_s0 + 24]
+													t0 = mem8[r_s4 + t0]
+													if t0 >u 55 then
+														goto .L235
+													end
+													// @loc lexer.hydro:1110
+													t0 = mem64[stack + frame.l18]
+													t0:32 <<= 3
+													mem64[stack + frame.e0] = t0
+													t0 = mem64[r_s0 + 24]
+													t0 = mem8[r_s4 + t0]
+													t0 -= 48
+													t0 = zext8(t0)
+													t1 := t0
+													t0 = mem64[stack + frame.e0]
+													t0:32 |= t1:32
+													mem64[stack + frame.l18] = t0
+													// @loc lexer.hydro:1111
+													t0 = mem64[r_s0 + 24]
+													t0 += 1
+													mem64[r_s0 + 24] = t0
+													.L235:
+													.L234:
+													// @loc lexer.hydro:1114
+													a0 := r_s1
+													addr_stack @t0, frame.l11
+													a1 := t0
+													t0 = mem64[stack + frame.l18]
+													t0 = zext16(t0)
+													a2 := t0
+													invoke _u16buf_push
+													t0 := r0
+													if t0 ~= 0 then
+														goto .L236
+													end
+													a0 := r_s1
+													addr_stack @t0, frame.l11
+													a1 := t0
+													invoke _u16buf_free
+													a0 := r_s0
+													a1 := r_s2
+													addr @t0, _hstr_4600
+													a2 := t0
+													invoke _set_error
+													goto .L195
+													.L236:
+													.L233:
+													goto .L237
+													.L227:
+													// @loc lexer.hydro:1116
+													if r_s3 == 56 then
+														goto .L239
+													end
+													if r_s3 ~= 57 then
+														goto .L238
+													end
+													.L239:
+													// @loc lexer.hydro:1117
+													t0 = mem32[r_s2 + 24]
+													t1 = 2
+													t0:32 |= t1:32
+													mem32[r_s2 + 24] = t0
+													// @loc lexer.hydro:1118
+													t0 = mem32[r_s0 + 36]
+													if t0 ~= 0 then
+														// @loc lexer.hydro:1119
+														a0 := r_s1
+														addr_stack @t0, frame.l11
+														a1 := t0
+														invoke _u16buf_free
+														// @loc lexer.hydro:1120
+														a0 := r_s0
+														a1 := r_s2
+														addr @t0, _hstr_4635
+														a2 := t0
+														invoke _set_error
+														// @loc lexer.hydro:1121
+														goto .L195
+													end
+													// @loc lexer.hydro:1123
+													a0 := r_s1
+													addr_stack @t0, frame.l11
+													a1 := t0
+													t0 := r_s3
+													a2 := t0
+													invoke _u16buf_push
+													t0 := r0
+													if t0 ~= 0 then
+														goto .L240
+													end
+													a0 := r_s1
+													addr_stack @t0, frame.l11
+													a1 := t0
+													invoke _u16buf_free
+													a0 := r_s0
+													a1 := r_s2
+													addr @t0, _hstr_4659
+													a2 := t0
+													invoke _set_error
+													goto .L195
+													.L240:
+													goto .L241
+													.L238:
+													// @loc lexer.hydro:1124
+													if r_s3 <u 128 then
+														// @loc lexer.hydro:1126
+														a0 := r_s1
+														addr_stack @t0, frame.l11
+														a1 := t0
+														t0 := r_s3
+														a2 := t0
+														invoke _u16buf_push
+														t0 := r0
+														if t0 ~= 0 then
+															goto .L242
+														end
+														a0 := r_s1
+														addr_stack @t0, frame.l11
+														a1 := t0
+														invoke _u16buf_free
+														a0 := r_s0
+														a1 := r_s2
+														addr @t0, _hstr_4688
+														a2 := t0
+														invoke _set_error
+														goto .L195
+														.L242:
+													else
+														// @loc lexer.hydro:1129
+														t0 = mem64[r_s0 + 24]
+														t0 -= 1
+														mem64[r_s0 + 24] = t0
+														// @loc lexer.hydro:1130
+														a0 := r_s0
+														invoke _decode_utf8
+														t0:32 := r0:32
+														r_s3 := t0
+														// @loc lexer.hydro:1131
+														a0 := r_s1
+														addr_stack @t0, frame.l11
+														a1 := t0
+														a2 := r_s3
+														invoke _u16buf_push_cp
+														t0 := r0
+														if t0 ~= 0 then
+															goto .L243
+														end
+														a0 := r_s1
+														addr_stack @t0, frame.l11
+														a1 := t0
+														invoke _u16buf_free
+														a0 := r_s0
+														a1 := r_s2
+														addr @t0, _hstr_4720
+														a2 := t0
+														invoke _set_error
+														goto .L195
+														.L243:
+													end
+													.L241:
+													.L237:
+												end
+											end
+											.L221:
+										end
+									end
+								end
+							end
+						end
+					end
+				end
+			else
+				// @loc lexer.hydro:1134
+				t0 = mem64[stack + frame.l12]
+				if t0 <u 128 then
+					// @loc lexer.hydro:1135
+					t0 = mem64[r_s0 + 24]
+					t0 += 1
+					mem64[r_s0 + 24] = t0
+					// @loc lexer.hydro:1136
+					a0 := r_s1
+					addr_stack @t0, frame.l11
+					a1 := t0
+					t0 = mem64[stack + frame.l12]
+					a2 := t0
+					invoke _u16buf_push
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L244
+					end
+					// @loc lexer.hydro:1137
+					a0 := r_s1
+					addr_stack @t0, frame.l11
+					a1 := t0
+					invoke _u16buf_free
+					// @loc lexer.hydro:1138
+					a0 := r_s0
+					a1 := r_s2
+					addr @t0, _hstr_4753
+					a2 := t0
+					invoke _set_error
+					// @loc lexer.hydro:1139
+					goto .L195
+					.L244:
+				else
+					// @loc lexer.hydro:1143
+					a0 := r_s0
+					invoke _decode_utf8
+					t0:32 := r0:32
+					r_s3 := t0
+					// @loc lexer.hydro:1144
+					t0 = 8232
+					if r_s3 == t0 then
+						goto .L246
+					end
+					t0 = 8233
+					if r_s3 ~= t0 then
+						goto .L245
+					end
+					.L246:
+					// @loc lexer.hydro:1145
+					t0 = mem32[r_s0 + 32]
+					t0:32 += 1
+					mem32[r_s0 + 32] = t0
+					// @loc lexer.hydro:1146
+					t0 = mem64[r_s0 + 24]
+					mem64[r_s0 + 40] = t0
+					.L245:
+					// @loc lexer.hydro:1148
+					a0 := r_s1
+					addr_stack @t0, frame.l11
+					a1 := t0
+					a2 := r_s3
+					invoke _u16buf_push_cp
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L247
+					end
+					// @loc lexer.hydro:1149
+					a0 := r_s1
+					addr_stack @t0, frame.l11
+					a1 := t0
+					invoke _u16buf_free
+					// @loc lexer.hydro:1150
+					a0 := r_s0
+					a1 := r_s2
+					addr @t0, _hstr_4799
+					a2 := t0
+					invoke _set_error
+					// @loc lexer.hydro:1151
+					goto .L195
+					.L247:
+				end
+			end
+			goto .L203
+			.L204:
+			// @loc lexer.hydro:1156
+			a0 := r_s1
+			addr_stack @t0, frame.l11
+			a1 := t0
+			invoke _u16buf_free
+			// @loc lexer.hydro:1157
+			a0 := r_s0
+			a1 := r_s2
+			addr @t0, _hstr_4814
+			a2 := t0
+			invoke _set_error
+			.L195:
+		end
+		ret
+	end
 
 // @hydro-local _scan_template_body lex *Lexer lexer.hydro 1164 1 1 0 8 7
 // @hydro-local _scan_template_body tok *Token lexer.hydro 1164 1 2 0 8 7
-// @hydro-local _scan_template_body is_head bool lexer.hydro 1164 0 0 0 1 3
-// @hydro-local _scan_template_body s const*u8 lexer.hydro 1165 0 0 8 8 2
-// @hydro-local _scan_template_body n u64 lexer.hydro 1166 0 0 16 8 2
+// @hydro-local _scan_template_body is_head bool lexer.hydro 1164 0 0 16 1 3
+// @hydro-local _scan_template_body s const*u8 lexer.hydro 1165 0 0 24 8 2
+// @hydro-local _scan_template_body n u64 lexer.hydro 1166 0 0 32 8 2
 // @hydro-local _scan_template_body vm *core.VmState lexer.hydro 1167 1 0 0 8 6
-// @hydro-local _scan_template_body cooked U16Buf lexer.hydro 1169 0 0 24 16 2
-// @hydro-local _scan_template_body raw U16Buf lexer.hydro 1170 0 0 40 16 2
+// @hydro-local _scan_template_body cooked U16Buf lexer.hydro 1169 0 0 144 16 2
+// @hydro-local _scan_template_body raw U16Buf lexer.hydro 1170 0 0 160 16 2
 // @hydro-local _scan_template_body cooked_ok bool lexer.hydro 1173 1 3 0 1 6
-// @hydro-local _scan_template_body c u8 lexer.hydro 1176 0 0 56 1 2
+// @hydro-local _scan_template_body c u8 lexer.hydro 1176 0 0 40 1 2
 // @hydro-local _scan_template_body raw_str *core.JsString lexer.hydro 1179 1 4 0 8 6
-// @hydro-local _scan_template_body mark u32 lexer.hydro 1185 0 0 64 4 2
-// @hydro-local _scan_template_body cooked_str *core.JsString lexer.hydro 1187 0 0 72 8 2
+// @hydro-local _scan_template_body mark u32 lexer.hydro 1185 0 0 48 4 2
+// @hydro-local _scan_template_body cooked_str *core.JsString lexer.hydro 1187 0 0 56 8 2
 // @hydro-local _scan_template_body raw_str *core.JsString lexer.hydro 1212 1 4 0 8 6
-// @hydro-local _scan_template_body mark u32 lexer.hydro 1218 0 0 80 4 2
-// @hydro-local _scan_template_body cooked_str *core.JsString lexer.hydro 1220 0 0 88 8 2
+// @hydro-local _scan_template_body mark u32 lexer.hydro 1218 0 0 64 4 2
+// @hydro-local _scan_template_body cooked_str *core.JsString lexer.hydro 1220 0 0 72 8 2
 // @hydro-local _scan_template_body ltc u8 lexer.hydro 1273 1 4 0 1 6
 // @hydro-local _scan_template_body cp u32 lexer.hydro 1278 1 4 0 4 6
 // @hydro-local _scan_template_body ec u8 lexer.hydro 1284 1 4 0 1 6
-// @hydro-local _scan_template_body cp u32 lexer.hydro 1290 0 0 96 4 2
-// @hydro-local _scan_template_body h0 u8 lexer.hydro 1312 0 0 104 1 2
-// @hydro-local _scan_template_body h1 u8 lexer.hydro 1313 0 0 112 1 2
-// @hydro-local _scan_template_body hv u32 lexer.hydro 1318 0 0 120 4 2
-// @hydro-local _scan_template_body esc_start u64 lexer.hydro 1326 0 0 128 8 2
-// @hydro-local _scan_template_body cp u32 lexer.hydro 1327 0 0 136 4 2
-// @hydro-local _scan_template_body ok bool lexer.hydro 1327 0 0 144 1 2
-// @hydro-local _scan_template_body k u64 lexer.hydro 1329 0 0 152 8 0
+// @hydro-local _scan_template_body cp u32 lexer.hydro 1290 0 0 80 4 2
+// @hydro-local _scan_template_body h0 u8 lexer.hydro 1312 0 0 88 1 2
+// @hydro-local _scan_template_body h1 u8 lexer.hydro 1313 0 0 96 1 2
+// @hydro-local _scan_template_body hv u32 lexer.hydro 1318 0 0 104 4 2
+// @hydro-local _scan_template_body esc_start u64 lexer.hydro 1326 0 0 112 8 2
+// @hydro-local _scan_template_body cp u32 lexer.hydro 1327 0 0 120 4 2
+// @hydro-local _scan_template_body ok bool lexer.hydro 1327 0 0 128 1 2
+// @hydro-local _scan_template_body k u64 lexer.hydro 1329 0 0 136 8 0
 // @hydro-local _scan_template_body cp u32 lexer.hydro 1363 1 4 0 4 6
 // @loc lexer.hydro:1164
 align 4
 _scan_template_body:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l6: u8[16], l7: u8[16], l9: u64, l11: u64, l12: u64, l14: u64, l15: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, e0: u64, e1: u64, e2: u64), align 16
-            r_s1 := a0
-            r_s2 := a1
-            mem64[stack + frame.l2] = a2
-        // @loc lexer.hydro:1165
-            t0 = mem64[r_s1 + 8]
-            mem64[stack + frame.l3] = t0
-        // @loc lexer.hydro:1166
-            t0 = mem64[r_s1 + 16]
-            mem64[stack + frame.l4] = t0
-        // @loc lexer.hydro:1167
-            t0 = mem64[r_s1]
-            r_s0 := t0
-        // @loc lexer.hydro:1169
-        // @loc lexer.hydro:1170
-        // @loc lexer.hydro:1171
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L337:
-        // @loc lexer.hydro:1172
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L338:
-        // @loc lexer.hydro:1173
-            r_s3 = 1
-        // @loc lexer.hydro:1175
-            .L339:
-            t0 = mem64[r_s1 + 24]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L340
-            end
-        // @loc lexer.hydro:1176
-            t0 = mem64[r_s1 + 24]
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            mem64[stack + frame.l9] = t0
-        // @loc lexer.hydro:1177
-            if t0 == 96 then
-        // @loc lexer.hydro:1178
-            t0 = mem64[r_s1 + 24]
-            t0 += 1
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:1179
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            invoke _u16buf_finish
-            t0 := r0
-            r_s4 := t0
-        // @loc lexer.hydro:1180
-            t0 := r_s4
-            if t0 == 0 then
-        // @loc lexer.hydro:1181
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L341:
-        // @loc lexer.hydro:1182
-            addr.near @t0, _hstr_4891
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L342:
-        // @loc lexer.hydro:1183
-            goto .L336
-            end
-        // @loc lexer.hydro:1185
-            a0 := r_s0
-            invoke core.gc_root_mark
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l11] = t0
-        // @loc lexer.hydro:1186
-            a0 := r_s0
-            a1 := r_s4
-            invoke core.gc_root_push_str
-        // @loc lexer.hydro:1187
-            t0 = 0
-            mem64[stack + frame.l12] = t0
-        // @loc lexer.hydro:1188
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:1189
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            invoke _u16buf_finish
-            t0 := r0
-            mem64[stack + frame.l12] = t0
-        // @loc lexer.hydro:1190
-            if t0 == 0 then
-        // @loc lexer.hydro:1191
-            a0 := r_s0
-            a1 = mem64[stack + frame.l11]
-            invoke core.gc_root_restore
-        // @loc lexer.hydro:1192
-            addr.near @t0, _hstr_4937
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L343:
-        // @loc lexer.hydro:1193
-            goto .L336
-            end
-            else
-        // @loc lexer.hydro:1196
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L344:
-        // @loc lexer.hydro:1197
-            t0 = 1
-            mem32[r_s2 + 56] = t0
-            end
-        // @loc lexer.hydro:1199
-            a0 := r_s0
-            a1 = mem64[stack + frame.l11]
-            invoke core.gc_root_restore
-        // @loc lexer.hydro:1200
-            t0 := r_s4
-            mem64[r_s2 + 40] = t0
-        // @loc lexer.hydro:1201
-            t0 = mem64[stack + frame.l12]
-            mem64[r_s2 + 32] = t0
-        // @loc lexer.hydro:1202
-            t0 = mem64[stack + frame.l2]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1203
-            t0 = 7
-            mem32[r_s2] = t0
-            else
-        // @loc lexer.hydro:1205
-            t0 = 10
-            mem32[r_s2] = t0
-            end
-        // @loc lexer.hydro:1207
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-        // @loc lexer.hydro:1208
-            goto .L336
-            end
-        // @loc lexer.hydro:1210
-            t0 = mem64[stack + frame.l9]
-            if t0 ~= 36 then
-                goto .L345
-            end
-            t0 = mem64[r_s1 + 24]
-            t0 += 1
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L345
-            end
-            t0 = mem64[r_s1 + 24]
-            t0 += 1
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            if t0 ~= 123 then
-                goto .L345
-            end
-        // @loc lexer.hydro:1211
-            t0 = mem64[r_s1 + 24]
-            t0 += 2
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:1212
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            invoke _u16buf_finish
-            t0 := r0
-            r_s4 := t0
-        // @loc lexer.hydro:1213
-            t0 := r_s4
-            if t0 == 0 then
-        // @loc lexer.hydro:1214
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L346:
-        // @loc lexer.hydro:1215
-            addr.near @t0, _hstr_5034
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L347:
-        // @loc lexer.hydro:1216
-            goto .L336
-            end
-        // @loc lexer.hydro:1218
-            a0 := r_s0
-            invoke core.gc_root_mark
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l14] = t0
-        // @loc lexer.hydro:1219
-            a0 := r_s0
-            a1 := r_s4
-            invoke core.gc_root_push_str
-        // @loc lexer.hydro:1220
-            t0 = 0
-            mem64[stack + frame.l15] = t0
-        // @loc lexer.hydro:1221
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:1222
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            invoke _u16buf_finish
-            t0 := r0
-            mem64[stack + frame.l15] = t0
-        // @loc lexer.hydro:1223
-            if t0 == 0 then
-        // @loc lexer.hydro:1224
-            a0 := r_s0
-            a1 = mem64[stack + frame.l14]
-            invoke core.gc_root_restore
-        // @loc lexer.hydro:1225
-            addr.near @t0, _hstr_5080
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L348:
-        // @loc lexer.hydro:1226
-            goto .L336
-            end
-            else
-        // @loc lexer.hydro:1229
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L349:
-        // @loc lexer.hydro:1230
-            t0 = 1
-            mem32[r_s2 + 56] = t0
-            end
-        // @loc lexer.hydro:1232
-            a0 := r_s0
-            a1 = mem64[stack + frame.l14]
-            invoke core.gc_root_restore
-        // @loc lexer.hydro:1233
-            t0 := r_s4
-            mem64[r_s2 + 40] = t0
-        // @loc lexer.hydro:1234
-            t0 = mem64[stack + frame.l15]
-            mem64[r_s2 + 32] = t0
-        // @loc lexer.hydro:1235
-            t0 = mem64[stack + frame.l2]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1236
-            t0 = 8
-            mem32[r_s2] = t0
-            else
-        // @loc lexer.hydro:1238
-            t0 = 9
-            mem32[r_s2] = t0
-            end
-        // @loc lexer.hydro:1240
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-        // @loc lexer.hydro:1241
-            goto .L336
-            .L345:
-        // @loc lexer.hydro:1243
-            t0 = mem64[stack + frame.l9]
-            if t0 == 13 then
-        // @loc lexer.hydro:1244
-            t0 = mem64[r_s1 + 24]
-            t0 += 1
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:1245
-            t0 = mem64[r_s1 + 24]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L350
-            end
-            t0 = mem64[r_s1 + 24]
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            if t0 ~= 10 then
-                goto .L350
-            end
-        // @loc lexer.hydro:1246
-            t0 = mem64[r_s1 + 24]
-            t0 += 1
-            mem64[r_s1 + 24] = t0
-            .L350:
-        // @loc lexer.hydro:1248
-            t0 = mem32[r_s1 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s1 + 32] = t0
-        // @loc lexer.hydro:1249
-            t0 = mem64[r_s1 + 24]
-            mem64[r_s1 + 40] = t0
-        // @loc lexer.hydro:1250
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            a2 = 10
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L351
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L352:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L353:
-            addr.near @t0, _hstr_5189
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L354:
-            goto .L336
-            .L351:
-        // @loc lexer.hydro:1251
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:1252
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            a2 = 10
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L355
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L356:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L357:
-            addr.near @t0, _hstr_5219
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L358:
-            goto .L336
-            .L355:
-            end
-            else
-        // @loc lexer.hydro:1254
-            t0 = mem64[stack + frame.l9]
-            if t0 == 10 then
-        // @loc lexer.hydro:1255
-            t0 = mem64[r_s1 + 24]
-            t0 += 1
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:1256
-            t0 = mem32[r_s1 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s1 + 32] = t0
-        // @loc lexer.hydro:1257
-            t0 = mem64[r_s1 + 24]
-            mem64[r_s1 + 40] = t0
-        // @loc lexer.hydro:1258
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            a2 = 10
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L359
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L360:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L361:
-            addr.near @t0, _hstr_5266
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L362:
-            goto .L336
-            .L359:
-        // @loc lexer.hydro:1259
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:1260
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            a2 = 10
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L363
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L364:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L365:
-            addr.near @t0, _hstr_5296
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L366:
-            goto .L336
-            .L363:
-            end
-            else
-        // @loc lexer.hydro:1262
-            t0 = mem64[stack + frame.l9]
-            if t0 == 92 then
-        // @loc lexer.hydro:1263
-            t0 = mem64[r_s1 + 24]
-            t0 += 1
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:1264
-            t0 = mem64[r_s1 + 24]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-        // @loc lexer.hydro:1265
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L367:
-        // @loc lexer.hydro:1266
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L368:
-        // @loc lexer.hydro:1267
-            addr.near @t0, _hstr_5331
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L369:
-        // @loc lexer.hydro:1268
-            goto .L336
-            end
-        // @loc lexer.hydro:1270
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            a2 = 92
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L370
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L371:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L372:
-            addr.near @t0, _hstr_5359
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L373:
-            goto .L336
-            .L370:
-        // @loc lexer.hydro:1271
-            a0 := r_s1
-            invoke _at_line_term
-            t0 := r0
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1273
-            t0 = mem64[r_s1 + 24]
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            r_s4 := t0
-        // @loc lexer.hydro:1274
-            if r_s4 == 10 then
-                goto .L375
-            end
-            if r_s4 ~= 13 then
-                goto .L374
-            end
-            .L375:
-        // @loc lexer.hydro:1275
-            a0 := r_s1
-            invoke _consume_line_term
-        // @loc lexer.hydro:1276
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            a2 = 10
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L376
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L377:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L378:
-            addr.near @t0, _hstr_5408
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L379:
-            goto .L336
-            .L376:
-            goto .L380
-            .L374:
-        // @loc lexer.hydro:1278
-            a0 := r_s1
-            invoke _decode_utf8
-            t0 := r0
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc lexer.hydro:1279
-            t0 = mem32[r_s1 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s1 + 32] = t0
-        // @loc lexer.hydro:1280
-            t0 = mem64[r_s1 + 24]
-            mem64[r_s1 + 40] = t0
-        // @loc lexer.hydro:1281
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            t0 := r_s4
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L381
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L382:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L383:
-            addr.near @t0, _hstr_5453
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L384:
-            goto .L336
-            .L381:
-            .L380:
-            else
-        // @loc lexer.hydro:1284
-            t0 = mem64[r_s1 + 24]
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            r_s4 := t0
-        // @loc lexer.hydro:1285
-            t0 = mem64[r_s1 + 24]
-            t0 += 1
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:1286
-            if r_s4 <u 128 then
-        // @loc lexer.hydro:1287
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            t0 := r_s4
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L385
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L386:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L387:
-            addr.near @t0, _hstr_5498
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L388:
-            goto .L336
-            .L385:
-            else
-        // @loc lexer.hydro:1289
-            t0 = mem64[r_s1 + 24]
-            t0 -= 1
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:1290
-            a0 := r_s1
-            invoke _decode_utf8
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l19] = t0
-        // @loc lexer.hydro:1291
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            a2 = mem64[stack + frame.l19]
-            invoke _u16buf_push_cp
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L389
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L390:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L391:
-            addr.near @t0, _hstr_5536
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L392:
-            goto .L336
-            .L389:
-        // @loc lexer.hydro:1292
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:1293
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            a2 = mem64[stack + frame.l19]
-            invoke _u16buf_push_cp
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L393
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L394:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L395:
-            addr.near @t0, _hstr_5566
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L396:
-            goto .L336
-            .L393:
-            end
-        // @loc lexer.hydro:1295
-            r_s4 = 0
-            end
-        // @loc lexer.hydro:1297
-            if r_s4 ~= 0 then
-        // @loc lexer.hydro:1298
-            if r_s4 == 110 then
-        // @loc lexer.hydro:1299
-            if r_s3 ~= 0 then
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            a2 = 10
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L397
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L398:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L399:
-            addr.near @t0, _hstr_5608
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L400:
-            goto .L336
-            .L397:
-            end
-            else
-        // @loc lexer.hydro:1300
-            if r_s4 == 114 then
-        // @loc lexer.hydro:1301
-            if r_s3 ~= 0 then
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            a2 = 13
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L401
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L402:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L403:
-            addr.near @t0, _hstr_5644
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L404:
-            goto .L336
-            .L401:
-            end
-            else
-        // @loc lexer.hydro:1302
-            if r_s4 == 116 then
-        // @loc lexer.hydro:1303
-            if r_s3 ~= 0 then
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            a2 = 9
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L405
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L406:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L407:
-            addr.near @t0, _hstr_5680
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L408:
-            goto .L336
-            .L405:
-            end
-            else
-        // @loc lexer.hydro:1304
-            if r_s4 == 98 then
-        // @loc lexer.hydro:1305
-            if r_s3 ~= 0 then
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            a2 = 8
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L409
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L410:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L411:
-            addr.near @t0, _hstr_5716
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L412:
-            goto .L336
-            .L409:
-            end
-            else
-        // @loc lexer.hydro:1306
-            if r_s4 == 102 then
-        // @loc lexer.hydro:1307
-            if r_s3 ~= 0 then
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            a2 = 12
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L413
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L414:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L415:
-            addr.near @t0, _hstr_5752
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L416:
-            goto .L336
-            .L413:
-            end
-            else
-        // @loc lexer.hydro:1308
-            if r_s4 == 118 then
-        // @loc lexer.hydro:1309
-            if r_s3 ~= 0 then
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            a2 = 11
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L417
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L418:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L419:
-            addr.near @t0, _hstr_5788
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L420:
-            goto .L336
-            .L417:
-            end
-            else
-        // @loc lexer.hydro:1310
-            if r_s4 == 120 then
-        // @loc lexer.hydro:1311
-            t0 = mem64[r_s1 + 24]
-            t0 += 2
-            t1 = mem64[stack + frame.l4]
-            if t0 >u t1 then
-                goto .L421
-            end
-            t0 = mem64[r_s1 + 24]
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 48 then
-                goto .L423
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 57 then
-                goto .L423
-            end
-            t0 = 1
-            goto .L422
-            .L423:
-            t0 = mem64[stack + frame.e0]
-            if t0 <u 65 then
-                goto .L424
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 70 then
-                goto .L424
-            end
-            t0 = 1
-            goto .L422
-            .L424:
-            t0 = mem64[stack + frame.e0]
-            t1 = 97
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L425
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 102
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L425:
-            .L422:
-            if t0 == 0 then
-                goto .L421
-            end
-            t0 = mem64[r_s1 + 24]
-            t0 += 1
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 48 then
-                goto .L427
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 57 then
-                goto .L427
-            end
-            t0 = 1
-            goto .L426
-            .L427:
-            t0 = mem64[stack + frame.e0]
-            if t0 <u 65 then
-                goto .L428
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 70 then
-                goto .L428
-            end
-            t0 = 1
-            goto .L426
-            .L428:
-            t0 = mem64[stack + frame.e0]
-            t1 = 97
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L429
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 102
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L429:
-            .L426:
-            if t0 == 0 then
-                goto .L421
-            end
-        // @loc lexer.hydro:1312
-            t0 = mem64[r_s1 + 24]
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            mem64[stack + frame.l20] = t0
-        // @loc lexer.hydro:1313
-            t0 = mem64[r_s1 + 24]
-            t0 += 1
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            mem64[stack + frame.l21] = t0
-        // @loc lexer.hydro:1314
-            t0 = mem64[r_s1 + 24]
-            t0 += 2
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:1315
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            t0 = mem64[stack + frame.l20]
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L430
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L431:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L432:
-            addr.near @t0, _hstr_5863
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L433:
-            goto .L336
-            .L430:
-        // @loc lexer.hydro:1316
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            t0 = mem64[stack + frame.l21]
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L434
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L435:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L436:
-            addr.near @t0, _hstr_5893
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L437:
-            goto .L336
-            .L434:
-        // @loc lexer.hydro:1317
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:1318
-            t0 = mem64[stack + frame.l20]
-            if t0 <u 48 then
-                goto .L439
-            end
-            t0 = mem64[stack + frame.l20]
-            if t0 >u 57 then
-                goto .L439
-            end
-            t0 = mem64[stack + frame.l20]
-            t0 -= 48
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L438
-            .L439:
-            t0 = mem64[stack + frame.l20]
-            if t0 <u 65 then
-                goto .L440
-            end
-            t0 = mem64[stack + frame.l20]
-            if t0 >u 70 then
-                goto .L440
-            end
-            t0 = mem64[stack + frame.l20]
-            t0 -= 55
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L438
-            .L440:
-            t0 = mem64[stack + frame.l20]
-            if t0 <u 97 then
-                goto .L441
-            end
-            t0 = mem64[stack + frame.l20]
-            if t0 >u 102 then
-                goto .L441
-            end
-            t0 = mem64[stack + frame.l20]
-            t0 -= 87
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L438
-            .L441:
-            t0 = 255
-            .L438:
-            t0 <<= 4
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l21]
-            if t0 <u 48 then
-                goto .L443
-            end
-            t0 = mem64[stack + frame.l21]
-            if t0 >u 57 then
-                goto .L443
-            end
-            t0 = mem64[stack + frame.l21]
-            t0 -= 48
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L442
-            .L443:
-            t0 = mem64[stack + frame.l21]
-            if t0 <u 65 then
-                goto .L444
-            end
-            t0 = mem64[stack + frame.l21]
-            if t0 >u 70 then
-                goto .L444
-            end
-            t0 = mem64[stack + frame.l21]
-            t0 -= 55
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L442
-            .L444:
-            t0 = mem64[stack + frame.l21]
-            if t0 <u 97 then
-                goto .L445
-            end
-            t0 = mem64[stack + frame.l21]
-            if t0 >u 102 then
-                goto .L445
-            end
-            t0 = mem64[stack + frame.l21]
-            t0 -= 87
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L442
-            .L445:
-            t0 = 255
-            .L442:
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            mem64[stack + frame.l22] = t0
-        // @loc lexer.hydro:1319
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            t0 = mem64[stack + frame.l22]
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L446
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L447:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L448:
-            addr.near @t0, _hstr_5935
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L449:
-            goto .L336
-            .L446:
-            end
-            goto .L450
-            .L421:
-        // @loc lexer.hydro:1322
-            r_s3 = 0
-        // @loc lexer.hydro:1323
-            t0 = 1
-            mem32[r_s2 + 56] = t0
-            .L450:
-            else
-        // @loc lexer.hydro:1325
-            if r_s4 == 117 then
-        // @loc lexer.hydro:1326
-            t0 = mem64[r_s1 + 24]
-            mem64[stack + frame.l23] = t0
-        // @loc lexer.hydro:1327
-            a0 := r_s1
-            invoke _scan_unicode_escape
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l24] = t0
-            mem64[stack + frame.l25] = r1
-        // @loc lexer.hydro:1328
-            t0 = mem64[stack + frame.l25]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1329
-            t0 = mem64[stack + frame.l23]
-            mem64[stack + frame.l26] = t0
-            t0 = mem64[r_s1 + 24]
-            mem64[stack + frame.e0] = t0
-            .L451:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l26]
-            if t0 >=u t1 then
-                goto .L453
-            end
-        // @loc lexer.hydro:1330
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            t0 = mem64[stack + frame.l26]
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L454
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e1]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e1]
-            mem64[stack + frame.e2] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e2]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e1]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e1]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L455:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e1]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e1]
-            mem64[stack + frame.e2] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e2]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e1]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e1]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L456:
-            addr.near @t0, _hstr_5996
-            mem64[stack + frame.e1] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e1]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L457:
-            goto .L336
-            .L454:
-            .L452:
-            t0 = mem64[stack + frame.l26]
-            t0 += 1
-            mem64[stack + frame.l26] = t0
-            goto .L451
-            .L453:
-        // @loc lexer.hydro:1332
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:1333
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            a2 = mem64[stack + frame.l24]
-            invoke _u16buf_push_cp
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L458
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L459:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L460:
-            addr.near @t0, _hstr_6027
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L461:
-            goto .L336
-            .L458:
-            end
-            else
-        // @loc lexer.hydro:1337
-            t0 = mem64[stack + frame.l23]
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:1338
-            r_s3 = 0
-        // @loc lexer.hydro:1339
-            t0 = 1
-            mem32[r_s2 + 56] = t0
-            end
-            else
-        // @loc lexer.hydro:1341
-            if r_s4 == 48 then
-        // @loc lexer.hydro:1342
-            t0 = mem64[r_s1 + 24]
-            t1 = mem64[stack + frame.l4]
-            if t0 >=u t1 then
-                goto .L462
-            end
-            t0 = mem64[r_s1 + 24]
-            t1 = mem64[stack + frame.l3]
-            t0 = mem8[t1 + t0]
-            mem64[stack + frame.e0] = t0
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L464
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L464:
-            mem64[stack + frame.e1] = t0
-            .L463:
-            if t0 == 0 then
-                goto .L462
-            end
-        // @loc lexer.hydro:1343
-            r_s3 = 0
-        // @loc lexer.hydro:1344
-            t0 = 1
-            mem32[r_s2 + 56] = t0
-            goto .L465
-            .L462:
-        // @loc lexer.hydro:1346
-            if r_s3 ~= 0 then
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            a2 = 0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L466
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L467:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L468:
-            addr.near @t0, _hstr_6097
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L469:
-            goto .L336
-            .L466:
-            end
-            .L465:
-            else
-        // @loc lexer.hydro:1348
-            if r_s4 <u 49 then
-                goto .L470
-            end
-            if r_s4 >u 57 then
-                goto .L470
-            end
-        // @loc lexer.hydro:1349
-            r_s3 = 0
-        // @loc lexer.hydro:1350
-            t0 = 1
-            mem32[r_s2 + 56] = t0
-            goto .L471
-            .L470:
-        // @loc lexer.hydro:1352
-            if r_s3 ~= 0 then
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            t0 := r_s4
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L472
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L473:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L474:
-            addr.near @t0, _hstr_6148
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L475:
-            goto .L336
-            .L472:
-            end
-            .L471:
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-            end
-            else
-        // @loc lexer.hydro:1356
-            t0 = mem64[stack + frame.l9]
-            if t0 <u 128 then
-        // @loc lexer.hydro:1357
-            t0 = mem64[r_s1 + 24]
-            t0 += 1
-            mem64[r_s1 + 24] = t0
-        // @loc lexer.hydro:1358
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            t0 = mem64[stack + frame.l9]
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L476
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L477:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L478:
-            addr.near @t0, _hstr_6189
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L479:
-            goto .L336
-            .L476:
-        // @loc lexer.hydro:1359
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:1360
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            t0 = mem64[stack + frame.l9]
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L480
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L481:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L482:
-            addr.near @t0, _hstr_6221
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L483:
-            goto .L336
-            .L480:
-            end
-            else
-        // @loc lexer.hydro:1363
-            a0 := r_s1
-            invoke _decode_utf8
-            t0 := r0
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc lexer.hydro:1364
-            t0 = 8232
-            if r_s4 == t0 then
-                goto .L485
-            end
-            t0 = 8233
-            if r_s4 ~= t0 then
-                goto .L484
-            end
-            .L485:
-        // @loc lexer.hydro:1365
-            t0 = mem32[r_s1 + 32]
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s1 + 32] = t0
-        // @loc lexer.hydro:1366
-            t0 = mem64[r_s1 + 24]
-            mem64[r_s1 + 40] = t0
-            .L484:
-        // @loc lexer.hydro:1368
-            a0 := r_s0
-            addr_stack @t0, frame.l7
-            a1 := t0
-            a2 := r_s4
-            invoke _u16buf_push_cp
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L486
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L487:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L488:
-            addr.near @t0, _hstr_6274
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L489:
-            goto .L336
-            .L486:
-        // @loc lexer.hydro:1369
-            if r_s3 ~= 0 then
-        // @loc lexer.hydro:1370
-            a0 := r_s0
-            addr_stack @t0, frame.l6
-            a1 := t0
-            a2 := r_s4
-            invoke _u16buf_push_cp
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L490
-            end
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L491:
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L492:
-            addr.near @t0, _hstr_6304
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L493:
-            goto .L336
-            .L490:
-            end
-            end
-            end
-            end
-            end
-            goto .L339
-            .L340:
-        // @loc lexer.hydro:1375
-            addr_stack @t0, frame.l7
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L494:
-        // @loc lexer.hydro:1376
-            addr_stack @t0, frame.l6
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s0
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L495:
-        // @loc lexer.hydro:1377
-            addr.near @t0, _hstr_6326
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s1 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s1 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s1 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L496:
-        .L336:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l2: u64, l3: u64, l4: u64, l9: u64, l11: u64, l12: u64, l14: u64, l15: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l6: u8[16], l7: u8[16]), align 16
+			r_s1 := a0
+			r_s2 := a1
+			mem64[stack + frame.l2] = a2
+			// @loc lexer.hydro:1165
+			t0 = mem64[r_s1 + 8]
+			mem64[stack + frame.l3] = t0
+			// @loc lexer.hydro:1166
+			t0 = mem64[r_s1 + 16]
+			mem64[stack + frame.l4] = t0
+			// @loc lexer.hydro:1167
+			t0 = mem64[r_s1]
+			r_s0 := t0
+			// @loc lexer.hydro:1169
+			// @loc lexer.hydro:1170
+			// @loc lexer.hydro:1171
+			addr_stack @t0, frame.l6
+			mem64[stack + frame.e0] = t0
+			mem64[stack + frame.e1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e1]
+			mem64[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 8
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 12
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			.L249:
+			// @loc lexer.hydro:1172
+			addr_stack @t0, frame.l7
+			mem64[stack + frame.e0] = t0
+			mem64[stack + frame.e1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e1]
+			mem64[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 8
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 12
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			.L250:
+			// @loc lexer.hydro:1173
+			r_s3 = 1
+			// @loc lexer.hydro:1175
+			.L251:
+			t0 = mem64[r_s1 + 24]
+			t1 = mem64[stack + frame.l4]
+			if t0 >=u t1 then
+				goto .L252
+			end
+			// @loc lexer.hydro:1176
+			t0 = mem64[r_s1 + 24]
+			t1 = mem64[stack + frame.l3]
+			t0 = mem8[t1 + t0]
+			mem64[stack + frame.l9] = t0
+			// @loc lexer.hydro:1177
+			if t0 == 96 then
+				// @loc lexer.hydro:1178
+				t0 = mem64[r_s1 + 24]
+				t0 += 1
+				mem64[r_s1 + 24] = t0
+				// @loc lexer.hydro:1179
+				a0 := r_s0
+				addr_stack @t0, frame.l7
+				a1 := t0
+				invoke _u16buf_finish
+				t0 := r0
+				r_s4 := t0
+				// @loc lexer.hydro:1180
+				t0 := r_s4
+				if t0 == 0 then
+					// @loc lexer.hydro:1181
+					addr_stack @t0, frame.l6
+					mem64[stack + frame.e0] = t0
+					t0 = mem64[t0]
+					if t0 ~= 0 then
+						a0 := r_s0
+						t0 = mem64[stack + frame.e0]
+						t0 = mem64[t0]
+						a1 := t0
+						invoke core.raw_free
+						t0 = mem64[stack + frame.e0]
+						mem64[stack + frame.e1] = t0
+						t0 = 0
+						t1 = mem64[stack + frame.e1]
+						mem64[t1] = t0
+					end
+					t0 = mem64[stack + frame.e0]
+					t0 += 8
+					t1 := t0
+					t0 = 0
+					mem32[t1] = t0
+					t0 = mem64[stack + frame.e0]
+					t0 += 12
+					t1 := t0
+					t0 = 0
+					mem32[t1] = t0
+					.L253:
+					// @loc lexer.hydro:1182
+					addr @t0, _hstr_4891
+					mem64[stack + frame.e0] = t0
+					t0 = 1
+					mem32[r_s1 + 52] = t0
+					t0 = mem64[stack + frame.e0]
+					mem64[r_s1 + 56] = t0
+					t0 = 1
+					mem32[r_s2] = t0
+					t0 = mem64[r_s1 + 24]
+					t0:32 := t0:32
+					mem32[r_s2 + 8] = t0
+					.L254:
+					// @loc lexer.hydro:1183
+					goto .L248
+				end
+				// @loc lexer.hydro:1185
+				a0 := r_s0
+				invoke core.gc_root_mark
+				t0:32 := r0:32
+				mem64[stack + frame.l11] = t0
+				// @loc lexer.hydro:1186
+				a0 := r_s0
+				a1 := r_s4
+				invoke core.gc_root_push_str
+				// @loc lexer.hydro:1187
+				t0 = 0
+				mem64[stack + frame.l12] = t0
+				// @loc lexer.hydro:1188
+				if r_s3 ~= 0 then
+					// @loc lexer.hydro:1189
+					a0 := r_s0
+					addr_stack @t0, frame.l6
+					a1 := t0
+					invoke _u16buf_finish
+					t0 := r0
+					mem64[stack + frame.l12] = t0
+					// @loc lexer.hydro:1190
+					if t0 == 0 then
+						// @loc lexer.hydro:1191
+						a0 := r_s0
+						a1 = mem64[stack + frame.l11]
+						invoke core.gc_root_restore
+						// @loc lexer.hydro:1192
+						addr @t0, _hstr_4937
+						mem64[stack + frame.e0] = t0
+						t0 = 1
+						mem32[r_s1 + 52] = t0
+						t0 = mem64[stack + frame.e0]
+						mem64[r_s1 + 56] = t0
+						t0 = 1
+						mem32[r_s2] = t0
+						t0 = mem64[r_s1 + 24]
+						t0:32 := t0:32
+						mem32[r_s2 + 8] = t0
+						.L255:
+						// @loc lexer.hydro:1193
+						goto .L248
+					end
+				else
+					// @loc lexer.hydro:1196
+					addr_stack @t0, frame.l6
+					mem64[stack + frame.e0] = t0
+					t0 = mem64[t0]
+					if t0 ~= 0 then
+						a0 := r_s0
+						t0 = mem64[stack + frame.e0]
+						t0 = mem64[t0]
+						a1 := t0
+						invoke core.raw_free
+						t0 = mem64[stack + frame.e0]
+						mem64[stack + frame.e1] = t0
+						t0 = 0
+						t1 = mem64[stack + frame.e1]
+						mem64[t1] = t0
+					end
+					t0 = mem64[stack + frame.e0]
+					t0 += 8
+					t1 := t0
+					t0 = 0
+					mem32[t1] = t0
+					t0 = mem64[stack + frame.e0]
+					t0 += 12
+					t1 := t0
+					t0 = 0
+					mem32[t1] = t0
+					.L256:
+					// @loc lexer.hydro:1197
+					t0 = 1
+					mem32[r_s2 + 56] = t0
+				end
+				// @loc lexer.hydro:1199
+				a0 := r_s0
+				a1 = mem64[stack + frame.l11]
+				invoke core.gc_root_restore
+				// @loc lexer.hydro:1200
+				t0 := r_s4
+				mem64[r_s2 + 40] = t0
+				// @loc lexer.hydro:1201
+				t0 = mem64[stack + frame.l12]
+				mem64[r_s2 + 32] = t0
+				// @loc lexer.hydro:1202
+				t0 = mem64[stack + frame.l2]
+				if t0 ~= 0 then
+					// @loc lexer.hydro:1203
+					t0 = 7
+					mem32[r_s2] = t0
+				else
+					// @loc lexer.hydro:1205
+					t0 = 10
+					mem32[r_s2] = t0
+				end
+				// @loc lexer.hydro:1207
+				t0 = mem64[r_s1 + 24]
+				t0:32 := t0:32
+				mem32[r_s2 + 8] = t0
+				// @loc lexer.hydro:1208
+				goto .L248
+			end
+			// @loc lexer.hydro:1210
+			t0 = mem64[stack + frame.l9]
+			if t0 ~= 36 then
+				goto .L257
+			end
+			t0 = mem64[r_s1 + 24]
+			t0 += 1
+			t1 = mem64[stack + frame.l4]
+			if t0 >=u t1 then
+				goto .L257
+			end
+			t0 = mem64[r_s1 + 24]
+			t0 += 1
+			t1 = mem64[stack + frame.l3]
+			t0 = mem8[t1 + t0]
+			if t0 ~= 123 then
+				goto .L257
+			end
+			// @loc lexer.hydro:1211
+			t0 = mem64[r_s1 + 24]
+			t0 += 2
+			mem64[r_s1 + 24] = t0
+			// @loc lexer.hydro:1212
+			a0 := r_s0
+			addr_stack @t0, frame.l7
+			a1 := t0
+			invoke _u16buf_finish
+			t0 := r0
+			r_s4 := t0
+			// @loc lexer.hydro:1213
+			t0 := r_s4
+			if t0 == 0 then
+				// @loc lexer.hydro:1214
+				addr_stack @t0, frame.l6
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[t0]
+				if t0 ~= 0 then
+					a0 := r_s0
+					t0 = mem64[stack + frame.e0]
+					t0 = mem64[t0]
+					a1 := t0
+					invoke core.raw_free
+					t0 = mem64[stack + frame.e0]
+					mem64[stack + frame.e1] = t0
+					t0 = 0
+					t1 = mem64[stack + frame.e1]
+					mem64[t1] = t0
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 += 8
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				t0 = mem64[stack + frame.e0]
+				t0 += 12
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				.L258:
+				// @loc lexer.hydro:1215
+				a0 := r_s1
+				a1 := r_s2
+				addr @t0, _hstr_5034
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:1216
+				goto .L248
+			end
+			// @loc lexer.hydro:1218
+			a0 := r_s0
+			invoke core.gc_root_mark
+			t0:32 := r0:32
+			mem64[stack + frame.l14] = t0
+			// @loc lexer.hydro:1219
+			a0 := r_s0
+			a1 := r_s4
+			invoke core.gc_root_push_str
+			// @loc lexer.hydro:1220
+			t0 = 0
+			mem64[stack + frame.l15] = t0
+			// @loc lexer.hydro:1221
+			if r_s3 ~= 0 then
+				// @loc lexer.hydro:1222
+				a0 := r_s0
+				addr_stack @t0, frame.l6
+				a1 := t0
+				invoke _u16buf_finish
+				t0 := r0
+				mem64[stack + frame.l15] = t0
+				// @loc lexer.hydro:1223
+				if t0 == 0 then
+					// @loc lexer.hydro:1224
+					a0 := r_s0
+					a1 = mem64[stack + frame.l14]
+					invoke core.gc_root_restore
+					// @loc lexer.hydro:1225
+					a0 := r_s1
+					a1 := r_s2
+					addr @t0, _hstr_5080
+					a2 := t0
+					invoke _set_error
+					// @loc lexer.hydro:1226
+					goto .L248
+				end
+			else
+				// @loc lexer.hydro:1229
+				a0 := r_s0
+				addr_stack @t0, frame.l6
+				a1 := t0
+				invoke _u16buf_free
+				// @loc lexer.hydro:1230
+				t0 = 1
+				mem32[r_s2 + 56] = t0
+			end
+			// @loc lexer.hydro:1232
+			a0 := r_s0
+			a1 = mem64[stack + frame.l14]
+			invoke core.gc_root_restore
+			// @loc lexer.hydro:1233
+			t0 := r_s4
+			mem64[r_s2 + 40] = t0
+			// @loc lexer.hydro:1234
+			t0 = mem64[stack + frame.l15]
+			mem64[r_s2 + 32] = t0
+			// @loc lexer.hydro:1235
+			t0 = mem64[stack + frame.l2]
+			if t0 ~= 0 then
+				// @loc lexer.hydro:1236
+				t0 = 8
+				mem32[r_s2] = t0
+			else
+				// @loc lexer.hydro:1238
+				t0 = 9
+				mem32[r_s2] = t0
+			end
+			// @loc lexer.hydro:1240
+			t0 = mem64[r_s1 + 24]
+			t0:32 := t0:32
+			mem32[r_s2 + 8] = t0
+			// @loc lexer.hydro:1241
+			goto .L248
+			.L257:
+			// @loc lexer.hydro:1243
+			t0 = mem64[stack + frame.l9]
+			if t0 == 13 then
+				// @loc lexer.hydro:1244
+				t0 = mem64[r_s1 + 24]
+				t0 += 1
+				mem64[r_s1 + 24] = t0
+				// @loc lexer.hydro:1245
+				t0 = mem64[r_s1 + 24]
+				t1 = mem64[stack + frame.l4]
+				if t0 >=u t1 then
+					goto .L259
+				end
+				t0 = mem64[r_s1 + 24]
+				t1 = mem64[stack + frame.l3]
+				t0 = mem8[t1 + t0]
+				if t0 ~= 10 then
+					goto .L259
+				end
+				// @loc lexer.hydro:1246
+				t0 = mem64[r_s1 + 24]
+				t0 += 1
+				mem64[r_s1 + 24] = t0
+				.L259:
+				// @loc lexer.hydro:1248
+				t0 = mem32[r_s1 + 32]
+				t0:32 += 1
+				mem32[r_s1 + 32] = t0
+				// @loc lexer.hydro:1249
+				t0 = mem64[r_s1 + 24]
+				mem64[r_s1 + 40] = t0
+				// @loc lexer.hydro:1250
+				a0 := r_s0
+				addr_stack @t0, frame.l7
+				a1 := t0
+				a2 = 10
+				invoke _u16buf_push
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L260
+				end
+				a0 := r_s0
+				addr_stack @t0, frame.l7
+				a1 := t0
+				invoke _u16buf_free
+				a0 := r_s0
+				addr_stack @t0, frame.l6
+				a1 := t0
+				invoke _u16buf_free
+				a0 := r_s1
+				a1 := r_s2
+				addr @t0, _hstr_5189
+				a2 := t0
+				invoke _set_error
+				goto .L248
+				.L260:
+				// @loc lexer.hydro:1251
+				if r_s3 ~= 0 then
+					// @loc lexer.hydro:1252
+					a0 := r_s0
+					addr_stack @t0, frame.l6
+					a1 := t0
+					a2 = 10
+					invoke _u16buf_push
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L261
+					end
+					a0 := r_s0
+					addr_stack @t0, frame.l7
+					a1 := t0
+					invoke _u16buf_free
+					a0 := r_s0
+					addr_stack @t0, frame.l6
+					a1 := t0
+					invoke _u16buf_free
+					a0 := r_s1
+					a1 := r_s2
+					addr @t0, _hstr_5219
+					a2 := t0
+					invoke _set_error
+					goto .L248
+					.L261:
+				end
+			else
+				// @loc lexer.hydro:1254
+				t0 = mem64[stack + frame.l9]
+				if t0 == 10 then
+					// @loc lexer.hydro:1255
+					t0 = mem64[r_s1 + 24]
+					t0 += 1
+					mem64[r_s1 + 24] = t0
+					// @loc lexer.hydro:1256
+					t0 = mem32[r_s1 + 32]
+					t0:32 += 1
+					mem32[r_s1 + 32] = t0
+					// @loc lexer.hydro:1257
+					t0 = mem64[r_s1 + 24]
+					mem64[r_s1 + 40] = t0
+					// @loc lexer.hydro:1258
+					a0 := r_s0
+					addr_stack @t0, frame.l7
+					a1 := t0
+					a2 = 10
+					invoke _u16buf_push
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L262
+					end
+					a0 := r_s0
+					addr_stack @t0, frame.l7
+					a1 := t0
+					invoke _u16buf_free
+					a0 := r_s0
+					addr_stack @t0, frame.l6
+					a1 := t0
+					invoke _u16buf_free
+					a0 := r_s1
+					a1 := r_s2
+					addr @t0, _hstr_5266
+					a2 := t0
+					invoke _set_error
+					goto .L248
+					.L262:
+					// @loc lexer.hydro:1259
+					if r_s3 ~= 0 then
+						// @loc lexer.hydro:1260
+						a0 := r_s0
+						addr_stack @t0, frame.l6
+						a1 := t0
+						a2 = 10
+						invoke _u16buf_push
+						t0 := r0
+						if t0 ~= 0 then
+							goto .L263
+						end
+						a0 := r_s0
+						addr_stack @t0, frame.l7
+						a1 := t0
+						invoke _u16buf_free
+						a0 := r_s0
+						addr_stack @t0, frame.l6
+						a1 := t0
+						invoke _u16buf_free
+						a0 := r_s1
+						a1 := r_s2
+						addr @t0, _hstr_5296
+						a2 := t0
+						invoke _set_error
+						goto .L248
+						.L263:
+					end
+				else
+					// @loc lexer.hydro:1262
+					t0 = mem64[stack + frame.l9]
+					if t0 == 92 then
+						// @loc lexer.hydro:1263
+						t0 = mem64[r_s1 + 24]
+						t0 += 1
+						mem64[r_s1 + 24] = t0
+						// @loc lexer.hydro:1264
+						t0 = mem64[r_s1 + 24]
+						t1 = mem64[stack + frame.l4]
+						if t0 >=u t1 then
+							// @loc lexer.hydro:1265
+							a0 := r_s0
+							addr_stack @t0, frame.l7
+							a1 := t0
+							invoke _u16buf_free
+							// @loc lexer.hydro:1266
+							a0 := r_s0
+							addr_stack @t0, frame.l6
+							a1 := t0
+							invoke _u16buf_free
+							// @loc lexer.hydro:1267
+							a0 := r_s1
+							a1 := r_s2
+							addr @t0, _hstr_5331
+							a2 := t0
+							invoke _set_error
+							// @loc lexer.hydro:1268
+							goto .L248
+						end
+						// @loc lexer.hydro:1270
+						a0 := r_s0
+						addr_stack @t0, frame.l7
+						a1 := t0
+						a2 = 92
+						invoke _u16buf_push
+						t0 := r0
+						if t0 ~= 0 then
+							goto .L264
+						end
+						a0 := r_s0
+						addr_stack @t0, frame.l7
+						a1 := t0
+						invoke _u16buf_free
+						a0 := r_s0
+						addr_stack @t0, frame.l6
+						a1 := t0
+						invoke _u16buf_free
+						a0 := r_s1
+						a1 := r_s2
+						addr @t0, _hstr_5359
+						a2 := t0
+						invoke _set_error
+						goto .L248
+						.L264:
+						// @loc lexer.hydro:1271
+						a0 := r_s1
+						invoke _at_line_term
+						t0 := r0
+						if t0 ~= 0 then
+							// @loc lexer.hydro:1273
+							t0 = mem64[r_s1 + 24]
+							t1 = mem64[stack + frame.l3]
+							t0 = mem8[t1 + t0]
+							r_s4 := t0
+							// @loc lexer.hydro:1274
+							if r_s4 == 10 then
+								goto .L266
+							end
+							if r_s4 ~= 13 then
+								goto .L265
+							end
+							.L266:
+							// @loc lexer.hydro:1275
+							a0 := r_s1
+							invoke _consume_line_term
+							// @loc lexer.hydro:1276
+							a0 := r_s0
+							addr_stack @t0, frame.l7
+							a1 := t0
+							a2 = 10
+							invoke _u16buf_push
+							t0 := r0
+							if t0 ~= 0 then
+								goto .L267
+							end
+							a0 := r_s0
+							addr_stack @t0, frame.l7
+							a1 := t0
+							invoke _u16buf_free
+							a0 := r_s0
+							addr_stack @t0, frame.l6
+							a1 := t0
+							invoke _u16buf_free
+							a0 := r_s1
+							a1 := r_s2
+							addr @t0, _hstr_5408
+							a2 := t0
+							invoke _set_error
+							goto .L248
+							.L267:
+							goto .L268
+							.L265:
+							// @loc lexer.hydro:1278
+							a0 := r_s1
+							invoke _decode_utf8
+							t0:32 := r0:32
+							r_s4 := t0
+							// @loc lexer.hydro:1279
+							t0 = mem32[r_s1 + 32]
+							t0:32 += 1
+							mem32[r_s1 + 32] = t0
+							// @loc lexer.hydro:1280
+							t0 = mem64[r_s1 + 24]
+							mem64[r_s1 + 40] = t0
+							// @loc lexer.hydro:1281
+							a0 := r_s0
+							addr_stack @t0, frame.l7
+							a1 := t0
+							t0 := r_s4
+							t0 = zext16(t0)
+							a2 := t0
+							invoke _u16buf_push
+							t0 := r0
+							if t0 ~= 0 then
+								goto .L269
+							end
+							a0 := r_s0
+							addr_stack @t0, frame.l7
+							a1 := t0
+							invoke _u16buf_free
+							a0 := r_s0
+							addr_stack @t0, frame.l6
+							a1 := t0
+							invoke _u16buf_free
+							a0 := r_s1
+							a1 := r_s2
+							addr @t0, _hstr_5453
+							a2 := t0
+							invoke _set_error
+							goto .L248
+							.L269:
+							.L268:
+						else
+							// @loc lexer.hydro:1284
+							t0 = mem64[r_s1 + 24]
+							t1 = mem64[stack + frame.l3]
+							t0 = mem8[t1 + t0]
+							r_s4 := t0
+							// @loc lexer.hydro:1285
+							t0 = mem64[r_s1 + 24]
+							t0 += 1
+							mem64[r_s1 + 24] = t0
+							// @loc lexer.hydro:1286
+							if r_s4 <u 128 then
+								// @loc lexer.hydro:1287
+								a0 := r_s0
+								addr_stack @t0, frame.l7
+								a1 := t0
+								t0 := r_s4
+								a2 := t0
+								invoke _u16buf_push
+								t0 := r0
+								if t0 ~= 0 then
+									goto .L270
+								end
+								a0 := r_s0
+								addr_stack @t0, frame.l7
+								a1 := t0
+								invoke _u16buf_free
+								a0 := r_s0
+								addr_stack @t0, frame.l6
+								a1 := t0
+								invoke _u16buf_free
+								a0 := r_s1
+								a1 := r_s2
+								addr @t0, _hstr_5498
+								a2 := t0
+								invoke _set_error
+								goto .L248
+								.L270:
+							else
+								// @loc lexer.hydro:1289
+								t0 = mem64[r_s1 + 24]
+								t0 -= 1
+								mem64[r_s1 + 24] = t0
+								// @loc lexer.hydro:1290
+								a0 := r_s1
+								invoke _decode_utf8
+								t0:32 := r0:32
+								mem64[stack + frame.l19] = t0
+								// @loc lexer.hydro:1291
+								a0 := r_s0
+								addr_stack @t0, frame.l7
+								a1 := t0
+								a2 = mem64[stack + frame.l19]
+								invoke _u16buf_push_cp
+								t0 := r0
+								if t0 ~= 0 then
+									goto .L271
+								end
+								a0 := r_s0
+								addr_stack @t0, frame.l7
+								a1 := t0
+								invoke _u16buf_free
+								a0 := r_s0
+								addr_stack @t0, frame.l6
+								a1 := t0
+								invoke _u16buf_free
+								a0 := r_s1
+								a1 := r_s2
+								addr @t0, _hstr_5536
+								a2 := t0
+								invoke _set_error
+								goto .L248
+								.L271:
+								// @loc lexer.hydro:1292
+								if r_s3 ~= 0 then
+									// @loc lexer.hydro:1293
+									a0 := r_s0
+									addr_stack @t0, frame.l6
+									a1 := t0
+									a2 = mem64[stack + frame.l19]
+									invoke _u16buf_push_cp
+									t0 := r0
+									if t0 ~= 0 then
+										goto .L272
+									end
+									a0 := r_s0
+									addr_stack @t0, frame.l7
+									a1 := t0
+									invoke _u16buf_free
+									a0 := r_s0
+									addr_stack @t0, frame.l6
+									a1 := t0
+									invoke _u16buf_free
+									a0 := r_s1
+									a1 := r_s2
+									addr @t0, _hstr_5566
+									a2 := t0
+									invoke _set_error
+									goto .L248
+									.L272:
+								end
+								// @loc lexer.hydro:1295
+								r_s4 = 0
+							end
+							// @loc lexer.hydro:1297
+							if r_s4 ~= 0 then
+								// @loc lexer.hydro:1298
+								if r_s4 == 110 then
+									// @loc lexer.hydro:1299
+									if r_s3 ~= 0 then
+										a0 := r_s0
+										addr_stack @t0, frame.l6
+										a1 := t0
+										a2 = 10
+										invoke _u16buf_push
+										t0 := r0
+										if t0 ~= 0 then
+											goto .L273
+										end
+										a0 := r_s0
+										addr_stack @t0, frame.l7
+										a1 := t0
+										invoke _u16buf_free
+										a0 := r_s0
+										addr_stack @t0, frame.l6
+										a1 := t0
+										invoke _u16buf_free
+										a0 := r_s1
+										a1 := r_s2
+										addr @t0, _hstr_5608
+										a2 := t0
+										invoke _set_error
+										goto .L248
+										.L273:
+									end
+								else
+									// @loc lexer.hydro:1300
+									if r_s4 == 114 then
+										// @loc lexer.hydro:1301
+										if r_s3 ~= 0 then
+											a0 := r_s0
+											addr_stack @t0, frame.l6
+											a1 := t0
+											a2 = 13
+											invoke _u16buf_push
+											t0 := r0
+											if t0 ~= 0 then
+												goto .L274
+											end
+											a0 := r_s0
+											addr_stack @t0, frame.l7
+											a1 := t0
+											invoke _u16buf_free
+											a0 := r_s0
+											addr_stack @t0, frame.l6
+											a1 := t0
+											invoke _u16buf_free
+											a0 := r_s1
+											a1 := r_s2
+											addr @t0, _hstr_5644
+											a2 := t0
+											invoke _set_error
+											goto .L248
+											.L274:
+										end
+									else
+										// @loc lexer.hydro:1302
+										if r_s4 == 116 then
+											// @loc lexer.hydro:1303
+											if r_s3 ~= 0 then
+												a0 := r_s0
+												addr_stack @t0, frame.l6
+												a1 := t0
+												a2 = 9
+												invoke _u16buf_push
+												t0 := r0
+												if t0 ~= 0 then
+													goto .L275
+												end
+												a0 := r_s0
+												addr_stack @t0, frame.l7
+												a1 := t0
+												invoke _u16buf_free
+												a0 := r_s0
+												addr_stack @t0, frame.l6
+												a1 := t0
+												invoke _u16buf_free
+												a0 := r_s1
+												a1 := r_s2
+												addr @t0, _hstr_5680
+												a2 := t0
+												invoke _set_error
+												goto .L248
+												.L275:
+											end
+										else
+											// @loc lexer.hydro:1304
+											if r_s4 == 98 then
+												// @loc lexer.hydro:1305
+												if r_s3 ~= 0 then
+													a0 := r_s0
+													addr_stack @t0, frame.l6
+													a1 := t0
+													a2 = 8
+													invoke _u16buf_push
+													t0 := r0
+													if t0 ~= 0 then
+														goto .L276
+													end
+													a0 := r_s0
+													addr_stack @t0, frame.l7
+													a1 := t0
+													invoke _u16buf_free
+													a0 := r_s0
+													addr_stack @t0, frame.l6
+													a1 := t0
+													invoke _u16buf_free
+													a0 := r_s1
+													a1 := r_s2
+													addr @t0, _hstr_5716
+													a2 := t0
+													invoke _set_error
+													goto .L248
+													.L276:
+												end
+											else
+												// @loc lexer.hydro:1306
+												if r_s4 == 102 then
+													// @loc lexer.hydro:1307
+													if r_s3 ~= 0 then
+														a0 := r_s0
+														addr_stack @t0, frame.l6
+														a1 := t0
+														a2 = 12
+														invoke _u16buf_push
+														t0 := r0
+														if t0 ~= 0 then
+															goto .L277
+														end
+														a0 := r_s0
+														addr_stack @t0, frame.l7
+														a1 := t0
+														invoke _u16buf_free
+														a0 := r_s0
+														addr_stack @t0, frame.l6
+														a1 := t0
+														invoke _u16buf_free
+														a0 := r_s1
+														a1 := r_s2
+														addr @t0, _hstr_5752
+														a2 := t0
+														invoke _set_error
+														goto .L248
+														.L277:
+													end
+												else
+													// @loc lexer.hydro:1308
+													if r_s4 == 118 then
+														// @loc lexer.hydro:1309
+														if r_s3 ~= 0 then
+															a0 := r_s0
+															addr_stack @t0, frame.l6
+															a1 := t0
+															a2 = 11
+															invoke _u16buf_push
+															t0 := r0
+															if t0 ~= 0 then
+																goto .L278
+															end
+															a0 := r_s0
+															addr_stack @t0, frame.l7
+															a1 := t0
+															invoke _u16buf_free
+															a0 := r_s0
+															addr_stack @t0, frame.l6
+															a1 := t0
+															invoke _u16buf_free
+															a0 := r_s1
+															a1 := r_s2
+															addr @t0, _hstr_5788
+															a2 := t0
+															invoke _set_error
+															goto .L248
+															.L278:
+														end
+													else
+														// @loc lexer.hydro:1310
+														if r_s4 == 120 then
+															// @loc lexer.hydro:1311
+															t0 = mem64[r_s1 + 24]
+															t0 += 2
+															t1 = mem64[stack + frame.l4]
+															if t0 >u t1 then
+																goto .L279
+															end
+															t0 = mem64[r_s1 + 24]
+															t1 = mem64[stack + frame.l3]
+															t0 = mem8[t1 + t0]
+															a0 := t0
+															invoke _is_hex_digit
+															t0 := r0
+															if t0 == 0 then
+																goto .L279
+															end
+															t0 = mem64[r_s1 + 24]
+															t0 += 1
+															t1 = mem64[stack + frame.l3]
+															t0 = mem8[t1 + t0]
+															a0 := t0
+															invoke _is_hex_digit
+															t0 := r0
+															if t0 == 0 then
+																goto .L279
+															end
+															// @loc lexer.hydro:1312
+															t0 = mem64[r_s1 + 24]
+															t1 = mem64[stack + frame.l3]
+															t0 = mem8[t1 + t0]
+															mem64[stack + frame.l20] = t0
+															// @loc lexer.hydro:1313
+															t0 = mem64[r_s1 + 24]
+															t0 += 1
+															t1 = mem64[stack + frame.l3]
+															t0 = mem8[t1 + t0]
+															mem64[stack + frame.l21] = t0
+															// @loc lexer.hydro:1314
+															t0 = mem64[r_s1 + 24]
+															t0 += 2
+															mem64[r_s1 + 24] = t0
+															// @loc lexer.hydro:1315
+															a0 := r_s0
+															addr_stack @t0, frame.l7
+															a1 := t0
+															t0 = mem64[stack + frame.l20]
+															a2 := t0
+															invoke _u16buf_push
+															t0 := r0
+															if t0 ~= 0 then
+																goto .L280
+															end
+															a0 := r_s0
+															addr_stack @t0, frame.l7
+															a1 := t0
+															invoke _u16buf_free
+															a0 := r_s0
+															addr_stack @t0, frame.l6
+															a1 := t0
+															invoke _u16buf_free
+															a0 := r_s1
+															a1 := r_s2
+															addr @t0, _hstr_5863
+															a2 := t0
+															invoke _set_error
+															goto .L248
+															.L280:
+															// @loc lexer.hydro:1316
+															a0 := r_s0
+															addr_stack @t0, frame.l7
+															a1 := t0
+															t0 = mem64[stack + frame.l21]
+															a2 := t0
+															invoke _u16buf_push
+															t0 := r0
+															if t0 ~= 0 then
+																goto .L281
+															end
+															a0 := r_s0
+															addr_stack @t0, frame.l7
+															a1 := t0
+															invoke _u16buf_free
+															a0 := r_s0
+															addr_stack @t0, frame.l6
+															a1 := t0
+															invoke _u16buf_free
+															a0 := r_s1
+															a1 := r_s2
+															addr @t0, _hstr_5893
+															a2 := t0
+															invoke _set_error
+															goto .L248
+															.L281:
+															// @loc lexer.hydro:1317
+															if r_s3 ~= 0 then
+																// @loc lexer.hydro:1318
+																a0 = mem64[stack + frame.l20]
+																invoke _hex_val
+																t0:32 := r0:32
+																t0:32 <<= 4
+																mem64[stack + frame.e0] = t0
+																a0 = mem64[stack + frame.l21]
+																invoke _hex_val
+																t0:32 := r0:32
+																t1 := t0
+																t0 = mem64[stack + frame.e0]
+																t0:32 |= t1:32
+																mem64[stack + frame.l22] = t0
+																// @loc lexer.hydro:1319
+																a0 := r_s0
+																addr_stack @t0, frame.l6
+																a1 := t0
+																t0 = mem64[stack + frame.l22]
+																t0 = zext16(t0)
+																a2 := t0
+																invoke _u16buf_push
+																t0 := r0
+																if t0 ~= 0 then
+																	goto .L282
+																end
+																a0 := r_s0
+																addr_stack @t0, frame.l7
+																a1 := t0
+																invoke _u16buf_free
+																a0 := r_s0
+																addr_stack @t0, frame.l6
+																a1 := t0
+																invoke _u16buf_free
+																a0 := r_s1
+																a1 := r_s2
+																addr @t0, _hstr_5935
+																a2 := t0
+																invoke _set_error
+																goto .L248
+																.L282:
+															end
+															goto .L283
+															.L279:
+															// @loc lexer.hydro:1322
+															r_s3 = 0
+															// @loc lexer.hydro:1323
+															t0 = 1
+															mem32[r_s2 + 56] = t0
+															.L283:
+														else
+															// @loc lexer.hydro:1325
+															if r_s4 == 117 then
+																// @loc lexer.hydro:1326
+																t0 = mem64[r_s1 + 24]
+																mem64[stack + frame.l23] = t0
+																// @loc lexer.hydro:1327
+																a0 := r_s1
+																invoke _scan_unicode_escape
+																t0:32 := r0:32
+																mem64[stack + frame.l24] = t0
+																mem64[stack + frame.l25] = r1
+																// @loc lexer.hydro:1328
+																t0 := r1
+																if t0 ~= 0 then
+																	// @loc lexer.hydro:1329
+																	t0 = mem64[stack + frame.l23]
+																	mem64[stack + frame.l26] = t0
+																	t0 = mem64[r_s1 + 24]
+																	mem64[stack + frame.e0] = t0
+																	.L284:
+																	t1 = mem64[stack + frame.e0]
+																	t0 = mem64[stack + frame.l26]
+																	if t0 >=u t1 then
+																		goto .L286
+																	end
+																	// @loc lexer.hydro:1330
+																	a0 := r_s0
+																	addr_stack @t0, frame.l7
+																	a1 := t0
+																	t0 = mem64[stack + frame.l26]
+																	t1 = mem64[stack + frame.l3]
+																	t0 = mem8[t1 + t0]
+																	a2 := t0
+																	invoke _u16buf_push
+																	t0 := r0
+																	if t0 ~= 0 then
+																		goto .L287
+																	end
+																	a0 := r_s0
+																	addr_stack @t0, frame.l7
+																	a1 := t0
+																	invoke _u16buf_free
+																	a0 := r_s0
+																	addr_stack @t0, frame.l6
+																	a1 := t0
+																	invoke _u16buf_free
+																	a0 := r_s1
+																	a1 := r_s2
+																	addr @t0, _hstr_5996
+																	a2 := t0
+																	invoke _set_error
+																	goto .L248
+																	.L287:
+																	.L285:
+																	t0 = mem64[stack + frame.l26]
+																	t0 += 1
+																	mem64[stack + frame.l26] = t0
+																	goto .L284
+																	.L286:
+																	// @loc lexer.hydro:1332
+																	if r_s3 ~= 0 then
+																		// @loc lexer.hydro:1333
+																		a0 := r_s0
+																		addr_stack @t0, frame.l6
+																		a1 := t0
+																		a2 = mem64[stack + frame.l24]
+																		invoke _u16buf_push_cp
+																		t0 := r0
+																		if t0 ~= 0 then
+																			goto .L288
+																		end
+																		a0 := r_s0
+																		addr_stack @t0, frame.l7
+																		a1 := t0
+																		invoke _u16buf_free
+																		a0 := r_s0
+																		addr_stack @t0, frame.l6
+																		a1 := t0
+																		invoke _u16buf_free
+																		a0 := r_s1
+																		a1 := r_s2
+																		addr @t0, _hstr_6027
+																		a2 := t0
+																		invoke _set_error
+																		goto .L248
+																		.L288:
+																	end
+																else
+																	// @loc lexer.hydro:1337
+																	t0 = mem64[stack + frame.l23]
+																	mem64[r_s1 + 24] = t0
+																	// @loc lexer.hydro:1338
+																	r_s3 = 0
+																	// @loc lexer.hydro:1339
+																	t0 = 1
+																	mem32[r_s2 + 56] = t0
+																end
+															else
+																// @loc lexer.hydro:1341
+																if r_s4 == 48 then
+																	// @loc lexer.hydro:1342
+																	t0 = mem64[r_s1 + 24]
+																	t1 = mem64[stack + frame.l4]
+																	if t0 >=u t1 then
+																		goto .L289
+																	end
+																	t0 = mem64[r_s1 + 24]
+																	t1 = mem64[stack + frame.l3]
+																	t0 = mem8[t1 + t0]
+																	mem64[stack + frame.e0] = t0
+																	t1 = 48
+																	if_arch aarch64
+																		cmp @t0, @t1
+																		cset @t0:32, hs
+																	elseif_arch x86
+																		cmp @t0, @t1
+																		setae r10b
+																		movzx @t0:32, r10b
+																	end
+																	if t0 == 0 then
+																		goto .L291
+																	end
+																	t0 = mem64[stack + frame.e0]
+																	t1 = 57
+																	if_arch aarch64
+																		cmp @t0, @t1
+																		cset @t0:32, ls
+																	elseif_arch x86
+																		cmp @t0, @t1
+																		setbe r10b
+																		movzx @t0:32, r10b
+																	end
+																	.L291:
+																	mem64[stack + frame.e1] = t0
+																	.L290:
+																	if t0 == 0 then
+																		goto .L289
+																	end
+																	// @loc lexer.hydro:1343
+																	r_s3 = 0
+																	// @loc lexer.hydro:1344
+																	t0 = 1
+																	mem32[r_s2 + 56] = t0
+																	goto .L292
+																	.L289:
+																	// @loc lexer.hydro:1346
+																	if r_s3 ~= 0 then
+																		a0 := r_s0
+																		addr_stack @t0, frame.l6
+																		a1 := t0
+																		a2 = 0
+																		invoke _u16buf_push
+																		t0 := r0
+																		if t0 ~= 0 then
+																			goto .L293
+																		end
+																		a0 := r_s0
+																		addr_stack @t0, frame.l7
+																		a1 := t0
+																		invoke _u16buf_free
+																		a0 := r_s0
+																		addr_stack @t0, frame.l6
+																		a1 := t0
+																		invoke _u16buf_free
+																		a0 := r_s1
+																		a1 := r_s2
+																		addr @t0, _hstr_6097
+																		a2 := t0
+																		invoke _set_error
+																		goto .L248
+																		.L293:
+																	end
+																	.L292:
+																else
+																	// @loc lexer.hydro:1348
+																	if r_s4 <u 49 then
+																		goto .L294
+																	end
+																	if r_s4 >u 57 then
+																		goto .L294
+																	end
+																	// @loc lexer.hydro:1349
+																	r_s3 = 0
+																	// @loc lexer.hydro:1350
+																	t0 = 1
+																	mem32[r_s2 + 56] = t0
+																	goto .L295
+																	.L294:
+																	// @loc lexer.hydro:1352
+																	if r_s3 ~= 0 then
+																		a0 := r_s0
+																		addr_stack @t0, frame.l6
+																		a1 := t0
+																		t0 := r_s4
+																		a2 := t0
+																		invoke _u16buf_push
+																		t0 := r0
+																		if t0 ~= 0 then
+																			goto .L296
+																		end
+																		a0 := r_s0
+																		addr_stack @t0, frame.l7
+																		a1 := t0
+																		invoke _u16buf_free
+																		a0 := r_s0
+																		addr_stack @t0, frame.l6
+																		a1 := t0
+																		invoke _u16buf_free
+																		a0 := r_s1
+																		a1 := r_s2
+																		addr @t0, _hstr_6148
+																		a2 := t0
+																		invoke _set_error
+																		goto .L248
+																		.L296:
+																	end
+																	.L295:
+																end
+															end
+														end
+													end
+												end
+											end
+										end
+									end
+								end
+							end
+						end
+					else
+						// @loc lexer.hydro:1356
+						t0 = mem64[stack + frame.l9]
+						if t0 <u 128 then
+							// @loc lexer.hydro:1357
+							t0 = mem64[r_s1 + 24]
+							t0 += 1
+							mem64[r_s1 + 24] = t0
+							// @loc lexer.hydro:1358
+							a0 := r_s0
+							addr_stack @t0, frame.l7
+							a1 := t0
+							t0 = mem64[stack + frame.l9]
+							a2 := t0
+							invoke _u16buf_push
+							t0 := r0
+							if t0 ~= 0 then
+								goto .L297
+							end
+							a0 := r_s0
+							addr_stack @t0, frame.l7
+							a1 := t0
+							invoke _u16buf_free
+							a0 := r_s0
+							addr_stack @t0, frame.l6
+							a1 := t0
+							invoke _u16buf_free
+							a0 := r_s1
+							a1 := r_s2
+							addr @t0, _hstr_6189
+							a2 := t0
+							invoke _set_error
+							goto .L248
+							.L297:
+							// @loc lexer.hydro:1359
+							if r_s3 ~= 0 then
+								// @loc lexer.hydro:1360
+								a0 := r_s0
+								addr_stack @t0, frame.l6
+								a1 := t0
+								t0 = mem64[stack + frame.l9]
+								a2 := t0
+								invoke _u16buf_push
+								t0 := r0
+								if t0 ~= 0 then
+									goto .L298
+								end
+								a0 := r_s0
+								addr_stack @t0, frame.l7
+								a1 := t0
+								invoke _u16buf_free
+								a0 := r_s0
+								addr_stack @t0, frame.l6
+								a1 := t0
+								invoke _u16buf_free
+								a0 := r_s1
+								a1 := r_s2
+								addr @t0, _hstr_6221
+								a2 := t0
+								invoke _set_error
+								goto .L248
+								.L298:
+							end
+						else
+							// @loc lexer.hydro:1363
+							a0 := r_s1
+							invoke _decode_utf8
+							t0:32 := r0:32
+							r_s4 := t0
+							// @loc lexer.hydro:1364
+							t0 = 8232
+							if r_s4 == t0 then
+								goto .L300
+							end
+							t0 = 8233
+							if r_s4 ~= t0 then
+								goto .L299
+							end
+							.L300:
+							// @loc lexer.hydro:1365
+							t0 = mem32[r_s1 + 32]
+							t0:32 += 1
+							mem32[r_s1 + 32] = t0
+							// @loc lexer.hydro:1366
+							t0 = mem64[r_s1 + 24]
+							mem64[r_s1 + 40] = t0
+							.L299:
+							// @loc lexer.hydro:1368
+							a0 := r_s0
+							addr_stack @t0, frame.l7
+							a1 := t0
+							a2 := r_s4
+							invoke _u16buf_push_cp
+							t0 := r0
+							if t0 ~= 0 then
+								goto .L301
+							end
+							a0 := r_s0
+							addr_stack @t0, frame.l7
+							a1 := t0
+							invoke _u16buf_free
+							a0 := r_s0
+							addr_stack @t0, frame.l6
+							a1 := t0
+							invoke _u16buf_free
+							a0 := r_s1
+							a1 := r_s2
+							addr @t0, _hstr_6274
+							a2 := t0
+							invoke _set_error
+							goto .L248
+							.L301:
+							// @loc lexer.hydro:1369
+							if r_s3 ~= 0 then
+								// @loc lexer.hydro:1370
+								a0 := r_s0
+								addr_stack @t0, frame.l6
+								a1 := t0
+								a2 := r_s4
+								invoke _u16buf_push_cp
+								t0 := r0
+								if t0 ~= 0 then
+									goto .L302
+								end
+								a0 := r_s0
+								addr_stack @t0, frame.l7
+								a1 := t0
+								invoke _u16buf_free
+								a0 := r_s0
+								addr_stack @t0, frame.l6
+								a1 := t0
+								invoke _u16buf_free
+								a0 := r_s1
+								a1 := r_s2
+								addr @t0, _hstr_6304
+								a2 := t0
+								invoke _set_error
+								goto .L248
+								.L302:
+							end
+						end
+					end
+				end
+			end
+			goto .L251
+			.L252:
+			// @loc lexer.hydro:1375
+			a0 := r_s0
+			addr_stack @t0, frame.l7
+			a1 := t0
+			invoke _u16buf_free
+			// @loc lexer.hydro:1376
+			a0 := r_s0
+			addr_stack @t0, frame.l6
+			a1 := t0
+			invoke _u16buf_free
+			// @loc lexer.hydro:1377
+			a0 := r_s1
+			a1 := r_s2
+			addr @t0, _hstr_6326
+			a2 := t0
+			invoke _set_error
+			.L248:
+		end
+		ret
+	end
 
 // @hydro-local lexer_next_template lex *Lexer lexer.hydro 1381 1 0 0 8 7
 // @hydro-local lexer_next_template tok *Token lexer.hydro 1381 1 1 0 8 7
 // @loc lexer.hydro:1381
 align 4
 lexer_next_template:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-        // @loc lexer.hydro:1382
-            t0 := r_s1
-            a0 := t0
-            a1 = 64
-            invoke mem.zero
-            t0 := r0
-        // @loc lexer.hydro:1383
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 4] = t0
-        // @loc lexer.hydro:1384
-            t0 = mem32[r_s0 + 32]
-            mem32[r_s1 + 12] = t0
-        // @loc lexer.hydro:1385
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[r_s0 + 40]
-            t0 -= t1
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s1 + 16] = t0
-        // @loc lexer.hydro:1386
-            a0 := r_s0
-            a1 := r_s1
-            a2 = 0
-            invoke _scan_template_body
-        .L497:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, align 16
+			r_s0 := a0
+			r_s1 := a1
+			// @loc lexer.hydro:1382
+			t0 := r_s1
+			a0 := t0
+			a1 = 64
+			invoke mem.zero
+			t0 := r0
+			// @loc lexer.hydro:1383
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s1 + 4] = t0
+			// @loc lexer.hydro:1384
+			t0 = mem32[r_s0 + 32]
+			mem32[r_s1 + 12] = t0
+			// @loc lexer.hydro:1385
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[r_s0 + 40]
+			t0 -= t1
+			t0 += 1
+			t0:32 := t0:32
+			mem32[r_s1 + 16] = t0
+			// @loc lexer.hydro:1386
+			a0 := r_s0
+			a1 := r_s1
+			a2 = 0
+			invoke _scan_template_body
+			.L303:
+		end
+		ret
+	end
 
 // @hydro-local _scan_regexp lex *Lexer lexer.hydro 1393 1 0 0 8 7
 // @hydro-local _scan_regexp tok *Token lexer.hydro 1393 1 2 0 8 7
 // @hydro-local _scan_regexp s const*u8 lexer.hydro 1394 1 4 0 8 6
-// @hydro-local _scan_regexp n u64 lexer.hydro 1395 0 0 0 8 2
+// @hydro-local _scan_regexp n u64 lexer.hydro 1395 0 0 16 8 2
 // @hydro-local _scan_regexp vm *core.VmState lexer.hydro 1396 1 1 0 8 6
-// @hydro-local _scan_regexp pat U16Buf lexer.hydro 1399 0 0 8 16 2
+// @hydro-local _scan_regexp pat U16Buf lexer.hydro 1399 0 0 80 16 2
 // @hydro-local _scan_regexp in_class bool lexer.hydro 1401 0 0 24 1 2
 // @hydro-local _scan_regexp c u8 lexer.hydro 1409 1 3 0 1 6
 // @hydro-local _scan_regexp cp u32 lexer.hydro 1418 0 0 32 4 2
@@ -10437,862 +7487,622 @@ lexer_next_template:
 // @loc lexer.hydro:1393
 align 4
 _scan_regexp:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l5: u8[16], l6: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, e0: u64, e1: u64), align 16
-            r_s0 := a0
-            r_s2 := a1
-        // @loc lexer.hydro:1394
-            t0 = mem64[r_s0 + 8]
-            r_s4 := t0
-        // @loc lexer.hydro:1395
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.l3] = t0
-        // @loc lexer.hydro:1396
-            t0 = mem64[r_s0]
-            r_s1 := t0
-        // @loc lexer.hydro:1397
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1399
-        // @loc lexer.hydro:1400
-            addr_stack @t0, frame.l5
-            mem64[stack + frame.e0] = t0
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L499:
-        // @loc lexer.hydro:1401
-            t0 = 0
-            mem64[stack + frame.l6] = t0
-        // @loc lexer.hydro:1403
-            .L500:
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l3]
-            if t0 >=u t1 then
-                goto .L501
-            end
-        // @loc lexer.hydro:1404
-            a0 := r_s0
-            invoke _at_line_term
-            t0 := r0
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1405
-            addr_stack @t0, frame.l5
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L502:
-        // @loc lexer.hydro:1406
-            addr.near @t0, _hstr_6425
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L503:
-        // @loc lexer.hydro:1407
-            goto .L498
-            end
-        // @loc lexer.hydro:1409
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            r_s3 := t0
-        // @loc lexer.hydro:1410
-            if r_s3 == 92 then
-        // @loc lexer.hydro:1411
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1412
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l3]
-            if t0 >=u t1 then
-                goto .L505
-            end
-            a0 := r_s0
-            invoke _at_line_term
-            t0 := r0
-            if t0 == 0 then
-                goto .L504
-            end
-            .L505:
-        // @loc lexer.hydro:1413
-            addr_stack @t0, frame.l5
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L506:
-        // @loc lexer.hydro:1414
-            addr.near @t0, _hstr_6461
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L507:
-        // @loc lexer.hydro:1415
-            goto .L498
-            .L504:
-        // @loc lexer.hydro:1417
-            a0 := r_s1
-            addr_stack @t0, frame.l5
-            a1 := t0
-            a2 = 92
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L508
-            end
-            addr_stack @t0, frame.l5
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L509:
-            addr.near @t0, _hstr_6483
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L510:
-            goto .L498
-            .L508:
-        // @loc lexer.hydro:1418
-            a0 := r_s0
-            invoke _decode_utf8
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l8] = t0
-        // @loc lexer.hydro:1419
-            a0 := r_s1
-            addr_stack @t0, frame.l5
-            a1 := t0
-            a2 = mem64[stack + frame.l8]
-            invoke _u16buf_push_cp
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L511
-            end
-            addr_stack @t0, frame.l5
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L512:
-            addr.near @t0, _hstr_6509
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L513:
-            goto .L498
-            .L511:
-            else
-        // @loc lexer.hydro:1420
-            if r_s3 == 91 then
-        // @loc lexer.hydro:1421
-            t0 = 1
-            mem64[stack + frame.l6] = t0
-        // @loc lexer.hydro:1422
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1423
-            a0 := r_s1
-            addr_stack @t0, frame.l5
-            a1 := t0
-            a2 = 91
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L514
-            end
-            addr_stack @t0, frame.l5
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L515:
-            addr.near @t0, _hstr_6543
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L516:
-            goto .L498
-            .L514:
-            else
-        // @loc lexer.hydro:1424
-            if r_s3 == 93 then
-        // @loc lexer.hydro:1425
-            t0 = 0
-            mem64[stack + frame.l6] = t0
-        // @loc lexer.hydro:1426
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1427
-            a0 := r_s1
-            addr_stack @t0, frame.l5
-            a1 := t0
-            a2 = 93
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L517
-            end
-            addr_stack @t0, frame.l5
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L518:
-            addr.near @t0, _hstr_6577
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L519:
-            goto .L498
-            .L517:
-            else
-        // @loc lexer.hydro:1428
-            if r_s3 ~= 47 then
-                goto .L520
-            end
-            t0 = mem64[stack + frame.l6]
-            if t0 ~= 0 then
-                goto .L520
-            end
-        // @loc lexer.hydro:1429
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1431
-            t0 = mem64[r_s0 + 24]
-            mem64[stack + frame.l9] = t0
-        // @loc lexer.hydro:1432
-            .L521:
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l3]
-            if t0 >=u t1 then
-                goto .L522
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.e0] = t0
-            t1 = 32
-            t0 |= t1
-            mem64[stack + frame.e1] = t0
-            if t0 <u 97 then
-                goto .L524
-            end
-            t0 = mem64[stack + frame.e1]
-            if t0 >u 122 then
-                goto .L524
-            end
-            t0 = 1
-            goto .L523
-            .L524:
-            t0 = mem64[stack + frame.e0]
-            if t0 <u 48 then
-                goto .L525
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 57 then
-                goto .L525
-            end
-            t0 = 1
-            goto .L523
-            .L525:
-            t0 = mem64[stack + frame.e0]
-            t1 = 95
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L526
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 36
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L526:
-            .L523:
-            if t0 == 0 then
-                goto .L522
-            end
-        // @loc lexer.hydro:1433
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            goto .L521
-            .L522:
-        // @loc lexer.hydro:1435
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l9]
-            t0 -= t1
-            t0:32 := t0:32
-            mem64[stack + frame.l10] = t0
-        // @loc lexer.hydro:1436
-            a0 := r_s1
-            addr_stack @t0, frame.l5
-            a1 := t0
-            invoke _u16buf_finish
-            t0 := r0
-            mem64[stack + frame.l11] = t0
-        // @loc lexer.hydro:1437
-            if t0 == 0 then
-        // @loc lexer.hydro:1438
-            addr.near @t0, _hstr_6636
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L527:
-        // @loc lexer.hydro:1439
-            goto .L498
-            end
-        // @loc lexer.hydro:1441
-            a0 := r_s1
-            invoke core.gc_root_mark
-            t0 := r0
-            t0:32 := t0:32
-            mem64[stack + frame.l12] = t0
-        // @loc lexer.hydro:1442
-            a0 := r_s1
-            a1 = mem64[stack + frame.l11]
-            invoke core.gc_root_push_str
-        // @loc lexer.hydro:1443
-            a0 := r_s1
-            t0 := r_s4
-            t1 = mem64[stack + frame.l9]
-            t0 += t1
-            a1 := t0
-            a2 = mem64[stack + frame.l10]
-            invoke core.str_new_latin1
-            t0 := r0
-            mem64[stack + frame.l13] = t0
-        // @loc lexer.hydro:1444
-            a0 := r_s1
-            a1 = mem64[stack + frame.l12]
-            invoke core.gc_root_restore
-        // @loc lexer.hydro:1445
-            t0 = mem64[stack + frame.l13]
-            if t0 == 0 then
-        // @loc lexer.hydro:1446
-            addr.near @t0, _hstr_6681
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L528:
-        // @loc lexer.hydro:1447
-            goto .L498
-            end
-        // @loc lexer.hydro:1449
-            t0 = 11
-            mem32[r_s2] = t0
-        // @loc lexer.hydro:1450
-            t0 = mem64[stack + frame.l11]
-            mem64[r_s2 + 32] = t0
-        // @loc lexer.hydro:1451
-            t0 = mem64[stack + frame.l13]
-            mem64[r_s2 + 40] = t0
-        // @loc lexer.hydro:1452
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-        // @loc lexer.hydro:1453
-            goto .L498
-            goto .L529
-            .L520:
-        // @loc lexer.hydro:1454
-            if r_s3 <u 128 then
-        // @loc lexer.hydro:1455
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1456
-            a0 := r_s1
-            addr_stack @t0, frame.l5
-            a1 := t0
-            t0 := r_s3
-            t0 = zext16(t0)
-            a2 := t0
-            invoke _u16buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L530
-            end
-            addr_stack @t0, frame.l5
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L531:
-            addr.near @t0, _hstr_6734
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L532:
-            goto .L498
-            .L530:
-            else
-        // @loc lexer.hydro:1458
-            a0 := r_s0
-            invoke _decode_utf8
-            t0 := r0
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc lexer.hydro:1459
-            a0 := r_s1
-            addr_stack @t0, frame.l5
-            a1 := t0
-            a2 := r_s3
-            invoke _u16buf_push_cp
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L533
-            end
-            addr_stack @t0, frame.l5
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L534:
-            addr.near @t0, _hstr_6762
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L535:
-            goto .L498
-            .L533:
-            end
-            .L529:
-            end
-            end
-            end
-            goto .L500
-            .L501:
-        // @loc lexer.hydro:1463
-            addr_stack @t0, frame.l5
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s1
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L536:
-        // @loc lexer.hydro:1464
-            addr.near @t0, _hstr_6777
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L537:
-        .L498:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l3: u64, l6: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l5: u8[16]), align 16
+			r_s0 := a0
+			r_s2 := a1
+			// @loc lexer.hydro:1394
+			t0 = mem64[r_s0 + 8]
+			r_s4 := t0
+			// @loc lexer.hydro:1395
+			t0 = mem64[r_s0 + 16]
+			mem64[stack + frame.l3] = t0
+			// @loc lexer.hydro:1396
+			t0 = mem64[r_s0]
+			r_s1 := t0
+			// @loc lexer.hydro:1397
+			t0 = mem64[r_s0 + 24]
+			t0 += 1
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:1399
+			// @loc lexer.hydro:1400
+			addr_stack @t0, frame.l5
+			mem64[stack + frame.e0] = t0
+			mem64[stack + frame.e1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e1]
+			mem64[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 8
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 12
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			.L305:
+			// @loc lexer.hydro:1401
+			t0 = 0
+			mem64[stack + frame.l6] = t0
+			// @loc lexer.hydro:1403
+			.L306:
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[stack + frame.l3]
+			if t0 >=u t1 then
+				goto .L307
+			end
+			// @loc lexer.hydro:1404
+			a0 := r_s0
+			invoke _at_line_term
+			t0 := r0
+			if t0 ~= 0 then
+				// @loc lexer.hydro:1405
+				addr_stack @t0, frame.l5
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[t0]
+				if t0 ~= 0 then
+					a0 := r_s1
+					t0 = mem64[stack + frame.e0]
+					t0 = mem64[t0]
+					a1 := t0
+					invoke core.raw_free
+					t0 = mem64[stack + frame.e0]
+					mem64[stack + frame.e1] = t0
+					t0 = 0
+					t1 = mem64[stack + frame.e1]
+					mem64[t1] = t0
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 += 8
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				t0 = mem64[stack + frame.e0]
+				t0 += 12
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				.L308:
+				// @loc lexer.hydro:1406
+				addr @t0, _hstr_6425
+				mem64[stack + frame.e0] = t0
+				t0 = 1
+				mem32[r_s0 + 52] = t0
+				t0 = mem64[stack + frame.e0]
+				mem64[r_s0 + 56] = t0
+				t0 = 1
+				mem32[r_s2] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s2 + 8] = t0
+				.L309:
+				// @loc lexer.hydro:1407
+				goto .L304
+			end
+			// @loc lexer.hydro:1409
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s4 + t0]
+			r_s3 := t0
+			// @loc lexer.hydro:1410
+			if r_s3 == 92 then
+				// @loc lexer.hydro:1411
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:1412
+				t0 = mem64[r_s0 + 24]
+				t1 = mem64[stack + frame.l3]
+				if t0 >=u t1 then
+					goto .L311
+				end
+				a0 := r_s0
+				invoke _at_line_term
+				t0 := r0
+				if t0 == 0 then
+					goto .L310
+				end
+				.L311:
+				// @loc lexer.hydro:1413
+				addr_stack @t0, frame.l5
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[t0]
+				if t0 ~= 0 then
+					a0 := r_s1
+					t0 = mem64[stack + frame.e0]
+					t0 = mem64[t0]
+					a1 := t0
+					invoke core.raw_free
+					t0 = mem64[stack + frame.e0]
+					mem64[stack + frame.e1] = t0
+					t0 = 0
+					t1 = mem64[stack + frame.e1]
+					mem64[t1] = t0
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 += 8
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				t0 = mem64[stack + frame.e0]
+				t0 += 12
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				.L312:
+				// @loc lexer.hydro:1414
+				addr @t0, _hstr_6461
+				mem64[stack + frame.e0] = t0
+				t0 = 1
+				mem32[r_s0 + 52] = t0
+				t0 = mem64[stack + frame.e0]
+				mem64[r_s0 + 56] = t0
+				t0 = 1
+				mem32[r_s2] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s2 + 8] = t0
+				.L313:
+				// @loc lexer.hydro:1415
+				goto .L304
+				.L310:
+				// @loc lexer.hydro:1417
+				a0 := r_s1
+				addr_stack @t0, frame.l5
+				a1 := t0
+				a2 = 92
+				invoke _u16buf_push
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L314
+				end
+				addr_stack @t0, frame.l5
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[t0]
+				if t0 ~= 0 then
+					a0 := r_s1
+					t0 = mem64[stack + frame.e0]
+					t0 = mem64[t0]
+					a1 := t0
+					invoke core.raw_free
+					t0 = mem64[stack + frame.e0]
+					mem64[stack + frame.e1] = t0
+					t0 = 0
+					t1 = mem64[stack + frame.e1]
+					mem64[t1] = t0
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 += 8
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				t0 = mem64[stack + frame.e0]
+				t0 += 12
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				.L315:
+				addr @t0, _hstr_6483
+				mem64[stack + frame.e0] = t0
+				t0 = 1
+				mem32[r_s0 + 52] = t0
+				t0 = mem64[stack + frame.e0]
+				mem64[r_s0 + 56] = t0
+				t0 = 1
+				mem32[r_s2] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s2 + 8] = t0
+				.L316:
+				goto .L304
+				.L314:
+				// @loc lexer.hydro:1418
+				a0 := r_s0
+				invoke _decode_utf8
+				t0:32 := r0:32
+				mem64[stack + frame.l8] = t0
+				// @loc lexer.hydro:1419
+				a0 := r_s1
+				addr_stack @t0, frame.l5
+				a1 := t0
+				a2 = mem64[stack + frame.l8]
+				invoke _u16buf_push_cp
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L317
+				end
+				a0 := r_s1
+				addr_stack @t0, frame.l5
+				a1 := t0
+				invoke _u16buf_free
+				a0 := r_s0
+				a1 := r_s2
+				addr @t0, _hstr_6509
+				a2 := t0
+				invoke _set_error
+				goto .L304
+				.L317:
+			else
+				// @loc lexer.hydro:1420
+				if r_s3 == 91 then
+					// @loc lexer.hydro:1421
+					t0 = 1
+					mem64[stack + frame.l6] = t0
+					// @loc lexer.hydro:1422
+					t0 = mem64[r_s0 + 24]
+					t0 += 1
+					mem64[r_s0 + 24] = t0
+					// @loc lexer.hydro:1423
+					a0 := r_s1
+					addr_stack @t0, frame.l5
+					a1 := t0
+					a2 = 91
+					invoke _u16buf_push
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L318
+					end
+					a0 := r_s1
+					addr_stack @t0, frame.l5
+					a1 := t0
+					invoke _u16buf_free
+					a0 := r_s0
+					a1 := r_s2
+					addr @t0, _hstr_6543
+					a2 := t0
+					invoke _set_error
+					goto .L304
+					.L318:
+				else
+					// @loc lexer.hydro:1424
+					if r_s3 == 93 then
+						// @loc lexer.hydro:1425
+						t0 = 0
+						mem64[stack + frame.l6] = t0
+						// @loc lexer.hydro:1426
+						t0 = mem64[r_s0 + 24]
+						t0 += 1
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:1427
+						a0 := r_s1
+						addr_stack @t0, frame.l5
+						a1 := t0
+						a2 = 93
+						invoke _u16buf_push
+						t0 := r0
+						if t0 ~= 0 then
+							goto .L319
+						end
+						a0 := r_s1
+						addr_stack @t0, frame.l5
+						a1 := t0
+						invoke _u16buf_free
+						a0 := r_s0
+						a1 := r_s2
+						addr @t0, _hstr_6577
+						a2 := t0
+						invoke _set_error
+						goto .L304
+						.L319:
+					else
+						// @loc lexer.hydro:1428
+						if r_s3 ~= 47 then
+							goto .L320
+						end
+						t0 = mem64[stack + frame.l6]
+						if t0 ~= 0 then
+							goto .L320
+						end
+						// @loc lexer.hydro:1429
+						t0 = mem64[r_s0 + 24]
+						t0 += 1
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:1431
+						t0 = mem64[r_s0 + 24]
+						mem64[stack + frame.l9] = t0
+						// @loc lexer.hydro:1432
+						.L321:
+						t0 = mem64[r_s0 + 24]
+						t1 = mem64[stack + frame.l3]
+						if t0 >=u t1 then
+							goto .L322
+						end
+						t0 = mem64[r_s0 + 24]
+						t0 = mem8[r_s4 + t0]
+						a0 := t0
+						invoke _is_ascii_ident_part
+						t0 := r0
+						if t0 == 0 then
+							goto .L322
+						end
+						// @loc lexer.hydro:1433
+						t0 = mem64[r_s0 + 24]
+						t0 += 1
+						mem64[r_s0 + 24] = t0
+						goto .L321
+						.L322:
+						// @loc lexer.hydro:1435
+						t0 = mem64[r_s0 + 24]
+						t1 = mem64[stack + frame.l9]
+						t0 -= t1
+						t0:32 := t0:32
+						mem64[stack + frame.l10] = t0
+						// @loc lexer.hydro:1436
+						a0 := r_s1
+						addr_stack @t0, frame.l5
+						a1 := t0
+						invoke _u16buf_finish
+						t0 := r0
+						mem64[stack + frame.l11] = t0
+						// @loc lexer.hydro:1437
+						if t0 == 0 then
+							// @loc lexer.hydro:1438
+							a0 := r_s0
+							a1 := r_s2
+							addr @t0, _hstr_6636
+							a2 := t0
+							invoke _set_error
+							// @loc lexer.hydro:1439
+							goto .L304
+						end
+						// @loc lexer.hydro:1441
+						a0 := r_s1
+						invoke core.gc_root_mark
+						t0:32 := r0:32
+						mem64[stack + frame.l12] = t0
+						// @loc lexer.hydro:1442
+						a0 := r_s1
+						a1 = mem64[stack + frame.l11]
+						invoke core.gc_root_push_str
+						// @loc lexer.hydro:1443
+						a0 := r_s1
+						t0 := r_s4
+						t1 = mem64[stack + frame.l9]
+						t0 += t1
+						a1 := t0
+						a2 = mem64[stack + frame.l10]
+						invoke core.str_new_latin1
+						t0 := r0
+						mem64[stack + frame.l13] = t0
+						// @loc lexer.hydro:1444
+						a0 := r_s1
+						a1 = mem64[stack + frame.l12]
+						invoke core.gc_root_restore
+						// @loc lexer.hydro:1445
+						t0 = mem64[stack + frame.l13]
+						if t0 == 0 then
+							// @loc lexer.hydro:1446
+							a0 := r_s0
+							a1 := r_s2
+							addr @t0, _hstr_6681
+							a2 := t0
+							invoke _set_error
+							// @loc lexer.hydro:1447
+							goto .L304
+						end
+						// @loc lexer.hydro:1449
+						t0 = 11
+						mem32[r_s2] = t0
+						// @loc lexer.hydro:1450
+						t0 = mem64[stack + frame.l11]
+						mem64[r_s2 + 32] = t0
+						// @loc lexer.hydro:1451
+						t0 = mem64[stack + frame.l13]
+						mem64[r_s2 + 40] = t0
+						// @loc lexer.hydro:1452
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s2 + 8] = t0
+						// @loc lexer.hydro:1453
+						goto .L304
+						goto .L323
+						.L320:
+						// @loc lexer.hydro:1454
+						if r_s3 <u 128 then
+							// @loc lexer.hydro:1455
+							t0 = mem64[r_s0 + 24]
+							t0 += 1
+							mem64[r_s0 + 24] = t0
+							// @loc lexer.hydro:1456
+							a0 := r_s1
+							addr_stack @t0, frame.l5
+							a1 := t0
+							t0 := r_s3
+							a2 := t0
+							invoke _u16buf_push
+							t0 := r0
+							if t0 ~= 0 then
+								goto .L324
+							end
+							a0 := r_s1
+							addr_stack @t0, frame.l5
+							a1 := t0
+							invoke _u16buf_free
+							a0 := r_s0
+							a1 := r_s2
+							addr @t0, _hstr_6734
+							a2 := t0
+							invoke _set_error
+							goto .L304
+							.L324:
+						else
+							// @loc lexer.hydro:1458
+							a0 := r_s0
+							invoke _decode_utf8
+							t0:32 := r0:32
+							r_s3 := t0
+							// @loc lexer.hydro:1459
+							a0 := r_s1
+							addr_stack @t0, frame.l5
+							a1 := t0
+							a2 := r_s3
+							invoke _u16buf_push_cp
+							t0 := r0
+							if t0 ~= 0 then
+								goto .L325
+							end
+							a0 := r_s1
+							addr_stack @t0, frame.l5
+							a1 := t0
+							invoke _u16buf_free
+							a0 := r_s0
+							a1 := r_s2
+							addr @t0, _hstr_6762
+							a2 := t0
+							invoke _set_error
+							goto .L304
+							.L325:
+						end
+						.L323:
+					end
+				end
+			end
+			goto .L306
+			.L307:
+			// @loc lexer.hydro:1463
+			a0 := r_s1
+			addr_stack @t0, frame.l5
+			a1 := t0
+			invoke _u16buf_free
+			// @loc lexer.hydro:1464
+			a0 := r_s0
+			a1 := r_s2
+			addr @t0, _hstr_6777
+			a2 := t0
+			invoke _set_error
+			.L304:
+		end
+		ret
+	end
 
 // @hydro-local _is_radix_digit c u8 lexer.hydro 1471 1 0 0 1 7
 // @hydro-local _is_radix_digit base u32 lexer.hydro 1471 1 1 0 4 7
 // @loc lexer.hydro:1471
 align 4
 _is_radix_digit:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s0 = zext8(r_s0)
-            r_s1 := a1
-            r_s1:32 := r_s1:32
-        // @loc lexer.hydro:1472
-            if r_s1 == 16 then
-        // @loc lexer.hydro:1473
-            if r_s0 <u 48 then
-                goto .L540
-            end
-            if r_s0 >u 57 then
-                goto .L540
-            end
-            t0 = 1
-            goto .L539
-            .L540:
-            if r_s0 <u 65 then
-                goto .L541
-            end
-            if r_s0 >u 70 then
-                goto .L541
-            end
-            t0 = 1
-            goto .L539
-            .L541:
-            t0 := r_s0
-            t1 = 97
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L542
-            end
-            t0 := r_s0
-            t1 = 102
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L542:
-            .L539:
-            r0 := t0
-            goto .L538
-            end
-        // @loc lexer.hydro:1475
-            if r_s1 == 8 then
-        // @loc lexer.hydro:1476
-            t0 := r_s0
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L543
-            end
-            t0 := r_s0
-            t1 = 55
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L543:
-            r0 := t0
-            goto .L538
-            end
-        // @loc lexer.hydro:1478
-            t0 := r_s0
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L544
-            end
-            t0 := r_s0
-            t1 = 49
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L544:
-            r0 := t0
-        .L538:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, align 16
+			r_s0 := a0
+			r_s0 = zext8(r_s0)
+			r_s1:32 := a1:32
+			// @loc lexer.hydro:1472
+			if r_s1 == 16 then
+				// @loc lexer.hydro:1473
+				if r_s0 <u 48 then
+					goto .L328
+				end
+				if r_s0 >u 57 then
+					goto .L328
+				end
+				t0 = 1
+				goto .L327
+				.L328:
+				if r_s0 <u 65 then
+					goto .L329
+				end
+				if r_s0 >u 70 then
+					goto .L329
+				end
+				t0 = 1
+				goto .L327
+				.L329:
+				t0 := r_s0
+				t1 = 97
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, hs
+				elseif_arch x86
+					cmp @t0, @t1
+					setae r10b
+					movzx @t0:32, r10b
+				end
+				if t0 == 0 then
+					goto .L330
+				end
+				t0 := r_s0
+				t1 = 102
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, ls
+				elseif_arch x86
+					cmp @t0, @t1
+					setbe r10b
+					movzx @t0:32, r10b
+				end
+				.L330:
+				.L327:
+				r0 := t0
+				goto .L326
+			end
+			// @loc lexer.hydro:1475
+			if r_s1 == 8 then
+				// @loc lexer.hydro:1476
+				t0 := r_s0
+				t1 = 48
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, hs
+				elseif_arch x86
+					cmp @t0, @t1
+					setae r10b
+					movzx @t0:32, r10b
+				end
+				if t0 == 0 then
+					goto .L331
+				end
+				t0 := r_s0
+				t1 = 55
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, ls
+				elseif_arch x86
+					cmp @t0, @t1
+					setbe r10b
+					movzx @t0:32, r10b
+				end
+				.L331:
+				r0 := t0
+				goto .L326
+			end
+			// @loc lexer.hydro:1478
+			t0 := r_s0
+			t1 = 48
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, eq
+			elseif_arch x86
+				cmp @t0, @t1
+				sete r10b
+				movzx @t0:32, r10b
+			end
+			if t0 ~= 0 then
+				goto .L332
+			end
+			t0 := r_s0
+			t1 = 49
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, eq
+			elseif_arch x86
+				cmp @t0, @t1
+				sete r10b
+				movzx @t0:32, r10b
+			end
+			.L332:
+			r0 := t0
+			.L326:
+		end
+		ret
+	end
 
 // @hydro-local _parse_decimal_f64_bits ptr const*u8 lexer.hydro 1482 1 0 0 8 7
 // @hydro-local _parse_decimal_f64_bits len u32 lexer.hydro 1482 1 1 0 4 7
@@ -11300,30 +8110,29 @@ _is_radix_digit:
 // @loc lexer.hydro:1482
 align 4
 _parse_decimal_f64_bits:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s1:32 := r_s1:32
-        // @loc lexer.hydro:1483
-            a0 := r_s0
-            t0 := r_s1
-            a1 := t0
-            a2 = 0
-            t0 = 0
-            a3 := t0
-            invoke jstr.parse_decimal_f64
-            r_s0 := r0
-        // @loc lexer.hydro:1484
-            r0 := r_s0
-        .L545:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, align 16
+			r_s0 := a0
+			r_s1:32 := a1:32
+			// @loc lexer.hydro:1483
+			a0 := r_s0
+			t0 := r_s1
+			a1 := t0
+			a2 = 0
+			t0 = 0
+			a3 := t0
+			invoke jstr.parse_decimal_f64
+			r_s0 := r0
+			// @loc lexer.hydro:1484
+			r0 := r_s0
+			.L333:
+		end
+		ret
+	end
 
 // @hydro-local _check_num_boundary lex *Lexer lexer.hydro 1488 1 0 0 8 7
 // @hydro-local _check_num_boundary tok *Token lexer.hydro 1488 1 2 0 8 7
@@ -11333,156 +8142,155 @@ _parse_decimal_f64_bits:
 // @loc lexer.hydro:1488
 align 4
 _check_num_boundary:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
-            r_s0 := a0
-            r_s2 := a1
-        // @loc lexer.hydro:1489
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[r_s0 + 16]
-            if t0 >=u t1 then
-        // @loc lexer.hydro:1490
-            r0 = 1
-            goto .L546
-            end
-        // @loc lexer.hydro:1492
-            t0 = mem64[r_s0 + 8]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            r_s1 := t0
-        // @loc lexer.hydro:1493
-            t0 := r_s1
-            t1 = 32
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            if t0 <u 97 then
-                goto .L550
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 122 then
-                goto .L550
-            end
-            t0 = 1
-            goto .L549
-            .L550:
-            if r_s1 <u 48 then
-                goto .L551
-            end
-            if r_s1 >u 57 then
-                goto .L551
-            end
-            t0 = 1
-            goto .L549
-            .L551:
-            t0 := r_s1
-            t1 = 95
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L552
-            end
-            t0 := r_s1
-            t1 = 36
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L552:
-            .L549:
-            if t0 ~= 0 then
-                goto .L548
-            end
-            if r_s1 ~= 92 then
-                goto .L547
-            end
-            .L548:
-        // @loc lexer.hydro:1494
-            addr.near @t0, _hstr_6876
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L553:
-        // @loc lexer.hydro:1495
-            r0 = 0
-            goto .L546
-            .L547:
-        // @loc lexer.hydro:1497
-            if r_s1 >=u 128 then
-        // @loc lexer.hydro:1498
-            t0 = mem64[r_s0 + 24]
-            r_s1 := t0
-        // @loc lexer.hydro:1499
-            a0 := r_s0
-            invoke _decode_utf8
-            t0 := r0
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc lexer.hydro:1500
-            t0 := r_s1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1501
-            a0 := r_s3
-            invoke _is_unicode_ident_start
-            t0 := r0
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1502
-            addr.near @t0, _hstr_6904
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s2] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s2 + 8] = t0
-            .L554:
-        // @loc lexer.hydro:1503
-            r0 = 0
-            goto .L546
-            end
-            end
-        // @loc lexer.hydro:1506
-            r0 = 1
-        .L546:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
+			r_s0 := a0
+			r_s2 := a1
+			// @loc lexer.hydro:1489
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[r_s0 + 16]
+			if t0 >=u t1 then
+				// @loc lexer.hydro:1490
+				r0 = 1
+				goto .L334
+			end
+			// @loc lexer.hydro:1492
+			t0 = mem64[r_s0 + 8]
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem8[t0]
+			r_s1 := t0
+			// @loc lexer.hydro:1493
+			t0 := r_s1
+			t1 = 32
+			t0 |= t1
+			mem64[stack + frame.e0] = t0
+			if t0 <u 97 then
+				goto .L338
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 >u 122 then
+				goto .L338
+			end
+			t0 = 1
+			goto .L337
+			.L338:
+			if r_s1 <u 48 then
+				goto .L339
+			end
+			if r_s1 >u 57 then
+				goto .L339
+			end
+			t0 = 1
+			goto .L337
+			.L339:
+			t0 := r_s1
+			t1 = 95
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, eq
+			elseif_arch x86
+				cmp @t0, @t1
+				sete r10b
+				movzx @t0:32, r10b
+			end
+			if t0 ~= 0 then
+				goto .L340
+			end
+			t0 := r_s1
+			t1 = 36
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, eq
+			elseif_arch x86
+				cmp @t0, @t1
+				sete r10b
+				movzx @t0:32, r10b
+			end
+			.L340:
+			.L337:
+			if t0 ~= 0 then
+				goto .L336
+			end
+			if r_s1 ~= 92 then
+				goto .L335
+			end
+			.L336:
+			// @loc lexer.hydro:1494
+			addr @t0, _hstr_6876
+			mem64[stack + frame.e0] = t0
+			t0 = 1
+			mem32[r_s0 + 52] = t0
+			t0 = mem64[stack + frame.e0]
+			mem64[r_s0 + 56] = t0
+			t0 = 1
+			mem32[r_s2] = t0
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s2 + 8] = t0
+			.L341:
+			// @loc lexer.hydro:1495
+			r0 = 0
+			goto .L334
+			.L335:
+			// @loc lexer.hydro:1497
+			if r_s1 >=u 128 then
+				// @loc lexer.hydro:1498
+				t0 = mem64[r_s0 + 24]
+				r_s1 := t0
+				// @loc lexer.hydro:1499
+				a0 := r_s0
+				invoke _decode_utf8
+				t0:32 := r0:32
+				r_s3 := t0
+				// @loc lexer.hydro:1500
+				t0 := r_s1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:1501
+				a0 := r_s3
+				invoke _is_unicode_ident_start
+				t0 := r0
+				if t0 ~= 0 then
+					// @loc lexer.hydro:1502
+					addr @t0, _hstr_6904
+					mem64[stack + frame.e0] = t0
+					t0 = 1
+					mem32[r_s0 + 52] = t0
+					t0 = mem64[stack + frame.e0]
+					mem64[r_s0 + 56] = t0
+					t0 = 1
+					mem32[r_s2] = t0
+					t0 = mem64[r_s0 + 24]
+					t0:32 := t0:32
+					mem32[r_s2 + 8] = t0
+					.L342:
+					// @loc lexer.hydro:1503
+					r0 = 0
+					goto .L334
+				end
+			end
+			// @loc lexer.hydro:1506
+			r0 = 1
+			.L334:
+		end
+		ret
+	end
 
 // @hydro-local _scan_radix_number lex *Lexer lexer.hydro 1509 1 0 0 8 7
 // @hydro-local _scan_radix_number tok *Token lexer.hydro 1509 1 1 0 8 7
-// @hydro-local _scan_radix_number base u32 lexer.hydro 1509 0 0 0 4 3
+// @hydro-local _scan_radix_number base u32 lexer.hydro 1509 0 0 16 4 3
 // @hydro-local _scan_radix_number prefix_char u8 lexer.hydro 1509 1 3 0 1 7
 // @hydro-local _scan_radix_number flag_bit u32 lexer.hydro 1509 1 4 0 4 7
-// @hydro-local _scan_radix_number s const*u8 lexer.hydro 1510 0 0 8 8 2
-// @hydro-local _scan_radix_number n u64 lexer.hydro 1511 0 0 16 8 2
+// @hydro-local _scan_radix_number s const*u8 lexer.hydro 1510 0 0 24 8 2
+// @hydro-local _scan_radix_number n u64 lexer.hydro 1511 0 0 32 8 2
 // @hydro-local _scan_radix_number vm *core.VmState lexer.hydro 1512 1 2 0 8 6
-// @hydro-local _scan_radix_number buf U8Buf lexer.hydro 1516 0 0 24 16 2
+// @hydro-local _scan_radix_number buf U8Buf lexer.hydro 1516 0 0 80 16 2
 // @hydro-local _scan_radix_number digit_count u32 lexer.hydro 1524 0 0 40 4 2
 // @hydro-local _scan_radix_number prev_sep bool lexer.hydro 1525 0 0 48 1 2
 // @hydro-local _scan_radix_number acc_u64 u64 lexer.hydro 1526 1 4 0 8 6
@@ -11495,714 +8303,517 @@ _check_num_boundary:
 // @loc lexer.hydro:1509
 align 4
 _scan_radix_number:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        if_abi win64_x64
-            mov @t0, [rsp + 40]
-        elseif_arch x86_64
-            mov @t0, r8
-        elseif_arch aarch64
-            mov @t0, x4
-        end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l5: u64, l6: u64, l8: u8[16], l9: u64, l10: u64, l12: u64, l13: u64, l14: u64, e0: u64, e1: u64), align 16
-            t0:32 := t0:32
-            r_s4 := t0
-            r_s0 := a0
-            r_s1 := a1
-            t0 := a2
-            t0:32 := t0:32
-            mem64[stack + frame.l2] = t0
-            r_s3 := a3
-            r_s3 = zext8(r_s3)
-        // @loc lexer.hydro:1510
-            t0 = mem64[r_s0 + 8]
-            mem64[stack + frame.l5] = t0
-        // @loc lexer.hydro:1511
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.l6] = t0
-        // @loc lexer.hydro:1512
-            t0 = mem64[r_s0]
-            r_s2 := t0
-        // @loc lexer.hydro:1513
-            t0 = mem64[r_s0 + 24]
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1514
-            t0 = mem32[r_s1 + 24]
-            t0 |= r_s4
-            mem32[r_s1 + 24] = t0
-        // @loc lexer.hydro:1516
-        // @loc lexer.hydro:1517
-            addr_stack @t0, frame.l8
-            mem64[stack + frame.e0] = t0
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L556:
-        // @loc lexer.hydro:1518
-            a0 := r_s2
-            addr_stack @t0, frame.l8
-            a1 := t0
-            a2 = 48
-            invoke _u8buf_push
-            t0 := r0
-            if t0 == 0 then
-                goto .L558
-            end
-            a0 := r_s2
-            addr_stack @t0, frame.l8
-            a1 := t0
-            a2 := r_s3
-            invoke _u8buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L557
-            end
-            .L558:
-        // @loc lexer.hydro:1519
-            addr_stack @t0, frame.l8
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L559:
-        // @loc lexer.hydro:1520
-            addr.near @t0, _hstr_6979
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L560:
-        // @loc lexer.hydro:1521
-            goto .L555
-            .L557:
-        // @loc lexer.hydro:1524
-            t0 = 0
-            mem64[stack + frame.l9] = t0
-        // @loc lexer.hydro:1525
-            t0 = 0
-            mem64[stack + frame.l10] = t0
-        // @loc lexer.hydro:1526
-            r_s4 = 0
-        // @loc lexer.hydro:1527
-            t0 = 0
-            mem64[stack + frame.l12] = t0
-        // @loc lexer.hydro:1528
-            t0 = 0
-            mem64[stack + frame.l13] = t0
-        // @loc lexer.hydro:1529
-            t0 = mem64[stack + frame.l2]
-            a0 := t0
-            invoke rt.f64_from_u64
-            t0 := r0
-            mem64[stack + frame.l14] = t0
-        // @loc lexer.hydro:1531
-            .L561:
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l6]
-            if t0 >=u t1 then
-                goto .L562
-            end
-        // @loc lexer.hydro:1532
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l5]
-            t0 = mem8[t1 + t0]
-            r_s3 := t0
-        // @loc lexer.hydro:1533
-            if r_s3 == 95 then
-        // @loc lexer.hydro:1534
-            t0 = mem64[stack + frame.l9]
-            if t0 == 0 then
-                goto .L564
-            end
-            t0 = mem64[stack + frame.l10]
-            if t0 == 0 then
-                goto .L563
-            end
-            .L564:
-        // @loc lexer.hydro:1535
-            addr_stack @t0, frame.l8
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L565:
-        // @loc lexer.hydro:1536
-            addr.near @t0, _hstr_7033
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L566:
-        // @loc lexer.hydro:1537
-            goto .L555
-            .L563:
-        // @loc lexer.hydro:1539
-            t0 = 1
-            mem64[stack + frame.l10] = t0
-        // @loc lexer.hydro:1540
-            t0 = mem32[r_s1 + 24]
-            t1 = 4
-            t0 |= t1
-            mem32[r_s1 + 24] = t0
-        // @loc lexer.hydro:1541
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            else
-        // @loc lexer.hydro:1542
-            t0 = mem64[stack + frame.l2]
-            if t0 == 16 then
-            a0 := r_s3
-            invoke _is_hex_digit
-            t0 := r0
-            goto .L567
-            end
-            t0 = mem64[stack + frame.l2]
-            if t0 == 8 then
-            t0 := r_s3
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L568
-            end
-            t0 := r_s3
-            t1 = 55
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L568:
-            goto .L567
-            end
-            t0 := r_s3
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L569
-            end
-            t0 := r_s3
-            t1 = 49
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L569:
-            .L567:
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1543
-            t0 = 0
-            mem64[stack + frame.l10] = t0
-        // @loc lexer.hydro:1544
-            t0 = mem64[stack + frame.l9]
-            t0 += 1
-            t0:32 := t0:32
-            mem64[stack + frame.l9] = t0
-        // @loc lexer.hydro:1545
-            a0 := r_s2
-            addr_stack @t0, frame.l8
-            a1 := t0
-            a2 := r_s3
-            invoke _u8buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L570
-            end
-        // @loc lexer.hydro:1546
-            addr_stack @t0, frame.l8
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L571:
-        // @loc lexer.hydro:1547
-            addr.near @t0, _hstr_7081
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L572:
-        // @loc lexer.hydro:1548
-            goto .L555
-            .L570:
-        // @loc lexer.hydro:1550
-            if r_s3 <u 48 then
-                goto .L574
-            end
-            if r_s3 >u 57 then
-                goto .L574
-            end
-            t0 := r_s3
-            t0 -= 48
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L573
-            .L574:
-            if r_s3 <u 65 then
-                goto .L575
-            end
-            if r_s3 >u 70 then
-                goto .L575
-            end
-            t0 := r_s3
-            t0 -= 55
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L573
-            .L575:
-            if r_s3 <u 97 then
-                goto .L576
-            end
-            if r_s3 >u 102 then
-                goto .L576
-            end
-            t0 := r_s3
-            t0 -= 87
-            t0 = zext8(t0)
-            t0:32 := t0:32
-            goto .L573
-            .L576:
-            t0 = 255
-            .L573:
-            r_s3 := t0
-        // @loc lexer.hydro:1551
-            t0 = mem64[stack + frame.l12]
-            if t0 ~= 0 then
-                goto .L577
-            end
-        // @loc lexer.hydro:1552
-            movi @t0, 9007199254740991
-            if r_s4 >u t0 then
-        // @loc lexer.hydro:1553
-            t0 = 1
-            mem64[stack + frame.l12] = t0
-        // @loc lexer.hydro:1554
-            a0 := r_s4
-            invoke rt.f64_from_u64
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l14]
-            a1 := t0
-            a0 = mem64[stack + frame.e0]
-            invoke rt.f64_mul
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            a0 := r_s3
-            invoke rt.f64_from_u64
-            t0 := r0
-            a1 := t0
-            a0 = mem64[stack + frame.e0]
-            invoke rt.f64_add
-            t0 := r0
-            mem64[stack + frame.l13] = t0
-            else
-        // @loc lexer.hydro:1556
-            t0 := r_s4
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l2]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 *= t1
-            t0 += r_s3
-            r_s4 := t0
-            end
-            goto .L578
-            .L577:
-        // @loc lexer.hydro:1559
-            a0 = mem64[stack + frame.l13]
-            a1 = mem64[stack + frame.l14]
-            invoke rt.f64_mul
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            a0 := r_s3
-            invoke rt.f64_from_u64
-            t0 := r0
-            a1 := t0
-            a0 = mem64[stack + frame.e0]
-            invoke rt.f64_add
-            t0 := r0
-            mem64[stack + frame.l13] = t0
-            .L578:
-        // @loc lexer.hydro:1561
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            else
-        // @loc lexer.hydro:1563
-            goto .L562
-            end
-            end
-            goto .L561
-            .L562:
-        // @loc lexer.hydro:1567
-            t0 = mem64[stack + frame.l9]
-            if t0 == 0 then
-                goto .L580
-            end
-            t0 = mem64[stack + frame.l10]
-            if t0 == 0 then
-                goto .L579
-            end
-            .L580:
-        // @loc lexer.hydro:1568
-            addr_stack @t0, frame.l8
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L581:
-        // @loc lexer.hydro:1569
-            addr.near @t0, _hstr_7169
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L582:
-        // @loc lexer.hydro:1570
-            goto .L555
-            .L579:
-        // @loc lexer.hydro:1574
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l6]
-            if t0 >=u t1 then
-                goto .L583
-            end
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[stack + frame.l5]
-            t0 = mem8[t1 + t0]
-            if t0 ~= 110 then
-                goto .L583
-            end
-        // @loc lexer.hydro:1575
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1576
-            a0 := r_s0
-            a1 := r_s1
-            invoke _check_num_boundary
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L584
-            end
-        // @loc lexer.hydro:1577
-            addr_stack @t0, frame.l8
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L585:
-        // @loc lexer.hydro:1578
-            goto .L555
-            .L584:
-        // @loc lexer.hydro:1580
-            a0 := r_s2
-            addr_stack @t0, frame.l8
-            a1 := t0
-            invoke _u8buf_finish
-            t0 := r0
-            r_s3 := t0
-        // @loc lexer.hydro:1581
-            t0 := r_s3
-            if t0 == 0 then
-        // @loc lexer.hydro:1582
-            addr.near @t0, _hstr_7219
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L586:
-        // @loc lexer.hydro:1583
-            goto .L555
-            end
-        // @loc lexer.hydro:1585
-            t0 = 5
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:1586
-            t0 := r_s3
-            mem64[r_s1 + 32] = t0
-        // @loc lexer.hydro:1587
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:1588
-            goto .L555
-            .L583:
-        // @loc lexer.hydro:1591
-            a0 := r_s0
-            a1 := r_s1
-            invoke _check_num_boundary
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L587
-            end
-        // @loc lexer.hydro:1592
-            addr_stack @t0, frame.l8
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L588:
-        // @loc lexer.hydro:1593
-            goto .L555
-            .L587:
-        // @loc lexer.hydro:1596
-            addr_stack @t0, frame.l8
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L589:
-        // @loc lexer.hydro:1597
-            t0 = 4
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:1598
-            t0 = 0
-            mem64[r_s1 + 32] = t0
-        // @loc lexer.hydro:1599
-            t0 = mem64[stack + frame.l12]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1600
-            a0 = mem64[stack + frame.l13]
-            invoke core.val_from_f64_bits
-            t0 := r0
-            mem64[r_s1 + 48] = t0
-            else
-        // @loc lexer.hydro:1602
-            a0 := r_s4
-            invoke rt.f64_from_u64
-            t0 := r0
-            mem64[r_s1 + 48] = t0
-            end
-        // @loc lexer.hydro:1604
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        .L555:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		if_abi win64_x64
+			mov @t0, [rsp + 40]
+		elseif_arch x86_64
+			mov @t0, r8
+		elseif_arch aarch64
+			mov @t0, x4
+		end
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l2: u64, l5: u64, l6: u64, l9: u64, l10: u64, l12: u64, l13: u64, l14: u64, l8: u8[16]), align 16
+			t0:32 := t0:32
+			r_s4 := t0
+			r_s0 := a0
+			r_s1 := a1
+			t0:32 := a2:32
+			mem64[stack + frame.l2] = t0
+			r_s3 := a3
+			r_s3 = zext8(r_s3)
+			// @loc lexer.hydro:1510
+			t0 = mem64[r_s0 + 8]
+			mem64[stack + frame.l5] = t0
+			// @loc lexer.hydro:1511
+			t0 = mem64[r_s0 + 16]
+			mem64[stack + frame.l6] = t0
+			// @loc lexer.hydro:1512
+			t0 = mem64[r_s0]
+			r_s2 := t0
+			// @loc lexer.hydro:1513
+			t0 = mem64[r_s0 + 24]
+			t0 += 2
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:1514
+			t0 = mem32[r_s1 + 24]
+			t0:32 |= r_s4:32
+			mem32[r_s1 + 24] = t0
+			// @loc lexer.hydro:1516
+			// @loc lexer.hydro:1517
+			addr_stack @t0, frame.l8
+			mem64[stack + frame.e0] = t0
+			mem64[stack + frame.e1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e1]
+			mem64[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 8
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 12
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			.L344:
+			// @loc lexer.hydro:1518
+			a0 := r_s2
+			addr_stack @t0, frame.l8
+			a1 := t0
+			a2 = 48
+			invoke _u8buf_push
+			t0 := r0
+			if t0 == 0 then
+				goto .L346
+			end
+			a0 := r_s2
+			addr_stack @t0, frame.l8
+			a1 := t0
+			a2 := r_s3
+			invoke _u8buf_push
+			t0 := r0
+			if t0 ~= 0 then
+				goto .L345
+			end
+			.L346:
+			// @loc lexer.hydro:1519
+			addr_stack @t0, frame.l8
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[t0]
+			if t0 ~= 0 then
+				a0 := r_s2
+				t0 = mem64[stack + frame.e0]
+				t0 = mem64[t0]
+				a1 := t0
+				invoke core.raw_free
+				t0 = mem64[stack + frame.e0]
+				mem64[stack + frame.e1] = t0
+				t0 = 0
+				t1 = mem64[stack + frame.e1]
+				mem64[t1] = t0
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 += 8
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 12
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			.L347:
+			// @loc lexer.hydro:1520
+			addr @t0, _hstr_6979
+			mem64[stack + frame.e0] = t0
+			t0 = 1
+			mem32[r_s0 + 52] = t0
+			t0 = mem64[stack + frame.e0]
+			mem64[r_s0 + 56] = t0
+			t0 = 1
+			mem32[r_s1] = t0
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s1 + 8] = t0
+			.L348:
+			// @loc lexer.hydro:1521
+			goto .L343
+			.L345:
+			// @loc lexer.hydro:1524
+			t0 = 0
+			mem64[stack + frame.l9] = t0
+			// @loc lexer.hydro:1525
+			t0 = 0
+			mem64[stack + frame.l10] = t0
+			// @loc lexer.hydro:1526
+			r_s4 = 0
+			// @loc lexer.hydro:1527
+			t0 = 0
+			mem64[stack + frame.l12] = t0
+			// @loc lexer.hydro:1528
+			t0 = 0
+			mem64[stack + frame.l13] = t0
+			// @loc lexer.hydro:1529
+			t0 = mem64[stack + frame.l2]
+			a0 := t0
+			invoke rt.f64_from_u64
+			t0 := r0
+			mem64[stack + frame.l14] = t0
+			// @loc lexer.hydro:1531
+			.L349:
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[stack + frame.l6]
+			if t0 >=u t1 then
+				goto .L350
+			end
+			// @loc lexer.hydro:1532
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[stack + frame.l5]
+			t0 = mem8[t1 + t0]
+			r_s3 := t0
+			// @loc lexer.hydro:1533
+			if r_s3 == 95 then
+				// @loc lexer.hydro:1534
+				t0 = mem64[stack + frame.l9]
+				if t0 == 0 then
+					goto .L352
+				end
+				t0 = mem64[stack + frame.l10]
+				if t0 == 0 then
+					goto .L351
+				end
+				.L352:
+				// @loc lexer.hydro:1535
+				addr_stack @t0, frame.l8
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[t0]
+				if t0 ~= 0 then
+					a0 := r_s2
+					t0 = mem64[stack + frame.e0]
+					t0 = mem64[t0]
+					a1 := t0
+					invoke core.raw_free
+					t0 = mem64[stack + frame.e0]
+					mem64[stack + frame.e1] = t0
+					t0 = 0
+					t1 = mem64[stack + frame.e1]
+					mem64[t1] = t0
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 += 8
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				t0 = mem64[stack + frame.e0]
+				t0 += 12
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				.L353:
+				// @loc lexer.hydro:1536
+				addr @t0, _hstr_7033
+				mem64[stack + frame.e0] = t0
+				t0 = 1
+				mem32[r_s0 + 52] = t0
+				t0 = mem64[stack + frame.e0]
+				mem64[r_s0 + 56] = t0
+				t0 = 1
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				.L354:
+				// @loc lexer.hydro:1537
+				goto .L343
+				.L351:
+				// @loc lexer.hydro:1539
+				t0 = 1
+				mem64[stack + frame.l10] = t0
+				// @loc lexer.hydro:1540
+				t0 = mem32[r_s1 + 24]
+				t1 = 4
+				t0:32 |= t1:32
+				mem32[r_s1 + 24] = t0
+				// @loc lexer.hydro:1541
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+			else
+				// @loc lexer.hydro:1542
+				a0 := r_s3
+				a1 = mem64[stack + frame.l2]
+				invoke _is_radix_digit
+				t0 := r0
+				if t0 ~= 0 then
+					// @loc lexer.hydro:1543
+					t0 = 0
+					mem64[stack + frame.l10] = t0
+					// @loc lexer.hydro:1544
+					t0 = mem64[stack + frame.l9]
+					t0:32 += 1
+					mem64[stack + frame.l9] = t0
+					// @loc lexer.hydro:1545
+					a0 := r_s2
+					addr_stack @t0, frame.l8
+					a1 := t0
+					a2 := r_s3
+					invoke _u8buf_push
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L355
+					end
+					// @loc lexer.hydro:1546
+					addr_stack @t0, frame.l8
+					mem64[stack + frame.e0] = t0
+					t0 = mem64[t0]
+					if t0 ~= 0 then
+						a0 := r_s2
+						t0 = mem64[stack + frame.e0]
+						t0 = mem64[t0]
+						a1 := t0
+						invoke core.raw_free
+						t0 = mem64[stack + frame.e0]
+						mem64[stack + frame.e1] = t0
+						t0 = 0
+						t1 = mem64[stack + frame.e1]
+						mem64[t1] = t0
+					end
+					t0 = mem64[stack + frame.e0]
+					t0 += 8
+					t1 := t0
+					t0 = 0
+					mem32[t1] = t0
+					t0 = mem64[stack + frame.e0]
+					t0 += 12
+					t1 := t0
+					t0 = 0
+					mem32[t1] = t0
+					.L356:
+					// @loc lexer.hydro:1547
+					addr @t0, _hstr_7081
+					mem64[stack + frame.e0] = t0
+					t0 = 1
+					mem32[r_s0 + 52] = t0
+					t0 = mem64[stack + frame.e0]
+					mem64[r_s0 + 56] = t0
+					t0 = 1
+					mem32[r_s1] = t0
+					t0 = mem64[r_s0 + 24]
+					t0:32 := t0:32
+					mem32[r_s1 + 8] = t0
+					.L357:
+					// @loc lexer.hydro:1548
+					goto .L343
+					.L355:
+					// @loc lexer.hydro:1550
+					a0 := r_s3
+					invoke _hex_val
+					t0:32 := r0:32
+					r_s3 := t0
+					// @loc lexer.hydro:1551
+					t0 = mem64[stack + frame.l12]
+					if t0 ~= 0 then
+						goto .L358
+					end
+					// @loc lexer.hydro:1552
+					movi @t0, 9007199254740991
+					if r_s4 >u t0 then
+						// @loc lexer.hydro:1553
+						t0 = 1
+						mem64[stack + frame.l12] = t0
+						// @loc lexer.hydro:1554
+						a0 := r_s4
+						invoke rt.f64_from_u64
+						t0 := r0
+						mem64[stack + frame.e0] = t0
+						t0 = mem64[stack + frame.l14]
+						a1 := t0
+						a0 = mem64[stack + frame.e0]
+						invoke rt.f64_mul
+						t0 := r0
+						mem64[stack + frame.e0] = t0
+						a0 := r_s3
+						invoke rt.f64_from_u64
+						t0 := r0
+						a1 := t0
+						a0 = mem64[stack + frame.e0]
+						invoke rt.f64_add
+						t0 := r0
+						mem64[stack + frame.l13] = t0
+					else
+						// @loc lexer.hydro:1556
+						t0 = mem64[stack + frame.l2]
+						t1 := t0
+						t0 := r_s4
+						t0 *= t1
+						t0 += r_s3
+						r_s4 := t0
+					end
+					goto .L359
+					.L358:
+					// @loc lexer.hydro:1559
+					a0 = mem64[stack + frame.l13]
+					a1 = mem64[stack + frame.l14]
+					invoke rt.f64_mul
+					t0 := r0
+					mem64[stack + frame.e0] = t0
+					a0 := r_s3
+					invoke rt.f64_from_u64
+					t0 := r0
+					a1 := t0
+					a0 = mem64[stack + frame.e0]
+					invoke rt.f64_add
+					t0 := r0
+					mem64[stack + frame.l13] = t0
+					.L359:
+					// @loc lexer.hydro:1561
+					t0 = mem64[r_s0 + 24]
+					t0 += 1
+					mem64[r_s0 + 24] = t0
+				else
+					// @loc lexer.hydro:1563
+					goto .L350
+				end
+			end
+			goto .L349
+			.L350:
+			// @loc lexer.hydro:1567
+			t0 = mem64[stack + frame.l9]
+			if t0 == 0 then
+				goto .L361
+			end
+			t0 = mem64[stack + frame.l10]
+			if t0 == 0 then
+				goto .L360
+			end
+			.L361:
+			// @loc lexer.hydro:1568
+			a0 := r_s2
+			addr_stack @t0, frame.l8
+			a1 := t0
+			invoke _u8buf_free
+			// @loc lexer.hydro:1569
+			a0 := r_s0
+			a1 := r_s1
+			addr @t0, _hstr_7169
+			a2 := t0
+			invoke _set_error
+			// @loc lexer.hydro:1570
+			goto .L343
+			.L360:
+			// @loc lexer.hydro:1574
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[stack + frame.l6]
+			if t0 >=u t1 then
+				goto .L362
+			end
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[stack + frame.l5]
+			t0 = mem8[t1 + t0]
+			if t0 ~= 110 then
+				goto .L362
+			end
+			// @loc lexer.hydro:1575
+			t0 = mem64[r_s0 + 24]
+			t0 += 1
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:1576
+			a0 := r_s0
+			a1 := r_s1
+			invoke _check_num_boundary
+			t0 := r0
+			if t0 ~= 0 then
+				goto .L363
+			end
+			// @loc lexer.hydro:1577
+			a0 := r_s2
+			addr_stack @t0, frame.l8
+			a1 := t0
+			invoke _u8buf_free
+			// @loc lexer.hydro:1578
+			goto .L343
+			.L363:
+			// @loc lexer.hydro:1580
+			a0 := r_s2
+			addr_stack @t0, frame.l8
+			a1 := t0
+			invoke _u8buf_finish
+			t0 := r0
+			r_s3 := t0
+			// @loc lexer.hydro:1581
+			t0 := r_s3
+			if t0 == 0 then
+				// @loc lexer.hydro:1582
+				a0 := r_s0
+				a1 := r_s1
+				addr @t0, _hstr_7219
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:1583
+				goto .L343
+			end
+			// @loc lexer.hydro:1585
+			t0 = 5
+			mem32[r_s1] = t0
+			// @loc lexer.hydro:1586
+			t0 := r_s3
+			mem64[r_s1 + 32] = t0
+			// @loc lexer.hydro:1587
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s1 + 8] = t0
+			// @loc lexer.hydro:1588
+			goto .L343
+			.L362:
+			// @loc lexer.hydro:1591
+			a0 := r_s0
+			a1 := r_s1
+			invoke _check_num_boundary
+			t0 := r0
+			if t0 ~= 0 then
+				goto .L364
+			end
+			// @loc lexer.hydro:1592
+			a0 := r_s2
+			addr_stack @t0, frame.l8
+			a1 := t0
+			invoke _u8buf_free
+			// @loc lexer.hydro:1593
+			goto .L343
+			.L364:
+			// @loc lexer.hydro:1596
+			a0 := r_s2
+			addr_stack @t0, frame.l8
+			a1 := t0
+			invoke _u8buf_free
+			// @loc lexer.hydro:1597
+			t0 = 4
+			mem32[r_s1] = t0
+			// @loc lexer.hydro:1598
+			t0 = 0
+			mem64[r_s1 + 32] = t0
+			// @loc lexer.hydro:1599
+			t0 = mem64[stack + frame.l12]
+			if t0 ~= 0 then
+				// @loc lexer.hydro:1600
+				a0 = mem64[stack + frame.l13]
+				invoke core.val_from_f64_bits
+				t0 := r0
+				mem64[r_s1 + 48] = t0
+			else
+				// @loc lexer.hydro:1602
+				a0 := r_s4
+				invoke rt.f64_from_u64
+				t0 := r0
+				mem64[r_s1 + 48] = t0
+			end
+			// @loc lexer.hydro:1604
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s1 + 8] = t0
+			.L343:
+		end
+		ret
+	end
 
 // @hydro-local _scan_number lex *Lexer lexer.hydro 1607 1 0 0 8 7
 // @hydro-local _scan_number tok *Token lexer.hydro 1607 1 1 0 8 7
 // @hydro-local _scan_number s const*u8 lexer.hydro 1608 1 3 0 8 6
 // @hydro-local _scan_number n u64 lexer.hydro 1609 1 4 0 8 6
 // @hydro-local _scan_number vm *core.VmState lexer.hydro 1610 1 2 0 8 6
-// @hydro-local _scan_number p u64 lexer.hydro 1611 0 0 0 8 2
-// @hydro-local _scan_number c0 u8 lexer.hydro 1614 0 0 8 1 2
-// @hydro-local _scan_number c1 u8 lexer.hydro 1623 0 0 16 1 2
-// @hydro-local _scan_number q u64 lexer.hydro 1632 0 0 24 8 2
-// @hydro-local _scan_number acc u64 lexer.hydro 1633 0 0 32 8 2
-// @hydro-local _scan_number d u8 lexer.hydro 1635 0 0 40 1 2
-// @hydro-local _scan_number cn u8 lexer.hydro 1647 0 0 48 1 2
-// @hydro-local _scan_number c1 u8 lexer.hydro 1659 0 0 56 1 2
-// @hydro-local _scan_number buf U8Buf lexer.hydro 1672 0 0 64 16 2
+// @hydro-local _scan_number p u64 lexer.hydro 1611 0 0 16 8 2
+// @hydro-local _scan_number c0 u8 lexer.hydro 1614 0 0 24 1 2
+// @hydro-local _scan_number c1 u8 lexer.hydro 1623 0 0 32 1 2
+// @hydro-local _scan_number q u64 lexer.hydro 1632 0 0 40 8 2
+// @hydro-local _scan_number acc u64 lexer.hydro 1633 0 0 48 8 2
+// @hydro-local _scan_number d u8 lexer.hydro 1635 0 0 56 1 2
+// @hydro-local _scan_number cn u8 lexer.hydro 1647 0 0 64 1 2
+// @hydro-local _scan_number c1 u8 lexer.hydro 1659 0 0 72 1 2
+// @hydro-local _scan_number buf U8Buf lexer.hydro 1672 0 0 224 16 2
 // @hydro-local _scan_number is_float bool lexer.hydro 1674 0 0 80 1 2
 // @hydro-local _scan_number leading_zero_digits bool lexer.hydro 1675 0 0 88 1 2
 // @hydro-local _scan_number all_octal bool lexer.hydro 1676 0 0 96 1 2
@@ -12226,4123 +8837,3317 @@ _scan_radix_number:
 // @loc lexer.hydro:1607
 align 4
 _scan_number:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u8[16], l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, e0: u64, e1: u64), outargs 48, align 16
-            r_s0 := a0
-            r_s1 := a1
-        // @loc lexer.hydro:1608
-            t0 = mem64[r_s0 + 8]
-            r_s3 := t0
-        // @loc lexer.hydro:1609
-            t0 = mem64[r_s0 + 16]
-            r_s4 := t0
-        // @loc lexer.hydro:1610
-            t0 = mem64[r_s0]
-            r_s2 := t0
-        // @loc lexer.hydro:1611
-            t0 = mem64[r_s0 + 24]
-            mem64[stack + frame.l5] = t0
-        // @loc lexer.hydro:1614
-            t0 = mem8[r_s3 + t0]
-            mem64[stack + frame.l6] = t0
-        // @loc lexer.hydro:1615
-            if t0 == 48 then
-        // @loc lexer.hydro:1616
-            t0 = mem64[stack + frame.l5]
-            t0 += 1
-            if t0 >=u r_s4 then
-        // @loc lexer.hydro:1617
-            t0 = mem64[stack + frame.l5]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1618
-            t0 = 4
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:1619
-            t0 = 0
-            mem64[r_s1 + 48] = t0
-        // @loc lexer.hydro:1620
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:1621
-            goto .L590
-            end
-        // @loc lexer.hydro:1623
-            t0 = mem64[stack + frame.l5]
-            t0 += 1
-            t0 = mem8[r_s3 + t0]
-            mem64[stack + frame.l7] = t0
-        // @loc lexer.hydro:1624
-            if t0 == 120 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 == 88 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 == 98 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 == 66 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 == 111 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 == 79 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 == 46 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 == 101 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 == 69 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 == 95 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 == 110 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L593
-            end
-            t0 = mem64[stack + frame.l7]
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L593:
-            mem64[stack + frame.e0] = t0
-            .L592:
-            if t0 ~= 0 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 >=u 128 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            t1 = 32
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            if t0 <u 97 then
-                goto .L595
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 122 then
-                goto .L595
-            end
-            t0 = 1
-            goto .L594
-            .L595:
-            t0 = mem64[stack + frame.l7]
-            if t0 <u 48 then
-                goto .L596
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 >u 57 then
-                goto .L596
-            end
-            t0 = 1
-            goto .L594
-            .L596:
-            t0 = mem64[stack + frame.l7]
-            t1 = 95
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L597
-            end
-            t0 = mem64[stack + frame.l7]
-            t1 = 36
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L597:
-            .L594:
-            if t0 ~= 0 then
-                goto .L591
-            end
-            t0 = mem64[stack + frame.l7]
-            if t0 == 92 then
-                goto .L591
-            end
-        // @loc lexer.hydro:1625
-            t0 = mem64[stack + frame.l5]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1626
-            t0 = 4
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:1627
-            t0 = 0
-            mem64[r_s1 + 48] = t0
-        // @loc lexer.hydro:1628
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:1629
-            goto .L590
-            .L591:
-            else
-        // @loc lexer.hydro:1631
-            t0 = mem64[stack + frame.l6]
-            if t0 <u 49 then
-                goto .L598
-            end
-            t0 = mem64[stack + frame.l6]
-            if t0 >u 57 then
-                goto .L598
-            end
-        // @loc lexer.hydro:1632
-            t0 = mem64[stack + frame.l5]
-            t0 += 1
-            mem64[stack + frame.l8] = t0
-        // @loc lexer.hydro:1633
-            t0 = mem64[stack + frame.l6]
-            t0 -= 48
-            t0 = zext8(t0)
-            mem64[stack + frame.l9] = t0
-        // @loc lexer.hydro:1634
-            .L599:
-            t0 = mem64[stack + frame.l8]
-            if t0 >=u r_s4 then
-                goto .L600
-            end
-            t0 = mem64[stack + frame.l8]
-            t1 = mem64[stack + frame.l5]
-            t0 -= t1
-            if t0 >=u 15 then
-                goto .L600
-            end
-        // @loc lexer.hydro:1635
-            t0 = mem64[stack + frame.l8]
-            t0 = mem8[r_s3 + t0]
-            mem64[stack + frame.l10] = t0
-        // @loc lexer.hydro:1636
-            if t0 <u 48 then
-                goto .L602
-            end
-            t0 = mem64[stack + frame.l10]
-            if t0 <=u 57 then
-                goto .L601
-            end
-            .L602:
-            goto .L600
-            .L601:
-        // @loc lexer.hydro:1637
-            t0 = mem64[stack + frame.l9]
-            t1 = 10
-            t0 *= t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l10]
-            t0 -= 48
-            t0 = zext8(t0)
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.l9] = t0
-        // @loc lexer.hydro:1638
-            t0 = mem64[stack + frame.l8]
-            t0 += 1
-            mem64[stack + frame.l8] = t0
-            goto .L599
-            .L600:
-        // @loc lexer.hydro:1640
-            t0 = mem64[stack + frame.l8]
-            if t0 >=u r_s4 then
-        // @loc lexer.hydro:1641
-            t0 = mem64[stack + frame.l8]
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1642
-            t0 = 4
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:1643
-            a0 = mem64[stack + frame.l9]
-            invoke rt.f64_from_u64
-            t0 := r0
-            mem64[r_s1 + 48] = t0
-        // @loc lexer.hydro:1644
-            t0 = mem64[stack + frame.l8]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:1645
-            goto .L590
-            end
-        // @loc lexer.hydro:1647
-            t0 = mem64[stack + frame.l8]
-            t0 = mem8[r_s3 + t0]
-            mem64[stack + frame.l11] = t0
-        // @loc lexer.hydro:1648
-            if t0 >=u 128 then
-                goto .L603
-            end
-            t0 = mem64[stack + frame.l11]
-            if t0 == 46 then
-                goto .L603
-            end
-            t0 = mem64[stack + frame.l11]
-            if t0 == 101 then
-                goto .L603
-            end
-            t0 = mem64[stack + frame.l11]
-            if t0 == 69 then
-                goto .L603
-            end
-            t0 = mem64[stack + frame.l11]
-            if t0 == 95 then
-                goto .L603
-            end
-            t0 = mem64[stack + frame.l11]
-            if t0 == 110 then
-                goto .L603
-            end
-            t0 = mem64[stack + frame.l11]
-            if t0 == 92 then
-                goto .L603
-            end
-            t0 = mem64[stack + frame.l11]
-            t1 = 32
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            if t0 <u 97 then
-                goto .L605
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 122 then
-                goto .L605
-            end
-            t0 = 1
-            goto .L604
-            .L605:
-            t0 = mem64[stack + frame.l11]
-            if t0 <u 48 then
-                goto .L606
-            end
-            t0 = mem64[stack + frame.l11]
-            if t0 >u 57 then
-                goto .L606
-            end
-            t0 = 1
-            goto .L604
-            .L606:
-            t0 = mem64[stack + frame.l11]
-            t1 = 95
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L607
-            end
-            t0 = mem64[stack + frame.l11]
-            t1 = 36
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L607:
-            .L604:
-            if t0 ~= 0 then
-                goto .L603
-            end
-        // @loc lexer.hydro:1649
-            t0 = mem64[stack + frame.l8]
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1650
-            t0 = 4
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:1651
-            a0 = mem64[stack + frame.l9]
-            invoke rt.f64_from_u64
-            t0 := r0
-            mem64[r_s1 + 48] = t0
-        // @loc lexer.hydro:1652
-            t0 = mem64[stack + frame.l8]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:1653
-            goto .L590
-            .L603:
-            .L598:
-            end
-        // @loc lexer.hydro:1658
-            t0 = mem64[stack + frame.l5]
-            t0 = mem8[r_s3 + t0]
-            if t0 ~= 48 then
-                goto .L608
-            end
-            t0 = mem64[stack + frame.l5]
-            t0 += 1
-            if t0 >=u r_s4 then
-                goto .L608
-            end
-        // @loc lexer.hydro:1659
-            t0 = mem64[stack + frame.l5]
-            t0 += 1
-            t0 = mem8[r_s3 + t0]
-            mem64[stack + frame.l12] = t0
-        // @loc lexer.hydro:1660
-            if t0 == 120 then
-                goto .L610
-            end
-            t0 = mem64[stack + frame.l12]
-            if t0 ~= 88 then
-                goto .L609
-            end
-            .L610:
-        // @loc lexer.hydro:1661
-            a0 := r_s0
-            a1 := r_s1
-            a2 = 16
-            a3 = 120
-            t0 = 16
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke _scan_radix_number
-        // @loc lexer.hydro:1662
-            goto .L590
-            goto .L611
-            .L609:
-        // @loc lexer.hydro:1663
-            t0 = mem64[stack + frame.l12]
-            if t0 == 98 then
-                goto .L613
-            end
-            t0 = mem64[stack + frame.l12]
-            if t0 ~= 66 then
-                goto .L612
-            end
-            .L613:
-        // @loc lexer.hydro:1664
-            a0 := r_s0
-            a1 := r_s1
-            a2 = 2
-            a3 = 98
-            t0 = 32
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke _scan_radix_number
-        // @loc lexer.hydro:1665
-            goto .L590
-            goto .L614
-            .L612:
-        // @loc lexer.hydro:1666
-            t0 = mem64[stack + frame.l12]
-            if t0 == 111 then
-                goto .L616
-            end
-            t0 = mem64[stack + frame.l12]
-            if t0 ~= 79 then
-                goto .L615
-            end
-            .L616:
-        // @loc lexer.hydro:1667
-            a0 := r_s0
-            a1 := r_s1
-            a2 = 8
-            a3 = 111
-            t0 = 64
-            if_abi win64_x64
-                mov [rsp + 32], @t0
-            elseif_arch x86_64
-                mov r8, @t0
-            elseif_arch aarch64
-                mov x4, @t0
-            end
-            invoke _scan_radix_number
-        // @loc lexer.hydro:1668
-            goto .L590
-            .L615:
-            .L614:
-            .L611:
-            .L608:
-        // @loc lexer.hydro:1672
-        // @loc lexer.hydro:1673
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L617:
-        // @loc lexer.hydro:1674
-            t0 = 0
-            mem64[stack + frame.l14] = t0
-        // @loc lexer.hydro:1675
-            t0 = 0
-            mem64[stack + frame.l15] = t0
-        // @loc lexer.hydro:1676
-            t0 = 1
-            mem64[stack + frame.l16] = t0
-        // @loc lexer.hydro:1679
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            if t0 == 48 then
-        // @loc lexer.hydro:1680
-            a0 := r_s2
-            addr_stack @t0, frame.l13
-            a1 := t0
-            a2 = 48
-            invoke _u8buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L618
-            end
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L619:
-            addr.near @t0, _hstr_7703
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L620:
-            goto .L590
-            .L618:
-        // @loc lexer.hydro:1681
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1682
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s4 then
-                goto .L621
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            if t0 ~= 95 then
-                goto .L621
-            end
-        // @loc lexer.hydro:1684
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L622:
-        // @loc lexer.hydro:1685
-            addr.near @t0, _hstr_7733
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L623:
-        // @loc lexer.hydro:1686
-            goto .L590
-            .L621:
-        // @loc lexer.hydro:1688
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s4 then
-                goto .L624
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            mem64[stack + frame.e0] = t0
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L626
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L626:
-            mem64[stack + frame.e1] = t0
-            .L625:
-            if t0 == 0 then
-                goto .L624
-            end
-        // @loc lexer.hydro:1689
-            t0 = 1
-            mem64[stack + frame.l15] = t0
-        // @loc lexer.hydro:1690
-            .L627:
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s4 then
-                goto .L628
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            mem64[stack + frame.e0] = t0
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L630
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L630:
-            mem64[stack + frame.e1] = t0
-            .L629:
-            if t0 == 0 then
-                goto .L628
-            end
-        // @loc lexer.hydro:1691
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            mem64[stack + frame.l17] = t0
-        // @loc lexer.hydro:1692
-            if t0 == 56 then
-                goto .L632
-            end
-            t0 = mem64[stack + frame.l17]
-            if t0 ~= 57 then
-                goto .L631
-            end
-            .L632:
-        // @loc lexer.hydro:1693
-            t0 = 0
-            mem64[stack + frame.l16] = t0
-            .L631:
-        // @loc lexer.hydro:1695
-            a0 := r_s2
-            addr_stack @t0, frame.l13
-            a1 := t0
-            a2 = mem64[stack + frame.l17]
-            invoke _u8buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L633
-            end
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L634:
-            addr.near @t0, _hstr_7799
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L635:
-            goto .L590
-            .L633:
-        // @loc lexer.hydro:1696
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            goto .L627
-            .L628:
-        // @loc lexer.hydro:1698
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s4 then
-                goto .L636
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            if t0 ~= 95 then
-                goto .L636
-            end
-        // @loc lexer.hydro:1699
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L637:
-        // @loc lexer.hydro:1700
-            addr.near @t0, _hstr_7830
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L638:
-        // @loc lexer.hydro:1701
-            goto .L590
-            .L636:
-            .L624:
-            else
-        // @loc lexer.hydro:1704
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            mem64[stack + frame.e0] = t0
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L640
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L640:
-            mem64[stack + frame.e1] = t0
-            .L639:
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1705
-            t0 = 0
-            mem64[stack + frame.l18] = t0
-        // @loc lexer.hydro:1706
-            .L641:
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s4 then
-                goto .L642
-            end
-        // @loc lexer.hydro:1707
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            mem64[stack + frame.l19] = t0
-        // @loc lexer.hydro:1708
-            if t0 == 95 then
-        // @loc lexer.hydro:1709
-            t0 = mem64[stack + frame.l18]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1710
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L643:
-        // @loc lexer.hydro:1711
-            addr.near @t0, _hstr_7871
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L644:
-        // @loc lexer.hydro:1712
-            goto .L590
-            end
-        // @loc lexer.hydro:1714
-            t0 = 1
-            mem64[stack + frame.l18] = t0
-        // @loc lexer.hydro:1715
-            t0 = mem32[r_s1 + 24]
-            t1 = 4
-            t0 |= t1
-            mem32[r_s1 + 24] = t0
-        // @loc lexer.hydro:1716
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            else
-        // @loc lexer.hydro:1717
-            t0 = mem64[stack + frame.l19]
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L646
-            end
-            t0 = mem64[stack + frame.l19]
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L646:
-            mem64[stack + frame.e0] = t0
-            .L645:
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1718
-            t0 = 0
-            mem64[stack + frame.l18] = t0
-        // @loc lexer.hydro:1719
-            a0 := r_s2
-            addr_stack @t0, frame.l13
-            a1 := t0
-            a2 = mem64[stack + frame.l19]
-            invoke _u8buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L647
-            end
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L648:
-            addr.near @t0, _hstr_7915
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L649:
-            goto .L590
-            .L647:
-        // @loc lexer.hydro:1720
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            else
-        // @loc lexer.hydro:1722
-            goto .L642
-            end
-            end
-            goto .L641
-            .L642:
-        // @loc lexer.hydro:1725
-            t0 = mem64[stack + frame.l18]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1726
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L650:
-        // @loc lexer.hydro:1727
-            addr.near @t0, _hstr_7939
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L651:
-        // @loc lexer.hydro:1728
-            goto .L590
-            end
-            end
-            end
-        // @loc lexer.hydro:1733
-            t0 = mem64[stack + frame.l15]
-            if t0 == 0 then
-                goto .L652
-            end
-            t0 = mem64[stack + frame.l16]
-            if t0 == 0 then
-                goto .L652
-            end
-        // @loc lexer.hydro:1734
-            t0 = mem32[r_s1 + 24]
-            t0 |= 1
-            t0:32 := t0:32
-            mem32[r_s1 + 24] = t0
-        // @loc lexer.hydro:1735
-            t0 = mem32[r_s0 + 36]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1736
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L653:
-        // @loc lexer.hydro:1737
-            addr.near @t0, _hstr_7970
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L654:
-        // @loc lexer.hydro:1738
-            goto .L590
-            end
-        // @loc lexer.hydro:1740
-            a0 := r_s0
-            a1 := r_s1
-            invoke _check_num_boundary
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L655
-            end
-        // @loc lexer.hydro:1741
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L656:
-        // @loc lexer.hydro:1742
-            goto .L590
-            .L655:
-        // @loc lexer.hydro:1745
-            t0 = 0
-            mem64[stack + frame.l20] = t0
-        // @loc lexer.hydro:1746
-            t0 = 0
-            mem64[stack + frame.l21] = t0
-        // @loc lexer.hydro:1747
-            t0 = 0
-            mem64[stack + frame.l22] = t0
-        // @loc lexer.hydro:1748
-            a0 = 8
-            invoke rt.f64_from_u64
-            t0 := r0
-            mem64[stack + frame.l23] = t0
-        // @loc lexer.hydro:1749
-            t0 = 0
-            mem64[stack + frame.l24] = t0
-            addr_stack @t0, frame.l13
-            t0 = mem32[t0 + 8]
-            mem64[stack + frame.e0] = t0
-            .L657:
-            t1 = mem64[stack + frame.e0]
-            t0 = mem64[stack + frame.l24]
-            if t0 >=u t1 then
-                goto .L659
-            end
-        // @loc lexer.hydro:1750
-            addr_stack @t0, frame.l13
-            t0 = mem64[t0]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l24]
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            t0 -= 48
-            t0 = zext8(t0)
-            mem64[stack + frame.l25] = t0
-        // @loc lexer.hydro:1751
-            t0 = mem64[stack + frame.l21]
-            if t0 ~= 0 then
-                goto .L660
-            end
-        // @loc lexer.hydro:1752
-            t0 = mem64[stack + frame.l20]
-            movi @t1, 9007199254740991
-            if t0 >u t1 then
-        // @loc lexer.hydro:1753
-            t0 = 1
-            mem64[stack + frame.l21] = t0
-        // @loc lexer.hydro:1754
-            a0 = mem64[stack + frame.l20]
-            invoke rt.f64_from_u64
-            t0 := r0
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l23]
-            a1 := t0
-            a0 = mem64[stack + frame.e1]
-            invoke rt.f64_mul
-            t0 := r0
-            mem64[stack + frame.e1] = t0
-            a0 = mem64[stack + frame.l25]
-            invoke rt.f64_from_u64
-            t0 := r0
-            a1 := t0
-            a0 = mem64[stack + frame.e1]
-            invoke rt.f64_add
-            t0 := r0
-            mem64[stack + frame.l22] = t0
-            else
-        // @loc lexer.hydro:1756
-            t0 = mem64[stack + frame.l20]
-            t0 <<= 3
-            t1 = mem64[stack + frame.l25]
-            t0 += t1
-            mem64[stack + frame.l20] = t0
-            end
-            goto .L661
-            .L660:
-        // @loc lexer.hydro:1759
-            a0 = mem64[stack + frame.l22]
-            a1 = mem64[stack + frame.l23]
-            invoke rt.f64_mul
-            t0 := r0
-            mem64[stack + frame.e1] = t0
-            a0 = mem64[stack + frame.l25]
-            invoke rt.f64_from_u64
-            t0 := r0
-            a1 := t0
-            a0 = mem64[stack + frame.e1]
-            invoke rt.f64_add
-            t0 := r0
-            mem64[stack + frame.l22] = t0
-            .L661:
-            .L658:
-            t0 = mem64[stack + frame.l24]
-            t0 += 1
-            mem64[stack + frame.l24] = t0
-            goto .L657
-            .L659:
-        // @loc lexer.hydro:1762
-            a0 := r_s2
-            addr_stack @t0, frame.l13
-            a1 := t0
-            invoke _u8buf_finish
-            t0 := r0
-            mem64[stack + frame.l26] = t0
-        // @loc lexer.hydro:1763
-            if t0 == 0 then
-        // @loc lexer.hydro:1764
-            addr.near @t0, _hstr_8085
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L662:
-        // @loc lexer.hydro:1765
-            goto .L590
-            end
-        // @loc lexer.hydro:1767
-            t0 = 4
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:1768
-            t0 = mem64[stack + frame.l26]
-            mem64[r_s1 + 32] = t0
-        // @loc lexer.hydro:1769
-            t0 = mem64[stack + frame.l21]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1770
-            a0 = mem64[stack + frame.l22]
-            invoke core.val_from_f64_bits
-            t0 := r0
-            mem64[r_s1 + 48] = t0
-            else
-        // @loc lexer.hydro:1772
-            a0 = mem64[stack + frame.l20]
-            invoke rt.f64_from_u64
-            t0 := r0
-            mem64[r_s1 + 48] = t0
-            end
-        // @loc lexer.hydro:1774
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:1775
-            goto .L590
-            .L652:
-        // @loc lexer.hydro:1778
-            t0 = mem64[stack + frame.l15]
-            if t0 == 0 then
-                goto .L663
-            end
-            t0 = mem64[stack + frame.l16]
-            if t0 ~= 0 then
-                goto .L663
-            end
-        // @loc lexer.hydro:1779
-            t0 = mem32[r_s1 + 24]
-            t1 = 2
-            t0 |= t1
-            mem32[r_s1 + 24] = t0
-        // @loc lexer.hydro:1780
-            t0 = mem32[r_s0 + 36]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1781
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L664:
-        // @loc lexer.hydro:1782
-            addr.near @t0, _hstr_8151
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L665:
-        // @loc lexer.hydro:1783
-            goto .L590
-            end
-            .L663:
-        // @loc lexer.hydro:1788
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s4 then
-                goto .L666
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            if t0 ~= 46 then
-                goto .L666
-            end
-        // @loc lexer.hydro:1789
-            t0 = 1
-            mem64[stack + frame.l14] = t0
-        // @loc lexer.hydro:1790
-            t0 = mem32[r_s1 + 24]
-            t1 = 8
-            t0 |= t1
-            mem32[r_s1 + 24] = t0
-        // @loc lexer.hydro:1791
-            a0 := r_s2
-            addr_stack @t0, frame.l13
-            a1 := t0
-            a2 = 46
-            invoke _u8buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L667
-            end
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L668:
-            addr.near @t0, _hstr_8196
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L669:
-            goto .L590
-            .L667:
-        // @loc lexer.hydro:1792
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1793
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s4 then
-                goto .L670
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            if t0 ~= 95 then
-                goto .L670
-            end
-        // @loc lexer.hydro:1794
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L671:
-        // @loc lexer.hydro:1795
-            addr.near @t0, _hstr_8226
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L672:
-        // @loc lexer.hydro:1796
-            goto .L590
-            .L670:
-        // @loc lexer.hydro:1798
-            t0 = 0
-            mem64[stack + frame.l27] = t0
-        // @loc lexer.hydro:1799
-            .L673:
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s4 then
-                goto .L674
-            end
-        // @loc lexer.hydro:1800
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            mem64[stack + frame.l28] = t0
-        // @loc lexer.hydro:1801
-            if t0 == 95 then
-        // @loc lexer.hydro:1802
-            t0 = mem64[stack + frame.l27]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1803
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L675:
-        // @loc lexer.hydro:1804
-            addr.near @t0, _hstr_8258
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L676:
-        // @loc lexer.hydro:1805
-            goto .L590
-            end
-        // @loc lexer.hydro:1807
-            t0 = 1
-            mem64[stack + frame.l27] = t0
-        // @loc lexer.hydro:1808
-            t0 = mem32[r_s1 + 24]
-            t1 = 4
-            t0 |= t1
-            mem32[r_s1 + 24] = t0
-        // @loc lexer.hydro:1809
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            else
-        // @loc lexer.hydro:1810
-            t0 = mem64[stack + frame.l28]
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L678
-            end
-            t0 = mem64[stack + frame.l28]
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L678:
-            mem64[stack + frame.e0] = t0
-            .L677:
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1811
-            t0 = 0
-            mem64[stack + frame.l27] = t0
-        // @loc lexer.hydro:1812
-            a0 := r_s2
-            addr_stack @t0, frame.l13
-            a1 := t0
-            a2 = mem64[stack + frame.l28]
-            invoke _u8buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L679
-            end
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L680:
-            addr.near @t0, _hstr_8302
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L681:
-            goto .L590
-            .L679:
-        // @loc lexer.hydro:1813
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            else
-        // @loc lexer.hydro:1815
-            goto .L674
-            end
-            end
-            goto .L673
-            .L674:
-        // @loc lexer.hydro:1818
-            t0 = mem64[stack + frame.l27]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1819
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L682:
-        // @loc lexer.hydro:1820
-            addr.near @t0, _hstr_8326
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L683:
-        // @loc lexer.hydro:1821
-            goto .L590
-            end
-            .L666:
-        // @loc lexer.hydro:1826
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s4 then
-                goto .L684
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            if t0 == 101 then
-                goto .L685
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            if t0 ~= 69 then
-                goto .L684
-            end
-            .L685:
-        // @loc lexer.hydro:1827
-            t0 = 1
-            mem64[stack + frame.l14] = t0
-        // @loc lexer.hydro:1828
-            t0 = mem32[r_s1 + 24]
-            t1 = 8
-            t0 |= t1
-            mem32[r_s1 + 24] = t0
-        // @loc lexer.hydro:1829
-            a0 := r_s2
-            addr_stack @t0, frame.l13
-            a1 := t0
-            a2 = 101
-            invoke _u8buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L686
-            end
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L687:
-            addr.near @t0, _hstr_8378
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L688:
-            goto .L590
-            .L686:
-        // @loc lexer.hydro:1830
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1831
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s4 then
-                goto .L689
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            if t0 == 43 then
-                goto .L690
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            if t0 ~= 45 then
-                goto .L689
-            end
-            .L690:
-        // @loc lexer.hydro:1832
-            a0 := r_s2
-            addr_stack @t0, frame.l13
-            a1 := t0
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            a2 := t0
-            invoke _u8buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L691
-            end
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L692:
-            addr.near @t0, _hstr_8426
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L693:
-            goto .L590
-            .L691:
-        // @loc lexer.hydro:1833
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            .L689:
-        // @loc lexer.hydro:1835
-            t0 = 0
-            mem64[stack + frame.l29] = t0
-        // @loc lexer.hydro:1836
-            t0 = 0
-            mem64[stack + frame.l30] = t0
-        // @loc lexer.hydro:1837
-            .L694:
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s4 then
-                goto .L695
-            end
-        // @loc lexer.hydro:1838
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            mem64[stack + frame.l31] = t0
-        // @loc lexer.hydro:1839
-            if t0 == 95 then
-        // @loc lexer.hydro:1840
-            t0 = mem64[stack + frame.l29]
-            if t0 == 0 then
-                goto .L697
-            end
-            t0 = mem64[stack + frame.l30]
-            if t0 == 0 then
-                goto .L696
-            end
-            .L697:
-        // @loc lexer.hydro:1841
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L698:
-        // @loc lexer.hydro:1842
-            addr.near @t0, _hstr_8470
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L699:
-        // @loc lexer.hydro:1843
-            goto .L590
-            .L696:
-        // @loc lexer.hydro:1845
-            t0 = 1
-            mem64[stack + frame.l30] = t0
-        // @loc lexer.hydro:1846
-            t0 = mem32[r_s1 + 24]
-            t1 = 4
-            t0 |= t1
-            mem32[r_s1 + 24] = t0
-        // @loc lexer.hydro:1847
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            else
-        // @loc lexer.hydro:1848
-            t0 = mem64[stack + frame.l31]
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L701
-            end
-            t0 = mem64[stack + frame.l31]
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L701:
-            mem64[stack + frame.e0] = t0
-            .L700:
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1849
-            t0 = 0
-            mem64[stack + frame.l30] = t0
-        // @loc lexer.hydro:1850
-            t0 = mem64[stack + frame.l29]
-            t0 += 1
-            t0:32 := t0:32
-            mem64[stack + frame.l29] = t0
-        // @loc lexer.hydro:1851
-            a0 := r_s2
-            addr_stack @t0, frame.l13
-            a1 := t0
-            a2 = mem64[stack + frame.l31]
-            invoke _u8buf_push
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L702
-            end
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L703:
-            addr.near @t0, _hstr_8517
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L704:
-            goto .L590
-            .L702:
-        // @loc lexer.hydro:1852
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            else
-        // @loc lexer.hydro:1854
-            goto .L695
-            end
-            end
-            goto .L694
-            .L695:
-        // @loc lexer.hydro:1857
-            t0 = mem64[stack + frame.l29]
-            if t0 == 0 then
-                goto .L706
-            end
-            t0 = mem64[stack + frame.l30]
-            if t0 == 0 then
-                goto .L705
-            end
-            .L706:
-        // @loc lexer.hydro:1858
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L707:
-        // @loc lexer.hydro:1859
-            addr.near @t0, _hstr_8545
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L708:
-        // @loc lexer.hydro:1860
-            goto .L590
-            .L705:
-            .L684:
-        // @loc lexer.hydro:1865
-            t0 = mem64[r_s0 + 24]
-            if t0 >=u r_s4 then
-                goto .L709
-            end
-            t0 = mem64[r_s0 + 24]
-            t0 = mem8[r_s3 + t0]
-            if t0 ~= 110 then
-                goto .L709
-            end
-        // @loc lexer.hydro:1866
-            t0 = mem64[stack + frame.l14]
-            if t0 ~= 0 then
-                goto .L711
-            end
-            t0 = mem64[stack + frame.l15]
-            if t0 == 0 then
-                goto .L710
-            end
-            .L711:
-        // @loc lexer.hydro:1867
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L712:
-        // @loc lexer.hydro:1868
-            addr.near @t0, _hstr_8576
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L713:
-        // @loc lexer.hydro:1869
-            goto .L590
-            .L710:
-        // @loc lexer.hydro:1871
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1872
-            a0 := r_s0
-            a1 := r_s1
-            invoke _check_num_boundary
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L714
-            end
-        // @loc lexer.hydro:1873
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L715:
-        // @loc lexer.hydro:1874
-            goto .L590
-            .L714:
-        // @loc lexer.hydro:1876
-            a0 := r_s2
-            addr_stack @t0, frame.l13
-            a1 := t0
-            invoke _u8buf_finish
-            t0 := r0
-            r_s3 := t0
-        // @loc lexer.hydro:1877
-            t0 := r_s3
-            if t0 == 0 then
-        // @loc lexer.hydro:1878
-            addr.near @t0, _hstr_8614
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L716:
-        // @loc lexer.hydro:1879
-            goto .L590
-            end
-        // @loc lexer.hydro:1881
-            t0 = 5
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:1882
-            t0 := r_s3
-            mem64[r_s1 + 32] = t0
-        // @loc lexer.hydro:1883
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:1884
-            goto .L590
-            .L709:
-        // @loc lexer.hydro:1887
-            a0 := r_s0
-            a1 := r_s1
-            invoke _check_num_boundary
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L717
-            end
-        // @loc lexer.hydro:1888
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L718:
-        // @loc lexer.hydro:1889
-            goto .L590
-            .L717:
-        // @loc lexer.hydro:1892
-            addr_stack @t0, frame.l13
-            t0 = mem64[t0]
-            a0 := t0
-            addr_stack @t0, frame.l13
-            t0 = mem32[t0 + 8]
-            a1 := t0
-            invoke _parse_decimal_f64_bits
-            t0 := r0
-            r_s3 := t0
-        // @loc lexer.hydro:1893
-            addr_stack @t0, frame.l13
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            if t0 ~= 0 then
-            a0 := r_s2
-            t0 = mem64[stack + frame.e0]
-            t0 = mem64[t0]
-            a1 := t0
-            invoke core.raw_free
-            t0 = mem64[stack + frame.e0]
-            mem64[stack + frame.e1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e1]
-            mem64[t1] = t0
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 8
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 += 12
-            t1 := t0
-            t0 = 0
-            mem32[t1] = t0
-            .L719:
-        // @loc lexer.hydro:1894
-            t0 = 4
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:1895
-            t0 = 0
-            mem64[r_s1 + 32] = t0
-        // @loc lexer.hydro:1896
-            t0 := r_s3
-            mem64[r_s1 + 48] = t0
-        // @loc lexer.hydro:1897
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        .L590:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l13: u8[16]), outargs 48, align 16
+			r_s0 := a0
+			r_s1 := a1
+			// @loc lexer.hydro:1608
+			t0 = mem64[r_s0 + 8]
+			r_s3 := t0
+			// @loc lexer.hydro:1609
+			t0 = mem64[r_s0 + 16]
+			r_s4 := t0
+			// @loc lexer.hydro:1610
+			t0 = mem64[r_s0]
+			r_s2 := t0
+			// @loc lexer.hydro:1611
+			t0 = mem64[r_s0 + 24]
+			mem64[stack + frame.l5] = t0
+			// @loc lexer.hydro:1614
+			t0 = mem8[r_s3 + t0]
+			mem64[stack + frame.l6] = t0
+			// @loc lexer.hydro:1615
+			if t0 == 48 then
+				// @loc lexer.hydro:1616
+				t0 = mem64[stack + frame.l5]
+				t0 += 1
+				if t0 >=u r_s4 then
+					// @loc lexer.hydro:1617
+					t0 = mem64[stack + frame.l5]
+					t0 += 1
+					mem64[r_s0 + 24] = t0
+					// @loc lexer.hydro:1618
+					t0 = 4
+					mem32[r_s1] = t0
+					// @loc lexer.hydro:1619
+					t0 = 0
+					mem64[r_s1 + 48] = t0
+					// @loc lexer.hydro:1620
+					t0 = mem64[r_s0 + 24]
+					t0:32 := t0:32
+					mem32[r_s1 + 8] = t0
+					// @loc lexer.hydro:1621
+					goto .L365
+				end
+				// @loc lexer.hydro:1623
+				t0 = mem64[stack + frame.l5]
+				t0 += 1
+				t0 = mem8[r_s3 + t0]
+				mem64[stack + frame.l7] = t0
+				// @loc lexer.hydro:1624
+				if t0 == 120 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 == 88 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 == 98 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 == 66 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 == 111 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 == 79 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 == 46 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 == 101 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 == 69 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 == 95 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 == 110 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				t1 = 48
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, hs
+				elseif_arch x86
+					cmp @t0, @t1
+					setae r10b
+					movzx @t0:32, r10b
+				end
+				if t0 == 0 then
+					goto .L368
+				end
+				t0 = mem64[stack + frame.l7]
+				t1 = 57
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, ls
+				elseif_arch x86
+					cmp @t0, @t1
+					setbe r10b
+					movzx @t0:32, r10b
+				end
+				.L368:
+				mem64[stack + frame.e0] = t0
+				.L367:
+				if t0 ~= 0 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 >=u 128 then
+					goto .L366
+				end
+				a0 = mem64[stack + frame.l7]
+				invoke _is_ascii_ident_part
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L366
+				end
+				t0 = mem64[stack + frame.l7]
+				if t0 == 92 then
+					goto .L366
+				end
+				// @loc lexer.hydro:1625
+				t0 = mem64[stack + frame.l5]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:1626
+				t0 = 4
+				mem32[r_s1] = t0
+				// @loc lexer.hydro:1627
+				t0 = 0
+				mem64[r_s1 + 48] = t0
+				// @loc lexer.hydro:1628
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:1629
+				goto .L365
+				.L366:
+			else
+				// @loc lexer.hydro:1631
+				t0 = mem64[stack + frame.l6]
+				if t0 <u 49 then
+					goto .L369
+				end
+				t0 = mem64[stack + frame.l6]
+				if t0 >u 57 then
+					goto .L369
+				end
+				// @loc lexer.hydro:1632
+				t0 = mem64[stack + frame.l5]
+				t0 += 1
+				mem64[stack + frame.l8] = t0
+				// @loc lexer.hydro:1633
+				t0 = mem64[stack + frame.l6]
+				t0 -= 48
+				t0 = zext8(t0)
+				mem64[stack + frame.l9] = t0
+				// @loc lexer.hydro:1634
+				.L370:
+				t0 = mem64[stack + frame.l8]
+				if t0 >=u r_s4 then
+					goto .L371
+				end
+				t0 = mem64[stack + frame.l8]
+				t1 = mem64[stack + frame.l5]
+				t0 -= t1
+				if t0 >=u 15 then
+					goto .L371
+				end
+				// @loc lexer.hydro:1635
+				t0 = mem64[stack + frame.l8]
+				t0 = mem8[r_s3 + t0]
+				mem64[stack + frame.l10] = t0
+				// @loc lexer.hydro:1636
+				if t0 <u 48 then
+					goto .L373
+				end
+				t0 = mem64[stack + frame.l10]
+				if t0 <=u 57 then
+					goto .L372
+				end
+				.L373:
+				goto .L371
+				.L372:
+				// @loc lexer.hydro:1637
+				t0 = mem64[stack + frame.l9]
+				t1 = 10
+				t0 *= t1
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[stack + frame.l10]
+				t0 -= 48
+				t0 = zext8(t0)
+				t1 := t0
+				t0 = mem64[stack + frame.e0]
+				t0 += t1
+				mem64[stack + frame.l9] = t0
+				// @loc lexer.hydro:1638
+				t0 = mem64[stack + frame.l8]
+				t0 += 1
+				mem64[stack + frame.l8] = t0
+				goto .L370
+				.L371:
+				// @loc lexer.hydro:1640
+				t0 = mem64[stack + frame.l8]
+				if t0 >=u r_s4 then
+					// @loc lexer.hydro:1641
+					t0 = mem64[stack + frame.l8]
+					mem64[r_s0 + 24] = t0
+					// @loc lexer.hydro:1642
+					t0 = 4
+					mem32[r_s1] = t0
+					// @loc lexer.hydro:1643
+					a0 = mem64[stack + frame.l9]
+					invoke rt.f64_from_u64
+					t0 := r0
+					mem64[r_s1 + 48] = t0
+					// @loc lexer.hydro:1644
+					t0 = mem64[stack + frame.l8]
+					t0:32 := t0:32
+					mem32[r_s1 + 8] = t0
+					// @loc lexer.hydro:1645
+					goto .L365
+				end
+				// @loc lexer.hydro:1647
+				t0 = mem64[stack + frame.l8]
+				t0 = mem8[r_s3 + t0]
+				mem64[stack + frame.l11] = t0
+				// @loc lexer.hydro:1648
+				if t0 >=u 128 then
+					goto .L374
+				end
+				t0 = mem64[stack + frame.l11]
+				if t0 == 46 then
+					goto .L374
+				end
+				t0 = mem64[stack + frame.l11]
+				if t0 == 101 then
+					goto .L374
+				end
+				t0 = mem64[stack + frame.l11]
+				if t0 == 69 then
+					goto .L374
+				end
+				t0 = mem64[stack + frame.l11]
+				if t0 == 95 then
+					goto .L374
+				end
+				t0 = mem64[stack + frame.l11]
+				if t0 == 110 then
+					goto .L374
+				end
+				t0 = mem64[stack + frame.l11]
+				if t0 == 92 then
+					goto .L374
+				end
+				a0 = mem64[stack + frame.l11]
+				invoke _is_ascii_ident_part
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L374
+				end
+				// @loc lexer.hydro:1649
+				t0 = mem64[stack + frame.l8]
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:1650
+				t0 = 4
+				mem32[r_s1] = t0
+				// @loc lexer.hydro:1651
+				a0 = mem64[stack + frame.l9]
+				invoke rt.f64_from_u64
+				t0 := r0
+				mem64[r_s1 + 48] = t0
+				// @loc lexer.hydro:1652
+				t0 = mem64[stack + frame.l8]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:1653
+				goto .L365
+				.L374:
+				.L369:
+			end
+			// @loc lexer.hydro:1658
+			t0 = mem64[stack + frame.l5]
+			t0 = mem8[r_s3 + t0]
+			if t0 ~= 48 then
+				goto .L375
+			end
+			t0 = mem64[stack + frame.l5]
+			t0 += 1
+			if t0 >=u r_s4 then
+				goto .L375
+			end
+			// @loc lexer.hydro:1659
+			t0 = mem64[stack + frame.l5]
+			t0 += 1
+			t0 = mem8[r_s3 + t0]
+			mem64[stack + frame.l12] = t0
+			// @loc lexer.hydro:1660
+			if t0 == 120 then
+				goto .L377
+			end
+			t0 = mem64[stack + frame.l12]
+			if t0 ~= 88 then
+				goto .L376
+			end
+			.L377:
+			// @loc lexer.hydro:1661
+			a0 := r_s0
+			a1 := r_s1
+			a2 = 16
+			a3 = 120
+			t0 = 16
+			if_abi win64_x64
+				mov [rsp + 32], @t0
+			elseif_arch x86_64
+				mov r8, @t0
+			elseif_arch aarch64
+				mov x4, @t0
+			end
+			invoke _scan_radix_number
+			// @loc lexer.hydro:1662
+			goto .L365
+			goto .L378
+			.L376:
+			// @loc lexer.hydro:1663
+			t0 = mem64[stack + frame.l12]
+			if t0 == 98 then
+				goto .L380
+			end
+			t0 = mem64[stack + frame.l12]
+			if t0 ~= 66 then
+				goto .L379
+			end
+			.L380:
+			// @loc lexer.hydro:1664
+			a0 := r_s0
+			a1 := r_s1
+			a2 = 2
+			a3 = 98
+			t0 = 32
+			if_abi win64_x64
+				mov [rsp + 32], @t0
+			elseif_arch x86_64
+				mov r8, @t0
+			elseif_arch aarch64
+				mov x4, @t0
+			end
+			invoke _scan_radix_number
+			// @loc lexer.hydro:1665
+			goto .L365
+			goto .L381
+			.L379:
+			// @loc lexer.hydro:1666
+			t0 = mem64[stack + frame.l12]
+			if t0 == 111 then
+				goto .L383
+			end
+			t0 = mem64[stack + frame.l12]
+			if t0 ~= 79 then
+				goto .L382
+			end
+			.L383:
+			// @loc lexer.hydro:1667
+			a0 := r_s0
+			a1 := r_s1
+			a2 = 8
+			a3 = 111
+			t0 = 64
+			if_abi win64_x64
+				mov [rsp + 32], @t0
+			elseif_arch x86_64
+				mov r8, @t0
+			elseif_arch aarch64
+				mov x4, @t0
+			end
+			invoke _scan_radix_number
+			// @loc lexer.hydro:1668
+			goto .L365
+			.L382:
+			.L381:
+			.L378:
+			.L375:
+			// @loc lexer.hydro:1672
+			// @loc lexer.hydro:1673
+			addr_stack @t0, frame.l13
+			mem64[stack + frame.e0] = t0
+			mem64[stack + frame.e1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e1]
+			mem64[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 8
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 12
+			t1 := t0
+			t0 = 0
+			mem32[t1] = t0
+			.L384:
+			// @loc lexer.hydro:1674
+			t0 = 0
+			mem64[stack + frame.l14] = t0
+			// @loc lexer.hydro:1675
+			t0 = 0
+			mem64[stack + frame.l15] = t0
+			// @loc lexer.hydro:1676
+			t0 = 1
+			mem64[stack + frame.l16] = t0
+			// @loc lexer.hydro:1679
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s3 + t0]
+			if t0 == 48 then
+				// @loc lexer.hydro:1680
+				a0 := r_s2
+				addr_stack @t0, frame.l13
+				a1 := t0
+				a2 = 48
+				invoke _u8buf_push
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L385
+				end
+				addr_stack @t0, frame.l13
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[t0]
+				if t0 ~= 0 then
+					a0 := r_s2
+					t0 = mem64[stack + frame.e0]
+					t0 = mem64[t0]
+					a1 := t0
+					invoke core.raw_free
+					t0 = mem64[stack + frame.e0]
+					mem64[stack + frame.e1] = t0
+					t0 = 0
+					t1 = mem64[stack + frame.e1]
+					mem64[t1] = t0
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 += 8
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				t0 = mem64[stack + frame.e0]
+				t0 += 12
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				.L386:
+				addr @t0, _hstr_7703
+				mem64[stack + frame.e0] = t0
+				t0 = 1
+				mem32[r_s0 + 52] = t0
+				t0 = mem64[stack + frame.e0]
+				mem64[r_s0 + 56] = t0
+				t0 = 1
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				.L387:
+				goto .L365
+				.L385:
+				// @loc lexer.hydro:1681
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:1682
+				t0 = mem64[r_s0 + 24]
+				if t0 >=u r_s4 then
+					goto .L388
+				end
+				t0 = mem64[r_s0 + 24]
+				t0 = mem8[r_s3 + t0]
+				if t0 ~= 95 then
+					goto .L388
+				end
+				// @loc lexer.hydro:1684
+				addr_stack @t0, frame.l13
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[t0]
+				if t0 ~= 0 then
+					a0 := r_s2
+					t0 = mem64[stack + frame.e0]
+					t0 = mem64[t0]
+					a1 := t0
+					invoke core.raw_free
+					t0 = mem64[stack + frame.e0]
+					mem64[stack + frame.e1] = t0
+					t0 = 0
+					t1 = mem64[stack + frame.e1]
+					mem64[t1] = t0
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 += 8
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				t0 = mem64[stack + frame.e0]
+				t0 += 12
+				t1 := t0
+				t0 = 0
+				mem32[t1] = t0
+				.L389:
+				// @loc lexer.hydro:1685
+				addr @t0, _hstr_7733
+				mem64[stack + frame.e0] = t0
+				t0 = 1
+				mem32[r_s0 + 52] = t0
+				t0 = mem64[stack + frame.e0]
+				mem64[r_s0 + 56] = t0
+				t0 = 1
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				.L390:
+				// @loc lexer.hydro:1686
+				goto .L365
+				.L388:
+				// @loc lexer.hydro:1688
+				t0 = mem64[r_s0 + 24]
+				if t0 >=u r_s4 then
+					goto .L391
+				end
+				t0 = mem64[r_s0 + 24]
+				t0 = mem8[r_s3 + t0]
+				mem64[stack + frame.e0] = t0
+				t1 = 48
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, hs
+				elseif_arch x86
+					cmp @t0, @t1
+					setae r10b
+					movzx @t0:32, r10b
+				end
+				if t0 == 0 then
+					goto .L393
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 57
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, ls
+				elseif_arch x86
+					cmp @t0, @t1
+					setbe r10b
+					movzx @t0:32, r10b
+				end
+				.L393:
+				mem64[stack + frame.e1] = t0
+				.L392:
+				if t0 == 0 then
+					goto .L391
+				end
+				// @loc lexer.hydro:1689
+				t0 = 1
+				mem64[stack + frame.l15] = t0
+				// @loc lexer.hydro:1690
+				.L394:
+				t0 = mem64[r_s0 + 24]
+				if t0 >=u r_s4 then
+					goto .L395
+				end
+				t0 = mem64[r_s0 + 24]
+				t0 = mem8[r_s3 + t0]
+				mem64[stack + frame.e0] = t0
+				t1 = 48
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, hs
+				elseif_arch x86
+					cmp @t0, @t1
+					setae r10b
+					movzx @t0:32, r10b
+				end
+				if t0 == 0 then
+					goto .L397
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 57
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, ls
+				elseif_arch x86
+					cmp @t0, @t1
+					setbe r10b
+					movzx @t0:32, r10b
+				end
+				.L397:
+				mem64[stack + frame.e1] = t0
+				.L396:
+				if t0 == 0 then
+					goto .L395
+				end
+				// @loc lexer.hydro:1691
+				t0 = mem64[r_s0 + 24]
+				t0 = mem8[r_s3 + t0]
+				mem64[stack + frame.l17] = t0
+				// @loc lexer.hydro:1692
+				if t0 == 56 then
+					goto .L399
+				end
+				t0 = mem64[stack + frame.l17]
+				if t0 ~= 57 then
+					goto .L398
+				end
+				.L399:
+				// @loc lexer.hydro:1693
+				t0 = 0
+				mem64[stack + frame.l16] = t0
+				.L398:
+				// @loc lexer.hydro:1695
+				a0 := r_s2
+				addr_stack @t0, frame.l13
+				a1 := t0
+				a2 = mem64[stack + frame.l17]
+				invoke _u8buf_push
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L400
+				end
+				a0 := r_s2
+				addr_stack @t0, frame.l13
+				a1 := t0
+				invoke _u8buf_free
+				addr @t0, _hstr_7799
+				mem64[stack + frame.e0] = t0
+				t0 = 1
+				mem32[r_s0 + 52] = t0
+				t0 = mem64[stack + frame.e0]
+				mem64[r_s0 + 56] = t0
+				t0 = 1
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				.L401:
+				goto .L365
+				.L400:
+				// @loc lexer.hydro:1696
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				goto .L394
+				.L395:
+				// @loc lexer.hydro:1698
+				t0 = mem64[r_s0 + 24]
+				if t0 >=u r_s4 then
+					goto .L402
+				end
+				t0 = mem64[r_s0 + 24]
+				t0 = mem8[r_s3 + t0]
+				if t0 ~= 95 then
+					goto .L402
+				end
+				// @loc lexer.hydro:1699
+				a0 := r_s2
+				addr_stack @t0, frame.l13
+				a1 := t0
+				invoke _u8buf_free
+				// @loc lexer.hydro:1700
+				a0 := r_s0
+				a1 := r_s1
+				addr @t0, _hstr_7830
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:1701
+				goto .L365
+				.L402:
+				.L391:
+			else
+				// @loc lexer.hydro:1704
+				t0 = mem64[r_s0 + 24]
+				t0 = mem8[r_s3 + t0]
+				a0 := t0
+				invoke _is_ascii_digit
+				t0 := r0
+				if t0 ~= 0 then
+					// @loc lexer.hydro:1705
+					t0 = 0
+					mem64[stack + frame.l18] = t0
+					// @loc lexer.hydro:1706
+					.L403:
+					t0 = mem64[r_s0 + 24]
+					if t0 >=u r_s4 then
+						goto .L404
+					end
+					// @loc lexer.hydro:1707
+					t0 = mem64[r_s0 + 24]
+					t0 = mem8[r_s3 + t0]
+					mem64[stack + frame.l19] = t0
+					// @loc lexer.hydro:1708
+					if t0 == 95 then
+						// @loc lexer.hydro:1709
+						t0 = mem64[stack + frame.l18]
+						if t0 ~= 0 then
+							// @loc lexer.hydro:1710
+							a0 := r_s2
+							addr_stack @t0, frame.l13
+							a1 := t0
+							invoke _u8buf_free
+							// @loc lexer.hydro:1711
+							a0 := r_s0
+							a1 := r_s1
+							addr @t0, _hstr_7871
+							a2 := t0
+							invoke _set_error
+							// @loc lexer.hydro:1712
+							goto .L365
+						end
+						// @loc lexer.hydro:1714
+						t0 = 1
+						mem64[stack + frame.l18] = t0
+						// @loc lexer.hydro:1715
+						t0 = mem32[r_s1 + 24]
+						t1 = 4
+						t0:32 |= t1:32
+						mem32[r_s1 + 24] = t0
+						// @loc lexer.hydro:1716
+						t0 = mem64[r_s0 + 24]
+						t0 += 1
+						mem64[r_s0 + 24] = t0
+					else
+						// @loc lexer.hydro:1717
+						a0 = mem64[stack + frame.l19]
+						invoke _is_ascii_digit
+						t0 := r0
+						if t0 ~= 0 then
+							// @loc lexer.hydro:1718
+							t0 = 0
+							mem64[stack + frame.l18] = t0
+							// @loc lexer.hydro:1719
+							a0 := r_s2
+							addr_stack @t0, frame.l13
+							a1 := t0
+							a2 = mem64[stack + frame.l19]
+							invoke _u8buf_push
+							t0 := r0
+							if t0 ~= 0 then
+								goto .L405
+							end
+							a0 := r_s2
+							addr_stack @t0, frame.l13
+							a1 := t0
+							invoke _u8buf_free
+							a0 := r_s0
+							a1 := r_s1
+							addr @t0, _hstr_7915
+							a2 := t0
+							invoke _set_error
+							goto .L365
+							.L405:
+							// @loc lexer.hydro:1720
+							t0 = mem64[r_s0 + 24]
+							t0 += 1
+							mem64[r_s0 + 24] = t0
+						else
+							// @loc lexer.hydro:1722
+							goto .L404
+						end
+					end
+					goto .L403
+					.L404:
+					// @loc lexer.hydro:1725
+					t0 = mem64[stack + frame.l18]
+					if t0 ~= 0 then
+						// @loc lexer.hydro:1726
+						a0 := r_s2
+						addr_stack @t0, frame.l13
+						a1 := t0
+						invoke _u8buf_free
+						// @loc lexer.hydro:1727
+						a0 := r_s0
+						a1 := r_s1
+						addr @t0, _hstr_7939
+						a2 := t0
+						invoke _set_error
+						// @loc lexer.hydro:1728
+						goto .L365
+					end
+				end
+			end
+			// @loc lexer.hydro:1733
+			t0 = mem64[stack + frame.l15]
+			if t0 == 0 then
+				goto .L406
+			end
+			t0 = mem64[stack + frame.l16]
+			if t0 == 0 then
+				goto .L406
+			end
+			// @loc lexer.hydro:1734
+			t0 = mem32[r_s1 + 24]
+			t0:32 |= 1
+			mem32[r_s1 + 24] = t0
+			// @loc lexer.hydro:1735
+			t0 = mem32[r_s0 + 36]
+			if t0 ~= 0 then
+				// @loc lexer.hydro:1736
+				a0 := r_s2
+				addr_stack @t0, frame.l13
+				a1 := t0
+				invoke _u8buf_free
+				// @loc lexer.hydro:1737
+				a0 := r_s0
+				a1 := r_s1
+				addr @t0, _hstr_7970
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:1738
+				goto .L365
+			end
+			// @loc lexer.hydro:1740
+			a0 := r_s0
+			a1 := r_s1
+			invoke _check_num_boundary
+			t0 := r0
+			if t0 ~= 0 then
+				goto .L407
+			end
+			// @loc lexer.hydro:1741
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			invoke _u8buf_free
+			// @loc lexer.hydro:1742
+			goto .L365
+			.L407:
+			// @loc lexer.hydro:1745
+			t0 = 0
+			mem64[stack + frame.l20] = t0
+			// @loc lexer.hydro:1746
+			t0 = 0
+			mem64[stack + frame.l21] = t0
+			// @loc lexer.hydro:1747
+			t0 = 0
+			mem64[stack + frame.l22] = t0
+			// @loc lexer.hydro:1748
+			a0 = 8
+			invoke rt.f64_from_u64
+			t0 := r0
+			mem64[stack + frame.l23] = t0
+			// @loc lexer.hydro:1749
+			t0 = 0
+			mem64[stack + frame.l24] = t0
+			addr_stack @t0, frame.l13
+			t0 = mem32[t0 + 8]
+			mem64[stack + frame.e0] = t0
+			.L408:
+			t1 = mem64[stack + frame.e0]
+			t0 = mem64[stack + frame.l24]
+			if t0 >=u t1 then
+				goto .L410
+			end
+			// @loc lexer.hydro:1750
+			addr_stack @t0, frame.l13
+			t0 = mem64[t0]
+			mem64[stack + frame.e1] = t0
+			t0 = mem64[stack + frame.l24]
+			t1 = mem64[stack + frame.e1]
+			t0 += t1
+			t0 = mem8[t0]
+			t0 -= 48
+			t0 = zext8(t0)
+			mem64[stack + frame.l25] = t0
+			// @loc lexer.hydro:1751
+			t0 = mem64[stack + frame.l21]
+			if t0 ~= 0 then
+				goto .L411
+			end
+			// @loc lexer.hydro:1752
+			t0 = mem64[stack + frame.l20]
+			movi @t1, 9007199254740991
+			if t0 >u t1 then
+				// @loc lexer.hydro:1753
+				t0 = 1
+				mem64[stack + frame.l21] = t0
+				// @loc lexer.hydro:1754
+				a0 = mem64[stack + frame.l20]
+				invoke rt.f64_from_u64
+				t0 := r0
+				mem64[stack + frame.e1] = t0
+				t0 = mem64[stack + frame.l23]
+				a1 := t0
+				a0 = mem64[stack + frame.e1]
+				invoke rt.f64_mul
+				t0 := r0
+				mem64[stack + frame.e1] = t0
+				a0 = mem64[stack + frame.l25]
+				invoke rt.f64_from_u64
+				t0 := r0
+				a1 := t0
+				a0 = mem64[stack + frame.e1]
+				invoke rt.f64_add
+				t0 := r0
+				mem64[stack + frame.l22] = t0
+			else
+				// @loc lexer.hydro:1756
+				t0 = mem64[stack + frame.l20]
+				t0 <<= 3
+				t1 = mem64[stack + frame.l25]
+				t0 += t1
+				mem64[stack + frame.l20] = t0
+			end
+			goto .L412
+			.L411:
+			// @loc lexer.hydro:1759
+			a0 = mem64[stack + frame.l22]
+			a1 = mem64[stack + frame.l23]
+			invoke rt.f64_mul
+			t0 := r0
+			mem64[stack + frame.e1] = t0
+			a0 = mem64[stack + frame.l25]
+			invoke rt.f64_from_u64
+			t0 := r0
+			a1 := t0
+			a0 = mem64[stack + frame.e1]
+			invoke rt.f64_add
+			t0 := r0
+			mem64[stack + frame.l22] = t0
+			.L412:
+			.L409:
+			t0 = mem64[stack + frame.l24]
+			t0 += 1
+			mem64[stack + frame.l24] = t0
+			goto .L408
+			.L410:
+			// @loc lexer.hydro:1762
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			invoke _u8buf_finish
+			t0 := r0
+			mem64[stack + frame.l26] = t0
+			// @loc lexer.hydro:1763
+			if t0 == 0 then
+				// @loc lexer.hydro:1764
+				a0 := r_s0
+				a1 := r_s1
+				addr @t0, _hstr_8085
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:1765
+				goto .L365
+			end
+			// @loc lexer.hydro:1767
+			t0 = 4
+			mem32[r_s1] = t0
+			// @loc lexer.hydro:1768
+			t0 = mem64[stack + frame.l26]
+			mem64[r_s1 + 32] = t0
+			// @loc lexer.hydro:1769
+			t0 = mem64[stack + frame.l21]
+			if t0 ~= 0 then
+				// @loc lexer.hydro:1770
+				a0 = mem64[stack + frame.l22]
+				invoke core.val_from_f64_bits
+				t0 := r0
+				mem64[r_s1 + 48] = t0
+			else
+				// @loc lexer.hydro:1772
+				a0 = mem64[stack + frame.l20]
+				invoke rt.f64_from_u64
+				t0 := r0
+				mem64[r_s1 + 48] = t0
+			end
+			// @loc lexer.hydro:1774
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s1 + 8] = t0
+			// @loc lexer.hydro:1775
+			goto .L365
+			.L406:
+			// @loc lexer.hydro:1778
+			t0 = mem64[stack + frame.l15]
+			if t0 == 0 then
+				goto .L413
+			end
+			t0 = mem64[stack + frame.l16]
+			if t0 ~= 0 then
+				goto .L413
+			end
+			// @loc lexer.hydro:1779
+			t0 = mem32[r_s1 + 24]
+			t1 = 2
+			t0:32 |= t1:32
+			mem32[r_s1 + 24] = t0
+			// @loc lexer.hydro:1780
+			t0 = mem32[r_s0 + 36]
+			if t0 ~= 0 then
+				// @loc lexer.hydro:1781
+				a0 := r_s2
+				addr_stack @t0, frame.l13
+				a1 := t0
+				invoke _u8buf_free
+				// @loc lexer.hydro:1782
+				a0 := r_s0
+				a1 := r_s1
+				addr @t0, _hstr_8151
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:1783
+				goto .L365
+			end
+			.L413:
+			// @loc lexer.hydro:1788
+			t0 = mem64[r_s0 + 24]
+			if t0 >=u r_s4 then
+				goto .L414
+			end
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s3 + t0]
+			if t0 ~= 46 then
+				goto .L414
+			end
+			// @loc lexer.hydro:1789
+			t0 = 1
+			mem64[stack + frame.l14] = t0
+			// @loc lexer.hydro:1790
+			t0 = mem32[r_s1 + 24]
+			t1 = 8
+			t0:32 |= t1:32
+			mem32[r_s1 + 24] = t0
+			// @loc lexer.hydro:1791
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			a2 = 46
+			invoke _u8buf_push
+			t0 := r0
+			if t0 ~= 0 then
+				goto .L415
+			end
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			invoke _u8buf_free
+			a0 := r_s0
+			a1 := r_s1
+			addr @t0, _hstr_8196
+			a2 := t0
+			invoke _set_error
+			goto .L365
+			.L415:
+			// @loc lexer.hydro:1792
+			t0 = mem64[r_s0 + 24]
+			t0 += 1
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:1793
+			t0 = mem64[r_s0 + 24]
+			if t0 >=u r_s4 then
+				goto .L416
+			end
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s3 + t0]
+			if t0 ~= 95 then
+				goto .L416
+			end
+			// @loc lexer.hydro:1794
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			invoke _u8buf_free
+			// @loc lexer.hydro:1795
+			a0 := r_s0
+			a1 := r_s1
+			addr @t0, _hstr_8226
+			a2 := t0
+			invoke _set_error
+			// @loc lexer.hydro:1796
+			goto .L365
+			.L416:
+			// @loc lexer.hydro:1798
+			t0 = 0
+			mem64[stack + frame.l27] = t0
+			// @loc lexer.hydro:1799
+			.L417:
+			t0 = mem64[r_s0 + 24]
+			if t0 >=u r_s4 then
+				goto .L418
+			end
+			// @loc lexer.hydro:1800
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s3 + t0]
+			mem64[stack + frame.l28] = t0
+			// @loc lexer.hydro:1801
+			if t0 == 95 then
+				// @loc lexer.hydro:1802
+				t0 = mem64[stack + frame.l27]
+				if t0 ~= 0 then
+					// @loc lexer.hydro:1803
+					a0 := r_s2
+					addr_stack @t0, frame.l13
+					a1 := t0
+					invoke _u8buf_free
+					// @loc lexer.hydro:1804
+					a0 := r_s0
+					a1 := r_s1
+					addr @t0, _hstr_8258
+					a2 := t0
+					invoke _set_error
+					// @loc lexer.hydro:1805
+					goto .L365
+				end
+				// @loc lexer.hydro:1807
+				t0 = 1
+				mem64[stack + frame.l27] = t0
+				// @loc lexer.hydro:1808
+				t0 = mem32[r_s1 + 24]
+				t1 = 4
+				t0:32 |= t1:32
+				mem32[r_s1 + 24] = t0
+				// @loc lexer.hydro:1809
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+			else
+				// @loc lexer.hydro:1810
+				a0 = mem64[stack + frame.l28]
+				invoke _is_ascii_digit
+				t0 := r0
+				if t0 ~= 0 then
+					// @loc lexer.hydro:1811
+					t0 = 0
+					mem64[stack + frame.l27] = t0
+					// @loc lexer.hydro:1812
+					a0 := r_s2
+					addr_stack @t0, frame.l13
+					a1 := t0
+					a2 = mem64[stack + frame.l28]
+					invoke _u8buf_push
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L419
+					end
+					a0 := r_s2
+					addr_stack @t0, frame.l13
+					a1 := t0
+					invoke _u8buf_free
+					a0 := r_s0
+					a1 := r_s1
+					addr @t0, _hstr_8302
+					a2 := t0
+					invoke _set_error
+					goto .L365
+					.L419:
+					// @loc lexer.hydro:1813
+					t0 = mem64[r_s0 + 24]
+					t0 += 1
+					mem64[r_s0 + 24] = t0
+				else
+					// @loc lexer.hydro:1815
+					goto .L418
+				end
+			end
+			goto .L417
+			.L418:
+			// @loc lexer.hydro:1818
+			t0 = mem64[stack + frame.l27]
+			if t0 ~= 0 then
+				// @loc lexer.hydro:1819
+				a0 := r_s2
+				addr_stack @t0, frame.l13
+				a1 := t0
+				invoke _u8buf_free
+				// @loc lexer.hydro:1820
+				a0 := r_s0
+				a1 := r_s1
+				addr @t0, _hstr_8326
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:1821
+				goto .L365
+			end
+			.L414:
+			// @loc lexer.hydro:1826
+			t0 = mem64[r_s0 + 24]
+			if t0 >=u r_s4 then
+				goto .L420
+			end
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s3 + t0]
+			if t0 == 101 then
+				goto .L421
+			end
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s3 + t0]
+			if t0 ~= 69 then
+				goto .L420
+			end
+			.L421:
+			// @loc lexer.hydro:1827
+			t0 = 1
+			mem64[stack + frame.l14] = t0
+			// @loc lexer.hydro:1828
+			t0 = mem32[r_s1 + 24]
+			t1 = 8
+			t0:32 |= t1:32
+			mem32[r_s1 + 24] = t0
+			// @loc lexer.hydro:1829
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			a2 = 101
+			invoke _u8buf_push
+			t0 := r0
+			if t0 ~= 0 then
+				goto .L422
+			end
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			invoke _u8buf_free
+			a0 := r_s0
+			a1 := r_s1
+			addr @t0, _hstr_8378
+			a2 := t0
+			invoke _set_error
+			goto .L365
+			.L422:
+			// @loc lexer.hydro:1830
+			t0 = mem64[r_s0 + 24]
+			t0 += 1
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:1831
+			t0 = mem64[r_s0 + 24]
+			if t0 >=u r_s4 then
+				goto .L423
+			end
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s3 + t0]
+			if t0 == 43 then
+				goto .L424
+			end
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s3 + t0]
+			if t0 ~= 45 then
+				goto .L423
+			end
+			.L424:
+			// @loc lexer.hydro:1832
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s3 + t0]
+			a2 := t0
+			invoke _u8buf_push
+			t0 := r0
+			if t0 ~= 0 then
+				goto .L425
+			end
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			invoke _u8buf_free
+			a0 := r_s0
+			a1 := r_s1
+			addr @t0, _hstr_8426
+			a2 := t0
+			invoke _set_error
+			goto .L365
+			.L425:
+			// @loc lexer.hydro:1833
+			t0 = mem64[r_s0 + 24]
+			t0 += 1
+			mem64[r_s0 + 24] = t0
+			.L423:
+			// @loc lexer.hydro:1835
+			t0 = 0
+			mem64[stack + frame.l29] = t0
+			// @loc lexer.hydro:1836
+			t0 = 0
+			mem64[stack + frame.l30] = t0
+			// @loc lexer.hydro:1837
+			.L426:
+			t0 = mem64[r_s0 + 24]
+			if t0 >=u r_s4 then
+				goto .L427
+			end
+			// @loc lexer.hydro:1838
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s3 + t0]
+			mem64[stack + frame.l31] = t0
+			// @loc lexer.hydro:1839
+			if t0 == 95 then
+				// @loc lexer.hydro:1840
+				t0 = mem64[stack + frame.l29]
+				if t0 == 0 then
+					goto .L429
+				end
+				t0 = mem64[stack + frame.l30]
+				if t0 == 0 then
+					goto .L428
+				end
+				.L429:
+				// @loc lexer.hydro:1841
+				a0 := r_s2
+				addr_stack @t0, frame.l13
+				a1 := t0
+				invoke _u8buf_free
+				// @loc lexer.hydro:1842
+				a0 := r_s0
+				a1 := r_s1
+				addr @t0, _hstr_8470
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:1843
+				goto .L365
+				.L428:
+				// @loc lexer.hydro:1845
+				t0 = 1
+				mem64[stack + frame.l30] = t0
+				// @loc lexer.hydro:1846
+				t0 = mem32[r_s1 + 24]
+				t1 = 4
+				t0:32 |= t1:32
+				mem32[r_s1 + 24] = t0
+				// @loc lexer.hydro:1847
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+			else
+				// @loc lexer.hydro:1848
+				a0 = mem64[stack + frame.l31]
+				invoke _is_ascii_digit
+				t0 := r0
+				if t0 ~= 0 then
+					// @loc lexer.hydro:1849
+					t0 = 0
+					mem64[stack + frame.l30] = t0
+					// @loc lexer.hydro:1850
+					t0 = mem64[stack + frame.l29]
+					t0:32 += 1
+					mem64[stack + frame.l29] = t0
+					// @loc lexer.hydro:1851
+					a0 := r_s2
+					addr_stack @t0, frame.l13
+					a1 := t0
+					a2 = mem64[stack + frame.l31]
+					invoke _u8buf_push
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L430
+					end
+					a0 := r_s2
+					addr_stack @t0, frame.l13
+					a1 := t0
+					invoke _u8buf_free
+					a0 := r_s0
+					a1 := r_s1
+					addr @t0, _hstr_8517
+					a2 := t0
+					invoke _set_error
+					goto .L365
+					.L430:
+					// @loc lexer.hydro:1852
+					t0 = mem64[r_s0 + 24]
+					t0 += 1
+					mem64[r_s0 + 24] = t0
+				else
+					// @loc lexer.hydro:1854
+					goto .L427
+				end
+			end
+			goto .L426
+			.L427:
+			// @loc lexer.hydro:1857
+			t0 = mem64[stack + frame.l29]
+			if t0 == 0 then
+				goto .L432
+			end
+			t0 = mem64[stack + frame.l30]
+			if t0 == 0 then
+				goto .L431
+			end
+			.L432:
+			// @loc lexer.hydro:1858
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			invoke _u8buf_free
+			// @loc lexer.hydro:1859
+			a0 := r_s0
+			a1 := r_s1
+			addr @t0, _hstr_8545
+			a2 := t0
+			invoke _set_error
+			// @loc lexer.hydro:1860
+			goto .L365
+			.L431:
+			.L420:
+			// @loc lexer.hydro:1865
+			t0 = mem64[r_s0 + 24]
+			if t0 >=u r_s4 then
+				goto .L433
+			end
+			t0 = mem64[r_s0 + 24]
+			t0 = mem8[r_s3 + t0]
+			if t0 ~= 110 then
+				goto .L433
+			end
+			// @loc lexer.hydro:1866
+			t0 = mem64[stack + frame.l14]
+			if t0 ~= 0 then
+				goto .L435
+			end
+			t0 = mem64[stack + frame.l15]
+			if t0 == 0 then
+				goto .L434
+			end
+			.L435:
+			// @loc lexer.hydro:1867
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			invoke _u8buf_free
+			// @loc lexer.hydro:1868
+			a0 := r_s0
+			a1 := r_s1
+			addr @t0, _hstr_8576
+			a2 := t0
+			invoke _set_error
+			// @loc lexer.hydro:1869
+			goto .L365
+			.L434:
+			// @loc lexer.hydro:1871
+			t0 = mem64[r_s0 + 24]
+			t0 += 1
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:1872
+			a0 := r_s0
+			a1 := r_s1
+			invoke _check_num_boundary
+			t0 := r0
+			if t0 ~= 0 then
+				goto .L436
+			end
+			// @loc lexer.hydro:1873
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			invoke _u8buf_free
+			// @loc lexer.hydro:1874
+			goto .L365
+			.L436:
+			// @loc lexer.hydro:1876
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			invoke _u8buf_finish
+			t0 := r0
+			r_s3 := t0
+			// @loc lexer.hydro:1877
+			t0 := r_s3
+			if t0 == 0 then
+				// @loc lexer.hydro:1878
+				a0 := r_s0
+				a1 := r_s1
+				addr @t0, _hstr_8614
+				a2 := t0
+				invoke _set_error
+				// @loc lexer.hydro:1879
+				goto .L365
+			end
+			// @loc lexer.hydro:1881
+			t0 = 5
+			mem32[r_s1] = t0
+			// @loc lexer.hydro:1882
+			t0 := r_s3
+			mem64[r_s1 + 32] = t0
+			// @loc lexer.hydro:1883
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s1 + 8] = t0
+			// @loc lexer.hydro:1884
+			goto .L365
+			.L433:
+			// @loc lexer.hydro:1887
+			a0 := r_s0
+			a1 := r_s1
+			invoke _check_num_boundary
+			t0 := r0
+			if t0 ~= 0 then
+				goto .L437
+			end
+			// @loc lexer.hydro:1888
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			invoke _u8buf_free
+			// @loc lexer.hydro:1889
+			goto .L365
+			.L437:
+			// @loc lexer.hydro:1892
+			addr_stack @t0, frame.l13
+			t0 = mem64[t0]
+			a0 := t0
+			addr_stack @t0, frame.l13
+			t0 = mem32[t0 + 8]
+			a1 := t0
+			invoke _parse_decimal_f64_bits
+			t0 := r0
+			r_s3 := t0
+			// @loc lexer.hydro:1893
+			a0 := r_s2
+			addr_stack @t0, frame.l13
+			a1 := t0
+			invoke _u8buf_free
+			// @loc lexer.hydro:1894
+			t0 = 4
+			mem32[r_s1] = t0
+			// @loc lexer.hydro:1895
+			t0 = 0
+			mem64[r_s1 + 32] = t0
+			// @loc lexer.hydro:1896
+			t0 := r_s3
+			mem64[r_s1 + 48] = t0
+			// @loc lexer.hydro:1897
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s1 + 8] = t0
+			.L365:
+		end
+		ret
+	end
 
 // @hydro-local lexer_next lex *Lexer lexer.hydro 1904 1 0 0 8 7
 // @hydro-local lexer_next tok *Token lexer.hydro 1904 1 1 0 8 7
-// @hydro-local lexer_next allow_regexp bool lexer.hydro 1904 0 0 0 1 3
+// @hydro-local lexer_next allow_regexp bool lexer.hydro 1904 0 0 16 1 3
 // @hydro-local lexer_next nl u32 lexer.hydro 1907 1 2 0 4 6
 // @hydro-local lexer_next s const*u8 lexer.hydro 1926 1 4 0 8 6
-// @hydro-local lexer_next n u64 lexer.hydro 1927 0 0 8 8 2
+// @hydro-local lexer_next n u64 lexer.hydro 1927 0 0 24 8 2
 // @hydro-local lexer_next p u64 lexer.hydro 1928 1 2 0 8 6
 // @hydro-local lexer_next c u8 lexer.hydro 1929 1 3 0 1 6
-// @hydro-local lexer_next c1 u8 lexer.hydro 2013 0 0 16 1 2
-// @hydro-local lexer_next c1 u8 lexer.hydro 2026 0 0 24 1 2
-// @hydro-local lexer_next c1 u8 lexer.hydro 2039 0 0 32 1 2
-// @hydro-local lexer_next c1 u8 lexer.hydro 2080 0 0 40 1 2
-// @hydro-local lexer_next c1 u8 lexer.hydro 2126 0 0 48 1 2
-// @hydro-local lexer_next c1 u8 lexer.hydro 2154 0 0 56 1 2
-// @hydro-local lexer_next c2 u8 lexer.hydro 2163 0 0 64 1 2
-// @hydro-local lexer_next c1 u8 lexer.hydro 2197 0 0 72 1 2
-// @hydro-local lexer_next c1 u8 lexer.hydro 2225 0 0 80 1 2
+// @hydro-local lexer_next c1 u8 lexer.hydro 2013 0 0 32 1 2
+// @hydro-local lexer_next c1 u8 lexer.hydro 2026 0 0 40 1 2
+// @hydro-local lexer_next c1 u8 lexer.hydro 2039 0 0 48 1 2
+// @hydro-local lexer_next c1 u8 lexer.hydro 2080 0 0 56 1 2
+// @hydro-local lexer_next c1 u8 lexer.hydro 2126 0 0 64 1 2
+// @hydro-local lexer_next c1 u8 lexer.hydro 2154 0 0 72 1 2
+// @hydro-local lexer_next c2 u8 lexer.hydro 2163 0 0 80 1 2
+// @hydro-local lexer_next c1 u8 lexer.hydro 2197 0 0 88 1 2
+// @hydro-local lexer_next c1 u8 lexer.hydro 2225 0 0 96 1 2
 // @hydro-local lexer_next c1 u8 lexer.hydro 2266 1 3 0 1 6
 // @loc lexer.hydro:1904
 align 4
 lexer_next:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l5: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, e0: u64, e1: u64), align 16
-            r_s0 := a0
-            r_s1 := a1
-            mem64[stack + frame.l2] = a2
-        // @loc lexer.hydro:1905
-            t0 := r_s1
-            a0 := t0
-            a1 = 64
-            invoke mem.zero
-            t0 := r0
-        // @loc lexer.hydro:1907
-            a0 := r_s0
-            invoke _skip_ws_and_comments
-            t0 := r0
-            t0:32 := t0:32
-            r_s2 := t0
-        // @loc lexer.hydro:1908
-            if r_s2 == 2 then
-        // @loc lexer.hydro:1909
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 4] = t0
-        // @loc lexer.hydro:1910
-            t0 = mem32[r_s0 + 32]
-            mem32[r_s1 + 12] = t0
-        // @loc lexer.hydro:1911
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[r_s0 + 40]
-            t0 -= t1
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s1 + 16] = t0
-        // @loc lexer.hydro:1912
-            addr.near @t0, _hstr_8744
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L721:
-        // @loc lexer.hydro:1913
-            goto .L720
-            end
-        // @loc lexer.hydro:1915
-            t0 := r_s2
-            mem32[r_s1 + 20] = t0
-        // @loc lexer.hydro:1916
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 4] = t0
-        // @loc lexer.hydro:1917
-            t0 = mem32[r_s0 + 32]
-            mem32[r_s1 + 12] = t0
-        // @loc lexer.hydro:1918
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[r_s0 + 40]
-            t0 -= t1
-            t0 += 1
-            t0:32 := t0:32
-            mem32[r_s1 + 16] = t0
-        // @loc lexer.hydro:1920
-            t0 = mem64[r_s0 + 24]
-            t1 = mem64[r_s0 + 16]
-            if t0 >=u t1 then
-        // @loc lexer.hydro:1921
-            t0 = 0
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:1922
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:1923
-            goto .L720
-            end
-        // @loc lexer.hydro:1926
-            t0 = mem64[r_s0 + 8]
-            r_s4 := t0
-        // @loc lexer.hydro:1927
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.l5] = t0
-        // @loc lexer.hydro:1928
-            t0 = mem64[r_s0 + 24]
-            r_s2 := t0
-        // @loc lexer.hydro:1929
-            t0 = mem8[r_s4 + r_s2]
-            r_s3 := t0
-        // @loc lexer.hydro:1932
-            t0 := r_s3
-            t1 = 32
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            if t0 <u 97 then
-                goto .L725
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 122 then
-                goto .L725
-            end
-            t0 = 1
-            goto .L724
-            .L725:
-            t0 := r_s3
-            t1 = 95
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L726
-            end
-            t0 := r_s3
-            t1 = 36
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L726:
-            .L724:
-            if t0 ~= 0 then
-                goto .L723
-            end
-            if r_s3 == 92 then
-                goto .L723
-            end
-            if r_s3 <u 128 then
-                goto .L722
-            end
-            .L723:
-        // @loc lexer.hydro:1933
-            a0 := r_s0
-            a1 := r_s1
-            a2 = 0
-            invoke _scan_ident
-        // @loc lexer.hydro:1934
-            goto .L720
-            .L722:
-        // @loc lexer.hydro:1938
-            if r_s3 == 35 then
-        // @loc lexer.hydro:1939
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1940
-            a0 := r_s0
-            a1 := r_s1
-            a2 = 1
-            invoke _scan_ident
-        // @loc lexer.hydro:1941
-            goto .L720
-            end
-        // @loc lexer.hydro:1945
-            t0 := r_s3
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L728
-            end
-            t0 := r_s3
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L728:
-            mem64[stack + frame.e0] = t0
-            .L727:
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1946
-            a0 := r_s0
-            a1 := r_s1
-            invoke _scan_number
-        // @loc lexer.hydro:1947
-            goto .L720
-            end
-        // @loc lexer.hydro:1951
-            if r_s3 == 34 then
-                goto .L730
-            end
-            if r_s3 ~= 39 then
-                goto .L729
-            end
-            .L730:
-        // @loc lexer.hydro:1952
-            a0 := r_s0
-            a1 := r_s1
-            a2 := r_s3
-            invoke _scan_string
-        // @loc lexer.hydro:1953
-            goto .L720
-            .L729:
-        // @loc lexer.hydro:1957
-            if r_s3 == 96 then
-        // @loc lexer.hydro:1958
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1959
-            a0 := r_s0
-            a1 := r_s1
-            a2 = 1
-            invoke _scan_template_body
-        // @loc lexer.hydro:1960
-            goto .L720
-            end
-        // @loc lexer.hydro:1964
-            if r_s3 == 40 then
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            t0 = 60
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:1965
-            if r_s3 == 41 then
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            t0 = 61
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:1966
-            if r_s3 == 123 then
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            t0 = 62
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:1967
-            if r_s3 == 125 then
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            t0 = 63
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:1968
-            if r_s3 == 91 then
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            t0 = 64
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:1969
-            if r_s3 == 93 then
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            t0 = 65
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:1970
-            if r_s3 == 59 then
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            t0 = 68
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:1971
-            if r_s3 == 44 then
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            t0 = 69
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:1972
-            if r_s3 == 58 then
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            t0 = 99
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:1973
-            if r_s3 == 126 then
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            t0 = 93
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:1974
-            if r_s3 == 64 then
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-            t0 = 117
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:1977
-            if r_s3 == 46 then
-        // @loc lexer.hydro:1978
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L731
-            end
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.e0] = t0
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L733
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L733:
-            .L732:
-            if t0 == 0 then
-                goto .L731
-            end
-        // @loc lexer.hydro:1979
-            a0 := r_s0
-            a1 := r_s1
-            invoke _scan_number
-        // @loc lexer.hydro:1980
-            goto .L720
-            .L731:
-        // @loc lexer.hydro:1982
-            t0 := r_s2
-            t0 += 2
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L734
-            end
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 46 then
-                goto .L734
-            end
-            t0 := r_s2
-            t0 += 2
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 46 then
-                goto .L734
-            end
-        // @loc lexer.hydro:1983
-            t0 := r_s2
-            t0 += 3
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1984
-            t0 = 67
-            mem32[r_s1] = t0
-            goto .L735
-            .L734:
-        // @loc lexer.hydro:1986
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:1987
-            t0 = 66
-            mem32[r_s1] = t0
-            .L735:
-        // @loc lexer.hydro:1989
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:1990
-            goto .L720
-            end
-        // @loc lexer.hydro:1994
-            if r_s3 == 47 then
-        // @loc lexer.hydro:1995
-            t0 = mem64[stack + frame.l2]
-            if t0 ~= 0 then
-        // @loc lexer.hydro:1996
-            a0 := r_s0
-            a1 := r_s1
-            invoke _scan_regexp
-        // @loc lexer.hydro:1997
-            goto .L720
-            end
-        // @loc lexer.hydro:1999
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L736
-            end
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 61 then
-                goto .L736
-            end
-        // @loc lexer.hydro:2000
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2001
-            t0 = 104
-            mem32[r_s1] = t0
-            goto .L737
-            .L736:
-        // @loc lexer.hydro:2003
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2004
-            t0 = 81
-            mem32[r_s1] = t0
-            .L737:
-        // @loc lexer.hydro:2006
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2007
-            goto .L720
-            end
-        // @loc lexer.hydro:2011
-            if r_s3 == 43 then
-        // @loc lexer.hydro:2012
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 <u t1 then
-        // @loc lexer.hydro:2013
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.l8] = t0
-        // @loc lexer.hydro:2014
-            if t0 == 43 then
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-            t0 = 84
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:2015
-            t0 = mem64[stack + frame.l8]
-            if t0 == 61 then
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-            t0 = 101
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-            end
-        // @loc lexer.hydro:2017
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2018
-            t0 = 78
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2019
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2020
-            goto .L720
-            end
-        // @loc lexer.hydro:2024
-            if r_s3 == 45 then
-        // @loc lexer.hydro:2025
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 <u t1 then
-        // @loc lexer.hydro:2026
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.l9] = t0
-        // @loc lexer.hydro:2027
-            if t0 == 45 then
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-            t0 = 85
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-        // @loc lexer.hydro:2028
-            t0 = mem64[stack + frame.l9]
-            if t0 == 61 then
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-            t0 = 102
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            goto .L720
-            end
-            end
-        // @loc lexer.hydro:2030
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2031
-            t0 = 79
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2032
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2033
-            goto .L720
-            end
-        // @loc lexer.hydro:2037
-            if r_s3 == 42 then
-        // @loc lexer.hydro:2038
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 <u t1 then
-        // @loc lexer.hydro:2039
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.l10] = t0
-        // @loc lexer.hydro:2040
-            if t0 == 42 then
-        // @loc lexer.hydro:2041
-            t0 := r_s2
-            t0 += 2
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L738
-            end
-            t0 := r_s2
-            t0 += 2
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 61 then
-                goto .L738
-            end
-        // @loc lexer.hydro:2042
-            t0 := r_s2
-            t0 += 3
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2043
-            t0 = 106
-            mem32[r_s1] = t0
-            goto .L739
-            .L738:
-        // @loc lexer.hydro:2045
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2046
-            t0 = 83
-            mem32[r_s1] = t0
-            .L739:
-        // @loc lexer.hydro:2048
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2049
-            goto .L720
-            end
-        // @loc lexer.hydro:2051
-            t0 = mem64[stack + frame.l10]
-            if t0 == 61 then
-        // @loc lexer.hydro:2052
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2053
-            t0 = 103
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2054
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2055
-            goto .L720
-            end
-            end
-        // @loc lexer.hydro:2058
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2059
-            t0 = 80
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2060
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2061
-            goto .L720
-            end
-        // @loc lexer.hydro:2065
-            if r_s3 == 37 then
-        // @loc lexer.hydro:2066
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L740
-            end
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 61 then
-                goto .L740
-            end
-        // @loc lexer.hydro:2067
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2068
-            t0 = 105
-            mem32[r_s1] = t0
-            goto .L741
-            .L740:
-        // @loc lexer.hydro:2070
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2071
-            t0 = 82
-            mem32[r_s1] = t0
-            .L741:
-        // @loc lexer.hydro:2073
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2074
-            goto .L720
-            end
-        // @loc lexer.hydro:2078
-            if r_s3 == 61 then
-        // @loc lexer.hydro:2079
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 <u t1 then
-        // @loc lexer.hydro:2080
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.l11] = t0
-        // @loc lexer.hydro:2081
-            if t0 == 61 then
-        // @loc lexer.hydro:2082
-            t0 := r_s2
-            t0 += 2
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L742
-            end
-            t0 := r_s2
-            t0 += 2
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 61 then
-                goto .L742
-            end
-        // @loc lexer.hydro:2083
-            t0 := r_s2
-            t0 += 3
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2084
-            t0 = 76
-            mem32[r_s1] = t0
-            goto .L743
-            .L742:
-        // @loc lexer.hydro:2086
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2087
-            t0 = 74
-            mem32[r_s1] = t0
-            .L743:
-        // @loc lexer.hydro:2089
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2090
-            goto .L720
-            end
-        // @loc lexer.hydro:2092
-            t0 = mem64[stack + frame.l11]
-            if t0 == 62 then
-        // @loc lexer.hydro:2093
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2094
-            t0 = 116
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2095
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2096
-            goto .L720
-            end
-            end
-        // @loc lexer.hydro:2099
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2100
-            t0 = 100
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2101
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2102
-            goto .L720
-            end
-        // @loc lexer.hydro:2106
-            if r_s3 == 33 then
-        // @loc lexer.hydro:2107
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L744
-            end
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 61 then
-                goto .L744
-            end
-        // @loc lexer.hydro:2108
-            t0 := r_s2
-            t0 += 2
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L745
-            end
-            t0 := r_s2
-            t0 += 2
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 61 then
-                goto .L745
-            end
-        // @loc lexer.hydro:2109
-            t0 := r_s2
-            t0 += 3
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2110
-            t0 = 77
-            mem32[r_s1] = t0
-            goto .L746
-            .L745:
-        // @loc lexer.hydro:2112
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2113
-            t0 = 75
-            mem32[r_s1] = t0
-            .L746:
-            goto .L747
-            .L744:
-        // @loc lexer.hydro:2116
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2117
-            t0 = 92
-            mem32[r_s1] = t0
-            .L747:
-        // @loc lexer.hydro:2119
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2120
-            goto .L720
-            end
-        // @loc lexer.hydro:2124
-            if r_s3 == 60 then
-        // @loc lexer.hydro:2125
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 <u t1 then
-        // @loc lexer.hydro:2126
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.l12] = t0
-        // @loc lexer.hydro:2127
-            if t0 == 61 then
-        // @loc lexer.hydro:2128
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2129
-            t0 = 72
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2130
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2131
-            goto .L720
-            end
-        // @loc lexer.hydro:2133
-            t0 = mem64[stack + frame.l12]
-            if t0 == 60 then
-        // @loc lexer.hydro:2134
-            t0 := r_s2
-            t0 += 2
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L748
-            end
-            t0 := r_s2
-            t0 += 2
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 61 then
-                goto .L748
-            end
-        // @loc lexer.hydro:2135
-            t0 := r_s2
-            t0 += 3
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2136
-            t0 = 107
-            mem32[r_s1] = t0
-            goto .L749
-            .L748:
-        // @loc lexer.hydro:2138
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2139
-            t0 = 86
-            mem32[r_s1] = t0
-            .L749:
-        // @loc lexer.hydro:2141
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2142
-            goto .L720
-            end
-            end
-        // @loc lexer.hydro:2145
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2146
-            t0 = 70
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2147
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2148
-            goto .L720
-            end
-        // @loc lexer.hydro:2152
-            if r_s3 == 62 then
-        // @loc lexer.hydro:2153
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 <u t1 then
-        // @loc lexer.hydro:2154
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.l13] = t0
-        // @loc lexer.hydro:2155
-            if t0 == 61 then
-        // @loc lexer.hydro:2156
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2157
-            t0 = 73
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2158
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2159
-            goto .L720
-            end
-        // @loc lexer.hydro:2161
-            t0 = mem64[stack + frame.l13]
-            if t0 == 62 then
-        // @loc lexer.hydro:2162
-            t0 := r_s2
-            t0 += 2
-            t1 = mem64[stack + frame.l5]
-            if t0 <u t1 then
-        // @loc lexer.hydro:2163
-            t0 := r_s2
-            t0 += 2
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.l14] = t0
-        // @loc lexer.hydro:2164
-            if t0 == 62 then
-        // @loc lexer.hydro:2165
-            t0 := r_s2
-            t0 += 3
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L750
-            end
-            t0 := r_s2
-            t0 += 3
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 61 then
-                goto .L750
-            end
-        // @loc lexer.hydro:2166
-            t0 := r_s2
-            t0 += 4
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2167
-            t0 = 109
-            mem32[r_s1] = t0
-            goto .L751
-            .L750:
-        // @loc lexer.hydro:2169
-            t0 := r_s2
-            t0 += 3
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2170
-            t0 = 88
-            mem32[r_s1] = t0
-            .L751:
-        // @loc lexer.hydro:2172
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2173
-            goto .L720
-            end
-        // @loc lexer.hydro:2175
-            t0 = mem64[stack + frame.l14]
-            if t0 == 61 then
-        // @loc lexer.hydro:2176
-            t0 := r_s2
-            t0 += 3
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2177
-            t0 = 108
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2178
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2179
-            goto .L720
-            end
-            end
-        // @loc lexer.hydro:2182
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2183
-            t0 = 87
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2184
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2185
-            goto .L720
-            end
-            end
-        // @loc lexer.hydro:2188
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2189
-            t0 = 71
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2190
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2191
-            goto .L720
-            end
-        // @loc lexer.hydro:2195
-            if r_s3 == 38 then
-        // @loc lexer.hydro:2196
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 <u t1 then
-        // @loc lexer.hydro:2197
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.l15] = t0
-        // @loc lexer.hydro:2198
-            if t0 == 38 then
-        // @loc lexer.hydro:2199
-            t0 := r_s2
-            t0 += 2
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L752
-            end
-            t0 := r_s2
-            t0 += 2
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 61 then
-                goto .L752
-            end
-        // @loc lexer.hydro:2200
-            t0 := r_s2
-            t0 += 3
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2201
-            t0 = 113
-            mem32[r_s1] = t0
-            goto .L753
-            .L752:
-        // @loc lexer.hydro:2203
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2204
-            t0 = 94
-            mem32[r_s1] = t0
-            .L753:
-        // @loc lexer.hydro:2206
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2207
-            goto .L720
-            end
-        // @loc lexer.hydro:2209
-            t0 = mem64[stack + frame.l15]
-            if t0 == 61 then
-        // @loc lexer.hydro:2210
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2211
-            t0 = 110
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2212
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2213
-            goto .L720
-            end
-            end
-        // @loc lexer.hydro:2216
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2217
-            t0 = 89
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2218
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2219
-            goto .L720
-            end
-        // @loc lexer.hydro:2223
-            if r_s3 == 124 then
-        // @loc lexer.hydro:2224
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 <u t1 then
-        // @loc lexer.hydro:2225
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.l16] = t0
-        // @loc lexer.hydro:2226
-            if t0 == 124 then
-        // @loc lexer.hydro:2227
-            t0 := r_s2
-            t0 += 2
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L754
-            end
-            t0 := r_s2
-            t0 += 2
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 61 then
-                goto .L754
-            end
-        // @loc lexer.hydro:2228
-            t0 := r_s2
-            t0 += 3
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2229
-            t0 = 114
-            mem32[r_s1] = t0
-            goto .L755
-            .L754:
-        // @loc lexer.hydro:2231
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2232
-            t0 = 95
-            mem32[r_s1] = t0
-            .L755:
-        // @loc lexer.hydro:2234
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2235
-            goto .L720
-            end
-        // @loc lexer.hydro:2237
-            t0 = mem64[stack + frame.l16]
-            if t0 == 61 then
-        // @loc lexer.hydro:2238
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2239
-            t0 = 111
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2240
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2241
-            goto .L720
-            end
-            end
-        // @loc lexer.hydro:2244
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2245
-            t0 = 90
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2246
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2247
-            goto .L720
-            end
-        // @loc lexer.hydro:2251
-            if r_s3 == 94 then
-        // @loc lexer.hydro:2252
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L756
-            end
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 61 then
-                goto .L756
-            end
-        // @loc lexer.hydro:2253
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2254
-            t0 = 112
-            mem32[r_s1] = t0
-            goto .L757
-            .L756:
-        // @loc lexer.hydro:2256
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2257
-            t0 = 91
-            mem32[r_s1] = t0
-            .L757:
-        // @loc lexer.hydro:2259
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2260
-            goto .L720
-            end
-        // @loc lexer.hydro:2264
-            if r_s3 == 63 then
-        // @loc lexer.hydro:2265
-            t0 := r_s2
-            t0 += 1
-            t1 = mem64[stack + frame.l5]
-            if t0 <u t1 then
-        // @loc lexer.hydro:2266
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            r_s3 := t0
-        // @loc lexer.hydro:2267
-            if r_s3 == 63 then
-        // @loc lexer.hydro:2268
-            t0 := r_s2
-            t0 += 2
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L758
-            end
-            t0 := r_s2
-            t0 += 2
-            t0 = mem8[r_s4 + t0]
-            if t0 ~= 61 then
-                goto .L758
-            end
-        // @loc lexer.hydro:2269
-            t0 := r_s2
-            t0 += 3
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2270
-            t0 = 115
-            mem32[r_s1] = t0
-            goto .L759
-            .L758:
-        // @loc lexer.hydro:2272
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2273
-            t0 = 96
-            mem32[r_s1] = t0
-            .L759:
-        // @loc lexer.hydro:2275
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2276
-            goto .L720
-            end
-        // @loc lexer.hydro:2278
-            if r_s3 == 46 then
-        // @loc lexer.hydro:2279
-            t0 := r_s2
-            t0 += 2
-            t1 = mem64[stack + frame.l5]
-            if t0 >=u t1 then
-                goto .L761
-            end
-            t0 := r_s2
-            t0 += 2
-            t0 = mem8[r_s4 + t0]
-            mem64[stack + frame.e0] = t0
-            t1 = 48
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, hs
-            elseif_arch x86
-                cmp @t0, @t1
-                setae r10b
-                movzx @t0:32, r10b
-            end
-            if t0 == 0 then
-                goto .L763
-            end
-            t0 = mem64[stack + frame.e0]
-            t1 = 57
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, ls
-            elseif_arch x86
-                cmp @t0, @t1
-                setbe r10b
-                movzx @t0:32, r10b
-            end
-            .L763:
-            .L762:
-            if t0 ~= 0 then
-                goto .L760
-            end
-            .L761:
-        // @loc lexer.hydro:2280
-            t0 := r_s2
-            t0 += 2
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2281
-            t0 = 98
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2282
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2283
-            goto .L720
-            .L760:
-            end
-            end
-        // @loc lexer.hydro:2287
-            t0 := r_s2
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2288
-            t0 = 97
-            mem32[r_s1] = t0
-        // @loc lexer.hydro:2289
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-        // @loc lexer.hydro:2290
-            goto .L720
-            end
-        // @loc lexer.hydro:2294
-            t0 = mem64[r_s0 + 24]
-            t0 += 1
-            mem64[r_s0 + 24] = t0
-        // @loc lexer.hydro:2295
-            addr.near @t0, _hstr_10430
-            mem64[stack + frame.e0] = t0
-            t0 = 1
-            mem32[r_s0 + 52] = t0
-            t0 = mem64[stack + frame.e0]
-            mem64[r_s0 + 56] = t0
-            t0 = 1
-            mem32[r_s1] = t0
-            t0 = mem64[r_s0 + 24]
-            t0:32 := t0:32
-            mem32[r_s1 + 8] = t0
-            .L764:
-        .L720:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, l2: u64, l5: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64), align 16
+			r_s0 := a0
+			r_s1 := a1
+			mem64[stack + frame.l2] = a2
+			// @loc lexer.hydro:1905
+			t0 := r_s1
+			a0 := t0
+			a1 = 64
+			invoke mem.zero
+			t0 := r0
+			// @loc lexer.hydro:1907
+			a0 := r_s0
+			invoke _skip_ws_and_comments
+			t0:32 := r0:32
+			r_s2 := t0
+			// @loc lexer.hydro:1908
+			if r_s2 == 2 then
+				// @loc lexer.hydro:1909
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 4] = t0
+				// @loc lexer.hydro:1910
+				t0 = mem32[r_s0 + 32]
+				mem32[r_s1 + 12] = t0
+				// @loc lexer.hydro:1911
+				t0 = mem64[r_s0 + 24]
+				t1 = mem64[r_s0 + 40]
+				t0 -= t1
+				t0 += 1
+				t0:32 := t0:32
+				mem32[r_s1 + 16] = t0
+				// @loc lexer.hydro:1912
+				addr @t0, _hstr_8744
+				mem64[stack + frame.e0] = t0
+				t0 = 1
+				mem32[r_s0 + 52] = t0
+				t0 = mem64[stack + frame.e0]
+				mem64[r_s0 + 56] = t0
+				t0 = 1
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				.L439:
+				// @loc lexer.hydro:1913
+				goto .L438
+			end
+			// @loc lexer.hydro:1915
+			t0 := r_s2
+			mem32[r_s1 + 20] = t0
+			// @loc lexer.hydro:1916
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s1 + 4] = t0
+			// @loc lexer.hydro:1917
+			t0 = mem32[r_s0 + 32]
+			mem32[r_s1 + 12] = t0
+			// @loc lexer.hydro:1918
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[r_s0 + 40]
+			t0 -= t1
+			t0 += 1
+			t0:32 := t0:32
+			mem32[r_s1 + 16] = t0
+			// @loc lexer.hydro:1920
+			t0 = mem64[r_s0 + 24]
+			t1 = mem64[r_s0 + 16]
+			if t0 >=u t1 then
+				// @loc lexer.hydro:1921
+				t0 = 0
+				mem32[r_s1] = t0
+				// @loc lexer.hydro:1922
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:1923
+				goto .L438
+			end
+			// @loc lexer.hydro:1926
+			t0 = mem64[r_s0 + 8]
+			r_s4 := t0
+			// @loc lexer.hydro:1927
+			t0 = mem64[r_s0 + 16]
+			mem64[stack + frame.l5] = t0
+			// @loc lexer.hydro:1928
+			t0 = mem64[r_s0 + 24]
+			r_s2 := t0
+			// @loc lexer.hydro:1929
+			t0 = mem8[r_s4 + r_s2]
+			r_s3 := t0
+			// @loc lexer.hydro:1932
+			t0 := r_s3
+			t1 = 32
+			t0 |= t1
+			mem64[stack + frame.e0] = t0
+			if t0 <u 97 then
+				goto .L443
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 >u 122 then
+				goto .L443
+			end
+			t0 = 1
+			goto .L442
+			.L443:
+			t0 := r_s3
+			t1 = 95
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, eq
+			elseif_arch x86
+				cmp @t0, @t1
+				sete r10b
+				movzx @t0:32, r10b
+			end
+			if t0 ~= 0 then
+				goto .L444
+			end
+			t0 := r_s3
+			t1 = 36
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, eq
+			elseif_arch x86
+				cmp @t0, @t1
+				sete r10b
+				movzx @t0:32, r10b
+			end
+			.L444:
+			.L442:
+			if t0 ~= 0 then
+				goto .L441
+			end
+			if r_s3 == 92 then
+				goto .L441
+			end
+			if r_s3 <u 128 then
+				goto .L440
+			end
+			.L441:
+			// @loc lexer.hydro:1933
+			a0 := r_s0
+			a1 := r_s1
+			a2 = 0
+			invoke _scan_ident
+			// @loc lexer.hydro:1934
+			goto .L438
+			.L440:
+			// @loc lexer.hydro:1938
+			if r_s3 == 35 then
+				// @loc lexer.hydro:1939
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:1940
+				a0 := r_s0
+				a1 := r_s1
+				a2 = 1
+				invoke _scan_ident
+				// @loc lexer.hydro:1941
+				goto .L438
+			end
+			// @loc lexer.hydro:1945
+			t0 := r_s3
+			t1 = 48
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, hs
+			elseif_arch x86
+				cmp @t0, @t1
+				setae r10b
+				movzx @t0:32, r10b
+			end
+			if t0 == 0 then
+				goto .L446
+			end
+			t0 := r_s3
+			t1 = 57
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, ls
+			elseif_arch x86
+				cmp @t0, @t1
+				setbe r10b
+				movzx @t0:32, r10b
+			end
+			.L446:
+			mem64[stack + frame.e0] = t0
+			.L445:
+			if t0 ~= 0 then
+				// @loc lexer.hydro:1946
+				a0 := r_s0
+				a1 := r_s1
+				invoke _scan_number
+				// @loc lexer.hydro:1947
+				goto .L438
+			end
+			// @loc lexer.hydro:1951
+			if r_s3 == 34 then
+				goto .L448
+			end
+			if r_s3 ~= 39 then
+				goto .L447
+			end
+			.L448:
+			// @loc lexer.hydro:1952
+			a0 := r_s0
+			a1 := r_s1
+			a2 := r_s3
+			invoke _scan_string
+			// @loc lexer.hydro:1953
+			goto .L438
+			.L447:
+			// @loc lexer.hydro:1957
+			if r_s3 == 96 then
+				// @loc lexer.hydro:1958
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:1959
+				a0 := r_s0
+				a1 := r_s1
+				a2 = 1
+				invoke _scan_template_body
+				// @loc lexer.hydro:1960
+				goto .L438
+			end
+			// @loc lexer.hydro:1964
+			if r_s3 == 40 then
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				t0 = 60
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				goto .L438
+			end
+			// @loc lexer.hydro:1965
+			if r_s3 == 41 then
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				t0 = 61
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				goto .L438
+			end
+			// @loc lexer.hydro:1966
+			if r_s3 == 123 then
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				t0 = 62
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				goto .L438
+			end
+			// @loc lexer.hydro:1967
+			if r_s3 == 125 then
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				t0 = 63
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				goto .L438
+			end
+			// @loc lexer.hydro:1968
+			if r_s3 == 91 then
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				t0 = 64
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				goto .L438
+			end
+			// @loc lexer.hydro:1969
+			if r_s3 == 93 then
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				t0 = 65
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				goto .L438
+			end
+			// @loc lexer.hydro:1970
+			if r_s3 == 59 then
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				t0 = 68
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				goto .L438
+			end
+			// @loc lexer.hydro:1971
+			if r_s3 == 44 then
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				t0 = 69
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				goto .L438
+			end
+			// @loc lexer.hydro:1972
+			if r_s3 == 58 then
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				t0 = 99
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				goto .L438
+			end
+			// @loc lexer.hydro:1973
+			if r_s3 == 126 then
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				t0 = 93
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				goto .L438
+			end
+			// @loc lexer.hydro:1974
+			if r_s3 == 64 then
+				t0 = mem64[r_s0 + 24]
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				t0 = 117
+				mem32[r_s1] = t0
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				goto .L438
+			end
+			// @loc lexer.hydro:1977
+			if r_s3 == 46 then
+				// @loc lexer.hydro:1978
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 >=u t1 then
+					goto .L449
+				end
+				t0 := r_s2
+				t0 += 1
+				t0 = mem8[r_s4 + t0]
+				mem64[stack + frame.e0] = t0
+				t1 = 48
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, hs
+				elseif_arch x86
+					cmp @t0, @t1
+					setae r10b
+					movzx @t0:32, r10b
+				end
+				if t0 == 0 then
+					goto .L451
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 57
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, ls
+				elseif_arch x86
+					cmp @t0, @t1
+					setbe r10b
+					movzx @t0:32, r10b
+				end
+				.L451:
+				.L450:
+				if t0 == 0 then
+					goto .L449
+				end
+				// @loc lexer.hydro:1979
+				a0 := r_s0
+				a1 := r_s1
+				invoke _scan_number
+				// @loc lexer.hydro:1980
+				goto .L438
+				.L449:
+				// @loc lexer.hydro:1982
+				t0 := r_s2
+				t0 += 2
+				t1 = mem64[stack + frame.l5]
+				if t0 >=u t1 then
+					goto .L452
+				end
+				t0 := r_s2
+				t0 += 1
+				t0 = mem8[r_s4 + t0]
+				if t0 ~= 46 then
+					goto .L452
+				end
+				t0 := r_s2
+				t0 += 2
+				t0 = mem8[r_s4 + t0]
+				if t0 ~= 46 then
+					goto .L452
+				end
+				// @loc lexer.hydro:1983
+				t0 := r_s2
+				t0 += 3
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:1984
+				t0 = 67
+				mem32[r_s1] = t0
+				goto .L453
+				.L452:
+				// @loc lexer.hydro:1986
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:1987
+				t0 = 66
+				mem32[r_s1] = t0
+				.L453:
+				// @loc lexer.hydro:1989
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:1990
+				goto .L438
+			end
+			// @loc lexer.hydro:1994
+			if r_s3 == 47 then
+				// @loc lexer.hydro:1995
+				t0 = mem64[stack + frame.l2]
+				if t0 ~= 0 then
+					// @loc lexer.hydro:1996
+					a0 := r_s0
+					a1 := r_s1
+					invoke _scan_regexp
+					// @loc lexer.hydro:1997
+					goto .L438
+				end
+				// @loc lexer.hydro:1999
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 >=u t1 then
+					goto .L454
+				end
+				t0 := r_s2
+				t0 += 1
+				t0 = mem8[r_s4 + t0]
+				if t0 ~= 61 then
+					goto .L454
+				end
+				// @loc lexer.hydro:2000
+				t0 := r_s2
+				t0 += 2
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2001
+				t0 = 104
+				mem32[r_s1] = t0
+				goto .L455
+				.L454:
+				// @loc lexer.hydro:2003
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2004
+				t0 = 81
+				mem32[r_s1] = t0
+				.L455:
+				// @loc lexer.hydro:2006
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2007
+				goto .L438
+			end
+			// @loc lexer.hydro:2011
+			if r_s3 == 43 then
+				// @loc lexer.hydro:2012
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 <u t1 then
+					// @loc lexer.hydro:2013
+					t0 := r_s2
+					t0 += 1
+					t0 = mem8[r_s4 + t0]
+					mem64[stack + frame.l8] = t0
+					// @loc lexer.hydro:2014
+					if t0 == 43 then
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						t0 = 84
+						mem32[r_s1] = t0
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						goto .L438
+					end
+					// @loc lexer.hydro:2015
+					t0 = mem64[stack + frame.l8]
+					if t0 == 61 then
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						t0 = 101
+						mem32[r_s1] = t0
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						goto .L438
+					end
+				end
+				// @loc lexer.hydro:2017
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2018
+				t0 = 78
+				mem32[r_s1] = t0
+				// @loc lexer.hydro:2019
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2020
+				goto .L438
+			end
+			// @loc lexer.hydro:2024
+			if r_s3 == 45 then
+				// @loc lexer.hydro:2025
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 <u t1 then
+					// @loc lexer.hydro:2026
+					t0 := r_s2
+					t0 += 1
+					t0 = mem8[r_s4 + t0]
+					mem64[stack + frame.l9] = t0
+					// @loc lexer.hydro:2027
+					if t0 == 45 then
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						t0 = 85
+						mem32[r_s1] = t0
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						goto .L438
+					end
+					// @loc lexer.hydro:2028
+					t0 = mem64[stack + frame.l9]
+					if t0 == 61 then
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						t0 = 102
+						mem32[r_s1] = t0
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						goto .L438
+					end
+				end
+				// @loc lexer.hydro:2030
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2031
+				t0 = 79
+				mem32[r_s1] = t0
+				// @loc lexer.hydro:2032
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2033
+				goto .L438
+			end
+			// @loc lexer.hydro:2037
+			if r_s3 == 42 then
+				// @loc lexer.hydro:2038
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 <u t1 then
+					// @loc lexer.hydro:2039
+					t0 := r_s2
+					t0 += 1
+					t0 = mem8[r_s4 + t0]
+					mem64[stack + frame.l10] = t0
+					// @loc lexer.hydro:2040
+					if t0 == 42 then
+						// @loc lexer.hydro:2041
+						t0 := r_s2
+						t0 += 2
+						t1 = mem64[stack + frame.l5]
+						if t0 >=u t1 then
+							goto .L456
+						end
+						t0 := r_s2
+						t0 += 2
+						t0 = mem8[r_s4 + t0]
+						if t0 ~= 61 then
+							goto .L456
+						end
+						// @loc lexer.hydro:2042
+						t0 := r_s2
+						t0 += 3
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2043
+						t0 = 106
+						mem32[r_s1] = t0
+						goto .L457
+						.L456:
+						// @loc lexer.hydro:2045
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2046
+						t0 = 83
+						mem32[r_s1] = t0
+						.L457:
+						// @loc lexer.hydro:2048
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2049
+						goto .L438
+					end
+					// @loc lexer.hydro:2051
+					t0 = mem64[stack + frame.l10]
+					if t0 == 61 then
+						// @loc lexer.hydro:2052
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2053
+						t0 = 103
+						mem32[r_s1] = t0
+						// @loc lexer.hydro:2054
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2055
+						goto .L438
+					end
+				end
+				// @loc lexer.hydro:2058
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2059
+				t0 = 80
+				mem32[r_s1] = t0
+				// @loc lexer.hydro:2060
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2061
+				goto .L438
+			end
+			// @loc lexer.hydro:2065
+			if r_s3 == 37 then
+				// @loc lexer.hydro:2066
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 >=u t1 then
+					goto .L458
+				end
+				t0 := r_s2
+				t0 += 1
+				t0 = mem8[r_s4 + t0]
+				if t0 ~= 61 then
+					goto .L458
+				end
+				// @loc lexer.hydro:2067
+				t0 := r_s2
+				t0 += 2
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2068
+				t0 = 105
+				mem32[r_s1] = t0
+				goto .L459
+				.L458:
+				// @loc lexer.hydro:2070
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2071
+				t0 = 82
+				mem32[r_s1] = t0
+				.L459:
+				// @loc lexer.hydro:2073
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2074
+				goto .L438
+			end
+			// @loc lexer.hydro:2078
+			if r_s3 == 61 then
+				// @loc lexer.hydro:2079
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 <u t1 then
+					// @loc lexer.hydro:2080
+					t0 := r_s2
+					t0 += 1
+					t0 = mem8[r_s4 + t0]
+					mem64[stack + frame.l11] = t0
+					// @loc lexer.hydro:2081
+					if t0 == 61 then
+						// @loc lexer.hydro:2082
+						t0 := r_s2
+						t0 += 2
+						t1 = mem64[stack + frame.l5]
+						if t0 >=u t1 then
+							goto .L460
+						end
+						t0 := r_s2
+						t0 += 2
+						t0 = mem8[r_s4 + t0]
+						if t0 ~= 61 then
+							goto .L460
+						end
+						// @loc lexer.hydro:2083
+						t0 := r_s2
+						t0 += 3
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2084
+						t0 = 76
+						mem32[r_s1] = t0
+						goto .L461
+						.L460:
+						// @loc lexer.hydro:2086
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2087
+						t0 = 74
+						mem32[r_s1] = t0
+						.L461:
+						// @loc lexer.hydro:2089
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2090
+						goto .L438
+					end
+					// @loc lexer.hydro:2092
+					t0 = mem64[stack + frame.l11]
+					if t0 == 62 then
+						// @loc lexer.hydro:2093
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2094
+						t0 = 116
+						mem32[r_s1] = t0
+						// @loc lexer.hydro:2095
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2096
+						goto .L438
+					end
+				end
+				// @loc lexer.hydro:2099
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2100
+				t0 = 100
+				mem32[r_s1] = t0
+				// @loc lexer.hydro:2101
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2102
+				goto .L438
+			end
+			// @loc lexer.hydro:2106
+			if r_s3 == 33 then
+				// @loc lexer.hydro:2107
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 >=u t1 then
+					goto .L462
+				end
+				t0 := r_s2
+				t0 += 1
+				t0 = mem8[r_s4 + t0]
+				if t0 ~= 61 then
+					goto .L462
+				end
+				// @loc lexer.hydro:2108
+				t0 := r_s2
+				t0 += 2
+				t1 = mem64[stack + frame.l5]
+				if t0 >=u t1 then
+					goto .L463
+				end
+				t0 := r_s2
+				t0 += 2
+				t0 = mem8[r_s4 + t0]
+				if t0 ~= 61 then
+					goto .L463
+				end
+				// @loc lexer.hydro:2109
+				t0 := r_s2
+				t0 += 3
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2110
+				t0 = 77
+				mem32[r_s1] = t0
+				goto .L464
+				.L463:
+				// @loc lexer.hydro:2112
+				t0 := r_s2
+				t0 += 2
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2113
+				t0 = 75
+				mem32[r_s1] = t0
+				.L464:
+				goto .L465
+				.L462:
+				// @loc lexer.hydro:2116
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2117
+				t0 = 92
+				mem32[r_s1] = t0
+				.L465:
+				// @loc lexer.hydro:2119
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2120
+				goto .L438
+			end
+			// @loc lexer.hydro:2124
+			if r_s3 == 60 then
+				// @loc lexer.hydro:2125
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 <u t1 then
+					// @loc lexer.hydro:2126
+					t0 := r_s2
+					t0 += 1
+					t0 = mem8[r_s4 + t0]
+					mem64[stack + frame.l12] = t0
+					// @loc lexer.hydro:2127
+					if t0 == 61 then
+						// @loc lexer.hydro:2128
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2129
+						t0 = 72
+						mem32[r_s1] = t0
+						// @loc lexer.hydro:2130
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2131
+						goto .L438
+					end
+					// @loc lexer.hydro:2133
+					t0 = mem64[stack + frame.l12]
+					if t0 == 60 then
+						// @loc lexer.hydro:2134
+						t0 := r_s2
+						t0 += 2
+						t1 = mem64[stack + frame.l5]
+						if t0 >=u t1 then
+							goto .L466
+						end
+						t0 := r_s2
+						t0 += 2
+						t0 = mem8[r_s4 + t0]
+						if t0 ~= 61 then
+							goto .L466
+						end
+						// @loc lexer.hydro:2135
+						t0 := r_s2
+						t0 += 3
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2136
+						t0 = 107
+						mem32[r_s1] = t0
+						goto .L467
+						.L466:
+						// @loc lexer.hydro:2138
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2139
+						t0 = 86
+						mem32[r_s1] = t0
+						.L467:
+						// @loc lexer.hydro:2141
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2142
+						goto .L438
+					end
+				end
+				// @loc lexer.hydro:2145
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2146
+				t0 = 70
+				mem32[r_s1] = t0
+				// @loc lexer.hydro:2147
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2148
+				goto .L438
+			end
+			// @loc lexer.hydro:2152
+			if r_s3 == 62 then
+				// @loc lexer.hydro:2153
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 <u t1 then
+					// @loc lexer.hydro:2154
+					t0 := r_s2
+					t0 += 1
+					t0 = mem8[r_s4 + t0]
+					mem64[stack + frame.l13] = t0
+					// @loc lexer.hydro:2155
+					if t0 == 61 then
+						// @loc lexer.hydro:2156
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2157
+						t0 = 73
+						mem32[r_s1] = t0
+						// @loc lexer.hydro:2158
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2159
+						goto .L438
+					end
+					// @loc lexer.hydro:2161
+					t0 = mem64[stack + frame.l13]
+					if t0 == 62 then
+						// @loc lexer.hydro:2162
+						t0 := r_s2
+						t0 += 2
+						t1 = mem64[stack + frame.l5]
+						if t0 <u t1 then
+							// @loc lexer.hydro:2163
+							t0 := r_s2
+							t0 += 2
+							t0 = mem8[r_s4 + t0]
+							mem64[stack + frame.l14] = t0
+							// @loc lexer.hydro:2164
+							if t0 == 62 then
+								// @loc lexer.hydro:2165
+								t0 := r_s2
+								t0 += 3
+								t1 = mem64[stack + frame.l5]
+								if t0 >=u t1 then
+									goto .L468
+								end
+								t0 := r_s2
+								t0 += 3
+								t0 = mem8[r_s4 + t0]
+								if t0 ~= 61 then
+									goto .L468
+								end
+								// @loc lexer.hydro:2166
+								t0 := r_s2
+								t0 += 4
+								mem64[r_s0 + 24] = t0
+								// @loc lexer.hydro:2167
+								t0 = 109
+								mem32[r_s1] = t0
+								goto .L469
+								.L468:
+								// @loc lexer.hydro:2169
+								t0 := r_s2
+								t0 += 3
+								mem64[r_s0 + 24] = t0
+								// @loc lexer.hydro:2170
+								t0 = 88
+								mem32[r_s1] = t0
+								.L469:
+								// @loc lexer.hydro:2172
+								t0 = mem64[r_s0 + 24]
+								t0:32 := t0:32
+								mem32[r_s1 + 8] = t0
+								// @loc lexer.hydro:2173
+								goto .L438
+							end
+							// @loc lexer.hydro:2175
+							t0 = mem64[stack + frame.l14]
+							if t0 == 61 then
+								// @loc lexer.hydro:2176
+								t0 := r_s2
+								t0 += 3
+								mem64[r_s0 + 24] = t0
+								// @loc lexer.hydro:2177
+								t0 = 108
+								mem32[r_s1] = t0
+								// @loc lexer.hydro:2178
+								t0 = mem64[r_s0 + 24]
+								t0:32 := t0:32
+								mem32[r_s1 + 8] = t0
+								// @loc lexer.hydro:2179
+								goto .L438
+							end
+						end
+						// @loc lexer.hydro:2182
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2183
+						t0 = 87
+						mem32[r_s1] = t0
+						// @loc lexer.hydro:2184
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2185
+						goto .L438
+					end
+				end
+				// @loc lexer.hydro:2188
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2189
+				t0 = 71
+				mem32[r_s1] = t0
+				// @loc lexer.hydro:2190
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2191
+				goto .L438
+			end
+			// @loc lexer.hydro:2195
+			if r_s3 == 38 then
+				// @loc lexer.hydro:2196
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 <u t1 then
+					// @loc lexer.hydro:2197
+					t0 := r_s2
+					t0 += 1
+					t0 = mem8[r_s4 + t0]
+					mem64[stack + frame.l15] = t0
+					// @loc lexer.hydro:2198
+					if t0 == 38 then
+						// @loc lexer.hydro:2199
+						t0 := r_s2
+						t0 += 2
+						t1 = mem64[stack + frame.l5]
+						if t0 >=u t1 then
+							goto .L470
+						end
+						t0 := r_s2
+						t0 += 2
+						t0 = mem8[r_s4 + t0]
+						if t0 ~= 61 then
+							goto .L470
+						end
+						// @loc lexer.hydro:2200
+						t0 := r_s2
+						t0 += 3
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2201
+						t0 = 113
+						mem32[r_s1] = t0
+						goto .L471
+						.L470:
+						// @loc lexer.hydro:2203
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2204
+						t0 = 94
+						mem32[r_s1] = t0
+						.L471:
+						// @loc lexer.hydro:2206
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2207
+						goto .L438
+					end
+					// @loc lexer.hydro:2209
+					t0 = mem64[stack + frame.l15]
+					if t0 == 61 then
+						// @loc lexer.hydro:2210
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2211
+						t0 = 110
+						mem32[r_s1] = t0
+						// @loc lexer.hydro:2212
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2213
+						goto .L438
+					end
+				end
+				// @loc lexer.hydro:2216
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2217
+				t0 = 89
+				mem32[r_s1] = t0
+				// @loc lexer.hydro:2218
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2219
+				goto .L438
+			end
+			// @loc lexer.hydro:2223
+			if r_s3 == 124 then
+				// @loc lexer.hydro:2224
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 <u t1 then
+					// @loc lexer.hydro:2225
+					t0 := r_s2
+					t0 += 1
+					t0 = mem8[r_s4 + t0]
+					mem64[stack + frame.l16] = t0
+					// @loc lexer.hydro:2226
+					if t0 == 124 then
+						// @loc lexer.hydro:2227
+						t0 := r_s2
+						t0 += 2
+						t1 = mem64[stack + frame.l5]
+						if t0 >=u t1 then
+							goto .L472
+						end
+						t0 := r_s2
+						t0 += 2
+						t0 = mem8[r_s4 + t0]
+						if t0 ~= 61 then
+							goto .L472
+						end
+						// @loc lexer.hydro:2228
+						t0 := r_s2
+						t0 += 3
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2229
+						t0 = 114
+						mem32[r_s1] = t0
+						goto .L473
+						.L472:
+						// @loc lexer.hydro:2231
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2232
+						t0 = 95
+						mem32[r_s1] = t0
+						.L473:
+						// @loc lexer.hydro:2234
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2235
+						goto .L438
+					end
+					// @loc lexer.hydro:2237
+					t0 = mem64[stack + frame.l16]
+					if t0 == 61 then
+						// @loc lexer.hydro:2238
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2239
+						t0 = 111
+						mem32[r_s1] = t0
+						// @loc lexer.hydro:2240
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2241
+						goto .L438
+					end
+				end
+				// @loc lexer.hydro:2244
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2245
+				t0 = 90
+				mem32[r_s1] = t0
+				// @loc lexer.hydro:2246
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2247
+				goto .L438
+			end
+			// @loc lexer.hydro:2251
+			if r_s3 == 94 then
+				// @loc lexer.hydro:2252
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 >=u t1 then
+					goto .L474
+				end
+				t0 := r_s2
+				t0 += 1
+				t0 = mem8[r_s4 + t0]
+				if t0 ~= 61 then
+					goto .L474
+				end
+				// @loc lexer.hydro:2253
+				t0 := r_s2
+				t0 += 2
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2254
+				t0 = 112
+				mem32[r_s1] = t0
+				goto .L475
+				.L474:
+				// @loc lexer.hydro:2256
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2257
+				t0 = 91
+				mem32[r_s1] = t0
+				.L475:
+				// @loc lexer.hydro:2259
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2260
+				goto .L438
+			end
+			// @loc lexer.hydro:2264
+			if r_s3 == 63 then
+				// @loc lexer.hydro:2265
+				t0 := r_s2
+				t0 += 1
+				t1 = mem64[stack + frame.l5]
+				if t0 <u t1 then
+					// @loc lexer.hydro:2266
+					t0 := r_s2
+					t0 += 1
+					t0 = mem8[r_s4 + t0]
+					r_s3 := t0
+					// @loc lexer.hydro:2267
+					if r_s3 == 63 then
+						// @loc lexer.hydro:2268
+						t0 := r_s2
+						t0 += 2
+						t1 = mem64[stack + frame.l5]
+						if t0 >=u t1 then
+							goto .L476
+						end
+						t0 := r_s2
+						t0 += 2
+						t0 = mem8[r_s4 + t0]
+						if t0 ~= 61 then
+							goto .L476
+						end
+						// @loc lexer.hydro:2269
+						t0 := r_s2
+						t0 += 3
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2270
+						t0 = 115
+						mem32[r_s1] = t0
+						goto .L477
+						.L476:
+						// @loc lexer.hydro:2272
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2273
+						t0 = 96
+						mem32[r_s1] = t0
+						.L477:
+						// @loc lexer.hydro:2275
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2276
+						goto .L438
+					end
+					// @loc lexer.hydro:2278
+					if r_s3 == 46 then
+						// @loc lexer.hydro:2279
+						t0 := r_s2
+						t0 += 2
+						t1 = mem64[stack + frame.l5]
+						if t0 >=u t1 then
+							goto .L479
+						end
+						t0 := r_s2
+						t0 += 2
+						t0 = mem8[r_s4 + t0]
+						mem64[stack + frame.e0] = t0
+						t1 = 48
+						if_arch aarch64
+							cmp @t0, @t1
+							cset @t0:32, hs
+						elseif_arch x86
+							cmp @t0, @t1
+							setae r10b
+							movzx @t0:32, r10b
+						end
+						if t0 == 0 then
+							goto .L481
+						end
+						t0 = mem64[stack + frame.e0]
+						t1 = 57
+						if_arch aarch64
+							cmp @t0, @t1
+							cset @t0:32, ls
+						elseif_arch x86
+							cmp @t0, @t1
+							setbe r10b
+							movzx @t0:32, r10b
+						end
+						.L481:
+						.L480:
+						if t0 ~= 0 then
+							goto .L478
+						end
+						.L479:
+						// @loc lexer.hydro:2280
+						t0 := r_s2
+						t0 += 2
+						mem64[r_s0 + 24] = t0
+						// @loc lexer.hydro:2281
+						t0 = 98
+						mem32[r_s1] = t0
+						// @loc lexer.hydro:2282
+						t0 = mem64[r_s0 + 24]
+						t0:32 := t0:32
+						mem32[r_s1 + 8] = t0
+						// @loc lexer.hydro:2283
+						goto .L438
+						.L478:
+					end
+				end
+				// @loc lexer.hydro:2287
+				t0 := r_s2
+				t0 += 1
+				mem64[r_s0 + 24] = t0
+				// @loc lexer.hydro:2288
+				t0 = 97
+				mem32[r_s1] = t0
+				// @loc lexer.hydro:2289
+				t0 = mem64[r_s0 + 24]
+				t0:32 := t0:32
+				mem32[r_s1 + 8] = t0
+				// @loc lexer.hydro:2290
+				goto .L438
+			end
+			// @loc lexer.hydro:2294
+			t0 = mem64[r_s0 + 24]
+			t0 += 1
+			mem64[r_s0 + 24] = t0
+			// @loc lexer.hydro:2295
+			addr @t0, _hstr_10430
+			mem64[stack + frame.e0] = t0
+			t0 = 1
+			mem32[r_s0 + 52] = t0
+			t0 = mem64[stack + frame.e0]
+			mem64[r_s0 + 56] = t0
+			t0 = 1
+			mem32[r_s1] = t0
+			t0 = mem64[r_s0 + 24]
+			t0:32 := t0:32
+			mem32[r_s1 + 8] = t0
+			.L482:
+			.L438:
+		end
+		ret
+	end
 
 end
 
 region rodata
 _hstr_1836:
-    byte "break", 0
+	byte "break", 0
 _hstr_1851:
-    byte "case", 0
+	byte "case", 0
 _hstr_1861:
-    byte "catch", 0
+	byte "catch", 0
 _hstr_1871:
-    byte "class", 0
+	byte "class", 0
 _hstr_1881:
-    byte "const", 0
+	byte "const", 0
 _hstr_1891:
-    byte "continue", 0
+	byte "continue", 0
 _hstr_1906:
-    byte "debugger", 0
+	byte "debugger", 0
 _hstr_1916:
-    byte "default", 0
+	byte "default", 0
 _hstr_1926:
-    byte "delete", 0
+	byte "delete", 0
 _hstr_1936:
-    byte "do", 0
+	byte "do", 0
 _hstr_1951:
-    byte "else", 0
+	byte "else", 0
 _hstr_1961:
-    byte "enum", 0
+	byte "enum", 0
 _hstr_1971:
-    byte "export", 0
+	byte "export", 0
 _hstr_1981:
-    byte "extends", 0
+	byte "extends", 0
 _hstr_1996:
-    byte "false", 0
+	byte "false", 0
 _hstr_2006:
-    byte "finally", 0
+	byte "finally", 0
 _hstr_2016:
-    byte "for", 0
+	byte "for", 0
 _hstr_2026:
-    byte "function", 0
+	byte "function", 0
 _hstr_2041:
-    byte "if", 0
+	byte "if", 0
 _hstr_2051:
-    byte "import", 0
+	byte "import", 0
 _hstr_2061:
-    byte "in", 0
+	byte "in", 0
 _hstr_2071:
-    byte "instanceof", 0
+	byte "instanceof", 0
 _hstr_2086:
-    byte "new", 0
+	byte "new", 0
 _hstr_2096:
-    byte "null", 0
+	byte "null", 0
 _hstr_2111:
-    byte "return", 0
+	byte "return", 0
 _hstr_2126:
-    byte "super", 0
+	byte "super", 0
 _hstr_2136:
-    byte "switch", 0
+	byte "switch", 0
 _hstr_2151:
-    byte "this", 0
+	byte "this", 0
 _hstr_2161:
-    byte "throw", 0
+	byte "throw", 0
 _hstr_2171:
-    byte "true", 0
+	byte "true", 0
 _hstr_2181:
-    byte "try", 0
+	byte "try", 0
 _hstr_2191:
-    byte "typeof", 0
+	byte "typeof", 0
 _hstr_2206:
-    byte "var", 0
+	byte "var", 0
 _hstr_2216:
-    byte "void", 0
+	byte "void", 0
 _hstr_2231:
-    byte "while", 0
+	byte "while", 0
 _hstr_2241:
-    byte "with", 0
+	byte "with", 0
 _hstr_3406:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_3457:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_3506:
-    byte "Invalid Unicode escape sequence in identifier", 0
+	byte "Invalid Unicode escape sequence in identifier", 0
 _hstr_3534:
-    byte "Invalid Unicode escape sequence in identifier", 0
+	byte "Invalid Unicode escape sequence in identifier", 0
 _hstr_3555:
-    byte "Invalid escaped identifier start character", 0
+	byte "Invalid escaped identifier start character", 0
 _hstr_3576:
-    byte "Invalid escaped identifier part character", 0
+	byte "Invalid escaped identifier part character", 0
 _hstr_3602:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_3631:
-    byte "Expected identifier after '#'", 0
+	byte "Expected identifier after '#'", 0
 _hstr_3668:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_3705:
-    byte "Unexpected Unicode character", 0
+	byte "Unexpected Unicode character", 0
 _hstr_3740:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_3760:
-    byte "Expected identifier", 0
+	byte "Expected identifier", 0
 _hstr_3780:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_3925:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_3987:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4026:
-    byte "Unterminated string literal", 0
+	byte "Unterminated string literal", 0
 _hstr_4057:
-    byte "Unterminated string escape", 0
+	byte "Unterminated string escape", 0
 _hstr_4102:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4129:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4156:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4183:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4210:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4237:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4274:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4318:
-    byte "Invalid hex escape sequence", 0
+	byte "Invalid hex escape sequence", 0
 _hstr_4364:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4391:
-    byte "Invalid Unicode escape sequence", 0
+	byte "Invalid Unicode escape sequence", 0
 _hstr_4413:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4461:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4489:
-    byte "Octal escape sequences are not allowed in strict mode", 0
+	byte "Octal escape sequences are not allowed in strict mode", 0
 _hstr_4600:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4635:
-    byte "Non-octal decimal escape is not allowed in strict mode", 0
+	byte "Non-octal decimal escape is not allowed in strict mode", 0
 _hstr_4659:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4688:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4720:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4753:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4799:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4814:
-    byte "Unterminated string literal", 0
+	byte "Unterminated string literal", 0
 _hstr_4891:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_4937:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5034:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5080:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5189:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5219:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5266:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5296:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5331:
-    byte "Unterminated template literal", 0
+	byte "Unterminated template literal", 0
 _hstr_5359:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5408:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5453:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5498:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5536:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5566:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5608:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5644:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5680:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5716:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5752:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5788:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5863:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5893:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5935:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_5996:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6027:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6097:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6148:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6189:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6221:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6274:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6304:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6326:
-    byte "Unterminated template literal", 0
+	byte "Unterminated template literal", 0
 _hstr_6425:
-    byte "Unterminated regular expression literal", 0
+	byte "Unterminated regular expression literal", 0
 _hstr_6461:
-    byte "Unterminated regular expression escape", 0
+	byte "Unterminated regular expression escape", 0
 _hstr_6483:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6509:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6543:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6577:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6636:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6681:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6734:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6762:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_6777:
-    byte "Unterminated regular expression literal", 0
+	byte "Unterminated regular expression literal", 0
 _hstr_6876:
-    byte "Identifier directly after number", 0
+	byte "Identifier directly after number", 0
 _hstr_6904:
-    byte "Identifier directly after number", 0
+	byte "Identifier directly after number", 0
 _hstr_6979:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_7033:
-    byte "Invalid numeric separator", 0
+	byte "Invalid numeric separator", 0
 _hstr_7081:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_7169:
-    byte "Invalid numeric literal", 0
+	byte "Invalid numeric literal", 0
 _hstr_7219:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_7703:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_7733:
-    byte "Numeric separator cannot follow leading zero", 0
+	byte "Numeric separator cannot follow leading zero", 0
 _hstr_7799:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_7830:
-    byte "Numeric separator not allowed in legacy octal/decimal literal", 0
+	byte "Numeric separator not allowed in legacy octal/decimal literal", 0
 _hstr_7871:
-    byte "Consecutive numeric separators are not allowed", 0
+	byte "Consecutive numeric separators are not allowed", 0
 _hstr_7915:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_7939:
-    byte "Trailing numeric separator is not allowed", 0
+	byte "Trailing numeric separator is not allowed", 0
 _hstr_7970:
-    byte "Legacy octal literals are not allowed in strict mode", 0
+	byte "Legacy octal literals are not allowed in strict mode", 0
 _hstr_8085:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_8151:
-    byte "Decimals with leading zeros are not allowed in strict mode", 0
+	byte "Decimals with leading zeros are not allowed in strict mode", 0
 _hstr_8196:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_8226:
-    byte "Numeric separator cannot immediately follow decimal point", 0
+	byte "Numeric separator cannot immediately follow decimal point", 0
 _hstr_8258:
-    byte "Consecutive numeric separators are not allowed", 0
+	byte "Consecutive numeric separators are not allowed", 0
 _hstr_8302:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_8326:
-    byte "Trailing numeric separator is not allowed", 0
+	byte "Trailing numeric separator is not allowed", 0
 _hstr_8378:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_8426:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_8470:
-    byte "Invalid numeric separator in exponent", 0
+	byte "Invalid numeric separator in exponent", 0
 _hstr_8517:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_8545:
-    byte "Invalid exponent in numeric literal", 0
+	byte "Invalid exponent in numeric literal", 0
 _hstr_8576:
-    byte "Invalid BigInt literal", 0
+	byte "Invalid BigInt literal", 0
 _hstr_8614:
-    byte "Out of memory", 0
+	byte "Out of memory", 0
 _hstr_8744:
-    byte "Unterminated multi-line comment", 0
+	byte "Unterminated multi-line comment", 0
 _hstr_10430:
-    byte "Unexpected character", 0
+	byte "Unexpected character", 0
 end
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=5135f2d4173f44e5b9648ea3cc917ac1e5c62caeb4aa5fed9f3673ddb8f4c865 target=portable
-// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=8f829544a86179de5f18c8b05b325001264b25153bf40e1daa73a892c5909f25
+// @hydro-tool ver=0.1.0 commit=dev blake3=e704382df72e62efd6e573efeba5455a8dc8b244fb94ae854d05b5a91a1e6a95 target=portable
+// @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=f54a63526c9e0201567bad1a8ee997444d2b47ae6fb3ab9891f76c2544f45073
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=2f6b73cd2f848d9af67f78cb8d62095767f7400f7727c31c7dce4240a51e1be5
-// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=ddb26d84e3f752e68835c51e79673d933c44dc02a3d10ba199367a82da1fd34e
+// @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=40b939b174e38281529cdbcc8842a8e0b80bf2aee0429096f97929136d92dbb8
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec
 // @hydro-input kind=hydro path=lexer.hydro ver=1.0.0 blake3=dec5a032f3230af727d9c4bb660371edb8cc8eb3ee35fbaefadaa59633d7d09e
-// @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=2fa394ed2d5b742426a8fb791a8f6dd1a424abdb21f50b7c8c422313984d8c43
+// @hydro-input kind=asm path=std/fmt_float.asm ver=1.0.0 blake3=8042697b58ad273cf06625f996fb4850c51b6133685aad3e72cc2bad539e3488
 // @hydro-input kind=asm path=std/math_f64.asm ver=1.0.0 blake3=7ba7e1bf3485eec78f467e8b45172b84264f8a0948fe7a03bac9b788eac79ace
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
 // @hydro-input kind=asm path=std/regex.asm ver=1.0.0 blake3=33c4ddbbf7b00f471f819476bc1a73042769b4cda3f7503702f68ca55c27d053

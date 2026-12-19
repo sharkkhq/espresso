@@ -1,9 +1,10 @@
 # Espresso — Cross-Platform, OS-Agnostic ECMAScript Runtime in Sapphire & Hydro
 
-SAPPHIRE  ?= $(HOME)/Projects/sapphire/sapphire
-HYDRO     ?= $(HOME)/Projects/sapphire/hydro
-BUILD_DIR ?= build
-QEMU_A64  ?= qemu-aarch64
+SAPPHIRE     ?= $(HOME)/Projects/sapphire/sapphire
+HYDRO        ?= $(HOME)/Projects/sapphire/hydro
+SAPPHIRE_OPT ?= --opt max --prune
+BUILD_DIR    ?= build
+QEMU_A64     ?= qemu-aarch64
 
 UNAME_S := $(shell uname -s)
 UNAME_M := $(shell uname -m)
@@ -140,19 +141,19 @@ cli/agent_host.asm: cli/agent_host.hydro espresso/lib.asm espresso/core.asm espr
 cli: $(BUILD_DIR)/espresso_x64 $(BUILD_DIR)/espresso_a64
 
 $(BUILD_DIR)/espresso_x64: cli/espresso.asm cli/agent_host.asm $(ESPRESSO_DEPS) | $(BUILD_DIR)
-	$(SAPPHIRE) build --target sysv_x64 -o $@ cli/espresso.asm
+	$(SAPPHIRE) build $(SAPPHIRE_OPT) --target sysv_x64 -o $@ cli/espresso.asm
 	@chmod +x $@
 
 $(BUILD_DIR)/espresso_a64: cli/espresso.asm cli/agent_host.asm $(ESPRESSO_DEPS) | $(BUILD_DIR)
-	$(SAPPHIRE) build --target aapcs64 -o $@ cli/espresso.asm
+	$(SAPPHIRE) build $(SAPPHIRE_OPT) --target aapcs64 -o $@ cli/espresso.asm
 	@chmod +x $@
 
 $(BUILD_DIR)/smoke_test_x64: tests/smoke_test.asm $(ESPRESSO_DEPS) tests/m0_core_test.asm | $(BUILD_DIR)
-	$(SAPPHIRE) build --target sysv_x64 -o $@ tests/smoke_test.asm
+	$(SAPPHIRE) build $(SAPPHIRE_OPT) --target sysv_x64 -o $@ tests/smoke_test.asm
 	@chmod +x $@
 
 $(BUILD_DIR)/smoke_test_a64: tests/smoke_test.asm $(ESPRESSO_DEPS) tests/m0_core_test.asm | $(BUILD_DIR)
-	$(SAPPHIRE) build --target aapcs64 -o $@ tests/smoke_test.asm
+	$(SAPPHIRE) build $(SAPPHIRE_OPT) --target aapcs64 -o $@ tests/smoke_test.asm
 	@chmod +x $@
 
 test-m0: $(BUILD_DIR)/smoke_test_x64
@@ -183,14 +184,12 @@ test: test-m0-arm64 test-conformance-arm64
 endif
 
 exe: $(ESPRESSO_DEPS) tests/exe_smoke.asm | $(BUILD_DIR)
-	$(SAPPHIRE) build --emit exe --target sysv_x64 --prune -o $(BUILD_DIR)/espresso_smoke_x64.exe tests/exe_smoke.asm
-	$(SAPPHIRE) build --emit exe --target aapcs64  --prune -o $(BUILD_DIR)/espresso_smoke_a64.exe tests/exe_smoke.asm
+	$(SAPPHIRE) build --emit exe $(SAPPHIRE_OPT) --target sysv_x64 -o $(BUILD_DIR)/espresso_smoke_x64.exe tests/exe_smoke.asm
+	$(SAPPHIRE) build --emit exe $(SAPPHIRE_OPT) --target aapcs64  -o $(BUILD_DIR)/espresso_smoke_a64.exe tests/exe_smoke.asm
 
 check: hydro
-	$(SAPPHIRE) check --emit exe --prune --target sysv_x64,aapcs64,darwin_a64 --contracts tests/exe_smoke.asm
-	$(SAPPHIRE) check --target sysv_x64 --contracts cli/espresso.asm
-	$(SAPPHIRE) check --target aapcs64 --contracts cli/espresso.asm
-	$(SAPPHIRE) check --target darwin_a64 --contracts cli/espresso.asm
+	$(SAPPHIRE) check --emit exe $(SAPPHIRE_OPT) --target sysv_x64,aapcs64,darwin_a64 --contracts --failures-only tests/exe_smoke.asm
+	$(SAPPHIRE) check --opt max --target sysv_x64,aapcs64,darwin_a64 --contracts --failures-only cli/espresso.asm
 
 clean:
 	rm -rf $(BUILD_DIR)
