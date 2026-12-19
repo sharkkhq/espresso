@@ -5063,14 +5063,18 @@ function _emit_dv_get_x64(b: *JitBuf, argc: u32): u32
 	_movsxd(b, X_RDX, X_RDX)
 	_test_rr64(b, X_RDX, X_RDX)
 	local p_fb9 = _jcc_rel32_stub(b, CC_S)
-	// Guard littleEndian (arg1) when argc == 2: boolean only
+	// Guard littleEndian (arg1) when argc == 2: boolean or undefined
 	local p_fb10: u32 = 0
 	if argc == 2 then
 		_mov_rm64(b, X_RSI, X_R14, -8)
 		_mov_ri64(b, X_R10, core.VAL_FALSE)
 		_alu_rr64(b, 0x31, X_RSI, X_R10)
 		_alu_ri64(b, 7, X_RSI, 1)
-		p_fb10 = _jcc_rel32_stub(b, CC_A)
+		local p_le_bool = _jcc_rel32_stub(b, CC_BE)
+		_alu_ri64(b, 7, X_RSI, 2)
+		p_fb10 = _jcc_rel32_stub(b, CC_NE)
+		_alu_rr32(b, 0x31, X_RSI, X_RSI)
+		_patch_here(b, p_le_bool)
 	end
 	// Compute esz in rdi (1, 2, or 4)
 	_mov_ri32(b, X_RDI, 1)
@@ -5247,14 +5251,18 @@ function _emit_dv_set_x64(b: *JitBuf, argc: u32): u32
 	// Convert val (arg1) to i32 in eax (clobbers rcx, r10, xmm0)
 	_mov_rm64(b, X_RAX, X_R14, arg1_disp)
 	local p_fb_v1, p_fb_v2 = _emit_to_i32_fb_x64(b, X_RAX)
-	// Guard littleEndian (arg2) when argc == 3: boolean only
+	// Guard littleEndian (arg2) when argc == 3: boolean or undefined
 	local p_fb10: u32 = 0
 	if argc == 3 then
 		_mov_rm64(b, X_RSI, X_R14, -8)
 		_mov_ri64(b, X_R10, core.VAL_FALSE)
 		_alu_rr64(b, 0x31, X_RSI, X_R10)
 		_alu_ri64(b, 7, X_RSI, 1)
-		p_fb10 = _jcc_rel32_stub(b, CC_A)
+		local p_le_bool = _jcc_rel32_stub(b, CC_BE)
+		_alu_ri64(b, 7, X_RSI, 2)
+		p_fb10 = _jcc_rel32_stub(b, CC_NE)
+		_alu_rr32(b, 0x31, X_RSI, X_RSI)
+		_patch_here(b, p_le_bool)
 	end
 	// Compute esz in rdi (1, 2, or 4)
 	_mov_ri32(b, X_RDI, 1)
@@ -9236,7 +9244,7 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 	if info.ta_count > 0 and not any_f64 and not has_proven_ta then
 		return false
 	end
-	if not any_f64 and info.pad0 == 0 and not has_proven_ta then
+	if not any_f64 and info.pad0 == 0 and not has_proven_ta and (end_pc - start_pc) < 128 then
 		return false
 	end
 

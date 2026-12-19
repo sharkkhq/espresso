@@ -861,6 +861,31 @@ function _la_bind_pat(vm: *core.VmState, arena: *par.AstArena, pat_id: u32, la: 
 	end
 end
 
+function _la_capture_pat(vm: *core.VmState, arena: *par.AstArena, pat_id: u32, la: *LocalAnalysis)
+	if pat_id == 0 then return end
+	local nd = par.ast_node(arena, pat_id)
+	local k = nd.kind
+	if k == par.AST_IDENT then
+		_la_add_cap(vm, la, nd.str_val)
+	elseif k == par.AST_ASSIGN_PAT or k == par.AST_REST_ELEM then
+		_la_capture_pat(vm, arena, nd.a, la)
+	elseif k == par.AST_ARRAY_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			_la_capture_pat(vm, arena, par.ast_item(arena, nd.a + (i as u32)), la)
+		end
+	elseif k == par.AST_OBJ_PAT then
+		for i in 0 ..< (nd.b as u64) do
+			local pid = par.ast_item(arena, nd.a + (i as u32))
+			local pnd = par.ast_node(arena, pid)
+			if pnd.kind == par.AST_REST_ELEM then
+				_la_capture_pat(vm, arena, pnd.a, la)
+			elseif pnd.kind == par.AST_PROP then
+				_la_capture_pat(vm, arena, pnd.b, la)
+			end
+		end
+	end
+end
+
 function _la_walk_pat_exprs(vm: *core.VmState, arena: *par.AstArena, pat_id: u32, la: *LocalAnalysis, inner_mode: u32)
 	if pat_id == 0 then return end
 	local nd = par.ast_node(arena, pat_id)
@@ -2837,11 +2862,19 @@ function _compile_func_body_into_proto(cs: *CompState, fproto: *core.JsProto, fn
 	if la.has_eval_or_with ~= 0 then
 		fproto.flags |= core.PROTO_HAS_EVAL | core.PROTO_NEEDS_ENV
 	end
+	// Sloppy-mode mapped `arguments` aliases only formal parameter bindings.
+	// Keep every parameter name in JsEnv (matching the arguments object's
+	// slot mapping) while allowing uncaptured body vars/lets/consts to be locals.
+	if fstrict == 0 and la.uses_args ~= 0 then
+		for i in 0 ..< (nd.b as u64) do
+			_la_capture_pat(cs.vm, cs.arena, par.ast_item(cs.arena, nd.a + (i as u32)), &la)
+		end
+	end
 	local is_gen_or_async = (fproto.flags & (core.PROTO_GENERATOR | core.PROTO_ASYNC)) ~= 0
 	if is_gen_or_async then
 		fproto.flags |= core.PROTO_NEEDS_ENV
 	end
-	if la.has_eval_or_with == 0 and (fstrict ~= 0 or la.uses_args == 0) then
+	if la.has_eval_or_with == 0 then
 		sub.can_use_locals = 1
 	end
 	sub.la = &la
@@ -2862,7 +2895,7 @@ function _compile_func_body_into_proto(cs: *CompState, fproto: *core.JsProto, fn
 	end
 
 	// Check if all parameters qualify for PROTO_FAST_PARAMS (direct argv -> local[0..param_count-1] copy!)
-	local can_fast_params = (nd.b > 0) and (arity == nd.b) and (sub.can_use_locals ~= 0)
+	local can_fast_params = (nd.b > 0) and (arity == nd.b) and (sub.can_use_locals ~= 0) and (fstrict ~= 0 or la.uses_args == 0)
 	if can_fast_params then
 		for i in 0 ..< (nd.b as u64) do
 			local pid = par.ast_item(cs.arena, nd.a + (i as u32))
