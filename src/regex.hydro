@@ -198,6 +198,29 @@ struct UndoEntry
 end
 const assert(sizeof(UndoEntry) == 8)
 
+struct ReBtPushState
+	vm:       *core.VmState
+	re:       *JsRegExpData
+	input:    *core.JsString
+	bt:       *BtFrame
+	bt_len:   u32
+	bt_cap:   u32
+	bt_heap:  bool
+	undo_top: u32
+end
+
+struct ReLookState
+	vm:        *core.VmState
+	re:        *JsRegExpData
+	input:     *core.JsString
+	caps:      *i32
+	undo:      *UndoEntry
+	undo_top:  u32
+	undo_cap:  u32
+	bt_len:    u32
+	undo_heap: bool
+end
+
 region text
 
 // ============================================================================
@@ -3443,11 +3466,414 @@ function _undo_grow(vm: *core.VmState, undo_p: **UndoEntry, cap_p: *u32, top: u3
 	return true
 end
 
+function _exec_eol_z(input: *core.JsString, spos: u32): bool
+	local in_len = input.len
+	if spos == in_len then
+		return true
+	end
+	local is_latin1 = (input.gc.flags & core.STR_FLAG_UTF16) == 0
+	if spos + 1 == in_len then
+		local c: u16 = 0
+		if is_latin1 then c = input.data[spos as u64] as u16 else c = (input.data as *const u16)[spos as u64] end
+		return _is_line_term(c)
+	end
+	if spos + 2 == in_len then
+		local c0: u16 = 0
+		local c1: u16 = 0
+		if is_latin1 then
+			c0 = input.data[spos as u64] as u16
+			c1 = input.data[(spos + 1) as u64] as u16
+		else
+			local p = input.data as *const u16
+			c0 = p[spos as u64]
+			c1 = p[(spos + 1) as u64]
+		end
+		return c0 == 0x0D and c1 == 0x0A
+	end
+	return false
+end
+
+function _exec_word_bound_uci(input: *core.JsString, spos: u32, want_b: bool): bool
+	local in_len = input.len
+	local left_w = false
+	local right_w = false
+	if (input.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		local in_data = input.data
+		if spos > 0 then
+			local lb = in_data[(spos - 1) as u64]
+			left_w = (lb >= 0x30 and lb <= 0x39) or (lb >= 0x41 and lb <= 0x5A) or (lb >= 0x61 and lb <= 0x7A) or lb == 0x5F
+		end
+		if spos < in_len then
+			local rb = in_data[spos as u64]
+			right_w = (rb >= 0x30 and rb <= 0x39) or (rb >= 0x41 and rb <= 0x5A) or (rb >= 0x61 and rb <= 0x7A) or rb == 0x5F
+		end
+	else
+		local u16p = input.data as *const u16
+		if spos > 0 then
+			local lc = u16p[(spos - 1) as u64]
+			left_w = _is_word_char(lc) or lc == 0x017F or lc == 0x212A
+		end
+		if spos < in_len then
+			local rc_ch = u16p[spos as u64]
+			right_w = _is_word_char(rc_ch) or rc_ch == 0x017F or rc_ch == 0x212A
+		end
+	end
+	local is_b = left_w ~= right_w
+	if (want_b and not is_b) or (not want_b and is_b) then
+		return false
+	end
+	return true
+end
+
+function _exec_vclass(st: *ReBtPushState, pc: u32, spos_in: u32, cidx: u32, is_rev: bool): i64
+	local input = st.input
+	local vm = st.vm
+	local cc_p = &st.re.cclasses[cidx as u64]
+	local cc_ci = cc_p.ci ~= 0
+	local spos = spos_in
+	local ends: [64]u32
+	local mcnt: u32 = 0
+	if is_rev then
+		// Reverse mode (lookbehind): match multi-cp strings ending at spos (longest first!)
+		if cc_p.str_words > 0 and spos > 0 then
+			local last_cp, _ls = _decode_cp_prev(input, spos, true)
+			if cc_ci then last_cp = _fold_cp(last_cp) end
+			local sp: u32 = 0
+			while sp < cc_p.str_words do
+				local slen = cc_p.strs[sp as u64]
+				if cc_p.strs[(sp + slen) as u64] == last_cp then
+					local cur = spos
+					local matched_s = true
+					local k: i64 = (slen as i64) - 1
+					while k >= 0 do
+						if cur == 0 then matched_s = false; break end
+						local dcp, dstep = _decode_cp_prev(input, cur, true)
+						if cc_ci then dcp = _fold_cp(dcp) end
+						if dcp ~= cc_p.strs[(sp + 1 + (k as u32)) as u64] then
+							matched_s = false
+							break
+						end
+						cur -= dstep
+						k -= 1
+					end
+					if matched_s then
+						if mcnt == 0 or ends[(mcnt - 1) as u64] ~= cur then
+							if mcnt < 64 then
+								ends[mcnt as u64] = cur
+								mcnt += 1
+							end
+						end
+					end
+				end
+				sp += slen + 1
+			end
+		end
+		if cc_p.len > 0 and spos > 0 then
+			local cp, step = _decode_cp_prev(input, spos, true)
+			if _cclass_matches(cc_p, cp, cc_ci) then
+				local ep = spos - step
+				if mcnt == 0 or ends[(mcnt - 1) as u64] ~= ep then
+					if mcnt < 64 then
+						ends[mcnt as u64] = ep
+						mcnt += 1
+					end
+				end
+			end
+		end
+		if cc_p.has_empty ~= 0 then
+			if mcnt == 0 or ends[(mcnt - 1) as u64] ~= spos then
+				if mcnt < 64 then
+					ends[mcnt as u64] = spos
+					mcnt += 1
+				end
+			end
+		end
+	else
+		// Forward mode: match multi-cp strings starting at spos (longest first!)
+		if cc_p.str_words > 0 and spos < input.len then
+			local first_cp, _fs = _decode_cp(input, spos, true)
+			if cc_ci then first_cp = _fold_cp(first_cp) end
+			local sp: u32 = 0
+			while sp < cc_p.str_words do
+				local slen = cc_p.strs[sp as u64]
+				if cc_p.strs[(sp + 1) as u64] == first_cp then
+					local cur = spos
+					local matched_s = true
+					for k in 0 ..< (slen as u64) do
+						if cur >= input.len then matched_s = false; break end
+						local dcp, dstep = _decode_cp(input, cur, true)
+						if cc_ci then dcp = _fold_cp(dcp) end
+						if dcp ~= cc_p.strs[(sp + 1) as u64 + k] then
+							matched_s = false
+							break
+						end
+						cur += dstep
+					end
+					if matched_s then
+						if mcnt == 0 or ends[(mcnt - 1) as u64] ~= cur then
+							if mcnt < 64 then
+								ends[mcnt as u64] = cur
+								mcnt += 1
+							end
+						end
+					end
+				end
+				sp += slen + 1
+			end
+		end
+		if cc_p.len > 0 and spos < input.len then
+			local cp, step = _decode_cp(input, spos, true)
+			if _cclass_matches(cc_p, cp, cc_ci) then
+				local ep = spos + step
+				if mcnt == 0 or ends[(mcnt - 1) as u64] ~= ep then
+					if mcnt < 64 then
+						ends[mcnt as u64] = ep
+						mcnt += 1
+					end
+				end
+			end
+		end
+		if cc_p.has_empty ~= 0 then
+			if mcnt == 0 or ends[(mcnt - 1) as u64] ~= spos then
+				if mcnt < 64 then
+					ends[mcnt as u64] = spos
+					mcnt += 1
+				end
+			end
+		end
+	end
+	if mcnt == 0 then
+		return -1
+	end
+	local bt = st.bt
+	local bt_len = st.bt_len
+	local bt_cap = st.bt_cap
+	local bt_heap = st.bt_heap
+	local ai: i64 = (mcnt as i64) - 1
+	while ai >= 1 do
+		if bt_len >= bt_cap then
+			local ncap = bt_cap * 2
+			local np = 0 as *u8
+			if bt_heap then
+				np = core.raw_realloc(vm, bt as *u8, (bt_cap as u64) * (sizeof(BtFrame) as u64), (ncap as u64) * (sizeof(BtFrame) as u64))
+			else
+				np = core.raw_alloc(vm, (ncap as u64) * (sizeof(BtFrame) as u64))
+				if (np as u64) ~= 0 then
+					smem.copy(np, bt as *const u8, ((bt_cap as u64) * (sizeof(BtFrame) as u64)) as usize)
+					bt_heap = true
+				end
+			end
+			if (np as u64) == 0 then
+				st.bt = bt
+				st.bt_len = bt_len
+				st.bt_cap = bt_cap
+				st.bt_heap = bt_heap
+				return -2
+			end
+			bt = np as *BtFrame
+			bt_cap = ncap
+		end
+		bt[bt_len as u64].pc = pc
+		bt[bt_len as u64].str_pos = ends[ai as u64]
+		bt[bt_len as u64].snap_off = st.undo_top
+		bt_len += 1
+		ai -= 1
+	end
+	st.bt = bt
+	st.bt_len = bt_len
+	st.bt_cap = bt_cap
+	st.bt_heap = bt_heap
+	return ends[0] as i64
+end
+
+function _exec_backref(re: *JsRegExpData, input: *core.JsString, caps: *i32, spos_in: u32, g_in: u32, flags: u32): i64
+	local op = (flags & 0xFF) as u8
+	local is_rev = (flags & 0x100) ~= 0
+	local spos = spos_in
+	local g = g_in
+	local br_ci = (op == ROP_BACKREF_CI or op == ROP_NAMED_BACKREF_CI)
+	if (op == ROP_NAMED_BACKREF or op == ROP_NAMED_BACKREF_CI) and (re.group_names as u64) ~= 0 and g < re.group_names_cap then
+		local tname = re.group_names[g as u64]
+		if (tname as u64) ~= 0 then
+			local glim = re.num_groups + 1
+			if glim > re.group_names_cap then glim = re.group_names_cap end
+			for pg in 1 ..< (glim as u64) do
+				local pgn = re.group_names[pg]
+				if (pgn as u64) ~= 0 and core.str_eq(pgn, tname) then
+					local pgs = caps[pg * 2]
+					local pge = caps[pg * 2 + 1]
+					if pgs >= 0 and pge >= pgs then
+						g = pg as u32
+						break
+					end
+				end
+			end
+		end
+	end
+	if g > re.num_groups then
+		return spos as i64
+	end
+	local gs = caps[(g * 2) as u64]
+	local ge = caps[(g * 2 + 1) as u64]
+	if not (gs >= 0 and ge >= gs) then
+		return spos as i64
+	end
+	local in_len = input.len
+	local glen = (ge - gs) as u32
+	local cmp_start: u32 = spos
+	if is_rev then
+		if spos < glen then
+			return -1
+		end
+		cmp_start = spos - glen
+	else
+		if spos + glen > in_len then
+			return -1
+		end
+	end
+	local in_data = input.data
+	if (input.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		local k: u32 = 0
+		local gsu = gs as u32
+		while k < glen do
+			local ca = in_data[(gsu + k) as u64] as u16
+			local cb = in_data[(cmp_start + k) as u64] as u16
+			if br_ci then
+				if _fold_char(ca) ~= _fold_char(cb) then
+					return -1
+				end
+			else
+				if ca ~= cb then
+					return -1
+				end
+			end
+			k += 1
+		end
+	elseif (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 then
+		local k: u32 = 0
+		while k < glen do
+			local cpa, step_a = _decode_cp(input, (gs as u32) + k, true)
+			if (gs as u32) + k + step_a > (ge as u32) then
+				cpa = (in_data as *const u16)[((gs as u32) + k) as u64] as u32
+				step_a = 1
+			end
+			local cpb, step_b = _decode_cp(input, cmp_start + k, true)
+			if step_a ~= step_b then
+				return -1
+			end
+			if br_ci then
+				if _fold_cp(cpa) ~= _fold_cp(cpb) then
+					return -1
+				end
+			else
+				if cpa ~= cpb then
+					return -1
+				end
+			end
+			k += step_a
+		end
+	else
+		local u16p = in_data as *const u16
+		local k: u32 = 0
+		while k < glen do
+			local ca = u16p[((gs as u32) + k) as u64]
+			local cb = u16p[(cmp_start + k) as u64]
+			if br_ci then
+				if _fold_char(ca) ~= _fold_char(cb) then
+					return -1
+				end
+			else
+				if ca ~= cb then
+					return -1
+				end
+			end
+			k += 1
+		end
+	end
+	if is_rev then
+		spos -= glen
+	else
+		spos += glen
+	end
+	return spos as i64
+end
+
+function _la_commit_caps(st: *ReLookState, sub_caps: *i32, ncaps: u32): bool
+	if st.bt_len > 0 then
+		local ci_i: u32 = 0
+		while ci_i < ncaps do
+			local ov = st.caps[ci_i as u64]
+			local nv = sub_caps[ci_i as u64]
+			if ov ~= nv then
+				if st.undo_top >= st.undo_cap then
+					if not _undo_grow(st.vm, &st.undo, &st.undo_cap, st.undo_top, &st.undo_heap) then
+						return false
+					end
+				end
+				st.undo[st.undo_top as u64].slot = ci_i
+				st.undo[st.undo_top as u64].val = ov
+				st.undo_top += 1
+				st.caps[ci_i as u64] = nv
+			end
+			ci_i += 1
+		end
+	else
+		smem.copy(st.caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
+	end
+	return true
+end
+
+function _exec_lookaround(st: *ReLookState, pc: u32, spos: u32, end_pos: u32, op: u8): i32
+	local re = st.re
+	local sub_pc = pc + 5
+	local ncaps = (re.num_groups + 1) * 2
+	local stack_sub: [32]i32
+	local sub_caps: *i32 = &stack_sub[0]
+	local sub_heap = false
+	if ncaps > 32 then
+		sub_caps = core.raw_alloc(st.vm, (ncaps as u64) * 4) as *i32
+		if (sub_caps as u64) == 0 then
+			return -2
+		end
+		sub_heap = true
+	end
+	smem.copy(sub_caps as *u8, st.caps as *const u8, ((ncaps as u64) * 4) as usize)
+	local sub_pack: u64 = 0
+	if op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD then
+		sub_pack = (spos as u64) | ((end_pos as u64) << 32)
+	else
+		sub_pack = (spos as u64) | ((st.input.len as u64) << 32) | ((1 as u64) << 63)
+	end
+	local res = _exec_at(st.vm, re, st.input, sub_pc, sub_pack, sub_caps)
+	if res == RE_ABORT then
+		if sub_heap then core.raw_free(st.vm, sub_caps as *u8) end
+		return -2
+	end
+	local ok = (res == RE_MATCH)
+	local is_pos = (op == ROP_LOOKAHEAD or op == ROP_LOOKBEHIND)
+	if is_pos then
+		if not ok then
+			if sub_heap then core.raw_free(st.vm, sub_caps as *u8) end
+			return -1
+		end
+		if not _la_commit_caps(st, sub_caps, ncaps) then
+			if sub_heap then core.raw_free(st.vm, sub_caps as *u8) end
+			return -2
+		end
+		if sub_heap then core.raw_free(st.vm, sub_caps as *u8) end
+		return 0
+	end
+	if sub_heap then core.raw_free(st.vm, sub_caps as *u8) end
+	if ok then
+		return -1
+	end
+	return 0
+end
+
 function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_pc: u32, pos_pack: u64, caps: *i32): i32
 	local start_pos = (pos_pack & 0xFFFFFFFF) as u32
 	local end_pos = ((pos_pack >> 32) & 0x7FFFFFFF) as u32
 	local is_rev = (pos_pack >> 63) ~= 0
-	local ncaps = (re.num_groups + 1) * 2
 	local nloops = re.num_loops
 	local stack_loops: [32]i32
 	local stack_bt: [32]BtFrame
@@ -3489,8 +3915,6 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 	local in_len = input.len
 	local has_fuel = vm.fuel_limit ~= 0
 	local fwd_latin1 = (not is_rev) and is_latin1
-	local ci = (re.flags & RE_FLAG_I) ~= 0
-	local ml = (re.flags & RE_FLAG_M) ~= 0
 	local is_u = (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0
 	local matched = false
 	local aborted = false
@@ -3531,13 +3955,19 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					fail = true
 				end
 			elseif is_rev then
-				if spos > 0 and core.str_code_unit(input, spos - 1) == want then
-					spos -= 1
+				if spos > 0 then
+					local cu: u16 = 0
+					if is_latin1 then cu = in_data[(spos - 1) as u64] as u16 else cu = (in_data as *const u16)[(spos - 1) as u64] end
+					if cu == want then
+						spos -= 1
+					else
+						fail = true
+					end
 				else
 					fail = true
 				end
 			else
-				if spos < in_len and core.str_code_unit(input, spos) == want then
+				if spos < in_len and (in_data as *const u16)[spos as u64] == want then
 					spos += 1
 				else
 					fail = true
@@ -3563,13 +3993,19 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					fail = true
 				end
 			elseif is_rev then
-				if spos > 0 and _fold_char(core.str_code_unit(input, spos - 1)) == want then
-					spos -= 1
+				if spos > 0 then
+					local c: u16 = 0
+					if is_latin1 then c = in_data[(spos - 1) as u64] as u16 else c = (in_data as *const u16)[(spos - 1) as u64] end
+					if _fold_char(c) == want then
+						spos -= 1
+					else
+						fail = true
+					end
 				else
 					fail = true
 				end
 			else
-				if spos < in_len and _fold_char(core.str_code_unit(input, spos)) == want then
+				if spos < in_len and _fold_char((in_data as *const u16)[spos as u64]) == want then
 					spos += 1
 				else
 					fail = true
@@ -3764,150 +4200,29 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 			end
 		elseif op == ROP_VCLASS then
 			local cidx = ((code_addr + (pc as u64) + 1) as *const u32)[0]
-			pc += 5
-			local cc_p = &cclasses[cidx as u64]
-			local cc_ci = cc_p.ci ~= 0
-			local ends: [64]u32
-			local mcnt: u32 = 0
-			if is_rev then
-				// Reverse mode (lookbehind): match multi-cp strings ending at spos (longest first!)
-				if cc_p.str_words > 0 and spos > 0 then
-					local last_cp, _ls = _decode_cp_prev(input, spos, true)
-					if cc_ci then last_cp = _fold_cp(last_cp) end
-					local sp: u32 = 0
-					while sp < cc_p.str_words do
-						local slen = cc_p.strs[sp as u64]
-						if cc_p.strs[(sp + slen) as u64] == last_cp then
-							local cur = spos
-							local matched_s = true
-							local k: i64 = (slen as i64) - 1
-							while k >= 0 do
-								if cur == 0 then matched_s = false; break end
-								local dcp, dstep = _decode_cp_prev(input, cur, true)
-								if cc_ci then dcp = _fold_cp(dcp) end
-								if dcp ~= cc_p.strs[(sp + 1 + (k as u32)) as u64] then
-									matched_s = false
-									break
-								end
-								cur -= dstep
-								k -= 1
-							end
-							if matched_s then
-								if mcnt == 0 or ends[(mcnt - 1) as u64] ~= cur then
-									if mcnt < 64 then
-										ends[mcnt as u64] = cur
-										mcnt += 1
-									end
-								end
-							end
-						end
-						sp += slen + 1
-					end
-				end
-				if cc_p.len > 0 and spos > 0 then
-					local cp, step = _decode_cp_prev(input, spos, true)
-					if _cclass_matches(cc_p, cp, cc_ci) then
-						local ep = spos - step
-						if mcnt == 0 or ends[(mcnt - 1) as u64] ~= ep then
-							if mcnt < 64 then
-								ends[mcnt as u64] = ep
-								mcnt += 1
-							end
-						end
-					end
-				end
-				if cc_p.has_empty ~= 0 then
-					if mcnt == 0 or ends[(mcnt - 1) as u64] ~= spos then
-						if mcnt < 64 then
-							ends[mcnt as u64] = spos
-							mcnt += 1
-						end
-					end
-				end
-			else
-				// Forward mode: match multi-cp strings starting at spos (longest first!)
-				if cc_p.str_words > 0 and spos < input.len then
-					local first_cp, _fs = _decode_cp(input, spos, true)
-					if cc_ci then first_cp = _fold_cp(first_cp) end
-					local sp: u32 = 0
-					while sp < cc_p.str_words do
-						local slen = cc_p.strs[sp as u64]
-						if cc_p.strs[(sp + 1) as u64] == first_cp then
-							local cur = spos
-							local matched_s = true
-							for k in 0 ..< (slen as u64) do
-								if cur >= input.len then matched_s = false; break end
-								local dcp, dstep = _decode_cp(input, cur, true)
-								if cc_ci then dcp = _fold_cp(dcp) end
-								if dcp ~= cc_p.strs[(sp + 1) as u64 + k] then
-									matched_s = false
-									break
-								end
-								cur += dstep
-							end
-							if matched_s then
-								if mcnt == 0 or ends[(mcnt - 1) as u64] ~= cur then
-									if mcnt < 64 then
-										ends[mcnt as u64] = cur
-										mcnt += 1
-									end
-								end
-							end
-						end
-						sp += slen + 1
-					end
-				end
-				if cc_p.len > 0 and spos < input.len then
-					local cp, step = _decode_cp(input, spos, true)
-					if _cclass_matches(cc_p, cp, cc_ci) then
-						local ep = spos + step
-						if mcnt == 0 or ends[(mcnt - 1) as u64] ~= ep then
-							if mcnt < 64 then
-								ends[mcnt as u64] = ep
-								mcnt += 1
-							end
-						end
-					end
-				end
-				if cc_p.has_empty ~= 0 then
-					if mcnt == 0 or ends[(mcnt - 1) as u64] ~= spos then
-						if mcnt < 64 then
-							ends[mcnt as u64] = spos
-							mcnt += 1
-						end
-					end
-				end
-			end
-			if mcnt == 0 then
+			local vpc = pc + 5
+			local vst: ReBtPushState
+			vst.vm = vm
+			vst.re = re
+			vst.input = input
+			vst.bt = bt
+			vst.bt_len = bt_len
+			vst.bt_cap = bt_cap
+			vst.bt_heap = bt_heap
+			vst.undo_top = undo_top
+			local vr = _exec_vclass(&vst, vpc, spos, cidx, is_rev)
+			pc = vpc
+			bt = vst.bt
+			bt_len = vst.bt_len
+			bt_cap = vst.bt_cap
+			bt_heap = vst.bt_heap
+			if vr == -2 then
+				aborted = true
+				break
+			elseif vr < 0 then
 				fail = true
 			else
-				// Push shorter alternatives onto backtrack stack (shortest pushed first so longest-remaining pops first!)
-				local ai: i64 = (mcnt as i64) - 1
-				while ai >= 1 do
-					if bt_len >= bt_cap then
-						local ncap = bt_cap * 2
-						local np = 0 as *u8
-						if bt_heap then
-							np = core.raw_realloc(vm, bt as *u8, (bt_cap as u64) * (sizeof(BtFrame) as u64), (ncap as u64) * (sizeof(BtFrame) as u64))
-						else
-							np = core.raw_alloc(vm, (ncap as u64) * (sizeof(BtFrame) as u64))
-							if (np as u64) ~= 0 then
-								smem.copy(np, bt as *const u8, ((bt_cap as u64) * (sizeof(BtFrame) as u64)) as usize)
-								bt_heap = true
-							end
-						end
-						if (np as u64) == 0 then aborted = true; break end
-						bt = np as *BtFrame
-						bt_cap = ncap
-					end
-					bt[bt_len as u64].pc = pc
-					bt[bt_len as u64].str_pos = ends[ai as u64]
-					bt[bt_len as u64].snap_off = undo_top
-					bt_len += 1
-					ai -= 1
-				end
-				if aborted then break end
-				spos = ends[0]
+				spos = vr as u32
 			end
 		elseif op == ROP_CLASS_D or op == ROP_CLASS_ND then
 			pc += 1
@@ -4042,7 +4357,7 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				if b ~= 0x0A and b ~= 0x0D then
 					fail = true
 				end
-			elseif _is_line_term(core.str_code_unit(input, spos - 1)) then
+			elseif _is_line_term((in_data as *const u16)[(spos - 1) as u64]) then
 				// ok
 			else
 				fail = true
@@ -4061,26 +4376,19 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 				if b ~= 0x0A and b ~= 0x0D then
 					fail = true
 				end
-			elseif _is_line_term(core.str_code_unit(input, spos)) then
+			elseif _is_line_term((in_data as *const u16)[spos as u64]) then
 				// ok
 			else
 				fail = true
 			end
 		elseif op == ROP_EOL_Z then
 			pc += 1
-			if spos == in_len then
-				// ok
-			elseif spos + 1 == in_len and _is_line_term(core.str_code_unit(input, spos)) then
-				// ok
-			elseif spos + 2 == in_len and core.str_code_unit(input, spos) == 0x0D and core.str_code_unit(input, spos + 1) == 0x0A then
-				// ok
-			else
+			if not _exec_eol_z(input, spos) then
 				fail = true
 			end
-		elseif op == ROP_WORD_BOUND or op == ROP_NWORD_BOUND or op == ROP_WORD_BOUND_UCI or op == ROP_NWORD_BOUND_UCI then
+		elseif op == ROP_WORD_BOUND or op == ROP_NWORD_BOUND then
 			pc += 1
-			local uci = (op == ROP_WORD_BOUND_UCI or op == ROP_NWORD_BOUND_UCI)
-			local want_b = (op == ROP_WORD_BOUND or op == ROP_WORD_BOUND_UCI)
+			local want_b = (op == ROP_WORD_BOUND)
 			local left_w = false
 			local right_w = false
 			if is_latin1 then
@@ -4093,17 +4401,21 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 					right_w = (rb >= 0x30 and rb <= 0x39) or (rb >= 0x41 and rb <= 0x5A) or (rb >= 0x61 and rb <= 0x7A) or rb == 0x5F
 				end
 			else
+				local u16p = in_data as *const u16
 				if spos > 0 then
-					local lc = core.str_code_unit(input, spos - 1)
-					left_w = _is_word_char(lc) or (uci and (lc == 0x017F or lc == 0x212A))
+					left_w = _is_word_char(u16p[(spos - 1) as u64])
 				end
 				if spos < in_len then
-					local rc_ch = core.str_code_unit(input, spos)
-					right_w = _is_word_char(rc_ch) or (uci and (rc_ch == 0x017F or rc_ch == 0x212A))
+					right_w = _is_word_char(u16p[spos as u64])
 				end
 			end
 			local is_b = left_w ~= right_w
 			if (want_b and not is_b) or (not want_b and is_b) then
+				fail = true
+			end
+		elseif op == ROP_WORD_BOUND_UCI or op == ROP_NWORD_BOUND_UCI then
+			pc += 1
+			if not _exec_word_bound_uci(input, spos, op == ROP_WORD_BOUND_UCI) then
 				fail = true
 			end
 		elseif op == ROP_SAVE_START then
@@ -4330,228 +4642,40 @@ function _exec_at_impl(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStri
 		elseif op == ROP_BACKREF or op == ROP_NAMED_BACKREF or op == ROP_BACKREF_CI or op == ROP_NAMED_BACKREF_CI then
 			local g = ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			pc += 5
-			local br_ci = (op == ROP_BACKREF_CI or op == ROP_NAMED_BACKREF_CI)
-			if (op == ROP_NAMED_BACKREF or op == ROP_NAMED_BACKREF_CI) and (re.group_names as u64) ~= 0 and g < re.group_names_cap then
-				local tname = re.group_names[g as u64]
-				if (tname as u64) ~= 0 then
-					local glim = re.num_groups + 1
-					if glim > re.group_names_cap then glim = re.group_names_cap end
-					for pg in 1 ..< (glim as u64) do
-						local pgn = re.group_names[pg]
-						if (pgn as u64) ~= 0 and core.str_eq(pgn, tname) then
-							local pgs = caps[pg * 2]
-							local pge = caps[pg * 2 + 1]
-							if pgs >= 0 and pge >= pgs then
-								g = pg as u32
-								break
-							end
-						end
-					end
-				end
-			end
-			if g <= re.num_groups then
-				local gs = caps[(g * 2) as u64]
-				local ge = caps[(g * 2 + 1) as u64]
-				if gs >= 0 and ge >= gs then
-					local glen = (ge - gs) as u32
-					local cmp_start: u32 = spos
-					if is_rev then
-						if spos < glen then
-							fail = true
-						else
-							cmp_start = spos - glen
-						end
-					else
-						if spos + glen > in_len then
-							fail = true
-						end
-					end
-					if not fail then
-						if is_latin1 then
-							local k: u32 = 0
-							local gsu = gs as u32
-							while k < glen do
-								local ca = in_data[(gsu + k) as u64] as u16
-								local cb = in_data[(cmp_start + k) as u64] as u16
-								if br_ci then
-									if _fold_char(ca) ~= _fold_char(cb) then
-										fail = true
-										break
-									end
-								else
-									if ca ~= cb then
-										fail = true
-										break
-									end
-								end
-								k += 1
-							end
-						elseif is_u then
-							local k: u32 = 0
-							while k < glen do
-								local cpa, step_a = _decode_cp(input, (gs as u32) + k, true)
-								if (gs as u32) + k + step_a > (ge as u32) then
-									cpa = core.str_code_unit(input, (gs as u32) + k) as u32
-									step_a = 1
-								end
-								local cpb, step_b = _decode_cp(input, cmp_start + k, true)
-								if step_a ~= step_b then
-									fail = true
-									break
-								end
-								if br_ci then
-									if _fold_cp(cpa) ~= _fold_cp(cpb) then
-										fail = true
-										break
-									end
-								else
-									if cpa ~= cpb then
-										fail = true
-										break
-									end
-								end
-								k += step_a
-							end
-						else
-							local k: u32 = 0
-							while k < glen do
-								local ca = core.str_code_unit(input, (gs as u32) + k)
-								local cb = core.str_code_unit(input, cmp_start + k)
-								if br_ci then
-									if _fold_char(ca) ~= _fold_char(cb) then
-										fail = true
-										break
-									end
-								else
-									if ca ~= cb then
-										fail = true
-										break
-									end
-								end
-								k += 1
-							end
-						end
-						if not fail then
-							if is_rev then
-								spos -= glen
-							else
-								spos += glen
-							end
-						end
-					end
-				end
+			local fl: u32 = op as u32
+			if is_rev then fl = fl | 0x100 end
+			local br = _exec_backref(re, input, caps, spos, g, fl)
+			if br < 0 then
+				fail = true
+			else
+				spos = br as u32
 			end
 		elseif op == ROP_FAIL then
 			fail = true
-		elseif op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD then
-			local sub_pc = pc + 5
-			local sub_end = sub_pc + ((code_addr + (pc as u64) + 1) as *const u32)[0]
-			local stack_sub: [32]i32
-			local sub_caps: *i32 = &stack_sub[0]
-			local sub_heap = false
-			if ncaps > 32 then
-				sub_caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
-				if (sub_caps as u64) == 0 then
-					aborted = true
-					break
-				end
-				sub_heap = true
-			end
-			smem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
-			local st = _exec_at(vm, re, input, sub_pc, (spos as u64) | ((end_pos as u64) << 32), sub_caps)
-			if st == RE_ABORT then
-				if sub_heap then core.raw_free(vm, sub_caps as *u8) end
+		elseif op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD or op == ROP_LOOKBEHIND or op == ROP_NLOOKBEHIND then
+			local lst: ReLookState
+			lst.vm = vm
+			lst.re = re
+			lst.input = input
+			lst.caps = caps
+			lst.undo = undo
+			lst.undo_top = undo_top
+			lst.undo_cap = undo_cap
+			lst.bt_len = bt_len
+			lst.undo_heap = undo_heap
+			local lr = _exec_lookaround(&lst, pc, spos, end_pos, op)
+			undo = lst.undo
+			undo_top = lst.undo_top
+			undo_cap = lst.undo_cap
+			undo_heap = lst.undo_heap
+			if lr == -2 then
 				aborted = true
 				break
-			end
-			local ok = (st == RE_MATCH)
-			if op == ROP_LOOKAHEAD then
-				if ok then
-					if bt_len > 0 then
-						for ci_i in 0 ..< (ncaps as u64) do
-							local ov = caps[ci_i]
-							local nv = sub_caps[ci_i]
-							if ov ~= nv then
-								if undo_top >= undo_cap then
-									if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
-								end
-								undo[undo_top as u64].slot = ci_i as u32
-								undo[undo_top as u64].val = ov
-								undo_top += 1
-								caps[ci_i] = nv
-							end
-						end
-					else
-						smem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
-					end
-					pc = sub_end
-				else
-					fail = true
-				end
+			elseif lr < 0 then
+				fail = true
 			else
-				if not ok then
-					pc = sub_end
-				else
-					fail = true
-				end
+				pc = pc + 5 + ((code_addr + (pc as u64) + 1) as *const u32)[0]
 			end
-			if sub_heap then core.raw_free(vm, sub_caps as *u8) end
-			if aborted then break end
-		elseif op == ROP_LOOKBEHIND or op == ROP_NLOOKBEHIND then
-			local sub_pc = pc + 5
-			local sub_end = sub_pc + ((code_addr + (pc as u64) + 1) as *const u32)[0]
-			local stack_sub: [32]i32
-			local sub_caps: *i32 = &stack_sub[0]
-			local sub_heap = false
-			if ncaps > 32 then
-				sub_caps = core.raw_alloc(vm, (ncaps as u64) * 4) as *i32
-				if (sub_caps as u64) == 0 then
-					aborted = true
-					break
-				end
-				sub_heap = true
-			end
-			smem.copy(sub_caps as *u8, caps as *const u8, ((ncaps as u64) * 4) as usize)
-			local rev_pack = (spos as u64) | ((input.len as u64) << 32) | ((1 as u64) << 63)
-			local st = _exec_at(vm, re, input, sub_pc, rev_pack, sub_caps)
-			if st == RE_ABORT then
-				if sub_heap then core.raw_free(vm, sub_caps as *u8) end
-				aborted = true
-				break
-			end
-			local found_lb = (st == RE_MATCH)
-			if op == ROP_LOOKBEHIND then
-				if found_lb then
-					if bt_len > 0 then
-						for ci_i in 0 ..< (ncaps as u64) do
-							local ov = caps[ci_i]
-							local nv = sub_caps[ci_i]
-							if ov ~= nv then
-								if undo_top >= undo_cap then
-									if not _undo_grow(vm, &undo, &undo_cap, undo_top, &undo_heap) then aborted = true; break end
-								end
-								undo[undo_top as u64].slot = ci_i as u32
-								undo[undo_top as u64].val = ov
-								undo_top += 1
-								caps[ci_i] = nv
-							end
-						end
-					else
-						smem.copy(caps as *u8, sub_caps as *const u8, ((ncaps as u64) * 4) as usize)
-					end
-					pc = sub_end
-				else
-					fail = true
-				end
-			else
-				if not found_lb then
-					pc = sub_end
-				else
-					fail = true
-				end
-			end
-			if sub_heap then core.raw_free(vm, sub_caps as *u8) end
-			if aborted then break end
 		else
 			fail = true
 		end
@@ -5148,6 +5272,26 @@ function _rj_emit_undo_push(b: *ReJitBuf, slot_u32: u32, always_log: bool)
 	if p_skip ~= 0 then _rj_patch_here(b, p_skip) end
 end
 
+// Emit dual undo unwind from r14 down to rcx: r8d >= 0 restores caps[slot],
+// r8d < 0 restores loop_arr[slot & 0x7fffffff] on the native stack frame.
+function _rj_emit_unwind_rcx(b: *ReJitBuf)
+	local lp = b.len
+	_rj_b3(b, 0x49, 0x39, 0xCE)       // cmp r14, rcx
+	local p_done = _rj_jcc_stub(b, 6) // jbe
+	_rj_b4(b, 0x49, 0x83, 0xEE, 8)    // sub r14, 8
+	_rj_b3(b, 0x45, 0x8B, 0x06)       // mov r8d, [r14]
+	_rj_b4(b, 0x45, 0x8B, 0x4E, 4)    // mov r9d, [r14+4]
+	_rj_b3(b, 0x45, 0x85, 0xC0)       // test r8d, r8d
+	local p_lp = _rj_jcc_stub(b, 8)   // js .loop
+	_rj_b4(b, 0x47, 0x89, 0x0C, 0x84) // mov [r12+r8*4], r9d
+	_rj_patch_to(b, _rj_jmp_stub(b), lp)
+	_rj_patch_here(b, p_lp)
+	_rj_b3(b, 0x41, 0x81, 0xE0); _rj_u32(b, 0x7FFFFFFF)
+	_rj_b4(b, 0x46, 0x89, 0x0C, 0x84) // mov [rsp+r8*4], r9d
+	_rj_patch_to(b, _rj_jmp_stub(b), lp)
+	_rj_patch_here(b, p_done)
+end
+
 // Emit 32-byte backtrack push: [rip_patch_off], rbx, r14, extra_reg (0 -> zero)
 function _rj_emit_bt_push(b: *ReJitBuf, extra_r9: bool): u32
 	// cmp r13, r15; jae .bail
@@ -5206,15 +5350,31 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	smem.zero(is_tgt, (clen + 1) as usize)
 	for i in 0 ..< ((clen + 1) as u64) do pc_map[i] = 0xFFFFFFFF end
 
-	// Pass 1: validate opcodes & record jump targets (max lookahead depth = 1, zero captures inside LA)
+	// Pass 1: validate opcodes & record jump targets (max lookahead depth = 1;
+	// captures inside lookahead are allowed only if the lookahead has no loops)
 	local pc: u32 = 0
 	local la_end: u32 = 0
+	local la_has_caps = false
+	local la_has_loops = false
 	local ok = true
 	while pc < clen do
-		if la_end ~= 0 and pc >= la_end then la_end = 0 end
+		if la_end ~= 0 and pc >= la_end then
+			la_end = 0
+			la_has_caps = false
+			la_has_loops = false
+		end
 		local op = code[pc as u64]
 		local olen = _rj_rop_len(op)
 		if olen == 0 or pc + olen > clen then ok = false; break end
+		if la_end ~= 0 then
+			if op == ROP_SAVE_START or op == ROP_SAVE_END or op == ROP_CLEAR_CAPS then
+				la_has_caps = true
+				if la_has_loops then ok = false; break end
+			elseif op == ROP_BEGIN_LOOP or op == ROP_CHECK_EMPTY or op == ROP_REP_INIT or op == ROP_REP_STEP or op == ROP_REP_END then
+				la_has_loops = true
+				if la_has_caps then ok = false; break end
+			end
+		end
 		if op == ROP_CHAR then
 			// want >= 256 simply emits jmp .fail on Latin-1!
 		elseif op == ROP_CHAR_CI then
@@ -5246,13 +5406,13 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 		elseif op == ROP_REP_INIT or op == ROP_BEGIN_LOOP or op == ROP_CHECK_EMPTY then
 			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			if lid >= re.num_loops then ok = false; break end
-		elseif op == ROP_SAVE_START or op == ROP_SAVE_END or op == ROP_CLEAR_CAPS then
-			if la_end ~= 0 then ok = false; break end // no captures inside lookahead
 		elseif op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD then
 			if la_end ~= 0 then ok = false; break end // no nested lookahead
 			local sub_len = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			if pc + 5 + sub_len > clen or sub_len == 0 then ok = false; break end
 			la_end = pc + 5 + sub_len
+			la_has_caps = false
+			la_has_loops = false
 			if is_tgt[la_end as u64] < 255 then is_tgt[la_end as u64] += 1 end
 		end
 		pc += olen
@@ -5311,6 +5471,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	// ---- Pass 2: Emit native x86_64 code for every bytecode op ----
 	pc = 0
 	la_end = 0
+	la_has_caps = false
 	local la_is_pos = false
 	local la_fail_rip_patch: u32 = 0
 	local la_mat_stubs: [8]u32
@@ -5321,23 +5482,18 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			// Emit .la_matched and .la_exhausted handlers before sub_end
 			local la_mat_off = jb.len
 			for mi in 0 ..< (la_mat_cnt as u64) do _rj_patch_to(&jb, la_mat_stubs[mi], la_mat_off) end
-			// Restore rbx, r13=rbp, rbp=[rsp+LA_BP], [rsp+LA_FAIL]=0, unwind loop undo to [rsp+LA_UNDO]
+			// Restore rbx, r13=rbp, rbp=[rsp+LA_BP], [rsp+LA_FAIL]=0.
+			// Positive lookahead with captures keeps capture undo entries on r14 for outer backtracking;
+			// otherwise unwind both captures and loops back to [rsp+LA_UNDO].
 			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 3, off_la_spos)
 			_rj_b3(&jb, 0x49, 0x89, 0xED)
 			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 5, off_la_bp)
 			_rj_b2(&jb, 0x31, 0xC0)
 			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, off_la_fail)
-			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, off_la_undo)
-			local lu_lp = jb.len
-			_rj_b3(&jb, 0x49, 0x39, 0xCE)
-			local p_lu_done = _rj_jcc_stub(&jb, 6)
-			_rj_b4(&jb, 0x49, 0x83, 0xEE, 8)
-			_rj_b3(&jb, 0x45, 0x8B, 0x06)
-			_rj_b4(&jb, 0x45, 0x8B, 0x4E, 4)
-			_rj_b3(&jb, 0x41, 0x81, 0xE0); _rj_u32(&jb, 0x7FFFFFFF)
-			_rj_b4(&jb, 0x46, 0x89, 0x0C, 0x84)
-			_rj_patch_to(&jb, _rj_jmp_stub(&jb), lu_lp)
-			_rj_patch_here(&jb, p_lu_done)
+			if not (la_is_pos and la_has_caps) then
+				_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, off_la_undo)
+				_rj_emit_unwind_rcx(&jb)
+			end
 			local p_la_done: u32 = 0
 			if la_is_pos then
 				p_la_done = _rj_jmp_stub(&jb)
@@ -5352,21 +5508,13 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			_rj_b2(&jb, 0x31, 0xC0)
 			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, off_la_fail)
 			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, off_la_undo)
-			local lu_lp2 = jb.len
-			_rj_b3(&jb, 0x49, 0x39, 0xCE)
-			local p_lu_done2 = _rj_jcc_stub(&jb, 6)
-			_rj_b4(&jb, 0x49, 0x83, 0xEE, 8)
-			_rj_b3(&jb, 0x45, 0x8B, 0x06)
-			_rj_b4(&jb, 0x45, 0x8B, 0x4E, 4)
-			_rj_b3(&jb, 0x41, 0x81, 0xE0); _rj_u32(&jb, 0x7FFFFFFF)
-			_rj_b4(&jb, 0x46, 0x89, 0x0C, 0x84)
-			_rj_patch_to(&jb, _rj_jmp_stub(&jb), lu_lp2)
-			_rj_patch_here(&jb, p_lu_done2)
+			_rj_emit_unwind_rcx(&jb)
 			if la_is_pos then
 				_rj_jmp_fail(&jb) // positive failed -> fail!
 			end
 			if p_la_done ~= 0 then _rj_patch_here(&jb, p_la_done) end
 			la_end = 0
+			la_has_caps = false
 			la_mat_cnt = 0
 		end
 
@@ -5546,14 +5694,16 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			_rj_patch_here(&jb, p_br_ok1)
 			_rj_patch_here(&jb, p_br_ok2)
 		elseif op == ROP_SAVE_START or op == ROP_SAVE_END then
+			if in_la then la_has_caps = true end
 			local gi = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			local slot = gi * 2
 			if op == ROP_SAVE_END then slot += 1 end
 			// mov r9d, [r12 + slot*4]; undo push; mov [r12 + slot*4], ebx
 			_rj_b2(&jb, 0x45, 0x8B); _rj_modrm_r12(&jb, 1, (slot as i32) * 4)
-			_rj_emit_undo_push(&jb, slot, false)
+			_rj_emit_undo_push(&jb, slot, in_la)
 			_rj_b2(&jb, 0x41, 0x89); _rj_modrm_r12(&jb, 3, (slot as i32) * 4)
 		elseif op == ROP_CLEAR_CAPS then
+			if in_la then la_has_caps = true end
 			local fg = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			local eg = ((code as u64 + pc as u64 + 5) as *const u32)[0]
 			for g in (fg as u64) ..< (eg as u64) do
@@ -5562,13 +5712,13 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 				_rj_b2(&jb, 0x45, 0x8B); _rj_modrm_r12(&jb, 1, (s0 as i32) * 4)
 				_rj_b4(&jb, 0x41, 0x83, 0xF9, 0xFF) // cmp r9d, -1
 				local p0 = _rj_jcc_stub(&jb, 4)
-				_rj_emit_undo_push(&jb, s0, false)
+				_rj_emit_undo_push(&jb, s0, in_la)
 				_rj_b2(&jb, 0x41, 0xC7); _rj_modrm_r12(&jb, 0, (s0 as i32) * 4); _rj_u32(&jb, 0xFFFFFFFF)
 				_rj_patch_here(&jb, p0)
 				_rj_b2(&jb, 0x45, 0x8B); _rj_modrm_r12(&jb, 1, (s1 as i32) * 4)
 				_rj_b4(&jb, 0x41, 0x83, 0xF9, 0xFF)
 				local p1 = _rj_jcc_stub(&jb, 4)
-				_rj_emit_undo_push(&jb, s1, false)
+				_rj_emit_undo_push(&jb, s1, in_la)
 				_rj_b2(&jb, 0x41, 0xC7); _rj_modrm_r12(&jb, 0, (s1 as i32) * 4); _rj_u32(&jb, 0xFFFFFFFF)
 				_rj_patch_here(&jb, p1)
 			end
@@ -5712,6 +5862,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			local sub_len = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			la_end = pc + 5 + sub_len
 			la_is_pos = (op == ROP_LOOKAHEAD)
+			la_has_caps = false
 			la_mat_cnt = 0
 			// Save spos, rbp, r14; set rbp = r13, [rsp+off_la_fail] = .la_exhausted
 			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 3, off_la_spos)
@@ -5734,21 +5885,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	_rj_b4(&jb, 0x49, 0x8B, 0x5D, 8)    // mov rbx, [r13+8]
 	_rj_b4(&jb, 0x49, 0x8B, 0x4D, 16)   // mov rcx, [r13+16]
 	_rj_b4(&jb, 0x49, 0x8B, 0x55, 24)   // mov rdx, [r13+24]
-	local uw_lp = jb.len
-	_rj_b3(&jb, 0x49, 0x39, 0xCE)       // cmp r14, rcx
-	local p_uw_done = _rj_jcc_stub(&jb, 6) // jbe
-	_rj_b4(&jb, 0x49, 0x83, 0xEE, 8)    // sub r14, 8
-	_rj_b3(&jb, 0x45, 0x8B, 0x06)       // mov r8d, [r14]
-	_rj_b4(&jb, 0x45, 0x8B, 0x4E, 4)    // mov r9d, [r14+4]
-	_rj_b3(&jb, 0x45, 0x85, 0xC0)       // test r8d, r8d
-	local p_uw_lp = _rj_jcc_stub(&jb, 8) // js .unwind_lp
-	_rj_b4(&jb, 0x47, 0x89, 0x0C, 0x84) // mov [r12+r8*4], r9d
-	_rj_patch_to(&jb, _rj_jmp_stub(&jb), uw_lp)
-	_rj_patch_here(&jb, p_uw_lp)
-	_rj_b3(&jb, 0x41, 0x81, 0xE0); _rj_u32(&jb, 0x7FFFFFFF)
-	_rj_b4(&jb, 0x46, 0x89, 0x0C, 0x84) // mov [rsp+r8*4], r9d
-	_rj_patch_to(&jb, _rj_jmp_stub(&jb), uw_lp)
-	_rj_patch_here(&jb, p_uw_done)
+	_rj_emit_unwind_rcx(&jb)
 	_rj_b2(&jb, 0xFF, 0xE0)             // jmp rax
 
 	_rj_patch_here(&jb, p_fempty)

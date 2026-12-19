@@ -4324,24 +4324,31 @@ export function jit_typeof_val(vm: *core.VmState, v: u64): u64
 end
 
 export function jit_in_op(vm: *core.VmState, key_val: u64, obj_val: u64): u64
-	if not core.val_is_obj(obj_val) or not core.val_is_str(key_val) then
+	if (obj_val & core.TAG_MASK) ~= core.TAG_OBJECT or (key_val & core.TAG_MASK) ~= core.TAG_STRING then
 		return 0
 	end
-	local ks = core.val_as_str(key_val)
+	local ks = (key_val & core.PTR_MASK) as *core.JsString
 	local non_idx = false
-	if ks.len > 0 then
-		local c0 = core.str_code_unit(ks, 0)
-		if (c0 < 0x30 or c0 > 0x39) and not core.str_eq_ascii(ks, "length", 6) then
-			non_idx = true
-		end
-	end
-	local cur = core.val_as_obj(obj_val)
+	local non_idx_checked = false
+	local cur = (obj_val & core.PTR_MASK) as *core.JsObject
 	while (cur as u64) ~= 0 do
 		local caux = cur.gc.aux
 		if caux == core.CLS_ORDINARY and cur.elem_len == 0 then
 			// OK
-		elseif caux == core.CLS_ARRAY and non_idx then
-			// Non-index, non-"length" key on CLS_ARRAY: check own props only
+		elseif caux == core.CLS_ARRAY then
+			if not non_idx_checked then
+				non_idx_checked = true
+				if ks.len > 0 then
+					local c0: u16 = 0
+					if (ks.gc.flags & core.STR_FLAG_UTF16) == 0 then c0 = ks.data[0] as u16 else c0 = (ks.data as *const u16)[0] end
+					if (c0 < 0x30 or c0 > 0x39) and not core.str_eq_ascii(ks, "length", 6) then
+						non_idx = true
+					end
+				end
+			end
+			if not non_idx then
+				return 0
+			end
 		else
 			return 0
 		end
@@ -4624,10 +4631,10 @@ export function jit_get_prop_mega_data(vm: *core.VmState, pr: *core.JsProto, ic_
 end
 
 export function jit_get_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64): u64
-	if not core.val_is_obj(obj_val) or not core.val_is_str(key_val) then
+	if (obj_val & core.TAG_MASK) ~= core.TAG_OBJECT or (key_val & core.TAG_MASK) ~= core.TAG_STRING then
 		return core.VAL_HOLE
 	end
-	local o = core.val_as_obj(obj_val)
+	local o = (obj_val & core.PTR_MASK) as *core.JsObject
 	if o.gc.aux ~= core.CLS_ORDINARY or o.elem_len ~= 0 then
 		return core.VAL_HOLE
 	end
@@ -4659,10 +4666,10 @@ export function jit_get_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64):
 end
 
 export function jit_set_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64, val: u64): u64
-	if not core.val_is_obj(obj_val) or not core.val_is_str(key_val) then
+	if (obj_val & core.TAG_MASK) ~= core.TAG_OBJECT or (key_val & core.TAG_MASK) ~= core.TAG_STRING then
 		return 0
 	end
-	local o = core.val_as_obj(obj_val)
+	local o = (obj_val & core.PTR_MASK) as *core.JsObject
 	if o.gc.aux ~= core.CLS_ORDINARY or o.elem_len ~= 0 then
 		return 0
 	end
@@ -4698,9 +4705,10 @@ export function jit_set_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64, 
 		end
 	end
 	if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 and o.shape_id ~= 0 and (vm.shape_tbl as u64) ~= 0 then
-		local ks = core.val_as_str(key_val)
+		local ks = (key_val & core.PTR_MASK) as *core.JsString
 		if ks.len > 0 then
-			local c0 = core.str_code_unit(ks, 0)
+			local c0: u16 = 0
+			if (ks.gc.flags & core.STR_FLAG_UTF16) == 0 then c0 = ks.data[0] as u16 else c0 = (ks.data as *const u16)[0] end
 			if c0 < 0x30 or c0 > 0x39 then
 				local cnt = vm.shape_tbl.descs[o.shape_id as u64].prop_count as u32
 				if cnt < core.INLINE_SLOTS then
@@ -4924,14 +4932,39 @@ export function jit_get_rest_params(vm: *core.VmState, fr: *core.JsCallFrame, st
 	if fr.argc > start_i then
 		cnt = fr.argc - start_i
 	end
-	local rarr = arr_new(vm, cnt)
+	if cnt > DENSE_MAX_LEN then
+		return 0
+	end
+	local rarr = core.obj_alloc(vm, vm.arr_proto, core.CLS_ARRAY, core.OBJ_FLAG_IS_ARRAY)
 	if (rarr as u64) == 0 then
+		return 0
+	end
+	rarr.array_length = cnt
+	if cnt == 0 then
+		return core.val_from_obj(rarr)
+	end
+	local cap = cnt
+	if cap < 4 then
+		cap = 4
+	end
+	local mark = core.gc_root_mark(vm)
+	core.gc_root_push_obj(vm, rarr)
+	local el = core.raw_alloc(vm, (cap as u64) * 8) as *u64
+	core.gc_root_restore(vm, mark)
+	if (el as u64) == 0 then
 		return 0
 	end
 	local base = (fr.arg_base as u64) + (start_i as u64)
 	for i in 0 ..< (cnt as u64) do
-		rarr.elems[i] = vm.stack[base + i]
+		el[i] = vm.stack[base + i]
 	end
+	for i in (cnt as u64) ..< (cap as u64) do
+		el[i] = core.VAL_HOLE
+	end
+	rarr.elems = el
+	rarr.elem_len = cnt
+	rarr.elem_cap = cap
+	core.gc_barrier(vm, rarr as *core.GcHeader)
 	return core.val_from_obj(rarr)
 end
 
