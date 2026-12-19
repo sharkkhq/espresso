@@ -3553,17 +3553,15 @@ end
 // ============================================================================
 
 export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
-	if native_id >= NAT_ATOMICS_LOAD and native_id <= NAT_ATOMICS_WAIT_ASYNC then
+	match native_id
+	when NAT_ATOMICS_LOAD, NAT_ATOMICS_STORE, NAT_ATOMICS_ADD, NAT_ATOMICS_SUB, NAT_ATOMICS_AND, NAT_ATOMICS_OR, NAT_ATOMICS_XOR, NAT_ATOMICS_EXCHANGE, NAT_ATOMICS_CMP_XCHG, NAT_ATOMICS_IS_LOCK_FREE, NAT_ATOMICS_WAIT, NAT_ATOMICS_NOTIFY, NAT_ATOMICS_WAIT_ASYNC then
 		return _atomics_dispatch(vm, native_id, argv, argc)
-	end
 	// ---- ArrayBuffer & SharedArrayBuffer (500..510) ----
-	if native_id == NAT_AB_CTOR then
+	when NAT_AB_CTOR then
 		return _ab_ctor_impl(vm, argv, argc, is_ctor, false)
-	end
-	if native_id == NAT_SAB_CTOR then
+	when NAT_SAB_CTOR then
 		return _ab_ctor_impl(vm, argv, argc, is_ctor, true)
-	end
-	if native_id == NAT_AB_IS_VIEW then
+	when NAT_AB_IS_VIEW then
 		local a0 = _arg(argv, argc, 0)
 		if core.val_is_obj(a0) then
 			local cid = core.val_as_obj(a0).gc.aux
@@ -3572,50 +3570,41 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			end
 		end
 		return core.VAL_FALSE
-	end
-	if native_id == NAT_AB_P_BYTE_LEN then
+	when NAT_AB_P_BYTE_LEN then
 		local abd = _get_ab_data(vm, this_val, false)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		if abd.detached ~= 0 then return core.val_from_i32(0) end
 		return core.val_from_i64(abd.byte_len as i64)
-	end
-	if native_id == NAT_AB_P_MAX_BYTE_LEN then
+	when NAT_AB_P_MAX_BYTE_LEN then
 		local abd = _get_ab_data(vm, this_val, false)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		if abd.detached ~= 0 then return core.val_from_i32(0) end
 		return core.val_from_i64(abd.max_len as i64)
-	end
-	if native_id == NAT_AB_P_RESIZABLE then
+	when NAT_AB_P_RESIZABLE then
 		local abd = _get_ab_data(vm, this_val, false)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_bool((abd.gc.flags & AB_FLAG_RESIZABLE) ~= 0)
-	end
-	if native_id == NAT_SAB_P_BYTE_LEN then
+	when NAT_SAB_P_BYTE_LEN then
 		local abd = _get_sab_data(vm, this_val)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_i64(core.ab_get_byte_len(abd) as i64)
-	end
-	if native_id == NAT_SAB_P_MAX_BYTE_LEN then
+	when NAT_SAB_P_MAX_BYTE_LEN then
 		local abd = _get_sab_data(vm, this_val)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_i64(abd.max_len as i64)
-	end
-	if native_id == NAT_SAB_P_GROWABLE then
+	when NAT_SAB_P_GROWABLE then
 		local abd = _get_sab_data(vm, this_val)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_bool((abd.gc.flags & AB_FLAG_RESIZABLE) ~= 0)
-	end
-	if native_id == NAT_AB_P_DETACHED then
+	when NAT_AB_P_DETACHED then
 		local abd = _get_ab_data(vm, this_val, false)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_bool(abd.detached ~= 0)
-	end
-	if native_id == NAT_AB_P_IMMUTABLE then
+	when NAT_AB_P_IMMUTABLE then
 		local abd = _get_ab_data(vm, this_val, false)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_bool((abd.gc.flags & AB_FLAG_IMMUTABLE) ~= 0)
-	end
-	if native_id == NAT_AB_P_SLICE_IMMUTABLE then
+	when NAT_AB_P_SLICE_IMMUTABLE then
 		local abd = _get_ab_data(vm, this_val, false)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		if abd.detached ~= 0 then
@@ -3655,8 +3644,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			smem.copy(nabd.bytes, ((abd.bytes as u64) + s_idx) as *const u8, nlen as usize)
 		end
 		return core.val_from_obj(nab)
-	end
-	if native_id == NAT_AB_P_SLICE or native_id == NAT_SAB_P_SLICE then
+	when NAT_AB_P_SLICE, NAT_SAB_P_SLICE then
 		local abd = 0 as *core.JsArrayBufData
 		if native_id == NAT_SAB_P_SLICE then
 			abd = _get_sab_data(vm, this_val)
@@ -3785,8 +3773,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(nab)
-	end
-	if native_id == NAT_AB_P_RESIZE then
+	when NAT_AB_P_RESIZE then
 		local abd = _get_ab_data(vm, this_val, false)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		if (abd.gc.flags & AB_FLAG_RESIZABLE) == 0 then
@@ -3818,8 +3805,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			abd.byte_len = nlen
 		end
 		return core.VAL_UNDEFINED
-	end
-	if native_id == NAT_SAB_P_GROW then
+	when NAT_SAB_P_GROW then
 		local abd = _get_sab_data(vm, this_val)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		if (abd.gc.flags & AB_FLAG_RESIZABLE) == 0 then
@@ -3843,19 +3829,15 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 				return core.VAL_UNDEFINED
 			end
 		end
-	end
-	if native_id == NAT_AB_P_TRANSFER then
+	when NAT_AB_P_TRANSFER then
 		return _ab_transfer_impl(vm, this_val, argv, argc, true, false)
-	end
-	if native_id == NAT_AB_P_TRANSFER_FIXED then
+	when NAT_AB_P_TRANSFER_FIXED then
 		return _ab_transfer_impl(vm, this_val, argv, argc, false, false)
-	end
-	if native_id == NAT_AB_P_TRANSFER_IMMUTABLE then
+	when NAT_AB_P_TRANSFER_IMMUTABLE then
 		return _ab_transfer_impl(vm, this_val, argv, argc, false, true)
-	end
 
 	// ---- DataView (511..536) ----
-	if native_id == NAT_DV_CTOR then
+	when NAT_DV_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Constructor DataView requires 'new'")
 		end
@@ -3917,63 +3899,52 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			dv.gc.flags |= core.OBJ_FLAG_TA_AUTO_LEN
 		end
 		return core.val_from_obj(dv)
-	end
-	if native_id == NAT_DV_P_BUFFER then
+	when NAT_DV_P_BUFFER then
 		local dv = _get_dv(vm, this_val)
 		if (dv as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(dv.aux_ptr as *core.JsObject)
-	end
-	if native_id == NAT_DV_P_BYTE_LEN then
+	when NAT_DV_P_BYTE_LEN then
 		local dv = _get_dv(vm, this_val)
 		if (dv as u64) == 0 then return core.VAL_EXCEPTION end
 		if _dv_is_oob(dv) then
 			return core.val_from_i32(0)
 		end
 		return core.val_from_i64(_dv_current_byte_len(dv) as i64)
-	end
-	if native_id == NAT_DV_P_BYTE_OFF then
+	when NAT_DV_P_BYTE_OFF then
 		local dv = _get_dv(vm, this_val)
 		if (dv as u64) == 0 then return core.VAL_EXCEPTION end
 		if _dv_is_oob(dv) then
 			return core.val_from_i32(0)
 		end
 		return core.val_from_i64(dv.elem_cap as i64)
-	end
-	if native_id >= NAT_DV_GET_I8 and native_id <= NAT_DV_GET_BU64 then
+	when NAT_DV_GET_I8, NAT_DV_GET_U8, NAT_DV_GET_I16, NAT_DV_GET_U16, NAT_DV_GET_I32, NAT_DV_GET_U32, NAT_DV_GET_F16, NAT_DV_GET_F32, NAT_DV_GET_F64, NAT_DV_GET_BI64, NAT_DV_GET_BU64 then
 		return _dv_get_impl(vm, native_id, this_val, argv, argc)
-	end
-	if native_id >= NAT_DV_SET_I8 and native_id <= NAT_DV_SET_BU64 then
+	when NAT_DV_SET_I8, NAT_DV_SET_U8, NAT_DV_SET_I16, NAT_DV_SET_U16, NAT_DV_SET_I32, NAT_DV_SET_U32, NAT_DV_SET_F16, NAT_DV_SET_F32, NAT_DV_SET_F64, NAT_DV_SET_BI64, NAT_DV_SET_BU64 then
 		return _dv_set_impl(vm, native_id, this_val, argv, argc)
-	end
 
 	// ---- TypedArrays (537..572) ----
-	if native_id >= NAT_TA_CTOR_BASE and native_id < NAT_TA_CTOR_BASE + TA_COUNT then
+	when 537, 538, 539, 540, 541, 542, 543, 544, 545, 546, 547, 548 then
 		local kind = native_id - NAT_TA_CTOR_BASE
 		return _ta_ctor_impl(vm, kind, argv, argc, is_ctor)
-	end
-	if native_id == NAT_TA_P_BUFFER then
+	when NAT_TA_P_BUFFER then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(ta.aux_ptr as *core.JsObject)
-	end
-	if native_id == NAT_TA_P_BYTE_LEN then
+	when NAT_TA_P_BYTE_LEN then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		if obj.ta_is_oob(ta) then return core.val_from_i32(0) end
 		return core.val_from_i64(obj.ta_current_byte_len(ta) as i64)
-	end
-	if native_id == NAT_TA_P_BYTE_OFF then
+	when NAT_TA_P_BYTE_OFF then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		if obj.ta_is_oob(ta) then return core.val_from_i32(0) end
 		return core.val_from_i64(ta.elem_cap as i64)
-	end
-	if native_id == NAT_TA_P_LENGTH then
+	when NAT_TA_P_LENGTH then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_i64(obj.ta_current_len(ta) as i64)
-	end
-	if native_id == NAT_TA_P_SUBARRAY then
+	when NAT_TA_P_SUBARRAY then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local len = obj.ta_current_len(ta) as u64
@@ -4003,13 +3974,11 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		local sub = _ta_species_create(vm, ta, &sargs[0], sargc, nlen, false)
 		if (sub as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(sub)
-	end
-	if native_id == NAT_TA_P_SET then
+	when NAT_TA_P_SET then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		return _ta_set_impl(vm, ta, argv, argc)
-	end
-	if native_id == NAT_TA_P_SLICE then
+	when NAT_TA_P_SLICE then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4091,8 +4060,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(nta)
-	end
-	if native_id == NAT_TA_P_FILL then
+	when NAT_TA_P_FILL then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_writable(vm, ta)
@@ -4179,8 +4147,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return this_val
-	end
-	if native_id == NAT_TA_P_AT then
+	when NAT_TA_P_AT then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4194,8 +4161,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			return core.VAL_UNDEFINED
 		end
 		return typed_array_get_elem(vm, ta, k as u32)
-	end
-	if native_id == NAT_TA_P_FOR_EACH then
+	when NAT_TA_P_FOR_EACH then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4223,8 +4189,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
-	end
-	if native_id == NAT_TA_P_MAP then
+	when NAT_TA_P_MAP then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4263,8 +4228,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(nta)
-	end
-	if native_id == NAT_TA_P_FILTER then
+	when NAT_TA_P_FILTER then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4326,8 +4290,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		core.raw_free(vm, kept as *u8)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(nta)
-	end
-	if native_id == NAT_TA_P_REDUCE then
+	when NAT_TA_P_REDUCE then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4368,8 +4331,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return acc
-	end
-	if native_id == NAT_TA_P_FIND then
+	when NAT_TA_P_FIND then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4402,8 +4364,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
-	end
-	if native_id == NAT_TA_P_INDEX_OF or native_id == NAT_TA_P_INCLUDES then
+	when NAT_TA_P_INDEX_OF, NAT_TA_P_INCLUDES then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4444,8 +4405,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		if is_inc then return core.VAL_FALSE end
 		return core.val_from_i32(-1)
-	end
-	if native_id == NAT_TA_P_JOIN then
+	when NAT_TA_P_JOIN then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4484,26 +4444,19 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_str(acc)
-	end
-	if native_id == NAT_U8_FROM_BASE64 then
+	when NAT_U8_FROM_BASE64 then
 		return _u8_from_base64(vm, argv, argc)
-	end
-	if native_id == NAT_U8_FROM_HEX then
+	when NAT_U8_FROM_HEX then
 		return _u8_from_hex(vm, argv, argc)
-	end
-	if native_id == NAT_U8_P_TO_BASE64 then
+	when NAT_U8_P_TO_BASE64 then
 		return _u8_to_base64(vm, this_val, argv, argc)
-	end
-	if native_id == NAT_U8_P_TO_HEX then
+	when NAT_U8_P_TO_HEX then
 		return _u8_to_hex(vm, this_val)
-	end
-	if native_id == NAT_U8_P_SET_FROM_BASE64 then
+	when NAT_U8_P_SET_FROM_BASE64 then
 		return _u8_set_from_base64(vm, this_val, argv, argc)
-	end
-	if native_id == NAT_U8_P_SET_FROM_HEX then
+	when NAT_U8_P_SET_FROM_HEX then
 		return _u8_set_from_hex(vm, this_val, argv, argc)
-	end
-	if native_id == NAT_TA_P_TO_LOCALE_STR then
+	when NAT_TA_P_TO_LOCALE_STR then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4568,16 +4521,14 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_str(acc)
-	end
-	if native_id == NAT_TA_P_REVERSE then
+	when NAT_TA_P_REVERSE then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_writable(vm, ta)
 		if (abd as u64) == 0 then return core.VAL_EXCEPTION end
 		_ta_reverse_in_place(vm, ta)
 		return this_val
-	end
-	if native_id == NAT_TA_P_SORT then
+	when NAT_TA_P_SORT then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_writable(vm, ta)
@@ -4590,16 +4541,14 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			return core.VAL_EXCEPTION
 		end
 		return this_val
-	end
-	if native_id == NAT_TA_P_TO_REVERSED then
+	when NAT_TA_P_TO_REVERSED then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local nta = _ta_clone(vm, ta)
 		if (nta as u64) == 0 then return core.VAL_EXCEPTION end
 		_ta_reverse_in_place(vm, nta)
 		return core.val_from_obj(nta)
-	end
-	if native_id == NAT_TA_P_TO_SORTED then
+	when NAT_TA_P_TO_SORTED then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local cmp = _arg(argv, argc, 0)
@@ -4612,8 +4561,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			return core.VAL_EXCEPTION
 		end
 		return core.val_from_obj(nta)
-	end
-	if native_id == NAT_TA_P_WITH then
+	when NAT_TA_P_WITH then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4659,8 +4607,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(nta)
-	end
-	if native_id == NAT_TA_P_ITER or native_id == NAT_TA_P_KEYS or native_id == NAT_TA_P_ENTRIES then
+	when NAT_TA_P_ITER, NAT_TA_P_KEYS, NAT_TA_P_ENTRIES then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4692,8 +4639,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			it.priv_aux = 1
 		end
 		return core.val_from_obj(it)
-	end
-	if native_id == NAT_TA_ITER_NEXT then
+	when NAT_TA_ITER_NEXT then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "Expected an iterator object")
 		end
@@ -4747,22 +4693,18 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		obj.obj_define_cstr(vm, res_o, "done", core.VAL_FALSE, core.ATTR_WEC)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(res_o)
-	end
 
 	// ---- TypedArray Extended Methods & Statics (620..635) ----
-	if native_id == NAT_TA_SUPER_CTOR then
+	when NAT_TA_SUPER_CTOR then
 		return obj.throw_type_error(vm, "Abstract class TypedArray not directly constructable")
-	end
-	if native_id == NAT_TA_SPECIES or native_id == NAT_AB_SPECIES then
+	when NAT_TA_SPECIES, NAT_AB_SPECIES then
 		return this_val
-	end
-	if native_id == NAT_TA_P_TO_STR_TAG then
+	when NAT_TA_P_TO_STR_TAG then
 		if not core.val_is_obj(this_val) then return core.VAL_UNDEFINED end
 		local o = core.val_as_obj(this_val)
 		if o.gc.aux ~= core.CLS_TYPEDARRAY then return core.VAL_UNDEFINED end
 		return core.val_from_str(core.str_intern_cstr(vm, _ta_name(o.priv_aux)))
-	end
-	if native_id == NAT_TA_OF then
+	when NAT_TA_OF then
 		if not obj.val_is_constructor(this_val) then
 			return obj.throw_type_error(vm, "TypedArray.of requires a constructor")
 		end
@@ -4779,8 +4721,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(ta)
-	end
-	if native_id == NAT_TA_FROM then
+	when NAT_TA_FROM then
 		if not obj.val_is_constructor(this_val) then
 			return obj.throw_type_error(vm, "TypedArray.from requires a constructor")
 		end
@@ -4961,8 +4902,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		core.raw_free(vm, tmp as *u8)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(ta)
-	end
-	if native_id == NAT_TA_P_EVERY or native_id == NAT_TA_P_SOME or native_id == NAT_TA_P_FIND_INDEX then
+	when NAT_TA_P_EVERY, NAT_TA_P_SOME, NAT_TA_P_FIND_INDEX then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -4998,8 +4938,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		if native_id == NAT_TA_P_EVERY then return core.VAL_TRUE end
 		if native_id == NAT_TA_P_SOME then return core.VAL_FALSE end
 		return core.val_from_i32(-1)
-	end
-	if native_id == NAT_TA_P_FIND_LAST or native_id == NAT_TA_P_FIND_LAST_INDEX then
+	when NAT_TA_P_FIND_LAST, NAT_TA_P_FIND_LAST_INDEX then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -5030,8 +4969,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		if native_id == NAT_TA_P_FIND_LAST then return core.VAL_UNDEFINED end
 		return core.val_from_i32(-1)
-	end
-	if native_id == NAT_TA_P_LAST_INDEX_OF then
+	when NAT_TA_P_LAST_INDEX_OF then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -5065,8 +5003,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			from_i -= 1
 		end
 		return core.val_from_i32(-1)
-	end
-	if native_id == NAT_TA_P_REDUCE_RIGHT then
+	when NAT_TA_P_REDUCE_RIGHT then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_attached(vm, ta)
@@ -5102,8 +5039,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return acc
-	end
-	if native_id == NAT_TA_P_COPY_WITHIN then
+	when NAT_TA_P_COPY_WITHIN then
 		local ta = _get_ta(vm, this_val)
 		if (ta as u64) == 0 then return core.VAL_EXCEPTION end
 		local abd = _ta_check_writable(vm, ta)
@@ -5152,10 +5088,9 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			end
 		end
 		return this_val
-	end
 
 	// ---- Date (573..599) ----
-	if native_id == NAT_DATE_CTOR then
+	when NAT_DATE_CTOR then
 		if is_ctor == 0 then
 			local now_b = rt.f64_from_i64(core.vm_now_ms(vm))
 			return core.val_from_str(dt.date_to_string(vm, now_b))
@@ -5192,29 +5127,24 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		dobj.aux_val = tv
 		return core.val_from_obj(dobj)
-	end
-	if native_id == NAT_DATE_NOW then
+	when NAT_DATE_NOW then
 		return core.val_from_i64(core.vm_now_ms(vm))
-	end
-	if native_id == NAT_DATE_PARSE then
+	when NAT_DATE_PARSE then
 		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_number_bits(dt.date_parse(s))
-	end
-	if native_id == NAT_DATE_UTC then
+	when NAT_DATE_UTC then
 		if argc == 0 then
 			return core.VAL_NAN
 		end
 		local ct, ok = _date_make_from_args(vm, argv, argc)
 		if not ok then return core.VAL_EXCEPTION end
 		return core.val_from_number_bits(ct)
-	end
-	if native_id == NAT_DATE_GET_TIME then
+	when NAT_DATE_GET_TIME then
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_number_bits(dobj.aux_val)
-	end
-	if native_id == NAT_DATE_SET_TIME then
+	when NAT_DATE_SET_TIME then
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		local nb, ok = obj.val_to_number_bits(vm, _arg(argv, argc, 0))
@@ -5222,38 +5152,35 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		local tc = dt.time_clip(nb)
 		dobj.aux_val = tc
 		return core.val_from_number_bits(tc)
-	end
-	if native_id >= NAT_DATE_GET_FULL_YEAR and native_id <= NAT_DATE_GET_MS then
+	when NAT_DATE_GET_FULL_YEAR, NAT_DATE_GET_MONTH, NAT_DATE_GET_DATE, NAT_DATE_GET_DAY, NAT_DATE_GET_HOURS, NAT_DATE_GET_MINUTES, NAT_DATE_GET_SECONDS, NAT_DATE_GET_MS then
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		local f: dt.DateFields
 		if not dt.date_decompose(dobj.aux_val, &f) then
 			return core.VAL_NAN
 		end
-		if native_id == NAT_DATE_GET_FULL_YEAR then return core.val_from_i32(f.year)
-		elseif native_id == NAT_DATE_GET_MONTH then return core.val_from_i32(f.month)
-		elseif native_id == NAT_DATE_GET_DATE then return core.val_from_i32(f.day)
-		elseif native_id == NAT_DATE_GET_DAY then return core.val_from_i32(f.wday)
-		elseif native_id == NAT_DATE_GET_HOURS then return core.val_from_i32(f.hour)
-		elseif native_id == NAT_DATE_GET_MINUTES then return core.val_from_i32(f.min)
-		elseif native_id == NAT_DATE_GET_SECONDS then return core.val_from_i32(f.sec)
+		match native_id
+		when NAT_DATE_GET_FULL_YEAR then return core.val_from_i32(f.year)
+		when NAT_DATE_GET_MONTH then return core.val_from_i32(f.month)
+		when NAT_DATE_GET_DATE then return core.val_from_i32(f.day)
+		when NAT_DATE_GET_DAY then return core.val_from_i32(f.wday)
+		when NAT_DATE_GET_HOURS then return core.val_from_i32(f.hour)
+		when NAT_DATE_GET_MINUTES then return core.val_from_i32(f.min)
+		when NAT_DATE_GET_SECONDS then return core.val_from_i32(f.sec)
 		end
 		return core.val_from_i32(f.ms)
-	end
-	if native_id == NAT_DATE_GET_TZ_OFF then
+	when NAT_DATE_GET_TZ_OFF then
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		if dobj.aux_val == core.VAL_NAN then
 			return core.VAL_NAN
 		end
 		return core.val_from_i32(0)
-	end
-	if native_id >= NAT_DATE_SET_FULL_YEAR and native_id <= NAT_DATE_SET_MS then
+	when NAT_DATE_SET_FULL_YEAR, NAT_DATE_SET_MONTH, NAT_DATE_SET_DATE, NAT_DATE_SET_HOURS, NAT_DATE_SET_MINUTES, NAT_DATE_SET_SECONDS, NAT_DATE_SET_MS then
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		return _date_set_fields(vm, native_id, dobj, argv, argc)
-	end
-	if native_id == NAT_DATE_TO_ISO then
+	when NAT_DATE_TO_ISO then
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		local s = dt.date_to_iso_string(vm, dobj.aux_val)
@@ -5261,28 +5188,23 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			return obj.throw_range_error(vm, "Invalid time value")
 		end
 		return core.val_from_str(s)
-	end
-	if native_id == NAT_DATE_TO_UTC then
+	when NAT_DATE_TO_UTC then
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(dt.date_to_utc_string(vm, dobj.aux_val))
-	end
-	if native_id == NAT_DATE_TO_STRING or native_id == NAT_DATE_TO_LOCALE_STR then
+	when NAT_DATE_TO_STRING, NAT_DATE_TO_LOCALE_STR then
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(dt.date_to_string(vm, dobj.aux_val))
-	end
-	if native_id == NAT_DATE_TO_DATE_STR or native_id == NAT_DATE_TO_LOCALE_DATE then
+	when NAT_DATE_TO_DATE_STR, NAT_DATE_TO_LOCALE_DATE then
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(dt.date_to_date_string(vm, dobj.aux_val))
-	end
-	if native_id == NAT_DATE_TO_TIME_STR or native_id == NAT_DATE_TO_LOCALE_TIME then
+	when NAT_DATE_TO_TIME_STR, NAT_DATE_TO_LOCALE_TIME then
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(dt.date_to_time_string(vm, dobj.aux_val))
-	end
-	if native_id == NAT_DATE_TO_PRIM then
+	when NAT_DATE_TO_PRIM then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "Date.prototype[Symbol.toPrimitive] requires an object")
 		end
@@ -5299,8 +5221,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			return obj.ordinary_to_primitive(vm, o, obj.HINT_NUMBER)
 		end
 		return obj.throw_type_error(vm, "Invalid hint")
-	end
-	if native_id == NAT_DATE_TO_JSON then
+	when NAT_DATE_TO_JSON then
 		local o = obj.val_to_object(vm, this_val)
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -5330,8 +5251,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		local r = core.vm_call(vm, to_iso, oval, 0 as *u64, 0)
 		core.gc_root_restore(vm, mark)
 		return r
-	end
-	if native_id == NAT_DATE_GET_YEAR then
+	when NAT_DATE_GET_YEAR then
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		local f: dt.DateFields
@@ -5339,8 +5259,7 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 			return core.VAL_NAN
 		end
 		return core.val_from_i32(f.year - 1900)
-	end
-	if native_id == NAT_DATE_SET_YEAR then
+	when NAT_DATE_SET_YEAR then
 		local dobj = _get_date(vm, this_val)
 		if (dobj as u64) == 0 then return core.VAL_EXCEPTION end
 		local yf, ok = obj.val_to_number_bits(vm, _arg(argv, argc, 0))
@@ -5364,9 +5283,9 @@ export function dispatch_builtin_bin(vm: *core.VmState, native_id: u32, this_val
 		local nt = dt.time_clip(dt.make_date(day_b, time_b))
 		dobj.aux_val = nt
 		return core.val_from_number_bits(nt)
+	else
+		return core.VAL_UNDEFINED
 	end
-
-	return core.VAL_UNDEFINED
 end
 
 end

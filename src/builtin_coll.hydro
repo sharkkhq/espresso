@@ -4036,16 +4036,14 @@ function _finreg_unregister(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 end
 
 export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
-	if native_id >= 850 then
-		return _dispatch_erm(vm, native_id, this_val, argv, argc, is_ctor)
-	end
-	if native_id == NAT_ITER_SELF then
+	match native_id
+	when NAT_ITER_SELF then
 		return this_val
 
 	// ====================================================================
 	// Map (400..412)
 	// ====================================================================
-	elseif native_id == NAT_MAP_CTOR then
+	when NAT_MAP_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Constructor Map requires 'new'")
 		end
@@ -4113,14 +4111,14 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(mo)
 
-	elseif native_id == NAT_MAP_GET then
+	when NAT_MAP_GET then
 		local _, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.get requires a Map")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local idx = _mapdata_find(md, _arg(argv, argc, 0))
 		if idx < 0 then return core.VAL_UNDEFINED end
 		return md.entries[idx as u64].val
 
-	elseif native_id == NAT_MAP_SET then
+	when NAT_MAP_SET then
 		local mo, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.set requires a Map")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		if not _mapdata_set(vm, mo, md, _arg(argv, argc, 0), _arg(argv, argc, 1)) then
@@ -4128,34 +4126,34 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		end
 		return this_val
 
-	elseif native_id == NAT_MAP_GET_OR_INSERT then
+	when NAT_MAP_GET_OR_INSERT then
 		return _map_get_or_insert(vm, this_val, argv, argc, false)
 
-	elseif native_id == NAT_MAP_GET_OR_INSERT_COMP then
+	when NAT_MAP_GET_OR_INSERT_COMP then
 		return _map_get_or_insert(vm, this_val, argv, argc, true)
 
-	elseif native_id == NAT_MAP_HAS then
+	when NAT_MAP_HAS then
 		local _, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.has requires a Map")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_bool(_mapdata_find(md, _arg(argv, argc, 0)) >= 0)
 
-	elseif native_id == NAT_MAP_DELETE then
+	when NAT_MAP_DELETE then
 		local _, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.delete requires a Map")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_bool(_mapdata_delete(md, _arg(argv, argc, 0)))
 
-	elseif native_id == NAT_MAP_CLEAR then
+	when NAT_MAP_CLEAR then
 		local _, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.clear requires a Map")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		_mapdata_clear(md)
 		return core.VAL_UNDEFINED
 
-	elseif native_id == NAT_MAP_SIZE then
+	when NAT_MAP_SIZE then
 		local _, md = _check_coll(vm, this_val, core.CLS_MAP, "get Map.prototype.size requires a Map")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_i64(md.live as i64)
 
-	elseif native_id == NAT_MAP_FOREACH then
+	when NAT_MAP_FOREACH then
 		local mo, md = _check_coll(vm, this_val, core.CLS_MAP, "Map.prototype.forEach requires a Map")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local cb = _arg(argv, argc, 0)
@@ -4185,7 +4183,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 
-	elseif native_id == NAT_MAP_KEYS or native_id == NAT_MAP_VALUES or native_id == NAT_MAP_ENTRIES then
+	when NAT_MAP_KEYS, NAT_MAP_VALUES, NAT_MAP_ENTRIES then
 		local mo, md = _check_coll(vm, this_val, core.CLS_MAP, "Map iterator method requires a Map")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local kind: u32 = 0
@@ -4194,7 +4192,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		end
 		return _make_coll_iter(vm, mo, kind, NAT_MAP_ITER_NEXT)
 
-	elseif native_id == NAT_MAP_ITER_NEXT then
+	when NAT_MAP_ITER_NEXT then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "Map Iterator.prototype.next requires a Map Iterator")
 		end
@@ -4238,7 +4236,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		it.aux_val = core.VAL_UNDEFINED
 		return _make_iter_result(vm, core.VAL_UNDEFINED, true)
 
-	elseif native_id == NAT_MAP_GROUP_BY then
+	when NAT_MAP_GROUP_BY then
 		local items = _arg(argv, argc, 0)
 		local cb = _arg(argv, argc, 1)
 		if not obj.val_is_callable(cb) then
@@ -4297,7 +4295,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 	// ====================================================================
 	// Set & ES2025 Set Methods (415..431)
 	// ====================================================================
-	elseif native_id == NAT_SET_CTOR then
+	when NAT_SET_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Constructor Set requires 'new'")
 		end
@@ -4336,35 +4334,35 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(so)
 
-	elseif native_id == NAT_SET_ADD then
+	when NAT_SET_ADD then
 		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.add requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local v = _canon_svz_key(_arg(argv, argc, 0))
 		if not _mapdata_set(vm, so, md, v, v) then return core.VAL_EXCEPTION end
 		return this_val
 
-	elseif native_id == NAT_SET_HAS then
+	when NAT_SET_HAS then
 		local _, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.has requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_bool(_mapdata_find(md, _arg(argv, argc, 0)) >= 0)
 
-	elseif native_id == NAT_SET_DELETE then
+	when NAT_SET_DELETE then
 		local _, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.delete requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_bool(_mapdata_delete(md, _arg(argv, argc, 0)))
 
-	elseif native_id == NAT_SET_CLEAR then
+	when NAT_SET_CLEAR then
 		local _, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.clear requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		_mapdata_clear(md)
 		return core.VAL_UNDEFINED
 
-	elseif native_id == NAT_SET_SIZE then
+	when NAT_SET_SIZE then
 		local _, md = _check_coll(vm, this_val, core.CLS_SET, "get Set.prototype.size requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_i64(md.live as i64)
 
-	elseif native_id == NAT_SET_FOREACH then
+	when NAT_SET_FOREACH then
 		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.forEach requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local cb = _arg(argv, argc, 0)
@@ -4394,14 +4392,14 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 
-	elseif native_id == NAT_SET_VALUES or native_id == NAT_SET_ENTRIES then
+	when NAT_SET_VALUES, NAT_SET_ENTRIES then
 		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set iterator method requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local kind: u32 = 1
 		if native_id == NAT_SET_ENTRIES then kind = 2 end
 		return _make_coll_iter(vm, so, kind, NAT_SET_ITER_NEXT)
 
-	elseif native_id == NAT_SET_ITER_NEXT then
+	when NAT_SET_ITER_NEXT then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "Set Iterator.prototype.next requires a Set Iterator")
 		end
@@ -4442,7 +4440,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		return _make_iter_result(vm, core.VAL_UNDEFINED, true)
 
 	// ---- ES2025 Set Methods ----
-	elseif native_id == NAT_SET_UNION then
+	when NAT_SET_UNION then
 		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.union requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local rec: SetRecord
@@ -4470,7 +4468,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(res_o)
 
-	elseif native_id == NAT_SET_INTERSECTION then
+	when NAT_SET_INTERSECTION then
 		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.intersection requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local rec: SetRecord
@@ -4518,7 +4516,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(res_o)
 
-	elseif native_id == NAT_SET_DIFFERENCE then
+	when NAT_SET_DIFFERENCE then
 		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.difference requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local rec: SetRecord
@@ -4559,7 +4557,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(res_o)
 
-	elseif native_id == NAT_SET_SYM_DIFF then
+	when NAT_SET_SYM_DIFF then
 		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.symmetricDifference requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local rec: SetRecord
@@ -4596,7 +4594,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(res_o)
 
-	elseif native_id == NAT_SET_IS_SUBSET then
+	when NAT_SET_IS_SUBSET then
 		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.isSubsetOf requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local rec: SetRecord
@@ -4624,7 +4622,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.VAL_TRUE
 
-	elseif native_id == NAT_SET_IS_SUPERSET then
+	when NAT_SET_IS_SUPERSET then
 		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.isSupersetOf requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local rec: SetRecord
@@ -4653,7 +4651,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.VAL_TRUE
 
-	elseif native_id == NAT_SET_IS_DISJOINT then
+	when NAT_SET_IS_DISJOINT then
 		local so, md = _check_coll(vm, this_val, core.CLS_SET, "Set.prototype.isDisjointFrom requires a Set")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local rec: SetRecord
@@ -4699,7 +4697,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 	// ====================================================================
 	// WeakMap / WeakSet / WeakRef (435..445, ES2023 Weak Symbols!)
 	// ====================================================================
-	elseif native_id == NAT_WMAP_CTOR then
+	when NAT_WMAP_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Constructor WeakMap requires 'new'")
 		end
@@ -4765,7 +4763,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(wm)
 
-	elseif native_id == NAT_WMAP_GET then
+	when NAT_WMAP_GET then
 		local _, md = _check_coll(vm, this_val, core.CLS_WEAKMAP, "WeakMap.prototype.get requires a WeakMap")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local k = _arg(argv, argc, 0)
@@ -4774,7 +4772,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if idx < 0 then return core.VAL_UNDEFINED end
 		return md.entries[idx as u64].val
 
-	elseif native_id == NAT_WMAP_SET then
+	when NAT_WMAP_SET then
 		local wm, md = _check_coll(vm, this_val, core.CLS_WEAKMAP, "WeakMap.prototype.set requires a WeakMap")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local k = _arg(argv, argc, 0)
@@ -4784,27 +4782,27 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if not _mapdata_set(vm, wm, md, k, _arg(argv, argc, 1)) then return core.VAL_EXCEPTION end
 		return this_val
 
-	elseif native_id == NAT_WMAP_GET_OR_INSERT then
+	when NAT_WMAP_GET_OR_INSERT then
 		return _wmap_get_or_insert(vm, this_val, argv, argc, false)
 
-	elseif native_id == NAT_WMAP_GET_OR_INSERT_COMP then
+	when NAT_WMAP_GET_OR_INSERT_COMP then
 		return _wmap_get_or_insert(vm, this_val, argv, argc, true)
 
-	elseif native_id == NAT_WMAP_HAS then
+	when NAT_WMAP_HAS then
 		local _, md = _check_coll(vm, this_val, core.CLS_WEAKMAP, "WeakMap.prototype.has requires a WeakMap")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local k = _arg(argv, argc, 0)
 		if not _can_be_held_weakly(k) then return core.VAL_FALSE end
 		return core.val_from_bool(_mapdata_find(md, k) >= 0)
 
-	elseif native_id == NAT_WMAP_DELETE then
+	when NAT_WMAP_DELETE then
 		local _, md = _check_coll(vm, this_val, core.CLS_WEAKMAP, "WeakMap.prototype.delete requires a WeakMap")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local k = _arg(argv, argc, 0)
 		if not _can_be_held_weakly(k) then return core.VAL_FALSE end
 		return core.val_from_bool(_mapdata_delete(md, k))
 
-	elseif native_id == NAT_WSET_CTOR then
+	when NAT_WSET_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Constructor WeakSet requires 'new'")
 		end
@@ -4846,7 +4844,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(ws)
 
-	elseif native_id == NAT_WSET_ADD then
+	when NAT_WSET_ADD then
 		local ws, md = _check_coll(vm, this_val, core.CLS_WEAKSET, "WeakSet.prototype.add requires a WeakSet")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local k = _arg(argv, argc, 0)
@@ -4856,21 +4854,21 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if not _mapdata_set(vm, ws, md, k, core.VAL_TRUE) then return core.VAL_EXCEPTION end
 		return this_val
 
-	elseif native_id == NAT_WSET_HAS then
+	when NAT_WSET_HAS then
 		local _, md = _check_coll(vm, this_val, core.CLS_WEAKSET, "WeakSet.prototype.has requires a WeakSet")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local k = _arg(argv, argc, 0)
 		if not _can_be_held_weakly(k) then return core.VAL_FALSE end
 		return core.val_from_bool(_mapdata_find(md, k) >= 0)
 
-	elseif native_id == NAT_WSET_DELETE then
+	when NAT_WSET_DELETE then
 		local _, md = _check_coll(vm, this_val, core.CLS_WEAKSET, "WeakSet.prototype.delete requires a WeakSet")
 		if (md as u64) == 0 then return core.VAL_EXCEPTION end
 		local k = _arg(argv, argc, 0)
 		if not _can_be_held_weakly(k) then return core.VAL_FALSE end
 		return core.val_from_bool(_mapdata_delete(md, k))
 
-	elseif native_id == NAT_WREF_CTOR then
+	when NAT_WREF_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Constructor WeakRef requires 'new'")
 		end
@@ -4894,7 +4892,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_barrier_ptr(vm, wr_obj as *core.GcHeader, wr as *core.GcHeader)
 		return core.val_from_obj(wr_obj)
 
-	elseif native_id == NAT_WREF_DEREF then
+	when NAT_WREF_DEREF then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "WeakRef.prototype.deref requires a WeakRef")
 		end
@@ -4905,19 +4903,19 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		local wr = o.aux_ptr as *core.JsWeakRefData
 		return wr.target
 
-	elseif native_id == NAT_FINREG_CTOR then
+	when NAT_FINREG_CTOR then
 		return _finreg_ctor(vm, argv, argc, is_ctor)
 
-	elseif native_id == NAT_FINREG_REGISTER then
+	when NAT_FINREG_REGISTER then
 		return _finreg_register(vm, this_val, argv, argc)
 
-	elseif native_id == NAT_FINREG_UNREGISTER then
+	when NAT_FINREG_UNREGISTER then
 		return _finreg_unregister(vm, this_val, argv, argc)
 
 	// ====================================================================
 	// Promise & Microtask Handlers (450..472)
 	// ====================================================================
-	elseif native_id == NAT_PROM_CTOR then
+	when NAT_PROM_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Promise constructor cannot be invoked without 'new'")
 		end
@@ -4951,7 +4949,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(prom)
 
-	elseif native_id == NAT_PROM_RESOLVE_FN or native_id == NAT_PROM_REJECT_FN then
+	when NAT_PROM_RESOLVE_FN, NAT_PROM_REJECT_FN then
 		local fd = _current_callee_fd(vm)
 		if (fd as u64) == 0 or fd.native_aux == 0 then
 			return core.VAL_UNDEFINED
@@ -4971,7 +4969,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		end
 		return core.VAL_UNDEFINED
 
-	elseif native_id == NAT_PROM_REACTION_FULF or native_id == NAT_PROM_REACTION_REJ then
+	when NAT_PROM_REACTION_FULF, NAT_PROM_REACTION_REJ then
 		if not core.val_is_obj(this_val) then
 			return core.VAL_UNDEFINED
 		end
@@ -5015,7 +5013,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return ret_v
 
-	elseif native_id == NAT_PROM_THENABLE_JOB then
+	when NAT_PROM_THENABLE_JOB then
 		if not core.val_is_obj(this_val) then
 			return core.VAL_UNDEFINED
 		end
@@ -5042,7 +5040,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 
-	elseif native_id == NAT_PROM_THEN then
+	when NAT_PROM_THEN then
 		if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_PROMISE then
 			return obj.throw_type_error(vm, "Promise.prototype.then requires a Promise")
 		end
@@ -5121,7 +5119,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return out_v
 
-	elseif native_id == NAT_PROM_CATCH then
+	when NAT_PROM_CATCH then
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push(vm, this_val)
 		local on_rej = _arg(argv, argc, 0)
@@ -5135,45 +5133,45 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return res
 
-	elseif native_id == NAT_PROM_FINALLY then
+	when NAT_PROM_FINALLY then
 		return _prom_finally_impl(vm, this_val, _arg(argv, argc, 0))
 
-	elseif native_id == NAT_PROM_FINALLY_THEN or native_id == NAT_PROM_FINALLY_CATCH then
+	when NAT_PROM_FINALLY_THEN, NAT_PROM_FINALLY_CATCH then
 		return _prom_finally_cb_impl(vm, native_id, _arg(argv, argc, 0))
 
-	elseif native_id == NAT_PROM_FINALLY_RET then
+	when NAT_PROM_FINALLY_RET then
 		local fd = _current_callee_fd(vm)
 		if (fd as u64) == 0 then return core.VAL_UNDEFINED end
 		return fd.bound_this
 
-	elseif native_id == NAT_PROM_FINALLY_THROW then
+	when NAT_PROM_FINALLY_THROW then
 		local fd = _current_callee_fd(vm)
 		if (fd as u64) == 0 then return core.vm_throw_val(vm, core.VAL_UNDEFINED) end
 		return core.vm_throw_val(vm, fd.bound_this)
 
-	elseif native_id == NAT_PROM_RESOLVE then
+	when NAT_PROM_RESOLVE then
 		return _prom_resolve_with_ctor(vm, this_val, _arg(argv, argc, 0))
 
-	elseif native_id == NAT_PROM_REJECT then
+	when NAT_PROM_REJECT then
 		return _prom_reject_impl(vm, this_val, _arg(argv, argc, 0))
 
-	elseif native_id == NAT_PROM_ALL then
+	when NAT_PROM_ALL then
 		return _prom_combinator(vm, this_val, _arg(argv, argc, 0), 0)
-	elseif native_id == NAT_PROM_ALL_SETTLED then
+	when NAT_PROM_ALL_SETTLED then
 		return _prom_combinator(vm, this_val, _arg(argv, argc, 0), 1)
-	elseif native_id == NAT_PROM_ALL_KEYED then
+	when NAT_PROM_ALL_KEYED then
 		return _prom_keyed_combinator(vm, this_val, _arg(argv, argc, 0), false)
-	elseif native_id == NAT_PROM_ALL_SETTLED_KEYED then
+	when NAT_PROM_ALL_SETTLED_KEYED then
 		return _prom_keyed_combinator(vm, this_val, _arg(argv, argc, 0), true)
-	elseif native_id == NAT_PROM_ANY then
+	when NAT_PROM_ANY then
 		return _prom_combinator(vm, this_val, _arg(argv, argc, 0), 2)
-	elseif native_id == NAT_PROM_RACE then
+	when NAT_PROM_RACE then
 		return _prom_combinator(vm, this_val, _arg(argv, argc, 0), 3)
 
-	elseif native_id == NAT_ARR_FROM_ASYNC then
+	when NAT_ARR_FROM_ASYNC then
 		return _arr_from_async(vm, this_val, argv, argc)
 
-	elseif native_id == NAT_ARR_FROM_ASYNC_FULF then
+	when NAT_ARR_FROM_ASYNC_FULF then
 		local fd = _current_callee_fd(vm)
 		if (fd as u64) == 0 or (fd.home_obj as u64) == 0 then
 			return core.VAL_UNDEFINED
@@ -5234,7 +5232,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 
-	elseif native_id == NAT_ARR_FROM_ASYNC_REJ then
+	when NAT_ARR_FROM_ASYNC_REJ then
 		local fd = _current_callee_fd(vm)
 		if (fd as u64) == 0 or (fd.home_obj as u64) == 0 then
 			return core.VAL_UNDEFINED
@@ -5252,7 +5250,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		end
 		return core.VAL_UNDEFINED
 
-	elseif native_id == NAT_PROM_CAP_EXEC then
+	when NAT_PROM_CAP_EXEC then
 		local fd = _current_callee_fd(vm)
 		if (fd as u64) == 0 or (fd.home_obj as u64) == 0 then
 			return core.VAL_UNDEFINED
@@ -5266,10 +5264,10 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_barrier(vm, cap_arr as *core.GcHeader)
 		return core.VAL_UNDEFINED
 
-	elseif native_id == NAT_COLL_SPECIES then
+	when NAT_COLL_SPECIES then
 		return this_val
 
-	elseif native_id == NAT_PROM_COMB_FULF or native_id == NAT_PROM_COMB_REJ then
+	when NAT_PROM_COMB_FULF, NAT_PROM_COMB_REJ then
 		local fd = _current_callee_fd(vm)
 		if (fd as u64) == 0 or (fd.home_obj as u64) == 0 then
 			return core.VAL_UNDEFINED
@@ -5370,16 +5368,16 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
 
-	elseif native_id == NAT_PROM_WITH_RESOLVERS then
+	when NAT_PROM_WITH_RESOLVERS then
 		return _prom_with_resolvers_impl(vm, this_val)
 
-	elseif native_id == NAT_PROM_TRY then
+	when NAT_PROM_TRY then
 		return _prom_try_impl(vm, this_val, argv, argc)
 
 	// ====================================================================
 	// Proxy (475..477)
 	// ====================================================================
-	elseif native_id == NAT_PROXY_CTOR then
+	when NAT_PROXY_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Constructor Proxy requires 'new'")
 		end
@@ -5392,7 +5390,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if (px as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(px)
 
-	elseif native_id == NAT_PROXY_REVOCABLE then
+	when NAT_PROXY_REVOCABLE then
 		local tgt = _arg(argv, argc, 0)
 		local hdl = _arg(argv, argc, 1)
 		if not core.val_is_obj(tgt) or not core.val_is_obj(hdl) then
@@ -5417,7 +5415,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(out)
 
-	elseif native_id == NAT_PROXY_REVOKE_FN then
+	when NAT_PROXY_REVOKE_FN then
 		local fd = _current_callee_fd(vm)
 		if (fd as u64) ~= 0 and fd.native_aux ~= 0 then
 			local px = fd.native_aux as *core.JsObject
@@ -5435,7 +5433,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 	// ====================================================================
 	// Reflect (480..492)
 	// ====================================================================
-	elseif native_id == NAT_REFLECT_GET then
+	when NAT_REFLECT_GET then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Reflect.get called on non-object")
@@ -5446,7 +5444,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if argc >= 3 then recv = argv[2] end
 		return obj.obj_get(vm, core.val_as_obj(t), key, recv)
 
-	elseif native_id == NAT_REFLECT_SET then
+	when NAT_REFLECT_SET then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Reflect.set called on non-object")
@@ -5460,7 +5458,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if not no_exc then return core.VAL_EXCEPTION end
 		return core.val_from_bool(ok_set)
 
-	elseif native_id == NAT_REFLECT_HAS then
+	when NAT_REFLECT_HAS then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Reflect.has called on non-object")
@@ -5471,7 +5469,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if not no_exc then return core.VAL_EXCEPTION end
 		return core.val_from_bool(found)
 
-	elseif native_id == NAT_REFLECT_DELETE then
+	when NAT_REFLECT_DELETE then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Reflect.deleteProperty called on non-object")
@@ -5482,7 +5480,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if not no_exc then return core.VAL_EXCEPTION end
 		return core.val_from_bool(del_ok)
 
-	elseif native_id == NAT_REFLECT_APPLY then
+	when NAT_REFLECT_APPLY then
 		local target = _arg(argv, argc, 0)
 		if not obj.val_is_callable(target) then
 			return obj.throw_type_error(vm, "Reflect.apply target is not callable")
@@ -5502,7 +5500,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return r
 
-	elseif native_id == NAT_REFLECT_CONSTRUCT then
+	when NAT_REFLECT_CONSTRUCT then
 		local target = _arg(argv, argc, 0)
 		if not obj.val_is_constructor(target) then
 			return obj.throw_type_error(vm, "Reflect.construct target is not a constructor")
@@ -5528,7 +5526,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.gc_root_restore(vm, mark)
 		return r
 
-	elseif native_id == NAT_REFLECT_DEF_PROP then
+	when NAT_REFLECT_DEF_PROP then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Reflect.defineProperty called on non-object")
@@ -5539,7 +5537,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if not no_exc then return core.VAL_EXCEPTION end
 		return core.val_from_bool(def_ok)
 
-	elseif native_id == NAT_REFLECT_GET_OPD then
+	when NAT_REFLECT_GET_OPD then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Reflect.getOwnPropertyDescriptor called on non-object")
@@ -5552,7 +5550,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if not found then return core.VAL_UNDEFINED end
 		return core.val_from_obj(_prop_entry_to_desc(vm, &pe))
 
-	elseif native_id == NAT_REFLECT_GET_PROTO then
+	when NAT_REFLECT_GET_PROTO then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Reflect.getPrototypeOf called on non-object")
@@ -5562,7 +5560,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if (p as u64) == 0 then return core.VAL_NULL end
 		return core.val_from_obj(p)
 
-	elseif native_id == NAT_REFLECT_SET_PROTO then
+	when NAT_REFLECT_SET_PROTO then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Reflect.setPrototypeOf called on non-object")
@@ -5580,7 +5578,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if not no_exc then return core.VAL_EXCEPTION end
 		return core.val_from_bool(set_ok)
 
-	elseif native_id == NAT_REFLECT_IS_EXT then
+	when NAT_REFLECT_IS_EXT then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Reflect.isExtensible called on non-object")
@@ -5590,7 +5588,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if not ok then return core.VAL_EXCEPTION end
 		return core.val_from_bool(ext)
 
-	elseif native_id == NAT_REFLECT_PREVENT_EXT then
+	when NAT_REFLECT_PREVENT_EXT then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Reflect.preventExtensions called on non-object")
@@ -5600,7 +5598,7 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		if not ok then return core.VAL_EXCEPTION end
 		return core.val_from_bool(res)
 
-	elseif native_id == NAT_REFLECT_OWN_KEYS then
+	when NAT_REFLECT_OWN_KEYS then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Reflect.ownKeys called on non-object")
@@ -5658,9 +5656,12 @@ export function dispatch_builtin_coll(vm: *core.VmState, native_id: u32, this_va
 		core.raw_free(vm, keys as *u8)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(res)
+	else
+		if native_id >= 850 then
+			return _dispatch_erm(vm, native_id, this_val, argv, argc, is_ctor)
+		end
+		return core.VAL_UNDEFINED
 	end
-
-	return core.VAL_UNDEFINED
 end
 
 end

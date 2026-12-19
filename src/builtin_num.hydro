@@ -1494,7 +1494,8 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 	// ========================================================================
 	// Number Constructor & Static Methods (100..109)
 	// ========================================================================
-	if nid == NAT_NUM_CTOR then
+	match nid
+	when NAT_NUM_CTOR then
 		local nv: u64 = core.val_from_i32(0)
 		if argc > 0 then
 			local prim = obj.val_to_numeric(vm, argv[0])
@@ -1522,11 +1523,11 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return nv
 
-	elseif nid == NAT_NUM_IS_NAN then
+	when NAT_NUM_IS_NAN then
 		local v = _arg(argv, argc, 0)
 		return core.val_from_bool(core.val_is_f64(v) and _f64_is_nan(v))
 
-	elseif nid == NAT_NUM_IS_FINITE then
+	when NAT_NUM_IS_FINITE then
 		local v = _arg(argv, argc, 0)
 		if core.val_is_int32(v) then
 			return core.VAL_TRUE
@@ -1536,7 +1537,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.VAL_FALSE
 
-	elseif nid == NAT_NUM_IS_INTEGER then
+	when NAT_NUM_IS_INTEGER then
 		local v = _arg(argv, argc, 0)
 		if core.val_is_int32(v) then
 			return core.VAL_TRUE
@@ -1546,7 +1547,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_bool(rt.f64_cmp_eq(rt.f64_trunc(v), v))
 
-	elseif nid == NAT_NUM_IS_SAFE_INT then
+	when NAT_NUM_IS_SAFE_INT then
 		local v = _arg(argv, argc, 0)
 		if core.val_is_int32(v) then
 			return core.VAL_TRUE
@@ -1559,7 +1560,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_bool(rt.f64_cmp_le(v & F64_ABS_MASK, F64_MAX_SAFE_INT))
 
-	elseif nid == NAT_NUM_PARSE_INT then
+	when NAT_NUM_PARSE_INT then
 		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (s as u64) == 0 then
 			return core.VAL_EXCEPTION
@@ -1579,7 +1580,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return core.val_from_number_bits(bits)
 
-	elseif nid == NAT_NUM_PARSE_FLOAT then
+	when NAT_NUM_PARSE_FLOAT then
 		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (s as u64) == 0 then
 			return core.VAL_EXCEPTION
@@ -1589,14 +1590,14 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 	// ========================================================================
 	// Number.prototype Methods (110..119)
 	// ========================================================================
-	elseif nid == NAT_NUM_P_VAL_OF then
+	when NAT_NUM_P_VAL_OF then
 		local x, ok = _this_number_bits(vm, this_val)
 		if not ok then
 			return core.VAL_EXCEPTION
 		end
 		return core.val_from_number_bits(x)
 
-	elseif nid == NAT_NUM_P_TO_STR or nid == NAT_NUM_P_TO_LOCALE then
+	when NAT_NUM_P_TO_STR, NAT_NUM_P_TO_LOCALE then
 		local x, ok = _this_number_bits(vm, this_val)
 		if not ok then
 			return core.VAL_EXCEPTION
@@ -1618,7 +1619,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_str(s)
 
-	elseif nid == NAT_NUM_P_TO_FIXED then
+	when NAT_NUM_P_TO_FIXED then
 		local x, ok = _this_number_bits(vm, this_val)
 		if not ok then
 			return core.VAL_EXCEPTION
@@ -1636,7 +1637,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return _num_to_fixed(vm, x, f as u32)
 
-	elseif nid == NAT_NUM_P_TO_EXP then
+	when NAT_NUM_P_TO_EXP then
 		local x, ok = _this_number_bits(vm, this_val)
 		if not ok then
 			return core.VAL_EXCEPTION
@@ -1658,7 +1659,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return _num_to_exp(vm, x, has_f, f as u32)
 
-	elseif nid == NAT_NUM_P_TO_PREC then
+	when NAT_NUM_P_TO_PREC then
 		local x, ok = _this_number_bits(vm, this_val)
 		if not ok then
 			return core.VAL_EXCEPTION
@@ -1681,7 +1682,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 	// ========================================================================
 	// BigInt Constructor, Static & Prototype Methods (120..129)
 	// ========================================================================
-	elseif nid == NAT_BIGINT_CTOR then
+	when NAT_BIGINT_CTOR then
 		if is_ctor ~= 0 then
 			return obj.throw_type_error(vm, "BigInt is not a constructor")
 		end
@@ -1725,7 +1726,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return obj.throw_type_error(vm, "Cannot convert value to a BigInt")
 
-	elseif nid == NAT_BIGINT_AS_INT_N or nid == NAT_BIGINT_AS_UINT_N then
+	when NAT_BIGINT_AS_INT_N, NAT_BIGINT_AS_UINT_N then
 		local bits, ok_idx = _val_to_index(vm, _arg(argv, argc, 0))
 		if not ok_idx then
 			return core.VAL_EXCEPTION
@@ -1745,14 +1746,14 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_bigint(res)
 
-	elseif nid == NAT_BIGINT_P_VAL_OF then
+	when NAT_BIGINT_P_VAL_OF then
 		local b, ok = _this_bigint(vm, this_val)
 		if not ok then
 			return core.VAL_EXCEPTION
 		end
 		return core.val_from_bigint(b)
 
-	elseif nid == NAT_BIGINT_P_TO_STR or nid == NAT_BIGINT_P_TO_LOCALE then
+	when NAT_BIGINT_P_TO_STR, NAT_BIGINT_P_TO_LOCALE then
 		local b, ok = _this_bigint(vm, this_val)
 		if not ok then
 			return core.VAL_EXCEPTION
@@ -1782,17 +1783,17 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 	// ========================================================================
 	// Math Methods (130..169)
 	// ========================================================================
-	elseif nid == NAT_MATH_RANDOM then
+	when NAT_MATH_RANDOM then
 		return core.val_from_number_bits(core.vm_random_f64_bits(vm))
 
-	elseif nid == NAT_MATH_IMUL then
+	when NAT_MATH_IMUL then
 		local a, ok_a = obj.val_to_uint32(vm, _arg(argv, argc, 0))
 		if not ok_a then return core.VAL_EXCEPTION end
 		local b, ok_b = obj.val_to_uint32(vm, _arg(argv, argc, 1))
 		if not ok_b then return core.VAL_EXCEPTION end
 		return core.val_from_i32((a * b) as i32)
 
-	elseif nid == NAT_MATH_CLZ32 then
+	when NAT_MATH_CLZ32 then
 		local n, ok_n = obj.val_to_uint32(vm, _arg(argv, argc, 0))
 		if not ok_n then return core.VAL_EXCEPTION end
 		if n == 0 then
@@ -1807,7 +1808,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		if (v & 0x80000000) == 0 then cnt += 1 end
 		return core.val_from_i32(cnt)
 
-	elseif nid == NAT_MATH_MIN then
+	when NAT_MATH_MIN then
 		if argc == 0 then
 			return core.VAL_POS_INF
 		end
@@ -1833,7 +1834,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_number_bits(best)
 
-	elseif nid == NAT_MATH_MAX then
+	when NAT_MATH_MAX then
 		if argc == 0 then
 			return core.VAL_NEG_INF
 		end
@@ -1859,7 +1860,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_number_bits(best)
 
-	elseif nid == NAT_MATH_HYPOT then
+	when NAT_MATH_HYPOT then
 		if argc == 0 then
 			return core.val_from_i32(0)
 		end
@@ -1925,14 +1926,14 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_number_bits(res)
 
-	elseif nid == NAT_MATH_POW then
+	when NAT_MATH_POW then
 		local bx, ok_b = obj.val_to_number_bits(vm, _arg(argv, argc, 0))
 		if not ok_b then return core.VAL_EXCEPTION end
 		local ex, ok_e = obj.val_to_number_bits(vm, _arg(argv, argc, 1))
 		if not ok_e then return core.VAL_EXCEPTION end
 		return core.val_from_number_bits(math_pow_bits(bx, ex))
 
-	elseif nid == NAT_ATOMICS_PAUSE then
+	when NAT_ATOMICS_PAUSE then
 		local iters: i64 = 1
 		if argc > 0 and argv[0] ~= core.VAL_UNDEFINED then
 			local v = argv[0]
@@ -1953,17 +1954,17 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.VAL_UNDEFINED
 
-	elseif nid == NAT_MATH_ATAN2 then
+	when NAT_MATH_ATAN2 then
 		local y, ok_y = obj.val_to_number_bits(vm, _arg(argv, argc, 0))
 		if not ok_y then return core.VAL_EXCEPTION end
 		local x, ok_x = obj.val_to_number_bits(vm, _arg(argv, argc, 1))
 		if not ok_x then return core.VAL_EXCEPTION end
 		return core.val_from_number_bits(_math_atan2_bits(y, x))
 
-	elseif nid == NAT_MATH_SUM_PRECISE then
+	when NAT_MATH_SUM_PRECISE then
 		return _math_sum_precise(vm, _arg(argv, argc, 0))
 
-	elseif nid >= NAT_MATH_ABS and nid <= NAT_MATH_TRUNC then
+	when NAT_MATH_ABS, NAT_MATH_ACOS, NAT_MATH_ACOSH, NAT_MATH_ASIN, NAT_MATH_ASINH, NAT_MATH_ATAN, NAT_MATH_ATANH, NAT_MATH_CBRT, NAT_MATH_CEIL, NAT_MATH_COS, NAT_MATH_COSH, NAT_MATH_EXP, NAT_MATH_EXPM1, NAT_MATH_FLOOR, NAT_MATH_FROUND, NAT_MATH_F16ROUND, NAT_MATH_LOG, NAT_MATH_LOG1P, NAT_MATH_LOG10, NAT_MATH_LOG2, NAT_MATH_ROUND, NAT_MATH_SIGN, NAT_MATH_SIN, NAT_MATH_SINH, NAT_MATH_SQRT, NAT_MATH_TAN, NAT_MATH_TANH, NAT_MATH_TRUNC then
 		// Single-argument Math.* methods
 		local x, ok = obj.val_to_number_bits(vm, _arg(argv, argc, 0))
 		if not ok then
@@ -1971,13 +1972,14 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 		local res = core.VAL_NAN
 
-		if nid == NAT_MATH_ABS then
+		match nid
+		when NAT_MATH_ABS then
 			if _f64_is_nan(x) then
 				res = core.VAL_NAN
 			else
 				res = x & F64_ABS_MASK
 			end
-		elseif nid == NAT_MATH_SIGN then
+		when NAT_MATH_SIGN then
 			if _f64_is_nan(x) or _f64_is_zero(x) then
 				res = x
 			elseif (x & F64_SIGN_BIT) ~= 0 then
@@ -1985,13 +1987,13 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			else
 				res = core.VAL_ONE_F64
 			end
-		elseif nid == NAT_MATH_FLOOR then
+		when NAT_MATH_FLOOR then
 			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
 				res = x
 			else
 				res = rt.f64_floor(x)
 			end
-		elseif nid == NAT_MATH_CEIL then
+		when NAT_MATH_CEIL then
 			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
 				res = x
 			else
@@ -2000,7 +2002,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 					res = core.VAL_NEG_ZERO
 				end
 			end
-		elseif nid == NAT_MATH_TRUNC then
+		when NAT_MATH_TRUNC then
 			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
 				res = x
 			else
@@ -2009,9 +2011,9 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 					res = core.VAL_NEG_ZERO
 				end
 			end
-		elseif nid == NAT_MATH_ROUND then
+		when NAT_MATH_ROUND then
 			res = _math_round_bits(x)
-		elseif nid == NAT_MATH_SQRT then
+		when NAT_MATH_SQRT then
 			if _f64_is_nan(x) or _f64_is_zero(x) or x == core.VAL_POS_INF then
 				res = x
 			elseif (x & F64_SIGN_BIT) ~= 0 then
@@ -2019,21 +2021,21 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			else
 				res = rt.f64_sqrt(x)
 			end
-		elseif nid == NAT_MATH_CBRT then
+		when NAT_MATH_CBRT then
 			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
 				res = x
 			else
 				res = rt.f64_cbrt(x)
 			end
-		elseif nid == NAT_MATH_FROUND then
+		when NAT_MATH_FROUND then
 			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
 				res = x
 			else
 				res = rt.f64_from_f32_bits(rt.f64_to_f32_bits(x))
 			end
-		elseif nid == NAT_MATH_F16ROUND then
+		when NAT_MATH_F16ROUND then
 			res = _math_f16round_bits(x)
-		elseif nid == NAT_MATH_SIN then
+		when NAT_MATH_SIN then
 			if _f64_is_nan(x) or not _f64_is_finite(x) then
 				res = core.VAL_NAN
 			elseif _f64_is_zero(x) then
@@ -2041,7 +2043,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			else
 				res = rt.f64_sin(x)
 			end
-		elseif nid == NAT_MATH_COS then
+		when NAT_MATH_COS then
 			if _f64_is_nan(x) or not _f64_is_finite(x) then
 				res = core.VAL_NAN
 			elseif _f64_is_zero(x) then
@@ -2049,7 +2051,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			else
 				res = rt.f64_cos(x)
 			end
-		elseif nid == NAT_MATH_TAN then
+		when NAT_MATH_TAN then
 			if _f64_is_nan(x) or not _f64_is_finite(x) then
 				res = core.VAL_NAN
 			elseif _f64_is_zero(x) then
@@ -2057,7 +2059,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			else
 				res = rt.f64_tan(x)
 			end
-		elseif nid == NAT_MATH_ASIN then
+		when NAT_MATH_ASIN then
 			if _f64_is_nan(x) or rt.f64_cmp_gt(x & F64_ABS_MASK, core.VAL_ONE_F64) then
 				res = core.VAL_NAN
 			elseif _f64_is_zero(x) then
@@ -2065,7 +2067,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			else
 				res = rt.f64_asin(x)
 			end
-		elseif nid == NAT_MATH_ACOS then
+		when NAT_MATH_ACOS then
 			if _f64_is_nan(x) or rt.f64_cmp_gt(x & F64_ABS_MASK, core.VAL_ONE_F64) then
 				res = core.VAL_NAN
 			elseif rt.f64_cmp_eq(x, core.VAL_ONE_F64) then
@@ -2073,7 +2075,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			else
 				res = rt.f64_acos(x)
 			end
-		elseif nid == NAT_MATH_ATAN then
+		when NAT_MATH_ATAN then
 			if _f64_is_nan(x) or _f64_is_zero(x) then
 				res = x
 			elseif x == core.VAL_POS_INF then
@@ -2083,7 +2085,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			else
 				res = rt.f64_atan(x)
 			end
-		elseif nid == NAT_MATH_EXP then
+		when NAT_MATH_EXP then
 			if _f64_is_nan(x) or x == core.VAL_POS_INF then
 				res = x
 			elseif x == core.VAL_NEG_INF then
@@ -2093,9 +2095,9 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			else
 				res = rt.f64_exp(x)
 			end
-		elseif nid == NAT_MATH_EXPM1 then
+		when NAT_MATH_EXPM1 then
 			res = _math_expm1_bits(x)
-		elseif nid == NAT_MATH_LOG then
+		when NAT_MATH_LOG then
 			if _f64_is_nan(x) or x == core.VAL_POS_INF then
 				res = x
 			elseif _f64_is_zero(x) then
@@ -2107,9 +2109,9 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			else
 				res = rt.f64_log(x)
 			end
-		elseif nid == NAT_MATH_LOG1P then
+		when NAT_MATH_LOG1P then
 			res = _math_log1p_bits(x)
-		elseif nid == NAT_MATH_LOG10 then
+		when NAT_MATH_LOG10 then
 			if _f64_is_nan(x) or x == core.VAL_POS_INF then
 				res = x
 			elseif _f64_is_zero(x) then
@@ -2136,7 +2138,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 					res = rt.f64_div(rt.f64_log(x), F64_MATH_LN10)
 				end
 			end
-		elseif nid == NAT_MATH_LOG2 then
+		when NAT_MATH_LOG2 then
 			if _f64_is_nan(x) or x == core.VAL_POS_INF then
 				res = x
 			elseif _f64_is_zero(x) then
@@ -2148,7 +2150,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			else
 				res = rt.f64_log2(x)
 			end
-		elseif nid == NAT_MATH_SINH then
+		when NAT_MATH_SINH then
 			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
 				res = x
 			else
@@ -2172,7 +2174,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 					res = mag
 				end
 			end
-		elseif nid == NAT_MATH_COSH then
+		when NAT_MATH_COSH then
 			if _f64_is_nan(x) then
 				res = core.VAL_NAN
 			elseif _f64_is_zero(x) then
@@ -2191,7 +2193,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 					res = rt.f64_mul(F64_HALF, rt.f64_add(ep, em))
 				end
 			end
-		elseif nid == NAT_MATH_TANH then
+		when NAT_MATH_TANH then
 			if _f64_is_nan(x) or _f64_is_zero(x) then
 				res = x
 			elseif x == core.VAL_POS_INF then
@@ -2201,7 +2203,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 			else
 				res = rt.f64_tanh(x)
 			end
-		elseif nid == NAT_MATH_ASINH then
+		when NAT_MATH_ASINH then
 			if _f64_is_nan(x) or _f64_is_zero(x) or not _f64_is_finite(x) then
 				res = x
 			else
@@ -2223,7 +2225,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 					res = mag
 				end
 			end
-		elseif nid == NAT_MATH_ACOSH then
+		when NAT_MATH_ACOSH then
 			if _f64_is_nan(x) or rt.f64_cmp_lt(x, core.VAL_ONE_F64) then
 				res = core.VAL_NAN
 			elseif rt.f64_cmp_eq(x, core.VAL_ONE_F64) then
@@ -2240,7 +2242,7 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 				local sq = rt.f64_sqrt(rt.f64_sub(rt.f64_mul(x, x), core.VAL_ONE_F64))
 				res = rt.f64_log(rt.f64_add(x, sq))
 			end
-		elseif nid == NAT_MATH_ATANH then
+		when NAT_MATH_ATANH then
 			if _f64_is_nan(x) or _f64_is_zero(x) then
 				res = x
 			else
@@ -2266,9 +2268,9 @@ export function dispatch_builtin_num(vm: *core.VmState, native_id: u32, this_val
 		end
 
 		return core.val_from_number_bits(res)
+	else
+		return core.VAL_UNDEFINED
 	end
-
-	return core.VAL_UNDEFINED
 end
 
 end

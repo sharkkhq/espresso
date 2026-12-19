@@ -5466,95 +5466,96 @@ function _setter_ignore_proto(vm: *core.VmState, this_val: u64, home: *core.JsOb
 end
 
 export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
-	if native_id == NAT_ARR_CTOR then
+	match native_id
+	when NAT_ARR_CTOR then
 		return _arr_ctor(vm, argv, argc)
-	elseif native_id == NAT_ARR_IS_ARRAY then
+	when NAT_ARR_IS_ARRAY then
 		return _arr_is_array(vm, argv, argc)
-	elseif native_id == NAT_ARR_FROM then
+	when NAT_ARR_FROM then
 		return _arr_from(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_OF then
+	when NAT_ARR_OF then
 		return _arr_of(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_SPECIES then
+	when NAT_ARR_SPECIES then
 		return this_val
-	elseif native_id == NAT_ARR_P_PUSH then
+	when NAT_ARR_P_PUSH then
 		return _arr_p_push(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_POP then
+	when NAT_ARR_P_POP then
 		return _arr_p_pop(vm, this_val)
-	elseif native_id == NAT_ARR_P_SHIFT then
+	when NAT_ARR_P_SHIFT then
 		return _arr_p_shift(vm, this_val)
-	elseif native_id == NAT_ARR_P_UNSHIFT then
+	when NAT_ARR_P_UNSHIFT then
 		return _arr_p_unshift(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_REVERSE then
+	when NAT_ARR_P_REVERSE then
 		return _arr_p_reverse(vm, this_val)
-	elseif native_id == NAT_ARR_P_SPLICE then
+	when NAT_ARR_P_SPLICE then
 		return _arr_p_splice(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_FILL then
+	when NAT_ARR_P_FILL then
 		return _arr_p_fill(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_COPY_WITHIN then
+	when NAT_ARR_P_COPY_WITHIN then
 		return _arr_p_copy_within(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_SORT then
+	when NAT_ARR_P_SORT then
 		return _arr_p_sort(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_SLICE then
+	when NAT_ARR_P_SLICE then
 		return _arr_p_slice(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_CONCAT then
+	when NAT_ARR_P_CONCAT then
 		return _arr_p_concat(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_JOIN then
+	when NAT_ARR_P_JOIN then
 		return _arr_p_join(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_TO_STRING then
+	when NAT_ARR_P_TO_STRING then
 		return _arr_p_to_string(vm, this_val)
-	elseif native_id == NAT_ARR_P_TO_LOCALE_STR then
+	when NAT_ARR_P_TO_LOCALE_STR then
 		return _arr_p_to_locale_string(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_INDEX_OF then
+	when NAT_ARR_P_INDEX_OF then
 		return _arr_p_index_of(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_LAST_INDEX_OF then
+	when NAT_ARR_P_LAST_INDEX_OF then
 		return _arr_p_last_index_of(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_INCLUDES then
+	when NAT_ARR_P_INCLUDES then
 		return _arr_p_includes(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_AT then
+	when NAT_ARR_P_AT then
 		return _arr_p_at(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_FLAT then
+	when NAT_ARR_P_FLAT then
 		return _arr_p_flat(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_FLAT_MAP then
+	when NAT_ARR_P_FLAT_MAP then
 		return _arr_p_flat_map(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_FOR_EACH then
+	when NAT_ARR_P_FOR_EACH then
 		return _arr_p_for_each(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_MAP then
+	when NAT_ARR_P_MAP then
 		return _arr_p_map(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_FILTER then
+	when NAT_ARR_P_FILTER then
 		return _arr_p_filter(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_REDUCE then
+	when NAT_ARR_P_REDUCE then
 		return _arr_p_reduce_impl(vm, this_val, argv, argc, false)
-	elseif native_id == NAT_ARR_P_REDUCE_RIGHT then
+	when NAT_ARR_P_REDUCE_RIGHT then
 		return _arr_p_reduce_impl(vm, this_val, argv, argc, true)
-	elseif native_id == NAT_ARR_P_EVERY then
+	when NAT_ARR_P_EVERY then
 		return _arr_p_every_or_some(vm, this_val, argv, argc, true)
-	elseif native_id == NAT_ARR_P_SOME then
+	when NAT_ARR_P_SOME then
 		return _arr_p_every_or_some(vm, this_val, argv, argc, false)
-	elseif native_id == NAT_ARR_P_FIND then
+	when NAT_ARR_P_FIND then
 		return _arr_p_find_impl(vm, this_val, argv, argc, 0)
-	elseif native_id == NAT_ARR_P_FIND_INDEX then
+	when NAT_ARR_P_FIND_INDEX then
 		return _arr_p_find_impl(vm, this_val, argv, argc, 1)
-	elseif native_id == NAT_ARR_P_FIND_LAST then
+	when NAT_ARR_P_FIND_LAST then
 		return _arr_p_find_impl(vm, this_val, argv, argc, 2)
-	elseif native_id == NAT_ARR_P_FIND_LAST_IDX then
+	when NAT_ARR_P_FIND_LAST_IDX then
 		return _arr_p_find_impl(vm, this_val, argv, argc, 3)
-	elseif native_id == NAT_ARR_P_TO_REVERSED then
+	when NAT_ARR_P_TO_REVERSED then
 		return _arr_p_to_reversed(vm, this_val)
-	elseif native_id == NAT_ARR_P_TO_SORTED then
+	when NAT_ARR_P_TO_SORTED then
 		return _arr_p_to_sorted(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_TO_SPLICED then
+	when NAT_ARR_P_TO_SPLICED then
 		return _arr_p_to_spliced(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_WITH then
+	when NAT_ARR_P_WITH then
 		return _arr_p_with(vm, this_val, argv, argc)
-	elseif native_id == NAT_ARR_P_VALUES then
+	when NAT_ARR_P_VALUES then
 		return _arr_iter_create(vm, this_val, ARR_ITER_VALUES)
-	elseif native_id == NAT_ARR_P_KEYS then
+	when NAT_ARR_P_KEYS then
 		return _arr_iter_create(vm, this_val, ARR_ITER_KEYS)
-	elseif native_id == NAT_ARR_P_ENTRIES then
+	when NAT_ARR_P_ENTRIES then
 		return _arr_iter_create(vm, this_val, ARR_ITER_ENTRIES)
-	elseif native_id == NAT_ARR_ITER_NEXT then
+	when NAT_ARR_ITER_NEXT then
 		return _arr_iter_next(vm, this_val)
-	elseif native_id == NAT_ITER_CTOR then
+	when NAT_ITER_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Abstract class Iterator cannot be called without 'new'")
 		end
@@ -5570,17 +5571,17 @@ export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val
 		local io = obj.obj_new(vm, proto)
 		if (io as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(io)
-	elseif native_id == NAT_ITER_FROM then
+	when NAT_ITER_FROM then
 		return _iter_from(vm, argv, argc)
-	elseif native_id == NAT_ITER_CONCAT then
+	when NAT_ITER_CONCAT then
 		return _iter_concat(vm, argv, argc)
-	elseif native_id == NAT_ITER_ZIP then
+	when NAT_ITER_ZIP then
 		return _iter_zip(vm, argv, argc)
-	elseif native_id == NAT_ITER_ZIP_KEYED then
+	when NAT_ITER_ZIP_KEYED then
 		return _iter_zip_keyed(vm, argv, argc)
-	elseif native_id == NAT_ITER_P_SELF then
+	when NAT_ITER_P_SELF then
 		return this_val
-	elseif native_id == NAT_ITER_P_DISPOSE then
+	when NAT_ITER_P_DISPOSE then
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push(vm, this_val)
 		local rkey = core.val_from_str(core.str_intern_cstr(vm, "return"))
@@ -5602,50 +5603,50 @@ export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val
 		end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
-	elseif native_id == NAT_ITER_P_MAP then
+	when NAT_ITER_P_MAP then
 		return _iter_p_lazy_cb(vm, this_val, argv, argc, IH_KIND_MAP)
-	elseif native_id == NAT_ITER_P_FILTER then
+	when NAT_ITER_P_FILTER then
 		return _iter_p_lazy_cb(vm, this_val, argv, argc, IH_KIND_FILTER)
-	elseif native_id == NAT_ITER_P_TAKE then
+	when NAT_ITER_P_TAKE then
 		return _iter_p_lazy_limit(vm, this_val, argv, argc, IH_KIND_TAKE)
-	elseif native_id == NAT_ITER_P_DROP then
+	when NAT_ITER_P_DROP then
 		return _iter_p_lazy_limit(vm, this_val, argv, argc, IH_KIND_DROP)
-	elseif native_id == NAT_ITER_P_FLAT_MAP then
+	when NAT_ITER_P_FLAT_MAP then
 		return _iter_p_lazy_cb(vm, this_val, argv, argc, IH_KIND_FLAT_MAP)
-	elseif native_id == NAT_ITER_P_REDUCE then
+	when NAT_ITER_P_REDUCE then
 		return _iter_p_reduce(vm, this_val, argv, argc)
-	elseif native_id == NAT_ITER_P_TO_ARRAY then
+	when NAT_ITER_P_TO_ARRAY then
 		return _iter_p_to_array(vm, this_val)
-	elseif native_id == NAT_ITER_P_FOR_EACH then
+	when NAT_ITER_P_FOR_EACH then
 		return _iter_p_for_each(vm, this_val, argv, argc)
-	elseif native_id == NAT_ITER_P_SOME then
+	when NAT_ITER_P_SOME then
 		return _iter_p_search(vm, this_val, argv, argc, 0)
-	elseif native_id == NAT_ITER_P_EVERY then
+	when NAT_ITER_P_EVERY then
 		return _iter_p_search(vm, this_val, argv, argc, 1)
-	elseif native_id == NAT_ITER_P_FIND then
+	when NAT_ITER_P_FIND then
 		return _iter_p_search(vm, this_val, argv, argc, 2)
-	elseif native_id == NAT_ITER_P_CHUNKS then
+	when NAT_ITER_P_CHUNKS then
 		return _iter_p_chunks_or_windows(vm, this_val, argv, argc, false)
-	elseif native_id == NAT_ITER_P_WINDOWS then
+	when NAT_ITER_P_WINDOWS then
 		return _iter_p_chunks_or_windows(vm, this_val, argv, argc, true)
-	elseif native_id == NAT_ITER_P_INCLUDES then
+	when NAT_ITER_P_INCLUDES then
 		return _iter_p_includes(vm, this_val, argv, argc)
-	elseif native_id == NAT_ITER_P_JOIN then
+	when NAT_ITER_P_JOIN then
 		return _iter_p_join(vm, this_val, argv, argc)
-	elseif native_id == NAT_ITER_HELPER_NEXT then
+	when NAT_ITER_HELPER_NEXT then
 		return _iter_helper_next(vm, this_val)
-	elseif native_id == NAT_ITER_HELPER_RETURN then
+	when NAT_ITER_HELPER_RETURN then
 		return _iter_helper_return(vm, this_val)
-	elseif native_id == NAT_ITER_WRAP_NEXT then
+	when NAT_ITER_WRAP_NEXT then
 		return _iter_wrap_next(vm, this_val)
-	elseif native_id == NAT_ITER_WRAP_RETURN then
+	when NAT_ITER_WRAP_RETURN then
 		return _iter_wrap_return(vm, this_val)
-	elseif native_id == NAT_ITER_P_GET_TAG then
+	when NAT_ITER_P_GET_TAG then
 		return core.val_from_str(core.str_intern_cstr(vm, "Iterator"))
-	elseif native_id == NAT_ITER_P_SET_TAG then
+	when NAT_ITER_P_SET_TAG then
 		local sym_tag = core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64])
 		return _setter_ignore_proto(vm, this_val, vm.iter_proto, sym_tag, _arg(argv, argc, 0))
-	elseif native_id == NAT_ITER_P_GET_CTOR then
+	when NAT_ITER_P_GET_CTOR then
 		local st_v = vm.iter_proto.aux_val
 		if core.val_is_obj(st_v) then
 			local st = core.val_as_obj(st_v)
@@ -5654,11 +5655,12 @@ export function dispatch_builtin_arr(vm: *core.VmState, native_id: u32, this_val
 			end
 		end
 		return core.VAL_UNDEFINED
-	elseif native_id == NAT_ITER_P_SET_CTOR then
+	when NAT_ITER_P_SET_CTOR then
 		local ck = core.val_from_str(core.str_intern_cstr(vm, "constructor"))
 		return _setter_ignore_proto(vm, this_val, vm.iter_proto, ck, _arg(argv, argc, 0))
+	else
+		return core.VAL_UNDEFINED
 	end
-	return core.VAL_UNDEFINED
 end
 
 end

@@ -993,7 +993,8 @@ end
 // ============================================================================
 
 export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
-	if nid == NAT_GLOBAL_EVAL then
+	match nid
+	when NAT_GLOBAL_EVAL then
 		local a0 = _arg(argv, argc, 0)
 		if not core.val_is_str(a0) then
 			return a0
@@ -1010,15 +1011,15 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		core.raw_free(vm, u8b)
 		core.gc_root_restore(vm, mark)
 		return r
-	elseif nid == NAT_GLOBAL_IS_NAN then
+	when NAT_GLOBAL_IS_NAN then
 		local b, ok = obj.val_to_number_bits(vm, _arg(argv, argc, 0))
 		if not ok then return core.VAL_EXCEPTION end
 		return core.val_from_bool(b == core.VAL_NAN)
-	elseif nid == NAT_GLOBAL_IS_FINITE then
+	when NAT_GLOBAL_IS_FINITE then
 		local b, ok = obj.val_to_number_bits(vm, _arg(argv, argc, 0))
 		if not ok then return core.VAL_EXCEPTION end
 		return core.val_from_bool(b ~= core.VAL_NAN and b ~= core.VAL_POS_INF and b ~= core.VAL_NEG_INF)
-	elseif nid == NAT_GLOBAL_PARSE_INT then
+	when NAT_GLOBAL_PARSE_INT then
 		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local rad: i32 = 0
@@ -1028,19 +1029,19 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			rad = r32
 		end
 		return core.val_from_number_bits(jstr.js_parse_int(s, rad))
-	elseif nid == NAT_GLOBAL_PARSE_FLOAT then
+	when NAT_GLOBAL_PARSE_FLOAT then
 		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_number_bits(jstr.js_parse_float(s))
-	elseif nid == NAT_GLOBAL_ENC_URI or nid == NAT_GLOBAL_ENC_URIC then
+	when NAT_GLOBAL_ENC_URI, NAT_GLOBAL_ENC_URIC then
 		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		return _uri_encode(vm, s, nid == NAT_GLOBAL_ENC_URI)
-	elseif nid == NAT_GLOBAL_DEC_URI or nid == NAT_GLOBAL_DEC_URIC then
+	when NAT_GLOBAL_DEC_URI, NAT_GLOBAL_DEC_URIC then
 		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		return _uri_decode(vm, s, nid == NAT_GLOBAL_DEC_URI)
-	elseif nid == NAT_GLOBAL_ESCAPE then
+	when NAT_GLOBAL_ESCAPE then
 		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -1074,7 +1075,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		core.gc_root_restore(vm, mark)
 		if (res as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(res)
-	elseif nid == NAT_GLOBAL_UNESCAPE then
+	when NAT_GLOBAL_UNESCAPE then
 		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -1131,14 +1132,14 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		core.gc_root_restore(vm, mark)
 		if (res as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(res)
-	elseif nid == NAT_GLOBAL_QUEUE_MT then
+	when NAT_GLOBAL_QUEUE_MT then
 		local cb = _arg(argv, argc, 0)
 		if not obj.val_is_callable(cb) then
 			return obj.throw_type_error(vm, "queueMicrotask callback must be callable")
 		end
 		core.vm_enqueue_job(vm, cb, core.VAL_UNDEFINED, core.VAL_UNDEFINED, core.VAL_UNDEFINED, 0)
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_CONSOLE_LOG then
+	when NAT_CONSOLE_LOG then
 		local sp_b: u8 = 0x20
 		local nl_b: u8 = 0x0A
 		for i in 0 ..< (argc as u64) do
@@ -1161,7 +1162,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		return core.VAL_UNDEFINED
 
 	// ---- Object ----
-	elseif nid == NAT_OBJ_CTOR then
+	when NAT_OBJ_CTOR then
 		if vm.frame_top > 0 then
 			local fr = &vm.frames[(vm.frame_top - 1) as u64]
 			if core.val_is_obj(fr.new_target) and core.val_as_obj(fr.new_target) ~= fr.func then
@@ -1179,7 +1180,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local o = obj.val_to_object(vm, a0)
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(o)
-	elseif nid == NAT_OBJ_CREATE then
+	when NAT_OBJ_CREATE then
 		local p = _arg(argv, argc, 0)
 		local proto = 0 as *core.JsObject
 		if p == core.VAL_NULL then
@@ -1204,7 +1205,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			core.gc_root_restore(vm, mark)
 		end
 		return core.val_from_obj(o)
-	elseif nid == NAT_OBJ_KEYS or nid == NAT_OBJ_VALUES or nid == NAT_OBJ_ENTRIES or nid == NAT_OBJ_GET_OPN or nid == NAT_OBJ_GET_OPS then
+	when NAT_OBJ_KEYS, NAT_OBJ_VALUES, NAT_OBJ_ENTRIES, NAT_OBJ_GET_OPN, NAT_OBJ_GET_OPS then
 		local o = obj.val_to_object(vm, _arg(argv, argc, 0))
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -1261,7 +1262,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		core.raw_free(vm, keys as *u8)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(res)
-	elseif nid == NAT_OBJ_FROM_ENTRIES then
+	when NAT_OBJ_FROM_ENTRIES then
 		local itbl = _arg(argv, argc, 0)
 		if itbl == core.VAL_UNDEFINED or itbl == core.VAL_NULL then
 			return obj.throw_type_error(vm, "Object.fromEntries requires an iterable")
@@ -1344,7 +1345,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(res)
-	elseif nid == NAT_OBJ_GROUP_BY then
+	when NAT_OBJ_GROUP_BY then
 		local itbl = _arg(argv, argc, 0)
 		local cb = _arg(argv, argc, 1)
 		if itbl == core.VAL_UNDEFINED or itbl == core.VAL_NULL then
@@ -1423,7 +1424,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(res)
-	elseif nid == NAT_OBJ_ASSIGN then
+	when NAT_OBJ_ASSIGN then
 		local tgt = obj.val_to_object(vm, _arg(argv, argc, 0))
 		if (tgt as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -1461,7 +1462,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(tgt)
-	elseif nid == NAT_OBJ_DEF_PROP then
+	when NAT_OBJ_DEF_PROP then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Object.defineProperty called on non-object")
@@ -1472,7 +1473,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			return core.VAL_EXCEPTION
 		end
 		return t
-	elseif nid == NAT_OBJ_DEF_PROPS then
+	when NAT_OBJ_DEF_PROPS then
 		local t = _arg(argv, argc, 0)
 		if not core.val_is_obj(t) then
 			return obj.throw_type_error(vm, "Object.defineProperties called on non-object")
@@ -1483,7 +1484,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			return core.VAL_EXCEPTION
 		end
 		return t
-	elseif nid == NAT_OBJ_GET_OPD then
+	when NAT_OBJ_GET_OPD then
 		local o = obj.val_to_object(vm, _arg(argv, argc, 0))
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		local key = obj.val_to_prop_key(vm, _arg(argv, argc, 1))
@@ -1493,7 +1494,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		if not ok then return core.VAL_EXCEPTION end
 		if not found then return core.VAL_UNDEFINED end
 		return core.val_from_obj(_prop_entry_to_desc_obj(vm, &pe))
-	elseif nid == NAT_OBJ_GET_OPDS then
+	when NAT_OBJ_GET_OPDS then
 		local o = obj.val_to_object(vm, _arg(argv, argc, 0))
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -1523,14 +1524,14 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		core.raw_free(vm, keys as *u8)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(out)
-	elseif nid == NAT_OBJ_GET_PROTO then
+	when NAT_OBJ_GET_PROTO then
 		local o = obj.val_to_object(vm, _arg(argv, argc, 0))
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		local p, ok = obj.obj_get_proto(vm, o)
 		if not ok then return core.VAL_EXCEPTION end
 		if (p as u64) == 0 then return core.VAL_NULL end
 		return core.val_from_obj(p)
-	elseif nid == NAT_OBJ_SET_PROTO then
+	when NAT_OBJ_SET_PROTO then
 		local t = _arg(argv, argc, 0)
 		if t == core.VAL_UNDEFINED or t == core.VAL_NULL then
 			return obj.throw_type_error(vm, "Cannot convert undefined or null to object")
@@ -1551,9 +1552,9 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		if not no_exc then return core.VAL_EXCEPTION end
 		if not set_ok then return obj.throw_type_error(vm, "Cyclic or non-extensible __proto__ value") end
 		return t
-	elseif nid == NAT_OBJ_IS then
+	when NAT_OBJ_IS then
 		return core.val_from_bool(obj.val_same_value(_arg(argv, argc, 0), _arg(argv, argc, 1)))
-	elseif nid == NAT_OBJ_HAS_OWN then
+	when NAT_OBJ_HAS_OWN then
 		local o = obj.val_to_object(vm, _arg(argv, argc, 0))
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		local k = obj.val_to_prop_key(vm, _arg(argv, argc, 1))
@@ -1562,7 +1563,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local found, ok = obj.obj_get_own_prop(vm, o, k, &pe)
 		if not ok then return core.VAL_EXCEPTION end
 		return core.val_from_bool(found)
-	elseif nid == NAT_OBJ_FREEZE or nid == NAT_OBJ_SEAL or nid == NAT_OBJ_PREVENT_EXT then
+	when NAT_OBJ_FREEZE, NAT_OBJ_SEAL, NAT_OBJ_PREVENT_EXT then
 		local a0 = _arg(argv, argc, 0)
 		if core.val_is_obj(a0) then
 			if nid == NAT_OBJ_PREVENT_EXT then
@@ -1576,13 +1577,13 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			end
 		end
 		return a0
-	elseif nid == NAT_OBJ_IS_EXT then
+	when NAT_OBJ_IS_EXT then
 		local a0 = _arg(argv, argc, 0)
 		if not core.val_is_obj(a0) then return core.VAL_FALSE end
 		local ext, ok = obj.obj_is_extensible(vm, core.val_as_obj(a0))
 		if not ok then return core.VAL_EXCEPTION end
 		return core.val_from_bool(ext)
-	elseif nid == NAT_OBJ_IS_SEALED or nid == NAT_OBJ_IS_FROZEN then
+	when NAT_OBJ_IS_SEALED, NAT_OBJ_IS_FROZEN then
 		local a0 = _arg(argv, argc, 0)
 		if not core.val_is_obj(a0) then return core.VAL_TRUE end
 		local o = core.val_as_obj(a0)
@@ -1642,7 +1643,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			end
 		end
 		return core.VAL_TRUE
-	elseif nid == NAT_OBJ_P_TO_STR then
+	when NAT_OBJ_P_TO_STR then
 		if this_val == core.VAL_UNDEFINED then return core.val_from_str(core.str_intern_cstr(vm, "[object Undefined]")) end
 		if this_val == core.VAL_NULL then return core.val_from_str(core.str_intern_cstr(vm, "[object Null]")) end
 		local o = obj.val_to_object(vm, this_val)
@@ -1677,7 +1678,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local s2 = jstr.str_concat(vm, s1, core.str_intern_cstr(vm, "]"))
 		core.gc_root_restore(vm, mark)
 		return core.val_from_str(s2)
-	elseif nid == NAT_OBJ_P_TO_LOCALE_STR then
+	when NAT_OBJ_P_TO_LOCALE_STR then
 		if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
 			return obj.throw_type_error(vm, "Cannot convert undefined or null to object")
 		end
@@ -1696,11 +1697,11 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local r = core.vm_call(vm, ts_fn, this_val, 0 as *u64, 0)
 		core.gc_root_restore(vm, mark)
 		return r
-	elseif nid == NAT_OBJ_P_VAL_OF then
+	when NAT_OBJ_P_VAL_OF then
 		local o = obj.val_to_object(vm, this_val)
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(o)
-	elseif nid == NAT_OBJ_P_HAS_OWN then
+	when NAT_OBJ_P_HAS_OWN then
 		local k = obj.val_to_prop_key(vm, _arg(argv, argc, 0))
 		if k == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
 		local o = obj.val_to_object(vm, this_val)
@@ -1709,7 +1710,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local found, ok = obj.obj_get_own_prop(vm, o, k, &pe)
 		if not ok then return core.VAL_EXCEPTION end
 		return core.val_from_bool(found)
-	elseif nid == NAT_OBJ_P_IS_PROTO then
+	when NAT_OBJ_P_IS_PROTO then
 		local v = _arg(argv, argc, 0)
 		if not core.val_is_obj(v) then return core.VAL_FALSE end
 		local o = obj.val_to_object(vm, this_val)
@@ -1723,7 +1724,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		if not ok then return core.VAL_EXCEPTION end
 		return core.VAL_FALSE
-	elseif nid == NAT_OBJ_P_PROP_ENUM then
+	when NAT_OBJ_P_PROP_ENUM then
 		local k = obj.val_to_prop_key(vm, _arg(argv, argc, 0))
 		if k == core.VAL_EXCEPTION then return core.VAL_EXCEPTION end
 		local o = obj.val_to_object(vm, this_val)
@@ -1732,14 +1733,14 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local found, ok = obj.obj_get_own_prop(vm, o, k, &pe)
 		if not ok then return core.VAL_EXCEPTION end
 		return core.val_from_bool(found and (pe.attrs & core.ATTR_ENUMERABLE) ~= 0)
-	elseif nid == NAT_OBJ_P_GET_PROTO then
+	when NAT_OBJ_P_GET_PROTO then
 		local o = obj.val_to_object(vm, this_val)
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		local p, ok = obj.obj_get_proto(vm, o)
 		if not ok then return core.VAL_EXCEPTION end
 		if (p as u64) == 0 then return core.VAL_NULL end
 		return core.val_from_obj(p)
-	elseif nid == NAT_OBJ_P_SET_PROTO then
+	when NAT_OBJ_P_SET_PROTO then
 		if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
 			return obj.throw_type_error(vm, "Cannot convert undefined or null to object")
 		end
@@ -1758,7 +1759,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		if not no_exc then return core.VAL_EXCEPTION end
 		if not set_ok then return obj.throw_type_error(vm, "Cyclic or non-extensible __proto__ value") end
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_OBJ_P_DEF_GETTER or nid == NAT_OBJ_P_DEF_SETTER then
+	when NAT_OBJ_P_DEF_GETTER, NAT_OBJ_P_DEF_SETTER then
 		local o = obj.val_to_object(vm, this_val)
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		local fn_v = _arg(argv, argc, 1)
@@ -1794,7 +1795,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		if not no_exc then return core.VAL_EXCEPTION end
 		if not def_ok then return obj.throw_type_error(vm, "Cannot define property") end
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_OBJ_P_LOOKUP_GETTER or nid == NAT_OBJ_P_LOOKUP_SETTER then
+	when NAT_OBJ_P_LOOKUP_GETTER, NAT_OBJ_P_LOOKUP_SETTER then
 		local o = obj.val_to_object(vm, this_val)
 		if (o as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -1834,7 +1835,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		return core.VAL_UNDEFINED
 
 	// ---- Function constructor & Function.prototype ----
-	elseif nid == NAT_FN_CTOR or nid == NAT_ASYNC_FN_CTOR or nid == NAT_GEN_FN_CTOR or nid == NAT_ASYNC_GEN_FN_CTOR then
+	when NAT_FN_CTOR, NAT_ASYNC_FN_CTOR, NAT_GEN_FN_CTOR, NAT_ASYNC_GEN_FN_CTOR then
 		local mark = core.gc_root_mark(vm)
 		local prefix_c: *const u8 = "(function anonymous("
 		local def_proto = vm.fn_proto
@@ -1900,11 +1901,11 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		core.gc_root_restore(vm, mark)
 		return fn_res
-	elseif nid == NAT_FN_P_HAS_INST then
+	when NAT_FN_P_HAS_INST then
 		local is_inst, ok = obj.val_ordinary_has_instance(vm, this_val, _arg(argv, argc, 0))
 		if not ok then return core.VAL_EXCEPTION end
 		return core.val_from_bool(is_inst)
-	elseif nid == NAT_FN_P_CALL then
+	when NAT_FN_P_CALL then
 		if not obj.val_is_callable(this_val) then
 			return obj.throw_type_error(vm, "Function.prototype.call called on non-callable")
 		end
@@ -1916,7 +1917,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			call_argv = ((argv as u64) + 8) as *u64
 		end
 		return core.vm_call(vm, this_val, call_this, call_argv, call_argc)
-	elseif nid == NAT_FN_P_APPLY then
+	when NAT_FN_P_APPLY then
 		if not obj.val_is_callable(this_val) then
 			return obj.throw_type_error(vm, "Function.prototype.apply called on non-callable")
 		end
@@ -1955,7 +1956,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		core.raw_free(vm, buf as *u8)
 		core.gc_root_restore(vm, mark)
 		return r
-	elseif nid == NAT_FN_P_BIND then
+	when NAT_FN_P_BIND then
 		if not obj.val_is_callable(this_val) then
 			return obj.throw_type_error(vm, "Function.prototype.bind called on non-callable")
 		end
@@ -1969,7 +1970,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local bf = obj.fn_new_bound(vm, core.val_as_obj(this_val), bthis, bargv, bargc)
 		if (bf as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(bf)
-	elseif nid == NAT_FN_P_TO_STR then
+	when NAT_FN_P_TO_STR then
 		if not obj.val_is_callable(this_val) then
 			return obj.throw_type_error(vm, "Function.prototype.toString requires a Function")
 		end
@@ -2024,13 +2025,13 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			end
 		end
 		return core.val_from_str(core.str_intern_cstr(vm, "function () { [native code] }"))
-	elseif nid == NAT_THROW_TYPE_ERROR then
+	when NAT_THROW_TYPE_ERROR then
 		return obj.throw_type_error(vm, "'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them")
-	elseif nid == NAT_NOOP then
+	when NAT_NOOP then
 		return core.VAL_UNDEFINED
 
 	// ---- Boolean ----
-	elseif nid == NAT_BOOL_CTOR then
+	when NAT_BOOL_CTOR then
 		local b = obj.val_to_boolean(_arg(argv, argc, 0))
 		local bv = core.val_from_bool(b)
 		if is_ctor ~= 0 then
@@ -2045,7 +2046,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			return core.val_from_obj(bo)
 		end
 		return bv
-	elseif nid == NAT_BOOL_P_TO_STR or nid == NAT_BOOL_P_VAL_OF then
+	when NAT_BOOL_P_TO_STR, NAT_BOOL_P_VAL_OF then
 		local bv = this_val
 		if core.val_is_obj(this_val) and core.val_as_obj(this_val).gc.aux == core.CLS_BOOLEAN then
 			bv = core.val_as_obj(this_val).aux_val
@@ -2058,7 +2059,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		return core.val_from_str(core.str_intern_cstr(vm, "false"))
 
 	// ---- Symbol ----
-	elseif nid == NAT_SYM_CTOR then
+	when NAT_SYM_CTOR then
 		if is_ctor ~= 0 then
 			return obj.throw_type_error(vm, "Symbol is not a constructor")
 		end
@@ -2070,7 +2071,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local sym = core.sym_new(vm, desc, false)
 		if (sym as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_sym(sym)
-	elseif nid == NAT_SYM_FOR then
+	when NAT_SYM_FOR then
 		local ks = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (ks as u64) == 0 then return core.VAL_EXCEPTION end
 		local key = core.val_from_str(core.str_intern(vm, ks))
@@ -2083,7 +2084,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		local sv = core.val_from_sym(sym)
 		obj.obj_define_data(vm, vm.sym_registry, key, sv, core.ATTR_WEC)
 		return sv
-	elseif nid == NAT_SYM_KEY_FOR then
+	when NAT_SYM_KEY_FOR then
 		local a0 = _arg(argv, argc, 0)
 		if not core.val_is_sym(a0) then
 			return obj.throw_type_error(vm, "Symbol.keyFor requires a symbol")
@@ -2093,7 +2094,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			return core.val_from_str(sym.desc)
 		end
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_SYM_P_VAL_OF or nid == NAT_SYM_P_TO_STR or nid == NAT_SYM_P_DESC or nid == NAT_SYM_P_TO_PRIM then
+	when NAT_SYM_P_VAL_OF, NAT_SYM_P_TO_STR, NAT_SYM_P_DESC, NAT_SYM_P_TO_PRIM then
 		local sv = this_val
 		if core.val_is_obj(this_val) and core.val_as_obj(this_val).gc.aux == core.CLS_SYMBOL then
 			sv = core.val_as_obj(this_val).aux_val
@@ -2118,7 +2119,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		return core.val_from_str(s2)
 
 	// ---- Error Hierarchy ----
-	elseif nid >= NAT_ERR_CTOR and nid <= NAT_ERR_AGG_CTOR then
+	when NAT_ERR_CTOR, NAT_ERR_TYPE_CTOR, NAT_ERR_REF_CTOR, NAT_ERR_RNG_CTOR, NAT_ERR_SYN_CTOR, NAT_ERR_URI_CTOR, NAT_ERR_EVAL_CTOR, NAT_ERR_AGG_CTOR then
 		local ekind = nid - NAT_ERR_CTOR
 		local msg_idx: u32 = 0
 		if nid == NAT_ERR_AGG_CTOR then
@@ -2166,7 +2167,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(eobj)
-	elseif nid == NAT_ERR_SUPPRESSED_CTOR then
+	when NAT_ERR_SUPPRESSED_CTOR then
 		local mark = core.gc_root_mark(vm)
 		local proto, ok_p = obj.proto_from_new_target(vm, core.INTR_PROTO_SUPPRESSED_ERR)
 		if not ok_p then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -2188,7 +2189,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		obj.obj_define_cstr(vm, eobj, "suppressed", _arg(argv, argc, 1), core.ATTR_WC)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(eobj)
-	elseif nid == NAT_ERR_P_GET_STACK then
+	when NAT_ERR_P_GET_STACK then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "get Error.prototype.stack requires an object receiver")
 		end
@@ -2197,7 +2198,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			return core.VAL_UNDEFINED
 		end
 		return obj.error_materialize_stack(vm, o)
-	elseif nid == NAT_ERR_P_SET_STACK then
+	when NAT_ERR_P_SET_STACK then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "set Error.prototype.stack requires an object receiver")
 		end
@@ -2232,7 +2233,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		core.gc_root_restore(vm, mark)
 		if not set_ok then return core.VAL_EXCEPTION end
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_ERR_P_TO_STR then
+	when NAT_ERR_P_TO_STR then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "Error.prototype.toString called on non-object")
 		end
@@ -2264,10 +2265,10 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_str(out)
-	elseif nid == NAT_ERR_IS_ERROR then
+	when NAT_ERR_IS_ERROR then
 		local a0 = _arg(argv, argc, 0)
 		return core.val_from_bool(core.val_is_obj(a0) and core.val_as_obj(a0).gc.aux == core.CLS_ERROR)
-	elseif nid == NAT_ERR_CAPTURE_STACK then
+	when NAT_ERR_CAPTURE_STACK then
 		local a0 = _arg(argv, argc, 0)
 		if not core.val_is_obj(a0) then
 			return obj.throw_type_error(vm, "Error.captureStackTrace target must be an object")
@@ -2305,7 +2306,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_T262_EVAL_SCRIPT then
+	when NAT_T262_EVAL_SCRIPT then
 		local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -2319,7 +2320,7 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 		core.raw_free(vm, u8b)
 		core.gc_root_restore(vm, mark)
 		return r
-	elseif nid == NAT_T262_DETACH_AB then
+	when NAT_T262_DETACH_AB then
 		local a0 = _arg(argv, argc, 0)
 		if not core.val_is_obj(a0) then
 			return obj.throw_type_error(vm, "Expected an ArrayBuffer")
@@ -2339,12 +2340,12 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			abd.detached = 1
 		end
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_T262_GC then
+	when NAT_T262_GC then
 		core.gc_collect(vm)
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_ABS_MOD_SRC_CTOR then
+	when NAT_ABS_MOD_SRC_CTOR then
 		return obj.throw_type_error(vm, "AbstractModuleSource cannot be constructed")
-	elseif nid == NAT_ABS_MOD_SRC_TAG then
+	when NAT_ABS_MOD_SRC_TAG then
 		if not core.val_is_obj(this_val) then
 			return core.VAL_UNDEFINED
 		end
@@ -2353,9 +2354,9 @@ export function dispatch_builtin_core(vm: *core.VmState, nid: u32, this_val: u64
 			return core.VAL_UNDEFINED
 		end
 		return o.aux_val
+	else
+		return core.VAL_UNDEFINED
 	end
-
-	return core.VAL_UNDEFINED
 end
 
 // Opt-in Test262 host object ($262): only installed when CLI passes --test262.

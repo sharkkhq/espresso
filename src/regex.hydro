@@ -5236,19 +5236,19 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			local rel = ((code as u64 + pc as u64 + 1) as *const u32)[0] as i32
 			local tgt = ((pc + 5) as i32 + rel) as u32
 			if tgt >= clen then ok = false; break end
-			is_tgt[tgt as u64] = 1
+			if is_tgt[tgt as u64] < 255 then is_tgt[tgt as u64] += 1 end
 		elseif op == ROP_REP_STEP then
 			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			local rel = ((code as u64 + pc as u64 + 14) as *const u32)[0] as i32
 			local tgt = ((pc + 18) as i32 + rel) as u32
 			if lid >= re.num_loops or tgt >= clen then ok = false; break end
-			is_tgt[tgt as u64] = 1
+			if is_tgt[tgt as u64] < 255 then is_tgt[tgt as u64] += 1 end
 		elseif op == ROP_REP_END then
 			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			local rel = ((code as u64 + pc as u64 + 9) as *const u32)[0] as i32
 			local tgt = ((pc + 13) as i32 + rel) as u32
 			if lid >= re.num_loops or tgt >= clen then ok = false; break end
-			is_tgt[tgt as u64] = 1
+			if is_tgt[tgt as u64] < 255 then is_tgt[tgt as u64] += 1 end
 		elseif op == ROP_REP_INIT or op == ROP_BEGIN_LOOP or op == ROP_CHECK_EMPTY then
 			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			if lid >= re.num_loops then ok = false; break end
@@ -5259,7 +5259,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			local sub_len = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			if pc + 5 + sub_len > clen or sub_len == 0 then ok = false; break end
 			la_end = pc + 5 + sub_len
-			is_tgt[la_end as u64] = 1
+			if is_tgt[la_end as u64] < 255 then is_tgt[la_end as u64] += 1 end
 		end
 		pc += olen
 	end
@@ -5376,7 +5376,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 
 		// Fusion: Greedy Single-Atom Quantifier: ROP_REP_INIT + ROP_REP_STEP(greedy) + <1-byte atom> + ROP_REP_END
 		local fused_rep = false
-		if op == ROP_REP_INIT and pc + 23 < clen and is_tgt[(pc + 5) as u64] == 0 and code[(pc + 5) as u64] == ROP_REP_STEP then
+		if op == ROP_REP_INIT and pc + 23 < clen and is_tgt[(pc + 5) as u64] == 1 and code[(pc + 5) as u64] == ROP_REP_STEP then
 			local step_pc = pc + 5
 			local rflags = code[(step_pc + 13) as u64]
 			local body_pc = step_pc + 18
@@ -5388,7 +5388,9 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 					local exit_pc = ((body_pc as i32) + exit_rel) as u32
 					local qmin = ((code as u64 + step_pc as u64 + 5) as *const u32)[0]
 					local qmax = ((code as u64 + step_pc as u64 + 9) as *const u32)[0]
-					if exit_pc == end_pc + 13 and qmin <= 0x7FFFFFFF then
+					local back_rel = ((code as u64 + end_pc as u64 + 9) as *const u32)[0] as i32
+					local back_tgt = ((end_pc + 13) as i32 + back_rel) as u32
+					if exit_pc == end_pc + 13 and back_tgt == step_pc and qmin <= 0x7FFFFFFF and ((rflags & 2) ~= 0 or qmax <= 0x7FFFFFFF) then
 						// r9 = min_spos = rbx + qmin; r10 = max_spos
 						if qmin == 0 then
 							_rj_b3(&jb, 0x49, 0x89, 0xD9) // mov r9, rbx

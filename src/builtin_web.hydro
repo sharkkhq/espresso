@@ -2774,7 +2774,8 @@ end
 
 export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
 	// ---- DOMException ----
-	if nid == NAT_DOM_EXC_CTOR then
+	match nid
+	when NAT_DOM_EXC_CTOR then
 		local mark = core.gc_root_mark(vm)
 		local proto = _get_global_proto(vm, "DOMException", vm.err_proto)
 		local eo = core.obj_alloc(vm, proto, core.CLS_ERROR, 0)
@@ -2800,26 +2801,23 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(eo)
-	end
 
 	// ---- Timers ----
-	if nid == NAT_SET_TIMEOUT then
+	when NAT_SET_TIMEOUT then
 		return _schedule_timer(vm, argv, argc, 0)
-	elseif nid == NAT_SET_INTERVAL then
+	when NAT_SET_INTERVAL then
 		return _schedule_timer(vm, argv, argc, 1)
-	elseif nid == NAT_CLEAR_TIMEOUT or nid == NAT_CLEAR_INTERVAL then
+	when NAT_CLEAR_TIMEOUT, NAT_CLEAR_INTERVAL then
 		return _clear_timer(vm, argv, argc)
-	end
 
 	// ---- Base64 ----
-	if nid == NAT_BTOA then
+	when NAT_BTOA then
 		return _impl_btoa(vm, argv, argc)
-	elseif nid == NAT_ATOB then
+	when NAT_ATOB then
 		return _impl_atob(vm, argv, argc)
-	end
 
 	// ---- TextEncoder & TextDecoder ----
-	if nid == NAT_TEXT_ENC_CTOR then
+	when NAT_TEXT_ENC_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Constructor TextEncoder requires 'new'")
 		end
@@ -2827,17 +2825,17 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		local te = core.obj_alloc(vm, proto, core.CLS_TEXT_ENC, 0)
 		if (te as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_obj(te)
-	elseif nid == NAT_TEXT_ENC_ENCODE then
+	when NAT_TEXT_ENC_ENCODE then
 		if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_TEXT_ENC then
 			return obj.throw_type_error(vm, "Illegal invocation of TextEncoder.prototype.encode")
 		end
 		return _impl_text_enc_encode(vm, argv, argc)
-	elseif nid == NAT_TEXT_ENC_ENCODE_INTO then
+	when NAT_TEXT_ENC_ENCODE_INTO then
 		if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_TEXT_ENC then
 			return obj.throw_type_error(vm, "Illegal invocation of TextEncoder.prototype.encodeInto")
 		end
 		return _impl_text_enc_encode_into(vm, argv, argc)
-	elseif nid == NAT_TEXT_DEC_CTOR then
+	when NAT_TEXT_DEC_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Constructor TextDecoder requires 'new'")
 		end
@@ -2878,12 +2876,11 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		obj.obj_define_cstr(vm, td, "ignoreBOM", core.val_from_bool(ignore_bom), core.ATTR_C)
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(td)
-	elseif nid == NAT_TEXT_DEC_DECODE then
+	when NAT_TEXT_DEC_DECODE then
 		return _impl_text_dec_decode(vm, this_val, argv, argc)
-	end
 
 	// ---- URL Constructor & Static Methods ----
-	if nid == NAT_URL_CTOR then
+	when NAT_URL_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Constructor URL requires 'new'")
 		end
@@ -2893,14 +2890,14 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			return obj.throw_type_error(vm, "Invalid URL")
 		end
 		return core.val_from_obj(uo)
-	elseif nid == NAT_URL_CAN_PARSE then
+	when NAT_URL_CAN_PARSE then
 		local _, ok = _url_try_create(vm, argv, argc)
 		if vm.has_exception ~= 0 then
 			core.vm_clear_exception(vm)
 			return core.VAL_FALSE
 		end
 		return core.val_from_bool(ok)
-	elseif nid == NAT_URL_PARSE then
+	when NAT_URL_PARSE then
 		local uo, ok = _url_try_create(vm, argv, argc)
 		if vm.has_exception ~= 0 then
 			core.vm_clear_exception(vm)
@@ -2908,20 +2905,20 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		end
 		if not ok then return core.VAL_NULL end
 		return core.val_from_obj(uo)
-	end
 
 	// ---- URL.prototype Getters & Setters ----
-	if nid >= NAT_URL_GET_HREF and nid <= NAT_URL_SET_HASH then
+	when NAT_URL_GET_HREF, NAT_URL_SET_HREF, NAT_URL_GET_ORIGIN, NAT_URL_GET_PROTOCOL, NAT_URL_SET_PROTOCOL, NAT_URL_GET_USERNAME, NAT_URL_SET_USERNAME, NAT_URL_GET_PASSWORD, NAT_URL_SET_PASSWORD, NAT_URL_GET_HOST, NAT_URL_SET_HOST, NAT_URL_GET_HOSTNAME, NAT_URL_SET_HOSTNAME, NAT_URL_GET_PORT, NAT_URL_SET_PORT, NAT_URL_GET_PATHNAME, NAT_URL_SET_PATHNAME, NAT_URL_GET_SEARCH, NAT_URL_SET_SEARCH, NAT_URL_GET_SEARCH_PARAMS, NAT_URL_GET_HASH, NAT_URL_SET_HASH then
 		if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_URL then
 			return obj.throw_type_error(vm, "Illegal invocation on URL.prototype")
 		end
 		local uo = core.val_as_obj(this_val)
 		local st = core.val_as_obj(uo.aux_val)
-		if nid == NAT_URL_GET_HREF then
+		match nid
+		when NAT_URL_GET_HREF then
 			local hs = _url_build_href(vm, st)
 			if (hs as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(hs)
-		elseif nid == NAT_URL_SET_HREF then
+		when NAT_URL_SET_HREF then
 			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -2972,15 +2969,15 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			_url_sync_params_from_search(vm, st)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_URL_GET_ORIGIN then
+		when NAT_URL_GET_ORIGIN then
 			local os = _url_build_origin(vm, st)
 			if (os as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(os)
-		elseif nid == NAT_URL_GET_PROTOCOL then
+		when NAT_URL_GET_PROTOCOL then
 			local ps = _state_get_str(vm, st, "protocol")
 			if (ps as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(ps)
-		elseif nid == NAT_URL_SET_PROTOCOL then
+		when NAT_URL_SET_PROTOCOL then
 			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -3018,11 +3015,11 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			end
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_URL_GET_USERNAME then
+		when NAT_URL_GET_USERNAME then
 			local us = _state_get_str(vm, st, "username")
 			if (us as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(us)
-		elseif nid == NAT_URL_SET_USERNAME then
+		when NAT_URL_SET_USERNAME then
 			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -3030,11 +3027,11 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			_state_set_str(vm, st, "username", s)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_URL_GET_PASSWORD then
+		when NAT_URL_GET_PASSWORD then
 			local ps = _state_get_str(vm, st, "password")
 			if (ps as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(ps)
-		elseif nid == NAT_URL_SET_PASSWORD then
+		when NAT_URL_SET_PASSWORD then
 			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -3042,11 +3039,11 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			_state_set_str(vm, st, "password", s)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_URL_GET_HOST then
+		when NAT_URL_GET_HOST then
 			local hs = _url_build_host(vm, st)
 			if (hs as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(hs)
-		elseif nid == NAT_URL_SET_HOST then
+		when NAT_URL_SET_HOST then
 			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -3077,11 +3074,11 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			core.gc_root_restore(vm, mark)
 			_bb_free(vm, &raw)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_URL_GET_HOSTNAME then
+		when NAT_URL_GET_HOSTNAME then
 			local hs = _state_get_str(vm, st, "hostname")
 			if (hs as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(hs)
-		elseif nid == NAT_URL_SET_HOSTNAME then
+		when NAT_URL_SET_HOSTNAME then
 			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -3103,11 +3100,11 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			_state_set_str(vm, st, "hostname", hstr)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_URL_GET_PORT then
+		when NAT_URL_GET_PORT then
 			local ps = _state_get_str(vm, st, "port")
 			if (ps as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(ps)
-		elseif nid == NAT_URL_SET_PORT then
+		when NAT_URL_SET_PORT then
 			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -3142,11 +3139,11 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			end
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_URL_GET_PATHNAME then
+		when NAT_URL_GET_PATHNAME then
 			local ps = _state_get_str(vm, st, "pathname")
 			if (ps as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(ps)
-		elseif nid == NAT_URL_SET_PATHNAME then
+		when NAT_URL_SET_PATHNAME then
 			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -3165,11 +3162,11 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			_state_set_str(vm, st, "pathname", pn)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_URL_GET_SEARCH then
+		when NAT_URL_GET_SEARCH then
 			local ss = _state_get_str(vm, st, "search")
 			if (ss as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(ss)
-		elseif nid == NAT_URL_SET_SEARCH then
+		when NAT_URL_SET_SEARCH then
 			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -3193,7 +3190,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			_url_sync_params_from_search(vm, st)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_URL_GET_SEARCH_PARAMS then
+		when NAT_URL_GET_SEARCH_PARAMS then
 			local pv = obj.obj_get(vm, st, core.val_from_str(core.str_intern_cstr(vm, "params")), core.val_from_obj(st))
 			if core.val_is_obj(pv) then
 				return pv
@@ -3220,11 +3217,11 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			obj.obj_define_cstr(vm, st, "params", spv, core.ATTR_WEC)
 			core.gc_root_restore(vm, mark)
 			return spv
-		elseif nid == NAT_URL_GET_HASH then
+		when NAT_URL_GET_HASH then
 			local hs = _state_get_str(vm, st, "hash")
 			if (hs as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(hs)
-		elseif nid == NAT_URL_SET_HASH then
+		when NAT_URL_SET_HASH then
 			local mark = core.gc_root_mark(vm)
 			local s = obj.val_to_string(vm, _arg(argv, argc, 0))
 			if (s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
@@ -3247,11 +3244,12 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			end
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
+		else
+			return core.VAL_UNDEFINED
 		end
-	end
 
 	// ---- URLSearchParams ----
-	if nid == NAT_USP_CTOR then
+	when NAT_USP_CTOR then
 		if is_ctor == 0 then
 			return obj.throw_type_error(vm, "Constructor URLSearchParams requires 'new'")
 		end
@@ -3392,15 +3390,15 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		end
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(sp)
-	end
 
-	if nid >= NAT_USP_APPEND and nid <= NAT_USP_GET_SIZE then
+	when NAT_USP_APPEND, NAT_USP_DELETE, NAT_USP_GET, NAT_USP_GET_ALL, NAT_USP_HAS, NAT_USP_SET, NAT_USP_SORT, NAT_USP_TO_STRING, NAT_USP_FOR_EACH, NAT_USP_ENTRIES, NAT_USP_KEYS, NAT_USP_VALUES, NAT_USP_GET_SIZE then
 		if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_URL_PARAMS then
 			return obj.throw_type_error(vm, "Illegal invocation on URLSearchParams.prototype")
 		end
 		local sp = core.val_as_obj(this_val)
 		local list = _usp_get_list(vm, sp)
-		if nid == NAT_USP_APPEND then
+		match nid
+		when NAT_USP_APPEND then
 			if argc < 2 then return obj.throw_type_error(vm, "URLSearchParams.append requires 2 arguments") end
 			local ks = obj.val_to_string(vm, argv[0])
 			if (ks as u64) == 0 then return core.VAL_EXCEPTION end
@@ -3412,7 +3410,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			_usp_sync_to_url(vm, sp)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_USP_DELETE then
+		when NAT_USP_DELETE then
 			if argc < 1 then return obj.throw_type_error(vm, "URLSearchParams.delete requires 1 argument") end
 			local ks = obj.val_to_string(vm, argv[0])
 			if (ks as u64) == 0 then return core.VAL_EXCEPTION end
@@ -3446,7 +3444,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			_usp_sync_to_url(vm, sp)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_USP_GET then
+		when NAT_USP_GET then
 			if argc < 1 then return obj.throw_type_error(vm, "URLSearchParams.get requires 1 argument") end
 			local ks = obj.val_to_string(vm, argv[0])
 			if (ks as u64) == 0 then return core.VAL_EXCEPTION end
@@ -3458,7 +3456,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 				i += 2
 			end
 			return core.VAL_NULL
-		elseif nid == NAT_USP_GET_ALL then
+		when NAT_USP_GET_ALL then
 			if argc < 1 then return obj.throw_type_error(vm, "URLSearchParams.getAll requires 1 argument") end
 			local ks = obj.val_to_string(vm, argv[0])
 			if (ks as u64) == 0 then return core.VAL_EXCEPTION end
@@ -3479,7 +3477,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			end
 			core.gc_root_restore(vm, mark)
 			return core.val_from_obj(arr)
-		elseif nid == NAT_USP_HAS then
+		when NAT_USP_HAS then
 			if argc < 1 then return obj.throw_type_error(vm, "URLSearchParams.has requires 1 argument") end
 			local ks = obj.val_to_string(vm, argv[0])
 			if (ks as u64) == 0 then return core.VAL_EXCEPTION end
@@ -3503,7 +3501,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			end
 			core.gc_root_restore(vm, mark)
 			return core.VAL_FALSE
-		elseif nid == NAT_USP_SET then
+		when NAT_USP_SET then
 			if argc < 2 then return obj.throw_type_error(vm, "URLSearchParams.set requires 2 arguments") end
 			local ks = obj.val_to_string(vm, argv[0])
 			if (ks as u64) == 0 then return core.VAL_EXCEPTION end
@@ -3539,7 +3537,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			_usp_sync_to_url(vm, sp)
 			core.gc_root_restore(vm, mark)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_USP_SORT then
+		when NAT_USP_SORT then
 			// Stable insertion sort by UTF-16 code units of key
 			local pairs = list.array_length / 2
 			for i in 1 ..< (pairs as u64) do
@@ -3562,11 +3560,11 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			end
 			_usp_sync_to_url(vm, sp)
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_USP_TO_STRING then
+		when NAT_USP_TO_STRING then
 			local ser = _usp_serialize(vm, sp)
 			if (ser as u64) == 0 then return core.VAL_EXCEPTION end
 			return core.val_from_str(ser)
-		elseif nid == NAT_USP_FOR_EACH then
+		when NAT_USP_FOR_EACH then
 			local cb = _arg(argv, argc, 0)
 			if not obj.val_is_callable(cb) then
 				return obj.throw_type_error(vm, "URLSearchParams.forEach callback must be callable")
@@ -3583,7 +3581,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 				i += 2
 			end
 			return core.VAL_UNDEFINED
-		elseif nid == NAT_USP_ENTRIES or nid == NAT_USP_KEYS or nid == NAT_USP_VALUES then
+		when NAT_USP_ENTRIES, NAT_USP_KEYS, NAT_USP_VALUES then
 			local kind: u32 = 0 // 0=entries, 1=keys, 2=values
 			if nid == NAT_USP_KEYS then kind = 1 elseif nid == NAT_USP_VALUES then kind = 2 end
 			local mark = core.gc_root_mark(vm)
@@ -3597,12 +3595,13 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			_add_method(vm, it, "next", NAT_USP_ITER_NEXT, 0)
 			core.gc_root_restore(vm, mark)
 			return core.val_from_obj(it)
-		elseif nid == NAT_USP_GET_SIZE then
+		when NAT_USP_GET_SIZE then
 			return core.val_from_i64((list.array_length / 2) as i64)
+		else
+			return core.VAL_UNDEFINED
 		end
-	end
 
-	if nid == NAT_USP_ITER_NEXT then
+	when NAT_USP_ITER_NEXT then
 		if not core.val_is_obj(this_val) or core.val_as_obj(this_val).gc.aux ~= core.CLS_ITERATOR then
 			return obj.throw_type_error(vm, "Illegal invocation of URLSearchParams iterator")
 		end
@@ -3630,10 +3629,9 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		local res = _make_iter_result(vm, core.val_from_obj(pair), false)
 		core.gc_root_restore(vm, mark)
 		return res
-	end
 
 	// ---- structuredClone ----
-	if nid == NAT_STRUCTURED_CLONE then
+	when NAT_STRUCTURED_CLONE then
 		local mark = core.gc_root_mark(vm)
 		local ct: CloneTable
 		ct.origs = 0 as *u64
@@ -3645,10 +3643,9 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		if (ct.clones as u64) ~= 0 then core.raw_free(vm, ct.clones as *u8) end
 		core.gc_root_restore(vm, mark)
 		return res
-	end
 
 	// ---- performance.now() / performance.timeOrigin ----
-	if nid == NAT_PERF_NOW then
+	when NAT_PERF_NOW then
 		local ts = vm.timer_st
 		if (ts as u64) == 0 then
 			return core.val_from_i32(0)
@@ -3665,23 +3662,21 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		local ns_f = rt.f64_from_i64(delta_ns as i64)
 		local ms_f = rt.f64_div(ns_f, 0x412E848000000000)
 		return core.val_from_number_bits(ms_f)
-	elseif nid == NAT_PERF_TIME_ORIGIN then
+	when NAT_PERF_TIME_ORIGIN then
 		local ts = vm.timer_st
 		if (ts as u64) == 0 then
 			return core.val_from_i32(0)
 		end
 		return core.val_from_i64(ts.perf_origin_ms)
-	end
 
 	// ---- crypto ----
-	if nid == NAT_CRYPTO_GET_RANDOM then
+	when NAT_CRYPTO_GET_RANDOM then
 		return _impl_crypto_get_random(vm, argv, argc)
-	elseif nid == NAT_CRYPTO_RANDOM_UUID then
+	when NAT_CRYPTO_RANDOM_UUID then
 		return _impl_crypto_random_uuid(vm)
-	end
 
 	// ---- Richer console.* ----
-	if nid == NAT_CONSOLE_ASSERT then
+	when NAT_CONSOLE_ASSERT then
 		local cond = _arg(argv, argc, 0)
 		if not obj.val_to_boolean(cond) then
 			core.vm_write_out(vm, "Assertion failed", 16)
@@ -3693,7 +3688,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 			core.vm_write_out(vm, &nl as *const u8, 1)
 		end
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_CONSOLE_TIME then
+	when NAT_CONSOLE_TIME then
 		local mark = core.gc_root_mark(vm)
 		local lbl = core.str_intern_cstr(vm, "default")
 		if argc >= 1 and argv[0] ~= core.VAL_UNDEFINED then
@@ -3708,7 +3703,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_CONSOLE_TIME_END then
+	when NAT_CONSOLE_TIME_END then
 		local mark = core.gc_root_mark(vm)
 		local lbl = core.str_intern_cstr(vm, "default")
 		if argc >= 1 and argv[0] ~= core.VAL_UNDEFINED then
@@ -3734,7 +3729,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_CONSOLE_COUNT then
+	when NAT_CONSOLE_COUNT then
 		local mark = core.gc_root_mark(vm)
 		local lbl = core.str_intern_cstr(vm, "default")
 		if argc >= 1 and argv[0] ~= core.VAL_UNDEFINED then
@@ -3760,7 +3755,7 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_CONSOLE_COUNT_RESET then
+	when NAT_CONSOLE_COUNT_RESET then
 		local mark = core.gc_root_mark(vm)
 		local lbl = core.str_intern_cstr(vm, "default")
 		if argc >= 1 and argv[0] ~= core.VAL_UNDEFINED then
@@ -3775,12 +3770,12 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		end
 		core.gc_root_restore(vm, mark)
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_CONSOLE_DIR then
+	when NAT_CONSOLE_DIR then
 		_console_write_args(vm, argv, 0, argc)
 		local nl: u8 = 0x0A
 		core.vm_write_out(vm, &nl as *const u8, 1)
 		return core.VAL_UNDEFINED
-	elseif nid == NAT_CONSOLE_TRACE then
+	when NAT_CONSOLE_TRACE then
 		core.vm_write_out(vm, "Trace", 5)
 		if argc > 0 then
 			core.vm_write_out(vm, ": ", 2)
@@ -3789,9 +3784,9 @@ export function dispatch_builtin_web(vm: *core.VmState, nid: u32, this_val: u64,
 		local nl: u8 = 0x0A
 		core.vm_write_out(vm, &nl as *const u8, 1)
 		return core.VAL_UNDEFINED
+	else
+		return core.VAL_UNDEFINED
 	end
-
-	return core.VAL_UNDEFINED
 end
 
 end

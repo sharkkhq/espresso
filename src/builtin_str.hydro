@@ -6559,11 +6559,12 @@ end
 export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val: u64, argv: *u64, argc: u32, is_ctor: u32): u64
 	local nid = native_id
 
-	if nid == NAT_ITER_SELF then
+	match nid
+	when NAT_ITER_SELF then
 		return this_val
 
 	// ---- String Constructor & Static Methods ----
-	elseif nid == NAT_STR_CTOR then
+	when NAT_STR_CTOR then
 		local res_s = jstr.str_empty(vm)
 		if argc > 0 then
 			local a0 = argv[0]
@@ -6593,7 +6594,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_str(res_s)
 
-	elseif nid == NAT_STR_FROM_CC then
+	when NAT_STR_FROM_CC then
 		local ub: U16Buf
 		_u16b_init(&ub, vm)
 		for i in 0 ..< (argc as u64) do
@@ -6610,7 +6611,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_str(out)
 
-	elseif nid == NAT_STR_FROM_CP then
+	when NAT_STR_FROM_CP then
 		local ub: U16Buf
 		_u16b_init(&ub, vm)
 		for i in 0 ..< (argc as u64) do
@@ -6646,7 +6647,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_str(out)
 
-	elseif nid == NAT_STR_RAW then
+	when NAT_STR_RAW then
 		local mark = core.gc_root_mark(vm)
 		local cooked = obj.val_to_object(vm, _arg(argv, argc, 0))
 		if (cooked as u64) == 0 then
@@ -6715,14 +6716,14 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		return core.val_from_str(out)
 
 	// ---- String.prototype Methods ----
-	elseif nid == NAT_STR_P_TO_STR or nid == NAT_STR_P_VAL_OF then
+	when NAT_STR_P_TO_STR, NAT_STR_P_VAL_OF then
 		local s = _this_string_value(vm, this_val)
 		if (s as u64) == 0 then
 			return core.VAL_EXCEPTION
 		end
 		return core.val_from_str(s)
 
-	elseif nid == NAT_STR_P_CHAR_AT then
+	when NAT_STR_P_CHAR_AT then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -6740,7 +6741,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return core.val_from_str(res)
 
-	elseif nid == NAT_STR_P_CHAR_CODE_AT then
+	when NAT_STR_P_CHAR_CODE_AT then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -6753,7 +6754,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_i32(core.str_code_unit(s, idx as u32) as i32)
 
-	elseif nid == NAT_STR_P_CODE_POINT_AT then
+	when NAT_STR_P_CODE_POINT_AT then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -6775,7 +6776,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_i32(cu0 as i32)
 
-	elseif nid == NAT_STR_P_AT then
+	when NAT_STR_P_AT then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -6797,7 +6798,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return core.val_from_str(res)
 
-	elseif nid == NAT_STR_P_CONCAT then
+	when NAT_STR_P_CONCAT then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -6819,7 +6820,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (out as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(out)
 
-	elseif nid == NAT_STR_P_INCLUDES or nid == NAT_STR_P_STARTS_WITH or nid == NAT_STR_P_ENDS_WITH then
+	when NAT_STR_P_INCLUDES, NAT_STR_P_STARTS_WITH, NAT_STR_P_ENDS_WITH then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -6882,7 +6883,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.VAL_TRUE
 
-	elseif nid == NAT_STR_P_INDEX_OF or nid == NAT_STR_P_LAST_INDEX_OF then
+	when NAT_STR_P_INDEX_OF, NAT_STR_P_LAST_INDEX_OF then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -6921,7 +6922,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return core.val_from_i32(jstr.str_last_index_of(s, needle, pos))
 
-	elseif nid == NAT_STR_P_SLICE then
+	when NAT_STR_P_SLICE then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -6943,7 +6944,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return core.val_from_str(res)
 
-	elseif nid == NAT_STR_P_SUBSTRING then
+	when NAT_STR_P_SUBSTRING then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -6967,7 +6968,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return core.val_from_str(res)
 
-	elseif nid == NAT_STR_P_SUBSTR then
+	when NAT_STR_P_SUBSTR then
 		// Annex B String.prototype.substr(start, length)
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
@@ -6997,7 +6998,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return core.val_from_str(res)
 
-	elseif nid == NAT_STR_P_SPLIT then
+	when NAT_STR_P_SPLIT then
 		if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
 			return obj.throw_type_error(vm, "String.prototype.split called on null or undefined")
 		end
@@ -7018,14 +7019,14 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		return _str_split_impl(vm, s, a0, a1)
 
-	elseif nid == NAT_STR_P_TO_LOWER or nid == NAT_STR_P_TO_UPPER then
+	when NAT_STR_P_TO_LOWER, NAT_STR_P_TO_UPPER then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local res = jstr.str_to_case(vm, s, nid == NAT_STR_P_TO_UPPER)
 		if (res as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(res)
 
-	elseif nid == NAT_STR_P_TRIM or nid == NAT_STR_P_TRIM_START or nid == NAT_STR_P_TRIM_END then
+	when NAT_STR_P_TRIM, NAT_STR_P_TRIM_START, NAT_STR_P_TRIM_END then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local tl = nid == NAT_STR_P_TRIM or nid == NAT_STR_P_TRIM_START
@@ -7034,7 +7035,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (res as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(res)
 
-	elseif nid == NAT_STR_P_PAD_START or nid == NAT_STR_P_PAD_END then
+	when NAT_STR_P_PAD_START, NAT_STR_P_PAD_END then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -7087,7 +7088,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (out as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(out)
 
-	elseif nid == NAT_STR_P_REPEAT then
+	when NAT_STR_P_REPEAT then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -7120,7 +7121,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (out as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(out)
 
-	elseif nid == NAT_STR_P_REPLACE or nid == NAT_STR_P_REPLACE_ALL then
+	when NAT_STR_P_REPLACE, NAT_STR_P_REPLACE_ALL then
 		if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
 			return obj.throw_type_error(vm, "String.prototype.replace called on null or undefined")
 		end
@@ -7164,7 +7165,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		return _str_replace_str_impl(vm, s, a0, a1, is_all)
 
-	elseif nid == NAT_STR_P_MATCH then
+	when NAT_STR_P_MATCH then
 		if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
 			return obj.throw_type_error(vm, "String.prototype.match called on null or undefined")
 		end
@@ -7206,7 +7207,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return r
 
-	elseif nid == NAT_STR_P_MATCH_ALL then
+	when NAT_STR_P_MATCH_ALL then
 		if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
 			return obj.throw_type_error(vm, "String.prototype.matchAll called on null or undefined")
 		end
@@ -7265,7 +7266,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return r
 
-	elseif nid == NAT_MATCH_ALL_NEXT then
+	when NAT_MATCH_ALL_NEXT then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "RegExpStringIterator.prototype.next requires an object")
 		end
@@ -7331,7 +7332,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return res
 
-	elseif nid == NAT_STR_P_SEARCH then
+	when NAT_STR_P_SEARCH then
 		if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
 			return obj.throw_type_error(vm, "String.prototype.search called on null or undefined")
 		end
@@ -7370,7 +7371,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return r
 
-	elseif nid == NAT_STR_P_IS_WELL_FORM then
+	when NAT_STR_P_IS_WELL_FORM then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
@@ -7396,7 +7397,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.VAL_TRUE
 
-	elseif nid == NAT_STR_P_TO_WELL_FORM then
+	when NAT_STR_P_TO_WELL_FORM then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
@@ -7434,7 +7435,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (out as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(out)
 
-	elseif nid == NAT_STR_P_LOCALE_CMP then
+	when NAT_STR_P_LOCALE_CMP then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -7456,7 +7457,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (no as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_i32(core.str_cmp(ns, no))
 
-	elseif nid == NAT_STR_P_NORMALIZE then
+	when NAT_STR_P_NORMALIZE then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -7499,34 +7500,34 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (res as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(res)
 
-	elseif nid == NAT_STR_P_ANCHOR then
+	when NAT_STR_P_ANCHOR then
 		return _create_html(vm, this_val, "a", "name", _arg(argv, argc, 0))
-	elseif nid == NAT_STR_P_BIG then
+	when NAT_STR_P_BIG then
 		return _create_html(vm, this_val, "big", "", core.VAL_UNDEFINED)
-	elseif nid == NAT_STR_P_BLINK then
+	when NAT_STR_P_BLINK then
 		return _create_html(vm, this_val, "blink", "", core.VAL_UNDEFINED)
-	elseif nid == NAT_STR_P_BOLD then
+	when NAT_STR_P_BOLD then
 		return _create_html(vm, this_val, "b", "", core.VAL_UNDEFINED)
-	elseif nid == NAT_STR_P_FIXED then
+	when NAT_STR_P_FIXED then
 		return _create_html(vm, this_val, "tt", "", core.VAL_UNDEFINED)
-	elseif nid == NAT_STR_P_FONTCOLOR then
+	when NAT_STR_P_FONTCOLOR then
 		return _create_html(vm, this_val, "font", "color", _arg(argv, argc, 0))
-	elseif nid == NAT_STR_P_FONTSIZE then
+	when NAT_STR_P_FONTSIZE then
 		return _create_html(vm, this_val, "font", "size", _arg(argv, argc, 0))
-	elseif nid == NAT_STR_P_ITALICS then
+	when NAT_STR_P_ITALICS then
 		return _create_html(vm, this_val, "i", "", core.VAL_UNDEFINED)
-	elseif nid == NAT_STR_P_LINK then
+	when NAT_STR_P_LINK then
 		return _create_html(vm, this_val, "a", "href", _arg(argv, argc, 0))
-	elseif nid == NAT_STR_P_SMALL then
+	when NAT_STR_P_SMALL then
 		return _create_html(vm, this_val, "small", "", core.VAL_UNDEFINED)
-	elseif nid == NAT_STR_P_STRIKE then
+	when NAT_STR_P_STRIKE then
 		return _create_html(vm, this_val, "strike", "", core.VAL_UNDEFINED)
-	elseif nid == NAT_STR_P_SUB then
+	when NAT_STR_P_SUB then
 		return _create_html(vm, this_val, "sub", "", core.VAL_UNDEFINED)
-	elseif nid == NAT_STR_P_SUP then
+	when NAT_STR_P_SUP then
 		return _create_html(vm, this_val, "sup", "", core.VAL_UNDEFINED)
 
-	elseif nid == NAT_STR_P_ITERATOR then
+	when NAT_STR_P_ITERATOR then
 		local s = _require_this_str(vm, this_val)
 		if (s as u64) == 0 then return core.VAL_EXCEPTION end
 		local mark = core.gc_root_mark(vm)
@@ -7547,7 +7548,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(iter)
 
-	elseif nid == NAT_STR_ITER_NEXT then
+	when NAT_STR_ITER_NEXT then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "StringIterator.prototype.next requires an object")
 		end
@@ -7581,7 +7582,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		return res
 
 	// ---- RegExp Constructor & Prototype ----
-	elseif nid == NAT_RE_CTOR then
+	when NAT_RE_CTOR then
 		local pat_v = _arg(argv, argc, 0)
 		local flg_v = _arg(argv, argc, 1)
 		local mark = core.gc_root_mark(vm)
@@ -7675,7 +7676,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return core.val_from_obj(ro)
 
-	elseif nid == NAT_RE_P_COMPILE then
+	when NAT_RE_P_COMPILE then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "Method RegExp.prototype.compile called on incompatible receiver")
 		end
@@ -7729,14 +7730,14 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return this_val
 
-	elseif nid == NAT_RE_LEG_G_INPUT then
+	when NAT_RE_LEG_G_INPUT then
 		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
 			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
 		end
 		if (vm.cur_realm.re_legacy_input as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
 		return core.val_from_str(vm.cur_realm.re_legacy_input)
 
-	elseif nid == NAT_RE_LEG_S_INPUT then
+	when NAT_RE_LEG_S_INPUT then
 		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
 			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
 		end
@@ -7746,7 +7747,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_barrier(vm, vm.cur_realm as *core.GcHeader)
 		return core.VAL_UNDEFINED
 
-	elseif nid == NAT_RE_LEG_G_LAST_MATCH then
+	when NAT_RE_LEG_G_LAST_MATCH then
 		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
 			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
 		end
@@ -7754,7 +7755,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (vm.cur_realm.re_legacy_last_match as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
 		return core.val_from_str(vm.cur_realm.re_legacy_last_match)
 
-	elseif nid == NAT_RE_LEG_G_LAST_PAREN then
+	when NAT_RE_LEG_G_LAST_PAREN then
 		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
 			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
 		end
@@ -7762,7 +7763,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (vm.cur_realm.re_legacy_last_paren as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
 		return core.val_from_str(vm.cur_realm.re_legacy_last_paren)
 
-	elseif nid == NAT_RE_LEG_G_LEFT_CTX then
+	when NAT_RE_LEG_G_LEFT_CTX then
 		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
 			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
 		end
@@ -7770,7 +7771,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (vm.cur_realm.re_legacy_left_ctx as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
 		return core.val_from_str(vm.cur_realm.re_legacy_left_ctx)
 
-	elseif nid == NAT_RE_LEG_G_RIGHT_CTX then
+	when NAT_RE_LEG_G_RIGHT_CTX then
 		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
 			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
 		end
@@ -7778,7 +7779,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (vm.cur_realm.re_legacy_right_ctx as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
 		return core.val_from_str(vm.cur_realm.re_legacy_right_ctx)
 
-	elseif nid >= NAT_RE_LEG_G_1 and nid <= NAT_RE_LEG_G_9 then
+	when NAT_RE_LEG_G_1, NAT_RE_LEG_G_2, NAT_RE_LEG_G_3, NAT_RE_LEG_G_4, NAT_RE_LEG_G_5, NAT_RE_LEG_G_6, NAT_RE_LEG_G_7, NAT_RE_LEG_G_8, NAT_RE_LEG_G_9 then
 		if this_val ~= core.val_from_obj(vm.cur_realm.re_legacy_ctor) then
 			return obj.throw_type_error(vm, "RegExp legacy static accessor called on incompatible receiver")
 		end
@@ -7788,7 +7789,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (cs as u64) == 0 then return core.val_from_str(jstr.str_empty(vm)) end
 		return core.val_from_str(cs)
 
-	elseif nid == NAT_RE_P_EXEC then
+	when NAT_RE_P_EXEC then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "Method RegExp.prototype.exec called on incompatible receiver")
 		end
@@ -7803,7 +7804,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return res
 
-	elseif nid == NAT_RE_P_TEST then
+	when NAT_RE_P_TEST then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "Method RegExp.prototype.test called on incompatible receiver")
 		end
@@ -7840,7 +7841,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		return core.val_from_bool(res ~= core.VAL_NULL)
 
-	elseif nid == NAT_RE_P_TO_STR then
+	when NAT_RE_P_TO_STR then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "RegExp.prototype.toString requires an object")
 		end
@@ -7868,7 +7869,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (out as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(out)
 
-	elseif nid == NAT_RE_G_SOURCE then
+	when NAT_RE_G_SOURCE then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "get RegExp.prototype.source called on non-object")
 		end
@@ -7917,7 +7918,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		if (out as u64) == 0 then return core.VAL_EXCEPTION end
 		return core.val_from_str(out)
 
-	elseif nid == NAT_RE_G_FLAGS then
+	when NAT_RE_G_FLAGS then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "get RegExp.prototype.flags called on non-object")
 		end
@@ -7963,7 +7964,7 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		core.gc_root_restore(vm, mark)
 		return core.val_from_str(out)
 
-	elseif nid >= NAT_RE_G_GLOBAL and nid <= NAT_RE_G_HAS_INDICES then
+	when NAT_RE_G_GLOBAL, NAT_RE_G_IGNORECASE, NAT_RE_G_MULTILINE, NAT_RE_G_DOTALL, NAT_RE_G_UNICODE, NAT_RE_G_UNICODE_SETS, NAT_RE_G_STICKY, NAT_RE_G_HAS_INDICES then
 		if not core.val_is_obj(this_val) then
 			return obj.throw_type_error(vm, "RegExp.prototype flag getter called on non-object")
 		end
@@ -7976,57 +7977,58 @@ export function dispatch_builtin_str(vm: *core.VmState, native_id: u32, this_val
 		end
 		local re = ro.aux_ptr as *regex.JsRegExpData
 		local bit: u32 = 0
-		if nid == NAT_RE_G_GLOBAL then bit = regex.RE_FLAG_G
-		elseif nid == NAT_RE_G_IGNORECASE then bit = regex.RE_FLAG_I
-		elseif nid == NAT_RE_G_MULTILINE then bit = regex.RE_FLAG_M
-		elseif nid == NAT_RE_G_DOTALL then bit = regex.RE_FLAG_S
-		elseif nid == NAT_RE_G_UNICODE then bit = regex.RE_FLAG_U
-		elseif nid == NAT_RE_G_UNICODE_SETS then bit = regex.RE_FLAG_V
-		elseif nid == NAT_RE_G_STICKY then bit = regex.RE_FLAG_Y
-		elseif nid == NAT_RE_G_HAS_INDICES then bit = regex.RE_FLAG_D
+		match nid
+		when NAT_RE_G_GLOBAL then bit = regex.RE_FLAG_G
+		when NAT_RE_G_IGNORECASE then bit = regex.RE_FLAG_I
+		when NAT_RE_G_MULTILINE then bit = regex.RE_FLAG_M
+		when NAT_RE_G_DOTALL then bit = regex.RE_FLAG_S
+		when NAT_RE_G_UNICODE then bit = regex.RE_FLAG_U
+		when NAT_RE_G_UNICODE_SETS then bit = regex.RE_FLAG_V
+		when NAT_RE_G_STICKY then bit = regex.RE_FLAG_Y
+		when NAT_RE_G_HAS_INDICES then bit = regex.RE_FLAG_D
 		end
 		return core.val_from_bool((re.flags & bit) ~= 0)
 
-	elseif nid == NAT_RE_ESCAPE then
+	when NAT_RE_ESCAPE then
 		return _re_escape_impl(vm, _arg(argv, argc, 0))
 
-	elseif nid == NAT_RE_SYM_MATCH then
+	when NAT_RE_SYM_MATCH then
 		return _re_sym_match_impl(vm, this_val, _arg(argv, argc, 0))
 
-	elseif nid == NAT_RE_SYM_MATCH_ALL then
+	when NAT_RE_SYM_MATCH_ALL then
 		return _re_sym_match_all_impl(vm, this_val, _arg(argv, argc, 0))
 
-	elseif nid == NAT_RE_SYM_REPLACE then
+	when NAT_RE_SYM_REPLACE then
 		return _re_sym_replace_impl(vm, this_val, _arg(argv, argc, 0), _arg(argv, argc, 1))
 
-	elseif nid == NAT_RE_SYM_SEARCH then
+	when NAT_RE_SYM_SEARCH then
 		return _re_sym_search_impl(vm, this_val, _arg(argv, argc, 0))
 
-	elseif nid == NAT_RE_SYM_SPLIT then
+	when NAT_RE_SYM_SPLIT then
 		return _re_sym_split_impl(vm, this_val, _arg(argv, argc, 0), _arg(argv, argc, 1))
 
-	elseif nid == NAT_RE_SPECIES then
+	when NAT_RE_SPECIES then
 		return this_val
 
 	// ---- JSON.parse & JSON.stringify ----
-	elseif nid == NAT_JSON_PARSE then
+	when NAT_JSON_PARSE then
 		return _json_parse(vm, _arg(argv, argc, 0), _arg(argv, argc, 1))
 
-	elseif nid == NAT_JSON_STRINGIFY then
+	when NAT_JSON_STRINGIFY then
 		return _json_stringify(vm, _arg(argv, argc, 0), _arg(argv, argc, 1), _arg(argv, argc, 2))
 
-	elseif nid == NAT_JSON_RAW_JSON then
+	when NAT_JSON_RAW_JSON then
 		return _json_raw_json(vm, _arg(argv, argc, 0))
 
-	elseif nid == NAT_JSON_IS_RAW_JSON then
+	when NAT_JSON_IS_RAW_JSON then
 		local v = _arg(argv, argc, 0)
 		if core.val_is_obj(v) and core.val_as_obj(v).gc.aux == core.CLS_RAW_JSON then
 			return core.VAL_TRUE
 		end
 		return core.VAL_FALSE
+	else
+		return core.VAL_UNDEFINED
 	end
-
-	return core.VAL_UNDEFINED
 end
 
 end
