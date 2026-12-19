@@ -423,13 +423,14 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 		end
 	end
 	local mark = vm.root_len
-	core.gc_root_push(vm, core.TAG_INTERNAL | ((bind_env as u64) & core.PTR_MASK))
-	core.gc_root_push_str(vm, name)
 	if bind_env.slot_count >= bind_env.slot_cap then
+		core.gc_root_push(vm, core.TAG_INTERNAL | ((bind_env as u64) & core.PTR_MASK))
+		core.gc_root_push_str(vm, name)
 		local ncap: u32 = 8
 		if bind_env.slot_cap > 0 then
 			ncap = bind_env.slot_cap * 2
-		elseif vm.frame_top > 0 and (bind_env.env_kind & core.ENV_FLAG_FUNC) ~= 0 then
+		end
+		if bind_env.slot_cap <= 4 and vm.frame_top > 0 and (bind_env.env_kind & core.ENV_FLAG_FUNC) ~= 0 then
 			local cfr = &vm.frames[(vm.frame_top - 1) as u64]
 			if cfr.env == bind_env and (cfr.proto as u64) ~= 0 then
 				local hint = cfr.proto.env_var_hint as u32
@@ -442,10 +443,13 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 			vm.root_len = mark
 			return false
 		end
+		vm.root_len = mark
 	end
 	local idx = bind_env.slot_count
 	bind_env.names[idx as u64] = name
-	core.gc_barrier_ptr(vm, bind_env as *core.GcHeader, name as *core.GcHeader)
+	if bind_env.gc.mark == core.GC_BLACK then
+		core.gc_barrier_ptr(vm, bind_env as *core.GcHeader, name as *core.GcHeader)
+	end
 	if (flags & comp.BIND_TDZ) ~= 0 then
 		bind_env.slots[idx as u64] = core.VAL_UNINIT
 	else
@@ -464,12 +468,18 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 	bind_env.slot_count += 1
 	if (bind_env.ht_slots as u64) ~= 0 then
 		if (bind_env.slot_count as u64) * 10 >= (bind_env.ht_cap as u64) * 7 then
+			core.gc_root_push(vm, core.TAG_INTERNAL | ((bind_env as u64) & core.PTR_MASK))
+			core.gc_root_push_str(vm, name)
 			_env_ht_ensure(vm, bind_env)
+			vm.root_len = mark
 		else
 			_env_ht_insert(bind_env, idx, name)
 		end
 	elseif bind_env.slot_count > 16 then
+		core.gc_root_push(vm, core.TAG_INTERNAL | ((bind_env as u64) & core.PTR_MASK))
+		core.gc_root_push_str(vm, name)
 		_env_ht_ensure(vm, bind_env)
+		vm.root_len = mark
 	end
 	if (flags & comp.BIND_EVAL) ~= 0 or (env.env_kind & core.ENV_FLAG_EVAL_LEX) ~= 0 or bind_env == vm.global_env then
 		if (vm.timer_st as u64) ~= 0 then
@@ -542,6 +552,35 @@ function _env_set_b33(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString,
 end
 
 function _env_init(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, val: u64)
+	local fast_cnt = env.slot_count as u64
+	if fast_cnt > 0 and (env.ht_slots as u64) == 0 and (env.names as u64) ~= 0 then
+		local names = env.names
+		local name_interned = (name.gc.flags & core.STR_FLAG_INTERNED) ~= 0
+		local i = fast_cnt
+		while i > 0 do
+			i -= 1
+			local en = names[i]
+			local hit = false
+			if en == name then
+				hit = true
+			elseif (en as u64) ~= 0 then
+				if name_interned then
+					if (en.gc.flags & core.STR_FLAG_INTERNED) == 0 and core.str_eq(en, name) then
+						hit = true
+					end
+				elseif core.str_eq(en, name) then
+					hit = true
+				end
+			end
+			if hit then
+				env.slots[i] = val
+				if env.gc.mark == core.GC_BLACK then
+					core.gc_barrier_val(vm, env as *core.GcHeader, val)
+				end
+				return
+			end
+		end
+	end
 	local idx = _env_find_slot(env, name)
 	if idx >= 0 then
 		env.slots[idx as u64] = val

@@ -1222,6 +1222,28 @@ function _arg_set_slot(vm: *core.VmState, obj: *core.JsObject, aidx: u32, v: u64
 	core.gc_barrier_val(vm, aenv as *core.GcHeader, v)
 end
 
+function _mark_proto_index_if_needed(vm: *core.VmState, p: *core.JsObject)
+	if (vm.timer_st as u64) == 0 or vm.timer_st.proto_has_index_prop ~= 0 then
+		return
+	end
+	if p.gc.aux == core.CLS_PROXY or p.elem_len > 0 then
+		vm.timer_st.proto_has_index_prop = 1
+		return
+	end
+	if (p.props as u64) ~= 0 and p.prop_len > 0 then
+		for i in 0 ..< (p.prop_len as u64) do
+			local k = p.props[i].key
+			if (k & core.TAG_MASK) == core.TAG_STRING then
+				local ks = (k & core.PTR_MASK) as *core.JsString
+				if jstr.str_to_array_index(ks) ~= jstr.ARRAY_IDX_NONE then
+					vm.timer_st.proto_has_index_prop = 1
+					return
+				end
+			end
+		end
+	end
+end
+
 export function obj_set_proto(vm: *core.VmState, obj: *core.JsObject, new_proto: *core.JsObject): (bool, bool)
 	if obj.gc.aux == core.CLS_MODULE_NS then
 		return (new_proto as u64) == 0, true
@@ -1324,6 +1346,7 @@ export function obj_set_proto(vm: *core.VmState, obj: *core.JsObject, new_proto:
 		end
 		new_proto.gc.flags = new_proto.gc.flags | core.OBJ_FLAG_IS_PROTO
 		new_proto.shape_id = 0
+		_mark_proto_index_if_needed(vm, new_proto)
 	end
 	return true, true
 end
@@ -4010,6 +4033,7 @@ export function proto_from_new_target(vm: *core.VmState, intr_id: u32): (*core.J
 				end
 				po.gc.flags = po.gc.flags | core.OBJ_FLAG_IS_PROTO
 				po.shape_id = 0
+				_mark_proto_index_if_needed(vm, po)
 				core.gc_root_restore(vm, mark)
 				return po, true
 			end

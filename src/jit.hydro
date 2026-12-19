@@ -126,7 +126,7 @@ const TS_K_TYPEOF:       i32 = 544
 const TS_EVAL_VAR_EPOCH: i32 = 612
 const TS_MEGA_GET_CACHE: i32 = 624 // TimerState.mega_get_cache
 const TS_FASTBIN_96:     i32 = 688 // TimerState.fastbins[4] (80B empty array JsObject + 16B BlockHeader)
-const TS_FASTBIN_112:    i32 = 696 // TimerState.fastbins[5] (88B JsEnv + 16B BlockHeader -> 112B class)
+const TS_FASTBIN_176:    i32 = 728 // TimerState.fastbins[9] (160B inline-4-slot JsEnv + 16B BlockHeader -> 176B class)
 const TS_FASTBIN_160:    i32 = 720 // TimerState.fastbins[8] (160B ordinary JsObject + 8 inline slots + 16B BlockHeader)
 const TS_FASTBIN_BYTES:  i32 = 776
 
@@ -237,7 +237,15 @@ const ENV_SLOTS:         i32 = 24
 const ENV_NAMES:         i32 = 32
 const ENV_WITH_OBJ:      i32 = 40
 const ENV_SLOT_COUNT:    i32 = 48
+const ENV_SLOT_CAP:      i32 = 52
+const ENV_FLAGS:         i32 = 56
+const ENV_ENV_KIND:      i32 = 60
 const ENV_SLOT_FLAGS:    i32 = 64
+const ENV_HT_SLOTS:      i32 = 72
+const ENV_HT_CAP:        i32 = 80
+const ENV_INLINE_SLOTS:  i32 = 88
+const ENV_INLINE_NAMES:  i32 = 120
+const ENV_INLINE_FLAGS:  i32 = 152
 
 const STR_LEN:           i32 = 16
 const STR_HASH:          i32 = 20
@@ -5101,6 +5109,212 @@ function _emit_local_env_prefix_x64(b: *JitBuf, key_str: u64, is_set: bool, pc: 
 	return p_done
 end
 
+function _emit_bind_var_x64(b: *JitBuf, pr: *core.JsProto, nc: u32, flg: u32, fn_p: u64, pc: u32)
+	if fn_p == 0 or nc >= pr.const_len then
+		_mov_ri32(b, X_RAX, pc)
+		local p_d = _jmp_rel32_stub(b)
+		_add_fixup(b, p_d, FIX_DEOPT)
+		return
+	end
+	local kv = pr.consts[nc as u64]
+	local name_ptr = kv & core.PTR_MASK
+	local can_fast = false
+	if (kv & core.TAG_MASK) == core.TAG_STRING then
+		local ks = name_ptr as *core.JsString
+		local slow_flgs = (comp.BIND_CHECK | comp.BIND_B33 | comp.BIND_EVAL | comp.BIND_INDIRECT | comp.BIND_FUNC) as u32
+		if (ks.gc.flags & core.STR_FLAG_INTERNED) ~= 0 and ks.len > 0 and (flg & slow_flgs) == 0 then
+			can_fast = true
+		end
+	end
+	local p_slows: [16]u32
+	local n_slow: u32 = 0
+	local p_exists: u32 = 0
+	local p_done: u32 = 0
+	if can_fast then
+		// Fast path: append to young non-global JsEnv with inline/preallocated capacity (ZERO C calls, ZERO gc_root_push!)
+		_mov_rm64(b, X_RAX, X_R12, FR_ENV)
+		_test_rr64(b, X_RAX, X_RAX)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		_cmp_rm64(b, X_RAX, X_RBX, VM_GLOBAL_ENV)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		_mov_rm32(b, X_RDX, X_RAX, ENV_ENV_KIND)
+		_test_ri32(b, X_RDX, core.ENV_FLAG_EVAL_LEX)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_NE); n_slow += 1
+		if (flg & (comp.BIND_VAR as u32)) ~= 0 then
+			_test_ri32(b, X_RDX, core.ENV_FLAG_FUNC)
+			p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		end
+		_mov_rm64(b, X_RDX, X_RAX, ENV_WITH_OBJ)
+		_test_rr64(b, X_RDX, X_RDX)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_NE); n_slow += 1
+		_mov_rm64(b, X_RDX, X_RAX, ENV_HT_SLOTS)
+		_test_rr64(b, X_RDX, X_RDX)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_NE); n_slow += 1
+		// cmp byte [rax + OBJ_GC_MARK], GC_BLACK -> slow (avoids write barrier on young JsEnv)
+		_b1(b, 0x80); _b1(b, 0x78); _b1(b, OBJ_GC_MARK as u8); _b1(b, core.GC_BLACK)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		_mov_rm32(b, X_RCX, X_RAX, ENV_SLOT_COUNT)
+		_cmp_rm32(b, X_RCX, X_RAX, ENV_SLOT_CAP)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_AE); n_slow += 1
+		_alu_ri32(b, 7, X_RCX, 16)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_AE); n_slow += 1
+		_mov_rm64(b, X_R8, X_RAX, ENV_NAMES)
+		_test_rr64(b, X_R8, X_R8)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		_mov_rm64(b, X_R9, X_RAX, ENV_SLOTS)
+		_test_rr64(b, X_R9, X_R9)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		_mov_ri64(b, X_R10, name_ptr)
+		_test_rr32(b, X_RCX, X_RCX)
+		local p_append = _jcc_rel32_stub(b, CC_E)
+		_alu_rr32(b, 0x31, X_RSI, X_RSI)
+		local scan_loop = b.len
+		_mov_rm64_idx8(b, X_RDX, X_R8, X_RSI, 0)
+		_alu_rr64(b, 0x39, X_RDX, X_R10)
+		p_exists = _jcc_rel32_stub(b, CC_E)
+		_test_rr64(b, X_RDX, X_RDX)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		_test_mi16(b, X_RDX, OBJ_GC_FLAGS, core.STR_FLAG_INTERNED)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		_inc_r64(b, X_RSI)
+		_alu_rr32(b, 0x39, X_RSI, X_RCX)
+		local p_back = _jcc_rel32_stub(b, CC_B)
+		_patch_to(b, p_back, scan_loop)
+		_patch_here(b, p_append)
+		// Append slot at index rcx
+		_mov_mr64_idx8(b, X_R8, X_RCX, 0, X_R10)
+		local init_val = core.VAL_UNDEFINED
+		if (flg & (comp.BIND_TDZ as u32)) ~= 0 then init_val = core.VAL_UNINIT end
+		_mov_ri64(b, X_RDX, init_val)
+		_mov_mr64_idx8(b, X_R9, X_RCX, 0, X_RDX)
+		_mov_rm64(b, X_R11, X_RAX, ENV_SLOT_FLAGS)
+		_test_rr64(b, X_R11, X_R11)
+		local p_no_sf = _jcc_rel32_stub(b, CC_E)
+		local sf = (flg as u8) & (comp.BIND_CONST | comp.BIND_EVAL | comp.BIND_INDIRECT)
+		if (flg & (comp.BIND_VAR as u32)) == 0 and (flg & (comp.BIND_TDZ as u32)) ~= 0 then
+			sf = sf | comp.BIND_TDZ
+		end
+		_mov_ri32(b, X_RDX, sf as u32)
+		_mov_mr8_idx1(b, X_R11, X_RCX, X_RDX)
+		_patch_here(b, p_no_sf)
+		if (flg & (comp.BIND_CONST as u32)) ~= 0 then
+			_mov_ri32(b, X_RDX, 1)
+			_shift_cl32(b, 4, X_RDX)
+			_mov_rm32(b, X_RSI, X_RAX, ENV_FLAGS)
+			_alu_rr32(b, 0x09, X_RSI, X_RDX)
+			_mov_mr32(b, X_RAX, ENV_FLAGS, X_RSI)
+		end
+		_alu_ri32(b, 0, X_RCX, 1)
+		_mov_mr32(b, X_RAX, ENV_SLOT_COUNT, X_RCX)
+		p_done = _jmp_rel32_stub(b)
+		for si in 0 ..< (n_slow as u64) do
+			_patch_here(b, p_slows[si])
+		end
+	end
+	// Slow path: call jt.bind_var_fn
+	_mov_mi32(b, X_R12, FR_PC, pc + 6)
+	_mov_rm64(b, X_R10, X_RBX, VM_STACK)
+	_mov_rr64(b, X_RAX, X_R14)
+	_alu_rr64(b, 0x29, X_RAX, X_R10)
+	_shift_ri64(b, 5, X_RAX, 3)
+	_mov_mr32(b, X_RBX, VM_STACK_TOP, X_RAX)
+	_mov_rr64(b, X_RDI, X_RBX)
+	_mov_ri64(b, X_RSI, name_ptr)
+	_mov_ri32(b, X_RDX, flg)
+	_mov_ri64(b, X_RAX, fn_p)
+	_call_r64(b, X_RAX)
+	_test_rr32(b, X_RAX, X_RAX)
+	local p_ok = _jcc_rel32_stub(b, CC_E)
+	_mov_rr32(b, X_RDX, X_RAX)
+	_mov_ri64(b, X_RAX, core.VAL_EXCEPTION)
+	local p_eb = _jmp_rel32_stub(b)
+	_add_fixup(b, p_eb, FIX_BAILOUT)
+	_patch_here(b, p_ok)
+	if can_fast then
+		_patch_here(b, p_exists)
+		_patch_here(b, p_done)
+	end
+end
+
+function _emit_init_var_x64(b: *JitBuf, pr: *core.JsProto, nc: u32, fn_p: u64, pc: u32)
+	if fn_p == 0 or nc >= pr.const_len then
+		_mov_ri32(b, X_RAX, pc)
+		local p_d = _jmp_rel32_stub(b)
+		_add_fixup(b, p_d, FIX_DEOPT)
+		return
+	end
+	local kv = pr.consts[nc as u64]
+	local name_ptr = kv & core.PTR_MASK
+	local can_fast = false
+	if (kv & core.TAG_MASK) == core.TAG_STRING then
+		local ks = name_ptr as *core.JsString
+		if (ks.gc.flags & core.STR_FLAG_INTERNED) ~= 0 then
+			can_fast = true
+		end
+	end
+	local p_slows: [10]u32
+	local n_slow: u32 = 0
+	local p_hit: u32 = 0
+	if can_fast then
+		_mov_rm64(b, X_RAX, X_R12, FR_ENV)
+		_test_rr64(b, X_RAX, X_RAX)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		_mov_rm64(b, X_RDX, X_RAX, ENV_HT_SLOTS)
+		_test_rr64(b, X_RDX, X_RDX)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_NE); n_slow += 1
+		_mov_rm64(b, X_R8, X_RAX, ENV_NAMES)
+		_test_rr64(b, X_R8, X_R8)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		_mov_rm64(b, X_R9, X_RAX, ENV_SLOTS)
+		_test_rr64(b, X_R9, X_R9)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		_mov_rm32(b, X_RCX, X_RAX, ENV_SLOT_COUNT)
+		_test_rr32(b, X_RCX, X_RCX)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		// cmp byte [rax + OBJ_GC_MARK], GC_BLACK -> slow
+		_b1(b, 0x80); _b1(b, 0x78); _b1(b, OBJ_GC_MARK as u8); _b1(b, core.GC_BLACK)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		_mov_ri64(b, X_R10, name_ptr)
+		local scan_loop = b.len
+		_alu_ri64(b, 5, X_RCX, 1)
+		_mov_rm64_idx8(b, X_RDX, X_R8, X_RCX, 0)
+		_alu_rr64(b, 0x39, X_RDX, X_R10)
+		p_hit = _jcc_rel32_stub(b, CC_E)
+		_test_rr64(b, X_RDX, X_RDX)
+		local p_null = _jcc_rel32_stub(b, CC_E)
+		_test_mi16(b, X_RDX, OBJ_GC_FLAGS, core.STR_FLAG_INTERNED)
+		p_slows[n_slow as u64] = _jcc_rel32_stub(b, CC_E); n_slow += 1
+		_patch_here(b, p_null)
+		_test_rr64(b, X_RCX, X_RCX)
+		local p_back = _jcc_rel32_stub(b, CC_NE)
+		_patch_to(b, p_back, scan_loop)
+		for si in 0 ..< (n_slow as u64) do
+			_patch_here(b, p_slows[si])
+		end
+	end
+	// Slow path: call jt.init_var_fn
+	_mov_mi32(b, X_R12, FR_PC, pc + 5)
+	_mov_rm64(b, X_R10, X_RBX, VM_STACK)
+	_mov_rr64(b, X_RAX, X_R14)
+	_alu_rr64(b, 0x29, X_RAX, X_R10)
+	_shift_ri64(b, 5, X_RAX, 3)
+	_mov_mr32(b, X_RBX, VM_STACK_TOP, X_RAX)
+	_mov_rm64(b, X_RDX, X_R14, -8)
+	_mov_rr64(b, X_RDI, X_RBX)
+	_mov_ri64(b, X_RSI, name_ptr)
+	_mov_ri64(b, X_RAX, fn_p)
+	_call_r64(b, X_RAX)
+	_alu_ri64(b, 5, X_R14, 8)
+	if can_fast then
+		local p_slow_done = _jmp_rel32_stub(b)
+		_patch_here(b, p_hit)
+		_mov_rm64(b, X_RDX, X_R14, -8)
+		_mov_mr64_idx8(b, X_R9, X_RCX, 0, X_RDX)
+		_alu_ri64(b, 5, X_R14, 8)
+		_patch_here(b, p_slow_done)
+	end
+end
+
 function _emit_varic_fast_x64(b: *JitBuf, pr: *core.JsProto, key_val: u64, ic_idx: u16, pc: u32): u32
 	if (ic_idx as u32) >= pr.ic_len or (pr.ic_slots as u64) == 0 then
 		return 0
@@ -6047,7 +6261,7 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 	_patch_here(b, p_this_ok2)
 	_patch_here(b, p_this_ok3)
 
-	// Load env = fd.env into rcx; if PROTO_NEEDS_ENV, allocate 88B JsEnv from fastbins[5] (112B)!
+	// Load env = fd.env into rcx; if PROTO_NEEDS_ENV, allocate 160B inline-4-slot JsEnv from fastbins[9] (176B)!
 	local p_sc_env1: u32 = 0
 	local p_sc_env2: u32 = 0
 	local p_sc_env3: u32 = 0
@@ -6060,35 +6274,40 @@ function _emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 	_mov_rm64(b, X_RSI, X_RBX, VM_TIMER_ST)
 	_test_rr64(b, X_RSI, X_RSI)
 	if can_slow_call then p_sc_env2 = _jcc_rel32_stub(b, CC_E) else _jcc_deopt(b, CC_E, pc) end
-	_mov_rm64(b, X_RAX, X_RSI, TS_FASTBIN_112)
+	_mov_rm64(b, X_RAX, X_RSI, TS_FASTBIN_176)
 	_test_rr64(b, X_RAX, X_RAX)
 	if can_slow_call then p_sc_env3 = _jcc_rel32_stub(b, CC_E) else _jcc_deopt(b, CC_E, pc) end
-	// Fastbin pop & 88B JsEnv init (no more failure branches!)
+	// Fastbin pop & 160B inline-4-slot JsEnv init (no more failure branches!)
 	_alu_ri64(b, 0, X_RAX, 16) // rax = env (blk + 16)
 	_mov_mr64(b, X_RAX, ENV_PARENT, X_RCX)
 	_mov_rm64(b, X_RCX, X_RAX, 0) // next_free
-	_mov_mr64(b, X_RSI, TS_FASTBIN_112, X_RCX)
+	_mov_mr64(b, X_RSI, TS_FASTBIN_176, X_RCX)
 	_mov_rm64(b, X_RCX, X_RSI, TS_FASTBIN_BYTES)
-	_alu_ri64(b, 5, X_RCX, 112)
+	_alu_ri64(b, 5, X_RCX, 176)
 	_mov_mr64(b, X_RSI, TS_FASTBIN_BYTES, X_RCX)
 	_mov_rm64(b, X_RCX, X_RBX, VM_BYTES_USED)
-	_alu_ri64(b, 0, X_RCX, 112)
+	_alu_ri64(b, 0, X_RCX, 176)
 	_mov_mr64(b, X_RBX, VM_BYTES_USED, X_RCX)
 	_mov_rm64(b, X_RCX, X_RBX, VM_GC_OBJECTS)
 	_mov_mr64(b, X_RAX, 0, X_RCX)
 	_mov_mr64(b, X_RBX, VM_GC_OBJECTS, X_RAX)
-	_mov_ri32(b, X_RCX, core.GC_ENV as u32)
+	_mov_ri32(b, X_RCX, ((core.ENV_GC_INLINE_SLOTS as u32) << 16) | (core.GC_ENV as u32))
 	_mov_mr64(b, X_RAX, 8, X_RCX)
-	_alu_rr32(b, 0x31, X_RCX, X_RCX)
-	_mov_mr64(b, X_RAX, 24, X_RCX)
-	_mov_mr64(b, X_RAX, 32, X_RCX)
-	_mov_mr64(b, X_RAX, 40, X_RCX)
-	_mov_mr64(b, X_RAX, 48, X_RCX)
-	_mov_mr64(b, X_RAX, 64, X_RCX)
-	_mov_mr64(b, X_RAX, 72, X_RCX)
-	_mov_mr64(b, X_RAX, 80, X_RCX)
+	_lea_rm(b, X_RCX, X_RAX, ENV_INLINE_SLOTS)
+	_mov_mr64(b, X_RAX, ENV_SLOTS, X_RCX)
+	_lea_rm(b, X_RCX, X_RAX, ENV_INLINE_NAMES)
+	_mov_mr64(b, X_RAX, ENV_NAMES, X_RCX)
+	_lea_rm(b, X_RCX, X_RAX, ENV_INLINE_FLAGS)
+	_mov_mr64(b, X_RAX, ENV_SLOT_FLAGS, X_RCX)
+	_mov_ri64(b, X_RCX, (4 as u64) << 32)
+	_mov_mr64(b, X_RAX, ENV_SLOT_COUNT, X_RCX)
 	_mov_ri64(b, X_RCX, (core.ENV_FLAG_FUNC as u64) << 32)
-	_mov_mr64(b, X_RAX, 56, X_RCX)
+	_mov_mr64(b, X_RAX, ENV_FLAGS, X_RCX)
+	_alu_rr32(b, 0x31, X_RCX, X_RCX)
+	_mov_mr64(b, X_RAX, ENV_WITH_OBJ, X_RCX)
+	_mov_mr64(b, X_RAX, ENV_HT_SLOTS, X_RCX)
+	_mov_mr64(b, X_RAX, ENV_HT_CAP, X_RCX)
+	_mov_mr64(b, X_RAX, ENV_INLINE_FLAGS, X_RCX)
 	_mov_rr64(b, X_RCX, X_RAX)
 	_mov_rm32(b, X_RSI, X_RDX, PR_FLAGS)
 	_patch_here(b, p_env_done)
@@ -9123,7 +9342,9 @@ const LT_MATH_FLOOR: u8 = 8
 const LT_MATH_IMUL:  u8 = 9
 const LT_STR_CCA:    u8 = 10
 
-const T2_KIND_STR:   u8 = 250 // Latin-1 JsString hoisted into T2_TA_OFF {data_ptr, byte_len}
+const T2_KIND_ARR_I32: u8 = 21 // Dense numeric CLS_ARRAY (i32) hoisted into T2_TA_OFF {elems, elem_len}
+const T2_KIND_ARR_F64: u8 = 22 // Dense numeric CLS_ARRAY (f64/i32) hoisted into T2_TA_OFF {elems, elem_len}
+const T2_KIND_STR:     u8 = 250 // Latin-1 JsString hoisted into T2_TA_OFF {data_ptr, byte_len}
 
 const T2_MAX_LOCALS: u32 = 64
 const T2_MAX_TAS:    u32 = 12
@@ -9368,6 +9589,22 @@ function _t2_val_ta_kind(v: u64): u8
 			local tk = o.priv_aux as u8
 			if tk == (bbin.TA_U8 as u8) or tk == (bbin.TA_U8C as u8) or tk == (bbin.TA_U16 as u8) or tk == (bbin.TA_I32 as u8) or tk == (bbin.TA_U32 as u8) or tk == (bbin.TA_F64 as u8) then
 				return tk
+			end
+		elseif o.gc.aux == core.CLS_ARRAY then
+			if (o.gc.flags & core.OBJ_FLAG_EXTENSIBLE) ~= 0 and o.prop_len == 0 and (o.elems as u64) ~= 0 and o.elem_len == o.array_length and o.elem_len <= 0x7FFFFFFF then
+				local n = o.elem_len
+				if n > 16 then n = 16 end
+				local has_f64 = false
+				for i in 0 ..< (n as u64) do
+					local ev = o.elems[i]
+					if ev < core.TAG_BASE then
+						has_f64 = true
+					elseif (ev & core.TAG_MASK) ~= core.TAG_INT32 and ev ~= core.VAL_HOLE then
+						return 0
+					end
+				end
+				if has_f64 then return T2_KIND_ARR_F64 end
+				return T2_KIND_ARR_I32
 			end
 		end
 	elseif (v & core.TAG_MASK) == core.TAG_STRING then
@@ -9677,7 +9914,16 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 	local tgt_depth = core.raw_alloc_no_gc(vm, (span + 1) as u64)
 	if (tgt_depth as u64) == 0 then return false end
 	local ok_types = true
-	for pass in 0 ..< (4 as u64) do
+	local converged = false
+	local prev_ltype: [64]u8
+	local prev_ta_kind: [64]u8
+	local prev_ev_type: [16]u8
+	local prev_ev_ta: [16]u8
+	for pass in 0 ..< (8 as u64) do
+		smem.copy(&prev_ltype[0], &info.ltype[0], 64)
+		smem.copy(&prev_ta_kind[0], &info.ta_kind[0], 64)
+		smem.copy(&prev_ev_type[0], &info.ev_type[0], 16)
+		smem.copy(&prev_ev_ta[0], &info.ev_ta_idx[0], 16)
 		mem.set(tgt_depth, 0xFF, (span + 1) as usize)
 		local astk: [16]u8
 		local aslot: [16]u8
@@ -9896,8 +10142,10 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 					tk = ta_hints[bslot as u64]
 					if tk == 0 then
 						if has_float_cue then tk = bbin.TA_F64 as u8 else tk = bbin.TA_I32 as u8 end
+					elseif tk == T2_KIND_ARR_I32 and (has_float_cue or info.ta_kind[bslot as u64] == T2_KIND_ARR_F64) then
+						tk = T2_KIND_ARR_F64
 					end
-					if tk ~= (bbin.TA_U8 as u8) and tk ~= (bbin.TA_U8C as u8) and tk ~= (bbin.TA_U16 as u8) and tk ~= (bbin.TA_I32 as u8) and tk ~= (bbin.TA_U32 as u8) and tk ~= (bbin.TA_F64 as u8) then
+					if tk ~= (bbin.TA_U8 as u8) and tk ~= (bbin.TA_U8C as u8) and tk ~= (bbin.TA_U16 as u8) and tk ~= (bbin.TA_I32 as u8) and tk ~= (bbin.TA_U32 as u8) and tk ~= (bbin.TA_F64 as u8) and tk ~= T2_KIND_ARR_I32 and tk ~= T2_KIND_ARR_F64 then
 						ok_types = false; break
 					end
 					if info.ta_kind[bslot as u64] == T2_KIND_STR then ok_types = false; break end
@@ -9909,13 +10157,15 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 					tk = ev_ta_hints[ei]
 					if tk == 0 or tk == T2_KIND_STR then
 						if has_float_cue then tk = bbin.TA_F64 as u8 else tk = bbin.TA_I32 as u8 end
+					elseif tk == T2_KIND_ARR_I32 and (has_float_cue or info.ev_ta_idx[ei] == T2_KIND_ARR_F64) then
+						tk = T2_KIND_ARR_F64
 					end
 					info.ev_ta_idx[ei] = tk // temporarily stash elem kind until TA collection
 				else
 					ok_types = false; break
 				end
 				asp -= 1
-				if tk == (bbin.TA_F64 as u8) or tk == (bbin.TA_U32 as u8) then astk[(asp - 1) as u64] = LT_F64 else astk[(asp - 1) as u64] = LT_I32 end
+				if tk == (bbin.TA_F64 as u8) or tk == (bbin.TA_U32 as u8) or tk == T2_KIND_ARR_F64 then astk[(asp - 1) as u64] = LT_F64 else astk[(asp - 1) as u64] = LT_I32 end
 				aslot[(asp - 1) as u64] = 0xFF
 			elseif op == comp.OP_SET_ELEM then
 				if asp < 3 then ok_types = false; break end
@@ -9931,11 +10181,13 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 					tk = ta_hints[bslot as u64]
 					if tk == 0 then
 						if has_float_cue or vt == LT_F64 then tk = bbin.TA_F64 as u8 else tk = bbin.TA_I32 as u8 end
+					elseif tk == T2_KIND_ARR_I32 and (has_float_cue or vt == LT_F64 or info.ta_kind[bslot as u64] == T2_KIND_ARR_F64) then
+						tk = T2_KIND_ARR_F64
 					end
-					if tk ~= (bbin.TA_U8 as u8) and tk ~= (bbin.TA_U8C as u8) and tk ~= (bbin.TA_U16 as u8) and tk ~= (bbin.TA_I32 as u8) and tk ~= (bbin.TA_U32 as u8) and tk ~= (bbin.TA_F64 as u8) then
+					if tk ~= (bbin.TA_U8 as u8) and tk ~= (bbin.TA_U8C as u8) and tk ~= (bbin.TA_U16 as u8) and tk ~= (bbin.TA_I32 as u8) and tk ~= (bbin.TA_U32 as u8) and tk ~= (bbin.TA_F64 as u8) and tk ~= T2_KIND_ARR_I32 and tk ~= T2_KIND_ARR_F64 then
 						ok_types = false; break
 					end
-					if tk ~= (bbin.TA_F64 as u8) and tk ~= (bbin.TA_U32 as u8) and vt == LT_F64 then ok_types = false; break end
+					if tk ~= (bbin.TA_F64 as u8) and tk ~= (bbin.TA_U32 as u8) and tk ~= T2_KIND_ARR_F64 and vt == LT_F64 then ok_types = false; break end
 					info.ta_kind[bslot as u64] = tk
 				elseif bslot >= 64 and (bslot - 64) < (info.ev_count as u8) then
 					local ei = (bslot - 64) as u64
@@ -9944,8 +10196,10 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 					tk = ev_ta_hints[ei]
 					if tk == 0 or tk == T2_KIND_STR then
 						if has_float_cue or vt == LT_F64 then tk = bbin.TA_F64 as u8 else tk = bbin.TA_I32 as u8 end
+					elseif tk == T2_KIND_ARR_I32 and (has_float_cue or vt == LT_F64 or info.ev_ta_idx[ei] == T2_KIND_ARR_F64) then
+						tk = T2_KIND_ARR_F64
 					end
-					if tk ~= (bbin.TA_F64 as u8) and tk ~= (bbin.TA_U32 as u8) and vt == LT_F64 then ok_types = false; break end
+					if tk ~= (bbin.TA_F64 as u8) and tk ~= (bbin.TA_U32 as u8) and tk ~= T2_KIND_ARR_F64 and vt == LT_F64 then ok_types = false; break end
 					info.ev_ta_idx[ei] = tk
 				else
 					ok_types = false; break
@@ -10074,9 +10328,22 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 			ok_types = false
 			break
 		end
+		local diff = false
+		for s in 0 ..< (pr.local_count as u64) do
+			if info.ltype[s] ~= prev_ltype[s] or info.ta_kind[s] ~= prev_ta_kind[s] then diff = true; break end
+		end
+		if not diff then
+			for ei in 0 ..< (info.ev_count as u64) do
+				if info.ev_type[ei] ~= prev_ev_type[ei] or info.ev_ta_idx[ei] ~= prev_ev_ta[ei] then diff = true; break end
+			end
+		end
+		if not diff then
+			converged = true
+			break
+		end
 	end
 	core.raw_free(vm, tgt_depth)
-	if not ok_types then return false end
+	if not ok_types or not converged then return false end
 
 	// Collect hoisted TypedArray / Latin-1 String locals + env vars (max T2_MAX_TAS = 12)
 	for s in 0 ..< (pr.local_count as u64) do
@@ -10127,7 +10394,7 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 	// Pin hottest LT_F64 locals to XMM5..XMM15 (11 dedicated registers!)
 	local any_f64 = has_float_cue or ((info.math_mask & 1) ~= 0)
 	for ti in 0 ..< (info.ta_count as u64) do
-		if info.ta_elem_kind[ti] == (bbin.TA_F64 as u8) or info.ta_elem_kind[ti] == (bbin.TA_U32 as u8) then
+		if info.ta_elem_kind[ti] == (bbin.TA_F64 as u8) or info.ta_elem_kind[ti] == (bbin.TA_U32 as u8) or info.ta_elem_kind[ti] == T2_KIND_ARR_F64 then
 			any_f64 = true
 		end
 	end
@@ -10721,6 +10988,51 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 			_mov_mr32(b, X_RSP, T2_TA_OFF + (ti as i32) * 16 + 8, X_RDX)
 			if ti == 0 and info.pin_ta0_r10 ~= 0 then
 				_mov_rr64(b, X_R10, X_RAX)
+			end
+		elseif tk == T2_KIND_ARR_I32 or tk == T2_KIND_ARR_F64 then
+			_mov_rr64(b, X_RCX, X_RAX)
+			_shift_ri64(b, 5, X_RCX, 48)
+			_alu_ri32(b, 7, X_RCX, 0xFFFE)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+			_mov_ri64(b, X_RCX, core.PTR_MASK)
+			_alu_rr64(b, 0x21, X_RAX, X_RCX) // rax = arr_obj
+			_cmp_mi32(b, X_RAX, OBJ_GC_AUX, core.CLS_ARRAY as i32)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+			_test_mi16(b, X_RAX, OBJ_GC_FLAGS, core.OBJ_FLAG_EXTENSIBLE)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_E); n_pf += 1
+			_cmp_mi32(b, X_RAX, OBJ_PROP_LEN, 0)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+			// Guard standard intact prototype chain: arr.proto == vm.arr_proto -> vm.obj_proto -> null
+			_mov_rm64(b, X_RCX, X_RAX, OBJ_PROTO)
+			_cmp_rm64(b, X_RCX, X_RBX, VM_ARR_PROTO)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+			_test_rr64(b, X_RCX, X_RCX)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_E); n_pf += 1
+			_mov_rm64(b, X_RCX, X_RCX, OBJ_PROTO)
+			_cmp_rm64(b, X_RCX, X_RBX, VM_OBJ_PROTO)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+			_test_rr64(b, X_RCX, X_RCX)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_E); n_pf += 1
+			_mov_rm64(b, X_RCX, X_RCX, OBJ_PROTO)
+			_test_rr64(b, X_RCX, X_RCX)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+			_mov_rm64(b, X_RCX, X_RAX, OBJ_ELEMS)
+			_test_rr64(b, X_RCX, X_RCX)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_E); n_pf += 1
+			_mov_rm32(b, X_RDX, X_RAX, OBJ_ELEM_LEN)
+			_cmp_rm32(b, X_RDX, X_RAX, OBJ_ARRAY_LENGTH)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+			_test_rr32(b, X_RDX, X_RDX)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_S); n_pf += 1
+			_mov_rm64(b, X_R11, X_RBX, VM_TIMER_ST)
+			_test_rr64(b, X_R11, X_R11)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_E); n_pf += 1
+			_cmp_mi32(b, X_R11, TS_PROTO_HAS_IDX, 0)
+			pre_fails[n_pf as u64] = _jcc_rel32_stub(b, CC_NE); n_pf += 1
+			_mov_mr64(b, X_RSP, T2_TA_OFF + (ti as i32) * 16, X_RCX)
+			_mov_mr32(b, X_RSP, T2_TA_OFF + (ti as i32) * 16 + 8, X_RDX)
+			if ti == 0 and info.pin_ta0_r10 ~= 0 then
+				_mov_rr64(b, X_R10, X_RCX)
 			end
 		else
 			_mov_rr64(b, X_RCX, X_RAX)
@@ -11585,57 +11897,102 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 			end
 			_cmp_rm32(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16 + 8)
 			_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_AE), pc)
-			// In-bounds! Pop index & TA
-			ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vidx)
-			ec_ptr.vsp -= 1
-			// Get base pointer (pinned in R10 for ti==0, else load into a free GPR or save/load!)
-			if ti == 0 and info.pin_ta0_r10 ~= 0 then
-				if tk == (bbin.TA_F64 as u8) then
-					_movsd_rm_idx8(b, 4, X_R10, X_R11)
-					_t2_push_f64_from(ec_ptr, 4)
-				elseif tk == (bbin.TA_U8 as u8) or tk == (bbin.TA_U8C as u8) then
-					_movzx8_rm_idx1(b, X_R11, X_R10, X_R11)
-					_t2_push_i32_from(ec_ptr, X_R11)
-				elseif tk == (bbin.TA_U16 as u8) then
-					_movzx16_rm_idx2(b, X_R11, X_R10, X_R11)
-					_t2_push_i32_from(ec_ptr, X_R11)
-				elseif tk == (bbin.TA_U32 as u8) then
-					_mov_rm32_idx4(b, X_R11, X_R10, X_R11)
-					_cvtsi2sd_r64(b, 4, X_R11)
-					_t2_push_f64_from(ec_ptr, 4)
+			if tk == T2_KIND_ARR_I32 or tk == T2_KIND_ARR_F64 then
+				// Dense CLS_ARRAY: load 8B boxed element and unbox BEFORE popping vidx & vta so bailout replays OP_GET_ELEM!
+				if ti == 0 and info.pin_ta0_r10 ~= 0 then
+					_mov_rm64_idx8(b, X_R11, X_R10, X_R11, 0)
 				else
-					_mov_rm32_idx4(b, X_R11, X_R10, X_R11)
+					_shift_ri64(b, 4, X_R11, 3)
+					_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
+					_mov_rm64(b, X_R11, X_R11, 0)
+				end
+				_mov_mr64(b, X_RSP, T2_VSTK_OFF + 15 * 8, X_RAX)
+				if tk == T2_KIND_ARR_I32 then
+					_mov_rr64(b, X_RAX, X_R11)
+					_shift_ri64(b, 5, X_RAX, 48)
+					_alu_ri32(b, 7, X_RAX, 0xFFFA)
+					local p_i32_ok = _jcc_rel32_stub(b, CC_E)
+					_mov_rm64(b, X_RAX, X_RSP, T2_VSTK_OFF + 15 * 8)
+					_t2_record_bail(ec_ptr, _jmp_rel32_stub(b), pc)
+					_patch_here(b, p_i32_ok)
+					_mov_rm64(b, X_RAX, X_RSP, T2_VSTK_OFF + 15 * 8)
+					ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vidx)
+					ec_ptr.vsp -= 1
 					_t2_push_i32_from(ec_ptr, X_R11)
+				else
+					_mov_ri64(b, X_RAX, core.TAG_BASE)
+					_alu_rr64(b, 0x39, X_R11, X_RAX)
+					local p_is_f64 = _jcc_rel32_stub(b, CC_B)
+					_mov_rr64(b, X_RAX, X_R11)
+					_shift_ri64(b, 5, X_RAX, 48)
+					_alu_ri32(b, 7, X_RAX, 0xFFFA)
+					local p_is_i32 = _jcc_rel32_stub(b, CC_E)
+					_mov_rm64(b, X_RAX, X_RSP, T2_VSTK_OFF + 15 * 8)
+					_t2_record_bail(ec_ptr, _jmp_rel32_stub(b), pc)
+					_patch_here(b, p_is_i32)
+					_cvtsi2sd_r32(b, 4, X_R11)
+					local p_arr_f64_done = _jmp_rel32_stub(b)
+					_patch_here(b, p_is_f64)
+					_movq_xmm_r64(b, 4, X_R11)
+					_patch_here(b, p_arr_f64_done)
+					_mov_rm64(b, X_RAX, X_RSP, T2_VSTK_OFF + 15 * 8)
+					ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vidx)
+					ec_ptr.vsp -= 1
+					_t2_push_f64_from(ec_ptr, 4)
 				end
 			else
-				// Compute exact element address in X_R11: r11 = (r11 << scale) + data_ptr (ZERO extra GPR needed!)
-				if tk == (bbin.TA_F64 as u8) then
-					_shift_ri64(b, 4, X_R11, 3)
-					// add r11, [rsp + ta_base]: 4C 03 9C 24 ...
-					_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
-					_movsd_rm(b, 4, X_R11, 0)
-					_t2_push_f64_from(ec_ptr, 4)
-				elseif tk == (bbin.TA_U8 as u8) or tk == (bbin.TA_U8C as u8) then
-					_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
-					// movzx r11d, byte [r11]
-					_rex(b, 0, X_R11, 0, X_R11); _b2(b, 0x0F, 0xB6); _modrm_mem(b, X_R11, X_R11, 0)
-					_t2_push_i32_from(ec_ptr, X_R11)
-				elseif tk == (bbin.TA_U16 as u8) then
-					_shift_ri64(b, 4, X_R11, 1)
-					_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
-					_movzx16_rm(b, X_R11, X_R11, 0)
-					_t2_push_i32_from(ec_ptr, X_R11)
-				elseif tk == (bbin.TA_U32 as u8) then
-					_shift_ri64(b, 4, X_R11, 2)
-					_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
-					_mov_rm32(b, X_R11, X_R11, 0)
-					_cvtsi2sd_r64(b, 4, X_R11)
-					_t2_push_f64_from(ec_ptr, 4)
+				// In-bounds! Pop index & TA
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vidx)
+				ec_ptr.vsp -= 1
+				// Get base pointer (pinned in R10 for ti==0, else load into a free GPR or save/load!)
+				if ti == 0 and info.pin_ta0_r10 ~= 0 then
+					if tk == (bbin.TA_F64 as u8) then
+						_movsd_rm_idx8(b, 4, X_R10, X_R11)
+						_t2_push_f64_from(ec_ptr, 4)
+					elseif tk == (bbin.TA_U8 as u8) or tk == (bbin.TA_U8C as u8) then
+						_movzx8_rm_idx1(b, X_R11, X_R10, X_R11)
+						_t2_push_i32_from(ec_ptr, X_R11)
+					elseif tk == (bbin.TA_U16 as u8) then
+						_movzx16_rm_idx2(b, X_R11, X_R10, X_R11)
+						_t2_push_i32_from(ec_ptr, X_R11)
+					elseif tk == (bbin.TA_U32 as u8) then
+						_mov_rm32_idx4(b, X_R11, X_R10, X_R11)
+						_cvtsi2sd_r64(b, 4, X_R11)
+						_t2_push_f64_from(ec_ptr, 4)
+					else
+						_mov_rm32_idx4(b, X_R11, X_R10, X_R11)
+						_t2_push_i32_from(ec_ptr, X_R11)
+					end
 				else
-					_shift_ri64(b, 4, X_R11, 2)
-					_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
-					_mov_rm32(b, X_R11, X_R11, 0)
-					_t2_push_i32_from(ec_ptr, X_R11)
+					// Compute exact element address in X_R11: r11 = (r11 << scale) + data_ptr (ZERO extra GPR needed!)
+					if tk == (bbin.TA_F64 as u8) then
+						_shift_ri64(b, 4, X_R11, 3)
+						// add r11, [rsp + ta_base]: 4C 03 9C 24 ...
+						_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
+						_movsd_rm(b, 4, X_R11, 0)
+						_t2_push_f64_from(ec_ptr, 4)
+					elseif tk == (bbin.TA_U8 as u8) or tk == (bbin.TA_U8C as u8) then
+						_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
+						// movzx r11d, byte [r11]
+						_rex(b, 0, X_R11, 0, X_R11); _b2(b, 0x0F, 0xB6); _modrm_mem(b, X_R11, X_R11, 0)
+						_t2_push_i32_from(ec_ptr, X_R11)
+					elseif tk == (bbin.TA_U16 as u8) then
+						_shift_ri64(b, 4, X_R11, 1)
+						_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
+						_movzx16_rm(b, X_R11, X_R11, 0)
+						_t2_push_i32_from(ec_ptr, X_R11)
+					elseif tk == (bbin.TA_U32 as u8) then
+						_shift_ri64(b, 4, X_R11, 2)
+						_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
+						_mov_rm32(b, X_R11, X_R11, 0)
+						_cvtsi2sd_r64(b, 4, X_R11)
+						_t2_push_f64_from(ec_ptr, 4)
+					else
+						_shift_ri64(b, 4, X_R11, 2)
+						_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
+						_mov_rm32(b, X_R11, X_R11, 0)
+						_t2_push_i32_from(ec_ptr, X_R11)
+					end
 				end
 			end
 		elseif op == comp.OP_SET_ELEM then
@@ -11658,8 +12015,36 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 			end
 			_cmp_rm32(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16 + 8)
 			_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_AE), pc)
-			// In-bounds! Perform store directly into TypedArray buffer
-			if tk == (bbin.TA_F64 as u8) then
+			// In-bounds! Perform store directly into TypedArray / dense CLS_ARRAY buffer
+			if tk == T2_KIND_ARR_I32 or tk == T2_KIND_ARR_F64 then
+				_mov_mr64(b, X_RSP, T2_VSTK_OFF + 15 * 8, X_RAX)
+				_mov_mr64(b, X_RSP, T2_VSTK_OFF + 14 * 8, X_RCX)
+				if tk == T2_KIND_ARR_F64 and vval.kind == LT_F64 then
+					local sx: u8 = 4
+					if vval.is_spill == 0 then sx = vval.reg else _movsd_rm(b, 4, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8) end
+					_movq_r64_xmm(b, X_RAX, sx)
+					_mov_ri64(b, X_RCX, core.VAL_NAN)
+					_ucomisd(b, sx, sx)
+					_cmovcc64(b, CC_P, X_RAX, X_RCX)
+				else
+					if vval.is_spill ~= 0 then
+						_mov_rm32(b, X_RAX, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					else
+						_mov_rr32(b, X_RAX, vval.reg)
+					end
+					_mov_ri64(b, X_RCX, core.TAG_INT32)
+					_alu_rr64(b, 0x09, X_RAX, X_RCX)
+				end
+				_mov_rm64(b, X_RCX, X_RSP, T2_VSTK_OFF + 14 * 8)
+				if ti == 0 and info.pin_ta0_r10 ~= 0 then
+					_mov_mr64_idx8(b, X_R10, X_R11, 0, X_RAX)
+				else
+					_shift_ri64(b, 4, X_R11, 3)
+					_rex_w(b, X_R11, 0, X_RSP); _b1(b, 0x03); _modrm_mem(b, X_R11, X_RSP, T2_TA_OFF + (ti as i32) * 16)
+					_mov_mr64(b, X_R11, 0, X_RAX)
+				end
+				_mov_rm64(b, X_RAX, X_RSP, T2_VSTK_OFF + 15 * 8)
+			elseif tk == (bbin.TA_F64 as u8) then
 				local sx: u8 = 4
 				if vval.kind == LT_F64 and vval.is_spill == 0 then
 					sx = vval.reg
@@ -14958,52 +15343,10 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 		elseif op == comp.OP_BIND_VAR then
 			local nc = _rd_u32(code, pc + 1)
 			local flg = code[(pc + 5) as u64] as u32
-			local fn_p = jt.bind_var_fn
-			if fn_p ~= 0 and nc < pr.const_len then
-				_mov_mi32(&jb, X_R12, FR_PC, pc + 6)
-				_mov_rm64(&jb, X_R10, X_RBX, VM_STACK)
-				_mov_rr64(&jb, X_RAX, X_R14)
-				_alu_rr64(&jb, 0x29, X_RAX, X_R10)
-				_shift_ri64(&jb, 5, X_RAX, 3)
-				_mov_mr32(&jb, X_RBX, VM_STACK_TOP, X_RAX)
-				_mov_rr64(&jb, X_RDI, X_RBX)
-				_mov_ri64(&jb, X_RSI, pr.consts[nc as u64] & core.PTR_MASK)
-				_mov_ri32(&jb, X_RDX, flg)
-				_mov_ri64(&jb, X_RAX, fn_p)
-				_call_r64(&jb, X_RAX)
-				_test_rr32(&jb, X_RAX, X_RAX)
-				local p_ok = _jcc_rel32_stub(&jb, CC_E)
-				_mov_rr32(&jb, X_RDX, X_RAX)
-				_mov_ri64(&jb, X_RAX, core.VAL_EXCEPTION)
-				local p_eb = _jmp_rel32_stub(&jb)
-				_add_fixup(&jb, p_eb, FIX_BAILOUT)
-				_patch_here(&jb, p_ok)
-			else
-				_mov_ri32(&jb, X_RAX, pc)
-				local p_d = _jmp_rel32_stub(&jb)
-				_add_fixup(&jb, p_d, FIX_DEOPT)
-			end
+			_emit_bind_var_x64(&jb, pr, nc, flg, jt.bind_var_fn, pc)
 		elseif op == comp.OP_INIT_VAR then
 			local nc = _rd_u32(code, pc + 1)
-			local fn_p = jt.init_var_fn
-			if fn_p ~= 0 and nc < pr.const_len then
-				_mov_mi32(&jb, X_R12, FR_PC, pc + 5)
-				_mov_rm64(&jb, X_R10, X_RBX, VM_STACK)
-				_mov_rr64(&jb, X_RAX, X_R14)
-				_alu_rr64(&jb, 0x29, X_RAX, X_R10)
-				_shift_ri64(&jb, 5, X_RAX, 3)
-				_mov_mr32(&jb, X_RBX, VM_STACK_TOP, X_RAX)
-				_mov_rm64(&jb, X_RDX, X_R14, -8)
-				_mov_rr64(&jb, X_RDI, X_RBX)
-				_mov_ri64(&jb, X_RSI, pr.consts[nc as u64] & core.PTR_MASK)
-				_mov_ri64(&jb, X_RAX, fn_p)
-				_call_r64(&jb, X_RAX)
-				_alu_ri64(&jb, 5, X_R14, 8)
-			else
-				_mov_ri32(&jb, X_RAX, pc)
-				local p_d = _jmp_rel32_stub(&jb)
-				_add_fixup(&jb, p_d, FIX_DEOPT)
-			end
+			_emit_init_var_x64(&jb, pr, nc, jt.init_var_fn, pc)
 		elseif op == comp.OP_FOR_IN_INIT then
 			local fn_p = jt.for_in_init_fn
 			if fn_p ~= 0 then
@@ -19207,6 +19550,209 @@ function _a64_emit_local_env_prefix(b: *JitBuf, key_str: u64, is_set: bool, pc: 
 	return p_done
 end
 
+function _a64_emit_bind_var(b: *JitBuf, pr: *core.JsProto, nc: u32, flg: u32, fn_p: u64, pc: u32)
+	if fn_p == 0 or nc >= pr.const_len then
+		_a64_mov_u32(b, A_X0, pc)
+		local p_d = _a64_b_stub(b)
+		_add_fixup(b, p_d, FIX_DEOPT)
+		return
+	end
+	local kv = pr.consts[nc as u64]
+	local name_ptr = kv & core.PTR_MASK
+	local can_fast = false
+	if (kv & core.TAG_MASK) == core.TAG_STRING then
+		local ks = name_ptr as *core.JsString
+		local slow_flgs = (comp.BIND_CHECK | comp.BIND_B33 | comp.BIND_EVAL | comp.BIND_INDIRECT | comp.BIND_FUNC) as u32
+		if (ks.gc.flags & core.STR_FLAG_INTERNED) ~= 0 and ks.len > 0 and (flg & slow_flgs) == 0 then
+			can_fast = true
+		end
+	end
+	local p_slows: [16]u32
+	local n_slow: u32 = 0
+	local p_exists: u32 = 0
+	local p_done: u32 = 0
+	if can_fast then
+		_a64_ldr64(b, A_X8, A_FR, FR_ENV)
+		p_slows[n_slow as u64] = _a64_cbz64_stub(b, A_X8); n_slow += 1
+		_a64_ldr64(b, A_X0, A_VM, VM_GLOBAL_ENV)
+		_a64_cmp_rr64(b, A_X8, A_X0)
+		p_slows[n_slow as u64] = _a64_bcond_stub(b, A_EQ); n_slow += 1
+		_a64_ldr32(b, A_X0, A_X8, ENV_ENV_KIND)
+		_a64_movz32(b, A_X1, core.ENV_FLAG_EVAL_LEX as u16, 0)
+		_a64_tst_rr32(b, A_X0, A_X1)
+		p_slows[n_slow as u64] = _a64_bcond_stub(b, A_NE); n_slow += 1
+		if (flg & (comp.BIND_VAR as u32)) ~= 0 then
+			_a64_movz32(b, A_X1, core.ENV_FLAG_FUNC as u16, 0)
+			_a64_tst_rr32(b, A_X0, A_X1)
+			p_slows[n_slow as u64] = _a64_bcond_stub(b, A_EQ); n_slow += 1
+		end
+		_a64_ldr64(b, A_X0, A_X8, ENV_WITH_OBJ)
+		p_slows[n_slow as u64] = _a64_cbnz64_stub(b, A_X0); n_slow += 1
+		_a64_ldr64(b, A_X0, A_X8, ENV_HT_SLOTS)
+		p_slows[n_slow as u64] = _a64_cbnz64_stub(b, A_X0); n_slow += 1
+		// ldrb w0, [x8, #OBJ_GC_MARK]
+		_a64_u32(b, 0x39400000 | ((OBJ_GC_MARK as u32) << 10) | ((A_X8 as u32) << 5) | (A_X0 as u32))
+		_a64_cmp_imm32(b, A_X0, core.GC_BLACK as u32)
+		p_slows[n_slow as u64] = _a64_bcond_stub(b, A_EQ); n_slow += 1
+		_a64_ldr32(b, A_X9, A_X8, ENV_SLOT_COUNT)
+		_a64_ldr32(b, A_X0, A_X8, ENV_SLOT_CAP)
+		_a64_cmp_rr32(b, A_X9, A_X0)
+		p_slows[n_slow as u64] = _a64_bcond_stub(b, A_HS); n_slow += 1
+		_a64_cmp_imm32(b, A_X9, 16)
+		p_slows[n_slow as u64] = _a64_bcond_stub(b, A_HS); n_slow += 1
+		_a64_ldr64(b, A_X10, A_X8, ENV_NAMES)
+		p_slows[n_slow as u64] = _a64_cbz64_stub(b, A_X10); n_slow += 1
+		_a64_ldr64(b, A_X11, A_X8, ENV_SLOTS)
+		p_slows[n_slow as u64] = _a64_cbz64_stub(b, A_X11); n_slow += 1
+		_a64_mov_u64(b, A_X12, name_ptr)
+		local p_append = _a64_cbz32_stub(b, A_X9)
+		_a64_movz64(b, A_X13, 0, 0)
+		local scan_loop = b.len
+		_a64_ldr64_idx8(b, A_X14, A_X10, A_X13)
+		_a64_cmp_rr64(b, A_X14, A_X12)
+		p_exists = _a64_bcond_stub(b, A_EQ)
+		p_slows[n_slow as u64] = _a64_cbz64_stub(b, A_X14); n_slow += 1
+		_a64_ldrh(b, A_X0, A_X14, OBJ_GC_FLAGS)
+		_a64_movz32(b, A_X1, core.STR_FLAG_INTERNED, 0)
+		_a64_tst_rr32(b, A_X0, A_X1)
+		p_slows[n_slow as u64] = _a64_bcond_stub(b, A_EQ); n_slow += 1
+		_a64_add_imm64(b, A_X13, A_X13, 1)
+		_a64_cmp_rr32(b, A_X13, A_X9)
+		local p_back = _a64_bcond_stub(b, A_LO)
+		if b.oom == 0 then
+			if not _a64_patch_branch(b.code, p_back, scan_loop) then b.oom = 1 end
+		end
+		_a64_patch_here(b, p_append)
+		// Append slot at index x9
+		_a64_str64_idx8(b, A_X12, A_X10, A_X9)
+		local init_val = core.VAL_UNDEFINED
+		if (flg & (comp.BIND_TDZ as u32)) ~= 0 then init_val = core.VAL_UNINIT end
+		_a64_mov_u64(b, A_X0, init_val)
+		_a64_str64_idx8(b, A_X0, A_X11, A_X9)
+		_a64_ldr64(b, A_X13, A_X8, ENV_SLOT_FLAGS)
+		local p_no_sf = _a64_cbz64_stub(b, A_X13)
+		local sf = (flg as u8) & (comp.BIND_CONST | comp.BIND_EVAL | comp.BIND_INDIRECT)
+		if (flg & (comp.BIND_VAR as u32)) == 0 and (flg & (comp.BIND_TDZ as u32)) ~= 0 then
+			sf = sf | comp.BIND_TDZ
+		end
+		_a64_movz32(b, A_X0, sf as u16, 0)
+		_a64_strb_idx(b, A_X0, A_X13, A_X9)
+		_a64_patch_here(b, p_no_sf)
+		if (flg & (comp.BIND_CONST as u32)) ~= 0 then
+			_a64_movz32(b, A_X0, 1, 0)
+			_a64_lslv32(b, A_X0, A_X0, A_X9)
+			_a64_ldr32(b, A_X1, A_X8, ENV_FLAGS)
+			_a64_orr_rr32(b, A_X1, A_X1, A_X0)
+			_a64_str32(b, A_X1, A_X8, ENV_FLAGS)
+		end
+		_a64_add_imm64(b, A_X9, A_X9, 1)
+		_a64_str32(b, A_X9, A_X8, ENV_SLOT_COUNT)
+		p_done = _a64_b_stub(b)
+		for si in 0 ..< (n_slow as u64) do
+			_a64_patch_here(b, p_slows[si])
+		end
+	end
+	// Slow path: call jt.bind_var_fn
+	_a64_mov_u32(b, A_X0, pc + 6)
+	_a64_str32(b, A_X0, A_FR, FR_PC)
+	_a64_ldr64(b, A_X10, A_VM, VM_STACK)
+	_a64_sub_rr64(b, A_X0, A_STK, A_X10)
+	_a64_lsr_imm64(b, A_X0, A_X0, 3)
+	_a64_str32(b, A_X0, A_VM, VM_STACK_TOP)
+	_a64_mov_rr64(b, A_X0, A_VM)
+	_a64_mov_u64(b, A_X1, name_ptr)
+	_a64_mov_u32(b, A_X2, flg)
+	_a64_mov_u64(b, A_X8, fn_p)
+	_a64_blr(b, A_X8)
+	local p_ok = _a64_cbz32_stub(b, A_X0)
+	_a64_mov_rr32(b, A_X1, A_X0)
+	_a64_mov_u64(b, A_X0, core.VAL_EXCEPTION)
+	local p_eb = _a64_b_stub(b)
+	_add_fixup(b, p_eb, FIX_BAILOUT)
+	_a64_patch_here(b, p_ok)
+	if can_fast then
+		_a64_patch_here(b, p_exists)
+		_a64_patch_here(b, p_done)
+	end
+end
+
+function _a64_emit_init_var(b: *JitBuf, pr: *core.JsProto, nc: u32, fn_p: u64, pc: u32)
+	if fn_p == 0 or nc >= pr.const_len then
+		_a64_mov_u32(b, A_X0, pc)
+		local p_d = _a64_b_stub(b)
+		_add_fixup(b, p_d, FIX_DEOPT)
+		return
+	end
+	local kv = pr.consts[nc as u64]
+	local name_ptr = kv & core.PTR_MASK
+	local can_fast = false
+	if (kv & core.TAG_MASK) == core.TAG_STRING then
+		local ks = name_ptr as *core.JsString
+		if (ks.gc.flags & core.STR_FLAG_INTERNED) ~= 0 then
+			can_fast = true
+		end
+	end
+	local p_slows: [10]u32
+	local n_slow: u32 = 0
+	local p_hit: u32 = 0
+	if can_fast then
+		_a64_ldr64(b, A_X8, A_FR, FR_ENV)
+		p_slows[n_slow as u64] = _a64_cbz64_stub(b, A_X8); n_slow += 1
+		_a64_ldr64(b, A_X0, A_X8, ENV_HT_SLOTS)
+		p_slows[n_slow as u64] = _a64_cbnz64_stub(b, A_X0); n_slow += 1
+		_a64_ldr64(b, A_X10, A_X8, ENV_NAMES)
+		p_slows[n_slow as u64] = _a64_cbz64_stub(b, A_X10); n_slow += 1
+		_a64_ldr64(b, A_X11, A_X8, ENV_SLOTS)
+		p_slows[n_slow as u64] = _a64_cbz64_stub(b, A_X11); n_slow += 1
+		_a64_ldr32(b, A_X9, A_X8, ENV_SLOT_COUNT)
+		p_slows[n_slow as u64] = _a64_cbz32_stub(b, A_X9); n_slow += 1
+		// ldrb w0, [x8, #OBJ_GC_MARK]
+		_a64_u32(b, 0x39400000 | ((OBJ_GC_MARK as u32) << 10) | ((A_X8 as u32) << 5) | (A_X0 as u32))
+		_a64_cmp_imm32(b, A_X0, core.GC_BLACK as u32)
+		p_slows[n_slow as u64] = _a64_bcond_stub(b, A_EQ); n_slow += 1
+		_a64_mov_u64(b, A_X12, name_ptr)
+		local scan_loop = b.len
+		_a64_sub_imm64(b, A_X9, A_X9, 1)
+		_a64_ldr64_idx8(b, A_X14, A_X10, A_X9)
+		_a64_cmp_rr64(b, A_X14, A_X12)
+		p_hit = _a64_bcond_stub(b, A_EQ)
+		local p_null = _a64_cbz64_stub(b, A_X14)
+		_a64_ldrh(b, A_X0, A_X14, OBJ_GC_FLAGS)
+		_a64_movz32(b, A_X1, core.STR_FLAG_INTERNED, 0)
+		_a64_tst_rr32(b, A_X0, A_X1)
+		p_slows[n_slow as u64] = _a64_bcond_stub(b, A_EQ); n_slow += 1
+		_a64_patch_here(b, p_null)
+		local p_back = _a64_cbnz64_stub(b, A_X9)
+		if b.oom == 0 then
+			if not _a64_patch_branch(b.code, p_back, scan_loop) then b.oom = 1 end
+		end
+		for si in 0 ..< (n_slow as u64) do
+			_a64_patch_here(b, p_slows[si])
+		end
+	end
+	// Slow path: call jt.init_var_fn
+	_a64_mov_u32(b, A_X0, pc + 5)
+	_a64_str32(b, A_X0, A_FR, FR_PC)
+	_a64_ldr64(b, A_X10, A_VM, VM_STACK)
+	_a64_sub_rr64(b, A_X0, A_STK, A_X10)
+	_a64_lsr_imm64(b, A_X0, A_X0, 3)
+	_a64_str32(b, A_X0, A_VM, VM_STACK_TOP)
+	_a64_mov_rr64(b, A_X0, A_VM)
+	_a64_mov_u64(b, A_X1, name_ptr)
+	_a64_ldr64(b, A_X2, A_STK, -8)
+	_a64_mov_u64(b, A_X8, fn_p)
+	_a64_blr(b, A_X8)
+	_a64_sub_imm64(b, A_STK, A_STK, 8)
+	if can_fast then
+		local p_slow_done = _a64_b_stub(b)
+		_a64_patch_here(b, p_hit)
+		_a64_ldr64(b, A_X0, A_STK, -8)
+		_a64_str64_idx8(b, A_X0, A_X11, A_X9)
+		_a64_sub_imm64(b, A_STK, A_STK, 8)
+		_a64_patch_here(b, p_slow_done)
+	end
+end
+
 function _a64_emit_varic_fast(b: *JitBuf, pr: *core.JsProto, key_val: u64, ic_idx: u16, pc: u32): u32
 	if (ic_idx as u32) >= pr.ic_len or (pr.ic_slots as u64) == 0 then
 		return 0
@@ -20187,7 +20733,7 @@ function _a64_emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 	_a64_patch_here(b, p_this_ok2)
 	_a64_patch_here(b, p_this_ok3)
 
-	// Load env = fd.env into x11; if PROTO_NEEDS_ENV, allocate 88B JsEnv from fastbins[5] (112B)!
+	// Load env = fd.env into x11; if PROTO_NEEDS_ENV, allocate 160B inline-4-slot JsEnv from fastbins[9] (176B)!
 	local p_sc_env1: u32 = 0
 	local p_sc_env2: u32 = 0
 	local p_sc_env3: u32 = 0
@@ -20201,29 +20747,34 @@ function _a64_emit_call(b: *JitBuf, pr: *core.JsProto, argc: u32, pc: u32)
 	if can_slow_call then p_sc_env1 = _a64_bcond_stub(b, A_HS) else _a64_bcond_deopt(b, A_HS, pc) end
 	_a64_ldr64(b, A_X2, A_VM, VM_TIMER_ST)
 	if can_slow_call then p_sc_env2 = _a64_cbz64_stub(b, A_X2) else _a64_cbz64_deopt(b, A_X2, pc) end
-	_a64_ldr64(b, A_X3, A_X2, TS_FASTBIN_112)
+	_a64_ldr64(b, A_X3, A_X2, TS_FASTBIN_176)
 	if can_slow_call then p_sc_env3 = _a64_cbz64_stub(b, A_X3) else _a64_cbz64_deopt(b, A_X3, pc) end
-	// Fastbin pop & 88B JsEnv init (no more failure branches!)
+	// Fastbin pop & 160B inline-4-slot JsEnv init (no more failure branches!)
 	_a64_add_imm64(b, A_X3, A_X3, 16) // x3 = env (blk + 16)
 	_a64_ldr64(b, A_X1, A_X3, 0)      // x1 = next_free
-	_a64_str64(b, A_X1, A_X2, TS_FASTBIN_112)
+	_a64_str64(b, A_X1, A_X2, TS_FASTBIN_176)
 	_a64_ldr64(b, A_X1, A_X2, TS_FASTBIN_BYTES)
-	_a64_sub_imm64(b, A_X1, A_X1, 112)
+	_a64_sub_imm64(b, A_X1, A_X1, 176)
 	_a64_str64(b, A_X1, A_X2, TS_FASTBIN_BYTES)
-	_a64_add_imm64(b, A_X0, A_X0, 112)
+	_a64_add_imm64(b, A_X0, A_X0, 176)
 	_a64_str64(b, A_X0, A_VM, VM_BYTES_USED)
 	_a64_ldr64(b, A_X1, A_VM, VM_GC_OBJECTS)
 	_a64_str64(b, A_X1, A_X3, 0)
 	_a64_str64(b, A_X3, A_VM, VM_GC_OBJECTS)
 	_a64_movz64(b, A_X0, core.GC_ENV as u16, 0)
+	_a64_movk64(b, A_X0, core.ENV_GC_INLINE_SLOTS, 1)
 	_a64_str64(b, A_X0, A_X3, 8)
 	_a64_str64(b, A_X11, A_X3, ENV_PARENT)
-	_a64_stp64(b, A_XZR, A_XZR, A_X3, 24)
-	_a64_stp64(b, A_XZR, A_XZR, A_X3, 40)
+	_a64_add_imm64(b, A_X0, A_X3, ENV_INLINE_SLOTS as u32)
+	_a64_add_imm64(b, A_X1, A_X3, ENV_INLINE_NAMES as u32)
+	_a64_stp64(b, A_X0, A_X1, A_X3, ENV_SLOTS)
+	_a64_movz64(b, A_X0, 4, 2)
+	_a64_stp64(b, A_XZR, A_X0, A_X3, ENV_WITH_OBJ)
 	_a64_movz64(b, A_X0, core.ENV_FLAG_FUNC as u16, 2)
-	_a64_str64(b, A_X0, A_X3, 56)
-	_a64_stp64(b, A_XZR, A_XZR, A_X3, 64)
-	_a64_str64(b, A_XZR, A_X3, 80)
+	_a64_add_imm64(b, A_X1, A_X3, ENV_INLINE_FLAGS as u32)
+	_a64_stp64(b, A_X0, A_X1, A_X3, ENV_FLAGS)
+	_a64_stp64(b, A_XZR, A_XZR, A_X3, ENV_HT_SLOTS)
+	_a64_str64(b, A_XZR, A_X3, ENV_INLINE_FLAGS)
 	_a64_mov_rr64(b, A_X11, A_X3)
 	_a64_patch_here(b, p_env_done)
 
@@ -24567,51 +25118,10 @@ export function jit_compile_a64(vm: *core.VmState, pr: *core.JsProto): bool
 		elseif op == comp.OP_BIND_VAR then
 			local nc = _rd_u32(code, pc + 1)
 			local flg = code[(pc + 5) as u64] as u32
-			local fn_p = jt.bind_var_fn
-			if fn_p ~= 0 and nc < pr.const_len then
-				_a64_mov_u32(&jb, A_X0, pc + 6)
-				_a64_str32(&jb, A_X0, A_FR, FR_PC)
-				_a64_ldr64(&jb, A_X10, A_VM, VM_STACK)
-				_a64_sub_rr64(&jb, A_X0, A_STK, A_X10)
-				_a64_lsr_imm64(&jb, A_X0, A_X0, 3)
-				_a64_str32(&jb, A_X0, A_VM, VM_STACK_TOP)
-				_a64_mov_rr64(&jb, A_X0, A_VM)
-				_a64_mov_u64(&jb, A_X1, pr.consts[nc as u64] & core.PTR_MASK)
-				_a64_mov_u32(&jb, A_X2, flg)
-				_a64_mov_u64(&jb, A_X8, fn_p)
-				_a64_blr(&jb, A_X8)
-				local p_ok = _a64_cbz32_stub(&jb, A_X0)
-				_a64_mov_rr32(&jb, A_X1, A_X0)
-				_a64_mov_u64(&jb, A_X0, core.VAL_EXCEPTION)
-				local p_eb = _a64_b_stub(&jb)
-				_add_fixup(&jb, p_eb, FIX_BAILOUT)
-				_a64_patch_here(&jb, p_ok)
-			else
-				_a64_mov_u32(&jb, A_X0, pc)
-				local p_d = _a64_b_stub(&jb)
-				_add_fixup(&jb, p_d, FIX_DEOPT)
-			end
+			_a64_emit_bind_var(&jb, pr, nc, flg, jt.bind_var_fn, pc)
 		elseif op == comp.OP_INIT_VAR then
 			local nc = _rd_u32(code, pc + 1)
-			local fn_p = jt.init_var_fn
-			if fn_p ~= 0 and nc < pr.const_len then
-				_a64_mov_u32(&jb, A_X0, pc + 5)
-				_a64_str32(&jb, A_X0, A_FR, FR_PC)
-				_a64_ldr64(&jb, A_X10, A_VM, VM_STACK)
-				_a64_sub_rr64(&jb, A_X0, A_STK, A_X10)
-				_a64_lsr_imm64(&jb, A_X0, A_X0, 3)
-				_a64_str32(&jb, A_X0, A_VM, VM_STACK_TOP)
-				_a64_mov_rr64(&jb, A_X0, A_VM)
-				_a64_mov_u64(&jb, A_X1, pr.consts[nc as u64] & core.PTR_MASK)
-				_a64_ldr64(&jb, A_X2, A_STK, -8)
-				_a64_mov_u64(&jb, A_X8, fn_p)
-				_a64_blr(&jb, A_X8)
-				_a64_sub_imm64(&jb, A_STK, A_STK, 8)
-			else
-				_a64_mov_u32(&jb, A_X0, pc)
-				local p_d = _a64_b_stub(&jb)
-				_add_fixup(&jb, p_d, FIX_DEOPT)
-			end
+			_a64_emit_init_var(&jb, pr, nc, jt.init_var_fn, pc)
 		elseif op == comp.OP_FOR_IN_INIT then
 			_a64_emit_for_in_init(&jb, jt.for_in_init_fn, pc)
 		elseif op == comp.OP_FOR_IN_NEXT then
