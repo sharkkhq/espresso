@@ -6,7 +6,7 @@
 
 module_version 1, 0, 0
 
-import "std/math/f64.asm" as mf
+import "std/math/float64.asm" as mf
 
 // hydro: function call1(fn_ptr: u64, a: u64): u64
 // hydro: function call2(fn_ptr: u64, a: u64, b: u64): u64

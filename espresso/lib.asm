@@ -75,6 +75,7 @@ import "espresso/builtin_temporal_core.asm" as btcore
 import "espresso/builtin_temporal_cal.asm" as btcal
 import "espresso/builtin_temporal_zdt.asm" as btzdt
 import "espresso/vm.asm" as vm
+import "espresso/jit_t2.asm" as jitt2
 import "espresso/jit.asm" as jit
 import "espresso/jit_tramp.asm" as jtramp
 import "espresso/vm_fast.asm" as vmf
@@ -94,7 +95,6 @@ alias espresso_eval            = vm.vm_eval
 alias espresso_run_jobs        = vm.vm_run_jobs
 alias espresso_format_value    = vm.vm_format_value
 alias espresso_format_exception = vm.vm_format_exception
-alias espresso_destroy         = core.core_destroy
 alias espresso_set_host_ctx    = core.core_set_host_ctx
 alias espresso_set_host_native_hook = core.core_set_host_native_hook
 alias espresso_register_native = vm.vm_register_host_native
@@ -118,6 +118,12 @@ alias espresso_enable_gc_verify = core.core_enable_gc_verify
 alias espresso_install_test262 = bcore.install_test262
 alias espresso_set_agent_hooks = core.core_set_agent_hooks
 alias espresso_set_can_block   = core.core_set_can_block
+
+contract espresso_destroy
+	inputs    abi.arg0
+	clobbers  abi.volatile, flags
+	stack_net 0
+end
 
 contract espresso_init
 	inputs    abi.arg0, abi.arg1, abi.arg2
@@ -343,6 +349,20 @@ _wire_json_simd:
 end
 
 align 4
+espresso_destroy:
+	do
+		let vm_p @ abi.s0
+		let a0 @ abi.arg0
+		frame save abi.lr, abi.s0, align 16
+			vm_p := a0
+			invoke jit.jit_destroy
+			a0 := vm_p
+			invoke core.core_destroy
+		end
+		ret
+	end
+
+align 4
 espresso_init:
 	do
 		let vm_p @ abi.s0, rc @ abi.s1, cfg_p @ abi.s2
@@ -549,6 +569,7 @@ end
 	emit bnum.text
 	emit bcore.text
 	emit comp.text
+	emit jitt2.text
 	emit jit.text
 	emit core.text
 	emit jstr.text
