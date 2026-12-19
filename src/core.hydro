@@ -943,8 +943,13 @@ export struct TimerState
 	jit_regexes:          *u64   // pairs of (rx_ptr: u64, map_sz: u64) for live RegExp JIT pages
 	jit_regex_len:        u32
 	jit_regex_cap:        u32
+	re_jit_scratch:       *u8     // +920: lazy 24 KiB scratch (16 KiB bt_buf [512 frames] + 8 KiB undo_buf [1024 entries])
+	last_dict_obj:        *JsObject // +928: self-validating 1-entry dict lookup cache (NEVER dereferenced unless == live rooted o!)
+	last_dict_key:        u64     // +936
+	last_dict_slot:       u32     // +944
+	_ld_pad:              u32     // +948
 end
-const assert(sizeof(TimerState) == 920)
+const assert(sizeof(TimerState) == 952)
 
 export const MOD_UNLINKED:   u32 = 0
 export const MOD_LINKING:    u32 = 1

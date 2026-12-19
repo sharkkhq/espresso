@@ -6052,25 +6052,40 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	return 1
 end
 
-function _regex_run_jit_at(re: *JsRegExpData, in_data: *const u8, in_len: u32, pos: u32, out_caps: *i32): i32
-	local bt_buf: [288]u64   // 72 frames * 32B = 2304B (fits <4095B portable AArch64 stack-offset range)
-	local undo_buf: [160]u64 // 160 entries * 8B = 1280B
+function _regex_run_jit_at(vm: *core.VmState, re: *JsRegExpData, in_data: *const u8, in_len: u32, pos: u32, out_caps: *i32): i32
+	local bt_buf: [128]u64   // 1024B fallback (OOM only)
+	local undo_buf: [64]u64  // 512B fallback (OOM only)
 	local args: ReJitArgs
 	args.data = in_data
 	args.len = in_len as u64
 	args.start = pos as u64
 	args.caps = out_caps
-	args.bt_buf = &bt_buf[0]
-	args.bt_end = ((&bt_buf[0] as u64) + 2304) as *u64
-	args.undo_buf = &undo_buf[0]
-	args.undo_end = ((&undo_buf[0] as u64) + 1280) as *u64
+	local sc = 0 as *u8
+	if (vm.timer_st as u64) ~= 0 then
+		sc = vm.timer_st.re_jit_scratch
+		if (sc as u64) == 0 then
+			sc = core.raw_alloc_no_gc(vm, 24576)
+			vm.timer_st.re_jit_scratch = sc
+		end
+	end
+	if (sc as u64) ~= 0 then
+		args.bt_buf = sc as *u64
+		args.bt_end = ((sc as u64) + 16384) as *u64
+		args.undo_buf = ((sc as u64) + 16384) as *u64
+		args.undo_end = ((sc as u64) + 24576) as *u64
+	else
+		args.bt_buf = &bt_buf[0]
+		args.bt_end = ((&bt_buf[0] as u64) + 1024) as *u64
+		args.undo_buf = &undo_buf[0]
+		args.undo_end = ((&undo_buf[0] as u64) + 512) as *u64
+	end
 	return rt.call1(re.jit_base as u64, (&args) as u64) as i32
 end
 
 // Zero-allocation JIT execution loop for capture-bearing Latin-1 patterns.
 // Returns RE_MATCH, RE_NO_MATCH, or RE_JIT_BAIL when the JIT backtrack stack
 // overflows (caller falls back to linear-time stdre.captures for ReDoS safety).
-function _regex_exec_jit_fast(re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_caps: *i32): i32
+function _regex_exec_jit_fast(vm: *core.VmState, re: *JsRegExpData, input: *core.JsString, start_idx: u32, out_caps: *i32): i32
 	local ncaps = (re.num_groups + 1) * 2
 	local sticky = (re.flags & RE_FLAG_Y) ~= 0
 	local in_data = input.data
@@ -6175,7 +6190,7 @@ function _regex_exec_jit_fast(re: *JsRegExpData, input: *core.JsString, start_id
 		for i in 0 ..< (ncaps as u64) do
 			out_caps[i] = -1
 		end
-		local rc = _regex_run_jit_at(re, in_data as *const u8, in_len, pos, out_caps)
+		local rc = _regex_run_jit_at(vm, re, in_data as *const u8, in_len, pos, out_caps)
 		if rc == 1 then
 			return RE_MATCH
 		elseif rc ~= 0 then
@@ -6334,7 +6349,7 @@ function _regex_exec_bt(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStr
 		end
 		local st: i32 = RE_NO_MATCH
 		if use_jit then
-			local jrc = _regex_run_jit_at(re, in_data as *const u8, in_len, pos, out_caps)
+			local jrc = _regex_run_jit_at(vm, re, in_data as *const u8, in_len, pos, out_caps)
 			if jrc == 1 then
 				st = RE_MATCH
 			elseif jrc == 0 then
@@ -6429,7 +6444,7 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 			end
 		end
 		if re.jit_state == 1 and (re.jit_base as u64) ~= 0 then
-			local jrc = _regex_exec_jit_fast(re, input, start_idx, out_caps)
+			local jrc = _regex_exec_jit_fast(vm, re, input, start_idx, out_caps)
 			if jrc == RE_MATCH then
 				return RE_MATCH
 			elseif jrc == RE_NO_MATCH then

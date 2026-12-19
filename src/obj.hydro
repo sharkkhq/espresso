@@ -709,7 +709,7 @@ export function obj_find_own_prop(obj: *core.JsObject, key: u64): i32
 	if (obj.props as u64) == 0 then
 		return -1
 	end
-	local ph = core.obj_props_hdr(obj)
+	local ph = ((obj.props as u64) - (sizeof(core.PropBufHdr) as u64)) as *core.PropBufHdr
 	if ph.prop_live == 0 then
 		return -1
 	end
@@ -4451,11 +4451,44 @@ export function jit_in_op(vm: *core.VmState, key_val: u64, obj_val: u64): u64
 			return 0
 		end
 		if (cur.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
-			if core.shape_find_slot(vm, cur.shape_id, key_val) >= 0 then
+			local sid = cur.shape_id
+			local hit = false
+			local mc = 0 as *core.MegaEntry
+			if (ks.gc.flags & core.STR_FLAG_INTERNED) ~= 0 and (vm.timer_st as u64) ~= 0 then
+				mc = vm.timer_st.mega_get_cache
+			end
+			if (mc as u64) ~= 0 and sid ~= 0 then
+				local h = ((sid * 2654435761) ^ ((key_val >> 3) as u32)) & core.MEGA_CACHE_MASK
+				local me = &mc[h as u64]
+				if me.shape_id == sid and me.key == key_val and (me.slot & (~(7 as u32))) == (core.PIC_SLOT_INLINE as u32) then
+					hit = true
+				end
+			end
+			if hit then
+				return core.VAL_TRUE
+			end
+			local sl = core.shape_find_slot(vm, sid, key_val)
+			if sl >= 0 then
+				if (mc as u64) ~= 0 and sid ~= 0 then
+					local h = ((sid * 2654435761) ^ ((key_val >> 3) as u32)) & core.MEGA_CACHE_MASK
+					local me = &mc[h as u64]
+					me.shape_id = sid
+					me.slot = (sl as u32) | (core.PIC_SLOT_INLINE as u32)
+					me.proto_epoch = 0
+					me.key = key_val
+					me.proto_val = 0
+				end
 				return core.VAL_TRUE
 			end
 		else
-			if obj_find_own_prop(cur, key_val) >= 0 then
+			local sl = obj_find_own_prop(cur, key_val)
+			if sl >= 0 then
+				if (vm.timer_st as u64) ~= 0 then
+					local ts = vm.timer_st
+					ts.last_dict_obj = cur
+					ts.last_dict_key = key_val
+					ts.last_dict_slot = sl as u32
+				end
 				return core.VAL_TRUE
 			end
 		end
@@ -4777,13 +4810,56 @@ export function jit_get_elem_str(vm: *core.VmState, obj_val: u64, key_val: u64):
 		return core.VAL_HOLE
 	end
 	if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
-		local sl = core.shape_find_slot(vm, o.shape_id, key_val)
+		local sid = o.shape_id
+		local sl: i32 = -1
+		local mc = 0 as *core.MegaEntry
+		local ks = (key_val & core.PTR_MASK) as *core.JsString
+		if (ks.gc.flags & core.STR_FLAG_INTERNED) ~= 0 and (vm.timer_st as u64) ~= 0 then
+			mc = vm.timer_st.mega_get_cache
+		end
+		if (mc as u64) ~= 0 and sid ~= 0 then
+			local h = ((sid * 2654435761) ^ ((key_val >> 3) as u32)) & core.MEGA_CACHE_MASK
+			local me = &mc[h as u64]
+			if me.shape_id == sid and me.key == key_val and (me.slot & (~(7 as u32))) == (core.PIC_SLOT_INLINE as u32) then
+				sl = (me.slot & 7) as i32
+			end
+		end
+		if sl < 0 then
+			sl = core.shape_find_slot(vm, sid, key_val)
+			if sl >= 0 and (mc as u64) ~= 0 and sid ~= 0 then
+				local h = ((sid * 2654435761) ^ ((key_val >> 3) as u32)) & core.MEGA_CACHE_MASK
+				local me = &mc[h as u64]
+				me.shape_id = sid
+				me.slot = (sl as u32) | (core.PIC_SLOT_INLINE as u32)
+				me.proto_epoch = 0
+				me.key = key_val
+				me.proto_val = 0
+			end
+		end
 		if sl >= 0 then
 			local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
 			return in_vals[sl as u64]
 		end
 	else
-		local sl = obj_find_own_prop(o, key_val)
+		local sl: i32 = -1
+		local ts = vm.timer_st
+		if (ts as u64) ~= 0 and ts.last_dict_obj == o and ts.last_dict_key == key_val and (o.props as u64) ~= 0 then
+			local csl = ts.last_dict_slot
+			if csl < o.prop_len then
+				local cpe = &o.props[csl as u64]
+				if cpe.key == key_val and (cpe.attrs & (core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
+					sl = csl as i32
+				end
+			end
+		end
+		if sl < 0 then
+			sl = obj_find_own_prop(o, key_val)
+			if sl >= 0 and (ts as u64) ~= 0 then
+				ts.last_dict_obj = o
+				ts.last_dict_key = key_val
+				ts.last_dict_slot = sl as u32
+			end
+		end
 		if sl >= 0 then
 			local pe = &o.props[sl as u64]
 			if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) ~= 0 then
