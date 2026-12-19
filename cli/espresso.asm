@@ -25,6 +25,11 @@ STDIN_FD        = 0
 STDOUT_FD       = 1
 STDERR_FD       = 2
 INIT_HEAP_BYTES = 1048576  // 1 MiB initial arena (grows dynamically via osvm.alloc_rw!)
+JIT_SLAB_SIZE   = 65536    // 64 KiB shared RX JIT slab
+JIT_SLAB_LIMIT  = 32768    // pack functions <= 32 KiB into slabs
+JIT_SLAB_MAX    = 128      // static slab table entries (covers 8 MiB of packed code)
+JIT_SLAB_ENTRY  = 24       // { base: u64, used: u64, live_cnt: u64 }
+JIT_SLAB_BYTES  = 3072     // JIT_SLAB_MAX * JIT_SLAB_ENTRY
 
 org host.ORG_BASE
 
@@ -183,58 +188,173 @@ align 4
 if_abi linux
 host_publish_jit:
 	do
-		let src @ abi.s0, len @ abi.s1, msz @ abi.s2, rx @ abi.s3
+		let src @ abi.s0, len @ abi.s1, alen @ abi.s2
+		let slot @ abi.s3, dst @ abi.s4
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
-		let r0 @ abi.ret0, r1 @ abi.ret1
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+		let r0 @ abi.ret0, r1 @ abi.ret1, t0 @ abi.t0, t1 @ abi.t1
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(msz: u64), align 16
 			src := a1
 			len := a2
+			if src == 0 then
+				r0 = 0
+				r1 = 0
+				goto .done
+			end
 			if len == 0 then
 				r0 = 0
 				r1 = 0
 				goto .done
 			end
-			msz := len
-			msz += 4095
-			msz &= -4096
-			a0 := msz
-			invoke osvm.jit_alloc
-			rx := r0
-			if rx == 0 then
-				r0 = 0
-				r1 = 0
-				goto .done
+			movi @t0, JIT_SLAB_LIMIT
+			if len >u t0 then
+				goto .standalone
 			end
-			a0 := rx
-			a1 := msz
+			alen := len
+			alen += 15
+			alen &= -16
+			// Fast path: bump-allocate from active slab if it fits
+			addr @t0, g_jit_cur_slot
+			slot = mem64[t0]
+			if slot == 0 then
+				goto .find_slot
+			end
+			t0 = mem64[slot]
+			if t0 == 0 then
+				goto .find_slot
+			end
+			t1 = mem64[slot + 8]
+			t1 += alen
+			movi @t0, JIT_SLAB_SIZE
+			if t1 >u t0 then
+				goto .find_slot
+			end
+			goto .use_slot
+		.find_slot:
+			addr @t0, g_jit_slabs
+			slot = t0
+			movi @t1, JIT_SLAB_BYTES
+			t1 += t0
+		.scan_slots:
+			if slot >=u t1 then
+				goto .standalone
+			end
+			t0 = mem64[slot]
+			if t0 == 0 then
+				goto .alloc_slab
+			end
+			slot += JIT_SLAB_ENTRY
+			goto .scan_slots
+		.alloc_slab:
+			movi @a0, JIT_SLAB_SIZE
+			invoke osvm.jit_alloc
+			t0 := r0
+			if t0 == 0 then
+				goto .standalone
+			end
+			mem64[slot] = t0
+			t0 = 0
+			mem64[slot + 8] = t0
+			mem64[slot + 16] = t0
+			addr @t0, g_jit_cur_slot
+			mem64[t0] = slot
+		.use_slot:
+			dst = mem64[slot]
+			t0 = mem64[slot + 8]
+			dst += t0
+			a0 = mem64[slot]
+			movi @a1, JIT_SLAB_SIZE
 			a2 = 0
 			invoke osvm.jit_write_begin
 			if r0 <s 0 then
-				a0 := rx
-				a1 := msz
-				invoke osvm.jit_free
-				r0 = 0
-				r1 = 0
-				goto .done
+				goto .slab_fail
 			end
-			a0 := rx
+			a0 := dst
 			a1 := src
 			a2 := len
 			invoke mem.copy
-			a0 := rx
-			a1 := msz
+			a0 = mem64[slot]
+			movi @a1, JIT_SLAB_SIZE
 			a2 = 0
 			invoke osvm.jit_seal
 			if r0 <s 0 then
-				a0 := rx
-				a1 := msz
-				invoke osvm.jit_free
+				goto .slab_fail
+			end
+			t0 = mem64[slot + 8]
+			t0 += alen
+			mem64[slot + 8] = t0
+			t0 = mem64[slot + 16]
+			t0 += 1
+			mem64[slot + 16] = t0
+			r0 := dst
+			r1 := alen
+			goto .done
+		.slab_fail:
+			t0 = mem64[slot + 16]
+			if t0 ~= 0 then
+				a0 = mem64[slot]
+				movi @a1, JIT_SLAB_SIZE
+				a2 = 0
+				invoke osvm.jit_seal
 				r0 = 0
 				r1 = 0
 				goto .done
 			end
-			r0 := rx
-			r1 := msz
+			a0 = mem64[slot]
+			movi @a1, JIT_SLAB_SIZE
+			invoke osvm.jit_free
+			t0 = 0
+			mem64[slot] = t0
+			mem64[slot + 8] = t0
+			mem64[slot + 16] = t0
+			addr @t0, g_jit_cur_slot
+			t1 = mem64[t0]
+			if t1 == slot then
+				t1 = 0
+				mem64[t0] = t1
+			end
+			r0 = 0
+			r1 = 0
+			goto .done
+		.standalone:
+			t0 := len
+			t0 += 4095
+			t0 &= -4096
+			mem64[stack + frame.msz] = t0
+			a0 := t0
+			invoke osvm.jit_alloc
+			dst := r0
+			if dst == 0 then
+				r0 = 0
+				r1 = 0
+				goto .done
+			end
+			a0 := dst
+			a1 = mem64[stack + frame.msz]
+			a2 = 0
+			invoke osvm.jit_write_begin
+			if r0 <s 0 then
+				goto .standalone_fail
+			end
+			a0 := dst
+			a1 := src
+			a2 := len
+			invoke mem.copy
+			a0 := dst
+			a1 = mem64[stack + frame.msz]
+			a2 = 0
+			invoke osvm.jit_seal
+			if r0 <s 0 then
+				goto .standalone_fail
+			end
+			r0 := dst
+			r1 = mem64[stack + frame.msz]
+			goto .done
+		.standalone_fail:
+			a0 := dst
+			a1 = mem64[stack + frame.msz]
+			invoke osvm.jit_free
+			r0 = 0
+			r1 = 0
 		.done:
 		end
 		ret
@@ -252,11 +372,70 @@ end
 align 4
 host_free_jit:
 	do
+		let rx @ abi.s0, msz @ abi.s1, slot @ abi.s2, endp @ abi.s3
 		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2
-		frame save abi.lr, align 16
-			a0 := a1
-			a1 := a2
+		let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+			rx := a1
+			msz := a2
+			if rx == 0 then
+				r0 = 0
+				goto .done
+			end
+			if msz == 0 then
+				r0 = 0
+				goto .done
+			end
+			addr @t0, g_jit_slabs
+			slot = t0
+			movi @t1, JIT_SLAB_BYTES
+			t1 += t0
+			endp = t1
+		.scan_slabs:
+			if slot >=u endp then
+				goto .standalone_free
+			end
+			t0 = mem64[slot]
+			if t0 ~= 0 then
+				t1 = rx
+				t1 -= t0
+				movi @a0, JIT_SLAB_SIZE
+				if t1 <u a0 then
+					t0 = mem64[slot + 16]
+					if t0 == 0 then
+						r0 = 0
+						goto .done
+					end
+					t0 -= 1
+					mem64[slot + 16] = t0
+					if t0 ~= 0 then
+						r0 = 0
+						goto .done
+					end
+					a0 = mem64[slot]
+					movi @a1, JIT_SLAB_SIZE
+					invoke osvm.jit_free
+					t0 = 0
+					mem64[slot] = t0
+					mem64[slot + 8] = t0
+					mem64[slot + 16] = t0
+					addr @t0, g_jit_cur_slot
+					t1 = mem64[t0]
+					if t1 == slot then
+						t1 = 0
+						mem64[t0] = t1
+					end
+					r0 = 0
+					goto .done
+				end
+			end
+			slot += JIT_SLAB_ENTRY
+			goto .scan_slabs
+		.standalone_free:
+			a0 := rx
+			a1 := msz
 			invoke osvm.jit_free
+		.done:
 		end
 		ret
 	end
@@ -1131,6 +1310,8 @@ emit host.footer
 
 region bss, nobits
 	align 16
+	g_jit_slabs:    reserve u8[JIT_SLAB_BYTES]
+	g_jit_cur_slot: reserve u64
 	cli_vm:       reserve u8[espresso.ESPRESSO_VM_SIZE]
 	cli_host_fns: reserve u8[aghost.CliHostFns.SIZE]
 	err_buf:      reserve u8[512]
