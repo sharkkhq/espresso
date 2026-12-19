@@ -2442,6 +2442,10 @@ vmf_op25_ta_done:
 					br @t1  // advise:jumptable vmf_jt
 				end
 			end
+			t1 = 0xFFFE
+			if t0 == t1 then
+				goto vmf_slow
+			end
 			t1 := t0
 			t1 &= core.PIC_SLOT_INLINE
 			if t1 ~= 0 then

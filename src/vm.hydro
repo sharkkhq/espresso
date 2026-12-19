@@ -428,6 +428,14 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 		local ncap: u32 = 8
 		if bind_env.slot_cap > 0 then
 			ncap = bind_env.slot_cap * 2
+		elseif vm.frame_top > 0 and (bind_env.env_kind & core.ENV_FLAG_FUNC) ~= 0 then
+			local cfr = &vm.frames[(vm.frame_top - 1) as u64]
+			if cfr.env == bind_env and (cfr.proto as u64) ~= 0 then
+				local hint = cfr.proto.env_var_hint as u32
+				while ncap < hint and ncap < 256 do
+					ncap *= 2
+				end
+			end
 		end
 		if not core.env_grow_slots(vm, bind_env, ncap) then
 			core.gc_root_restore(vm, mark)
@@ -6893,7 +6901,7 @@ end
 function _ic_insert_proto(vm: *core.VmState, pr: *core.JsProto, ic: *core.PropIC, shape: u32, epoch: u32, pval: u64)
 	if ic.proto_epoch ~= epoch or ic.proto_val ~= pval then
 		for w in 0 ..< 4 do
-			if ic.slots[w] == 0xFFFF then
+			if ic.slots[w] == 0xFFFF or ic.slots[w] == 0xFFFE then
 				ic.shapes[w] = 0
 			end
 		end
@@ -6902,6 +6910,75 @@ function _ic_insert_proto(vm: *core.VmState, pr: *core.JsProto, ic: *core.PropIC
 		core.gc_barrier_val(vm, pr as *core.GcHeader, pval)
 	end
 	_ic_insert_own(ic, shape, 0xFFFF)
+end
+
+function _ic_insert_proto_getter(vm: *core.VmState, pr: *core.JsProto, ic: *core.PropIC, shape: u32, epoch: u32, gval: u64)
+	if ic.proto_epoch ~= epoch or ic.proto_val ~= gval then
+		for w in 0 ..< 4 do
+			if ic.slots[w] == 0xFFFF or ic.slots[w] == 0xFFFE then
+				ic.shapes[w] = 0
+			end
+		end
+		ic.proto_epoch = epoch
+		ic.proto_val = gval
+		core.gc_barrier_val(vm, pr as *core.GcHeader, gval)
+	end
+	_ic_insert_own(ic, shape, 0xFFFE)
+end
+
+function _ic_try_cache_proto_getter(vm: *core.VmState, pr: *core.JsProto, ic_idx: u32, base_v: u64, key_v: u64)
+	if not core.val_is_obj(base_v) or (pr as u64) == 0 or ic_idx >= pr.ic_len or (pr.ic_slots as u64) == 0 then
+		return
+	end
+	local o = core.val_as_obj(base_v)
+	if o.shape_id == 0 then return end
+	local cid = o.gc.aux
+	if cid == core.CLS_PROXY or cid == core.CLS_ARGUMENTS or cid == core.CLS_TYPEDARRAY or cid == core.CLS_STRING or cid == core.CLS_MODULE_NS then
+		return
+	end
+	if (o.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then return end
+	if (o.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and core.val_is_str(key_v) and core.str_eq_ascii(core.val_as_str(key_v), "length", 6) then
+		return
+	end
+	if core.val_is_str(key_v) and jstr.str_to_array_index(core.val_as_str(key_v)) ~= jstr.ARRAY_IDX_NONE then
+		return
+	end
+	if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+		if core.shape_find_slot(vm, o.shape_id, key_v) >= 0 then return end
+	else
+		if obj.obj_find_own_prop(o, key_v) >= 0 then return end
+	end
+	local p = o.proto
+	while (p as u64) ~= 0 do
+		local pcid = p.gc.aux
+		if pcid == core.CLS_PROXY or pcid == core.CLS_ARGUMENTS or pcid == core.CLS_TYPEDARRAY or pcid == core.CLS_STRING or pcid == core.CLS_MODULE_NS then
+			return
+		end
+		if (p.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then return end
+		if (p.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and core.val_is_str(key_v) and core.str_eq_ascii(core.val_as_str(key_v), "length", 6) then
+			return
+		end
+		if (p.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
+			if core.shape_find_slot(vm, p.shape_id, key_v) >= 0 then return end
+		else
+			local pidx = obj.obj_find_own_prop(p, key_v)
+			if pidx >= 0 then
+				local pe = &p.props[pidx as u64]
+				if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == core.ATTR_ACCESSOR and core.val_is_obj(pe.val) then
+					local gobj = core.val_as_obj(pe.val)
+					if gobj.gc.aux == core.CLS_FUNCTION and (gobj.aux_ptr as u64) ~= 0 then
+						local gfd = gobj.aux_ptr as *core.JsFuncData
+						local gj_rej: u32 = core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_USES_ARGS | core.PROTO_NEEDS_ENV
+						if gfd.realm == vm.cur_realm and (gfd.proto as u64) ~= 0 and (gfd.proto.flags & gj_rej) == 0 and ((gfd.proto.flags & core.PROTO_ARROW) == 0 or (gfd.bound_fn as u64) == 0) then
+							_ic_insert_proto_getter(vm, pr, &pr.ic_slots[ic_idx as u64], o.shape_id, vm.proto_epoch, pe.val)
+						end
+					end
+				end
+				return
+			end
+		end
+		p = p.proto
+	end
 end
 
 function _ic_insert_trans(ic: *core.PropIC, from_shape: u32, to_shape: u32, slot: u16, epoch: u32)
@@ -7220,6 +7297,7 @@ export function vm_get_prop_slow(vm: *core.VmState, pr: *core.JsProto, ic_idx: u
 		end
 		return 0, 1
 	end
+	_ic_try_cache_proto_getter(vm, pr, ic_idx, base_v, key_v)
 	return r, 0
 end
 
@@ -8143,6 +8221,8 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 									vm.stack[(vm.stack_top - 1) as u64] = ic.proto_val
 									hit = true
 								end
+							elseif slot == 0xFFFE then
+								// Prototype getter: fall through to slow val_get_prop
 							elseif (slot & core.PIC_SLOT_INLINE) ~= 0 then
 								local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
 								vm.stack[(vm.stack_top - 1) as u64] = in_vals[(slot & 7) as u64]
@@ -8183,14 +8263,18 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 									_ic_insert_own(&pr.ic_slots[ic_idx as u64], o.shape_id, pslot as u16)
 								end
 							elseif pslot < 0 then
+								local cid = o.gc.aux
+								local o_ok = (cid ~= core.CLS_PROXY and cid ~= core.CLS_ARGUMENTS and cid ~= core.CLS_TYPEDARRAY and cid ~= core.CLS_STRING and cid ~= core.CLS_MODULE_NS and (o.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) == 0)
+								local is_arr_len = ((o.gc.flags & core.OBJ_FLAG_IS_ARRAY) ~= 0 and core.val_is_str(key) and core.str_eq_ascii(core.val_as_str(key), "length", 6))
 								local is_arr_idx = core.val_is_str(key) and jstr.str_to_array_index(core.val_as_str(key)) ~= jstr.ARRAY_IDX_NONE
-								if not is_arr_idx then
+								if o_ok and not is_arr_len and not is_arr_idx then
 									local p = o.proto
 									local can_cache = true
+									local is_getter = false
 									local found_val: u64 = core.VAL_UNDEFINED
 									while (p as u64) ~= 0 do
 										local pcid = p.gc.aux
-										if pcid == core.CLS_PROXY or pcid == core.CLS_ARGUMENTS or pcid == core.CLS_TYPEDARRAY or pcid == core.CLS_STRING or pcid == core.CLS_MODULE_NS then
+										if pcid == core.CLS_PROXY or pcid == core.CLS_ARGUMENTS or pcid == core.CLS_TYPEDARRAY or pcid == core.CLS_STRING or pcid == core.CLS_MODULE_NS or (p.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 then
 											can_cache = false
 											break
 										end
@@ -8211,6 +8295,20 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 												local pe = &p.props[pidx as u64]
 												if (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == 0 then
 													found_val = pe.val
+												elseif (pe.attrs & (core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE)) == core.ATTR_ACCESSOR and core.val_is_obj(pe.val) then
+													local gobj = core.val_as_obj(pe.val)
+													if gobj.gc.aux == core.CLS_FUNCTION and (gobj.aux_ptr as u64) ~= 0 then
+														local gfd = gobj.aux_ptr as *core.JsFuncData
+														local gj_rej: u32 = core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_CLASS_CTOR | core.PROTO_USES_ARGS | core.PROTO_NEEDS_ENV
+														if gfd.realm == vm.cur_realm and (gfd.proto as u64) ~= 0 and (gfd.proto.flags & gj_rej) == 0 and ((gfd.proto.flags & core.PROTO_ARROW) == 0 or (gfd.bound_fn as u64) == 0) then
+															found_val = pe.val
+															is_getter = true
+														else
+															can_cache = false
+														end
+													else
+														can_cache = false
+													end
 												else
 													can_cache = false
 												end
@@ -8220,7 +8318,11 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 										p = p.proto
 									end
 									if can_cache then
-										_ic_insert_proto(vm, pr, &pr.ic_slots[ic_idx as u64], o.shape_id, vm.proto_epoch, found_val)
+										if is_getter then
+											_ic_insert_proto_getter(vm, pr, &pr.ic_slots[ic_idx as u64], o.shape_id, vm.proto_epoch, found_val)
+										else
+											_ic_insert_proto(vm, pr, &pr.ic_slots[ic_idx as u64], o.shape_id, vm.proto_epoch, found_val)
+										end
 									end
 								end
 							end

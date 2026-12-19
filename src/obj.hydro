@@ -4436,6 +4436,40 @@ export function jit_instanceof_op(vm: *core.VmState, lhs: u64, rhs: u64): u64
 	return core.VAL_FALSE
 end
 
+function _ic_fill_from_mega(vm: *core.VmState, pr: *core.JsProto, ic_idx: u32, sid: u32, mslot: u32, pval: u64)
+	if sid == 0 or (pr as u64) == 0 or ic_idx >= pr.ic_len or (pr.ic_slots as u64) == 0 then
+		return
+	end
+	local ic = &pr.ic_slots[ic_idx as u64]
+	if mslot == 0xFFFF then
+		if ic.proto_epoch ~= vm.proto_epoch or ic.proto_val ~= pval then
+			for w in 0 ..< 4 do
+				if ic.slots[w] == 0xFFFF or ic.slots[w] == 0xFFFE then
+					ic.shapes[w] = 0
+				end
+			end
+			ic.proto_epoch = vm.proto_epoch
+			ic.proto_val = pval
+			core.gc_barrier_val(vm, pr as *core.GcHeader, pval)
+		end
+		for w in 0 ..< 4 do
+			if ic.shapes[w] == 0 or ic.shapes[w] == sid then
+				ic.shapes[w] = sid
+				ic.slots[w] = 0xFFFF
+				break
+			end
+		end
+	elseif mslot < 0x4000 or (mslot & (core.PIC_SLOT_INLINE as u32)) ~= 0 then
+		for w in 0 ..< 4 do
+			if ic.shapes[w] == 0 or ic.shapes[w] == sid then
+				ic.shapes[w] = sid
+				ic.slots[w] = mslot as u16
+				break
+			end
+		end
+	end
+end
+
 export function jit_get_prop_mega_data(vm: *core.VmState, pr: *core.JsProto, ic_idx: u32, obj_ptr: *core.JsObject, key: u64): u64
 	if (obj_ptr as u64) == 0 then
 		return core.VAL_HOLE
@@ -4459,12 +4493,15 @@ export function jit_get_prop_mega_data(vm: *core.VmState, pr: *core.JsProto, ic_
 			local mslot = me.slot
 			if mslot == 0xFFFF then
 				if me.proto_epoch == vm.proto_epoch then
+					_ic_fill_from_mega(vm, pr, ic_idx, sid, mslot, me.proto_val)
 					return me.proto_val
 				end
 			elseif (mslot & (core.PIC_SLOT_INLINE as u32)) ~= 0 then
 				local in_vals = ((obj_ptr as u64) + (sizeof(core.JsObject) as u64)) as *u64
+				_ic_fill_from_mega(vm, pr, ic_idx, sid, mslot, me.proto_val)
 				return in_vals[(mslot & 7) as u64]
 			else
+				_ic_fill_from_mega(vm, pr, ic_idx, sid, mslot, me.proto_val)
 				return obj_ptr.props[mslot as u64].val
 			end
 		end
@@ -4498,12 +4535,15 @@ export function jit_get_prop_mega_data(vm: *core.VmState, pr: *core.JsProto, ic_
 			local mslot = me.slot
 			if mslot == 0xFFFF then
 				if me.proto_epoch == vm.proto_epoch then
+					_ic_fill_from_mega(vm, pr, ic_idx, sid, mslot, me.proto_val)
 					return me.proto_val
 				end
 			elseif (mslot & (core.PIC_SLOT_INLINE as u32)) ~= 0 then
 				local in_vals = ((obj_ptr as u64) + (sizeof(core.JsObject) as u64)) as *u64
+				_ic_fill_from_mega(vm, pr, ic_idx, sid, mslot, me.proto_val)
 				return in_vals[(mslot & 7) as u64]
 			else
+				_ic_fill_from_mega(vm, pr, ic_idx, sid, mslot, me.proto_val)
 				return obj_ptr.props[mslot as u64].val
 			end
 		end
@@ -4611,7 +4651,7 @@ export function jit_get_prop_mega_data(vm: *core.VmState, pr: *core.JsProto, ic_
 		local ic = &pr.ic_slots[ic_idx as u64]
 		if ic.proto_epoch ~= vm.proto_epoch or ic.proto_val ~= found_val then
 			for w in 0 ..< 4 do
-				if ic.slots[w] == 0xFFFF then
+				if ic.slots[w] == 0xFFFF or ic.slots[w] == 0xFFFE then
 					ic.shapes[w] = 0
 				end
 			end

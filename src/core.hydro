@@ -525,7 +525,7 @@ export struct JsProto
 	jit_osr_len:    u32
 	hot_count:      u32
 	deopt_count:    u16
-	_jit_pad:       u16
+	env_var_hint:   u16
 	_jit_pad2:      u32
 	mod_dir:        *JsString
 	src_root:       *JsString
@@ -1743,6 +1743,36 @@ export function raw_free(vm: *VmState, ptr: *u8)
 	_coalesce_and_bin_block(vm, blk, sz)
 end
 
+function _batch_carve_fastbin_160(vm: *VmState)
+	local ts = vm.timer_st
+	if (ts as u64) == 0 or ts.fastbins[8] ~= 0 or vm.bump_ptr == 0 then
+		return
+	end
+	if vm.bump_end - vm.bump_ptr < 32 * 160 + BLK_MIN_SIZE then
+		return
+	end
+	if vm.bytes_used + 32 * 160 >= vm.gc_threshold then
+		return
+	end
+	local addr = vm.bump_ptr
+	local head: u64 = 0
+	for i in 0 ..< 32 do
+		local blk = addr as *BlockHeader
+		blk.size_flags = 160 | BLK_USED | BLK_PREV_USED
+		blk.prev_size = 160
+		local pnext = (addr + 16) as *u64
+		pnext[0] = head
+		head = addr
+		addr += 160
+	end
+	ts.fastbins[8] = head
+	ts.fastbin_bytes += 32 * 160
+	local tail = addr as *BlockHeader
+	tail.size_flags = (vm.bump_end - addr) | BLK_USED | BLK_PREV_USED
+	tail.prev_size = 160
+	vm.bump_ptr = addr
+end
+
 // Forward declaration-free GC trigger via raw_alloc
 export function raw_alloc_no_gc(vm: *VmState, bytes: u64): *u8
 	local need = _align16(bytes + 16)
@@ -1790,6 +1820,9 @@ export function raw_alloc_no_gc(vm: *VmState, bytes: u64): *u8
 	// 2. Bump-pointer tail cursor fast path
 	local p = _alloc_from_bump(vm, need)
 	if (p as u64) ~= 0 then
+		if need == 160 then
+			_batch_carve_fastbin_160(vm)
+		end
 		return p
 	end
 	// 3. Bitmask-accelerated free-bin scan
@@ -1809,6 +1842,9 @@ export function raw_alloc_no_gc(vm: *VmState, bytes: u64): *u8
 	if _try_grow_heap(vm, need) then
 		p = _alloc_from_bump(vm, need)
 		if (p as u64) ~= 0 then
+			if need == 160 then
+				_batch_carve_fastbin_160(vm)
+			end
 			return p
 		end
 	end
