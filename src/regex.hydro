@@ -430,7 +430,11 @@ function _alloc_cclass(rc: *ReCompiler): u32
 	cc.ascii_lo = 0
 	cc.ascii_hi = 0
 	if (rc.flags & RE_FLAG_I) ~= 0 then
-		cc.ci = 1
+		if (rc.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 then
+			cc.ci = 2
+		else
+			cc.ci = 1
+		end
 	else
 		cc.ci = 0
 	end
@@ -1361,7 +1365,7 @@ function _vset_init(cc: *CharClass, ci: bool)
 	cc.str_words = 0
 	cc.str_cap = 0
 	cc.negated = 0
-	if ci then cc.ci = 1 else cc.ci = 0 end
+	if ci then cc.ci = 2 else cc.ci = 0 end
 	cc.has_empty = 0
 	cc.v_folded = 1
 end
@@ -3409,12 +3413,30 @@ function _cclass_matches_slow(cc: *CharClass, cp: u32, ci: bool): bool
 				hit = _cc_bsearch(cc, 0x1FE3)
 			elseif cf == 0xFB05 then
 				hit = _cc_bsearch(cc, 0xFB06)
-			elseif cf == 0x0073 then
-				hit = _cc_bsearch(cc, 0x017F)
-			elseif cf == 0x006B then
-				hit = _cc_bsearch(cc, 0x212A)
-			elseif cf == 0x00DF then
+			elseif cf == 0x00DF and (cc.ci & 2) ~= 0 then
 				hit = _cc_bsearch(cc, 0x1E9E)
+			end
+		end
+		if not hit then
+			// Unicode simple-fold equivalence partners not reachable via cf-32
+			if (cc.ci & 2) ~= 0 and cf == 0x0073 then
+				hit = _cc_bsearch(cc, 0x017F)
+			elseif (cc.ci & 2) ~= 0 and cf == 0x006B then
+				hit = _cc_bsearch(cc, 0x212A)
+			elseif (cc.ci & 2) ~= 0 and cf == 0x00E5 then
+				hit = _cc_bsearch(cc, 0x212B)
+			elseif cf == 0x00FF then
+				hit = _cc_bsearch(cc, 0x0178)
+			elseif cf == 0x00B5 then
+				if _cc_bsearch(cc, 0x03BC) or _cc_bsearch(cc, 0x039C) then hit = true end
+			elseif cf == 0x03BC then
+				if _cc_bsearch(cc, 0x00B5) or _cc_bsearch(cc, 0x039C) then hit = true end
+			elseif cf == 0x039C then
+				if _cc_bsearch(cc, 0x00B5) or _cc_bsearch(cc, 0x03BC) then hit = true end
+			elseif (cc.ci & 2) ~= 0 and cp == 0x212B then
+				if _cc_bsearch(cc, 0x00E5) or _cc_bsearch(cc, 0x00C5) then hit = true end
+			elseif cp == 0x0178 then
+				hit = _cc_bsearch(cc, 0x00FF)
 			end
 		end
 	end
@@ -4906,6 +4928,7 @@ end
 const JT_PUB_FN:        u64 = 0  // JitState.publish_jit_fn (+0)
 const JT_CTX:           u64 = 2  // JitState.jit_ctx (+16)
 const JT_RE_COMPILE_FN: u64 = 30 // JitState.re_compile_fn (+240)
+const RJ_MAX_LA_DEPTH:  u32 = 4  // max nested lookahead depth in RegExp JIT
 
 struct ReJitArgs
 	data:     *const u8 // +0
@@ -4937,6 +4960,9 @@ struct ReJitBuf
 	mat_stubs:    *u32
 	mat_len:      u32
 	mat_cap:      u32
+	la_mat_stubs: *u32
+	la_mat_len:   u32
+	la_mat_cap:   u32
 	off_undo_end: i32
 end
 
@@ -5101,11 +5127,11 @@ function _rj_modrm_r12(b: *ReJitBuf, reg: u8, disp: i32)
 end
 
 function _rj_rop_len(op: u8): u32
-	if op == ROP_MATCH or op == ROP_ANY or op == ROP_ANY_ALL or op == ROP_BOL or op == ROP_EOL or op == ROP_BOL_M or op == ROP_EOL_M or op == ROP_WORD_BOUND or op == ROP_NWORD_BOUND or op == ROP_EOF or op == ROP_FAIL or (op >= ROP_CLASS_D and op <= ROP_CLASS_NS) then
+	if op == ROP_MATCH or op == ROP_ANY or op == ROP_ANY_ALL or op == ROP_BOL or op == ROP_EOL or op == ROP_BOL_M or op == ROP_EOL_M or op == ROP_WORD_BOUND or op == ROP_NWORD_BOUND or op == ROP_WORD_BOUND_UCI or op == ROP_NWORD_BOUND_UCI or op == ROP_EOF or op == ROP_FAIL or (op >= ROP_CLASS_D and op <= ROP_CLASS_NS) or op == ROP_CLASS_W_UCI or op == ROP_CLASS_NW_UCI then
 		return 1
 	elseif op == ROP_CHAR or op == ROP_CHAR_CI then
 		return 3
-	elseif op == ROP_CCLASS or op == ROP_SAVE_START or op == ROP_SAVE_END or op == ROP_JMP or op == ROP_SPLIT_FIRST or op == ROP_SPLIT_ALT or op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD or op == ROP_BEGIN_LOOP or op == ROP_CHECK_EMPTY or op == ROP_REP_INIT or op == ROP_BACKREF then
+	elseif op == ROP_CCLASS or op == ROP_SAVE_START or op == ROP_SAVE_END or op == ROP_JMP or op == ROP_SPLIT_FIRST or op == ROP_SPLIT_ALT or op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD or op == ROP_BEGIN_LOOP or op == ROP_CHECK_EMPTY or op == ROP_REP_INIT or op == ROP_BACKREF or op == ROP_CP or op == ROP_CP_CI then
 		return 5
 	elseif op == ROP_CLEAR_CAPS then
 		return 9
@@ -5119,15 +5145,20 @@ end
 
 function _rj_is_single_atom(code: *u8, pc: u32, re: *JsRegExpData): bool
 	local op = code[pc as u64]
-	if op == ROP_ANY or op == ROP_ANY_ALL or (op >= ROP_CLASS_D and op <= ROP_CLASS_NS) then return true end
+	if op == ROP_ANY or op == ROP_ANY_ALL or (op >= ROP_CLASS_D and op <= ROP_CLASS_NS) or op == ROP_CLASS_W_UCI or op == ROP_CLASS_NW_UCI then return true end
 	if op == ROP_CHAR or op == ROP_CHAR_CI then
 		local want = ((code as u64 + pc as u64 + 1) as *const u16)[0]
 		if op == ROP_CHAR then return want < 256 end
 		return want < 128
 	end
+	if op == ROP_CP or op == ROP_CP_CI then
+		local want = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+		if op == ROP_CP then return want < 256 end
+		return want < 128
+	end
 	if op == ROP_CCLASS then
 		local cci = ((code as u64 + pc as u64 + 1) as *const u32)[0]
-		return cci < re.cclass_len and re.cclasses[cci as u64].has_empty == 0
+		return cci < re.cclass_len and re.cclasses[cci as u64].has_empty == 0 and re.cclasses[cci as u64].str_words == 0
 	end
 	return false
 end
@@ -5143,8 +5174,17 @@ function _rj_emit_atom_check(b: *ReJitBuf, code: *u8, pc: u32, re: *JsRegExpData
 		local want = ((code as u64 + pc as u64 + 1) as *const u16)[0]
 		_rj_b2(b, 0x3C, want as u8) // cmp al, imm8
 		m1 = _rj_jcc_stub(b, 5) // jne
-	elseif op == ROP_CHAR_CI then
-		local want = ((code as u64 + pc as u64 + 1) as *const u16)[0]
+	elseif op == ROP_CP then
+		local want = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+		_rj_b2(b, 0x3C, want as u8) // cmp al, imm8
+		m1 = _rj_jcc_stub(b, 5) // jne
+	elseif op == ROP_CHAR_CI or op == ROP_CP_CI then
+		local want: u32 = 0
+		if op == ROP_CP_CI then
+			want = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+		else
+			want = ((code as u64 + pc as u64 + 1) as *const u16)[0] as u32
+		end
 		if want >= 0x61 and want <= 0x7A then
 			_rj_b2(b, 0x0C, 32) // or al, 32
 		end
@@ -5159,8 +5199,10 @@ function _rj_emit_atom_check(b: *ReJitBuf, code: *u8, pc: u32, re: *JsRegExpData
 		_rj_b2(b, 0x2C, 48) // sub al, '0'
 		_rj_b2(b, 0x3C, 10) // cmp al, 10
 		if op == ROP_CLASS_D then m1 = _rj_jcc_stub(b, 3) else m1 = _rj_jcc_stub(b, 2) end // jae / jb
-	elseif op == ROP_CLASS_W or op == ROP_CLASS_NW then
+	elseif op == ROP_CLASS_W or op == ROP_CLASS_NW or op == ROP_CLASS_W_UCI or op == ROP_CLASS_NW_UCI then
 		// Test ASCII \w via 128-bit bitmap (lo=0x03FF000000000000, hi=0x07FFFFFE87FFFFFE)
+		// On Latin-1 inputs, /ui \w/\W (U+017F/U+212A extras) are identical to ASCII.
+		local is_w = (op == ROP_CLASS_W or op == ROP_CLASS_W_UCI)
 		_rj_b3(b, 0x83, 0xF8, 64) // cmp eax, 64
 		local p_ge64 = _rj_jcc_stub(b, 3) // jae
 		_rj_mov_rcx_imm64(b, 0x03FF000000000000)
@@ -5169,11 +5211,11 @@ function _rj_emit_atom_check(b: *ReJitBuf, code: *u8, pc: u32, re: *JsRegExpData
 		_rj_b3(b, 0x3D, 128, 0); _rj_b2(b, 0, 0) // cmp eax, 128
 		local p_hi_fail: u32 = 0
 		local p_hi_ok: u32 = 0
-		if op == ROP_CLASS_W then p_hi_fail = _rj_jcc_stub(b, 3) else p_hi_ok = _rj_jcc_stub(b, 3) end
+		if is_w then p_hi_fail = _rj_jcc_stub(b, 3) else p_hi_ok = _rj_jcc_stub(b, 3) end
 		_rj_mov_rcx_imm64(b, 0x07FFFFFE87FFFFFE)
 		_rj_patch_here(b, p_bt)
 		_rj_b4(b, 0x48, 0x0F, 0xA3, 0xC1) // bt rcx, rax (uses rax & 63!)
-		if op == ROP_CLASS_W then
+		if is_w then
 			m1 = _rj_jcc_stub(b, 3) // jnc (bit 0 -> miss)
 			m2 = p_hi_fail
 		else
@@ -5297,6 +5339,46 @@ function _rj_emit_unwind_rcx(b: *ReJitBuf)
 	_rj_patch_here(b, p_done)
 end
 
+// Positive lookahead exit: rcx = saved_undo, r14 = current undo top.
+// Restore every loop slot modified inside the lookahead in reverse order (so
+// repeated mutations leave the pre-lookahead value), then compact capture undo
+// entries from [rcx, old_top) forward in place and set r14 to the new top so
+// outer backtracking can still restore captures. Clobbers rax/rcx/rdx/r8/r9/r10.
+function _rj_emit_la_keep_caps(b: *ReJitBuf)
+	_rj_b3(b, 0x4C, 0x89, 0xF2)       // mov rdx, r14 (old_top)
+	_rj_b3(b, 0x4D, 0x89, 0xF0)       // mov r8, r14  (p = old_top)
+	local rev_lp = b.len
+	_rj_b3(b, 0x49, 0x39, 0xC8)       // cmp r8, rcx
+	local p_rev_done = _rj_jcc_stub(b, 6) // jbe .rev_done
+	_rj_b4(b, 0x49, 0x83, 0xE8, 8)    // sub r8, 8
+	_rj_b3(b, 0x41, 0x8B, 0x00)       // mov eax, [r8]
+	_rj_b2(b, 0x85, 0xC0)             // test eax, eax
+	local p_skip = _rj_jcc_stub(b, 9) // jns .skip
+	_rj_b4(b, 0x45, 0x8B, 0x48, 4)    // mov r9d, [r8+4]
+	_rj_b1(b, 0x25); _rj_u32(b, 0x7FFFFFFF) // and eax, 0x7fffffff
+	_rj_b4(b, 0x44, 0x89, 0x0C, 0x84) // mov [rsp + rax*4], r9d
+	_rj_patch_here(b, p_skip)
+	_rj_patch_to(b, _rj_jmp_stub(b), rev_lp)
+	_rj_patch_here(b, p_rev_done)
+	// Forward compaction of captures (bit31 == 0) in [rcx, rdx)
+	_rj_b3(b, 0x49, 0x89, 0xC8)       // mov r8, rcx (src)
+	_rj_b3(b, 0x49, 0x89, 0xC9)       // mov r9, rcx (dst)
+	local fwd_lp = b.len
+	_rj_b3(b, 0x49, 0x39, 0xD0)       // cmp r8, rdx
+	local p_fwd_done = _rj_jcc_stub(b, 3) // jae .done
+	_rj_b3(b, 0x41, 0x8B, 0x00)       // mov eax, [r8]
+	_rj_b4(b, 0x45, 0x8B, 0x50, 4)    // mov r10d, [r8+4]
+	_rj_b4(b, 0x49, 0x83, 0xC0, 8)    // add r8, 8
+	_rj_b2(b, 0x85, 0xC0)             // test eax, eax
+	_rj_patch_to(b, _rj_jcc_stub(b, 8), fwd_lp) // js .fwd_lp (skip loop entries)
+	_rj_b3(b, 0x41, 0x89, 0x01)       // mov [r9], eax
+	_rj_b4(b, 0x45, 0x89, 0x51, 4)    // mov [r9+4], r10d
+	_rj_b4(b, 0x49, 0x83, 0xC1, 8)    // add r9, 8
+	_rj_patch_to(b, _rj_jmp_stub(b), fwd_lp)
+	_rj_patch_here(b, p_fwd_done)
+	_rj_b3(b, 0x4D, 0x89, 0xCE)       // mov r14, r9
+end
+
 // Emit 32-byte backtrack push: [rip_patch_off], rbx, r14, extra_reg (0 -> zero)
 function _rj_emit_bt_push(b: *ReJitBuf, extra_r9: bool): u32
 	// cmp r13, r15; jae .bail
@@ -5335,7 +5417,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 		re.jit_state = 2
 		return 0
 	end
-	if (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 or re.num_loops > 512 then
+	if (re.flags & RE_FLAG_V) ~= 0 or re.num_loops > 512 then
 		re.jit_state = 2
 		return 0
 	end
@@ -5355,39 +5437,39 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	smem.zero(is_tgt, (clen + 1) as usize)
 	for i in 0 ..< ((clen + 1) as u64) do pc_map[i] = 0xFFFFFFFF end
 
-	// Pass 1: validate opcodes & record jump targets (max lookahead depth = 1;
-	// captures inside lookahead are allowed only if the lookahead has no loops)
+	// Pass 1: validate opcodes & record jump targets (nested lookahead up to
+	// depth RJ_MAX_LA_DEPTH; captures and loops may freely combine inside any
+	// lookahead)
 	local pc: u32 = 0
-	local la_end: u32 = 0
-	local la_has_caps = false
-	local la_has_loops = false
+	local la_stk: [4]u32
+	local la_depth: u32 = 0
 	local ok = true
 	while pc < clen do
-		if la_end ~= 0 and pc >= la_end then
-			la_end = 0
-			la_has_caps = false
-			la_has_loops = false
+		while la_depth > 0 and pc >= la_stk[(la_depth - 1) as u64] do
+			if pc > la_stk[(la_depth - 1) as u64] then ok = false; break end
+			la_depth -= 1
 		end
+		if not ok then break end
 		local op = code[pc as u64]
 		local olen = _rj_rop_len(op)
 		if olen == 0 or pc + olen > clen then ok = false; break end
-		if la_end ~= 0 then
-			if op == ROP_SAVE_START or op == ROP_SAVE_END or op == ROP_CLEAR_CAPS then
-				la_has_caps = true
-				if la_has_loops then ok = false; break end
-			elseif op == ROP_BEGIN_LOOP or op == ROP_CHECK_EMPTY or op == ROP_REP_INIT or op == ROP_REP_STEP or op == ROP_REP_END then
-				la_has_loops = true
-				if la_has_caps then ok = false; break end
-			end
-		end
 		if op == ROP_CHAR then
 			// want >= 256 simply emits jmp .fail on Latin-1!
 		elseif op == ROP_CHAR_CI then
 			local w = ((code as u64 + pc as u64 + 1) as *const u16)[0]
-			if w >= 128 and w < 256 then ok = false; break end
+			if (re.flags & RE_FLAG_U) ~= 0 then
+				if w >= 128 then ok = false; break end
+			elseif w >= 128 and w < 256 then ok = false; break end
+		elseif op == ROP_CP then
+			// want >= 256 simply emits jmp .fail on Latin-1!
+		elseif op == ROP_CP_CI then
+			local w = ((code as u64 + pc as u64 + 1) as *const u32)[0]
+			if w >= 128 then ok = false; break end
 		elseif op == ROP_CCLASS then
 			local cci = ((code as u64 + pc as u64 + 1) as *const u32)[0]
-			if cci >= re.cclass_len or re.cclasses[cci as u64].has_empty ~= 0 then ok = false; break end
+			if cci >= re.cclass_len then ok = false; break end
+			local cc = &re.cclasses[cci as u64]
+			if cc.has_empty ~= 0 or cc.str_words ~= 0 then ok = false; break end
 		elseif op == ROP_BACKREF then
 			local gi = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			if gi > re.num_groups or (re.flags & RE_FLAG_I) ~= 0 then ok = false; break end
@@ -5412,16 +5494,18 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			local lid = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			if lid >= re.num_loops then ok = false; break end
 		elseif op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD then
-			if la_end ~= 0 then ok = false; break end // no nested lookahead
+			if la_depth >= RJ_MAX_LA_DEPTH then ok = false; break end
 			local sub_len = ((code as u64 + pc as u64 + 1) as *const u32)[0]
-			if pc + 5 + sub_len > clen or sub_len == 0 then ok = false; break end
-			la_end = pc + 5 + sub_len
-			la_has_caps = false
-			la_has_loops = false
-			if is_tgt[la_end as u64] < 255 then is_tgt[la_end as u64] += 1 end
+			local new_end = pc + 5 + sub_len
+			if sub_len == 0 or new_end >= clen then ok = false; break end
+			if la_depth > 0 and new_end >= la_stk[(la_depth - 1) as u64] then ok = false; break end
+			la_stk[la_depth as u64] = new_end
+			la_depth += 1
+			if is_tgt[new_end as u64] < 255 then is_tgt[new_end as u64] += 1 end
 		end
 		pc += olen
 	end
+	if la_depth ~= 0 then ok = false end
 	if not ok then
 		core.raw_free(vm, is_tgt); core.raw_free(vm, pc_map as *u8)
 		re.jit_state = 2; return 0
@@ -5433,10 +5517,8 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	local loops_bytes: u32 = ((re.num_loops + 1) & (~(1 as u32))) * 8
 	local off_undo_end: i32 = loops_bytes as i32
 	local off_la_fail: i32 = off_undo_end + 8
-	local off_la_spos: i32 = off_undo_end + 16
-	local off_la_bp: i32 = off_undo_end + 24
-	local off_la_undo: i32 = off_undo_end + 32
-	local frame_bytes: u32 = loops_bytes + 56 // % 16 == 8 (6 callee-saved pushes = 48B -> 16B aligned!)
+	local off_la_base: i32 = off_la_fail + 8
+	local frame_bytes: u32 = loops_bytes + 152 // 8 undo_end + 8 fail + 4*32 la slots + 8 pad; % 16 == 8
 	jb.off_undo_end = off_undo_end
 	local init_cap64: u64 = (clen as u64) * 16 + 512
 	if init_cap64 > 0x7FFFFFFF then init_cap64 = 0x7FFFFFFF end
@@ -5477,59 +5559,62 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 
 	// ---- Pass 2: Emit native x86_64 code for every bytecode op ----
 	pc = 0
-	la_end = 0
-	la_has_caps = false
-	local la_is_pos = false
-	local la_fail_rip_patch: u32 = 0
-	local la_mat_stubs: [8]u32
-	local la_mat_cnt: u32 = 0
+	la_depth = 0
+	local la_end_stk: [4]u32
+	local la_is_pos_stk: [4]u8
+	local la_fail_patch_stk: [4]u32
+	local la_mat_base_stk: [4]u32
 	while pc < clen do
-		// Close lookahead right before sub_end!
-		if la_end ~= 0 and pc == la_end then
+		// Close lookahead(s) right before sub_end!
+		while la_depth > 0 and pc == la_end_stk[(la_depth - 1) as u64] do
+			local d = la_depth - 1
+			local slot = off_la_base + (d as i32) * 32
+			local is_pos = la_is_pos_stk[d as u64] ~= 0
 			// Emit .la_matched and .la_exhausted handlers before sub_end
 			local la_mat_off = jb.len
-			for mi in 0 ..< (la_mat_cnt as u64) do _rj_patch_to(&jb, la_mat_stubs[mi], la_mat_off) end
-			// Restore rbx, r13=rbp, rbp=[rsp+LA_BP], [rsp+LA_FAIL]=0.
-			// Positive lookahead with captures keeps capture undo entries on r14 for outer backtracking;
-			// otherwise unwind both captures and loops back to [rsp+LA_UNDO].
-			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 3, off_la_spos)
-			_rj_b3(&jb, 0x49, 0x89, 0xED)
-			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 5, off_la_bp)
-			_rj_b2(&jb, 0x31, 0xC0)
-			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, off_la_fail)
-			if not (la_is_pos and la_has_caps) then
-				_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, off_la_undo)
-				_rj_emit_unwind_rcx(&jb)
+			local mb = la_mat_base_stk[d as u64]
+			for mi in (mb as u64) ..< (jb.la_mat_len as u64) do
+				_rj_patch_to(&jb, jb.la_mat_stubs[mi], la_mat_off)
 			end
+			jb.la_mat_len = mb
+			// Restore rbx, r13=rbp, rbp=[slot+16], prev fail ptr=[slot+0]
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 3, slot + 8)
+			_rj_b3(&jb, 0x49, 0x89, 0xED)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 5, slot + 16)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 0, slot)
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, off_la_fail)
 			local p_la_done: u32 = 0
-			if la_is_pos then
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, slot + 24)
+			if is_pos then
+				// Positive match: restore loops, keep captures for outer backtracking
+				_rj_emit_la_keep_caps(&jb)
 				p_la_done = _rj_jmp_stub(&jb)
 			else
+				// Negative match: undo everything and fail
+				_rj_emit_unwind_rcx(&jb)
 				_rj_jmp_fail(&jb)
 			end
-			// .la_exhausted (reached via [rsp+LA_FAIL] when sub-bt stack hits rbp):
-			_rj_patch_here(&jb, la_fail_rip_patch)
-			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 3, off_la_spos)
+			// .la_exhausted (reached via [rsp+off_la_fail] when sub-bt hits rbp):
+			_rj_patch_here(&jb, la_fail_patch_stk[d as u64])
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 3, slot + 8)
 			_rj_b3(&jb, 0x49, 0x89, 0xED)
-			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 5, off_la_bp)
-			_rj_b2(&jb, 0x31, 0xC0)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 5, slot + 16)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 0, slot)
 			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, off_la_fail)
-			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, off_la_undo)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, slot + 24)
 			_rj_emit_unwind_rcx(&jb)
-			if la_is_pos then
+			if is_pos then
 				_rj_jmp_fail(&jb) // positive failed -> fail!
 			end
 			if p_la_done ~= 0 then _rj_patch_here(&jb, p_la_done) end
-			la_end = 0
-			la_has_caps = false
-			la_mat_cnt = 0
+			la_depth -= 1
 		end
 
 		pc_map[pc as u64] = jb.len
 		local op = code[pc as u64]
 		local olen = _rj_rop_len(op)
 		local next_pc = pc + olen
-		local in_la = (la_end ~= 0)
+		local in_la = (la_depth > 0)
 
 		// Fusion: Greedy Single-Atom Quantifier: ROP_REP_INIT + ROP_REP_STEP(greedy) + <1-byte atom> + ROP_REP_END
 		local fused_rep = false
@@ -5604,12 +5689,8 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			// done
 		elseif op == ROP_MATCH then
 			if in_la then
-				if la_mat_cnt < 8 then
-					la_mat_stubs[la_mat_cnt as u64] = _rj_jmp_stub(&jb)
-					la_mat_cnt += 1
-				else
-					jb.oom = 1
-				end
+				local moff = _rj_jmp_stub(&jb)
+				_rj_add_u32(jb.vm, &jb.la_mat_stubs, &jb.la_mat_len, &jb.la_mat_cap, moff, &jb.oom)
 			else
 				_rj_jmp_match(&jb)
 			end
@@ -5638,8 +5719,9 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			_rj_b2(&jb, 0x3C, 10); local p_ok2 = _rj_jcc_stub(&jb, 4)
 			_rj_b2(&jb, 0x3C, 13); _rj_jcc_fail(&jb, 5)
 			_rj_patch_here(&jb, p_ok); _rj_patch_here(&jb, p_ok2)
-		elseif op == ROP_WORD_BOUND or op == ROP_NWORD_BOUND then
+		elseif op == ROP_WORD_BOUND or op == ROP_NWORD_BOUND or op == ROP_WORD_BOUND_UCI or op == ROP_NWORD_BOUND_UCI then
 			// r8d = prev_is_word, edx = cur_is_word; \b iff r8d != edx, \B iff r8d == edx
+			// On Latin-1 inputs, /ui extra word chars (U+017F/U+212A) cannot appear.
 			_rj_b3(&jb, 0x45, 0x31, 0xC0) // xor r8d, r8d
 			_rj_b3(&jb, 0x48, 0x85, 0xDB) // test rbx, rbx
 			local p_np = _rj_jcc_stub(&jb, 4)
@@ -5654,7 +5736,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			_rj_emit_is_word_edx(&jb)
 			_rj_patch_here(&jb, p_nc)
 			_rj_b3(&jb, 0x41, 0x39, 0xD0) // cmp r8d, edx
-			if op == ROP_WORD_BOUND then _rj_jcc_fail(&jb, 4) else _rj_jcc_fail(&jb, 5) end
+			if op == ROP_WORD_BOUND or op == ROP_WORD_BOUND_UCI then _rj_jcc_fail(&jb, 4) else _rj_jcc_fail(&jb, 5) end
 		elseif _rj_is_single_atom(code, pc, re) then
 			_rj_b3(&jb, 0x48, 0x39, 0xF3) // cmp rbx, rsi
 			_rj_jcc_fail(&jb, 3)           // jae .fail
@@ -5669,8 +5751,8 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 				if am2 ~= 0 then _rj_add_u32(jb.vm, &jb.fail_stubs, &jb.fail_len, &jb.fail_cap, am2, &jb.oom) end
 			end
 			_rj_b3(&jb, 0x48, 0xFF, 0xC3) // inc rbx
-		elseif op == ROP_CHAR or op == ROP_CHAR_CI then
-			// Non-Latin-1 code unit (>= 256) never matches any Latin-1 byte!
+		elseif op == ROP_CHAR or op == ROP_CHAR_CI or op == ROP_CP or op == ROP_CP_CI then
+			// Non-Latin-1 code unit / code point never matches any Latin-1 byte!
 			_rj_jmp_fail(&jb)
 		elseif op == ROP_BACKREF then
 			// Exact Latin-1 backreference \N: if caps[g*2] < 0 or caps[g*2+1] < caps[g*2] -> empty match (succeed)!
@@ -5701,7 +5783,6 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			_rj_patch_here(&jb, p_br_ok1)
 			_rj_patch_here(&jb, p_br_ok2)
 		elseif op == ROP_SAVE_START or op == ROP_SAVE_END then
-			if in_la then la_has_caps = true end
 			local gi = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			local slot = gi * 2
 			if op == ROP_SAVE_END then slot += 1 end
@@ -5710,7 +5791,6 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			_rj_emit_undo_push(&jb, slot, in_la)
 			_rj_b2(&jb, 0x41, 0x89); _rj_modrm_r12(&jb, 3, (slot as i32) * 4)
 		elseif op == ROP_CLEAR_CAPS then
-			if in_la then la_has_caps = true end
 			local fg = ((code as u64 + pc as u64 + 1) as *const u32)[0]
 			local eg = ((code as u64 + pc as u64 + 5) as *const u32)[0]
 			for g in (fg as u64) ..< (eg as u64) do
@@ -5867,17 +5947,26 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			_rj_add_fix(&jb, _rj_jmp_stub(&jb), step_pc)
 		elseif op == ROP_LOOKAHEAD or op == ROP_NLOOKAHEAD then
 			local sub_len = ((code as u64 + pc as u64 + 1) as *const u32)[0]
-			la_end = pc + 5 + sub_len
-			la_is_pos = (op == ROP_LOOKAHEAD)
-			la_has_caps = false
-			la_mat_cnt = 0
-			// Save spos, rbp, r14; set rbp = r13, [rsp+off_la_fail] = .la_exhausted
-			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 3, off_la_spos)
-			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 5, off_la_bp)
-			_rj_b2(&jb, 0x4C, 0x89); _rj_modrm_rsp(&jb, 6, off_la_undo)
-			_rj_b3(&jb, 0x4C, 0x89, 0xED)
-			la_fail_rip_patch = _rj_lea_rax_rip(&jb)
+			local d = la_depth
+			local slot = off_la_base + (d as i32) * 32
+			la_end_stk[d as u64] = pc + 5 + sub_len
+			if op == ROP_LOOKAHEAD then
+				la_is_pos_stk[d as u64] = 1
+			else
+				la_is_pos_stk[d as u64] = 0
+			end
+			la_mat_base_stk[d as u64] = jb.la_mat_len
+			// Save previous [rsp+off_la_fail], spos, rbp, r14 into frame slot d
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 0, off_la_fail)
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, slot)
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 3, slot + 8)
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 5, slot + 16)
+			_rj_b2(&jb, 0x4C, 0x89); _rj_modrm_rsp(&jb, 6, slot + 24)
+			_rj_b3(&jb, 0x4C, 0x89, 0xED) // mov rbp, r13
+			// Install this level's .la_exhausted handler pointer
+			la_fail_patch_stk[d as u64] = _rj_lea_rax_rip(&jb)
 			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, off_la_fail)
+			la_depth += 1
 		end
 		pc = next_pc
 	end
@@ -5939,6 +6028,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	core.raw_free(vm, jb.fail_stubs as *u8)
 	core.raw_free(vm, jb.bail_stubs as *u8)
 	core.raw_free(vm, jb.mat_stubs as *u8)
+	core.raw_free(vm, jb.la_mat_stubs as *u8)
 
 	if jb.oom ~= 0 or jb.len == 0 then
 		core.raw_free(vm, jb.code)
@@ -6155,8 +6245,9 @@ function _regex_exec_bt(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStr
 
 	local has_fuel = vm.fuel_limit ~= 0
 	// Lazy compile Native x86_64 Backtracking RegExp JIT on hot Latin-1 patterns!
+	// /u is allowed on Latin-1 (no surrogates, /ui extra word chars absent); /v is not.
 	local use_jit = false
-	if is_latin1 and (not is_u) and (not has_fuel) then
+	if is_latin1 and (re.flags & RE_FLAG_V) == 0 and (not has_fuel) then
 		if re.jit_state == 1 and (re.jit_base as u64) ~= 0 then
 			use_jit = true
 		elseif re.jit_state == 0 and (vm.jit as u64) ~= 0 then
@@ -6285,6 +6376,35 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 		return RE_NO_MATCH
 	end
 
+	// Fast path -1: sticky single-literal-char patterns on Latin-1 (e.g. /\|/y,
+	// /\./y) with zero allocation, zero GC roots and zero std/regex FFI.
+	if sticky and re.num_groups == 0 and (input.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		local code = re.code
+		local want: u32 = 0xFFFFFFFF
+		local shaped = false
+		if re.code_len == 4 and code[0] == ROP_CHAR and code[3] == ROP_MATCH then
+			shaped = true
+			local w = _read_u16(code, 1) as u32
+			if w < 256 then want = w end
+		elseif re.code_len == 14 and code[0] == ROP_SAVE_START and _read_u32(code, 1) == 0 and code[5] == ROP_CHAR and code[8] == ROP_SAVE_END and _read_u32(code, 9) == 0 and code[13] == ROP_MATCH then
+			shaped = true
+			local w = _read_u16(code, 6) as u32
+			if w < 256 then want = w end
+		elseif re.code_len == 16 and code[0] == ROP_SAVE_START and _read_u32(code, 1) == 0 and code[5] == ROP_CP and code[10] == ROP_SAVE_END and _read_u32(code, 11) == 0 and code[15] == ROP_MATCH then
+			shaped = true
+			local w = _read_u32(code, 6)
+			if w < 256 then want = w end
+		end
+		if shaped then
+			if want ~= 0xFFFFFFFF and start_idx < input.len and (input.data[start_idx as u64] as u32) == want then
+				out_caps[0] = start_idx as i32
+				out_caps[1] = (start_idx + 1) as i32
+				return RE_MATCH
+			end
+			return RE_NO_MATCH
+		end
+	end
+
 	// Fast path 0: zero-allocation linear scan for anchored ^ATOM+$ / ^ATOM*$
 	local fast_rc = _try_fast_anchored_repeat(vm, re, input, start_idx, out_caps)
 	if fast_rc ~= 2 then
@@ -6293,7 +6413,8 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 
 	// Fast path 1: route hot capture-bearing Latin-1 patterns to the M9b native
 	// x86-64 backtracking RegExp JIT BEFORE stdre.captures (slow interpreted PikeVM).
-	if re.num_groups > 0 and (re.flags & (RE_FLAG_U | RE_FLAG_V)) == 0 and (input.gc.flags & core.STR_FLAG_UTF16) == 0 and vm.fuel_limit == 0 and (vm.jit as u64) ~= 0 and re.jit_state ~= 2 then
+	// /u is allowed on Latin-1; /v is rejected.
+	if re.num_groups > 0 and (re.flags & RE_FLAG_V) == 0 and (input.gc.flags & core.STR_FLAG_UTF16) == 0 and vm.fuel_limit == 0 and (vm.jit as u64) ~= 0 and re.jit_state ~= 2 then
 		if re.jit_state == 0 then
 			re.run_count += 1
 			if re.run_count >= 2 then
