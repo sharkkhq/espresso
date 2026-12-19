@@ -4110,6 +4110,93 @@ export function jit_obj_def_prop(vm: *core.VmState, obj_val: u64, key_val: u64, 
 	return 0
 end
 
+export function jit_obj_def_prop_ic(vm: *core.VmState, pr: *core.JsProto, ic_idx: u32, obj_val: u64, key_val: u64, val: u64): u64
+	if not core.val_is_obj(obj_val) then
+		return 0
+	end
+	if not core.val_is_str(key_val) and not core.val_is_sym(key_val) then
+		return 0
+	end
+	local o = core.val_as_obj(obj_val)
+	if o.gc.aux ~= core.CLS_ORDINARY or (o.gc.flags & (core.OBJ_FLAG_EXTENSIBLE | core.OBJ_FLAG_IS_PROTO)) ~= core.OBJ_FLAG_EXTENSIBLE then
+		return 0
+	end
+	local old_shape = o.shape_id
+	local was_inline = (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0
+	local pk: u64 = (((DESC_HAS_VALUE | DESC_HAS_WRITABLE | DESC_HAS_ENUMERABLE | DESC_HAS_CONFIGURABLE) as u64) << 32) | (core.ATTR_WEC as u64)
+	local ok, no_exc = obj_define_own_prop(vm, o, key_val, val, core.VAL_UNDEFINED, pk)
+	if not ok or not no_exc then
+		return 0
+	end
+	if was_inline and old_shape ~= 0 and (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 and o.shape_id ~= 0 and (pr as u64) ~= 0 and ic_idx < pr.ic_len and (pr.ic_slots as u64) ~= 0 then
+		local slot = core.shape_find_slot(vm, o.shape_id, key_val)
+		if slot >= 0 and slot < 8 then
+			local ic = &pr.ic_slots[ic_idx as u64]
+			if o.shape_id ~= old_shape then
+				for w in 0 ..< 4 do
+					if (ic.slots[w] & core.PIC_SLOT_TRANS) ~= 0 then
+						ic.shapes[w] = 0
+					end
+				end
+				ic.proto_epoch = 0
+				ic.proto_val = o.shape_id as u64
+				local nslot: u16 = (slot as u16) | core.PIC_SLOT_TRANS
+				local placed = false
+				for w in 0 ..< 4 do
+					if ic.shapes[w] == old_shape then
+						ic.slots[w] = nslot
+						placed = true
+						break
+					end
+				end
+				if not placed then
+					for w in 0 ..< 4 do
+						if ic.shapes[w] == 0 then
+							ic.shapes[w] = old_shape
+							ic.slots[w] = nslot
+							placed = true
+							break
+						end
+					end
+				end
+				if not placed then
+					local w = (ic.ic_next & 3) as u64
+					ic.ic_next += 1
+					ic.shapes[w] = old_shape
+					ic.slots[w] = nslot
+				end
+			else
+				local nslot: u16 = (slot as u16) | core.PIC_SLOT_INLINE
+				local placed = false
+				for w in 0 ..< 4 do
+					if ic.shapes[w] == old_shape then
+						ic.slots[w] = nslot
+						placed = true
+						break
+					end
+				end
+				if not placed then
+					for w in 0 ..< 4 do
+						if ic.shapes[w] == 0 then
+							ic.shapes[w] = old_shape
+							ic.slots[w] = nslot
+							placed = true
+							break
+						end
+					end
+				end
+				if not placed then
+					local w = (ic.ic_next & 3) as u64
+					ic.ic_next += 1
+					ic.shapes[w] = old_shape
+					ic.slots[w] = nslot
+				end
+			end
+		end
+	end
+	return 1
+end
+
 export function jit_new_instance(vm: *core.VmState, ctor_val: u64): u64
 	if not core.val_is_obj(ctor_val) or (vm.timer_st as u64) == 0 then
 		return 0

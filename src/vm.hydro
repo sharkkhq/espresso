@@ -8566,6 +8566,32 @@ export function vm_exec_slow_step(vm: *core.VmState, op: u8, stop_depth: u32): (
 	when comp.OP_ARR_HOLE then
 			local arr = core.val_as_obj(_peek(vm))
 			arr.array_length += 1
+	when comp.OP_OBJ_DEF_PROP_IC then
+			local kc = _read_u32(code, fr.pc); fr.pc += 4
+			local ic_idx = _read_u16(code, fr.pc); fr.pc += 2
+			local val = _pop(vm)
+			local obj_v = _peek(vm)
+			local key_v = pr.consts[kc as u64]
+			local dmark = core.gc_root_mark(vm)
+			core.gc_root_push(vm, val)
+			core.gc_root_push(vm, key_v)
+			if obj.jit_obj_def_prop_ic(vm, pr, ic_idx as u32, obj_v, key_v, val) == 0 then
+				if vm.has_exception ~= 0 then
+					exc_hit = true
+				else
+					local o = core.val_as_obj(obj_v)
+					local key = obj.val_to_prop_key(vm, key_v)
+					if key == core.VAL_EXCEPTION then
+						exc_hit = true
+					else
+						local pk: u64 = (((obj.DESC_HAS_VALUE | obj.DESC_HAS_WRITABLE | obj.DESC_HAS_ENUMERABLE | obj.DESC_HAS_CONFIGURABLE) as u64) << 32) | (core.ATTR_WEC as u64)
+						local ok, no_exc = obj.obj_define_own_prop(vm, o, key, val, core.VAL_UNDEFINED, pk)
+						if not no_exc then exc_hit = true
+						elseif not ok then obj.throw_type_error(vm, "Cannot define property"); exc_hit = true end
+					end
+				end
+			end
+			core.gc_root_restore(vm, dmark)
 	when comp.OP_ARR_SPREAD, comp.OP_OBJ_DEF_PROP, comp.OP_OBJ_DEF_GET, comp.OP_OBJ_DEF_SET, comp.OP_CLASS_DEF_METHOD, comp.OP_CLASS_DEF_GET, comp.OP_CLASS_DEF_SET, comp.OP_SET_FN_NAME, comp.OP_OBJ_SPREAD, comp.OP_OBJ_REST then
 			exc_hit = _exec_obj_spread_op(vm, fr, pr, op)
 	when comp.OP_OBJ_SET_PROTO then

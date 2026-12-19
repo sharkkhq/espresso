@@ -207,6 +207,7 @@ export const OP_TAIL_CALL_SPREAD:  u8 = 168 // this, callee, arg_arr -> res (TCO
 export const OP_TAIL_DIRECT_EVAL:  u8 = 169 // u32 argc, u16 flags: this, callee, args... -> res (TCO if not %eval%)
 export const OP_TAIL_DIRECT_EVAL_SPREAD: u8 = 170 // u16 flags: this, callee, arg_arr -> res (TCO if not %eval%)
 export const OP_SWITCH_I32:        u8 = 171 // u32 sw_off: disc -> (dense i32 jump table)
+export const OP_OBJ_DEF_PROP_IC:   u8 = 172 // u32 key_const, u16 ic_idx: obj, val -> obj
 
 // ---- Variable Bind Flags ----
 export const BIND_CONST: u8 = 1
@@ -344,9 +345,9 @@ end
 region text
 
 export function opcode_len(op: u8): u32
-	if op <= 171 then
+	if op <= 172 then
 		// Pure printable ASCII LUT: char_code = 65 + len (B=1, C=2, D=3, F=5, G=6, H=7, I=8, J=9, N=13)
-		local tbl: *const u8 = "BBBBFFFFFBBBBBBBFFFNNJFBBCHIHFBBBBBBBBBBBBBBBFBBBGFFGGBFFBFBBBBBBBGCFJCFBGCFBBBBBBBBBBBBBBBBBBBBBBBFFBFBFBHBBBJBBBBBBBBBBBFFFFBBBBBJBBBCBBFCBBBBBBBFCBBFGBBFCFDFBBBCBCCFBHDF"
+		local tbl: *const u8 = "BBBBFFFFFBBBBBBBFFFNNJFBBCHIHFBBBBBBBBBBBBBBBFBBBGFFGGBFFBFBBBBBBBGCFJCFBGCFBBBBBBBBBBBBBBBBBBBBBBBFFBFBFBHBBBJBBBBBBBBBBBFFFFBBBBBJBBBCBBFCBBBBBBBFCBBFGBBFCFDFBBBCBCCFBHDFH"
 		return (tbl[op as u64] - 65) as u32
 	end
 	return 0
@@ -3940,46 +3941,60 @@ function _compile_expr(cs: *CompState, id: u32)
 					_compile_expr(cs, pnd.b)
 					_emit_u8(cs, OP_OBJ_SET_PROTO)
 				else
-					if (pnd.flags & par.PROP_COMPUTED) ~= 0 or (pnd.str_val as u64) == 0 then
-						_compile_expr(cs, pnd.a)
-						_emit_u8(cs, OP_TO_PROP_KEY)
-					else
-						local kc = _add_str_const(cs, pnd.str_val)
-						_emit_u8(cs, OP_CONST)
-						_emit_u32(cs, kc)
+					local did_ic = false
+					if pnd.op == par.PROP_INIT and ((pnd.flags & par.PROP_COMPUTED) == 0) and (pnd.str_val as u64) ~= 0 and jstr.str_to_array_index(pnd.str_val) == jstr.ARRAY_IDX_NONE then
+						local ic_idx = _alloc_ic(cs)
+						if ic_idx < 0xFFFF then
+							local ic_kc = _add_str_const(cs, pnd.str_val)
+							_compile_named_expr(cs, pnd.b, pnd.str_val)
+							_emit_u8(cs, OP_OBJ_DEF_PROP_IC)
+							_emit_u32(cs, ic_kc)
+							_emit_u16(cs, ic_idx)
+							did_ic = true
+						end
 					end
-					if pnd.op == par.PROP_METHOD or pnd.op == par.PROP_GET or pnd.op == par.PROP_SET then
-						local mp = _compile_func_node_ex(cs, pnd.b, 3)
-						if (mp as u64) ~= 0 then
-							mp.flags = mp.flags & (~core.PROTO_CONSTRUCTOR)
-							local mpc = _add_const(cs, core.TAG_INTERNAL | ((mp as u64) & core.PTR_MASK))
-							_emit_u8(cs, OP_CLOSURE)
-							_emit_u32(cs, mpc)
+					if not did_ic then
+						if (pnd.flags & par.PROP_COMPUTED) ~= 0 or (pnd.str_val as u64) == 0 then
+							_compile_expr(cs, pnd.a)
+							_emit_u8(cs, OP_TO_PROP_KEY)
 						else
-							_emit_u8(cs, OP_UNDEF)
+							local kc = _add_str_const(cs, pnd.str_val)
+							_emit_u8(cs, OP_CONST)
+							_emit_u32(cs, kc)
 						end
-						_emit_u8(cs, OP_SET_HOME_OBJ)
-						_emit_u8(cs, 2)
-						_emit_u8(cs, OP_SET_FN_NAME_KEY)
-						if pnd.op == par.PROP_GET then _emit_u8(cs, 1)
-						elseif pnd.op == par.PROP_SET then _emit_u8(cs, 2)
-						else _emit_u8(cs, 0)
-						end
-					elseif pnd.op == par.PROP_INIT and ((pnd.flags & par.PROP_COMPUTED) == 0) and (pnd.str_val as u64) ~= 0 then
-						_compile_named_expr(cs, pnd.b, pnd.str_val)
-					else
-						_compile_expr(cs, pnd.b)
-						if pnd.op == par.PROP_INIT and (_is_anon_fn(cs, pnd.b) or _is_anon_class(cs, pnd.b)) then
+						if pnd.op == par.PROP_METHOD or pnd.op == par.PROP_GET or pnd.op == par.PROP_SET then
+							local mp = _compile_func_node_ex(cs, pnd.b, 3)
+							if (mp as u64) ~= 0 then
+								mp.flags = mp.flags & (~core.PROTO_CONSTRUCTOR)
+								local mpc = _add_const(cs, core.TAG_INTERNAL | ((mp as u64) & core.PTR_MASK))
+								_emit_u8(cs, OP_CLOSURE)
+								_emit_u32(cs, mpc)
+							else
+								_emit_u8(cs, OP_UNDEF)
+							end
+							_emit_u8(cs, OP_SET_HOME_OBJ)
+							_emit_u8(cs, 2)
 							_emit_u8(cs, OP_SET_FN_NAME_KEY)
-							_emit_u8(cs, 0)
+							if pnd.op == par.PROP_GET then _emit_u8(cs, 1)
+							elseif pnd.op == par.PROP_SET then _emit_u8(cs, 2)
+							else _emit_u8(cs, 0)
+							end
+						elseif pnd.op == par.PROP_INIT and ((pnd.flags & par.PROP_COMPUTED) == 0) and (pnd.str_val as u64) ~= 0 then
+							_compile_named_expr(cs, pnd.b, pnd.str_val)
+						else
+							_compile_expr(cs, pnd.b)
+							if pnd.op == par.PROP_INIT and (_is_anon_fn(cs, pnd.b) or _is_anon_class(cs, pnd.b)) then
+								_emit_u8(cs, OP_SET_FN_NAME_KEY)
+								_emit_u8(cs, 0)
+							end
 						end
-					end
-					if pnd.op == par.PROP_GET then
-						_emit_u8(cs, OP_OBJ_DEF_GET)
-					elseif pnd.op == par.PROP_SET then
-						_emit_u8(cs, OP_OBJ_DEF_SET)
-					else
-						_emit_u8(cs, OP_OBJ_DEF_PROP)
+						if pnd.op == par.PROP_GET then
+							_emit_u8(cs, OP_OBJ_DEF_GET)
+						elseif pnd.op == par.PROP_SET then
+							_emit_u8(cs, OP_OBJ_DEF_SET)
+						else
+							_emit_u8(cs, OP_OBJ_DEF_PROP)
+						end
 					end
 				end
 			end
