@@ -4805,9 +4805,10 @@ struct ReJitBuf
 	bail_stubs: *u32
 	bail_len:   u32
 	bail_cap:   u32
-	mat_stubs:  *u32
-	mat_len:    u32
-	mat_cap:    u32
+	mat_stubs:    *u32
+	mat_len:      u32
+	mat_cap:      u32
+	off_undo_end: i32
 end
 
 function _rj_reserve(b: *ReJitBuf, need: u32): bool
@@ -4969,13 +4970,6 @@ end
 function _rj_modrm_r12(b: *ReJitBuf, reg: u8, disp: i32)
 	_rj_modrm_rsp(b, reg, disp) // R12 & 7 == 4, same SIB 0x24 with REX.B=1!
 end
-
-const RJ_OFF_UNDO_END:  i32 = 512
-const RJ_OFF_LA_FAIL:   i32 = 520
-const RJ_OFF_LA_SPOS:   i32 = 528
-const RJ_OFF_LA_BP:     i32 = 536
-const RJ_OFF_LA_UNDO:   i32 = 544
-const RJ_FRAME_BYTES:   u32 = 568
 
 function _rj_rop_len(op: u8): u32
 	if op == ROP_MATCH or op == ROP_ANY or op == ROP_ANY_ALL or op == ROP_BOL or op == ROP_EOL or op == ROP_BOL_M or op == ROP_EOL_M or op == ROP_WORD_BOUND or op == ROP_NWORD_BOUND or op == ROP_EOF or op == ROP_FAIL or (op >= ROP_CLASS_D and op <= ROP_CLASS_NS) then
@@ -5144,8 +5138,8 @@ function _rj_emit_undo_push(b: *ReJitBuf, slot_u32: u32, always_log: bool)
 		_rj_b3(b, 0x49, 0x39, 0xED) // cmp r13, rbp
 		p_skip = _rj_jcc_stub(b, 6) // jbe
 	end
-	// cmp r14, [rsp + RJ_OFF_UNDO_END]; jae .bail
-	_rj_b2(b, 0x4C, 0x3B); _rj_modrm_rsp(b, 6, RJ_OFF_UNDO_END) // cmp r14, [rsp+512]
+	// cmp r14, [rsp + b.off_undo_end]; jae .bail
+	_rj_b2(b, 0x4C, 0x3B); _rj_modrm_rsp(b, 6, b.off_undo_end) // cmp r14, [rsp+off_undo_end]
 	_rj_jcc_bail(b, 3) // jae
 	// mov dword [r14], slot_u32; mov dword [r14+4], r9d; add r14, 8
 	_rj_b3(b, 0x41, 0xC7, 0x06); _rj_u32(b, slot_u32)
@@ -5192,7 +5186,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 		re.jit_state = 2
 		return 0
 	end
-	if (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 or re.num_loops > 64 or re.num_groups > 64 then
+	if (re.flags & (RE_FLAG_U | RE_FLAG_V)) ~= 0 or re.num_loops > 512 then
 		re.jit_state = 2
 		return 0
 	end
@@ -5271,6 +5265,14 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	local jb: ReJitBuf
 	smem.zero(&jb as *u8, sizeof(ReJitBuf))
 	jb.vm = vm
+	local loops_bytes: u32 = ((re.num_loops + 1) & (~(1 as u32))) * 8
+	local off_undo_end: i32 = loops_bytes as i32
+	local off_la_fail: i32 = off_undo_end + 8
+	local off_la_spos: i32 = off_undo_end + 16
+	local off_la_bp: i32 = off_undo_end + 24
+	local off_la_undo: i32 = off_undo_end + 32
+	local frame_bytes: u32 = loops_bytes + 56 // % 16 == 8 (6 callee-saved pushes = 48B -> 16B aligned!)
+	jb.off_undo_end = off_undo_end
 	local init_cap: u32 = clen * 16 + 512
 	jb.code = core.raw_alloc_no_gc(vm, init_cap as u64)
 	if (jb.code as u64) == 0 then
@@ -5279,11 +5281,11 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	end
 	jb.cap = init_cap
 
-	// ---- Prologue: save callee-saved regs + RJ_FRAME_BYTES stack frame ----
+	// ---- Prologue: save callee-saved regs + dynamic stack frame ----
 	_rj_b2(&jb, 0x53, 0x55)             // push rbx; push rbp
 	_rj_b4(&jb, 0x41, 0x54, 0x41, 0x55) // push r12; push r13
 	_rj_b4(&jb, 0x41, 0x56, 0x41, 0x57) // push r14; push r15
-	_rj_b3(&jb, 0x48, 0x81, 0xEC); _rj_u32(&jb, RJ_FRAME_BYTES) // sub rsp, 568
+	_rj_b3(&jb, 0x48, 0x81, 0xEC); _rj_u32(&jb, frame_bytes) // sub rsp, frame_bytes
 	// Unpack ReJitArgs from rdi:
 	_rj_b4(&jb, 0x48, 0x8B, 0x77, 8)    // mov rsi, [rdi+8]  (len)
 	_rj_b4(&jb, 0x48, 0x8B, 0x5F, 16)   // mov rbx, [rdi+16] (start)
@@ -5293,11 +5295,11 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	_rj_b4(&jb, 0x4C, 0x8B, 0x7F, 40)   // mov r15, [rdi+40] (bt_end)
 	_rj_b4(&jb, 0x4C, 0x8B, 0x77, 48)   // mov r14, [rdi+48] (undo_buf)
 	_rj_b4(&jb, 0x48, 0x8B, 0x47, 56)   // mov rax, [rdi+56] (undo_end)
-	_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, RJ_OFF_UNDO_END)
+	_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, off_undo_end)
 	_rj_b3(&jb, 0x48, 0x8B, 0x3F)       // mov rdi, [rdi+0]  (data)
 	// Clear la_fail_rip
 	_rj_b2(&jb, 0x31, 0xC0)             // xor eax, eax
-	_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, RJ_OFF_LA_FAIL)
+	_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, off_la_fail)
 	// Init loop_arr[0 .. num_loops): start=-1, cnt=0 (0x00000000FFFFFFFF)
 	if re.num_loops > 0 then
 		_rj_mov_rax_imm64(&jb, 0x00000000FFFFFFFF)
@@ -5320,12 +5322,12 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			local la_mat_off = jb.len
 			for mi in 0 ..< (la_mat_cnt as u64) do _rj_patch_to(&jb, la_mat_stubs[mi], la_mat_off) end
 			// Restore rbx, r13=rbp, rbp=[rsp+LA_BP], [rsp+LA_FAIL]=0, unwind loop undo to [rsp+LA_UNDO]
-			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 3, RJ_OFF_LA_SPOS)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 3, off_la_spos)
 			_rj_b3(&jb, 0x49, 0x89, 0xED)
-			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 5, RJ_OFF_LA_BP)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 5, off_la_bp)
 			_rj_b2(&jb, 0x31, 0xC0)
-			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, RJ_OFF_LA_FAIL)
-			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, RJ_OFF_LA_UNDO)
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, off_la_fail)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, off_la_undo)
 			local lu_lp = jb.len
 			_rj_b3(&jb, 0x49, 0x39, 0xCE)
 			local p_lu_done = _rj_jcc_stub(&jb, 6)
@@ -5344,12 +5346,12 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			end
 			// .la_exhausted (reached via [rsp+LA_FAIL] when sub-bt stack hits rbp):
 			_rj_patch_here(&jb, la_fail_rip_patch)
-			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 3, RJ_OFF_LA_SPOS)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 3, off_la_spos)
 			_rj_b3(&jb, 0x49, 0x89, 0xED)
-			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 5, RJ_OFF_LA_BP)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 5, off_la_bp)
 			_rj_b2(&jb, 0x31, 0xC0)
-			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, RJ_OFF_LA_FAIL)
-			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, RJ_OFF_LA_UNDO)
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, off_la_fail)
+			_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 1, off_la_undo)
 			local lu_lp2 = jb.len
 			_rj_b3(&jb, 0x49, 0x39, 0xCE)
 			local p_lu_done2 = _rj_jcc_stub(&jb, 6)
@@ -5711,13 +5713,13 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 			la_end = pc + 5 + sub_len
 			la_is_pos = (op == ROP_LOOKAHEAD)
 			la_mat_cnt = 0
-			// Save spos, rbp, r14; set rbp = r13, [rsp+RJ_OFF_LA_FAIL] = .la_exhausted
-			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 3, RJ_OFF_LA_SPOS)
-			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 5, RJ_OFF_LA_BP)
-			_rj_b2(&jb, 0x4C, 0x89); _rj_modrm_rsp(&jb, 6, RJ_OFF_LA_UNDO)
+			// Save spos, rbp, r14; set rbp = r13, [rsp+off_la_fail] = .la_exhausted
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 3, off_la_spos)
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 5, off_la_bp)
+			_rj_b2(&jb, 0x4C, 0x89); _rj_modrm_rsp(&jb, 6, off_la_undo)
 			_rj_b3(&jb, 0x4C, 0x89, 0xED)
 			la_fail_rip_patch = _rj_lea_rax_rip(&jb)
-			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, RJ_OFF_LA_FAIL)
+			_rj_b2(&jb, 0x48, 0x89); _rj_modrm_rsp(&jb, 0, off_la_fail)
 		end
 		pc = next_pc
 	end
@@ -5750,7 +5752,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 	_rj_b2(&jb, 0xFF, 0xE0)             // jmp rax
 
 	_rj_patch_here(&jb, p_fempty)
-	_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 0, RJ_OFF_LA_FAIL)
+	_rj_b2(&jb, 0x48, 0x8B); _rj_modrm_rsp(&jb, 0, off_la_fail)
 	_rj_b3(&jb, 0x48, 0x85, 0xC0)       // test rax, rax
 	local p_nomatch = _rj_jcc_stub(&jb, 4) // jz .ret_nomatch
 	_rj_b2(&jb, 0xFF, 0xE0)             // jmp rax
@@ -5768,7 +5770,7 @@ export function regex_compile_jit_x64(vm: *core.VmState, re: *JsRegExpData): u64
 
 	_rj_patch_here(&jb, p_epi1)
 	_rj_patch_here(&jb, p_epi2)
-	_rj_b3(&jb, 0x48, 0x81, 0xC4); _rj_u32(&jb, RJ_FRAME_BYTES) // add rsp, 568
+	_rj_b3(&jb, 0x48, 0x81, 0xC4); _rj_u32(&jb, frame_bytes) // add rsp, frame_bytes
 	_rj_b4(&jb, 0x41, 0x5F, 0x41, 0x5E) // pop r15; pop r14
 	_rj_b4(&jb, 0x41, 0x5D, 0x41, 0x5C) // pop r13; pop r12
 	_rj_b3(&jb, 0x5D, 0x5B, 0xC3)       // pop rbp; pop rbx; ret
@@ -6015,7 +6017,7 @@ function _regex_exec_bt(vm: *core.VmState, re: *JsRegExpData, input: *core.JsStr
 			use_jit = true
 		elseif re.jit_state == 0 and (vm.jit as u64) ~= 0 then
 			re.run_count += 1
-			if re.run_count >= 8 then
+			if re.run_count >= 2 then
 				local jt = vm.jit as *u64
 				local re_cfn = jt[30] // JitState.re_compile_fn (+240)
 				if re_cfn ~= 0 then
@@ -6150,7 +6152,7 @@ export function regex_exec(vm: *core.VmState, re: *JsRegExpData, input: *core.Js
 	if re.num_groups > 0 and (re.flags & (RE_FLAG_U | RE_FLAG_V)) == 0 and (input.gc.flags & core.STR_FLAG_UTF16) == 0 and vm.fuel_limit == 0 and (vm.jit as u64) ~= 0 and re.jit_state ~= 2 then
 		if re.jit_state == 0 then
 			re.run_count += 1
-			if re.run_count >= 4 then
+			if re.run_count >= 2 then
 				local jt = vm.jit as *u64
 				local re_cfn = jt[30] // JitState.re_compile_fn (+240)
 				if re_cfn ~= 0 then

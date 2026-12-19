@@ -2878,17 +2878,33 @@ export function shape_find_slot(vm: *VmState, shape_id: u32, key: u64): i32
 		return -1
 	end
 	local tbl = vm.shape_tbl
+	local cap = tbl.descs_cap
+	local descs = tbl.descs
 	local s = shape_id
-	local non_intern_str = val_is_str(key) and (val_as_str(key).gc.flags & STR_FLAG_INTERNED) == 0
-	while s ~= 0 and s < tbl.descs_cap do
-		local d = &tbl.descs[s as u64]
+	local non_intern_str = ((key & TAG_MASK) == TAG_STRING) and ((((key & PTR_MASK) as *JsString).gc.flags & STR_FLAG_INTERNED) == 0)
+	if not non_intern_str then
+		while s ~= 0 and s < cap do
+			local d = &descs[s as u64]
+			if d.prop_count == 0 then
+				return -1
+			end
+			if d.key == key then
+				return d.slot as i32
+			end
+			s = d.parent_shape
+		end
+		return -1
+	end
+	local ks = (key & PTR_MASK) as *JsString
+	while s ~= 0 and s < cap do
+		local d = &descs[s as u64]
 		if d.prop_count == 0 then
 			break
 		end
 		if d.key == key then
 			return d.slot as i32
 		end
-		if non_intern_str and val_is_str(d.key) and str_eq(val_as_str(d.key), val_as_str(key)) then
+		if (d.key & TAG_MASK) == TAG_STRING and str_eq((d.key & PTR_MASK) as *JsString, ks) then
 			return d.slot as i32
 		end
 		s = d.parent_shape
@@ -3148,12 +3164,6 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		local e = hdr as *JsEnv
 		if (e.slots as u64) ~= 0 then
 			raw_free(vm, e.slots as *u8)
-		end
-		if (e.names as u64) ~= 0 then
-			raw_free(vm, e.names as *u8)
-		end
-		if (e.slot_flags as u64) ~= 0 then
-			raw_free(vm, e.slot_flags)
 		end
 		if (e.ht_slots as u64) ~= 0 then
 			raw_free(vm, e.ht_slots as *u8)
@@ -4996,6 +5006,47 @@ export function obj_alloc_inline_aux(vm: *VmState, proto: *JsObject, class_id: u
 	return obj
 end
 
+// Single-allocation packed JsEnv backing buffer:
+//   [0 .. cap*8): slots (*u64), [cap*8 .. cap*16): names (**JsString), [cap*16 .. cap*17): slot_flags (*u8)
+export function env_grow_slots(vm: *VmState, env: *JsEnv, ncap: u32): bool
+	local mark = gc_root_mark(vm)
+	gc_root_push(vm, TAG_INTERNAL | ((env as u64) & PTR_MASK))
+	local total = (((ncap as u64) * 17) + 7) & (~(7 as u64))
+	local blk = raw_alloc(vm, total)
+	if (blk as u64) == 0 then
+		gc_root_restore(vm, mark)
+		return false
+	end
+	local ns = blk as *u64
+	local nn = ((blk as u64) + ((ncap as u64) * 8)) as **JsString
+	local nf = ((blk as u64) + ((ncap as u64) * 16)) as *u8
+	local old_cnt = env.slot_count as u64
+	if old_cnt > 0 and (env.slots as u64) ~= 0 then
+		smem.copy(ns as *u8, env.slots as *const u8, (old_cnt * 8) as usize)
+		if (env.names as u64) ~= 0 then
+			smem.copy(nn as *u8, env.names as *const u8, (old_cnt * 8) as usize)
+		end
+		if (env.slot_flags as u64) ~= 0 then
+			smem.copy(nf, env.slot_flags as *const u8, old_cnt as usize)
+		end
+	end
+	if old_cnt < (ncap as u64) then
+		local rem = (ncap as u64) - old_cnt
+		smem.zero(((nn as u64) + (old_cnt * 8)) as *u8, (rem * 8) as usize)
+		smem.zero(((nf as u64) + old_cnt) as *u8, rem as usize)
+	end
+	local old_blk = env.slots as *u8
+	env.slots = ns
+	env.names = nn
+	env.slot_flags = nf
+	env.slot_cap = ncap
+	if (old_blk as u64) ~= 0 then
+		raw_free(vm, old_blk)
+	end
+	gc_root_restore(vm, mark)
+	return true
+end
+
 export function env_alloc(vm: *VmState, parent: *JsEnv, slot_count: u32): *JsEnv
 	local mark = gc_root_mark(vm)
 	if (parent as u64) ~= 0 then
@@ -5009,17 +5060,14 @@ export function env_alloc(vm: *VmState, parent: *JsEnv, slot_count: u32): *JsEnv
 	env.parent = parent
 	if slot_count > 0 then
 		gc_root_push(vm, TAG_INTERNAL | ((env as u64) & PTR_MASK))
-		local slots = raw_alloc(vm, (slot_count as u64) * 8) as *u64
-		if (slots as u64) == 0 then
+		if not env_grow_slots(vm, env, slot_count) then
 			gc_root_restore(vm, mark)
 			return 0 as *JsEnv
 		end
 		for i in 0 ..< (slot_count as u64) do
-			slots[i] = VAL_UNDEFINED
+			env.slots[i] = VAL_UNDEFINED
 		end
-		env.slots = slots
 		env.slot_count = slot_count
-		env.slot_cap = slot_count
 	end
 	gc_root_restore(vm, mark)
 	return env

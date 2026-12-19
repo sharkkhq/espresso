@@ -203,29 +203,38 @@ function _env_find_slot(env: *core.JsEnv, name: *core.JsString): i32
 			end
 			local slot = entry - 1
 			local en = env.names[slot as u64]
-			if (en as u64) ~= 0 then
-				if en == name then
+			if en == name then
+				return slot as i32
+			end
+			if (en as u64) ~= 0 and not (name_interned and (en.gc.flags & core.STR_FLAG_INTERNED) ~= 0) then
+				if core.str_eq(en, name) then
 					return slot as i32
-				end
-				if not (name_interned and (en.gc.flags & core.STR_FLAG_INTERNED) ~= 0) then
-					if core.str_eq(en, name) then
-						return slot as i32
-					end
 				end
 			end
 			probe = (probe + 1) & mask
 		end
 	end
-	for i in 0 ..< (env.slot_count as u64) do
-		local en = env.names[i]
-		if (en as u64) ~= 0 then
+	local names = env.names
+	local cnt = env.slot_count as u64
+	if name_interned then
+		for i in 0 ..< cnt do
+			local en = names[i]
 			if en == name then
 				return i as i32
 			end
-			if not (name_interned and (en.gc.flags & core.STR_FLAG_INTERNED) ~= 0) then
+			if (en as u64) ~= 0 and (en.gc.flags & core.STR_FLAG_INTERNED) == 0 then
 				if core.str_eq(en, name) then
 					return i as i32
 				end
+			end
+		end
+		return -1
+	end
+	for i in 0 ..< cnt do
+		local en = names[i]
+		if (en as u64) ~= 0 then
+			if en == name or core.str_eq(en, name) then
+				return i as i32
 			end
 		end
 	end
@@ -420,17 +429,10 @@ function _env_bind(vm: *core.VmState, env: *core.JsEnv, name: *core.JsString, fl
 		if bind_env.slot_cap > 0 then
 			ncap = bind_env.slot_cap * 2
 		end
-		local ns = core.raw_realloc(vm, bind_env.slots as *u8, (bind_env.slot_cap as u64) * 8, (ncap as u64) * 8) as *u64
-		if (ns as u64) == 0 then core.gc_root_restore(vm, mark); return false end
-		bind_env.slots = ns
-		local nn = core.raw_realloc(vm, bind_env.names as *u8, (bind_env.slot_cap as u64) * 8, (ncap as u64) * 8) as **core.JsString
-		if (nn as u64) == 0 then core.gc_root_restore(vm, mark); return false end
-		bind_env.names = nn
-		local nf = core.raw_realloc(vm, bind_env.slot_flags, bind_env.slot_cap as u64, ncap as u64)
-		if (nf as u64) == 0 then core.gc_root_restore(vm, mark); return false end
-		mem.zero(((nf as u64) + (bind_env.slot_cap as u64)) as *u8, ((ncap - bind_env.slot_cap) as u64) as usize)
-		bind_env.slot_flags = nf
-		bind_env.slot_cap = ncap
+		if not core.env_grow_slots(vm, bind_env, ncap) then
+			core.gc_root_restore(vm, mark)
+			return false
+		end
 	end
 	local idx = bind_env.slot_count
 	bind_env.names[idx as u64] = name
@@ -870,17 +872,11 @@ function _env_clone(vm: *core.VmState, env: *core.JsEnv): *core.JsEnv
 	cp.env_kind = env.env_kind
 	if env.slot_count > 0 then
 		mem.copy(cp.slots as *u8, env.slots as *const u8, ((env.slot_count as u64) * 8) as usize)
-		local nn = core.raw_alloc(vm, (env.slot_count as u64) * 8) as **core.JsString
-		if (nn as u64) ~= 0 then
-			mem.copy(nn as *u8, env.names as *const u8, ((env.slot_count as u64) * 8) as usize)
-			cp.names = nn
+		if (env.names as u64) ~= 0 then
+			mem.copy(cp.names as *u8, env.names as *const u8, ((env.slot_count as u64) * 8) as usize)
 		end
 		if (env.slot_flags as u64) ~= 0 then
-			local nf = core.raw_alloc(vm, env.slot_count as u64)
-			if (nf as u64) ~= 0 then
-				mem.copy(nf, env.slot_flags as *const u8, env.slot_count as usize)
-				cp.slot_flags = nf
-			end
+			mem.copy(cp.slot_flags, env.slot_flags as *const u8, env.slot_count as usize)
 		end
 		core.gc_barrier(vm, cp as *core.GcHeader)
 	end
