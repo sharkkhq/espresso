@@ -50,7 +50,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 		vm.oom_flag = 1
 		return 0 as *core.JsString
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_str(vm, a)
 	core.gc_root_push_str(vm, b)
 
@@ -62,7 +62,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 			local hdr = ((a.data as u64) - 16) as *u32
 			if hdr[1] == a.len and total <= (hdr[0] as u64) and hdr[2] < 0xFFFFFFFE then
 				local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, core.STR_FLAG_SHARED_BUF, 0) as *core.JsString
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				if (res as u64) == 0 then
 					return 0 as *core.JsString
 				end
@@ -77,14 +77,14 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 		if total <= 48 then
 			local res = core.gc_alloc(vm, (sizeof(core.JsString) as u64) + total + 1, core.GC_STRING, core.STR_FLAG_INLINE, 0) as *core.JsString
 			if (res as u64) == 0 then
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return 0 as *core.JsString
 			end
 			local buf = ((res as u64) + (sizeof(core.JsString) as u64)) as *u8
 			smem.copy(buf, a.data as *const u8, a.len as usize)
 			smem.copy(((buf as u64) + (a.len as u64)) as *u8, b.data as *const u8, b.len as usize)
 			buf[total] = 0
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			res.len = total as u32
 			res.data = buf
 			return res
@@ -94,7 +94,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 		if cap > 0x7FFFFFFF then cap = total end
 		local raw = core.raw_alloc(vm, 16 + cap)
 		if (raw as u64) == 0 then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return 0 as *core.JsString
 		end
 		local hdr = raw as *u32
@@ -106,7 +106,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 		smem.copy(buf, a.data as *const u8, a.len as usize)
 		smem.copy(((buf as u64) + (a.len as u64)) as *u8, b.data as *const u8, b.len as usize)
 		local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, core.STR_FLAG_SHARED_BUF, 0) as *core.JsString
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		if (res as u64) == 0 then
 			core.raw_free(vm, raw)
 			return 0 as *core.JsString
@@ -121,7 +121,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 		local hdr = ((a.data as u64) - 16) as *u32
 		if hdr[1] == a.len and total <= (hdr[0] as u64) and hdr[2] < 0xFFFFFFFE then
 			local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, core.STR_FLAG_UTF16 | core.STR_FLAG_SHARED_BUF, 0) as *core.JsString
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			if (res as u64) == 0 then
 				return 0 as *core.JsString
 			end
@@ -147,7 +147,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 	if cap > 0x3FFFFFFF then cap = total end
 	local raw = core.raw_alloc(vm, 16 + cap * 2)
 	if (raw as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsString
 	end
 	local hdr = raw as *u32
@@ -173,7 +173,7 @@ export function str_concat(vm: *core.VmState, a: *core.JsString, b: *core.JsStri
 		end
 	end
 	local res = core.gc_alloc(vm, sizeof(core.JsString) as u64, core.GC_STRING, core.STR_FLAG_UTF16 | core.STR_FLAG_SHARED_BUF, 0) as *core.JsString
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	if (res as u64) == 0 then
 		core.raw_free(vm, raw)
 		return 0 as *core.JsString
@@ -199,7 +199,7 @@ export function str_substr(vm: *core.VmState, s: *core.JsString, start: u32, end
 		return s
 	end
 	local n = en - st
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_str(vm, s)
 	local res = 0 as *core.JsString
 	if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
@@ -207,7 +207,7 @@ export function str_substr(vm: *core.VmState, s: *core.JsString, start: u32, end
 	else
 		res = core.str_new_utf16(vm, ((s.data as u64) + (st as u64) * 2) as *const u16, n)
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return res
 end
 
@@ -266,14 +266,27 @@ export function str_index_of(hay: *core.JsString, needle: *core.JsString, from: 
 		end
 		return -1
 	end
-	local first = core.str_code_unit(needle, 0)
+	local h16 = (hay.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local n16 = (needle.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local hp8 = hay.data
+	local hp16 = hp8 as *u16
+	local np8 = needle.data
+	local np16 = np8 as *u16
+	local first: u16 = 0
+	if n16 then first = np16[0] else first = np8[0] as u16 end
 	local i = f
 	while i <= limit do
-		if core.str_code_unit(hay, i) == first then
+		local hc: u16 = 0
+		if h16 then hc = hp16[i as u64] else hc = hp8[i as u64] as u16 end
+		if hc == first then
 			local ok = true
 			local j: u32 = 1
 			while j < needle.len do
-				if core.str_code_unit(hay, i + j) ~= core.str_code_unit(needle, j) then
+				local hcu: u16 = 0
+				if h16 then hcu = hp16[(i + j) as u64] else hcu = hp8[(i + j) as u64] as u16 end
+				local ncu: u16 = 0
+				if n16 then ncu = np16[j as u64] else ncu = np8[j as u64] as u16 end
+				if hcu ~= ncu then
 					ok = false
 					break
 				end
@@ -336,14 +349,28 @@ export function str_last_index_of(hay: *core.JsString, needle: *core.JsString, f
 		end
 		return -1
 	end
-	local first = core.str_code_unit(needle, 0)
+	local h16 = (hay.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local n16 = (needle.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local hp8 = hay.data
+	local hp16 = hp8 as *u16
+	local np8 = needle.data
+	local np16 = np8 as *u16
+	local first: u16 = 0
+	if n16 then first = np16[0] else first = np8[0] as u16 end
 	local i: i64 = f as i64
 	while i >= 0 do
-		if core.str_code_unit(hay, i as u32) == first then
+		local iu = i as u64
+		local hc: u16 = 0
+		if h16 then hc = hp16[iu] else hc = hp8[iu] as u16 end
+		if hc == first then
 			local ok = true
 			local j: u32 = 1
 			while j < needle.len do
-				if core.str_code_unit(hay, (i as u32) + j) ~= core.str_code_unit(needle, j) then
+				local hcu: u16 = 0
+				if h16 then hcu = hp16[iu + (j as u64)] else hcu = hp8[iu + (j as u64)] as u16 end
+				local ncu: u16 = 0
+				if n16 then ncu = np16[j as u64] else ncu = np8[j as u64] as u16 end
+				if hcu ~= ncu then
 					ok = false
 					break
 				end
@@ -377,13 +404,22 @@ end
 export function str_trim(vm: *core.VmState, s: *core.JsString, trim_left: bool, trim_right: bool): *core.JsString
 	local st: u32 = 0
 	local en: u32 = s.len
+	local is16 = (s.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local p8 = s.data
+	local p16 = p8 as *u16
 	if trim_left then
-		while st < en and is_js_whitespace(core.str_code_unit(s, st)) do
+		while st < en do
+			local cu: u16 = 0
+			if is16 then cu = p16[st as u64] else cu = p8[st as u64] as u16 end
+			if not is_js_whitespace(cu) then break end
 			st += 1
 		end
 	end
 	if trim_right then
-		while en > st and is_js_whitespace(core.str_code_unit(s, en - 1)) do
+		while en > st do
+			local cu: u16 = 0
+			if is16 then cu = p16[(en - 1) as u64] else cu = p8[(en - 1) as u64] as u16 end
+			if not is_js_whitespace(cu) then break end
 			en -= 1
 		end
 	end
@@ -486,9 +522,14 @@ function _unorm_compose(a: u32, b: u32): u32
 end
 
 function _decode_cp_at(s: *core.JsString, i: u32): (u32, u32)
-	local c0 = core.str_code_unit(s, i) as u32
+	local is16 = (s.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local p8 = s.data
+	local p16 = p8 as *u16
+	local c0: u32 = 0
+	if is16 then c0 = p16[i as u64] as u32 else c0 = p8[i as u64] as u32 end
 	if c0 >= 0xD800 and c0 <= 0xDBFF and i + 1 < s.len then
-		local c1 = core.str_code_unit(s, i + 1) as u32
+		local c1: u32 = 0
+		if is16 then c1 = p16[(i + 1) as u64] as u32 else c1 = p8[(i + 1) as u64] as u32 end
 		if c1 >= 0xDC00 and c1 <= 0xDFFF then
 			return 0x10000 + ((c0 - 0xD800) << 10) + (c1 - 0xDC00), 2
 		end
@@ -499,13 +540,18 @@ end
 function _is_final_sigma(s: *core.JsString, sigma_pos: u32): bool
 	local cased_tbl, cased_cnt = unorm.unorm_table(2)
 	local ign_tbl, ign_cnt = unorm.unorm_table(3)
+	local is16 = (s.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local p8 = s.data
+	local p16 = p8 as *u16
 	// 1. Preceded by Cased + zero or more Case_Ignorable
 	local found_before = false
 	local i: i32 = (sigma_pos as i32) - 1
 	while i >= 0 do
-		local cp = core.str_code_unit(s, i as u32) as u32
+		local cp: u32 = 0
+		if is16 then cp = p16[i as u64] as u32 else cp = p8[i as u64] as u32 end
 		if cp >= 0xDC00 and cp <= 0xDFFF and i > 0 then
-			local hi = core.str_code_unit(s, (i - 1) as u32) as u32
+			local hi: u32 = 0
+			if is16 then hi = p16[(i - 1) as u64] as u32 else hi = p8[(i - 1) as u64] as u32 end
 			if hi >= 0xD800 and hi <= 0xDBFF then
 				cp = 0x10000 + ((hi - 0xD800) << 10) + (cp - 0xDC00)
 				i -= 1
@@ -571,7 +617,7 @@ export function str_to_case(vm: *core.VmState, s: *core.JsString, upper: bool): 
 	if s.len == 0 then
 		return s
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_str(vm, s)
 
 	// Fast path for pure ASCII Latin-1 strings
@@ -587,7 +633,7 @@ export function str_to_case(vm: *core.VmState, s: *core.JsString, upper: bool): 
 		if pure_ascii then
 			local abuf = core.raw_alloc(vm, s.len as u64)
 			if (abuf as u64) == 0 then
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return 0 as *core.JsString
 			end
 			for i in 0 ..< (s.len as u64) do
@@ -601,7 +647,7 @@ export function str_to_case(vm: *core.VmState, s: *core.JsString, upper: bool): 
 			end
 			local res = core.str_new_latin1(vm, abuf as *const u8, s.len)
 			core.raw_free(vm, abuf)
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return res
 		end
 	end
@@ -609,7 +655,7 @@ export function str_to_case(vm: *core.VmState, s: *core.JsString, upper: bool): 
 	local cap: u32 = s.len + 16
 	local buf = core.raw_alloc(vm, (cap as u64) * 2) as *u16
 	if (buf as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsString
 	end
 	local out_len: u32 = 0
@@ -628,7 +674,7 @@ export function str_to_case(vm: *core.VmState, s: *core.JsString, upper: bool): 
 			end
 			if not _u16_push_cp(vm, &buf, &out_len, &cap, target) then
 				core.raw_free(vm, buf as *u8)
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return 0 as *core.JsString
 			end
 		else
@@ -636,13 +682,13 @@ export function str_to_case(vm: *core.VmState, s: *core.JsString, upper: bool): 
 			if not found then
 				if not _u16_push_cp(vm, &buf, &out_len, &cap, cp) then
 					core.raw_free(vm, buf as *u8)
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return 0 as *core.JsString
 				end
 			elseif (mapped & 0x80000000) == 0 then
 				if not _u16_push_cp(vm, &buf, &out_len, &cap, mapped) then
 					core.raw_free(vm, buf as *u8)
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return 0 as *core.JsString
 				end
 			else
@@ -651,7 +697,7 @@ export function str_to_case(vm: *core.VmState, s: *core.JsString, upper: bool): 
 				for k in 0 ..< (cnt as u64) do
 					if not _u16_push_cp(vm, &buf, &out_len, &cap, pool[(off as u64) + k]) then
 						core.raw_free(vm, buf as *u8)
-						core.gc_root_restore(vm, mark)
+						vm.root_len = mark
 						return 0 as *core.JsString
 					end
 				end
@@ -661,7 +707,7 @@ export function str_to_case(vm: *core.VmState, s: *core.JsString, upper: bool): 
 	end
 	local res = core.str_new_utf16(vm, buf as *const u16, out_len)
 	core.raw_free(vm, buf as *u8)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return res
 end
 
@@ -752,7 +798,7 @@ export function str_normalize(vm: *core.VmState, s: *core.JsString, form: u32): 
 		end
 	end
 
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_str(vm, s)
 
 	local compat = (form == 2 or form == 3)
@@ -761,7 +807,7 @@ export function str_normalize(vm: *core.VmState, s: *core.JsString, form: u32): 
 	local cap: u32 = s.len + 16
 	local cps = core.raw_alloc(vm, (cap as u64) * 4) as *u32
 	if (cps as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsString
 	end
 	local n: u32 = 0
@@ -772,7 +818,7 @@ export function str_normalize(vm: *core.VmState, s: *core.JsString, form: u32): 
 		local cp, adv = _decode_cp_at(s, i)
 		if not _unorm_push_decomp_cp(vm, &cps, &n, &cap, cp, compat) then
 			core.raw_free(vm, cps as *u8)
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return 0 as *core.JsString
 		end
 		i += adv
@@ -832,7 +878,7 @@ export function str_normalize(vm: *core.VmState, s: *core.JsString, form: u32): 
 	local ubuf = core.raw_alloc(vm, (ucap as u64) * 2) as *u16
 	if (ubuf as u64) == 0 then
 		core.raw_free(vm, cps as *u8)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsString
 	end
 	local ulen: u32 = 0
@@ -840,14 +886,14 @@ export function str_normalize(vm: *core.VmState, s: *core.JsString, form: u32): 
 		if not _u16_push_cp(vm, &ubuf, &ulen, &ucap, cps[k]) then
 			core.raw_free(vm, ubuf as *u8)
 			core.raw_free(vm, cps as *u8)
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return 0 as *core.JsString
 		end
 	end
 	core.raw_free(vm, cps as *u8)
 	local res = core.str_new_utf16(vm, ubuf as *const u16, ulen)
 	core.raw_free(vm, ubuf as *u8)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return res
 end
 
@@ -860,7 +906,11 @@ export function str_to_array_index(s: *core.JsString): u32
 	if s.len == 0 or s.len > 10 then
 		return ARRAY_IDX_NONE
 	end
-	local c0 = core.str_code_unit(s, 0)
+	local is16 = (s.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local p8 = s.data
+	local p16 = p8 as *u16
+	local c0: u16 = 0
+	if is16 then c0 = p16[0] else c0 = p8[0] as u16 end
 	if c0 == 0x30 then
 		if s.len == 1 then
 			return 0
@@ -873,7 +923,8 @@ export function str_to_array_index(s: *core.JsString): u32
 	local acc: u64 = (c0 - 0x30) as u64
 	local i: u32 = 1
 	while i < s.len do
-		local c = core.str_code_unit(s, i)
+		local c: u16 = 0
+		if is16 then c = p16[i as u64] else c = p8[i as u64] as u16 end
 		if c < 0x30 or c > 0x39 then
 			return ARRAY_IDX_NONE
 		end
@@ -946,16 +997,16 @@ export function str_concat_i32(vm: *core.VmState, lhs: *core.JsString, iv: i32):
 			return core.str_new_latin1(vm, dst as *const u8, total as u32)
 		end
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_str(vm, lhs)
 	local rhs = core.str_new_latin1(vm, &dig[0] as *const u8, dlen)
 	if (rhs as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsString
 	end
 	core.gc_root_push_str(vm, rhs)
 	local res = str_concat(vm, lhs, rhs)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return res
 end
 
@@ -974,9 +1025,13 @@ export function str_to_utf8_alloc(vm: *core.VmState, s: *core.JsString): (*u8, u
 		return 0 as *u8, 0
 	end
 	local ulen: u64 = 0
+	local is16 = (s.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local p8 = s.data
+	local p16 = p8 as *u16
 	local i: u32 = 0
 	while i < s.len do
-		local cu = core.str_code_unit(s, i) as u32
+		local cu: u32 = 0
+		if is16 then cu = p16[i as u64] as u32 else cu = p8[i as u64] as u32 end
 		if cu < 0x80 then
 			u8b[ulen] = cu as u8
 			ulen += 1
@@ -987,7 +1042,8 @@ export function str_to_utf8_alloc(vm: *core.VmState, s: *core.JsString): (*u8, u
 			ulen += 2
 			i += 1
 		elseif cu >= 0xD800 and cu <= 0xDBFF and (i + 1) < s.len then
-			local lo = core.str_code_unit(s, i + 1) as u32
+			local lo: u32 = 0
+			if is16 then lo = p16[(i + 1) as u64] as u32 else lo = p8[(i + 1) as u64] as u32 end
 			if lo >= 0xDC00 and lo <= 0xDFFF then
 				local cp = 0x10000 + ((cu - 0xD800) << 10) + (lo - 0xDC00)
 				u8b[ulen] = (0xF0 | (cp >> 18)) as u8
@@ -1017,7 +1073,8 @@ end
 // Format finite IEEE-754 f64 per ECMA-262 Number::toString (radix 10) into caller buffer `dst` (>= 64 bytes).
 // Caller handles NaN / +/-Infinity. Returns byte length written.
 export function f64_to_buf_base10(bits_in: u64, dst: *u8): u32
-	local bits = core.val_from_f64_bits(bits_in)
+	local bits = bits_in
+	if (bits & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000 then bits = core.VAL_NAN end
 	local abs_bits = bits & 0x7FFFFFFFFFFFFFFF
 	if abs_bits == 0 then
 		dst[0] = 0x30
@@ -1188,7 +1245,8 @@ end
 // Uses std/fmt_float.asm Ryū `write_f64_shortest` and adjusts scientific formatting
 // to match ECMA-262 exact thresholds (10^-6 <= |x| < 10^21 fixed, else e+N/e-N without leading 0).
 export function f64_to_str_base10(vm: *core.VmState, bits_in: u64): *core.JsString
-	local bits = core.val_from_f64_bits(bits_in)
+	local bits = bits_in
+	if (bits & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000 then bits = core.VAL_NAN end
 	if bits == core.VAL_NAN then
 		return core.str_intern_cstr(vm, "NaN")
 	end
@@ -1213,7 +1271,8 @@ export function f64_to_str_radix(vm: *core.VmState, bits_in: u64, radix: u32): *
 	if radix == 10 then
 		return f64_to_str_base10(vm, bits_in)
 	end
-	local bits = core.val_from_f64_bits(bits_in)
+	local bits = bits_in
+	if (bits & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000 then bits = core.VAL_NAN end
 	if bits == core.VAL_NAN then
 		return core.str_intern_cstr(vm, "NaN")
 	end
@@ -1308,8 +1367,8 @@ export function f64_to_str_radix(vm: *core.VmState, bits_in: u64, radix: u32): *
 end
 
 export function num_val_to_str(vm: *core.VmState, v: u64): *core.JsString
-	if core.val_is_int32(v) then
-		return i32_to_str(vm, core.val_as_i32(v))
+	if (v & core.TAG_MASK) == core.TAG_INT32 then
+		return i32_to_str(vm, (v as u32) as i32)
 	end
 	return f64_to_str_base10(vm, v)
 end
@@ -1780,7 +1839,7 @@ export function parse_decimal_f64(ptr: *const u8, len: u64, allow_inf: bool, out
 		val = _dec_to_f64_exact(&digs[0] as *const u8, ndig, total_exp)
 	end
 
-	val = core.val_from_f64_bits(val)
+	if (val & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000 then val = core.VAL_NAN end
 	if neg then
 		val = val | 0x8000000000000000
 	end
@@ -1804,10 +1863,19 @@ end
 export function str_to_number_bits(s: *core.JsString): u64
 	local st: u32 = 0
 	local en: u32 = s.len
-	while st < en and is_js_whitespace(core.str_code_unit(s, st)) do
+	local is16 = (s.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local p8 = s.data
+	local p16 = p8 as *u16
+	while st < en do
+		local cu: u16 = 0
+		if is16 then cu = p16[st as u64] else cu = p8[st as u64] as u16 end
+		if not is_js_whitespace(cu) then break end
 		st += 1
 	end
-	while en > st and is_js_whitespace(core.str_code_unit(s, en - 1)) do
+	while en > st do
+		local cu: u16 = 0
+		if is16 then cu = p16[(en - 1) as u64] else cu = p8[(en - 1) as u64] as u16 end
+		if not is_js_whitespace(cu) then break end
 		en -= 1
 	end
 	if st == en then
@@ -1816,8 +1884,11 @@ export function str_to_number_bits(s: *core.JsString): u64
 	local n = en - st
 
 	// Check 0x / 0b / 0o prefixes (no sign allowed before prefix per ECMA-262!)
-	if n >= 2 and core.str_code_unit(s, st) == 0x30 then
-		local c1 = core.str_code_unit(s, st + 1)
+	local c_st: u16 = 0
+	if is16 then c_st = p16[st as u64] else c_st = p8[st as u64] as u16 end
+	if n >= 2 and c_st == 0x30 then
+		local c1: u16 = 0
+		if is16 then c1 = p16[(st + 1) as u64] else c1 = p8[(st + 1) as u64] as u16 end
 		local rad: u32 = 0
 		if c1 == 0x78 or c1 == 0x58 then
 			rad = 16
@@ -1834,14 +1905,19 @@ export function str_to_number_bits(s: *core.JsString): u64
 			local rf = rt.f64_from_u64(rad as u64)
 			local i = st + 2
 			while i < en do
-				local d = _digit_val(core.str_code_unit(s, i))
+				local cu: u16 = 0
+				if is16 then cu = p16[i as u64] else cu = p8[i as u64] as u16 end
+				local d = _digit_val(cu)
 				if d < 0 or d >= (rad as i32) then
 					return core.VAL_NAN
 				end
 				acc = rt.f64_add(rt.f64_mul(acc, rf), rt.f64_from_i64(d as i64))
 				i += 1
 			end
-			return core.val_from_f64_bits(acc)
+			if (acc & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000 then
+				return core.VAL_NAN
+			end
+			return acc
 		end
 	end
 
@@ -1852,11 +1928,13 @@ export function str_to_number_bits(s: *core.JsString): u64
 		// Any valid decimal number >128 chars can be truncated safely only if zeros, or scan directly:
 		// Check ASCII first
 		for i in 0 ..< (n as u64) do
-			if core.str_code_unit(s, st + (i as u32)) > 0x7F then
+			local cu: u16 = 0
+			if is16 then cu = p16[(st as u64) + i] else cu = p8[(st as u64) + i] as u16 end
+			if cu > 0x7F then
 				return core.VAL_NAN
 			end
 		end
-		if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		if not is16 then
 			local consumed: u64 = 0
 			local bits, ok = parse_decimal_f64(((s.data as u64) + (st as u64)) as *const u8, n as u64, true, &consumed)
 			if not ok or consumed ~= (n as u64) then
@@ -1867,7 +1945,8 @@ export function str_to_number_bits(s: *core.JsString): u64
 		return core.VAL_NAN
 	end
 	for i in 0 ..< (n as u64) do
-		local cu = core.str_code_unit(s, st + (i as u32))
+		local cu: u16 = 0
+		if is16 then cu = p16[(st as u64) + i] else cu = p8[(st as u64) + i] as u16 end
 		if cu > 0x7F then
 			return core.VAL_NAN
 		end
@@ -1885,7 +1964,13 @@ end
 export function js_parse_float(s: *core.JsString): u64
 	local st: u32 = 0
 	local en: u32 = s.len
-	while st < en and is_js_whitespace(core.str_code_unit(s, st)) do
+	local is16 = (s.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local p8 = s.data
+	local p16 = p8 as *u16
+	while st < en do
+		local cu: u16 = 0
+		if is16 then cu = p16[st as u64] else cu = p8[st as u64] as u16 end
+		if not is_js_whitespace(cu) then break end
 		st += 1
 	end
 	if st == en then
@@ -1898,7 +1983,8 @@ export function js_parse_float(s: *core.JsString): u64
 	local buf: [128]u8
 	local alen: u64 = 0
 	while alen < (n as u64) do
-		local cu = core.str_code_unit(s, st + (alen as u32))
+		local cu: u16 = 0
+		if is16 then cu = p16[(st as u64) + alen] else cu = p8[(st as u64) + alen] as u16 end
 		if cu > 0x7F then
 			break
 		end
@@ -1916,14 +2002,21 @@ end
 export function js_parse_int(s: *core.JsString, radix_in: i32): u64
 	local st: u32 = 0
 	local en: u32 = s.len
-	while st < en and is_js_whitespace(core.str_code_unit(s, st)) do
+	local is16 = (s.gc.flags & core.STR_FLAG_UTF16) ~= 0
+	local p8 = s.data
+	local p16 = p8 as *u16
+	while st < en do
+		local cu: u16 = 0
+		if is16 then cu = p16[st as u64] else cu = p8[st as u64] as u16 end
+		if not is_js_whitespace(cu) then break end
 		st += 1
 	end
 	if st == en then
 		return core.VAL_NAN
 	end
 	local neg = false
-	local c0 = core.str_code_unit(s, st)
+	local c0: u16 = 0
+	if is16 then c0 = p16[st as u64] else c0 = p8[st as u64] as u16 end
 	if c0 == 0x2D then
 		neg = true
 		st += 1
@@ -1943,8 +2036,11 @@ export function js_parse_int(s: *core.JsString, radix_in: i32): u64
 		rad = 10
 	end
 	if strip_prefix and st + 2 <= en then
-		if core.str_code_unit(s, st) == 0x30 then
-			local c1 = core.str_code_unit(s, st + 1)
+		local cp0: u16 = 0
+		if is16 then cp0 = p16[st as u64] else cp0 = p8[st as u64] as u16 end
+		if cp0 == 0x30 then
+			local c1: u16 = 0
+			if is16 then c1 = p16[(st + 1) as u64] else c1 = p8[(st + 1) as u64] as u16 end
 			if c1 == 0x78 or c1 == 0x58 then
 				st += 2
 				rad = 16
@@ -1955,7 +2051,9 @@ export function js_parse_int(s: *core.JsString, radix_in: i32): u64
 	local rf = rt.f64_from_i64(rad as i64)
 	local any = false
 	while st < en do
-		local d = _digit_val(core.str_code_unit(s, st))
+		local cu: u16 = 0
+		if is16 then cu = p16[st as u64] else cu = p8[st as u64] as u16 end
+		local d = _digit_val(cu)
 		if d < 0 or d >= rad then
 			break
 		end
@@ -1966,7 +2064,9 @@ export function js_parse_int(s: *core.JsString, radix_in: i32): u64
 	if not any then
 		return core.VAL_NAN
 	end
-	acc = core.val_from_f64_bits(acc)
+	if (acc & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000 then
+		acc = core.VAL_NAN
+	end
 	if neg then
 		if acc == core.VAL_POS_ZERO then
 			return core.VAL_NEG_ZERO

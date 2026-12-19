@@ -85,6 +85,15 @@ export const STR_FLAG_EXTERNAL:   u16 = 4
 export const STR_FLAG_INLINE:     u16 = 8
 export const STR_FLAG_SHARED_BUF: u16 = 16
 
+// ---- BigInt Flags (GcHeader.flags) ----
+// Limb storage lives in JsBigInt.inline_limbs (no heap allocation/free).
+export const BI_FLAG_INLINE: u16 = 1
+
+// ---- JitState (vm.jit, u64-indexed) Field Indices ----
+// Match src/jit.hydro:JitState offsets (+8 and +16).
+const JT_FREE_FN: u64 = 1 // JitState.free_jit_fn (+8)
+const JT_CTX:     u64 = 2 // JitState.jit_ctx (+16)
+
 // ---- Symbol Flags (GcHeader.flags) ----
 export const SYM_FLAG_REGISTERED: u16 = 1
 
@@ -388,16 +397,16 @@ end
 const assert(sizeof(JsSymbol) == 32)
 
 export struct JsBigInt
-	gc:    GcHeader
-	limbs: *u32
-	len:   u32
-	cap:   u32
-	neg:   u8
-	pad0:  u8
-	pad1:  u16
-	pad2:  u32
+	gc:           GcHeader // +0  (16B)
+	limbs:        *u32     // +16 (points to inline_limbs or heap buffer)
+	len:          u32      // +24
+	cap:          u32      // +28
+	neg:          u8       // +32
+	pad0:         u8
+	pad1:         u16
+	inline_limbs: [7]u32   // +36 (28B: zero-malloc storage for <= 224-bit BigInts)
 end
-const assert(sizeof(JsBigInt) == 40)
+const assert(sizeof(JsBigInt) == 64)
 
 export struct PropEntry
 	key:    u64
@@ -1247,7 +1256,7 @@ export struct VmState
 	json_ws_fn:       u64           // fn(ptr: *const u8, len: u64) -> u64
 
 	// ---- Baseline JIT State (8 bytes) ----
-	jit:              *u8           // *JitState (first 24B: {publish_jit_fn, free_jit_fn, jit_ctx})
+	jit:              *u8           // *JitState (u64-indexed: JT_FREE_FN at +8, JT_CTX at +16)
 
 	// ---- Bump-Pointer Tail Allocator & Host Native Hook (24 bytes) ----
 	bump_ptr:         u64
@@ -3162,7 +3171,7 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		end
 	elseif kind == GC_BIGINT then
 		local b = hdr as *JsBigInt
-		if (b.limbs as u64) ~= 0 then
+		if (b.gc.flags & BI_FLAG_INLINE) == 0 and (b.limbs as u64) ~= 0 then
 			raw_free(vm, b.limbs as *u8)
 		end
 	elseif kind == GC_OBJECT then
@@ -3209,8 +3218,8 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		if (pr.jit_base as u64) ~= 0 then
 			if (vm.jit as u64) ~= 0 then
 				local jt = vm.jit as *u64
-				local free_fn = jt[1]
-				local jctx = jt[2]
+				local free_fn = jt[JT_FREE_FN]
+				local jctx = jt[JT_CTX]
 				if free_fn ~= 0 then
 					local _ = rt.call3(free_fn, jctx, pr.jit_base as u64, pr.jit_map_sz)
 				end
@@ -3276,8 +3285,8 @@ function _gc_free_obj(vm: *VmState, hdr: *GcHeader)
 		if (re.jit_base as u64) ~= 0 then
 			if (vm.jit as u64) ~= 0 then
 				local jt = vm.jit as *u64
-				local free_fn = jt[1]
-				local jctx = jt[2]
+				local free_fn = jt[JT_FREE_FN]
+				local jctx = jt[JT_CTX]
 				if free_fn ~= 0 then
 					local _ = rt.call3(free_fn, jctx, re.jit_base as u64, re.jit_map_sz)
 				end
@@ -3918,6 +3927,10 @@ function _gc_sweep_young_and_promote(vm: *VmState)
 				end
 			elseif kind == GC_STRING then
 				if (cur.flags & STR_FLAG_SHARED_BUF) == 0 and (cur.flags & (STR_FLAG_INLINE | STR_FLAG_EXTERNAL)) ~= 0 then
+					fast_freed = true
+				end
+			elseif kind == GC_BIGINT then
+				if (cur.flags & BI_FLAG_INLINE) ~= 0 then
 					fast_freed = true
 				end
 			end
@@ -5841,8 +5854,8 @@ export function core_sweep_retired_jit(vm: *VmState)
 		return
 	end
 	local jt = vm.jit as *u64
-	local free_fn = jt[1]
-	local jctx = jt[2]
+	local free_fn = jt[JT_FREE_FN]
+	local jctx = jt[JT_CTX]
 	if free_fn ~= 0 then
 		for i in 0 ..< (ts.jit_retired_len as u64) do
 			local rx = ts.jit_retired[i * 2]
@@ -5874,8 +5887,8 @@ export function core_destroy(vm: *VmState)
 	core_sweep_retired_jit(vm)
 	if (vm.jit as u64) ~= 0 then
 		local jt = vm.jit as *u64
-		local free_fn = jt[1]
-		local jctx = jt[2]
+		local free_fn = jt[JT_FREE_FN]
+		local jctx = jt[JT_CTX]
 		if free_fn ~= 0 then
 			local ts = vm.timer_st
 			if (ts as u64) ~= 0 and (ts.jit_protos as u64) ~= 0 then

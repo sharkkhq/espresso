@@ -407,28 +407,28 @@ function _slot_set(vm: *core.VmState, inst: *core.JsObject, idx: u32, v: u64)
 end
 
 function _arr_push(vm: *core.VmState, arr: *core.JsObject, v: u64)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, arr)
 	core.gc_root_push(vm, v)
 	local idx = arr.array_length
 	local k = core.val_from_str(jstr.i32_to_str(vm, idx as i32))
 	obj.obj_define_data(vm, arr, k, v, core.ATTR_WEC)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 function _add_method(vm: *core.VmState, target: *core.JsObject, name: *const u8, nid: u32, arity: i32)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, target)
 	local fn_o = obj.fn_new_native(vm, nid, name, arity, false)
 	if (fn_o as u64) ~= 0 then
 		core.gc_root_push_obj(vm, fn_o)
 		obj.obj_define_cstr(vm, target, name, core.val_from_obj(fn_o), core.ATTR_WC)
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 function _add_intl_getter(vm: *core.VmState, target: *core.JsObject, prop_name: *const u8, fn_name: *const u8, get_nid: u32)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, target)
 	local gfn = obj.fn_new_native(vm, get_nid, fn_name, 0, false)
 	if (gfn as u64) ~= 0 then
@@ -438,16 +438,16 @@ function _add_intl_getter(vm: *core.VmState, target: *core.JsObject, prop_name: 
 		local pack: u64 = ((mask as u64) << 32) | ((core.ATTR_ACCESSOR | core.ATTR_CONFIGURABLE) as u64)
 		local _, _ = obj.obj_define_own_prop(vm, target, key, core.val_from_obj(gfn), core.VAL_UNDEFINED, pack)
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 function _set_to_string_tag(vm: *core.VmState, target: *core.JsObject, tag_cstr: *const u8)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, target)
 	local sym = core.val_from_sym(vm.wks[core.WKS_TO_STRING_TAG as u64])
 	local tstr = core.val_from_str(core.str_intern_cstr(vm, tag_cstr))
 	obj.obj_define_data(vm, target, sym, tstr, core.ATTR_C)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 function _get_prop_cstr(vm: *core.VmState, o: *core.JsObject, name: *const u8): u64
@@ -486,11 +486,11 @@ function _unwrap_intl_receiver(vm: *core.VmState, this_val: u64, cls_id: u32, ct
 			cur = p
 		end
 		if inherits then
-			local sym_key = core.val_from_sym(vm.cur_realm.intl_fallback_sym)
+			local sym_key = core.TAG_SYMBOL | ((vm.cur_realm.intl_fallback_sym as u64) & core.PTR_MASK)
 			local fb = obj.obj_get(vm, o, sym_key, this_val)
 			if (vm.has_exception ~= 0) then return 0 as *core.JsObject end
-			if core.val_is_obj(fb) then
-				local fbo = core.val_as_obj(fb)
+			if (fb & core.TAG_MASK) == core.TAG_OBJECT then
+				local fbo = (fb & core.PTR_MASK) as *core.JsObject
 				if (fbo.gc.aux as u32) == cls_id then
 					return fbo
 				end
@@ -1434,16 +1434,16 @@ end
 
 // ECMA-402 CanonicalizeLocaleList(locales) -> JsArray of canonical JsStrings
 function _canonicalize_locale_list(vm: *core.VmState, locales_val: u64): *core.JsObject
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local seen = obj.arr_new(vm, 0)
 	if (seen as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsObject
 	end
 	core.gc_root_push_obj(vm, seen)
 
 	if locales_val == core.VAL_UNDEFINED then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return seen
 	end
 
@@ -1451,11 +1451,11 @@ function _canonicalize_locale_list(vm: *core.VmState, locales_val: u64): *core.J
 	if core.val_is_str(locales_val) then
 		local cs = _canonicalize_tag_str(vm, core.val_as_str(locales_val))
 		if (vm.has_exception ~= 0) or (cs as u64) == 0 then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return 0 as *core.JsObject
 		end
 		_arr_push(vm, seen, core.val_from_str(cs))
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return seen
 	end
 	if core.val_is_obj(locales_val) then
@@ -1463,7 +1463,7 @@ function _canonicalize_locale_list(vm: *core.VmState, locales_val: u64): *core.J
 		if (lo.gc.aux as u32) == core.CLS_INTL_LOCALE then
 			local tag_v = _slot_get(lo, LOC_SLOT_TAG)
 			_arr_push(vm, seen, tag_v)
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return seen
 		end
 	end
@@ -1471,19 +1471,19 @@ function _canonicalize_locale_list(vm: *core.VmState, locales_val: u64): *core.J
 	// Coerce to object and iterate 0 ..< ToLength(O.length)
 	local o = obj.val_to_object(vm, locales_val)
 	if (vm.has_exception ~= 0) or (o as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsObject
 	end
 	core.gc_root_push_obj(vm, o)
 
 	local len_v = _get_prop_cstr(vm, o, "length")
 	if (vm.has_exception ~= 0) then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsObject
 	end
 	local len_bits, len_ok = obj.val_to_number_bits(vm, len_v)
 	if not len_ok or (vm.has_exception ~= 0) then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsObject
 	end
 	local total: u64 = 0
@@ -1493,57 +1493,62 @@ function _canonicalize_locale_list(vm: *core.VmState, locales_val: u64): *core.J
 		if n_i64 > 0 then total = n_i64 as u64 end
 	end
 
+	local o_val = core.TAG_OBJECT | ((o as u64) & core.PTR_MASK)
 	for k in 0 ..< total do
 		local k_str = jstr.i32_to_str(vm, k as i32)
-		local k_val = core.val_from_str(k_str)
+		local k_val: u64 = core.VAL_UNDEFINED
+		if (k_str as u64) ~= 0 then k_val = core.TAG_STRING | ((k_str as u64) & core.PTR_MASK) end
 		local has_k, hok = obj.obj_has_prop(vm, o, k_val)
 		if not hok or (vm.has_exception ~= 0) then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return 0 as *core.JsObject
 		end
 		if has_k then
-			local elem = obj.obj_get(vm, o, k_val, core.val_from_obj(o))
+			local elem = obj.obj_get(vm, o, k_val, o_val)
 			if (vm.has_exception ~= 0) then
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return 0 as *core.JsObject
 			end
-			if not core.val_is_str(elem) and not core.val_is_obj(elem) then
+			local elem_tag = elem & core.TAG_MASK
+			if elem_tag ~= core.TAG_STRING and elem_tag ~= core.TAG_OBJECT then
 				obj.throw_type_error(vm, "Language tag must be a string or object")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return 0 as *core.JsObject
 			end
 			local tag_s: *core.JsString = 0 as *core.JsString
-			if core.val_is_obj(elem) and (core.val_as_obj(elem).gc.aux as u32) == core.CLS_INTL_LOCALE then
-				local tv = _slot_get(core.val_as_obj(elem), LOC_SLOT_TAG)
-				tag_s = core.val_as_str(tv)
+			if elem_tag == core.TAG_OBJECT and (((elem & core.PTR_MASK) as *core.JsObject).gc.aux as u32) == core.CLS_INTL_LOCALE then
+				local tv = _slot_get((elem & core.PTR_MASK) as *core.JsObject, LOC_SLOT_TAG)
+				tag_s = (tv & core.PTR_MASK) as *core.JsString
 			else
 				local raw_s = obj.val_to_string(vm, elem)
 				if (vm.has_exception ~= 0) or (raw_s as u64) == 0 then
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return 0 as *core.JsObject
 				end
 				tag_s = _canonicalize_tag_str(vm, raw_s)
 				if (vm.has_exception ~= 0) or (tag_s as u64) == 0 then
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return 0 as *core.JsObject
 				end
 			end
 			// Deduplicate preserving order
 			local dup = false
 			for j in 0 ..< (seen.array_length as u64) do
-				local prev_s = core.val_as_str(seen.elems[j])
+				local prev_s = (seen.elems[j] & core.PTR_MASK) as *core.JsString
 				if prev_s.len == tag_s.len and _cmp_bytes(prev_s.data as *const u8, prev_s.len, tag_s.data as *const u8, tag_s.len) == 0 then
 					dup = true
 					break
 				end
 			end
 			if not dup then
-				_arr_push(vm, seen, core.val_from_str(tag_s))
+				local tag_v: u64 = core.VAL_UNDEFINED
+				if (tag_s as u64) ~= 0 then tag_v = core.TAG_STRING | ((tag_s as u64) & core.PTR_MASK) end
+				_arr_push(vm, seen, tag_v)
 			end
 		end
 	end
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return seen
 end
 
@@ -1617,10 +1622,10 @@ end
 
 // SupportedLocales(requestedLocales, options) -> JsArray
 function _supported_locales(vm: *core.VmState, locales_val: u64, opts_val: u64): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local req = _canonicalize_locale_list(vm, locales_val)
 	if (vm.has_exception ~= 0) or (req as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	core.gc_root_push_obj(vm, req)
@@ -1628,20 +1633,20 @@ function _supported_locales(vm: *core.VmState, locales_val: u64, opts_val: u64):
 	if opts_val ~= core.VAL_UNDEFINED then
 		local opts = obj.val_to_object(vm, opts_val)
 		if (vm.has_exception ~= 0) or (opts as u64) == 0 then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		core.gc_root_push_obj(vm, opts)
 		local _ = _get_string_option(vm, opts, "localeMatcher", "lookup,best fit", "best fit")
 		if (vm.has_exception ~= 0) then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 	end
 
 	local out = obj.arr_new(vm, 0)
 	if (out as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	core.gc_root_push_obj(vm, out)
@@ -1649,7 +1654,7 @@ function _supported_locales(vm: *core.VmState, locales_val: u64, opts_val: u64):
 	local sbuf: [256]u8
 	local bbuf: [256]u8
 	for i in 0 ..< (req.array_length as u64) do
-		local s = core.val_as_str(req.elems[i])
+		local s = (req.elems[i] & core.PTR_MASK) as *core.JsString
 		local slen, ok = _str_to_ascii_buf(s, &sbuf[0], 256)
 		if ok then
 			local blen = _best_available_locale(&sbuf[0], slen, &bbuf[0], 256)
@@ -1659,7 +1664,7 @@ function _supported_locales(vm: *core.VmState, locales_val: u64, opts_val: u64):
 		end
 	end
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(out)
 end
 
@@ -1712,7 +1717,7 @@ function _resolve_locale_simple(vm: *core.VmState, req: *core.JsObject): (*core.
 	local sbuf: [256]u8
 	local bbuf: [256]u8
 	for i in 0 ..< (req.array_length as u64) do
-		local s = core.val_as_str(req.elems[i])
+		local s = (req.elems[i] & core.PTR_MASK) as *core.JsString
 		local slen, ok = _str_to_ascii_buf(s, &sbuf[0], 256)
 		if ok then
 			local blen = _best_available_locale(&sbuf[0], slen, &bbuf[0], 256)
@@ -1737,10 +1742,10 @@ function _intl_get_canonical_locales(vm: *core.VmState, argv: *u64, argc: u32): 
 end
 
 function _intl_supported_values_of(vm: *core.VmState, argv: *u64, argc: u32): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local ks = obj.val_to_string(vm, _arg(argv, argc, 0))
 	if (vm.has_exception ~= 0) or (ks as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	core.gc_root_push_str(vm, ks)
@@ -1754,7 +1759,7 @@ function _intl_supported_values_of(vm: *core.VmState, argv: *u64, argc: u32): u6
 	elseif _str_eq_cstr(ks, "unit") then tid = idata.INTL_TBL_UNITS
 	else
 		obj.throw_range_error(vm, "Invalid key for Intl.supportedValuesOf")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
@@ -1762,7 +1767,7 @@ function _intl_supported_values_of(vm: *core.VmState, argv: *u64, argc: u32): u6
 	local cnt = _u16_le(base, 0)
 	local arr = obj.arr_new(vm, 0)
 	if (arr as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	core.gc_root_push_obj(vm, arr)
@@ -1772,10 +1777,12 @@ function _intl_supported_values_of(vm: *core.VmState, argv: *u64, argc: u32): u6
 		local elen = base[off] as u32
 		local ep = ((base as u64) + off + 1) as *const u8
 		local es = core.str_new_utf8(vm, ep, elen as u64)
-		_arr_push(vm, arr, core.val_from_str(es))
+		local ev: u64 = core.VAL_UNDEFINED
+		if (es as u64) ~= 0 then ev = core.TAG_STRING | ((es as u64) & core.PTR_MASK) end
+		_arr_push(vm, arr, ev)
 	end
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(arr)
 end
 
@@ -1785,7 +1792,7 @@ end
 
 // Parse a canonical tag into a Locale instance's internal slots
 function _locale_populate_from_tag(vm: *core.VmState, inst: *core.JsObject, tag_s: *core.JsString)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, inst)
 	core.gc_root_push_str(vm, tag_s)
 
@@ -1915,7 +1922,7 @@ function _locale_populate_from_tag(vm: *core.VmState, inst: *core.JsObject, tag_
 	found = _t9b
 	if found and vl > 0 then _slot_set(vm, inst, LOC_SLOT_SD, core.val_from_str(core.str_new_utf8(vm, &vbuf[0], vl as u64))) end
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 // Helper: replace/insert a -u- keyword in a tag buffer
@@ -2061,11 +2068,11 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	if not is_ctor then
 		return obj.throw_type_error(vm, "Constructor Intl.Locale requires 'new'")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 
 	local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_INTL_LOCALE)
 	if not pok or (vm.has_exception ~= 0) then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	core.gc_root_push_obj(vm, proto)
@@ -2073,7 +2080,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	local tag_v = _arg(argv, argc, 0)
 	if not core.val_is_str(tag_v) and not core.val_is_obj(tag_v) then
 		obj.throw_type_error(vm, "First argument to Intl.Locale must be a string or object")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
@@ -2083,12 +2090,12 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	else
 		local raw_s = obj.val_to_string(vm, tag_v)
 		if (vm.has_exception ~= 0) or (raw_s as u64) == 0 then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		tag_s = _canonicalize_tag_str(vm, raw_s)
 		if (vm.has_exception ~= 0) or (tag_s as u64) == 0 then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 	end
@@ -2096,7 +2103,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 
 	local opts = _coerce_options_to_object(vm, _arg(argv, argc, 1))
 	if (vm.has_exception ~= 0) or (opts as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	core.gc_root_push_obj(vm, opts)
@@ -2104,19 +2111,19 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	// Read options in exact ECMA-402 order:
 	// language, script, region, variants, calendar, collation, firstDayOfWeek, hourCycle, caseFirst, numeric, numberingSystem
 	local opt_lang = _get_string_option(vm, opts, "language", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_lang as u64) ~= 0 then core.gc_root_push_str(vm, opt_lang) end
 
 	local opt_script = _get_string_option(vm, opts, "script", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_script as u64) ~= 0 then core.gc_root_push_str(vm, opt_script) end
 
 	local opt_region = _get_string_option(vm, opts, "region", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_region as u64) ~= 0 then core.gc_root_push_str(vm, opt_region) end
 
 	local opt_variants = _get_string_option(vm, opts, "variants", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_variants as u64) ~= 0 then core.gc_root_push_str(vm, opt_variants) end
 
 	// Validate language / script / region / variants overrides
@@ -2177,7 +2184,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 			local olen, ook = _str_to_ascii_buf(opt_lang, &obuf[0], 160)
 			if not ook or not _is_unicode_lang_subtag(&obuf[0], olen) then
 				obj.throw_range_error(vm, "Invalid language option")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 			l_lang = _append_lower(&p_lang[0], 0, 16, &obuf[0], olen)
@@ -2186,7 +2193,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 			local olen, ook = _str_to_ascii_buf(opt_script, &obuf[0], 160)
 			if not ook or not _is_unicode_script_subtag(&obuf[0], olen) then
 				obj.throw_range_error(vm, "Invalid script option")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 			l_scr = _append_title(&p_scr[0], 0, 8, &obuf[0], olen)
@@ -2195,7 +2202,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 			local olen, ook = _str_to_ascii_buf(opt_region, &obuf[0], 160)
 			if not ook or not _is_unicode_region_subtag(&obuf[0], olen) then
 				obj.throw_range_error(vm, "Invalid region option")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 			l_reg = _append_upper(&p_reg[0], 0, 8, &obuf[0], olen)
@@ -2204,7 +2211,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 			local olen, ook = _str_to_ascii_buf(opt_variants, &obuf[0], 160)
 			if not ook or olen == 0 then
 				obj.throw_range_error(vm, "Invalid variants option")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 			// Validate each dash-separated subtag is a valid variant
@@ -2215,13 +2222,13 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 				local vtl = vi - vst
 				if not _is_unicode_variant_subtag(((&obuf[0] as u64) + (vst as u64)) as *const u8, vtl) then
 					obj.throw_range_error(vm, "Invalid variants option")
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return core.VAL_UNDEFINED
 				end
 				if vi < olen then
 					if vi + 1 == olen then
 						obj.throw_range_error(vm, "Invalid variants option")
-						core.gc_root_restore(vm, mark)
+						vm.root_len = mark
 						return core.VAL_UNDEFINED
 					end
 					vi += 1
@@ -2251,7 +2258,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 		local new_len, cok = _canonicalize_tag_buf(&rebuilt[0], rlen, &cur_buf[0], 512)
 		if not cok then
 			obj.throw_range_error(vm, "Invalid locale options")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		cur_len = new_len
@@ -2262,12 +2269,12 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	local obuf2: [64]u8
 
 	local opt_cal = _get_string_option(vm, opts, "calendar", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_cal as u64) ~= 0 then
 		local olen, ook = _str_to_ascii_buf(opt_cal, &obuf2[0], 64)
 		if not ook or not _is_valid_uext_type(&obuf2[0], olen) then
 			obj.throw_range_error(vm, "Invalid calendar option")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		cur_len = _tag_set_uext(&cur_buf[0], cur_len, 25441, &obuf2[0], olen, &tmp_out[0])
@@ -2275,12 +2282,12 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	end
 
 	local opt_coll = _get_string_option(vm, opts, "collation", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_coll as u64) ~= 0 then
 		local olen, ook = _str_to_ascii_buf(opt_coll, &obuf2[0], 64)
 		if not ook or not _is_valid_uext_type(&obuf2[0], olen) then
 			obj.throw_range_error(vm, "Invalid collation option")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		cur_len = _tag_set_uext(&cur_buf[0], cur_len, 25455, &obuf2[0], olen, &tmp_out[0])
@@ -2288,14 +2295,14 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	end
 
 	local opt_fw = _get_string_option(vm, opts, "firstDayOfWeek", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_fw as u64) ~= 0 then
 		local olen, ook = _str_to_ascii_buf(opt_fw, &obuf2[0], 64)
 		local fw_buf: [64]u8
 		local fw_len, fw_ok = _canon_first_dow(&obuf2[0], olen, &fw_buf[0])
 		if not ook or not fw_ok then
 			obj.throw_range_error(vm, "Invalid firstDayOfWeek option")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		cur_len = _tag_set_uext(&cur_buf[0], cur_len, 26231, &fw_buf[0], fw_len, &tmp_out[0])
@@ -2303,7 +2310,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	end
 
 	local opt_hc = _get_string_option(vm, opts, "hourCycle", "h11,h12,h23,h24", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_hc as u64) ~= 0 then
 		local olen, _ = _str_to_ascii_buf(opt_hc, &obuf2[0], 64)
 		cur_len = _tag_set_uext(&cur_buf[0], cur_len, 26723, &obuf2[0], olen, &tmp_out[0])
@@ -2311,7 +2318,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	end
 
 	local opt_kf = _get_string_option(vm, opts, "caseFirst", "upper,lower,false", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_kf as u64) ~= 0 then
 		local olen, _ = _str_to_ascii_buf(opt_kf, &obuf2[0], 64)
 		cur_len = _tag_set_uext(&cur_buf[0], cur_len, 27494, &obuf2[0], olen, &tmp_out[0])
@@ -2319,7 +2326,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	end
 
 	local kn_v, kn_present = _get_bool_option(vm, opts, "numeric", false)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if kn_present then
 		if kn_v then
 			cur_len = _tag_set_uext(&cur_buf[0], cur_len, 27502, "true", 4, &tmp_out[0])
@@ -2330,12 +2337,12 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	end
 
 	local opt_nu = _get_string_option(vm, opts, "numberingSystem", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_nu as u64) ~= 0 then
 		local olen, ook = _str_to_ascii_buf(opt_nu, &obuf2[0], 64)
 		if not ook or not _is_valid_uext_type(&obuf2[0], olen) then
 			obj.throw_range_error(vm, "Invalid numberingSystem option")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		cur_len = _tag_set_uext(&cur_buf[0], cur_len, 28277, &obuf2[0], olen, &tmp_out[0])
@@ -2347,7 +2354,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 
 	local inst = obj.obj_new(vm, proto)
 	if (inst as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	core.gc_root_push_obj(vm, inst)
@@ -2357,7 +2364,7 @@ function _locale_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	core.gc_barrier_ptr(vm, inst as *core.GcHeader, slots as *core.GcHeader)
 	_locale_populate_from_tag(vm, inst, final_tag)
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(inst)
 end
 
@@ -2515,11 +2522,11 @@ function _add_likely_subtags(base: *const u8, blen: u32, dst: *u8, cap: u32): u3
 end
 
 function _locale_make_new(vm: *core.VmState, tag_s: *core.JsString): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_str(vm, tag_s)
 	local inst = obj.obj_new(vm, vm.cur_realm.intl_locale_proto)
 	if (inst as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	core.gc_root_push_obj(vm, inst)
@@ -2527,7 +2534,7 @@ function _locale_make_new(vm: *core.VmState, tag_s: *core.JsString): u64
 	inst.aux_ptr = _slots_new(vm, LOC_SLOT_COUNT) as *u8
 	core.gc_barrier_ptr(vm, inst as *core.GcHeader, inst.aux_ptr as *core.GcHeader)
 	_locale_populate_from_tag(vm, inst, tag_s)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(inst)
 end
 
@@ -2694,10 +2701,10 @@ end
 
 // Helper: split comma-separated ASCII string into JsArray of JsStrings
 function _csv_to_js_array(vm: *core.VmState, p: *const u8, n: u32): *core.JsObject
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local arr = obj.arr_new(vm, 0)
 	if (arr as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsObject
 	end
 	core.gc_root_push_obj(vm, arr)
@@ -2708,11 +2715,13 @@ function _csv_to_js_array(vm: *core.VmState, p: *const u8, n: u32): *core.JsObje
 		local tl = i - st
 		if tl > 0 then
 			local s = core.str_new_utf8(vm, ((p as u64) + (st as u64)) as *const u8, tl as u64)
-			_arr_push(vm, arr, core.val_from_str(s))
+			local sv: u64 = core.VAL_UNDEFINED
+			if (s as u64) ~= 0 then sv = core.TAG_STRING | ((s as u64) & core.PTR_MASK) end
+			_arr_push(vm, arr, sv)
 		end
 		i += 1
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return arr
 end
 
@@ -2721,7 +2730,7 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 		return obj.throw_type_error(vm, "Incompatible Intl.Locale receiver")
 	end
 	local o = core.val_as_obj(this_val)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, o)
 
 	if nid == NAT_LOCALE_GET_CALENDARS then
@@ -2730,7 +2739,7 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 			local arr = obj.arr_new(vm, 0)
 			core.gc_root_push_obj(vm, arr)
 			_arr_push(vm, arr, cal_v)
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.val_from_obj(arr)
 		end
 		local reg: [8]u8
@@ -2741,7 +2750,7 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 			vn = 7
 		end
 		local arr = _csv_to_js_array(vm, vp, vn)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(arr)
 	end
 
@@ -2751,7 +2760,7 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 			local arr = obj.arr_new(vm, 0)
 			core.gc_root_push_obj(vm, arr)
 			_arr_push(vm, arr, co_v)
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.val_from_obj(arr)
 		end
 		local lbuf: [16]u8
@@ -2769,7 +2778,7 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 		elseif _eq_cstr(&lbuf[0], llen, "ja") then res_csv = "eor,unihan"
 		end
 		local arr = _csv_to_js_array(vm, res_csv, _cstr_len(res_csv) as u32)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(arr)
 	end
 
@@ -2779,7 +2788,7 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 			local arr = obj.arr_new(vm, 0)
 			core.gc_root_push_obj(vm, arr)
 			_arr_push(vm, arr, hc_v)
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.val_from_obj(arr)
 		end
 		local reg: [8]u8
@@ -2812,7 +2821,7 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 			vn = 3
 		end
 		local arr = _csv_to_js_array(vm, vp, vn)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(arr)
 	end
 
@@ -2822,7 +2831,7 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 			local arr = obj.arr_new(vm, 0)
 			core.gc_root_push_obj(vm, arr)
 			_arr_push(vm, arr, nu_v)
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.val_from_obj(arr)
 		end
 		local lbuf: [16]u8
@@ -2856,7 +2865,7 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 			vn = 4
 		end
 		local arr = _csv_to_js_array(vm, vp, vn)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(arr)
 	end
 
@@ -2908,7 +2917,7 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 		else
 			obj.obj_define_cstr(vm, res, "direction", core.VAL_UNDEFINED, core.ATTR_WEC)
 		end
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(res)
 	end
 
@@ -2916,7 +2925,7 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 		// Per spec: if locale has NO explicit region (and no rg/sd? Wait: spec says if [[Region]] is undefined, return undefined!)
 		local reg_v = _slot_get(o, LOC_SLOT_REGION)
 		if not core.val_is_str(reg_v) then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		local reg: [8]u8
@@ -2926,7 +2935,7 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 		if (vp as u64) ~= 0 and vn > 0 then
 			arr = _csv_to_js_array(vm, vp, vn)
 		end
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(arr)
 	end
 
@@ -2976,11 +2985,11 @@ function _locale_info_dispatch(vm: *core.VmState, nid: u32, this_val: u64): u64
 		if has_w2 then _arr_push(vm, wk, core.val_from_i32(w2)) end
 		obj.obj_define_cstr(vm, res, "firstDay", core.val_from_i32(fd), core.ATTR_WEC)
 		obj.obj_define_cstr(vm, res, "weekend", core.val_from_obj(wk), core.ATTR_WEC)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(res)
 	end
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.VAL_UNDEFINED
 end
 
@@ -3038,7 +3047,7 @@ end
 
 // Compare two strings according to Collator internal slots -> -1, 0, or 1
 function _collator_compare_strings(vm: *core.VmState, coll: *core.JsObject, sx_in: *core.JsString, sy_in: *core.JsString): i32
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, coll)
 	core.gc_root_push_str(vm, sx_in)
 	core.gc_root_push_str(vm, sy_in)
@@ -3154,8 +3163,8 @@ function _collator_compare_strings(vm: *core.VmState, coll: *core.JsObject, sx_i
 		end
 
 		if px == 0 and py == 0 then break end
-		if px == 0 then core.gc_root_restore(vm, mark) return -1 end
-		if py == 0 then core.gc_root_restore(vm, mark) return 1 end
+		if px == 0 then vm.root_len = mark return -1 end
+		if py == 0 then vm.root_len = mark return 1 end
 
 		if numeric and px == 0x7FFF and py == 0x7FFF then
 			// Compare digit runs numerically!
@@ -3184,13 +3193,13 @@ function _collator_compare_strings(vm: *core.VmState, coll: *core.JsObject, sx_i
 			end
 			local ylen = iy - ys
 
-			if xlen < ylen then core.gc_root_restore(vm, mark) return -1 end
-			if xlen > ylen then core.gc_root_restore(vm, mark) return 1 end
+			if xlen < ylen then vm.root_len = mark return -1 end
+			if xlen > ylen then vm.root_len = mark return 1 end
 			for k in 0 ..< (xlen as u64) do
 				local dx, _ = _str_get_cp(sx, xs + (k as u32))
 				local dy, _ = _str_get_cp(sy, ys + (k as u32))
-				if dx < dy then core.gc_root_restore(vm, mark) return -1 end
-				if dx > dy then core.gc_root_restore(vm, mark) return 1 end
+				if dx < dy then vm.root_len = mark return -1 end
+				if dx > dy then vm.root_len = mark return 1 end
 			end
 			continue
 		end
@@ -3206,8 +3215,8 @@ function _collator_compare_strings(vm: *core.VmState, coll: *core.JsObject, sx_i
 			iy += 1
 		end
 
-		if px < py then core.gc_root_restore(vm, mark) return -1 end
-		if px > py then core.gc_root_restore(vm, mark) return 1 end
+		if px < py then vm.root_len = mark return -1 end
+		if px > py then vm.root_len = mark return 1 end
 	end
 
 	// Pass 1: Secondary (accents) if sensitivity is "accent" or "variant"
@@ -3238,8 +3247,8 @@ function _collator_compare_strings(vm: *core.VmState, coll: *core.JsObject, sx_i
 				break
 			end
 			if sx_w == 0 and sy_w == 0 then break end
-			if sx_w < sy_w then core.gc_root_restore(vm, mark) return -1 end
-			if sx_w > sy_w then core.gc_root_restore(vm, mark) return 1 end
+			if sx_w < sy_w then vm.root_len = mark return -1 end
+			if sx_w > sy_w then vm.root_len = mark return 1 end
 		end
 	end
 
@@ -3278,28 +3287,28 @@ function _collator_compare_strings(vm: *core.VmState, coll: *core.JsObject, sx_i
 			if ux ~= uy then
 				if kf == 1 then
 					// upper first
-					if ux > uy then core.gc_root_restore(vm, mark) return -1 else core.gc_root_restore(vm, mark) return 1 end
+					if ux > uy then vm.root_len = mark return -1 else vm.root_len = mark return 1 end
 				else
 					// lower first (default in UCA & kf="lower"/"false")
-					if ux < uy then core.gc_root_restore(vm, mark) return -1 else core.gc_root_restore(vm, mark) return 1 end
+					if ux < uy then vm.root_len = mark return -1 else vm.root_len = mark return 1 end
 				end
 			end
-			if tx_w < ty_w then core.gc_root_restore(vm, mark) return -1 end
-			if tx_w > ty_w then core.gc_root_restore(vm, mark) return 1 end
+			if tx_w < ty_w then vm.root_len = mark return -1 end
+			if tx_w > ty_w then vm.root_len = mark return 1 end
 		end
 	end
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return 0
 end
 
 function _collator_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ctor: bool): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local proto: *core.JsObject = vm.cur_realm.intl_collator_proto
 	if is_ctor then
 		local p, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_INTL_COLLATOR)
 		if not pok or (vm.has_exception ~= 0) then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		proto = p
@@ -3308,14 +3317,14 @@ function _collator_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 
 	local req = _canonicalize_locale_list(vm, _arg(argv, argc, 0))
 	if (vm.has_exception ~= 0) or (req as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	core.gc_root_push_obj(vm, req)
 
 	local opts = _coerce_options_to_object(vm, _arg(argv, argc, 1))
 	if (vm.has_exception ~= 0) or (opts as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	core.gc_root_push_obj(vm, opts)
@@ -3323,29 +3332,29 @@ function _collator_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 	// Exact ECMA-402 option read order:
 	// usage, localeMatcher, collation, numeric, caseFirst, sensitivity, ignorePunctuation
 	local usage_s = _get_string_option(vm, opts, "usage", "sort,search", "sort")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, usage_s)
 
 	local _ = _get_string_option(vm, opts, "localeMatcher", "lookup,best fit", "best fit")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 
 	local opt_co = _get_string_option(vm, opts, "collation", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_co as u64) ~= 0 then core.gc_root_push_str(vm, opt_co) end
 
 	local opt_kn, has_kn = _get_bool_option(vm, opts, "numeric", false)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 
 	local opt_kf = _get_string_option(vm, opts, "caseFirst", "upper,lower,false", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_kf as u64) ~= 0 then core.gc_root_push_str(vm, opt_kf) end
 
 	local sens_s = _get_string_option(vm, opts, "sensitivity", "base,accent,case,variant", "variant")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, sens_s)
 
 	local ign_p, has_ign_p = _get_bool_option(vm, opts, "ignorePunctuation", false)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 
 	// Resolve locale + -u- extensions
 	local base_loc, full_tag = _resolve_locale_simple(vm, req)
@@ -3466,7 +3475,7 @@ function _collator_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 	core.gc_root_push_str(vm, resolved_loc)
 
 	local inst = obj.obj_new(vm, proto)
-	if (inst as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (inst as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_COLLATOR
 	inst.aux_ptr = _slots_new(vm, COLL_SLOT_COUNT) as *u8
@@ -3479,7 +3488,7 @@ function _collator_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 	if res_kn then _slot_set(vm, inst, COLL_SLOT_NUMERIC, core.VAL_TRUE) else _slot_set(vm, inst, COLL_SLOT_NUMERIC, core.VAL_FALSE) end
 	_slot_set(vm, inst, COLL_SLOT_CASE_FIRST, core.val_from_str(res_kf_s))
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(inst)
 end
 
@@ -3490,7 +3499,7 @@ function _collator_get_compare(vm: *core.VmState, this_val: u64): u64
 	if core.val_is_obj(cached) then
 		return cached
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, coll)
 	local bfn = obj.fn_new_native(vm, NAT_COLLATOR_BOUND_COMPARE, "", 2, false)
 	if (bfn as u64) ~= 0 then
@@ -3498,7 +3507,7 @@ function _collator_get_compare(vm: *core.VmState, this_val: u64): u64
 		core.gc_barrier_ptr(vm, bfn as *core.GcHeader, coll as *core.GcHeader)
 		_slot_set(vm, coll, COLL_SLOT_BOUND_CMP, core.val_from_obj(bfn))
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	if (bfn as u64) == 0 then return core.VAL_UNDEFINED end
 	return core.val_from_obj(bfn)
 end
@@ -3506,7 +3515,7 @@ end
 function _collator_resolved_options(vm: *core.VmState, this_val: u64): u64
 	local coll = _unwrap_intl_receiver(vm, this_val, core.CLS_INTL_COLLATOR, vm.cur_realm.intl_collator_ctor)
 	if (coll as u64) == 0 then return core.VAL_UNDEFINED end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, coll)
 	local res = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, res)
@@ -3517,7 +3526,7 @@ function _collator_resolved_options(vm: *core.VmState, this_val: u64): u64
 	obj.obj_define_cstr(vm, res, "collation", _slot_get(coll, COLL_SLOT_COLLATION), core.ATTR_WEC)
 	obj.obj_define_cstr(vm, res, "numeric", _slot_get(coll, COLL_SLOT_NUMERIC), core.ATTR_WEC)
 	obj.obj_define_cstr(vm, res, "caseFirst", _slot_get(coll, COLL_SLOT_CASE_FIRST), core.ATTR_WEC)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(res)
 end
 
@@ -3660,67 +3669,67 @@ function _plural_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	if not is_ctor then
 		return obj.throw_type_error(vm, "Constructor Intl.PluralRules requires 'new'")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_INTL_PLURAL)
-	if not pok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if not pok or (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, proto)
 
 	local req = _canonicalize_locale_list(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (req as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (req as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, req)
 
 	local opts = _coerce_options_to_object(vm, _arg(argv, argc, 1))
-	if (vm.has_exception ~= 0) or (opts as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (opts as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, opts)
 
 	// Option read order per ECMA-402:
 	// localeMatcher, type, notation, minimumIntegerDigits, minimumFractionDigits, maximumFractionDigits,
 	// minimumSignificantDigits, maximumSignificantDigits, roundingIncrement, roundingMode, roundingPriority, trailingZeroDisplay
 	local _ = _get_string_option(vm, opts, "localeMatcher", "lookup,best fit", "best fit")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 
 	local type_s = _get_string_option(vm, opts, "type", "cardinal,ordinal", "cardinal")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, type_s)
 
 	local notation_s = _get_string_option(vm, opts, "notation", "standard,scientific,engineering,compact", "standard")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, notation_s)
 
 	local compact_disp_s = _get_string_option(vm, opts, "compactDisplay", "short,long", "short")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, compact_disp_s)
 
 	local min_int = _get_number_option(vm, opts, "minimumIntegerDigits", 1, 21, 1)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 
 	local mnfd_v = _get_prop_cstr(vm, opts, "minimumFractionDigits")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	local mxfd_v = _get_prop_cstr(vm, opts, "maximumFractionDigits")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	local mnsd_v = _get_prop_cstr(vm, opts, "minimumSignificantDigits")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	local mxsd_v = _get_prop_cstr(vm, opts, "maximumSignificantDigits")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 
 	local rnd_inc = _get_number_option(vm, opts, "roundingIncrement", 1, 5000, 1)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if rnd_inc ~= 1 and rnd_inc ~= 2 and rnd_inc ~= 5 and rnd_inc ~= 10 and rnd_inc ~= 20 and rnd_inc ~= 25 and rnd_inc ~= 50 and rnd_inc ~= 100 and rnd_inc ~= 200 and rnd_inc ~= 250 and rnd_inc ~= 500 and rnd_inc ~= 1000 and rnd_inc ~= 2000 and rnd_inc ~= 2500 and rnd_inc ~= 5000 then
 		obj.throw_range_error(vm, "Invalid roundingIncrement")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
 	local rnd_mode = _get_string_option(vm, opts, "roundingMode", "ceil,floor,expand,trunc,halfCeil,halfFloor,halfExpand,halfTrunc,halfEven", "halfExpand")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, rnd_mode)
 
 	local rnd_prio = _get_string_option(vm, opts, "roundingPriority", "auto,morePrecision,lessPrecision", "auto")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, rnd_prio)
 
 	local tzd_s = _get_string_option(vm, opts, "trailingZeroDisplay", "auto,stripIfInteger", "auto")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, tzd_s)
 
 	local has_sd = (mnsd_v ~= core.VAL_UNDEFINED) or (mxsd_v ~= core.VAL_UNDEFINED)
@@ -3735,20 +3744,20 @@ function _plural_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 
 	if rnd_inc ~= 1 and (has_sd or not _str_eq_cstr(rnd_prio, "auto")) then
 		obj.throw_type_error(vm, "roundingIncrement cannot be used with significant digits or roundingPriority")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
 	if need_sd then
 		if mnsd_v ~= core.VAL_UNDEFINED then
 			min_sig = _get_number_option(vm, opts, "minimumSignificantDigits", 1, 21, 1)
-			if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+			if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 		else
 			min_sig = 1
 		end
 		if mxsd_v ~= core.VAL_UNDEFINED then
 			max_sig = _get_number_option(vm, opts, "maximumSignificantDigits", min_sig, 21, 21)
-			if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+			if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 		else
 			max_sig = 21
 		end
@@ -3756,7 +3765,7 @@ function _plural_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	if need_fd then
 		if mnfd_v ~= core.VAL_UNDEFINED then
 			min_frac = _get_number_option(vm, opts, "minimumFractionDigits", 0, 100, 0)
-			if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+			if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 		else
 			min_frac = 0
 		end
@@ -3764,14 +3773,14 @@ function _plural_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 		if min_frac > def_max then def_max = min_frac end
 		if mxfd_v ~= core.VAL_UNDEFINED then
 			max_frac = _get_number_option(vm, opts, "maximumFractionDigits", min_frac, 100, def_max)
-			if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+			if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 		else
 			max_frac = def_max
 		end
 	end
 	if rnd_inc ~= 1 and min_frac ~= max_frac then
 		obj.throw_range_error(vm, "roundingIncrement requires minimumFractionDigits === maximumFractionDigits")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
@@ -3779,7 +3788,7 @@ function _plural_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 	core.gc_root_push_str(vm, base_loc)
 
 	local inst = obj.obj_new(vm, proto)
-	if (inst as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (inst as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_PLURAL
 	inst.aux_ptr = _slots_new(vm, PL_SLOT_COUNT) as *u8
@@ -3800,7 +3809,7 @@ function _plural_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): 
 		_slot_set(vm, inst, PL_SLOT_COMPACT_DISP, core.val_from_str(compact_disp_s))
 	end
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(inst)
 end
 
@@ -3896,7 +3905,7 @@ function _plural_resolved_options(vm: *core.VmState, this_val: u64): u64
 		return obj.throw_type_error(vm, "Incompatible Intl.PluralRules receiver")
 	end
 	local pr = core.val_as_obj(this_val)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, pr)
 	local res = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, res)
@@ -3989,7 +3998,7 @@ function _plural_resolved_options(vm: *core.VmState, this_val: u64): u64
 	obj.obj_define_cstr(vm, res, "roundingPriority", _slot_get(pr, PL_SLOT_RND_PRIO), core.ATTR_WEC)
 	obj.obj_define_cstr(vm, res, "trailingZeroDisplay", _slot_get(pr, PL_SLOT_TZD), core.ATTR_WEC)
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(res)
 end
 
@@ -4308,7 +4317,7 @@ function _seg_next_sentence(s: *core.JsString, start: u32): u32
 end
 
 function _seg_make_data_obj(vm: *core.VmState, gran: i32, s: *core.JsString, st: u32, en: u32, word_like: bool): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_str(vm, s)
 	local sub = jstr.str_substr(vm, s, st, en)
 	core.gc_root_push_str(vm, sub)
@@ -4324,7 +4333,7 @@ function _seg_make_data_obj(vm: *core.VmState, gran: i32, s: *core.JsString, st:
 			obj.obj_define_cstr(vm, res, "isWordLike", core.VAL_FALSE, core.ATTR_WEC)
 		end
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(res)
 end
 
@@ -4332,24 +4341,24 @@ function _segmenter_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool
 	if not is_ctor then
 		return obj.throw_type_error(vm, "Constructor Intl.Segmenter requires 'new'")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_INTL_SEGMENTER)
-	if not pok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if not pok or (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, proto)
 
 	local req = _canonicalize_locale_list(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (req as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (req as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, req)
 
 	local opts = _get_options_object(vm, _arg(argv, argc, 1))
-	if (vm.has_exception ~= 0) or (opts as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (opts as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, opts)
 
 	local _ = _get_string_option(vm, opts, "localeMatcher", "lookup,best fit", "best fit")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 
 	local gran_s = _get_string_option(vm, opts, "granularity", "grapheme,word,sentence", "grapheme")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, gran_s)
 
 	local gran_i: i32 = 0
@@ -4361,7 +4370,7 @@ function _segmenter_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool
 	core.gc_root_push_str(vm, base_loc)
 
 	local inst = obj.obj_new(vm, proto)
-	if (inst as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (inst as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_SEGMENTER
 	inst.aux_ptr = _slots_new(vm, SEG_SLOT_COUNT) as *u8
@@ -4369,7 +4378,7 @@ function _segmenter_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool
 	_slot_set(vm, inst, SEG_SLOT_LOCALE, core.val_from_str(base_loc))
 	_slot_set(vm, inst, SEG_SLOT_GRAN, core.val_from_i32(gran_i))
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(inst)
 end
 
@@ -4378,14 +4387,14 @@ function _segmenter_segment(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 		return obj.throw_type_error(vm, "Incompatible Intl.Segmenter receiver")
 	end
 	local seg = core.val_as_obj(this_val)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, seg)
 	local s = obj.val_to_string(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (s as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (s as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, s)
 
 	local segs = obj.obj_new(vm, vm.cur_realm.intl_segments_proto)
-	if (segs as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (segs as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, segs)
 	segs.gc.aux = core.CLS_INTL_SEGMENTS
 	segs.aux_ptr = _slots_new(vm, SEGS_SLOT_COUNT) as *u8
@@ -4393,7 +4402,7 @@ function _segmenter_segment(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 	_slot_set(vm, segs, SEGS_SLOT_GRAN, _slot_get(seg, SEG_SLOT_GRAN))
 	_slot_set(vm, segs, SEGS_SLOT_STR, core.val_from_str(s))
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(segs)
 end
 
@@ -4444,10 +4453,10 @@ function _segments_iterator(vm: *core.VmState, this_val: u64): u64
 		return obj.throw_type_error(vm, "Incompatible Segments receiver")
 	end
 	local segs = core.val_as_obj(this_val)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, segs)
 	local it = obj.obj_new(vm, vm.cur_realm.intl_seg_iter_proto)
-	if (it as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (it as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, it)
 	it.gc.aux = core.CLS_INTL_SEG_ITER
 	it.aux_ptr = _slots_new(vm, SEGI_SLOT_COUNT) as *u8
@@ -4455,7 +4464,7 @@ function _segments_iterator(vm: *core.VmState, this_val: u64): u64
 	_slot_set(vm, it, SEGI_SLOT_GRAN, _slot_get(segs, SEGS_SLOT_GRAN))
 	_slot_set(vm, it, SEGI_SLOT_STR, _slot_get(segs, SEGS_SLOT_STR))
 	_slot_set(vm, it, SEGI_SLOT_POS, core.val_from_i32(0))
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(it)
 end
 
@@ -4464,7 +4473,7 @@ function _seg_iter_next(vm: *core.VmState, this_val: u64): u64
 		return obj.throw_type_error(vm, "Incompatible SegmentIterator receiver")
 	end
 	local it = core.val_as_obj(this_val)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, it)
 
 	local gran = core.val_as_i32(_slot_get(it, SEGI_SLOT_GRAN))
@@ -4477,7 +4486,7 @@ function _seg_iter_next(vm: *core.VmState, this_val: u64): u64
 	if pos >= s.len then
 		obj.obj_define_cstr(vm, res, "value", core.VAL_UNDEFINED, core.ATTR_WEC)
 		obj.obj_define_cstr(vm, res, "done", core.VAL_TRUE, core.ATTR_WEC)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(res)
 	end
 
@@ -4498,7 +4507,7 @@ function _seg_iter_next(vm: *core.VmState, this_val: u64): u64
 	core.gc_root_push(vm, data_v)
 	obj.obj_define_cstr(vm, res, "value", data_v, core.ATTR_WEC)
 	obj.obj_define_cstr(vm, res, "done", core.VAL_FALSE, core.ATTR_WEC)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(res)
 end
 
@@ -4507,7 +4516,7 @@ function _segmenter_resolved_options(vm: *core.VmState, this_val: u64): u64
 		return obj.throw_type_error(vm, "Incompatible Intl.Segmenter receiver")
 	end
 	local seg = core.val_as_obj(this_val)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, seg)
 	local res = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, res)
@@ -4516,7 +4525,7 @@ function _segmenter_resolved_options(vm: *core.VmState, this_val: u64): u64
 	local gs: *const u8 = "grapheme"
 	if gran == 1 then gs = "word" elseif gran == 2 then gs = "sentence" end
 	obj.obj_define_cstr(vm, res, "granularity", core.val_from_str(core.str_intern_cstr(vm, gs)), core.ATTR_WEC)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(res)
 end
 
@@ -4528,56 +4537,56 @@ function _dispnames_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool
 	if not is_ctor then
 		return obj.throw_type_error(vm, "Constructor Intl.DisplayNames requires 'new'")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_INTL_DISPNAMES)
-	if not pok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if not pok or (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, proto)
 
 	local req = _canonicalize_locale_list(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (req as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (req as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, req)
 
 	// options is REQUIRED for Intl.DisplayNames!
 	local opts_v = _arg(argv, argc, 1)
 	if opts_v == core.VAL_UNDEFINED then
 		obj.throw_type_error(vm, "Intl.DisplayNames requires an options argument")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	local opts = _get_options_object(vm, opts_v)
-	if (vm.has_exception ~= 0) or (opts as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (opts as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, opts)
 
 	// Spec option read order: localeMatcher, style, type, fallback, languageDisplay
 	local _ = _get_string_option(vm, opts, "localeMatcher", "lookup,best fit", "best fit")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 
 	local style_s = _get_string_option(vm, opts, "style", "narrow,short,long", "long")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, style_s)
 
 	local type_s = _get_string_option(vm, opts, "type", "language,region,script,currency,calendar,dateTimeField", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (type_s as u64) == 0 then
 		obj.throw_type_error(vm, "Intl.DisplayNames requires options.type")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	core.gc_root_push_str(vm, type_s)
 
 	local fb_s = _get_string_option(vm, opts, "fallback", "code,none", "code")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, fb_s)
 
 	local ld_s = _get_string_option(vm, opts, "languageDisplay", "dialect,standard", "dialect")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, ld_s)
 
 	local base_loc, _ = _resolve_locale_simple(vm, req)
 	core.gc_root_push_str(vm, base_loc)
 
 	local inst = obj.obj_new(vm, proto)
-	if (inst as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (inst as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_DISPNAMES
 	inst.aux_ptr = _slots_new(vm, DN_SLOT_COUNT) as *u8
@@ -4590,7 +4599,7 @@ function _dispnames_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool
 		_slot_set(vm, inst, DN_SLOT_LANG_DISP, core.val_from_str(ld_s))
 	end
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(inst)
 end
 
@@ -4599,18 +4608,18 @@ function _dispnames_of(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 		return obj.throw_type_error(vm, "Incompatible Intl.DisplayNames receiver")
 	end
 	local dn = core.val_as_obj(this_val)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, dn)
 
 	local code_s = obj.val_to_string(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (code_s as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (code_s as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, code_s)
 
 	local cbuf: [128]u8
 	local clen, aok = _str_to_ascii_buf(code_s, &cbuf[0], 128)
 	if not aok or clen == 0 then
 		obj.throw_range_error(vm, "Invalid code for Intl.DisplayNames.prototype.of")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
@@ -4631,7 +4640,7 @@ function _dispnames_of(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 		ok = _t34b
 		if not ok then
 			obj.throw_range_error(vm, "Invalid language code")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		// Reject extensions in language code per ECMA-402 CanonicalCodeForDisplayNames
@@ -4639,7 +4648,7 @@ function _dispnames_of(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 		local blen = _strip_extensions(&canon[0], can_len, &bbuf[0], 128)
 		if blen ~= can_len then
 			obj.throw_range_error(vm, "Invalid language code")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		// Lookup primary language in DN_LANG
@@ -4651,7 +4660,7 @@ function _dispnames_of(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 	elseif _str_eq_cstr(type_s, "region") then
 		if not _is_unicode_region_subtag(&cbuf[0], clen) then
 			obj.throw_range_error(vm, "Invalid region code")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		can_len = _append_upper(&canon[0], 0, 128, &cbuf[0], clen)
@@ -4661,7 +4670,7 @@ function _dispnames_of(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 	elseif _str_eq_cstr(type_s, "script") then
 		if not _is_unicode_script_subtag(&cbuf[0], clen) then
 			obj.throw_range_error(vm, "Invalid script code")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		can_len = _append_title(&canon[0], 0, 128, &cbuf[0], clen)
@@ -4671,7 +4680,7 @@ function _dispnames_of(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 	elseif _str_eq_cstr(type_s, "currency") then
 		if clen ~= 3 or not (_is_ascii_alpha(cbuf[0]) and _is_ascii_alpha(cbuf[1]) and _is_ascii_alpha(cbuf[2])) then
 			obj.throw_range_error(vm, "Invalid currency code")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		can_len = _append_upper(&canon[0], 0, 128, &cbuf[0], 3)
@@ -4681,7 +4690,7 @@ function _dispnames_of(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 	elseif _str_eq_cstr(type_s, "calendar") then
 		if not _is_valid_uext_type(&cbuf[0], clen) then
 			obj.throw_range_error(vm, "Invalid calendar code")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		can_len = _append_lower(&canon[0], 0, 128, &cbuf[0], clen)
@@ -4715,7 +4724,7 @@ function _dispnames_of(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 		vn = _t40b
 		if (vp as u64) == 0 then
 			obj.throw_range_error(vm, "Invalid dateTimeField code")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		can_len = _append_bytes(&canon[0], 0, 128, &cbuf[0], clen)
@@ -4723,15 +4732,15 @@ function _dispnames_of(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32):
 
 	if (vp as u64) ~= 0 and vn > 0 then
 		local out_s = core.str_new_utf8(vm, vp, vn as u64)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_str(out_s)
 	end
 	if fb_none then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	local fb_str = core.str_new_utf8(vm, &canon[0], can_len as u64)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_str(fb_str)
 end
 
@@ -4740,7 +4749,7 @@ function _dispnames_resolved_options(vm: *core.VmState, this_val: u64): u64
 		return obj.throw_type_error(vm, "Incompatible Intl.DisplayNames receiver")
 	end
 	local dn = core.val_as_obj(this_val)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, dn)
 	local res = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, res)
@@ -4752,7 +4761,7 @@ function _dispnames_resolved_options(vm: *core.VmState, this_val: u64): u64
 	if ldv ~= core.VAL_UNDEFINED then
 		obj.obj_define_cstr(vm, res, "languageDisplay", ldv, core.ATTR_WEC)
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(res)
 end
 
@@ -4790,43 +4799,43 @@ function _maybe_attach_fallback(vm: *core.VmState, inst: *core.JsObject, this_va
 end
 
 function _numfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ctor: bool): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local proto = vm.cur_realm.intl_numfmt_proto
 	if is_ctor then
 		local p, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_INTL_NUMFMT)
-		if not pok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+		if not pok or (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 		proto = p
 	end
 	core.gc_root_push_obj(vm, proto)
 
 	local req = _canonicalize_locale_list(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (req as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (req as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, req)
 
 	local opts = _coerce_options_to_object(vm, _arg(argv, argc, 1))
-	if (vm.has_exception ~= 0) or (opts as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (opts as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, opts)
 
 	local _ = _get_string_option(vm, opts, "localeMatcher", "lookup,best fit", "best fit")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 
 	local opt_nu = _get_string_option(vm, opts, "numberingSystem", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_nu as u64) ~= 0 then core.gc_root_push_str(vm, opt_nu) end
 
 	local style_s = _get_string_option(vm, opts, "style", "decimal,percent,currency,unit", "decimal")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, style_s)
 
 	local curr_s = _get_string_option(vm, opts, "currency", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (curr_s as u64) ~= 0 then
 		core.gc_root_push_str(vm, curr_s)
 		local cb: [16]u8
 		local cl, ok = _str_to_ascii_buf(curr_s, &cb[0], 16)
 		if not ok or cl ~= 3 or not (_is_ascii_alpha(cb[0]) and _is_ascii_alpha(cb[1]) and _is_ascii_alpha(cb[2])) then
 			obj.throw_range_error(vm, "Invalid currency code")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		local cu: [4]u8
@@ -4835,24 +4844,24 @@ function _numfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, i
 		core.gc_root_push_str(vm, curr_s)
 	elseif _str_eq_cstr(style_s, "currency") then
 		obj.throw_type_error(vm, "Currency code is required with currency style")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
 	local unit_s = _get_string_option(vm, opts, "unit", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (unit_s as u64) ~= 0 then
 		core.gc_root_push_str(vm, unit_s)
 		local ub: [64]u8
 		local ul, ok = _str_to_ascii_buf(unit_s, &ub[0], 64)
 		if not ok or _tbl_list_find(idata.INTL_TBL_UNITS, &ub[0], ul) < 0 then
 			obj.throw_range_error(vm, "Invalid unit identifier")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 	elseif _str_eq_cstr(style_s, "unit") then
 		obj.throw_type_error(vm, "Unit is required with unit style")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
@@ -4867,7 +4876,7 @@ function _numfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, i
 		local nl, nok = _str_to_ascii_buf(opt_nu, &nb[0], 64)
 		if not nok or not _is_valid_uext_type(&nb[0], nl) then
 			obj.throw_range_error(vm, "Invalid numberingSystem")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		if _tbl_list_find(idata.INTL_TBL_NUMBERING_SYSTEMS, &nb[0], nl) >= 0 then
@@ -4884,7 +4893,7 @@ function _numfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, i
 	core.gc_root_push_str(vm, res_nu)
 
 	local inst = obj.obj_new(vm, proto)
-	if (inst as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (inst as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_NUMFMT
 	inst.aux_ptr = _slots_new(vm, NF_SLOT_COUNT) as *u8
@@ -4896,41 +4905,41 @@ function _numfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, i
 	if (unit_s as u64) ~= 0 then _slot_set(vm, inst, NF_SLOT_UNIT, core.val_from_str(unit_s)) end
 
 	local out_v = _maybe_attach_fallback(vm, inst, this_val, is_ctor, vm.cur_realm.intl_numfmt_proto)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return out_v
 end
 
 function _dtfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ctor: bool): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local proto = vm.cur_realm.intl_dtfmt_proto
 	if is_ctor then
 		local p, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_INTL_DTFMT)
-		if not pok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+		if not pok or (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 		proto = p
 	end
 	core.gc_root_push_obj(vm, proto)
 
 	local req = _canonicalize_locale_list(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (req as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (req as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, req)
 
 	local opts = _coerce_options_to_object(vm, _arg(argv, argc, 1))
-	if (vm.has_exception ~= 0) or (opts as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (opts as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, opts)
 
 	local _ = _get_string_option(vm, opts, "localeMatcher", "lookup,best fit", "best fit")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 
 	local opt_cal = _get_string_option(vm, opts, "calendar", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_cal as u64) ~= 0 then core.gc_root_push_str(vm, opt_cal) end
 
 	local opt_nu = _get_string_option(vm, opts, "numberingSystem", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	if (opt_nu as u64) ~= 0 then core.gc_root_push_str(vm, opt_nu) end
 
 	local opt_tz = _get_string_option(vm, opts, "timeZone", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark return core.VAL_UNDEFINED end
 	local res_tz = core.str_intern_cstr(vm, "UTC")
 	if (opt_tz as u64) ~= 0 then
 		core.gc_root_push_str(vm, opt_tz)
@@ -4938,7 +4947,7 @@ function _dtfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is
 		local tzl, ok = _str_to_ascii_buf(opt_tz, &tzb[0], 64)
 		if not ok or tzl == 0 then
 			obj.throw_range_error(vm, "Invalid timeZone")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		if _tbl_list_find(idata.INTL_TBL_TIMEZONES, &tzb[0], tzl) >= 0 then
@@ -4972,7 +4981,7 @@ function _dtfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is
 				end
 				if not matched then
 					obj.throw_range_error(vm, "Invalid timeZone")
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return core.VAL_UNDEFINED
 				end
 			end
@@ -4990,7 +4999,7 @@ function _dtfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is
 		local cl, cok = _str_to_ascii_buf(opt_cal, &cb[0], 64)
 		if not cok or not _is_valid_uext_type(&cb[0], cl) then
 			obj.throw_range_error(vm, "Invalid calendar")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		if _tbl_list_find(idata.INTL_TBL_CALENDARS, &cb[0], cl) >= 0 then
@@ -5011,7 +5020,7 @@ function _dtfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is
 		local nl, nok = _str_to_ascii_buf(opt_nu, &cb[0], 64)
 		if not nok or not _is_valid_uext_type(&cb[0], nl) then
 			obj.throw_range_error(vm, "Invalid numberingSystem")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		if _tbl_list_find(idata.INTL_TBL_NUMBERING_SYSTEMS, &cb[0], nl) >= 0 then
@@ -5021,7 +5030,7 @@ function _dtfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is
 	core.gc_root_push_str(vm, res_nu)
 
 	local inst = obj.obj_new(vm, proto)
-	if (inst as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (inst as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_DTFMT
 	inst.aux_ptr = _slots_new(vm, DTF_SLOT_COUNT) as *u8
@@ -5032,7 +5041,7 @@ function _dtfmt_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is
 	_slot_set(vm, inst, DTF_SLOT_TZ, core.val_from_str(res_tz))
 
 	local out_v = _maybe_attach_fallback(vm, inst, this_val, is_ctor, vm.cur_realm.intl_dtfmt_proto)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return out_v
 end
 
@@ -5044,13 +5053,13 @@ function _str_locale_compare(vm: *core.VmState, this_val: u64, argv: *u64, argc:
 	if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
 		return obj.throw_type_error(vm, "String.prototype.localeCompare called on null or undefined")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local s1 = obj.val_to_string(vm, this_val)
-	if (vm.has_exception ~= 0) or (s1 as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (s1 as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, s1)
 
 	local s2 = obj.val_to_string(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (s2 as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (s2 as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, s2)
 
 	// Construct Collator with (locales, options)
@@ -5059,14 +5068,213 @@ function _str_locale_compare(vm: *core.VmState, this_val: u64, argv: *u64, argc:
 	cargs[1] = _arg(argv, argc, 2)
 	local coll_v = _collator_ctor(vm, core.VAL_UNDEFINED, &cargs[0], 2, false)
 	if (vm.has_exception ~= 0) or not core.val_is_obj(coll_v) then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	core.gc_root_push(vm, coll_v)
 
 	local cmp = _collator_compare_strings(vm, core.val_as_obj(coll_v), s1, s2)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_i32(cmp)
+end
+
+function _locale_case_append_default(vm: *core.VmState, s: *core.JsString, i: u32, st: u32, upper: bool, dst: *u16): u64
+	local ch_s = jstr.str_substr(vm, s, i, i + st)
+	local cv = jstr.str_to_case(vm, ch_s, upper)
+	local n = cv.len as u64
+	if (cv.gc.flags & core.STR_FLAG_UTF16) == 0 then
+		local cl1 = cv.data as *const u8
+		for k in 0 ..< n do
+			dst[k] = cl1[k] as u16
+		end
+	else
+		local cu16 = cv.data as *const u16
+		for k in 0 ..< n do
+			dst[k] = cu16[k]
+		end
+	end
+	return n
+end
+
+function _locale_case_tr(vm: *core.VmState, s: *core.JsString, upper: bool, out_u16: *u16): u64
+	local olen: u64 = 0
+	local i: u32 = 0
+	while i < s.len do
+		local cp, st = _str_get_cp(s, i)
+		if upper then
+			if cp == 0x0069 then
+				// 'i' -> U+0130 'İ'
+				out_u16[olen] = 0x0130
+				olen += 1
+				i += st
+				continue
+			end
+		else
+			if cp == 0x0130 then
+				// 'İ' -> 'i' (without combining dot above!)
+				out_u16[olen] = 0x0069
+				olen += 1
+				i += st
+				continue
+			elseif cp == 0x0049 then
+				// 'I' followed by optional non-above combining marks (bit 0 of CASE_PROPS) + U+0307 -> 'i' + marks (drop U+0307); else U+0131 'ı'
+				local scan = i + st
+				local found_dot = false
+				local dot_pos: u32 = 0
+				local dot_st: u32 = 0
+				while scan < s.len do
+					local ncp, nst = _str_get_cp(s, scan)
+					if ncp == 0x0307 then
+						found_dot = true
+						dot_pos = scan
+						dot_st = nst
+						break
+					end
+					local cprop = _tbl_prop_get(idata.INTL_TBL_CASE_PROPS, ncp)
+					if (cprop & 1) ~= 0 then
+						scan += nst
+						continue
+					end
+					break
+				end
+				if found_dot then
+					out_u16[olen] = 0x0069
+					olen += 1
+					// Copy intervening combining marks verbatim (surrogate-pair safe!)
+					local cp_i = i + st
+					while cp_i < dot_pos do
+						if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+							out_u16[olen] = (s.data as *const u8)[cp_i as u64] as u16
+						else
+							out_u16[olen] = (s.data as *const u16)[cp_i as u64]
+						end
+						olen += 1
+						cp_i += 1
+					end
+					i = dot_pos + dot_st
+					continue
+				end
+				out_u16[olen] = 0x0131
+				olen += 1
+				i += st
+				continue
+			end
+		end
+		olen += _locale_case_append_default(vm, s, i, st, upper, ((out_u16 as u64) + olen * 2) as *u16)
+		i += st
+	end
+	return olen
+end
+
+function _locale_case_lt_after_soft_dotted(s: *core.JsString, i: u32): bool
+	local back = i
+	while back > 0 do
+		local prev_cp: u32 = 0
+		local prev_st: u32 = 1
+		if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+			prev_cp = (s.data as *const u8)[(back - 1) as u64] as u32
+		else
+			local u16p = s.data as *const u16
+			local cu_lo = u16p[(back - 1) as u64] as u32
+			if cu_lo >= 0xDC00 and cu_lo <= 0xDFFF and back >= 2 then
+				local cu_hi = u16p[(back - 2) as u64] as u32
+				if cu_hi >= 0xD800 and cu_hi <= 0xDBFF then
+					prev_cp = 0x10000 + ((cu_hi - 0xD800) << 10) + (cu_lo - 0xDC00)
+					prev_st = 2
+				else
+					prev_cp = cu_lo
+				end
+			else
+				prev_cp = cu_lo
+			end
+		end
+		local pprop = _tbl_prop_get(idata.INTL_TBL_CASE_PROPS, prev_cp)
+		if (pprop & 4) ~= 0 then
+			return true
+		end
+		if (pprop & 1) ~= 0 then
+			back -= prev_st
+			continue
+		end
+		break
+	end
+	return false
+end
+
+function _locale_case_lt(vm: *core.VmState, s: *core.JsString, upper: bool, out_u16: *u16): u64
+	local olen: u64 = 0
+	local i: u32 = 0
+	while i < s.len do
+		local cp, st = _str_get_cp(s, i)
+		if not upper then
+			if cp == 0x00CC then
+				out_u16[olen] = 0x0069 olen += 1
+				out_u16[olen] = 0x0307 olen += 1
+				out_u16[olen] = 0x0300 olen += 1
+				i += st continue
+			elseif cp == 0x00CD then
+				out_u16[olen] = 0x0069 olen += 1
+				out_u16[olen] = 0x0307 olen += 1
+				out_u16[olen] = 0x0301 olen += 1
+				i += st continue
+			elseif cp == 0x0128 then
+				out_u16[olen] = 0x0069 olen += 1
+				out_u16[olen] = 0x0307 olen += 1
+				out_u16[olen] = 0x0303 olen += 1
+				i += st continue
+			elseif (cp == 0x0049 or cp == 0x004A or cp == 0x012E) and i + st < s.len then
+				// Scan past non-above combining marks (bit 0) to check for ccc==230 above mark (bit 1)
+				local scan = i + st
+				local has_above = false
+				while scan < s.len do
+					local ncp, nst = _str_get_cp(s, scan)
+					local cprop = _tbl_prop_get(idata.INTL_TBL_CASE_PROPS, ncp)
+					if (cprop & 2) ~= 0 then
+						has_above = true
+						break
+					end
+					if (cprop & 1) ~= 0 then
+						scan += nst
+						continue
+					end
+					break
+				end
+				if has_above then
+					if cp == 0x0049 then out_u16[olen] = 0x0069
+					elseif cp == 0x004A then out_u16[olen] = 0x006A
+					else out_u16[olen] = 0x012F end
+					olen += 1
+					out_u16[olen] = 0x0307
+					olen += 1
+					i += st continue
+				end
+			end
+		else
+			// Lithuanian uppercase: remove U+0307 after Soft_Dotted (bit 2 of CASE_PROPS), scanning back past non-above marks (bit 0)!
+			if cp == 0x0307 and i > 0 and _locale_case_lt_after_soft_dotted(s, i) then
+				i += st continue
+			end
+		end
+		olen += _locale_case_append_default(vm, s, i, st, upper, ((out_u16 as u64) + olen * 2) as *u16)
+		i += st
+	end
+	return olen
+end
+
+function _locale_case_el_upper(vm: *core.VmState, nfd: *core.JsString, out_u16: *u16): u64
+	local olen: u64 = 0
+	local i: u32 = 0
+	while i < nfd.len do
+		local cp, st = _str_get_cp(nfd, i)
+		if cp == 0x0301 or cp == 0x0300 or cp == 0x0342 then
+			// Strip Greek accent marks in uppercase
+			i += st
+			continue
+		end
+		olen += _locale_case_append_default(vm, nfd, i, st, true, ((out_u16 as u64) + olen * 2) as *u16)
+		i += st
+	end
+	return olen
 end
 
 // Locale-aware case conversion (tr/az, lt, el + default Unicode case mapping)
@@ -5074,14 +5282,14 @@ function _str_to_locale_case(vm: *core.VmState, this_val: u64, argv: *u64, argc:
 	if this_val == core.VAL_UNDEFINED or this_val == core.VAL_NULL then
 		return obj.throw_type_error(vm, "String.prototype.toLocaleCase called on null or undefined")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local s = obj.val_to_string(vm, this_val)
-	if (vm.has_exception ~= 0) or (s as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (s as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, s)
 
 	// Validate locales via CanonicalizeLocaleList!
 	local req = _canonicalize_locale_list(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (req as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (req as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, req)
 
 	local base_loc, _ = _resolve_locale_simple(vm, req)
@@ -5094,240 +5302,42 @@ function _str_to_locale_case(vm: *core.VmState, this_val: u64, argv: *u64, argc:
 	local is_lt = _eq_cstr(&lbuf[0], lang_end, "lt")
 	local is_el = _eq_cstr(&lbuf[0], lang_end, "el")
 
-	if not is_tr and not is_lt and not is_el then
+	if (not is_tr and not is_lt and not is_el) or (is_el and not upper) then
 		local res = jstr.str_to_case(vm, s, upper)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_str(res)
 	end
 
 	// Build UTF-16 output buffer with locale-specific rules
-	local cap: u64 = ((s.len as u64) * 3 + 16)
+	local src_s = s
+	if is_el then
+		// Greek (el): uppercase strips acute/tonos (U+0301) from NFD Greek vowels (keeping dialytika U+0308)
+		src_s = jstr.str_normalize(vm, s, 1)
+		if (src_s as u64) == 0 then
+			vm.root_len = mark
+			return core.VAL_UNDEFINED
+		end
+		core.gc_root_push_str(vm, src_s)
+	end
+	local cap: u64 = ((src_s.len as u64) * 3 + 16)
 	local out_u16 = core.raw_alloc_no_gc(vm, cap * 2) as *u16
 	if (out_u16 as u64) == 0 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	local olen: u64 = 0
 
 	if is_tr then
-		local i: u32 = 0
-		while i < s.len do
-			local cp, st = _str_get_cp(s, i)
-			if upper then
-				if cp == 0x0069 then
-					// 'i' -> U+0130 'İ'
-					out_u16[olen] = 0x0130
-					olen += 1
-					i += st
-					continue
-				end
-			else
-				if cp == 0x0130 then
-					// 'İ' -> 'i' (without combining dot above!)
-					out_u16[olen] = 0x0069
-					olen += 1
-					i += st
-					continue
-				elseif cp == 0x0049 then
-					// 'I' followed by optional non-above combining marks (bit 0 of CASE_PROPS) + U+0307 -> 'i' + marks (drop U+0307); else U+0131 'ı'
-					local scan = i + st
-					local found_dot = false
-					local dot_pos: u32 = 0
-					local dot_st: u32 = 0
-					while scan < s.len do
-						local ncp, nst = _str_get_cp(s, scan)
-						if ncp == 0x0307 then
-							found_dot = true
-							dot_pos = scan
-							dot_st = nst
-							break
-						end
-						local cprop = _tbl_prop_get(idata.INTL_TBL_CASE_PROPS, ncp)
-						if (cprop & 1) ~= 0 then
-							scan += nst
-							continue
-						end
-						break
-					end
-					if found_dot then
-						out_u16[olen] = 0x0069
-						olen += 1
-						// Copy intervening combining marks verbatim (surrogate-pair safe!)
-						local cp_i = i + st
-						while cp_i < dot_pos do
-							if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
-								out_u16[olen] = (s.data as *const u8)[cp_i as u64] as u16
-							else
-								out_u16[olen] = (s.data as *const u16)[cp_i as u64]
-							end
-							olen += 1
-							cp_i += 1
-						end
-						i = dot_pos + dot_st
-						continue
-					end
-					out_u16[olen] = 0x0131
-					olen += 1
-					i += st
-					continue
-				end
-			end
-			// Fallback to standard single-char case conversion (surrogate-pair safe!)
-			local ch_s = jstr.str_substr(vm, s, i, i + st)
-			local cv = jstr.str_to_case(vm, ch_s, upper)
-			if (cv.gc.flags & core.STR_FLAG_UTF16) == 0 then
-				local cl1 = cv.data as *const u8
-				for k in 0 ..< (cv.len as u64) do
-					out_u16[olen] = cl1[k] as u16
-					olen += 1
-				end
-			else
-				local cu16 = cv.data as *const u16
-				for k in 0 ..< (cv.len as u64) do
-					out_u16[olen] = cu16[k]
-					olen += 1
-				end
-			end
-			i += st
-		end
+		olen = _locale_case_tr(vm, s, upper, out_u16)
 	elseif is_lt then
-		local i: u32 = 0
-		while i < s.len do
-			local cp, st = _str_get_cp(s, i)
-			if not upper then
-				if cp == 0x00CC then
-					out_u16[olen] = 0x0069 olen += 1
-					out_u16[olen] = 0x0307 olen += 1
-					out_u16[olen] = 0x0300 olen += 1
-					i += st continue
-				elseif cp == 0x00CD then
-					out_u16[olen] = 0x0069 olen += 1
-					out_u16[olen] = 0x0307 olen += 1
-					out_u16[olen] = 0x0301 olen += 1
-					i += st continue
-				elseif cp == 0x0128 then
-					out_u16[olen] = 0x0069 olen += 1
-					out_u16[olen] = 0x0307 olen += 1
-					out_u16[olen] = 0x0303 olen += 1
-					i += st continue
-				elseif (cp == 0x0049 or cp == 0x004A or cp == 0x012E) and i + st < s.len then
-					// Scan past non-above combining marks (bit 0) to check for ccc==230 above mark (bit 1)
-					local scan = i + st
-					local has_above = false
-					while scan < s.len do
-						local ncp, nst = _str_get_cp(s, scan)
-						local cprop = _tbl_prop_get(idata.INTL_TBL_CASE_PROPS, ncp)
-						if (cprop & 2) ~= 0 then
-							has_above = true
-							break
-						end
-						if (cprop & 1) ~= 0 then
-							scan += nst
-							continue
-						end
-						break
-					end
-					if has_above then
-						if cp == 0x0049 then out_u16[olen] = 0x0069
-						elseif cp == 0x004A then out_u16[olen] = 0x006A
-						else out_u16[olen] = 0x012F end
-						olen += 1
-						out_u16[olen] = 0x0307
-						olen += 1
-						i += st continue
-					end
-				end
-			else
-				// Lithuanian uppercase: remove U+0307 after Soft_Dotted (bit 2 of CASE_PROPS), scanning back past non-above marks (bit 0)!
-				if cp == 0x0307 and i > 0 then
-					local back = i
-					local after_sd = false
-					while back > 0 do
-						local prev_cp: u32 = 0
-						local prev_st: u32 = 1
-						if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
-							prev_cp = (s.data as *const u8)[(back - 1) as u64] as u32
-						else
-							local u16p = s.data as *const u16
-							local cu_lo = u16p[(back - 1) as u64] as u32
-							if cu_lo >= 0xDC00 and cu_lo <= 0xDFFF and back >= 2 then
-								local cu_hi = u16p[(back - 2) as u64] as u32
-								if cu_hi >= 0xD800 and cu_hi <= 0xDBFF then
-									prev_cp = 0x10000 + ((cu_hi - 0xD800) << 10) + (cu_lo - 0xDC00)
-									prev_st = 2
-								else
-									prev_cp = cu_lo
-								end
-							else
-								prev_cp = cu_lo
-							end
-						end
-						local pprop = _tbl_prop_get(idata.INTL_TBL_CASE_PROPS, prev_cp)
-						if (pprop & 4) ~= 0 then
-							after_sd = true
-							break
-						end
-						if (pprop & 1) ~= 0 then
-							back -= prev_st
-							continue
-						end
-						break
-					end
-					if after_sd then
-						i += st continue
-					end
-				end
-			end
-			local ch_s = jstr.str_substr(vm, s, i, i + st)
-			local cv = jstr.str_to_case(vm, ch_s, upper)
-			if (cv.gc.flags & core.STR_FLAG_UTF16) == 0 then
-				local cl1 = cv.data as *const u8
-				for k in 0 ..< (cv.len as u64) do
-					out_u16[olen] = cl1[k] as u16
-					olen += 1
-				end
-			else
-				local cu16 = cv.data as *const u16
-				for k in 0 ..< (cv.len as u64) do
-					out_u16[olen] = cu16[k]
-					olen += 1
-				end
-			end
-			i += st
-		end
+		olen = _locale_case_lt(vm, s, upper, out_u16)
 	else
-		// Greek (el): uppercase strips acute/tonos (U+0301) from NFD Greek vowels (keeping dialytika U+0308)
-		if upper then
-			local nfd = jstr.str_normalize(vm, s, 1)
-			core.gc_root_push_str(vm, nfd)
-			local i: u32 = 0
-			while i < nfd.len do
-				local cp, st = _str_get_cp(nfd, i)
-				if cp == 0x0301 or cp == 0x0300 or cp == 0x0342 then
-					// Strip Greek accent marks in uppercase
-					i += st
-					continue
-				end
-				local ch_s = jstr.str_substr(vm, nfd, i, i + st)
-				local cv = jstr.str_to_case(vm, ch_s, true)
-				for k in 0 ..< (cv.len as u64) do
-					local ccu, _ = _str_get_cp(cv, k as u32)
-					out_u16[olen] = ccu as u16
-					olen += 1
-				end
-				i += st
-			end
-		else
-			local res = jstr.str_to_case(vm, s, false)
-			core.raw_free_sized(vm, out_u16 as *u8, cap * 2)
-			core.gc_root_restore(vm, mark)
-			return core.val_from_str(res)
-		end
+		olen = _locale_case_el_upper(vm, src_s, out_u16)
 	end
 
 	local res_s = core.str_new_utf16(vm, out_u16, olen as u32)
 	core.raw_free_sized(vm, out_u16 as *u8, cap * 2)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_str(res_s)
 end
 
@@ -5377,16 +5387,16 @@ export function dispatch_builtin_intl(vm: *core.VmState, nid: u32, this_val: u64
 			return core.val_from_i32(0)
 		end
 		local coll = core.val_as_obj(callee.aux_val)
-		local mark = core.gc_root_mark(vm)
+		local mark = vm.root_len
 		core.gc_root_push_obj(vm, coll)
 		local sx = obj.val_to_string(vm, _arg(argv, argc, 0))
-		if (vm.has_exception ~= 0) or (sx as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+		if (vm.has_exception ~= 0) or (sx as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 		core.gc_root_push_str(vm, sx)
 		local sy = obj.val_to_string(vm, _arg(argv, argc, 1))
-		if (vm.has_exception ~= 0) or (sy as u64) == 0 then core.gc_root_restore(vm, mark) return core.VAL_UNDEFINED end
+		if (vm.has_exception ~= 0) or (sy as u64) == 0 then vm.root_len = mark return core.VAL_UNDEFINED end
 		core.gc_root_push_str(vm, sy)
 		local cmp = _collator_compare_strings(vm, coll, sx, sy)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_i32(cmp)
 	elseif nid == NAT_COLLATOR_RESOLVED then
 		return _collator_resolved_options(vm, this_val)
@@ -5437,7 +5447,7 @@ export function dispatch_builtin_intl(vm: *core.VmState, nid: u32, this_val: u64
 	elseif nid == NAT_NUMFMT_RESOLVED then
 		local nf = _unwrap_intl_receiver(vm, this_val, core.CLS_INTL_NUMFMT, vm.cur_realm.intl_numfmt_ctor)
 		if (nf as u64) == 0 then return core.VAL_UNDEFINED end
-		local mark = core.gc_root_mark(vm)
+		local mark = vm.root_len
 		core.gc_root_push_obj(vm, nf)
 		local res = obj.obj_new(vm, vm.obj_proto)
 		core.gc_root_push_obj(vm, res)
@@ -5448,7 +5458,7 @@ export function dispatch_builtin_intl(vm: *core.VmState, nid: u32, this_val: u64
 		if cv ~= core.VAL_UNDEFINED then obj.obj_define_cstr(vm, res, "currency", cv, core.ATTR_WEC) end
 		local uv = _slot_get(nf, NF_SLOT_UNIT)
 		if uv ~= core.VAL_UNDEFINED then obj.obj_define_cstr(vm, res, "unit", uv, core.ATTR_WEC) end
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(res)
 	elseif nid == NAT_NUMFMT_GET_FORMAT then
 		local nf = _unwrap_intl_receiver(vm, this_val, core.CLS_INTL_NUMFMT, vm.cur_realm.intl_numfmt_ctor)
@@ -5474,7 +5484,7 @@ export function dispatch_builtin_intl(vm: *core.VmState, nid: u32, this_val: u64
 	elseif nid == NAT_DTFMT_RESOLVED then
 		local dtf = _unwrap_intl_receiver(vm, this_val, core.CLS_INTL_DTFMT, vm.cur_realm.intl_dtfmt_ctor)
 		if (dtf as u64) == 0 then return core.VAL_UNDEFINED end
-		local mark = core.gc_root_mark(vm)
+		local mark = vm.root_len
 		core.gc_root_push_obj(vm, dtf)
 		local res = obj.obj_new(vm, vm.obj_proto)
 		core.gc_root_push_obj(vm, res)
@@ -5482,7 +5492,7 @@ export function dispatch_builtin_intl(vm: *core.VmState, nid: u32, this_val: u64
 		obj.obj_define_cstr(vm, res, "calendar", _slot_get(dtf, DTF_SLOT_CALENDAR), core.ATTR_WEC)
 		obj.obj_define_cstr(vm, res, "numberingSystem", _slot_get(dtf, DTF_SLOT_NUMSYS), core.ATTR_WEC)
 		obj.obj_define_cstr(vm, res, "timeZone", _slot_get(dtf, DTF_SLOT_TZ), core.ATTR_WEC)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(res)
 	elseif nid == NAT_DTFMT_GET_FORMAT then
 		local dtf = _unwrap_intl_receiver(vm, this_val, core.CLS_INTL_DTFMT, vm.cur_realm.intl_dtfmt_ctor)
@@ -5513,7 +5523,7 @@ export function dispatch_builtin_intl(vm: *core.VmState, nid: u32, this_val: u64
 end
 
 export function init_builtin_intl(vm: *core.VmState)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local rl = vm.cur_realm
 
 	// Per-realm %IntlFallbackSymbol%
@@ -5523,7 +5533,7 @@ export function init_builtin_intl(vm: *core.VmState)
 
 	// Intl namespace object
 	local intl = obj.obj_new(vm, vm.obj_proto)
-	if (intl as u64) == 0 then core.gc_root_restore(vm, mark) return end
+	if (intl as u64) == 0 then vm.root_len = mark return end
 	core.gc_root_push_obj(vm, intl)
 	rl.intl_obj = intl
 	core.gc_barrier(vm, rl as *core.GcHeader)
@@ -5657,7 +5667,7 @@ export function init_builtin_intl(vm: *core.VmState)
 	_add_method(vm, vm.str_proto, "toLocaleLowerCase", NAT_STR_TO_LOCALE_LOWER, 0)
 	_add_method(vm, vm.str_proto, "toLocaleUpperCase", NAT_STR_TO_LOCALE_UPPER, 0)
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 // ---- Exported shared helpers for builtin_intl_fmt.hydro ----

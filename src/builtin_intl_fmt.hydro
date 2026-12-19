@@ -163,6 +163,28 @@ struct PartMeta
 	unit: *const u8
 end
 
+struct DurfSeps
+	two_p: *const u8
+	two_n: u32
+	st_p:  *const u8
+	st_n:  u32
+	sep_p: *const u8
+	sep_n: u32
+	end_p: *const u8
+	end_n: u32
+end
+
+struct DurfState
+	vals:             *i64
+	fvals:            *u64
+	dur:              *core.JsObject
+	nf:               *core.JsObject
+	parts:            *core.JsObject
+	dur_is_neg:       bool
+	emitted_neg_sign: bool
+	prev_was_digital: bool
+end
+
 region text
 
 // ============================================================================
@@ -502,24 +524,24 @@ function _append_uext_to_loc(vm: *core.VmState, base_loc: *core.JsString, full_t
 end
 
 function _arr_push(vm: *core.VmState, arr: *core.JsObject, v: u64)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, arr)
 	core.gc_root_push(vm, v)
 	local idx = arr.array_length
 	local ks = jstr.i32_to_str(vm, idx as i32)
-	if (ks as u64) == 0 then core.gc_root_restore(vm, mark); return end
+	if (ks as u64) == 0 then vm.root_len = mark; return end
 	core.gc_root_push_str(vm, ks)
 	obj.obj_define_data(vm, arr, core.val_from_str(ks), v, core.ATTR_WEC)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 // Create a part object { type, value [, source] [, unit] } and append to parts JsArray
 function _push_part_ex(vm: *core.VmState, arr: *core.JsObject, type_cstr: *const u8, val_s: *core.JsString, src_cstr: *const u8, unit_cstr: *const u8)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, arr)
 	core.gc_root_push_str(vm, val_s)
 	local po = obj.obj_new(vm, vm.obj_proto)
-	if (po as u64) == 0 then core.gc_root_restore(vm, mark); return end
+	if (po as u64) == 0 then vm.root_len = mark; return end
 	core.gc_root_push_obj(vm, po)
 	local ts = core.str_intern_cstr(vm, type_cstr)
 	core.gc_root_push_str(vm, ts)
@@ -536,7 +558,7 @@ function _push_part_ex(vm: *core.VmState, arr: *core.JsObject, type_cstr: *const
 		obj.obj_define_cstr(vm, po, "source", core.val_from_str(ss), core.ATTR_WEC)
 	end
 	_arr_push(vm, arr, core.val_from_obj(po))
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 function _push_part(vm: *core.VmState, arr: *core.JsObject, type_cstr: *const u8, val_s: *core.JsString, src_cstr: *const u8)
@@ -549,26 +571,26 @@ end
 
 function _push_part_bytes(vm: *core.VmState, arr: *core.JsObject, type_cstr: *const u8, vp: *const u8, vn: u32, src_cstr: *const u8)
 	if vn == 0 then return end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, arr)
 	local vs = core.str_new_utf8(vm, vp, vn as u64)
-	if (vs as u64) == 0 then core.gc_root_restore(vm, mark); return end
+	if (vs as u64) == 0 then vm.root_len = mark; return end
 	_push_part_ex(vm, arr, type_cstr, vs, src_cstr, 0 as *const u8)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 function _push_part_bytes_m(vm: *core.VmState, arr: *core.JsObject, type_cstr: *const u8, vp: *const u8, vn: u32, meta: *PartMeta)
 	if vn == 0 then return end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, arr)
 	local vs = core.str_new_utf8(vm, vp, vn as u64)
-	if (vs as u64) == 0 then core.gc_root_restore(vm, mark); return end
+	if (vs as u64) == 0 then vm.root_len = mark; return end
 	_push_part_ex(vm, arr, type_cstr, vs, meta.src, meta.unit)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 function _parts_join(vm: *core.VmState, arr: *core.JsObject): *core.JsString
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, arr)
 	local acc = jstr.str_empty(vm)
 	local acc_slot = core.gc_root_push_slot(vm, core.val_from_str(acc))
@@ -576,16 +598,18 @@ function _parts_join(vm: *core.VmState, arr: *core.JsObject): *core.JsString
 	core.gc_root_push(vm, vkey)
 	for i in 0 ..< (arr.elem_len as u64) do
 		local pv = arr.elems[i]
-		if core.val_is_obj(pv) then
-			local po = core.val_as_obj(pv)
+		if (pv & core.TAG_MASK) == core.TAG_OBJECT then
+			local po = (pv & core.PTR_MASK) as *core.JsObject
 			local sv = obj.obj_get(vm, po, vkey, pv)
-			if core.val_is_str(sv) then
-				acc = jstr.str_concat(vm, acc, core.val_as_str(sv))
-				vm.roots[acc_slot] = core.val_from_str(acc)
+			if (sv & core.TAG_MASK) == core.TAG_STRING then
+				acc = jstr.str_concat(vm, acc, (sv & core.PTR_MASK) as *core.JsString)
+				local acc_v: u64 = core.VAL_UNDEFINED
+				if (acc as u64) ~= 0 then acc_v = core.TAG_STRING | ((acc as u64) & core.PTR_MASK) end
+				vm.roots[acc_slot] = acc_v
 			end
 		end
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return acc
 end
 
@@ -773,22 +797,22 @@ function _dec_from_f64_bits(vm: *core.VmState, bits: u64, out: *DecNum)
 end
 
 function _val_to_decnum(vm: *core.VmState, val: u64, out: *DecNum): bool
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local pv = val
 	if core.val_is_obj(pv) then
 		pv = obj.val_to_primitive(vm, pv, 1) // HINT_NUMBER
 		if (vm.has_exception ~= 0) or pv == core.VAL_EXCEPTION then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return false
 		end
 	end
 	core.gc_root_push(vm, pv)
 	if core.val_is_bigint(pv) then
 		local bs = bi.bigint_to_string(vm, core.val_as_bigint(pv), 10)
-		if (bs as u64) == 0 then core.gc_root_restore(vm, mark); return false end
+		if (bs as u64) == 0 then vm.root_len = mark; return false end
 		local p = bs.data as *const u8
 		local _ = _dec_parse_str_bytes(p, bs.len, out)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return true
 	end
 	if core.val_is_str(pv) then
@@ -797,21 +821,21 @@ function _val_to_decnum(vm: *core.VmState, val: u64, out: *DecNum): bool
 		local n, ok = _str_to_ascii_buf(s, &buf[0], 512)
 		if ok then
 			if _dec_parse_str_bytes(&buf[0], n, out) then
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return true
 			end
 		end
 		// Fallback to ToNumber (handles 0x/0b/0o, unicode whitespace, or invalid -> NaN)
 		local nb, nok = obj.val_to_number_bits(vm, pv)
-		if not nok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return false end
+		if not nok or (vm.has_exception ~= 0) then vm.root_len = mark; return false end
 		_dec_from_f64_bits(vm, nb, out)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return true
 	end
 	local nb, nok = obj.val_to_number_bits(vm, pv)
-	if not nok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return false end
+	if not nok or (vm.has_exception ~= 0) then vm.root_len = mark; return false end
 	_dec_from_f64_bits(vm, nb, out)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return true
 end
 
@@ -1133,54 +1157,54 @@ function _currency_default_digits(curr_s: *core.JsString): i32
 end
 
 function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ctor: bool): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local proto = vm.cur_realm.intl_numfmt_proto
 	if is_ctor then
 		local p, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_INTL_NUMFMT)
-		if not pok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+		if not pok or (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 		proto = p
 	end
 	core.gc_root_push_obj(vm, proto)
 
 	local req = bintl.intl_canonicalize_locale_list(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (req as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (req as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, req)
 
 	local opts = bintl.intl_coerce_options_to_object(vm, _arg(argv, argc, 1))
-	if (vm.has_exception ~= 0) or (opts as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (opts as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, opts)
 
 	// 1. localeMatcher & numberingSystem (spec option read order!)
 	local _ = bintl.intl_get_string_option(vm, opts, "localeMatcher", "lookup,best fit", "best fit")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 
 	local opt_nu = bintl.intl_get_string_option(vm, opts, "numberingSystem", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (opt_nu as u64) ~= 0 then
 		core.gc_root_push_str(vm, opt_nu)
 		local nb: [64]u8
 		local nl, nok = _str_to_ascii_buf(opt_nu, &nb[0], 64)
 		if not nok or not bintl.intl_is_valid_uext_type(&nb[0], nl) then
 			obj.throw_range_error(vm, "Invalid numberingSystem")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 	end
 
 	// 2. style, currency, currencyDisplay, currencySign, unit, unitDisplay (SetNumberFormatUnitOptions)
 	local style_s = bintl.intl_get_string_option(vm, opts, "style", "decimal,percent,currency,unit", "decimal")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, style_s)
 
 	local curr_s = bintl.intl_get_string_option(vm, opts, "currency", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (curr_s as u64) ~= 0 then
 		core.gc_root_push_str(vm, curr_s)
 		local cb: [16]u8
 		local cl, ok = _str_to_ascii_buf(curr_s, &cb[0], 16)
 		if not ok or cl ~= 3 or not (_is_ascii_alpha(cb[0]) and _is_ascii_alpha(cb[1]) and _is_ascii_alpha(cb[2])) then
 			obj.throw_range_error(vm, "Invalid currency code")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		local cu: [4]u8
@@ -1192,19 +1216,19 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 	end
 
 	local curr_disp_s = bintl.intl_get_string_option(vm, opts, "currencyDisplay", "code,symbol,narrowSymbol,name", "symbol")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, curr_disp_s)
 
 	local curr_sign_s = bintl.intl_get_string_option(vm, opts, "currencySign", "standard,accounting", "standard")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, curr_sign_s)
 
 	local unit_s = bintl.intl_get_string_option(vm, opts, "unit", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (unit_s as u64) ~= 0 then core.gc_root_push_str(vm, unit_s) end
 
 	local unit_disp_s = bintl.intl_get_string_option(vm, opts, "unitDisplay", "short,narrow,long", "short")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, unit_disp_s)
 
 	local is_curr = _str_eq_cstr(style_s, "currency")
@@ -1212,7 +1236,7 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 	local is_pct = _str_eq_cstr(style_s, "percent")
 	if is_curr and (curr_s as u64) == 0 then
 		obj.throw_type_error(vm, "Currency code is required with currency style")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	if (unit_s as u64) ~= 0 then
@@ -1220,18 +1244,18 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 		local ul, ok = _str_to_ascii_buf(unit_s, &ub[0], 64)
 		if not ok or not _is_sanctioned_unit_or_compound(&ub[0], ul) then
 			obj.throw_range_error(vm, "Invalid unit identifier")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 	elseif is_unit then
 		obj.throw_type_error(vm, "Unit is required with unit style")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
 	// 3. notation & compactDisplay
 	local notation_s = bintl.intl_get_string_option(vm, opts, "notation", "standard,scientific,engineering,compact", "standard")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, notation_s)
 	local is_compact = _str_eq_cstr(notation_s, "compact")
 	local is_standard = _str_eq_cstr(notation_s, "standard")
@@ -1253,42 +1277,42 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 
 	// 4. SetNumberFormatDigitOptions (exact ECMA-402 v3 order!)
 	local mnid = bintl.intl_get_number_option(vm, opts, "minimumIntegerDigits", 1, 21, 1)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 
 	local mnfd_v = obj.obj_get(vm, opts, core.val_from_str(core.str_intern_cstr(vm, "minimumFractionDigits")), core.val_from_obj(opts))
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push(vm, mnfd_v)
 
 	local mxfd_v = obj.obj_get(vm, opts, core.val_from_str(core.str_intern_cstr(vm, "maximumFractionDigits")), core.val_from_obj(opts))
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push(vm, mxfd_v)
 
 	local mnsd_v = obj.obj_get(vm, opts, core.val_from_str(core.str_intern_cstr(vm, "minimumSignificantDigits")), core.val_from_obj(opts))
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push(vm, mnsd_v)
 
 	local mxsd_v = obj.obj_get(vm, opts, core.val_from_str(core.str_intern_cstr(vm, "maximumSignificantDigits")), core.val_from_obj(opts))
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push(vm, mxsd_v)
 
 	local round_inc = bintl.intl_get_number_option(vm, opts, "roundingIncrement", 1, 5000, 1)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if not _is_valid_rounding_inc(round_inc) then
 		obj.throw_range_error(vm, "Invalid roundingIncrement")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
 	local round_mode_s = bintl.intl_get_string_option(vm, opts, "roundingMode", "ceil,floor,expand,trunc,halfCeil,halfFloor,halfExpand,halfTrunc,halfEven", "halfExpand")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, round_mode_s)
 
 	local round_prio_s = bintl.intl_get_string_option(vm, opts, "roundingPriority", "auto,morePrecision,lessPrecision", "auto")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, round_prio_s)
 
 	local trail_zero_s = bintl.intl_get_string_option(vm, opts, "trailingZeroDisplay", "auto,stripIfInteger", "auto")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, trail_zero_s)
 
 	// Validate digit options
@@ -1305,12 +1329,12 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 			local mn_s: i32 = 1
 			if mnsd_v ~= core.VAL_UNDEFINED then
 				local f, ok = obj.val_to_number_bits(vm, mnsd_v)
-				if not ok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+				if not ok or (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 				local fl = rt.f64_floor(f)
 				local fi = rt.f64_to_i64(fl)
 				if (f & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000 or fi < 1 or fi > 21 then
 					obj.throw_range_error(vm, "minimumSignificantDigits out of range")
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return core.VAL_UNDEFINED
 				end
 				mn_s = fi as i32
@@ -1318,12 +1342,12 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 			local mx_s: i32 = 21
 			if mxsd_v ~= core.VAL_UNDEFINED then
 				local f, ok = obj.val_to_number_bits(vm, mxsd_v)
-				if not ok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+				if not ok or (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 				local fl = rt.f64_floor(f)
 				local fi = rt.f64_to_i64(fl)
 				if (f & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000 or fi < (mn_s as i64) or fi > 21 then
 					obj.throw_range_error(vm, "maximumSignificantDigits out of range")
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return core.VAL_UNDEFINED
 				end
 				mx_s = fi as i32
@@ -1344,24 +1368,24 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 			local mx_f: i32 = -1
 			if mnfd_v ~= core.VAL_UNDEFINED then
 				local f, ok = obj.val_to_number_bits(vm, mnfd_v)
-				if not ok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+				if not ok or (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 				local fl = rt.f64_floor(f)
 				local fi = rt.f64_to_i64(fl)
 				if (f & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000 or fi < 0 or fi > 100 then
 					obj.throw_range_error(vm, "minimumFractionDigits out of range")
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return core.VAL_UNDEFINED
 				end
 				mn_f = fi as i32
 			end
 			if mxfd_v ~= core.VAL_UNDEFINED then
 				local f, ok = obj.val_to_number_bits(vm, mxfd_v)
-				if not ok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+				if not ok or (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 				local fl = rt.f64_floor(f)
 				local fi = rt.f64_to_i64(fl)
 				if (f & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000 or fi < 0 or fi > 100 then
 					obj.throw_range_error(vm, "maximumFractionDigits out of range")
-					core.gc_root_restore(vm, mark)
+					vm.root_len = mark
 					return core.VAL_UNDEFINED
 				end
 				mx_f = fi as i32
@@ -1376,7 +1400,7 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 			end
 			if mn_f > mx_f then
 				obj.throw_range_error(vm, "minimumFractionDigits > maximumFractionDigits")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 			res_mnfd = mn_f
@@ -1401,19 +1425,19 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 	if round_inc ~= 1 then
 		if round_type ~= 0 then
 			obj.throw_type_error(vm, "roundingIncrement requires fractionDigits rounding")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		if res_mxfd ~= res_mnfd then
 			obj.throw_range_error(vm, "roundingIncrement requires minimumFractionDigits === maximumFractionDigits")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 	end
 
 	// 5. compactDisplay, useGrouping, signDisplay
 	local compact_disp_s = bintl.intl_get_string_option(vm, opts, "compactDisplay", "short,long", "short")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, compact_disp_s)
 
 	// useGrouping: GetBooleanOrStringNumberFormatOption
@@ -1423,7 +1447,7 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 	end
 	local ug_val = def_ug_val
 	local raw_ug = obj.obj_get(vm, opts, core.val_from_str(core.str_intern_cstr(vm, "useGrouping")), core.val_from_obj(opts))
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if raw_ug ~= core.VAL_UNDEFINED then
 		if raw_ug == core.VAL_TRUE then
 			ug_val = core.val_from_str(core.str_intern_cstr(vm, "always"))
@@ -1431,14 +1455,14 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 			ug_val = core.VAL_FALSE
 		else
 			local ugs = obj.val_to_string(vm, raw_ug)
-			if (vm.has_exception ~= 0) or (ugs as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+			if (vm.has_exception ~= 0) or (ugs as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 			if _str_eq_cstr(ugs, "true") or _str_eq_cstr(ugs, "false") then
 				ug_val = def_ug_val
 			elseif _str_eq_cstr(ugs, "always") or _str_eq_cstr(ugs, "auto") or _str_eq_cstr(ugs, "min2") then
 				ug_val = core.val_from_str(ugs)
 			else
 				obj.throw_range_error(vm, "Invalid useGrouping option")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 		end
@@ -1446,7 +1470,7 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 	core.gc_root_push(vm, ug_val)
 
 	local sign_disp_s = bintl.intl_get_string_option(vm, opts, "signDisplay", "auto,never,always,exceptZero,negative", "auto")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, sign_disp_s)
 
 	// 6. Resolve locale & numberingSystem
@@ -1488,7 +1512,7 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 	core.gc_root_push_str(vm, base_loc)
 
 	local inst = obj.obj_new(vm, proto)
-	if (inst as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (inst as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_NUMFMT
 	inst.aux_ptr = bintl.intl_slots_new(vm, NF_SLOT_COUNT) as *u8
@@ -1522,15 +1546,15 @@ function _nf_ctor(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ct
 	bintl.intl_slot_set(vm, inst, NF_ROUND_TYPE, core.val_from_i32(round_type as i32))
 
 	local out_v = bintl.intl_maybe_attach_fallback(vm, inst, this_val, is_ctor, vm.cur_realm.intl_numfmt_proto)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return out_v
 end
 
 function _nf_resolved_options(vm: *core.VmState, nf: *core.JsObject): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, nf)
 	local ro = obj.obj_new(vm, vm.obj_proto)
-	if (ro as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (ro as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, ro)
 	obj.obj_define_cstr(vm, ro, "locale", bintl.intl_slot_get(nf, NF_LOCALE), core.ATTR_WEC)
 	obj.obj_define_cstr(vm, ro, "numberingSystem", bintl.intl_slot_get(nf, NF_NUMSYS), core.ATTR_WEC)
@@ -1568,13 +1592,13 @@ function _nf_resolved_options(vm: *core.VmState, nf: *core.JsObject): u64
 	obj.obj_define_cstr(vm, ro, "roundingMode", bintl.intl_slot_get(nf, NF_ROUND_MODE), core.ATTR_WEC)
 	obj.obj_define_cstr(vm, ro, "roundingPriority", bintl.intl_slot_get(nf, NF_ROUND_PRIO), core.ATTR_WEC)
 	obj.obj_define_cstr(vm, ro, "trailingZeroDisplay", bintl.intl_slot_get(nf, NF_TRAIL_ZERO), core.ATTR_WEC)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(ro)
 end
 
 // Format a DecNum into parts array `parts_arr` with optional `src_cstr` and `unit_tag_cstr`
 function _nf_format_dec_to_parts(vm: *core.VmState, nf: *core.JsObject, d_in: *DecNum, parts_arr: *core.JsObject, src_cstr: *const u8, unit_tag_cstr: *const u8)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, nf)
 	core.gc_root_push_obj(vm, parts_arr)
 
@@ -2211,33 +2235,33 @@ function _nf_format_dec_to_parts(vm: *core.VmState, nf: *core.JsObject, d_in: *D
 		_push_part_bytes_m(vm, parts_arr, "literal", ")", 1, &pmeta)
 	end
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 function _nf_format_value(vm: *core.VmState, nf: *core.JsObject, val: u64): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, nf)
 	local d: DecNum
-	if not _val_to_decnum(vm, val, &d) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if not _val_to_decnum(vm, val, &d) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	local arr = obj.arr_new(vm, 0)
-	if (arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (arr as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, arr)
 	_nf_format_dec_to_parts(vm, nf, &d, arr, 0 as *const u8, 0 as *const u8)
 	local s = _parts_join(vm, arr)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_str(s)
 end
 
 function _nf_format_to_parts(vm: *core.VmState, nf: *core.JsObject, val: u64): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, nf)
 	local d: DecNum
-	if not _val_to_decnum(vm, val, &d) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if not _val_to_decnum(vm, val, &d) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	local arr = obj.arr_new(vm, 0)
-	if (arr as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (arr as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, arr)
 	_nf_format_dec_to_parts(vm, nf, &d, arr, 0 as *const u8, 0 as *const u8)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(arr)
 end
 
@@ -2245,18 +2269,18 @@ function _nf_format_range_impl(vm: *core.VmState, nf: *core.JsObject, start_v: u
 	if start_v == core.VAL_UNDEFINED or end_v == core.VAL_UNDEFINED then
 		return obj.throw_type_error(vm, "start or end is undefined in formatRange")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, nf)
 	core.gc_root_push(vm, start_v)
 	core.gc_root_push(vm, end_v)
 
 	local ds: DecNum
 	local de: DecNum
-	if not _val_to_decnum(vm, start_v, &ds) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
-	if not _val_to_decnum(vm, end_v, &de) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if not _val_to_decnum(vm, start_v, &ds) then vm.root_len = mark; return core.VAL_UNDEFINED end
+	if not _val_to_decnum(vm, end_v, &de) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if ds.special == 1 or de.special == 1 then
 		obj.throw_range_error(vm, "NaN is not allowed in formatRange")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
@@ -2318,17 +2342,17 @@ function _nf_format_range_impl(vm: *core.VmState, nf: *core.JsObject, start_v: u
 			_push_part_bytes(vm, out_arr, "literal", " - ", 3, "shared")
 			local start2: u64 = 0
 			if arr1.elem_len >= 1 and arr2.elem_len >= 1 then
-				local t10 = obj.obj_get(vm, core.val_as_obj(arr1.elems[0]), tkey, arr1.elems[0])
-				local t20 = obj.obj_get(vm, core.val_as_obj(arr2.elems[0]), tkey, arr2.elems[0])
-				if core.val_is_str(t10) and _str_eq_cstr(core.val_as_str(t10), "plusSign") and core.val_is_str(t20) and _str_eq_cstr(core.val_as_str(t20), "plusSign") then
+				local t10 = obj.obj_get(vm, (arr1.elems[0] & core.PTR_MASK) as *core.JsObject, tkey, arr1.elems[0])
+				local t20 = obj.obj_get(vm, (arr2.elems[0] & core.PTR_MASK) as *core.JsObject, tkey, arr2.elems[0])
+				if (t10 & core.TAG_MASK) == core.TAG_STRING and _str_eq_cstr((t10 & core.PTR_MASK) as *core.JsString, "plusSign") and (t20 & core.TAG_MASK) == core.TAG_STRING and _str_eq_cstr((t20 & core.PTR_MASK) as *core.JsString, "plusSign") then
 					start2 = 1
 				end
 			end
 			for i in start2 ..< ((arr2.elem_len - 2) as u64) do
 				_arr_push(vm, out_arr, arr2.elems[i])
 			end
-			obj.obj_define_data(vm, core.val_as_obj(arr2.elems[(arr2.elem_len - 2) as u64]), skey, sh_v, core.ATTR_WEC)
-			obj.obj_define_data(vm, core.val_as_obj(arr2.elems[(arr2.elem_len - 1) as u64]), skey, sh_v, core.ATTR_WEC)
+			obj.obj_define_data(vm, (arr2.elems[(arr2.elem_len - 2) as u64] & core.PTR_MASK) as *core.JsObject, skey, sh_v, core.ATTR_WEC)
+			obj.obj_define_data(vm, (arr2.elems[(arr2.elem_len - 1) as u64] & core.PTR_MASK) as *core.JsObject, skey, sh_v, core.ATTR_WEC)
 			_arr_push(vm, out_arr, arr2.elems[(arr2.elem_len - 2) as u64])
 			_arr_push(vm, out_arr, arr2.elems[(arr2.elem_len - 1) as u64])
 		elseif collapse_pre_plus_curr then
@@ -2362,11 +2386,11 @@ function _nf_format_range_impl(vm: *core.VmState, nf: *core.JsObject, start_v: u
 	end
 
 	if as_parts then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(out_arr)
 	end
 	local res = _parts_join(vm, out_arr)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_str(res)
 end
 
@@ -2631,70 +2655,70 @@ end
 // Helper: construct DateTimeFormat with optional required/defaults mode for Date.prototype.toLocale*String
 // req_mode: 0=any (DateTimeFormat ctor), 1=date (toLocaleDateString), 2=time (toLocaleTimeString), 3=all (toLocaleString)
 function _dtf_ctor_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32, is_ctor: bool, req_mode: u32): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local proto = vm.cur_realm.intl_dtfmt_proto
 	if is_ctor then
 		local p, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_INTL_DTFMT)
-		if not pok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+		if not pok or (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 		proto = p
 	end
 	core.gc_root_push_obj(vm, proto)
 
 	local req = bintl.intl_canonicalize_locale_list(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (req as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (req as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, req)
 
 	local opts = bintl.intl_coerce_options_to_object(vm, _arg(argv, argc, 1))
-	if (vm.has_exception ~= 0) or (opts as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (opts as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, opts)
 
 	// 1. localeMatcher, calendar, numberingSystem, hour12, hourCycle (exact ECMA-402 order!)
 	local _ = bintl.intl_get_string_option(vm, opts, "localeMatcher", "lookup,best fit", "best fit")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 
 	local opt_cal = bintl.intl_get_string_option(vm, opts, "calendar", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (opt_cal as u64) ~= 0 then
 		core.gc_root_push_str(vm, opt_cal)
 		local cb: [64]u8
 		local cl, cok = _str_to_ascii_buf(opt_cal, &cb[0], 64)
 		if not cok or not bintl.intl_is_valid_uext_type(&cb[0], cl) then
 			obj.throw_range_error(vm, "Invalid calendar")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 	end
 
 	local opt_nu = bintl.intl_get_string_option(vm, opts, "numberingSystem", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (opt_nu as u64) ~= 0 then
 		core.gc_root_push_str(vm, opt_nu)
 		local nb: [64]u8
 		local nl, nok = _str_to_ascii_buf(opt_nu, &nb[0], 64)
 		if not nok or not bintl.intl_is_valid_uext_type(&nb[0], nl) then
 			obj.throw_range_error(vm, "Invalid numberingSystem")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 	end
 
 	local opt_h12, has_h12 = bintl.intl_get_bool_option(vm, opts, "hour12", false)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 
 	local opt_hc = bintl.intl_get_string_option(vm, opts, "hourCycle", "h11,h12,h23,h24", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (opt_hc as u64) ~= 0 then core.gc_root_push_str(vm, opt_hc) end
 
 	// 2. timeZone
 	local opt_tz = bintl.intl_get_string_option(vm, opts, "timeZone", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	local res_tz = core.str_intern_cstr(vm, "UTC")
 	if (opt_tz as u64) ~= 0 then
 		core.gc_root_push_str(vm, opt_tz)
 		local ctz, ok = _canonicalize_tz(vm, opt_tz)
 		if not ok or (ctz as u64) == 0 then
 			obj.throw_range_error(vm, "Invalid timeZone")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 		res_tz = ctz
@@ -2703,57 +2727,57 @@ function _dtf_ctor_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 
 	// 3. Component options (exact ECMA-402 Table 6 order!)
 	local o_wd = bintl.intl_get_string_option(vm, opts, "weekday", "narrow,short,long", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (o_wd as u64) ~= 0 then core.gc_root_push_str(vm, o_wd) end
 
 	local o_era = bintl.intl_get_string_option(vm, opts, "era", "narrow,short,long", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (o_era as u64) ~= 0 then core.gc_root_push_str(vm, o_era) end
 
 	local o_yr = bintl.intl_get_string_option(vm, opts, "year", "2-digit,numeric", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (o_yr as u64) ~= 0 then core.gc_root_push_str(vm, o_yr) end
 
 	local o_mo = bintl.intl_get_string_option(vm, opts, "month", "2-digit,numeric,narrow,short,long", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (o_mo as u64) ~= 0 then core.gc_root_push_str(vm, o_mo) end
 
 	local o_day = bintl.intl_get_string_option(vm, opts, "day", "2-digit,numeric", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (o_day as u64) ~= 0 then core.gc_root_push_str(vm, o_day) end
 
 	local o_dp = bintl.intl_get_string_option(vm, opts, "dayPeriod", "narrow,short,long", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (o_dp as u64) ~= 0 then core.gc_root_push_str(vm, o_dp) end
 
 	local o_hr = bintl.intl_get_string_option(vm, opts, "hour", "2-digit,numeric", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (o_hr as u64) ~= 0 then core.gc_root_push_str(vm, o_hr) end
 
 	local o_min = bintl.intl_get_string_option(vm, opts, "minute", "2-digit,numeric", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (o_min as u64) ~= 0 then core.gc_root_push_str(vm, o_min) end
 
 	local o_sec = bintl.intl_get_string_option(vm, opts, "second", "2-digit,numeric", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (o_sec as u64) ~= 0 then core.gc_root_push_str(vm, o_sec) end
 
 	local o_fsd = bintl.intl_get_number_option(vm, opts, "fractionalSecondDigits", 1, 3, -1)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 
 	local o_tzn = bintl.intl_get_string_option(vm, opts, "timeZoneName", "short,long,shortOffset,longOffset,shortGeneric,longGeneric", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (o_tzn as u64) ~= 0 then core.gc_root_push_str(vm, o_tzn) end
 
 	local _fm = bintl.intl_get_string_option(vm, opts, "formatMatcher", "basic,best fit", "best fit")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 
 	local o_dstyle = bintl.intl_get_string_option(vm, opts, "dateStyle", "full,long,medium,short", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (o_dstyle as u64) ~= 0 then core.gc_root_push_str(vm, o_dstyle) end
 
 	local o_tstyle = bintl.intl_get_string_option(vm, opts, "timeStyle", "full,long,medium,short", 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (o_tstyle as u64) ~= 0 then core.gc_root_push_str(vm, o_tstyle) end
 
 	local has_date_comp = ((o_wd as u64) ~= 0) or ((o_yr as u64) ~= 0) or ((o_mo as u64) ~= 0) or ((o_day as u64) ~= 0)
@@ -2763,17 +2787,17 @@ function _dtf_ctor_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 
 	if has_style and has_any_comp then
 		obj.throw_type_error(vm, "dateStyle/timeStyle cannot be combined with component options")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	if req_mode == 1 and (o_tstyle as u64) ~= 0 then
 		obj.throw_type_error(vm, "timeStyle is not allowed in toLocaleDateString")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	if req_mode == 2 and (o_dstyle as u64) ~= 0 then
 		obj.throw_type_error(vm, "dateStyle is not allowed in toLocaleTimeString")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
@@ -2945,7 +2969,7 @@ function _dtf_ctor_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 	end
 
 	local inst = obj.obj_new(vm, proto)
-	if (inst as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (inst as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_DTFMT
 	inst.aux_ptr = bintl.intl_slots_new(vm, DTF_SLOT_COUNT) as *u8
@@ -2977,15 +3001,15 @@ function _dtf_ctor_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32,
 	bintl.intl_slot_set(vm, inst, DTF_EXPLICIT, core.val_from_i32(exp_i))
 
 	local out_v = bintl.intl_maybe_attach_fallback(vm, inst, this_val, is_ctor, vm.cur_realm.intl_dtfmt_proto)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return out_v
 end
 
 function _dtf_resolved_options(vm: *core.VmState, dtf: *core.JsObject): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, dtf)
 	local ro = obj.obj_new(vm, vm.obj_proto)
-	if (ro as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (ro as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, ro)
 	obj.obj_define_cstr(vm, ro, "locale", bintl.intl_slot_get(dtf, DTF_LOCALE), core.ATTR_WEC)
 	obj.obj_define_cstr(vm, ro, "calendar", bintl.intl_slot_get(dtf, DTF_CALENDAR), core.ATTR_WEC)
@@ -3023,7 +3047,7 @@ function _dtf_resolved_options(vm: *core.VmState, dtf: *core.JsObject): u64
 	if v ~= core.VAL_UNDEFINED then obj.obj_define_cstr(vm, ro, "dateStyle", v, core.ATTR_WEC) end
 	v = bintl.intl_slot_get(dtf, DTF_TIME_STYLE)
 	if v ~= core.VAL_UNDEFINED then obj.obj_define_cstr(vm, ro, "timeStyle", v, core.ATTR_WEC) end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(ro)
 end
 
@@ -3092,7 +3116,7 @@ function _cal_adjust_year(cal_s: *core.JsString, df: *dt.DateFields, out_era_idx
 end
 
 function _dtf_format_df_to_parts(vm: *core.VmState, dtf: *core.JsObject, df_p: *const dt.DateFields, meta: *const i64, parts_arr: *core.JsObject, src_cstr: *const u8)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, dtf)
 	core.gc_root_push_obj(vm, parts_arr)
 
@@ -3502,7 +3526,7 @@ function _dtf_format_df_to_parts(vm: *core.VmState, dtf: *core.JsObject, df_p: *
 		end
 	end
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 function _dtf_val_to_utc_ms(vm: *core.VmState, val: u64, allow_undef_now: bool): (i64, bool)
@@ -3709,21 +3733,21 @@ function _dtf_prepare_val(vm: *core.VmState, dtf: *core.JsObject, val: u64, allo
 end
 
 function _dtf_format_impl(vm: *core.VmState, dtf: *core.JsObject, val: u64, as_parts: bool): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, dtf)
 	local df: dt.DateFields
 	local meta: [4]i64
 	local _, ok = _dtf_prepare_val(vm, dtf, val, true, &df, &meta[0])
-	if not ok then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if not ok then vm.root_len = mark; return core.VAL_UNDEFINED end
 	local arr = obj.arr_new(vm, 0)
 	core.gc_root_push_obj(vm, arr)
 	_dtf_format_df_to_parts(vm, dtf, &df, &meta[0], arr, 0 as *const u8)
 	if as_parts then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(arr)
 	end
 	local s = _parts_join(vm, arr)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_str(s)
 end
 
@@ -3731,7 +3755,7 @@ function _dtf_format_range_impl(vm: *core.VmState, dtf: *core.JsObject, start_v:
 	if start_v == core.VAL_UNDEFINED or end_v == core.VAL_UNDEFINED then
 		return obj.throw_type_error(vm, "startDate or endDate is undefined")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, dtf)
 	core.gc_root_push(vm, start_v)
 	core.gc_root_push(vm, end_v)
@@ -3743,33 +3767,33 @@ function _dtf_format_range_impl(vm: *core.VmState, dtf: *core.JsObject, start_v:
 	if rk1 == 99 then
 		if rk2 == 0 then
 			local _, ok2_n = obj.val_to_number_bits(vm, end_v)
-			if not ok2_n or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+			if not ok2_n or (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 		end
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return obj.throw_type_error(vm, "Cannot format range of unsupported Temporal type")
 	end
 	if rk1 == 0 and rk2 ~= 0 then
 		// Coerce start_v via ToNumber first (observable valueOf side-effect!), then throw TypeError
 		local _, ok1_n = obj.val_to_number_bits(vm, start_v)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		if not ok1_n or (vm.has_exception ~= 0) then return core.VAL_UNDEFINED end
 		return obj.throw_type_error(vm, "Cannot format range of different Temporal types")
 	end
 	if rk1 ~= 0 and rk2 == 0 then
 		// Coerce end_v via ToNumber first (observable valueOf side-effect!), then throw TypeError
 		local _, ok2_n = obj.val_to_number_bits(vm, end_v)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		if not ok2_n or (vm.has_exception ~= 0) then return core.VAL_UNDEFINED end
 		return obj.throw_type_error(vm, "Cannot format range of different Temporal types")
 	end
 	if rk2 == 99 or rk1 ~= rk2 then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return obj.throw_type_error(vm, "Cannot format range of different or unsupported Temporal types")
 	end
 	local k1, ok1 = _dtf_prepare_val(vm, dtf, start_v, false, &df1, &meta1[0])
-	if not ok1 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if not ok1 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	local k2, ok2 = _dtf_prepare_val(vm, dtf, end_v, false, &df2, &meta2[0])
-	if not ok2 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if not ok2 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	// If both are Temporal objects with calendars, calendars must match!
 	if k1 == 2 or k1 == 4 or k1 == 5 or k1 == 6 then
 		local cslot: u32 = 3
@@ -3777,7 +3801,7 @@ function _dtf_format_range_impl(vm: *core.VmState, dtf: *core.JsObject, start_v:
 		local c1 = core.val_as_str(_temp_slot(core.val_as_obj(start_v), cslot))
 		local c2 = core.val_as_str(_temp_slot(core.val_as_obj(end_v), cslot))
 		if not core.str_eq(c1, c2) then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return obj.throw_range_error(vm, "Cannot format range of Temporal objects with different calendars")
 		end
 	end
@@ -3863,15 +3887,23 @@ function _dtf_format_range_impl(vm: *core.VmState, dtf: *core.JsObject, start_v:
 			local split_idx: u32 = 0
 			local scan_i: u32 = 0
 			while scan_i < arr1.elem_len and scan_i < arr2.elem_len do
-				local po1 = core.val_as_obj(arr1.elems[scan_i as u64])
-				local po2 = core.val_as_obj(arr2.elems[scan_i as u64])
-				local tv1 = obj.obj_get(vm, po1, tkey2, arr1.elems[scan_i as u64])
-				local tv2 = obj.obj_get(vm, po2, tkey2, arr2.elems[scan_i as u64])
-				local vv1 = obj.obj_get(vm, po1, vkey2, arr1.elems[scan_i as u64])
-				local vv2 = obj.obj_get(vm, po2, vkey2, arr2.elems[scan_i as u64])
-				if not core.val_is_str(tv1) or not core.val_is_str(tv2) or not core.str_eq(core.val_as_str(tv1), core.val_as_str(tv2)) then break end
-				if not core.val_is_str(vv1) or not core.val_is_str(vv2) or not core.str_eq(core.val_as_str(vv1), core.val_as_str(vv2)) then break end
-				if _str_eq_cstr(core.val_as_str(tv1), "literal") and _str_eq_cstr(core.val_as_str(vv1), ", ") then
+				local e1 = arr1.elems[scan_i as u64]
+				local e2 = arr2.elems[scan_i as u64]
+				local po1 = (e1 & core.PTR_MASK) as *core.JsObject
+				local po2 = (e2 & core.PTR_MASK) as *core.JsObject
+				local tv1 = obj.obj_get(vm, po1, tkey2, e1)
+				local tv2 = obj.obj_get(vm, po2, tkey2, e2)
+				local vv1 = obj.obj_get(vm, po1, vkey2, e1)
+				local vv2 = obj.obj_get(vm, po2, vkey2, e2)
+				if (tv1 & core.TAG_MASK) ~= core.TAG_STRING or (tv2 & core.TAG_MASK) ~= core.TAG_STRING then break end
+				local ts1 = (tv1 & core.PTR_MASK) as *core.JsString
+				local ts2 = (tv2 & core.PTR_MASK) as *core.JsString
+				if not core.str_eq(ts1, ts2) then break end
+				if (vv1 & core.TAG_MASK) ~= core.TAG_STRING or (vv2 & core.TAG_MASK) ~= core.TAG_STRING then break end
+				local vs1 = (vv1 & core.PTR_MASK) as *core.JsString
+				local vs2 = (vv2 & core.PTR_MASK) as *core.JsString
+				if not core.str_eq(vs1, vs2) then break end
+				if _str_eq_cstr(ts1, "literal") and _str_eq_cstr(vs1, ", ") then
 					split_idx = scan_i + 1
 					break
 				end
@@ -3880,7 +3912,7 @@ function _dtf_format_range_impl(vm: *core.VmState, dtf: *core.JsObject, start_v:
 			if split_idx > 0 and split_idx < arr1.elem_len and split_idx < arr2.elem_len then
 				local sh_v = core.val_from_str(core.str_intern_cstr(vm, "shared"))
 				for j in 0 ..< (split_idx as u64) do
-					obj.obj_define_data(vm, core.val_as_obj(arr1.elems[j]), skey2, sh_v, core.ATTR_WEC)
+					obj.obj_define_data(vm, (arr1.elems[j] & core.PTR_MASK) as *core.JsObject, skey2, sh_v, core.ATTR_WEC)
 					_arr_push(vm, out_arr, arr1.elems[j])
 				end
 				for j in (split_idx as u64) ..< (arr1.elem_len as u64) do
@@ -3904,11 +3936,11 @@ function _dtf_format_range_impl(vm: *core.VmState, dtf: *core.JsObject, start_v:
 		end
 	end
 	if as_parts then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(out_arr)
 	end
 	local res = _parts_join(vm, out_arr)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_str(res)
 end
 
@@ -3920,35 +3952,35 @@ function _lf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u64
 	if not is_ctor then
 		return obj.throw_type_error(vm, "Constructor Intl.ListFormat requires 'new'")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_INTL_LISTFMT)
-	if not pok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if not pok or (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, proto)
 
 	local req = bintl.intl_canonicalize_locale_list(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (req as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (req as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, req)
 
 	local opts = _get_options_object(vm, _arg(argv, argc, 1))
-	if (vm.has_exception ~= 0) or (opts as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (opts as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, opts)
 
 	local _ = bintl.intl_get_string_option(vm, opts, "localeMatcher", "lookup,best fit", "best fit")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 
 	local type_s = bintl.intl_get_string_option(vm, opts, "type", "conjunction,disjunction,unit", "conjunction")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, type_s)
 
 	local style_s = bintl.intl_get_string_option(vm, opts, "style", "long,short,narrow", "long")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, style_s)
 
 	local base_loc, _ = bintl.intl_resolve_locale_simple(vm, req)
 	core.gc_root_push_str(vm, base_loc)
 
 	local inst = obj.obj_new(vm, proto)
-	if (inst as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (inst as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_LISTFMT
 	inst.aux_ptr = bintl.intl_slots_new(vm, LF_SLOT_COUNT) as *u8
@@ -3957,7 +3989,7 @@ function _lf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u64
 	bintl.intl_slot_set(vm, inst, LF_TYPE, core.val_from_str(type_s))
 	bintl.intl_slot_set(vm, inst, LF_STYLE, core.val_from_str(style_s))
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(inst)
 end
 
@@ -3966,22 +3998,22 @@ function _iter_to_string_list(vm: *core.VmState, list_v: u64): *core.JsObject
 	local arr = obj.arr_new(vm, 0)
 	if (arr as u64) == 0 then return 0 as *core.JsObject end
 	if list_v == core.VAL_UNDEFINED then return arr end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, arr)
 	core.gc_root_push(vm, list_v)
 
 	local sym_it = core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64])
 	local method = obj.val_get_prop(vm, list_v, sym_it)
-	if (vm.has_exception ~= 0) or method == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+	if (vm.has_exception ~= 0) or method == core.VAL_EXCEPTION then vm.root_len = mark; return 0 as *core.JsObject end
 	if not obj.val_is_callable(method) then
 		obj.throw_type_error(vm, "List argument is not iterable")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsObject
 	end
 	local iter_v = core.vm_call(vm, method, list_v, 0 as *u64, 0)
 	if (vm.has_exception ~= 0) or iter_v == core.VAL_EXCEPTION or not core.val_is_obj(iter_v) then
 		if vm.has_exception == 0 then obj.throw_type_error(vm, "Iterator must be an object") end
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsObject
 	end
 	core.gc_root_push(vm, iter_v)
@@ -3993,26 +4025,26 @@ function _iter_to_string_list(vm: *core.VmState, list_v: u64): *core.JsObject
 	local next_fn = obj.obj_get(vm, iter_o, next_key, iter_v)
 	if (vm.has_exception ~= 0) or not obj.val_is_callable(next_fn) then
 		if vm.has_exception == 0 then obj.throw_type_error(vm, "Iterator next is not callable") end
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return 0 as *core.JsObject
 	end
 	core.gc_root_push(vm, next_fn)
 
 	while true do
 		local res_v = core.vm_call(vm, next_fn, iter_v, 0 as *u64, 0)
-		if (vm.has_exception ~= 0) or res_v == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
-		if not core.val_is_obj(res_v) then
+		if (vm.has_exception ~= 0) or res_v == core.VAL_EXCEPTION then vm.root_len = mark; return 0 as *core.JsObject end
+		if (res_v & core.TAG_MASK) ~= core.TAG_OBJECT then
 			obj.throw_type_error(vm, "Iterator result is not an object")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return 0 as *core.JsObject
 		end
-		local res_o = core.val_as_obj(res_v)
+		local res_o = (res_v & core.PTR_MASK) as *core.JsObject
 		local dv = obj.obj_get(vm, res_o, done_key, res_v)
-		if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
+		if (vm.has_exception ~= 0) then vm.root_len = mark; return 0 as *core.JsObject end
 		if obj.val_to_boolean(dv) then break end
 		local vv = obj.obj_get(vm, res_o, val_key, res_v)
-		if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return 0 as *core.JsObject end
-		if not core.val_is_str(vv) then
+		if (vm.has_exception ~= 0) then vm.root_len = mark; return 0 as *core.JsObject end
+		if (vv & core.TAG_MASK) ~= core.TAG_STRING then
 			// IteratorClose on TypeError
 			local rfn = obj.obj_get(vm, iter_o, ret_key, iter_v)
 			if vm.has_exception == 0 and rfn ~= core.VAL_UNDEFINED and rfn ~= core.VAL_NULL and obj.val_is_callable(rfn) then
@@ -4021,13 +4053,13 @@ function _iter_to_string_list(vm: *core.VmState, list_v: u64): *core.JsObject
 				vm.exception = core.VAL_UNDEFINED
 			end
 			obj.throw_type_error(vm, "Iterable element is not a string")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return 0 as *core.JsObject
 		end
 		_arr_push(vm, arr, vv)
 	end
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return arr
 end
 
@@ -4049,10 +4081,10 @@ function _list_pat_mid(pat: *const u8, plen: u32): (*const u8, u32)
 end
 
 function _lf_format_impl(vm: *core.VmState, lf: *core.JsObject, list_v: u64, as_parts: bool): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, lf)
 	local items = _iter_to_string_list(vm, list_v)
-	if (vm.has_exception ~= 0) or (items as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (items as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, items)
 
 	local parts = obj.arr_new(vm, 0)
@@ -4090,7 +4122,7 @@ function _lf_format_impl(vm: *core.VmState, lf: *core.JsObject, list_v: u64, as_
 			local s_mid, l_mid = _list_pat_mid(p_mid, n_mid)
 			local s_end, l_end = _list_pat_mid(p_end, n_end)
 			for i in 0 ..< (n as u64) do
-				_push_part(vm, parts, "element", core.val_as_str(items.elems[i]), 0 as *const u8)
+				_push_part(vm, parts, "element", (items.elems[i] & core.PTR_MASK) as *core.JsString, 0 as *const u8)
 				if (i as u32) + 1 < n then
 					if i == 0 then
 						_push_part_bytes(vm, parts, "literal", s_st, l_st, 0 as *const u8)
@@ -4105,11 +4137,11 @@ function _lf_format_impl(vm: *core.VmState, lf: *core.JsObject, list_v: u64, as_
 	end
 
 	if as_parts then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(parts)
 	end
 	local s = _parts_join(vm, parts)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_str(s)
 end
 
@@ -4121,41 +4153,41 @@ function _rtf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u64
 	if not is_ctor then
 		return obj.throw_type_error(vm, "Constructor Intl.RelativeTimeFormat requires 'new'")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_INTL_RELTIME)
-	if not pok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if not pok or (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, proto)
 
 	local req = bintl.intl_canonicalize_locale_list(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (req as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (req as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, req)
 
 	local opts = bintl.intl_coerce_options_to_object(vm, _arg(argv, argc, 1))
-	if (vm.has_exception ~= 0) or (opts as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (opts as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, opts)
 
 	local _ = bintl.intl_get_string_option(vm, opts, "localeMatcher", "lookup,best fit", "best fit")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 
 	local opt_nu = bintl.intl_get_string_option(vm, opts, "numberingSystem", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (opt_nu as u64) ~= 0 then
 		core.gc_root_push_str(vm, opt_nu)
 		local nb: [64]u8
 		local nl, nok = _str_to_ascii_buf(opt_nu, &nb[0], 64)
 		if not nok or not bintl.intl_is_valid_uext_type(&nb[0], nl) then
 			obj.throw_range_error(vm, "Invalid numberingSystem")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 	end
 
 	local style_s = bintl.intl_get_string_option(vm, opts, "style", "long,short,narrow", "long")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, style_s)
 
 	local num_s = bintl.intl_get_string_option(vm, opts, "numeric", "always,auto", "always")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, num_s)
 
 	local base_loc, full_tag = bintl.intl_resolve_locale_simple(vm, req)
@@ -4185,7 +4217,7 @@ function _rtf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u64
 	core.gc_root_push_str(vm, base_loc)
 
 	local inst = obj.obj_new(vm, proto)
-	if (inst as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (inst as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_RELTIME
 	inst.aux_ptr = bintl.intl_slots_new(vm, RTF_SLOT_COUNT) as *u8
@@ -4195,7 +4227,7 @@ function _rtf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u64
 	bintl.intl_slot_set(vm, inst, RTF_NUMERIC, core.val_from_str(num_s))
 	bintl.intl_slot_set(vm, inst, RTF_NUMSYS, core.val_from_str(res_nu))
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(inst)
 end
 
@@ -4212,26 +4244,26 @@ function _singular_reltime_unit(s: *core.JsString): *const u8
 end
 
 function _rtf_format_impl(vm: *core.VmState, rtf: *core.JsObject, val: u64, unit_v: u64, as_parts: bool): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, rtf)
 	core.gc_root_push(vm, unit_v)
 
 	local nb, ok = obj.val_to_number_bits(vm, val)
-	if not ok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if not ok or (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	local u_s = obj.val_to_string(vm, unit_v)
-	if (vm.has_exception ~= 0) or (u_s as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (u_s as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, u_s)
 
 	local abs_b = nb & 0x7FFFFFFFFFFFFFFF
 	if abs_b >= 0x7FF0000000000000 then
 		obj.throw_range_error(vm, "Value must be finite in RelativeTimeFormat")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 	local su = _singular_reltime_unit(u_s)
 	if (su as u64) == 0 then
 		obj.throw_range_error(vm, "Invalid unit in RelativeTimeFormat")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	end
 
@@ -4266,9 +4298,9 @@ function _rtf_format_impl(vm: *core.VmState, rtf: *core.JsObject, val: u64, unit
 			local fp, fn = _pipe_field(rp, rn, ridx as u32)
 			if fn > 0 then
 				_push_part_bytes(vm, parts, "literal", fp, fn, 0 as *const u8)
-				if as_parts then core.gc_root_restore(vm, mark); return core.val_from_obj(parts) end
+				if as_parts then vm.root_len = mark; return core.val_from_obj(parts) end
 				local rs = _parts_join(vm, parts)
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return core.val_from_str(rs)
 			end
 		end
@@ -4347,11 +4379,11 @@ function _rtf_format_impl(vm: *core.VmState, rtf: *core.JsObject, val: u64, unit
 	end
 
 	if as_parts then
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(parts)
 	end
 	local s = _parts_join(vm, parts)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_str(s)
 end
 
@@ -4402,42 +4434,42 @@ function _durf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u6
 	if not is_ctor then
 		return obj.throw_type_error(vm, "Constructor Intl.DurationFormat requires 'new'")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local proto, pok = obj.proto_from_new_target(vm, core.INTR_PROTO_INTL_DURFMT)
-	if not pok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if not pok or (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, proto)
 
 	local req = bintl.intl_canonicalize_locale_list(vm, _arg(argv, argc, 0))
-	if (vm.has_exception ~= 0) or (req as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (req as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, req)
 
 	local opts = _get_options_object(vm, _arg(argv, argc, 1))
-	if (vm.has_exception ~= 0) or (opts as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or (opts as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, opts)
 
 	local _ = bintl.intl_get_string_option(vm, opts, "localeMatcher", "lookup,best fit", "best fit")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 
 	local opt_nu = bintl.intl_get_string_option(vm, opts, "numberingSystem", 0 as *const u8, 0 as *const u8)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if (opt_nu as u64) ~= 0 then
 		core.gc_root_push_str(vm, opt_nu)
 		local nb: [64]u8
 		local nl, nok = _str_to_ascii_buf(opt_nu, &nb[0], 64)
 		if not nok or not bintl.intl_is_valid_uext_type(&nb[0], nl) then
 			obj.throw_range_error(vm, "Invalid numberingSystem")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
 	end
 
 	local style_s = bintl.intl_get_string_option(vm, opts, "style", "long,short,narrow,digital", "short")
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_str(vm, style_s)
 	local is_digital = _str_eq_cstr(style_s, "digital")
 
 	local inst = obj.obj_new(vm, proto)
-	if (inst as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (inst as u64) == 0 then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push_obj(vm, inst)
 	inst.gc.aux = core.CLS_INTL_DURFMT
 	inst.aux_ptr = bintl.intl_slots_new(vm, DUR_SLOT_COUNT) as *u8
@@ -4450,10 +4482,10 @@ function _durf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u6
 		if ui >= 4 and ui <= 6 then allowed = "long,short,narrow,numeric,2-digit"
 		elseif ui >= 7 then allowed = "long,short,narrow,numeric" end
 		local us = bintl.intl_get_string_option(vm, opts, _dur_unit_name(ui), allowed, 0 as *const u8)
-		if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+		if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 		local has_explicit_us = (us as u64) ~= 0
 		local ds = bintl.intl_get_string_option(vm, opts, _dur_disp_name(ui), "auto,always", 0 as *const u8)
-		if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+		if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 
 		if (us as u64) == 0 then
 			if is_digital then
@@ -4473,7 +4505,7 @@ function _durf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u6
 		else
 			if prev_style_num and not (_str_eq_cstr(us, "numeric") or _str_eq_cstr(us, "2-digit")) then
 				obj.throw_range_error(vm, "Invalid duration unit style after numeric unit")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 		end
@@ -4497,7 +4529,7 @@ function _durf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u6
 		else
 			if _str_eq_cstr(ds, "always") and (_str_eq_cstr(us, "numeric") or _str_eq_cstr(us, "2-digit")) and ui >= 7 then
 				obj.throw_range_error(vm, "Subsecond numeric unit cannot have display 'always'")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 		end
@@ -4505,12 +4537,16 @@ function _durf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u6
 		if ui >= 4 and (_str_eq_cstr(us, "numeric") or _str_eq_cstr(us, "2-digit")) then
 			prev_style_num = true
 		end
-		bintl.intl_slot_set(vm, inst, DUR_U_STYLE_BASE + ui, core.val_from_str(us))
-		bintl.intl_slot_set(vm, inst, DUR_U_DISP_BASE + ui, core.val_from_str(ds))
+		local us_v: u64 = core.VAL_UNDEFINED
+		if (us as u64) ~= 0 then us_v = core.TAG_STRING | ((us as u64) & core.PTR_MASK) end
+		local ds_v: u64 = core.VAL_UNDEFINED
+		if (ds as u64) ~= 0 then ds_v = core.TAG_STRING | ((ds as u64) & core.PTR_MASK) end
+		bintl.intl_slot_set(vm, inst, DUR_U_STYLE_BASE + ui, us_v)
+		bintl.intl_slot_set(vm, inst, DUR_U_DISP_BASE + ui, ds_v)
 	end
 
 	local fd = bintl.intl_get_number_option(vm, opts, "fractionalDigits", 0, 9, -1)
-	if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	if fd >= 0 then bintl.intl_slot_set(vm, inst, DUR_FRAC_DIGITS, core.val_from_i32(fd)) end
 
 	local base_loc, full_tag = bintl.intl_resolve_locale_simple(vm, req)
@@ -4540,12 +4576,12 @@ function _durf_ctor(vm: *core.VmState, argv: *u64, argc: u32, is_ctor: bool): u6
 	bintl.intl_slot_set(vm, inst, DUR_NUMSYS, core.val_from_str(res_nu))
 	bintl.intl_slot_set(vm, inst, DUR_STYLE, core.val_from_str(style_s))
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(inst)
 end
 
 function _durf_resolved_options(vm: *core.VmState, dur: *core.JsObject): u64
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, dur)
 	local ro = obj.obj_new(vm, vm.obj_proto)
 	core.gc_root_push_obj(vm, ro)
@@ -4561,7 +4597,7 @@ function _durf_resolved_options(vm: *core.VmState, dur: *core.JsObject): u64
 	if fd ~= core.VAL_UNDEFINED then
 		obj.obj_define_cstr(vm, ro, "fractionalDigits", fd, core.ATTR_WEC)
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_obj(ro)
 end
 
@@ -4776,12 +4812,12 @@ function _parse_iso_dur_str(vm: *core.VmState, buf: *const u8, len: u32, out_val
 end
 
 function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals: *u64): bool
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push(vm, input)
 	if not core.val_is_obj(input) then
 		if not core.val_is_str(input) then
 			obj.throw_type_error(vm, "Duration must be an object")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return false
 		end
 		local s = core.val_as_str(input)
@@ -4789,7 +4825,7 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals:
 		local slen, sok = _dur_str_to_ascii(s, &sbuf[0], 256)
 		if not sok or not _parse_iso_dur_str(vm, &sbuf[0], slen, fvals) then
 			obj.throw_range_error(vm, "Invalid duration string")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return false
 		end
 		local lim_2p32 = rt.f64_from_u64(4294967296)
@@ -4807,7 +4843,7 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals:
 			elseif ui == 9 then unit_lim = rt.f64_mul(lim_2p53, rt.f64_from_u64(1000000000)) end
 			if abs_b >= 0x7FF0000000000000 or rt.f64_cmp_ge(abs_b, unit_lim) then
 				obj.throw_range_error(vm, "Duration field out of range")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return false
 			end
 			local iv: i64 = 0
@@ -4843,10 +4879,10 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals:
 		end
 		if t_hi > 488281 or (t_hi == 488281 and t_lo >= 4611686018427387904) then
 			obj.throw_range_error(vm, "Duration total seconds out of range")
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return false
 		end
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return true
 	end
 	local o = core.val_as_obj(input)
@@ -4856,7 +4892,7 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals:
 			fvals[i] = fb
 			vals[i] = rt.f64_to_i64(fb)
 		end
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return true
 	end
 	local any_defined = false
@@ -4879,20 +4915,20 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals:
 	for k in 0 ..< 10 do
 		local ui = order[k]
 		local pv = obj.obj_get(vm, o, core.val_from_str(core.str_intern_cstr(vm, _dur_unit_name(ui))), input)
-		if (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return false end
+		if (vm.has_exception ~= 0) then vm.root_len = mark; return false end
 		if pv ~= core.VAL_UNDEFINED then
 			any_defined = true
 			local fb, ok = obj.val_to_number_bits(vm, pv)
-			if not ok or (vm.has_exception ~= 0) then core.gc_root_restore(vm, mark); return false end
+			if not ok or (vm.has_exception ~= 0) then vm.root_len = mark; return false end
 			local abs_b = fb & 0x7FFFFFFFFFFFFFFF
 			if abs_b >= 0x7FF0000000000000 then
 				obj.throw_range_error(vm, "Duration field must be finite")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return false
 			end
 			if not rt.f64_cmp_eq(fb, rt.f64_trunc(fb)) then
 				obj.throw_range_error(vm, "Duration field must be an integer")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return false
 			end
 			// Check magnitude BEFORE f64_to_i64 so huge floats throw RangeError instead of wrapping!
@@ -4908,7 +4944,7 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals:
 			elseif ui == 9 then unit_lim = rt.f64_mul(lim_2p53, rt.f64_from_u64(1000000000)) end
 			if rt.f64_cmp_ge(abs_b, unit_lim) then
 				obj.throw_range_error(vm, "Duration field out of range")
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return false
 			end
 			// Track sign in f64 (avoids i64 wrap for huge valid subsecond fields like 9e18 ns)
@@ -4916,14 +4952,14 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals:
 				if ((fb >> 63) & 1) ~= 0 then
 					if sign > 0 then
 						obj.throw_range_error(vm, "Duration fields have mixed signs")
-						core.gc_root_restore(vm, mark)
+						vm.root_len = mark
 						return false
 					end
 					sign = -1
 				else
 					if sign < 0 then
 						obj.throw_range_error(vm, "Duration fields have mixed signs")
-						core.gc_root_restore(vm, mark)
+						vm.root_len = mark
 						return false
 					end
 					sign = 1
@@ -4943,7 +4979,7 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals:
 
 	if not any_defined then
 		obj.throw_type_error(vm, "Duration object must have at least one defined field")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return false
 	end
 
@@ -4973,34 +5009,184 @@ function _read_duration_record(vm: *core.VmState, input: u64, vals: *i64, fvals:
 	// 2^53 * 10^9 = (488281 << 64) | 4611686018427387904
 	if t_hi > 488281 or (t_hi == 488281 and t_lo >= 4611686018427387904) then
 		obj.throw_range_error(vm, "Duration total seconds out of range")
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return false
 	end
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return true
 end
 
-function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, as_parts: bool): u64
-	local mark = core.gc_root_mark(vm)
-	core.gc_root_push_obj(vm, dur)
-	local vals: [10]i64
-	local fvals: [10]u64
-	if not _read_duration_record(vm, input, &vals[0], &fvals[0]) then
-		core.gc_root_restore(vm, mark)
-		return core.VAL_UNDEFINED
+function _durf_count_list_items(dur: *core.JsObject, fvals: *u64, ms_is_num: bool, sub_ns_any: bool, sec_will_show: bool): u32
+	local list_total: u32 = 0
+	local sim_prev_dig = false
+	for u in 0 ..< 10 do
+		local ui = u as u32
+		local us = (bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + ui) & core.PTR_MASK) as *core.JsString
+		local ds = (bintl.intl_slot_get(dur, DUR_U_DISP_BASE + ui) & core.PTR_MASK) as *core.JsString
+		local is_ns = _str_eq_cstr(us, "numeric") or _str_eq_cstr(us, "2-digit")
+		if ui >= 7 and is_ns then continue end
+		local fs = false
+		if ui == 5 and sim_prev_dig and is_ns and sec_will_show then fs = true end
+		if ui == 6 and ms_is_num and sub_ns_any then fs = true end
+		if not fs and (fvals[u] & 0x7FFFFFFFFFFFFFFF) == 0 and _str_eq_cstr(ds, "auto") then continue end
+		if not (sim_prev_dig and is_ns and ui <= 6) then
+			list_total += 1
+		end
+		sim_prev_dig = is_ns
+	end
+	return list_total
+end
+
+function _durf_push_list_sep(vm: *core.VmState, parts: *core.JsObject, seps: *DurfSeps, list_idx: u32, list_total: u32)
+	if list_total == 2 then
+		_push_part_bytes(vm, parts, "literal", seps.two_p, seps.two_n, 0 as *const u8)
+	elseif list_idx == 1 then
+		_push_part_bytes(vm, parts, "literal", seps.st_p, seps.st_n, 0 as *const u8)
+	elseif list_idx + 1 == list_total then
+		_push_part_bytes(vm, parts, "literal", seps.end_p, seps.end_n, 0 as *const u8)
+	else
+		_push_part_bytes(vm, parts, "literal", seps.sep_p, seps.sep_n, 0 as *const u8)
+	end
+end
+
+function _durf_fold_sec_sub(vm: *core.VmState, dur: *core.JsObject, nf: *core.JsObject, fvals: *u64, av: i64, d: *DecNum)
+	local ms_us = (bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + 7) & core.PTR_MASK) as *core.JsString
+	if not _str_eq_cstr(ms_us, "numeric") then return end
+	local r7_hi, r7_lo = _u128_from_f64_abs(fvals[7])
+	local s7_hi, s7_lo = _u128_mul_u64(r7_hi, r7_lo, 1000000)
+	local r8_hi, r8_lo = _u128_from_f64_abs(fvals[8])
+	local s8_hi, s8_lo = _u128_mul_u64(r8_hi, r8_lo, 1000)
+	local s9_hi, s9_lo = _u128_from_f64_abs(fvals[9])
+	local a_hi, a_lo = _u128_add(s7_hi, s7_lo, s8_hi, s8_lo)
+	local sub_hi, sub_lo = _u128_add(a_hi, a_lo, s9_hi, s9_lo)
+	local sub_nz = (sub_hi ~= 0 or sub_lo ~= 0)
+	local fd_v = bintl.intl_slot_get(dur, DUR_FRAC_DIGITS)
+	local fdig: i32 = 0
+	if fd_v ~= core.VAL_UNDEFINED then
+		fdig = (fd_v as u32) as i32
+	elseif sub_nz then
+		fdig = 9
+	end
+	if fdig > 0 or sub_nz then
+		local neg = d.neg
+		local carry_s, rem_ns = _u128_divmod_u64(sub_hi, sub_lo, 1000000000)
+		local total_s = (av as u64) + carry_s
+		local fbuf: [64]u8
+		local fl = _append_u64(&fbuf[0], 0, 64, total_s, 1)
+		if rem_ns ~= 0 or fd_v ~= core.VAL_UNDEFINED then
+			fl = _append_cstr(&fbuf[0], fl, 64, ".")
+			fl = _append_u64(&fbuf[0], fl, 64, rem_ns, 9)
+		end
+		local _ = _dec_parse_str_bytes(&fbuf[0], fl, d)
+		d.neg = neg
+		if fd_v ~= core.VAL_UNDEFINED then
+			local fv = core.TAG_INT32 | ((fdig as u32) as u64)
+			bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, fv)
+			bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, fv)
+		else
+			bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.TAG_INT32)
+			bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.TAG_INT32 | 9)
+		end
+	end
+end
+
+function _durf_fold_ms_us_sub(vm: *core.VmState, dur: *core.JsObject, nf: *core.JsObject, vals: *i64, ui: u32, d: *DecNum)
+	local next_st = (bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + ui + 1) & core.PTR_MASK) as *core.JsString
+	if not _str_eq_cstr(next_st, "numeric") then return end
+	local av = vals[ui as u64]
+	if av < 0 then av = -av end
+	local sub_ns: i64 = 0
+	local divisor: i64 = 1000
+	local pad: u32 = 3
+	if ui == 7 then
+		sub_ns = vals[8] * 1000 + vals[9]
+		divisor = 1000000
+		pad = 6
+	else
+		sub_ns = vals[9]
+	end
+	if sub_ns < 0 then sub_ns = -sub_ns end
+	local fd_v = bintl.intl_slot_get(dur, DUR_FRAC_DIGITS)
+	if sub_ns ~= 0 or fd_v ~= core.VAL_UNDEFINED then
+		local neg = d.neg
+		local c = sub_ns / divisor
+		local r = sub_ns % divisor
+		local fbuf: [64]u8
+		local fl = _append_u64(&fbuf[0], 0, 64, (av + c) as u64, 1)
+		if r ~= 0 or fd_v ~= core.VAL_UNDEFINED then
+			fl = _append_cstr(&fbuf[0], fl, 64, ".")
+			fl = _append_u64(&fbuf[0], fl, 64, r as u64, pad)
+		end
+		local _ = _dec_parse_str_bytes(&fbuf[0], fl, d)
+		d.neg = neg
+		if fd_v ~= core.VAL_UNDEFINED then
+			local f = (fd_v as u32) as i32
+			local fv = core.TAG_INT32 | ((f as u32) as u64)
+			bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, fv)
+			bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, fv)
+		else
+			bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.TAG_INT32)
+			bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.TAG_INT32 | (pad as u64))
+		end
+	end
+end
+
+function _durf_emit_unit(vm: *core.VmState, st: *DurfState, ui: u32, us: *core.JsString, is_num_style: bool)
+	local d: DecNum
+	local av = st.vals[ui as u64]
+	if av < 0 then av = -av end
+	local neg: u32 = 0
+	if st.dur_is_neg and not st.emitted_neg_sign then
+		neg = 1
+		st.emitted_neg_sign = true
+	end
+	local nbuf: [32]u8
+	local nl = _append_u64(&nbuf[0], 0, 32, av as u64, 1)
+	local _ = _dec_parse_str_bytes(&nbuf[0], nl, &d)
+	d.neg = neg
+
+	local nf = st.nf
+	local min_int: i32 = 1
+	if _str_eq_cstr(us, "2-digit") or (st.prev_was_digital and is_num_style and (ui == 5 or ui == 6)) then min_int = 2 end
+	bintl.intl_slot_set(vm, nf, NF_MIN_INT, core.TAG_INT32 | ((min_int as u32) as u64))
+	bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.TAG_INT32)
+	bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.TAG_INT32)
+	if is_num_style then
+		bintl.intl_slot_set(vm, nf, NF_USE_GROUP, core.VAL_FALSE)
+	else
+		bintl.intl_slot_set(vm, nf, NF_USE_GROUP, _durf_str_val(core.str_intern_cstr(vm, "auto")))
+	end
+	if neg ~= 0 then
+		bintl.intl_slot_set(vm, nf, NF_SIGN_DISP, _durf_str_val(core.str_intern_cstr(vm, "auto")))
+	else
+		bintl.intl_slot_set(vm, nf, NF_SIGN_DISP, _durf_str_val(core.str_intern_cstr(vm, "never")))
 	end
 
-	local loc_s = core.val_as_str(bintl.intl_slot_get(dur, DUR_LOCALE))
-	local nu_s = core.val_as_str(bintl.intl_slot_get(dur, DUR_NUMSYS))
-	local dur_style_s = core.val_as_str(bintl.intl_slot_get(dur, DUR_STYLE))
-
-	// Determine if overall duration is negative
-	local dur_is_neg = false
-	for i in 0 ..< 10 do
-		if vals[i] < 0 then dur_is_neg = true; break end
+	if is_num_style then
+		bintl.intl_slot_set(vm, nf, NF_STYLE, _durf_str_val(core.str_intern_cstr(vm, "decimal")))
+		if ui == 6 then
+			_durf_fold_sec_sub(vm, st.dur, nf, st.fvals, av, &d)
+		end
+		_nf_format_dec_to_parts(vm, nf, &d, st.parts, 0 as *const u8, _dur_unit_singular(ui))
+		st.prev_was_digital = true
+	else
+		if ui == 7 or ui == 8 then
+			_durf_fold_ms_us_sub(vm, st.dur, nf, st.vals, ui, &d)
+		end
+		bintl.intl_slot_set(vm, nf, NF_STYLE, _durf_str_val(core.str_intern_cstr(vm, "unit")))
+		bintl.intl_slot_set(vm, nf, NF_UNIT, _durf_str_val(core.str_intern_cstr(vm, _dur_unit_singular(ui))))
+		bintl.intl_slot_set(vm, nf, NF_UNIT_DISP, _durf_str_val(us))
+		_nf_format_dec_to_parts(vm, nf, &d, st.parts, 0 as *const u8, _dur_unit_singular(ui))
+		st.prev_was_digital = false
 	end
+end
 
-	// Lookup unit list separator for this locale & duration style ("long"/"short"/"narrow"; digital -> "short")
+function _durf_str_val(s: *core.JsString): u64
+	if (s as u64) == 0 then return core.VAL_UNDEFINED end
+	return core.TAG_STRING | ((s as u64) & core.PTR_MASK)
+end
+
+function _durf_init_seps(loc_s: *core.JsString, dur_style_s: *core.JsString, seps: *DurfSeps)
 	local lsfx: [32]u8
 	local lsl: u32 = 0
 	if _str_eq_cstr(dur_style_s, "long") then lsl = _append_cstr(&lsfx[0], 0, 32, ":unit:long")
@@ -5015,6 +5201,35 @@ function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, a
 	local lst_p, lst_n = _list_pat_mid(p_st, n_st)
 	local lsep_p, lsep_n = _list_pat_mid(p_mid, n_mid)
 	local lend_p, lend_n = _list_pat_mid(p_end, n_end)
+	seps.two_p = ltwo_p; seps.two_n = ltwo_n
+	seps.st_p = lst_p; seps.st_n = lst_n
+	seps.sep_p = lsep_p; seps.sep_n = lsep_n
+	seps.end_p = lend_p; seps.end_n = lend_n
+end
+
+function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, as_parts: bool): u64
+	local mark = vm.root_len
+	core.gc_root_push_obj(vm, dur)
+	local vals: [10]i64
+	local fvals: [10]u64
+	if not _read_duration_record(vm, input, &vals[0], &fvals[0]) then
+		vm.root_len = mark
+		return core.VAL_UNDEFINED
+	end
+
+	local loc_s = (bintl.intl_slot_get(dur, DUR_LOCALE) & core.PTR_MASK) as *core.JsString
+	local nu_s = (bintl.intl_slot_get(dur, DUR_NUMSYS) & core.PTR_MASK) as *core.JsString
+	local dur_style_s = (bintl.intl_slot_get(dur, DUR_STYLE) & core.PTR_MASK) as *core.JsString
+
+	// Determine if overall duration is negative
+	local dur_is_neg = false
+	for i in 0 ..< 10 do
+		if vals[i] < 0 then dur_is_neg = true; break end
+	end
+
+	// Lookup unit list separator for this locale & duration style ("long"/"short"/"narrow"; digital -> "short")
+	local seps: DurfSeps
+	_durf_init_seps(loc_s, dur_style_s, &seps)
 
 	local parts = obj.arr_new(vm, 0)
 	core.gc_root_push_obj(vm, parts)
@@ -5024,221 +5239,69 @@ function _durf_format_impl(vm: *core.VmState, dur: *core.JsObject, input: u64, a
 	nf.gc.aux = core.CLS_INTL_NUMFMT
 	nf.aux_ptr = bintl.intl_slots_new(vm, NF_SLOT_COUNT) as *u8
 	core.gc_barrier_ptr(vm, nf as *core.GcHeader, nf.aux_ptr as *core.GcHeader)
-	bintl.intl_slot_set(vm, nf, NF_LOCALE, core.val_from_str(loc_s))
-	bintl.intl_slot_set(vm, nf, NF_NUMSYS, core.val_from_str(nu_s))
-	bintl.intl_slot_set(vm, nf, NF_NOTATION, core.val_from_str(core.str_intern_cstr(vm, "standard")))
-	bintl.intl_slot_set(vm, nf, NF_ROUND_INC, core.val_from_i32(1))
-	bintl.intl_slot_set(vm, nf, NF_ROUND_MODE, core.val_from_str(core.str_intern_cstr(vm, "trunc")))
-	bintl.intl_slot_set(vm, nf, NF_ROUND_PRIO, core.val_from_str(core.str_intern_cstr(vm, "auto")))
-	bintl.intl_slot_set(vm, nf, NF_TRAIL_ZERO, core.val_from_str(core.str_intern_cstr(vm, "auto")))
-	bintl.intl_slot_set(vm, nf, NF_ROUND_TYPE, core.val_from_i32(0))
-
-	local emitted_any = false
-	local prev_was_digital = false
-	local emitted_neg_sign = false
+	bintl.intl_slot_set(vm, nf, NF_LOCALE, _durf_str_val(loc_s))
+	bintl.intl_slot_set(vm, nf, NF_NUMSYS, _durf_str_val(nu_s))
+	bintl.intl_slot_set(vm, nf, NF_NOTATION, _durf_str_val(core.str_intern_cstr(vm, "standard")))
+	bintl.intl_slot_set(vm, nf, NF_ROUND_INC, core.TAG_INT32 | 1)
+	bintl.intl_slot_set(vm, nf, NF_ROUND_MODE, _durf_str_val(core.str_intern_cstr(vm, "trunc")))
+	bintl.intl_slot_set(vm, nf, NF_ROUND_PRIO, _durf_str_val(core.str_intern_cstr(vm, "auto")))
+	bintl.intl_slot_set(vm, nf, NF_TRAIL_ZERO, _durf_str_val(core.str_intern_cstr(vm, "auto")))
+	bintl.intl_slot_set(vm, nf, NF_ROUND_TYPE, core.TAG_INT32)
 
 	// Check if seconds or subseconds will be shown (for numeric hour -> force minutes "00"!)
-	local ms_is_num = _str_eq_cstr(core.val_as_str(bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + 7)), "numeric")
+	local ms_is_num = _str_eq_cstr((bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + 7) & core.PTR_MASK) as *core.JsString, "numeric")
 	local sub_ns_any = ((fvals[7] & 0x7FFFFFFFFFFFFFFF) ~= 0) or ((fvals[8] & 0x7FFFFFFFFFFFFFFF) ~= 0) or ((fvals[9] & 0x7FFFFFFFFFFFFFFF) ~= 0)
-	local sec_will_show = ((fvals[6] & 0x7FFFFFFFFFFFFFFF) ~= 0) or _str_eq_cstr(core.val_as_str(bintl.intl_slot_get(dur, DUR_U_DISP_BASE + 6)), "always") or (ms_is_num and sub_ns_any)
+	local sec_will_show = ((fvals[6] & 0x7FFFFFFFFFFFFFFF) ~= 0) or _str_eq_cstr((bintl.intl_slot_get(dur, DUR_U_DISP_BASE + 6) & core.PTR_MASK) as *core.JsString, "always") or (ms_is_num and sub_ns_any)
 
 	// Count how many list-level items will be emitted (digital h:m:s chain counts as 1 list item)
-	local list_total: u32 = 0
-	local sim_prev_dig = false
-	for u in 0 ..< 10 do
-		local ui = u as u32
-		local us = core.val_as_str(bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + ui))
-		local ds = core.val_as_str(bintl.intl_slot_get(dur, DUR_U_DISP_BASE + ui))
-		local is_ns = _str_eq_cstr(us, "numeric") or _str_eq_cstr(us, "2-digit")
-		if ui >= 7 and is_ns then continue end
-		local fs = false
-		if ui == 5 and sim_prev_dig and is_ns and sec_will_show then fs = true end
-		if ui == 6 and ms_is_num and sub_ns_any then fs = true end
-		if not fs and (fvals[u] & 0x7FFFFFFFFFFFFFFF) == 0 and _str_eq_cstr(ds, "auto") then continue end
-		if not (sim_prev_dig and is_ns and ui <= 6) then
-			list_total += 1
-		end
-		sim_prev_dig = is_ns
-	end
+	local list_total = _durf_count_list_items(dur, &fvals[0], ms_is_num, sub_ns_any, sec_will_show)
 	local list_idx: u32 = 0
+	local emitted_any = false
+
+	local st: DurfState
+	st.vals = &vals[0]
+	st.fvals = &fvals[0]
+	st.dur = dur
+	st.nf = nf
+	st.parts = parts
+	st.dur_is_neg = dur_is_neg
+	st.emitted_neg_sign = false
+	st.prev_was_digital = false
 
 	for u in 0 ..< 10 do
 		local ui = u as u32
-		local v = vals[u]
-		local us = core.val_as_str(bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + ui))
-		local ds = core.val_as_str(bintl.intl_slot_get(dur, DUR_U_DISP_BASE + ui))
+		local us = (bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + ui) & core.PTR_MASK) as *core.JsString
+		local ds = (bintl.intl_slot_get(dur, DUR_U_DISP_BASE + ui) & core.PTR_MASK) as *core.JsString
 		local is_num_style = _str_eq_cstr(us, "numeric") or _str_eq_cstr(us, "2-digit")
 
 		if ui >= 7 and is_num_style then continue end
 		// Display minutes when hours was already emitted in numeric style and seconds will be shown!
 		local force_show = false
-		if ui == 5 and prev_was_digital and is_num_style and sec_will_show then force_show = true end
+		if ui == 5 and st.prev_was_digital and is_num_style and sec_will_show then force_show = true end
 		if ui == 6 and ms_is_num and sub_ns_any then force_show = true end
 		if not force_show and (fvals[u] & 0x7FFFFFFFFFFFFFFF) == 0 and _str_eq_cstr(ds, "auto") then continue end
 
 		if emitted_any then
-			if prev_was_digital and is_num_style and ui <= 6 then
+			if st.prev_was_digital and is_num_style and ui <= 6 then
 				_push_part_bytes(vm, parts, "literal", ":", 1, 0 as *const u8)
 			else
-				if list_total == 2 then
-					_push_part_bytes(vm, parts, "literal", ltwo_p, ltwo_n, 0 as *const u8)
-				elseif list_idx == 1 then
-					_push_part_bytes(vm, parts, "literal", lst_p, lst_n, 0 as *const u8)
-				elseif list_idx + 1 == list_total then
-					_push_part_bytes(vm, parts, "literal", lend_p, lend_n, 0 as *const u8)
-				else
-					_push_part_bytes(vm, parts, "literal", lsep_p, lsep_n, 0 as *const u8)
-				end
+				_durf_push_list_sep(vm, parts, &seps, list_idx, list_total)
 				list_idx += 1
 			end
 		else
 			list_idx = 1
 		end
 
-		local d: DecNum
-		local av = v
-		if av < 0 then av = -av end
-		local neg: u32 = 0
-		if dur_is_neg and not emitted_neg_sign then
-			neg = 1
-			emitted_neg_sign = true
-		end
-		local nbuf: [32]u8
-		local nl = _append_u64(&nbuf[0], 0, 32, av as u64, 1)
-		local _ = _dec_parse_str_bytes(&nbuf[0], nl, &d)
-		d.neg = neg
-
-		local min_int: i32 = 1
-		if _str_eq_cstr(us, "2-digit") or (prev_was_digital and is_num_style and (ui == 5 or ui == 6)) then min_int = 2 end
-		bintl.intl_slot_set(vm, nf, NF_MIN_INT, core.val_from_i32(min_int))
-		bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(0))
-		bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(0))
-		if is_num_style then
-			bintl.intl_slot_set(vm, nf, NF_USE_GROUP, core.VAL_FALSE)
-		else
-			bintl.intl_slot_set(vm, nf, NF_USE_GROUP, core.val_from_str(core.str_intern_cstr(vm, "auto")))
-		end
-		if neg ~= 0 then
-			bintl.intl_slot_set(vm, nf, NF_SIGN_DISP, core.val_from_str(core.str_intern_cstr(vm, "auto")))
-		else
-			bintl.intl_slot_set(vm, nf, NF_SIGN_DISP, core.val_from_str(core.str_intern_cstr(vm, "never")))
-		end
-
-		if is_num_style then
-			bintl.intl_slot_set(vm, nf, NF_STYLE, core.val_from_str(core.str_intern_cstr(vm, "decimal")))
-			if ui == 6 then
-				local ms_us = core.val_as_str(bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + 7))
-				if _str_eq_cstr(ms_us, "numeric") then
-					local r7_hi, r7_lo = _u128_from_f64_abs(fvals[7])
-					local s7_hi, s7_lo = _u128_mul_u64(r7_hi, r7_lo, 1000000)
-					local r8_hi, r8_lo = _u128_from_f64_abs(fvals[8])
-					local s8_hi, s8_lo = _u128_mul_u64(r8_hi, r8_lo, 1000)
-					local s9_hi, s9_lo = _u128_from_f64_abs(fvals[9])
-					local a_hi, a_lo = _u128_add(s7_hi, s7_lo, s8_hi, s8_lo)
-					local sub_hi, sub_lo = _u128_add(a_hi, a_lo, s9_hi, s9_lo)
-					local sub_nz = (sub_hi ~= 0 or sub_lo ~= 0)
-					local fd_v = bintl.intl_slot_get(dur, DUR_FRAC_DIGITS)
-					local fdig: i32 = 0
-					if fd_v ~= core.VAL_UNDEFINED then
-						fdig = core.val_as_i32(fd_v)
-					elseif sub_nz then
-						fdig = 9
-					end
-					if fdig > 0 or sub_nz then
-						local carry_s, rem_ns = _u128_divmod_u64(sub_hi, sub_lo, 1000000000)
-						local total_s = (av as u64) + carry_s
-						local fbuf: [64]u8
-						local fl = _append_u64(&fbuf[0], 0, 64, total_s, 1)
-						if rem_ns ~= 0 or fd_v ~= core.VAL_UNDEFINED then
-							fl = _append_cstr(&fbuf[0], fl, 64, ".")
-							fl = _append_u64(&fbuf[0], fl, 64, rem_ns, 9)
-						end
-						local _ = _dec_parse_str_bytes(&fbuf[0], fl, &d)
-						d.neg = neg
-						if fd_v ~= core.VAL_UNDEFINED then
-							bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(fdig))
-							bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(fdig))
-						else
-							bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(0))
-							bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(9))
-						end
-					end
-				end
-			end
-			_nf_format_dec_to_parts(vm, nf, &d, parts, 0 as *const u8, _dur_unit_singular(ui))
-			prev_was_digital = true
-		else
-			// Handle folding numeric subseconds into non-numeric ms (ui==7) or us (ui==8)
-			if ui == 7 then
-				local us_st = core.val_as_str(bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + 8))
-				if _str_eq_cstr(us_st, "numeric") then
-					local sub_ns7: i64 = vals[8] * 1000 + vals[9]
-					if sub_ns7 < 0 then sub_ns7 = -sub_ns7 end
-					local fd_v7 = bintl.intl_slot_get(dur, DUR_FRAC_DIGITS)
-					if sub_ns7 ~= 0 or fd_v7 ~= core.VAL_UNDEFINED then
-						local c7 = sub_ns7 / 1000000
-						local r7 = sub_ns7 % 1000000
-						local fbuf7: [64]u8
-						local fl7 = _append_u64(&fbuf7[0], 0, 64, (av + c7) as u64, 1)
-						if r7 ~= 0 or fd_v7 ~= core.VAL_UNDEFINED then
-							fl7 = _append_cstr(&fbuf7[0], fl7, 64, ".")
-							fl7 = _append_u64(&fbuf7[0], fl7, 64, r7 as u64, 6)
-						end
-						local _ = _dec_parse_str_bytes(&fbuf7[0], fl7, &d)
-						d.neg = neg
-						if fd_v7 ~= core.VAL_UNDEFINED then
-							local f7 = core.val_as_i32(fd_v7)
-							bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(f7))
-							bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(f7))
-						else
-							bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(0))
-							bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(6))
-						end
-					end
-				end
-			elseif ui == 8 then
-				local ns_st = core.val_as_str(bintl.intl_slot_get(dur, DUR_U_STYLE_BASE + 9))
-				if _str_eq_cstr(ns_st, "numeric") then
-					local sub_ns8: i64 = vals[9]
-					if sub_ns8 < 0 then sub_ns8 = -sub_ns8 end
-					local fd_v8 = bintl.intl_slot_get(dur, DUR_FRAC_DIGITS)
-					if sub_ns8 ~= 0 or fd_v8 ~= core.VAL_UNDEFINED then
-						local c8 = sub_ns8 / 1000
-						local r8 = sub_ns8 % 1000
-						local fbuf8: [64]u8
-						local fl8 = _append_u64(&fbuf8[0], 0, 64, (av + c8) as u64, 1)
-						if r8 ~= 0 or fd_v8 ~= core.VAL_UNDEFINED then
-							fl8 = _append_cstr(&fbuf8[0], fl8, 64, ".")
-							fl8 = _append_u64(&fbuf8[0], fl8, 64, r8 as u64, 3)
-						end
-						local _ = _dec_parse_str_bytes(&fbuf8[0], fl8, &d)
-						d.neg = neg
-						if fd_v8 ~= core.VAL_UNDEFINED then
-							local f8 = core.val_as_i32(fd_v8)
-							bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(f8))
-							bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(f8))
-						else
-							bintl.intl_slot_set(vm, nf, NF_MIN_FRAC, core.val_from_i32(0))
-							bintl.intl_slot_set(vm, nf, NF_MAX_FRAC, core.val_from_i32(3))
-						end
-					end
-				end
-			end
-			bintl.intl_slot_set(vm, nf, NF_STYLE, core.val_from_str(core.str_intern_cstr(vm, "unit")))
-			bintl.intl_slot_set(vm, nf, NF_UNIT, core.val_from_str(core.str_intern_cstr(vm, _dur_unit_singular(ui))))
-			bintl.intl_slot_set(vm, nf, NF_UNIT_DISP, core.val_from_str(us))
-			_nf_format_dec_to_parts(vm, nf, &d, parts, 0 as *const u8, _dur_unit_singular(ui))
-			prev_was_digital = false
-		end
+		_durf_emit_unit(vm, &st, ui, us, is_num_style)
 		emitted_any = true
 	end
 
 	if as_parts then
-		core.gc_root_restore(vm, mark)
-		return core.val_from_obj(parts)
+		vm.root_len = mark
+		return core.TAG_OBJECT | ((parts as u64) & core.PTR_MASK)
 	end
 	local s = _parts_join(vm, parts)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return core.val_from_str(s)
 end
 
@@ -5255,13 +5318,13 @@ function _num_to_locale_str(vm: *core.VmState, this_val: u64, argv: *u64, argc: 
 	else
 		return obj.throw_type_error(vm, "Number.prototype.toLocaleString requires that 'this' be a Number")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push(vm, nv)
 	local nf_v = _nf_ctor(vm, core.VAL_UNDEFINED, argv, argc, false)
-	if (vm.has_exception ~= 0) or not core.val_is_obj(nf_v) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or not core.val_is_obj(nf_v) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push(vm, nf_v)
 	local res = _nf_format_value(vm, core.val_as_obj(nf_v), nv)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return res
 end
 
@@ -5274,13 +5337,13 @@ function _bigint_to_locale_str(vm: *core.VmState, this_val: u64, argv: *u64, arg
 	else
 		return obj.throw_type_error(vm, "BigInt.prototype.toLocaleString requires that 'this' be a BigInt")
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push(vm, bv)
 	local nf_v = _nf_ctor(vm, core.VAL_UNDEFINED, argv, argc, false)
-	if (vm.has_exception ~= 0) or not core.val_is_obj(nf_v) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or not core.val_is_obj(nf_v) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push(vm, nf_v)
 	local res = _nf_format_value(vm, core.val_as_obj(nf_v), bv)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return res
 end
 
@@ -5294,13 +5357,13 @@ function _date_to_locale_impl(vm: *core.VmState, this_val: u64, argv: *u64, argc
 	if abs_b >= 0x7FF0000000000000 then
 		return core.val_from_str(core.str_intern_cstr(vm, "Invalid Date"))
 	end
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push(vm, tv)
 	local dtf_v = _dtf_ctor_impl(vm, core.VAL_UNDEFINED, argv, argc, false, req_mode)
-	if (vm.has_exception ~= 0) or not core.val_is_obj(dtf_v) then core.gc_root_restore(vm, mark); return core.VAL_UNDEFINED end
+	if (vm.has_exception ~= 0) or not core.val_is_obj(dtf_v) then vm.root_len = mark; return core.VAL_UNDEFINED end
 	core.gc_root_push(vm, dtf_v)
 	local res = _dtf_format_impl(vm, core.val_as_obj(dtf_v), tv, false)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	return res
 end
 
@@ -5314,7 +5377,7 @@ export function intl_temporal_to_locale_string(vm: *core.VmState, val: u64, loca
 	end
 	local o = core.val_as_obj(val)
 	local cid = o.gc.aux as u32
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	core.gc_root_push_obj(vm, o)
 	core.gc_root_push(vm, locales)
 	core.gc_root_push(vm, options)
@@ -5326,11 +5389,11 @@ export function intl_temporal_to_locale_string(vm: *core.VmState, val: u64, loca
 		if locales == core.VAL_UNDEFINED and options == core.VAL_UNDEFINED then argc = 0 end
 		local dfv = _durf_ctor(vm, &args[0], argc, true)
 		if (vm.has_exception ~= 0) or not core.val_is_obj(dfv) then
-			core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+			vm.root_len = mark; return core.VAL_EXCEPTION
 		end
 		core.gc_root_push(vm, dfv)
 		local res = _durf_format_impl(vm, core.val_as_obj(dfv), val, false)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return res
 	end
 
@@ -5338,18 +5401,18 @@ export function intl_temporal_to_locale_string(vm: *core.VmState, val: u64, loca
 		// Reject options.timeZone !== undefined with TypeError
 		if options ~= core.VAL_UNDEFINED then
 			local opt_o = obj.val_to_object(vm, options)
-			if (opt_o as u64) == 0 then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if (opt_o as u64) == 0 then vm.root_len = mark; return core.VAL_EXCEPTION end
 			local tzv = obj.obj_get(vm, opt_o, core.val_from_str(core.str_intern_cstr(vm, "timeZone")), core.val_from_obj(opt_o))
-			if tzv == core.VAL_EXCEPTION then core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION end
+			if tzv == core.VAL_EXCEPTION then vm.root_len = mark; return core.VAL_EXCEPTION end
 			if tzv ~= core.VAL_UNDEFINED then
-				core.gc_root_restore(vm, mark)
+				vm.root_len = mark
 				return obj.throw_type_error(vm, "timeZone option is not allowed in ZonedDateTime.prototype.toLocaleString")
 			end
 		end
 		local args: [2]u64; args[0] = locales; args[1] = options
 		local dtf_v = _dtf_ctor_impl(vm, core.VAL_UNDEFINED, &args[0], 2, false, 0)
 		if (vm.has_exception ~= 0) or not core.val_is_obj(dtf_v) then
-			core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+			vm.root_len = mark; return core.VAL_EXCEPTION
 		end
 		local dtf = core.val_as_obj(dtf_v)
 		core.gc_root_push_obj(vm, dtf)
@@ -5357,7 +5420,7 @@ export function intl_temporal_to_locale_string(vm: *core.VmState, val: u64, loca
 		local z_cal = core.val_as_str(_temp_slot(o, 6))
 		local dtf_cal = core.val_as_str(bintl.intl_slot_get(dtf, DTF_CALENDAR))
 		if not _str_eq_cstr(z_cal, "iso8601") and not core.str_eq(z_cal, dtf_cal) then
-			core.gc_root_restore(vm, mark)
+			vm.root_len = mark
 			return obj.throw_range_error(vm, "ZonedDateTime calendar does not match DateTimeFormat calendar")
 		end
 		bintl.intl_slot_set(vm, dtf, DTF_TZ, core.val_from_str(z_tz))
@@ -5373,7 +5436,7 @@ export function intl_temporal_to_locale_string(vm: *core.VmState, val: u64, loca
 		core.gc_root_push_obj(vm, arr)
 		_dtf_format_df_to_parts(vm, dtf, &df, &meta[0], arr, 0 as *const u8)
 		local s = _parts_join(vm, arr)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_str(s)
 	end
 
@@ -5387,11 +5450,11 @@ export function intl_temporal_to_locale_string(vm: *core.VmState, val: u64, loca
 	local args: [2]u64; args[0] = locales; args[1] = options
 	local dtf_v = _dtf_ctor_impl(vm, core.VAL_UNDEFINED, &args[0], 2, false, req_mode)
 	if (vm.has_exception ~= 0) or not core.val_is_obj(dtf_v) then
-		core.gc_root_restore(vm, mark); return core.VAL_EXCEPTION
+		vm.root_len = mark; return core.VAL_EXCEPTION
 	end
 	core.gc_root_push(vm, dtf_v)
 	local res = _dtf_format_impl(vm, core.val_as_obj(dtf_v), val, false)
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 	if vm.has_exception ~= 0 then return core.VAL_EXCEPTION end
 	return res
 end
@@ -5518,14 +5581,14 @@ export function dispatch_builtin_intl_fmt(vm: *core.VmState, nid: u32, this_val:
 			return obj.throw_type_error(vm, "Intl.ListFormat.prototype.resolvedOptions called on incompatible receiver")
 		end
 		local lf = core.val_as_obj(this_val)
-		local mark = core.gc_root_mark(vm)
+		local mark = vm.root_len
 		core.gc_root_push_obj(vm, lf)
 		local ro = obj.obj_new(vm, vm.obj_proto)
 		core.gc_root_push_obj(vm, ro)
 		obj.obj_define_cstr(vm, ro, "locale", bintl.intl_slot_get(lf, LF_LOCALE), core.ATTR_WEC)
 		obj.obj_define_cstr(vm, ro, "type", bintl.intl_slot_get(lf, LF_TYPE), core.ATTR_WEC)
 		obj.obj_define_cstr(vm, ro, "style", bintl.intl_slot_get(lf, LF_STYLE), core.ATTR_WEC)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(ro)
 
 	// Intl.RelativeTimeFormat
@@ -5548,7 +5611,7 @@ export function dispatch_builtin_intl_fmt(vm: *core.VmState, nid: u32, this_val:
 			return obj.throw_type_error(vm, "Intl.RelativeTimeFormat.prototype.resolvedOptions called on incompatible receiver")
 		end
 		local rtf = core.val_as_obj(this_val)
-		local mark = core.gc_root_mark(vm)
+		local mark = vm.root_len
 		core.gc_root_push_obj(vm, rtf)
 		local ro = obj.obj_new(vm, vm.obj_proto)
 		core.gc_root_push_obj(vm, ro)
@@ -5556,7 +5619,7 @@ export function dispatch_builtin_intl_fmt(vm: *core.VmState, nid: u32, this_val:
 		obj.obj_define_cstr(vm, ro, "style", bintl.intl_slot_get(rtf, RTF_STYLE), core.ATTR_WEC)
 		obj.obj_define_cstr(vm, ro, "numeric", bintl.intl_slot_get(rtf, RTF_NUMERIC), core.ATTR_WEC)
 		obj.obj_define_cstr(vm, ro, "numberingSystem", bintl.intl_slot_get(rtf, RTF_NUMSYS), core.ATTR_WEC)
-		core.gc_root_restore(vm, mark)
+		vm.root_len = mark
 		return core.val_from_obj(ro)
 
 	// Built-in toLocale*String hooks
@@ -5576,10 +5639,10 @@ export function dispatch_builtin_intl_fmt(vm: *core.VmState, nid: u32, this_val:
 end
 
 export function init_builtin_intl_fmt(vm: *core.VmState)
-	local mark = core.gc_root_mark(vm)
+	local mark = vm.root_len
 	local rl = vm.cur_realm
 	local intl = rl.intl_obj
-	if (intl as u64) == 0 then core.gc_root_restore(vm, mark); return end
+	if (intl as u64) == 0 then vm.root_len = mark; return end
 	core.gc_root_push_obj(vm, intl)
 
 	// ---- Intl.NumberFormat ----
@@ -5682,7 +5745,7 @@ export function init_builtin_intl_fmt(vm: *core.VmState)
 	bintl.intl_add_method(vm, vm.date_proto, "toLocaleDateString", NAT_DATE_TO_LOCALE_DATE, 0)
 	bintl.intl_add_method(vm, vm.date_proto, "toLocaleTimeString", NAT_DATE_TO_LOCALE_TIME, 0)
 
-	core.gc_root_restore(vm, mark)
+	vm.root_len = mark
 end
 
 end

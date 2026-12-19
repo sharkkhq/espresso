@@ -3099,7 +3099,10 @@ function _parse_import_attributes(p: *Parser): u32
 	if p.cur.kind == lex.TOK_KW_WITH then
 		_next(p, true)
 		_expect(p, lex.TOK_LBRACE, true)
-		local keys: [64]*core.JsString
+		local keys_stk: [16]*core.JsString
+		local keys: **core.JsString = &keys_stk[0]
+		local keys_heap = false
+		local keys_cap: u32 = 16
 		local nkeys: u32 = 0
 		while p.cur.kind ~= lex.TOK_RBRACE and p.cur.kind ~= lex.TOK_EOF and p.arena.err == 0 do
 			if lex.tok_is_ident_name(p.cur.kind) or p.cur.kind == lex.TOK_STRING then
@@ -3111,10 +3114,30 @@ function _parse_import_attributes(p: *Parser): u32
 					end
 				end
 				if p.arena.err ~= 0 then break end
-				if nkeys < 64 then
-					keys[nkeys as u64] = kstr
-					nkeys += 1
+				if nkeys >= keys_cap then
+					local old_sz = (keys_cap as u64) * 8
+					local new_cap = keys_cap * 2
+					local new_sz = (new_cap as u64) * 8
+					local np: **core.JsString
+					if keys_heap then
+						np = core.raw_realloc(p.arena.vm, keys as *u8, old_sz, new_sz) as **core.JsString
+					else
+						local raw = core.raw_alloc(p.arena.vm, new_sz)
+						if (raw as u64) ~= 0 then
+							mem.copy(raw, keys as *const u8, old_sz as usize)
+						end
+						np = raw as **core.JsString
+					end
+					if (np as u64) == 0 then
+						_err(p, "Out of memory growing import attribute list")
+						break
+					end
+					keys = np
+					keys_heap = true
+					keys_cap = new_cap
 				end
+				keys[nkeys as u64] = kstr
+				nkeys += 1
 				_next(p, false)
 				_expect(p, lex.TOK_COLON, true)
 				if p.cur.kind == lex.TOK_STRING then
@@ -3152,6 +3175,10 @@ function _parse_import_attributes(p: *Parser): u32
 				_err(p, "Expected attribute key in import attributes")
 				break
 			end
+		end
+		if keys_heap then
+			core.raw_free(p.arena.vm, keys as *u8)
+			keys = 0 as **core.JsString
 		end
 		_expect(p, lex.TOK_RBRACE, false)
 	end

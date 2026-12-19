@@ -987,6 +987,97 @@ function _la_collect_block_lex(vm: *core.VmState, arena: *par.AstArena, list_sta
 end
 
 // inner_mode: 0 = current function, 1 = inside nested arrow chain, 2 = inside nested non-arrow fn/class
+function _analyze_walk_list(vm: *core.VmState, arena: *par.AstArena, start: u32, count: u32, la: *LocalAnalysis, inner_mode: u32)
+	for i in 0 ..< (count as u64) do
+		_analyze_walk(vm, arena, par.ast_item(arena, start + (i as u32)), la, inner_mode)
+	end
+end
+
+function _analyze_walk_func(vm: *core.VmState, arena: *par.AstArena, nd: *par.AstNode, la: *LocalAnalysis, inner_mode: u32)
+	local k = nd.kind
+	local child_mode: u32 = 2
+	if k == par.AST_ARROW_FN and inner_mode <= 1 then
+		child_mode = 1
+	end
+	local saved_bound = la.bound_len
+	if k == par.AST_FUNC_EXPR and (nd.str_val as u64) ~= 0 then
+		_la_push_bound(vm, la, nd.str_val)
+	end
+	for i in 0 ..< (nd.b as u64) do
+		local pid = par.ast_item(arena, nd.a + (i as u32))
+		_la_walk_pat_exprs(vm, arena, pid, la, child_mode)
+		_la_bind_pat(vm, arena, pid, la)
+	end
+	_la_collect_body_vars(vm, arena, nd.c, la)
+	_analyze_walk(vm, arena, nd.c, la, child_mode)
+	_la_pop_bound(la, saved_bound)
+end
+
+function _analyze_walk_class(vm: *core.VmState, arena: *par.AstArena, nd: *par.AstNode, la: *LocalAnalysis, inner_mode: u32)
+	_analyze_walk(vm, arena, nd.a, la, inner_mode)
+	local saved_bound = la.bound_len
+	if (nd.str_val as u64) ~= 0 and inner_mode > 0 then
+		_la_push_bound(vm, la, nd.str_val)
+	end
+	for i in 0 ..< (nd.c as u64) do
+		local mid = par.ast_item(arena, nd.b + (i as u32))
+		local mnd = par.ast_node(arena, mid)
+		if (mnd.flags & par.CM_COMPUTED) ~= 0 then
+			local key_mode = inner_mode
+			if mnd.op == par.CM_FIELD then
+				key_mode = 2
+			end
+			_analyze_walk(vm, arena, mnd.a, la, key_mode)
+		end
+		_analyze_walk(vm, arena, mnd.b, la, 2)
+	end
+	_la_pop_bound(la, saved_bound)
+end
+
+function _analyze_walk_for(vm: *core.VmState, arena: *par.AstArena, nd: *par.AstNode, la: *LocalAnalysis, inner_mode: u32)
+	local saved_bound = la.bound_len
+	if inner_mode > 0 and nd.a ~= 0 then
+		local init_nd = par.ast_node(arena, nd.a)
+		if init_nd.kind == par.AST_VAR_DECL and init_nd.op ~= par.DECL_VAR then
+			for j in 0 ..< (init_nd.b as u64) do
+				local dnd = par.ast_node(arena, par.ast_item(arena, init_nd.a + (j as u32)))
+				_la_bind_pat(vm, arena, dnd.a, la)
+			end
+		end
+	end
+	_analyze_walk(vm, arena, nd.a, la, inner_mode)
+	_analyze_walk(vm, arena, nd.b, la, inner_mode)
+	_analyze_walk(vm, arena, nd.c, la, inner_mode)
+	if nd.kind == par.AST_FOR then
+		_analyze_walk(vm, arena, nd.d, la, inner_mode)
+	end
+	_la_pop_bound(la, saved_bound)
+end
+
+function _analyze_walk_try(vm: *core.VmState, arena: *par.AstArena, nd: *par.AstNode, la: *LocalAnalysis, inner_mode: u32)
+	_analyze_walk(vm, arena, nd.a, la, inner_mode)
+	local saved_bound = la.bound_len
+	if inner_mode > 0 and nd.b ~= 0 then
+		_la_walk_pat_exprs(vm, arena, nd.b, la, inner_mode)
+		_la_bind_pat(vm, arena, nd.b, la)
+	else
+		_analyze_walk(vm, arena, nd.b, la, inner_mode)
+	end
+	_analyze_walk(vm, arena, nd.c, la, inner_mode)
+	_la_pop_bound(la, saved_bound)
+	_analyze_walk(vm, arena, nd.d, la, inner_mode)
+end
+
+function _analyze_walk_switch(vm: *core.VmState, arena: *par.AstArena, nd: *par.AstNode, la: *LocalAnalysis, inner_mode: u32)
+	_analyze_walk(vm, arena, nd.a, la, inner_mode)
+	for i in 0 ..< (nd.c as u64) do
+		local cid = par.ast_item(arena, nd.b + (i as u32))
+		local cnd = par.ast_node(arena, cid)
+		_analyze_walk(vm, arena, cnd.a, la, inner_mode)
+		_analyze_walk_list(vm, arena, cnd.b, cnd.c, la, inner_mode)
+	end
+end
+
 function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *LocalAnalysis, inner_mode: u32)
 	if id == 0 then return end
 	local nd = par.ast_node(arena, id)
@@ -1030,68 +1121,28 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 			end
 		end
 		_analyze_walk(vm, arena, nd.a, la, inner_mode)
-		for i in 0 ..< (nd.c as u64) do
-			_analyze_walk(vm, arena, par.ast_item(arena, nd.b + (i as u32)), la, inner_mode)
-		end
+		_analyze_walk_list(vm, arena, nd.b, nd.c, la, inner_mode)
 		return
 	elseif k == par.AST_FUNC_DECL or k == par.AST_FUNC_EXPR or k == par.AST_ARROW_FN then
-		local child_mode: u32 = 2
-		if k == par.AST_ARROW_FN and inner_mode <= 1 then
-			child_mode = 1
-		end
-		local saved_bound = la.bound_len
-		if k == par.AST_FUNC_EXPR and (nd.str_val as u64) ~= 0 then
-			_la_push_bound(vm, la, nd.str_val)
-		end
-		for i in 0 ..< (nd.b as u64) do
-			local pid = par.ast_item(arena, nd.a + (i as u32))
-			_la_walk_pat_exprs(vm, arena, pid, la, child_mode)
-			_la_bind_pat(vm, arena, pid, la)
-		end
-		_la_collect_body_vars(vm, arena, nd.c, la)
-		_analyze_walk(vm, arena, nd.c, la, child_mode)
-		_la_pop_bound(la, saved_bound)
+		_analyze_walk_func(vm, arena, nd, la, inner_mode)
 		return
 	elseif k == par.AST_CLASS_DECL or k == par.AST_CLASS_EXPR then
-		_analyze_walk(vm, arena, nd.a, la, inner_mode)
-		local saved_bound = la.bound_len
-		if (nd.str_val as u64) ~= 0 and inner_mode > 0 then
-			_la_push_bound(vm, la, nd.str_val)
-		end
-		for i in 0 ..< (nd.c as u64) do
-			local mid = par.ast_item(arena, nd.b + (i as u32))
-			local mnd = par.ast_node(arena, mid)
-			if (mnd.flags & par.CM_COMPUTED) ~= 0 then
-				local key_mode = inner_mode
-				if mnd.op == par.CM_FIELD then
-					key_mode = 2
-				end
-				_analyze_walk(vm, arena, mnd.a, la, key_mode)
-			end
-			_analyze_walk(vm, arena, mnd.b, la, 2)
-		end
-		_la_pop_bound(la, saved_bound)
+		_analyze_walk_class(vm, arena, nd, la, inner_mode)
 		return
 	elseif k == par.AST_BLOCK then
 		local saved_bound = la.bound_len
 		if inner_mode > 0 then
 			_la_collect_block_lex(vm, arena, nd.a, nd.b, la)
 		end
-		for i in 0 ..< (nd.b as u64) do
-			_analyze_walk(vm, arena, par.ast_item(arena, nd.a + (i as u32)), la, inner_mode)
-		end
+		_analyze_walk_list(vm, arena, nd.a, nd.b, la, inner_mode)
 		_la_pop_bound(la, saved_bound)
 		return
 	elseif k == par.AST_PROGRAM or k == par.AST_ARRAY_EXPR or k == par.AST_OBJ_EXPR or k == par.AST_SEQ or k == par.AST_ARRAY_PAT or k == par.AST_OBJ_PAT or k == par.AST_VAR_DECL then
-		for i in 0 ..< (nd.b as u64) do
-			_analyze_walk(vm, arena, par.ast_item(arena, nd.a + (i as u32)), la, inner_mode)
-		end
+		_analyze_walk_list(vm, arena, nd.a, nd.b, la, inner_mode)
 		return
 	elseif k == par.AST_TEMPLATE then
 		_analyze_walk(vm, arena, nd.c, la, inner_mode)
-		for i in 0 ..< (nd.b as u64) do
-			_analyze_walk(vm, arena, par.ast_item(arena, nd.a + (i as u32)), la, inner_mode)
-		end
+		_analyze_walk_list(vm, arena, nd.a, nd.b, la, inner_mode)
 		return
 	elseif k == par.AST_VAR_DECLARATOR then
 		if inner_mode > 0 then
@@ -1110,62 +1161,14 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 		_analyze_walk(vm, arena, nd.b, la, inner_mode)
 		_analyze_walk(vm, arena, nd.c, la, inner_mode)
 		return
-	elseif k == par.AST_FOR_IN or k == par.AST_FOR_OF then
-		local saved_bound = la.bound_len
-		if inner_mode > 0 and nd.a ~= 0 then
-			local init_nd = par.ast_node(arena, nd.a)
-			if init_nd.kind == par.AST_VAR_DECL and init_nd.op ~= par.DECL_VAR then
-				for j in 0 ..< (init_nd.b as u64) do
-					local dnd = par.ast_node(arena, par.ast_item(arena, init_nd.a + (j as u32)))
-					_la_bind_pat(vm, arena, dnd.a, la)
-				end
-			end
-		end
-		_analyze_walk(vm, arena, nd.a, la, inner_mode)
-		_analyze_walk(vm, arena, nd.b, la, inner_mode)
-		_analyze_walk(vm, arena, nd.c, la, inner_mode)
-		_la_pop_bound(la, saved_bound)
-		return
-	elseif k == par.AST_FOR then
-		local saved_bound = la.bound_len
-		if inner_mode > 0 and nd.a ~= 0 then
-			local init_nd = par.ast_node(arena, nd.a)
-			if init_nd.kind == par.AST_VAR_DECL and init_nd.op ~= par.DECL_VAR then
-				for j in 0 ..< (init_nd.b as u64) do
-					local dnd = par.ast_node(arena, par.ast_item(arena, init_nd.a + (j as u32)))
-					_la_bind_pat(vm, arena, dnd.a, la)
-				end
-			end
-		end
-		_analyze_walk(vm, arena, nd.a, la, inner_mode)
-		_analyze_walk(vm, arena, nd.b, la, inner_mode)
-		_analyze_walk(vm, arena, nd.c, la, inner_mode)
-		_analyze_walk(vm, arena, nd.d, la, inner_mode)
-		_la_pop_bound(la, saved_bound)
+	elseif k == par.AST_FOR_IN or k == par.AST_FOR_OF or k == par.AST_FOR then
+		_analyze_walk_for(vm, arena, nd, la, inner_mode)
 		return
 	elseif k == par.AST_TRY then
-		_analyze_walk(vm, arena, nd.a, la, inner_mode)
-		local saved_bound = la.bound_len
-		if inner_mode > 0 and nd.b ~= 0 then
-			_la_walk_pat_exprs(vm, arena, nd.b, la, inner_mode)
-			_la_bind_pat(vm, arena, nd.b, la)
-		else
-			_analyze_walk(vm, arena, nd.b, la, inner_mode)
-		end
-		_analyze_walk(vm, arena, nd.c, la, inner_mode)
-		_la_pop_bound(la, saved_bound)
-		_analyze_walk(vm, arena, nd.d, la, inner_mode)
+		_analyze_walk_try(vm, arena, nd, la, inner_mode)
 		return
 	elseif k == par.AST_SWITCH then
-		_analyze_walk(vm, arena, nd.a, la, inner_mode)
-		for i in 0 ..< (nd.c as u64) do
-			local cid = par.ast_item(arena, nd.b + (i as u32))
-			local cnd = par.ast_node(arena, cid)
-			_analyze_walk(vm, arena, cnd.a, la, inner_mode)
-			for j in 0 ..< (cnd.c as u64) do
-				_analyze_walk(vm, arena, par.ast_item(arena, cnd.b + (j as u32)), la, inner_mode)
-			end
-		end
+		_analyze_walk_switch(vm, arena, nd, la, inner_mode)
 		return
 	elseif k == par.AST_MEMBER then
 		_analyze_walk(vm, arena, nd.a, la, inner_mode)
@@ -1175,9 +1178,7 @@ function _analyze_walk(vm: *core.VmState, arena: *par.AstArena, id: u32, la: *Lo
 		return
 	elseif k == par.AST_NEW then
 		_analyze_walk(vm, arena, nd.a, la, inner_mode)
-		for i in 0 ..< (nd.c as u64) do
-			_analyze_walk(vm, arena, par.ast_item(arena, nd.b + (i as u32)), la, inner_mode)
-		end
+		_analyze_walk_list(vm, arena, nd.b, nd.c, la, inner_mode)
 		return
 	elseif k == par.AST_PROP then
 		if (nd.flags & par.PROP_COMPUTED) ~= 0 then
@@ -6428,6 +6429,112 @@ function _check_module_early_errors(vm: *core.VmState, arena: *par.AstArena, roo
 	return ok
 end
 
+function _mod_extract_import_decl(vm: *core.VmState, arena: *par.AstArena, nd: *par.AstNode, md: *core.JsModuleData): bool
+	if nd.b == 0 then
+		return _mod_push_import(vm, md, 0 as *core.JsString, nd.str_val, 0 as *core.JsString, nd.flags)
+	end
+	for j in 0 ..< (nd.b as u64) do
+		local sp = par.ast_node(arena, par.ast_item(arena, nd.a + (j as u32)))
+		if sp.op == par.IMP_NS then
+			if not _mod_push_import(vm, md, sp.str_val, nd.str_val, 0 as *core.JsString, nd.flags) then return false end
+		elseif sp.op == par.IMP_DEFER_NS then
+			if not _mod_push_import(vm, md, sp.str_val, nd.str_val, 0 as *core.JsString, nd.flags | (core.IMPORT_PHASE_DEFER << 8)) then return false end
+		elseif sp.op == par.IMP_SOURCE then
+			if not _mod_push_import(vm, md, sp.str_val, nd.str_val, 0 as *core.JsString, nd.flags | (core.IMPORT_PHASE_SOURCE << 8)) then return false end
+		elseif sp.op == par.IMP_DEFAULT then
+			if not _mod_push_import(vm, md, sp.str_val, nd.str_val, core.str_intern_cstr(vm, "default"), nd.flags) then return false end
+		else
+			if not _mod_push_import(vm, md, sp.str_val, nd.str_val, sp.num_val as *core.JsString, nd.flags) then return false end
+		end
+	end
+	return true
+end
+
+function _mod_extract_export_var_decl(vm: *core.VmState, arena: *par.AstArena, inner: *par.AstNode, md: *core.JsModuleData): bool
+	local prev_len = md.local_exp_len
+	for j in 0 ..< (inner.b as u64) do
+		local dnd = par.ast_node(arena, par.ast_item(arena, inner.a + (j as u32)))
+		if not _mod_collect_pat_exports(vm, arena, dnd.a, md) then return false end
+	end
+	// Check duplicates among newly added exports
+	for j in (prev_len as u64) ..< (md.local_exp_len as u64) do
+		local en = md.local_exps[j].exp_name
+		for k2 in 0 ..< j do
+			local en2 = md.local_exps[k2].exp_name
+			if en == en2 or core.str_eq(en, en2) then return false end
+		end
+		for k2 in 0 ..< (md.ind_exp_len as u64) do
+			local en2 = md.ind_exps[k2].exp_name
+			if en == en2 or core.str_eq(en, en2) then return false end
+		end
+	end
+	return true
+end
+
+function _mod_extract_export_local_specs(vm: *core.VmState, arena: *par.AstArena, nd: *par.AstNode, md: *core.JsModuleData): bool
+	for j in 0 ..< (nd.c as u64) do
+		local sp = par.ast_node(arena, par.ast_item(arena, nd.b + (j as u32)))
+		local ename = sp.num_val as *core.JsString
+		local lname = sp.str_val
+		if _mod_has_dup_export(md, ename) then return false end
+		// Check if lname is an import binding (named, default, namespace, defer-ns, or source) -> IndirectExportEntry
+		local matched_imp = false
+		for m in 0 ..< (md.import_len as u64) do
+			local il = md.imports[m].loc_name
+			if (il as u64) ~= 0 and (il == lname or core.str_eq(il, lname)) then
+				if not _mod_push_ind_exp(vm, md, ename, md.imports[m].mod_spec, md.imports[m].imp_name, md.imports[m].mod_type | (md.imports[m].phase << 8)) then return false end
+				matched_imp = true
+				break
+			end
+		end
+		if not matched_imp then
+			if not _mod_push_local_exp(vm, md, ename, lname) then return false end
+		end
+	end
+	return true
+end
+
+function _mod_extract_export_decl(vm: *core.VmState, arena: *par.AstArena, nd: *par.AstNode, md: *core.JsModuleData): bool
+	if nd.op == par.EXP_DEFAULT then
+		local dname = core.str_intern_cstr(vm, "default")
+		if _mod_has_dup_export(md, dname) then return false end
+		local loc = core.str_intern_cstr(vm, "*default*")
+		if nd.a ~= 0 then
+			local inner = par.ast_node(arena, nd.a)
+			if (inner.kind == par.AST_FUNC_DECL or inner.kind == par.AST_CLASS_DECL) and (inner.str_val as u64) ~= 0 then
+				loc = inner.str_val
+			end
+		end
+		return _mod_push_local_exp(vm, md, dname, loc)
+	elseif nd.op == par.EXP_ALL then
+		if nd.c == 0 then
+			return _mod_push_star_exp(vm, md, nd.str_val, nd.flags)
+		end
+		local sp = par.ast_node(arena, par.ast_item(arena, nd.b))
+		local ename = sp.num_val as *core.JsString
+		if _mod_has_dup_export(md, ename) then return false end
+		return _mod_push_ind_exp(vm, md, ename, nd.str_val, 0 as *core.JsString, nd.flags)
+	elseif nd.a ~= 0 then
+		local inner = par.ast_node(arena, nd.a)
+		if (inner.kind == par.AST_FUNC_DECL or inner.kind == par.AST_CLASS_DECL) and (inner.str_val as u64) ~= 0 then
+			if _mod_has_dup_export(md, inner.str_val) then return false end
+			return _mod_push_local_exp(vm, md, inner.str_val, inner.str_val)
+		elseif inner.kind == par.AST_VAR_DECL then
+			return _mod_extract_export_var_decl(vm, arena, inner, md)
+		end
+		return true
+	elseif (nd.str_val as u64) ~= 0 then
+		for j in 0 ..< (nd.c as u64) do
+			local sp = par.ast_node(arena, par.ast_item(arena, nd.b + (j as u32)))
+			local ename = sp.num_val as *core.JsString
+			if _mod_has_dup_export(md, ename) then return false end
+			if not _mod_push_ind_exp(vm, md, ename, nd.str_val, sp.str_val, nd.flags) then return false end
+		end
+		return true
+	end
+	return _mod_extract_export_local_specs(vm, arena, nd, md)
+end
+
 function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: u32, md: *core.JsModuleData): bool
 	local root = par.ast_node(arena, root_id)
 	// Pass 1: collect all imports & module requests in EXACT source order (ECMA-262 ModuleRequests)
@@ -6435,24 +6542,7 @@ function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: 
 		local sid = par.ast_item(arena, root.a + (i as u32))
 		local nd = par.ast_node(arena, sid)
 		if nd.kind == par.AST_IMPORT_DECL then
-			if nd.b == 0 then
-				if not _mod_push_import(vm, md, 0 as *core.JsString, nd.str_val, 0 as *core.JsString, nd.flags) then return false end
-			else
-				for j in 0 ..< (nd.b as u64) do
-					local sp = par.ast_node(arena, par.ast_item(arena, nd.a + (j as u32)))
-					if sp.op == par.IMP_NS then
-						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, 0 as *core.JsString, nd.flags) then return false end
-					elseif sp.op == par.IMP_DEFER_NS then
-						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, 0 as *core.JsString, nd.flags | (core.IMPORT_PHASE_DEFER << 8)) then return false end
-					elseif sp.op == par.IMP_SOURCE then
-						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, 0 as *core.JsString, nd.flags | (core.IMPORT_PHASE_SOURCE << 8)) then return false end
-					elseif sp.op == par.IMP_DEFAULT then
-						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, core.str_intern_cstr(vm, "default"), nd.flags) then return false end
-					else
-						if not _mod_push_import(vm, md, sp.str_val, nd.str_val, sp.num_val as *core.JsString, nd.flags) then return false end
-					end
-				end
-			end
+			if not _mod_extract_import_decl(vm, arena, nd, md) then return false end
 		elseif nd.kind == par.AST_EXPORT_DECL and (nd.str_val as u64) ~= 0 then
 			// Record re-export module request in source order (also handles `export {} from '...'`)!
 			if not _mod_push_import(vm, md, 0 as *core.JsString, nd.str_val, 0 as *core.JsString, nd.flags) then return false end
@@ -6463,78 +6553,7 @@ function _extract_module_meta(vm: *core.VmState, arena: *par.AstArena, root_id: 
 		local sid = par.ast_item(arena, root.a + (i as u32))
 		local nd = par.ast_node(arena, sid)
 		if nd.kind == par.AST_EXPORT_DECL then
-			if nd.op == par.EXP_DEFAULT then
-				local dname = core.str_intern_cstr(vm, "default")
-				if _mod_has_dup_export(md, dname) then return false end
-				local loc = core.str_intern_cstr(vm, "*default*")
-				if nd.a ~= 0 then
-					local inner = par.ast_node(arena, nd.a)
-					if (inner.kind == par.AST_FUNC_DECL or inner.kind == par.AST_CLASS_DECL) and (inner.str_val as u64) ~= 0 then
-						loc = inner.str_val
-					end
-				end
-				if not _mod_push_local_exp(vm, md, dname, loc) then return false end
-			elseif nd.op == par.EXP_ALL then
-				if nd.c == 0 then
-					if not _mod_push_star_exp(vm, md, nd.str_val, nd.flags) then return false end
-				else
-					local sp = par.ast_node(arena, par.ast_item(arena, nd.b))
-					local ename = sp.num_val as *core.JsString
-					if _mod_has_dup_export(md, ename) then return false end
-					if not _mod_push_ind_exp(vm, md, ename, nd.str_val, 0 as *core.JsString, nd.flags) then return false end
-				end
-			elseif nd.a ~= 0 then
-				local prev_len = md.local_exp_len
-				local inner = par.ast_node(arena, nd.a)
-				if (inner.kind == par.AST_FUNC_DECL or inner.kind == par.AST_CLASS_DECL) and (inner.str_val as u64) ~= 0 then
-					if _mod_has_dup_export(md, inner.str_val) then return false end
-					if not _mod_push_local_exp(vm, md, inner.str_val, inner.str_val) then return false end
-				elseif inner.kind == par.AST_VAR_DECL then
-					for j in 0 ..< (inner.b as u64) do
-						local dnd = par.ast_node(arena, par.ast_item(arena, inner.a + (j as u32)))
-						if not _mod_collect_pat_exports(vm, arena, dnd.a, md) then return false end
-					end
-					// Check duplicates among newly added exports
-					for j in (prev_len as u64) ..< (md.local_exp_len as u64) do
-						local en = md.local_exps[j].exp_name
-						for k2 in 0 ..< j do
-							local en2 = md.local_exps[k2].exp_name
-							if en == en2 or core.str_eq(en, en2) then return false end
-						end
-						for k2 in 0 ..< (md.ind_exp_len as u64) do
-							local en2 = md.ind_exps[k2].exp_name
-							if en == en2 or core.str_eq(en, en2) then return false end
-						end
-					end
-				end
-			elseif (nd.str_val as u64) ~= 0 then
-				for j in 0 ..< (nd.c as u64) do
-					local sp = par.ast_node(arena, par.ast_item(arena, nd.b + (j as u32)))
-					local ename = sp.num_val as *core.JsString
-					if _mod_has_dup_export(md, ename) then return false end
-					if not _mod_push_ind_exp(vm, md, ename, nd.str_val, sp.str_val, nd.flags) then return false end
-				end
-			else
-				for j in 0 ..< (nd.c as u64) do
-					local sp = par.ast_node(arena, par.ast_item(arena, nd.b + (j as u32)))
-					local ename = sp.num_val as *core.JsString
-					local lname = sp.str_val
-					if _mod_has_dup_export(md, ename) then return false end
-					// Check if lname is an import binding (named, default, namespace, defer-ns, or source) -> IndirectExportEntry
-					local matched_imp = false
-					for m in 0 ..< (md.import_len as u64) do
-						local il = md.imports[m].loc_name
-						if (il as u64) ~= 0 and (il == lname or core.str_eq(il, lname)) then
-							if not _mod_push_ind_exp(vm, md, ename, md.imports[m].mod_spec, md.imports[m].imp_name, md.imports[m].mod_type | (md.imports[m].phase << 8)) then return false end
-							matched_imp = true
-							break
-						end
-					end
-					if not matched_imp then
-						if not _mod_push_local_exp(vm, md, ename, lname) then return false end
-					end
-				end
-			end
+			if not _mod_extract_export_decl(vm, arena, nd, md) then return false end
 		end
 	end
 	return _check_module_early_errors(vm, arena, root_id, md)
