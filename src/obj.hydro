@@ -1694,6 +1694,52 @@ end
 // ECMA-262 ValidateAndApplyPropertyDescriptor / [[DefineOwnProperty]]
 // Returns (success, ok_no_exception).
 export function obj_define_own_prop(vm: *core.VmState, obj: *core.JsObject, key_in: u64, val: u64, setter: u64, attrs_and_mask: u64): (bool, bool)
+	// Allocation-free fast path for adding/replacing a WEC data property on an ordinary inline-slots object.
+	// str_intern/shape_transition use no-GC allocators, so no GC roots are needed here.
+	if (obj.gc.flags & (core.OBJ_FLAG_INLINE_SLOTS | core.OBJ_FLAG_LAZY_FN_PROPS | core.OBJ_FLAG_EXTENSIBLE | core.OBJ_FLAG_IS_ARRAY | core.OBJ_FLAG_IS_PROTO)) == (core.OBJ_FLAG_INLINE_SLOTS | core.OBJ_FLAG_EXTENSIBLE)
+		and obj.gc.aux == core.CLS_ORDINARY
+		and attrs_and_mask == (((DESC_FULL_DATA as u64) << 32) | (core.ATTR_WEC as u64))
+		and (vm.shape_tbl as u64) ~= 0 and obj.shape_id ~= 0 and obj.shape_id < vm.shape_tbl.descs_cap then
+		local key = key_in
+		local key_ok = false
+		if core.val_is_str(key_in) then
+			local ks = core.val_as_str(key_in)
+			if jstr.str_to_array_index(ks) == jstr.ARRAY_IDX_NONE then
+				if (ks.gc.flags & core.STR_FLAG_INTERNED) == 0 then
+					ks = core.str_intern(vm, ks)
+					key = core.val_from_str(ks)
+				end
+				key_ok = (ks as u64) ~= 0
+			end
+		end
+		if key_ok then
+			local islot = core.shape_find_slot(vm, obj.shape_id, key)
+			if islot >= 0 then
+				local in_vals = ((obj as u64) + (sizeof(core.JsObject) as u64)) as *u64
+				in_vals[islot as u64] = val
+				if obj.gc.mark == core.GC_BLACK and val >= core.TAG_STRING then
+					core.gc_barrier_val(vm, obj as *core.GcHeader, val)
+				end
+				return true, true
+			end
+			local cnt = vm.shape_tbl.descs[obj.shape_id as u64].prop_count as u32
+			if cnt < core.INLINE_SLOTS then
+				local ns = core.shape_transition(vm, obj.shape_id, key, core.ATTR_WEC)
+				if ns ~= 0 then
+					obj.shape_id = ns
+					local in_vals = ((obj as u64) + (sizeof(core.JsObject) as u64)) as *u64
+					in_vals[cnt as u64] = val
+					if obj.gc.mark == core.GC_BLACK then
+						core.gc_barrier_val(vm, obj as *core.GcHeader, key)
+						if val >= core.TAG_STRING then
+							core.gc_barrier_val(vm, obj as *core.GcHeader, val)
+						end
+					end
+					return true, true
+				end
+			end
+		end
+	end
 	local mark = core.gc_root_mark(vm)
 	core.gc_root_push_obj(vm, obj)
 	core.gc_root_push(vm, key_in)
@@ -1713,8 +1759,13 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 	local mask = (attrs_and_mask >> 32) as u32
 	local key = key_in
 	if (((key) & core.TAG_MASK) == core.TAG_STRING) then
-		key = core.val_from_str(core.str_intern(vm, (((key) & core.PTR_MASK) as *core.JsString)))
-		core.gc_root_push(vm, key)
+		local ks = ((key) & core.PTR_MASK) as *core.JsString
+		if (ks.gc.flags & core.STR_FLAG_INTERNED) == 0 then
+			key = core.val_from_str(core.str_intern(vm, ks))
+			if key ~= key_in then
+				core.gc_root_push(vm, key)
+			end
+		end
 	elseif (((key) & core.TAG_MASK) == core.TAG_SYMBOL) and (vm.wks as u64) ~= 0 and (vm.timer_st as u64) ~= 0 and obj ~= vm.fn_proto then
 		if key == core.val_from_sym(vm.wks[core.WKS_HAS_INSTANCE as u64]) then
 			vm.timer_st.has_custom_has_inst = 1
@@ -2015,8 +2066,11 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 					if (mask & DESC_HAS_VALUE) ~= 0 then
 						local in_vals = ((obj as u64) + (sizeof(core.JsObject) as u64)) as *u64
 						in_vals[islot as u64] = val
-						core.gc_barrier_val(vm, obj as *core.GcHeader, val)
+						if obj.gc.mark == core.GC_BLACK and val >= core.TAG_STRING then
+							core.gc_barrier_val(vm, obj as *core.GcHeader, val)
+						end
 					end
+					_bump_proto_if_needed(vm, obj)
 					return true, true
 				end
 				core.obj_spill_inline_to_props(vm, obj)
@@ -2034,10 +2088,19 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 							local in_vals = ((obj as u64) + (sizeof(core.JsObject) as u64)) as *u64
 							if (mask & DESC_HAS_VALUE) ~= 0 then
 								in_vals[cnt as u64] = val
-								core.gc_barrier_val(vm, obj as *core.GcHeader, val)
+								if obj.gc.mark == core.GC_BLACK then
+									core.gc_barrier_val(vm, obj as *core.GcHeader, key)
+									if val >= core.TAG_STRING then
+										core.gc_barrier_val(vm, obj as *core.GcHeader, val)
+									end
+								end
 							else
 								in_vals[cnt as u64] = core.VAL_UNDEFINED
+								if obj.gc.mark == core.GC_BLACK then
+									core.gc_barrier_val(vm, obj as *core.GcHeader, key)
+								end
 							end
+							_bump_proto_if_needed(vm, obj)
 							return true, true
 						end
 					end
@@ -4885,16 +4948,20 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 		end
 		local out_i = dst.elem_len as u64
 		if (md.entries as u64) ~= 0 then
+			local de = dst.elems
+			local ent = md.entries
 			for mi in 0 ..< (md.len as u64) do
-				if md.entries[mi].alive ~= 0 then
-					dst.elems[out_i] = md.entries[mi].key
+				if ent[mi].alive ~= 0 then
+					de[out_i] = ent[mi].key
 					out_i += 1
 				end
 			end
 		end
 		dst.elem_len = out_i as u32
 		dst.array_length = out_i as u32
-		core.gc_barrier(vm, dst as *core.GcHeader)
+		if md.live ~= 0 and dst.gc.mark == core.GC_BLACK then
+			core.gc_barrier(vm, dst as *core.GcHeader)
+		end
 		return 1
 	end
 	if src.gc.aux ~= core.CLS_ARRAY then
@@ -4903,14 +4970,15 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 	if src.proto ~= vm.arr_proto or core.obj_prop_live(src) ~= 0 or src.array_length > src.elem_len then
 		return 0
 	end
-	if (vm.timer_st as u64) == 0 or vm.timer_st.proto_has_index_prop ~= 0 then
+	local ts = vm.timer_st
+	if (ts as u64) == 0 or ts.proto_has_index_prop ~= 0 then
 		return 0
 	end
 	// Verify Array.prototype[Symbol.iterator] === intrinsic NAT_ARR_P_VALUES (355) & %ArrayIteratorPrototype%.next === 358
 	if (vm.arr_proto as u64) == 0 or (vm.cur_realm as u64) == 0 then
 		return 0
 	end
-	if vm.timer_st.set_iter_clean_epoch ~= vm.proto_epoch or (vm.timer_st.iter_clean_flags & 2) == 0 or vm.proto_epoch == 0 then
+	if ts.set_iter_clean_epoch ~= vm.proto_epoch or (ts.iter_clean_flags & 2) == 0 or vm.proto_epoch == 0 then
 		local it_idx = obj_find_own_prop(vm.arr_proto, core.val_from_sym(vm.wks[core.WKS_ITERATOR as u64]))
 		if it_idx < 0 then return 0 end
 		local it_pe = &vm.arr_proto.props[it_idx as u64]
@@ -4925,7 +4993,7 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 		local icache = core.val_as_obj(vm.iter_proto.aux_val)
 		if (core.INTR_ARR_ITER_PROTO as u64) >= (icache.elem_len as u64) or not core.val_is_obj(icache.elems[core.INTR_ARR_ITER_PROTO as u64]) then return 0 end
 		local aip = core.val_as_obj(icache.elems[core.INTR_ARR_ITER_PROTO as u64])
-		local nk = core.val_from_str(vm.timer_st.k_next)
+		local nk = core.val_from_str(ts.k_next)
 		local nval: u64 = core.VAL_HOLE
 		if (aip.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
 			local nsl = core.shape_find_slot(vm, aip.shape_id, nk)
@@ -4948,11 +5016,11 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 			return 0
 		end
 		if (aip.gc.flags & core.OBJ_FLAG_IS_PROTO) ~= 0 and vm.proto_epoch ~= 0 then
-			if vm.timer_st.set_iter_clean_epoch ~= vm.proto_epoch then
-				vm.timer_st.set_iter_clean_epoch = vm.proto_epoch
-				vm.timer_st.iter_clean_flags = 2
+			if ts.set_iter_clean_epoch ~= vm.proto_epoch then
+				ts.set_iter_clean_epoch = vm.proto_epoch
+				ts.iter_clean_flags = 2
 			else
-				vm.timer_st.iter_clean_flags |= 2
+				ts.iter_clean_flags |= 2
 			end
 		end
 	end
@@ -4977,16 +5045,22 @@ export function jit_arr_spread(vm: *core.VmState, dst_v: u64, src_v: u64): u64
 		end
 	end
 	local out_i = dst.elem_len as u64
-	for si in 0 ..< slen do
-		local ev = src.elems[si]
-		if ev == core.VAL_HOLE then
-			ev = core.VAL_UNDEFINED
+	if slen ~= 0 then
+		local se = src.elems
+		local de = dst.elems
+		for si in 0 ..< slen do
+			local ev = se[si]
+			if ev == core.VAL_HOLE then
+				ev = core.VAL_UNDEFINED
+			end
+			de[out_i + si] = ev
 		end
-		dst.elems[out_i + si] = ev
 	end
 	dst.elem_len = need as u32
 	dst.array_length = need as u32
-	core.gc_barrier(vm, dst as *core.GcHeader)
+	if slen ~= 0 and dst.gc.mark == core.GC_BLACK then
+		core.gc_barrier(vm, dst as *core.GcHeader)
+	end
 	return 1
 end
 

@@ -2100,6 +2100,7 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 				end
 			end
 		end
+		local cid = hdr.aux
 		if (hdr.flags & OBJ_FLAG_INLINE_SLOTS) ~= 0 and obj.shape_id ~= 0 and (vm.shape_tbl as u64) ~= 0 then
 			local tbl = vm.shape_tbl
 			local sid = obj.shape_id
@@ -2145,6 +2146,10 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 					end
 				end
 			end
+		end
+		// Fast path: ordinary inline-slots object with no out-of-line storage (incl. aux_ptr)
+		if cid == CLS_ORDINARY and (obj.props as u64) == 0 and (obj.elems as u64) == 0 and (obj.aux_ptr as u64) == 0 then
+			return
 		end
 		if (obj.props as u64) ~= 0 then
 			local props = obj.props
@@ -2206,7 +2211,6 @@ function _gc_trace_one(vm: *VmState, hdr: *GcHeader)
 			end
 		end
 		// Class-specific GC payload in aux_ptr
-		local cid = hdr.aux
 		if (obj.aux_ptr as u64) ~= 0 then
 			if cid == CLS_FUNCTION or cid == CLS_NATIVE_FN or cid == CLS_BOUND_FN or cid == CLS_WRAPPED_FN then
 				local fd = obj.aux_ptr as *JsFuncData
@@ -3921,6 +3925,14 @@ function _gc_sweep_young_and_promote(vm: *VmState)
 	// Generational path: free GC_WHITE young objects, promote live GC_BLACK survivors to gc_old_objects!
 	vm.gc_objects = 0 as *GcHeader
 	local old_head = ts_sw.gc_old_objects
+	local bytes_freed: u64 = 0
+	local fb_added: u64 = 0
+	// Batch the dominant 160B (ordinary JsObject) and 176B (inline JsEnv) size classes locally
+	// and splice them onto ts_sw.fastbins once at the end (safe even if raw_free/_gc_free_obj touch them).
+	local fb8_head: u64 = 0
+	local fb8_tail: u64 = 0
+	local fb9_head: u64 = 0
+	local fb9_tail: u64 = 0
 	while (cur as u64) ~= 0 do
 		local nx = cur.next
 		if cur.mark == GC_WHITE then
@@ -3949,17 +3961,29 @@ function _gc_sweep_young_and_promote(vm: *VmState)
 			if fast_freed then
 				local blk = ((cur as u64) - 16) as *BlockHeader
 				local sz = blk.size_flags & BLK_SIZE_MASK
-				if sz <= 256 then
-					if vm.bytes_used >= sz then
-						vm.bytes_used -= sz
-					else
-						vm.bytes_used = 0
+				if sz == 160 then
+					(cur as *u64)[0] = fb8_head
+					if fb8_head == 0 then
+						fb8_tail = blk as u64
 					end
+					fb8_head = blk as u64
+					bytes_freed += 160
+					fb_added += 160
+				elseif sz == 176 then
+					(cur as *u64)[0] = fb9_head
+					if fb9_head == 0 then
+						fb9_tail = blk as u64
+					end
+					fb9_head = blk as u64
+					bytes_freed += 176
+					fb_added += 176
+				elseif sz <= 256 then
 					local idx = ((sz - 32) >> 4) as u64
 					local pnext = cur as *u64
 					pnext[0] = ts_sw.fastbins[idx]
 					ts_sw.fastbins[idx] = blk as u64
-					ts_sw.fastbin_bytes += sz
+					bytes_freed += sz
+					fb_added += sz
 				else
 					raw_free(vm, cur as *u8)
 				end
@@ -3972,6 +3996,24 @@ function _gc_sweep_young_and_promote(vm: *VmState)
 			old_head = cur
 		end
 		cur = nx
+	end
+	if fb8_head ~= 0 then
+		((fb8_tail + 16) as *u64)[0] = ts_sw.fastbins[8]
+		ts_sw.fastbins[8] = fb8_head
+	end
+	if fb9_head ~= 0 then
+		((fb9_tail + 16) as *u64)[0] = ts_sw.fastbins[9]
+		ts_sw.fastbins[9] = fb9_head
+	end
+	if fb_added ~= 0 then
+		ts_sw.fastbin_bytes += fb_added
+	end
+	if bytes_freed ~= 0 then
+		if vm.bytes_used >= bytes_freed then
+			vm.bytes_used -= bytes_freed
+		else
+			vm.bytes_used = 0
+		end
 	end
 	ts_sw.gc_old_objects = old_head
 end
