@@ -4103,6 +4103,9 @@ function _jp_parse_value(jp: *JsonParser): u64
 end
 
 function _jp_parse_value_inner(jp: *JsonParser): u64
+	local vm = jp.vm
+	local is_l1 = jp.is_latin1 ~= 0
+	local l1 = jp.l1
 	_jp_skip_ws(jp)
 	local slen = jp.src.len
 	if jp.pos >= slen then
@@ -4110,8 +4113,8 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 		return core.VAL_UNDEFINED
 	end
 	local cu: u16 = 0
-	if jp.is_latin1 ~= 0 then
-		cu = jp.l1[jp.pos as u64] as u16
+	if is_l1 then
+		cu = l1[jp.pos as u64] as u16
 	else
 		cu = core.str_code_unit(jp.src, jp.pos)
 	end
@@ -4123,25 +4126,25 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 		return core.val_from_str(s)
 	elseif cu == 0x7B then // '{'
 		jp.pos += 1
-		local mark = jp.vm.root_len
-		local o = obj.obj_new(jp.vm, jp.vm.obj_proto)
+		local mark = vm.root_len
+		local o = obj.obj_new(vm, vm.obj_proto)
 		if (o as u64) == 0 then
 			jp.err = 1
-			jp.vm.root_len = mark
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
-		core.gc_root_push_obj(jp.vm, o)
+		core.gc_root_push_obj(vm, o)
 		_jp_skip_ws(jp)
 		if jp.pos < slen then
 			local c_close: u16 = 0
-			if jp.is_latin1 ~= 0 then
-				c_close = jp.l1[jp.pos as u64] as u16
+			if is_l1 then
+				c_close = l1[jp.pos as u64] as u16
 			else
 				c_close = core.str_code_unit(jp.src, jp.pos)
 			end
 			if c_close == 0x7D then
 				jp.pos += 1
-				jp.vm.root_len = mark
+				vm.root_len = mark
 				return (core.TAG_OBJECT | (((o) as u64) & core.PTR_MASK))
 			end
 		end
@@ -4149,32 +4152,32 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 			_jp_skip_ws(jp)
 			local ks = _jp_parse_key(jp)
 			if jp.err ~= 0 or (ks as u64) == 0 then
-				jp.vm.root_len = mark
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
-			local kmark = jp.vm.root_len
-			core.gc_root_push_str(jp.vm, ks)
+			local kmark = vm.root_len
+			core.gc_root_push_str(vm, ks)
 			_jp_skip_ws(jp)
 			local c_colon: u16 = 0
 			if jp.pos < slen then
-				if jp.is_latin1 ~= 0 then
-					c_colon = jp.l1[jp.pos as u64] as u16
+				if is_l1 then
+					c_colon = l1[jp.pos as u64] as u16
 				else
 					c_colon = core.str_code_unit(jp.src, jp.pos)
 				end
 			end
 			if jp.pos >= slen or c_colon ~= 0x3A then // ':'
 				jp.err = 1
-				jp.vm.root_len = mark
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 			jp.pos += 1
 			local val = _jp_parse_value(jp)
 			if jp.err ~= 0 then
-				jp.vm.root_len = mark
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
-			core.gc_root_push(jp.vm, val)
+			core.gc_root_push(vm, val)
 			local kv = core.val_from_str(ks)
 			local fast_ok = false
 			if (o.gc.flags & core.OBJ_FLAG_INLINE_SLOTS) ~= 0 then
@@ -4192,24 +4195,24 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 				end
 				if is_non_idx then
 					if (ks.gc.flags & core.STR_FLAG_INTERNED) == 0 then
-						ks = core.str_intern(jp.vm, ks)
+						ks = core.str_intern(vm, ks)
 						kv = core.val_from_str(ks)
-						core.gc_root_push(jp.vm, kv)
+						core.gc_root_push(vm, kv)
 					end
-					local islot = core.shape_find_slot(jp.vm, o.shape_id, kv)
+					local islot = core.shape_find_slot(vm, o.shape_id, kv)
 					local in_vals = ((o as u64) + (sizeof(core.JsObject) as u64)) as *u64
 					if islot >= 0 then
 						in_vals[islot as u64] = val
-						core.gc_barrier_val(jp.vm, o as *core.GcHeader, val)
+						core.gc_barrier_val(vm, o as *core.GcHeader, val)
 						fast_ok = true
-					elseif (jp.vm.shape_tbl as u64) ~= 0 and o.shape_id ~= 0 and o.shape_id < jp.vm.shape_tbl.descs_cap then
-						local cnt = jp.vm.shape_tbl.descs[o.shape_id as u64].prop_count as u32
+					elseif (vm.shape_tbl as u64) ~= 0 and o.shape_id ~= 0 and o.shape_id < vm.shape_tbl.descs_cap then
+						local cnt = vm.shape_tbl.descs[o.shape_id as u64].prop_count as u32
 						if cnt < core.INLINE_SLOTS then
-							local ns = core.shape_transition(jp.vm, o.shape_id, kv, core.ATTR_WEC)
+							local ns = core.shape_transition(vm, o.shape_id, kv, core.ATTR_WEC)
 							if ns ~= 0 then
 								o.shape_id = ns
 								in_vals[cnt as u64] = val
-								core.gc_barrier_val(jp.vm, o as *core.GcHeader, val)
+								core.gc_barrier_val(vm, o as *core.GcHeader, val)
 								fast_ok = true
 							end
 						end
@@ -4230,9 +4233,9 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 				end
 				if is_non_idx then
 					if (ks.gc.flags & core.STR_FLAG_INTERNED) == 0 then
-						ks = core.str_intern(jp.vm, ks)
+						ks = core.str_intern(vm, ks)
 						kv = core.val_from_str(ks)
-						core.gc_root_push(jp.vm, kv)
+						core.gc_root_push(vm, kv)
 					end
 					local found_idx: i32 = -1
 					for j in 0 ..< (o.prop_len as u64) do
@@ -4244,7 +4247,7 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 					end
 					if found_idx >= 0 then
 						o.props[found_idx as u64].val = val
-						core.gc_barrier_val(jp.vm, o as *core.GcHeader, val)
+						core.gc_barrier_val(vm, o as *core.GcHeader, val)
 						fast_ok = true
 					else
 						local cur_cap: u32 = 0
@@ -4254,78 +4257,78 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 							if ncap < 8 then
 								ncap = 8
 							end
-							if not core.obj_props_grow(jp.vm, o, ncap) then
+							if not core.obj_props_grow(vm, o, ncap) then
 								jp.err = 1
-								jp.vm.root_len = mark
+								vm.root_len = mark
 								return core.VAL_UNDEFINED
 							end
 						end
 						local slot = o.prop_len as u64
 						o.props[slot].key = kv
 						o.props[slot].val = val
-						core.gc_barrier_val(jp.vm, o as *core.GcHeader, kv)
-						core.gc_barrier_val(jp.vm, o as *core.GcHeader, val)
+						core.gc_barrier_val(vm, o as *core.GcHeader, kv)
+						core.gc_barrier_val(vm, o as *core.GcHeader, val)
 						o.props[slot].setter = core.VAL_UNDEFINED
 						o.props[slot].attrs = core.ATTR_WEC
 						o.props[slot].hash = core.str_hash(ks)
 						o.prop_len += 1
 						core.obj_props_hdr(o).prop_live += 1
-						o.shape_id = core.shape_transition(jp.vm, o.shape_id, kv, core.ATTR_WEC)
+						o.shape_id = core.shape_transition(vm, o.shape_id, kv, core.ATTR_WEC)
 						fast_ok = true
 					end
 				end
 			end
 			if not fast_ok then
-				obj.obj_define_data(jp.vm, o, kv, val, core.ATTR_WEC)
+				obj.obj_define_data(vm, o, kv, val, core.ATTR_WEC)
 			end
-			jp.vm.root_len = kmark
+			vm.root_len = kmark
 			_jp_skip_ws(jp)
 			if jp.pos >= slen then
 				jp.err = 1
-				jp.vm.root_len = mark
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 			local sep: u16 = 0
-			if jp.is_latin1 ~= 0 then
-				sep = jp.l1[jp.pos as u64] as u16
+			if is_l1 then
+				sep = l1[jp.pos as u64] as u16
 			else
 				sep = core.str_code_unit(jp.src, jp.pos)
 			end
 			if sep == 0x7D then // '}'
 				jp.pos += 1
-				jp.vm.root_len = mark
+				vm.root_len = mark
 				return (core.TAG_OBJECT | (((o) as u64) & core.PTR_MASK))
 			elseif sep == 0x2C then // ','
 				jp.pos += 1
 			else
 				jp.err = 1
-				jp.vm.root_len = mark
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 		end
-		jp.vm.root_len = mark
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	elseif cu == 0x5B then // '['
 		jp.pos += 1
-		local mark = jp.vm.root_len
-		local arr = obj.arr_new(jp.vm, 0)
+		local mark = vm.root_len
+		local arr = obj.arr_new(vm, 0)
 		if (arr as u64) == 0 then
 			jp.err = 1
-			jp.vm.root_len = mark
+			vm.root_len = mark
 			return core.VAL_UNDEFINED
 		end
-		core.gc_root_push_obj(jp.vm, arr)
+		core.gc_root_push_obj(vm, arr)
 		_jp_skip_ws(jp)
 		if jp.pos < slen then
 			local c_close: u16 = 0
-			if jp.is_latin1 ~= 0 then
-				c_close = jp.l1[jp.pos as u64] as u16
+			if is_l1 then
+				c_close = l1[jp.pos as u64] as u16
 			else
 				c_close = core.str_code_unit(jp.src, jp.pos)
 			end
 			if c_close == 0x5D then
 				jp.pos += 1
-				jp.vm.root_len = mark
+				vm.root_len = mark
 				return (core.TAG_OBJECT | (((arr) as u64) & core.PTR_MASK))
 			end
 		end
@@ -4333,22 +4336,22 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 		while true do
 			local val = _jp_parse_value(jp)
 			if jp.err ~= 0 then
-				jp.vm.root_len = mark
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 			if idx < obj.DENSE_MAX_LEN then
 				if idx >= arr.elem_cap then
-					local vmark = jp.vm.root_len
-					core.gc_root_push(jp.vm, val)
+					local vmark = vm.root_len
+					core.gc_root_push(vm, val)
 					local ncap: u32 = arr.elem_cap * 2
 					if ncap < 8 then
 						ncap = 8
 					end
-					local ne = core.raw_realloc(jp.vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
-					jp.vm.root_len = vmark
+					local ne = core.raw_realloc(vm, arr.elems as *u8, (arr.elem_cap as u64) * 8, (ncap as u64) * 8) as *u64
+					vm.root_len = vmark
 					if (ne as u64) == 0 then
 						jp.err = 1
-						jp.vm.root_len = mark
+						vm.root_len = mark
 						return core.VAL_UNDEFINED
 					end
 					for j in (arr.elem_cap as u64) ..< (ncap as u64) do
@@ -4358,38 +4361,38 @@ function _jp_parse_value_inner(jp: *JsonParser): u64
 					arr.elem_cap = ncap
 				end
 				arr.elems[idx as u64] = val
-				core.gc_barrier_val(jp.vm, arr as *core.GcHeader, val)
+				core.gc_barrier_val(vm, arr as *core.GcHeader, val)
 				arr.elem_len = idx + 1
 				arr.array_length = idx + 1
 			else
-				_arr_push_elem(jp.vm, arr, idx, val)
+				_arr_push_elem(vm, arr, idx, val)
 			end
 			idx += 1
 			_jp_skip_ws(jp)
 			if jp.pos >= slen then
 				jp.err = 1
-				jp.vm.root_len = mark
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 			local sep: u16 = 0
-			if jp.is_latin1 ~= 0 then
-				sep = jp.l1[jp.pos as u64] as u16
+			if is_l1 then
+				sep = l1[jp.pos as u64] as u16
 			else
 				sep = core.str_code_unit(jp.src, jp.pos)
 			end
 			if sep == 0x5D then // ']'
 				jp.pos += 1
-				jp.vm.root_len = mark
+				vm.root_len = mark
 				return (core.TAG_OBJECT | (((arr) as u64) & core.PTR_MASK))
 			elseif sep == 0x2C then // ','
 				jp.pos += 1
 			else
 				jp.err = 1
-				jp.vm.root_len = mark
+				vm.root_len = mark
 				return core.VAL_UNDEFINED
 			end
 		end
-		jp.vm.root_len = mark
+		vm.root_len = mark
 		return core.VAL_UNDEFINED
 	elseif cu == 0x74 then // 'true'
 		if _jp_match_ascii(jp, "true", 4) then
@@ -4942,6 +4945,24 @@ function _js_emit_quoted_str(jb: *JsonOutBuf, s: *core.JsString)
 				else
 					local dst = jb.bdata
 					local out_len = jb.len
+					// 8-byte SWAR ASCII fast path for 8..15 byte runs and scan_fn-less tails
+					while slen - pos >= 8 do
+						local w = (((src as u64) + (pos as u64)) as *const u64)[0]
+						if (w & 0x8080808080808080) ~= 0 then
+							break
+						end
+						local ctrl = (w - 0x2020202020202020) & (~w) & 0x8080808080808080
+						local q = w ^ 0x2222222222222222
+						local hasq = (q - 0x0101010101010101) & (~q) & 0x8080808080808080
+						local bs = w ^ 0x5C5C5C5C5C5C5C5C
+						local hasbs = (bs - 0x0101010101010101) & (~bs) & 0x8080808080808080
+						if (ctrl | hasq | hasbs) ~= 0 then
+							break
+						end
+						(((dst as u64) + (out_len as u64)) as *u64)[0] = w
+						out_len += 8
+						pos += 8
+					end
 					while pos < slen do
 						local b = src[pos as u64]
 						if b >= 0x20 and b ~= 0x22 and b ~= 0x5C then

@@ -8911,7 +8911,7 @@ _prom_combinator:
 				if r_s2 ~= t0 then
 					goto .L189
 				end
-				movi @t0, 65536
+				movi @t0, 16777216
 				if r_s2 >=u t0 then
 					goto .L189
 				end
@@ -34882,7 +34882,7 @@ end
 // @hydro-input kind=hydro path=builtin_coll.hydro ver=1.0.0 blake3=e21693f80dd8b0f182113afb71d4d8f0bf4a18dab47b2df04a42c1414a29c9f8
 // @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=e8f468e5f11812fb64995b06a294b6fe7200466781bd3ee1c62aa15b9777aaa1
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=22cad0ae53a19aa517fbcdce8112824a8cabfb5aab8099e61667a05303285f9a
-// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=c1e012c24cfae3f1277d28dd7cf1851278a6defa93ec0b4f99ee4e3a0dc9cb79
+// @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=8cf1bc0d229264a8b5d0d9fa097d2b8331bf30f4a1cb3d0ba30e0008c964c925
 // @hydro-input kind=asm path=espresso/rt.asm ver=1.0.0 blake3=2f6b73cd2f848d9af67f78cb8d62095767f7400f7727c31c7dce4240a51e1be5
 // @hydro-input kind=asm path=espresso/str.asm ver=1.0.0 blake3=dd69a20f274b567cf6b3ae611fc6980c2dca1be1e2155996b080c6131fa14539
 // @hydro-input kind=asm path=espresso/unorm.asm ver=1.0.0 blake3=db40cfad3826a4d5b634dddb0cc0a06ac4dfb397e3ab20e616923a6d555aa0ec

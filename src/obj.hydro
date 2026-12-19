@@ -26,7 +26,9 @@ export const DESC_FULL_DATA:        u32 = 51 // VALUE | WRITABLE | ENUMERABLE | 
 
 // Maximum dense array backing capacity before spilling sparse indices to props
 const DENSE_MAX_GAP: u32 = 1024
-export const DENSE_MAX_LEN: u32 = 65536
+export const DENSE_MAX_LEN: u32 = 16777216
+// Maximum initial length eagerly pre-allocated as dense holes (1 MiB backing)
+export const ARR_PREALLOC_MAX: u32 = 131072
 
 region text
 
@@ -66,7 +68,7 @@ export function arr_new(vm: *core.VmState, init_len: u32): *core.JsObject
 		return arr
 	end
 	arr.array_length = init_len
-	if init_len > 0 and init_len <= DENSE_MAX_LEN then
+	if init_len > 0 and init_len <= ARR_PREALLOC_MAX then
 		local mark = core.gc_root_mark(vm)
 		core.gc_root_push_obj(vm, arr)
 		local cap = init_len
@@ -2146,7 +2148,7 @@ function _obj_define_own_prop_impl(vm: *core.VmState, obj: *core.JsObject, key_i
 				end
 			elseif not is_accessor_desc and (attrs & core.ATTR_WEC) == core.ATTR_WEC and (mask & DESC_HAS_VALUE) ~= 0 then
 				// Store densely if within dense bounds & no existing sparse prop
-				if aidx < DENSE_MAX_LEN and aidx <= obj.elem_len + DENSE_MAX_GAP and obj_find_own_prop(obj, key) < 0 then
+				if aidx < DENSE_MAX_LEN and (aidx as u64) <= (obj.elem_len as u64) + (DENSE_MAX_GAP as u64) and obj_find_own_prop(obj, key) < 0 then
 					if (obj.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 then
 						return false, true
 					end

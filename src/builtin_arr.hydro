@@ -864,7 +864,7 @@ function _arr_p_push(vm: *core.VmState, this_val: u64, argv: *u64, argc: u32): u
 		   and vm.obj_proto.elem_len == 0
 		   and (vm.obj_proto.gc.flags & core.OBJ_FLAG_HAS_INDEX_PROP) == 0
 		   and (vm.obj_proto.proto as u64) == 0
-		   and ((ao.array_length as u64) + (argc as u64)) < 0x10000000 then
+		   and ((ao.array_length as u64) + (argc as u64)) <= (obj.DENSE_MAX_LEN as u64) then
 			local base = ao.elem_len
 			local nlen = base + argc
 			if nlen > ao.elem_cap then
@@ -2428,11 +2428,11 @@ end
 // ============================================================================
 
 function _arr_fast_set_dense(vm: *core.VmState, out: *core.JsObject, idx: i64, val: u64): bool
-	if out.gc.aux ~= core.CLS_ARRAY or out.proto ~= vm.arr_proto or (out.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 or out.prop_len ~= 0 or idx < 0 or idx >= 0x10000000 then
+	if out.gc.aux ~= core.CLS_ARRAY or out.proto ~= vm.arr_proto or (out.gc.flags & core.OBJ_FLAG_EXTENSIBLE) == 0 or out.prop_len ~= 0 or idx < 0 or idx >= (obj.DENSE_MAX_LEN as i64) then
 		return _create_data_prop(vm, out, idx, val)
 	end
 	local u = idx as u32
-	if u > out.elem_len + 1024 then
+	if (u as u64) > (out.elem_len as u64) + 1024 then
 		return _create_data_prop(vm, out, idx, val)
 	end
 	if u >= out.elem_cap then

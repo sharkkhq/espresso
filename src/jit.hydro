@@ -374,22 +374,50 @@ struct JitBuf
 	inl_env:        u64
 	inl_root:       *core.JsProto
 	fp_first:       u8
-	_pad_ks0:       u8
+	inl_shape_pure: u8
 	_pad_ks1:       u16
 	ks_this_shape:  u32
 	ks_loc_shape:   [16]u32
+	inl_ret_shape:  u32
+	_pad_ks2:       u32
+end
+
+// Shared fast-constructor shape/slot metadata (used by _try_emit_fast_ctor_x64 & I3 pure-self OP_NEW)
+struct FastCtorInfo
+	fn_obj:         *core.JsObject
+	inst_proto:     *core.JsObject
+	inst_proto_val: u64
+	k_proto_val:    u64
+	pslot:          u32
+	s0:             u32
+	cur_shape:      u32
+	snap_epoch:     u32
+	assigned_mask:  u32
+	param_count:    u32
+	slot_kind:      [8]u8
+	slot_arg:       [8]u32
+	slot_val:       [8]u64
 end
 
 // I3: Pure Self-Recursive Lazy-Frame Analysis & Cold Stub Metadata
 struct PureSelfInfo
-	key_val:      u64
-	lex_idx:      i32
-	gslot:        i32
-	ge_snap_cnt:  u32
-	call_count:   u32
-	param_ro_i32: u8
-	pad0:         u8
-	pad1:         u16
+	key_val:          u64
+	self_fn_val:      u64
+	lex_idx:          i32
+	gslot:            i32
+	ge_snap_cnt:      u32
+	call_count:       u32
+	param_ro_i32:     u8
+	is_general:       u8
+	has_ctor:         u8
+	pad0:             u8
+	ctor_key_val:     u64
+	ctor_fn_val:      u64
+	ctor_lex_idx:     i32
+	ctor_gslot:       i32
+	ctor_ge_snap_cnt: u32
+	_ctor_pad:        u32
+	ctor:             FastCtorInfo
 end
 
 struct SelfColdStub
@@ -7705,7 +7733,7 @@ function _emit_new_x64(b: *JitBuf, argc: u32, pc: u32)
 		local p_arr_done: u32 = 0
 		_patch_here(b, p_s1)
 		if argc == 1 then
-			// Ultra-fast new Array(n) inline path (0 <= n < 65536)
+			// Ultra-fast new Array(n) inline path (0 <= n <= 131072)
 			_cmp_mi32(b, X_R9, OBJ_GC_AUX, core.CLS_NATIVE_FN as i32)
 			local p_na1 = _jcc_rel32_stub(b, CC_NE)
 			_mov_rm64(b, X_R10, X_R9, OBJ_AUX_PTR)
@@ -7722,8 +7750,8 @@ function _emit_new_x64(b: *JitBuf, argc: u32, pc: u32)
 			_alu_ri32(b, 7, X_RCX, 0xFFFA)
 			local p_na5 = _jcc_rel32_stub(b, CC_NE)
 			_mov_rr32(b, X_RSI, X_RSI)
-			_alu_ri32(b, 7, X_RSI, 65536)
-			local p_na6 = _jcc_rel32_stub(b, CC_AE)
+			_alu_ri32(b, 7, X_RSI, 131072)
+			local p_na6 = _jcc_rel32_stub(b, CC_A)
 			_mov_mi32(b, X_R12, FR_PC, pc)
 			_mov_rm64(b, X_R10, X_RBX, VM_STACK)
 			_mov_rr64(b, X_RAX, X_R14)
@@ -8533,6 +8561,191 @@ end
 // 8. I3: Pure Self-Recursive Lazy-Frame Analysis + x86_64/AArch64 Emitters
 // ============================================================================
 
+// Shared compile-time fast-constructor validator (pure field-init ctors, 1..8 inline slots, zero GC/calls)
+function _analyze_fast_ctor(vm: *core.VmState, caller_pr: *core.JsProto, fn_obj: *core.JsObject, out: *FastCtorInfo): bool
+	if (fn_obj as u64) == 0 or fn_obj.gc.aux ~= core.CLS_FUNCTION then return false end
+	if (fn_obj.gc.flags & core.OBJ_FLAG_CONSTRUCT) == 0 then return false end
+	if (fn_obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 or (fn_obj.props as u64) == 0 then return false end
+	local fd = fn_obj.aux_ptr as *core.JsFuncData
+	if (fd as u64) == 0 or (fd.bound_fn as u64) ~= 0 or fd.realm ~= vm.cur_realm or (fd.fields_fn as u64) ~= 0 then
+		return false
+	end
+	local cpr = fd.proto
+	if (cpr as u64) == 0 or cpr == caller_pr then return false end
+	local rej: u32 = core.PROTO_LAZY | core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_NEEDS_ENV | core.PROTO_USES_ARGS | core.PROTO_DERIVED_CTOR | core.PROTO_NON_SIMPLE
+	if (cpr.flags & rej) ~= 0 then return false end
+	if cpr.param_count > 0 and (cpr.flags & core.PROTO_FAST_PARAMS) == 0 then return false end
+	if cpr.handler_len ~= 0 or cpr.code_len == 0 or cpr.code_len > 512 or (cpr.code as u64) == 0 then return false end
+	if (cpr.ic_slots as u64) == 0 or cpr.ic_len == 0 then return false end
+	if (vm.timer_st as u64) == 0 or (vm.shape_tbl as u64) == 0 or (vm.shape_tbl.descs as u64) == 0 then return false end
+	local k_proto = vm.timer_st.k_prototype
+	if (k_proto as u64) == 0 then return false end
+	local k_proto_val = core.TAG_STRING | ((k_proto as u64) & core.PTR_MASK)
+
+	// Locate own data property `prototype` on fn_obj in slots 0..2
+	local pslot: u32 = 0xFFFFFFFF
+	local scan_n = fn_obj.prop_len
+	if scan_n > 3 then scan_n = 3 end
+	for si in 0 ..< (scan_n as u64) do
+		if fn_obj.props[si].key == k_proto_val then
+			pslot = si as u32
+			break
+		end
+	end
+	if pslot == 0xFFFFFFFF then return false end
+	local bad_attrs: u32 = core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE
+	local pe = &fn_obj.props[pslot as u64]
+	if (pe.attrs & bad_attrs) ~= 0 then return false end
+	local inst_proto_val = pe.val
+	if not core.val_is_obj(inst_proto_val) then return false end
+	local inst_proto = core.val_as_obj(inst_proto_val)
+	if (inst_proto.gc.flags & core.OBJ_FLAG_IS_PROTO) == 0 or inst_proto.gc.aux ~= core.CLS_ORDINARY then return false end
+	local s0 = inst_proto.priv_aux
+	local stbl = vm.shape_tbl
+	if s0 == 0 or s0 >= stbl.descs_cap or stbl.descs[s0 as u64].is_inline == 0 then return false end
+
+	local code = cpr.code
+	local clen = cpr.code_len
+	local cpc: u32 = 0
+	if cpc < clen and code[cpc as u64] == comp.OP_INIT_FIELDS then cpc += 1 end
+
+	local cur_shape: u32 = s0
+	local snap_epoch: u32 = vm.proto_epoch
+	local assigned_mask: u32 = 0
+	smem.zero(&out.slot_kind[0], 8)
+	local n_fields: u32 = 0
+
+	while cpc < clen and code[cpc as u64] == comp.OP_THIS do
+		cpc += 1
+		if cpc >= clen then return false end
+		local rhs_op = code[cpc as u64]
+		local rkind: u8 = 0
+		local rarg: u32 = 0
+		local rval: u64 = 0
+		if rhs_op <= 3 then
+			local lslot = rhs_op as u32
+			cpc += 1
+			if lslot >= cpr.param_count then return false end
+			rkind = 1; rarg = lslot
+		elseif rhs_op == comp.OP_GET_LOCAL then
+			if cpc + 5 > clen then return false end
+			local lslot = _rd_u32(code, cpc + 1)
+			cpc += 5
+			if lslot >= cpr.param_count then return false end
+			rkind = 1; rarg = lslot
+		elseif rhs_op == comp.OP_NULL then
+			cpc += 1; rkind = 2; rval = core.VAL_NULL
+		elseif rhs_op == comp.OP_UNDEF then
+			cpc += 1; rkind = 2; rval = core.VAL_UNDEFINED
+		elseif rhs_op == comp.OP_TRUE then
+			cpc += 1; rkind = 2; rval = core.VAL_TRUE
+		elseif rhs_op == comp.OP_FALSE then
+			cpc += 1; rkind = 2; rval = core.VAL_FALSE
+		elseif rhs_op == comp.OP_I32 then
+			if cpc + 5 > clen then return false end
+			local imm = _rd_u32(code, cpc + 1)
+			cpc += 5; rkind = 2; rval = core.TAG_INT32 | (imm as u64)
+		elseif rhs_op == comp.OP_CONST then
+			if cpc + 5 > clen then return false end
+			local kc2 = _rd_u32(code, cpc + 1)
+			cpc += 5
+			if kc2 >= cpr.const_len then return false end
+			rkind = 2; rval = cpr.consts[kc2 as u64]
+		else
+			return false
+		end
+
+		if cpc + 9 > clen then return false end
+		if code[cpc as u64] ~= comp.OP_SET_PROP or code[(cpc + 8) as u64] ~= comp.OP_POP then return false end
+		local kc = _rd_u32(code, cpc + 1)
+		local ic_idx = _rd_u16(code, cpc + 6)
+		cpc += 9
+		if (ic_idx as u32) >= cpr.ic_len or kc >= cpr.const_len then return false end
+
+		local ic = &cpr.ic_slots[ic_idx as u64]
+		local matched_sl: u16 = 0xFFFF
+		for w in 0 ..< 4 do
+			if ic.shapes[w] == cur_shape then
+				matched_sl = ic.slots[w]
+				break
+			end
+		end
+		if matched_sl == 0xFFFF then return false end
+
+		local fslot: u32 = (matched_sl & 7) as u32
+		if matched_sl >= 0x8000 then
+			if ic.proto_epoch ~= snap_epoch then return false end
+			local next_shape = ic.proto_val as u32
+			if next_shape == 0 or next_shape >= stbl.descs_cap then return false end
+			local sd = &stbl.descs[next_shape as u64]
+			if sd.is_inline == 0 or sd.parent_shape ~= cur_shape or (sd.slot as u32) ~= fslot or sd.key ~= cpr.consts[kc as u64] then
+				return false
+			end
+			cur_shape = next_shape
+		elseif matched_sl >= 0x4000 then
+			// Inline slot overwrite (shape unchanged)
+		else
+			return false
+		end
+
+		assigned_mask |= (1 as u32) << fslot
+		out.slot_kind[fslot as u64] = rkind
+		out.slot_arg[fslot as u64] = rarg
+		out.slot_val[fslot as u64] = rval
+		n_fields += 1
+	end
+
+	if n_fields == 0 or cur_shape == 0 then return false end
+	if cpc + 2 ~= clen or code[cpc as u64] ~= comp.OP_UNDEF or code[(cpc + 1) as u64] ~= comp.OP_RETURN then
+		return false
+	end
+
+	out.fn_obj = fn_obj
+	out.inst_proto = inst_proto
+	out.inst_proto_val = inst_proto_val
+	out.k_proto_val = k_proto_val
+	out.pslot = pslot
+	out.s0 = s0
+	out.cur_shape = cur_shape
+	out.snap_epoch = snap_epoch
+	out.assigned_mask = assigned_mask
+	out.param_count = cpr.param_count
+	return true
+end
+
+function _ps_resolve_global(vm: *core.VmState, key_val: u64, out_lex: *i32, out_gslot: *i32, out_ge_cnt: *u32): (bool, u64)
+	local ge = vm.global_env
+	local go = vm.global_obj
+	if (ge as u64) == 0 then return false, 0 end
+	local key_str = (key_val & core.PTR_MASK) as *core.JsString
+	local lex_idx = _find_global_lex(ge, key_str)
+	if lex_idx >= 0 then
+		out_lex[0] = lex_idx
+		out_gslot[0] = -1
+		out_ge_cnt[0] = 0
+		return true, ge.slots[lex_idx as u64]
+	elseif lex_idx == -1 and (go as u64) ~= 0 then
+		local gslot = obj.obj_find_own_prop(go, key_val)
+		if gslot < 0 then return false, 0 end
+		if (go.props[gslot as u64].attrs & ATTR_GET_REJECT) ~= 0 then return false, 0 end
+		out_lex[0] = -1
+		out_gslot[0] = gslot
+		out_ge_cnt[0] = ge.slot_count
+		return true, go.props[gslot as u64].val
+	end
+	return false, 0
+end
+
+function _ps_stk_get(st: u64, idx: u32): u64
+	return (st >> ((idx * 4) as u64)) & 0xF
+end
+
+function _ps_stk_set(st: u64, idx: u32, kind: u64): u64
+	local sh = (idx * 4) as u64
+	local mask = ((0xF as u64) << sh) ^ 0xFFFFFFFFFFFFFFFF
+	return (st & mask) | ((kind & 0xF) << sh)
+end
+
 function _is_pure_self_op(op: u8): bool
 	if op <= 15 then return true end // GET_LOCAL_0..3, GET/SET/INC/DEC_LOCAL, I32, ADD, SUB, MUL, BITAND, LT, LE, GT
 	if op >= 16 and op <= 23 then return true end // JMP, JMP_FALSE, JMP_TRUE, LT/LE_LOCAL_I32_JF, ADD_LOCAL_I32, CALL, RETURN
@@ -8543,6 +8756,7 @@ function _is_pure_self_op(op: u8): bool
 	if op >= comp.OP_BITOR and op <= comp.OP_USHR then return true end // BITOR, BITXOR, SHL, SHR, USHR
 	if op == comp.OP_SEQ or op == comp.OP_SNE or op == comp.OP_GE then return true end
 	if op == comp.OP_GET_PROP then return true end
+	if op == comp.OP_NEW or op == comp.OP_TAIL_CALL then return true end
 	return false
 end
 
@@ -8566,6 +8780,8 @@ function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSel
 	local written_mask: u8 = 0
 	local total_get_var: u32 = 0
 	local total_call: u32 = 0
+	local total_tail_call: u32 = 0
+	local total_new: u32 = 0
 	local prev_local: i32 = -1
 	local spc: u32 = 0
 	while spc < clen do
@@ -8650,12 +8866,17 @@ function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSel
 				total_get_var += 1
 			elseif op == comp.OP_CALL then
 				total_call += 1
+			elseif op == comp.OP_TAIL_CALL then
+				total_call += 1
+				total_tail_call += 1
+			elseif op == comp.OP_NEW then
+				total_new += 1
 			end
 		end
 		spc += olen
 	end
 
-	if total_call == 0 or total_call ~= total_get_var then
+	if total_call == 0 or total_get_var ~= (total_call + total_new) then
 		core.raw_free(vm, is_target)
 		return false
 	end
@@ -8664,172 +8885,386 @@ function _analyze_pure_self(vm: *core.VmState, pr: *core.JsProto, info: *PureSel
 		cs_match[i] = 0xFFFFFFFF
 	end
 
-	// Pass 1b: Match exact atomic fused self-callsites:
+	// Pass 1b (Fast Atomic Path): Match exact atomic fused self-callsites when no OP_NEW / OP_TAIL_CALL:
 	//   OP_UNDEF (pc_u) + OP_GET_VAR (kc, ic) + <argc atomic push ops> + OP_CALL argc
-	local matched_calls: u32 = 0
-	local has_key: u32 = 0
-	local key_val: u64 = 0
-	spc = 0
-	while spc < clen do
-		local op = code[spc as u64]
-		local olen = comp.opcode_len(op)
-		if op == comp.OP_UNDEF and spc + 8 < clen and code[(spc + 1) as u64] == comp.OP_GET_VAR and is_target[(spc + 1) as u64] == 0 then
-			local kc = _rd_u32(code, spc + 2)
-			if kc < pr.const_len then
-				local kv = pr.consts[kc as u64]
-				if (kv & core.TAG_MASK) == core.TAG_STRING then
-					if has_key == 0 or kv == key_val then
-						local apc: u32 = spc + 8
-						local nargs: u32 = 0
-						local matched: u32 = 0
-						while apc < clen do
-							if is_target[apc as u64] ~= 0 then break end
-							local aop = code[apc as u64]
-							if aop == comp.OP_CALL then
-								local argc = _rd_u32(code, apc + 1)
-								if argc >= 1 and argc <= pr.param_count and argc == nargs then
-									key_val = kv
-									has_key = 1
-									cs_match[spc as u64] = apc
-									matched_calls += 1
-									spc = apc + 5
-									matched = 1
-								end
-								break
-							elseif aop <= 3 or aop == comp.OP_GET_LOCAL or aop == comp.OP_I32 or aop == comp.OP_ADD_LOCAL_I32 then
-								nargs += 1
-								apc += comp.opcode_len(aop)
-								if aop <= 3 or aop == comp.OP_GET_LOCAL then
-									while apc < clen and is_target[apc as u64] == 0 and code[apc as u64] == comp.OP_GET_PROP do
-										apc += 7
+	if total_new == 0 and total_tail_call == 0 then
+		local matched_calls: u32 = 0
+		local has_key: u32 = 0
+		local key_val: u64 = 0
+		spc = 0
+		while spc < clen do
+			local op = code[spc as u64]
+			local olen = comp.opcode_len(op)
+			if op == comp.OP_UNDEF and spc + 8 < clen and code[(spc + 1) as u64] == comp.OP_GET_VAR and is_target[(spc + 1) as u64] == 0 then
+				local kc = _rd_u32(code, spc + 2)
+				if kc < pr.const_len then
+					local kv = pr.consts[kc as u64]
+					if (kv & core.TAG_MASK) == core.TAG_STRING then
+						if has_key == 0 or kv == key_val then
+							local apc: u32 = spc + 8
+							local nargs: u32 = 0
+							local matched: u32 = 0
+							while apc < clen do
+								if is_target[apc as u64] ~= 0 then break end
+								local aop = code[apc as u64]
+								if aop == comp.OP_CALL then
+									local argc = _rd_u32(code, apc + 1)
+									if argc >= 1 and argc <= pr.param_count and argc == nargs then
+										key_val = kv
+										has_key = 1
+										cs_match[spc as u64] = apc
+										matched_calls += 1
+										spc = apc + 5
+										matched = 1
 									end
+									break
+								elseif aop <= 3 or aop == comp.OP_GET_LOCAL or aop == comp.OP_I32 or aop == comp.OP_ADD_LOCAL_I32 then
+									nargs += 1
+									apc += comp.opcode_len(aop)
+									if aop <= 3 or aop == comp.OP_GET_LOCAL then
+										while apc < clen and is_target[apc as u64] == 0 and code[apc as u64] == comp.OP_GET_PROP do
+											apc += 7
+										end
+									end
+								else
+									break
 								end
-							else
-								break
 							end
-						end
-						if matched ~= 0 then
-							continue
+							if matched ~= 0 then
+								continue
+							end
 						end
 					end
 				end
 			end
+			spc += olen
+		end
+
+		if matched_calls == total_call and has_key ~= 0 then
+			core.raw_free(vm, is_target)
+			local lex_idx: i32 = -1
+			local gslot: i32 = -1
+			local ge_snap_cnt: u32 = 0
+			local ok_res, gval = _ps_resolve_global(vm, key_val, &lex_idx, &gslot, &ge_snap_cnt)
+			if not ok_res or not core.val_is_obj(gval) then return false end
+			local gfn = core.val_as_obj(gval)
+			if gfn.gc.aux ~= core.CLS_FUNCTION or (gfn.aux_ptr as u64) == 0 then return false end
+			if (gfn.aux_ptr as *core.JsFuncData).proto ~= pr then return false end
+
+			// Pass 1d: Fixed-point computation of param_ro_i32 bitmask
+			local mask: u8 = 0
+			for i in 0 ..< (pr.param_count as u64) do
+				local bit = (1 as u8) << (i as u8)
+				if (written_mask & bit) == 0 then
+					mask |= bit
+				end
+			end
+
+			local changed: u32 = 1
+			while changed ~= 0 do
+				changed = 0
+				local cpc: u32 = 0
+				while cpc < clen do
+					local pc_call = cs_match[cpc as u64]
+					if pc_call ~= 0xFFFFFFFF then
+						local argc = _rd_u32(code, pc_call + 1)
+						local apc: u32 = cpc + 8
+						local ai: u32 = 0
+						while ai < argc do
+							local aop = code[apc as u64]
+							local next_apc = apc + comp.opcode_len(aop)
+							local has_gp: u32 = 0
+							if aop <= 3 or aop == comp.OP_GET_LOCAL then
+								while next_apc < pc_call and code[next_apc as u64] == comp.OP_GET_PROP do
+									has_gp = 1
+									next_apc += 7
+								end
+							end
+							if ai < pr.param_count then
+								local bit = (1 as u8) << (ai as u8)
+								if (mask & bit) ~= 0 then
+									local is_i32: u32 = 0
+									if has_gp == 0 then
+										if aop == comp.OP_I32 or aop == comp.OP_ADD_LOCAL_I32 then
+											is_i32 = 1
+										elseif aop <= 3 then
+											if (mask & ((1 as u8) << aop)) ~= 0 then
+												is_i32 = 1
+											end
+										elseif aop == comp.OP_GET_LOCAL then
+											local s = _rd_u32(code, apc + 1)
+											if s < 8 and (mask & ((1 as u8) << (s as u8))) ~= 0 then
+												is_i32 = 1
+											end
+										end
+									end
+									if is_i32 == 0 then
+										mask = mask & (bit ^ 0xFF)
+										changed = 1
+									end
+								end
+							end
+							apc = next_apc
+							ai += 1
+						end
+						local ui: u32 = argc
+						while ui < pr.param_count do
+							local bit = (1 as u8) << (ui as u8)
+							if (mask & bit) ~= 0 then
+								mask = mask & (bit ^ 0xFF)
+								changed = 1
+							end
+							ui += 1
+						end
+						cpc = pc_call + 5
+					else
+						cpc += comp.opcode_len(code[cpc as u64])
+					end
+				end
+			end
+
+			info.key_val = key_val
+			info.self_fn_val = gval
+			info.lex_idx = lex_idx
+			info.gslot = gslot
+			info.ge_snap_cnt = ge_snap_cnt
+			info.call_count = matched_calls
+			info.param_ro_i32 = mask
+			info.is_general = 0
+			info.has_ctor = 0
+			return true
+		end
+	end
+
+	// Pass 1b (General Pure-Self Abstract Stack Validation):
+	// Supports arbitrary nested self-call expressions (e.g. tak(tak(...), tak(...), tak(...)))
+	// AND collapsed OP_NEW fast-constructors (e.g. new TreeNode(makeTree(...), makeTree(...), item))!
+	for i in 0 ..< (clen as u64) do
+		cs_match[i] = 0xFFFFFFFF
+	end
+	local tgt_asp = core.raw_alloc_no_gc(vm, (clen + 1) as u64)
+	local tgt_state = core.raw_alloc_no_gc(vm, ((clen + 1) as u64) * 8) as *u64
+	if (tgt_asp as u64) == 0 or (tgt_state as u64) == 0 then
+		core.raw_free(vm, is_target)
+		core.raw_free(vm, tgt_asp)
+		core.raw_free(vm, tgt_state as *u8)
+		return false
+	end
+	mem.set(tgt_asp, 0xFF, (clen + 1) as usize)
+	smem.zero(tgt_state as *u8, ((clen + 1) as usize) * 8)
+
+	local PS_VAL: u64 = 0
+	local PS_UNDEF: u64 = 1
+	local PS_SELF_UNDEF: u64 = 2
+	local PS_SELF_FN: u64 = 3
+	local PS_CTOR_FN: u64 = 4
+
+	local has_self: u32 = 0
+	local self_key: u64 = 0
+	local self_val: u64 = 0
+	local self_lex: i32 = -1
+	local self_gslot: i32 = -1
+	local self_ge_cnt: u32 = 0
+
+	local has_ctor: u32 = 0
+	local ctor_key: u64 = 0
+	local ctor_val: u64 = 0
+	local ctor_lex: i32 = -1
+	local ctor_gslot: i32 = -1
+	local ctor_ge_cnt: u32 = 0
+
+	local gen_calls: u32 = 0
+	local gen_news: u32 = 0
+	local asp: u32 = 0
+	local cur_state: u64 = 0
+	local reachable = true
+	local valid = true
+	spc = 0
+	while spc < clen do
+		local ta = tgt_asp[spc as u64]
+		if not reachable then
+			if ta == 0xFF then valid = false; break end
+			reachable = true
+			asp = ta as u32
+			cur_state = tgt_state[spc as u64]
+		elseif ta ~= 0xFF then
+			if asp ~= (ta as u32) or cur_state ~= tgt_state[spc as u64] then
+				valid = false; break
+			end
+		end
+
+		local op = code[spc as u64]
+		local olen = comp.opcode_len(op)
+		if op <= 3 or op == comp.OP_GET_LOCAL or op == comp.OP_I32 or op == comp.OP_ADD_LOCAL_I32 or op == comp.OP_NULL or op == comp.OP_TRUE or op == comp.OP_FALSE then
+			if asp >= 16 then valid = false; break end
+			cur_state = _ps_stk_set(cur_state, asp, PS_VAL)
+			asp += 1
+		elseif op == comp.OP_UNDEF then
+			if asp >= 16 then valid = false; break end
+			cur_state = _ps_stk_set(cur_state, asp, PS_UNDEF)
+			asp += 1
+		elseif op == comp.OP_SET_LOCAL then
+			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > PS_UNDEF then valid = false; break end
+		elseif op == comp.OP_INIT_LOCAL or op == comp.OP_POP then
+			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > PS_UNDEF then valid = false; break end
+			asp -= 1
+			cur_state = _ps_stk_set(cur_state, asp, 0)
+		elseif op == comp.OP_DUP then
+			if asp < 1 or asp >= 16 then valid = false; break end
+			local topk = _ps_stk_get(cur_state, asp - 1)
+			if topk > PS_UNDEF then valid = false; break end
+			cur_state = _ps_stk_set(cur_state, asp, topk)
+			asp += 1
+		elseif op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL then
+			// 0 pop, 0 push
+		elseif op == comp.OP_GET_PROP then
+			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > PS_UNDEF then valid = false; break end
+			cur_state = _ps_stk_set(cur_state, asp - 1, PS_VAL)
+		elseif op == comp.OP_ADD or op == comp.OP_SUB or op == comp.OP_MUL or op == comp.OP_BITAND or op == comp.OP_LT or op == comp.OP_LE or op == comp.OP_GT or op == comp.OP_GE or op == comp.OP_SEQ or op == comp.OP_SNE or (op >= comp.OP_BITOR and op <= comp.OP_USHR) then
+			if asp < 2 or _ps_stk_get(cur_state, asp - 1) > PS_UNDEF or _ps_stk_get(cur_state, asp - 2) > PS_UNDEF then
+				valid = false; break
+			end
+			asp -= 1
+			cur_state = _ps_stk_set(cur_state, asp, 0)
+			cur_state = _ps_stk_set(cur_state, asp - 1, PS_VAL)
+		elseif op == comp.OP_GET_VAR then
+			local kc = _rd_u32(code, spc + 1)
+			if kc >= pr.const_len then valid = false; break end
+			local kv = pr.consts[kc as u64]
+			if (kv & core.TAG_MASK) ~= core.TAG_STRING then valid = false; break end
+			local l_idx: i32 = -1
+			local g_sl: i32 = -1
+			local g_cnt: u32 = 0
+			local ok_res, gval = _ps_resolve_global(vm, kv, &l_idx, &g_sl, &g_cnt)
+			if not ok_res or not core.val_is_obj(gval) then valid = false; break end
+			local gfn = core.val_as_obj(gval)
+			if gfn.gc.aux ~= core.CLS_FUNCTION or (gfn.aux_ptr as u64) == 0 then valid = false; break end
+			if (gfn.aux_ptr as *core.JsFuncData).proto == pr then
+				if has_self == 0 then
+					has_self = 1; self_key = kv; self_val = gval
+					self_lex = l_idx; self_gslot = g_sl; self_ge_cnt = g_cnt
+				elseif kv ~= self_key then
+					valid = false; break
+				end
+				if asp < 1 or asp >= 16 or _ps_stk_get(cur_state, asp - 1) ~= PS_UNDEF then
+					valid = false; break
+				end
+				cur_state = _ps_stk_set(cur_state, asp - 1, PS_SELF_UNDEF)
+				cur_state = _ps_stk_set(cur_state, asp, PS_SELF_FN)
+				asp += 1
+				cs_match[spc as u64] = 1
+			else
+				if has_ctor == 0 then
+					if not _analyze_fast_ctor(vm, pr, gfn, &info.ctor) then valid = false; break end
+					has_ctor = 1; ctor_key = kv; ctor_val = gval
+					ctor_lex = l_idx; ctor_gslot = g_sl; ctor_ge_cnt = g_cnt
+				elseif kv ~= ctor_key then
+					valid = false; break
+				end
+				if asp >= 16 then valid = false; break end
+				cur_state = _ps_stk_set(cur_state, asp, PS_CTOR_FN)
+				asp += 1
+				cs_match[spc as u64] = 2
+			end
+		elseif op == comp.OP_CALL or op == comp.OP_TAIL_CALL then
+			local argc = _rd_u32(code, spc + 1)
+			if argc > pr.param_count or asp < argc + 2 then valid = false; break end
+			local base = asp - argc - 2
+			if _ps_stk_get(cur_state, base) ~= PS_SELF_UNDEF or _ps_stk_get(cur_state, base + 1) ~= PS_SELF_FN then
+				valid = false; break
+			end
+			local aok = true
+			for ai in 0 ..< (argc as u64) do
+				if _ps_stk_get(cur_state, base + 2 + (ai as u32)) > PS_UNDEF then aok = false; break end
+			end
+			if not aok then valid = false; break end
+			for ci in ((base + 1) as u64) ..< (asp as u64) do
+				cur_state = _ps_stk_set(cur_state, ci as u32, 0)
+			end
+			cur_state = _ps_stk_set(cur_state, base, PS_VAL)
+			asp = base + 1
+			gen_calls += 1
+		elseif op == comp.OP_NEW then
+			local argc = _rd_u32(code, spc + 1)
+			if has_ctor == 0 or argc > 15 or asp < argc + 1 then valid = false; break end
+			local base = asp - argc - 1
+			if _ps_stk_get(cur_state, base) ~= PS_CTOR_FN then valid = false; break end
+			local aok = true
+			for ai in 0 ..< (argc as u64) do
+				if _ps_stk_get(cur_state, base + 1 + (ai as u32)) > PS_UNDEF then aok = false; break end
+			end
+			if not aok then valid = false; break end
+			for ci in ((base + 1) as u64) ..< (asp as u64) do
+				cur_state = _ps_stk_set(cur_state, ci as u32, 0)
+			end
+			cur_state = _ps_stk_set(cur_state, base, PS_VAL)
+			asp = base + 1
+			gen_news += 1
+		elseif op == comp.OP_JMP then
+			local rel = _rd_u32(code, spc + 1) as i32
+			local tgt = ((spc + 5) as i64 + (rel as i64)) as u32
+			if tgt_asp[tgt as u64] == 0xFF then
+				tgt_asp[tgt as u64] = asp as u8
+				tgt_state[tgt as u64] = cur_state
+			elseif (tgt_asp[tgt as u64] as u32) ~= asp or tgt_state[tgt as u64] ~= cur_state then
+				valid = false; break
+			end
+			reachable = false
+		elseif op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE then
+			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > PS_UNDEF then valid = false; break end
+			asp -= 1
+			cur_state = _ps_stk_set(cur_state, asp, 0)
+			local rel = _rd_u32(code, spc + 1) as i32
+			local tgt = ((spc + 5) as i64 + (rel as i64)) as u32
+			if tgt_asp[tgt as u64] == 0xFF then
+				tgt_asp[tgt as u64] = asp as u8
+				tgt_state[tgt as u64] = cur_state
+			elseif (tgt_asp[tgt as u64] as u32) ~= asp or tgt_state[tgt as u64] ~= cur_state then
+				valid = false; break
+			end
+		elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			local rel = _rd_u32(code, spc + 9) as i32
+			local tgt = ((spc + 13) as i64 + (rel as i64)) as u32
+			if tgt_asp[tgt as u64] == 0xFF then
+				tgt_asp[tgt as u64] = asp as u8
+				tgt_state[tgt as u64] = cur_state
+			elseif (tgt_asp[tgt as u64] as u32) ~= asp or tgt_state[tgt as u64] ~= cur_state then
+				valid = false; break
+			end
+		elseif op == comp.OP_RETURN then
+			if asp < 1 or _ps_stk_get(cur_state, asp - 1) > PS_UNDEF then valid = false; break end
+			reachable = false
+		else
+			valid = false; break
 		end
 		spc += olen
 	end
 
 	core.raw_free(vm, is_target)
+	core.raw_free(vm, tgt_asp)
+	core.raw_free(vm, tgt_state as *u8)
 
-	if matched_calls == 0 or matched_calls ~= total_call or has_key == 0 then
+	if not valid or has_self == 0 or gen_calls == 0 or gen_calls ~= total_call or gen_news ~= total_new then
+		return false
+	end
+	if total_new > 0 and has_ctor == 0 then
 		return false
 	end
 
-	// Pass 1c: Resolve self-binding at compile time in global_env / global_obj
-	local ge = vm.global_env
-	local go = vm.global_obj
-	local key_str = (key_val & core.PTR_MASK) as *core.JsString
-	local lex_idx = _find_global_lex(ge, key_str)
-	local gslot: i32 = -1
-	local ge_snap_cnt: u32 = 0
-	local gval: u64 = core.VAL_UNDEFINED
-	if lex_idx >= 0 then
-		gval = ge.slots[lex_idx as u64]
-	else
-		if lex_idx == -1 and (go as u64) ~= 0 then
-			gslot = obj.obj_find_own_prop(go, key_val)
-			if gslot < 0 then return false end
-			if (go.props[gslot as u64].attrs & ATTR_GET_REJECT) ~= 0 then return false end
-			gval = go.props[gslot as u64].val
-			ge_snap_cnt = ge.slot_count
-		else
-			return false
-		end
-	end
-	// Verify the resolved global actually refers to this function proto (avoids non-recursive deopt storm!)
-	if not core.val_is_obj(gval) then return false end
-	local gfn = core.val_as_obj(gval)
-	if gfn.gc.aux ~= core.CLS_FUNCTION or (gfn.aux_ptr as u64) == 0 then return false end
-	if (gfn.aux_ptr as *core.JsFuncData).proto ~= pr then return false end
-
-	// Pass 1d: Fixed-point computation of param_ro_i32 bitmask
-	local mask: u8 = 0
-	for i in 0 ..< (pr.param_count as u64) do
-		local bit = (1 as u8) << (i as u8)
-		if (written_mask & bit) == 0 then
-			mask |= bit
-		end
-	end
-
-	local changed: u32 = 1
-	while changed ~= 0 do
-		changed = 0
-		local cpc: u32 = 0
-		while cpc < clen do
-			local pc_call = cs_match[cpc as u64]
-			if pc_call ~= 0xFFFFFFFF then
-				local argc = _rd_u32(code, pc_call + 1)
-				local apc: u32 = cpc + 8
-				local ai: u32 = 0
-				while ai < argc do
-					local aop = code[apc as u64]
-					local next_apc = apc + comp.opcode_len(aop)
-					local has_gp: u32 = 0
-					if aop <= 3 or aop == comp.OP_GET_LOCAL then
-						while next_apc < pc_call and code[next_apc as u64] == comp.OP_GET_PROP do
-							has_gp = 1
-							next_apc += 7
-						end
-					end
-					if ai < pr.param_count then
-						local bit = (1 as u8) << (ai as u8)
-						if (mask & bit) ~= 0 then
-							local is_i32: u32 = 0
-							if has_gp == 0 then
-								if aop == comp.OP_I32 or aop == comp.OP_ADD_LOCAL_I32 then
-									is_i32 = 1
-								elseif aop <= 3 then
-									if (mask & ((1 as u8) << aop)) ~= 0 then
-										is_i32 = 1
-									end
-								elseif aop == comp.OP_GET_LOCAL then
-									local s = _rd_u32(code, apc + 1)
-									if s < 8 and (mask & ((1 as u8) << (s as u8))) ~= 0 then
-										is_i32 = 1
-									end
-								end
-							end
-							if is_i32 == 0 then
-								mask = mask & (bit ^ 0xFF)
-								changed = 1
-							end
-						end
-					end
-					apc = next_apc
-					ai += 1
-				end
-				// Any omitted parameter receives VAL_UNDEFINED -> NOT i32!
-				local ui: u32 = argc
-				while ui < pr.param_count do
-					local bit = (1 as u8) << (ui as u8)
-					if (mask & bit) ~= 0 then
-						mask = mask & (bit ^ 0xFF)
-						changed = 1
-					end
-					ui += 1
-				end
-				cpc = pc_call + 5
-			else
-				cpc += comp.opcode_len(code[cpc as u64])
-			end
-		end
-	end
-
-	info.key_val = key_val
-	info.lex_idx = lex_idx
-	info.gslot = gslot
-	info.ge_snap_cnt = ge_snap_cnt
-	info.call_count = matched_calls
-	info.param_ro_i32 = mask
+	info.key_val = self_key
+	info.self_fn_val = self_val
+	info.lex_idx = self_lex
+	info.gslot = self_gslot
+	info.ge_snap_cnt = self_ge_cnt
+	info.call_count = gen_calls
+	info.param_ro_i32 = 0
+	info.is_general = 1
+	info.has_ctor = has_ctor as u8
+	info.ctor_key_val = ctor_key
+	info.ctor_fn_val = ctor_val
+	info.ctor_lex_idx = ctor_lex
+	info.ctor_gslot = ctor_gslot
+	info.ctor_ge_snap_cnt = ctor_ge_cnt
 	return true
 end
 
@@ -8844,6 +9279,28 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	if not _analyze_pure_self(vm, pr, &info, cs_match) then
 		core.raw_free(vm, cs_match as *u8)
 		return false
+	end
+
+	// Root all compile-time embedded GC pointers in `pr` (general self_fn_val & fast-ctor pointers)
+	if info.is_general ~= 0 then
+		if not _proto_root_val(vm, pr, info.self_fn_val) then
+			core.raw_free(vm, cs_match as *u8)
+			return false
+		end
+		if info.has_ctor ~= 0 then
+			if not _proto_root_val(vm, pr, info.ctor_fn_val) or not _proto_root_val(vm, pr, info.ctor.inst_proto_val) then
+				core.raw_free(vm, cs_match as *u8)
+				return false
+			end
+			for ci in 0 ..< 8 do
+				if info.ctor.slot_kind[ci] == 2 and (info.ctor.slot_val[ci] >> 48) >= 0xFFFB then
+					if not _proto_root_val(vm, pr, info.ctor.slot_val[ci]) then
+						core.raw_free(vm, cs_match as *u8)
+						return false
+					end
+				end
+			end
+		end
 	end
 
 	local bc_map = core.raw_alloc_no_gc(vm, ((clen + 1) as u64) * 4) as *u32
@@ -8881,6 +9338,7 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	smem.zero(&jb as *u8, sizeof(JitBuf))
 	jb.vm = vm
 	jb.inl_root = pr
+	jb.inlining = 1 // .self_entry uses FIX_DEOPT only (never FIX_BAILOUT / step_one)
 
 	// Dual-entry +8 header:
 	//   +0 (Call Entry): sub rsp, 8 (4B) + jmp short +10 -> +16 (2B) + nop; nop (2B)
@@ -8901,6 +9359,11 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	_mov_rm64(&jb, X_R8, X_R12, FR_FUNC)
 	_mov_ri64(&jb, X_R9, core.TAG_OBJECT)
 	_alu_rr64(&jb, 0x09, X_R8, X_R9) // r8 = TAG_OBJECT | fr.func
+	if info.is_general ~= 0 then
+		_mov_ri64(&jb, X_R9, info.self_fn_val)
+		_alu_rr64(&jb, 0x39, X_R8, X_R9)
+		_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
+	end
 	if info.lex_idx >= 0 then
 		_mov_rm64(&jb, X_RCX, X_RAX, ENV_SLOTS)
 		_cmp_rm64(&jb, X_R8, X_RCX, info.lex_idx * 8)
@@ -8921,6 +9384,53 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 		_test_mi32(&jb, X_RDX, pe_off + PE_ATTRS, ATTR_GET_REJECT)
 		_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
 		_cmp_rm64(&jb, X_R8, X_RDX, pe_off + PE_VAL)
+		_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
+	end
+	// 2b. Fast-constructor binding + prototype + shape guards (verified ONCE before .self_entry!)
+	if info.has_ctor ~= 0 then
+		_mov_ri64(&jb, X_R8, info.ctor_fn_val)
+		if info.ctor_lex_idx >= 0 then
+			_mov_rm64(&jb, X_RCX, X_RAX, ENV_SLOTS)
+			_cmp_rm64(&jb, X_R8, X_RCX, info.ctor_lex_idx * 8)
+			_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
+		else
+			_cmp_mi32(&jb, X_RAX, ENV_SLOT_COUNT, info.ctor_ge_snap_cnt as i32)
+			_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
+			_mov_rm64(&jb, X_RCX, X_RBX, VM_GLOBAL_OBJ)
+			_test_rr64(&jb, X_RCX, X_RCX)
+			_jcc_bc(&jb, CC_E, FIX_DEOPT_OUTER)
+			_cmp_mi32(&jb, X_RCX, OBJ_PROP_LEN, info.ctor_gslot)
+			_jcc_bc(&jb, CC_BE, FIX_DEOPT_OUTER)
+			_mov_rm64(&jb, X_RDX, X_RCX, OBJ_PROPS)
+			local cpe_off = info.ctor_gslot * 32
+			_mov_ri64(&jb, X_R9, info.ctor_key_val)
+			_cmp_rm64(&jb, X_R9, X_RDX, cpe_off + PE_KEY)
+			_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
+			_test_mi32(&jb, X_RDX, cpe_off + PE_ATTRS, ATTR_GET_REJECT)
+			_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
+			_cmp_rm64(&jb, X_R8, X_RDX, cpe_off + PE_VAL)
+			_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
+		end
+		_cmp_mi32(&jb, X_RBX, VM_PROTO_EPOCH, info.ctor.snap_epoch as i32)
+		_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
+		_mov_ri64(&jb, X_R9, info.ctor.fn_obj as u64)
+		_mov_rm64(&jb, X_RDI, X_R9, OBJ_PROPS)
+		_test_rr64(&jb, X_RDI, X_RDI)
+		_jcc_bc(&jb, CC_E, FIX_DEOPT_OUTER)
+		_cmp_mi32(&jb, X_R9, OBJ_PROP_LEN, info.ctor.pslot as i32)
+		_jcc_bc(&jb, CC_BE, FIX_DEOPT_OUTER)
+		local p_off = (info.ctor.pslot as i32) * 32
+		_mov_ri64(&jb, X_RCX, info.ctor.k_proto_val)
+		_cmp_rm64(&jb, X_RCX, X_RDI, p_off)
+		_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
+		_mov_ri64(&jb, X_RCX, info.ctor.inst_proto_val)
+		_cmp_rm64(&jb, X_RCX, X_RDI, p_off + 8)
+		_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
+		local bad_attrs: u32 = core.ATTR_ACCESSOR | core.ATTR_DELETED | core.ATTR_PRIVATE
+		_test_mi32(&jb, X_RDI, p_off + 24, bad_attrs)
+		_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
+		_mov_ri64(&jb, X_RCX, info.ctor.inst_proto as u64)
+		_cmp_mi32(&jb, X_RCX, OBJ_INST_SHAPE, info.ctor.s0 as i32)
 		_jcc_bc(&jb, CC_NE, FIX_DEOPT_OUTER)
 	end
 	// 3. Proven-i32 parameter tag checks
@@ -9002,7 +9512,7 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 		bc_map[pc as u64] = jb.len
 		if is_target[pc as u64] ~= 0 then _ks_clear(&jb) end
 		local pc_call = cs_match[pc as u64]
-		if pc_call ~= 0xFFFFFFFF then
+		if info.is_general == 0 and pc_call ~= 0xFFFFFFFF then
 			// ---- Fused Self-Callsite (pc_u .. pc_call): ZERO JsCallFrame writes! ----
 			local argc = _rd_u32(code, pc_call + 1)
 			// 1. Out-of-line fuel check (2 insns when --fuel is off!)
@@ -9341,6 +9851,147 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 			_jcc_deopt(&jb, CC_NE, pc)
 			_mov_rm64(&jb, X_RAX, X_RAX, 80 + exp_slot * 8)
 			_mov_mr64(&jb, X_R14, -8, X_RAX)
+		elseif op == comp.OP_GET_VAR and info.is_general ~= 0 then
+			if cs_match[pc as u64] == 1 then
+				_emit_push_imm(&jb, info.self_fn_val, pc)
+			else
+				_emit_push_imm(&jb, info.ctor_fn_val, pc)
+			end
+		elseif (op == comp.OP_CALL or op == comp.OP_TAIL_CALL) and info.is_general ~= 0 then
+			// ---- General Pure-Self Recursive Callsite: args already in-place at [r14 - argc*8 .. r14)! ----
+			local argc = _rd_u32(code, pc + 1)
+			// 1. Out-of-line fuel check (2 insns when --fuel is off!)
+			_rex_w(&jb, 0, 0, X_RBX)
+			_b1(&jb, 0x83)
+			_modrm_mem(&jb, 7, X_RBX, VM_FUEL_LIMIT)
+			_b1(&jb, 0)
+			local fuel_jcc_off = _jcc_rel32_stub(&jb, CC_NE)
+			local fuel_ret_off = jb.len
+			// 2. Stack & depth guards (deopt to pc BEFORE modifying r14/r12)
+			local extra_locals = pr.local_count - argc
+			_lea_rm(&jb, X_RSI, X_R14, (extra_locals as i32) * 8 + 512)
+			_alu_rr64(&jb, 0x39, X_RSI, X_RBP)
+			_jcc_deopt(&jb, CC_A, pc)
+			_lea_rm(&jb, X_RSI, X_R12, 88)
+			_alu_rr64(&jb, 0x39, X_RSI, X_R13)
+			_jcc_deopt(&jb, CC_AE, pc)
+			// 3. Fill extra locals [r14 .. r14 + extra_locals*8) with VAL_UNDEFINED
+			if extra_locals > 0 then
+				_mov_ri64(&jb, X_RAX, core.VAL_UNDEFINED)
+				for ei in 0 ..< (extra_locals as u64) do
+					_mov_mr64(&jb, X_R14, (ei as i32) * 8, X_RAX)
+				end
+			end
+			// 4. Point r14 at callee local_base (r14 - argc*8), advance virtual fr, call .self_entry
+			if argc > 0 then
+				_alu_ri64(&jb, 5, X_R14, (argc as i32) * 8)
+			end
+			_mov_rr64(&jb, X_R12, X_RSI)
+			_call_rel32_to(&jb, self_entry_off)
+			_test_rr32(&jb, X_RDX, X_RDX)
+			local bail_jcc_off = _jcc_rel32_stub(&jb, CC_NE)
+			// Normal return: rax = rval, r14 = callee_r15 + 8, r15 = caller_r15
+			// Pop [undef, self, arg0..arg_{argc-1}] and store rval at [callee_r15 - 16] (= [r14 - 24])!
+			_alu_ri64(&jb, 5, X_R12, 88)
+			_alu_ri64(&jb, 5, X_R14, 16)
+			_mov_mr64(&jb, X_R14, -8, X_RAX)
+
+			local st = &stubs[cs_idx as u64]
+			st.fuel_jcc_off = fuel_jcc_off
+			st.fuel_ret_off = fuel_ret_off
+			st.bail_jcc_off = bail_jcc_off
+			st.pc_u = pc
+			st.pc_after_call = pc + 5
+			st.argc = argc
+			cs_idx += 1
+		elseif op == comp.OP_NEW and info.is_general ~= 0 and info.has_ctor ~= 0 then
+			// ---- Collapsed OP_NEW Fast-Ctor inside .self_entry (ctor/proto/shape ALREADY guarded!) ----
+			local argc = _rd_u32(code, pc + 1)
+			local callee_disp = -(((argc + 1) as i32) * 8)
+			_mov_rm64(&jb, X_RAX, X_RBX, VM_BYTES_USED)
+			_cmp_rm64(&jb, X_RAX, X_RBX, VM_GC_THRESHOLD)
+			local p_as1 = _jcc_rel32_stub(&jb, CC_AE)
+			_mov_rm64(&jb, X_RDX, X_RBX, VM_TIMER_ST)
+			_test_rr64(&jb, X_RDX, X_RDX)
+			local p_as2 = _jcc_rel32_stub(&jb, CC_E)
+			_mov_rm64(&jb, X_RSI, X_RDX, TS_FASTBIN_160)
+			_test_rr64(&jb, X_RSI, X_RSI)
+			local p_as3 = _jcc_rel32_stub(&jb, CC_E)
+
+			// Fast path: pop 160B fastbin + init JsObject with final cur_shape
+			_lea_rm(&jb, X_RSI, X_RSI, 16) // rsi = inst
+			_mov_rm64(&jb, X_RDI, X_RSI, 0)
+			_mov_mr64(&jb, X_RDX, TS_FASTBIN_160, X_RDI)
+			_mov_rm64(&jb, X_RDI, X_RDX, TS_FASTBIN_BYTES)
+			_alu_ri64(&jb, 5, X_RDI, 160)
+			_mov_mr64(&jb, X_RDX, TS_FASTBIN_BYTES, X_RDI)
+			_alu_ri64(&jb, 0, X_RAX, 160)
+			_mov_mr64(&jb, X_RBX, VM_BYTES_USED, X_RAX)
+
+			_mov_rm64(&jb, X_RAX, X_RBX, VM_GC_OBJECTS)
+			_mov_mr64(&jb, X_RSI, 0, X_RAX)
+			_mov_mr64(&jb, X_RBX, VM_GC_OBJECTS, X_RSI)
+			_mov_ri32(&jb, X_RAX, 0x01010004)
+			_mov_mr64(&jb, X_RSI, 8, X_RAX)
+			_mov_ri64(&jb, X_RCX, info.ctor.inst_proto as u64)
+			_mov_mr64(&jb, X_RSI, 16, X_RCX)
+			_alu_rr32(&jb, 0x31, X_RAX, X_RAX)
+			_mov_mr64(&jb, X_RSI, 24, X_RAX)
+			_mov_mr64(&jb, X_RSI, 32, X_RAX)
+			_mov_mr64(&jb, X_RSI, 40, X_RAX)
+			_mov_mr64(&jb, X_RSI, 56, X_RAX)
+			_mov_mr64(&jb, X_RSI, 64, X_RAX)
+			_mov_ri32(&jb, X_RAX, info.ctor.cur_shape)
+			_mov_mr64(&jb, X_RSI, 72, X_RAX)
+			_mov_ri64(&jb, X_RAX, core.VAL_UNDEFINED)
+			_mov_mr64(&jb, X_RSI, 48, X_RAX)
+			local p_have_inst = _jmp_rel32_stub(&jb)
+
+			// Non-deopting pure-C slow alloc path (triggers GC / refills TS_FASTBIN_160 with all stack args rooted!)
+			_patch_here(&jb, p_as1)
+			_patch_here(&jb, p_as2)
+			_patch_here(&jb, p_as3)
+			_mov_rm64(&jb, X_R10, X_RBX, VM_STACK)
+			_mov_rr64(&jb, X_RAX, X_R14)
+			_alu_rr64(&jb, 0x29, X_RAX, X_R10)
+			_shift_ri64(&jb, 5, X_RAX, 3)
+			_mov_mr32(&jb, X_RBX, VM_STACK_TOP, X_RAX)
+			_mov_rr64(&jb, X_RDI, X_RBX)
+			_mov_ri64(&jb, X_RSI, info.ctor.inst_proto as u64)
+			_mov_ri32(&jb, X_RDX, info.ctor.cur_shape)
+			_mov_ri64(&jb, X_RAX, _jit_alloc_fast_ctor_obj as u64)
+			_call_r64(&jb, X_RAX)
+			_test_rr64(&jb, X_RAX, X_RAX)
+			_jcc_deopt(&jb, CC_E, pc)
+			_mov_rr64(&jb, X_RSI, X_RAX)
+			_mov_ri64(&jb, X_RAX, core.VAL_UNDEFINED)
+			_patch_here(&jb, p_have_inst)
+
+			for si in 0 ..< 8 do
+				if (info.ctor.assigned_mask & ((1 as u32) << (si as u32))) == 0 then
+					_mov_mr64(&jb, X_RSI, 80 + ((si as i32) * 8), X_RAX)
+				elseif info.ctor.slot_kind[si] == 1 then
+					if info.ctor.slot_arg[si] < argc then
+						local arg_disp = -(((argc as i32) - (info.ctor.slot_arg[si] as i32)) * 8)
+						_mov_rm64(&jb, X_RCX, X_R14, arg_disp)
+						_mov_mr64(&jb, X_RSI, 80 + ((si as i32) * 8), X_RCX)
+					else
+						_mov_mr64(&jb, X_RSI, 80 + ((si as i32) * 8), X_RAX)
+					end
+				elseif info.ctor.slot_val[si] == core.VAL_UNDEFINED then
+					_mov_mr64(&jb, X_RSI, 80 + ((si as i32) * 8), X_RAX)
+				else
+					_mov_ri64(&jb, X_RCX, info.ctor.slot_val[si])
+					_mov_mr64(&jb, X_RSI, 80 + ((si as i32) * 8), X_RCX)
+				end
+			end
+
+			_mov_ri64(&jb, X_RAX, core.TAG_OBJECT)
+			_alu_rr64(&jb, 0x09, X_RSI, X_RAX)
+			_mov_mr64(&jb, X_R14, callee_disp, X_RSI)
+			if argc > 0 then
+				_alu_ri64(&jb, 5, X_R14, (argc as i32) * 8)
+			end
 		elseif op == comp.OP_RETURN then
 			// 6-instruction .self_entry OP_RETURN!
 			_mov_rm64(&jb, X_RAX, X_R14, -8)
@@ -9405,7 +10056,12 @@ function _try_compile_pure_self_x64(vm: *core.VmState, pr: *core.JsProto): bool
 		_mov_mi32(&jb, X_R12, FR_FLAGS, 0)
 		_mov_rm32(&jb, X_RAX, X_RBX, VM_COMP_TOP)
 		_mov_mr32(&jb, X_R12, FR_COMPLETION_SP, X_RAX)
-		_mov_mr64(&jb, X_R12, FR_CALL_BASE, X_RCX)  // call_base = cb, env_depth = 0
+		if info.is_general ~= 0 then
+			_lea_rm(&jb, X_RAX, X_RCX, -2)
+			_mov_mr64(&jb, X_R12, FR_CALL_BASE, X_RAX)  // call_base = lb - 2 (pops undef + self + args), env_depth = 0
+		else
+			_mov_mr64(&jb, X_R12, FR_CALL_BASE, X_RCX)  // call_base = cb, env_depth = 0
+		end
 		_mov_mr64(&jb, X_R12, FR_LOCAL_BASE, X_RCX) // local_base = cb, pad_l = 0
 		// Track materialized child count in edi, step r12 -> parent_fr, set parent_fr.pc = pc_call + 5
 		_alu_ri32(&jb, 0, X_RDI, 1)
@@ -13517,10 +14173,52 @@ function _emit_inl_math1_x64(b: *JitBuf, pc: u32)
 	_alu_ri64(b, 5, X_R14, 16)
 end
 
+// Returns true iff `cpr` contains zero shape-mutating opcodes (when inlined with b.inlining == 1,
+// every slow-path deopts, so existing object shapes cannot change unless a sub-call mutates them).
+function _inline_is_shape_pure(cpr: *core.JsProto): bool
+	local code = cpr.code
+	local clen = cpr.code_len
+	if clen == 0 or (code as u64) == 0 then return false end
+	local pc: u32 = 0
+	while pc < clen do
+		local op = code[pc as u64]
+		local olen = comp.opcode_len(op)
+		if olen == 0 or pc + olen > clen then return false end
+		if op <= 4 or op == comp.OP_SET_LOCAL or op == comp.OP_INIT_LOCAL or op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL or op == comp.OP_ADD_LOCAL_I32 then
+			// ok
+		elseif op == comp.OP_I32 or op == comp.OP_CONST or op == comp.OP_POP or op == comp.OP_DUP or op == comp.OP_SWAP or op == comp.OP_NOP or op == comp.OP_UNDEF or op == comp.OP_NULL or op == comp.OP_TRUE or op == comp.OP_FALSE or op == comp.OP_VOID or op == comp.OP_THIS then
+			// ok
+		elseif op == comp.OP_ADD or op == comp.OP_SUB or op == comp.OP_MUL or op == comp.OP_DIV or op == comp.OP_MOD or op == comp.OP_NEG or op == comp.OP_NOT or op == comp.OP_BITNOT or op == comp.OP_BITAND or (op >= comp.OP_BITOR and op <= comp.OP_USHR) then
+			// ok
+		elseif op == comp.OP_LT or op == comp.OP_LE or op == comp.OP_GT or op == comp.OP_GE or op == comp.OP_SEQ or op == comp.OP_SNE then
+			// ok
+		elseif op == comp.OP_JMP or op == comp.OP_JMP_FALSE or op == comp.OP_JMP_TRUE or op == comp.OP_JMP_NULLISH or op == comp.OP_JMP_NOT_NULLISH or op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
+			// ok
+		elseif op == comp.OP_GET_PROP or op == comp.OP_GET_VAR or op == comp.OP_RETURN then
+			// ok (with b.inlining == 1, GET_PROP/GET_VAR misses deopt!)
+		elseif op == comp.OP_CALL or op == comp.OP_TAIL_CALL or op == comp.OP_NEW then
+			// tentatively ok — verified during emission via sub-inline's b.inl_shape_pure!
+		else
+			return false
+		end
+		pc += olen
+	end
+	return true
+end
+
 // Collapsed fast-constructor emitter for pure field-init constructors on x86_64:
 // Matches [OP_INIT_FIELDS] + (OP_THIS <rhs> OP_SET_PROP OP_POP){1..8} + OP_UNDEF + OP_RETURN,
 // verifies compile-time inline shape transition chain, and emits ~20-insn fastbin allocation
 // with final_shape & direct field stores (zero frame setup, zero PICs, zero write barriers!).
+// Pure C allocator fallback for collapsed fast-constructors (zero user JS, zero shape mutations, zero deopts).
+function _jit_alloc_fast_ctor_obj(vm: *core.VmState, proto: *core.JsObject, shape_id: u32): *core.JsObject
+	local o = core.obj_alloc_ordinary(vm, proto)
+	if (o as u64) ~= 0 then
+		o.shape_id = shape_id
+	end
+	return o
+end
+
 function _try_emit_fast_ctor_x64(b: *JitBuf, fn_obj: *core.JsObject, argc: u32, depth: u32, pc: u32): bool
 	local vm = b.vm
 	if (fn_obj.gc.flags & core.OBJ_FLAG_LAZY_FN_PROPS) ~= 0 or (fn_obj.props as u64) == 0 then return false end
@@ -13694,13 +14392,13 @@ function _try_emit_fast_ctor_x64(b: *JitBuf, fn_obj: *core.JsObject, argc: u32, 
 
 	_mov_rm64(b, X_RAX, X_RBX, VM_BYTES_USED)
 	_cmp_rm64(b, X_RAX, X_RBX, VM_GC_THRESHOLD)
-	entry_fbs[n_efb as u64] = _jcc_rel32_stub(b, CC_AE); n_efb += 1
+	local p_as1 = _jcc_rel32_stub(b, CC_AE)
 	_mov_rm64(b, X_RDX, X_RBX, VM_TIMER_ST)
 	_test_rr64(b, X_RDX, X_RDX)
-	entry_fbs[n_efb as u64] = _jcc_rel32_stub(b, CC_E); n_efb += 1
+	local p_as2 = _jcc_rel32_stub(b, CC_E)
 	_mov_rm64(b, X_RSI, X_RDX, TS_FASTBIN_160)
 	_test_rr64(b, X_RSI, X_RSI)
-	entry_fbs[n_efb as u64] = _jcc_rel32_stub(b, CC_E); n_efb += 1
+	local p_as3 = _jcc_rel32_stub(b, CC_E)
 
 	// ---- 2. Point of No Return: Fastbin Pop + Direct Final-Shape Init (ZERO GC / ZERO WB!) ----
 	_lea_rm(b, X_RSI, X_RSI, 16) // rsi = inst
@@ -13729,6 +14427,27 @@ function _try_emit_fast_ctor_x64(b: *JitBuf, fn_obj: *core.JsObject, argc: u32, 
 	_mov_mr64(b, X_RSI, 72, X_RAX)
 	_mov_ri64(b, X_RAX, core.VAL_UNDEFINED)
 	_mov_mr64(b, X_RSI, 48, X_RAX)
+	local p_have_inst = _jmp_rel32_stub(b)
+
+	// Non-deopting pure-C slow alloc path (triggers GC / refills TS_FASTBIN_160; zero user JS, ks_* stays 100% valid!)
+	_patch_here(b, p_as1)
+	_patch_here(b, p_as2)
+	_patch_here(b, p_as3)
+	_mov_rm64(b, X_R10, X_RBX, VM_STACK)
+	_mov_rr64(b, X_RAX, X_R14)
+	_alu_rr64(b, 0x29, X_RAX, X_R10)
+	_shift_ri64(b, 5, X_RAX, 3)
+	_mov_mr32(b, X_RBX, VM_STACK_TOP, X_RAX)
+	_mov_rr64(b, X_RDI, X_RBX)
+	_mov_ri64(b, X_RSI, inst_proto as u64)
+	_mov_ri32(b, X_RDX, cur_shape)
+	_mov_ri64(b, X_RAX, _jit_alloc_fast_ctor_obj as u64)
+	_call_r64(b, X_RAX)
+	_test_rr64(b, X_RAX, X_RAX)
+	entry_fbs[n_efb as u64] = _jcc_rel32_stub(b, CC_E); n_efb += 1
+	_mov_rr64(b, X_RSI, X_RAX)
+	_mov_ri64(b, X_RAX, core.VAL_UNDEFINED)
+	_patch_here(b, p_have_inst)
 
 	for i in 0 ..< 8 do
 		if (assigned_mask & ((1 as u32) << (i as u32))) == 0 or (slot_kind[i] == 2 and slot_val[i] == core.VAL_UNDEFINED) then
@@ -13751,22 +14470,22 @@ function _try_emit_fast_ctor_x64(b: *JitBuf, fn_obj: *core.JsObject, argc: u32, 
 	end
 	local p_done = _jmp_rel32_stub(b)
 
-	// ---- 3. Entry Fallback ----
+	// ---- 3. Entry Fallback (always deopt -> zero merge-back, so caller ks_* & ret_shape stay 100% sound!) ----
 	for ei in 0 ..< (n_efb as u64) do
 		_patch_here(b, entry_fbs[ei])
 	end
-	if depth == 0 then
-		_emit_new_x64(b, argc, pc)
-	else
-		_jmp_deopt(b, pc)
-	end
+	_jmp_deopt(b, pc)
 	_patch_here(b, p_done)
+	b.inl_shape_pure = 1
+	b.inl_ret_shape = cur_shape
 	return true
 end
 
 // Emit an inlined monomorphic leaf method / function / constructor on x86_64.
 // meta = argc | (is_new << 32) | (depth << 33) | (uses_this << 34).
 function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.JsObject, meta: u64, pc: u32): bool
+	b.inl_shape_pure = 0
+	b.inl_ret_shape = 0
 	local argc = (meta & 0xFFFFFFFF) as u32
 	local is_new = ((meta >> 32) & 1) ~= 0
 	local depth = ((meta >> 33) & 1) as u32
@@ -13955,6 +14674,18 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 	local saved_fix_len = b.fix_len
 	local saved_inl = b.inlining
 	local saved_env = b.inl_env
+	local saved_this_ks = b.ks_this_shape
+	local saved_loc_ks: [16]u32
+	local saved_has_ks = (saved_this_ks ~= 0)
+	for ki in 0 ..< (16 as u64) do
+		saved_loc_ks[ki] = b.ks_loc_shape[ki]
+		if saved_loc_ks[ki] ~= 0 then saved_has_ks = true end
+	end
+	local body_pure = (not is_new) and _inline_is_shape_pure(cpr)
+	local sub_prev_ret_shape: u32 = 0
+	local body_ret_shape: u32 = 0
+	local body_ret_seen = false
+	local body_ret_valid = true
 	b.inlining = 1
 	b.inl_env = fd.env as u64
 
@@ -13966,8 +14697,13 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 	local cpc: u32 = 0
 	_ks_clear(b)
 	while cpc < clen do
+		local cur_sub_ret = sub_prev_ret_shape
+		sub_prev_ret_shape = 0
 		sub_map[cpc as u64] = b.len
-		if sub_tgt[cpc as u64] ~= 0 then _ks_clear(b) end
+		if sub_tgt[cpc as u64] ~= 0 then
+			_ks_clear(b)
+			cur_sub_ret = 0
+		end
 		local op = code[cpc as u64]
 		local olen = comp.opcode_len(op)
 		local next_cpc = cpc + olen
@@ -14277,6 +15013,13 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 					if (s_fn as u64) ~= 0 then
 						if s_ut then smeta |= (1 as u64) << 34 end
 						emitted_sub = _emit_inlined_x64(b, cpr, s_fn, smeta, cpc)
+						if emitted_sub then
+							if b.inl_shape_pure == 0 then
+								body_pure = false
+							else
+								sub_prev_ret_shape = b.inl_ret_shape
+							end
+						end
 					end
 				end
 			end
@@ -14285,6 +15028,14 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 			end
 			_ks_clear(b)
 		elseif op == comp.OP_RETURN then
+			if not body_ret_seen then
+				body_ret_seen = true
+				body_ret_shape = cur_sub_ret
+				if cur_sub_ret == 0 then body_ret_valid = false end
+			elseif cur_sub_ret ~= body_ret_shape then
+				body_ret_valid = false
+				body_ret_shape = 0
+			end
 			_mov_rm64(b, X_RAX, X_R14, -8)
 			if is_new then
 				_mov_rr64(b, X_RCX, X_RAX)
@@ -14372,17 +15123,40 @@ function _emit_inlined_x64(b: *JitBuf, caller_pr: *core.JsProto, fn_obj: *core.J
 	for ei in 0 ..< (n_efb as u64) do
 		_patch_here(b, entry_fbs[ei])
 	end
+	local final_ret_shape: u32 = 0
+	if body_pure and body_ret_seen and body_ret_valid then
+		final_ret_shape = body_ret_shape
+	end
 	if depth == 0 then
-		if is_new then
-			_emit_new_x64(b, argc, pc)
+		if body_pure and (saved_has_ks or final_ret_shape ~= 0) then
+			// Zero merge-back from fallback -> caller ks_* & final_ret_shape remain 100% sound!
+			_jmp_deopt(b, pc)
 		else
-			_emit_call(b, caller_pr, argc, pc)
+			if is_new then
+				_emit_new_x64(b, argc, pc)
+			else
+				_emit_call(b, caller_pr, argc, pc)
+			end
+			body_pure = false
+			final_ret_shape = 0
 		end
 	else
 		// Bail out to outer depth-0 inlined frame's .inl_bail!
 		_jmp_deopt(b, pc)
 	end
 	_patch_here(b, p_done)
+	if body_pure then
+		b.ks_this_shape = saved_this_ks
+		for ki in 0 ..< (16 as u64) do
+			b.ks_loc_shape[ki] = saved_loc_ks[ki]
+		end
+		b.inl_shape_pure = 1
+		b.inl_ret_shape = final_ret_shape
+	else
+		_ks_clear(b)
+		b.inl_shape_pure = 0
+		b.inl_ret_shape = 0
+	end
 	if ret_heap then core.raw_free(b.vm, ret_stubs as *u8) end
 	if sub_heap then
 		core.raw_free(b.vm, sub_tgt)
@@ -14836,14 +15610,21 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 	// Pass 2: Emit x86_64 native template for every bytecode instruction (with Tier-2 loops & J4 intra-block fusions)
 	local pc: u32 = 0
 	local cur_t2: i32 = -1
+	local prev_ret_shape: u32 = 0
 	_ks_clear(&jb)
 	while pc < clen and jb.oom == 0 do
+		local cur_ret_shape = prev_ret_shape
+		prev_ret_shape = 0
 		if cur_t2 >= 0 and pc >= t2_loops[cur_t2 as u64].end_pc then
 			t2_loops[cur_t2 as u64].fb_end = jb.len
 			cur_t2 = -1
 			_ks_clear(&jb)
+			cur_ret_shape = 0
 		end
-		if is_target[pc as u64] ~= 0 then _ks_clear(&jb) end
+		if is_target[pc as u64] ~= 0 then
+			_ks_clear(&jb)
+			cur_ret_shape = 0
+		end
 		bc_map[pc as u64] = jb.len
 		if is_osr[pc as u64] ~= 0 and osr_idx < osr_count then
 			osr_tbl[(osr_idx * 2) as u64] = pc
@@ -15087,14 +15868,14 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 			end
 			_mov_rm64(&jb, X_RDX, X_R14, -8)
 			_mov_mr64(&jb, X_R15, disp, X_RDX)
-			if slot < 16 then jb.ks_loc_shape[slot as u64] = 0 end
+			if slot < 16 then jb.ks_loc_shape[slot as u64] = cur_ret_shape end
 			ks_keep = true
 		elseif op == comp.OP_INIT_LOCAL then
 			local slot = _rd_u32(code, pc + 1)
 			_alu_ri64(&jb, 5, X_R14, 8)
 			_mov_rm64(&jb, X_RAX, X_R14, 0)
 			_mov_mr64(&jb, X_R15, (slot as i32) * 8, X_RAX)
-			if slot < 16 then jb.ks_loc_shape[slot as u64] = 0 end
+			if slot < 16 then jb.ks_loc_shape[slot as u64] = cur_ret_shape end
 			ks_keep = true
 		elseif op == comp.OP_UNINIT_LOCAL then
 			local slot = _rd_u32(code, pc + 1)
@@ -15814,7 +16595,11 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 							if c_len <= inl_budget then
 								if c_ut then cmeta |= (1 as u64) << 34 end
 								inlined = _emit_inlined_x64(&jb, pr, c_fn, cmeta, pc)
-								if inlined then inl_budget -= c_len end
+								if inlined then
+									inl_budget -= c_len
+									if jb.inl_shape_pure ~= 0 then ks_keep = true end
+									prev_ret_shape = jb.inl_ret_shape
+								end
 							end
 						end
 					end
@@ -15836,7 +16621,11 @@ export function jit_compile_x64(vm: *core.VmState, pr: *core.JsProto): bool
 						if c_len <= inl_budget then
 							if c_ut then cmeta |= (1 as u64) << 34 end
 							inlined = _emit_inlined_x64(&jb, pr, c_fn, cmeta, pc)
-							if inlined then inl_budget -= c_len end
+							if inlined then
+								inl_budget -= c_len
+								if jb.inl_shape_pure ~= 0 then ks_keep = true end
+								prev_ret_shape = jb.inl_ret_shape
+							end
 						end
 					end
 				end
@@ -22896,7 +23685,7 @@ function _a64_emit_new(b: *JitBuf, argc: u32, pc: u32)
 		local p_arr_done: u32 = 0
 		_a64_patch_here(b, p_s1)
 		if argc == 1 then
-			// Ultra-fast new Array(n) inline path (0 <= n < 65536)
+			// Ultra-fast new Array(n) inline path (0 <= n <= 131072)
 			_a64_cmp_imm32(b, A_X0, core.CLS_NATIVE_FN)
 			local p_na1 = _a64_bcond_stub(b, A_NE)
 			_a64_ldr64(b, A_X11, A_X10, OBJ_AUX_PTR)
@@ -22914,9 +23703,9 @@ function _a64_emit_new(b: *JitBuf, argc: u32, pc: u32)
 			_a64_cmp_rr32(b, A_X0, A_X1)
 			local p_na5 = _a64_bcond_stub(b, A_NE)
 			_a64_mov_rr32(b, A_X9, A_X9)
-			_a64_mov_u32(b, A_X1, 65536)
+			_a64_mov_u32(b, A_X1, 131072)
 			_a64_cmp_rr32(b, A_X9, A_X1)
-			local p_na6 = _a64_bcond_stub(b, A_HS)
+			local p_na6 = _a64_bcond_stub(b, A_HI)
 			_a64_mov_u32(b, A_X0, pc)
 			_a64_str32(b, A_X0, A_FR, FR_PC)
 			_a64_ldr64(b, A_X11, A_VM, VM_STACK)
@@ -23620,7 +24409,7 @@ function _try_compile_pure_self_a64(vm: *core.VmState, pr: *core.JsProto): bool
 
 	local info: PureSelfInfo
 	smem.zero(&info as *u8, sizeof(PureSelfInfo))
-	if not _analyze_pure_self(vm, pr, &info, cs_match) then
+	if not _analyze_pure_self(vm, pr, &info, cs_match) or info.is_general ~= 0 then
 		core.raw_free(vm, cs_match as *u8)
 		return false
 	end
