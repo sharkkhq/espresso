@@ -7980,51 +7980,54 @@ const LT_STR_CCA:    u8 = 10
 
 const T2_KIND_STR:   u8 = 250 // Latin-1 JsString hoisted into T2_TA_OFF {data_ptr, byte_len}
 
-const T2_MAX_LOCALS: u32 = 32
+const T2_MAX_LOCALS: u32 = 64
 const T2_MAX_LOOPS:  u32 = 8
 const T2_MAX_TAS:    u32 = 12
 const T2_MAX_EVARS:  u32 = 16
 const T2_MAX_VSTK:   u32 = 16
 const T2_MAX_EXITS:  u32 = 32
-const T2_MAX_BAILS:  u32 = 128
-const T2_MAX_JUMPS:  u32 = 128
+const T2_MAX_BAILS:  u32 = 512
+const T2_MAX_JUMPS:  u32 = 512
 
-// Native RSP spill frame inside Tier-2 loop (976 bytes, 16B aligned):
-//   [rsp +   0 .. 255]: 32 unboxed local slots (8B each)
-//   [rsp + 256 .. 447]: 12 hoisted TypedArrays / Latin-1 Strings (16B each: +0 data_ptr, +8 elem_len)
-//   [rsp + 448 .. 575]: 16 hoisted read-only env vars (8B each: unboxed i32/f64, or boxed TA/Str val for bailout)
-//   [rsp + 576 .. 615]: 5 Math intrinsic values (Math, sqrt, abs, floor, imul)
-//   [rsp + 616 .. 623]: String.prototype.charCodeAt value (for lossless bailout)
-//   [rsp + 624 .. 751]: 16 virtual stack spill slots (8B each)
-//   [rsp + 752 .. 975]: 14 saved XMM regs xmm2..xmm15 (16B each, movdqu)
+// Native RSP spill frame inside Tier-2 loop (1232 bytes, 16B aligned):
+//   [rsp +    0 ..  511]: 64 unboxed local slots (8B each)
+//   [rsp +  512 ..  703]: 12 hoisted TypedArrays / Latin-1 Strings (16B each: +0 data_ptr, +8 elem_len)
+//   [rsp +  704 ..  831]: 16 hoisted read-only env vars (8B each: unboxed i32/f64, or boxed TA/Str val for bailout)
+//   [rsp +  832 ..  871]: 5 Math intrinsic values (Math, sqrt, abs, floor, imul)
+//   [rsp +  872 ..  879]: String.prototype.charCodeAt value (for lossless bailout)
+//   [rsp +  880 .. 1007]: 16 virtual stack spill slots (8B each)
+//   [rsp + 1008 .. 1231]: 14 saved XMM regs xmm2..xmm15 (16B each, movdqu)
 const T2_LOC_OFF:     i32 = 0
-const T2_TA_OFF:      i32 = 256
-const T2_EV_OFF:      i32 = 448
-const T2_MATH_OFF:    i32 = 576
-const T2_STR_CCA_OFF: i32 = 616
-const T2_VSTK_OFF:    i32 = 624
-const T2_XMM_OFF:     i32 = 752
-const T2_FRAME_BYTES: i32 = 976
+const T2_TA_OFF:      i32 = 512
+const T2_EV_OFF:      i32 = 704
+const T2_MATH_OFF:    i32 = 832
+const T2_STR_CCA_OFF: i32 = 872
+const T2_VSTK_OFF:    i32 = 880
+const T2_XMM_OFF:     i32 = 1008
+const T2_FRAME_BYTES: i32 = 1232
 
 struct T2LoopInfo
 	start_pc:      u32
 	end_pc:        u32
-	read_mask:     u32
-	write_mask:    u32
-	entry_mask:    u32
-	out_read_mask: u32
+	read_mask:     u64
+	write_mask:    u64
+	entry_mask:    u64
+	out_read_mask: u64
 	ta_count:      u32
 	ev_count:      u32
 	math_mask:     u8
 	max_xmm_used:  u8
 	pin_ta0_r10:   u8
 	pad0:          u8
-	ltype:         [32]u8
-	ta_kind:       [32]u8
-	reg_of:        [32]i8
-	ta_slots:      [12]u8 // < 32: local slot; >= 32: env var index (val - 32)
+	has_float_cue: u8
+	pad1:          u8
+	pad2:          u16
+	ltype:         [64]u8
+	ta_kind:       [64]u8
+	reg_of:        [64]i8
+	ta_slots:      [12]u8 // < 64: local slot; >= 64: env var index (val - 64)
 	ta_elem_kind:  [12]u8
-	use_cnt:       [32]u16
+	use_cnt:       [64]u16
 	ev_kc:         [16]u32
 	ev_type:       [16]u8
 	ev_ta_idx:     [16]u8
@@ -8212,13 +8215,31 @@ function _t2_find_or_add_evar(info: *T2LoopInfo, kc: u32): i32
 	return idx as i32
 end
 
-function _t2_infer_fn_hints(pr: *core.JsProto, ta_hints: *u8): (u32, bool)
+function _t2_val_ta_kind(v: u64): u8
+	if core.val_is_obj(v) then
+		local o = core.val_as_obj(v)
+		if o.gc.aux == core.CLS_TYPEDARRAY and (o.aux_ptr as u64) ~= 0 then
+			local tk = o.priv_aux as u8
+			if tk == (bbin.TA_U8 as u8) or tk == (bbin.TA_U8C as u8) or tk == (bbin.TA_U16 as u8) or tk == (bbin.TA_I32 as u8) or tk == (bbin.TA_U32 as u8) or tk == (bbin.TA_F64 as u8) then
+				return tk
+			end
+		end
+	elseif (v & core.TAG_MASK) == core.TAG_STRING then
+		local s = (v & core.PTR_MASK) as *core.JsString
+		if (s.gc.flags & core.STR_FLAG_UTF16) == 0 then
+			return T2_KIND_STR
+		end
+	end
+	return 0
+end
+
+function _t2_infer_fn_hints(pr: *core.JsProto, ta_hints: *u8): (u64, bool)
 	local code = pr.code
 	local clen = pr.code_len
 	local pc: u32 = 0
 	local last_ta: u8 = 0
 	local dist: u32 = 99
-	local f64_hints: u32 = 0
+	local f64_hints: u64 = 0
 	local saw_f64_expr = false
 	local fn_has_float = false
 	while pc < clen do
@@ -8249,7 +8270,7 @@ function _t2_infer_fn_hints(pr: *core.JsProto, ta_hints: *u8): (u32, bool)
 				if last_ta ~= 0 and dist <= 24 then
 					ta_hints[slot as u64] = last_ta
 				elseif saw_f64_expr then
-					f64_hints |= (1 as u32) << slot
+					f64_hints |= (1 as u64) << (slot as u64)
 				end
 			end
 			last_ta = 0
@@ -8291,7 +8312,6 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 	local end_pc = (span_pack >> 32) as u32
 	if pr.local_count == 0 or pr.local_count > T2_MAX_LOCALS then return false end
 	if start_pc >= end_pc or end_pc > pr.code_len then return false end
-	if (end_pc - start_pc) > 1536 then return false end
 	local f64_hints = info.read_mask // caller stashes f64_hints here
 	local fn_has_float = (info.pad0 ~= 0)
 	smem.zero(info as *u8, sizeof(T2LoopInfo))
@@ -8307,6 +8327,8 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 	// Pass 1: Single-entry check, outside reads, opcode whitelist, local usage counts
 	local pc: u32 = 0
 	local has_float_cue = fn_has_float
+	local p1_prev_i32 = false
+	local p1_prev_val: u32 = 0
 	while pc < clen do
 		local op = code[pc as u64]
 		local olen = comp.opcode_len(op)
@@ -8314,6 +8336,7 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 		local in_loop = (pc >= start_pc and pc < end_pc)
 		local has_jmp, tgt = _t2_op_jump_target(code, pc, op)
 		if not in_loop then
+			p1_prev_i32 = false
 			if has_jmp and tgt > start_pc and tgt < end_pc then
 				return false // jump from outside into middle of loop!
 			end
@@ -8322,27 +8345,28 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 			end
 			// Track locals read outside the loop (for minimal normal-exit writebacks)
 			if op <= 3 then
-				info.out_read_mask |= (1 as u32) << (op as u32)
+				info.out_read_mask |= (1 as u64) << (op as u64)
 			elseif op == comp.OP_GET_LOCAL or op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL or op == comp.OP_ADD_LOCAL_I32 or op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
 				local s = _rd_u32(code, pc + 1)
-				if s < T2_MAX_LOCALS then info.out_read_mask |= (1 as u32) << s end
+				if s < T2_MAX_LOCALS then info.out_read_mask |= (1 as u64) << (s as u64) end
 			end
 		else
+			if is_target[pc as u64] ~= 0 then p1_prev_i32 = false end
 			if not _t2_is_allowed_op(op) then return false end
 			if op <= 3 then
 				local s = op as u32
 				if s >= pr.local_count then return false end
-				info.read_mask |= (1 as u32) << s
+				info.read_mask |= (1 as u64) << (s as u64)
 				if info.use_cnt[s as u64] < 65000 then info.use_cnt[s as u64] += 1 end
 			elseif op == comp.OP_GET_LOCAL then
 				local s = _rd_u32(code, pc + 1)
 				if s >= pr.local_count then return false end
-				info.read_mask |= (1 as u32) << s
+				info.read_mask |= (1 as u64) << (s as u64)
 				if info.use_cnt[s as u64] < 65000 then info.use_cnt[s as u64] += 1 end
 			elseif op == comp.OP_SET_LOCAL or op == comp.OP_INIT_LOCAL then
 				local s = _rd_u32(code, pc + 1)
 				if s >= pr.local_count then return false end
-				info.write_mask |= (1 as u32) << s
+				info.write_mask |= (1 as u64) << (s as u64)
 				if info.use_cnt[s as u64] < 65000 then info.use_cnt[s as u64] += 1 end
 			elseif op == comp.OP_UNINIT_LOCAL then
 				local s = _rd_u32(code, pc + 1)
@@ -8350,13 +8374,13 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 			elseif op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL or op == comp.OP_ADD_LOCAL_I32 then
 				local s = _rd_u32(code, pc + 1)
 				if s >= pr.local_count then return false end
-				info.read_mask |= (1 as u32) << s
-				info.write_mask |= (1 as u32) << s
+				info.read_mask |= (1 as u64) << (s as u64)
+				info.write_mask |= (1 as u64) << (s as u64)
 				if info.use_cnt[s as u64] < 65000 then info.use_cnt[s as u64] += 2 end
 			elseif op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
 				local s = _rd_u32(code, pc + 1)
 				if s >= pr.local_count then return false end
-				info.read_mask |= (1 as u32) << s
+				info.read_mask |= (1 as u64) << (s as u64)
 				if info.use_cnt[s as u64] < 65000 then info.use_cnt[s as u64] += 2 end
 			elseif op == comp.OP_CONST then
 				local kc = _rd_u32(code, pc + 1)
@@ -8369,6 +8393,16 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 				end
 			elseif op == comp.OP_DIV then
 				has_float_cue = true
+			elseif op == comp.OP_USHR then
+				if p1_prev_i32 and ((p1_prev_val & 31) == 0) then
+					local npc = pc + olen
+					if npc < end_pc and is_target[npc as u64] == 0 then
+						local nop = code[npc as u64]
+						if nop == comp.OP_ADD or nop == comp.OP_SUB or nop == comp.OP_MUL or nop == comp.OP_DIV then
+							has_float_cue = true
+						end
+					end
+				end
 			elseif op == comp.OP_GET_VAR then
 				local kc = _rd_u32(code, pc + 1)
 				if kc >= pr.const_len then return false end
@@ -8403,15 +8437,43 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 				local argc = _rd_u32(code, pc + 1)
 				if argc ~= 1 and argc ~= 2 then return false end
 			end
+			if op == comp.OP_I32 then
+				p1_prev_i32 = true
+				p1_prev_val = _rd_u32(code, pc + 1)
+			else
+				p1_prev_i32 = false
+			end
 		end
 		pc += olen
 	end
 
+	// Inspect live runtime env vars from active call frame (if compiling on-stack!)
+	local ev_ta_hints: [16]u8
+	smem.zero(&ev_ta_hints[0], 16)
+	if info.ev_count > 0 and vm.frame_top > 0 and (vm.frames as u64) ~= 0 then
+		local fr = &vm.frames[(vm.frame_top - 1) as u64]
+		if fr.proto == pr then
+			for ei in 0 ..< (info.ev_count as u64) do
+				local ev_val = _t2_resolve_env_var(vm, fr, pr.consts[info.ev_kc[ei] as u64])
+				if ev_val ~= core.VAL_HOLE then
+					local etk = _t2_val_ta_kind(ev_val)
+					if etk ~= 0 then
+						ev_ta_hints[ei] = etk
+					elseif (ev_val >> 48) < 0xFFF8 and (ev_val & 0x7FF0000000000000) ~= 0x7FF0000000000000 then
+						info.ev_type[ei] = LT_F64
+						has_float_cue = true
+					end
+				end
+			end
+		end
+	end
+	if has_float_cue then info.has_float_cue = 1 else info.has_float_cue = 0 end
+
 	// Pass 2: Backward liveness over [start_pc, end_pc) -> exact entry_mask!
 	local span = end_pc - start_pc
-	local live_in = core.raw_alloc_no_gc(vm, ((span + 1) as u64) * 4) as *u32
+	local live_in = core.raw_alloc_no_gc(vm, ((span + 1) as u64) * 8) as *u64
 	if (live_in as u64) == 0 then return false end
-	smem.zero(live_in as *u8, (((span + 1) as u64) * 4) as usize)
+	smem.zero(live_in as *u8, (((span + 1) as u64) * 8) as usize)
 	// Record instruction start list for reverse iteration
 	local inst_pcs = core.raw_alloc_no_gc(vm, ((span + 1) as u64) * 4) as *u32
 	if (inst_pcs as u64) == 0 then
@@ -8433,7 +8495,7 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 			local ipc = inst_pcs[idx as u64]
 			local op = code[ipc as u64]
 			local nxt = ipc + comp.opcode_len(op)
-			local lv: u32 = 0
+			local lv: u64 = 0
 			if op ~= comp.OP_JMP and nxt < end_pc then
 				lv |= live_in[(nxt - start_pc) as u64]
 			end
@@ -8444,14 +8506,14 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 			// Kills (pure writes)
 			if op == comp.OP_SET_LOCAL or op == comp.OP_INIT_LOCAL or op == comp.OP_UNINIT_LOCAL then
 				local s = _rd_u32(code, ipc + 1)
-				lv &= ~((1 as u32) << s)
+				lv &= ~((1 as u64) << (s as u64))
 			end
 			// Gens (reads)
 			if op <= 3 then
-				lv |= (1 as u32) << (op as u32)
+				lv |= (1 as u64) << (op as u64)
 			elseif op == comp.OP_GET_LOCAL or op == comp.OP_INC_LOCAL or op == comp.OP_DEC_LOCAL or op == comp.OP_ADD_LOCAL_I32 or op == comp.OP_LT_LOCAL_I32_JF or op == comp.OP_LE_LOCAL_I32_JF then
 				local s = _rd_u32(code, ipc + 1)
-				lv |= (1 as u32) << s
+				lv |= (1 as u64) << (s as u64)
 			end
 			local off = (ipc - start_pc) as u64
 			if live_in[off] ~= lv then
@@ -8474,10 +8536,13 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 		local astk: [16]u8
 		local aslot: [16]u8
 		local asp: u32 = 0
+		local prev_op_is_i32 = false
+		local prev_i32_val: u32 = 0
 		pc = start_pc
 		while pc < end_pc do
 			local off = (pc - start_pc) as u64
 			if is_target[pc as u64] ~= 0 then
+				prev_op_is_i32 = false
 				if tgt_depth[off] == 0xFF then
 					tgt_depth[off] = asp as u8
 				elseif (tgt_depth[off] as u32) ~= asp then
@@ -8498,7 +8563,7 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 				if asp >= T2_MAX_VSTK then ok_types = false; break end
 				local lt = info.ltype[s as u64]
 				if lt == LT_UNUSED then
-					if (info.write_mask & ((1 as u32) << s)) == 0 and (f64_hints & ((1 as u32) << s)) ~= 0 then
+					if (info.write_mask & ((1 as u64) << (s as u64))) == 0 and (f64_hints & ((1 as u64) << (s as u64))) ~= 0 then
 						lt = LT_F64
 					else
 						lt = LT_I32
@@ -8592,10 +8657,10 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 				if (ta ~= LT_I32 and ta ~= LT_F64) or (tb ~= LT_I32 and tb ~= LT_F64) then ok_types = false; break end
 				if ta == LT_F64 and tb == LT_I32 then
 					local sb = aslot[(asp - 1) as u64]
-					if sb >= 32 and (sb - 32) < (info.ev_count as u8) then info.ev_type[(sb - 32) as u64] = LT_F64 end
+					if sb >= 64 and (sb - 64) < (info.ev_count as u8) then info.ev_type[(sb - 64) as u64] = LT_F64 end
 				elseif tb == LT_F64 and ta == LT_I32 then
 					local sa = aslot[(asp - 2) as u64]
-					if sa >= 32 and (sa - 32) < (info.ev_count as u8) then info.ev_type[(sa - 32) as u64] = LT_F64 end
+					if sa >= 64 and (sa - 64) < (info.ev_count as u8) then info.ev_type[(sa - 64) as u64] = LT_F64 end
 				end
 				asp -= 1
 				if ta == LT_F64 or tb == LT_F64 then astk[(asp - 1) as u64] = LT_F64 else astk[(asp - 1) as u64] = LT_I32 end
@@ -8607,8 +8672,8 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 				if (ta ~= LT_I32 and ta ~= LT_F64) or (tb ~= LT_I32 and tb ~= LT_F64) then ok_types = false; break end
 				local sa = aslot[(asp - 2) as u64]
 				local sb = aslot[(asp - 1) as u64]
-				if sa >= 32 and (sa - 32) < (info.ev_count as u8) then info.ev_type[(sa - 32) as u64] = LT_F64 end
-				if sb >= 32 and (sb - 32) < (info.ev_count as u8) then info.ev_type[(sb - 32) as u64] = LT_F64 end
+				if sa >= 64 and (sa - 64) < (info.ev_count as u8) then info.ev_type[(sa - 64) as u64] = LT_F64 end
+				if sb >= 64 and (sb - 64) < (info.ev_count as u8) then info.ev_type[(sb - 64) as u64] = LT_F64 end
 				asp -= 1
 				astk[(asp - 1) as u64] = LT_F64
 				aslot[(asp - 1) as u64] = 0xFF
@@ -8635,7 +8700,20 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 				local tb = astk[(asp - 1) as u64]
 				if (ta ~= LT_I32 and ta ~= LT_F64) or (tb ~= LT_I32 and tb ~= LT_F64) then ok_types = false; break end
 				asp -= 1
-				astk[(asp - 1) as u64] = LT_I32
+				local res_t: u8 = LT_I32
+				if op == comp.OP_USHR and prev_op_is_i32 and ((prev_i32_val & 31) == 0) then
+					local npc = pc + olen
+					local nop: u8 = 0xFF
+					if npc < end_pc and is_target[npc as u64] == 0 then
+						nop = code[npc as u64]
+					end
+					local next_is_bit = (nop == comp.OP_BITAND or nop == comp.OP_BITOR or nop == comp.OP_BITXOR or nop == comp.OP_SHL or nop == comp.OP_SHR or nop == comp.OP_USHR or nop == comp.OP_BITNOT)
+					local next_needs_i32 = next_is_bit or nop == comp.OP_GET_ELEM or nop == comp.OP_SET_ELEM or nop == comp.OP_TO_PROP_KEY or nop == comp.OP_MOD
+					if (not next_needs_i32) and (info.has_float_cue ~= 0 or nop == comp.OP_ADD or nop == comp.OP_SUB or nop == comp.OP_MUL or nop == comp.OP_DIV) then
+						res_t = LT_F64
+					end
+				end
+				astk[(asp - 1) as u64] = res_t
 				aslot[(asp - 1) as u64] = 0xFF
 			elseif op == comp.OP_NOT then
 				if asp < 1 then ok_types = false; break end
@@ -8667,7 +8745,7 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 				if kt ~= LT_I32 then ok_types = false; break end
 				local tk: u8 = 0
 				if bslot < (pr.local_count as u8) then
-					if (info.write_mask & ((1 as u32) << (bslot as u32))) ~= 0 then ok_types = false; break end
+					if (info.write_mask & ((1 as u64) << (bslot as u64))) ~= 0 then ok_types = false; break end
 					info.ltype[bslot as u64] = LT_TA
 					tk = ta_hints[bslot as u64]
 					if tk == 0 then
@@ -8678,11 +8756,14 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 					end
 					if info.ta_kind[bslot as u64] == T2_KIND_STR then ok_types = false; break end
 					info.ta_kind[bslot as u64] = tk
-				elseif bslot >= 32 and (bslot - 32) < (info.ev_count as u8) then
-					local ei = (bslot - 32) as u64
+				elseif bslot >= 64 and (bslot - 64) < (info.ev_count as u8) then
+					local ei = (bslot - 64) as u64
 					if info.ev_ta_idx[ei] == T2_KIND_STR then ok_types = false; break end
 					info.ev_type[ei] = LT_TA
-					if has_float_cue then tk = bbin.TA_F64 as u8 else tk = bbin.TA_I32 as u8 end
+					tk = ev_ta_hints[ei]
+					if tk == 0 or tk == T2_KIND_STR then
+						if has_float_cue then tk = bbin.TA_F64 as u8 else tk = bbin.TA_I32 as u8 end
+					end
 					info.ev_ta_idx[ei] = tk // temporarily stash elem kind until TA collection
 				else
 					ok_types = false; break
@@ -8698,7 +8779,7 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 				if kt ~= LT_I32 or (vt ~= LT_I32 and vt ~= LT_F64) then ok_types = false; break end
 				local tk: u8 = 0
 				if bslot < (pr.local_count as u8) then
-					if (info.write_mask & ((1 as u32) << (bslot as u32))) ~= 0 then ok_types = false; break end
+					if (info.write_mask & ((1 as u64) << (bslot as u64))) ~= 0 then ok_types = false; break end
 					if info.ta_kind[bslot as u64] == T2_KIND_STR then ok_types = false; break end
 					info.ltype[bslot as u64] = LT_TA
 					tk = ta_hints[bslot as u64]
@@ -8710,11 +8791,14 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 					end
 					if tk ~= (bbin.TA_F64 as u8) and tk ~= (bbin.TA_U32 as u8) and vt == LT_F64 then ok_types = false; break end
 					info.ta_kind[bslot as u64] = tk
-				elseif bslot >= 32 and (bslot - 32) < (info.ev_count as u8) then
-					local ei = (bslot - 32) as u64
+				elseif bslot >= 64 and (bslot - 64) < (info.ev_count as u8) then
+					local ei = (bslot - 64) as u64
 					if info.ev_ta_idx[ei] == T2_KIND_STR then ok_types = false; break end
 					info.ev_type[ei] = LT_TA
-					if has_float_cue or vt == LT_F64 then tk = bbin.TA_F64 as u8 else tk = bbin.TA_I32 as u8 end
+					tk = ev_ta_hints[ei]
+					if tk == 0 or tk == T2_KIND_STR then
+						if has_float_cue or vt == LT_F64 then tk = bbin.TA_F64 as u8 else tk = bbin.TA_I32 as u8 end
+					end
 					if tk ~= (bbin.TA_F64 as u8) and tk ~= (bbin.TA_U32 as u8) and vt == LT_F64 then ok_types = false; break end
 					info.ev_ta_idx[ei] = tk
 				else
@@ -8735,7 +8819,7 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 					local et = info.ev_type[ei as u64]
 					if et == LT_UNUSED then et = LT_I32; info.ev_type[ei as u64] = LT_I32 end
 					astk[asp as u64] = et
-					aslot[asp as u64] = (32 + (ei as u32)) as u8
+					aslot[asp as u64] = (64 + (ei as u32)) as u8
 				end
 				asp += 1
 			elseif op == comp.OP_GET_PROP then
@@ -8750,13 +8834,17 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 				elseif _is_length_str(kv) then
 					local bslot = aslot[(asp - 1) as u64]
 					if bslot < (pr.local_count as u8) then
-						if (info.write_mask & ((1 as u32) << (bslot as u32))) ~= 0 then ok_types = false; break end
+						if (info.write_mask & ((1 as u64) << (bslot as u64))) ~= 0 then ok_types = false; break end
 						info.ltype[bslot as u64] = LT_TA
 						if info.ta_kind[bslot as u64] == 0 and ta_hints[bslot as u64] ~= 0 then
 							info.ta_kind[bslot as u64] = ta_hints[bslot as u64]
 						end
-					elseif bslot >= 32 and (bslot - 32) < (info.ev_count as u8) then
-						info.ev_type[(bslot - 32) as u64] = LT_TA
+					elseif bslot >= 64 and (bslot - 64) < (info.ev_count as u8) then
+						local ei = (bslot - 64) as u64
+						info.ev_type[ei] = LT_TA
+						if info.ev_ta_idx[ei] == 0 and ev_ta_hints[ei] ~= 0 then
+							info.ev_ta_idx[ei] = ev_ta_hints[ei]
+						end
 					else
 						ok_types = false; break
 					end
@@ -8765,12 +8853,12 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 				elseif _t2_is_char_code_at(kv) then
 					local bslot = aslot[(asp - 1) as u64]
 					if bslot < (pr.local_count as u8) then
-						if (info.write_mask & ((1 as u32) << (bslot as u32))) ~= 0 then ok_types = false; break end
+						if (info.write_mask & ((1 as u64) << (bslot as u64))) ~= 0 then ok_types = false; break end
 						if info.ta_kind[bslot as u64] ~= 0 and info.ta_kind[bslot as u64] ~= T2_KIND_STR then ok_types = false; break end
 						info.ltype[bslot as u64] = LT_TA
 						info.ta_kind[bslot as u64] = T2_KIND_STR
-					elseif bslot >= 32 and (bslot - 32) < (info.ev_count as u8) then
-						local ei = (bslot - 32) as u64
+					elseif bslot >= 64 and (bslot - 64) < (info.ev_count as u8) then
+						local ei = (bslot - 64) as u64
 						if info.ev_ta_idx[ei] ~= 0 and info.ev_ta_idx[ei] ~= T2_KIND_STR then ok_types = false; break end
 						info.ev_type[ei] = LT_TA
 						info.ev_ta_idx[ei] = T2_KIND_STR
@@ -8793,8 +8881,8 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 					if a0t ~= LT_I32 then ok_types = false; break end
 					if tslot < (pr.local_count as u8) then
 						if info.ltype[tslot as u64] ~= LT_TA or info.ta_kind[tslot as u64] ~= T2_KIND_STR then ok_types = false; break end
-					elseif tslot >= 32 and (tslot - 32) < (info.ev_count as u8) then
-						local ei = (tslot - 32) as u64
+					elseif tslot >= 64 and (tslot - 64) < (info.ev_count as u8) then
+						local ei = (tslot - 64) as u64
 						if info.ev_type[ei] ~= LT_TA or info.ev_ta_idx[ei] ~= T2_KIND_STR then ok_types = false; break end
 					else
 						ok_types = false; break
@@ -8828,6 +8916,12 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 			else
 				ok_types = false; break
 			end
+			if op == comp.OP_I32 then
+				prev_op_is_i32 = true
+				prev_i32_val = _rd_u32(code, pc + 1)
+			else
+				prev_op_is_i32 = false
+			end
 			pc += olen
 		end
 		if not ok_types or asp ~= 0 then
@@ -8851,7 +8945,7 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 	for ei in 0 ..< (info.ev_count as u64) do
 		if info.ev_type[ei] == LT_TA then
 			if info.ta_count >= T2_MAX_TAS or info.ev_ta_idx[ei] == 0 then return false end
-			info.ta_slots[info.ta_count as u64] = (32 + (ei as u32)) as u8
+			info.ta_slots[info.ta_count as u64] = (64 + (ei as u32)) as u8
 			info.ta_elem_kind[info.ta_count as u64] = info.ev_ta_idx[ei]
 			info.ev_ta_idx[ei] = info.ta_count as u8
 			info.ta_count += 1
@@ -8927,12 +9021,15 @@ function _t2_analyze_loop(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, 
 		qpc += qlen
 	end
 
-	// Only emit Tier-2 unboxed loop when we have a clear numeric/TypedArray win (f64 loop, nested loop, or proven TypedArray local)
+	// Only emit Tier-2 unboxed loop when we have a clear numeric/TypedArray win (f64 loop, nested loop, or proven TypedArray local/evar)
 	// Avoids paying pre-header / env-resolve overhead on tiny single-level string/Array loops in parsers like csstree!
 	local has_proven_ta = false
 	for ti in 0 ..< (info.ta_count as u64) do
 		local ts = info.ta_slots[ti]
-		if ts < 32 and ta_hints[ts as u64] ~= 0 then
+		if ts < 64 and ta_hints[ts as u64] ~= 0 then
+			has_proven_ta = true
+			break
+		elseif ts >= 64 and (ts - 64) < (info.ev_count as u8) and ev_ta_hints[(ts - 64) as u64] ~= 0 then
 			has_proven_ta = true
 			break
 		end
@@ -8949,7 +9046,7 @@ end
 
 function _t2_find_loops(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, loops: *T2LoopInfo): u32
 	if vm.fuel_limit ~= 0 then return 0 end
-	if pr.handler_len ~= 0 or pr.local_count == 0 or pr.local_count > T2_MAX_LOCALS or pr.code_len > 4096 then return 0 end
+	if pr.handler_len ~= 0 or pr.local_count == 0 or pr.local_count > T2_MAX_LOCALS then return 0 end
 	if (pr.flags & (core.PROTO_HAS_EVAL | core.PROTO_USES_ARGS | core.PROTO_GENERATOR | core.PROTO_ASYNC | core.PROTO_DERIVED_CTOR)) ~= 0 then
 		return 0
 	end
@@ -8986,9 +9083,26 @@ function _t2_find_loops(vm: *core.VmState, pr: *core.JsProto, is_target: *u8, lo
 	end
 	if c_cnt == 0 then return 0 end
 
-	local ta_hints: [32]u8
-	smem.zero(&ta_hints[0], 32)
+	local ta_hints: [64]u8
+	smem.zero(&ta_hints[0], 64)
 	local f64_hints, fn_has_float = _t2_infer_fn_hints(pr, &ta_hints[0])
+
+	// Seed hints from live active call frame (if compiling on-stack!)
+	if vm.frame_top > 0 and (vm.frames as u64) ~= 0 then
+		local fr = &vm.frames[(vm.frame_top - 1) as u64]
+		if fr.proto == pr and (vm.stack as u64) ~= 0 and (fr.local_base as u64) + (pr.local_count as u64) <= (vm.stack_cap as u64) then
+			for s in 0 ..< (pr.local_count as u64) do
+				local v = vm.stack[(fr.local_base as u64) + s]
+				local tk = _t2_val_ta_kind(v)
+				if tk ~= 0 then
+					ta_hints[s] = tk
+				elseif (v >> 48) < 0xFFF8 and (v & 0x7FF0000000000000) ~= 0x7FF0000000000000 then
+					f64_hints |= (1 as u64) << s
+					fn_has_float = true
+				end
+			end
+		end
+	end
 
 	// Sort candidates by span descending so outermost loops are tried first!
 	for i in 0 ..< (c_cnt as u64) do
@@ -9040,10 +9154,10 @@ struct T2EmitCtx
 	n_ejmp:   u32
 	n_bail:   u32
 	overflow: u8
-	ijmps:    [128]T2IntJmp
+	ijmps:    [512]T2IntJmp
 	ejmps:    [32]T2ExitJmp
-	bails:    [128]T2BailSite
-	pre_fails:[192]u32
+	bails:    [512]T2BailSite
+	pre_fails:[320]u32
 end
 
 function _t2_ipool_reg(idx: u8): u8
@@ -9187,6 +9301,32 @@ function _t2_record_bail(ec: *T2EmitCtx, patch: u32, bc_pc: u32)
 	ec.n_bail += 1
 end
 
+function _t2_read_to_i32_checked(ec: *T2EmitCtx, slot_idx: u32, dst_reg: u8, bc_pc: u32)
+	local b = ec.b
+	local vs = &ec.vstk[slot_idx as u64]
+	if vs.kind == LT_I32 or vs.kind == LT_BOOL then
+		if vs.is_spill ~= 0 then
+			_mov_rm32(b, dst_reg, X_RSP, T2_VSTK_OFF + (slot_idx as i32) * 8)
+		elseif vs.reg ~= dst_reg then
+			_mov_rr32(b, dst_reg, vs.reg)
+		end
+	else
+		// LT_F64 -> ECMA-262 ToInt32 via 64-bit cvttsd2si guarded by |x| < 2^52 (handles [-2^52, 2^52) incl. 2^31..2^32-1!)
+		local sx: u8 = 4
+		if vs.is_spill ~= 0 then
+			_movsd_rm(b, 4, X_RSP, T2_VSTK_OFF + (slot_idx as i32) * 8)
+		else
+			sx = vs.reg
+		end
+		_movq_r64_xmm(b, dst_reg, sx)
+		_shift_ri64(b, 4, dst_reg, 1)
+		_shift_ri64(b, 5, dst_reg, 33)
+		_alu_ri32(b, 7, dst_reg, 0x43300000) // < 2^52 (also excludes NaN/Inf!)
+		_t2_record_bail(ec, _jcc_rel32_stub(b, CC_AE), bc_pc)
+		_cvttsd2si_r64_xmm(b, dst_reg, sx)
+	end
+end
+
 function _t2_emit_jcc_target(ec: *T2EmitCtx, cc: u8, tgt_pc: u32)
 	local p = _jcc_rel32_stub(ec.b, cc)
 	if tgt_pc >= ec.info.start_pc and tgt_pc < ec.info.end_pc then
@@ -9217,11 +9357,11 @@ function _t2_emit_jmp_target(ec: *T2EmitCtx, tgt_pc: u32)
 	end
 end
 
-function _t2_emit_writeback_locals(b: *JitBuf, pr: *core.JsProto, info: *T2LoopInfo, mask: u32)
+function _t2_emit_writeback_locals(b: *JitBuf, pr: *core.JsProto, info: *T2LoopInfo, mask: u64)
 	if mask == 0 then return end
 	_mov_ri64(b, X_R11, core.TAG_INT32)
 	for s in 0 ..< (pr.local_count as u64) do
-		if (mask & ((1 as u32) << (s as u32))) ~= 0 then
+		if (mask & ((1 as u64) << (s as u64))) ~= 0 then
 			local lt = info.ltype[s]
 			local r = info.reg_of[s]
 			if lt == LT_I32 then
@@ -9338,10 +9478,10 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 	for ti in 0 ..< (info.ta_count as u64) do
 		local s = info.ta_slots[ti] as u32
 		local tk = info.ta_elem_kind[ti]
-		if s < 32 then
+		if s < 64 then
 			_mov_rm64(b, X_RAX, X_R15, (s as i32) * 8)
 		else
-			_mov_rm64(b, X_RAX, X_RSP, T2_EV_OFF + ((s - 32) as i32) * 8)
+			_mov_rm64(b, X_RAX, X_RSP, T2_EV_OFF + ((s - 64) as i32) * 8)
 		end
 		if tk == T2_KIND_STR then
 			_mov_rr64(b, X_RCX, X_RAX)
@@ -9418,7 +9558,7 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 	for s in 0 ..< (pr.local_count as u64) do
 		local lt = info.ltype[s]
 		local r = info.reg_of[s]
-		local is_in = (info.entry_mask & ((1 as u32) << (s as u32))) ~= 0
+		local is_in = (info.entry_mask & ((1 as u64) << (s as u64))) ~= 0
 		if lt == LT_I32 then
 			if is_in then
 				_mov_rm64(b, X_RAX, X_R15, (s as i32) * 8)
@@ -9461,8 +9601,11 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 
 	// ---- 2. Emit Tier-2 unboxed loop body ----
 	local pc = start_pc
+	local prev_op_is_i32 = false
+	local prev_i32_val: u32 = 0
 	while pc < end_pc and ec_ptr.overflow == 0 and b.oom == 0 do
 		loop_pc_map[(pc - start_pc) as u64] = b.len
+		if is_target[pc as u64] ~= 0 then prev_op_is_i32 = false end
 		local op = code[pc as u64]
 		local olen = comp.opcode_len(op)
 		local next_pc = pc + olen
@@ -9739,6 +9882,18 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 				else
 					_mov_rr32(b, X_R11, va.reg)
 				end
+				local wrap_ok = false
+				if (op == comp.OP_ADD or op == comp.OP_SUB) and next_pc < end_pc and is_target[next_pc as u64] == 0 then
+					local nop = code[next_pc as u64]
+					if nop == comp.OP_BITAND or nop == comp.OP_BITOR or nop == comp.OP_BITXOR or nop == comp.OP_SHL or nop == comp.OP_SHR or nop == comp.OP_USHR or nop == comp.OP_BITNOT then
+						wrap_ok = true
+					elseif nop == comp.OP_I32 and next_pc + 6 <= end_pc and is_target[(next_pc + 5) as u64] == 0 then
+						local nop2 = code[(next_pc + 5) as u64]
+						if nop2 == comp.OP_BITAND or nop2 == comp.OP_BITOR or nop2 == comp.OP_BITXOR or nop2 == comp.OP_SHL or nop2 == comp.OP_SHR or nop2 == comp.OP_USHR then
+							wrap_ok = true
+						end
+					end
+				end
 				if op == comp.OP_ADD then
 					if vb.is_spill ~= 0 then
 						// add r11d, [rsp + ...]
@@ -9746,14 +9901,18 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 					else
 						_alu_rr32(b, 0x01, X_R11, vb.reg)
 					end
-					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_O), pc)
+					if not wrap_ok then
+						_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_O), pc)
+					end
 				elseif op == comp.OP_SUB then
 					if vb.is_spill ~= 0 then
 						_rex(b, 0, X_R11, 0, X_RSP); _b1(b, 0x2B); _modrm_mem(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
 					else
 						_alu_rr32(b, 0x29, X_R11, vb.reg)
 					end
-					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_O), pc)
+					if not wrap_ok then
+						_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_O), pc)
+					end
 				else
 					// MUL: check overflow AND -0.0 (res == 0 && (a | b) < 0)!
 					if vb.is_spill ~= 0 then
@@ -9885,25 +10044,17 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 					_not_r32(b, va.reg)
 				end
 			else
-				// f64 -> i32 via cvttsd2si (guard |v| < 2^62)
-				_t2_pop_f64_to(ec_ptr, 4)
-				_movq_r64_xmm(b, X_R11, 4)
-				_mov_ri64(b, X_RAX, 0x7FFFFFFFFFFFFFFF) // wait: don't clobber RAX! Bail on f64 bitops? Better: check high 32 bits!
-				// Check (bits >> 32) & 0x7FFFFFFF < 0x43D00000 using ONLY R11!
-				_shift_ri64(b, 5, X_R11, 32)
-				_alu_ri32(b, 4, X_R11, 0x7FFFFFFF)
-				_alu_ri32(b, 7, X_R11, 0x43D00000)
-				// Note: we already popped; push back? Simpler: reject f64 in bitops if we bail — actually cvttsd2si BEFORE popping!
-				ec_ptr.overflow = 1
+				_t2_read_to_i32_checked(ec_ptr, ec_ptr.vsp - 1, X_R11, pc)
+				_not_r32(b, X_R11)
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, va)
+				_t2_push_i32_from(ec_ptr, X_R11)
 			end
 		elseif op == comp.OP_BITAND or op == comp.OP_BITOR or op == comp.OP_BITXOR then
 			local va = &ec_ptr.vstk[(ec_ptr.vsp - 2) as u64]
 			local vb = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
-			if va.kind ~= LT_I32 or vb.kind ~= LT_I32 then
-				ec_ptr.overflow = 1
-			else
-				local bop: u8 = 0x21 // AND
-				if op == comp.OP_BITOR then bop = 0x09 elseif op == comp.OP_BITXOR then bop = 0x31 end
+			local bop: u8 = 0x21 // AND
+			if op == comp.OP_BITOR then bop = 0x09 elseif op == comp.OP_BITXOR then bop = 0x31 end
+			if va.kind == LT_I32 and vb.kind == LT_I32 then
 				_t2_pop_i32_to(ec_ptr, X_R11) // rhs
 				if va.is_spill ~= 0 then
 					_rex(b, 0, X_R11, 0, X_RSP); _b1(b, bop + 2); _modrm_mem(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
@@ -9911,41 +10062,98 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 				else
 					_alu_rr32(b, bop, va.reg, X_R11)
 				end
+			elseif op == comp.OP_BITOR and prev_op_is_i32 and prev_i32_val == 0 then
+				// Fast path for `(f64_expr) | 0` -> 64-bit cvttsd2si ToInt32!
+				_t2_read_to_i32_checked(ec_ptr, ec_ptr.vsp - 2, X_R11, pc)
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vb)
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, va)
+				_t2_push_i32_from(ec_ptr, X_R11)
+			else
+				_t2_read_to_i32_checked(ec_ptr, ec_ptr.vsp - 2, X_R11, pc)
+				_mov_mr32(b, X_RSP, T2_VSTK_OFF + 15 * 8, X_R11)
+				_t2_read_to_i32_checked(ec_ptr, ec_ptr.vsp - 1, X_R11, pc)
+				_rex(b, 0, X_R11, 0, X_RSP); _b1(b, bop + 2); _modrm_mem(b, X_R11, X_RSP, T2_VSTK_OFF + 15 * 8)
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vb)
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, va)
+				_t2_push_i32_from(ec_ptr, X_R11)
 			end
 		elseif op == comp.OP_SHL or op == comp.OP_SHR or op == comp.OP_USHR then
 			local va = &ec_ptr.vstk[(ec_ptr.vsp - 2) as u64]
 			local vb = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
-			if va.kind ~= LT_I32 or vb.kind ~= LT_I32 then
-				ec_ptr.overflow = 1
+			local next_op: u8 = 0xFF
+			if next_pc < end_pc and is_target[next_pc as u64] == 0 then
+				next_op = code[next_pc as u64]
+			end
+			local next_is_bit = (next_op == comp.OP_BITAND or next_op == comp.OP_BITOR or next_op == comp.OP_BITXOR or next_op == comp.OP_SHL or next_op == comp.OP_SHR or next_op == comp.OP_USHR or next_op == comp.OP_BITNOT)
+			local next_needs_i32 = next_is_bit or next_op == comp.OP_GET_ELEM or next_op == comp.OP_SET_ELEM or next_op == comp.OP_TO_PROP_KEY or next_op == comp.OP_MOD
+			local is_ushr0 = (op == comp.OP_USHR) and prev_op_is_i32 and ((prev_i32_val & 31) == 0)
+			local ushr_to_f64 = is_ushr0 and (not next_needs_i32) and (info.has_float_cue ~= 0 or next_op == comp.OP_ADD or next_op == comp.OP_SUB or next_op == comp.OP_MUL or next_op == comp.OP_DIV)
+			if ushr_to_f64 then
+				// x >>> 0 -> unsigned u32 zero-extended to 64-bit r11 -> cvtsi2sd xmm4, r11 (ZERO BAIL!)
+				_t2_read_to_i32_checked(ec_ptr, ec_ptr.vsp - 2, X_R11, pc)
+				if va.kind == LT_F64 then
+					_mov_rr32(b, X_R11, X_R11) // zero-extend low 32 bits to 64-bit r11!
+				end
+				_cvtsi2sd_r64(b, 4, X_R11)
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vb)
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, va)
+				_t2_push_f64_from(ec_ptr, 4)
+			elseif prev_op_is_i32 then
+				// Compile-time constant shift count! No RCX needed; non-zero OP_USHR never sets bit 31!
+				local cnt = (prev_i32_val & 31) as u8
+				_t2_read_to_i32_checked(ec_ptr, ec_ptr.vsp - 2, X_R11, pc)
+				if cnt ~= 0 then
+					if op == comp.OP_SHL then
+						_shift_ri32(b, 4, X_R11, cnt)
+					elseif op == comp.OP_SHR then
+						_shift_ri32(b, 7, X_R11, cnt)
+					else
+						_shift_ri32(b, 5, X_R11, cnt)
+					end
+				elseif op == comp.OP_USHR and (not next_is_bit) then
+					_test_rr32(b, X_R11, X_R11)
+					_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_S), pc)
+				end
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vb)
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, va)
+				_t2_push_i32_from(ec_ptr, X_R11)
 			else
-				// Preserve RCX if held by any deeper slot < vsp - 2
-				local saved_vsp = ec_ptr.vsp
-				ec_ptr.vsp -= 2
-				_t2_spill_ireg(ec_ptr, X_RCX)
-				ec_ptr.vsp = saved_vsp
-				// Load lhs into R11, rhs into RCX (don't mutate va yet for USHR bail safety!)
-				if va.is_spill ~= 0 then _mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 2) as i32) * 8) else _mov_rr32(b, X_R11, va.reg) end
-				if vb.is_spill ~= 0 then _mov_rm32(b, X_RCX, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
-				elseif vb.reg ~= X_RCX then _mov_rr32(b, X_RCX, vb.reg) end
+				// Dynamic shift count
+				if va.kind == LT_F64 or vb.kind == LT_F64 then
+					_t2_read_to_i32_checked(ec_ptr, ec_ptr.vsp - 2, X_R11, pc)
+					_mov_mr32(b, X_RSP, T2_VSTK_OFF + 15 * 8, X_R11)
+					_t2_read_to_i32_checked(ec_ptr, ec_ptr.vsp - 1, X_R11, pc)
+					_mov_mr32(b, X_RSP, T2_VSTK_OFF + 14 * 8, X_R11)
+					local saved_vsp = ec_ptr.vsp
+					ec_ptr.vsp -= 1
+					_t2_spill_ireg(ec_ptr, X_RCX)
+					ec_ptr.vsp = saved_vsp
+					_mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + 15 * 8)
+					_mov_rm32(b, X_RCX, X_RSP, T2_VSTK_OFF + 14 * 8)
+				else
+					// Preserve RCX if held by any slot < vsp - 1 (including va!) for bail safety
+					local saved_vsp = ec_ptr.vsp
+					ec_ptr.vsp -= 1
+					_t2_spill_ireg(ec_ptr, X_RCX)
+					ec_ptr.vsp = saved_vsp
+					if va.is_spill ~= 0 then _mov_rm32(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 2) as i32) * 8) else _mov_rr32(b, X_R11, va.reg) end
+					if vb.is_spill ~= 0 then _mov_rm32(b, X_RCX, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
+					elseif vb.reg ~= X_RCX then _mov_rr32(b, X_RCX, vb.reg) end
+				end
 				if op == comp.OP_SHL then
 					_shift_cl32(b, 4, X_R11)
 				elseif op == comp.OP_SHR then
 					_shift_cl32(b, 7, X_R11)
 				else
 					_shift_cl32(b, 5, X_R11)
-					// If next op is NOT a bitwise/shift op, bail if bit 31 is set (u32 >= 2^31 -> f64!)
-					local next_is_bit = (next_pc < end_pc and is_target[next_pc as u64] == 0 and (code[next_pc as u64] == comp.OP_BITAND or code[next_pc as u64] == comp.OP_BITOR or code[next_pc as u64] == comp.OP_BITXOR or code[next_pc as u64] == comp.OP_SHL or code[next_pc as u64] == comp.OP_SHR or code[next_pc as u64] == comp.OP_USHR))
 					if not next_is_bit then
 						_test_rr32(b, X_R11, X_R11)
 						_t2_record_bail(ec_ptr, _jcc_rel32_stub(b, CC_S), pc)
 					end
 				end
 				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, vb)
-				if va.is_spill ~= 0 then
-					_mov_mr32(b, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8, X_R11)
-				else
-					_mov_rr32(b, va.reg, X_R11)
-				end
+				ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, va)
+				_t2_push_i32_from(ec_ptr, X_R11)
 			end
 		elseif op == comp.OP_LT or op == comp.OP_LE or op == comp.OP_GT or op == comp.OP_GE or op == comp.OP_SEQ or op == comp.OP_SNE then
 			// Check for fused OP_CMP + OP_JMP_FALSE / OP_JMP_TRUE!
@@ -10454,9 +10662,7 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 				// Math.imul(a, b) -> wrapping 32-bit multiply!
 				local a0 = &ec_ptr.vstk[(ec_ptr.vsp - 2) as u64]
 				local a1 = &ec_ptr.vstk[(ec_ptr.vsp - 1) as u64]
-				if a0.kind ~= LT_I32 or a1.kind ~= LT_I32 then
-					ec_ptr.overflow = 1
-				else
+				if a0.kind == LT_I32 and a1.kind == LT_I32 then
 					_t2_pop_i32_to(ec_ptr, X_R11) // b
 					if a0.is_spill ~= 0 then
 						_rex(b, 0, X_R11, 0, X_RSP); _b2(b, 0x0F, 0xAF); _modrm_mem(b, X_R11, X_RSP, T2_VSTK_OFF + ((ec_ptr.vsp - 1) as i32) * 8)
@@ -10466,10 +10672,25 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 					ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, a0)
 					ec_ptr.vsp -= 2
 					_t2_push_i32_from(ec_ptr, X_R11)
+				else
+					_t2_read_to_i32_checked(ec_ptr, ec_ptr.vsp - 2, X_R11, pc)
+					_mov_mr32(b, X_RSP, T2_VSTK_OFF + 15 * 8, X_R11)
+					_t2_read_to_i32_checked(ec_ptr, ec_ptr.vsp - 1, X_R11, pc)
+					_rex(b, 0, X_R11, 0, X_RSP); _b2(b, 0x0F, 0xAF); _modrm_mem(b, X_R11, X_RSP, T2_VSTK_OFF + 15 * 8)
+					ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, a1)
+					ec_ptr.vsp -= 1; _t2_free_vslot(ec_ptr, a0)
+					ec_ptr.vsp -= 2
+					_t2_push_i32_from(ec_ptr, X_R11)
 				end
 			end
 		end
 
+		if op == comp.OP_I32 then
+			prev_op_is_i32 = true
+			prev_i32_val = _rd_u32(code, pc + 1)
+		else
+			prev_op_is_i32 = false
+		end
 		pc = next_pc
 	end
 	loop_pc_map[span as u64] = b.len
@@ -10549,10 +10770,10 @@ function _t2_emit_loop_x64(b: *JitBuf, pr: *core.JsProto, is_target: *u8, info: 
 					_mov_mr64(b, X_R14, (vi as i32) * 8, X_RAX)
 				elseif vk == LT_TA then
 					local s = info.ta_slots[bs.v_ta[vi] as u64] as i32
-					if s < 32 then
+					if s < 64 then
 						_mov_rm64(b, X_RAX, X_R15, s * 8)
 					else
-						_mov_rm64(b, X_RAX, X_RSP, T2_EV_OFF + (s - 32) * 8)
+						_mov_rm64(b, X_RAX, X_RSP, T2_EV_OFF + (s - 64) * 8)
 					end
 					_mov_mr64(b, X_R14, (vi as i32) * 8, X_RAX)
 				elseif vk >= LT_MATH_O and vk <= LT_MATH_IMUL then

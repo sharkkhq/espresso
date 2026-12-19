@@ -64714,7 +64714,7 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=e704382df72e62efd6e573efeba5455a8dc8b244fb94ae854d05b5a91a1e6a95 target=portable
 // @hydro-input kind=asm path=espresso/bigint.asm ver=1.0.0 blake3=260bc4be3066baf33975959ad6e4372570dd7cee42c4f71fd8d9945862c2a01e
-// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=9697a5dd06ac05403111c3a6d1c8ac065feaa72db013f8faa9dd7e724e9d19a3
+// @hydro-input kind=asm path=espresso/builtin_arr.asm ver=1.0.0 blake3=c8df9ac6feaf40d4bfec046827df6300b015018c80732b57b81da78bede2df06
 // @hydro-input kind=asm path=espresso/builtin_bin.asm ver=1.0.0 blake3=fa431ee2503f70a24fe323d167819046626740d64eb9d6a9d227671ed8e23c58
 // @hydro-input kind=asm path=espresso/builtin_coll.asm ver=1.0.0 blake3=dcc57a76aebcaadec6e2174280af12882129ad65a3f71ab48ed0639152769e9f
 // @hydro-input kind=asm path=espresso/builtin_core.asm ver=1.0.0 blake3=788fe68d25d8d779158064be574aa389813725cbce911e0191350061a8908d04
@@ -64730,7 +64730,7 @@ end
 // @hydro-input kind=asm path=espresso/core.asm ver=1.0.0 blake3=9e735dd67d8c4f63814c9e80e113ba4e5587497ab3a8b65edee1148688b93790
 // @hydro-input kind=asm path=espresso/date.asm ver=1.0.0 blake3=92e8c43134fbc44eb2dad0a088553de898616541662feaeef7b8dbe774d76b79
 // @hydro-input kind=asm path=espresso/intl_data.asm ver=1.0.0 blake3=17767925e15925c82defafca958657e2bc36b0bb91f6be9cef617c30f22e519b
-// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=9d9fdaf65ee24d2ba77f3914ca0ef55b14fe9a6e702a238ee5ec85b25e794e7b
+// @hydro-input kind=asm path=espresso/jit.asm ver=1.0.0 blake3=a66073b5d3d9db838c2c2ce088589214b6f77f8f1021bce6c7066b1ed000c2ea
 // @hydro-input kind=asm path=espresso/lexer.asm ver=1.0.0 blake3=3ee35ba7d0097a1c19c819f71cd96024186504d6b0fcdb877f57d1fe7f7005ee
 // @hydro-input kind=asm path=espresso/obj.asm ver=1.0.0 blake3=341c65f6a00de3b8e3c650e83bc79937265fa8b5c232933aec3e0afc986c705c
 // @hydro-input kind=asm path=espresso/parser.asm ver=1.0.0 blake3=6cfbc76af4b91f04221ba59d5a99835a0864e9fea8554ae2bbdf45c2b136f02a
